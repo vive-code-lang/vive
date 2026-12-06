@@ -1028,6 +1028,8 @@ explicit declaration.
 
 In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Every group must end in a typed field. All names must be distinct across the product.
 
+A child field can expose the names of selected members. In `bounds(start limit):Span`, both `start` and `limit` must be fields of `Span`, and neither may name another field or selection of the parent. Storage and construction use the single `bounds` field. A Surface access to `page.limit` resolves to the same checked path as `page.bounds.limit`.
+
 A leading `read` or `order` applies to every name in the group. For example, `read a b:word c:u8` marks only `a` and `b` as readable. Existing restrictions on origins and field types apply to each expanded field. At the start of a group, write a field named `read`, `order`, `repr`, `align`, `allocator`, `anchored`, `paired` or `vtable` with its type, as in `read:word`. After the first bare field name, those words name fields until the type ends the group. In `x read paired y:word`, all four names denote ordinary fields. The bare word `derive` always introduces permissions. Write `derive:word` for a field with that name. Variant payloads and vtable members retain their own syntax.
 
 The by-value type graph must be acyclic. A record or named sum can contain scalars, records, named sums, Results and finalized resources. A copyable alternative uses its tag, active payload and zeros up to the largest alternative, recursively. `Result[A,E]` names two types. A directly nested `Result[Result[...],...]` spelling is outside this value grammar. Each opaque owner retains its defining module's authority, including in a generated aggregate in another module.
@@ -1290,7 +1292,8 @@ storage-nominal = storage-record | storage-resource | storage-variant
                 | storage-host | storage-opaque | storage-vtable ;
 record-origin = "anchored", storage-type, [ "via", NAME ] | "paired", NAME, NAME ;
 field-markers = "read", [ "order" ] | "order", [ "read" ] ;
-record-field = [ field-markers ], { NAME }, typed-slot ;
+selected-field = NAME, "(", NAME, { NAME }, ")", ":", storage-type ;
+record-field = [ field-markers ], { NAME }, ( typed-slot | selected-field ) ;
 derived-use = "copy" | "forget" | "share" ;
 derived-uses = "derive", derived-use, { derived-use } ;
 storage-product = [ record-origin ], { record-field }, [ derived-uses ], NL ;

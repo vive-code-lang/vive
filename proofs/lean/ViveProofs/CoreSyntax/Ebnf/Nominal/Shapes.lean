@@ -24,7 +24,9 @@ abbrev via := literal "via" ⋅ name
 abbrev anchored := literal "anchored" ⋅ ref "storage-type" ⋅ Rule.optional via
 abbrev paired := literal "paired" ⋅ name ⋅ name
 abbrev flags (a b : String) := literal a ⋅ mod b
-abbrev field := opt "field-markers" ⋅ many name ⋅ typed
+abbrev selected := name ⋅ literal "(" ⋅ name ⋅ many name ⋅ literal ")" ⋅ literal ":" ⋅ ref "storage-type"
+abbrev lastField := Rule.alt typed (ref "selected-field")
+abbrev field := opt "field-markers" ⋅ many name ⋅ lastField
 abbrev uses := literal "derive" ⋅ ref "derived-use" ⋅ many (ref "derived-use")
 abbrev tail := opt "derived-uses" ⋅ nl
 abbrev product := opt "record-origin" ⋅ many (ref "record-field") ⋅ tail
@@ -53,6 +55,7 @@ def shapes : Rules := [
   ("storage-nominal",ref "storage-opaque"), ("storage-nominal",ref "storage-vtable"),
   ("record-layout",attrs), ("record-origin",anchored), ("record-origin",paired),
   ("field-markers",flags "order" "read"), ("field-markers",flags "read" "order"), ("record-field",field),
+  ("selected-field",selected),
   ("derived-use",literal "copy"), ("derived-use",literal "forget"), ("derived-use",literal "share"),
   ("derived-uses",uses), ("storage-product",product), ("storage-arm",arm), ("storage-arms",arms),
   ("storage-record",record), ("storage-resource",resource), ("storage-host",host), ("storage-opaque",owner),
