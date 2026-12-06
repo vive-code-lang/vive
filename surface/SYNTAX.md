@@ -1218,6 +1218,12 @@ is 3 bytes. `samples.bytes` includes any trailing bytes. A plain `bytes` or
 either kind of view. Use `mutbytes<u24be>` for an editable destination. See the [converter](../core/tests/integration/object_views/README.md)
 that changes the byte order and preserves the tail.
 
+Both bounds in `samples[first, count]` count fields. With this layout,
+`samples[1, 2]` spans six bytes starting at byte three. The
+[`sourceFramed` check](../core/tests/integration/source_forms/logical_calls.py)
+tracks both element bounds and the checked conversion to bytes, even when a
+later argument changes a bound.
+
 For a sequence of `u8`, write `data.u32le[at]` to read four bytes at
 byte offset `at` as one little-endian word. Use it on an array, a
 buffer, a borrowed slice or a view. An editable array, buffer or view
