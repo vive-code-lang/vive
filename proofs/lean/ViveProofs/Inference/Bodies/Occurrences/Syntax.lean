@@ -10,7 +10,7 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 
 mutual
   inductive Value (reg : Catalog) : Expr → Ty → Receipt → Prop
-    | literal : Value reg (.literal s n) t (record s t)
+    | literal : Value reg (.literal s n) t (record s.toSite t)
     | boolean : Value reg (.boolean s b) boolTy (record s boolTy)
     | name : Value reg (.name n) t (reference n t)
     | unary (inner : Value reg a ty xs) : Value reg (.unary op a) ty (xs ++ unaryTail op ty)
