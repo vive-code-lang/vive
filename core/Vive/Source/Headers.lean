@@ -188,12 +188,13 @@ def dimensionUses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat)
   return uses
 
 structure Dimensions where
-  instances : Bool := false
   counts : Array (Array Token) := #[]
   localCases : Array Row := #[]
   groups : Array Row := #[]
 
-def dimensions (src : String) : Dimensions := Id.run do
+private def scan (src : String) (requests : Bool)
+    (expanded : Option (Unit → Option Dimensions) := none) : Dimensions := Id.run do
+  let mut replacement := expanded
   let mut info : Dimensions := {}
   let mut cursor : Cursor := {}
   let mut body := false
@@ -203,22 +204,34 @@ def dimensions (src : String) : Dimensions := Id.run do
     cursor := r.after
     let inside := procedureRow body r.slice
     if inside != body && !hidden.get.contains r.number then body := inside
-    if !body && (RowHead.begins r.slice ["codes"] || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
-      info := {info with groups := info.groups.push r}
-    if Frame.variantHead r.slice then
-      if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
-      else info := {info with groups := info.groups.push r}
-    if !info.instances && (Frame.FamilyDirective.starts r.slice "instantiate" ||
-        Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice) then
-      info := {info with instances := true}
+    if !r.slice.front.isWhitespace then
+      if !body && (RowHead.begins r.slice ["codes"] || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
+        info := {info with groups := info.groups.push r}
+      if Frame.variantHead r.slice then
+        if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
+        else info := {info with groups := info.groups.push r}
+    if !requests then continue
+    if let some read := replacement then
+      if Frame.FamilyDirective.starts r.slice "instantiate" ||
+          Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
+        if let some dims := read () then return dims
+        replacement := none
+    let text := r.slice.dropWhile fun c => c != '<' && c != '['
+    if text.isEmpty then continue
     -- Skip rows without the delimiters in order before asking the lexer.
-    let slot := (r.slice.dropWhile (· != '<')).dropWhile (· != ',')
+    let slot := (text.dropWhile (· != '<')).dropWhile (· != ',')
     let mark := fun (s : Substring) => s.dropWhile (fun c => !":.+-*/%(".contains c)
-    unless (mark slot).contains '>' || (mark (r.slice.dropWhile (· != '['))).contains ']' do continue
+    unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do continue
     let .ok ts := lexFrame "" r.slice.toString r.number | continue
     for (i,stop) in dimensionUses ts do
       info := {info with counts := info.counts.push (ts.extract i stop)}
   return info
+
+/-- Once a directive selects the expanded source, its rows replace the entire input. -/
+def dimensions (src : String) (expanded : Unit → Option String) :=
+  scan src true (some fun _ => (expanded ()).map (fun text => scan text true))
+
+def groups (src : String) := (scan src false).groups
 
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
   let mut out := #[]

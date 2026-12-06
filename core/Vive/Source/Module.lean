@@ -505,7 +505,7 @@ def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : S
 def Files.projectedCodes (files : Files) (file src : String) (available : FamilyMap)
     (templates : Surface.Frame.DeclarationFamilies) (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
   match expandFrame file src (files.importedFamilies available file templates) codes with
-  | .ok (some e) => codeHeaders file (Headers.dimensions e.source).groups (fun _ => true) (some e)
+  | .ok (some e) => codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
   | _ => {}
 
 /-- Dependency-first components of the captured file graph. -/
@@ -541,7 +541,7 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
     (available : FamilyMap := files.availableFamilies.toOption.getD {}) : DeclarationScopes :=
   let seed : DeclarationIndex × Std.HashMap String (String × List String) := ({},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
-    let rows := (Headers.dimensions src).groups
+    let rows := Headers.groups src
     let hidden := Thunk.mk fun _ => Comments.hidden src
     let names := rows.toList.filterMap fun row =>
       if staticCodes row.slice && !hidden.get.contains row.number then (lineTokens row.slice)[2]? else none
@@ -572,9 +572,7 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
   let mut requests := #[]
   let mut families : Std.HashSet String := {}
   for ((file,src),expanded) in sources do
-    let mut dims := Headers.dimensions src
-    if dims.instances then
-      if let .ok (some e) := expanded.get then dims := Headers.dimensions e.source
+    let dims := Headers.dimensions src fun _ => expanded.get.toOption.join.map (·.source)
     if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups,expanded)
     if dims.counts.isEmpty then continue
     for ts in dims.counts do families := Surface.Frame.Dimension.families ts families
@@ -584,7 +582,7 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
   for (file,rows,expanded) in providers do
     let mut groups := rows
     if rows.any (fun r => staticCodes r.slice && (lineTokens r.slice)[2]?.any families.contains) then
-      if let .ok (some e) := expanded.get then groups := (Headers.dimensions e.source).groups
+      if let .ok (some e) := expanded.get then groups := Headers.groups e.source
     index := index.add file (files.earlyProvider file groups families.contains)
   let mut result := {}
   for (file,dims) in requests do
