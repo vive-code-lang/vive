@@ -874,6 +874,12 @@ member in the current scope. Set members must be constants. If `Red`
 names a place, use `Color::Red` to select the code. In a qualified set
 such as `Color::[Red, Blue]` every member belongs to `Color`.
 
+On one row, a complete list of plain names and unsigned integer
+literals can use spaces between its members, as in `tag in [Red Blue 7]`.
+The same spelling applies to the member names in `Color::[Red Blue]`.
+Use commas throughout a list containing an individually qualified
+member. Each space-separated list expands to its comma-delimited form.
+
 See the [procedure](../SYNTAX.md#choose-a-code-family-for-one-procedure)
 and [file](../SYNTAX.md#share-code-names-across-procedures) examples.
 

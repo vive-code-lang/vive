@@ -658,6 +658,11 @@ literals. If a local shadows `Start`, write `Event::Start` to select
 the constant, or use `Event::[Start, Stop]` to select the whole list
 from `Event`.
 
+Write `event in [Start Stop]` to group plain names on one line.
+Numbers work too, as in `tag in [1 8 32]`. The family prefix applies
+to every name in `event in Event::[Start Stop]`. Use commas if you
+qualify individual values, as in `event in [Start, Event::Stop]`.
+
 ### Share column types across tables
 
 Put shared types on a `columns:` line. Each table lists the columns

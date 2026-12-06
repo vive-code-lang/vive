@@ -93,7 +93,8 @@ theorem sites (ok : Frame.Logical.CodeScope.read path raw codes names = .ok resu
   obtain ⟨⟨pos,groups⟩,_,ts,pass,out⟩ := ok
   have he : (groups,ts) = result := Except.ok.inj out
   subst result
-  exact applied pass
+  by_cases empty : (Frame.Logical.SetList.commas raw).isEmpty = true <;>
+    simp [Frame.Logical.CodeScope.prepare,empty] at pass <;> exact applied pass
 
 theorem resolved (ok : Frame.Logical.CodeScope.resolve path groups ts = .ok result) :
     Traced ts.toList result.toList ∧ result.back? = ts.back? := applied ok
@@ -122,11 +123,13 @@ theorem error (fail : Frame.Logical.CodeScope.read path raw codes names = .error
     exact this ▸ diagnostic h
   | ok pair =>
     obtain ⟨pos,groups⟩ := pair
-    cases pass : Frame.Logical.CodeScope.apply path raw pos (!groups.isEmpty) (bindName raw groups) with
+    cases pass : Frame.Logical.CodeScope.prepare path raw pos groups with
     | ok ts => simp [h,pass,bind,Except.bind,pure,Except.pure] at fail
     | error e =>
       have : e = msg := by simpa [h,pass,bind,Except.bind,pure,Except.pure] using fail
-      exact this ▸ invalid pass
+      subst msg
+      by_cases empty : (Frame.Logical.SetList.commas raw).isEmpty = true <;>
+        simp [Frame.Logical.CodeScope.prepare,empty] at pass <;> exact invalid pass
 end CodeScope
 
 /-- Both authored forms supply the terminal marker for static expansion.

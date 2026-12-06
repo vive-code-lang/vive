@@ -1459,11 +1459,25 @@ codes: Light::*, Signal::*
 fn caller(x) -> mixed qualified explicit
   return x in [go, off, 9], x in Light::[go, wait], x in [::wait, Signal::off]
 """
-    with tempfile.TemporaryDirectory(dir=work) as directory:
-        fn = export(Path(directory), members, [WORD])
-        for x in range(11):
-            assert observe(fn, x) == (x in (3, 8, 9), x in (3, 4), x in (4, 8))
-        check_framed(Path(directory))
+    flat = members.replace("[go, off, 9]", "[go off 9]").replace("[go, wait]", "[go wait]")
+    numeric = """places: word
+fn caller(x) -> mixed qualified explicit
+  return x in [3 0x8 9], x in [3 4], x in [4 8]
+"""
+    expanded = """places: word
+codes Task = first_stage=3 wait=4 off=8
+codes: Task::*
+fn caller(x) -> mixed qualified explicit
+  static expand k n in [first_stage 9]
+    mixed = x in [k off n]
+  return mixed, x in ::[first_stage wait], x in [wait off]
+"""
+    for body in (members, flat, numeric, expanded):
+        with tempfile.TemporaryDirectory(dir=work) as directory:
+            fn = export(Path(directory), body, [WORD])
+            for x in range(11):
+                assert observe(fn, x) == (x in (3, 8, 9), x in (3, 4), x in (4, 8))
+            check_framed(Path(directory))
 
     jumping = """places: word
 codes Marker = idle
@@ -1488,6 +1502,10 @@ fn caller(x) -> value a b
          "ambiguous code 'wait'. Write 'Light::wait' or 'Signal::wait'"),
         (source.replace("off=8", "off=8 go=3"), "ambiguous code '::go'"),
         (members.replace("caller(x)", "caller(x go)"), "expected a literal set member"),
+        (flat.replace("go off 9", "1 -2"), "expected ,"),
+        (flat.replace("go off 9", "3off"), "expected ,"),
+        (flat.replace("go off 9", "go, off 9"), "expected ,"),
+        (flat.replace("go off 9", "go Signal::off"), "expected ,"),
         (members.replace("fn caller(x)", "struct Row go:word\nfn caller(x, ..row:Row)"), "expected a literal set member"),
         (members.replace("Signal = off=8", "Signal = off=8 go=3"), "ambiguous code 'go'"),
         (jumping.replace("idle", "idle routed").replace("return routed,", "return x in [routed],"),

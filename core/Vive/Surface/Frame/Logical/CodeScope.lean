@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Codes
-import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.Logical.SetList
 
 /-! Resolve relative members in the vocabulary named by the author.
     Explicit names retain their spelling through static expansion. -/
@@ -131,10 +131,18 @@ def atPath (path : String) : Except Issue α → Except String α
     (edit : Nat → Except String Spelling) : Except String (Array Token) :=
   if !active || ts.isEmpty then .ok ts else atPath path (spell edit ts start #[])
 
+def prepare (path : String) (ts : Array Token) (start : Nat) (groups : Families) :=
+  let marks := SetList.commas ts
+  if marks.isEmpty then apply path ts start (!groups.isEmpty) (bindName ts groups)
+  else apply path ts start true fun i =>
+    if marks.contains i then .ok (.prefix ",")
+    else if groups.isEmpty then .ok .keep
+    else bindName ts groups i
+
 def read (path : String) (ts : Array Token) (codes : Codes) (inherited : List CodeSelection) :
     Except String (Families × Array Token) := do
   let (start,groups) ← atPath path (settings ts codes inherited)
-  let body ← apply path ts start (!groups.isEmpty) (bindName ts groups)
+  let body ← prepare path ts start groups
   return (groups,body)
 
 def resolve (path : String) (groups : Families) (ts : Array Token) : Except String (Array Token) :=
