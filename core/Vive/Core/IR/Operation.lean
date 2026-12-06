@@ -123,6 +123,11 @@ inductive ObjectOp (Slot Word : Type) where
 def ObjectOp.destination : ObjectOp S W → S
   | .lend dst .. | .restore dst .. | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst .. => dst
 
+/-- A typed store updates its backing region and retains the descriptor slot. -/
+def ObjectOp.slotWrites : ObjectOp S W → List S
+  | .write .. => []
+  | op => [op.destination]
+
 /-- A reservation is an affine index bound to an exact view of an immovable arena. -/
 inductive DestinationOp (Slot Word : Type) where
   | prepare (pool : Slot) (capacity : Word)

@@ -1185,12 +1185,12 @@ private theorem size_set (s : Slots) (d : Nat) (v : Option Value) : (s.set! d v)
 
 /-- Object access cannot change a neighboring register, on either edge. -/
 theorem Reference.object_frame {op : ObjectOp Nat Arg}
-    (raw : runOp policy s mem (.object op) = .ok out) (away : i ≠ op.destination) :
+    (raw : runOp policy s mem (.object op) = .ok out) (away : i ∉ op.slotWrites) :
     out.slots[i]? = s[i]? := by
   suffices fit : Result.Ensures (fun out : Effect => out.slots[i]? = s[i]?) (objectOp s mem op) by
     unfold Result.Ensures at fit
     exact fit out raw
-  cases op <;> simp only [ObjectOp.destination] at away
+  cases op <;> simp [ObjectOp.slotWrites, ObjectOp.destination] at away
   all_goals simp only [objectOp]
   all_goals
     repeat' first
