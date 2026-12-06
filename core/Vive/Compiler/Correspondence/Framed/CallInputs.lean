@@ -35,6 +35,7 @@ private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   return signature.map fun c => resolved ctx s t target c (some receiver)
 
 def callee? (t : Token) : Read (Option Callee) := do
+  if t.text == "." then return none
   let ctx ← read
   let name := resolveTarget ctx t.text
   let signature ← liftM (ctx.calls.lookup name)

@@ -39,6 +39,12 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
   unfold Head at h
   split at h
   · rename_i kw
+    obtain ⟨bracket,_,args,_⟩ := h
+    obtain ⟨span,list⟩ := arguments_syntax read forms scope.advance.advance args
+    have form : AngleSyntax g contextual s t :=
+      (lit kw (by decide)).seq ((AngleSyntax.literal bracket).seq list)
+    exact ⟨(Span.advance.trans .advance).trans span,.start (form.grant (forms.get _ contextual (by simp [shapes])))⟩
+  · rename_i kw
     obtain ⟨z,_,rfl⟩ := h
     have form : AngleSyntax g zero s _ := (lit kw (by decide)).seq (AngleSyntax.literal z)
     exact ⟨Span.advance.trans .advance,.start (form.grant (forms.get _ zero (by simp [shapes])))⟩

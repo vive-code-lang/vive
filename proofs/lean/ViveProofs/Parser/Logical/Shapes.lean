@@ -40,6 +40,7 @@ def suffix := alt call (alt field (alt index (literal "?")))
 def pre := many (ref "prefix-op") ⋅ head ⋅ many suffix
 def choose := literal "if" ⋅ value ⋅ literal "then" ⋅ value ⋅ literal "else" ⋅ value
 def zero := literal ".." ⋅ literal "0"
+def contextual := literal "." ⋅ literal "(" ⋅ optional args ⋅ literal ")"
 def group := literal "(" ⋅ ref "logical-values" ⋅ literal ")"
 def magnitude := alt (Rule.token "INT") (Rule.token "FLOAT")
 def signedLiteral := optional (literal "-") ⋅ magnitude
@@ -58,6 +59,7 @@ def shapes : Rules := expressionShapes ++ [
   ("prefix-op",literal "move"), ("prefix-op",literal "edit"), ("prefix-op",literal "&"),
   ("logical-value",expr), ("logical-bound",high), ("frame-prefix",pre), ("frame-window",window), ("frame-primary",ref "atom"),
   ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
+  ("frame-primary",contextual),
   ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-membership-set",bytes), ("logical-membership-set",set),
   ("field-literal",signedLiteral), ("field-literal",literal "true"), ("field-literal",literal "false"),
   ("place-path",placePath), ("argument-range",remaining), ("frame-value-argument",ref "argument-range"),

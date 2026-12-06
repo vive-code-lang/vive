@@ -290,6 +290,7 @@ frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
 argument-range = "..", [ field-literal | place-path ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
+              | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;

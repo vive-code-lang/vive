@@ -17,6 +17,7 @@ def Choose (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
 
 def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   match word with
+  | "." => Applications.Contextual child s e t
   | ".." => (token (advance s)).text = "0" ∧
       e = .unary (token s) (.literal (token (advance s)) 0) ∧ t = advance (advance s)
   | "if" => Choose child s e t
@@ -42,6 +43,7 @@ theorem head_lifts (f : Substitution child other body body' lo hi) (word) :
   intro s e t h
   unfold Head at h ⊢
   split at h
+  · exact Applications.contextual_lifts f.full h
   · obtain ⟨zero,eq,rfl⟩ := h
     exact .known (Span.advance.trans .advance) ⟨zero,eq,rfl⟩
   · exact choose_lifts f.full h
@@ -72,6 +74,7 @@ theorem atom_lifts (f : Substitution child other body body' lo hi) :
 theorem head_iff : Reads (primary (token s) true word) s e t ↔ Head ReadExpr (Reads block) word s e t := by
   unfold Head
   split
+  · exact Applications.contextual_iff
   all_goals try solve
     | rw [primary]
       simp [Choose,Initial,reads_bind,reads_discard,ReadExpr,and_assoc,exists_and_left,eq_comm] <;>

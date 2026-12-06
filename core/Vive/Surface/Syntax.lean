@@ -379,6 +379,14 @@ mutual
   partial_fixpoint
 
   def Parser.primary (t : Token) (logical : Bool) (spelling : String) : Parse Expr := do
+    let call (name : Token) (read : Parse Expr) : Parse Expr := do
+      let mut args := #[]
+      unless ← accept ")" do
+        repeat
+          args := args.push (← read)
+          unless ← accept "," do break
+        expect ")"
+      return .call name args
     match spelling with
     | ".." => do
       unless logical do syntaxError t "expected an expression"
@@ -408,6 +416,11 @@ mutual
     | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block))
     | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
     | "(" => do discard take; let e ← expression; expect ")"; pure e
+    | "." => do
+      unless logical do syntaxError t "expected an expression"
+      discard take
+      expect "("
+      call t (Parser.argument logical)
     | _ => do
       if logical && t.text.startsWith "\"" then discard take; pure (.name t)
       else if t.isDecimal then discard take; pure (.name t)
@@ -419,13 +432,7 @@ mutual
         if ← accept "(" then
           let name := callName root fields
           Parser.recordCall name
-          let mut args := #[]
-          unless ← accept ")" do
-            repeat
-              args := args.push (← Parser.argument logical)
-              unless ← accept "," do break
-            expect ")"
-          pure (.call name args)
+          call name (Parser.argument logical)
         else pure ((← get).fieldExpr root fields)
   partial_fixpoint
 

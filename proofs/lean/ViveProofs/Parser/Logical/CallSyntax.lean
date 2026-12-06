@@ -88,7 +88,7 @@ private theorem parameters (read : Children g body child) (forms : Supplies g sh
       obtain ⟨after,_,first,last⟩ := ih (scope.next span).advance
       exact ⟨(span.trans .advance).trans after,_,tree,((AngleSyntax.literal comma).seq first).more last⟩
 
-private theorem values (read : Children g body child) (forms : Supplies g shapes) :
+theorem arguments_syntax (read : Children g body child) (forms : Supplies g shapes) :
     Produces g body (Arguments (CallActual true child)) (optional args ⋅ literal ")") := by
   intro s xs t scope h
   cases h with
@@ -155,7 +155,7 @@ theorem callee_syntax (read : Children g body child) (forms : Supplies g shapes)
   | @call n u xs v _ _ root rest bracket vals =>
     obtain ⟨span,_,head,pending⟩ := starts forms scope root rest
     have before := (span.trans .advance).trans (recording_span (Vive.Surface.callName n xs) (advance v))
-    obtain ⟨after,body⟩ := values read forms (scope.next before) vals
+    obtain ⟨after,body⟩ := arguments_syntax read forms (scope.next before) vals
     have list : AngleSyntax g (optional args ⋅ literal ")") (advance v) t := body.focus rfl rfl rfl rfl
     have actuals : AngleSyntax g suffix _ _ := (pending.all.seq ((AngleSyntax.literal bracket).seq list)).left
     exact ⟨before.trans after,head.append (Series.single actuals)⟩

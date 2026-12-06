@@ -642,7 +642,13 @@ A storage place exposes its element count as `.len`. Growable buffers and sparse
 
 A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. In `Sample(17, ..row, 2)`, those field names come from the receiving `Sample` and their values come from `row`. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.
 
-Use `Sample(..)?` to initialize a record with checked integer conversions.
+Write `.(first, .., last)` when the destination determines the record type.
+For example, `fn bounds(low high:word) -> span:Span = .(..)` fills a `Span`
+from its field names. A declared field or a concrete procedure input can
+also supply the type of a nested constructor. Use the record name when
+introducing a local whose type comes from its initializer.
+
+Use `Sample(..)?` or `.(..)?` to initialize a record with checked integer conversions.
 Each integer field receives the value of its initializer after evaluation.
 For example, if `base` has type `i8`, `base +% 1` wraps in eight bits before
 conversion to the field's type. A literal expression takes its type from

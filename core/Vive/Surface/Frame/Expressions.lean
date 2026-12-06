@@ -484,7 +484,7 @@ def constructorType? (shapes : RecordShapes) (types : TypeNames) (name : String)
     if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then
       if let some shape := shapes.lookup? record then
         if shape.alternatives.contains name then return (ty,some name)
-        if shape.alternatives.isEmpty && shape.hostName.isNone && shape.scalarAlias.isNone && shape.indexed.isNone && types.resolve name == record then
+        if shape.alternatives.isEmpty && shape.hostName.isNone && shape.scalarAlias.isNone && shape.indexed.isNone && (name == "." || types.resolve name == record) then
           return (ty,none)
   let name := types.resolve name
   let .ok (record,_) := Core.typeApplication name | none
@@ -784,6 +784,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     ⟨token, #[arg] ++ args, c⟩
 
 def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
+  if t.text == "." then return none
   let token := {t with text := ← callTarget t.text}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
     if let some c ← receiverCall? t args then return some c
@@ -960,7 +961,9 @@ private def construct? (evalField : Expr → String → Bool → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
     (dest : Option String) (checked : Bool) : Compile (Option String) := do
   let shapes := (← get).shapes
-  let some (ty,tag) := constructorType? shapes (← get).calls.nominals t.text expected | return none
+  let some (ty,tag) := constructorType? shapes (← get).calls.nominals t.text expected | do
+    if t.text == "." then problem t ".(...) needs an expected record type"
+    return none
   let fields ← liftM <| shapes.fields ty tag
   let args ← if args.any rangeArgument then expandArguments t args.toList fields (·.1)
     else pure args.toList

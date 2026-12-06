@@ -207,6 +207,26 @@ fn caller(low high:word) -> a b c:word
     assert check.returncode == 1 and b"cannot derive" in check.stderr
 
 
+def check_contextual_constructor(work):
+    source = """struct Pair high low:word
+struct Box<T> pair:T tag:u8
+private fn make(high low:word) -> box:Box<Pair> = .(.(..), 7)
+private fn score(box:Box<Pair>) -> value:word = 10 * box.pair.high + box.pair.low
+fn caller(high low:word) -> a b c:word
+  box := make(..)?
+  box.pair = .(low, high)
+  return score(.(.(..), 3))?, box.pair.high, word(box.tag)
+"""
+    fn = export(work, source, [WORD, WORD])
+    assert observe(fn, 9, 4) == (94, 4, 7)
+    check_framed(work)
+
+    bad = work / "bad.vive"
+    bad.write_text(source.replace("box := make(..)?", "box := .(.(..), 7)"))
+    check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
+    assert check.returncode == 1 and b"needs an expected record type" in check.stderr
+
+
 def check_checked_constructor(work):
     fn = export(work, """places: word
 type Route = range<1,200,u8>
@@ -238,7 +258,7 @@ record Packet input fresh:owner code:u8
 private fn fresh(x) -> item:owner
   owner.from item x ?
 private fn wrap(take input:owner, x) -> packet:Packet ! input
-  return Packet(move input, fresh(x)?, x)?
+  return .(move input, fresh(x)?, x)?
 fn caller(x) -> a b c
   let input:owner = fresh(9)?
   let packet:Packet
@@ -1276,7 +1296,7 @@ def main():
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_local_calls, check_tuple_binding, check_trailing_dimensions,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
-        check_checked_constructor, check_checked_constructor_move, check_checked_update,
+        check_contextual_constructor, check_checked_constructor, check_checked_constructor_move, check_checked_update,
         check_initializer_scope, check_scalar_order, check_prefix_count,
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

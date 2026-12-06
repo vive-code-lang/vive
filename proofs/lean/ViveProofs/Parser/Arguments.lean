@@ -239,7 +239,7 @@ private theorem ite_bind {cond : Prop} (p q : Parse α) (f : α → Parse β) [D
     ((if cond then p else q) >>= f) = (if cond then p >>= f else q >>= f) := by
   split <;> rfl
 
-def headWords := ["..", "if", "!", "-", "match", "await", "spawn", "true", "false", "("]
+def headWords := [".", "..", "if", "!", "-", "match", "await", "spawn", "true", "false", "("]
 
 private theorem implementation {word : String} (name : word ∉ headWords) (digit : tok.text.front.isDigit = false)
     (plain : (mode && tok.text.startsWith "\"") = false) :
@@ -288,6 +288,27 @@ theorem primary_reference_iff {word : String} (value : s.logicalFrame = false) (
 
 
 namespace Applications
+
+def Contextual (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
+  (token (advance s)).text = "(" ∧ ∃ args,
+    Arguments (CallActual true child) (advance (advance s)) args t ∧ e = .call (token s) args
+
+theorem contextual_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
+    Lifts (Contextual child) (Contextual other) lo hi := by
+  rintro s e t ⟨start,args,vals,eq⟩
+  have pass : Lifts (CallActual true child 1) (CallActual true other 1) (advance lo) hi := f.callActual true
+  exact ((pass.arguments vals).before .advance).lead.map fun xs => ⟨start,args,xs,eq⟩
+
+theorem contextual_iff : Reads (primary (token s) true ".") s e t ↔ Contextual ReadExpr s e t := by
+  have impl : primary (token s) true "." = (do
+      discard take
+      expect "("
+      return .call (token s) (← parseArguments true)) := by
+    rw [primary]
+    unfold parseArguments arg
+    simp only [Bool.false_eq_true,↓reduceIte,bind_assoc,ite_bind,pure_bind,forIn_eq]
+  rw [impl]
+  simp [Contextual,reads_bind,reads_discard,arguments_iff,and_assoc,exists_and_left,eq_comm]
 
 /-- A name component may attach a balanced type argument slice. -/
 def Component (s : Cursor) (n : Token) (t : Cursor) :=

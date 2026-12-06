@@ -61,7 +61,7 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   have b := reads.body
   rw [Vive.Surface.Parser.primary.eq_def]
   split
-  all_goals try solve | resolve leading, After.arms
+  all_goals try solve | resolve leading, After.arms, After.argument, forward.argument
   split
   · resolve After.number
   split

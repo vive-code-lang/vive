@@ -210,7 +210,7 @@ def step (context : Scope) (word : String) : Prefix × Option String :=
 
 def enter (prev word : String) (s : Scope) (outer : List Scope) : Scope × List Scope × Option String :=
   if word == "(" then
-    let call := prev != "fn" && (Identifier.valid prev || prev == ">" || prev == ">>")
+    let call := prev != "fn" && (Identifier.valid prev || prev == "." || prev == ">" || prev == ">>")
     (if call then ⟨.start,true⟩ else {}, {s with head := .value}::outer, none)
   else if word == "[" then ({}, s::outer, none)
   else if word == ")" || word == "]" then (outer.headD {}, outer.drop 1, none)

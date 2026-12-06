@@ -26,7 +26,8 @@ run_cmd
 
   let schema ← IO.ofExcept (Parser.Logical.schema grammar)
   for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "first<word,ref<word>>(x,y)", "x < y >> (z)",
-      "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)"] do
+      "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)",
+      ".(.(..), 7)?"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
 
   for expr in ["xs[..]", "xs[..0]", "rows[i].data[..next(edit i)?]", "xs[0, n]"] do
