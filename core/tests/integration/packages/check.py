@@ -1104,6 +1104,7 @@ def codecs(work):
     out = ctypes.POINTER(word)
     for call, signature in (
         (native.vive_quote, view + view + [word, out]),
+        (native.vive_prefix, view * 2 + [out]),
         (native.vive_digest, view + [word, out]),
         (native.vive_translate, view * 3),
         (native.vive_unquote, view + [word] + view + [out, out]),
@@ -1129,6 +1130,12 @@ def codecs(work):
     payload = bytes(range(255))
     assert native.vive_digest(payload, len(payload), 0x1234, first)
     assert first.value == zlib.crc32(payload, 0x1234)
+    data = payload * 5
+    for pos in (0, 7, 31, 32, 511, 512, 1031, len(data) - 1, len(data)):
+        other = data[:pos] + b"\xff" + data[pos:]
+        for n in (pos, len(data)):
+            assert native.vive_prefix(data, n, other, len(other), first)
+            assert first.value == pos
     buf = ctypes.create_string_buffer(256)
     for value in (0, -42, -2**63, 2**63-1, 2**64-1):
         assert native.vive_number(value < 0, value, buf, len(buf), size)

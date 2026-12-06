@@ -22,29 +22,30 @@ fn ascii_prefix_length data:bytes -> count:word
   count = i
 
 fn byte_common_prefix a b:bytes -> count:word
-  n = a.len
-  m = b.len
-  n = min(n, m)
+  n = min(a.len, b.len)
   i = 0
-  guard n != 0 else done
-  x = a[0]
-  guard x == b[0] else done
-  word:
-  guard (n -% i) >= 8 else tail
-  x = a.u64le[i]
-  y = b.u64le[i]
-  x ^= y
-  if x == 0
+  if n < 8
+    for pos in 0..n
+      if a[pos] != b[pos]
+        return pos
+    return n
+  diff = a.u64le[0] ^ b.u64le[0]
+  guard !diff else mismatch
+  static for width in [512, 32]
+    while n -% i >= width
+      left, right := a[i,width], b[i,width]
+      let same:word
+      bytes.equal same left right
+      if !same
+        break
+      i +%= width
+  while i < n
+    # The last full word may overlap bytes already known to match.
+    i = min(i, n -% 8)
+    diff = a.u64le[i] ^ b.u64le[i]
+    guard !diff else mismatch
     i +%= 8
-    goto word
-  ctz x x
-  x >>= 3
-  return i +% x
-  tail:
-  guard i != n else done
-  x = a[i]
-  guard x == b[i] else done
-  i +%= 1
-  goto tail
-  done:
-  count = i
+  return n
+  mismatch:
+  ctz diff diff
+  return i +% (diff >> 3)
