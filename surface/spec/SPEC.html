@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.457 / contract 470<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/dbf928668e6abeaad356167120ce24f2555298f8">dbf9286</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.458 / contract 471<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/00ccadc3ba911d877ef980997c4b98a72449aba5">00ccadc</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -134,7 +134,10 @@ proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
 <p>A logical procedure can publish one value without giving its destination a name. <code>fn identity n =&gt; n</code> uses the module’s <code>places:</code> default as the result type. An indented body can follow <code>=&gt;</code> on the next line. The typed form <code>fn identity n:word -&gt; :word</code> also accepts an indented body or an expression introduced by <code>=</code>. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in <code>if try identity(.., answer)</code>. The destination is vacant on entry and becomes live on success.</p>
 <p>A <code>?place:Type</code> parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after <code>!</code> names outputs or consumed inputs that must be live on refusal. A typed place after <code>!</code> introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.</p>
 <p>A lexical <code>signature name(...)</code> shares an interface among <code>fn name: signature</code> declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.</p>
-<p>An indented interface method resolves signatures and place defaults
+<p>In a braced module, end each named signature or <code>signature:</code> declaration
+with <code>;</code>. The declaration applies to later headers in the same file.
+Importers see each public procedure's expanded contract.</p>
+<p>An interface method resolves signatures and place defaults
 in the same scope as a function. Its first expanded input must still
 be <code>Self</code> or <code>ref&lt;Self&gt;</code>. This lets several methods share the
 receiver and the stores they edit.</p>
@@ -1288,8 +1291,8 @@ family-declaration = family-member | logical-type-decl | ambient-declaration ;
 arithmetic-mode = ( &quot;checked&quot; | &quot;wrapping&quot; ), [ &quot;ambient&quot; ] ;
 family-member = logical-procedure | logical-provider | &quot;arithmetic&quot;, arithmetic-mode, NEWLINE
                     | &quot;places&quot;, ( &quot;:&quot;, frame-word | typed-groups ), NEWLINE
-                    | &quot;signature&quot;, &quot;:&quot;, typed-groups, NEWLINE
-                    | &quot;signature&quot;, CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
+                    | signature-declaration, NEWLINE ;
+signature-declaration = &quot;signature&quot;, ( &quot;:&quot;, typed-groups | place-name, ( logical-signature | grouped-signature ) ) ;
 typed-groups = typed-names, { [ &quot;,&quot; ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, &quot;:&quot;, frame-word ;
 family-header = &quot;family&quot;, template-head ;
@@ -1638,8 +1641,9 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
                     | NEWLINE, INDENT, { struct-fields, NEWLINE }, DEDENT )
                   | &quot;type&quot;, place-name, &quot;=&quot;, place-type, NEWLINE ;
 braced-declaration = [ &quot;pub&quot; ], ( braced-function | braced-type | braced-provider | braced-interface )
-                   | region-binding, &quot;;&quot; | braced-impl ;
-braced-function = &quot;fn&quot;, place-name, [ progress ], logical-signature, ( frame-block | &quot;=&quot;, logical-value, &quot;;&quot; ) ;
+                   | region-binding, &quot;;&quot; | braced-impl | signature-declaration, &quot;;&quot; ;
+braced-signature = logical-signature | grouped-signature | &quot;:&quot;, CORE-NAME ;
+braced-function = &quot;fn&quot;, place-name, [ progress ], braced-signature, ( frame-block | &quot;=&quot;, logical-value, &quot;;&quot; ) ;
 braced-type = [ &quot;mobile&quot; ], record-header,
               [ permissions ], &quot;{&quot;, { record-field, &quot;;&quot; }, &quot;}&quot;
             | struct-header, &quot;{&quot;, { record-field, &quot;;&quot; }, &quot;}&quot;
@@ -1648,7 +1652,7 @@ braced-type = [ &quot;mobile&quot; ], record-header,
             | &quot;type&quot;, place-name, &quot;=&quot;, place-type, &quot;;&quot;
             | dynamic-header, ( &quot;;&quot; | &quot;{&quot;, [ dynamic-cases, [ &quot;,&quot; | &quot;;&quot; ] ], &quot;}&quot; ) ;
 braced-interface = &quot;interface&quot;, CORE-NAME, &quot;{&quot;, { interface-member }, &quot;}&quot; ;
-interface-member = &quot;type&quot;, CORE-NAME, &quot;;&quot; | &quot;fn&quot;, CORE-NAME, [ progress ], logical-signature, &quot;;&quot; ;
+interface-member = &quot;type&quot;, CORE-NAME, &quot;;&quot; | &quot;fn&quot;, CORE-NAME, [ progress ], braced-signature, &quot;;&quot; ;
 braced-impl = &quot;impl&quot;, [ place-parameters ], place-path, &quot;for&quot;, place-type, &quot;{&quot;, { impl-member }, &quot;}&quot; ;
 impl-member = &quot;type&quot;, CORE-NAME, &quot;=&quot;, place-type, &quot;;&quot; | CORE-NAME, &quot;=&quot;, frame-word, &quot;;&quot; ;
 progress = &quot;[&quot;, &quot;deadlock_free&quot;, &quot;]&quot; ;
@@ -1667,7 +1671,7 @@ c-end = &quot;end&quot;, &quot;(&quot;, CORE-NAME, &quot;)&quot; ;
 c-pointer = [ &quot;const&quot; ], C-BASE, &quot;*&quot; ;
 c-function-result = &quot;value&quot;, [ &quot;(&quot;, C-BASE, &quot;)&quot; ] | &quot;zero&quot; | &quot;nonnegative&quot; | &quot;void&quot; | c-end
                   | ( &quot;nonnull&quot; | &quot;nullable&quot; ), &quot;(&quot;, c-pointer, &quot;)&quot; ;
-braced-provider = &quot;extern&quot;, &quot;c&quot;, [ provider-mode ], place-name, logical-signature, &quot;=&quot;, provider-target,
+braced-provider = &quot;extern&quot;, &quot;c&quot;, [ provider-mode ], place-name, braced-signature, &quot;=&quot;, provider-target,
                   [ provider-effect ], &quot;;&quot; ;
 parallel-call = &quot;parallel&quot;, frame-word, frame-arguments, &quot;|&quot;, frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, &quot;;&quot; ;
@@ -2188,6 +2192,10 @@ require the full integer domain. In logical word expressions, <code>&lt;&lt;%</c
 <p>In a logical body, <code>T.bit_width</code> is the width in bits of the declared
 integer or floating representation. A restricted integer range keeps
 the width of its carrier, even when the allowed values fit fewer bits.
+For width <code>w</code>, <code>T.bit_mask</code> is the word with the low <code>w</code> bits set.
+<code>T.msb_mask</code> has only bit <code>w - 1</code> set.
+For integers, <code>T.min.bits</code> and <code>T.max.bits</code> give the respective
+endpoints as full words, with sign extension for negative values.
 For integers, <code>T.is_signed</code> is 1 if that carrier is signed and 0
 otherwise. A range of nonnegative values stored as <code>i16</code> is signed.
 <code>word.from_bits(x)</code> preserves all 64 bits of a word.
@@ -6908,5 +6916,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: dbf928668e6abeaad356167120ce24f2555298f8 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 00ccadc3ba911d877ef980997c4b98a72449aba5 -->
 </body></html>

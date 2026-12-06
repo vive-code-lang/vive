@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "dbf928668e6abeaad356167120ce24f2555298f8",
+  "reviewed_commit": "00ccadc3ba911d877ef980997c4b98a72449aba5",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18910,5 +18910,5 @@
       "path": "core/Vive/Surface/Frame/Logical/Inputs.lean"
     }
   ],
-  "review_reason": "Review direct call result selections, scoped initializers and their standard library uses."
+  "review_reason": "Review numeric masks, grouped results, signatures, indexed restoration and integer lane output"
 }

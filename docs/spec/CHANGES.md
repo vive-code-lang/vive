@@ -4,6 +4,31 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 458 / contract 471 — Numeric layouts and grouped results
+
+A call can return a group of positions on either exit. Write
+`return 1 first last` or `fail first last`. In `x y = y x`, both
+reads see the original values. Keep a comma between a group and an
+expression. In braced modules, named signatures and typed roles have
+the same scope as in indented declarations.
+See [Surface syntax](../../surface/SYNTAX.md) and
+[the map API](../../core/std/map.vive).
+
+`T.msb_mask` selects the top bit of a numeric encoding.
+`T.bit_mask` selects its full width. `T.min.bits` and `T.max.bits`
+sign-extend negative integer endpoints to word width. The
+[floating encoding keys](../../core/std/primitives.md#compare-floating-point-encodings)
+use these masks to order signed zeros and NaN payloads separately.
+
+The source checker follows each saved index through a nested edit
+and verifies that the owner returns on either exit. When each
+iteration can read its own inputs independently, a
+[map](../../core/design/loop-optimizer.md) may compute its final
+wide result before the first narrow store. The complete prefix,
+including the value visible if the next iteration refuses, is unchanged.
+
+Existing callers need no changes.
+
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
 
 ### Give values a name only where it helps
@@ -8735,3 +8760,5 @@ Interface review at `688fc2fcc078a3c39eee9456fb06d6925318bf70`: Review scoped re
 Interface review at `844bb5ece6bb5231b74b5e046506cf7ca92f9cb7`: Review the independent scoped owner reader, captured edits and the last wide result of a store.
 
 Interface review at `dbf928668e6abeaad356167120ce24f2555298f8`: Review direct call result selections, scoped initializers and their standard library uses.
+
+Interface review at `00ccadc3ba911d877ef980997c4b98a72449aba5`: Review numeric masks, grouped results, signatures, indexed restoration and integer lane output
