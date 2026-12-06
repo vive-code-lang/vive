@@ -98,6 +98,11 @@ For several public procedures, use `emit-core-exports` with a repeated `--entry`
 
 ## Inspect a call
 
+With the [installed compiler](../python/README.md#look-up-a-call), run
+`vive signature FILE --entry NAME` to see the inputs, outcomes and
+call forms. In a checkout, use `./surface/vive signature` with the
+same arguments.
+
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
 For a generic frame procedure, quote a specialization such as `'take_payload<word>'` to inspect the concrete places. In the [frame example](../core/tests/integration/source_forms/frame_places.vive), `split` publishes two words on success and just `low` on refusal. Its caller branches with `invoke split(out, low, high) -> accepted, missing;`. [Physical frame reference](spec/SPEC.md#physical-frame-procedures)

@@ -101,6 +101,14 @@ def exercise(work):
 
 
 def check_std_import(work):
+    draft = work / "translate.vive"
+    draft.write_text("import std/byte_translate.vive\nfn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
+    report = subprocess.check_output([sys.executable, "-I", "-m", "vive", "signature", draft,
+                                      "--entry", "byte_lookup_rows"])
+    info, = json.loads(report)["signatures"]
+    assert info["scope"] == "imported"
+    assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
+
     path = work / "bitmap.vive"
     path.write_text("import std/bit_unpack.vive\nfn main -> value:word\n  return bits_expand_msb8(128)\n")
 

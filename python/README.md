@@ -29,6 +29,21 @@ The version includes the Git commit used to build the wheel. The installed
 `vive` command and `python -m vive` accept the same arguments. Use
 `python -m vive package --help` for the [package commands](../core/design/packages.md).
 
+## Look up a call
+
+A framed file can query imported signatures before its procedure bodies are
+complete. In a fresh directory, try the bundled byte translation library.
+
+```sh
+echo 'import std/byte_translate.vive' > translate.vive
+vive signature translate.vive --entry byte_lookup_rows
+```
+
+The JSON report includes parameter modes, outcomes and the call
+`byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)`.
+Omit `--entry` to list visible signatures. For a package, pass its directory
+and use the qualified name of a public callable.
+
 ## Build a library
 
 Create a `packet/` directory. Save this Core procedure as `packet/reader.vive`.
