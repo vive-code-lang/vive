@@ -28,7 +28,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
   debug : r.debugDirs? = o.debugDirs?
   ranges : r.entryRanges = []
   header : r.inlineBodies = []
-  state : r.stateTypes = Foreign.hostOwners l.workers.graph.records l.workers.byName[member]!.decl
+  state : r.stateTypes = (r.bodies.flatMap fun q => Foreign.hostOwners r.records q.decl).eraseDups
   bodies : r.bodies = (order.map (part l o member)).map Part.body
   records : recordsFor l.workers.graph (types r.bodies) = .ok r.records
   residents : ∀ row, row ∈ r.residents ↔ row ∈ l.workers.graph.residentEdits ∧ Needed l o member row.1
@@ -75,6 +75,12 @@ theorem body {b : Body} : b ∈ r.bodies ↔ ∃ n, Needed l o m n ∧
     · simp [cut,part,Contents.signature cut]
     · simp [cut,part,Contents.opened cut]
   simp [h.bodies,h.closure.exact,choice]
+
+/-- Every disposer needed by a supplied method travels with the worker
+    that emits it, even when the worker only calls that method. -/
+theorem handle {t : Ty} : t ∈ r.stateTypes ↔
+    ∃ b ∈ r.bodies, t ∈ Foreign.hostOwners r.records b.decl := by
+  simp only [h.state, mem_eraseDups, List.mem_flatMap]
 
 theorem count : r.bodies.length = order.length := by simp [h.bodies]
 
