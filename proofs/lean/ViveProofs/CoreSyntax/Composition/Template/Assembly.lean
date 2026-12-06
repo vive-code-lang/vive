@@ -22,7 +22,7 @@ def content (check : ∀ hd xs, Decidable (block hd xs)) (xs) : Decidable (Conte
   | hd::xs => check hd xs
 
 def Bound (path hd : String) (lines : List String) :=
-  ∃ pair, Document (Signature false) path hd 1 pair ∧ ∀ raw ∈ lines, Symbolic pair.2 raw
+  ∃ pair, Document (Signature false) path hd 1 pair ∧ ∀ raw ∈ lines, Symbolic (pair.2.map (·.key)) raw
 
 instance : Decidable (Bound path hd lines) := by
   unfold Bound
@@ -44,7 +44,7 @@ def family (c : Closed sg) (path : String) (check : ∀ hd xs, Decidable (block 
 theorem Source.original (h : Source sg cg path hd xs) :
     Sentence sg "family-header" path hd .mixed ∧ ∃ pair head members,
       readLine (header false) path hd 1 = .ok pair ∧ active true xs = head :: members ∧
-      (∀ raw ∈ head::members, Symbolic pair.2 raw) ∧ SourceAssembly sg cg path head members := by
+      (∀ raw ∈ head::members, Symbolic (pair.2.map (·.key)) raw) ∧ SourceAssembly sg cg path head members := by
   obtain ⟨start,_,body,params,read,known⟩ := h
   cases eq : active true xs with
   | nil => rw [eq] at body; contradiction
@@ -56,7 +56,7 @@ theorem Source.concrete (r : Ebnf.Reference md) (h : Source sg r.rules path hd x
     (silent : ∀ v ∈ xs, ¬Sentence sg "fragment-call" path v .mixed) :
     Sentence sg "family-header" path hd .mixed ∧ ∃ pair head members body last tokens,
       readLine (header false) path hd 1 = .ok pair ∧ active true xs = head :: members ∧
-      (∀ raw ∈ head::members, Symbolic pair.2 raw) ∧ active true members = body ++ [last] ∧
+      (∀ raw ∈ head::members, Symbolic (pair.2.map (·.key)) raw) ∧ active true members = body ++ [last] ∧
       tokens.flatten = words false head ++ ["\n"] ++ Ebnf.Assembly.content (body.map (located path)) ++ words true last ++ ["\n"] ∧
       Ebnf.Grouped r.rules (.ref "storage-assembly") tokens := by
   obtain ⟨start,params,head,more,read,eq,known,src⟩ := h.original
