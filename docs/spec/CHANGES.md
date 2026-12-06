@@ -63,6 +63,11 @@ known inputs. It counts the caller bodies that may duplicate those
 operations. The editor can also suggest a shorter call after `=`
 in a one-line function.
 
+[Frame calls](../../surface/SYNTAX.md#forward-arguments-by-name)
+can override named places after `..` just like logical calls. Write
+`if try invoke advance(.., step: 1)` to change the step while
+keeping the other places in their original order.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8542,3 +8547,5 @@ Interface review at `9abfa786c2a24445c9e919bbc2087f2c0f22203c`: Scope the VC-005
 Interface review at `93cdc1fe310d80adbcf73ecaf0f5e278ed0df158`: Review the VC-014 item binding and VC-012 tuple editing with the grid and single-row contracts.
 
 Interface review at `19ea9f095708606552f9304d4ffda7b4a942c6aa`: Review expression body edits and scalar helper placement by distinct callers
+
+Interface review at `fd6a422a9c20184a20ae4e4c45a979135ff41f86`: Review the shared resolver for frame and logical call overrides
