@@ -37,7 +37,7 @@ theorem Bound.settled (x : Bound plan inv p q term_ input)
   have path_ := x.route
   generalize method_eq : x.method = method at encoding path_
   cases path_ with
-  | same => contradiction
+  | same | bridge => contradiction
   | issued r h src dst held ended =>
     have want : r.target ∈ args := dst.symm ▸ here
     obtain ⟨ok,plain⟩ := ended kind encoding

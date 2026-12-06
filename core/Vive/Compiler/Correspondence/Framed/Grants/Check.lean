@@ -7,7 +7,11 @@ import Vive.Compiler.Correspondence.Framed.Grants.Path
 namespace Vive.Compiler.Correspondence.Framed.Grants
 open Core
 
+def windowRoute (src dst size : Nat) : Route := ⟨⟨src,{},src⟩,dst,.window size⟩
+
 inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) : Option Method → Prop where
+  | bridge (size raw : Nat) (bare : path = {}) (first : (windowRoute slot raw size).Valid g q dst)
+      (last : (windowRoute raw dst size).Valid g q) : Carrier g q slot path dst (some (.window size))
   | same (held : slot = dst) (root : path = {}) : Carrier g q slot path dst none
   | issued (r : Route) (held : r.slot = slot) (root : r.path = path) (borrowed : r.target = dst)
       (flow : r.Valid g q) (closed : Sealed r g q) : Carrier g q slot path dst (some r.method)
@@ -25,6 +29,13 @@ private def carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Pl
   if same : slot = dst ∧ path = {} then some ⟨none,.same same.1 same.2⟩
   else q.code.toList.findSome? fun ins => do
     let (src,kind) ← source? dst ins
+    if let .window n := kind then
+      if src != slot then
+        if bare : path = {} then
+          let first ← (windowRoute slot src n).check g q dst
+          let last ← (windowRoute src dst n).check g q
+          return ⟨some (.window n),.bridge n src bare first.down last.down⟩
+        else none
     let r : Route := ⟨⟨slot,path,src⟩,dst,kind⟩
     let ok ← r.check g q
     let ends ← r.seal g q

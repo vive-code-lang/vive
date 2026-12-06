@@ -153,8 +153,12 @@ def projected (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Exp
   let some (.step (.len n src) next _) := p.read lo | return false
   let some (.step (.openWindow w) end_ _) := p.read next | return false
   let stop := ((x.grant?.bind Grant.bounds?).map (·.1.first)).getD x.ready
-  return src == slot && next == lo+1 && w == ⟨dst,src,.lit 0,.reg n,none⟩ &&
-    mode == some (.window n) && (Capture.lookup p.script stop).toOption == some end_
+  if src != slot || next != lo+1 || w != ⟨w.dst,src,.lit 0,.reg n,none⟩ || mode != some (.window n) then
+    return false
+  let ready := (Capture.lookup p.script stop).toOption
+  if w.dst == dst then return ready == some end_
+  let some (.step (.openWindow out) done _) := p.read end_ | return false
+  return end_ == next+1 && out == ⟨dst,w.dst,.lit 0,.reg n,none⟩ && ready == some done
 
 def Suitable (inv : Invocation) := (inv.windows.map (·.position)).Nodup ∧ ∀ w ∈ inv.windows, w.position < inv.args.length
 

@@ -14,6 +14,36 @@ def Contains (s : Slots) (log : List Event) (slot : Nat) (path : Core.PlacePath)
   | none => readPlace s slot path = liveAt s dst
   | some m => Published m s slot path dst log
 
+private theorem twice {a b c : ByteView} (ab : a.window 0 n = some b) (bc : b.window 0 n = some c) : b = c := by
+  unfold ByteView.window at ab bc
+  split at ab <;> try contradiction
+  split at bc <;> try contradiction
+  cases Option.some.inj bc
+  cases Option.some.inj ab
+  simp
+
+/-- Two openings with the same width give the final descriptor the
+    same extent as the intermediate raw view. -/
+private theorem repeated {slot raw dst size : Nat} (a : Published (.window size) s slot {} raw log)
+    (b : Published (.window size) s raw {} dst log) : Published (.window size) s slot {} dst log := by
+  obtain ⟨v,x,u,m,e,read,ref,image,seen,first⟩ := a
+  obtain ⟨w,y,z,k,f,raw_,src,other,noted,last⟩ := b
+  rw [Custody.read_select,first] at raw_
+  cases raw_
+  cases image with
+  | window hx sx vx =>
+    cases other with
+    | window hy sy vy =>
+      rcases src with same | other
+      · cases same
+        cases hy
+        cases Except.ok.inj (sx.symm.trans sy)
+        have eq := twice vx vy
+        rw [←eq] at last
+        exact ⟨v,_,_,_,_,read,ref,.window hx sx vx,noted,last⟩
+      · rw [hy] at other
+        contradiction
+
 theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q slot path dst method) (size : start.size = q.decl.slots.length)
     (path_ : Actual g q policy start pc s log) (call : q.code[pc]? = some (.step (.call name_ ts args ws) a b))
     (use_ : dst ∈ args) : Contains s log slot path dst method := by
@@ -21,6 +51,10 @@ theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q 
   | same e route =>
     simp only [Contains,e,route,Custody.read_select]
     cases liveAt s dst <;> rfl
+  | bridge size_ raw bare first last =>
+    subst path
+    exact repeated ((first.issued size path_ call use_).image size first.1)
+                   ((last.issued size path_ call use_).image size last.1)
   | issued r e route target cert _ =>
     subst slot; subst path; subst dst
     exact (cert.issued size path_ call use_).image size cert.1

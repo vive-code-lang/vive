@@ -66,9 +66,9 @@ def op (r : Route) := r.method.operation r.target r.holder
 def keys (r : Route) := (.reg r.slot : Arg) :: r.method.coordinates
 def fixed (r : Route) (op : Op) := r.keys.all (Frame.Lifetime.stable op)
 
-def flow (r : Route) (q : CheckedProc) : Consumer (Bool × Bool) :=
+def flow (r : Route) (q : CheckedProc) (operand : Nat) : Consumer (Bool × Bool) :=
   let n := q.decl.slots.length
-  ⟨r.target,(decide r.toPlace.bare,false),fun op tag (source,prior) =>
+  ⟨operand,(decide r.toPlace.bare,false),fun op tag (source,prior) =>
     (r.toPlace.follow n op source, r.fixed op &&
       ((source && r.method.issued tag && decide (op = r.op)) || (prior && Frame.Homes.stable op r.target))),Prod.snd⟩
 
@@ -87,7 +87,7 @@ def Issued (r : Route) (g : Checked) (q : CheckedProc) (policy : RunPolicy) (sta
     r.toPlace.Holds before ∧ r.Available out before ∧ liveAt out r.target = liveAt effect.slots r.target
 
 private theorem follows (start_ : start.size = q.decl.slots.length) (run : Actual g q policy start pc s log) :
-    ∃ mode, (r.flow q).Seen g q pc mode ∧ (mode.1 = true → r.toPlace.Holds s) ∧
+    ∃ mode, (r.flow q operand).Seen g q pc mode ∧ (mode.1 = true → r.toPlace.Holds s) ∧
       (mode.2 = true → r.Issued g q policy start s log) := by
   induction run with
   | start => exact ⟨_,.initial,fun h => .inl (of_decide_eq_true h),fun no => (by contradiction)⟩
@@ -109,18 +109,19 @@ private theorem follows (start_ : start.size = q.decl.slots.length) (run : Actua
           fun k p => (steady k p).trans (source k p),(Frame.Lifetime.unchanged (key:=.reg r.target) perform saved).trans parent⟩
   | localTransfer _ no => contradiction
 
-abbrev Valid (r : Route) (g : Checked) (q : CheckedProc) := r.target < q.decl.slots.length ∧ (r.flow q).Valid g q
+abbrev Valid (r : Route) (g : Checked) (q : CheckedProc) (operand := r.target) :=
+  r.target < q.decl.slots.length ∧ (r.flow q operand).Valid g q
 
-def check (r : Route) (g : Checked) (q : CheckedProc) : Option (PLift (r.Valid g q)) := do
+def check (r : Route) (g : Checked) (q : CheckedProc) (operand := r.target) : Option (PLift (r.Valid g q operand)) := do
   if h : r.target < q.decl.slots.length then
-    let ok ← ((r.flow q).check g q "missing sequence loan").toOption
+    let ok ← ((r.flow q operand).check g q "missing sequence loan").toOption
     return ⟨h,ok.down⟩
   none
 
-theorem Valid.issued {pc : Nat} (h : r.Valid g q) (width : start.size = q.decl.slots.length)
-    (run : Actual g q policy start pc s log) (call : q.code[pc]? = some (.step (.call name ts args ws) y n)) (use_ : r.target ∈ args) :
+theorem Valid.issued {pc : Nat} (h : r.Valid g q operand) (width : start.size = q.decl.slots.length)
+    (run : Actual g q policy start pc s log) (call : q.code[pc]? = some (.step (.call name ts args ws) y n)) (use_ : operand ∈ args) :
     r.Issued g q policy start s log := by
-  obtain ⟨_,seen,_,ready⟩ := follows width run
+  obtain ⟨_,seen,_,ready⟩ := follows (operand:=operand) width run
   exact ready (h.2.accepts seen call use_)
 
 end Route

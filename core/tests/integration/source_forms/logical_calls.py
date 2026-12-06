@@ -1847,12 +1847,13 @@ arithmetic wrapping
 private fn next(edit index) -> pos
   pos = index
   index += 1
+private fn read_stamp(stamp:Stamp) -> bits = stamp.low
 fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
   cursor := i
   data.words[next(edit cursor)?] = payload
   data.Stamp = data.Stamp.low ^ 0x0101
-  stamp := data.bytes.Stamp
-  return data.len, data.words[i], stamp.low + cursor
+  stamp := read_stamp(data.bytes.Stamp[..])?
+  return data.len, data.words[i], stamp + cursor
 """
     fn = export(work, source, [BYTE, c.c_size_t, WORD, WORD])
     data = (c.c_uint8 * 5)()
