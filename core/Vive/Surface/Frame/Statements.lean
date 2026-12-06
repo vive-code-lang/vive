@@ -741,6 +741,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name
+    missingTypes := members.queries
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
   s.checkMembers
@@ -765,6 +766,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let logical ← h.exits arithmetic qualifier
+  let codes := CodeScope.forHeader codes calls.nominals h
   let body ← h.body path source firstLine { codes, fields? := shapes.product? } sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []

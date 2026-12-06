@@ -18,14 +18,14 @@ theorem Route.scope (h : Route file proc owner worker) :
 /-- Use the selected source's own family environment and lexical
     resolver, including when the worker has a window projection. -/
 abbrev FromText (snapshot : FramedText) (file proc : String) (s : Frame.Source) :=
-  Captured snapshot file proc s.environment.codes s.resolve s
+  Captured snapshot file proc (fun _ => s.environment.codes) s.resolve s
 
 theorem Captured.atWorker (h : Captured snapshot file proc codes resolve worker) (same : bare worker = bare s) :
     FromText snapshot file proc s := by
   obtain ⟨line,header,parent,key,origin,route⟩ := h
   rw [same] at route
   have names : s.resolve = resolve := route.scope.2.trans origin.names
-  have families : s.environment.codes = codes := route.scope.1.trans origin.families
+  have families : s.environment.codes = codes header := route.scope.1.trans origin.families
   unfold FromText
   rw [names,families]
   exact ⟨line,header,parent,key,origin,route⟩

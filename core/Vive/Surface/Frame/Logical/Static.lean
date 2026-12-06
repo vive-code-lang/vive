@@ -58,39 +58,61 @@ def enclose (out : Array Token) (anchor : Token) (splice : Bool) (body : Array T
 
 open scoped Vive.Analysis.ResultOrder
 
+structure Expanded where
+  tokens : Array Token
+  queries : Std.HashSet String := {}
+
+def Expanded.merge (w : Expanded) (seen : Std.HashSet String) :=
+  {w with queries := w.queries.insertMany seen}
+
 mutual
 
-def expand (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String (Array Token) :=
-  if tokens.any (·.text == "static") then walk tables path tokens 0 [] #[] else .ok tokens
+def expandWithQueries (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String Expanded :=
+  if tokens.any (·.text == "static") then walkWithQueries tables path tokens 0 [] #[] else .ok {tokens}
 partial_fixpoint
 
-def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
-    (active : List Level) (out : Array Token) : Except String (Array Token) := do
-  if i+1 ≥ tokens.size then return out.push tokens.back!
+def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
+    (active : List Level) (out : Array Token) : Except String Expanded := do
+  if i+1 ≥ tokens.size then return {tokens := out.push tokens.back!}
   let head := tokens[i]!
   let active := scope tokens i active
   let removed := (active.head?.map Level.removed).getD 0
   let anchor := {head with column := head.column-removed}
   if head.text != "static" || !["for","expand","if"].contains tokens[i+1]!.text then
-    walk tables path tokens (i+1) active (out.push anchor)
+    walkWithQueries tables path tokens (i+1) active (out.push anchor)
   else
     let (kind,first) ← read tables path tokens i
     let body ← region path tokens head first
     match kind with
     | .condition true =>
-      walk tables path tokens first (⟨head.column,removed+body.shift⟩ :: active) out
+      walkWithQueries tables path tokens first (⟨head.column,removed+body.shift⟩ :: active) out
     | .condition false =>
-      walk tables path tokens body.stop active out
+      walkWithQueries tables path tokens body.stop active out
     | .family selection =>
       let template := rowTemplate (tokens.extract first body.stop)
-      let out ← selection.rows.foldlM (fun acc row => do
+      -- The final token of a named selection is the provider, after any
+      -- enclosing substitution. Lists and ranges end in ']' or a number.
+      let queries := tables.codes.observe (tokens[first-1]!.text) {}
+      let rows ← selection.rows.foldlM (fun (acc : Expanded) row => do
         let bound := bindRow selection.names row (body.shift+removed) template
-        let nested ← expand tables path (bound.push tokens.back!)
-        return enclose acc anchor (tokens[i+1]!.text == "expand") nested) out
-      walk tables path tokens body.stop active out
+        let nested ← expandWithQueries tables path (bound.push tokens.back!)
+        let tokens := enclose acc.tokens anchor (tokens[i+1]!.text == "expand") nested.tokens
+        return ({acc with tokens} : Expanded).merge nested.queries) {tokens := out,queries}
+      if rows.queries.isEmpty then walkWithQueries tables path tokens body.stop active rows.tokens
+      else
+        let result ← walkWithQueries tables path tokens body.stop active rows.tokens
+        return result.merge rows.queries
 partial_fixpoint
 
 end
+
+def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
+    (active : List Level) (out : Array Token) :=
+  Expanded.tokens <$> walkWithQueries tables path tokens i active out
+
+def expand (tables : Family.Scope) (path : String) (tokens : Array Token) :=
+  Expanded.tokens <$> expandWithQueries tables path tokens
+
 end Static
 
 def expandStatic (tables : Family.Scope) (path : String) (tokens : Array Token) :=

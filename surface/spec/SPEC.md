@@ -280,6 +280,17 @@ canonical target across the open families. For example, with visible
 `LanePacket` and `SignalPacket`, use a full name or select `Packet`
 explicitly. Each qualified spelling retains its ordinary binding.
 
+A `types` selection can also name a visible code family. In a logical
+procedure and its file or procedure `codes:` selection, resolve an exact
+family first, then use the file's selected types and prefixes. A wildcard
+suffix must identify one provider among the visible nominal types and code
+families. For example, given `types Lane: *` and `codes LanePhase = Done`,
+`Phase::Done` selects `LanePhase::Done`. Selecting the same family by both
+names in one `codes:` list is a duplicate. The selected name applies to
+qualified members, name and mask queries, length expressions, patterns
+and static iteration within the procedure. Column schemas and literal
+array dimensions use the declared family name.
+
 In the same file, `calls lane: advance observe` selects `lane_advance` and `lane_observe` under the names `advance` and `observe`. Resolve each target in the original procedure scope, including visible imports. A missing or private imported target, a repeated name or a name already in scope is an error, even for an unused binding. The short name applies to calls in the file, including explicit type arguments and `invoke`. A nested function shadows the binding within its own scope. Importers and generated interfaces see the original procedure names. [Typed call examples](../../core/tests/integration/source_forms/logical_calls.py)
 
 `namespace lane` qualifies each subsequent logical procedure in the file. For example, `fn advance(x)` declares `lane_advance`. A short procedure call in this scope first resolves to a visible procedure in `lane`, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare `namespace` resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.

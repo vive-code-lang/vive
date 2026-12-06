@@ -29,7 +29,7 @@ theorem AuthoredAt.metadata (source : AuthoredAt capturedText file codes row h b
   ⟨_,_,source.ambientExits⟩
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
-    ∃ row h, AuthoredAt capturedText file ⟨codes,s.environment.shapes.product?⟩ row h s.body := by
+    ∃ row h, AuthoredAt capturedText file ⟨codes h,s.environment.shapes.product?⟩ row h s.body := by
   obtain ⟨line,h,owner,stored,at_,route⟩ := capture
   obtain ⟨row,_,key,number,_⟩ := at_.interval
   have exact_ : contents capturedText.text line = (indented row).1 := by simp [contents,key]
@@ -49,10 +49,10 @@ theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h bo
 def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body) : Step := do
   let exits ← h.exits s.arithmetic s.qualifier
   let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens (some exits) s.blocks.shapes ctx.calls
-    (groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes body.members
+    (groups h s.blocks.framePlaces) s.defaults ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
   return (s.append ds,row.after.extent (indented row).2)
 
-theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ⟨ctx.codes,s.blocks.shapes.product?⟩ row h body)
+theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ⟨Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h,s.blocks.shapes.product?⟩ row h body)
     (sites : ctx.sites = capturedText.sites) (selected : CoreSyntax.Logical.headerAt ctx row = h) :
     ctx.logical row s = run ctx s row h body := by
   have parsed := (body_iff h).mpr source.parsed
@@ -66,7 +66,7 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ⟨ctx.cod
     simp only [Frame.Logical.lower,sites,parsed,run,eq,groups,bind_assoc]
     rfl
 
-theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ⟨ctx.codes,s.blocks.shapes.product?⟩ row h body)
+theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ⟨Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h,s.blocks.shapes.product?⟩ row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical) :
     ctx.step row s = run ctx s row h body := by
@@ -75,14 +75,14 @@ theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ⟨ctx.codes,
 
 /-- When the ambient directives agree, the forward pass consumes
     both the token stream and the exit metadata of the retained body. -/
-theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path ⟨ctx.codes,s.blocks.shapes.product?⟩ row h body)
+theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path ⟨Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h,s.blocks.shapes.product?⟩ row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical)
     (mode : s.arithmetic = ambient capturedText.text row.number)
     (ns : s.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do
       let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens body.logical s.blocks.shapes ctx.calls
-        (groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes body.members
+        (groups h s.blocks.framePlaces) s.defaults ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
       return (s.append ds,row.after.extent (indented row).2)) := by
   obtain ⟨e,read,ok⟩ := source.ambientExits
   rw [source.step headers sites chosen,run,mode,ns,read,ok]

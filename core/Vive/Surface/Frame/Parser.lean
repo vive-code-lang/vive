@@ -37,7 +37,7 @@ structure LogicalExits where
 
 def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
     (logical : Option LogicalExits) : Option ValueNames :=
-  if members matches .none then Option.none
+  if members.index matches .none then Option.none
   else some {
     find? := members.find?
     reflects := fun n => (n == "maskof" || n == "nameof") &&

@@ -37,7 +37,7 @@ theorem Embedded.source (source : Embedded snap file proc s) :
   exact ⟨env,unit,blocks,d,ts,shapes,r,mem,by rw [tokens,body],(related.parent root).trans same⟩
 
 theorem direct_origin (ok : directSource schemas env file target snap resolve = .ok (some (.framed s))) :
-    Captured snap file target.name env.codes resolve s ∨ Embedded snap file target.name s := by
+    Captured snap file target.name (Vive.Surface.Frame.Logical.CodeScope.forHeader env.codes snap.names.types) resolve s ∨ Embedded snap file target.name s := by
   unfold directSource at ok
   obtain ⟨item,hit,ok⟩ := bind_ok ok
   cases item with
@@ -75,7 +75,7 @@ theorem direct_origin (ok : directSource schemas env file target snap resolve = 
     · cases ok
 
 theorem direct (ok : directSource schemas env file target snap resolve = .ok (some (.framed s)))
-    (logical : Logical s) : Captured snap file target.name env.codes resolve s := by
+    (logical : Logical s) : Captured snap file target.name (Vive.Surface.Frame.Logical.CodeScope.forHeader env.codes snap.names.types) resolve s := by
   rcases direct_origin ok with source | embedded
   · exact source
   · simp [Logical,embedded.physical] at logical

@@ -17,7 +17,7 @@ private theorem run_iff (ts out : Array Token) :
   have prior : Earlier codes path ts.size := by
     intro input result shorter
     exact run_iff input result
-  rw [Vive.Surface.Frame.Logical.Static.expand.eq_1]
+  rw [start]
   by_cases active : HasStatic ts
   · rw [if_pos ((present_iff ts).mpr active),walk_iff prior]
     constructor

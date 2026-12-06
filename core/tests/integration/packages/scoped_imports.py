@@ -98,6 +98,49 @@ fn flag() -> n:word = maskof(Color, Red)
             invoke(app, cache=cache, error=reason)
 
 
+def opened_families(work):
+    tags = package(work, "tags", """codes LanePhase = Busy=7 Ready=9
+codes LaneLeaf = X Y
+codes LaneUnused = Z
+codes Trees = Leaf
+codes Canon = X Y
+""")
+    other = package(work, "other", "") / "lib.vive"
+    body = """types Lane: *
+types Signal: *
+codes: Phase::*
+fn phase(k:word) -> n:word
+  if k in Phase::[Busy Ready] return Phase.len
+  return Ready
+fn sum() -> n:word
+  total = 0
+  static for tree in Trees
+    static for member in tree
+      total += Canon::{member}
+  return total
+"""
+    app = package(work, "prefixes", body, tags.name, other.parent.name)
+    assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 9
+    other.write_text("struct Unused field:word\n")
+    assert "prefixes@1" not in invoke(app)["admitted_packages"]
+    # Both a file-level selection and an interpolated static selector
+    # disappear before body lowering. Their provider choices still matter.
+    for declaration, reason in (("struct SignalPhase id:word", "unknown code family 'Phase'"),
+                                ("struct Leaf missing:word", "unknown code 'Canon::missing'")):
+        other.write_text(declaration + "\n")
+        for cache in ("cache", "cold"):
+            invoke(app, cache=cache, error=reason)
+    other.write_text("codes Phase = Busy=2 Ready=4\n")
+    assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 4
+    other.write_text("codes SignalPhase = Busy=2 Ready=4\n")
+    invoke(app, error="unknown code family 'Phase'")
+    source = app / "lib.vive"
+    source.write_text("types Lane: Phase\n" + body)
+    assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 9
+    source.write_text(source.read_text().replace("codes: Phase::*", "codes: Phase::* LanePhase"))
+    invoke(app, error="duplicate code family")
+
+
 def explicit_selections(work):
     base = "fn wire_send(x:word) -> n:word = x\nstruct FrameTag x:word\n"
     provider = package(work, "provider", base) / "lib.vive"
@@ -399,6 +442,7 @@ if __name__ == "__main__":
         sibling_files(Path(d))
         child_fields(Path(d))
         opened_types(Path(d))
+        opened_families(Path(d))
         opened_calls(Path(d))
         explicit_selections(Path(d))
         receiver_calls(Path(d))

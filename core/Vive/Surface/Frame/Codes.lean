@@ -14,6 +14,7 @@ def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declarati
   | .compiled d => d
 
 structure CodeGroup where
+  family : String
   byName : Std.HashMap String Nat
   members : Array (String × Nat)
   attributes : Option CodeGroup.Attributes := none
@@ -26,14 +27,21 @@ structure CodeSelection where
 
 /-- An opened family supplies its member index directly. Several families
     share one index recording both names at a conflicting spelling. -/
-inductive CodeSymbols where
+inductive CodeIndex where
   | none
   | single (index : Std.HashMap String Nat)
   | merged (index : Std.HashMap String (Except String (Option Nat)))
   deriving Inhabited
 
+structure CodeSymbols where
+  index : CodeIndex := .none
+  queries : Std.HashSet String := {}
+  deriving Inhabited
+
+def CodeSymbols.none : CodeSymbols := {}
+
 def CodeSymbols.find? (opened : CodeSymbols) (name : String) : Except String (Option Nat) := do
-  match opened with
+  match opened.index with
   | .none => return Option.none
   | .single index => return index[name]?
   | .merged index => index.getD name (.ok Option.none)
@@ -71,7 +79,7 @@ def CodeGroup.Builder.row (family : String) (b : Builder) (line : Source.Line) :
 def CodeGroup.read (header : Source.Line) (body : Array Source.Line) : Except String CodeGroup := do
   let b ← body.foldlM (CodeGroup.Builder.row header.words[1]!) {}
   if b.members.isEmpty then header.problem s!"empty code family '{header.words[1]!}'"
-  return ⟨b.byName,b.members,none⟩
+  return ⟨header.words[1]!,b.byName,b.members,none⟩
 
 /-- Export resolved values so clients need no numbering rules. -/
 def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Declaration :=
@@ -88,7 +96,11 @@ def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Decla
 structure Codes where
   direct : Std.HashMap String CodeGroup := {}
   indirect : Option (String → Option CodeGroup) := none
+  observe? : Option (String → Std.HashSet String → Std.HashSet String) := none
   deriving Inhabited
+
+def Codes.observe (codes : Codes) (name : String) (seen : Std.HashSet String) :=
+  match codes.observe? with | some f => f name seen | none => seen
 
 /-- Remap expanded source rows only when a consumer binds their columns. -/
 def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Declaration) : Codes :=

@@ -107,13 +107,18 @@ def read (file : Option String) (src : String) (hidden : Std.HashSet Nat) (types
 
 /-- Imports have been bound before body elaboration. Validate even a
     declaration that no expression references. -/
-def Scope.check (s : Scope) (hasType hasCall : String → Bool) : Except String Unit := do
+def Scope.check (s : Scope) (hasType hasCall hasCode : String → Bool) : Except String Unit := do
   for a in s.aliases do
     if hasType a.name || (a.kind == .procedure && hasCall a.name) then
       a.site.problem s!"{a.kind.description} name '{a.name}' is already in scope"
-    let known := match a.kind with
-      | .nominal => s.own.contains a.target || hasType a.target
-      | .procedure => hasCall a.target
+    let known ← match a.kind with
+      | .nominal => do
+        if s.own.contains a.target || hasType a.target then pure true
+        else if a.site.words.head? == some "types" && hasCode a.target then
+          if hasCode a.name then a.site.problem s!"code family '{a.name}' is already in scope"
+          pure true
+        else pure false
+      | .procedure => pure (hasCall a.target)
     unless known do a.site.problem s!"unknown {a.kind.description} '{a.target}'"
 
 end Vive.Source.LocalNames

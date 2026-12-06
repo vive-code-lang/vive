@@ -59,7 +59,7 @@ def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) 
 
 theorem candidate_read (ok : candidate schemas environment file proc captured resolve
     (all captured.text) (Vive.Source.Comments.hidden captured.text) direct (line,h) = .ok (some authored)) :
-    ∃ owner worker, AtHeader captured file environment.codes resolve line h owner ∧
+    ∃ owner worker, AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner ∧
       Selected file proc.name direct owner worker ∧ authored = .framed worker := by
   unfold candidate at ok
   dsimp only at ok
@@ -84,7 +84,7 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
       have k := bound made
       obtain ⟨number,span⟩ := numbered indexed
       have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
-      have at_ : AtHeader captured file environment.codes resolve line h owner :=
+      have at_ : AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner :=
         ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
           by rw [k.body,k.shapes,text,←number]; exact (body_iff h).mp b,
           ⟨exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
@@ -137,9 +137,9 @@ theorem Route.replay (h : Route file proc owner worker) (first : owner.enclosing
 
 /-- A map lookup at the original header line supplies the source of
     the worker, accounting for lexical helpers and window projections. -/
-def Captured (snapshot : FramedText) (file proc : String) (codes : Vive.Surface.Frame.Codes)
+def Captured (snapshot : FramedText) (file proc : String) (codes : Header → Vive.Surface.Frame.Codes)
     (resolve : String → Option String) (s : Frame.Source) :=
-  ∃ line h owner, snapshot.headers[line]? = some h ∧ AtHeader snapshot file codes resolve line h owner ∧
+  ∃ line h owner, snapshot.headers[line]? = some h ∧ AtHeader snapshot file (codes h) resolve line h owner ∧
     Route file proc owner (bare s)
 
 theorem Captured.project (h : Captured snapshot file proc codes resolve s) :
@@ -147,7 +147,7 @@ theorem Captured.project (h : Captured snapshot file proc codes resolve s) :
 
 theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
     ∃ line header exits, snapshot.headers[line]? = some header ∧
-      Body header file (contents snapshot.text line) (line+1) ⟨codes,s.environment.shapes.product?⟩ snapshot.sites s.body.toScopedBody ∧
+      Body header file (contents snapshot.text line) (line+1) ⟨codes header,s.environment.shapes.product?⟩ snapshot.sites s.body.toScopedBody ∧
       s.body.logical = some exits ∧ exits.declaration = header.declaration.header ∧
       exits.success = header.outputs.map (·.name) ∧ exits.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h
@@ -159,7 +159,7 @@ theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
   exact ⟨line,header,exits,found,h.source,stored,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot resolve = .ok (some authored)) :
-    ∃ s, authored = .framed s ∧ Captured snapshot file proc.name environment.codes resolve s := by
+    ∃ s, authored = .framed s ∧ Captured snapshot file proc.name (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes snapshot.names.types) resolve s := by
   unfold LogicalSource.find at ok
   dsimp only at ok
   split at ok

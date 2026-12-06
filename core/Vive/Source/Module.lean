@@ -199,8 +199,9 @@ def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
   s.calls.knowsType name || (s.shapes.lookup? name).isSome
 
 def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit :=
-  prepared.localNames.check imports.knowsType fun name =>
-    prepared.scope.calls.contains name || imports.calls.contains name
+  let hasCall := fun name => prepared.scope.calls.contains name || imports.calls.contains name
+  let hasCode := fun name => (prepared.scope.codes.group? name).isSome || (imports.codes.group? name).isSome
+  prepared.localNames.check imports.knowsType hasCall hasCode
 
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do

@@ -159,16 +159,30 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
 def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scope) (result : Array Token) :=
   ∃ tokens, Braced path input codes.codes tokens ∧ Frame.Logical.Updates.expand path tokens = .ok result
 
+private def observed (codes : Frame.Family.Scope) (path : String) (raw : Array Token) :=
+  match Frame.Logical.Static.expandWithQueries codes path raw with
+  | .error _ => {}
+  | .ok w => w.queries
+
+private theorem written (codes path raw) :
+    Frame.Logical.Static.expandWithQueries codes path raw = (do
+      let ts ← expandStatic codes path raw
+      return ⟨ts,observed codes path raw⟩) := by
+  unfold expandStatic Frame.Logical.Static.expand observed
+  cases Frame.Logical.Static.expandWithQueries codes path raw <;> rfl
+
 def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.CodeSelection)
     (raw : Array Token) (result : ScopedBody) :=
   ∃ bound placed expanded resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
     Frame.Logical.CodeScope.resolve path bound.1 expanded = .ok resolved ∧
-    WrittenBody path (markedInputs resolved) codes tokens ∧ (⟨tokens,Frame.Logical.CodeScope.symbols bound.1 tokens⟩ : ScopedBody) = result
+    WrittenBody path (markedInputs resolved) codes tokens ∧
+    (⟨tokens,⟨Frame.Logical.CodeScope.symbols bound.1 tokens,
+       Frame.Logical.CodeScope.queries codes.codes bound.1 resolved (observed codes path placed)⟩⟩ : ScopedBody) = result
 
 theorem prepare_iff : prepareBody path raw codes names = .ok result ↔ Prepared path codes names raw result := by
-  simp only [prepareBody,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
+  simp only [prepareBody,written,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
   simp [pure,Except.pure,and_assoc,exists_and_left]
   constructor
   · rintro ⟨a,b,r,c,hc,d,hd,e,he,f,hf,end_⟩
@@ -326,6 +340,7 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
 
 theorem lower_iff :
     Frame.Logical.lower path file h source firstLine shapes calls places defaults arithmetic tables scopeName codes sites = .ok ds ↔
+      let codes := Frame.Logical.CodeScope.forHeader codes calls.nominals h
       ∃ exits tokens, h.exits arithmetic scopeName = .ok exits ∧ Body h path source firstLine { codes, fields? := shapes.product? } sites tokens ∧
         Frame.lower path file h.declaration tokens.tokens (some exits) (members := tokens.members) shapes calls (groups h places) defaults tables codes = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff,groups]

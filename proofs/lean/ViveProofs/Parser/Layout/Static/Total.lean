@@ -59,7 +59,7 @@ private theorem selected (ts : Array Token) (term : EndMarker ts) : Result path 
   have earlier : Prior codes path ts.size := by
     intro ts _ ended
     exact selected ts ended
-  rw [Vive.Surface.Frame.Logical.Static.expand.eq_1]
+  rw [start]
   split
   · exact checked term earlier 0 [] #[]
   · trivial

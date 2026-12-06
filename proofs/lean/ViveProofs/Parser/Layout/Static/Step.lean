@@ -7,6 +7,59 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (walk scope Directive Region Level region)
 
+open Vive.Surface.Frame.Logical.Static (Expanded expand expandWithQueries walkWithQueries enclose)
+open Vive.Surface.Frame (rowTemplate bindRow)
+
+theorem start (codes path ts) :
+    expand codes path ts = if ts.any (·.text == "static") then walk codes path ts 0 [] #[] else .ok ts := by
+  unfold expand
+  rw [Vive.Surface.Frame.Logical.Static.expandWithQueries.eq_1]
+  split <;> rfl
+
+private def record (codes : Frame.Family.Scope) (path : String) (p : Pattern) (acc : Expanded) (row : Array String) :
+    Except String Expanded := do
+  let bound := bindRow p.names row p.shift (rowTemplate p.source)
+  let nested ← expandWithQueries codes path (bound.push p.marker)
+  let tokens := enclose acc.tokens p.anchor p.splice nested.tokens
+  return ({acc with tokens} : Expanded).merge nested.queries
+
+private theorem record_tokens (codes path p acc row) :
+    Expanded.tokens <$> record codes path p acc row = copy codes path p acc.tokens row := by
+  unfold copy expand record
+  dsimp only
+  cases expandWithQueries codes path ((bindRow p.names row p.shift (rowTemplate p.source)).push p.marker) <;> rfl
+
+private theorem many (codes path p) (rows : List (Array String)) (acc : Expanded) :
+    Expanded.tokens <$> rows.foldlM (record codes path p) acc = rows.foldlM (copy codes path p) acc.tokens := by
+  induction rows generalizing acc with
+  | nil => rfl
+  | cons row rest ih =>
+    rw [List.foldlM_cons,List.foldlM_cons,←record_tokens]
+    cases record codes path p acc row with
+    | ok w => exact ih w
+    | error _ => rfl
+
+private theorem rows (codes path p) (xs : Array (Array String)) (acc : Expanded) :
+    Expanded.tokens <$> xs.foldlM (record codes path p) acc = xs.foldlM (copy codes path p) acc.tokens := by
+  simpa only [←Array.foldlM_toList] using many codes path p xs.toList acc
+
+private theorem follow (steps : Except String Expanded) (k : Array Token → Except String Expanded) :
+    Expanded.tokens <$> (do
+      let w ← steps
+      if w.queries.isEmpty then k w.tokens else do
+        let body ← k w.tokens
+        return body.merge w.queries) =
+    ((Expanded.tokens <$> steps) >>= fun ts => Expanded.tokens <$> k ts) := by
+  cases steps with
+  | error _ => rfl
+  | ok x =>
+    change Expanded.tokens <$> (if x.queries.isEmpty then k x.tokens else k x.tokens >>= fun r => pure (r.merge x.queries)) = Expanded.tokens <$> k x.tokens
+    split <;> cases k x.tokens <;> rfl
+
+private theorem project_bind (x : Except String α) (k : α → Except String Expanded) :
+    Expanded.tokens <$> (x >>= k) = (x >>= fun a => Expanded.tokens <$> k a) := by
+  cases x <;> rfl
+
 def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (levels : List Level)
     (acc : Array Token) (first : Nat) (body : Region) : Directive → Except String (Array Token)
   | .condition true => walk codes path ts first (child ts i levels body) acc
@@ -29,9 +82,30 @@ private theorem unpack (codes path ts i levels acc) :
         let (kind,first) ← Frame.Logical.Static.read codes path ts i
         let body ← region path ts ts[i]! first
         resume codes path ts i levels acc first body kind) := by
-  rw [Vive.Surface.Frame.Logical.Static.walk.eq_1]
+  unfold walk ordinary
+  rw [Vive.Surface.Frame.Logical.Static.walkWithQueries.eq_1]
   simp only [pure_bind]
-  rfl
+  split <;> try rfl
+  split <;> try rfl
+  rw [project_bind]
+  congr 1
+  funext pair
+  rcases pair with ⟨kind,first⟩
+  rw [project_bind]
+  congr 1
+  funext body
+  cases kind with
+  | condition flag => cases flag <;> rfl
+  | family f =>
+    let p := pattern ts i levels f first body
+    let init : Expanded := ⟨acc,codes.codes.observe ts[first-1]!.text {}⟩
+    let k := walkWithQueries codes path ts body.stop (scope ts i levels)
+    change Expanded.tokens <$> (do
+      let w ← f.rows.foldlM (record codes path p) init
+      if w.queries.isEmpty then k w.tokens else do
+        let result ← k w.tokens
+        return result.merge w.queries) = (f.rows.foldlM (copy codes path p) acc >>= fun a => Expanded.tokens <$> k a)
+    rw [follow,rows]
 
 theorem finish (stop : ts.size ≤ i+1) :
     walk codes path ts i levels acc = .ok (acc.push ts.back!) := by rw [unpack,if_pos stop]

@@ -128,6 +128,9 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
+def CodeScope.forHeader (codes : Codes) (types : TypeNames) (h : Header) :=
+  CodeScope.withTypes codes (types.shadow h.declaration.procedure.get!.name)
+
 structure ScopedBody where
   tokens : Array Token
   members : CodeSymbols := .none
@@ -136,10 +139,11 @@ structure ScopedBody where
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) :
     Except String ScopedBody := do
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
-  let expanded ← expandStatic tables path (placeCalls scopedBody)
-  let qualified ← CodeScope.resolve path groups expanded
+  let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
+  let qualified ← CodeScope.resolve path groups expanded.tokens
   let result ← Updates.expand path (← Layout.read path (markedInputs qualified) tables.codes)
-  return ⟨result,CodeScope.symbols groups result⟩
+  let keys := CodeScope.queries tables.codes groups qualified expanded.queries
+  return ⟨result,⟨CodeScope.symbols groups result,keys⟩⟩
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do
   let s := h.expression[0]!.toSite

@@ -200,6 +200,8 @@ def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInte
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none
   let scope ← preceding schemas environment file hidden (rows.extract 0 (line-1))
+  let codes := Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h
+  let environment := {environment with codes}
   let body ← h.body file body (row.number+1) { codes := environment.codes, fields? := scope.shapes.product? } captured.sites
   let logical ← h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
