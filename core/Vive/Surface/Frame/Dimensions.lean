@@ -10,15 +10,15 @@ namespace Vive.Surface.Frame.Dimension
 def key (ts : Array Token) : String :=
   TypeNames.dimensionKey (String.join (ts.toList.map (·.text)))
 
-/-- The caller has seen the comma between the element type and the count.
-    A count contains no further type arguments. -/
-def stop? (ts : Array Token) (start : Nat) : Option Nat := Id.run do
+/-- A count follows a comma in an explicit array or opens a trailing
+    dimension. Counts contain no nested type arguments or indexes. -/
+def stop? (ts : Array Token) (start : Nat) (suffix := false) : Option Nat := Id.run do
   for i in [start:ts.size] do
     let token := ts[i]!.text
-    if token == ">" || token == ">>" then
+    if (if suffix then token == "]" else token == ">" || token == ">>") then
       if i == start || (i == start+1 && ts[start]!.text.front.isDigit) then return none
       return some i
-    if token == "," || token == "<" then return none
+    if [",", "<", "[", "]", ">", ">>"].contains token then return none
   return none
 
 def families (ts : Array Token) (names : Std.HashSet String) : Std.HashSet String := Id.run do

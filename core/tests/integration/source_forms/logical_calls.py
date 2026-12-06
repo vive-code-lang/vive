@@ -1107,11 +1107,45 @@ fn caller(edit data:mutbytes, Read) -> selected latched seen
     assert bad.returncode and "Signal::Last" in bad.stderr
 
 
+def check_trailing_dimensions(work):
+    fn = export(work, """places: word
+codes Lane
+  Lo
+  Hi
+end
+type Pair = word[Lane.len]
+type Window = word[]
+type Grid = u16[3][2]
+private fn part(row:&word[2]) -> cells:word[]@row = row[..]
+private fn read(row:word[], Lane:word[]) -> selected = row[Lane.len-1]
+private fn flags(a b) -> out = a + b
+fn caller(x y) -> value less width
+  let row:Pair = ..0
+  row[0] = x
+  row[1] = y
+  let cells:Window
+  cells = part(&row)?
+  sub := cells[0,1]
+  first := read(cells, sub)?
+  observed := flags(first<cells[1], y>(x))?
+  return first, observed, sizeof<Pair>() + sizeof<Grid>()
+""", [WORD, WORD])
+    assert observe(fn, 7, 9) == (7, 2, 28)
+    assert observe(fn, 9, 7) == (9, 0, 28)
+
+    file = work / "bad.vive"
+    for ty, nested in [("&word[]", "slice"), ("ref<word>[]", "reference")]:
+        file.write_text(f"type Alias = {ty}\nfn caller() -> size:word = sizeof<Alias>()\n")
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
+                             capture_output=True, text=True)
+        assert bad.returncode and f"a borrowed {nested}" in bad.stderr
+
+
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
-        check_local_types, check_local_calls, check_tuple_binding,
+        check_local_types, check_local_calls, check_tuple_binding, check_trailing_dimensions,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
         check_checked_constructor, check_checked_constructor_move,
         check_initializer_scope, check_scalar_order, check_prefix_count,

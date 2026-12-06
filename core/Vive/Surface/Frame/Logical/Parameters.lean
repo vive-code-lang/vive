@@ -50,7 +50,7 @@ def parameterNames (stop : List String) : Parse (List String) := do
   return first :: rest.toList
 
 def typeWord (stop : List String) : Parse String :=
-  TypeNames.expandReferences <$> parseWord stop
+  TypeNames.expandNotation <$> parseWord stop
 
 def annotation (stop : List String) : Parse (Option String) := do
   if ← Surface.accept ":" then return some (← typeWord ("," :: stop))

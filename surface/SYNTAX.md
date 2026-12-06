@@ -206,7 +206,7 @@ A projected range can use a nested path such as `..point.bounds`.
 Keep any constructor `move` explicit. The compiler checks each
 field just as it would if you wrote the operands out. `..0` also fills
 nested numeric records and fixed arrays. For example, if
-`record Batch<T> start:word rows:array<T,4> count:word derive copy forget`,
+`record Batch<T> start:word rows:T[4] count:word derive copy forget`,
 then `let batch:Batch<Sample<word>> = Batch(2, ..0, 4)` initializes
 all four rows. When the destination already has a type, write
 `let rows:array<Sample<word>,4> = ..0` or assign `rows = ..0`.
@@ -771,6 +771,12 @@ in its module. Callers borrow `mutbytes` from the owner and can use
 `byte_view_mut<T>` to edit the rows in place. For read-only storage,
 borrow `slice<T>` through a reference to the owner. Its extent counts
 rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
+
+In a type annotation, use `T[n]` for an array of `n` items and `T[]`
+for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
+`&u8[4]` borrows one complete row. A return type such as `u8[]@row`
+names the input that keeps the slice alive. In an explicit type argument
+on a call, write `sizeof<array<u8,4>>()` or use a named alias.
 
 To keep a native region borrowed after a helper returns, name the
 retained owner on each result, as in `rows:mutview<u32>@book`.

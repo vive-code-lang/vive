@@ -16,9 +16,9 @@ open Operands (procedure_name_iff arguments_iff)
 
 def clause (fields : List String) := if fields.isEmpty then ["-"] else fields
 
-open Vive.Surface.Frame.TypeNames (expandReferences mapSlot) in
+open Vive.Surface.Frame.TypeNames (expandNotation mapSlot) in
 def signatureWords (inputs success negative : List String) :=
-  (["in"] ++ clause inputs ++ ["ok"] ++ clause success ++ ["err"] ++ clause negative).map (mapSlot expandReferences)
+  (["in"] ++ clause inputs ++ ["ok"] ++ clause success ++ ["err"] ++ clause negative).map (mapSlot expandNotation)
 
 def assembly (file : Option String) (start : Token) (name : String) (cold : Bool)
     (words : List String) (f : Signature) (ts : Array Token) : Vive.Surface.Frame.Declaration :=

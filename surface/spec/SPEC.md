@@ -366,6 +366,18 @@ published interface use the same type, access mode and origin for both
 spellings. In an expression, `&place` borrows the place and `a & b`
 computes bitwise AND.
 
+In a Surface type annotation, `T[n]` is a fixed array `array<T,n>` and
+`T[]` is a shared slice `slice<T>`. A trailing dimension wraps the type
+to its left, so `u8[4][2]` is two arrays of four octets. The prefix in
+`&u8[4]` borrows the whole array. Nested loans follow their ordinary
+storage rules. For example, `&T[]` expands to `ref<slice<T>>`, and
+`ref<T>[]` expands to `slice<ref<T>>`. A result
+`T[]@source` carries the same loan origin as `slice<T>@source`.
+These forms work in aliases, signatures, locals and fields. An explicit
+type argument on an expression callee uses the named constructor or an
+alias, as in `sizeof<array<u8,4>>()`. Square brackets in a value
+expression select an element or window.
+
 A live input of type `ref<T>` can receive a place holding `T`. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses
 that reference. The checker tracks the resulting loan and its lifetime on
@@ -1418,7 +1430,7 @@ frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | family-name | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | "<<" | ">>" | ".." | "&"
            | frame-type-arguments
-           | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
+           | "[", "]" | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
 frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 frame-block = "{", { frame-statement }, "}" ;
 frame-statement = logical-statement | frame-local | frame-exit | frame-conditional | frame-guard | "while", logical-value, frame-block

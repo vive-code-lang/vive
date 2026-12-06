@@ -113,10 +113,10 @@ def productHead (row : Substring) : Bool := Id.run do
   let r := (RowHead.after? r "mobile").getD r
   if RowHead.begins r ["struct"] then return true
   if RowHead.begins r ["type"] || RowHead.begins r ["variant"] || RowHead.begins r ["sealed","variant"] then
-    return (lineTokens r).any (·.contains '&')
+    return (lineTokens r).any Frame.TypeNames.hasNotation
   unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
   let _ :: _ :: tail := lineTokens r | return false
-  if tail.any (·.contains '&') then return true
+  if tail.any Frame.TypeNames.hasNotation then return true
   let members := recordMembers tail
   unless members.fields.isEmpty && members.derives.isEmpty do return false
   let next := Rows.seekBy row.str (fun r pending =>
@@ -186,7 +186,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   return ({s with calls,shapes},ds)
 
 /-- Each pair brackets one symbolic count, excluding the closing bracket. -/
-def dimensionUses (ts : Array Token) : Array (Nat × Nat) := Id.run do
+def dimensionUses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat) := Id.run do
   let mut arrays := []
   let mut uses := #[]
   for i in [:ts.size] do
@@ -194,9 +194,10 @@ def dimensionUses (ts : Array Token) : Array (Nat × Nat) := Id.run do
     | "<" => arrays := (ts[i-1]!.text == "array") :: arrays
     | ">" => arrays := arrays.drop 1
     | ">>" => arrays := arrays.drop 2
-    | "," =>
-      if arrays.head? != some true then continue
-      if let some stop := Frame.Dimension.stop? ts (i+1) then
+    | "," | "[" =>
+      let suffix := ts[i]!.text == "["
+      if (if suffix then i >= suffixEnd else arrays.head? != some true) then continue
+      if let some stop := Frame.Dimension.stop? ts (i+1) suffix then
         uses := uses.push (i+1,stop)
     | _ => pure ()
   return uses
@@ -227,8 +228,8 @@ def dimensions (src : String) : Dimensions := Id.run do
       info := {info with instances := true}
     -- Skip rows without the delimiters in order before asking the lexer.
     let slot := (r.slice.dropWhile (· != '<')).dropWhile (· != ',')
-    let mark := slot.dropWhile (fun c => !":.+-*/%(".contains c)
-    unless mark.contains '>' do continue
+    let mark := fun (s : Substring) => s.dropWhile (fun c => !":.+-*/%(".contains c)
+    unless (mark slot).contains '>' || (mark (r.slice.dropWhile (· != '['))).contains ']' do continue
     let .ok ts := lexFrame "" r.slice.toString r.number | continue
     for (i,stop) in dimensionUses ts do
       info := {info with counts := info.counts.push (ts.extract i stop)}
@@ -237,7 +238,9 @@ def dimensions (src : String) : Dimensions := Id.run do
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
   let mut out := #[]
   let mut start := 0
-  for (i,stop) in dimensionUses ts do
+  -- An index in an inline expression uses its lexical values.
+  let headerEnd := (ts.findIdx? (·.text == "=")).getD ts.size
+  for (i,stop) in dimensionUses ts headerEnd do
     let some value := env[Frame.Dimension.key (ts.extract i stop)]? | continue
     out := (out ++ ts.extract start i).push {ts[i]! with text := value}
     start := stop

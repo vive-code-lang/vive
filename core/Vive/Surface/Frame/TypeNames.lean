@@ -10,23 +10,31 @@ abbrev TypeNames := Std.HashMap String String
 
 namespace TypeNames
 
-/-- Expand a shared loan in a type position. Split ordinary type arguments
-    before descending so array extents and nominal qualification survive. -/
-private def explicitReference : Nat → String → String
+def hasNotation (ty : String) := ty.contains '&' || ty.contains '['
+
+/-- A prefix loan borrows the complete following type. A trailing dimension
+    wraps the type before it, including any earlier dimensions. -/
+private def explicitType : Nat → String → String
   | 0, ty => ty
   | fuel+1, ty => Id.run do
-    if !ty.contains '&' then return ty
-    if ty.startsWith "&" then return "ref<" ++ explicitReference fuel (ty.drop 1) ++ ">"
+    if !hasNotation ty then return ty
+    if ty.startsWith "&" then return "ref<" ++ explicitType fuel (ty.drop 1) ++ ">"
+    if ty.endsWith "]" then
+      let openType := ty.toSubstring.dropRight 1
+      let width := (openType.takeRightWhile (· != '[')).toString
+      let item := explicitType fuel (openType.dropRight (width.length+1)).toString
+      if width.isEmpty then return "slice<" ++ item ++ ">"
+      return "array<" ++ item ++ "," ++ width ++ ">"
     let head := ty.takeWhile (· != '<')
     if head == ty || !ty.endsWith ">" then return ty
     let .ok args := Core.TypeExpr.arguments ((ty.drop (head.length + 1)).dropRight 1) | return ty
-    return head ++ "<" ++ String.intercalate "," (args.map (explicitReference fuel)) ++ ">"
+    return head ++ "<" ++ String.intercalate "," (args.map (explicitType fuel)) ++ ">"
 
 /-- A result origin belongs to the outermost loan. -/
-def expandReferences (ty : String) : String := Id.run do
-  if !ty.contains '&' then return ty
+def expandNotation (ty : String) : String := Id.run do
+  if !hasNotation ty then return ty
   let value := ty.takeWhile (· != '@')
-  return explicitReference value.length value ++ ty.drop value.length
+  return explicitType value.length value ++ ty.drop value.length
 
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
@@ -69,10 +77,10 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
   return result ++ env.getD n.trim n ++ ty.extract pos ty.endPos
 
 def annotation (env : TypeNames) (ty : String) :=
-  env.resolve (expandReferences ty)
+  env.resolve (expandNotation ty)
 
 def call (env : TypeNames) (target : String) : String :=
-  if (env.isEmpty && !target.contains '&') || !target.contains '<' then target else
+  if (env.isEmpty && !hasNotation target) || !target.contains '<' then target else
   let name := (target.splitOn "<").head!
   name ++ env.annotation (target.drop name.length)
 
@@ -131,10 +139,10 @@ private def dataTypes (ty call : String → String) (kind : String) (tail : List
 
 /-- Read types in a Surface data declaration before collecting its nominal names. -/
 def dataNotation (words : List String) : List String := Id.run do
-  unless words.any (·.contains '&') do return words
+  unless words.any hasNotation do return words
   let (_,_,kind :: _ :: tail) := Source.recordModifiers words | return words
   if !["record","variant","type","resource"].contains kind then return words
-  return words.take (words.length - tail.length) ++ dataTypes expandReferences expandReferences kind tail
+  return words.take (words.length - tail.length) ++ dataTypes expandNotation expandNotation kind tail
 
 /-- Resolve types before publishing a frame. Imported callers and the
     implementation then specialize exactly the same nominal constructors. -/
