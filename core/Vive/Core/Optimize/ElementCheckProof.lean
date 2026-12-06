@@ -137,7 +137,8 @@ private theorem derived (old : Known facts out.slots) (raw : runOp policy s m op
   · rename_i dst table
     obtain ⟨_,yes,eq⟩ := Option.bind_eq_some.mp hit
     cases eq
-    have k : out.ok = true ∧ dst ≠ table ∧ used.measured.contains (.reg dst) := by simpa [guard,and_assoc] using yes
+    have k : out.ok = true ∧ dst ≠ table ∧ used.measured.contains (.reg dst) ∧ used.dense table := by
+      simpa [guard,and_assoc] using yes
     exact measurement raw k.2.1
   · obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp hit
     obtain ⟨⟨idx,limit,edge⟩,cmp,more⟩ := Option.bind_eq_some.mp rest
@@ -224,7 +225,7 @@ private theorem travelled (old : Known facts s) (ran : RawStep q policy i s j t)
   | call at_ ok _ =>
     exact sent (ok := ok) at_ (.inr rfl) (foreign old rfl SlotRestore.returns)
 
-private theorem answer (known : Known facts s) (hit : ask facts op = some reason)
+private theorem answer (known : Known facts s) (hit : ask dense facts op = some reason)
     (q : lookup? op = some (table,idx)) (pos : readArg s idx = .ok i) (read : liveAt s table = .ok root) :
     Reflects root i reason := by
   obtain ⟨⟨store,key⟩,query,more⟩ := Option.bind_eq_some.mp hit
@@ -232,7 +233,7 @@ private theorem answer (known : Known facts s) (hit : ask facts op = some reason
   obtain ⟨f,found,eq⟩ := Option.bind_eq_some.mp more
   obtain ⟨actual,placed,valid⟩ := known f (List.mem_of_find?_eq_some found)
   have recognized := List.find?_some found
-  change (f.table == Holder.mk table [] && f.index == idx && f.claim != .length) = true at recognized
+  change (f.table == Holder.mk table [] && f.index == idx && (f.claim.decision (dense table)).isSome) = true at recognized
   obtain ⟨holder,index_⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp recognized).1
   rw [beq_iff_eq.mp holder] at placed
   rw [beq_iff_eq.mp index_] at valid
@@ -242,7 +243,7 @@ private theorem answer (known : Known facts s) (hit : ask facts op = some reason
 
 private theorem reached (seen : Analysis.Visit (RawStep p policy) start i s)
     (site : (sites p)[i]?.join = some reason) (here : p.code[i]? = some (.step op y n)) :
-    ∃ facts, Known facts s ∧ ask facts op = some reason := by
+    ∃ facts, Known facts s ∧ ask (demand p).dense facts op = some reason := by
   unfold sites at site
   dsimp only at site
   split at site <;> try simp at site
@@ -251,7 +252,7 @@ private theorem reached (seen : Analysis.Visit (RawStep p policy) start i s)
   obtain ⟨v,found,valid⟩ := Analysis.facts_on_visit (meaning := Known) solved (by intro _ mem; contradiction)
     joined travelled seen
   simp only [Array.getElem?_mapIdx,here] at site
-  change facts[i]?.join.bind (ask · op) = some reason at site
+  change facts[i]?.join.bind (ask (demand p).dense · op) = some reason at site
   change facts[i]?.join = some v at found
   rw [found] at site
   exact ⟨_,valid,site⟩

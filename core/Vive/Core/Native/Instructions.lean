@@ -558,7 +558,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
-    let dense := !(type matches .slots _ | .ref (.slots _))
+    let dense := ElementCheck.denseStore type
     return checkedCell dense test (e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src start =>
     return guarded (a start ++ " <= " ++ r src ++ ".len")

@@ -35,9 +35,15 @@ structure Fact where
   claim : Claim
   deriving DecidableEq
 
-def ask (facts : List Fact) (op : Op) : Option Claim := do
+/-- Membership in these stores follows from the element count alone. -/
+def denseStore : Ty → Bool
+  | .cell _ | .ref (.cell _) | .array .. | .ref (.array ..) | .buf _ | .ref (.buf _) | .slice _ => true
+  | _ => false
+
+def ask (dense : Nat → Bool) (facts : List Fact) (op : Op) : Option Claim := do
   let (store,idx) ← lookup? op
-  let hit ← facts.find? fun f => f.table == Holder.mk store [] && f.index == idx && f.claim != .length
+  let hit ← facts.find? fun f => f.table == Holder.mk store [] && f.index == idx &&
+    (f.claim.decision (dense store)).isSome
   return hit.claim
 
 private abbrev Indices := Std.HashSet Arg
@@ -46,29 +52,35 @@ structure Demand where
   repeated : Indices
   measured : Indices := {}
   compared : Indices := {}
+  dense : Nat → Bool := fun _ => false
 
 /-- Look for another lookup at the same index or a comparison of the
     index against a register written by len. Holder names can change. -/
 def demand (p : CheckedProc) : Demand := Id.run do
+  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let dense := fun i => denseStore slots.get[i]!.ty
   let mut seen : Indices := {}
   let mut lengths : Indices := {}
+  let mut borrows : Indices := {}
   let mut used := {}
   for ins in p.code do
     let .step op .. := ins | continue
-    if let .len dst _ := op then lengths := lengths.insert (.reg dst)
-    let some (_,idx) := lookup? op | continue
+    if let .len dst store := op then
+      if dense store then lengths := lengths.insert (.reg dst)
+    let some (table,idx) := lookup? op | continue
+    if dense table then borrows := borrows.insert idx
     if seen.contains idx then used := used.insert idx
     else seen := seen.insert idx
-  if seen.isEmpty || lengths.isEmpty then return {repeated := used}
+  if borrows.isEmpty || lengths.isEmpty then return {repeated := used}
   let mut measured := {}
   let mut compared := {}
   for ins in p.code do
     let .step op .. := ins | continue
     let some (idx,len,_) := less? op | continue
-    if seen.contains idx && lengths.contains len then
+    if borrows.contains idx && lengths.contains len then
       measured := measured.insert len
       compared := compared.insert idx
-  return ⟨used,measured,compared⟩
+  return ⟨used,measured,compared,dense⟩
 
 def observe? (used : Demand) (op : Op) (ok : Bool) : Option Fact := do
   let (store,idx) ← lookup? op
@@ -77,7 +89,7 @@ def observe? (used : Demand) (op : Op) (ok : Bool) : Option Fact := do
 
 def derive? (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) : Option Fact := do
   if let .len dst table := op then
-    guard (ok && dst != table && used.measured.contains (.reg dst))
+    guard (ok && dst != table && used.measured.contains (.reg dst) && used.dense table)
     return ⟨⟨table,[]⟩,.reg dst,.length⟩
   let (idx,limit,edge) ← less? op
   guard (edge == ok && used.compared.contains idx)
@@ -120,7 +132,7 @@ def sites (p : CheckedProc) : Array (Option Claim) :=
     match solve p used with
     | none => #[]
     | some before => p.code.mapIdx fun pc ins => match ins with
-      | .step op .. => before[pc]?.join.bind (ask · op)
+      | .step op .. => before[pc]?.join.bind (ask used.dense · op)
       | _ => none
 
 end Vive.Core.ElementCheck
