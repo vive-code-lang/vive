@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.429 / contract 442.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `982728d858e1d48a24653365adc3cdb69beacc50`.
+> **Paired edition 0.1-draft.430 / contract 443.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8e134b4c52b9134e20eef03d4af0a63c2c331f23`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2520,6 +2520,14 @@ value. Use `vv_borrow_X(&owner)` on a live `vv_owned_X`. A projected
 result and an open method's `ref<X>@self` result both use `vv_read_X *`.
 The Rust callback slot for this C result stays opaque.
 
+For C++20 with `VIVE_CPP_SPANS`, `vive::borrowed::get_if` can
+collect the borrowed results and any public values returned alongside
+them. Multiple results form an optional tuple in declaration order.
+The inline form owns the destination slots. It validates the inputs,
+including their mutual disjointness where required. The C entry
+additionally validates disjointness with caller-supplied result slots.
+[Reading and forwarding loans](../design/packages.md#read-a-field-without-creating-another-owner)
+
 The status entry checks the descriptor and the type's package disposer.
 An open method's caller checks both before publishing any result.
 Copying the descriptor grants read access only. The host must keep the original
@@ -4035,10 +4043,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/982728d858e1d48a24653365adc3cdb69beacc50/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/8e134b4c52b9134e20eef03d4af0a63c2c331f23/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 982728d858e1d48a24653365adc3cdb69beacc50:core/Vive/Core/Check.lean
+git show 8e134b4c52b9134e20eef03d4af0a63c2c331f23:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

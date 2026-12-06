@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.429 / contract 442.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `982728d858e1d48a24653365adc3cdb69beacc50`.
+> **Paired edition 0.1-draft.430 / contract 443.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8e134b4c52b9134e20eef03d4af0a63c2c331f23`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4901,9 +4901,10 @@ An export can lend a private field of a retained owner. For example,
 [`print_parts`](../../core/tests/integration/packages/queue/image.vive)
 returns `whole:ref<Print>@job` and `ticket:ref<Ticket>@job`. Both loans
 depend on `job`. For a private owner type `X`, a C++ shared input
-accepts an owner lvalue or a read-only `vv_ref_X`. With `v` naming `vive::borrowed`,
-`v::get_if<v::vive_print_parts>(saved, whole)` returns an optional
-`vv_ref_Ticket` and fills `whole` on success. A copy of either reader
+accepts an owner lvalue or a read-only `vv_ref_X`. With `v` naming
+`vive::borrowed`, `v::get_if<v::vive_print_parts>(saved)` returns
+the two readers together as an optional tuple. A host method can
+return that same tuple, including refusal. A copy of either reader
 cannot edit or transfer the value. Keep `saved` live and at the same
 address. End both loans before editing, moving or resetting it.
 [C descriptors and callback results](../../core/spec/SPEC.md#vc-013)

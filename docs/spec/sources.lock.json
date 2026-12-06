@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "982728d858e1d48a24653365adc3cdb69beacc50",
+  "reviewed_commit": "8e134b4c52b9134e20eef03d4af0a63c2c331f23",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Review scoped product and variant transfers, borrowed matches and native aggregate placement"
+  "review_reason": "Review C++ typed result collection, callback forwarding and the reserved byte append"
 }
