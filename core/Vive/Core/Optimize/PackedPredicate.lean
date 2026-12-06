@@ -6,14 +6,13 @@ namespace Vive.Core.PackedPredicate
 
 -- A mutable slot starts with unknown variation. It becomes available only
 -- after the current lap has assigned it from inputs with known variations.
-abbrev Changes := Nat → Option UInt64
+abbrev Changes := Std.TreeMap Nat (Option UInt64)
 
-def put (f : Nat → α) (dst : Nat) (value : α) (i : Nat) : α :=
-  if i = dst then value else f i
+def Changes.delta (m : Changes) (i : Nat) := m.getD i (some 0)
 
 def step (s : Changes) : Arg → Option UInt64
   | .lit _ => some 0
-  | .reg i => s i
+  | .reg i => s.delta i
 
 structure Calculation where
   dst : Nat
@@ -37,7 +36,7 @@ def derive (x : Changes) : List Calculation → Option Changes
   | [] => some x
   | c :: rest => do
     let d ← c.delta? x
-    derive (put x c.dst (some d)) rest
+    derive (x.insert c.dst (some d)) rest
 
 structure Address where
   cursor : Nat
@@ -49,21 +48,25 @@ structure Address where
 
 def Address.updated (a : Address) := a.field :: a.masked :: a.setup.map Calculation.dst
 
-def Address.changes (a : Address) (i : Nat) : Option UInt64 :=
-  if i = a.cursor then some 1 else if i ∈ a.updated then none else some 0
+def Address.changes (a : Address) : Changes :=
+  let slots := a.updated.foldl (fun (m : Changes) i => m.insert i none) {}
+  slots.insert a.cursor (some 1)
 
 structure Address.Valid (a : Address) : Prop where
   cursor : a.cursor ∉ a.updated
   exact : ∃ x, derive a.changes a.setup = some x ∧ step x a.offset = some a.bytes.toUInt64
 
-def Address.check? (a : Address) : Option (PLift a.Valid) := do
+def Address.check? (a : Address) (limit : Arg) : Option (PLift (a.Valid ∧ step a.changes limit = some 0)) := do
   if cur : a.cursor ∉ a.updated then
-    match calc_ : derive a.changes a.setup with
-    | some x =>
-      if stride : step x a.offset = some a.bytes.toUInt64 then
-        return ⟨⟨cur,⟨x,calc_,stride⟩⟩⟩
-      none
-    | none => none
+    let changes := a.changes
+    if fixed : step changes limit = some 0 then
+      match calc_ : derive changes a.setup with
+      | some x =>
+        if stride : step x a.offset = some a.bytes.toUInt64 then
+          return ⟨⟨⟨cur,⟨x,calc_,stride⟩⟩,fixed⟩⟩
+        none
+      | none => none
+    else none
   else none
 
 structure Plan extends Address where
@@ -99,11 +102,9 @@ private def takeTest? (p : CheckedProc) (head cursor finish : Nat) (limit : Arg)
   let onTrue := bumps p head cursor no
   guard (onTrue != bumps p head cursor yes)
   let address : Address := ⟨cursor, setup, offset, layout.bytes, field, masked⟩
-  if fixed : step address.changes limit = some 0 then
-    let ⟨valid⟩ ← address.check?
-    return ⟨address,valid,limit,fixed,view,mask,⟨t.cmp,bound,t.byteOnLeft,onTrue⟩,
-      if onTrue then yes else no,short,finish⟩
-  else none
+  let ⟨valid,fixed⟩ ← address.check? limit
+  return ⟨address,valid,limit,fixed,view,mask,⟨t.cmp,bound,t.byteOnLeft,onTrue⟩,
+    if onTrue then yes else no,short,finish⟩
 
 /-- Count consecutive little-endian fields until a comparison exits. Only
     source-word calculations and a single checked read precede the test. -/

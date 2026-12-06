@@ -42,7 +42,10 @@ In the [packed search fixture](../tests/integration/packed_predicates.vive), eac
 lap reads a little-endian word, masks it and compares it to a literal. The
 `predicate` plan covers 16- and 32-bit fields. It accepts a unit cursor
 and an address built with wrapping addition and multiplication when the
-address advances by exactly one field per lap. The two scalar probes handle
+address advances by exactly one field per lap. An ordered map holds each
+written slot’s change per lap. Other inputs have zero change. Recognizing
+an address with n operations takes O(n log n) time and O(n) space.
+The two scalar probes handle
 early hits. The [C worker](../Vive/Core/Native/PackedPredicate.lean) clips the
 remaining trip count to complete fields, searches batches of 32 halfwords or 16
 32-bit words, then handles the tail. A match before a short read takes the matching branch.
@@ -53,7 +56,7 @@ the preceding laps. The [range model](../Vive/Core/Optimize/PackedPredicate/Rang
 proves that arbitrary partitions preserve the first hit or refusal. After
 clipping to the available bytes, a run shorter than the requested count
 ends at the first incomplete field.
-They show that the trip limit is stable and the cursor and byte offset advance
+The model also shows that the trip limit is stable and the cursor and byte offset advance
 without wrapping inside the clipped prefix. Matching the checked instruction
 path and emitting its C schedule remain trusted steps. The
 [export check](../tests/integration/packed_predicates.py) exercises each exit

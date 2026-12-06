@@ -9,8 +9,28 @@ def input (s : Frame) : Arg → UInt64
   | .lit k => k
   | .reg i => s i
 
+def put (f : Nat → α) (dst : Nat) (value : α) (i : Nat) : α :=
+  if i = dst then value else f i
+
+private theorem Changes.insert_delta (m : Changes) (j : Nat) (v : Option UInt64) (i : Nat) :
+    Changes.delta (m.insert j v) i = if i = j then v else m.delta i := by
+  simp [Changes.delta,Std.TreeMap.getD_insert,eq_comm (a := j)]
+
+private theorem Address.changes_delta (a : Address) (i : Nat) :
+    a.changes.delta i = if i = a.cursor then some 1 else if i ∈ a.updated then none else some 0 := by
+  have initialized (xs : List Nat) (m : Changes) :
+      Changes.delta (xs.foldl (fun (s : Changes) j => s.insert j none) m) i =
+        if i ∈ xs then none else m.delta i := by
+    induction xs generalizing m with
+    | nil => simp
+    | cons j rest ih =>
+      rw [List.foldl_cons,ih,Changes.insert_delta]
+      by_cases hit : i = j <;> simp [hit]
+  simp only [changes,Changes.insert_delta,initialized]
+  simp [Changes.delta]
+
 def Related (x : Changes) (n : UInt64) (s t : Frame) :=
-  ∀ i d, x i = some d → t i = s i + d*n
+  ∀ i d, x.delta i = some d → t i = s i + d*n
 
 theorem Related.input (h : Related x n s t) (known : step x a = some d) :
     PackedPredicate.input t a = PackedPredicate.input s a + d*n := by
@@ -67,22 +87,22 @@ theorem derive_exact (ok : derive x cs = some y) (h : Related x n s t) :
     apply ih ok
     intro i d known
     by_cases same : i = c.dst
-    · simp [put,same] at known ⊢
+    · simp [Changes.insert_delta,put,same] at known ⊢
       subst d
       exact delta_exact q h
-    · simp only [put,if_neg same] at known ⊢
+    · simp only [Changes.insert_delta,put,if_neg same] at known ⊢
       exact h i d known
 
 theorem known_after (ok : derive x cs = some y)
-    (before : (x i).isSome ∨ i ∈ cs.map Calculation.dst) : (y i).isSome := by
+    (before : (x.delta i).isSome ∨ i ∈ cs.map Calculation.dst) : (y.delta i).isSome := by
   induction cs generalizing x with
   | nil => cases Option.some.inj ok; simpa using before
   | cons c rest ih =>
     cases q : c.delta? x <;> simp [derive,q] at ok
     apply ih ok
     by_cases h : i = c.dst
-    · simp [put,h]
-    · simpa [put,h] using before
+    · simp [Changes.insert_delta,h]
+    · simpa [Changes.insert_delta,h] using before
 
 def Address.origin (a : Address) (s : Frame) := input (execute s a.setup) a.offset
 
@@ -107,14 +127,14 @@ theorem Address.reconstruct (a : Address) (ok : a.Valid) (h : Related a.changes 
   by_cases f : i = a.field
   · simp [loaded,put,f]
   simp only [loaded,put,if_neg m,if_neg f]
-  have has : (x i).isSome := by
+  have has : (x.delta i).isSome := by
     apply known_after calc_
     by_cases k : i ∈ a.setup.map Calculation.dst
     · exact .inr k
     · left
-      simp [changes,updated,f,m,k]
+      simp [changes_delta,updated,f,m,k]
       split <;> simp
-  cases d : x i with
+  cases d : x.delta i with
   | none => simp [d] at has
   | some v => simpa using ((derive_exact calc_ h) i v d).symm
 
@@ -157,11 +177,11 @@ theorem Address.passed_related (a : Address) (ok : a.Valid) :
   intro i d known
   by_cases cur : i = a.cursor
   · subst i
-    simp [changes] at known
+    simp [changes_delta] at known
     simp [← known,passed_cursor a ok]
   · by_cases dest : i ∈ a.updated
-    · simp [changes,cur,dest] at known
-    · simp [changes,cur,dest] at known
+    · simp [changes_delta,cur,dest] at known
+    · simp [changes_delta,cur,dest] at known
       simp [← known,passed_keeps a dest cur]
 
 /-- The next scalar address is exactly the selected lane of the packed run. -/
@@ -182,7 +202,7 @@ theorem Address.passed_loaded (a : Address) (ok : a.Valid) :
   · subst i
     simp [jump,put,passed_cursor a ok]
   · by_cases dest : i ∈ a.updated
-    · simp [changes,cur,dest] at known
+    · simp [changes_delta,cur,dest] at known
     · simp [jump,put,cur,passed_keeps a dest cur]
 
 end Vive.Core.PackedPredicate
