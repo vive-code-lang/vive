@@ -31,9 +31,8 @@ theorem atRows (read : embeddedBodies text file env = .ok (module,saved))
   obtain ⟨k,slot⟩ := List.getElem?_of_mem hit
   rw [Array.getElem?_toList] at slot
   obtain ⟨p,bound,i,j,h,r,_,order,head,row,owner,emitted⟩ := origin read slot
-  have plain : p.expansion = none := by obtain ⟨_,_,rfl⟩ := bound; rfl
   obtain ⟨raw,block,eq⟩ := emitted.tokens
-  have same : ts = raw := by simpa [bodyContext,plain,Vive.Surface.Frame.Logical.privateTokens] using eq
+  have same : ts = raw := by simpa [bodyContext,bound.unexpanded,Vive.Surface.Frame.Logical.privateTokens] using eq
   have earlier := (File.lookup head).1
   have last := (File.lookup row).1
   refine ⟨h,r,by simpa [earlier] using head,by simpa [last] using row,by omega,owner.location,?_,same.symm ▸ block⟩

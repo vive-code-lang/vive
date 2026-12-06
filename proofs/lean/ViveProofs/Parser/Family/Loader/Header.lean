@@ -39,7 +39,7 @@ theorem Ready.expand (prep : Ready text file deps exports types p codes) :
     Vive.Source.expandFrame file text deps codes = .ok p.expansion := by
   cases prep with
   | authored no headers =>
-    obtain ⟨_,_,rfl⟩ := headers
+    rw [headers.unexpanded]
     exact Expansion.original_iff.mpr no
   | generated changed => exact Expansion.source_iff.mpr ⟨_,changed,rfl⟩
 
@@ -47,7 +47,7 @@ theorem Ready.selected (prep : Ready text file deps exports types p codes) (hit 
     ∃ rows headers, Expansion.File file text deps rows codes ∧ packed rows = e ∧
       Bound (joined rows) file exports types id headers ∧ mapped e headers = p := by
   cases prep with
-  | authored _ headers => obtain ⟨_,_,rfl⟩ := headers; cases hit
+  | authored _ headers => simp [headers.unexpanded] at hit
   | generated site hd => cases hit; exact ⟨_,_,site,rfl,hd,rfl⟩
 
 theorem Ready.addresses_iff (prep : Ready text file deps exports types p codes) (loaded : p.expansion = some e) :

@@ -31,6 +31,12 @@ theorem frameHeaders_iff :
   unfold frameHeaders Bound start frame
   simp only [bind_iff,pure,Except.pure,Except.ok.injEq,collect_iff]
 
+/-- Header collection keeps the parsed rows. Only the subsequent origin mapping
+    attaches an expansion to the frame. -/
+theorem Bound.unexpanded (b : Bound text file exports types locate p) : p.expansion = none := by
+  obtain ⟨_,_,_,_,rfl⟩ := b
+  rfl
+
 theorem Bound.recorded (b : Bound text file exports types locate p) :
     Recorded text (start text file exports types locate p.localTypes) p.headers p.interfaces := by
   obtain ⟨_,_,out,walk,rfl⟩ := b
@@ -78,8 +84,8 @@ def input (text : String) (p : FrameSource) := (p.expansion.map (·.source)).get
 
 theorem Prepared.recorded (prep : Prepared text file families exports types p codes) :
     Recorded (input text p) (start (input text p) file exports types id p.localTypes) p.headers p.interfaces := by
-  rcases prep with ⟨_,_,_,out,walk,rfl⟩ | ⟨e,raw,_,bound,rfl⟩
-  · exact walk.recorded
+  rcases prep with ⟨_,bound⟩ | ⟨e,raw,_,bound,rfl⟩
+  · simpa only [input,bound.unexpanded,Option.map_none,Option.getD_none] using bound.recorded
   · exact bound.recorded
 
 theorem Prepared.ready (prep : Prepared text file families exports types p codes) : File.Ready text p :=

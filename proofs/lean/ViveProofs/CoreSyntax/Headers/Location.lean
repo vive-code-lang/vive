@@ -52,8 +52,7 @@ theorem Bound.point (b : Bound text file exports types locate p) (hit : p.header
 theorem Prepared.point (b : Prepared text file deps exports types p codes) (hit : p.headers[n]? = some h) :
     SourcePoint (input text p) file n h.declaration.header := by
   rcases b with ⟨_,bound⟩|⟨e,raw,_,bound,rfl⟩
-  · have plain : p.expansion = none := by obtain ⟨_,_,rfl⟩ := bound; rfl
-    simp only [input,plain]
+  · simp only [input,bound.unexpanded]
     exact bound.point hit
   · exact bound.point hit
 

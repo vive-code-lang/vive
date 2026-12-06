@@ -22,7 +22,7 @@ structure Input (ts : Array Token) (s : Cursor) : Prop where
 
 theorem Input.next (h : Input ts s) (move : Span s t) : Input ts t :=
   ⟨move.tokens.trans h.tokens,move.tokens.symm ▸ h.mark,h.plain.span move,
-    fun n => (move.placeExpr n).trans (h.lexical n)⟩
+    fun n => (congrArg (·.placeExpr n) move.same).trans (h.lexical n)⟩
 
 theorem Input.step (h : Input ts s) : Input ts (ViveProofs.Parser.advance s) := h.next .advance
 

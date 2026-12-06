@@ -151,9 +151,9 @@ theorem scalar_seeds (shape : ScalarTerm e) : Seeds e (Equations e) := by
     exact (scalar_generates shape q ready).congr (by simp [seeded, contextAt, Basis.withType, lexical, lit])
   | true =>
     cases e <;> try contradiction
-    rename_i site n
+    rename_i token n
     rw [expressionCore]
-    have noted := note_var (ctx := contextAt q i) (pick := Prod.snd) ready hi (fun _ => rfl) site
+    have noted := note_var (ctx := contextAt q i) (pick := Prod.snd) ready hi (fun _ => rfl) token.toSite
     exact noted.congr (by simp [seeded, contextAt, Basis.withType, lexical, Rule.value, lit, Equations, Rule.anchor, and_comm])
 
 theorem scalar_context (shape : ScalarTerm e) : InContext e (Equations e) := (scalar_seeds shape).context
