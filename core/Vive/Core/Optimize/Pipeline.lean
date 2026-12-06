@@ -47,7 +47,7 @@ structure Procedure extends CallBounds.Worker where
   cursors : CursorBounds.Plan proc
   vacancies : CursorVacancy.Plan proc
   restores : Thunk (Array (Option SlotRestore.Vacancy))
-  knownCells : Thunk (Array (Option Bool)) := Thunk.pure #[]
+  knownCells : Thunk (Array (Option ElementCheck.Claim)) := Thunk.pure #[]
 
 def Procedure.bounds (p : Procedure) := p.elisions.data
 
@@ -347,7 +347,7 @@ theorem run_restore {pc : Nat} {action : SlotRestore.Vacancy}
   · change (#[] : Array (Option SlotRestore.Vacancy))[pc]?.join = some action at site
     simp at site
 
-theorem run_knownCell {pc : Nat} {answer : Bool}
+theorem run_knownCell {pc : Nat} {answer : ElementCheck.Claim}
     (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) (found : w.knownCells.get[pc]?.join = some answer) :
     (ElementCheck.sites w.proc)[pc]?.join = some answer := by

@@ -48,26 +48,113 @@ private theorem decision (raw : runOp policy s m op = .ok out) (query : lookup? 
       · rfl
       · exact False.elim (missing _ h)
 
+private def measure (root : Value) := readLength #[some root] 0
+
+private theorem measuring (hit : liveAt s table = .ok root) :
+    readLength s table = measure root := by
+  unfold measure readLength
+  rw [hit]
+  rfl
+
+private def Reflects (root : Value) (pos : UInt64) : Claim → Prop
+  | .tested ok => (resident root pos.toNat).isSome = ok
+  | .length => ∃ n, measure root = .ok n ∧ pos = n.toUInt64
+  | .within => ∃ n, measure root = .ok n ∧ pos.toNat < n
+
 private def Holds (s : Slots) (f : Fact) :=
-  ∃ pos root, readArg s f.index = .ok pos ∧ Located f.table s root ∧
-    (resident root pos.toNat).isSome = f.answer
+  ∃ root, Located f.table s root ∧ ∀ pos, readArg s f.index = .ok pos → Reflects root pos f.claim
 
 private def Known (facts : List Fact) (s : Slots) := ∀ f ∈ facts, Holds s f
 
-private theorem recorded (old : Known facts s) (raw : runOp policy s m op = .ok out) :
-    Known (insert used facts op out.ok) s := by
-  unfold insert
+private theorem remembered (old : Known facts s) (ready : ∀ f, update = some f → Holds s f) :
+    Known (remember facts update) s := by
+  unfold remember
   split
   · exact old
-  · rename_i table idx found
-    dsimp only
-    split
+  · split
     · exact old
     intro f mem
     rcases List.mem_cons.mp (List.mem_of_mem_take mem) with rfl | prev
-    · obtain ⟨pos,root,word,read,result⟩ := decision raw found
-      exact ⟨pos,root,word,fun _ hit => congrArg some (Except.ok.inj (hit.symm.trans read)),result⟩
+    · exact ready _ rfl
     · exact old f prev
+
+private theorem recorded (raw : runOp policy s m op = .ok out)
+    (hit : observe? used op out.ok = some f) : Holds s f := by
+  obtain ⟨⟨table,idx⟩,found,more⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp more
+  cases eq
+  obtain ⟨pos,root,word,read,result⟩ := decision raw found
+  refine ⟨root,fun _ hit => congrArg some (Except.ok.inj (hit.symm.trans read)),?_⟩
+  intro i key
+  cases Except.ok.inj (key.symm.trans word)
+  exact result
+
+private theorem storedWord {s : Slots} (word : readArg (s.set! d (some (.word n))) (.reg d) = .ok i) : i = n := by
+  by_cases h : d < s.size
+  · simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,h,bind,Except.bind,pure,Except.pure] using word.symm
+  · simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,h,bind,Except.bind] at word
+
+private theorem measurement (raw : runOp policy s m (.len d table) = .ok out) (separate : d ≠ table) :
+    Holds out.slots ⟨⟨table,[]⟩,.reg d,.length⟩ := by
+  obtain ⟨n,size,done⟩ := Result.bind_ok raw
+  obtain ⟨root,read,_⟩ := Result.bind_ok size
+  cases done
+  refine ⟨root,?_,fun i pos => ⟨n,(measuring read).symm.trans size,storedWord pos⟩⟩
+  intro x get
+  change liveAt (s.set! d (some (.word n.toUInt64))) table = .ok x at get
+  rw [liveAt,Range.set_other d _ table (by simpa using Ne.symm separate)] at get
+  exact congrArg some (Except.ok.inj (get.symm.trans read))
+
+private theorem comparison (raw : runOp policy s m op = .ok out)
+    (tested : less? op = some (idx,limit,edge)) (side : edge = out.ok)
+    (pos : readArg out.slots idx = .ok i) : ∃ n, readArg out.slots limit = .ok n ∧ i.toNat < n.toNat := by
+  unfold less? at tested
+  split at tested <;> try contradiction
+  all_goals
+    cases tested
+    obtain ⟨a,left,more⟩ := Result.bind_ok raw
+    obtain ⟨b,right,done⟩ := Result.bind_ok more
+    cases done
+  · cases Except.ok.inj (left.symm.trans pos)
+    exact ⟨b,right,by simpa [IR.Cmp.eval,UInt64.lt_iff_toNat_lt] using side.symm⟩
+  · cases Except.ok.inj (right.symm.trans pos)
+    exact ⟨a,left,by simpa [IR.Cmp.eval,UInt64.le_iff_toNat_le] using side.symm⟩
+  · cases left
+    cases pos
+    refine ⟨b,right,?_⟩
+    have h : 0 ≠ b.toNat := by simpa [IR.Cmp.eval,←UInt64.toNat_inj] using side.symm
+    simpa using (show 0 < b.toNat by omega)
+  · cases right
+    cases pos
+    refine ⟨a,left,?_⟩
+    have h : a.toNat ≠ 0 := by simpa [IR.Cmp.eval,←UInt64.toNat_inj] using side.symm
+    simpa using (show 0 < a.toNat by omega)
+
+private theorem derived (old : Known facts out.slots) (raw : runOp policy s m op = .ok out)
+    (hit : derive? used op out.ok facts = some f) : Holds out.slots f := by
+  unfold derive? at hit
+  split at hit
+  · rename_i dst table
+    obtain ⟨_,yes,eq⟩ := Option.bind_eq_some.mp hit
+    cases eq
+    have k : out.ok = true ∧ dst ≠ table ∧ used.measured.contains (.reg dst) := by simpa [guard,and_assoc] using yes
+    exact measurement raw k.2.1
+  · obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨⟨idx,limit,edge⟩,cmp,more⟩ := Option.bind_eq_some.mp rest
+    obtain ⟨_,yes,more⟩ := Option.bind_eq_some.mp more
+    obtain ⟨prev,loc,eq⟩ := Option.bind_eq_some.mp more
+    cases Option.some.inj eq
+    have k : edge = out.ok ∧ used.compared.contains idx := by simpa [guard] using yes
+    have matched := List.find?_some loc
+    change (prev.claim == .length && prev.index == limit) = true at matched
+    obtain ⟨kind,key⟩ := Bool.and_eq_true_iff.mp matched
+    obtain ⟨root,placed,value⟩ := old prev (List.mem_of_find?_eq_some loc)
+    rw [beq_iff_eq.mp kind,beq_iff_eq.mp key] at value
+    refine ⟨root,placed,?_⟩
+    intro i pos
+    obtain ⟨n,word,lt⟩ := comparison raw cmp k.1 pos
+    obtain ⟨size,measured,narrow⟩ := value n word
+    exact ⟨size,measured,Nat.lt_of_lt_of_le lt (by rw [narrow]; exact Nat.mod_le size _)⟩
 
 private theorem moved (old : Known facts s) (keep : Unchanged op ok s t) (move : Relocation op s t) :
     Known (facts.filterMap (carry op ok)) t := by
@@ -77,21 +164,31 @@ private theorem moved (old : Known facts s) (keep : Unchanged op ok s t) (move :
   obtain ⟨loc,there,eq⟩ := Option.bind_eq_some.mp rest
   have h : SlotRestore.stableIndex prev.index op ok := by simpa [guard] using stable
   cases eq
-  obtain ⟨pos,root,word,read,result⟩ := old prev at_
-  exact ⟨pos,root,(unchangedWord h keep).trans word,following there read keep move,result⟩
+  obtain ⟨root,read,result⟩ := old prev at_
+  exact ⟨root,following there read keep move,fun i pos => result i ((unchangedWord h keep).symm.trans pos)⟩
 
 private theorem retained (old : Known facts s) (raw : runOp policy s m op = .ok out) :
-    Known (next used op out.ok facts) out.slots :=
-  moved (recorded old raw) (fun _ h => CallFrame.primitive_frame raw h) (fun h x => SlotRestore.relocated raw h x)
+    Known (next used op out.ok facts) out.slots := by
+  have before : Known (remember facts (observe? used op out.ok)) s := remembered old (fun _ => recorded raw)
+  have after := moved before (ok := out.ok) (op := op)
+    (fun _ h => CallFrame.primitive_frame raw h) (fun h x => SlotRestore.relocated raw h x)
+  exact remembered after (fun _ => derived after raw)
 
 private def external : Op → Bool
-  | .borrowCell .. | .shas .. | .stake .. | .pack .. | .unpack .. => false
+  | .borrowCell .. | .shas .. | .stake .. | .pack .. | .unpack .. | .len .. | .cmp .. => false
   | _ => true
 
 private theorem foreign (old : Known facts s) (kind : external op) (keep : Unchanged op ok s t) :
     Known (next used op ok facts) t := by
   have no : lookup? op = none := by unfold lookup?; split <;> first | contradiction | rfl
-  simp only [next,insert,no]
+  have cmp : less? op = none := by unfold less?; split <;> first | contradiction | rfl
+  have empty : ∀ xs, derive? used op ok xs = none := by
+    intro xs
+    unfold derive?
+    split
+    · contradiction
+    · rw [cmp]; rfl
+  simp only [next,empty,observe?,no,remember,bind,Option.bind]
   exact moved old keep (by
     intro h g x place
     unfold Holder.relocated? at place
@@ -127,25 +224,25 @@ private theorem travelled (old : Known facts s) (ran : RawStep q policy i s j t)
   | call at_ ok _ =>
     exact sent (ok := ok) at_ (.inr rfl) (foreign old rfl SlotRestore.returns)
 
-private theorem answer (raw : runOp policy s m op = .ok out) (known : Known facts s)
-    (hit : ask facts op = some ok) : out.ok = ok := by
-  obtain ⟨⟨table,idx⟩,query,more⟩ := Option.bind_eq_some.mp hit
+private theorem answer (known : Known facts s) (hit : ask facts op = some reason)
+    (q : lookup? op = some (table,idx)) (pos : readArg s idx = .ok i) (read : liveAt s table = .ok root) :
+    Reflects root i reason := by
+  obtain ⟨⟨store,key⟩,query,more⟩ := Option.bind_eq_some.mp hit
+  cases Option.some.inj (query.symm.trans q)
   obtain ⟨f,found,eq⟩ := Option.bind_eq_some.mp more
-  obtain ⟨pos,root,word,still,val⟩ := known f (List.mem_of_find?_eq_some found)
+  obtain ⟨actual,placed,valid⟩ := known f (List.mem_of_find?_eq_some found)
   have recognized := List.find?_some found
-  change (f.table == Holder.mk table [] && f.index == idx) = true at recognized
-  obtain ⟨holder,key⟩ := Bool.and_eq_true_iff.mp recognized
-  rw [beq_iff_eq.mp holder] at still
-  rw [beq_iff_eq.mp key] at word
-  obtain ⟨index,storage,number,read,result⟩ := decision raw query
-  cases Except.ok.inj (number.symm.trans word)
-  cases Option.some.inj (still storage read)
-  exact result.symm.trans (val.trans (Option.some.inj eq))
+  change (f.table == Holder.mk table [] && f.index == idx && f.claim != .length) = true at recognized
+  obtain ⟨holder,index_⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp recognized).1
+  rw [beq_iff_eq.mp holder] at placed
+  rw [beq_iff_eq.mp index_] at valid
+  cases Option.some.inj (placed root read)
+  cases eq
+  exact valid i pos
 
-/-- The selected edge has exactly the interpreter's effect decision on
-    every path reaching the instruction, through both outcomes and joins. -/
-theorem selected (seen : Analysis.Visit (RawStep p policy) start i s) (site : (sites p)[i]?.join = some ok)
-    (here : p.code[i]? = some (.step op y n)) (raw : runOp policy s m op = .ok out) : out.ok = ok := by
+private theorem reached (seen : Analysis.Visit (RawStep p policy) start i s)
+    (site : (sites p)[i]?.join = some reason) (here : p.code[i]? = some (.step op y n)) :
+    ∃ facts, Known facts s ∧ ask facts op = some reason := by
   unfold sites at site
   dsimp only at site
   split at site <;> try simp at site
@@ -154,9 +251,67 @@ theorem selected (seen : Analysis.Visit (RawStep p policy) start i s) (site : (s
   obtain ⟨v,found,valid⟩ := Analysis.facts_on_visit (meaning := Known) solved (by intro _ mem; contradiction)
     joined travelled seen
   simp only [Array.getElem?_mapIdx,here] at site
-  change facts[i]?.join.bind (ask · op) = some ok at site
+  change facts[i]?.join.bind (ask · op) = some reason at site
   change facts[i]?.join = some v at found
   rw [found] at site
-  exact answer raw valid site
+  exact ⟨_,valid,site⟩
+
+/-- A decision carried from a previous lookup includes sparse occupancy. -/
+theorem selected (seen : Analysis.Visit (RawStep p policy) start i s) (site : (sites p)[i]?.join = some (.tested ok))
+    (here : p.code[i]? = some (.step op y n)) (raw : runOp policy s m op = .ok out) : out.ok = ok := by
+  obtain ⟨_,known,hit⟩ := reached seen site here
+  obtain ⟨⟨table,idx⟩,q,_⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨pos,root,word,read,result⟩ := decision raw q
+  exact result.symm.trans (answer known hit q word read)
+
+/-- A comparison proves the same extent predicate as the dense native
+    guard, even across relocation, arbitrary disjoint calls and backedges. -/
+theorem selected_length (seen : Analysis.Visit (RawStep p policy) start i s) (site : (sites p)[i]?.join = some .within)
+    (here : p.code[i]? = some (.step (.borrowCell dst table idx) y n))
+    (raw : runOp policy s m (.borrowCell dst table idx) = .ok out) :
+    ∃ pos size, readArg s idx = .ok pos ∧ readLength s table = .ok size ∧ pos.toNat < size := by
+  obtain ⟨_,known,hit⟩ := reached seen site here
+  obtain ⟨pos,root,word,read,_⟩ := decision raw rfl
+  obtain ⟨size,measured,lt⟩ := answer known hit rfl word read
+  exact ⟨pos,size,word,(measuring read).trans measured,lt⟩
+
+/-- A raw slice carries its two endpoints independently of its backing.
+    Typed slices have this bound; other storage needs no premise. -/
+def SliceFits (s : Slots) (table : Nat) :=
+  ∀ cells lo hi, liveAt s table = .ok (.slice cells lo hi) → hi ≤ cells.size
+
+theorem shaped_fits [Resources] (typed : ∀ root, liveAt s table = .ok root →
+    FrameOccupancy.Composition.Shaped records (.slice elem) root) : SliceFits s table := by
+  intro cells lo hi read
+  cases typed _ read with
+  | slice _ bounds => exact bounds.2
+
+private theorem slice_cell {cells : Array Value} (top : hi ≤ cells.size) (lt : i < hi-lo) :
+    (resident (.slice cells lo hi) i).isSome := by
+  have bottom : lo ≤ hi := by omega
+  have b : i < (cells.toSubarray lo hi).size := by simpa [Array.toSubarray,Subarray.size,top,bottom] using lt
+  simp [resident,b]
+
+private theorem measured_cell (raw : runOp policy s m (.borrowCell dst table idx) = .ok out)
+    (read : liveAt s table = .ok root) (measured : readLength s table = .ok n) (lt : i < n)
+    (fits : SliceFits s table) : (resident root i).isSome := by
+  obtain ⟨_,_,next⟩ := Result.bind_ok raw
+  obtain ⟨_,source,done⟩ := Result.bind_ok next
+  cases Except.ok.inj (source.symm.trans read)
+  simp only [readLength,read,bind,Except.bind,pure,Except.pure] at measured
+  dsimp only at done
+  split at done <;> try contradiction
+  all_goals cases measured
+  all_goals first | exact slice_cell (fits _ _ _ read) lt | simp [resident,lt]
+
+/-- An in-range borrow of a well-represented dense value takes the
+    success edge. Sparse cells are tested for actual occupancy. -/
+theorem selected_borrow (seen : Analysis.Visit (RawStep p policy) start i s) (site : (sites p)[i]?.join = some .within)
+    (here : p.code[i]? = some (.step (.borrowCell dst table idx) y n))
+    (raw : runOp policy s m (.borrowCell dst table idx) = .ok out) (fits : SliceFits s table) : out.ok := by
+  obtain ⟨pos,size,key,len,lt⟩ := selected_length seen site here raw
+  obtain ⟨_,root,word,read,result⟩ := decision raw rfl
+  cases Except.ok.inj (word.symm.trans key)
+  exact result.symm.trans (measured_cell raw read len lt fits)
 
 end Vive.Core.ElementCheck

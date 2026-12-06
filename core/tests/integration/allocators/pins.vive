@@ -131,6 +131,29 @@ fn reread(erase:word) -> sum:word
   drop book
   return total
 
+fn measured(values:slice<word>, start change:word) -> result:word
+  index := start
+  limit := values.len
+  guard index < limit
+  first := values[index]
+  if change == 1 then index = limit
+  if change == 2
+    limit += 1
+    index = limit - 1
+    guard index < limit
+  return first + values[index]
+
+fn positioned(index:word) -> result:word
+  let rows:slots<Revision>
+  slots.init rows 2 ?
+  on fail drop(rows)
+  state_insert(edit rows, 1, original()?)?
+  guard index < rows.capacity
+  row := &rows[index]
+  stamp := row.stamp
+  drop rows
+  return stamp
+
 fn finish(edit windows:slots<Window<word>>, i interrupt:word) -> count:word
   let row:Window<word>
   slots.take windows i row ?

@@ -10,36 +10,98 @@ def lookup? : Op → Option (Nat × Arg)
   | .borrowCell _ store idx | .shas store idx | .stake store idx _ => some (store,idx)
   | _ => none
 
+/-- On the selected edge the first word is strictly below the second. -/
+def less? : Op → Option (Arg × Arg × Bool)
+  | .cmp .lt i n => some (i,n,true)
+  | .cmp .le n i => some (i,n,false)
+  | .cmp .eq (.lit 0) n | .cmp .eq n (.lit 0) => some (.lit 0,n,false)
+  | _ => none
+
+inductive Claim where
+  | tested (ok : Bool)
+  | length
+  | within
+  deriving DecidableEq
+
+/-- Only dense accesses turn an extent bound into membership. -/
+def Claim.decision (dense : Bool) : Claim → Option Bool
+  | .tested ok => some ok
+  | .within => if dense then some true else none
+  | .length => none
+
 structure Fact where
   table : Holder
   index : Arg
-  answer : Bool
+  claim : Claim
   deriving DecidableEq
 
-def ask (facts : List Fact) (op : Op) : Option Bool := do
+def ask (facts : List Fact) (op : Op) : Option Claim := do
   let (store,idx) ← lookup? op
-  let hit ← facts.find? fun f => f.table == Holder.mk store [] && f.index == idx
-  return hit.answer
+  let hit ← facts.find? fun f => f.table == Holder.mk store [] && f.index == idx && f.claim != .length
+  return hit.claim
 
-def insert (used : Std.HashSet Arg) (facts : List Fact) (op : Op) (ok : Bool) :=
-  match lookup? op with
+private abbrev Indices := Std.HashSet Arg
+
+structure Demand where
+  repeated : Indices
+  measured : Indices := {}
+  compared : Indices := {}
+
+/-- Look for another lookup at the same index or a comparison of the
+    index against a register written by len. Holder names can change. -/
+def demand (p : CheckedProc) : Demand := Id.run do
+  let mut seen : Indices := {}
+  let mut lengths : Indices := {}
+  let mut used := {}
+  for ins in p.code do
+    let .step op .. := ins | continue
+    if let .len dst _ := op then lengths := lengths.insert (.reg dst)
+    let some (_,idx) := lookup? op | continue
+    if seen.contains idx then used := used.insert idx
+    else seen := seen.insert idx
+  if seen.isEmpty || lengths.isEmpty then return {repeated := used}
+  let mut measured := {}
+  let mut compared := {}
+  for ins in p.code do
+    let .step op .. := ins | continue
+    let some (idx,len,_) := less? op | continue
+    if seen.contains idx && lengths.contains len then
+      measured := measured.insert len
+      compared := compared.insert idx
+  return ⟨used,measured,compared⟩
+
+def observe? (used : Demand) (op : Op) (ok : Bool) : Option Fact := do
+  let (store,idx) ← lookup? op
+  guard (used.repeated.contains idx)
+  return ⟨⟨store,[]⟩,idx,.tested ok⟩
+
+def derive? (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) : Option Fact := do
+  if let .len dst table := op then
+    guard (ok && dst != table && used.measured.contains (.reg dst))
+    return ⟨⟨table,[]⟩,.reg dst,.length⟩
+  let (idx,limit,edge) ← less? op
+  guard (edge == ok && used.compared.contains idx)
+  let length ← facts.find? fun f => f.claim == .length && f.index == limit
+  return ⟨length.table,idx,.within⟩
+
+def remember (facts : List Fact) : Option Fact → List Fact
   | none => facts
-  | some (store,idx) =>
-    let f := Fact.mk ⟨store,[]⟩ idx ok
-    if !used.contains idx || facts.contains f then facts
+  | some f =>
+    if facts.contains f then facts
     else (f :: facts).take Analysis.factLimit
 
 def carry (op : Op) (ok : Bool) (f : Fact) : Option Fact := do
   guard (stableIndex f.index op ok)
   return {f with table := ← f.table.after? op ok}
 
-/-- A lookup establishes an outcome on its input. Pass that fact through
-    the same write analysis as earlier observations. A successful take
-    consumes the place, so it cannot carry its own positive answer forward. -/
-def next (used : Std.HashSet Arg) (op : Op) (ok : Bool) (facts : List Fact) :=
-  (insert used facts op ok).filterMap (carry op ok)
+/-- A lookup tests the input place. A length is measured into a fresh
+    register. Follow both by the same write and relocation analysis. -/
+def next (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) :=
+  let ready := remember facts (observe? used op ok)
+  let saved := ready.filterMap (carry op ok)
+  remember saved (derive? used op ok saved)
 
-def edges (q : CheckedProc) (used : Std.HashSet Arg) (pc : Nat) (facts : List Fact) :=
+def edges (q : CheckedProc) (used : Demand) (pc : Nat) (facts : List Fact) :=
   match q.code[pc]? with
   | some (.jump dst) => [(dst,facts)]
   | some (.step op y n) =>
@@ -49,24 +111,12 @@ def edges (q : CheckedProc) (used : Std.HashSet Arg) (pc : Nat) (facts : List Fa
 
 def intersect (a b : List Fact) := a.filter b.contains
 
-/-- A holder can move through records, but a surviving index never
-    changes its spelling. One site alone has no fact on its first visit. -/
-private def repeated (p : CheckedProc) : Std.HashSet Arg := Id.run do
-  let mut seen : Std.HashSet Arg := {}
-  let mut used := {}
-  for ins in p.code do
-    let .step op .. := ins | continue
-    let some (_,idx) := lookup? op | continue
-    if seen.contains idx then used := used.insert idx
-    else seen := seen.insert idx
-  return used
-
-def solve (p : CheckedProc) (used : Std.HashSet Arg) :=
+def solve (p : CheckedProc) (used : Demand) :=
   Analysis.forward p.code.size [] intersect (edges p used)
 
-def sites (p : CheckedProc) : Array (Option Bool) :=
-  let used := repeated p
-  if used.isEmpty then #[] else
+def sites (p : CheckedProc) : Array (Option Claim) :=
+  let used := demand p
+  if used.repeated.isEmpty && used.measured.isEmpty then #[] else
     match solve p used with
     | none => #[]
     | some before => p.code.mapIdx fun pc ins => match ins with

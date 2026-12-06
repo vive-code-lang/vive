@@ -309,8 +309,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   let low := fun operand => s!"(uint32_t)({C.word r operand})"
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
-  let checkedCell := fun test stmt =>
-    match e.knownCells.get[pc]?.join with
+  let knownCell := fun dense => e.knownCells.get[pc]?.join.bind (ElementCheck.Claim.decision dense)
+  let checkedCell := fun dense test stmt =>
+    match knownCell dense with
     | some true => success stmt
     | some false => go no
     | none => guarded test stmt
@@ -549,14 +550,16 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .borrow dst src path => return success (r dst ++ " = &" ++ placeExpression (r src) path ++ ";")
   | .borrowCell dst i idx =>
     let store ← e.contents i
-    let test ← match ← e.typeAt i with
+    let type ← e.typeAt i
+    let test ← match type with
       | .cell _ | .ref (.cell _) => pure (if idx matches .lit 0 then "true" else a idx ++ " == 0")
       | .array n _ | .ref (.array n _) => pure (a idx ++ " < " ++ toString n)
       | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
-    return checkedCell test (e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";")
+    let dense := !(type matches .slots _ | .ref (.slots _))
+    return checkedCell dense test (e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src start =>
     return guarded (a start ++ " <= " ++ r src ++ ".len")
       (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++
@@ -702,7 +705,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let init := if e.layout.runStores.contains elem then "slots_init_runs" else "slots_init"
     return cond (e.layout.storeFunction elem init ++ "(&" ++ r i ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
   | .shas i idx =>
-    if let some ok := e.knownCells.get[pc]?.join then return go (if ok then yes else no)
+    if let some ok := knownCell false then return go (if ok then yes else no)
     return cond ((← slotFn i "has") ++ "(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
   | .sput i idx elem =>
     let t ← elemType e i
@@ -719,7 +722,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     if e.layout.runStores.contains (← elemType e i) then
       return guarded (s!"vv_slots_change_one(&{r i}, {a idx}, false)") (e.layout.transfer (← elemType e i) (r elem) cell)
-    return checkedCell ((← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")")
+    return checkedCell false ((← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")")
       (e.layout.transfer (← elemType e i) (r elem) cell ++ " " ++ (← slotFn i "vacate") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");")
   | .srotate table first cut stop => do
     let elem := e.layout.ctype (← elemType e table)
