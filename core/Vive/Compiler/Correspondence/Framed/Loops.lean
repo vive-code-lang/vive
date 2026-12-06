@@ -45,14 +45,16 @@ private def table (site : Site) (key : String) (index : Expr) : Read Extent := d
   effect site "call" [offsets, stop] .propagate
   return ⟨first, stop, .table key offsets row⟩
 
-/-- A wrapping byte offset must fit even after a handler resumes a failed read.
-    Without recovery each full read bounds the next offset. -/
-private def checkOffset (site : Site) (start : Expr) (width : Nat) (index : String) : Read Unit := do
-  if width ≤ 1 || !(← read).source.body.logical.any (·.arithmetic == .wrapping) then return
-  let last := Surface.wordMax / width
-  if let .literal _ n := start then
-    if n ≤ last && (← get).scope.rescue.target.isNone then return
-  effect site "le" [index, toString last] .propagate
+/-- An implicit byte offset is exact in every arithmetic scope.
+    The read that follows checks that the whole cell fits. -/
+private def byteOffset (s : Site) (index : String) (width : Nat) : Read String := do
+  if width == 1 then return index
+  let offset ← temporary
+  let high ← temporary
+  effect s "mulhi" [high,index,toString width]
+  effect s "eq" [high,"0"] .propagate
+  discard <| valueInto (.binary (s.token "*%") (.name (s.token index)) (.literalAt s width)) offset
+  return offset
 
 private def collection (site : Site) (binder : Token) (second : Option Token)
     (r : CollectionRange) : Read Extent := do
@@ -76,13 +78,14 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
   let loop ← endpoints start stop
   let selectItem := fun visible => do
     let i := Expr.name (if second.isSome then binder else {binder with text := visible})
-    let k := packed.elim i fun (_,n) => .binary (s.token "*") i (.literalAt s n)
-    let cell := Expr.index src s k
-    let read_ := loan.elim cell fun op => .unary op cell
-    let target ← introduce (second.getD binder).text (← typeFor read_)
-    if let some (_,n) := packed then
-      if r.bounds.isSome then checkOffset s start n visible
-    discard <| valueInto read_ target
+    let at_ := fun key =>
+      let cell := Expr.index src s key
+      loan.elim cell fun op => Expr.unary op cell
+    let target ← introduce (second.getD binder).text (← typeFor (at_ i))
+    let key ← match packed with
+      | none => pure i
+      | some (_,width) => pure (Expr.name (s.token (← byteOffset s visible width)))
+    discard <| valueInto (at_ key) target
   return {loop with item := .indexed second.isNone selectItem}
 
 private def Sequence.bounds (site : Site) (cursor : Token) : Sequence → Read Extent
