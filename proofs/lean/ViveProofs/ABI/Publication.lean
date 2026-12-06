@@ -244,18 +244,19 @@ theorem Declared.opaque_loan (decl : Declared d p) (status : p.resultType = none
     (lane : l ∈ p.lanes) (ref_ : l.formal.ty = .ref t)
     (private_ : Snapshot.type? host l.formal = some t) :
     let i := l.index
+    let localName := s!"domain{i}"
     let setup := if (host.importedDrop? t).isSome then
         [s!"  {Snapshot.reader t} x{i}; x{i}.domain = &{host.dropName t};"]
       else
-        [s!"  static void (*const domain{i})({host.ctype t} *) = {host.dropName t};",
-         s!"  {Snapshot.reader t} x{i}; x{i}.domain = &domain{i};"]
+        [s!"  static void (*const {localName})({host.ctype t} *) = {host.dropName t};",
+         s!"  {Snapshot.reader t} x{i}; x{i}.domain = &{localName};"]
     Snapshot.localArg host owned l.formal i = setup ∧
     Snapshot.argument i l.formal byValue = s!"&x{i}.value" ∧
     s!"  *{l.name} = x{i};" ∈ p.writes := by
   have fresh := (decl.slot lane).2.1
   refine ⟨?_,by simp [Snapshot.argument,fresh],?_⟩
   · simp only [Snapshot.localArg,private_,ref_,fresh,↓reduceIte,Bool.false_eq_true]
-    unfold Snapshot.readOutput Native.Layout.dropName
+    unfold Snapshot.readOutput Snapshot.readerDomain Native.Layout.dropName
     cases host.importedDrop? t <;> rfl
   simp only [Publication.writes,Publication.reply,status,if_true]
   exact List.mem_map.mpr ⟨l,lane,rfl⟩
