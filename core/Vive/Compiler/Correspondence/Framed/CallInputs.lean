@@ -142,9 +142,9 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
       if shapes.isInteger ty then
-        if shapes.widens (← typeFor x.term) ty then
+        if let some domain := shapes.widening? (← typeFor x.term) ty then
           let out ← result dst ty
-          effect x.term.site "int.cast" [out,← x.eval none] .propagate
+          integerInto x.term.site (some domain) out (← x.eval none)
           return out
   x.eval dst
 
@@ -159,8 +159,10 @@ def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String :=
     if (← typeFor arg.term) == target then return ← arg.readAs (some dst)
   let raw ← arg.produce?.elim (arg.eval none) (·.produce (some target))
   let src ← boolWord arg.term.site raw
-  if (← typeOf src) == some target then return ← put arg.term.site (some dst) src
-  effect arg.term.site "int.cast" [dst,src] .propagate
+  let actual ← typeOf src
+  if actual == some target then return ← put arg.term.site (some dst) src
+  let shapes := (← read).source.environment.shapes
+  integerInto arg.term.site (actual.bind (shapes.widening? · target)) dst src
   return dst
 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do

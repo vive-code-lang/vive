@@ -94,9 +94,9 @@ private def compareSlice (site : Site) (place : String) (ty : Core.Ty) : Read St
 
 def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
   let shapes := (← read).source.environment.shapes
-  let (a,b) ← shapes.comparands a b (← typeOf a) (← typeOf b) fun src ty => do
+  let (a,b) ← shapes.comparands a b (← typeOf a) (← typeOf b) fun src ty domain => do
     let out ← temporary ty
-    effect site "int.cast" [out,src] .propagate
+    integerInto site (some domain) out src
     return out
   let (operator, l, r) := cmp.operands a b
   if (← get).scope.ambient then

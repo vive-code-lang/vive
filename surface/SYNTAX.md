@@ -911,6 +911,19 @@ keeps all 64 bits. In a family, `T.bit_width` and `T.is_signed`
 let one algorithm handle different integer representations. See
 [bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
 
+When reading an integer, you can omit a conversion to a full integer
+type if every value of the source type fits.
+In [this example](../core/tests/integration/integers/kernels.vive),
+both the comparison and the assignment widen `floor` to `i16`.
+Neither can refuse, even though `result` already holds a value.
+
+```vive
+fn raise_floor(floor:i8, score:i16) -> result:i16
+  result = score
+  if floor > score
+    result = floor
+```
+
 Use a type’s properties to write a single operation for both float formats.
 
 ```vive

@@ -50,6 +50,11 @@ fn compare_score(raw:u8, score:i16) -> result:word
 
 fn above_floor(floor:Score, score:i16) -> result:word = score > floor
 
+fn raise_floor(floor:i8, score:i16) -> result:i16
+  result = score
+  if floor > score
+    result = floor
+
 fn flags_differ(x:bool, y:bool) -> result:bool = x ^ y
 fn wrapping(x:u16, y:u16) -> result:u16 = x *% y
 fn unsigned(x:u64, y:u64) -> result:u64 = x * y

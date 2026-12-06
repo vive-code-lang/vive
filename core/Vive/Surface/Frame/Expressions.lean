@@ -201,6 +201,10 @@ private def compareSlice (site : Site) (src : String) (ty : Core.Ty) : Compile S
   emit site ["slice.open",view,src,"0",toString n,"?"]
   return view
 
+private def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst src : String) : Compile Unit := do
+  if promotion.any (·.unrestricted) then emit site ["int.bits",dst,src]
+  else emit site ["int.cast",dst,src,"?"]
+
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
 private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
@@ -220,9 +224,9 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
         if a != x then emit site ["drop",a]
         if b != y then emit site ["drop",b]
         return ("eq",same,"1")
-  let (x,y) ← (← get).shapes.comparands x y left right fun src ty => do
+  let (x,y) ← (← get).shapes.comparands x y left right fun src ty domain => do
     let out ← freshSlot ty
-    emit site ["int.cast",out,src,"?"]
+    integerInto site (some domain) out src
     return out
   let (op,l,r) := cmp.operands x y
   if (← get).ambientArithmetic then
@@ -1240,9 +1244,9 @@ mutual
           let from_ ← match e with
             | .name n => pure ((← nameType n.text).getD "")
             | _ => bindingType e
-          if shapes.widens from_ ty then
+          if let some domain := shapes.widening? from_ ty then
             let out ← match dest with | some out => pure out | none => freshSlot ty
-            emit e.site ["int.cast",out,← word e,"?"]
+            integerInto e.site (some domain) out (← word e)
             return out
     if e matches .field .. | .index .. then
       if let some path ← hostPath? e then
@@ -1534,8 +1538,10 @@ mutual
       if (← bindingType e) == target then return ← value e (some dst)
     let hint := if e matches .call .. | .propagate .. then some target else none
     let src ← word e none hint
-    if (← placeType src) == some target then return ← assignSlot e.site (some dst) src
-    emit e.site ["int.cast",dst,src,"?"]
+    let actual ← placeType src
+    if actual == some target then return ← assignSlot e.site (some dst) src
+    let shapes := (← get).shapes
+    integerInto e.site (actual.bind (shapes.widening? · target)) dst src
     return dst
 
   private partial def input (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do

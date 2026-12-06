@@ -2084,7 +2084,9 @@ either operand’s type if its interval contains the other interval.
 For example, comparing a `u8` with an `i16` uses signed 16-bit order
 because every byte fits an `i16`. To compare a `u8` with an `i8`,
 choose a common type explicitly. Transparent integer aliases follow
-the same rule. [Examples](../../core/tests/integration/integers/kernels.vive)
+the same rule. Promotion to a full integer type is total, including
+when a result slot already holds a value.
+[Examples](../../core/tests/integration/integers/kernels.vive)
 
 A comparison, membership test, logical negation, `&&`, or `||` can
 produce `0` or `1` directly in a known integer destination whose

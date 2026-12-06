@@ -66,7 +66,7 @@ private def Lap.write (lap : Lap) (dst : Nat) (value : Origin) : Lap :=
   {lap with written := lap.written.insert dst, values := lap.values.set! dst value}
 
 /-- A load zero-extends the encoded field. Keep its identity through
-    a checked cast only when every possible loaded value survives. -/
+    a conversion only when every possible loaded value survives. -/
 def preservesLoad (layout : ByteLayout) (src : IntRep) (dst : IntDomain) : Bool :=
   let hi : Int := layout.maxValue.toNat
   hi ≤ src.upper && dst.lo ≤ 0 && hi ≤ dst.hi
@@ -82,7 +82,8 @@ private def Lap.step (s : Lap) (slots : Array Slot) (pc : Nat) : Op → Option L
   | .byteLoad d _ i layout | .octetLoad d _ i layout => do
     guard (s.read.isNone && s.store.isNone)
     return {(s.uses [i]).write d (.loaded pc) with read := some (pc,layout)}
-  | .scalar d (.integer ⟨.cast,src,dst⟩ a _) => s.cast d a src dst
+  | .scalar d (.integer ⟨.cast,src,dst⟩ a _)
+  | .scalar d (.integer ⟨.bits,src,dst⟩ a _) => s.cast d a src dst
   | .scalar d (.octetOfWord a) => s.cast d a IntDomain.word.rep .octet
   | .scalar d (.wordOfOctet i) => s.cast d (.reg i) IntDomain.octet.rep .word
   | .scalar d op => do

@@ -27,21 +27,49 @@ theorem load_cast_exact (allowed : Loops.Ordered.preservesLoad layout rep d)
   · omega
   · omega
 
+/-- The same bounded loads survive a bit conversion. The source word
+    already denotes a nonnegative integer within both representations. -/
+theorem load_bits_exact (allowed : Loops.Ordered.preservesLoad layout rep d)
+    (dst : Representable d) (input : 0 ≤ n ∧ n ≤ (layout.maxValue.toNat : Int)) :
+    (IntOp.mk .bits rep d).eval (intWord n) (intWord n) = some (intWord n) := by
+  have exactValue := load_cast_exact allowed dst input
+  simp +decide [IntOp.eval, IntFn.checked] at exactValue ⊢
+  exact exactValue.2
+
+private theorem widening_contains (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
+    (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
+    (left : a.intDomain? = some x) (right : b.intDomain? = some y)
+    (input : x.contains n) : y.contains n := by
+  have bounds : y.lo ≤ x.lo ∧ x.hi ≤ y.hi := by
+    by_cases h : y.lo ≤ x.lo ∧ x.hi ≤ y.hi
+    · exact h
+    · simp [RecordShapes.widening?, source, target, left, right, h] at allowed
+  simp [IntDomain.contains] at input ⊢
+  omega
+
 /-- An admitted implicit integer conversion preserves the mathematical input. -/
-theorem widening_exact (shapes : RecordShapes) (allowed : shapes.widens u v)
+theorem widening_exact (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y)
     (src : Representable x) (dst : Representable y) (input : x.contains n) :
     (IntOp.mk .cast x.rep y).eval (intWord n) (intWord n) = some (intWord n) := by
-  have bounds : y.lo ≤ x.lo ∧ x.hi ≤ y.hi := by
-    simp [RecordShapes.widens, source, target, left, right, Id.run] at allowed
-    split at allowed
-    · cases allowed
-    split at allowed
-    · cases allowed
-    simpa using allowed
+  have contains := widening_contains shapes allowed source target left right input
   have fit := range_of_contains src input
-  simp [IntDomain.contains] at input
-  exact cast_exact fit dst (by omega) (by omega)
+  simp [IntDomain.contains] at contains
+  exact cast_exact fit dst contains.1 contains.2
+
+/-- For any source encoding, a widening bit conversion publishes the
+    canonical word for its signed or unsigned value. Reading the result
+    through the destination representation recovers that value. -/
+theorem widening_bits_exact (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
+    (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
+    (left : a.intDomain? = some x) (right : b.intDomain? = some y)
+    (dst : Representable y) (input : x.contains (x.rep.decode raw)) :
+    (IntOp.mk .bits x.rep y).eval raw raw = some (intWord (x.rep.decode raw)) ∧
+      y.rep.decode (intWord (x.rep.decode raw)) = x.rep.decode raw := by
+  have contains := widening_contains shapes allowed source target left right input
+  have identity := decode_exact y.rep _ (range_of_contains dst contains)
+  refine ⟨?_, identity⟩
+  simp +decide [IntOp.eval, IntFn.checked, identity]
 
 end ViveProofs.Arithmetic
