@@ -135,7 +135,10 @@ first incomplete strip, retaining all completed strips. Within a strip
 with overlapping output rows it writes successive sixteen-byte pieces
 of each destination row. To follow a refused strip traversal with a
 column traversal, select `transpose_api` as well and instantiate
-`MatrixTranspose(copy, [2,4,8], [transpose_strips])`.
+`MatrixTranspose(copy, [2,4,8], [transpose_strips])`. If both traversals
+refuse, the destination retains the completed strips along with the
+subsequent column prefix. Calling `transpose_matrix` alone retains
+only its column prefix.
 
 `load_transposed_panel(edit dst, src, first, layout)?` reads selected
 columns from complete groups of input rows. The window `dst` holds one

@@ -247,7 +247,7 @@ fragment TryPackedPanel
   if rows && columns == 8 && regular
     start = first * cell
     remain = src.len - start
-    stride = if group_rows == 8 then group_pitch else 8 * input_pitch
+    stride = if group_rows == 8 then group_pitch else min(rows, 8) * input_pitch
     static for item side in [4 1, 2 2, 1 4, 4 2, 1 2, 8 1]
       if item == item_bytes && side == tile_side
         if ((output_pitch | used) & 63) == 0
