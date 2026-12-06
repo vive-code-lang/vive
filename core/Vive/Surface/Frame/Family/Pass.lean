@@ -9,7 +9,7 @@ namespace Vive.Surface.Frame
 
 def hasCodeLookup (line : Substring) : Bool :=
   Source.RowHead.begins line ["codes"] &&
-    ((Source.lineTokens line).drop 2).contains "lookup"
+    ((Source.codeParts (Source.lineTokens line)).1.drop 2).contains "lookup"
 
 namespace FamilyPass
 open scoped Vive.Analysis.ResultOrder

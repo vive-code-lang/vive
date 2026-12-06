@@ -867,6 +867,20 @@ fn caller(edit dst:mutbytes) -> a b c
     check_framed(work)
 
 
+def check_inline_codes(work):
+    (work / "lane.vive").write_text("""codes Lane = Left Right lookup
+fn move_lane(x:word) -> y:word = x + Lane::Right
+""")
+    source = """codes Phase = Idle Wait=7 Resume
+import lane.vive
+struct Page words:array<word,Lane.len>
+fn caller(x:word) -> a b c:word = Phase::Resume, Lane::Left, move_lane(x)?
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 3) == (8, 0, 4)
+    check_framed(work)
+
+
 def check_code_masks(work):
     source = """places: word
 codes Signal
@@ -999,7 +1013,7 @@ def main():
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_opened_inputs, check_bit_constructors,
-        check_packed_floats, check_conditional_masks, check_code_masks,
+        check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

@@ -20,7 +20,7 @@ open Codes.Lookup.Producer
 
 structure Readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (kernel : Kernel t.selected.graph q) where
   request : Request
-  prepared : Prepared o.doc.header.words request
+  prepared : Prepared (Source.codeParts o.doc.header.words).1 request
   search : DeclarationFamily
   library : Library search
   labels : Array Key
@@ -42,7 +42,7 @@ private def library : Result {d // Library d} := do
 
 def readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (kernel : Kernel t.selected.graph q) :
     Result (Readback t o kernel) := do
-  let ⟨r,read⟩ ← witness (request q.decl.origin (o.index+1) o.doc.header.words)
+  let ⟨r,read⟩ ← witness (request q.decl.origin (o.index+1) (Source.codeParts o.doc.header.words).1)
   let ⟨labels,loaded⟩ ← witness (keys o.doc o.field)
   let ⟨decl,h⟩ ← witness (Vive.Surface.Frame.CodeColumns.header o.group o.doc id)
   let ⟨family,lib⟩ ← library

@@ -53,13 +53,17 @@ theorem rows_filled (hit : row ∈ rows path xs first) : row.words ≠ [] := by
 
 def block (path : String) (lines : Array String) (pos : Nat)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
-  {header:=⟨pos+1,.text (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)),some path,1⟩,
-   body:=Vive.Surface.Frame.CodeColumns.complete (ColumnTypes.capture types (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray)}
+  let words := Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)
+  {header:=⟨pos+1,.text words,some path,1⟩,
+   body:=Vive.Surface.Frame.CodeColumns.complete (ColumnTypes.capture types
+     (vocabulary path pos words fun _ => (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray))}
 
 theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)) types = block path lines pos types := by
+  have eq := congrArg List.toArray (members_eq path lines (pos+1) #[])
+  simp only [Array.toArray_toList,List.nil_append] at eq
   unfold capture block
-  congr 3
-  exact congrArg List.toArray (members_eq path lines (pos+1) #[])
+  dsimp only
+  rw [eq]
 
 private theorem cells_filled {src : Array Source.Line}
     (all : ∀ row ∈ src.toList, row.words ≠ [])
@@ -104,8 +108,19 @@ private theorem capture_filled {src : Array Source.Line}
     split <;> first | exact old | exact List.cons_ne_nil _ _
   · exact all _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
 
+private theorem selected_filled (orig : ∀ row ∈ (body ()).toList, row.words ≠ [])
+    (hit : row ∈ (vocabulary path pos words body).toList) : row.words ≠ [] := by
+  unfold vocabulary at hit
+  cases e : Source.inlineCodeRow? words with
+  | none => rw [e] at hit; exact orig _ hit
+  | some pair =>
+    obtain ⟨opts,ms⟩ := pair
+    cases ms <;> simp [e] at hit
+    subst row
+    exact List.cons_ne_nil _ _
+
 theorem block_filled (hit : row ∈ (block path lines pos types).body.toList) : row.words ≠ [] :=
-  complete_filled (fun _ mem => capture_filled (fun _ h => rows_filled h) mem) hit
+  complete_filled (fun _ mem => capture_filled (fun _ h => selected_filled (fun _ r => rows_filled r) h) mem) hit
 
 theorem document_eq (live : pos < (text.splitOn "\n").length) :
     block path (text.splitOn "\n").toArray pos = Codes.Lookup.document path text pos := by

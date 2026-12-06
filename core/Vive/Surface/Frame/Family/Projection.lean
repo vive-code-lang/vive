@@ -34,7 +34,8 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       continue
     unless Source.RowHead.begins row.toSubstring ["codes"] do continue
     let d := CodeLookup.capture path lines i (Source.tokens row) (Thunk.pure next.types)
-    let book ← CodeColumns.qualify {d with header := expanded.locate d.header, body := d.body.map expanded.locate} id
+    let header := {d.header with content := .text (Source.codeParts d.header.words).1}
+    let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.codes book
     next := {next with codes := updated}
   return {next with stop := rows.size}

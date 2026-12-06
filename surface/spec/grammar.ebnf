@@ -39,8 +39,8 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
 (* Each name takes the next integer starting from zero unless the author
    writes Name=value as one physical operand. A column schema introduces
    one name and its attributes per row. "end" occupies its own line. *)
-code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
-                   ( code-rows | code-attributes ), "end", NEWLINE ;
+code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
+                   ( "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
 static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
                           [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
                           INDENT, "columns", code-column, { code-column }, NEWLINE,

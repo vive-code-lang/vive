@@ -438,9 +438,9 @@ def package_codes(tmp):
                                   'record Sizes<T> Small:T Large:T derive copy forget\n'
                                   'private record Hidden Large:word derive copy forget\n'
                                   'codes Limit c lookup read_limit\n  columns id:u8 = 0 a:f32 b:f64\n  (Low Floor) id: 7 -0.0 0.5\nend\n'
-                                  'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
-                                  '  Other ITEM\n  Small=0x21 Large Sqall\n'
-                                  '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
+                                  'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode = '
+                                  'Other ITEM Small=0x21 Large Sqall '
+                                  'FirstTag MultiwordTestCase=65535 MultiwordTestCode\n')
     (tags/'getter.vive').write_text("""import codes.vive
 columns: kind:u8<Kind> fallback:u8<Kind> label:bytes
 private proc advance in n:word ok = err =
@@ -460,9 +460,7 @@ codes Sample c VIVE_CODES_SAMPLE
   Far 1e999 -0.0 "x"
   Whole 18014399583223809 -16 "x"
 end
-codes Groups
-  Light=17 Dark=3
-end
+codes Groups = Light=17 Dark=3
 columns: key:bytes group:u8<Groups> id:u8 label:bytes
 codes ColorLight
   columns key

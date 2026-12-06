@@ -123,7 +123,18 @@ def templateRows (source : String) :=
 
 end Comments
 
-def codeGroup (row : Substring) := RowHead.begins row ["codes"] || staticCodes row
+/-- An equals sign between words introduces one inline row. Assignments
+    within a row belong to the member token (for example Idle=3). -/
+def codeParts (words : List String) := words.span (· != "=")
+
+def inlineCodeRow? (words : List String) : Option (List String × List String) := do
+  guard (words.head? == some "codes")
+  let (head,rest) := codeParts words
+  let _ :: row := rest | none
+  return (head,row)
+
+def codeGroup (row : Substring) :=
+  (RowHead.begins row ["codes"] && (inlineCodeRow? (lineTokens row)).isNone) || staticCodes row
 
 @[inline] def codeEnd (row : Substring) := !row.front.isWhitespace && lineTokens row == ["end"]
 

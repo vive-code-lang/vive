@@ -23,19 +23,19 @@ def groupName (d : Source.Declaration) := "_codes_" ++ d.header.words[1]!
 def emitted (doc : Source.Declaration) (r : Request) (ks : List Key) (d : DeclarationFamily) :=
   let group := groupName doc
   let t := tables group ks.toArray
-  t.1.toList ++ renderAll d r.operation group t.2.1 t.2.2 ++ [String.intercalate " " r.plain]
+  t.1.toList ++ renderAll d r.operation group t.2.1 t.2.2 ++ [String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2)]
 
 def Expansion (doc : Source.Declaration) (rows : List String) :=
-  ∃ r ks d, Prepared doc.header.words r ∧ Plan doc r.field ks ∧ Library d ∧ rows = emitted doc r ks d
+  ∃ r ks d, Prepared (Source.codeParts doc.header.words).1 r ∧ Plan doc r.field ks ∧ Library d ∧ rows = emitted doc r ks d
 
 private theorem expand_eq (doc : Source.Declaration) (h : doc = block path lines pos types)
-    (read : request path (pos+1) doc.header.words = .ok r) (layout : keys doc r.field = .ok labels) :
+    (read : request path (pos+1) (Source.codeParts doc.header.words).1 = .ok r) (layout : keys doc r.field = .ok labels) :
     expand path lines pos types = (do
       let t := tables (groupName doc) labels
       let body ← standard r.operation (groupName doc) t.2.1 t.2.2
-      return (t.1 ++ body).push (String.intercalate " " r.plain)) := by
+      return (t.1 ++ body).push (String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2))) := by
   subst doc
-  change request path (pos+1) (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)) = .ok r at read
+  change request path (pos+1) (Source.codeParts (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!))).1 = .ok r at read
   simp only [expand,read,bind,Except.bind,capture_eq,layout]
   rfl
 

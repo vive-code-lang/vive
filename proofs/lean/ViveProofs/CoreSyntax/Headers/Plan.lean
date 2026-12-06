@@ -34,7 +34,7 @@ theorem boundary_eq (h : CursorAt text r.after) : boundary text r = endIndented 
   simp only [boundary,endIndented,tail.seekBy_eq]
 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
-  ∃ d, CodeRows (remaining text r.after) {header := ctx.line r} stop d ∧
+  ∃ d, CodeForm text r.after (ctx.line r) stop d ∧
     ctx.codes s {d with body := s.columnTypes.annotate d.body} = .ok (t,ds)
 
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
@@ -59,7 +59,7 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
   · simp only [pure_bind]; simp [pure,Except.pure,eq_comm]
   simp only [pure_bind]
   split
-  · simp only [row.source,CodeGroup,← codeBody_iff at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+  · simp only [row.source,CodeGroup,← codeDeclaration_iff at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor
     · rintro ⟨stop,d,read,_,ds,decl,rfl,rfl⟩; exact ⟨stop,ds,⟨d,read,decl⟩,rfl⟩
     · rintro ⟨stop,ds,⟨d,read,decl⟩,rfl⟩; exact ⟨stop,d,read,_,ds,decl,rfl,rfl⟩
@@ -92,8 +92,7 @@ theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
 
 theorem Plan.resume (h : Plan text ctx r s t (.group stop ds)) (cur : CursorAt text r.after) : CursorAt text stop := by
   rcases h.group.2 with ⟨_,d,rows,_⟩ | ⟨_,eq,_⟩
-  · obtain ⟨_,tail⟩ := remaining_trace cur
-    exact rows.resume tail cur
+  · exact rows.resume cur
   · rw [eq,boundary_eq cur]; exact cur.seekBy _ _
 
 theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :

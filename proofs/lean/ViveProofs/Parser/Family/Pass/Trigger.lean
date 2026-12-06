@@ -18,7 +18,7 @@ open CoreSyntax.Headers.Prefix (Phrase copied)
 open Vive.Surface.Frame (hasCodeLookup)
 open Vive.Source (tokens)
 
-def LookupRow (line : String) := Phrase line.toList ["codes"] ∧ "lookup" ∈ (tokens line).drop 2
+def LookupRow (line : String) := Phrase line.toList ["codes"] ∧ "lookup" ∈ (Vive.Source.codeParts (tokens line)).1.drop 2
 
 theorem lookup_row {line : String} : hasCodeLookup line.toSubstring ↔ LookupRow line := by
   unfold hasCodeLookup LookupRow tokens

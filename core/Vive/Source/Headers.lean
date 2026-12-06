@@ -77,6 +77,16 @@ decreasing_by
   simp only [r,Cursor.row,Row.after]
   omega
 
+/-- Both forms hand the same declaration to column and member admission. -/
+def codeDeclaration (source : String) (after : Cursor) (header : Line) : Except String (Cursor × Declaration) :=
+  match inlineCodeRow? header.words with
+  | none => codeBody source after {header}
+  | some (_,[]) => header.problem "expected code names after '='"
+  | some (opts,members) =>
+    let row := {header with content := .text members}
+    let header := {header with content := .text opts}
+    .ok (after,{header,body := #[row]})
+
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
   let (codes,group) ← Frame.CodeColumns.declare s.codes d
@@ -321,7 +331,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
   if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
   if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
   if RowHead.begins slice ["codes"] then
-    let (stop,d) ← codeBody slice.str r.after {header := ctx.line r}
+    let (stop,d) ← codeDeclaration slice.str r.after (ctx.line r)
     let (next,ds) ← ctx.codes s {d with body := s.columnTypes.annotate d.body}
     return (next,.group stop ds)
   if indentedHead slice then

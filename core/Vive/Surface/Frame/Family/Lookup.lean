@@ -35,10 +35,16 @@ def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Sou
   else rows
 termination_by lines.size-pos
 
+def vocabulary (path : String) (pos : Nat) (words : List String) (body : Unit → Array Source.Line) : Array Source.Line :=
+  match Source.inlineCodeRow? words with
+  | none => body ()
+  | some (_,[]) => #[]
+  | some (_,row) => #[⟨pos+1,.text row,some path,1⟩]
+
 def capture (path : String) (lines : Array String) (pos : Nat) (words : List String)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
   {header:=⟨pos+1,.text words,some path,1⟩,
-   body:=CodeColumns.complete (ColumnTypes.capture types (members path lines (pos+1)))}
+   body:=CodeColumns.complete (ColumnTypes.capture types (vocabulary path pos words fun _ => members path lines (pos+1)))}
 
 abbrev Key := Array UInt8 × Nat
 
@@ -76,11 +82,12 @@ def standard (operation group : String) (longest mask : Nat) : Except String (Ar
 def expand (path : String) (lines : Array String) (pos : Nat)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Except String (Array String) := do
   let header := Codes.namedMacro (Source.tokens lines[pos]!)
-  let req ← request path (pos+1) header
+  let parts := Source.codeParts header
+  let req ← request path (pos+1) parts.1
   let labels ← keys (capture path lines pos header types) req.field
   let group := "_codes_" ++ header[1]!
   let (packed,longest,mask) := tables group labels
   let body ← standard req.operation group longest mask
-  return (packed ++ body).push (String.intercalate " " req.plain)
+  return (packed ++ body).push (String.intercalate " " (req.plain ++ parts.2))
 
 end Vive.Surface.Frame.CodeLookup

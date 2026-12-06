@@ -461,9 +461,7 @@ In a match, name the family once for all labels. A bit mask uses
 the assigned codes as bit positions.
 
 ```vive
-codes Event
-  Start=1 Resume=2 Stop=7
-end
+codes Event = Start=1 Resume=2 Stop=7
 fn allowed tag:word -> mask:word
   match tag as Event
     Start | Resume => maskof(Event, Resume, Stop)

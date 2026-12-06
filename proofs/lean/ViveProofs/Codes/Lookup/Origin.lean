@@ -15,13 +15,14 @@ def ended (line : String) : Bool := !line.front.isWhitespace && Source.tokens li
 def document (path text : String) (index : Nat) : Source.Declaration :=
   let lines := text.splitOn "\n"
   let types := Thunk.mk fun _ => Vive.Surface.Frame.ColumnTypes.preceding lines.toArray index
+  let words := Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[index]!)
   let body := ((lines.drop (index+1)).takeWhile (!ended ·)).zipIdx (index+2)
   {
-    header := ⟨index+1, .text (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[index]!)), some path, 1⟩
-    body := Vive.Surface.Frame.CodeColumns.complete (Vive.Surface.Frame.ColumnTypes.capture types (body.filterMap fun (raw,n) => do
+    header := ⟨index+1, .text words, some path, 1⟩
+    body := Vive.Surface.Frame.CodeColumns.complete (Vive.Surface.Frame.ColumnTypes.capture types (Vive.Surface.Frame.CodeLookup.vocabulary path index words fun _ => (body.filterMap fun (raw,n) => do
       let xs := Source.tokens raw
       guard (!xs.isEmpty)
-      return ⟨n, .text xs, some path, 1⟩).toArray)
+      return ⟨n, .text xs, some path, 1⟩).toArray))
   }
 
 open Parser.Layout.Retained (prefixAt? prior preceding_prefix)
@@ -65,7 +66,7 @@ structure Origin (files : Source.Files) (q : CheckedProc) where
   original : files.sourceTexts.lookup q.decl.origin = some text
   location : q.decl.location = s!"{q.decl.origin}:{index+1}"
   closed : ((text.splitOn "\n").drop (index+1)).any ended
-  header : header? (document q.decl.origin text index).header.words = some (family,name,field)
+  header : header? (Vive.Source.codeParts (document q.decl.origin text index).header.words).1 = some (family,name,field)
   sourceName : qualified text index name = some q.decl.sourceName
   indexed : Group group (names (vocabulary (document q.decl.origin text index)).body)
 
@@ -82,7 +83,7 @@ def origin? (files : Source.Files) (q : CheckedProc) : Option (Origin files q) :
     let number ← (q.decl.location.splitOn ":").getLast?.bind String.toNat?
     let index := number-1
     let doc := document q.decl.origin text index
-    match h : header? doc.header.words, read : CodeGroup.read doc.header (vocabulary doc).body with
+    match h : header? (Vive.Source.codeParts doc.header.words).1, read : CodeGroup.read doc.header (vocabulary doc).body with
     | some (family,name,field), .ok group =>
       if loc : q.decl.location = s!"{q.decl.origin}:{index+1}" ∧
           ((text.splitOn "\n").drop (index+1)).any ended ∧ qualified text index name = some q.decl.sourceName then

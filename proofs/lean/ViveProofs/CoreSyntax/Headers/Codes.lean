@@ -72,4 +72,34 @@ theorem CodeRows.resume (read : CodeRows rows d stop result) (input : Trace text
   | end_ => cases input with | step inside eq _ => exact eq ▸ h.next inside
   | next _ _ _ ih => cases input with | step inside eq more => exact ih more (eq ▸ h.next inside)
 
+open Vive.Source (Line inlineCodeRow?)
+open Vive.Source.Headers (codeDeclaration)
+
+def inlineGroup (header : Line) (opts members : List String) : Declaration :=
+  {header := {header with content := .text opts},body := #[{header with content := .text members}]}
+
+/-- The inline form consumes its header row exactly once. The block
+    form continues the original walk through its explicit marker. -/
+def CodeForm (text : String) (c : Cursor) (h : Line) (stop : Cursor) (d : Declaration) : Prop :=
+  match inlineCodeRow? h.words with
+  | none => CodeRows (remaining text c) {header := h} stop d
+  | some (opts,members) => members ≠ [] ∧ c = stop ∧ inlineGroup h opts members = d
+
+theorem codeDeclaration_iff (h : CursorAt text c) :
+    codeDeclaration text c line = .ok (stop,d) ↔ CodeForm text c line stop d := by
+  unfold CodeForm codeDeclaration
+  cases inlineCodeRow? line.words with
+  | none => simpa [bind,Except.bind] using codeBody_iff (d := {header := line}) (stop := stop) (result := d) h
+  | some pair =>
+    obtain ⟨opts,members⟩ := pair
+    cases members <;> simp [inlineGroup,Line.problem,pure,Except.pure]
+
+theorem CodeForm.resume (read : CodeForm text c line stop d) (h : CursorAt text c) : CursorAt text stop := by
+  unfold CodeForm at read
+  split at read
+  · obtain ⟨_,tail⟩ := remaining_trace h
+    exact read.resume tail h
+  · rw [←read.2.1]
+    exact h
+
 end ViveProofs.CoreSyntax.Headers

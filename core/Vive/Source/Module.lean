@@ -451,9 +451,10 @@ def codeHeaders (file : String) (rows : Array Rows.Row) (needed : String → Boo
     unless needed name && !hidden.get.contains r.number do return state
     if kind == "variant" then return (state.1.includeVariant ⟨r.number,words,file,1⟩,state.2)
     unless kind == "codes" do return state
-    let .ok (_,raw) := Headers.codeBody r.slice.str r.after {header := ⟨r.number,["codes",name],file,1⟩} | return state
+    let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.after ⟨r.number,words,file,1⟩ | return state
+    let header : Line := ⟨r.number,["codes",name],file,1⟩
     let body := Surface.Frame.ColumnTypes.annotate state.2 raw.body
-    let d := {raw with body := Surface.Frame.CodeColumns.expandMembers body}
+    let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
     let .ok (updated,_) := Surface.Frame.CodeColumns.declare state.1 d | return state
     return (updated,state.2)
   index.1
