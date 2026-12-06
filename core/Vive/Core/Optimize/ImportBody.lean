@@ -68,12 +68,17 @@ def scalarExpression (p : CheckedProc) : Bool :=
   scalarPath p 0 ({} : Loops.Prices).call &&
   p.decl.args.countP (!·.live) == 1 && p.decl.slots.all (·.ty.isScalar)
 
-/-- Follow word definitions back from stores with a width check. Only
-    the reachable call sites become eligible. The store's own analysis
-    must still prove the bound on the composed graph. -/
-private def storedCalls (q : CheckedProc) : Std.HashSet Nat := Id.run do
+/-- Follow the inputs of narrow stores and collect words tested directly.
+    The usual analyses must still prove any check on the composed graph. -/
+private def scalarUses (q : CheckedProc) : Std.HashSet Nat × Std.HashSet SSA.Value := Id.run do
+  let mut tests := {}
   let mut work := []
   for site in q.graph.sites do
+    match site.instruction with
+    | .step (.cmp _ a b) .. | .step (.select _ _ a b ..) .. =>
+      for operand in [a,b] do
+        if let .use value := operand then tests := tests.insert value
+    | _ => pure ()
     if let .step (.byteStore _ _ value layout) .. := site.instruction then
       if layout.bytes == 8 then continue
       -- A truncated word can fit independently of the producer.
@@ -95,7 +100,7 @@ private def storedCalls (q : CheckedProc) : Std.HashSet Nat := Id.run do
     | .step (.bin _ _ a b) .. | .step (.select _ _ _ _ a b) .. =>
       work := a :: b :: work
     | _ => pure ()
-  return result
+  return (result,tests)
 
 private def remap (op : Op) (homes : Array Nat) : Op :=
   op.mapOperands (fun _ i => homes[i]!) fun
@@ -165,7 +170,7 @@ def constantRead? (p : CheckedProc) (table : WordTable) (pc : Nat)
 
 private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool)
     (table? : CheckedProc → Option WordTable) : Array Instr × List String × Array Site := Id.run do
-  let stored := Thunk.mk fun _ => storedCalls caller
+  let uses := Thunk.mk fun _ => scalarUses caller
   let mut sites := #[]
   let mut code := caller.code
   let mut imported := []
@@ -187,10 +192,18 @@ private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc
       continue
     let queries := demands q pc args.toArray
     -- An interior byte access can pay for a larger leaf. Without one,
-    -- only a tiny total scalar required by a narrow store is eligible.
+    -- only a small total expression used by a check or comparison is eligible.
     if queries.isEmpty then
       unless !caller.decl.cold && q.code.size ≤ ({} : Loops.Prices).call + 1 &&
-        scalarExpression q && q.decl.args.all (q.decl.liveOnExit true) && stored.get.contains pc do continue
+        scalarExpression q && q.decl.args.all (q.decl.liveOnExit true) do continue
+      let (stores,tests) := uses.get
+      unless stores.contains pc do
+        let some output := q.decl.args.findIdx? (!·.live) | continue
+        let slot := args[output]!
+        -- A total call can send both exits to the same block. Its fresh
+        -- output then appears as a parameter joining success with vacancy.
+        unless tests.contains (.result pc slot true) ||
+          (yes == no && tests.contains (.param yes slot)) do continue
     sites := sites.push (⟨pc,q,args.toArray,yes,no,queries⟩ : Site)
   return (code,imported,sites)
 

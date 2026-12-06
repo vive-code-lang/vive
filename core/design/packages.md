@@ -734,8 +734,12 @@ longer one. The budget is the estimated cost of a call and return.
 The native compiler decides whether to inline. Editing the function
 can rebuild callers that imported it.
 
-When a narrow store uses the result, Vive can bring the expression
-itself into the caller’s checked body. For example, a helper can mask or
+When a comparison or narrow store uses the result, Vive can bring
+the expression into the caller’s checked body. The compiler tracks
+the value through copies. A helper that always succeeds can also
+return to a block shared by the call’s success and failure edges.
+
+For example, a helper can mask or
 replace certain encodings from a 16-bit field before the caller writes
 a 16-bit field. The store still checks that the result fits unless range
 analysis proves it. If the helper writes its result only at the end,

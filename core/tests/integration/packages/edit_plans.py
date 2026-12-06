@@ -174,6 +174,33 @@ fn other val n -> out = choose(edit n)?
         assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
 
 
+def scalar_conditions(work):
+    (work / "vive.toml").write_text('[package]\nname="flags"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    source = """places: word
+private fn marked n -> bit = (n & 31) > {bound}
+fn first n -> out
+  let bit
+  call marked n bit -> check, check
+  check:
+  if bit return n
+  return 42
+fn other n -> out
+  value = marked(n)?
+  select.eq out value 0 n 7
+"""
+    # Test the joined result of a total call and an ordinary success
+    # value. Changing the predicate must update both callers.
+    for bound in (4, 6):
+        (work / "lib.vive").write_text(source.format(bound=bound))
+        lib = ctypes.CDLL(build(work, f"flag{bound}")["output"])
+        assert value(lib, "first", 37) == (True, 37 if bound == 4 else 42)
+        assert value(lib, "other", 37) == (True, 7 if bound == 4 else 37)
+        files = emit(work, "warm")[1]
+        assert files == emit(work, f"cold{bound}")[1]
+        assert all(b"if (vv_p_" not in code for code in files.values())
+
+
 def scalar_stores(work):
     (work / "vive.toml").write_text('[package]\nname="words"\nversion="1"\n'
                                     '[exports]\nstamp="vive_stamp"\n')
@@ -635,6 +662,8 @@ if __name__ == "__main__":
         scalar_expressions(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-paths-") as tmp:
         scalar_paths(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-tests-") as tmp:
+        scalar_conditions(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-stored-") as tmp:
         scalar_stores(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-resident-") as tmp:
