@@ -68,6 +68,7 @@ private theorem ordinary (rows : Ground (WordAt d) (words ++ suffix)) : Ensures 
   case fallback => exact keyed rows
   case pack | unpack => exact product
   case inject | «case» => exact variant
+  case view_open | view_int_bytes => unfold openView; ordinaryResult
   all_goals ordinaryResult
   all_goals first | exact place | exact property (by assumption)
 

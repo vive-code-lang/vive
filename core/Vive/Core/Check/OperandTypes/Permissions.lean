@@ -128,6 +128,7 @@ private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.recor
   case fallback => exact key_or_word m lookup
   case pack | unpack => unfold resolveProduct; sources
   case inject | «case» => unfold resolveVariant; sources
+  case view_open | view_int_bytes => unfold openView; sources
   case bytes_equal | slice_equal | slice_eq_words =>
     try simp only [bind_assoc,pure_bind]
     repeat' readStep (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)

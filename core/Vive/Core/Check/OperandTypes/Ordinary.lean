@@ -135,7 +135,8 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
     unfold Ensures; exact fun _ hit => .inl (m.variant lookup origin hit)
   case owner_from => exact m.ownerWords
   case end_loans => exact m.ending
-  case view_open | slice_open =>
+  case view_open | view_int_bytes | slice_open =>
+    try unfold Check.openView
     operandsOf m lookup origin
     all_goals apply operands
     all_goals first
