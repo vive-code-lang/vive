@@ -659,13 +659,16 @@ def build(args, packages, store, work, compiler, compiler_id):
             inputs.add(str(root.path.with_name("vive.lock")))
         # Generic worker symbols can exceed the filename limit. Name each unit
         # by its linkage identity so edits and plan reorderings keep its path.
-        declarations = {m["signature"]["name"]: (p.identity, m["signature"]["origin"])
-                        for p in packages for m in images.header(p)["members"]}
+        declarations = {}
+        for p in packages:
+            for member in images.header(p)["members"]:
+                sig = member["signature"]
+                declarations[sig["name"]] = (p.identity, sig["origin"], sig["sourceName"] or sig["name"])
 
         def origin_of(symbol):
             source = link["nodes"][link["units"][symbol]["root"]]["source"]
-            package, origin = declarations[source]
-            return {"package": package, "path": origin.removeprefix(package + "/")}
+            package, origin, procedure = declarations[source]
+            return {"package": package, "path": origin.removeprefix(package + "/"), "procedure": procedure}
 
         units, origins, order = {}, {}, {}
         for name in data.versions:
@@ -678,7 +681,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             source = link["nodes"][r["root"]]["source"]
             # Place forwarding wrappers near their workers without assigning
             # them the worker's source-specific compilation flags.
-            order[filename] = (declarations.get(source, ("", "")), r["symbol"])
+            order[filename] = (declarations.get(source, ("", ""))[:2], r["symbol"])
             if source is not None and (not r["host"] or r["uses"]["bodies"]):
                 origins[filename] = origin_of(r["symbol"])
         stats.update(sources=sorted(inputs), units=sorted(units, key=order.__getitem__), origins=origins,

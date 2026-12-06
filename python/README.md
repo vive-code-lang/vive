@@ -296,9 +296,31 @@ For packages, `VIVE_SOURCES` orders units by package, defining source file
 and linkage symbol. This keeps workers from the same file together in the
 link inputs. Each filename depends only on the unit's linkage symbol.
 
-The package emission report maps each worker filename to its defining
-package and relative path in `origins`. Inlined helpers share their
-worker’s flags. Forwarding wrappers and runtime files have no worker origin.
+The package emission report maps each worker filename to its `package`,
+relative `path` and source `procedure` in `origins`. Inlined helpers
+share the worker's flags. Forwarding wrappers and runtime files have no
+worker origin.
+
+To select one procedure for a profiling build, use its source name.
+This also selects implementations and specializations of the same
+declaration in that file. For example, the [packet policy](../core/tests/integration/packages/mixed/policy.vive)
+implements `packet.valid`.
+
+```cmake
+foreach(unit IN LISTS VIVE_SOURCES)
+  get_source_file_property(package "${unit}" VIVE_PACKAGE)
+  get_source_file_property(path "${unit}" VIVE_ORIGIN)
+  get_source_file_property(proc "${unit}" VIVE_PROCEDURE)
+  if(package STREQUAL "packets@1" AND "${path}#${proc}" STREQUAL "policy.vive#packet.valid")
+    set_property(SOURCE "${unit}" APPEND PROPERTY COMPILE_OPTIONS ${profile_flags})
+  endif()
+endforeach()
+```
+
+Set `profile_flags` and any required link flags in the consuming project.
+For profile-guided optimization, train on representative inputs, then
+rebuild with the collected profile and check workloads outside that sample.
+The source properties leave code generation and link order unchanged.
 
 For aligned scratch buffers, set
 `target_compile_definitions(client PRIVATE VIVE_PAYLOAD_ALIGNMENT=64)`

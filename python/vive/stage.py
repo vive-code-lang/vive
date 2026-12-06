@@ -66,7 +66,8 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
     if not symbols:
         for unit, origin in sorted(report["origins"].items()):
             cmake += (f'set_source_files_properties("${{CMAKE_CURRENT_LIST_DIR}}/{unit}" PROPERTIES\n'
-                      f'  VIVE_PACKAGE {_literal(origin["package"])} VIVE_ORIGIN {_literal(origin["path"])})\n')
+                      f'  VIVE_PACKAGE {_literal(origin["package"])} VIVE_ORIGIN {_literal(origin["path"])}\n'
+                      f'  VIVE_PROCEDURE {_literal(origin["procedure"])})\n')
     publish_if_changed(fragment, cmake.encode())
     # Ninja collapses ".." lexically. Keep symlink spellings, but list each
     # build node only once when imports also name it through a relative path.
