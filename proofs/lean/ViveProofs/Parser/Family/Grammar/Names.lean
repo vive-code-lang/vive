@@ -87,6 +87,31 @@ theorem binder (valid : Schema g) (plain : PlainNames s) (mark : Probe true "(" 
     exact (one.seq rest).grant (valid.forms _ (adjacentItems parameter) (by simp [named]))
 
 
+theorem selectionHead (valid : Schema g) (plain : PlainNames s) (h : Head false s b t) :
+    Syntax g (ref "family-parameters") s t := by
+  obtain ⟨u,v,op,index,params,_⟩ := h
+  unfold Ordinal at index
+  split at index
+  · cases index.2
+    exact binder valid plain op params
+  · rename_i yes
+    have flat : b.tuple = false := by
+      cases kind : b.tuple
+      · rfl
+      · simp [noOrdinal,kind] at yes
+    rw [flat] at op params
+    have same : s = u := by
+      unfold Probe at op
+      split at op
+      · cases op.1
+      · exact op.2
+    cases same
+    obtain ⟨_,_,idx,comma,_,rfl⟩ := index
+    obtain ⟨_,_,values,rfl⟩ := params
+    obtain ⟨_,one,rest⟩ := grouped valid (plain.span idx.span.1).advance values
+    exact ((first valid plain idx).seq ((Syntax.literal comma).seq (one.seq rest))).grant
+      (valid.forms _ indexedParameters (by simp [named]))
+
 private theorem plainSeries (valid : Schema g) (plain : PlainNames s)
     (h : Series (Binder false) Declared.More s ns t) : Syntax g (many parameter) s t := by
   induction h with

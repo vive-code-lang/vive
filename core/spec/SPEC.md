@@ -173,6 +173,8 @@ definition. Package implementations use their package binding environment.
 
 A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. A file or body can select `codes: Color` and use `::Blue` for that literal. When it selects several families, the member must be unambiguous after static substitution. Each importing module can use the authored rows to generate its own workers. An optional C macro, with a conventional or explicit name, exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
+An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::name` supplies that member’s assigned code. The Core checker sees both substituted values.
+
 A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. Dynamic lookups index spelling offsets by value, using a sorted key table when values have gaps. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
 
 A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.

@@ -108,14 +108,13 @@ theorem count (valid : StaticSchema g) (src : Counted n s rows t) : Syntax g (re
 
 theorem static (valid : StaticSchema g) (src : Input s) (h : Header none s f t) (tail : TightEnd t) :
     Syntax g (ref "static-header") s t := by
-  have size := h.names.2
-  obtain ⟨kw,for_,tuple,u,v,op,ps,mark,tb⟩ := h
-  have name := binder valid.toSchema src.plain.advance.advance op ps
-  have raw := ((src.advance.advance.span op.span).span ps.span.1).advance
+  obtain ⟨kw,for_,_,v,_,ps,mark,tb,_⟩ := h
+  have name := selectionHead valid.toSchema src.plain.advance.advance ps
+  have raw := (src.advance.advance.span ps.span.1).advance
   have rows_ : Syntax g (ref "family-rows") (advance v) t := by
     rcases tb with num | ⟨_,lit | ⟨_,bad,_⟩⟩
     · exact count valid num
-    · exact table valid raw lit tail size
+    · exact table valid raw lit tail ps.fields
     · cases bad
   have rule : Syntax g staticHead s t :=
     (Syntax.literal kw).seq ((Syntax.literal for_).seq (name.seq ((Syntax.literal mark).seq rows_)))

@@ -29,6 +29,7 @@ def arguments := paren (optional (sequence actual))
 abbrev parameter := ref "family-parameter"
 def braced := literal "{" ⋅ ident ⋅ literal "}"
 def names := sequence parameter
+def indexedParameters := parameter ⋅ literal "," ⋅ adjacentItems parameter
 def locals := literal "local" ⋅ sequence (ref "fragment-local")
 def definition (kind : Bool) :=
   if kind then literal "fragment" ⋅ ref "template-head" ⋅ optional locals
@@ -54,6 +55,7 @@ def values : Rules := [
 def named : Rules := [
   ("fragment-local", braced), ("family-parameter", ident), ("family-parameter", braced),
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
+  ("family-parameters", indexedParameters),
   ("family-row", cell), ("family-row", paren (sequence cell)),
   ("template-argument", cell), ("template-argument", pack),
   ("template-head", head), ("template-head", ident ⋅ many parameter),

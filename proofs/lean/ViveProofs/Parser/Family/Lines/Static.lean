@@ -34,12 +34,21 @@ theorem counted (h : Counted n s rows t) : ∀ vs ∈ rows.toList, Written vs.to
   obtain ⟨i,_,rfl⟩ := hv
   simpa [Written] using number i
 
+theorem positions (b : Frame.Family.Binders) (written : ∀ vs ∈ rows.toList, Written vs.toList) :
+    ∀ vs ∈ (b.family rows).rows.toList, Written vs.toList := by
+  intro vs mem
+  obtain ⟨i,live,rfl⟩ := row_position b mem
+  have rest := written _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))
+  split
+  · simpa [Written] using And.intro (number i) rest
+  · exact rest
+
 theorem header (h : Header none s f t) (input : Stream s) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
-  have num := h.names.2
-  obtain ⟨_,_,_,u,v,mark,params,_,table⟩ := h
+  obtain ⟨_,_,b,_,_,head,_,table,rfl⟩ := h
+  apply positions b
   rcases table with limit | ⟨_,lit|⟨_,impossible,_⟩⟩
   · exact counted limit
-  · exact literal lit num ((input.advance.advance.span mark.span).span params.span.1).advance
+  · exact literal lit head.fields (input.advance.advance.span head.span.1).advance
   · contradiction
 
 theorem block (h : Block path lines first b) : ∀ vs ∈ b.family.rows.toList, Written vs.toList := by

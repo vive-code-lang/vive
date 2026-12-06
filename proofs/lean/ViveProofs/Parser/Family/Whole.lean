@@ -42,7 +42,8 @@ theorem Series.closing (h : Series r sep s xs t) : ∃ u, sep u false t := by
 def ClosedAt (t : Cursor) := ∃ word, Closing word t ∧ word ≠ "<eof>"
 
 theorem Header.ends (h : Header none s f t) : ClosedAt t := by
-  obtain ⟨_,_,_,_,v,_,_,_,count|⟨_,lit|⟨_,impossible,_⟩⟩⟩ := h
+  obtain ⟨_,_,_,v,_,_,_,tb,_⟩ := h
+  rcases tb with count | ⟨_,lit | ⟨_,impossible,_⟩⟩
   · obtain ⟨_,_,n,digit,high,_,rfl⟩ := count
     refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
     intro bad

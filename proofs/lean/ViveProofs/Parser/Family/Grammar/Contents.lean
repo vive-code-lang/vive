@@ -46,18 +46,17 @@ private theorem extracted (valid : StaticSchema g) (src : Input s) (h : Literal 
 
 theorem pieces (valid : StaticSchema g) (src : Input s) (h : Header none s f t) :
     Syntax g bare s t ∨ (NoOpening t → NoOpening s) := by
-  have size := h.names.2
-  obtain ⟨a,b,tuple,_,v,op,params,mark,table_⟩ := h
+  obtain ⟨a,b,_,v,_,params,mark,table_,_⟩ := h
   rcases table_ with counted | ⟨_,lit | ⟨_,bad,_⟩⟩
   · right
     intro tail
     have rest := (NoOpening.count counted tail).head (by simp [mark])
-    have names := NoOpening.params params (src.plain.advance.advance.span op.span) rest
-    exact ((NoOpening.probe op (by decide) names).head (by simp [b])).head (by simp [a])
-  · have ns := binder valid.toSchema src.plain.advance.advance op params
+    have names := NoOpening.bindings params src.plain.advance.advance rest
+    exact (names.head (by simp [b])).head (by simp [a])
+  · have ns := selectionHead valid.toSchema src.plain.advance.advance params
     have start : Syntax g leading s (advance v) := (Syntax.literal a).seq ((Syntax.literal b).seq (ns.seq (Syntax.literal mark)))
     left
-    exact start.seq (extracted valid ((src.advance.advance.span op.span).span params.span.1).advance lit size)
+    exact start.seq (extracted valid (src.advance.advance.span params.span.1).advance lit params.fields)
   · cases bad
 
 end Form

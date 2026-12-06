@@ -205,8 +205,15 @@ private theorem selection (scope) (tuple) (arity) : Ends (Frame.Family.selection
 theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term
   have params (tuple) := parameters_end tuple scope.isSome true term
+  have index (tuple) : Total.After base (Frame.Family.index? tuple scope.isSome) := by
+    have key := name scope.isSome term
+    unfold Frame.Family.index?
+    resolve key
+  have bounds : Total.After base (Frame.Family.binders scope.isSome) := by
+    unfold Frame.Family.binders
+    resolve params, index
   have items (tuple) (n) := selection scope tuple n term
   unfold Frame.familyHeader
-  resolve params, items
+  resolve bounds, items
 
 end ViveProofs.Parser.Family

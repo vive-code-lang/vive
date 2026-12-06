@@ -1122,6 +1122,14 @@ bound must be a nonnegative integer literal after enclosing parameters
 are substituted. A bound of zero produces no instances. The same range
 works in declaration loops and in a procedure's `static expand`.
 
+In an unparenthesized selection, a comma after the first binder assigns
+it the zero-based position of each row. For `static for i, field factor
+in [hi 2, lo 4]`, the first expansion binds `i` to 0, `field` to `hi`
+and `factor` to 2. The second binds those names to 1, `lo` and 4.
+The same rule applies to `static expand`, named tables and counted
+ranges. A position counts declaration order, even when the assigned
+code values are sparse. The duplicate-name rule includes the index.
+
 In a `static for` or `static expand` row, a bare `_` occupies one
 position without binding a name. It may repeat. Named columns must
 be distinct. These rules apply in declarations, derived code tables

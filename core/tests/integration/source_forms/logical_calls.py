@@ -1732,6 +1732,19 @@ fn caller(x, pattern) -> selected visits dynamic
         assert observe(fn, 1011, 99) == (2, 0, 3)
 
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """static for i, name in [start, end]
+  fn offset_{name} x:word -> result:word = x +% i
+places: word
+fn caller(x) -> lo hi sum
+  lo = offset_start(x)?
+  hi = offset_end(x)?
+  total = 0
+  static expand i, field factor in [hi 2, lo 4]
+    total +%= field *% (factor +% i)
+  return lo, hi, total
+""", [WORD])
+        assert observe(fn, 7) == (7, 8, 51)
+    with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """static for i in ..3
   fn add_{i}(x:word) -> y:word = x +% i
 places: word

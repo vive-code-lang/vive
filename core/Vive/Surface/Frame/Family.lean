@@ -24,12 +24,8 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
     selected in the outer scope, which still supplies bare names. -/
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
   guard (ts[i]!.text == "static" && ts[i+1]?.any fun t => t.text == "for" || t.text == "expand")
-  let binders := do
-    let tuple ← accept "("
-    let names ← Family.parameters tuple (joined := true) (selection := true)
-    expect "in"
-    return names.filter (·.startsWith "{")
-  let (names,s) ← (Pass.finish binders {path := "", tokens := ts, pos := i+2}).toOption
+  let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
+  let names := head.names.filter (·.startsWith "{")
   guard (!names.isEmpty)
   let inner := names.foldl (fun env name => env.insert name name) outer
   return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner⟩

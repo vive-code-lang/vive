@@ -91,7 +91,8 @@ fragment-local = "{", IDENT, "}" ;
 template-head = IDENT, "(", [ family-names ], ")" | IDENT, { family-parameter } ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
-family-parameters = family-parameter, { family-parameter } | "(", family-names, ")" ;
+family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"
+                  | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { family-constant } ;

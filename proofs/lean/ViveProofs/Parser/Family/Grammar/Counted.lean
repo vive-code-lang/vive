@@ -70,6 +70,17 @@ theorem params (h : Parameters tuple s ns t false true) (plain : PlainNames s) (
   · rwa [mark]
   · rw [←mark.2] at tail; exact tail.head (by simp [mark.1])
 
+theorem bindings (h : Head false s b t) (plain : PlainNames s) (tail : NoOpening t) : NoOpening s := by
+  obtain ⟨_,_,op,index,ps,_⟩ := h
+  have p := plain.span op.span
+  have rest := params ps (p.span index.span) tail
+  apply probe op (by decide)
+  unfold Ordinal at index
+  split at index
+  · rwa [index.2]
+  · obtain ⟨_,_,idx,comma,_,rfl⟩ := index
+    exact param idx p (rest.head (by simp [comma]))
+
 theorem count (h : Counted n s rows t) (tail : NoOpening t) : NoOpening s := by
   obtain ⟨dots,_,n,digit,high,_,rfl⟩ := h
   have safe : (token (advance s)).text ≠ "[" := by

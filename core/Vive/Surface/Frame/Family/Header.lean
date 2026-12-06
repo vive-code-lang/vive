@@ -107,6 +107,37 @@ def parameters (tuple : Bool) (joined selection := false) : Parse (Array String)
     syntaxError (← peek) "duplicate family parameter"
   return names
 
+/-- Only a comma immediately after the first binder introduces a position.
+    Parenthesized tuples bind the fields of the row itself. -/
+def index? (tuple joined : Bool) : Parse (Option String) := do
+  let width := if (← peek).text == "{" then 3 else 1
+  let next ← peekAt width
+  if tuple || next.text != "," then return none
+  let name ← parameter joined
+  expect ","
+  return some name
+
+structure Binders where
+  tuple : Bool
+  index? : Option String
+  fields : Array String
+
+def Binders.names (b : Binders) := b.index?.elim b.fields fun i => #[i] ++ b.fields
+
+def Binders.fresh (b : Binders) :=
+  b.index?.isNone || Vive.allDistinct ((boundNames true b.names.toList).map unbraced)
+
+def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
+  ⟨b.names, if b.index?.isSome then rows.mapIdx (fun i fields => #[toString i] ++ fields) else rows⟩
+
+def binders (joined : Bool) : Parse Binders := do
+  let tuple ← accept "("
+  let index ← index? tuple joined
+  let fields ← parameters tuple joined true
+  let b := Binders.mk tuple index fields
+  unless b.fresh do syntaxError (← peek) "duplicate family parameter"
+  return b
+
 def cells (read : Parse α) (arity : Nat) (out : Array α) (comma := true) : Parse (Array α) :=
   match arity with
   | 0 => pure out
@@ -160,10 +191,9 @@ end Family
 def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
   expect "static"
   expect (if splice then "expand" else "for")
-  let tuple ← accept "("
-  let names ← Family.parameters tuple scope.isSome (selection := true)
+  let b ← Family.binders scope.isSome
   expect "in"
-  let rows ← Family.selection scope tuple names.size
-  return ⟨names,rows⟩
+  let rows ← Family.selection scope b.tuple b.fields.size
+  return b.family rows
 
 end Vive.Surface.Frame

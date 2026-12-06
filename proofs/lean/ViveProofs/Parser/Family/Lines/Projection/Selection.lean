@@ -50,11 +50,11 @@ private theorem rejoined (scan : Vive.Surface.lexFrame p src n = .ok ts) : ∀ x
 
 private theorem named_header (h : Header (some { codes }) s f t) (books : Books codes) (input : Stream s) :
     ∀ vs ∈ f.rows.toList, Written vs.toList := by
-  have arity := h.names.2
-  obtain ⟨_,_,_,_,_,mark,params,_,tab⟩ := h
+  obtain ⟨_,_,b,_,_,head,_,tab,rfl⟩ := h
+  apply positions b
   rcases tab with limit | ⟨_,lit | ⟨_,same,sel⟩⟩
   · exact counted limit
-  · exact literal lit arity ((input.advance.advance.span mark.span).span params.span.1).advance
+  · exact literal lit head.fields (input.advance.advance.span head.span.1).advance
   · cases same; exact byName sel books
 
 theorem selected (h : Selected codes path r env f) (books : Books codes) (bounds : Environment env) :

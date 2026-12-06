@@ -832,6 +832,12 @@ For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 [SHA-2 schedule](../core/std/sha2_rounds.vive) uses this pattern
 to name a fixed set of message words.
 
+Put the position before a comma to number the values in a table.
+For `static for lane, field in [lo, hi]`, the first body uses `lane`
+0 with `field` set to `lo`, and the second uses 1 with `hi`.
+To number rows with several fields, write
+`static expand i, field factor in [lo 2, hi 4]`.
+
 Use `_` to skip a column in a static loop. For example,
 `static for (_, tag) in Color` visits the numeric codes without
 binding their names. You can skip several columns in one row and
