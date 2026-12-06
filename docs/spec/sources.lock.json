@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a0b673e30b30ca0c987155ab60079077989f4642",
+  "reviewed_commit": "b235f89d0d9dcdd6588caafd7ad625b91ffb09ae",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Reviewed immutable package data, byte-view binding, initializer evaluation, native declarations and archive reuse."
+  "review_reason": "Review native owner transfers, status reporting, template dependency changes and the package examples"
 }

@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.425 / contract 438.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a0b673e30b30ca0c987155ab60079077989f4642`.
+> **Paired edition 0.1-draft.426 / contract 439.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b235f89d0d9dcdd6588caafd7ad625b91ffb09ae`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2492,6 +2492,21 @@ A retained edit or shared input requires a live carrier of the same
 type and package. Ordinary refusal retains earlier edits. On a fault
 the worker settles editable owners and the wrapper marks them vacant.
 
+A status entry may take such an owner. The caller must end all loans
+and supply the original carrier for exclusive access. All entry checks,
+including the disposer and range checks, precede transfer. A failed
+check or failure to disable cancellation leaves ownership unchanged.
+The wrapper clears the disposer before invoking the worker. On success
+or refusal it restores the disposer exactly when the original input slot
+is live on that exit. This slot is never a fresh result. On a worker
+fault, the worker unwinds outstanding owners and the carrier stays vacant.
+
+The [owner proof](../../proofs/lean/ViveProofs/ABI/Publication.lean)
+relates these disposer updates to checked slot occupancy given an accurate
+worker status. The [cancellation proof](../../proofs/lean/ViveProofs/Protocols/Native/Emission.lean)
+orders the protected steps. Native checks and valid host addresses remain
+trusted.
+
 An open host method can return `ref<T>@self` to such an owner. Before
 publishing any result, the worker checks the carrier and its disposer,
 then borrows the inline object. The receiver must keep it live and
@@ -2539,6 +2554,10 @@ lender gives a const reference. Temporary owners cannot lend an element.
 Under `[native]`, `call_sites = ["vive_append_pair"]` requests a C++17 `vive::call_site<&vive_append_pair>` alongside the ordinary C entry. The object caches numeric addresses and extents. Each invocation validates the current inputs, handle types, minimum lengths and faults. New addresses or growing extents require fresh range checks. The caller supplies live storage on each invocation and a separate call site for each concurrent invocation. [C++ calls](../design/packages.md)
 
 A [bound call](../design/packages.md#bind-stable-storage-once) checks a status export's ranges once. By default the frame retains the input addresses, range descriptors and output locations. Keep that storage live and fixed until reset. Each invocation supplies the current by-value inputs and checks refinements, handle state and faults. A failed bind, a reset or relocation invalidates the frame. The worker, cancellation scope and publication rules are shared with the ordinary entry.
+
+For a taken private owner, binding records the address without taking
+ownership. Each invocation must supply a live carrier at that address.
+This applies even when the input is absent from `native.reborrow`.
 
 An entry in [`native.reborrow`](../design/packages.md#pass-a-fresh-loan-to-a-bound-worker) enables a bound call and names its flat borrowed inputs by their public names. For these the frame stores only numeric addresses and element counts. Invocation supplies these loans together with by-value inputs in declaration order. A different address or count refuses without running the worker or changing the binding. A match permits reusing the range checks. All accesses use the current loan. This also applies when a single-method callback invokes the bound entry directly.
 
@@ -3997,10 +4016,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/a0b673e30b30ca0c987155ab60079077989f4642/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b235f89d0d9dcdd6588caafd7ad625b91ffb09ae/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show a0b673e30b30ca0c987155ab60079077989f4642:core/Vive/Core/Check.lean
+git show b235f89d0d9dcdd6588caafd7ad625b91ffb09ae:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.425 / contract 438.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a0b673e30b30ca0c987155ab60079077989f4642`.
+> **Paired edition 0.1-draft.426 / contract 439.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b235f89d0d9dcdd6588caafd7ad625b91ffb09ae`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4877,6 +4877,14 @@ must end the loan before changing the owner. An overlapping edit
 through a callback is invalid.
 [Inline ownership](../../core/design/packages.md#own-a-private-record-in-the-caller)
 
+To pass a private mobile product, variant or fixed array to a `take`
+parameter, end its loans and pass the original C++ `value_owner` with
+`std::move`. A failed entry check leaves ownership unchanged. Once the
+worker runs, the declared exit decides whether the same carrier keeps
+the owner. In [`advance_ticket`](../../core/tests/integration/packages/queue/image.vive),
+`! newer` returns the ticket on refusal. Success moves it into
+`current`. A worker fault leaves both carriers vacant.
+
 A C++20 host can [pin an owner](../../core/design/packages.md#keep-a-version-alive-across-a-callback)
 with `vive::local_shared<T>` when a callback might replace it.
 Keep every handle on one thread. Copy a handle to retain read access
@@ -4886,6 +4894,10 @@ the pinned original. Surface sees ordinary `edit` and `ref` parameters
 and can decide whether to publish a fresh version.
 
 For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind all pointers and counts once. Keep the retained storage and output locations valid. With `slice<bytes>`, keep the table and each descriptor fixed until reset. You can update the payload bytes between calls.
+
+Bind a taking input as an lvalue. Each call must supply it again at
+the bound address, as in `vive::borrowed::call(advance, std::move(newer), expected)`.
+[C++ ticket example](../../core/tests/integration/packages/queue/client.cc)
 
 To supply a fresh loan to a bound worker, list the public name of the flat borrowed input under [`native.reborrow`](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker). Pass it and any by-value inputs in declaration order. The worker checks for the same address and count and uses the pointer from the current call. A matching single-method interface can pass the loan directly. A one-element `slice<T>` or `mutview<T>` can supply one shared or edited object of the same type. The adapter checks the count and the bound address. All adapters run the same checked procedure. [Lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
 
