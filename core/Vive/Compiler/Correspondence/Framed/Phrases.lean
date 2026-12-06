@@ -57,7 +57,7 @@ inductive Statement where
   | fields (base : Token) (start : Expr) (items : List (Token × Field))
   | locals (items : List Local)
   | fieldLocals (target : Token)
-  | tuple (names : List Token) (exprs : List Expr)
+  | tuple (names : List Token) (introduced : Bool) (exprs : List Expr)
   | chain (names : List Token) (rhs : Expr)
   | write (to_ : Expr) (value : Expr) (update : Option Token)
   | assign (place : Token) (introduced : Bool) (expr : Expr)
@@ -265,8 +265,9 @@ private def statement (logical : Bool) : Parse Statement := do
     return ← sequence (first == "read")
   if logical && next == "," then
     let keys ← commaList named
-    expect "="
-    return .tuple keys (← commaList expression)
+    let fresh ← accept ":="
+    unless fresh do expect "="
+    return .tuple keys fresh (← commaList expression)
   if next == "=" || next == ":=" then
     let dst ← named
     discard take

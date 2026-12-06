@@ -470,7 +470,7 @@ pub fn run(n:word) -> result:word {
   let input ← Source.load "tests/integration/object_views/access.vive"
   let views ← IO.ofExcept (Compiler.fromFiles input)
   framedEdits (fileCatalog input views) views
-    [("update_batch", "1", "0"), ("nested_edit", "inner", "0"),
+    [("mark_regions", "offset", "n"), ("update_batch", "1", "0"), ("nested_edit", "inner", "0"),
      ("accumulate", "inner", "0"), ("accumulate", "+", "+%")]
   let (products, p) ← unit "record Grid repr C
   lo hi:word

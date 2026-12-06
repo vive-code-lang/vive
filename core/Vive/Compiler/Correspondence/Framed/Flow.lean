@@ -136,7 +136,7 @@ private def handler (site : Site) (body : Read Unit) : Read Unit := do
 
 def Statement.assigned : Statement → List String
   | .assign n false _ => [n.text]
-  | .chain ns _ | .tuple ns _ => ns.map (·.text)
+  | .chain ns _ | .tuple ns false _ => ns.map (·.text)
   | .fields _ _ items => items.filterMap fun (_, field) =>
     match field with | .read n => some n.text | .write _ => none
   | .operation op _ => op.operands.take (Surface.Frame.wordResults op.target)

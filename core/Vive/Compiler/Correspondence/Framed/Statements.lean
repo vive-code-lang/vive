@@ -87,9 +87,10 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
     discard <| valueInto rhs (".".intercalate (root :: fields))
   | _ => throw "unsupported assignment target"
 
-private def tuple (names : List Surface.Token) (es : List Expr) : Read Unit := do
+private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) : Read Unit := do
   if let [e] := es then
-    if ← applyCall? e (some (names.map fun n => .binding n.text false)) then return
+    if ← applyCall? e (some (names.map fun n => .binding n.text fresh)) then return
+  if fresh then throw "expected a single call for a fresh tuple"
   unless names.length = es.length do throw "tuple assignment arity"
   let places ← names.mapM (fun n => name n.text)
   let staged ← match ← Tuple.propose places es with
@@ -127,7 +128,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     let some ty ← typeOf (← name target.text) | throw "expected a record place"
     for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do
       discard <| introduce field ft
-  | .tuple names es => Framed.tuple names es
+  | .tuple names fresh es => Framed.tuple names fresh es
   | .chain names e => Framed.chain names e
   | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩
   | .assign token fresh e => Framed.assign token fresh e

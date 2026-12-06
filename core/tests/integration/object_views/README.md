@@ -171,6 +171,10 @@ fails, neither loan escapes and the bytes are unchanged. On success
 both tables refer to the original storage. End both loans before
 using `data` again.
 
+Run `vive coverage access.vive mark_regions` from this directory.
+The `sourceFramed` check follows the fresh names in the call back to
+the two declared results. Native stores have separate coverage.
+
 ## Inspect one replacement
 
 From the repository root, run `./dev build vive` with the [Core toolchain](../../../README.md#try-it). Then inspect the bytes after `replace` writes a `Sample`.
