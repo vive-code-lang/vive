@@ -46,6 +46,20 @@ private fn same_window<T>(a b:view<T>) -> same:word = a == b
 
 fn has_marker(data:mutbytes) -> same:word = "X\0" == data[..2]
 
+fn label_mask(label:mutbytes) -> mask:word
+  let row:u8[3] = ..0
+  row[0] = 65
+  row[2] = 66
+  flags := row == label
+  if label == row[..] then flags |= 2
+  if row[..0] == label then flags |= 4
+  letters := edit row[0,3]
+  letters[2] = 67
+  if label == letters then flags |= 8
+  drop letters
+  if row != label then flags |= 16
+  return flags
+
 fn same_samples(data:mutbytes, count first size:word) -> same:word
   rows := byte_view<i16>(data)?
   left := rows[..count]

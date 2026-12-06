@@ -3445,6 +3445,12 @@ both projections after evaluating `bytes.equal`. Equal lengths and matching
 values at all indices yield equality, including for two empty windows.
 [Typed windows](../../core/tests/integration/object_views/README.md)
 
+A concrete `u8` array, slice or typed window can also compare with a
+byte range or quoted byte literal, in either order. Arrays and slices
+of `u8` can likewise compare with a typed `u8` window. Mixed equality
+projects the entire sequence into a temporary read-only byte range.
+The comparison releases its projections before the next operation.
+
 For an addressed record in an array, buffer or slice, a logical call like
 `scan(rows[i].samples, rows[i].samples[first,count])?` borrows the inline
 array field directly. Each index is evaluated once per argument. Shared

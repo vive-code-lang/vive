@@ -247,16 +247,31 @@ def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
     | .bytes | .mutbytes | .slice _ | .array .. | .ref (.array ..) | .view .. => return t.referent
     | _ => none
 
+private def octets : Core.Ty → Bool
+  | .bytes | .mutbytes | .array _ .octet | .slice .octet | .view _ .octet => true
+  | _ => false
+
 /-- A byte projection must preserve the meaning of equality. In particular the
     two windows must have the same integer domain before we erase their types. -/
 def comparisonOp? (left right : Core.Ty) : Option String :=
+  let mixed := if octets left && octets right then some "bytes.equal" else none
   match left, right with
   | .view _ a, .view _ b =>
     if a == b && left.isIntegerView then some "bytes.equal" else none
-  | .view .., _ | _, .view .. => none
+  | .view .., _ | _, .view .. => mixed
   | _, _ =>
-    if left.isByteView != right.isByteView then none
+    if left.isByteView != right.isByteView then mixed
     else some (if left.isByteView then "bytes.equal" else "slice.equal")
+
+/-- A mixed octet comparison borrows the full row until the predicate
+    consumes it. Its element count is already measured in bytes. -/
+def comparisonView? (op : String) (ty : Core.Ty) : Option (String × String) :=
+  if op != "bytes.equal" then none else
+    match ty with
+    | .view .. => some ("view.int_bytes", "view.len")
+    | .slice .octet => some ("view.open", "slice.len")
+    | .array _ .octet => some ("view.open", "array.len")
+    | _ => none
 
 /-- The parent determines the element and unit of the bounds. A fresh
     window is shared. Core checks any explicitly requested edit. -/

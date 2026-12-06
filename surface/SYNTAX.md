@@ -1086,6 +1086,11 @@ Vive infers `integer(T)` and `bytePlain(T)`. Each caller must supply
 the same unrestricted integer type on both sides. Either operand
 can also be a `mutview<T>`. [Compare overlapping samples](../core/tests/integration/object_views/README.md)
 
+For unsigned octets, arrays, slices, typed windows and byte ranges can
+also be compared with one another. For example, if `label` is a
+borrowed `u8[]`, use `label == "hbm"`. The comparison borrows the
+label through its last byte. [Query after a scoped edit](../core/tests/integration/object_views/access.vive)
+
 For a variant field in an indexed row, the same library can generate
 a getter for a single-payload alternative. See [borrowing from an
 opaque buffer](../core/design/packages.md#borrow-a-variant-payload-from-an-opaque-buffer).

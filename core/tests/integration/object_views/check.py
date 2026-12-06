@@ -154,7 +154,7 @@ fn duplicate(edit data:array<u8,4>)
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ('same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
+        names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
@@ -185,6 +185,9 @@ def main():
         marker = byte_probe(dll, 'has_marker', word)
         for data, expected in ((b'X\0y', 1), (b'Xz', 0), (b'X', None)):
             marker(data, (), expected, data)
+        label = byte_probe(dll, 'label_mask', word)
+        for data, expected in ((b'A\0B', 19), (b'A\0C', 8), (b'', 20), (b'A', 16)):
+            label(data, (), expected, data)
         match = byte_probe(dll, 'same_samples', word, word, word, word)
         data = struct.pack('=4h', -255, -255, -255, 1)
         for args, expected in (((0, 4, 0), 1), ((2, 1, 2), 1), ((2, 1, 3), 0), ((3, 1, 3), 0)):
@@ -432,10 +435,11 @@ end
 ''')
         check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
         assert check.returncode == 1 and 'live mutable window' in check.stderr, check.stderr
-        for left, right in [('f64', 'f64'), ('Padded', 'Padded'), ('range<-1,1>', 'range<-1,1>'),
-                            ('u16', 'i16')]:
+        for left, right in [('view<f64>', 'view<f64>'), ('view<Padded>', 'view<Padded>'),
+                            ('view<range<-1,1>>', 'view<range<-1,1>>'), ('view<u16>', 'view<i16>'),
+                            ('i8[]', 'bytes'), ('bytes', 'u16[2]'), ('mutbytes', 'view<Padded>')]:
             invalid.write_text('record Padded repr C a:u8 b:word derive copy forget\n'
-                               f'fn different(a:view<{left}>, b:view<{right}>) -> result:word = a != b\n')
+                               f'fn different(a:{left}, b:{right}) -> result:word = a != b\n')
             check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
             assert check.returncode and 'same unrestricted integer type' in check.stderr, check.stderr
         for elem, reason in [('f64', 'not an integer'), ('range<-1,1>', 'unrestricted fields')]:

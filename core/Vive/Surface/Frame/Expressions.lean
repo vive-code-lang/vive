@@ -196,15 +196,16 @@ private def ambient (site : Site) (ty op : String) (args : List String) (output 
   emit site (["call",worker.stem] ++ args ++ [result,"?"])
   expressionResult site result dest
 
-private def openWholeView (site : Site) (src ty : String) (op := "view.open") : Compile String := do
+private def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp := "view.len") : Compile String := do
   let n ← freshWord
   let dst ← freshSlot ty
-  emit site ["view.len",n,src]
+  emit site [lengthOp,n,src]
   emit site [op,dst,src,"0",n,"?"]
   return dst
 
-private def compareSequence (site : Site) (src : String) (ty : Core.Ty) : Compile String := do
-  if ty matches .view .. then return ← openWholeView site src "bytes" "view.int_bytes"
+private def compareSequence (site : Site) (op src : String) (ty : Core.Ty) : Compile String := do
+  if let some (opening, count) := Callables.comparisonView? op ty then
+    return ← openWholeView site src "bytes" opening count
   let .array n elem := ty | return src
   let view ← freshSlot (Core.Ty.slice elem).spelling
   emit site ["slice.open",view,src,"0",toString n,"?"]
@@ -254,8 +255,8 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
           | problem (site.token y) "sequence equality expects an integer array, slice, byte range or typed window"
         let some op := Callables.comparisonOp? left right
           | problem (site.token y) "compare two byte ranges or two views of the same unrestricted integer type"
-        let a ← compareSequence site x left
-        let b ← compareSequence site y right
+        let a ← compareSequence site op x left
+        let b ← compareSequence site op y right
         let same ← freshWord
         emit site [op,same,a,b]
         if a != x then emit site ["drop",a]

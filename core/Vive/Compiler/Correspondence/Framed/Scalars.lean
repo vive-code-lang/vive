@@ -94,8 +94,9 @@ def minus (t : Token) (a : String) (dst : Option String) : Read String := do
   if let some ty ← floatPlace? a then return ← typed t.toSite dst ty "fp.neg" [a]
   calculate t "0" a dst
 
-private def compareSequence (site : Site) (place : String) (ty : Core.Ty) : Read String := do
-  if ty matches .view .. then return ← openWholeView site place "bytes" "view.int_bytes"
+private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : Read String := do
+  if let some (opening, count) := Vive.Surface.Frame.Callables.comparisonView? op ty then
+    return ← openWholeView site place "bytes" opening count
   let .array n elem := ty | return place
   let view ← temporary (Core.Ty.slice elem).spelling
   effect site "slice.open" [view,place,"0",toString n] .propagate
@@ -114,8 +115,8 @@ def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × S
         let some right := (← typeOf b).bind shape | throw "expected a second sequence"
         let some op := Vive.Surface.Frame.Callables.comparisonOp? left right
           | throw "incompatible sequence operands"
-        let x ← compareSequence site a left
-        let y ← compareSequence site b right
+        let x ← compareSequence site op a left
+        let y ← compareSequence site op b right
         let same ← typed site none "word" op [x,y]
         if x != a then effect site "drop" [x]
         if y != b then effect site "drop" [y]
