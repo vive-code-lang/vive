@@ -35,6 +35,29 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_selected_window(work):
+    source = """places: word
+type Wire = bytes<f32be>
+struct Step value:word
+
+private fn step edit cut -> result:Step
+  cut += 1
+  return Step(cut)
+private fn measure(left:Wire, a, right:Wire, b) -> code
+  return left.len * 1000 + a * 100 + right.len * 10 + b
+private fn borrow(data:Wire) -> row:Wire@data = data[..]
+
+fn caller(data:Wire) -> code bits size
+  cut := 1
+  result = measure(data[..cut], step(edit cut)?.value, data[..cut], step(edit cut)?.value)?
+  value := 1.0 + borrow(data)?[0]
+  return result, value.bits, cut
+"""
+    fn = export(work, source, [BYTE, c.c_size_t])
+    data = (c.c_uint8 * 8)(0x3f, 0x80)
+    assert observe(fn, data, len(data)) == (1223, 0x40000000, 3)
+
+
 def check_result_selection(work):
     source = """places: word
 struct Cell<T> value:T
@@ -1763,7 +1786,7 @@ fn caller(x) -> value a b
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
-        check_result_selection, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
+        check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_anonymous_results, check_result_lifetimes, check_tested_operands, check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,

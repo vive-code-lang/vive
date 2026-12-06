@@ -566,7 +566,7 @@ private def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout
       else cellFormat? (← fieldType? parent)
     | _ => cellFormat? (← fieldType? source)
   let some fmt := format | return none
-  return some (source.site.token fmt.spelling,⟨fmt.layout.spelling,fmt.layout.bytes,fmt.precision⟩)
+  return some (source.site.token fmt.spelling,PackedLayout.ofFormat fmt)
 
 /-- The byte operation checks the entire field. Its implicit offset must
     still be an exact product in a wrapping arithmetic scope. -/
@@ -831,6 +831,7 @@ private def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) :
   return args
 
 private def isProducer : Expr → Bool
+  | .propagate _ (.call ..) => true
   | .propagate _ arg => isProducer arg
   | e@(.call ..) => (PackedLayout.access? e).isNone
   | _ => false
@@ -898,7 +899,9 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
     if let some path ← indexedPath? e then return path.ty
     if let some fmt := PackedLayout.access? base then return fmt.valueType
     if projecting then
-      if let some (_,elem) := (← get).shapes.indexed? (← bindingType base) then return elem
+      let ty ← bindingType base
+      if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
+      if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
     if (comparison? op.text).isNone then
       let ty ← bindingType x
@@ -1400,14 +1403,16 @@ mutual
 
   /-- Lower the producer once, at its usual operand position. Every
       subsequent projection reads the slot supplied on success. -/
-  partial def prepareSelection (e : Expr) : Compile Expr := do
-    let some producer := producer? e | return e
+  private partial def selectProducer (e producer : Expr) : Compile Expr := do
     let slot ← match ← expressionCall? producer with
       | some call => do
         let #[result] ← callResults call (some #[.temporary]) | problem call.target "expected one result in this position"
         pure result
       | none => value producer
     return selectFrom (.name (producer.site.token slot)) e
+
+  partial def prepareSelection (e : Expr) : Compile Expr :=
+    (producer? e).elim (pure e) (selectProducer e)
 
   private partial def value (e : Expr) (dest : Option String := none)
       (expected : Option String := none) (checked := false) : Compile String := do
@@ -1782,7 +1787,7 @@ mutual
 
   private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination))
       (expected : Option String := none) : Compile (Array String) := do
-    let ⟨t,args,callee⟩ := call
+    let ⟨t,_,callee⟩ := call
     let inputs := callee.inputs
     let args ← call.operands
     let hints ← if !callee.typeParams.isEmpty then do
@@ -1809,7 +1814,12 @@ mutual
       let mut i := 0
       let last ← lastInputEdit args
       for f in inputs do
-        let a ← prepareSelection args[i]!
+        let mut a := args[i]!
+        if let some producer := producer? a then
+          a ← selectProducer a producer
+          -- The temporary denotes the result. Calling the producer may have
+          -- changed a cut captured by an earlier window argument.
+          saved := {}
         let (arg,mode) := match a with
           | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
           | _ => (a,"")
@@ -2610,7 +2620,7 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
     let index := ordinal.getD binder
     let item := ordinal.map fun _ => binder
     expect "in"
-    let source ← rangeStart (← peek).toSite
+    let source ← prepareSelection (← rangeStart (← peek).toSite)
     let walk ← if item.isNone && (← peek).text == ".." then pure none
       else traversal? index item source
     if !fields.isEmpty && walk.isNone then problem binder "expected a record collection item"

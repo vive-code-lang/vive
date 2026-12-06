@@ -11,10 +11,13 @@ structure PackedLayout where
   bytes : Nat
   precision : Option IEEE.Precision
 
+def PackedLayout.ofFormat (format : Core.PackedFormat) (selected := false) : PackedLayout :=
+  let raw := format.layout.spelling
+  { raw := if selected then raw.dropRight 2 else raw, bytes := format.layout.bytes, precision := format.precision }
+
 def PackedLayout.parse? (name : String) (selected := false) : Option PackedLayout := do
   let format ← Core.PackedFormat.parse? (if selected then name ++ "le" else name)
-  let raw := format.layout.spelling
-  return { raw := if selected then raw.dropRight 2 else raw, bytes := format.layout.bytes, precision := format.precision }
+  return ofFormat format selected
 
 def PackedLayout.valueType (format : PackedLayout) : String :=
   format.precision.elim "word" IEEE.Precision.spelling

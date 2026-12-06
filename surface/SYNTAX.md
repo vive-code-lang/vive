@@ -126,6 +126,22 @@ For a method with four scalar inputs, `pair.score(..3, 5)?` means
 input type. Use a named argument to override a position. Spell out
 inputs that require an edit or move. See the [worked calls](../core/tests/integration/source_forms/logical_calls.py).
 
+### Read part of a call result
+
+When a call returns a record or a view, you can select the part you
+need immediately. For example, `advance(edit clock)?.value` reads one
+field on success. `lend(samples)?[i]` reads a cell with the element
+type of the returned view. The call runs once. On refusal, `?`
+transfers control before the selected read.
+
+Arguments evaluate from left to right. In
+`digits(clock, advance(edit clock)?.value, clock)?`, the first and
+last inputs see the clock before and after the edit. The same rule
+applies when an edit changes a slice boundary. A borrowed result still
+borrows its original storage. If you need to move or dispose of an
+owner after the read, give the result a name.
+[Worked examples](../core/tests/integration/source_forms/logical_calls.py)
+
 ### Name a place and choose its lifetime
 
 Use `place lane = lane0` to give a whole place a local name. Reads,
@@ -743,6 +759,8 @@ A short name must belong to exactly one selected family. Write
 `Outcome::Unknown` even if both unknown values happen to be zero.
 Name the family on a `::[...]` set or `::*` wildcard when several are in scope.
 A procedure can replace the file selection with its own `codes:` line.
+Write `codes: * Event Outcome` to use unique members such as `Start`
+without `::`. This opens just the named families.
 The selection stays in this file when other modules import it.
 
 Append `::*` to a family when you want to use its members as bare values.
