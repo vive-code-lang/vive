@@ -2671,7 +2671,7 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
       emit s ["eq",left,"0","->",stop,body]
     else
       expect "until"
-      condition stop body
+      loopBody stop test (condition stop body)
       expect ";"
     mark s stop
   | "while" =>
@@ -2679,8 +2679,11 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
     let test ← freshLabel
     let body ← freshLabel
     let stop ← freshLabel
-    mark s test; condition body stop; mark s body
-    loopBody stop test block
+    mark s test
+    loopBody stop test do
+      condition body stop
+      mark s body
+      block
     if ← fallsThrough then jump s test
     mark s stop
   | "for" =>

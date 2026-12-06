@@ -148,7 +148,7 @@ def repeatBody (site : Site) (ending : Repetition) (body : Read Unit) : Read Uni
   let test ← label
   let done_ ← label
   let after ← match ending with
-    | .post words => pure (condition words done_ begin)
+    | .post words => pure (iteration test done_ (condition words done_ begin))
     | .times words => do
       let count ← liftM (words.read (← syntaxContext) Surface.Frame.valueExpression)
       let remaining ← temporary

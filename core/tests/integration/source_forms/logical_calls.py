@@ -78,6 +78,8 @@ private fn octet c:&Cell<u8> -> value:u8 = c.low
 
 private fn advance_row edit clock, data:bytes -> order byte successor
   n = digits(clock, advance(edit clock)?.low, clock)?
+  while clock < data.len && advance(edit clock)?.low < data.len
+    continue
   item = lend(data)?[clock & 1]
   p := Packet(Cell<u8>(u8(clock)))
   field := octet(&borrow(&p)?.cell)?
@@ -92,6 +94,8 @@ fn caller val clock, data:bytes -> order byte successor
     check_framed(work)
     values = (c.c_uint8 * 2)(7, 8)
     assert observe(fn, 2, values, 2) == (233, 8, 4)
+    longer = (c.c_uint8 * 6)(7, 8)
+    assert observe(fn, 2, longer, 6) == (233, 7, 7)
     assert observe(fn, 0, values, 0) == (1, 0, 0)
     assert observe(fn, 2, values, 1) == (3, 0, 0)
     assert observe(fn, 254, values, 2) == (255, 0, 0)

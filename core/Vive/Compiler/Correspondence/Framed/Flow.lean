@@ -108,9 +108,10 @@ private def repeating (site : Site) (test : Phrase) (body : Read Unit) : Read Un
   let next ← label
   let done_ ← label
   mark site again
-  condition test next done_
-  mark site next
-  iteration again done_ body
+  iteration again done_ do
+    condition test next done_
+    mark site next
+    body
   goto site again
   mark site done_
 
