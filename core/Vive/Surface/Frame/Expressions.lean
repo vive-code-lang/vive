@@ -548,14 +548,15 @@ private def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat
 
 /-- The raw extent includes any incomplete final field. Converting a
     projected descriptor to bytes exposes that exact extent. -/
-private def byteProjection? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
+private def byteProjection? (e : Expr) (source : Option String := none) : Compile (Option (Expr × Core.Ty)) := do
   let (base,field,edit) ← match e with
     | .field base field => pure (base,field,false)
     | .unary {text := "edit",..} (.field base field) => pure (base,field,true)
     | _ => return none
   let wanted := Core.PackedFormat.parse? field.text
   if field.text != "bytes" && wanted.isNone then return none
-  let some ty := (← fieldType? base).bind (← get).calls.storageType? | return none
+  let source ← if source.isSome then pure source else fieldType? base
+  let some ty := source.bind (← get).calls.storageType? | return none
   if !ty.isByteView || wanted.isSome == ty.packedFormat?.isSome then return none
   return some (base,.bytesOf edit wanted)
 
@@ -886,7 +887,9 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
     if let some path ← indexedPath? e then return path.ty
     if let some ty ← fieldType? e then return ty
     if projecting then
-      if let .ok ty := (← get).shapes.project (← bindingType base) [field.text] then return ty
+      let owner ← bindingType base
+      if let .ok ty := (← get).shapes.project owner [field.text] then return ty
+      if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
     if let some (_,fmt) ← cellLayout? base then return fmt.valueType
     if let .name t := base then

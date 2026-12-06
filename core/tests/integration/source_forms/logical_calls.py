@@ -45,12 +45,12 @@ private fn step edit cut -> result:Step
   return Step(cut)
 private fn measure(left:Wire, a, right:Wire, b) -> code
   return left.len * 1000 + a * 100 + right.len * 10 + b
-private fn borrow(data:Wire) -> row:Wire@data = data[..]
+private fn borrow(data:Wire) -> row:bytes@data = data.bytes
 
 fn caller(data:Wire) -> code bits size
   cut := 1
   result = measure(data[..cut], step(edit cut)?.value, data[..cut], step(edit cut)?.value)?
-  value := 1.0 + borrow(data)?[0]
+  value := 1.0 + borrow(data)?.f32be[..1][0]
   return result, value.bits, cut
 """
     fn = export(work, source, [BYTE, c.c_size_t])
