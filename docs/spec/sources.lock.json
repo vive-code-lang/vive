@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6e3418ddb6805d82176e7a64a893ee10644542bc",
+  "reviewed_commit": "e5c934adc22e100ee5dbe76fd2027365e4305b91",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18875,7 +18875,13 @@
     },
     {
       "path": "core/tests/integration/native_assembly/lookup.c"
+    },
+    {
+      "path": "core/std/bfloat16_rows.vive"
+    },
+    {
+      "path": "core/std/bfloat16_rows_api.vive"
     }
   ],
-  "review_reason": "Review the scalar row grammar and native widths of bit fields"
+  "review_reason": "Review the checked BF16 layouts and exact bounds on lane addition"
 }

@@ -86,6 +86,14 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   width of masks and shifts used by a wider operation. Smaller
   arithmetic still uses the width of its proven range.
 
+- [BF16 conversions](../../core/std/primitives.md#convert-numeric-encodings)
+  can read and write packed pairs, select one half of a word or add a
+  fixed upper half. Scalar and vector providers use the same checked
+  layouts. `bf.widen_flush` preserves signed zero for subnormals.
+- The [loop planner](../../core/design/loop-optimizer.md) may omit
+  the overflow test on addition if the bounds of both operands
+  prove the mathematical sum fits a word.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8581,3 +8589,5 @@ Interface review at `0320500632cea129d37266d7cee9fe0e7dd102cc`: Align typed head
 Interface review at `e7c5591a00d7a6145ce91272c9febfb2e0d84168`: Review space-separated conditional calls, floating operations and contained integer loads
 
 Interface review at `6e3418ddb6805d82176e7a64a893ee10644542bc`: Review the scalar row grammar and native widths of bit fields
+
+Interface review at `e5c934adc22e100ee5dbe76fd2027365e4305b91`: Review the checked BF16 layouts and exact bounds on lane addition
