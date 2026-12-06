@@ -58,7 +58,7 @@ theorem stored (scan : l.gather o (WorkerRecipe.copies l o n) (WorkerRecipe.exam
 theorem worker_iff : (∃ row, buildWorker l o n = .ok row) ↔ Worker l o n := by
   obtain ⟨d,scan⟩ := Contents.finishes l o (WorkerRecipe.copies l o n) (WorkerRecipe.examined l o n) n
   have choice := storage (g := l.workers.graph) (stored scan)
-  unfold buildWorker
+  unfold buildWorker workerFrom
   unfold WorkerRecipe.copies WorkerRecipe.examined at scan
   rw [after scan,made]
   exact choice
@@ -96,7 +96,7 @@ theorem wrapper_iff : (∃ row, buildWrapper l o e = .ok row) ↔ Wrapper l e :=
     exact (ready ran).mpr shape
 
 theorem host_iff : (∃ row, buildHost l o e = .ok row) ↔ Host l o e := by
-  unfold buildHost Host
+  unfold buildHost hostFrom Host
   cases l.hostDefinition e <;> simp only [Bool.not_false,Bool.not_true,Bool.false_eq_true,if_true,if_false,bind_pure,pure_bind]
   · exact wrapper_iff
   · rw [made]

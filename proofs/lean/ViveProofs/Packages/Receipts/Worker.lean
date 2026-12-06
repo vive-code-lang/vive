@@ -52,7 +52,7 @@ private theorem contents (ok : gather l o root = .ok rows) (cert : WorkerRecipe.
     (context : Context l r) (inputs : Inputs l r u) (op : Optimization l r o root u) : gather r o root = .ok rows := by
   have reads : WorkerRecipe.examined l o root = WorkerRecipe.examined r o root := op.inspected
   obtain ⟨_,_,paths,_⟩ := Contents.gathered ok
-  unfold gather Placement.gather
+  unfold gather Placement.gather gatherParts
   rw [←reads]
   exact foldFromRoots_replay ok fun n hit => (inspected cert ((paths _).mp hit) context inputs op).symm
 
@@ -91,7 +91,7 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
     · rw [op.links (by assumption)]
     · rfl
   rw [←original]
-  unfold buildWorker
+  unfold buildWorker workerFrom
   dsimp only
   simp only [hit,next,prices,links,lookup,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl]
 

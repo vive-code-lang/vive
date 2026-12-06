@@ -119,7 +119,7 @@ def localRow (l : Placement) (o : RecipeOptions) (root n : String) : Part :=
 theorem shape : WorkerRecipe.part l o root n =
     if n != root && l.boundaries.contains n && (!(WorkerRecipe.copies l o root).contains n || o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]!) then
       hidden l o root n else localRow l o root n := by
-  unfold WorkerRecipe.part Placement.part
+  unfold WorkerRecipe.part Placement.part Placement.partFrom
   dsimp only
   split <;> rfl
 

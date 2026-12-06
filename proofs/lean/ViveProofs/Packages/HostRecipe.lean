@@ -207,7 +207,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Reci
     else Wrapper l e r uses
 
 theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry r uses := by
-  unfold buildHost at ran
+  unfold buildHost hostFrom at ran
   cases h : l.hostDefinition entry <;> simp only [h,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte] at ran
   · obtain ⟨p,ok,done⟩ := Result.bind_ok ran
     cases done

@@ -45,7 +45,7 @@ theorem worker : buildWorker l ⟨x,opt,dirs,separate⟩ = buildWorker l ⟨y,op
   funext n
   have item := h.part (separate := separate) (opt := opt) (dirs := dirs) n
   unfold WorkerRecipe.part WorkerRecipe.copies at item
-  unfold buildWorker Placement.gather
+  unfold buildWorker workerFrom gatherParts
   dsimp only at item ⊢
   rw [item]
   rfl
@@ -54,9 +54,9 @@ theorem link : l.link es ⟨x,opt,dirs,separate⟩ = l.link es ⟨y,opt,dirs,sep
   have wrapper : buildWrapper l ⟨x,opt,dirs,separate⟩ = buildWrapper l ⟨y,opt,dirs,separate⟩ := rfl
   have host : buildHost l ⟨x,opt,dirs,separate⟩ = buildHost l ⟨y,opt,dirs,separate⟩ := by
     funext e
-    unfold buildHost
+    unfold buildHost hostFrom
     rw [h.worker,wrapper]
-  unfold Placement.link
+  unfold Placement.link Placement.builders
   rw [h.worker,host]
 
 end Imported

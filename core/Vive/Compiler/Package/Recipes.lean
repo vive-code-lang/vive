@@ -102,25 +102,72 @@ structure Part where
 def Placement.localImports (layout : Placement) (member : String) :=
   (layout.localRoots.contains member || layout.headerWorkers.contains member) && layout.convention.fresh member
 
-def Placement.part (layout : Placement) (options : RecipeOptions) (copies : Std.HashSet String)
-    (member n : String) : Part :=
+/-- The part of an opened definition that can be shared across units.
+    Discard the temporary SSA graph after packing the rechecked frame. -/
+structure Definition where
+  body : Body
+  targets : List String
+  imports : List String
+
+def Placement.definition (l : Placement) (o : RecipeOptions) (origin n : String) : Definition :=
+  let q := l.workers.byName[n]!
+  let table? := if l.convention.hostOnly then literalWorker? else fun _ => none
+  let (body,imports) := if o.inlineCalls then
+    Optimizer.ImportBody.atCalls l.importSources q (o.external origin) table? else (q,[])
+  ⟨Body.pack body,l.dependencies body,imports⟩
+
+abbrev Parts := Std.HashSet String → String → String → Part
+
+def Placement.partFrom (layout : Placement) (options : RecipeOptions)
+    (read : String → String → Definition) (copies : Std.HashSet String) (member n : String) : Part :=
   let q := layout.workers.byName[n]!
+  let origin := layout.workers.byName[member]!.decl.origin
   let shared := n != member && layout.boundaries.contains n
-  let external := options.external layout.workers.byName[member]!.decl.origin
-  if shared && (!copies.contains n || external q) then
+  if shared && (!copies.contains n || options.external origin q) then
     let fact := layout.facts.read n
     -- A byte-view leaf can become profitable to inline without changing its ABI.
     let watch := (options.inlineCalls && q.decl.args.any (·.ty.isByteView)) ||
       (options.optimize && layout.localImports member && q.decl.cold)
     ⟨n,fact.body,[],some fact.effects,.signature watch⟩
   else
-    -- Keep a distinct definition for Clang to record the inline call chain.
-    let table? := if layout.convention.hostOnly then literalWorker? else fun _ => none
-    let (body,imports) := if options.inlineCalls then Optimizer.ImportBody.atCalls layout.importSources q external table? else (q,[])
-    let effects := match body.decl.nativeLeaf with
+    let defn := read origin n
+    let effects := match defn.body.decl.nativeLeaf with
       | some (.linked w) => some ((options.summaries[w.symbol]?).getD (CallSummary.unknown q.decl.args.length))
       | _ => none
-    ⟨n,Body.pack body,layout.dependencies body,effects,.definition shared imports⟩
+    ⟨n,defn.body,defn.targets,effects,.definition shared defn.imports⟩
+
+abbrev Placement.part (l : Placement) (o : RecipeOptions) : Parts :=
+  l.partFrom o (l.definition o)
+
+/-- Only a separately compiled file can give its own callers a different
+    view of a callee. All ordinary files see the same exclusions. -/
+private theorem external_eq (o : RecipeOptions) (a b : String)
+    (same : a = b ∨ (o.separate.contains a = false ∧ o.separate.contains b = false)) :
+    o.external a = o.external b := by
+  rcases same with rfl | ⟨ha,hb⟩
+  · rfl
+  funext q
+  by_cases e : q.decl.origin = a
+  · simp [RecipeOptions.external,e,ha]
+  by_cases f : q.decl.origin = b
+  · simp [RecipeOptions.external,f,hb]
+  simp [RecipeOptions.external,bne_iff_ne.mpr e,bne_iff_ne.mpr f]
+
+/-- At most one lazy definition per worker. Different policies read the
+    original source directly. They never share across an import boundary. -/
+private def indexedDefinitions (l : Placement) (o : RecipeOptions) :
+    {read : String → String → Definition // read = l.definition o} := Id.run do
+  let home := fun n => l.workers.byName[n]!.decl.origin
+  let cell := fun n => {d : Definition // d = l.definition o (home n) n}
+  let index := l.workers.graph.procs.foldl (init := ({} : Std.DHashMap String fun n => Thunk (cell n))) fun acc q =>
+    let n := q.decl.name
+    acc.insert n (Thunk.mk fun _ => ⟨l.definition o (home n) n,rfl⟩)
+  let read (origin n : String) : {d : Definition // d = l.definition o origin n} := Id.run do
+    if h : origin = home n ∨ (o.separate.contains origin = false ∧ o.separate.contains (home n) = false) then
+      if let some d := index.get? n then
+        return ⟨d.get.val,by rw [d.get.property]; simp only [Placement.definition,external_eq o _ _ h]⟩
+    return ⟨l.definition o origin n,rfl⟩
+  return ⟨fun origin n => (read origin n).val,funext fun origin => funext fun n => (read origin n).property⟩
 
 structure UnitContent where
   bodies : Array Body := #[]
@@ -150,10 +197,13 @@ def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : 
       (fun n => (layout.facts.read n).scalarExpression) layout.boundaries member).run {}
   else ({}, {})
 
-def Placement.gather (layout : Placement) (options : RecipeOptions) (copies : Std.HashSet String)
+def gatherParts (parts : Parts) (copies : Std.HashSet String)
     (reads : ImportReads) (member : String) :=
-  Analysis.Reachable.foldFromRoots [member] (layout.part options copies member)
+  Analysis.Reachable.foldFromRoots [member] (parts copies member)
     (fun part => .ok part.targets) UnitContent.add {reads := reads.bodies}
+
+abbrev Placement.gather (layout : Placement) (options : RecipeOptions) :=
+  gatherParts (layout.part options)
 
 /-- Use the same checked ABI at both ends of a selected source call.
     Packed objects can outlive this link and keep the archive convention. -/
@@ -178,9 +228,10 @@ def Placement.literalReads (layout : Placement) (options : RecipeOptions) (conta
   let some table := literalWorker? layout.workers.byName[owner]! | return reads
   return (owner,Native.TableShape.ofTable table) :: reads
 
-def buildWorker (layout : Placement) (options : RecipeOptions) (member : String) : Result (Recipe × UnitReads) := do
+def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
+    (member : String) : Result (Recipe × UnitReads) := do
   let (copies,examined) := layout.copies options.optimize member
-  let collected ← layout.gather options copies examined member
+  let collected ← gatherParts parts copies examined member
   let content := collected.value
   let bodies := content.bodies.toList
   let records ← layout.unitRecords (bodies.flatMap fun q => q.decl.slots.map (·.ty))
@@ -199,6 +250,9 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
   return (recipe,⟨content.reads.toList,contacts,prices⟩)
+
+abbrev buildWorker (layout : Placement) (options : RecipeOptions) :=
+  workerFrom layout options (layout.part options)
 
 def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slots _ | .buf _ | .ref (.slots _) | .ref (.buf _) => true
@@ -314,16 +368,34 @@ def Placement.hostDefinition (l : Placement) (entry : Export) : Bool :=
   let root := l.workers.exportRoot entry
   !entry.headerInline && !l.boundaries.contains root && l.workers.byName[root]!.decl.nativeLeaf.isNone
 
-def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
+abbrev Produce (α : Type) := α → Result (Recipe × UnitReads)
+
+def hostFrom (layout : Placement) (options : RecipeOptions) (build : Produce String)
+    (entry : Export) : Result (Recipe × UnitReads) := do
   unless layout.hostDefinition entry do return ← buildWrapper layout options entry
   let root := layout.workers.exportRoot entry
   let q := layout.workers.byName[root]!
-  let (worker,uses) ← buildWorker layout options root
+  let (worker,uses) ← build root
   return ({worker with
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
     callSite := entry.callSite, boundCall := entry.boundCall, boundEntries := []
     entryRanges := entry.entryRanges, stateTypes := (hostStateTypes worker.records q.decl ++ worker.stateTypes).eraseDups
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
+
+abbrev buildHost (layout : Placement) (options : RecipeOptions) :=
+  hostFrom layout options (buildWorker layout options)
+
+def Placement.builders (l : Placement) (o : RecipeOptions) : Produce String × Produce Export :=
+  (buildWorker l o,buildHost l o)
+
+private def cachedBuilders (l : Placement) (o : RecipeOptions) : Produce String × Produce Export :=
+  let worker := workerFrom l o (l.partFrom o (indexedDefinitions l o).val)
+  (worker,hostFrom l o worker)
+
+@[csimp] private theorem builders_eq : Placement.builders = cachedBuilders := by
+  funext l o
+  simp only [cachedBuilders,(indexedDefinitions l o).property]
+  rfl
 
 structure Units where
   recipes : List Recipe := []
@@ -343,8 +415,9 @@ def Placement.hosts (layout : Placement) (exports : List Export) :=
   exports.filter fun entry => entry.host && wanted layout.mask entry.symbol
 
 def Placement.link (layout : Placement) (exports : List Export) (options : RecipeOptions) : Result LinkPlan := do
-  let outputs ← Units.emit {} layout.entries (buildWorker layout options)
-  let outputs ← outputs.emit (layout.hosts exports) (buildHost layout options)
+  let builders := layout.builders options
+  let outputs ← Units.emit {} layout.entries builders.1
+  let outputs ← outputs.emit (layout.hosts exports) builders.2
   return {
     units := outputs.recipes, reads := layout.workers.reads, nodes := layout.nodes, uses := outputs.uses
     facts := layout.entries.map fun n => (n, layout.facts.read n)

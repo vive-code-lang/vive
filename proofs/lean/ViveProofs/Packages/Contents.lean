@@ -84,22 +84,22 @@ private theorem cut_iff : (n != root && l.boundaries.contains n && (!copies.cont
   simp [Cut,Std.HashSet.mem_iff_contains,and_assoc]
 
 theorem name : (l.part o copies root n).name = n := by
-  unfold Placement.part
+  unfold Placement.part Placement.partFrom Placement.definition
   dsimp only
   split <;> rfl
 
 theorem contact : Contact (l.part o copies root n) k ↔ Cut l o copies root n ∧ n = k := by
-  by_cases h : Cut l o copies root n <;> simp only [Placement.part,cut_iff,h,↓reduceIte] <;> simp [Contact]
+  by_cases h : Cut l o copies root n <;> simp only [Placement.part,Placement.partFrom,cut_iff,h,↓reduceIte] <;> simp [Contact]
 
 theorem signature (h : Cut l o copies root n) : (l.part o copies root n).body = (l.facts.read n).body := by
-  simp only [Placement.part,cut_iff,h,↓reduceIte]
+  simp only [Placement.part,Placement.partFrom,cut_iff,h,↓reduceIte]
 
 theorem opened (h : ¬Cut l o copies root n) : (l.part o copies root n).body = Body.pack (localBody l o root n) := by
-  simp only [Placement.part,cut_iff,h,↓reduceIte]
+  simp only [Placement.part,Placement.partFrom,cut_iff,h,↓reduceIte]
   rfl
 
 theorem targets : k ∈ (l.part o copies root n).targets ↔ Child l o copies root n k := by
-  by_cases h : Cut l o copies root n <;> simp only [Placement.part,cut_iff,Child,h,↓reduceIte]
+  by_cases h : Cut l o copies root n <;> simp only [Placement.part,Placement.partFrom,cut_iff,Child,h,↓reduceIte]
   · simp
   · simp only [not_false_eq_true,true_and]; rfl
 

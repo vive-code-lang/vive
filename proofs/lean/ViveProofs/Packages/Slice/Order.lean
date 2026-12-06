@@ -62,7 +62,7 @@ theorem importSet (opt : Bool) (n : String) : Same (r.copies opt n).1 (l.copies 
 
 theorem part (n : String) : r.part o (r.copies o.optimize n).1 n = l.part o (l.copies o.optimize n).1 n := by
   funext k
-  unfold Placement.part
+  unfold Placement.part Placement.partFrom Placement.definition
   rw [h.workers,h.dependencies,h.importSources,h.facts,h.boundaries k,h.localImports,h.convention,(h.importSet _ n).1 k]
 
 private theorem reads : @Placement.literalReads r = @Placement.literalReads l := by
@@ -71,7 +71,7 @@ private theorem reads : @Placement.literalReads r = @Placement.literalReads l :=
 
 theorem worker : buildWorker r o = buildWorker l o := by
   funext n
-  unfold buildWorker Placement.gather Placement.unitRecords
+  unfold buildWorker workerFrom gatherParts Placement.unitRecords
   dsimp only
   have links : r.sourceLinks = l.sourceLinks := by
     unfold Placement.sourceLinks
@@ -91,7 +91,7 @@ theorem wrapper : buildWrapper r o = buildWrapper l o := by
 
 theorem host : buildHost r o = buildHost l o := by
   funext e
-  unfold buildHost Placement.hostDefinition
+  unfold buildHost hostFrom Placement.hostDefinition
   simp only [h.worker,h.wrapper,h.workers,h.convention,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
 
 theorem hosts : r.hosts es = l.hosts es := by unfold Placement.hosts; rw [h.mask]

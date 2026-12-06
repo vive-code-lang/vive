@@ -24,22 +24,22 @@ include h
 
 theorem part : l.part ⟨x,optimize,dirs,separate⟩ = l.part ⟨y,optimize,dirs,separate⟩ := by
   funext copies member n
-  unfold Placement.part
+  unfold Placement.part Placement.partFrom Placement.definition
   have policy : RecipeOptions.external ⟨x,optimize,dirs,separate⟩ = RecipeOptions.external ⟨y,optimize,dirs,separate⟩ := rfl
   simp only [RecipeOptions.inlineCalls,policy,h]
 
 theorem worker : buildWorker l ⟨x,optimize,dirs,separate⟩ = buildWorker l ⟨y,optimize,dirs,separate⟩ := by
   funext member
-  simp only [buildWorker,Placement.gather,h.part]
+  simp only [buildWorker,workerFrom,h.part]
   rfl
 
 theorem link : l.link es ⟨x,optimize,dirs,separate⟩ = l.link es ⟨y,optimize,dirs,separate⟩ := by
   have wrapper : buildWrapper l ⟨x,optimize,dirs,separate⟩ = buildWrapper l ⟨y,optimize,dirs,separate⟩ := rfl
   have host : buildHost l ⟨x,optimize,dirs,separate⟩ = buildHost l ⟨y,optimize,dirs,separate⟩ := by
     funext entry
-    unfold buildHost
+    unfold buildHost hostFrom
     rw [h.worker,wrapper]
-  unfold Placement.link
+  unfold Placement.link Placement.builders
   rw [h.worker,host]
 
 end EffectsAgree

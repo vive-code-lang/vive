@@ -43,7 +43,7 @@ theorem accepted : (∃ out, l.link es o = .ok out) ↔ ∃ ws hs, Produced l es
   · rintro ⟨ws,hs,h⟩
     obtain ⟨_,w,initial⟩ := Units.emit Units.empty h.workers (List.pairwise_append.mp h.compatible).1
     obtain ⟨_,e,_⟩ := Units.emit initial h.hosts h.compatible
-    unfold Placement.link
+    unfold Placement.link Placement.builders
     simp only [w,bind,Except.bind,e]
     exact ⟨_,rfl⟩
 

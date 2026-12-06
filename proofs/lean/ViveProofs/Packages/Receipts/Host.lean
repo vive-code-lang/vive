@@ -114,7 +114,7 @@ private theorem host' (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (i
   have decl : r.workers.exportRoot e = l.workers.exportRoot e := site.binding.symm
   have runtime : l.convention.runtime (l.workers.exportRoot e) = r.convention.runtime (l.workers.exportRoot e) := site.policy.runtime
   have first := ran
-  unfold buildHost at first
+  unfold buildHost hostFrom at first
   simp only [direct,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at first
   obtain ⟨⟨w,uses⟩,body,done⟩ := Result.bind_ok first
   have same : uses = u := congrArg Prod.snd (Except.ok.inj done)
@@ -129,7 +129,7 @@ private theorem host' (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (i
     simp only [decl,←defn,←choice]
     exact direct
   rw [←ran]
-  unfold buildHost
+  unfold buildHost hostFrom
   simp only [active,direct,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind,decl,next,body,runtime,defn]
 
 theorem host (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (inputs : Inputs l r u)
@@ -146,7 +146,7 @@ theorem host (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (inputs : I
     have body := header wrapper cert.header ctx inputs site.binding site.inline
     have value := witness.wrapper (o := o) ctx site inputs wrapper cert.header body tables
     rw [←ran]
-    unfold buildHost
+    unfold buildHost hostFrom
     have off : l.hostDefinition e = false := by simpa using direct
     simp only [←choice,off,Bool.not_false,Bool.false_eq_true,↓reduceIte,value]
 
