@@ -114,4 +114,46 @@ def cut (p : Pair) : Pair :=
 def Sized (p : Pair) := sized p.left ∧ sized p.right
 
 end Pair
+
+private theorem covers (p w n : Nat) (touch : p ≤ w) :
+    ∀ k < n*p+w, ∃ i ≤ n, ∃ j < w, k = i*p+j := by
+  induction n with
+  | zero =>
+    intro k hk
+    exact ⟨0, by omega, k, by simpa using hk, by simp⟩
+  | succ n ih =>
+    intro k hk
+    by_cases earlier : k < n*p+w
+    · obtain ⟨i,hi,j,hj,h⟩ := ih k earlier
+      exact ⟨i,by omega,j,hj,h⟩
+    · rw [Nat.succ_mul] at hk
+      refine ⟨n+1, by omega, k-(n*p+p), by omega, ?_⟩
+      rw [Nat.succ_mul]
+      omega
+
+/-- With n+2 touching or overlapping rows, equality to any reference row
+    reduces to comparing two windows shifted by one pitch. Offsets start at
+    the lowest row. Either end can be the first row in traversal order. -/
+theorem equalRows_iff_shifted (b : Nat → UInt8) (p w n r : Nat)
+    (touch : p ≤ w) (reference : r < n+2) :
+    (∀ i < n+2, ∀ j < w, b (i*p+j) = b (r*p+j)) ↔
+    (∀ k < n*p+w, b k = b (k+p)) := by
+  constructor
+  · intro rows k hk
+    obtain ⟨i,hi,j,hj,rfl⟩ := covers p w n touch k hk
+    have eq := (rows i (by omega) j hj).trans (rows (i+1) (by omega) j hj).symm
+    simpa [Nat.succ_mul, Nat.add_right_comm] using eq
+  · intro shifted i hi j hj
+    have row : ∀ a < n+2, b (a*p+j) = b j := by
+      intro a
+      induction a with
+      | zero => simp
+      | succ a ih =>
+        intro h
+        have hle := Nat.mul_le_mul_right p (show a ≤ n by omega)
+        have eq := shifted (a*p+j) (by omega)
+        rw [Nat.succ_mul,Nat.add_right_comm,←eq]
+        exact ih (by omega)
+    exact (row i hi).trans (row r reference).symm
+
 end Vive.Core.Reference.Library.Bytes.Order

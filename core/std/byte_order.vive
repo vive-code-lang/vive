@@ -71,3 +71,21 @@ fn compare left right:bytes -> order
   order = 1
 
 fn equal left right:bytes -> equal = left == right
+
+# The first window admits the entire series, including a descending pitch.
+fn rows_equal(data:bytes, origin width rows pitch) -> same
+  let first:bytes
+  bytes.window first data origin width pitch rows 0 ?
+  if !width || !pitch || rows == 1 return 1
+  reverse = pitch >> 63
+  distance = if reverse then 0 -% pitch else pitch
+  # The adjacent rows cover two intervals separated by one pitch.
+  if distance <= width
+    low = if reverse then origin - (rows - 1) * distance else origin
+    length = width + (rows - 2) * distance
+    return data[low,length] == data[low + distance,length]
+  for i in 1..rows
+    let row:bytes
+    bytes.window row data origin width pitch rows i ?
+    if compare_prefix(first,row)? != 1 return 0
+  return 1
