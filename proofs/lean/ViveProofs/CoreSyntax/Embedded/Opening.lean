@@ -105,11 +105,11 @@ private theorem Opening.unique (a : Opening words m d) (b : Opening words n e) :
     which the file reader resumes. -/
 theorem body_iff (at_ : File.Authored text first) (ctx : Vive.Source.Bodies.Context) (s : Vive.Source.Bodies.State)
     (cur : s.blocks.current = some d) (proc : d.procedure.isSome) (empty : d.body.isEmpty)
-    (lex : Sentence first.slice.toString.toList words) (op : Opening words mode dest) :
+    (physical : ¬d.isTypedAssembly) (lex : Sentence first.slice.toString.toList words) (op : Opening words mode dest) :
     ctx.step first s = .ok (t,skip) ↔ ∃ src last code, Suffix text first.after.byte src ∧ Capture first src mode last code ∧
       Payload ctx first last s d mode dest code t ∧ first.after.advance skip = last.after := by
   rw [←(at_.words words).mpr lex] at op
-  rw [step_iff at_ ctx s d cur proc empty (op.starts at_)]
+  rw [step_iff at_ ctx s d cur proc empty physical (op.starts at_)]
   constructor
   · rintro ⟨src,start,_,_,last,code,intro_,rest⟩
     obtain ⟨rfl,rfl⟩ := op.unique intro_

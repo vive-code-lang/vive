@@ -13,6 +13,9 @@ import Vive.Source.AssemblyText
     blocks, indented logical bodies and previously prepared interfaces. -/
 namespace Vive.Source
 
+def Declaration.isTypedAssembly (d : Declaration) :=
+  d.words.head? == some "asm" && d.procedure.any (·.frame.logical.isSome)
+
 structure Embedded where
   frames : Array (Declaration × Array Surface.Token × Surface.Frame.RecordShapes) := #[]
   values : Array (Nat × Option String × Nat × String) := #[]
@@ -82,7 +85,7 @@ inductive Directive where
 def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
   if let some decl := current then
-    if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice then
+    if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice && !decl.isTypedAssembly then
       return some (.surface decl)
     if AssemblyText.header slice && decl.words.head? == some "asm" then
       return some (.instructions decl)
@@ -148,6 +151,9 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   let header := ctx.headers[row.number]!
+  if header.declaration.isTypedAssembly then
+    ctx.requirePlain row.number row.number
+    return ({state with blocks.current := some header.declaration},{})
   if header.declaration.words.head? == some "foreign" then
     let ds ← Surface.Frame.Interface.elaborate ctx.calls header.declaration
     return (state.append ds,{})

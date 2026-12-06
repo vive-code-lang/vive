@@ -20,7 +20,9 @@ def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
 
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   let h := Logical.headerAt ctx r
-  if h.declaration.words.head? = some "foreign" then
+  if h.declaration.isTypedAssembly then
+    ctx.requirePlain r.number r.number = .ok () ∧ {s with blocks.current := some h.declaration} = t ∧ skip = {}
+  else if h.declaration.words.head? = some "foreign" then
     ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls h.declaration = .ok ds ∧ s.append ds = t ∧ skip = {}
   else Logical.Lowered ctx s text r t skip
 
@@ -67,11 +69,17 @@ private theorem logical_eq (auth : Authored text r) (ctx : Context) :
   unfold LogicalStep
   dsimp only
   split
-  · rename_i foreign
-    unfold Logical.headerAt at foreign ⊢
-    simp [Context.logical,foreign,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
+  · rename_i assembly
+    unfold Logical.headerAt at assembly ⊢
+    cases checked : ctx.requirePlain r.number r.number with
+    | error _ => simp [Context.logical,assembly,checked,bind,Except.bind]
+    | ok u => cases u; simp [Context.logical,assembly,checked,bind,Except.bind,pure,Except.pure,eq_comm]
+  split
+  · rename_i other foreign
+    unfold Logical.headerAt at other foreign ⊢
+    simp [Context.logical,other,foreign,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
     simp [eq_comm]
-  · exact Logical.logical_iff ctx auth (by assumption)
+  · exact Logical.logical_iff ctx auth ⟨by assumption, by assumption⟩
 
 theorem event_iff (auth : Authored text r) (ctx : Context) :
     ctx.step r s = .ok (t,skip) ↔ Event text ctx r s t skip := by

@@ -5482,7 +5482,7 @@ floating-point controls before executing either operation. See the
 
 A status-only Core C export in the default pointer ABI returns `bool` without result pointers and spells an empty parameter list `(void)`. Preflight checks the views, and each exit follows its declared write and refusal rules. Surface scalar exports publish scalar words or a tag and payload. The optional Core C11 struct carrier places its call status alongside the word results. A successful call can carry a Surface `Err`. Check the call status before interpreting the outcome tag. [Core host results](../../core/bench/host-results/README.md)
 
-**Calling a Core assembly leaf.** A leaf can provide several implementations
+**Calling a Core assembly leaf.** Use `private asm fn` with ordinary typed inputs and results. A leaf can provide several implementations
 of one checked frame. For example, `target x86_64 cpu.avx512f cpu.avx512cd`
 requires both features at runtime. The first matching alternative in source
 order runs. If none qualifies, the leaf refuses and the caller can take a

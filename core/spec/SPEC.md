@@ -3254,6 +3254,13 @@ In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and
 
 A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes`, `mutbytes` and read-only slices, and fresh word results. Both exits retain the loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 
+A typed header derives these exits from the named inputs and fresh results.
+For example, `private asm fn load src:bytes -> value:word` retains `src`
+on both exits and publishes `value` on success. Write `edit dst:mutbytes`
+for a writable view. Input groups, `places`, and a named `signature`
+follow ordinary `fn` syntax. The declaration ends with `end` after its
+target blocks. Use `private asm proc` for an explicit frame.
+
 An `instructions` block spells one or more `|` members. Each
 line is indented past the header. Blank lines and whole-line `#` comments
 can separate instructions. The block ends at the first content line

@@ -17,8 +17,10 @@ def begins (s : Substring) : List String → Bool
 
 end RowHead
 
+def Bodies.assemblyWords := ["private","asm","fn"]
+
 def Bodies.logicalHead (s : Substring) :=
-  [["fn"],["private","fn"],["policy","fn"],["extern"],["pub","extern"]].any (RowHead.begins s)
+  [["fn"],["private","fn"],["policy","fn"],["extern"],["pub","extern"],Bodies.assemblyWords].any (RowHead.begins s)
 
 end Vive.Source
 

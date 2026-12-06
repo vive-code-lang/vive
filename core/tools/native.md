@@ -146,7 +146,27 @@ For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust inte
 
 Pass deployment CPU and optimization flags to Clang. The [optimizer report](optimizer.md#select-a-stage-or-worker) identifies the loop plans Vive selected before Clang compiled their C. The [floating-point adapter](../runtime/ieee_control.h) handles admission and restoration of the host floating environment.
 
-A `private asm proc` binds word operands and borrowed byte views. Core checks both exits, the assembler checks target instructions and clobbers, and the author is responsible for memory accesses and register effects. The reference interpreter and targets without an applicable variant take the refusal exit, which can call a portable implementation. See [instruction syntax](../spec/SPEC.md#native-assembly) and a [one-word example](../tests/integration/native_assembly/main.vive).
+Write `private asm fn swap x:word -> y:word` for a leaf that reads
+one word and returns another. Each target supplies instructions for
+the same signature. If several leaves take the same inputs, give
+the signature a name.
+
+```text
+signature TranslateRows(src table:bytes, edit dst:mutbytes, rows count pitch:word)
+private asm fn translate_bytes:TranslateRows
+```
+
+See the [three table kernels](../std/native/byte_translate.vive) for
+complete declarations. The annotation `edit` gives the kernel
+permission to write through the view. Core checks both exits. The
+author remains responsible for the instructions' memory and register
+effects. The reference interpreter and targets without a matching
+implementation take the refusal exit, where the caller can use a
+portable implementation.
+
+For an explicit input and exit list, use `private asm proc`. See
+[instruction syntax](../spec/SPEC.md#native-assembly) and the
+[one-word example](../tests/integration/native_assembly/main.vive).
 
 On AArch64, a compiler macro can name a Linux hardware capability and
 the compiler extension needed for the instructions.

@@ -9,12 +9,12 @@ open Embedded (ending_at_iff Payload)
 open Vive.Source.Bodies (Context State)
 
 theorem Located.step_iff (r : Located text x) (ctx : Context) (s : State)
-    (cur : s.blocks.current = some d) (proc : d.procedure.isSome) (empty : d.body.isEmpty) :
+    (cur : s.blocks.current = some d) (proc : d.procedure.isSome) (empty : d.body.isEmpty) (physical : ¬d.isTypedAssembly) :
     ctx.step x.first s = .ok (next,skip) ↔
       Payload ctx x.first x.last s d x.mixed x.dest x.code next ∧ x.first.after.advance skip = x.last.after := by
   have written := r.first.authored
   have opening := (written.words _).mp rfl
-  rw [Embedded.body_iff written ctx s cur proc empty opening r.opening]
+  rw [Embedded.body_iff written ctx s cur proc empty physical opening r.opening]
   constructor
   · rintro ⟨src,last,body,start,area,rest⟩
     have origin := (ending_at_iff (path := ctx.path) written).mpr r.capture

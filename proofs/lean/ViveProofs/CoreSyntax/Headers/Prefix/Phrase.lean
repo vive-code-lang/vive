@@ -43,10 +43,10 @@ theorem copied (row : String) : begins row.toSubstring words ↔ Phrase row.toLi
   rw [←sub,begins_iff src]
 
 def Logical (raw : List Char) :=
-  ∃ phrase ∈ [["fn"],["private","fn"],["policy","fn"],["extern"],["pub","extern"]], Phrase raw phrase
+  ∃ phrase ∈ [["fn"],["private","fn"],["policy","fn"],["extern"],["pub","extern"],["private","asm","fn"]], Phrase raw phrase
 
 theorem logical_iff (h : Authored text row) : logicalHead row.slice ↔ Logical row.slice.toString.toList := by
-  simp only [logicalHead,Logical,List.any_eq_true,row_iff h]
+  simp only [logicalHead,Vive.Source.Bodies.assemblyWords,Logical,List.any_eq_true,row_iff h]
 
 theorem keyword_iff : Phrase raw [key] ↔ ∃ c rest, raw = key.toList ++ c :: rest ∧ c.isWhitespace := by
   simp only [Phrase,Word,and_true]

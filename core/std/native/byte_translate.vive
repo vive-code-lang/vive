@@ -21,7 +21,7 @@ fragment ByteLookup()
 # The first step leaves a multiple of the block width. Every block
 # fits, including both ends of a short row. Repeated writes agree
 # because src and table stay unchanged.
-private asm proc translate_blocks in src:bytes table:bytes dst:mutbytes ok = err =
+private asm fn translate_blocks src table:bytes edit dst:mutbytes
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
   clobber rax rcx zmm[0..6] k1
   expand LowerBanks()
@@ -94,7 +94,7 @@ end
 # destination byte is missing, retain the writes before that index.
 fn byte_translate src table:bytes edit dst:mutbytes
   if src.len >= 16 && dst.len >= src.len && table.len >= 256
-    if try translate_blocks(src, table, dst) return
+    if try translate_blocks(..) return
   for i in ..src.len
     dst[i] = table[src[i]]
 
@@ -131,8 +131,10 @@ fragment EndRows(width, step)
   |> dec %%r8
   |> jne 2b
 
+signature TranslateRows(src table:bytes, edit dst:mutbytes, rows count pitch:word)
+
 # The high bit selects between two pairs of 64-byte registers.
-private asm proc translate_bytes in src:bytes table:bytes dst:mutbytes rows:word count:word pitch:word ok = err =
+private asm fn translate_bytes:TranslateRows
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
   clobber rax rcx r8 r9 r10 r11 zmm[0..6] k1 k3
   expand LowerBanks()
@@ -146,7 +148,7 @@ private asm proc translate_bytes in src:bytes table:bytes dst:mutbytes rows:word
 end
 
 # The high two bits select a bank of 64 halfwords.
-private asm proc translate_halfwords in src:bytes table:bytes dst:mutbytes rows:word count:word pitch:word ok = err =
+private asm fn translate_halfwords:TranslateRows
   target x86_64 cpu.avx512f cpu.avx512bw
   clobber rax rcx r8 r9 r10 r11 zmm[0..14] k[1..4]
   expand LowerBanks()
@@ -179,7 +181,7 @@ private asm proc translate_halfwords in src:bytes table:bytes dst:mutbytes rows:
 end
 
 # Gather one word for each active key.
-private asm proc translate_words in src:bytes table:bytes dst:mutbytes rows:word count:word pitch:word ok = err =
+private asm fn translate_words:TranslateRows
   target x86_64 cpu.avx512f
   clobber rax rcx r8 r9 r10 r11 zmm0 zmm1 k1 k3
   expand BeginRows(15, kmovw, eax)
@@ -201,11 +203,11 @@ private fn translate_row_blocks src table:bytes width:word val rows count:word p
   guard width * 256 <= table.len
   if rows == 1 || pitch == count
     if width == 1 && cells >= 16
-      if try translate_blocks(src[0,cells], table, dst) return
+      if try translate_blocks(src[0,cells], ..) return
     rows count = 1, cells
   static for (kernel, n) in [(translate_bytes,1), (translate_halfwords,2), (translate_words,4)]
     if width == n
-      kernel(src, table, dst, rows, count, pitch)?
+      kernel(..)?
       return
   fail
 

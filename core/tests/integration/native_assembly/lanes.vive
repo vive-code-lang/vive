@@ -11,7 +11,7 @@ fragment NarrowLane(width)
     |> orq ${width}, %[width]
 
 family LaneProbe(instruction, wide, registers)
-  private asm proc lanes in width?:word ok = width err =
+  private asm fn lanes -> width:word
     target x86_64 cpu.avx512f cpu.avx512cd
     expand registers()
     |> {instruction} ${wide}, %[width]

@@ -26,11 +26,12 @@ structure Block (text path : String) (r : Row) (tokens : Array Vive.Surface.Toke
 structure Written (text : String) (ctx : Context) (r : Row) (s : State) (i : Nat) (item : Item) : Prop where
   index : i = s.embedded.frames.size
   owner : s.blocks.current = some item.1 ∧ item.1.procedure.isSome = true ∧ item.1.body.isEmpty = true
+  physical : ¬item.1.isTypedAssembly
   shapes : s.blocks.shapes = item.2.2
   tokens : ∃ raw, Block text ctx.path r raw ∧ item.2.1 = privateTokens ctx.sites raw
 
 private theorem current (hit : directive interfaces row decl flag = some (.surface d)) :
-    decl = some d ∧ d.procedure.isSome = true ∧ d.body.isEmpty = true := by
+    (decl = some d ∧ d.procedure.isSome = true ∧ d.body.isEmpty = true) ∧ ¬d.isTypedAssembly := by
   cases decl <;> simp only [directive,Id.run,pure_bind] at hit
   all_goals repeat' first | split at hit | cases hit
   simp_all
@@ -55,16 +56,23 @@ theorem declarations (ctx : Context) (items : Array Declaration) (ok : items.fol
   rw [←Array.foldlM_toList] at ok
   exact widen ctx _ ok
 
-theorem logical (event : File.LogicalStep text ctx r s t skip) : Carried s t := by
+theorem logical (event : File.LogicalStep text ctx r s t skip) :
+    t.embedded = s.embedded ∧ ∀ d, t.blocks.current = some d → ¬d.isTypedAssembly → s.blocks.current = some d := by
   simp only [File.LogicalStep] at event
   split at event
+  · obtain ⟨_,rfl,_⟩ := event
+    refine ⟨rfl,?_⟩
+    intro d eq prior
+    cases Option.some.inj eq
+    contradiction
+  split at event
   · obtain ⟨_,_,rfl,_⟩ := event
-    exact ⟨rfl,rfl⟩
+    exact ⟨rfl,fun _ found _ => found⟩
   · obtain ⟨_,_,_,_,_,rfl,_⟩ := event
-    exact ⟨rfl,rfl⟩
+    exact ⟨rfl,fun _ found _ => found⟩
 
 private theorem emitting (x : EmbeddedStep ctx row src s d t skip) (suffix : Text.Suffix text row.after.byte src)
-    (selected : s.blocks.current = some d ∧ d.procedure.isSome = true ∧ d.body.isEmpty = true)
+    (selected : (s.blocks.current = some d ∧ d.procedure.isSome = true ∧ d.body.isEmpty = true) ∧ ¬d.isTypedAssembly)
     (retain : ctx.retain = true) (at_ : t.embedded.frames[i]? = some item) :
     s.embedded.frames[i]? = some item ∨ Written text ctx row s i item := by
   obtain ⟨mode,dest,last,body,opening,span,act,_⟩ := x
@@ -77,7 +85,7 @@ private theorem emitting (x : EmbeddedStep ctx row src s d t skip) (suffix : Tex
     split at at_
     · rename_i next
       cases at_
-      refine .inr ⟨next,selected,rfl,ts,⟨?_,src,last,body,suffix,span,scan⟩,rfl⟩
+      refine .inr ⟨next,selected.1,selected.2,rfl,ts,⟨?_,src,last,body,suffix,span,scan⟩,rfl⟩
       generalize lineTokens row.slice = words at opening ⊢
       cases opening
       rfl

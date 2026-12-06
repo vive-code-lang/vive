@@ -29,6 +29,33 @@ def check_table(tmp):
         subprocess.run([exe], check=True)
 
 
+def check_headers(tmp):
+    source = tmp / "alias.vive"
+    command = [ISSUER, "export", source, "apply", "vive_apply", "--trust-asm-module", source]
+    body = """type Area = mutbytes
+signature Write(edit dst:Area, src:word) -> answer:word
+private asm fn put:Write
+  target x86_64
+  instructions
+    movq %[src], (%[dst])
+    movq %[src], %[answer]
+end
+fn apply edit dst:Area src:word -> answer:word
+  guard dst.len >= 8
+  return put(edit dst, src)?
+"""
+    source.write_text(body)
+    subprocess.check_output(command)
+    physical = body.replace("return put(edit dst, src)?", "invoke put dst src answer ?")
+    source.write_text(physical)
+    typed = subprocess.check_output(command)
+    source.write_text(physical.replace("asm fn put:Write", "asm proc put in dst:Area src:word answer?:word ok = answer err ="))
+    assert subprocess.check_output(command) == typed
+    source.write_text(body.replace("Write(edit dst", "Write(dst").replace("put(edit dst", "put(dst"))
+    refused = subprocess.run(command, capture_output=True)
+    assert refused.returncode and b"requires edit" in refused.stderr
+
+
 def check():
     reference = subprocess.check_output([ISSUER, "reference", SOURCE, "main"])
     assert json.loads(reference) == {"status": "ok", "result": 99}
@@ -38,6 +65,7 @@ def check():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         check_table(tmp)
+        check_headers(tmp)
         generated = subprocess.check_output([ISSUER, SOURCE, "--trust-asm-module", SOURCE])
         for flags, answer in (([], 0x0807060504030201 if platform.machine().lower() in
                                {"arm64", "aarch64", "amd64", "x86_64"} else 99), (["-DVIVE_DISABLE_ASM"], 99)):

@@ -158,6 +158,9 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
   if let some (.assembly variants) := d.nativeLeaf then
     unless d.isPrivate && d.foreignMode == .noescape do throw "assembly requires a private leaf with call-scoped operands"
     checkShape d records
+    for i in d.requiredReadOnly do
+      if let some s := d.args[i]? then
+        if s.ty == .mutbytes then throw s!"mutable assembly input '{s.name}' requires edit"
     if variants.any (·.instructions.isEmpty) then
       unless d.args.isEmpty && variants.all (fun v => v.instructions.isEmpty && v.clobbers.isEmpty) do
         throw "empty assembly implementation"

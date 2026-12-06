@@ -27,16 +27,19 @@ def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) 
   ∃ code stop group, Capture text row code stop ∧ Body ctx s row code group ∧
     t = s.append group ∧ row.after.advance skip = stop
 
+def UsesBody (ctx : Context) (r : Row) :=
+  ¬(headerAt ctx r).declaration.isTypedAssembly ∧ (headerAt ctx r).declaration.words.head? ≠ some "foreign"
+
 private theorem apply_body (ctx : Context) (s : State) (r : Row)
-    (ordinary : (headerAt ctx r).declaration.words.head? ≠ some "foreign") (h : indented r = (code,stop)) :
+    (ordinary : UsesBody ctx r) (h : indented r = (code,stop)) :
     ctx.logical r s = .ok (t,skip) ↔ ∃ group, Body ctx s r code group ∧ s.append group = t ∧ r.after.extent stop = skip := by
-  simp only [Body,headerAt] at *
-  simp only [Context.logical,beq_iff_eq,ordinary,if_false,pure_bind,h,bind_iff,Layout.lower_iff,pure,Except.pure,
+  simp only [Body,UsesBody,headerAt] at *
+  simp only [Context.logical,beq_iff_eq,ordinary.1,ordinary.2,Bool.false_eq_true,if_false,pure_bind,h,bind_iff,Layout.lower_iff,pure,Except.pure,
     Except.ok.injEq,Prod.mk.injEq]
   simp
 
 theorem logical_iff (ctx : Context) (loc : File.Authored text row)
-    (ordinary : (headerAt ctx row).declaration.words.head? ≠ some "foreign") :
+    (ordinary : UsesBody ctx row) :
     ctx.logical row s = .ok (t,skip) ↔ Lowered ctx s text row t skip := by
   constructor
   · intro h
@@ -52,7 +55,7 @@ theorem logical_iff (ctx : Context) (loc : File.Authored text row)
 
 theorem step_iff (ctx : Context) (loc : File.Authored text row)
     (selected : Vive.Source.Bodies.directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical)
-    (ordinary : (headerAt ctx row).declaration.words.head? ≠ some "foreign") :
+    (ordinary : UsesBody ctx row) :
     ctx.step row s = .ok (t,skip) ↔ Lowered ctx s text row t skip := by
   simp only [Context.step,selected]
   exact logical_iff ctx loc ordinary

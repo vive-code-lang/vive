@@ -129,7 +129,7 @@ private theorem instructions_size (roles text indent file c) (body : Array Vive.
   split <;> simp
 
 theorem step_owner (event : File.Event text ctx r s t skip) (found : t.blocks.current = some d)
-    (proc : d.procedure.isSome) (empty : d.body.isEmpty) :
+    (proc : d.procedure.isSome) (empty : d.body.isEmpty) (prior : ¬d.isTypedAssembly) :
     s.blocks.current = some d ∨ Owner ctx r d := by
   unfold File.Event at event
   split at event
@@ -148,7 +148,7 @@ theorem step_owner (event : File.Event text ctx r s t skip) (found : t.blocks.cu
     have := Array.isEmpty_iff_size_eq_zero.mp empty
     dsimp only at this
     omega
-  · exact .inl (by rwa [(logical event).2] at found)
+  · exact .inl ((logical event).2 d found prior)
   · exact .inl (by rwa [(declarations ctx _ event.1).2] at found)
   all_goals first
     | obtain ⟨rfl,_⟩ := event; exact .inl found
@@ -163,7 +163,7 @@ theorem Recorded.owner (record : Recorded text ctx rows index item i start) :
     obtain ⟨j,r,s,bound,at_,w,prior⟩ := ih
     refine ⟨j,r,s,by omega,at_,w,?_⟩
     rcases prior with active | opened
-    · rcases step_owner event active w.owner.2.1 w.owner.2.2 with same | origin
+    · rcases step_owner event active w.owner.2.1 w.owner.2.2 w.physical with same | origin
       · exact .inl same
       · exact .inr ⟨_,_,by omega,key,origin⟩
     · exact .inr opened

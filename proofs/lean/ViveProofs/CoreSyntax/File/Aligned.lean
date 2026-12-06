@@ -90,6 +90,8 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
       unfold LogicalStep at h
       dsimp only at h
       split at h
+      · obtain ⟨_,_,rfl⟩ := h; rwa [no_advance]
+      split at h
       · obtain ⟨_,_,_,rfl⟩ := h; rwa [no_advance]
       · obtain ⟨_,_,_,span,_,_,eq⟩ := h
         rw [eq]
