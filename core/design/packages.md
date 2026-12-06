@@ -2542,7 +2542,11 @@ admission intact. Changing only the source line of a record field
 preserves the native plan while debug builds and reports use the new
 location. An unchanged build skips admission.
 
-The disk cache stores each referenced record declaration once per package.
+The disk cache stores each procedure's checked frame and inputs together.
+A rebuild reads the frames in declaration order and writes only changed rows.
+Large frames can be checked in parallel. Diagnostics still follow declaration order.
+
+The cache stores each referenced record declaration once per package.
 Each saved frame lists the names it depends on. During an edit, Vive
 compares each declaration with its saved definition once. A missing or
 changed definition [prevents reuse](../../proofs/lean/ViveProofs/Packages/Codec/Recovery/Saved.lean)

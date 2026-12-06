@@ -9,7 +9,7 @@ import dependencies
 import distribution
 from cache import file_stamps, stamp
 from compiler import write
-from images import Images, admission_bodies
+from images import Images, SavedFrames, admission_bodies
 from manifest import closure, encode
 
 
@@ -278,14 +278,10 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 observed = {n: lookup("native/" + n) for n in observed}
                 refreshed = [p.identity]
             else:
-                previous = store.get("memo", p.key) if old.get("compiler") == compiler_id else None
-                records = store.json("memo_records", p.key) if previous else None
-                prev = work / f"{idx}.previous"
-                if previous:
-                    prev.write_bytes(previous)
+                frames = SavedFrames(store, p.key, old.get("compiler") == compiler_id)
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates, contract=p.contract,
                            logicalModules=p.modules, providers=sorted(p.providers.items()),
-                           previous=str(prev) if previous else None, memoRecords=records or [], reuseBodies=True)
+                           **frames.restore(work / f"{idx}.previous"))
                 if symbols:
                     req["dataSymbols"] = symbols
                 dest = work / f"{idx}.admitted"
@@ -347,11 +343,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                     image["clientSignatures"] = result["clientSignatures"]
                     image["entryRanges"] = result["entryRanges"]
                     image["entryNames"] = result["entryNames"]
-                memo = dest.with_name(dest.name + ".memo").read_bytes()
-                if memo != previous:
-                    store.save("memo", p.key, memo)
-                if result["memoRecords"] != records:
-                    store.save("memo_records", p.key, encode(result["memoRecords"]))
+                frames.save(dest, image["members"], result["memoRecords"], cached_bodies)
             revision = old.get("revision", 0) + 1
             images.put(p, image, cached_bodies=cached_bodies)
             index = contracts(image)

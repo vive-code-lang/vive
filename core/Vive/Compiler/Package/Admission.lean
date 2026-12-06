@@ -332,7 +332,7 @@ def admissionProgram (program : Program) (origins : Std.HashMap String String)
 
 def packageMemo (identity : String) (saved : Saved)
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
-  {package := identity, refine, cold := saved.frames.isEmpty, restore := fun key calls => do
+  {package := identity, refine, restore := fun key calls => do
     let old ← saved.frames[key.decl.name]?
     guard (saved.matches old.key key.records && old.key.agrees (InputKey.logical key))
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}

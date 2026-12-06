@@ -61,6 +61,13 @@ fn other(p:ref<Part>) -> x = p.index +% 1
     subprocess.check_output([driver, "build", work, "--cache", work / "warm", "-o", lib])
     assert value(ctypes.CDLL(str(lib)), "first", 7) == (True, 13)
 
+    # Restore a retired name after its caller, with a different body.
+    source.write_text(body.replace("helper", "prior"))
+    emit(work, "warm")
+    source.write_text(body.replace("private fn helper(n) -> y\n  return n\n", "") +
+                      "private fn helper(n) -> y = n +% 2\n")
+    assert emit(work, "warm", "--debug-info")[1] == emit(work, "fresh", "--debug-info")[1]
+
 
 def layout_only(work):
     (work / "vive.toml").write_text('[package]\nname="inline"\nversion="1"\n'

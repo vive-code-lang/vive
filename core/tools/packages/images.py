@@ -1,4 +1,4 @@
-"""Query published headers independently of optional procedure bodies."""
+"""Store package headers, checked frames and optional bodies independently."""
 from collections import Counter
 from threading import Lock
 
@@ -62,6 +62,42 @@ class CallIndex:
                 if n != name and (name in self.templates or callers.setdefault(n, name) != name):
                     separate.add(n)
         return sorted(self.private & separate)
+
+
+class SavedFrames:
+    """Translate Core's ordered pairs of lines to independently replaceable rows."""
+
+    def __init__(self, store, package, reuse):
+        self.store, self.package = store, package
+        self.names = store.json("memo_index", package) if reuse else None
+        self.records = store.json("memo_records", package) if self.names else None
+
+    def key(self, name):
+        return encode([self.package, name])
+
+    def restore(self, path):
+        if self.names:
+            with path.open("wb") as target:
+                for name in self.names:
+                    target.write(self.store.get("memo_row", self.key(name)))
+        return dict(previous=str(path) if self.names else None, memoRecords=self.records or [], reuseBodies=True)
+
+    def save(self, output, members, records, cached_bodies):
+        names = [m["signature"]["name"] for m in members]
+        if names != self.names:
+            self.store.save("memo_index", self.package, encode(names))
+            for name in set(self.names or ()).difference(names):
+                self.store.save("memo_row", self.key(name), b"")
+        # An omitted body retains both the input key and the frame, including locations.
+        with output.with_name(output.name + ".memo").open("rb") as rows:
+            for name, frame, inputs in zip(names, rows, rows, strict=True):
+                if name in cached_bodies:
+                    continue
+                key, value = self.key(name), frame + inputs
+                if not self.names or self.store.get("memo_row", key) != value:
+                    self.store.save("memo_row", key, value)
+        if records != self.records:
+            self.store.save("memo_records", self.package, encode(records))
 
 
 class Images:

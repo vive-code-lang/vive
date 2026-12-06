@@ -147,19 +147,19 @@ def Bodies.cached (c : Bodies) (cache : Memo) (signature : Proc) (result : Resul
   return ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩
 
 /-- The order of results, including the first error, is the declaration order. -/
-private abbrev independent {α β : Type} (xs : List α) (_cold : Bool)
+private abbrev independent {α β : Type} (xs : List α)
     (_schedule : α → Bool) (f : α → Result β) : Result (List β) :=
   xs.mapM f
 
-private def concurrent {α β : Type} (xs : List α) (cold : Bool)
+private def concurrent {α β : Type} (xs : List α)
     (schedule : α → Bool) (f : α → Result β) : Result (List β) :=
-  if !cold || xs.tail.isEmpty || !xs.any schedule then xs.mapM f else
+  if xs.tail.isEmpty || !xs.any schedule then xs.mapM f else
     let jobs := xs.map fun x =>
       if schedule x then Task.spawn (fun _ => f x) else Task.pure (f x)
     jobs.mapM Task.get
 
 @[csimp] private theorem independent_eq : @independent = @concurrent := by
-  funext α β xs cold schedule f
+  funext α β xs schedule f
   unfold independent concurrent
   split
   · rfl
@@ -178,8 +178,8 @@ private def wideFrame : Result Body → Bool
 
 def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) (excluded : Std.HashSet String) :
     Result (List CheckedProc × List Row) := do
-  let some cache := memo | return (← independent c.resolved true wideFrame (c.inspect excluded), [])
-  let rows ← independent (locals.zip c.resolved) cache.cold (fun row => wideFrame row.2)
+  let some cache := memo | return (← independent c.resolved wideFrame (c.inspect excluded), [])
+  let rows ← independent (locals.zip c.resolved) (fun row => wideFrame row.2)
     fun (signature,result) => c.cached cache signature result
   return (rows.map (·.member.checked),rows)
 
