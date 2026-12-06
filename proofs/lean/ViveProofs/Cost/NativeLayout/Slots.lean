@@ -160,7 +160,7 @@ theorem reader_input (ok : Foreign.checkProfile d rs = .ok ())
     Foreign.receiverLoan?,Ty.isBorrowed,Bool.true_and,Bool.not_true,Bool.and_false,Bool.false_and,
     Option.isSome_none,Bool.false_eq_true,↓reduceIte] at proc
   obtain ⟨_,checked,_⟩ := bind_ok proc
-  simp only [Foreign.checkedParam,ref,Ty.isByteView,Foreign.param,table,borrows,Bool.and_false,
+  simp only [Foreign.checkedParam,ref,Ty.isByteView,Ty.byteCarrier,Foreign.param,table,borrows,Bool.and_false,
     Bool.false_eq_true,↓reduceIte,pure_bind] at checked
   split at checked <;> try contradiction
   rename_i retained

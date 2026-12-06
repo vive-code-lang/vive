@@ -87,7 +87,7 @@ def Plan.signature (d : Plan) := d.args.map fun
   | .empty => (if d.typed then .fp d.p else .word,false)
 
 def Plan.aligned (d : Plan) (q : CheckedProc) :=
-  q.decl.args.map (fun a => (a.ty,a.live)) = d.signature ∧
+  q.decl.args.map (fun a => (a.ty.byteCarrier,a.live)) = d.signature ∧
   d.args[d.output]? = some .empty ∧ d.args.length ≤ d.next ∧ d.next < q.decl.slots.length ∧
   q.decl.locals[d.next-d.args.length]?.all (·.byteSource.isNone)
 

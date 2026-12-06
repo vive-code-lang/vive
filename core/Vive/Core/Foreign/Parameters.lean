@@ -43,7 +43,7 @@ def recordOutput? (records : List Record) (d : Proc) (s : Slot) : Option (List S
   return r.fields.map (·.name)
 
 def param (s : Slot) (recordResult : Option (List String) := none) : Param :=
-  match s.ty, recordResult with
+  match s.ty.byteCarrier, recordResult with
   | .buf _, _ => if s.live then .bufferIn else .bufferOut
   | .bytes, _ => .readBytes
   | .mutbytes, _ => .writeBytes

@@ -213,7 +213,7 @@ def find? (effects : EffectPlan) (p : CheckedProc) (outer inner : Loops.Region) 
   guard (outer.contains body && !outer.contains exit)
   guard (inner.members.any fun pc => p.code[pc]! matches .step (.bin .xor ..) ..)
   let (written,view) ← writes? p outer effects
-  guard ((p.decl.slots[view]?).any fun s => s.ty == .bytes || s.ty == .mutbytes)
+  guard ((p.decl.slots[view]?).any (·.ty.isByteView))
   if let .reg i := bound then guard (!written.testBit i)
   let visible := live.get[outer.header]! &&& written
   let states := (List.range p.decl.slots.length).filter fun i => i != index && visible.testBit i

@@ -54,6 +54,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='vive-linear-fold-test-') as tmp:
         work = Path(tmp)
         src = SOURCE.read_text()
+        run_case(work, 'packed-octets', src.replace('data:bytes ', 'data:bytes<u8> '), 0xedb88320)
         for polynomial in (0x82f63b78, 0xa6bc):
             candidate = src.replace('0xedb88320', hex(polynomial)).replace('xor seed seed byte', 'xor seed byte seed')
             run_case(work, f'feedback-{polynomial:x}', candidate, polynomial)

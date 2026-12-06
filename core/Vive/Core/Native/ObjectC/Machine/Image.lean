@@ -9,7 +9,7 @@ open Reference (VacantLocals)
 
 /-- A Core view is carried by a const or mutable byte descriptor
     independently of its logical stride. -/
-def declaration (ty : Ty) (name : String) := match ty with
+def declaration (ty : Ty) (name : String) := match ty.byteCarrier with
   | .bytes | .view false _ => name == "vv_bytes"
   | .mutbytes | .view true _ => name == "vv_mutbytes"
   | .slice _ => name == "vv_slice"

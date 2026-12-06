@@ -43,13 +43,15 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
   if let some ty := shape.objectType? then discard <| ObjectShape.ofType records ty
   return shape
 
-theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
+theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty.byteCarrier = .mutbytes) :
     checkedParam d s = .ok .writeBytes ↔
       d.foreignMode.borrowsBytes = true ∧ s.live = true ∧
       d.liveOnExit true s = true ∧ d.liveOnExit false s = true := by
+  have byte : s.ty.isByteView := by
+    cases h : s.ty <;> simp [h,Ty.byteCarrier] at ty <;> rfl
   cases m : d.foreignMode <;> cases l : s.live <;> cases y : d.liveOnExit true s <;>
     cases n : d.liveOnExit false s <;>
-    simp [checkedParam, editsInput, ForeignMode.borrowsBytes, param, Param.objectType?, Ty.isByteView, Ty.byteCarrier, ty, m, l, y, n] <;>
+    simp [checkedParam, editsInput, ForeignMode.borrowsBytes, param, Param.objectType?, byte, ty, m, l, y, n] <;>
     first | rfl | exact fun impossible => nomatch impossible
 
 /-- A whole-buffer transfer changes custody on success. Ordinary refusal
@@ -154,7 +156,7 @@ def checkRegion (d : Proc) (records : List Record) (address extent : String) : R
 
 def checkReadOnly (arg : Option Slot) : Result Unit := do
   if let some s := arg then
-    if s.ty == .mutbytes then throw s!"mutable assembly input '{s.name}' requires edit"
+    if s.ty.byteCarrier == .mutbytes then throw s!"mutable assembly input '{s.name}' requires edit"
 
 /-- Native instructions have no C symbol. Their operands and both
     exit shapes still form an interface with the calling procedure. -/

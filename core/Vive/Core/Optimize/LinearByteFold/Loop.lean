@@ -58,7 +58,7 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
     (view :: [index,state,octet]).Nodup && key != state && masked != state && shifted != masked &&
     scratchSlots.all (fun i => i != index && i != view && p.decl.args.length ≤ i) &&
     changed.all (fun i => bound != .reg i) &&
-    (p.decl.slots[view]?).any (fun v => v.ty == .bytes || v.ty == .mutbytes))
+    (p.decl.slots[view]?).any (·.ty.isByteView))
   -- Scratch occurs only in this sequence. Require the exit suffix to be closed
   -- so an alternate backedge cannot enter halfway through the recurrence.
   let scratch := [first,mix,mask,lookup,shift,combine]

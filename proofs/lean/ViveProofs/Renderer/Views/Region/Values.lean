@@ -37,11 +37,16 @@ def fieldKind (d : Plan) : PortKind → Ty × Bool
   | .empty => (if d.typed then .fp d.p else .word,false)
 
 private theorem slot {i : Nat} {k : PortKind} {d : Plan} {q : CheckedProc} (align : d.aligned q) (hit : d.args[i]? = some k) :
-    ∃ a, q.decl.args[i]? = some a ∧ (a.ty,a.live) = fieldKind d k := by
+    ∃ a, q.decl.args[i]? = some a ∧ (a.ty.byteCarrier,a.live) = fieldKind d k := by
   have eq := congrArg (·[i]?) align.1
   change (q.decl.args.map _)[i]? = (d.args.map (fieldKind d))[i]? at eq
   simp only [List.getElem?_map,hit,Option.map_some] at eq
   exact Option.map_eq_some'.mp eq
+
+private theorem carrierLayout (rs : List Record) (t : Ty) :
+    FrameOccupancy.Composition.layout rs t.byteCarrier = FrameOccupancy.Composition.layout rs t := by
+  cases t <;> try rfl
+  case packedBytes w fmt => cases w <;> rfl
 
 theorem encoded (v : IEEE.Raw p) : v.toNat.toUInt64 = wordBits v := by
   apply UInt64.toNat_inj.mp
@@ -76,7 +81,7 @@ private theorem each {i : Nat} {k : PortKind} (hit : d.args[i]? = some k) :
     simp [within,vac,PortKind.tag,Reference.Ambient.Region.Atom.eval]
   | view | edit =>
     simp only [fieldKind] at ty
-    obtain ⟨v,source⟩ := args.views i a at_ live (by rw [ty];rfl)
+    obtain ⟨v,source⟩ := args.views i a at_ live (by rw [← Ty.carrier_isByteView,ty];rfl)
     obtain ⟨read,_,physical,held⟩ := carried source
     cases held with
     | view rep live =>
@@ -88,9 +93,9 @@ private theorem each {i : Nat} {k : PortKind} (hit : d.args[i]? = some k) :
         simp only [same,inputs,C.Views.readView,physical,Option.getD_some]
         exact ⟨True.intro,rep,live⟩
   | word =>
-    change a.ty = .word at ty
+    change a.ty.byteCarrier = .word at ty
     obtain ⟨v,source,fit⟩ := args.stored i a at_ live
-    rw [ty] at fit
+    rw [← carrierLayout records a.ty,ty] at fit
     cases fit
     obtain ⟨read,_,physical,held⟩ := carried source
     cases held
@@ -98,9 +103,9 @@ private theorem each {i : Nat} {k : PortKind} (hit : d.args[i]? = some k) :
     change s[i]? = some (some (.word ((inputs c m.regions).values i)))
     simp [inputs,C.Views.readWord,physical,read]
   | scalar =>
-    change a.ty = .fp d.p at ty
+    change a.ty.byteCarrier = .fp d.p at ty
     obtain ⟨v,source,fit⟩ := args.stored i a at_ live
-    rw [ty] at fit
+    rw [← carrierLayout records a.ty,ty] at fit
     cases fit
     obtain ⟨read,_,physical,held⟩ := carried source
     cases held

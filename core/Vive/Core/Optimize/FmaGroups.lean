@@ -55,7 +55,7 @@ private def leaf? (f : CheckedProc) : Option (Leaf f) := do
   match shape : operands? t.ops with
   | some roles =>
     let args ← [roles.left,roles.right,roles.index,roles.acc].mapM fun i => f.decl.args[i]?
-    guard (args.map (·.ty) == [.bytes,.bytes,.word,.fp .binary32])
+    guard (args.map (·.ty.byteCarrier) == [.bytes,.bytes,.word,.fp .binary32])
     match endAt : f.code[t.last]? with
     | some (.ret true) => return ⟨roles,t.ops,t.last,t.path,shape,endAt⟩
     | _ => none

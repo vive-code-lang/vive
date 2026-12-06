@@ -8,7 +8,7 @@ namespace Vive.Core.Loops.Observed
 
 /-- Keep the frame homes used to qualify a record exit with its replay recipe. -/
 def recordOffers (words : List Nat) (p : CheckedProc) (info : Info p) (stored : StoredWord.Plan p) : Array (Offer p stored) := Id.run do
-  unless p.decl.slots.any (·.ty == .bytes) do return #[]
+  unless p.decl.slots.any (·.ty.byteCarrier == .bytes) do return #[]
   let mut offers := #[]
   for pc in info.cyclicPCs do
     let some r := RecordValidation.find? p (fun _ => words) pc | continue

@@ -149,7 +149,7 @@ structure Plan where
 def find? (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) : Option Plan := do
   let .step (.cmp .lt (.reg cursor) limit) read finish ← p.code[pc]? | none
   let .step (.byteLoad word view (.reg pos) field) next failure ← p.code[read]? | none
-  guard (pos == cursor && word != cursor && (p.decl.slots[view]?).any (·.ty == .bytes))
+  guard (pos == cursor && word != cursor && (p.decl.slots[view]?).any (·.ty.byteCarrier == .bytes))
   let initial : Body cursor := ⟨initialOffsets cursor,[],.start⟩
   let first := initial.assign read (.read word cursor 0 field failure) (by
     simp [RowOp.readKnown,initial,initialOffsets,Std.HashMap.getElem?_insert_self])

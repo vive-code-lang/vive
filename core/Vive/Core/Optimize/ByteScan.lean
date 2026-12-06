@@ -26,8 +26,8 @@ def Source.read? (p : CheckedProc) (head : Nat) : Option Source := do
   let .step (.byteLoad value view (.reg index) .u8) next short ← p.code[read]? | none
   guard (index == cursor && value != cursor && limit != .reg cursor && limit != .reg value)
   let slot ← p.decl.slots[view]?
-  guard (slot.ty == .bytes || slot.ty == .mutbytes)
-  return ⟨head,cursor,limit,strict,finish,view,slot.ty == .bytes,value,next,short⟩
+  guard slot.ty.isByteView
+  return ⟨head,cursor,limit,strict,finish,view,slot.ty.byteCarrier == .bytes,value,next,short⟩
 
 def bump? (p : CheckedProc) (cursor pc : Nat) : Option Nat := do
   let .step (.bin .add dst (.reg src) (.lit 1)) next _ ← p.code[pc]? | none

@@ -104,7 +104,7 @@ structure Plan where
   callers : List Caller := []
 
 private def byteInput (f : CheckedProc) (inputs : InputPlan) (i : Nat) : Bool :=
-  (f.decl.args[i]?).any (fun slot => slot.ty == .bytes && slot.live) &&
+  (f.decl.args[i]?).any (fun slot => slot.ty.byteCarrier == .bytes && slot.live) &&
     (inputs[f.decl.name]?.getD []).contains i
 
 private def site? (f : CheckedProc) (inputs : InputPlan) (rows : List Row)

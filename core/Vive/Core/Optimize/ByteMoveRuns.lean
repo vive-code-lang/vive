@@ -88,7 +88,7 @@ structure Loop (p : CheckedProc) (head : Nat) extends Scan where
   private path : Path p first toScan.actions last
   private back : Edge p last head
   distinct : [data,src,dst,left,value].Nodup
-  private mutableView : (p.decl.slots[data]?).any (·.ty == .mutbytes) = true
+  private mutableView : (p.decl.slots[data]?).any (·.ty.byteCarrier == .mutbytes) = true
 
 def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
   match test : p.code[head]? with
@@ -99,7 +99,7 @@ def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
       let last := target p seen.last
       if h : scan.left = left ∧ seen.actions = scan.actions ∧ last.val = head ∧
           [scan.data,scan.src,scan.dst,scan.left,scan.value].Nodup ∧
-          (p.decl.slots[scan.data]?).any (·.ty == .mutbytes) = true then
+          (p.decl.slots[scan.data]?).any (·.ty.byteCarrier == .mutbytes) = true then
         return ⟨scan, finish, first, seen.last, by simpa [hz,h.1] using test,
           h.2.1 ▸ seen.path, h.2.2.1 ▸ last.property, h.2.2.2.1, h.2.2.2.2⟩
       else none

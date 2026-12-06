@@ -28,7 +28,7 @@ def Interface (d : Proc) (vs : List Variant) :=
   d.isPrivate = true ∧ d.foreignMode = .noescape ∧ Conditions d vs
 
 def ReadOnly (d : Proc) :=
-  ∀ i ∈ d.requiredReadOnly, (d.args[i]?.map (·.ty)) ≠ some .mutbytes
+  ∀ i ∈ d.requiredReadOnly, (d.args[i]?.map (·.ty.byteCarrier)) ≠ some .mutbytes
 
 def Admitted (d : Proc) (records : List Record) (vs : List Variant) :=
   d.isPrivate = true ∧ d.foreignMode = .noescape ∧ checkShape d records = .ok () ∧ ReadOnly d ∧ Conditions d vs
@@ -52,7 +52,7 @@ theorem branch (q : Prop) [Decidable q] (a b : Except String Unit) :
     (if q then a else b) = .ok () ↔ (q ∧ a = .ok ()) ∨ (¬q ∧ b = .ok ()) := by split <;> simp_all
 
 private theorem read_only_iff (arg : Option Slot) :
-    checkReadOnly arg = .ok () ↔ arg.map (·.ty) ≠ some .mutbytes := by
+    checkReadOnly arg = .ok () ↔ arg.map (·.ty.byteCarrier) ≠ some .mutbytes := by
   cases arg <;> simp [checkReadOnly,branch,pure,Except.pure,throw]
 
 theorem admitted_iff (selected : (d : Proc).nativeLeaf = some (.assembly vs)) :

@@ -17,7 +17,7 @@ def formal (m : Native.Module) (d : Proc) (s : Slot) (i : Nat) : FormalType :=
 
 def input (m : Native.Module) (d : Proc) (s : Slot) (i : Nat) : Input :=
   let ty := formal m d s i
-  match s.ty with
+  match s.ty.byteCarrier with
   | .bytes => ⟨ty,⟨"uint8_t",true,true⟩,true⟩
   | .mutbytes => ⟨ty,⟨"uint8_t",false,true⟩,true⟩
   | .slice elem => ⟨ty,⟨Native.objectName elem,true,true⟩,true⟩

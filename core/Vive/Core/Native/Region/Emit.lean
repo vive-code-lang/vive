@@ -178,7 +178,7 @@ private def Render.parameters (r : Render) (e : Emitter) (phase : Phase) : Param
     let a := e.place i
     if s.ty.isByteView then
       if !shape then
-        formal := formal.push ((if s.ty == .bytes then "const " else "") ++ s!"uint8_t *p{i}")
+        formal := formal.push ((if s.ty.byteCarrier == .bytes then "const " else "") ++ s!"uint8_t *p{i}")
         actual := actual.push (a ++ ".data")
       if shape || r.plan.lengths[i]! then
         formal := formal.push s!"size_t n{i}"

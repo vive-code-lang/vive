@@ -8,7 +8,7 @@ open Core Native.ObjectC
 open C.Objects.Public (Wrapper Shape Position destinations)
 open C.Objects.Declarations (Registry registry)
 
-private def element : Ty → Option (Bool × Ty)
+private def element (ty : Ty) : Option (Bool × Ty) := match ty.byteCarrier with
   | .bytes => some (false,.octet)
   | .mutbytes => some (true,.octet)
   | .slice ty => some (false,ty)
