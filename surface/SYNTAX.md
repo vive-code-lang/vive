@@ -630,7 +630,9 @@ In this procedure, `Start` means `Event::Start`. Adding a member to
 `Event` leaves existing fields, parameter names and calls alone.
 A local in scope takes precedence. If a later declaration could change
 an earlier read, or two open families supply the same name, qualify
-that read. Use `Event::Start.mask` for the bit at the member’s position.
+that read. Qualify a member before a dot, as in `Event::Stop.mask`
+or `Event::Stop.bits[0]`. This keeps `row.bits` a field of `row`
+even if someone adds a code named `row`.
 
 ### Share column types across tables
 
