@@ -28,7 +28,7 @@ lake exe vive loops tests/integration/typed_lanes/maps.vive scatter --json
 | Why did the planner keep this traversal? | `affineAssessments` describes access coefficients, axis bounds and legal reorderings. `plan.offers` records the alternatives actually scored. For target-specific arithmetic, `arithmeticRegion` identifies eligible sites or blocking instructions. |
 | Can a hash probe read the next link early? | In `storageFacts`, `nonzeroLink` identifies an index from a nonzero directory link. `checkedCell` checks capacity and occupancy. `readAhead` requires a successful borrow and the same address on every path to the next probe. |
 
-## Measure the cost of imported code families
+## Measure how compilation scales
 
 From `core/`, run the same table lookup with local and imported rows.
 
@@ -42,6 +42,18 @@ read, so adding rows mainly tests how the compiler resolves names and
 builds the table. The CSV gives wall time, CPU time and peak memory
 for one fresh C export per sample. It excludes native compilation and
 program execution.
+
+For a bounds analysis that has to keep every check, run
+
+```sh
+python3 bench/optimizer/scaling/run.py --cases unrelated displaced --sizes 16 32 64 128
+```
+
+Each read gets a different caller-supplied index into the same byte
+view. In `displaced`, each index first advances by two with wrapping
+arithmetic. The successful reads constrain the view's minimum length,
+but supply no upper bound for the next index. Comparing the two cases
+shows what it costs to follow an index back to its input.
 
 ## Reproduce
 

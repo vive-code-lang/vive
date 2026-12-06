@@ -12,7 +12,8 @@ import time
 
 
 CORE = Path(__file__).resolve().parents[3]
-GENERATED = ("straight", "same", "join", "unknown", "distinct-join", "local-rows", "imported-rows")
+GENERATED = ("straight", "same", "join", "unknown", "distinct-join", "unrelated", "displaced",
+             "local-rows", "imported-rows")
 ORDINARY = {
     "walk": [CORE / "bench/ordinary/walk.vive"],
     "tree": [CORE / "bench/native/tree.vive"],
@@ -40,7 +41,22 @@ fn read_weight(index:word) -> result:word = Weights_weight[index]?
     return ["export", source, "read_weight", "vive_weight"]
 
 
+def unrelated(kind, n, work):
+    """No earlier read can prove the next independent two-byte access."""
+    keys = [f"i{i}" for i in range(n)]
+    lines = [f"fn read data:bytes {' '.join(keys)}:word -> value:word", "  acc = 0"]
+    for key in keys:
+        offset = key if kind == "unrelated" else f"{key} +% 2"
+        lines.append(f"  acc ^= data.u16le[{offset}]")
+    lines.append("  return acc")
+    source = work / "reads.vive"
+    source.write_text("\n".join(lines) + "\n")
+    return ["export", source, "read", "vive_read"]
+
+
 def generate(kind, n, work):
+    if kind in ("unrelated", "displaced"):
+        return unrelated(kind, n, work)
     if kind in ("local-rows", "imported-rows"):
         return catalog(kind, n, work)
     exported = kind in ("unknown", "distinct-join")
