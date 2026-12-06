@@ -64,6 +64,8 @@ def finiteRow (alias_ : Bool) := rule "Numbers.Rows.Finite.output_map" windows
 private def order (p : Precision) : String → Option Rule
   | "sort_key" => some (scalar "Arithmetic.Order.rank"
       "distinct unsigned rank for each encoding, including signed zeros and NaN payloads" (Arithmetic.Order.rank_law p))
+  | "from_sort_key" => some (scalar "Arithmetic.Order.unrank"
+      "recovers the exact encoding from a rank at the selected width" (Arithmetic.Order.unrank_law p))
   | "eq" => some (compare_ p .eq) | "lt" => some (compare_ p .lt) | "le" => some (compare_ p .le)
   | "min_number" => some (compare_ p .min) | "max_number" => some (compare_ p .max)
   | "to_raw_f16_bits" => some (narrow p true) | "to_f16_bits" => some (narrow p false)

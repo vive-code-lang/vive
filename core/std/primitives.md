@@ -171,9 +171,16 @@ distinct unsigned rank. Negative NaNs precede negative infinity,
 infinity. The order distinguishes NaN payloads. Use `f32_bits_lt`
 when a NaN must make the comparison false.
 
-Inside a loop, `expand FloatSortKey key raw F` computes the same rank
-in the caller. It reads the word once and uses the width of `F`.
-Choose `u16` for raw binary16 or bfloat16 encodings.
+After selecting a rank, use `raw = f32_bits_from_sort_key(key)?` or
+`f64_bits_from_sort_key(key)?` to recover the original encoding. Both
+directions preserve every bit within the chosen width, including the
+sign of zero and the sign and payload of a NaN.
+[Round-trip proofs](../../proofs/lean/ViveProofs/Arithmetic/Order/Result.lean)
+
+Inside a loop, `expand FloatSortKey key raw F` and
+`expand FloatSortBits raw key F` perform these operations in the caller.
+Each reads its input once and masks it to the width of `F`. Choose
+`u16` for raw binary16 or bfloat16 encodings.
 
 Use [ieee_bits.vive](ieee_bits.vive) to classify encodings with integer operations.
 `f32_bits_is_nan(raw)` returns 1 for a quiet or signaling NaN and 0 otherwise.

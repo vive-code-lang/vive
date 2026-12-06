@@ -47,6 +47,9 @@ def orderedKey (p : Precision) (x u : Term) :=
 def rank (p : Precision) (x : Term) :=
   Term.bin .xor x (lt x (sign p) (sign p) (mask p))
 
+def unrank (p : Precision) (x : Term) :=
+  Term.bin .xor x (lt x (sign p) (mask p) (sign p))
+
 def numberKey (p : Precision) (x u : Term) :=
   lt (infinity p) (magnitude p x) u (rank p x)
 
@@ -78,6 +81,9 @@ end Terms
 
 def sortKey (p : Precision) : Schema :=
   ⟨.word, .word, .accept (.word (Terms.rank p (Terms.bits p (.input 0))))⟩
+
+def fromSortKey (p : Precision) : Schema :=
+  ⟨.word, .word, .accept (.word (Terms.unrank p (Terms.bits p (.input 0))))⟩
 
 def schema (p : Precision) (op : Operation) : Schema 2 :=
   ⟨.word, .word, .accept (.word (Terms.formula p (Terms.bits p (.input 0)) (Terms.bits p (.input 1)) op))⟩

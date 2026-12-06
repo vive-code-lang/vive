@@ -84,13 +84,16 @@ def order(lib, width, infinity, quiet):
     out = C.c_uint64()
 
     key = getattr(lib, f'vive_f{width}_bits_sort_key')
-    key.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
-    key.restype = C.c_bool
+    restore = getattr(lib, f'vive_f{width}_bits_from_sort_key')
+    for fn in (key, restore):
+        fn.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
+        fn.restype = C.c_bool
     previous = -1
     # Negative NaNs precede -infinity. Each payload and each zero has its own rank.
     for bits in sorted(cases, key=lambda x: -x if x & sign else x):
         assert key(bits | noise, out) and previous < out.value < 2 * sign
         previous = out.value
+        assert restore(previous | noise, out) and out.value == bits
 
     def decode(bits):
         return struct.unpack('<f' if width == 32 else '<d', bits.to_bytes(width//8, 'little'))[0]

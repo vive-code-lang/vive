@@ -58,6 +58,21 @@ theorem rank_eval (h : Valid p v) (eq : natural env x = encoding p v) :
   · simp [index, sign, positive h sign]
   · simp [index, sign, complemented h sign]
 
+theorem unrank_eval (p : Precision) (x : Term) :
+    natural env (Terms.unrank p (Terms.bits p x)) =
+      let n := natural env x % 2^p.width
+      if n < signWeight p then ceiling p - n else n - signWeight p := by
+  simp only [Terms.unrank, xor_eval, lt_term, sign_eval, mask_eval, bits_eval]
+  let n := natural env x % 2^p.width
+  have fit : n < 2^p.width := Nat.mod_lt _ (Nat.two_pow_pos _)
+  split
+  · exact xor_mask fit
+  · have width := double_width p
+    have low : n - signWeight p < signWeight p := by omega
+    have flipped : (n - signWeight p) ^^^ signWeight p = n := by
+      exact (xor_sign low).trans (by unfold signWeight at *; omega)
+    simpa [Nat.xor_assoc] using congrArg (· ^^^ signWeight p) flipped.symm
+
 theorem number_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
     natural env (Terms.numberKey p x u) = key p true v (natural env u) := by
   simp only [Terms.numberKey, lt_term, inf_eval, mag_source h eq, nan_test h, key, rank_eval h eq]

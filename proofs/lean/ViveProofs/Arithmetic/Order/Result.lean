@@ -68,27 +68,60 @@ theorem rank_bound (p : Precision) (x : UInt64) : rank p x < 2^p.width := by
   have pos := Nat.two_pow_pos p.width
   split <;> omega
 
+abbrev fromSortKey := Vive.Compiler.Correspondence.Conversion.Order.fromSortKey
+
+def unrank (p : Precision) (x : UInt64) :=
+  let n := x.toNat % 2^p.width
+  if n < signWeight p then ceiling p - n else n - signWeight p
+
+theorem unrank_bound (p : Precision) (x : UInt64) : unrank p x < 2^p.width := by
+  have small := Nat.mod_lt x.toNat (Nat.two_pow_pos p.width)
+  simp only [unrank, ceiling]
+  split <;> omega
+
+theorem unrank_law (p : Precision) : Conversion.WordLaw (fromSortKey p) (unrank p) := by
+  refine ⟨rfl, rfl, fun x => ⟨_, rfl, ?_⟩⟩
+  apply unrank_eval p (.input 0)
+
+theorem unrank_result (cert : File files name (fromSortKey p)) (x : UInt64) :
+    Conversion.Returned cert.translation.selected.graph cert.proc policy mem
+      (extra+cert.spec.program.fuel) x (unrank p x) :=
+  cert.returns (unrank_law p) x
+
+private theorem word_bits {p : Precision} (h : n < 2^p.width) : n.toUInt64.toNat % 2^p.width = n := by
+  have fit : n < 2^64 := Nat.lt_of_lt_of_le h (by cases p <;> decide)
+  rw [show n.toUInt64.toNat = n from Nat.mod_eq_of_lt fit, Nat.mod_eq_of_lt h]
+
+theorem unrank_rank (p : Precision) (x : UInt64) :
+    unrank p (rank p x).toUInt64 = x.toNat % 2^p.width := by
+  rw [unrank, word_bits (rank_bound p x)]
+  simp only [rank_bits, ceiling]
+  have width := double_width p
+  have small := Nat.mod_lt x.toNat (Nat.two_pow_pos p.width)
+  split <;> split <;> omega
+
+theorem rank_unrank (p : Precision) (x : UInt64) :
+    rank p (unrank p x).toUInt64 = x.toNat % 2^p.width := by
+  rw [rank_bits, word_bits (unrank_bound p x)]
+  simp only [unrank, ceiling]
+  have width := double_width p
+  have small := Nat.mod_lt x.toNat (Nat.two_pow_pos p.width)
+  split <;> split <;> omega
+
 theorem rank_range (p : Precision) (n : Nat) : (∃ x, rank p x = n) ↔ n < 2^p.width := by
   constructor
   · rintro ⟨x, rfl⟩
     exact rank_bound p x
   intro h
-  let bits := if n < signWeight p then ceiling p - n else n - signWeight p
-  have width := double_width p
-  have small : bits < 2^p.width := by unfold bits ceiling; split <;> omega
-  have fit : bits < 2^64 := Nat.lt_of_lt_of_le small (by cases p <;> decide)
-  refine ⟨bits.toUInt64, ?_⟩
-  simp only [rank_bits, show bits.toUInt64.toNat = bits from Nat.mod_eq_of_lt fit, Nat.mod_eq_of_lt small]
-  unfold bits ceiling
-  split <;> split <;> omega
+  exact ⟨_, (rank_unrank p n.toUInt64).trans (word_bits h)⟩
 
 theorem rank_eq (p : Precision) (x y : UInt64) :
     rank p x = rank p y ↔ x.toNat % 2^p.width = y.toNat % 2^p.width := by
-  simp only [rank_bits, ceiling]
-  have width := double_width p
-  have a := Nat.mod_lt x.toNat (Nat.two_pow_pos p.width)
-  have b := Nat.mod_lt y.toNat (Nat.two_pow_pos p.width)
-  split <;> split <;> omega
+  constructor
+  · intro h
+    simpa only [unrank_rank] using congrArg (fun n : Nat => unrank p n.toUInt64) h
+  · intro h
+    simp only [rank_bits, h]
 
 theorem rank_numbers (x y : UInt64) (hx : ¬nan p (operand p x)) (hy : ¬nan p (operand p y)) :
     rank p x < rank p y ↔ Earlier p (operand p x) (operand p y) :=
