@@ -5,7 +5,8 @@ import ViveProofs.Arithmetic.Representation
 /-! Input admission and conversion between mathematical values and Core words. -/
 
 namespace ViveProofs.Wire
-open Lean Vive.Surface Vive.Surface.Driver Vive.Core
+open Lean Vive.Surface Vive.Surface.Driver
+open Vive.Core (intWord)
 
 /-- A declared lower bound selects the signed or unsigned 64-bit carrier. -/
 def Fits (d : NumericDomain) (n : Int) : Prop :=
