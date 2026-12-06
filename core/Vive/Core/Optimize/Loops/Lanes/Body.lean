@@ -15,9 +15,9 @@ def Body.fittedSpans (body : Body) : List Span :=
 /-- Try the bounds shared with ordinary lanes before using a prefix. -/
 def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
   !body.stores.isEmpty && !body.readsAfterStore &&
-    (body.tests.all (·.fitted bounds.get) ||
+    (body.tests.all (·.fittedMap body bounds.get) ||
       let fitted := body.upperBounds body.fittedSpans
-      body.tests.all (·.fitted fitted))
+      body.tests.all (·.fittedMap body fitted))
 
 /-- A lane plan enters at the source test and resumes it at the first
     unprocessed iteration. Grouped stores validate their predicates before

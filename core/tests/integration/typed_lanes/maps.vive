@@ -409,6 +409,11 @@ fn wide_root(src:bytes, edit dst:mutbytes, count:word)
     fp.convert result wide
     dst.u32le[4 *% i] = result.bits
 
+static for size layout in [4 u32le, 8 u64le]
+  fn sum_{layout} src rhs:bytes edit dst:mutbytes
+    for i, x in src.layout
+      dst.u64le[8 * i] = x + rhs.layout[size * i]
+
 fn lookup_cells src table:bytes edit dst:mutbytes
   for i, key in src
     dst.u32le[i * 4] = table.u32le[key * 4]

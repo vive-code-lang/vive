@@ -60,12 +60,15 @@ def main():
         assert any(o["kind"] == "lanes" and o["disposition"] == "selected"
                    for profile in worker["profiles"] for o in profile["plan"]["offers"])
 
-    # A fill has no input stream. Advancing a local index or the buffer
-    # length alone must still give the planner a contiguous destination.
-    for entry, proc, recipe in (("append_runs", "append_runs", "bulk buffer append"),
-                                ("append_runs", "push_until", "typed range fill"),
-                                ("append_slice", "copy_until", "typed range copy")):
-        status, data = report(binary, TRANSFERS, entry, proc, "c")
+    source = CORE / "tests/integration/typed_lanes/maps.vive"
+    for path, entry, proc, recipe in [
+        (TRANSFERS, "append_runs", "append_runs", "bulk buffer append"),
+        (TRANSFERS, "append_runs", "push_until", "typed range fill"),
+        (TRANSFERS, "append_slice", "copy_until", "typed range copy"),
+        (source, "sum_u32le", "sum_u32le", "fitted strided map"),
+        (source, "sum_u64le", "sum_u64le", "grouped lanes"),
+    ]:
+        status, data = report(binary, path, entry, proc, "c")
         assert status == 0 and any(o["disposition"] == "selected" and o["recipe"] == recipe
                                    for p in data["profiles"] for o in p["plan"]["offers"])
 
@@ -87,7 +90,6 @@ def main():
         ordinary = {f["pc"]: f["ordinary"] for f in profile["baseAccessFacts"]}
         assert {s["pc"] for s in sites} == {s["pc"] for s in region["facts"]["spans"] if not ordinary[s["pc"]]}
 
-    source = CORE / "tests/integration/typed_lanes/maps.vive"
     for path, proc in [(TRANSFERS, "scatter"), (source, "mark_rows")]:
         status, data = report(binary, path, proc, proc, "c")
         assert status == 0 and any(o["kind"] == "counted" and o["disposition"] == "selected"

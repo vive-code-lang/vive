@@ -30,16 +30,24 @@ private def Transfer.exactSum (t : Transfer) (counter : Nat) (x y : Value) : Boo
     t.source.fitsAddend a b || t.destination.fitsAddend a b
   fits x y || fits y x
 
+/-- On the selected edge, one operand must be at most their sum. -/
+def Test.addends? (test : Test) (body : Body) : Option (Value × Value) := do
+  let (lower,result) ← match test.cmp.edge test.takeTrue with
+    | .atMost => some (test.left,test.right)
+    | .atLeast => some (test.right,test.left)
+    | _ => none
+  let .term i := result | none
+  let .binary .add x y ← body.terms[i]? | none
+  guard (lower == x || lower == y)
+  return (x,y)
+
+def Test.fittedMap (test : Test) (body : Body) (bounds : StoredWord.Bounds) : Bool :=
+  test.fitted bounds || (test.addends? body).any fun (x,y) =>
+    StoredWord.argBound bounds (x.boundArg bounds) + StoredWord.argBound bounds (y.boundArg bounds) < UInt64.size
+
 private def Test.fittedTransfer (test : Test) (body : Body) (bounds : StoredWord.Bounds)
     (t : Transfer) (counter : Nat) : Bool :=
-  test.fitted bounds || Id.run do
-    let some (lower,result) := (match test.cmp.edge test.takeTrue with
-      | .atMost => some (test.left,test.right)
-      | .atLeast => some (test.right,test.left)
-      | _ => none) | return false
-    let .term i := result | return false
-    let some (.binary .add x y) := body.terms[i]? | return false
-    return (lower == x || lower == y) && t.exactSum counter x y
+  test.fitted bounds || (test.addends? body).any fun (x,y) => t.exactSum counter x y
 
 /-- `compileLap` has resolved copies, established that each span origin
     stays fixed, and certified the unit cursors. Replaying the last fitted

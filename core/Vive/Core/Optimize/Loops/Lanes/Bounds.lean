@@ -236,6 +236,88 @@ private theorem Test.fitted_passes (test : Test) (bound : Bounded values bounds)
       | simpa [Value.eval?,IR.Cmp.eval,
           UInt64.le_iff_toNat_le.mpr (Nat.le_trans h fit)] using got.symm
 
+private theorem Value.eval_push (h : v.eval? input values = some w) (a : UInt64) :
+    v.eval? input (values.push a) = some w := by
+  cases v with
+  | input | literal => exact h
+  | term i =>
+    obtain ⟨less,rfl⟩ := Array.getElem?_eq_some_iff.mp h
+    exact Array.getElem?_push_lt less
+
+private theorem fold_keeps (nodes : List Term) (h : v.eval? input values = some w)
+    (computed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :
+    v.eval? input out = some w := by
+  induction nodes generalizing values with
+  | nil => cases computed; exact h
+  | cons t ts ih =>
+    cases ht : t.eval? input values with
+    | none => simp [List.foldlM,ht] at computed
+    | some a => exact ih (Value.eval_push h a) (by simpa [List.foldlM,ht] using computed)
+
+/-- Appending later term results preserves both operands and the recorded sum. -/
+private theorem fold_add (nodes : List Term)
+    (computed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out)
+    (atIndex : nodes[i]? = some (.binary .add x y)) :
+    ∃ a b, x.eval? input out = some a ∧ y.eval? input out = some b ∧ out[values.size + i]? = some (a+b) := by
+  induction nodes generalizing i values with
+  | nil => simp at atIndex
+  | cons t ts ih =>
+    cases ht : t.eval? input values with
+    | none => simp [List.foldlM,ht] at computed
+    | some w =>
+      simp only [List.foldlM,ht,Option.map_some,Option.bind_some] at computed
+      cases i with
+      | succ i =>
+        rw [List.getElem?_cons_succ] at atIndex
+        simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using ih computed atIndex
+      | zero =>
+        cases Option.some.inj atIndex
+        cases hx : x.eval? input values <;> cases hy : y.eval? input values <;>
+          simp [Term.eval?,IR.Bin.eval,hx,hy] at ht
+        subst w
+        refine ⟨_,_,fold_keeps ts (Value.eval_push hx _) computed,fold_keeps ts (Value.eval_push hy _) computed,?_⟩
+        exact fold_keeps (v := .term values.size) ts (by simp [Value.eval?]) computed
+
+private theorem Test.addends_spec (test : Test) (body : Body) (h : test.addends? body = some (x,y)) :
+    ∃ i lo, body.terms[i]? = some (.binary .add x y) ∧ (lo = x ∨ lo = y) ∧
+      (test = ⟨.le,lo,.term i,true⟩ ∨ test = ⟨.lt,.term i,lo,false⟩) := by
+  rcases test with ⟨cmp,left,right,taken⟩
+  cases cmp <;> cases taken <;> simp [Test.addends?,IR.Cmp.edge] at h
+  all_goals
+    split at h <;> try contradiction
+    rename_i i
+    cases t : body.terms[i]? <;> simp [t] at h
+    split at h <;> simp [guard] at h
+    split at h <;> simp [failure] at h
+    rename_i hl
+    obtain ⟨rfl,rfl⟩ := h
+    first | exact ⟨i,_,t,hl,.inl rfl⟩ | exact ⟨i,_,t,hl,.inr rfl⟩
+
+private theorem Test.fittedMap_passes (test : Test) (body : Body) (bound : Bounded values bounds)
+    (computed : body.values? input = some values) (fit : test.fittedMap body bounds = true)
+    (got : test.eval? input values = some answer) : answer = true := by
+  rcases Bool.or_eq_true_iff.mp fit with fixed | sum
+  · exact test.fitted_passes bound fixed got
+  cases h : test.addends? body with
+  | none => simp [h] at sum
+  | some pair =>
+    obtain ⟨x,y⟩ := pair
+    simp [h,Option.any] at sum
+    obtain ⟨i,lo,node,lower,edge⟩ := test.addends_spec body h
+    rw [Body.values?,← Array.foldlM_toList] at computed
+    obtain ⟨a,b,hx,hy,hi⟩ := fold_add body.terms.toList computed (by simpa using node)
+    have result : (Value.term i).eval? input values = some (a+b) := by simpa [Value.eval?] using hi
+    have nonwrap := Nat.lt_of_le_of_lt (Nat.add_le_add (x.bound_of_eval bound hx) (y.bound_of_eval bound hy)) sum
+    have exactAdd : (a+b).toNat = a.toNat + b.toNat := by rw [UInt64.toNat_add,Nat.mod_eq_of_lt nonwrap]
+    have fits : ∃ w, lo.eval? input values = some w ∧ w.toNat ≤ (a+b).toNat := by
+      rcases lower with rfl | rfl
+      · exact ⟨a,hx,by rw [exactAdd]; omega⟩
+      · exact ⟨b,hy,by rw [exactAdd]; omega⟩
+    obtain ⟨v,hv,le⟩ := fits
+    rcases edge with rfl | rfl
+    · simpa [Test.eval?,hv,result,IR.Cmp.eval,UInt64.le_iff_toNat_le.mpr le] using got.symm
+    · simpa [Test.eval?,hv,result,IR.Cmp.eval,mt UInt64.lt_iff_toNat_lt.mp (Nat.not_lt_of_le le)] using got.symm
+
 /-- Only spans with nonwrapping addresses bound the arithmetic used
     to reach a cell. In particular a reverse transfer supplies no bound. -/
 theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member : test ∈ plan.body.tests)
@@ -246,9 +328,9 @@ theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member :
   rcases fit.2 with ordinary | fitted
   · have fits := (Array.all_eq_true_iff_forall_mem.mp ordinary) test member
     rw [plan.bounds_eq] at fits
-    exact test.fitted_passes (plan.body.values_bounded computed) fits got
+    exact test.fittedMap_passes plan.body (plan.body.values_bounded computed) computed fits got
   · have fits := (Array.all_eq_true_iff_forall_mem.mp fitted) test member
-    exact test.fitted_passes (plan.body.values_bounded computed _ physical) fits got
+    exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fits got
 
 /-- The actual per-reduction limit guards the total contribution, including
     the uncapped case where every contribution is known to be zero. -/

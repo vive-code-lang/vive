@@ -64,6 +64,14 @@ def map_frames():
     # A short table still commits all iterations before the first missing field.
     yield Frame("lookup_scale", (codes, table[:-1]), initial, (), False, expected[:-4] + b"!!!!")
 
+    # The last sum needs 33 or 65 bits. Only the wider inputs can overflow.
+    for size in (4, 8):
+        src = bytes(17 * size) + b"\xff" * size
+        rhs = (1).to_bytes(size, "little") * 18
+        last = struct.pack("<Q", 1 << 32) if size == 4 else b"!" * 8
+        yield Frame(f"sum_u{size * 8}le", (src, rhs), b"!" * (18 * 8), (), size == 4,
+                    struct.pack("<Q", 1) * 17 + last)
+
     keys = bytes(range(32)) + bytes([255])
     cells = bytes(range(256)) * 4
     selected = b"".join(cells[4 * k:4 * k + 4] for k in keys)

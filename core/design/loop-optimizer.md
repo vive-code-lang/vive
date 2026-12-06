@@ -137,6 +137,14 @@ lane first needs one. Later terms share that table.
 [`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
 shows that each term gets the same bound as scanning every fitted span.
 
+In `sum_u32le`, two unsigned 32-bit inputs add to at most
+`2 * (2^32 - 1)`. The 64-bit sum is therefore at least as large as
+either operand. The planner can omit the overflow test inside the
+fitted prefix. It checks the bounds of the two operands before adding
+them. A bound on the wrapped result alone cannot justify this step.
+With full-width inputs, `sum_u64le` keeps the check and preserves earlier
+writes on overflow.
+
 For an integer map with independent table reads, the prefix covers
 a whole number of groups. It uses the original table base and
 word-sized offsets. With a full word per output and no repeated
