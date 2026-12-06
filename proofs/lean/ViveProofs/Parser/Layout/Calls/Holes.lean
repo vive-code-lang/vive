@@ -42,7 +42,7 @@ theorem Run.argument_hole (r : Run limit (attached ts) start_ stop_) (h : Templa
     (opened : k < stop_) (fits : k+2 < limit) : k+3 ≤ stop_ :=
   keeps r opened fits (links h).2.2.1 (links h).2.2.2
 
-theorem Args.hole (args : Args ts limit comma i stop_ xs) (h : Template.Hole ts k)
+theorem Args.hole (args : Args ts limit call comma i stop_ xs) (h : Template.Hole ts k)
     (first : i ≤ k) (opened : k < stop_) (fits : k+2 < limit) :
     ∃ a b, i ≤ a ∧ a ≤ k ∧ k+3 ≤ b ∧ b ≤ stop_ ∧ Atom ts a ∧ Run limit (attached ts) (a+1) b := by
   induction args with
@@ -54,21 +54,34 @@ theorem Args.hole (args : Args ts limit comma i stop_ xs) (h : Template.Hole ts 
       have next_ := r.start
       exact ⟨a,b,by omega,rest⟩
 
-/-- At an actual call step the physical line and the terminal marker
-    supply the fit condition for every accepted interpolation. -/
+theorem ListHead.fitsHole (head : ListHead ts i limit g) (h : Template.Hole ts k)
+    (opened : k < g.limit) (fits : k+2 < limit) : k+2 < g.limit := by
+  cases head with
+  | call => exact fits
+  | names n =>
+    have one : namePart ts (k+1) := by simp [namePart,symbol,Frame.placeName,h.named]
+    have two : namePart ts (k+2) := by simp [namePart,h.right,Template.hole_iff.mpr h]
+    exact keeps n.names opened fits one two
+
+/-- The physical line, assignment marker and terminal marker supply
+    the fit condition for every accepted interpolation. -/
 theorem Step.operand (s : Step ts i j (some ins)) (end_ : EndMarker ts) (h : Template.Hole ts k)
     (first : ins.first ≤ k) (opened : k < ins.stop) :
-    ∃ a b, ins.first ≤ a ∧ a ≤ k ∧ k+3 ≤ b ∧ b ≤ ins.stop ∧ Atom ts a ∧ Run j (attached ts) (a+1) b := by
+    ∃ a b, ins.first ≤ a ∧ a ≤ k ∧ k+3 ≤ b ∧ b ≤ ins.stop ∧ Atom ts a ∧ Run ins.limit (attached ts) (a+1) b := by
   cases s with
   | call _ extent found =>
     have lo := found.bounds.1
     have hi := found.bounds.2.2
     have here : k < j := by omega
     have valid := end_.before (i:=k+2) h.b.next (by simp [h.right])
-    have line : ts[k]!.line = ts[i]!.line := beq_iff_eq.mp (extent.accepts k (by omega) here)
+    have line : ts[k]!.line = ts[i]!.line := by
+      by_cases start_ : k = i
+      · rw [start_]
+      · exact beq_iff_eq.mp (extent.accepts k (by omega) here)
     have one : sameLine ts i (k+1) := beq_iff_eq.mpr (h.a.line.trans line)
     have two : sameLine ts i (k+2) := beq_iff_eq.mpr (h.b.line.trans (h.a.line.trans line))
     have stop_ := keeps extent here (by omega) one two
-    exact found.args.hole h first opened (by omega)
+    exact found.args.hole h first opened
+      (found.first.fitsHole h (Nat.lt_of_lt_of_le opened found.args.bounds.2) stop_)
 
 end ViveProofs.Parser.Layout.Calls

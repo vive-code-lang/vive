@@ -56,7 +56,7 @@ private theorem add_comma (fit : i < ts.size) : Insertion ts (slice ts i j) (seg
   · have add : Generated ts (ts[i]!.toSite.token ",") := ⟨i,fit,",",by simp [marks],rfl⟩
     exact (Insertion.mark add).join .same
 
-theorem Args.inserted {stop : Nat} (args : Args ts limit comma i stop xs) (fit : limit ≤ ts.size) :
+theorem Args.inserted {stop : Nat} (args : Args ts limit call comma i stop xs) (fit : limit ≤ ts.size) :
     Insertion ts (slice ts i stop) xs := by
   induction args with
   | last | boundary => simpa [slice] using (Insertion.same : Insertion ts [] [])
@@ -65,13 +65,15 @@ theorem Args.inserted {stop : Nat} (args : Args ts limit comma i stop xs) (fit :
     rw [←slice_join (show i ≤ j by omega) tail.bounds.1]
     exact (add_comma (by omega)).join ih
 
-private theorem enclosed (h : Call ts i j ins) (fit : j ≤ ts.size) :
+private theorem enclosed (h : Listed ts i j ins) (fit : j ≤ ts.size) :
     Insertion ts (slice ts ins.first ins.stop) (delimit ts ins) := by
   obtain ⟨first,nonempty,last⟩ := h.bounds
-  have before := h.first.before
+  have args := h.args.inserted (Nat.le_trans h.first.bounds.2.2 fit)
   have intro_ : Generated ts (ts[ins.first]!.toSite.token "(") := ⟨_,by omega,"(",by simp [marks],rfl⟩
   have close : Generated ts (ts[ins.stop-1]!.toSite.token ")") := ⟨_,by omega,")",by simp [marks],rfl⟩
-  simpa [delimit] using (Insertion.mark intro_).join ((h.args.inserted fit).join (.mark close))
+  by_cases kind : ins.call
+  · simpa [delimit,kind] using (Insertion.mark intro_).join (args.join (.mark close))
+  · simpa [delimit,kind] using args
 
 theorem Step.inserted (step : Step ts i j edit) (fit : j ≤ ts.size) :
     Insertion ts (slice ts i j) (printed ts i j edit) := by
@@ -80,8 +82,7 @@ theorem Step.inserted (step : Step ts i j edit) (fit : j ≤ ts.size) :
   | some ins =>
     have valid := step.valid
     obtain ⟨first,mid,last⟩ := valid.bounds
-    have lo : i ≤ ins.first := Nat.le_of_lt first
-    rw [←slice_join (Nat.le_trans lo mid) last,←slice_join lo mid]
+    rw [←slice_join (Nat.le_trans first (Nat.le_of_lt mid)) last,←slice_join first (Nat.le_of_lt mid)]
     exact (Insertion.same.join (enclosed valid fit)).join .same
 
 theorem Expansion.inserted (x : Expansion ts i result) : Insertion ts (slice ts i ts.size) result := by

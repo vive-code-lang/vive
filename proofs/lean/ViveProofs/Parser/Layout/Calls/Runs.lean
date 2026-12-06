@@ -119,4 +119,62 @@ theorem Candidate.positive (c : Candidate ts i limit j) : i < j := by
   have p := run.start
   omega
 
+structure Names (ts : Array Token) (i limit stop : Nat) : Prop where
+  first : Symbol ts i
+  ordinary : ts[i]!.text ∉ reserved
+  names : Run limit (namePart ts) i stop
+  multiple : i+1 < stop
+  before : stop < limit
+  marker : ts[stop]!.text ∈ ["=",":="]
+
+theorem destination_iff (fit : i ≤ limit) : destinationEnd? ts i limit = some stop ↔ Names ts i limit stop := by
+  simp only [destinationEnd?,guarded,Option.pure_def,Option.some.injEq,Bool.and_eq_true,
+    symbol_iff,Bool.not_eq_true',List.contains_iff_mem,decide_eq_true_eq]
+  constructor
+  · rintro ⟨⟨first,ordinary⟩,⟨⟨multiple,before⟩,marker⟩,rfl⟩
+    exact ⟨first,by simpa using ordinary,(through_iff fit).mp rfl,multiple,before,marker⟩
+  · rintro ⟨first,ordinary,run,multiple,before,marker⟩
+    rw [(through_iff fit).mpr run]
+    exact ⟨⟨first,by simpa using ordinary⟩,⟨⟨multiple,before⟩,marker⟩,rfl⟩
+
+inductive ListHead (ts : Array Token) (i limit : Nat) : Group → Prop where
+  | names (names : Names ts i limit stop) : ListHead ts i limit ⟨i,stop,false⟩
+  | call (none : ∀ stop, ¬Names ts i limit stop) (args : Candidate ts i limit first) :
+      ListHead ts i limit ⟨first,limit,true⟩
+
+theorem group_iff (fit : i ≤ limit) : group? ts i limit = some g ↔ ListHead ts i limit g := by
+  have absent : destinationEnd? ts i limit = none ↔ ∀ stop, ¬Names ts i limit stop := by
+    simp only [←destination_iff fit]
+    cases destinationEnd? ts i limit <;> simp
+  constructor
+  · intro ok
+    cases h : destinationEnd? ts i limit with
+    | some stop =>
+      simp [group?,h] at ok
+      exact ok ▸ .names ((destination_iff fit).mp h)
+    | none =>
+      cases first : first? ts i limit with
+      | none => simp [group?,h,first] at ok
+      | some index =>
+        simp [group?,h,first] at ok
+        exact ok ▸ .call (absent.mp h) ((first_iff fit).mp first)
+  · intro h
+    cases h with
+    | names x => simp [group?,(destination_iff fit).mpr x]
+    | call no first => simp [group?,absent.mpr no,(first_iff fit).mpr first]
+
+theorem ListHead.bounds (h : ListHead ts i limit g) : i ≤ g.first ∧ g.first < g.limit ∧ g.limit ≤ limit := by
+  cases h with
+  | names x =>
+    have a := x.multiple
+    have b := x.before
+    dsimp
+    omega
+  | call _ c => exact ⟨Nat.le_of_lt c.positive,c.before,Nat.le_refl _⟩
+
+theorem ListHead.initial (h : ListHead ts i limit g) : (g.call && suffix ts[g.first]!.text) = false := by
+  cases h with
+  | names => rfl
+  | call _ c => exact c.value.1
+
 end ViveProofs.Parser.Layout.Calls

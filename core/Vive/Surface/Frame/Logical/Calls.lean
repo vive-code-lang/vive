@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Logical.Layout.Line
 
-/-! Delimit whitespace-separated operands of a logical call before
+/-! Delimit whitespace-separated names and operands of a logical statement before
     expanding static rows. Selectors, windows and generic arguments
     stay attached to the authored operand at their original sites. -/
 namespace Vive.Surface.Frame.Logical
@@ -120,21 +120,41 @@ def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
 
 /-- Collect maximal attached tokens starting at each argument head.
     The first unconsumed token, if present, starts the continuation. -/
-def arguments (ts : Array Token) (limit i : Nat) (out : Array Token) : Option (Nat × Array Token) :=
+def arguments (ts : Array Token) (limit i : Nat) (out : Array Token) (call := true) : Option (Nat × Array Token) :=
   if i < limit then
     let head := ts[i]!
-    if suffix head.text then some (i,out)
+    if call && suffix head.text then some (i,out)
     else if atom ts i then
       let j := through limit (attached ts) (i+1)
       let out := if out.isEmpty then out else out.push (head.toSite.token ",")
-      arguments ts limit j (out ++ ts.extract i j)
+      arguments ts limit j (out ++ ts.extract i j) call
     else none
   else some (i,out)
 termination_by limit-i
 decreasing_by have := forward limit (attached ts) (i+1); omega
 
-structure Insert where
+structure Group where
   first : Nat
+  limit : Nat
+  call : Bool
+
+/-- A group in an assignment contains simple names. Template holes
+    can contribute part or all of one name in a static row. -/
+def namePart (ts : Array Token) (i : Nat) :=
+  symbol ts i || (ts[i]!.text == "}" && i ≥ 2 && Template.hole ts (i-2))
+
+/-- Keep the original statement when its first name is a keyword. -/
+def destinationEnd? (ts : Array Token) (start limit : Nat) : Option Nat := do
+  guard (symbol ts start && !reserved.contains ts[start]!.text)
+  let stop := through limit (namePart ts) start
+  guard (start+1 < stop && stop < limit && ["=",":="].contains ts[stop]!.text)
+  return stop
+
+def group? (ts : Array Token) (start limit : Nat) : Option Group := do
+  if let some stop := destinationEnd? ts start limit then return ⟨start,stop,false⟩
+  return ⟨← first? ts start limit,limit,true⟩
+
+structure Insert extends Group where
   stop : Nat
   args : Array Token
 
@@ -148,14 +168,16 @@ def statement (ts : Array Token) (i limit : Nat) : Nat :=
   else i
 
 def inspect (ts : Array Token) (i limit : Nat) : Option Insert := do
-  let first ← first? ts (statement ts i limit) limit
-  let (stop,args) ← arguments ts limit first #[]
-  return ⟨first,stop,args⟩
+  let group ← group? ts (statement ts i limit) limit
+  let (stop,args) ← arguments ts group.limit group.first #[] group.call
+  return ⟨group,stop,args⟩
 
 def Insert.write (ins : Insert) (ts : Array Token) (copied : Nat) (out : Array Token) :=
   let out := out ++ ts.extract copied ins.first
-  let out := out.push (ts[ins.first]!.toSite.token "(") ++ ins.args
-  out.push (ts[ins.stop-1]!.toSite.token ")")
+  if ins.call then
+    let out := out.push (ts[ins.first]!.toSite.token "(") ++ ins.args
+    out.push (ts[ins.stop-1]!.toSite.token ")")
+  else out ++ ins.args
 
 /-- The delimiter inserted by `write` occupies the site of the first
     operand. Only written parentheses can introduce a receiver call. -/

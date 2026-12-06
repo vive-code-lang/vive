@@ -175,16 +175,20 @@ passes the outer `x` and binds the result to the inner `x`.
 
 ```vive
 private fn dimensions(x y:word) -> rows:u16, pixels:u32
-  h, w := u16(y), u32(x)
+  h w := u16(y), u32(x)
   return h, w
 
 fn area(x y:word) -> size:word
-  h, w := dimensions(x,y)?
+  h w := dimensions(x,y)?
   return word(h) * word(w)
 ```
 
 With `=`, different branches can fill the same procedure-local places.
-With `:=`, the names belong to the current block.
+With `:=`, the names belong to the current block. For simple names
+you can omit the commas on the left. The right side still separates
+expressions with commas. For example, `a b = b, a` swaps two
+values. Use commas between destinations that include a field or
+index, as in `row.low, row.high = hi, lo`.
 
 A result tuple can repeat a scalar literal with `..literal`. The
 destination list determines the width. In this example the first
@@ -192,16 +196,16 @@ assignment creates `0, 0, last`, and the return supplies `0, 1, 1`.
 
 ```vive
 fn reset(last:word) -> a b c:word
-  left, middle, right := ..0, last
+  left middle right := ..0, last
   return left, ..1
 ```
 
 The same fill works in a `fail` tuple and in a match arm that returns
 values. Each destination checks the literal against its own type.
 
-A tuple can also read named fields. With `low, high := ..sample`,
+A tuple can also read named fields. With `low high := ..sample`,
 Vive copies `sample.low` and `sample.high` into locals. In
-`low, high, old = ..sample, low`, the last operand reads the old
+`low high old = ..sample, low`, the last operand reads the old
 `low`. All three reads finish before the assignments.
 `return ..sample` selects fields by the declared result names.
 Use `place` when you need to keep referring to the original fields.

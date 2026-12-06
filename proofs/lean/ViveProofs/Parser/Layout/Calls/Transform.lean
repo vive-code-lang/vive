@@ -11,7 +11,8 @@ open Vive.Surface.Frame.Logical.Calls
 open Vive.Surface.Frame.Logical (placeCalls)
 
 def delimit (ts : Array Token) (ins : Insert) :=
-  ts[ins.first]!.toSite.token "(" :: (ins.args.toList ++ [ts[ins.stop-1]!.toSite.token ")"])
+  if ins.call then ts[ins.first]!.toSite.token "(" :: (ins.args.toList ++ [ts[ins.stop-1]!.toSite.token ")"])
+  else ins.args.toList
 
 def printed (ts : Array Token) (i j : Nat) : Option Insert → List Token
   | none => slice ts i j
@@ -33,7 +34,7 @@ termination_by ts.size-i
 
 theorem write (ins : Insert) : (ins.write ts copied acc).toList =
     acc.toList ++ slice ts copied ins.first ++ delimit ts ins := by
-  simp [Insert.write,delimit,slice,List.append_assoc]
+  by_cases kind : ins.call <;> simp [Insert.write,delimit,slice,List.append_assoc,kind]
 
 theorem slice_more (ab : a ≤ b) (bc : b ≤ c) :
     slice ts a b ++ (slice ts b c ++ tail) = slice ts a c ++ tail := by
@@ -63,7 +64,7 @@ theorem Expansion.spelling (x : Expansion ts i result) (bound : i ≤ ts.size) (
       have ⟨first,mid,stop⟩ := step.valid.bounds
       dsimp only
       rw [ih hi stop (by intro zero; omega),write]
-      simp only [printed,List.append_assoc,slice_more fits (Nat.le_of_lt first)]
+      simp only [printed,List.append_assoc,slice_more fits first]
 
 private theorem spelling (x : Expansion ts 0 xs) : (placeCalls ts).toList = xs := by
   have h := x.spelling (copied:=0) (acc:=#[]) (Nat.zero_le _) (Nat.le_refl _) (fun _ => rfl)

@@ -35,7 +35,7 @@ def imported_split(work):
     bridge.write_text("""import frame_places.vive
 places: word
 fn select_pair(val x) -> low high ! low
-  low, high = split(x)?
+  low high = split(x)?
 """)
     frame = work/'consumer.vive'
     frame.write_text("""frame module consumer;

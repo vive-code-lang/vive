@@ -23,20 +23,20 @@ def Atom (ts : Array Token) (i : Nat) :=
 
 theorem atom_iff : atom ts i ↔ Atom ts i := by simp [atom,Atom,symbol_iff,or_assoc]
 
-inductive Args (ts : Array Token) (limit : Nat) : Bool → Nat → Nat → List Token → Prop where
-  | last : Args ts limit comma limit limit []
-  | boundary (lt : i < limit) (done : suffix ts[i]!.text) : Args ts limit comma i i []
-  | more (lt : i < limit) (keep : ¬suffix ts[i]!.text = true) (valid : Atom ts i)
-      (run : Run limit (attached ts) (i+1) j) (tail : Args ts limit true j stop xs) :
-      Args ts limit comma i stop (segment ts comma i j ++ xs)
+inductive Args (ts : Array Token) (limit : Nat) (call : Bool) : Bool → Nat → Nat → List Token → Prop where
+  | last : Args ts limit call comma limit limit []
+  | boundary (lt : i < limit) (done : (call && suffix ts[i]!.text)) : Args ts limit call comma i i []
+  | more (lt : i < limit) (keep : ¬(call && suffix ts[i]!.text) = true) (valid : Atom ts i)
+      (run : Run limit (attached ts) (i+1) j) (tail : Args ts limit call true j stop xs) :
+      Args ts limit call comma i stop (segment ts comma i j ++ xs)
 
-theorem Args.bounds (h : Args ts limit comma i j out) : i ≤ j ∧ j ≤ limit := by
+theorem Args.bounds (h : Args ts limit call comma i j out) : i ≤ j ∧ j ≤ limit := by
   induction h with
   | last => exact ⟨by omega,by omega⟩
   | boundary => exact ⟨by omega,by omega⟩
   | more _ _ _ run _ ih => have := run.start; omega
 
-theorem Args.stop (h : Args ts limit comma i j out) : j = limit ∨ suffix ts[j]!.text = true := by
+theorem Args.stop (h : Args ts limit call comma i j out) : j = limit ∨ (call && suffix ts[j]!.text) = true := by
   induction h with
   | last => exact .inl rfl
   | boundary _ end_ => exact .inr end_
@@ -56,8 +56,8 @@ private theorem present (step : i < j) (within : j ≤ ts.size) : (extend ts i j
   simp [no] at length
 
 private theorem decoded (fit : i ≤ limit) (bound : limit ≤ ts.size)
-    (ok : arguments ts limit i acc = some (stop,out)) :
-    ∃ xs, Args ts limit (!acc.isEmpty) i stop xs ∧ out.toList = acc.toList ++ xs := by
+    (ok : arguments ts limit i acc call = some (stop,out)) :
+    ∃ xs, Args ts limit call (!acc.isEmpty) i stop xs ∧ out.toList = acc.toList ++ xs := by
   rw [arguments] at ok
   split at ok
   · rename_i current
@@ -73,7 +73,7 @@ private theorem decoded (fit : i ≤ limit) (bound : limit ≤ ts.size)
         have ran : Run limit (attached ts) (i+1) j := (through_iff current).mp rfl
         have progress := ran.start
         have stop_ := ran.bound
-        change arguments ts limit j (extend ts i j acc) = some _ at ok
+        change arguments ts limit j (extend ts i j acc) call = some _ at ok
         obtain ⟨xs,tail,spelled⟩ := decoded stop_ bound ok
         rw [present progress (by omega)] at tail
         refine ⟨_,.more current no (atom_iff.mp yes) ran tail,?_⟩
@@ -85,9 +85,9 @@ private theorem decoded (fit : i ≤ limit) (bound : limit ≤ ts.size)
     exact ⟨[],.last,by simp⟩
 termination_by limit-i
 
-private theorem encoded (args : Args ts limit comma i stop xs) (bound : limit ≤ ts.size)
+private theorem encoded (args : Args ts limit call comma i stop xs) (bound : limit ≤ ts.size)
     (acc : Array Token) (initial : comma = !acc.isEmpty) :
-    arguments ts limit i acc = some (stop,(acc.toList ++ xs).toArray) := by
+    arguments ts limit i acc call = some (stop,(acc.toList ++ xs).toArray) := by
   induction args generalizing acc with
   | last => rw [arguments,if_neg (by omega)]; simp
   | boundary lt end_ => rw [arguments,if_pos lt]; simp [end_]
@@ -95,61 +95,62 @@ private theorem encoded (args : Args ts limit comma i stop xs) (bound : limit �
     rw [arguments,if_pos lt]
     dsimp only
     rw [if_neg plain,if_pos (atom_iff.mpr valid),(through_iff lt).mpr run]
-    change arguments ts limit j (extend ts i j acc) = _
+    change arguments ts limit j (extend ts i j acc) call = _
     have nonempty : (extend ts i j acc).isEmpty = false := present run.start (Nat.le_trans run.bound bound)
     rw [ih _ (by simp [nonempty])]
     rw [added,initial,List.append_assoc]
 
 theorem arguments_iff (fit : i ≤ limit) (bound : limit ≤ ts.size) :
-    arguments ts limit i acc = some (stop,out) ↔
-      ∃ xs, Args ts limit (!acc.isEmpty) i stop xs ∧ out.toList = acc.toList ++ xs := by
+    arguments ts limit i acc call = some (stop,out) ↔
+      ∃ xs, Args ts limit call (!acc.isEmpty) i stop xs ∧ out.toList = acc.toList ++ xs := by
   refine ⟨decoded fit bound,?_⟩
   rintro ⟨xs,args,h⟩
   rw [encoded args bound acc rfl,←h]
 
-structure Call (ts : Array Token) (lo hi : Nat) (ins : Insert) : Prop where
-  head : ∃ start, Start ts hi lo start ∧ Candidate ts start hi ins.first
-  args : Args ts hi false ins.first ins.stop ins.args.toList
+structure Listed (ts : Array Token) (lo hi : Nat) (ins : Insert) : Prop where
+  head : ∃ start, Start ts hi lo start ∧ ListHead ts start hi ins.toGroup
+  args : Args ts ins.limit ins.call false ins.first ins.stop ins.args.toList
 
-theorem Call.first (h : Call ts lo hi ins) : Candidate ts (statement ts lo hi) hi ins.first := by
+theorem Listed.first (h : Listed ts lo hi ins) : ListHead ts (statement ts lo hi) hi ins.toGroup := by
   obtain ⟨start,here,first⟩ := h.head
   rwa [statement_iff.mpr here]
 
-theorem inspect_iff (fit : i ≤ limit) (bound : limit ≤ ts.size) : inspect ts i limit = some ins ↔ Call ts i limit ins := by
+theorem inspect_iff (fit : i ≤ limit) (bound : limit ≤ ts.size) : inspect ts i limit = some ins ↔ Listed ts i limit ins := by
   have head : Start ts limit i (statement ts i limit) := statement_iff.mp rfl
   have here : statement ts i limit ≤ limit := by have := head.bounds; omega
   constructor
   · intro h
     unfold inspect at h
-    cases f : first? ts (statement ts i limit) limit with
+    cases f : group? ts (statement ts i limit) limit with
     | none => simp [f] at h
-    | some a =>
-      have found := (first_iff here).mp f
-      cases got : arguments ts limit a #[] with
+    | some g =>
+      have found := (group_iff here).mp f
+      cases got : arguments ts g.limit g.first #[] g.call with
       | none => simp [f,got] at h
       | some pair =>
         obtain ⟨stop,out⟩ := pair
-        obtain ⟨xs,args,spelling⟩ := (arguments_iff (Nat.le_of_lt found.before) bound).mp got
+        obtain ⟨xs,args,spelling⟩ :=
+          (arguments_iff (Nat.le_of_lt found.bounds.2.1) (Nat.le_trans found.bounds.2.2 bound)).mp got
         have eq : out.toList = xs := spelling
         rw [←eq] at args
         simp [f,got] at h
         cases h
         exact ⟨⟨_,head,found⟩,args⟩
   · intro c
-    have first := (first_iff here).mpr c.first
-    have args := encoded c.args bound #[] rfl
+    have first := (group_iff here).mpr c.first
+    have args := encoded c.args (Nat.le_trans c.first.bounds.2.2 bound) #[] rfl
     simp [inspect,first,args]
 
-theorem Call.bounds (c : Call ts lo hi ins) : lo < ins.first ∧ ins.first ≤ ins.stop ∧ ins.stop ≤ hi :=
-  ⟨Nat.lt_of_le_of_lt (statement_iff.mp rfl).bounds.1 c.first.positive,c.args.bounds⟩
-
-private theorem start_arg (args : Args ts limit comma i j xs) (inside : i < limit) (first : Initial ts[i]!.text) : i < j := by
+private theorem start_arg (args : Args ts limit call comma i j xs) (inside : i < limit)
+    (first : (call && suffix ts[i]!.text) = false) : i < j := by
   cases args with
   | last => omega
-  | boundary _ end_ => rw [first.1] at end_; contradiction
+  | boundary _ end_ => rw [first] at end_; contradiction
   | more _ _ _ run tail => have := run.start; have := tail.bounds.1; omega
 
-theorem Call.nonempty (h : Call ts lo hi ins) : ins.first < ins.stop :=
-  start_arg h.args h.first.before h.first.value
+theorem Listed.bounds (c : Listed ts lo hi ins) : lo ≤ ins.first ∧ ins.first < ins.stop ∧ ins.stop ≤ hi := by
+  obtain ⟨after,inside,limit⟩ := c.first.bounds
+  exact ⟨Nat.le_trans (statement_iff.mp rfl).bounds.1 after, start_arg c.args inside c.first.initial,
+    Nat.le_trans c.args.bounds.2 limit⟩
 
 end ViveProofs.Parser.Layout.Calls

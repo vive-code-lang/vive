@@ -850,10 +850,10 @@ private fn decline(tag) -> left right ! left right
   fail ..6
 
 fn caller(data:bytes, mode) -> a b c
-  first, second, last := 17, ..2
-  first, second, last = ..3, first
+  first second last := 17, ..2
+  first second last = ..3, first
   if mode == 1
-    small, value, mark := mixed(mode)?
+    small value mark := mixed(mode)?
     return word(small), value.bits, mark
   if mode == 2 return ..0, data[0]
   if mode == 3
@@ -866,7 +866,7 @@ fn caller(data:bytes, mode) -> a b c
     return left, right, mode
   if mode == 6
     envelope := Envelope(Pair(25,31))
-    first, second, last = ..envelope.pair, first
+    first second last = ..envelope.pair, first
     left, right := unpack(envelope)?
     return first +% left, second +% right, last
   match mode
@@ -900,8 +900,8 @@ private fn swap_widths(a:u16, b:u32) -> first:u32, second:u16
 fn caller(n) -> a b c
   x, y := u16(n), u32(n +% 1)
   if n
-    x, y := u16(word(y)), u32(word(x))
-    first, second := swap_widths(x,y)?
+    x y := u16(word(y)), u32(word(x))
+    first second := swap_widths(x,y)?
     combined = word(first) * 10 + word(second)
   else
     combined = 0
