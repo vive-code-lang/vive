@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "825873b5626e3cda7e768b7c9befcb10c00fd8b5",
+  "reviewed_commit": "b379b5a4e7056b2882b004aefdcc2830fde80245",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18923,7 +18923,10 @@
     },
     {
       "path": "core/std/float16_rows_api.vive"
+    },
+    {
+      "path": "core/std/compact_float_bits.vive"
     }
   ],
-  "review_reason": "Review projected loans, typed stores and scalar and native row conversions"
+  "review_reason": "Review typed store separation, low-word arithmetic in maps and compact float layouts"
 }

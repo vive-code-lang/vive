@@ -4,29 +4,37 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
-## Draft 458 / contract 471 — Grouped calls, numeric types and named byte layouts
+## Draft 458 / contract 471 — Grouped calls, byte layouts and numeric operations
 
-Existing callers need no changes.
+Existing callers need no changes. On a program with several errors,
+the first reported location can change.
 
-**Calls and traversal** (VC-002–005, VC-014–015)
+### Express a whole operation
 
 - Write `return 1 first last`, `fail first last` or `x y = y x`.
   Reads see the original values. Keep a comma between a group and an
-  expression. Named signatures and typed roles work in braced modules too.
-  See the [map API](../../core/std/map.vive).
+  expression. Named signatures and typed roles also work in braced modules.
+  See the [map API](../../core/std/map.vive) (VC-002–005).
 - Use `for i, set row in rows` to update a named place on each iteration.
   Mark a [fragment input](../../surface/SYNTAX.md#capture-a-value-in-a-fragment)
-  `x:expr` to evaluate it once before the fragment runs.
-- The source checker follows nested edits, typed ranges, returned loans and
-  explicit output places on both exits. A call in a loop condition starts
-  with a vacant result each time.
-
-**Storage and arithmetic** (VC-001, VC-005, VC-014)
-
+  `x:expr` to evaluate it once.
+  [EachBit](../../core/std/bit_indices.vive) visits a snapshot of a mask.
+  `ReserveTo`, `ReserveSlots` and `UpdateSlot` capture the count or index
+  once, including when it comes from a call (VC-014–015).
 - [Name a byte layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)
   with `packed Packet words:u32le marker:u16be[3]`. Read or edit
-  `packet.words[i]` or `packet.marker` at its declared offset.
-  Compare an unsigned octet sequence directly with a byte range or literal.
+  `packet.words[i]` or `packet.marker`. Pass or return
+  `packet[start,count].words` to interpret a byte window as words.
+  A compound update evaluates the range and index once. The
+  [editor](../../editors/vive/README.md) shows field widths and offsets.
+  Compare an unsigned octet sequence directly with a byte view or literal
+  (VC-001, VC-005, VC-014).
+
+### Compute with typed values
+
+The following operations use the existing typed arithmetic and call
+rules (VC-001, VC-005, VC-014).
+
 - When one integer operand's range contains the other's, the expression
   can use the wider type. Each inner operation retains its own range.
   `T.msb_mask` and `T.bit_mask` describe the encoding. `T.min.bits` and
@@ -34,46 +42,35 @@ Existing callers need no changes.
 - `f32(count)` rounds directly from the integer, including its sign.
   Ambient `min(x y)` and `max(x y)` evaluate both operands and keep the
   first on ties and unordered comparisons. [Rules and examples](../../surface/SYNTAX.md)
-- [Floating encoding keys](../../core/std/primitives.md#compare-floating-point-encodings)
+- [Encoding keys](../../core/std/primitives.md#compare-floating-point-encodings)
   distinguish signed zeros and NaN payloads. The
   [proofs](../../proofs/lean/ViveProofs/Arithmetic/Order/Result.lean)
-  cover the keys and their inverses for every binary32 and binary64 encoding.
+  cover the keys and their inverses for binary32 and binary64.
+- [Convert numeric encodings](../../core/std/primitives.md#convert-numeric-encodings)
+  with configurable FP8 layouts, BF16 and binary16. For strided rows,
+  reversed axes or broadcasts, `float16_rows` and `binary16_rows` share
+  the same API. The latter requires an assembly grant.
 - [Unsigned limb remainders](../../core/std/primitives.md#unsigned-limb-remainders)
   reuse the result span. A short span or zero divisor leaves it untouched.
-  Lean proves the digit estimate and single correction under the long division invariant.
+  Lean proves the digit estimate and correction under the long division invariant.
 
-**Checking and native execution** (VC-015–016, VC-019)
+### What the compiler checks
 
-The checker identifies local return obligations once per procedure.
-A call can initialize a fresh record or array at its final location.
-[Word analysis](../../core/bench/optimizer/word-narrow/README.md)
-keeps width bounds across calls and conditional branches. Selection
-and bitwise reductions can use 32-bit intermediates without changing
-public layouts or which expressions run.
+The [frame checker](../../core/design/explicit-typing.md#starting-without-admission-masks)
+collects local return obligations once and visits joins in reverse postorder.
+The source checker tracks nested edits, typed ranges, returned loans and
+output places on both exits. A call in a loop condition starts with a vacant
+result each time. A call can initialize a fresh record or array at its final
+location (VC-015–016).
+
+[Word analysis](../../core/bench/optimizer/word-narrow/README.md) keeps
+width bounds across calls and conditional branches. Selection, bitwise
+reductions and masked arithmetic can use 32-bit intermediates.
 [Byte predicates](../../core/bench/byte-ranges/README.md) recognize uniform
-and repeated data, including partial copies. The [loop optimizer](../../core/design/loop-optimizer.md)
-can prove narrow stores from invariant inputs and move a wide computation
-before an independent store. A later refusal exposes the same completed prefix.
-
-The [editor](../../editors/vive/README.md) shows the width and offset of
-a named packed field. A compound update evaluates its byte range and
-scaled index once. Use `.bytes` to open a different named layout.
-[EachBit](../../core/std/bit_indices.vive) takes a snapshot of the mask.
-`ReserveTo`, `ReserveSlots` and `UpdateSlot` capture the requested
-count or index once, including when it comes from a call.
-
-[Frame admission](../../core/design/explicit-typing.md#starting-without-admission-masks)
-visits joins in reverse postorder. On a program with multiple errors
-the first reported location can change.
-
-You can pass or return `src[start,count].words` from a named layout.
-The outer byte window determines which bytes supply the words.
-
-The [float row API](../../core/std/float16_rows_api.vive) converts
-strided rectangles, including reversed axes and broadcasts.
-Select `float16_rows` for scalar conversions or `binary16_rows`
-to allow the native assembly provider. Both expose the same policies
-for NaN signs and payloads.
+and repeated data, including partial copies. The
+[loop optimizer](../../core/design/loop-optimizer.md) can prove that a
+store fits and still return the last full-width result. A refusal exposes
+the same completed prefix (VC-019).
 
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
 
@@ -8822,3 +8819,5 @@ Interface review at `ac84a34e360fc4d1ac13dcb2ce17b7041599c74e`: Review named byt
 Interface review at `0866efe3116228f0234af546de259193550a57a0`: Review ordered control flow, clipped byte updates, editor fields and snapshot traversal
 
 Interface review at `825873b5626e3cda7e768b7c9befcb10c00fd8b5`: Review projected loans, typed stores and scalar and native row conversions
+
+Interface review at `b379b5a4e7056b2882b004aefdcc2830fde80245`: Review typed store separation, low-word arithmetic in maps and compact float layouts
