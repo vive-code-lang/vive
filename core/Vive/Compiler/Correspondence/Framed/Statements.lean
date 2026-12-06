@@ -270,7 +270,7 @@ def atom (words : Phrase) : Read Unit := do
     if ← handleReturn ctx words first.val.toSite stmt h then return
     if let .operation op suffix := stmt then
       if let .edge route := suffix then
-        if ← sliceCall? first.val.toSite words op route then return
+        if ← localWindowCall? first.val.toSite words op route then return
       if let some e ← valueCall? ctx words op suffix then
         if ← applyCall? e none then return
     stmt.act first.val.toSite ctx words h

@@ -1558,11 +1558,9 @@ Use `part := row[first, count]` to name a shared window, or pass
 `scan(row[first, count])?` directly. The second bound is a length.
 Write `row[..count]` for the first `count` elements or
 `edit row[..count]` for an exclusive loan of that prefix.
-On a `view<T>` or `mutview<T>` input, `sourceFramed` also traces the
-element interval in a call such as `scan(row[first, count])?`.
-When a call opens a typed slice, `sourceFramed` can trace its descriptor
-and bounds even when you supply the output place, as in
-`invoke width pair[0,part] used ?`.
+In a logical procedure, `sourceFramed` traces the descriptor and element
+bounds of a clipped slice or typed view. It also follows calls that name
+their output place, as in `invoke width pair[0,part] used ?`.
 [Window example](../core/tests/integration/source_forms/logical_calls.py)
 A `slice<T>` can also supply a shared `view<T>` input when `T` is a
 scalar that admits every bit pattern.

@@ -21,10 +21,11 @@ private def issue (callee : Callee) (site : Surface.Site) (given : List Input) (
   let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) callee.signature.frame args.val results none first last
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
 
-/-- The caller names vacant positions as well as inputs. A subrange of
-    a typed slice opens a descriptor before the call, so its proof uses
-    the typed grant and the named destinations. -/
-private def positionalSlice (site : Surface.Site) (op : Operation) (args : List Surface.Frame.CallOperand)
+private def localWindow (calls : Surface.Frame.Callables) (formal : Source.Formal) :=
+  calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..)
+
+/-- The caller names vacant positions as well as inputs. -/
+private def positionalWindow (site : Surface.Site) (op : Operation) (args : List Surface.Frame.CallOperand)
     (edge : Core.Check.Continuation) : Read Bool := do
   let some c ← callee? (site.token op.target) | return false
   let fs := c.signature.frame.formals
@@ -35,7 +36,7 @@ private def positionalSlice (site : Surface.Site) (op : Operation) (args : List 
   let calls := (← read).calls
   let slots := fs.zip xs
   let typed := slots.any fun (f,x) =>
-    (x matches .window ..) && (calls.storageType? (f.type.getD "") matches some (.slice _))
+    (x matches .window ..) && localWindow calls f
   unless fs.length == xs.length && typed do return false
   let mut inputs := #[]
   let mut outputs := #[]
@@ -47,23 +48,25 @@ private def positionalSlice (site : Surface.Site) (op : Operation) (args : List 
   issue c site inputs.toList edge outputs.toList
   return true
 
-/-- A call that names a typed slice gives the worker a locally opened
+/-- A clipped slice or typed view gives the worker a locally opened
     descriptor. Its supplied coordinates and grant belong to the
     positional invocation, including when the caller tests its exit. -/
-def sliceCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
+def localWindowCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
   let some written := op.windows? | return false
   let scope ← syntaxContext
   unless scope.logical && (op.policy matches .invoke | .infer) do return false
-  if ← positionalSlice site op written edge then return true
+  if ← positionalWindow site op written edge then return true
   unless op.policy matches .infer do return false
   let .ok expr := tokens.read scope Surface.Frame.valueExpression | return false
   let some (token,terms) := invocation expr | return false
   let some callee ← callee? token terms[0]? | return false
   let formals := callee.signature.frame.formals
   let calls := (← read).calls
-  let typed := formals.any (fun f => (calls.storageType? (f.type.getD "")) matches some (.slice _))
-  unless typed && formals.all (·.live) do return false
-  issue callee site (← callee.writtenInputs (terms.toList.map term)) edge
+  unless formals.any (localWindow calls) && formals.all (·.live) do return false
+  let inputs ← callee.writtenInputs (terms.toList.map term)
+  let (_,expanded) ← liftM (callee.arguments inputs)
+  unless (formals.zip expanded).any (fun (f,x) => x.window?.isSome && localWindow calls f) do return false
+  issue callee site inputs edge
   return true
 
 def condition (tokens : Phrase) (yes no : String) : Read Unit := do
@@ -79,7 +82,7 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
     if t.val.text == "try" then
       match ← liftM (Statement.parse ctx tail) with
       | .operation op (.edge .next) =>
-        if ← sliceCall? t.val.toSite tail op (.branch accepted refused) then return
+        if ← localWindowCall? t.val.toSite tail op (.branch accepted refused) then return
         return ← perform t.val.toSite op (.branch accepted refused)
       | .join left right (.group (.edge .next)) =>
         return ← joined t.val.toSite left right (.group (.edge (.branch accepted refused)))
