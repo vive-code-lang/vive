@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e7c5591a00d7a6145ce91272c9febfb2e0d84168",
+  "reviewed_commit": "6e3418ddb6805d82176e7a64a893ee10644542bc",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18877,5 +18877,5 @@
       "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Review space-separated conditional calls, floating operations and contained integer loads"
+  "review_reason": "Review the scalar row grammar and native widths of bit fields"
 }
