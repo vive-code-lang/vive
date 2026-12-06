@@ -421,6 +421,10 @@ private fn Pair_advance(edit pair:Pair) -> value:word
 private fn encode(before middle after:word) -> value:word
   return before * 100 + middle * 10 + after
 
+private fn Pair_score(pair:Pair, first:word, scale:u8, step:f32, last:word) -> value:word
+  guard step.bits == 0x40400000
+  return pair.after + first + word(scale) + last
+
 private fn tick(edit log:mutbytes) -> value:word
   next := log[0] + 1
   log[0] = next
@@ -433,13 +437,14 @@ fn caller(before after:word, edit log:mutbytes) -> a b c:word
   filled := Row(..7, before: row.before, after: pair.after)
   x := encode(..row)?
   y := encode(.., before: tick(edit log)?, middle: tick(edit log)?)?
-  return x, y, filled.tag + filled.before + filled.middle + filled.after + filled.tail
+  z := encode(..0, middle: pair.score(..3, 5)?)?
+  return x, y, z + filled.tag + filled.before + filled.middle + filled.after + filled.tail
 """
     fn = export(work, source, [WORD, WORD, BYTE, c.c_size_t])
     check_framed(work)
     log = (c.c_uint8 * 2)()
     # The left input is read before advance. The right input sees its edit.
-    assert observe(fn, 3, 4, log, 2) == (365, 124, 29)
+    assert observe(fn, 3, 4, log, 2) == (365, 124, 189)
     assert log[0] == 2
     for stop in (1, 2):
         log[0], log[1] = 0, stop
@@ -454,6 +459,8 @@ fn caller(before after:word, edit log:mutbytes) -> a b c:word
         ("after: 1, middle: 2", b"declaration order"),
         ("0, middle: 1", b"immediately follow"),
         ("middle: Pair_advance(pair)?", b"edit"),
+        ("middle: tick(..0)?", b"edit"),
+        ("middle: pair.score(..256, 5)?", b"outside u8"),
     ]:
         bad.write_text(source.replace("middle: pair.advance()?", operand))
         check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)

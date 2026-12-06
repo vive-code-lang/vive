@@ -94,12 +94,12 @@ def parseArguments := parseOperands id (parseWord [",",")"])
 inductive OperandRange where
   | scope | fields (source : Expr) (fallback : Bool) | fill (value : Expr)
 
-def operandRange? : Expr → Option OperandRange
+def operandRange? (arg : Expr) (initializing := true) : Option OperandRange := match arg with
   | .name t => if t.text == ".." then some .scope else none
   | .field e t => if t.text == ".." then some (.fields e false) else none
   | .binary {text := "..", ..} source (.name {text := "..", ..}) => some (.fields source true)
   | e@(.unary t value) =>
-    if t.text == ".." then some (.fill (if value matches .literal _ 0 then e else value)) else none
+    if t.text == ".." then some (.fill (if initializing && (value matches .literal _ 0) then e else value)) else none
   | _ => none
 
 def namedArgument? : Expr → Option (Token × Expr)

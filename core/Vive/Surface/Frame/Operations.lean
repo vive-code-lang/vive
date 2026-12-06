@@ -50,12 +50,13 @@ def State.sourceFields (s : State) := s.shapes.fieldsOf? (fun n => s.types[s.pat
 /-- A choice between two places cannot authorize a transfer. Leave its
     marker empty so the argument matcher requests an explicit move. -/
 def operandMode (range : Option OperandRange) (marker : String) :=
-  if marker == "move" && (range matches some (.fields _ true)) then "" else marker
+  if range matches some (.fill _) then ""
+  else if marker == "move" && (range matches some (.fields _ true)) then "" else marker
 
 /-- Labels must follow the marker and select omitted positions in order.
     Expression evaluation begins only after the actual list is complete. -/
 def expandArguments (site : Token) (args : List Expr) (fields : List β)
-    (key : β → String) (mode : β → Expr → String := fun _ _ => "") : Compile (List Expr) := do
+    (key : β → String) (mode : β → Expr → String := fun _ _ => "") (initializing := true) : Compile (List Expr) := do
   let mut positional := #[]
   let mut labels := #[]
   let mut afterRange := false
@@ -68,7 +69,7 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
       positional := positional.push arg
   let overrides := labels.toList
   expandRangeM site positional.toList fields rangeArgument fun gap omitted => do
-    let range := operandRange? gap
+    let range := operandRange? gap initializing
     let some select := operandSources? range (← get).sourceFields
       | problem site "a lexical fallback needs a known record source"
     let mut pending := overrides

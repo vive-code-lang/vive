@@ -111,10 +111,10 @@ private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
     selected field, lexical place or literal. No evaluation happens here. -/
 def Input.inferred (names : Std.HashMap String (String × List String))
     (fields : Expr → Option Surface.Frame.ProductFields) (given : List Input)
-    (site : Surface.Site) : Core.Result (String → (Expr → String) → Input) := do
+    (site : Surface.Site) (initializing := true) : Core.Result (String → (Expr → String) → Input) := do
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
-  let range := gap?.bind (Surface.Frame.operandRange? ∘ Input.term)
+  let range := gap?.bind fun gap => Surface.Frame.operandRange? gap.term initializing
   let some select := Surface.Frame.operandSources? range fields | throw "a lexical fallback needs a known record source"
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
@@ -130,7 +130,7 @@ def Input.inferred (names : Std.HashMap String (String × List String))
     return place (cursor.placeExpr (site.token key))
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  let field ← Input.inferred c.fieldNames c.sourceFields given c.target.toSite
+  let field ← Input.inferred c.fieldNames c.sourceFields given c.target.toSite (initializing := false)
   return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f))
 
 def Callee.supplied (c : Callee) (given : List Input) :=

@@ -33,13 +33,13 @@ private theorem partitioned {step : Expr → Parts → Compile (ForInStep Parts)
     cases e : namedArgument? x <;> simp [e,positional,List.append_assoc]
 
 def supplied (s : Cursor) (sources : String → Option OperandRange) (gap : Expr) (key : String)
-    (mode : Expr → String) : Option Expr := do
+    (mode : Expr → String) (initializing := true) : Option Expr := do
   let label := gap.site.token key
   let value ← match sources key with
     | some (.fill e) => some e
     | some (.fields source _) => some (.field source label)
     | _ => if s.hasPlace key then some (s.placeExpr label) else none
-  let mode := operandMode (operandRange? gap) (mode value)
+  let mode := operandMode (operandRange? gap initializing) (mode value)
   return if mode.isEmpty then value else .unary (gap.site.token mode) value
 
 inductive Aligned (key : β → String) (supply : β → Option Expr) : List β → List (Token × Expr) → List Expr → Prop
@@ -76,10 +76,10 @@ private theorem picks {supply : State → β → Option Expr} {step : β → Pla
     literal. Expansion itself leaves the compiler state unchanged. -/
 theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β → String) (mode : β → Expr → String)
     (seg : (positional args).span (!rangeArgument ·) = (pre,gap::post))
-    (ok : Reads (expandArguments site args fields key mode) s out t) :
+    (ok : Reads (expandArguments site args fields key mode initializing) s out t) :
     t = s ∧ out.length = fields.length ∧ ∃ sources ys,
-      operandSources? (operandRange? gap) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
-      Aligned key (fun f => supplied s.cursor sources gap (key f) (mode f))
+      operandSources? (operandRange? gap initializing) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
+      Aligned key (fun f => supplied s.cursor sources gap (key f) (mode f) initializing)
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
   unfold expandArguments at ok
@@ -104,7 +104,7 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   | cons pair more => cases pair; simp [reads_ite,refused] at tail
   | nil =>
     obtain ⟨same,rfl⟩ := (reads_pure _).mp tail
-    let selected := fun (q : State) f => supplied q.cursor sources gap (key f) (mode f)
+    let selected := fun (q : State) f => supplied q.cursor sources gap (key f) (mode f) initializing
     obtain ⟨rfl,zs,used,aligned⟩ := picks (key:=key) (supply:=selected) walk rfl (by
       intro f a u r v h
       simp only [pure_bind] at h

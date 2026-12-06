@@ -1616,12 +1616,11 @@ mutual
       (expected : Option String := none) : Compile (Array String) := do
     let ⟨t,args,callee⟩ := call
     let inputs := callee.inputs
-    let args ← if let some gap := args.find? rangeArgument then do
-      if operandRange? gap matches some (.fill _) then problem t "a literal range requires a constructor"
+    let args ← if args.any rangeArgument then do
       unless callee.logical do problem t "forwarded expression inputs require a logical signature"
       let s ← get
       let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
-      let expanded ← expandArguments t args.toList inputs (·.name) mode
+      let expanded ← expandArguments t args.toList inputs (·.name) mode (initializing := false)
       pure expanded.toArray
     else pure args
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"

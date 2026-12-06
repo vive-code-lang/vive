@@ -114,6 +114,12 @@ The trailing `..` supplies a caller's place when the field is missing.
 If `packet` has both `data` and `limit`, the call uses `packet.limit`.
 Write `count(..packet .., limit: n)?` to choose `n` explicitly.
 
+To pass the same literal to several inputs, write `..3` or `..0`.
+For a method with four scalar inputs, `pair.score(..3, 5)?` means
+`pair.score(3, 3, 3, 5)?`. Vive checks each `3` against its own
+input type. Use a named argument to override a position. Spell out
+inputs that require an edit or move. See the [worked calls](../core/tests/integration/source_forms/logical_calls.py).
+
 ### Name a place and choose its lifetime
 
 Use `place lane = lane0` to give a whole place a local name. Reads,

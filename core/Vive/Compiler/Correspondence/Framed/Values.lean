@@ -58,9 +58,18 @@ private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Rea
       else scalar (.binary op acc.term choice.term) (calculateTerms op acc choice)
   acc.eval dst
 
+private def number (t : Token) (n : Nat) : Term :=
+  let e := Expr.literal t n
+  scalar e fun dst => do
+    let ty := (← dst.mapM typeOf).join
+    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
+    put t.toSite dst (toString n)
+
 /-- Resolve scalar windows before classifying ordered arguments and loans.
     The original spelling remains attached to every sequence argument. -/
 def Term.callInput (arg : Term) : Read Input := do
+  if let .unary {text := "..", ..} (.literal t n) := arg.term then
+    return {(number t n).toInput with term := arg.term}
   let some resolve := arg.scalarWindow? | return arg.toInput
   let some value ← resolve | return arg.toInput
   if let .binary label@{text := ":", ..} key _ := arg.term then
@@ -237,10 +246,7 @@ def term (e : Expr) : Term :=
   | .name n => scalar e fun dst => do
     if n.isDecimal then return ← decimal n.toSite e dst
     put n.toSite dst (← name n.text)
-  | .literal t n => scalar e fun dst => do
-    let ty := (← dst.mapM typeOf).join
-    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
-    put t.toSite dst (toString n)
+  | .literal t n => number t n
   | .boolean site b => scalar e fun dst => assignBool site dst b
   | .field base _ => selection e (term base) none
   | .index (.call t args) site i =>
