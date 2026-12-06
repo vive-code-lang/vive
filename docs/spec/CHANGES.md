@@ -110,6 +110,11 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   keep an access check after a failed trial. Removing a check still
   requires a certificate.
 
+- An explicit packed window used for both a read and a write, as in
+  `data[start()?,count][i] += delta`, evaluates the window once.
+  A second access through the parent while this exclusive loan is live
+  is refused. [Window and index order](../../surface/spec/SPEC.md#read-and-write-packed-fields)
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8621,3 +8626,5 @@ Interface review at `02afc3ed2abd5171818a1324d3adde8ac108090d`: Review checked o
 Interface review at `0406de824055cf2d8915f0ce01d80094d4c1971d`: Review uniform static tables, cell indexing and linked value dispatch.
 
 Interface review at `b1cba029a3c182417959bbea5d1644b3fcb6eb1c`: Review single results, aligned window expansion, linked call eligibility and scalar trials.
+
+Interface review at `9f39b411e917f501a749d4a785bd68f7ce494521`: Review signature substitution, matching offset proofs and compound writes through windows.

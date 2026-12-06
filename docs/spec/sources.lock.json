@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b1cba029a3c182417959bbea5d1644b3fcb6eb1c",
+  "reviewed_commit": "9f39b411e917f501a749d4a785bd68f7ce494521",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18904,5 +18904,5 @@
       "path": "core/Vive/Core/Native/LinkedChoice.lean"
     }
   ],
-  "review_reason": "Review single results, aligned window expansion, linked call eligibility and scalar trials."
+  "review_reason": "Review signature substitution, matching offset proofs and compound writes through windows."
 }
