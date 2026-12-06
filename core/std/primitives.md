@@ -193,6 +193,7 @@ Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a w
 | --- | --- | --- |
 | `bf.widen_bits` | `bf.widen_bits_row` | Exact binary32 encoding, preserving NaN sign, signaling bit and payload |
 | `bf.widen_canonical` | `bf.widen_canonical_row` | Exact widening with every NaN mapped to `0x7fc00000` |
+| `bf.widen_flush` | `bf.widen_flush_row` | Signed zero for subnormal BF16 input, then canonical widening |
 | `bf.narrow` | `bf.narrow_row` | Nearest BF16, ties to even, with every NaN mapped to `0x7fc0` |
 | `bf.narrow_flush` | `bf.narrow_flush_row` | Signed zero for subnormal input, then ordinary narrowing |
 
@@ -202,12 +203,32 @@ Ordinary narrowing rounds these inputs to the smallest normal BF16
 of the corresponding sign. The flush form canonicalizes all NaNs,
 including low payloads, to `0x7fc0`.
 
-The `bfloat16_bits` module exports `f32_bits_to_bf16_flush_bits` and
-`f32_to_bf16_flush_row`. For `native_f32_to_bf16_flush_row`, select
-`native/bfloat16_rows` and grant `asm:std@1/native/bfloat16_rows.vive`.
-It converts complete groups of 32 inputs on AVX-512 BF16 hosts and
-uses the checked row for other shapes or machines.
-[Native provider](native/bfloat16_rows.vive)
+The `bfloat16_bits` module exports scalar `_bits` and complete `_row`
+conversions in both directions. The flush form of widening sends BF16
+`0x807f` to binary32 `0x80000000` and `0x8080` to `0x80800000`.
+
+Select `bfloat16_rows` for the little-endian layouts below. Their
+checked conversions validate the input and output extents before writing.
+To use the same operations with vector groups, select `native/bfloat16_rows`
+and grant `asm:std@1/native/bfloat16_rows.vive`. Widening uses AVX-512F
+and narrowing uses AVX-512 BF16. The native module also exports
+`native_f32_to_bf16_flush_row(dst, src)` for a dense BF16 output.
+Both modules round to nearest, ties to even, and flush subnormal inputs.
+
+| Operation | Layout |
+| --- | --- |
+| `f32_to_bf16_flush_words(dst, src, upper)` | Each 32-bit output holds a BF16 followed by the supplied 16-bit `upper` |
+| `bf16_to_f32_flush_words(dst, src, half)` | Widen half `0` (low) or `1` (high) of each 32-bit input |
+| `f32_to_bf16_flush_pairs(dst, low, high, columns, pitch)` | Join corresponding entries from two binary32 rows. Each output word holds the low and high BF16 values in that order. |
+| `bf16_pairs_to_f32_flush_rows(dst, src, columns)` | Expand each row of paired words to a row of widened low halves followed by a row of widened high halves. |
+
+Both `_words` operations require equal source and destination byte lengths
+divisible by four. Their `_inplace` forms take the destination and final
+parameter. For paired operations, `columns` is a positive number of pairs
+per row. The join fills complete destination rows and advances both source
+views by `pitch` bytes per row. The split consumes complete source rows
+and fills exactly twice their byte length.
+[Portable layouts](bfloat16_rows_api.vive), [native provider](native/bfloat16_rows.vive)
 
 Use `bf.narrow_finite_row(dst, src)?` when every result must be finite.
 It uses the same ties-to-even rounding, including subnormals. The row

@@ -13,11 +13,19 @@ bool vive_narrow_word(uint64_t, uint64_t *);
 bool vive_flush_word(uint64_t, uint64_t *);
 bool vive_flush(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_native_flush(uint8_t *, size_t, const uint8_t *, size_t);
+bool vive_widen_flush(uint8_t *, size_t, const uint8_t *, size_t);
+bool vive_box(uint8_t *, size_t, const uint8_t *, size_t, uint64_t);
+bool vive_box_inplace(uint8_t *, size_t, uint64_t);
+bool vive_select(uint8_t *, size_t, const uint8_t *, size_t, uint64_t);
+bool vive_select_inplace(uint8_t *, size_t, uint64_t);
+bool vive_join(uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+               uint64_t, uint64_t);
+bool vive_split(uint8_t *, size_t, const uint8_t *, size_t, uint64_t);
 
 int main(int argc, char **argv) {
     // Split at an odd index so the scalar tails see exceptional encodings too.
     enum { n = 65536, split = 32767 };
-    static uint8_t small[2*n], wide[4*n], expected[2*n];
+    static uint8_t small[2*n], wide[4*n], expected[2*n], out[4*n];
     for (unsigned i = 0; i < n; ++i) {
         small[2*i] = i;
         small[2*i+1] = i >> 8;
@@ -36,6 +44,35 @@ int main(int argc, char **argv) {
         assert(wide[4*i] == 0 && wide[4*i+1] == 0);
         assert(wide[4*i+2] == (want & 255) && wide[4*i+3] == (want >> 8));
     }
+    assert(vive_widen_flush(wide, sizeof wide, small, sizeof small));
+    for (unsigned i = 0; i < n; ++i) {
+        unsigned want = (i & 0x7fff) > 0x7f80 ? 0x7fc0 : i;
+        if (!(i & 0x7f80)) want &= 0x8000;
+        assert(wide[4*i] == 0 && wide[4*i+1] == 0);
+        assert(wide[4*i+2] == (want & 255) && wide[4*i+3] == (want >> 8));
+    }
+    for (unsigned side = 0; side < 2; ++side) {
+        assert(vive_select(out, 2*n, small, 2*n, side));
+        for (unsigned i = 0; i < n/2; ++i)
+            assert(memcmp(out + 4*i, wide + 4*(2*i + side), 4) == 0);
+        memcpy(out, small, 2*n);
+        assert(vive_select_inplace(out, 2*n, side));
+        for (unsigned i = 0; i < n/2; ++i)
+            assert(memcmp(out + 4*i, wide + 4*(2*i + side), 4) == 0);
+    }
+    // One pair per row exercises the checked split. Larger rows fill vector groups.
+    const unsigned columns[] = {1, 32};
+    for (unsigned j = 0; j < 2; ++j) {
+        unsigned m = columns[j];
+        assert(vive_split(out, 4*n, small, 2*n, m));
+        for (unsigned i = 0; i < n; ++i) {
+            unsigned row = i / (2*m);
+            unsigned pos = (row*2 + (i & 1))*m + (i/2) % m;
+            assert(memcmp(out + 4*pos, wide + 4*i, 4) == 0);
+        }
+    }
+    assert(!vive_split(out, 4*n, small, 2*n, 3));
+    assert(!vive_select_inplace(out, 4*n, 2));
     const unsigned boundaries[] = {0, 1, 32767, 32768, 32769, 65535};
     bool exhaustive = argc == 2 && strcmp(argv[1], "--exhaustive") == 0;
     unsigned rows = exhaustive ? n : sizeof boundaries / sizeof *boundaries;
@@ -84,6 +121,30 @@ int main(int argc, char **argv) {
         assert(memcmp(small, expected, sizeof small) == 0);
         assert(vive_native_flush(small, 2*n, wide, 4*n));
         assert(memcmp(small, expected, sizeof small) == 0);
+        if (!exhaustive || low == 32768) {
+            assert(vive_box(out, 4*n, wide, 4*n, 0xbeef));
+            for (unsigned i = 0; i < n; ++i) {
+                assert(memcmp(out + 4*i, expected + 2*i, 2) == 0);
+                assert(out[4*i+2] == 0xef && out[4*i+3] == 0xbe);
+            }
+            // The two planes share storage and a pitch with padding between rows.
+            for (unsigned j = 0; j < 2; ++j) {
+                unsigned m = columns[j], pitch = 2*m + 1;
+                unsigned count = (n / pitch)*m;
+                assert(vive_join(out, 4*count, wide, 4*n, wide+4*m, 4*(n-m), m, 4*pitch));
+                for (unsigned i = 0; i < count; ++i) {
+                    unsigned at = (i/m)*pitch + i%m;
+                    assert(memcmp(out + 4*i, expected + 2*at, 2) == 0);
+                    assert(memcmp(out + 4*i+2, expected + 2*(at+m), 2) == 0);
+                }
+            }
+            assert(!vive_join(out, 4*n, wide, 4*n, wide, 4*n, 32, UINT64_MAX));
+            assert(vive_box_inplace(wide, 4*n, 0x1234));
+            for (unsigned i = 0; i < n; ++i) {
+                assert(memcmp(wide + 4*i, expected + 2*i, 2) == 0);
+                assert(wide[4*i+2] == 0x34 && wide[4*i+3] == 0x12);
+            }
+        }
     }
     printf("65536 raw and 65536 canonical BF16 widenings and %llu binary32 roundings passed\n",
            (unsigned long long)rows * n);

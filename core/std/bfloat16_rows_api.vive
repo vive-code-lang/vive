@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import bfloat16_bits.vive
+
+# A word provider consumes a positive multiple of its group size in
+# bytes. Both entry points take a prepared fill or shift in 'control'.
+fragment BfloatGroup(Providers, mode)
+  static for (leaf, group) in Providers
+    if dst.len && dst.len % group == 0
+      if try {leaf}_{mode}(..) return
+
+fragment BoxBfloat(source, Providers, mode)
+  guard !(dst.len & 3), upper <= 65535
+  control = upper << 16
+  expand BfloatGroup(Providers, mode)
+  for i in ..(dst.len >> 2)
+    bits = f32_bits_to_bf16_flush_bits(source.u32le[4 *% i])?
+    dst.u32le[4 *% i] = (bits | control) & u32.max
+
+fragment SelectBfloat(source, Providers, mode)
+  guard !(dst.len & 3), half <= 1
+  right = half << 4
+  control = 16 - right
+  expand BfloatGroup(Providers, mode)
+  for i, x in source.u32le
+    dst.u32le[4 *% i] = bf16_bits_to_f32_flush_bits(x >> right)?
+
+family BfloatLayouts(Boxes, Selectors, Joins, Splits)
+  fn f32_to_bf16_flush_words(edit dst:mutbytes, src:bytes, upper:word)
+    guard dst.len == src.len
+    expand BoxBfloat(src, Boxes, read)
+
+  fn f32_to_bf16_flush_words_inplace(edit dst:mutbytes, upper:word)
+    expand BoxBfloat(dst, Boxes, edit)
+
+  fn bf16_to_f32_flush_words(edit dst:mutbytes, src:bytes, half:word)
+    guard dst.len == src.len
+    expand SelectBfloat(src, Selectors, read)
+
+  fn bf16_to_f32_flush_words_inplace(edit dst:mutbytes, half:word)
+    expand SelectBfloat(dst, Selectors, edit)
+
+  private fn join_row(edit dst:mutbytes, low high:bytes)
+    for i, x in low.u32le
+      a = f32_bits_to_bf16_flush_bits(x)?
+      b = f32_bits_to_bf16_flush_bits(high.u32le[4 *% i])?
+      dst.u32le[4 *% i] = a | (b <<% 16)
+
+  # Each packed row reads 'columns' inputs from each of two planes.
+  # Their row starts advance by 'pitch' bytes, including overlapping rows.
+  fn f32_to_bf16_flush_pairs(edit dst:mutbytes, low high:bytes, columns pitch:word)
+    line = columns * 4
+    guard line && dst.len % line == 0
+    if !dst.len return
+    rows = dst.len / line
+    total = (rows - 1) * pitch + line
+    guard low.len >= total, high.len >= total
+    static for (leaf, group) in Joins
+      if line % group == 0
+        skip = pitch -% line
+        if try leaf(..) return
+    for row in ..rows
+      at = row *% pitch
+      out = row *% line
+      invoke join_row dst[out,line] low[at,line] high[at,line] ?
+
+  # Each row of pairs expands to adjacent rows of low and high values.
+  fn bf16_pairs_to_f32_flush_rows(edit dst:mutbytes, src:bytes, columns:word)
+    line = columns * 4
+    guard line && src.len % line == 0, dst.len == src.len * 2
+    static for (leaf, group) in Splits
+      if src.len && line % group == 0
+        if try leaf(..) return
+    for row in ..(src.len / line)
+      at = row *% line
+      out = at *% 2
+      next = out +% line
+      invoke bf16_to_f32_flush_words dst[out,line] src[at,line] 0 ?
+      invoke bf16_to_f32_flush_words dst[next,line] src[at,line] 1 ?

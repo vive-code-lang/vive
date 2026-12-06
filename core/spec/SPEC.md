@@ -220,11 +220,14 @@ In typed storage, `private proc name<T:float>` declares an ordinary private proc
 Import [std.bfloat16](../std/bfloat16.vive) as `bf` to convert word encodings.
 `bf.widen_bits` places the low 16 bits in the high half of a binary32
 encoding and clears the low half, preserving NaN payloads.
-`bf.widen_canonical` instead maps every NaN to `0x7fc00000`.
+`bf.widen_canonical` maps every NaN to `0x7fc00000`.
+`bf.widen_flush` also maps each subnormal to zero with the input sign.
 `bf.narrow` rounds the low 32 bits to nearest, ties to even,
-and maps every NaN to `0x7fc0`. The corresponding row functions require
+and maps every NaN to `0x7fc0`. `bf.narrow_flush` first maps
+subnormal inputs to zero with the input sign. The row functions require
 complete little-endian elements and equal element counts. A length mismatch
-refuses before writing.
+refuses before writing. The [paired and padded layouts](../std/primitives.md#convert-numeric-encodings)
+use the flush conversions and check the whole layout before the first write.
 
 The [binary16 module](../std/binary16.vive) converts IEEE half-precision encodings carried in words. Widening reads the low 16 bits and represents finite values and infinities exactly. `f16_bits_to_quiet_f32_bits` keeps a NaN’s sign and payload and sets the quiet bit. `f16_bits_to_canonical_f32_bits` maps every NaN to `0x7fc00000`. Narrowing with `f32_bits_to_f16_bits` reads the low 32 bits, rounds to nearest with ties to even and preserves subnormals. Overflow yields signed infinity and a NaN yields `0x7e00`. Each conversion preserves signed zero. [Native cases](../tests/integration/ieee_bits/check.py)
 

@@ -12,6 +12,15 @@ fn bf16_bits_to_canonical_f32_bits bits -> wide
   magnitude = bits & 0x7fff
   select.lt wide 0x7f80 magnitude f32.nan.bits exact
 
+# Widen with canonical NaNs and signed zero for subnormals.
+fn bf16_bits_to_f32_flush_bits bits -> wide
+  raw = bf16_bits_to_f32_bits(bits)?
+  mag = raw & 0x7fffffff
+  sign = raw & 0x80000000
+  let clean
+  select.lt clean mag 0x800000 sign raw
+  select.lt wide f32.inf.bits mag f32.nan.bits clean
+
 fragment RoundBfloat bits rounded
   odd = (bits & 0x10000) >> 16
   rounded = (bits +% 0x7fff +% odd) & 0xffffffff
@@ -41,6 +50,7 @@ family BfloatWiden operation convert
 
 instantiate BfloatWiden bf16_to_f32_row bf16_bits_to_f32_bits
 instantiate BfloatWiden bf16_to_canonical_f32_row bf16_bits_to_canonical_f32_bits
+instantiate BfloatWiden bf16_to_f32_flush_row bf16_bits_to_f32_flush_bits
 
 family BfloatNarrow(operation, convert)
   fn operation(edit dst:mutbytes, src:bytes)

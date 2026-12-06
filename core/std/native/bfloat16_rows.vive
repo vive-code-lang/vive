@@ -1,32 +1,203 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../bfloat16_bits.vive
+import ../bfloat16_rows_api.vive
+places: word
+places dst:mutbytes, src low high:bytes
 
-# Canonicalize NaN payloads before the instruction that rounds BF16
-# pairs and flushes subnormal FP32 inputs to signed zero.
-private asm fn bfloat_row(edit dst:mutbytes, src:bytes)
-  target x86_64 cpu.avx512f cpu.avx512bf16
-  clobber rax zmm[0..6]
+# VFIXUPIMM selects the supplied quiet NaN for both NaN classes.
+# VCVTNEPS2BF16 rounds to nearest and flushes subnormal inputs.
+fragment BfloatControls
   instructions
     mov $0x7fc00000, %eax
     vpbroadcastd %eax, %zmm0
     mov $0x11111100, %eax
     vpbroadcastd %eax, %zmm1
-    xor %eax, %eax
-    1:
-    vmovdqu32 (%[src],%rax,2), %zmm2
-    vmovdqu32 64(%[src],%rax,2), %zmm3
+
+fragment BfloatPair
+  instructions
     vmovdqa32 %zmm0, %zmm4
     vmovdqa32 %zmm0, %zmm5
     vfixupimmps $0, %zmm1, %zmm2, %zmm4
     vfixupimmps $0, %zmm1, %zmm3, %zmm5
     vcvtne2ps2bf16 %zmm4, %zmm5, %zmm4
+
+private asm fn bfloat_row(edit dst, src)
+  target x86_64 cpu.avx512f cpu.avx512bf16
+  clobber rax zmm[0..6]
+  expand BfloatControls
+  instructions
+    xor %eax, %eax
+    1:
+    vmovdqu32 (%[src],%rax,2), %zmm2
+    vmovdqu32 64(%[src],%rax,2), %zmm3
+  expand BfloatPair
+  instructions
     vmovdqu64 %zmm4, (%[dst],%rax)
     add $64, %rax
     cmp %[dst_len], %rax
     jb 1b
 end
 
-fn native_f32_to_bf16_flush_row(edit dst:mutbytes, src:bytes)
+fn native_f32_to_bf16_flush_row(edit dst, src)
   if src.len && !(src.len & 127) && dst.len == (src.len >> 1)
     if try bfloat_row(..) return
   f32_to_bf16_flush_row(..)?
+
+signature ReadWords(edit dst, src control)
+signature EditWords(edit dst, control)
+
+fragment StartWords(group)
+  instructions
+    xor %eax, %eax
+    .p2align 5
+    1:
+    .irp off,0,64,128,192
+    |> .if \off < {group}
+
+fragment NextWords(group)
+  instructions
+    .endif
+    .endr
+    |> add ${group}, %%rax
+    cmp %[dst_len], %rax
+    jb 1b
+
+family WordLeaves(name, body, group)
+  private asm fn {name}_read:ReadWords
+    expand body(src, group)
+  end
+
+  private asm fn {name}_edit:EditWords
+    expand body(dst, group)
+  end
+
+fragment NarrowWords(source, group)
+  target x86_64 cpu.avx512f cpu.avx512bf16
+  clobber rax zmm[0..5]
+  expand BfloatControls
+  instructions
+    vpbroadcastd %k[control], %zmm2
+  expand StartWords(group)
+  instructions
+    |> vmovdqu32 \off(%[{source}],%%rax), %%zmm3
+    vmovdqa32 %zmm0, %zmm4
+    vfixupimmps $0, %zmm1, %zmm3, %zmm4
+    vcvtneps2bf16 %zmm4, %ymm3
+    vpmovzxwd %ymm3, %zmm3
+    vpord %zmm3, %zmm2, %zmm3
+    vmovdqu32 %zmm3, \off(%[dst],%rax)
+  expand NextWords(group)
+
+# Advance equally within the two rows. RAX walks the dense plane;
+# RCX advances by an additional pitch adjustment between rows.
+fragment StartPlanes
+  instructions
+    xor %eax, %eax
+    xor %ecx, %ecx
+    mov %[line], %rdx
+    .p2align 5
+    1:
+    .irp skip,0,64
+
+fragment NextPlanes(size, gap)
+  instructions
+    .endr
+    add $128, %rax
+    add $128, %rcx
+    cmp %rdx, %rax
+    jb 1b
+    |> add %[{gap}], %%rcx
+    add %[line], %rdx
+    |> cmp %[{size}], %%rax
+    jb 1b
+
+# Two input planes can share a stride. The index vector interleaves
+# the two halves after the hardware conversion concatenates them.
+private asm fn interleave(edit dst, low high line skip)
+  target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512bf16
+  clobber rax rcx rdx zmm[0..7]
+  expand BfloatControls
+  instructions
+    vmovdqu64 3f(%rip), %zmm6
+  expand StartPlanes
+  instructions
+    vmovdqu32 \skip(%[low],%rcx), %zmm2
+    vmovdqu32 \skip(%[high],%rcx), %zmm3
+  expand BfloatPair
+  instructions
+    vpermw %zmm4, %zmm6, %zmm4
+    vmovdqu32 %zmm4, \skip(%[dst],%rax)
+  expand NextPlanes(dst_len, skip)
+  instructions
+    jmp 4f
+    .p2align 6
+    3:
+    .set .Lbf_col, 0
+    .rept 16
+    .short .Lbf_col, .Lbf_col+16
+    .set .Lbf_col, .Lbf_col+1
+    .endr
+    4:
+end
+
+fragment WidenControls
+  instructions
+    mov $0x7fc00000, %eax
+    vpbroadcastd %eax, %zmm0
+    mov $0x7f800000, %eax
+    vpbroadcastd %eax, %zmm3
+    mov $0x80000000, %eax
+    vpbroadcastd %eax, %zmm4
+    mov $0xffff0000, %eax
+    vpbroadcastd %eax, %zmm5
+
+fragment CleanBfloat(planes)
+  instructions
+    .irp i,1,2
+    |> .if \i <= {planes}
+    vptestnmd %zmm3, %zmm\i, %k2
+    vpandd %zmm4, %zmm\i, %zmm\i{%k2}
+    vcmpps $3, {sae}, %zmm\i, %zmm\i, %k1
+    vmovdqa32 %zmm0, %zmm\i{%k1}
+    .endif
+    .endr
+
+fragment WidenWords(source, group)
+  target x86_64 cpu.avx512f
+  clobber rax zmm[0..6] k1 k2
+  expand WidenControls
+  instructions
+    vmovd %k[control], %xmm2
+  expand StartWords(group)
+  instructions
+    |> vmovdqu32 \off(%[{source}],%%rax), %%zmm1
+    vpslld %xmm2, %zmm1, %zmm1
+    vpandd %zmm5, %zmm1, %zmm1
+  expand CleanBfloat(1)
+  instructions
+    vmovdqu32 %zmm1, \off(%[dst],%rax)
+  expand NextWords(group)
+
+# Interleaved halfwords widen into neighboring rows. Clear the
+# fraction under a zero exponent before canonicalizing the NaNs.
+private asm fn split(edit dst, src line)
+  target x86_64 cpu.avx512f
+  clobber rax rcx rdx rsi zmm[0..6] k1 k2
+  expand WidenControls
+  instructions
+    lea (%[dst],%[line]), %rsi
+  expand StartPlanes
+  instructions
+    vmovdqu32 \skip(%[src],%rax), %zmm1
+    vpandd %zmm5, %zmm1, %zmm2
+    vpslld $16, %zmm1, %zmm1
+  expand CleanBfloat(2)
+  instructions
+    vmovdqu32 %zmm1, \skip(%[dst],%rcx)
+    vmovdqu32 %zmm2, \skip(%rsi,%rcx)
+  expand NextPlanes(src_len, line)
+end
+
+instantiate WordLeaves(box, NarrowWords, 256)
+instantiate WordLeaves(box_short, NarrowWords, 64)
+instantiate WordLeaves(pick, WidenWords, 64)
+instantiate BfloatLayouts([(box,256), (box_short,64)], [(pick,64)], [(interleave,128)], [(split,128)])

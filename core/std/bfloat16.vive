@@ -18,6 +18,14 @@ pub fn widen_canonical_row(edit dst:mutbytes, src:bytes) {
   invoke bf16_to_canonical_f32_row(dst,src)?;
 }
 
+pub fn widen_flush(val bits:word) -> result:word {
+  invoke bf16_bits_to_f32_flush_bits(bits,result)?;
+}
+
+pub fn widen_flush_row(edit dst:mutbytes, src:bytes) {
+  invoke bf16_to_f32_flush_row(dst,src)?;
+}
+
 pub fn narrow(val bits:word) -> result:word {
   invoke f32_bits_to_bf16_bits(bits,result)?;
 }
