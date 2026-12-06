@@ -130,8 +130,9 @@ an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.
 
 Use `:=` to introduce several locals with different types in one scope.
-Each initializer sees the surrounding names. A single call can supply
-all the results.
+A single call can supply all the results. Initializers can still use the
+surrounding names. For example, `x := step(x)?` inside a nested block
+passes the outer `x` and binds the result to the inner `x`.
 
 ```vive
 private fn dimensions(x y:word) -> rows:u16, pixels:u32

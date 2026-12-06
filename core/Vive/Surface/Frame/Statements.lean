@@ -77,6 +77,12 @@ private def localType : Compile (Option String) := do
   let raw ← wordsUntil [",",";","="]
   return some ((← get).calls.nominals.resolve raw)
 
+/-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
+private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
+  let dst ← localStorage n ty
+  expressionTo dst e
+  nameLocal n dst false
+
 private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
   let e ← syntaxP Surface.expression
   let s ← get
@@ -84,7 +90,7 @@ private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := 
     if ← bindCall? #[n] e true then return
   let annotation := ty <|> s.placeTypes.lookup n.text
   let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
-  expressionTo (← declare n ty) e
+  initialValue n ty e
 
 private def localPlaces : Compile Unit := do
   expect "let"
@@ -295,10 +301,13 @@ private def assignLocals : Compile Unit := do
     if ← bindCall? targets e declaration then
       expect ";"
       return
+  if declaration then
+    initialValue first (← bindingType e) e
+    expect ";"
+    return
   let mut destinations := #[]
   for n in targets.reverse do
-    let dst ← if declaration then declare n (← bindingType e)
-      else if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
+    let dst ← if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
       else writablePlace n
     if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
     destinations := destinations.push dst

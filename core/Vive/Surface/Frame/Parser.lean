@@ -279,11 +279,16 @@ def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := 
     scope := s.scope.insert name.text
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 
-def declare (name : Token) (ty : String) (source : Option String := none) : Compile String := do
+def localStorage (name : Token) (ty : String) (source : Option String := none) : Compile String := do
   let st ← get
   let n ← if st.nested || st.types.contains name.text then fresh else pure name.text
   localSlot n ty source
-  nameLocal name n source.isNone
+  if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
+  return n
+
+def declare (name : Token) (ty : String) (source : Option String := none) : Compile String := do
+  let n ← localStorage name ty source
+  nameLocal name n false
   return n
 
 /-- The non-source name fixes the physical root across lexical shadows.

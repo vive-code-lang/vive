@@ -196,10 +196,10 @@ def temporary (ty : String := "word") : Read String := do
   let state ← get
   slot ((← read).privateStem.val ++ toString state.program.locals.size) ty
 
-def nameLocal (key place : String) : Read Unit :=
+def nameLocal (key place : String) (vacant := true) : Read Unit :=
   modify fun e =>
     let bound := e.scope.names.bindings.insert key place
-    {e with newlyDeclared := place :: e.newlyDeclared,
+    {e with newlyDeclared := if vacant then place :: e.newlyDeclared else e.newlyDeclared,
             scope := {e.scope with names := {e.scope.names with bindings := bound},
                                    declared := e.scope.declared.insert key,
                                    fieldNames := e.scope.fieldNames.erase key}}
@@ -218,12 +218,17 @@ theorem Scope.bindField_agrees (scope : Scope) (frame : Surface.Frame.State)
     (scope.bindField key root path).fieldNames = (frame.bindField key root path).cursor.fieldNames := by
   simp only [Scope.bindField, env, syntax_, Framed.names, Surface.Frame.State.bindField, and_self]
 
-def introduce (key ty : String) : Read String := do
+def localStorage (key ty : String) : Read String := do
   let env ← get
   -- An inferred field or result can have a spelling absent from the source tokens.
   let privateName := key.startsWith (← read).privateStem.val
   let place ← if env.scope.inner || env.types.contains key || privateName then temporary ty else slot key ty
-  nameLocal key place
+  modify fun s => {s with newlyDeclared := place :: s.newlyDeclared}
+  return place
+
+def introduce (key ty : String) : Read String := do
+  let place ← localStorage key ty
+  nameLocal key place false
   return place
 
 def ensure (key ty : String) : Read String := do

@@ -43,6 +43,11 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
   publish site saved
   finish site ok
 
+private def initialValue (key ty : String) (e : Expr) : Read Unit := do
+  let dst ← localStorage key ty
+  discard <| valueInto e dst
+  nameLocal key dst false
+
 private def localPlace (x : Local) : Read Unit := do
   let ctx ← read
   if let some e := x.initial then
@@ -53,8 +58,8 @@ private def localPlace (x : Local) : Read Unit := do
     | some t, _ => pure t
     | none, some e => typeFor e
     | _, _ => pure "word"
-  let dst ← introduce x.token.text ty
-  if let some e := x.initial then discard <| valueInto e dst
+  if let some e := x.initial then initialValue x.token.text ty e
+  else discard <| introduce x.token.text ty
 
 private def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do
   let ctx ← read
@@ -137,8 +142,8 @@ private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit
     if ← applyCall? e (some [.binding token.text fresh]) then return
   let declared ← if fresh then pure none else nameType token.text
   let ty ← match declared with | some t => pure t | none => typeFor e
-  let dst ← if fresh then introduce token.text ty else ensure token.text ty
-  discard <| valueInto e dst
+  if fresh then initialValue token.text ty e
+  else discard <| valueInto e (← ensure token.text ty)
 
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do

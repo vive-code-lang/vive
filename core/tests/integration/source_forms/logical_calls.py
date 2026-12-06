@@ -456,6 +456,26 @@ fn caller(n) -> a b c
     assert observe(fn, 0) == (0, 0, 1)
 
 
+def check_initializer_scope(work):
+    fn = export(work, """places: word
+private fn tick(edit x) -> v
+  x += 1
+  return x + 3
+
+fn caller(val x) -> a b c
+  outer, inner = 0, 0
+  if x
+    let x:word = tick(edit x)?
+    if x
+      x := x + 2
+      inner = x
+    outer = x
+  return outer, inner, x
+""", [WORD])
+    assert observe(fn, 7) == (11, 13, 8)
+    assert observe(fn, 0) == (0, 0, 0)
+
+
 def check_scalar_order(work):
     fn = export(work, """places: word
 fn tick(edit n) -> old
@@ -723,6 +743,8 @@ def main():
         check_variant_retry(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_constructor_ranges(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_initializer_scope(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_scalar_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
