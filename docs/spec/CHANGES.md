@@ -4,81 +4,65 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
-## Draft 456 / contract 469 — reuse declared values
+## Draft 456 / contract 469 — reuse fields, layouts and signatures
 
-A [`static codes` declaration](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
-can omit the column schema. Use `static for member value in Kind` and
-write `member=value` in the loop to copy each integer, including gaps.
-You can add private codes to the new family without adding them to the
-original C header. Duplicate integers in the new family are errors.
+### Write and inspect shorter functions
 
-`vive inspect FILE PROCEDURE line:N --shorten` can suggest one range of
-identical scalar literals. The [editor](../../core/design/checked-declarations.md#inspect-a-call)
-uses the argument parser to keep indexed operands and other expressions
-outside the proposed edit. It checks the resulting instructions as usual.
+- Use [`s(low) := next()?`](../../surface/SYNTAX.md#borrow-or-copy-record-fields)
+  to name a field of a fresh record. On success, `low` and `s.low`
+  refer to the same place. In a loop, `for i, job(start limit) in &jobs`
+  borrows those fields from the current item. Without `&`, it opens
+  the copied item. These names follow the original place's access and
+  lifetime rules ([VC-005](../../surface/spec/SPEC.md#vc-005),
+  [VC-014](../../surface/spec/SPEC.md#vc-014)).
+- [Group typed results](../../surface/SYNTAX.md) as
+  `-> first last:u8 count:word ! code:u8 limit:word`. On success a
+  type applies to the preceding names in its group. On refusal each
+  name has its own type ([VC-003](../../surface/spec/SPEC.md#vc-003)).
+- Write [`if try invoke advance(.., step: 1)`](../../surface/SYNTAX.md#forward-arguments-by-name)
+  to replace one forwarded operand. The other inputs and output
+  places keep their declared roles.
+- Run [`vive inspect FILE PROCEDURE line:N --shorten`](../../core/design/checked-declarations.md#inspect-a-call)
+  on an assignment, either exit or a call, including a one-line
+  function. The editor only suggests edits that preserve the checked
+  frame and instructions.
 
-The [loop report](../../core/design/loop-optimizer.md#what-a-region-can-change)
-lists the required table extent and any output that still needs a
-disjointness check. An indexed read uses the same backing and admitted
-loans as a sequential read. Its checks preserve the original failure
-order and written prefix.
+### Share declarations
 
-Type annotations end a group in a [framed signature](../../surface/SYNTAX.md).
-For example, write `-> first last:u8 count:word ! code:u8 limit:word`.
-Both success and failure accept adjacent typed results. Only the
-success list shares a type across preceding names.
+- [`static codes`](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
+  can copy an existing family's names and integers, including gaps,
+  and add new codes without changing its C header.
+- With `types Lane: Phase`, `Phase::Busy` can name `LanePhase::Busy`.
+  Adding a competing declaration rechecks affected callers.
+- Use `static if width > 1` to choose which
+  [`LECells` rows](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
+  generate code. Word comparisons run after substitution and before
+  checking the selected body.
+- An [assembly leaf](../../core/tools/native.md#native-instructions-and-module-selection)
+  can use a function signature. Write `private asm fn swap x:word -> y:word`
+  or name a shared signature. Refusal preserves the inputs and produces
+  no result ([VC-013](../../core/spec/SPEC.md#vc-013)).
 
-A loop that [indexes a table and its output](../../core/design/loop-optimizer.md#what-a-region-can-change)
-can use checked multiplication for both. The compiler proves that a
-scaled index fits when every access it depends on fits. The original
-checks still apply past that prefix.
+### Compile shared algorithms
 
-[A fresh local](../../surface/SYNTAX.md#borrow-or-copy-record-fields)
-can bring some or all of its record fields into scope. For example,
-`s(low) := next()?` lets the body use `low` and `s.low` for the
-same place. An initializer that refuses introduces no names.
+- The [package planner](../../core/design/packages.md#compile-a-host-export-with-its-callees)
+  counts the scalar operations that remain with known inputs and
+  the distinct callers that might duplicate them.
+- [Bounds analysis](../../core/design/loop-optimizer.md#what-a-region-can-change)
+  checks final addresses in each specialized body. The loop report
+  shows which output still needs an overlap check. A scaled
+  address may prove that a checked product fits only within a nonwrapping
+  prefix. [A reverse stride](../../core/tests/integration/typed_lanes/words.vive)
+  can reach valid cells even when a checked product must refuse.
+  All terms in a lane share the tightest bound for each cursor.
+- The [portable table lookup](../../core/std/README.md#translate-bytes-with-a-lookup-table)
+  selects the cell width once for a complete grid. Either provider
+  keeps the same partial writes if a later row is short. Clang can vectorize independent
+  reads and writes of full words.
 
-The [bounds validator](../../core/design/loop-optimizer.md) can try
-every ordinary access in a specialized body. It checks each final
-address and keeps the checks it cannot justify removing.
-
-A reverse stride can reach a valid address by wrapping. Its
-extent does not supply a bound for a checked product.
-[`checked_reverse`](../../core/tests/integration/typed_lanes/words.vive)
-illustrates a refusal on the third iteration after two writes.
-
-Use [`for i, job(start limit) in &jobs`](../../surface/SYNTAX.md)
-to read the fields of the current borrowed item by name. Copying an
-item and opening its fields uses the same syntax without `&`. The
-[editor](../../core/design/checked-declarations.md#inspect-a-call)
-can propose shorter tuple assignments, returns and refusals.
-
-The portable [grid lookup](../../core/std/README.md#translate-bytes-with-a-lookup-table)
-selects the cell width once for a complete pitched grid. A short
-destination or table retains exactly the preceding writes.
-
-The [package planner](../../core/design/packages.md#compile-a-host-export-with-its-callees)
-prices a scalar helper using the operations left after substituting
-known inputs. It counts the caller bodies that may duplicate those
-operations. The editor can also suggest a shorter call after `=`
-in a one-line function.
-
-[Frame calls](../../surface/SYNTAX.md#forward-arguments-by-name)
-can override named places after `..` just like logical calls. Write
-`if try invoke advance(.., step: 1)` to change the step while
-keeping the other places in their original order.
-
-A [static condition](../../surface/SYNTAX.md) can compare two word
-literals after substitution. `static if width > 1` omits unwanted
-[`LECells` rows](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
-before ordinary checking. A `types Lane: Phase` selection lets
-`Phase::Busy` refer to `LanePhase::Busy`. An edit that introduces
-a competing name rechecks the affected callers.
-
-[A typed assembly leaf](../../core/tools/native.md#native-instructions-and-module-selection)
-uses the same signature and `edit` mode as a function. Write
-`private asm fn swap x:word -> y:word` or name a shared signature.
-On refusal the caller keeps its inputs and receives no result.
+- [Host bindings](../../core/design/packages.md) check byte and typed views
+  against the same address limit. The [C reader](../../core/Vive/C/Views/Runtime/Elements.lean)
+  checks the active helper definitions before using the flat-address proof.
 
 Existing callers need no changes.
 
@@ -8565,3 +8549,5 @@ Interface review at `fd6a422a9c20184a20ae4e4c45a979135ff41f86`: Review the share
 Interface review at `6e0cf1896ab5d523b5b3ead0e072677eac6e49ec`: Review code family prefixes, static word comparisons and independent word streams
 
 Interface review at `92a871f8df476d94e496ca5c5463ac785843d778`: Review typed signatures and retained operands for private assembly leaves
+
+Interface review at `df1cc7aa8b351edbad592c88ce6620a350fe1fe2`: Review the typed assembly grammar, shared cursor bounds and byte capacity proof

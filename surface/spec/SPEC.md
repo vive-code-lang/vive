@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `92a871f8df476d94e496ca5c5463ac785843d778`.
+> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `df1cc7aa8b351edbad592c88ce6620a350fe1fe2`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1598,6 +1598,9 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ) ;
 code-default = "codes", ":", code-import, { [ "," ], code-import }, NEWLINE ;
 code-import = code-name, [ ":", ":", "*" ] ;
+(* A typed header precedes the Core target sections and their closing end. *)
+assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),
+                  ( logical-signature | grouped-signature | ":", CORE-NAME ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", CORE-NAME, CORE-NAME ;

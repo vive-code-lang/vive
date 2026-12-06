@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "92a871f8df476d94e496ca5c5463ac785843d778",
+  "reviewed_commit": "df1cc7aa8b351edbad592c88ce6620a350fe1fe2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18877,5 +18877,5 @@
       "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Review typed signatures and retained operands for private assembly leaves"
+  "review_reason": "Review the typed assembly grammar, shared cursor bounds and byte capacity proof"
 }
