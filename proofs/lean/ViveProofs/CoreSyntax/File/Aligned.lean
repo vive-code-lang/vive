@@ -39,7 +39,7 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
   | some k =>
     rw [route] at h
     cases k with
-    | arithmetic | namespace_ | places =>
+    | arithmetic | namespace_ | places | siblings =>
       obtain ⟨_,_,_,rfl⟩ := h; rwa [no_advance]
     | note n =>
       rw [h.2]

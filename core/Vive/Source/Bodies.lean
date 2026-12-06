@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Blocks
+import Vive.Source.FileNames
 import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
@@ -49,6 +50,7 @@ structure Context where
   codes : Surface.Frame.Codes
   retain : Bool
   surfaceNotes : Bool := false
+  sites : Array Surface.Frame.RowOrigin := #[]
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
@@ -71,6 +73,7 @@ inductive Directive where
   | note (following : Nat)
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
   | logical
+  | siblings
 
 def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
@@ -81,6 +84,7 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
     if surfaceNotes then
       if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
     if RowHead.begins slice ["arithmetic"] then return some .arithmetic
+    if siblingDirective slice then return some .siblings
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isNamespace slice then return some .namespace_
     if isPlaceDeclaration slice then return some .places
@@ -136,6 +140,15 @@ def afterNote (r : Rows.Row) (count : Nat) :=
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   match directive ctx.interfaces row state.blocks.current ctx.surfaceNotes with
+  | some .siblings =>
+    if ctx.sites[row.number-1]?.any (fun site => !site.changes.isEmpty) then
+      Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
+        "file imports must be written outside templates"
+    let some imports := siblingImports? row
+      | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
+          "expected one or more sibling file stems after 'imports'"
+    let group := imports.map (fun dep => ({header := ⟨dep.line, ["import",dep.name], ctx.file, 1⟩} : Declaration))
+    return (state.append group,{})
   | none =>
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row
     return ({state with blocks},{})

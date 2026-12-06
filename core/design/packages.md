@@ -239,6 +239,11 @@ instantiate Sum(add)
 fn run x y:f32 -> z:f32 = add(x, y)?
 ```
 
+In line-based source, write `imports arithmetic shapes` to load
+`arithmetic.vive` and `shapes.vive` from the importing file's directory.
+Each name has the same scope as an individual `import NAME.vive`, in the
+order written. Use `import` for paths, protocols and named modules.
+
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import alone exposes public declarations. Use `templates` to publish a family across packages. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
 A declaration loop can instantiate a family for each row. This example declares `offset_left_1`, `offset_left_2`, `offset_right_1` and `offset_right_2`.

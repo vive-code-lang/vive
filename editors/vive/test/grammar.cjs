@@ -78,3 +78,11 @@ end`);
   assert.ok(assembly.some(token => token.text.includes("cmp x10, #8") &&
     token.scope === "meta.embedded.line.assembly.vive"));
 });
+
+test("Grouped file imports highlight each stem and end at the physical row", () => {
+  const tokens = tokenize("imports channel next-row # note\nfn use()");
+  contains(tokens, "imports", "keyword.control.import.vive");
+  contains(tokens, "channel", "entity.name.namespace.vive");
+  contains(tokens, "next-row", "entity.name.namespace.vive");
+  contains(tokens, "use", "entity.name.function.vive");
+});

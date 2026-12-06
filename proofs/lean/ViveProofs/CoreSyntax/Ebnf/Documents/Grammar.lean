@@ -19,11 +19,11 @@ instance : Decidable (Ruleset g) := by unfold Ruleset; infer_instance
 def Block (g : Rules) (ws : List String) := Accepts g (ref "frame") ws ∨ Accepts g (ref "procedure") ws
 
 def Contents (g : Rules) (ts : List String) :=
-  ∃ pre body : List (List String), (∀ line ∈ pre, Import.Line line) ∧
+  ∃ pre body : List (List String), (∀ line ∈ pre, Import.Directive line) ∧
     (∀ part ∈ body, Block g part) ∧ ts = pre.flatMap printed ++ body.flatten
 
 theorem contents_iff (r : Ruleset g) : Accepts g (ref "document") ts ↔ Contents g ts := by
-  have header (ws) : Accepts g (ref "import-line") ws ↔ ∃ x, Import.Line x ∧ ws = printed x := Imports.line_iff r.1
+  have header (ws) : Accepts g (ref "import-line") ws ↔ ∃ x, Import.Directive x ∧ ws = printed x := Imports.line_iff r.1
   have block (ws) : Accepts g declaration ws ↔ ∃ x, Block g x ∧ ws = id x := by
     simp [declaration,choice,Block]
   rw [reference r.2,document,sequence]
@@ -38,7 +38,7 @@ theorem contents_iff (r : Ruleset g) : Accepts g (ref "document") ts ↔ Content
     the procedure reader. Dependency names occupy one whole token. -/
 def groups (ws : List String) : List (List String) := match ws.head? with
   | some "private" | some "frame" | some "proc" => ws.map (Ordinary.splitWord true) ++ [["\n"]]
-  | some "import" => (printed ws).map (fun s => [s])
+  | some "import" | some "imports" => (printed ws).map (fun s => [s])
   | _ => Ordinary.lineParts ws
 
 theorem groups_pack (ws) : (groups ws).map pack = printed ws := by

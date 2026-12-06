@@ -183,7 +183,7 @@ def bodyContext (file : Option String) (imports : FrameInterface) (prepared : Fr
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
   {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
-   tables,codes := interface.codes,retain,
+   tables,codes := interface.codes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
    surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
@@ -277,7 +277,7 @@ def isSurface (text : String) := Surface.Preamble.value text
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
     logicalHead row || Headers.indentedHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    Bodies.isPlaceDeclaration row || Bodies.isHeaderDirective row ||
+    siblingDirective row || Bodies.isPlaceDeclaration row || Bodies.isHeaderDirective row ||
     Headers.physicalHeads.any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do

@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Collection.Entry
 namespace ViveProofs.Parser.Family
 open Vive.Surface (Site failAt)
 open Vive.Surface.Frame (FamilyBody DeclarationFamilies)
-open Vive.Surface.Frame.Collection (State publish misplaced)
+open Vive.Surface.Frame.Collection (State publish misplacedAt?)
 open Vive.Surface.Frame.DeclarationFamily (readLine header)
 open Total (Result)
 
@@ -38,7 +38,7 @@ theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .o
     · simp [seen,failAt,bind,Except.bind] at read
     simp only [if_neg seen,pure_bind] at read
     obtain ⟨part,parsed,done⟩ := Vive.Core.Result.bind_ok read
-    cases nested : part.rows.findIdx? (fun row => misplaced stmt (row.drop part.indent)) with
+    cases nested : misplacedAt? stmt part with
     | some j => simp [nested,failAt,bind,Except.bind] at done
     | none =>
       by_cases multiple : (stmt && (part.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1) = true

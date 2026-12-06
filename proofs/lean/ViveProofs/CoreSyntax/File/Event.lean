@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.File.Note
+import ViveProofs.CoreSyntax.Import.Group
 import ViveProofs.CoreSyntax.File.Group
 import ViveProofs.CoreSyntax.File.Resume
 
@@ -30,6 +31,10 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   | some .logical => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM ctx.elaborate s = .ok t ∧ skip = r.after.extent stop
   | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
+  | some .siblings =>
+    ∃ deps, (¬ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty) ∧
+      Import.Group r.number (Vive.Source.lineTokens r.slice) deps) ∧
+      s.append (deps.toArray.map fun d => {header := ⟨d.line,["import",d.name],ctx.file,1⟩}) = t ∧ skip = {}
   | some .metadata => t = s ∧ skip = {}
   | some .arithmetic =>
     ∃ mode, Vive.Surface.Frame.arithmeticMode? r.slice = some mode ∧ {s with arithmetic := mode} = t ∧ skip = {}
@@ -75,6 +80,12 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
     | logical => exact logical_eq auth ctx
     | arithmetic =>
       cases Vive.Surface.Frame.arithmeticMode? r.slice <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
+    | siblings =>
+      by_cases generated : ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty)
+      · simp [generated,Vive.Surface.failAt,bind,Except.bind]
+      simp only [generated,if_false,not_false_eq_true,true_and,pure_bind,←Import.group_iff]
+      cases Vive.Source.siblingImports? r <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
+      intro _; rw [←Array.toList_map,Array.toArray_toList]
     | note | metadata => simp [pure,Except.pure,eq_comm]
     | namespace_ | places | interface =>
       simp [bind_iff,pure,Except.pure,←and_assoc,exists_and_right]

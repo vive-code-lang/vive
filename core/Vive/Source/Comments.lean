@@ -110,4 +110,16 @@ def templateRows (source : String) :=
   (((input.templateText source).splitOn "\n").toArray,input.hidden)
 
 end Comments
+
+def codeGroup (row : Substring) := RowHead.begins row ["codes"] || staticCodes row
+
+@[inline] def codeEnd (row : Substring) := !row.front.isWhitespace && lineTokens row == ["end"]
+
+/-- At the left margin, a member of a code family may look like an import. -/
+@[inline] def codeRegion (inside : Bool) (row : Substring) (masked := false) : Bool :=
+  if inside then !codeEnd row else codeGroup row && !masked
+
+def siblingDirective (row : Substring) : Bool :=
+  (row.dropPrefix? "imports".toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
+
 end Vive.Source

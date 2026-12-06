@@ -243,6 +243,12 @@ keep their distinct qualification cohorts. The scalar accessors expose the helpe
 
 ### Resolve names and bind foreign procedures
 
+In line-based source, `imports bounds rows` at the left margin loads
+`bounds.vive` and `rows.vive` from beside the importing file. Each name
+has the visibility of an individual file import in the same position.
+`imports channel` selects `channel.vive`. Use the singular form for
+an explicit path or alias. Write grouped imports outside templates.
+
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition

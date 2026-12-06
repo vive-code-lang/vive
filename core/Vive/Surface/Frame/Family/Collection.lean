@@ -26,6 +26,14 @@ def misplaced (statements : Bool) (line : String) :=
   ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
     (!statements && FamilyDirective.selection line.toSubstring)
 
+def misplacedAt? (statements : Bool) (body : FamilyBody) (j := 0) (codes := false) : Option Nat :=
+  if h : j < body.rows.size then
+    let row := body.rows[j].drop body.indent
+    if misplaced statements row || (!codes && Source.siblingDirective row.toSubstring) then some j
+    else misplacedAt? statements body (j+1) (Source.codeRegion codes row.toSubstring)
+  else none
+termination_by body.rows.size - j
+
 def bodyMarker (line : String) : Bool :=
   if let some tail := line.toSubstring.trimLeft.dropPrefix? "..body".toSubstring then
     !FamilyBody.content tail.toString
@@ -36,7 +44,7 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   let (n,args) ← DeclarationFamily.readLine (DeclarationFamily.header statements) path lines[s.pos]! first
   if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
   let body ← FamilyBody.read path lines first
-  if let some j := body.rows.findIdx? (fun row => misplaced statements (row.drop body.indent)) then
+  if let some j := misplacedAt? statements body then
     failAt path (Site.atPosition (first+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"

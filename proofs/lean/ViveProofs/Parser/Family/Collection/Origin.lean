@@ -47,7 +47,7 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
   have at_ : j < part.rows.size := by rwa [body]
   obtain ⟨row,idx,eq⟩ := region.authored input at_
   have enough := Assembly.aligned region at_
-  have ok := clean _ (Array.getElem_mem at_)
+  have ok := clean.member (Array.getElem_mem at_)
   have positive := h.parameters.2.1
   rw [show d.firstLine+j-1 = d.firstLine-1+j by omega]
   simp only [body,depth] at eq enough ok

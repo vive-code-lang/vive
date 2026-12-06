@@ -31,6 +31,45 @@ def invoke(pkg, action="check", *args, cache="cache", error=None):
         return json.loads(result.stdout)
 
 
+def sibling_files(work):
+    body = "fn client(x:word) -> y:word = next(read(x)?)?\n"
+    pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
+    # A member named imports can stand at the left margin, even when
+    # a family emits it or the file infers a private helper's type.
+    (pkg / "channel.vive").write_text("""codes Plain
+imports Next
+end
+family Aliases(K)
+  codes K
+  imports Next
+  end
+instantiate Aliases(Action)
+private fn echo(x) -> value:word
+  return x
+proc read in x:word out?:word ok = out err =
+  call echo x out -> yes no
+yes: return ok
+no: return err
+end
+""")
+    provider = pkg / "next-row.vive"
+    source = "fn next(x:word) -> y:word = x +% 1\n"
+    provider.write_text(source)
+    expected = invoke(pkg)["checked"]
+    client = pkg / "lib.vive"
+    client.write_text("# Local providers\nimports channel next-row # order matters\n" + body)
+    assert invoke(pkg, cache="cold")["checked"] == expected
+    invoke(pkg)
+    provider.write_text("private " + source)
+    invoke(pkg, error="'next' is private")
+    provider.unlink()
+    invoke(pkg, error="lib.vive:2")
+    client.write_text("imports no/path\n" + body)
+    invoke(pkg, error="expected one or more sibling file stems")
+    client.write_text("static for name in [a, b]\n  imports name\n")
+    invoke(pkg, error="file imports must be written outside templates")
+
+
 def policy_diamond(work):
     methods = """method pick<T> in r:ref<T> x:word out?:word ok = out err =
 proc apply<T> in r:ref<T> x:word out?:word ok = out err =
@@ -185,6 +224,7 @@ end
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
+        sibling_files(Path(d))
         scope(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))

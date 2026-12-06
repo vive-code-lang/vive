@@ -259,6 +259,7 @@ private def directCall (path : String) (tokens : Array Token) : Except String (T
 private def constraints (path : String) (spans : Comments.Spans) (hs : Array Header) (names : Std.HashSet String)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat)
     (active : Std.HashSet Nat) : Except String (Array Equality) := do
+  let mut codes := false
   let mut helper : Option Nat := none
   let mut caller := false
   let mut known : Std.HashMap String Ty := {}
@@ -267,7 +268,9 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
-    if top text && (["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
+    let siblings := !codes && siblingDirective text.toSubstring
+    codes := codeRegion codes text.toSubstring
+    if top text && (siblings || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
     if top text && logical words then

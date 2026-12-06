@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.ByteLayout
+import ViveProofs.CoreSyntax.Ebnf.FrameClause
 import ViveProofs.CoreSyntax.Import.Targets
 import ViveProofs.CoreSyntax.Import.Discover
 
-/-! C0 imports, including the four cases admitted by the ordinary
+/-! C0 imports, including the sibling groups admitted by the ordinary
     import-line grammar and the lexical rules for the target word. -/
 namespace ViveProofs.CoreSyntax.Ebnf
 open Grammar (Rule Rules)
@@ -27,7 +28,8 @@ def filename := token "PATH" ⋅ Rule.optional qualifier
 def parameter := literal "proc" ⋅ token "NAME"
 def qualified := token "MODULE" ⋅ literal "as" ⋅ token "NAME"
 def target := Rule.alt (ref "library") (.alt filename (.alt parameter qualified))
-def command := literal "import" ⋅ target ⋅ token "NL"
+def grouped := literal "imports" ⋅ token "NAME" ⋅ .many (token "NAME")
+def command := Rule.alt (literal "import" ⋅ target) grouped ⋅ token "NL"
 
 def Ruleset (g : Rules) := g.lookup "library" = some library ∧ g.lookup "import-line" = some command
 
@@ -70,33 +72,49 @@ theorem target_iff (r : Ruleset g) : Accepts g target ws ↔ Import.Line ("impor
       · exact .inr (.inr (.inr ⟨[_],_,rfl,⟨_,rfl,dotted⟩,_,rfl,alias⟩))
 
 theorem line_iff (r : Ruleset g) :
-    Accepts g (ref "import-line") ts ↔ ∃ ws, Import.Line ws ∧ ts = ws ++ ["\n"] := by
-  rw [reference r.2,command,keyword]
-  simp only [sequence (a := target),target_iff r,newline_iff]
+    Accepts g (ref "import-line") ts ↔ ∃ ws, Import.Directive ws ∧ ts = ws ++ ["\n"] := by
+  rw [reference r.2,command,sequence]
+  simp only [choice,grouped,keyword,target_iff r,name_first,FrameRules.name_list,newline_iff]
   constructor
-  · rintro ⟨_,rfl,ws,_,rfl,eligible,rfl⟩
-    exact ⟨_,eligible,rfl⟩
-  · rintro ⟨ws,eligible,rfl⟩
-    have starts : ∃ tail, ws = "import" :: tail := by cases eligible <;> exact ⟨_,rfl⟩
-    obtain ⟨ws,rfl⟩ := starts
-    exact ⟨_,rfl,ws,_,rfl,eligible,rfl⟩
+  · rintro ⟨ws,_,rfl,read,rfl⟩
+    refine ⟨ws,?_,rfl⟩
+    rcases read with ⟨_,rfl,ok⟩ | ⟨_,rfl,_,_,rfl,a,rest⟩
+    · exact .inl ok
+    · exact .inr ⟨_,rfl,by simp,List.forall_mem_cons.mpr ⟨a,rest⟩⟩
+  · rintro ⟨ws,ok,rfl⟩
+    refine ⟨ws,_,rfl,?_,rfl⟩
+    rcases ok with single | ⟨ns,rfl,valid⟩
+    · have starts : ∃ tail, ws = "import" :: tail := by cases single <;> exact ⟨_,rfl⟩
+      obtain ⟨tail,rfl⟩ := starts
+      exact .inl ⟨tail,rfl,single⟩
+    · cases ns with
+      | nil => exact (valid.1 rfl).elim
+      | cons a rest =>
+        obtain ⟨head,tail⟩ := List.forall_mem_cons.mp valid.2
+        exact .inr ⟨_,rfl,_,_,rfl,head,tail⟩
 
-theorem physical_iff (r : Ruleset g) : Accepts g (ref "import-line") (ws ++ ["\n"]) ↔ Import.Line ws := by
+theorem physical_iff (r : Ruleset g) : Accepts g (ref "import-line") (ws ++ ["\n"]) ↔ Import.Directive ws := by
   rw [line_iff r]; simp
+
+theorem singular_iff (r : Ruleset g) :
+    Accepts g (ref "import-line") ("import" :: ws ++ ["\n"]) ↔ Import.Line ("import" :: ws) :=
+  (physical_iff (ws := "import" :: ws) r).trans (Import.singular ws)
 
 theorem bare_iff (r : Ruleset g) :
     (Accepts g (ref "import-line") ["import",n,"\n"] ∧ (Import.Path n → Import.Relative n)) ↔
       ∃ item, Vive.Frontend.Inputs.importItem loc n = .ok item := by
   rw [←Import.bare_iff]
-  exact and_congr (physical_iff (ws := ["import",n]) r) Iff.rfl
+  exact and_congr (singular_iff (ws := [n]) r) Iff.rfl
 
 theorem dependency_iff (r : Ruleset g) (found : Vive.Source.FileImport.parse? n ws = some d) :
-    Accepts g (ref "import-line") (ws ++ ["\n"]) ↔ Import.Target d :=
-  (physical_iff r).trans (Import.listed_iff found)
+    Accepts g (ref "import-line") (ws ++ ["\n"]) ↔ Import.Target d := by
+  have starts : ∃ tail, ws = "import" :: tail := by cases (Import.form_iff n).mp found <;> exact ⟨_,rfl⟩
+  obtain ⟨tail,rfl⟩ := starts
+  exact (singular_iff r).trans (Import.listed_iff found)
 
 theorem parameter_iff (r : Ruleset g) :
     Accepts g (ref "import-line") ["import","proc",n,"\n"] ↔ Header.Name n := by
-  refine (physical_iff (ws := ["import","proc",n]) r).trans ⟨?_,.parameter⟩
+  refine (singular_iff (ws := ["proc",n]) r).trans ⟨?_,.parameter⟩
   intro h
   generalize e : ["import","proc",n] = ws at h
   cases h <;> simp_all
@@ -105,10 +123,17 @@ theorem parameter_iff (r : Ruleset g) :
     the import-line derivation at its exact physical row. -/
 theorem discovered (r : Ruleset g) (hit : d ∈ Vive.Source.fileImports text none) (name : Import.Target d) :
     ∃ row words, (Vive.Source.Rows.all text)[d.line-1]? = some row ∧ ¬Comments.Masked text row.number ∧
-      Unicode.Sentence row.slice.toString.toList words ∧ Import.Form row.number words d ∧
+      Unicode.Sentence row.slice.toString.toList words ∧
+      (Import.Form row.number words d ∨ ∃ ds, Import.Group row.number words ds ∧ d ∈ ds) ∧
       Accepts g (ref "import-line") (words ++ ["\n"]) := by
-  obtain ⟨row,at_,active,ws,lex,shape⟩ := (Import.member_iff text).mp hit
-  exact ⟨_,_,at_,active,lex,shape,(dependency_iff r ((Import.form_iff _).mpr shape)).mpr name⟩
+  obtain ⟨row,at_,_,ds,read,mem⟩ := (Import.member_iff text).mp hit
+  rcases read with ⟨dep,⟨active,ws,lex,shape⟩,rfl⟩ | ⟨active,_,ws,lex,group⟩
+  · have eq := List.mem_singleton.mp mem
+    subst dep
+    exact ⟨_,_,at_,active,lex,.inl shape,(dependency_iff r ((Import.form_iff _).mpr shape)).mpr name⟩
+  · refine ⟨_,_,at_,active,lex,.inr ⟨ds,group,mem⟩,(physical_iff r).mpr ?_⟩
+    obtain ⟨_,rfl,ok,_⟩ := group
+    exact .inr ⟨_,rfl,ok⟩
 
 end Imports
 end ViveProofs.CoreSyntax.Ebnf

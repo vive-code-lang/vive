@@ -62,8 +62,9 @@ reader from that lexical grammar.
 
 `Import.list_iff` and `Import.member_iff` derive the full dependency
 list or one import from its authored physical row, with path syntax,
-alias and visibility. `Import.ordered` proves strictly increasing
-line numbers, and `Import.module_iff` covers pre-parsed declarations.
+alias and visibility. `Import.ordered_batches` proves strictly increasing
+line numbers between rows. `Import.group_iff` preserves stem order within
+a row, and `Import.module_iff` covers pre-parsed declarations.
 
 `File.parseCore_complete` characterizes successful reading of any physical
 Core text with any imported lexical context. `Headers.frameHeaders_iff`

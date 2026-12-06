@@ -11,7 +11,7 @@ namespace ViveProofs.Parser.Family
 open Vive.Source (WordArithmetic)
 open Vive.Surface (Token)
 open Vive.Surface.Frame (FamilyBody DeclarationFamily)
-open Vive.Surface.Frame.Collection (State misplaced)
+open Vive.Surface.Frame.Collection (State misplaced misplacedAt?)
 open Declared (Document Signature)
 
 namespace Collection
@@ -35,11 +35,45 @@ theorem misplaced_iff : misplaced kind line ↔ Forbidden kind line.toList := by
   simp only [misplaced,Forbidden,List.any_eq_true,Bool.or_eq_true,Bool.and_eq_true,Bool.not_eq_true',
     Directive.starts_row,Directive.selection_row]
 
-def Clean (kind : Bool) (b : FamilyBody) := ∀ row ∈ b.rows, ¬Forbidden kind (row.toList.drop b.indent)
+def Allowed (kind : Bool) (indent : Nat) (codes : Bool) : List String → Prop
+  | [] => True
+  | s::rows =>
+    let row := (s.drop indent).toSubstring
+    ¬Forbidden kind (s.toList.drop indent) ∧ (Vive.Source.siblingDirective row → codes = true) ∧
+    Allowed kind indent (Vive.Source.codeRegion codes row) rows
 
-theorem clean_iff {b : FamilyBody} : b.rows.findIdx? (fun r => misplaced kind (r.drop b.indent)) = none ↔ Clean kind b := by
-  have cut (r : String) : (r.drop b.indent).toList = r.toList.drop b.indent := Text.drop_eq ..
-  simp only [Clean,Array.findIdx?_eq_none_iff,Bool.eq_false_iff,ne_eq,misplaced_iff,cut]
+def Clean (kind : Bool) (b : FamilyBody) := Allowed kind b.indent false b.rows.toList
+
+private theorem remaining (b : FamilyBody) (j : Nat) (codes : Bool) :
+    misplacedAt? kind b j codes = none ↔ Allowed kind b.indent codes (b.rows.toList.drop j) := by
+  rw [misplacedAt?]
+  by_cases live : j < b.rows.size
+  · rw [dif_pos live,List.drop_eq_getElem_cons (by simpa using live),Array.getElem_toList live,Allowed]
+    have cut : (b.rows[j].drop b.indent).toList = b.rows[j].toList.drop b.indent := Text.drop_eq ..
+    let row := b.rows[j].drop b.indent
+    have ok := remaining (kind := kind) b (j+1) (Vive.Source.codeRegion codes row.toSubstring)
+    dsimp only [row] at ok
+    rw [←cut,←misplaced_iff,←ok]
+    dsimp only
+    cases misplaced kind (b.rows[j].drop b.indent) <;> cases codes <;>
+      cases Vive.Source.siblingDirective (b.rows[j].drop b.indent).toSubstring <;> simp
+  · rw [dif_neg live,List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt live)]
+    simp [Allowed]
+termination_by b.rows.size - j
+
+theorem clean_iff {b : FamilyBody} : misplacedAt? kind b = none ↔ Clean kind b :=
+  remaining b 0 false
+
+theorem Clean.member (h : Clean kind b) (mem : row ∈ b.rows) : ¬Forbidden kind (row.toList.drop b.indent) := by
+  have go {rows codes} (ok : Allowed kind b.indent codes rows) (here : row ∈ rows) :
+      ¬Forbidden kind (row.toList.drop b.indent) := by
+    induction rows generalizing codes with
+    | nil => simp at here
+    | cons _ rest ih =>
+      rcases List.mem_cons.mp here with rfl | tail
+      · exact ok.1
+      · exact ih ok.2.2 tail
+  exact go h (Array.mem_toList.mpr mem)
 
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size

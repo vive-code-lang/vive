@@ -7,6 +7,15 @@
     { "include": "#procedure" },
     { "include": "#core-header" },
     {
+      "begin": "^(imports)(?=\\s)",
+      "beginCaptures": { "1": { "name": "keyword.control.import.vive" } },
+      "end": "$",
+      "patterns": [
+        { "include": "#comments" },
+        { "match": "[A-Za-z_][A-Za-z0-9_-]*", "name": "entity.name.namespace.vive" }
+      ]
+    },
+    {
       "match": "\\b(module|import)\\s+((?:[A-Za-z0-9_.-]|/(?![/*]))+)",
       "captures": {
         "1": { "name": "keyword.control.import.vive" },

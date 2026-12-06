@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Library
 import Vive.Frontend.Inputs
-import ViveProofs.CoreSyntax.Import.Grammar
+import ViveProofs.CoreSyntax.Import.Group
 import ViveProofs.CoreSyntax.Header.Names
 import ViveProofs.Text.Split
 
@@ -55,6 +55,10 @@ inductive Line : List String → Prop where
   | file (path : Path n) : Line ["import",n]
   | parameter (id_ : Name n) : Line ["import","proc",n]
   | qualified (name : Path n ∨ Dotted n) (alias : Name a) : Line ["import",n,"as",a]
+
+def Directive (ws : List String) := Line ws ∨ ∃ names, ws = "imports" :: names ∧ Stems names
+
+theorem singular (ws) : Directive ("import" :: ws) ↔ Line ("import" :: ws) := by simp [Directive]
 
 theorem bare_iff : (Line ["import",n] ∧ (Path n → Relative n)) ↔ ∃ item, importItem loc n = .ok item := by
   constructor
