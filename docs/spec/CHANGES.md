@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 443 / contract 456 — forward inputs and collect results
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#forward-named-places-and-select-continuations),
+`f(..)?` on an input-only logical function applies the same conversions
+and reads as an explicit logical call. The forwarded range supplies the
+required edit and move markers. Use `invoke` for a physical frame.
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), the C++20
+[status reader](../../core/design/packages.md#read-a-field-without-creating-another-owner)
+can collect fresh public values as well as loans. Rebuild generated
+headers together with their runtime. C signatures are unchanged.
+
 ## Draft 442 / contract 455 — return views of owned regions
 
 Under [VC-005](../../core/spec/SPEC.md#vc-005), a procedure may return
@@ -7867,3 +7879,5 @@ Interface review at `88f10d7315814d05ad97d250644ee63b314b81d2`: Reviewed composa
 Interface review at `8effd3d515837bf3e4d7e383e4c5443cdc438f9e`: Reviewed allocation origins through retained edits and owning fields, typed host results and native source attribution.
 
 Interface review at `2420ce67887e934d0e7da1afb79e5b664e87a05b`: Reviewed native loan publication and source selection for shared host entries.
+
+Interface review at `be01dc0b6360c43af601f9d23fc477923f69e60d`: Reviewed input-only forwarding, agreement with the source reader and fresh public results of C++ status entries.

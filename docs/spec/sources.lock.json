@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2420ce67887e934d0e7da1afb79e5b664e87a05b",
+  "reviewed_commit": "be01dc0b6360c43af601f9d23fc477923f69e60d",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18760,5 +18760,5 @@
       "path": "core/Vive/Core/Loans/Homes.lean"
     }
   ],
-  "review_reason": "Reviewed native loan publication and source selection for shared host entries."
+  "review_reason": "Reviewed input-only forwarding, agreement with the source reader and fresh public results of C++ status entries."
 }
