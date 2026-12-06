@@ -5,108 +5,79 @@ import "utf8.vive";
 
 pub type Map<K,V> = HashMap<K,V>;
 
-pub fn init<K,V>(reserve:word) -> map:Map<K,V> {
-  invoke map_init(map,reserve)?;
-}
+signature: map:Map<K,V> key:K value:V;
 
-pub fn len<K,V>(map:ref<Map<K,V>>) -> count:word {
-  invoke map_len(map,count)?;
-}
+pub fn init<K,V>(reserve:word) -> map { map_init(..)?; }
+pub fn len<K,V>(map:&Map<K,V>) -> count:word { map_len(map,count)?; }
 
-pub fn insert<K,V>(edit map:Map<K,V>, take key:K, take value:V)
-    -> inserted:word ! key,value {
-  invoke map_insert(map,key,value,inserted)?;
-}
+pub fn insert<K,V>(edit map, take key value) -> inserted:word ! key,value { map_insert(..)?; }
+pub fn put<K,V>(edit map, take key value) ! key,value { map_put(..)?; }
 
-pub fn put<K,V>(edit map:Map<K,V>, take key:K, take value:V) ! key,value {
-  invoke map_put(map,key,value)?;
-}
+pub fn borrow_get<K,V>(map:&Map<K,V>, query:&K) -> value:&V@map { map_get(..)?; }
 
-pub fn borrow_get<K,V>(map:ref<Map<K,V>>, query:ref<K>) -> value:ref<V>@map {
-  invoke map_get(map,query,value)?;
-}
-
-pub fn get<K,V>(map:ref<Map<K,V>>, query:ref<K>) -> value:V {
-  invoke borrow_get(map,query,found)?;
+pub fn get<K,V>(map:&Map<K,V>, query:&K) -> value {
+  borrow_get(map,query,found)?;
   dup(value,found);
 }
 
-pub fn take_key<K,V>(edit map:Map<K,V>, query:ref<K>) -> value:V {
-  invoke map_remove_ref(map,query,value)?;
+pub fn take_key<K,V>(edit map, query:&K) -> value { map_remove_ref(..)?; }
+
+pub fn next<K,V>(map:&Map<K,V>, edit cursor:word)
+    -> key:&K@map, value:&V@map {
+  map_scan_next(map, cursor, ..)?;
 }
 
-pub fn next<K,V>(map:ref<Map<K,V>>, edit cursor:word)
-    -> key:ref<K>@map, value:ref<V>@map {
-  invoke map_scan_next(map,cursor,key,value)?;
-}
-
-pub fn disjoint<K,V>(take map:Map<K,V>, queries:slice<K>)
+pub fn disjoint<K,V>(take map, queries:slice<K>)
     -> held:MapDisjoint<K,V>, values:slots<V> ! map {
-  invoke map_get_disjoint_mut(map,queries,held,values)?;
+  map_get_disjoint_mut(..)?;
 }
 
 pub fn restore<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>)
-    -> map:Map<K,V> ! held,values {
-  invoke map_disjoint_close(held,values,map)?;
+    -> map ! held,values {
+  map_disjoint_close(..)?;
 }
+
+signature WriteBytes<V>(edit map:Map<PackedBytes,V>, key:bytes, take value) ! value;
+signature ByteQuery(map:&Map<PackedBytes,V>, query:bytes);
 
 // Copy the key only on write. Failure keeps the caller's value.
-pub fn put_bytes<V>(edit map:Map<PackedBytes,V>, key:bytes, take value:V) ! value {
-  invoke map_put_bytes(map,key,value)?;
+pub fn put_bytes: WriteBytes { map_put_bytes(..)?; }
+
+pub fn put_text: WriteBytes {
+  utf8_validate(key,valid,error)?;
+  put_bytes(..)?;
 }
 
-pub fn put_text<V>(edit map:Map<PackedBytes,V>, key:bytes, take value:V) ! value {
-  invoke utf8_validate(key,valid,error)?;
-  invoke put_bytes(map,key,value)?;
-}
-
-pub fn get_bytes<V>(map:ref<Map<PackedBytes,V>>, query:bytes) -> value:V {
-  invoke map_copy_bytes(map,query,value)?;
-}
+pub fn get_bytes<V>(..ByteQuery) -> value { map_copy_bytes(..)?; }
 
 // The query can be released as soon as the call returns.
-pub fn borrow_bytes<V>(map:ref<Map<PackedBytes,V>>, query:bytes) -> value:ref<V>@map {
-  invoke map_get_bytes(map,query,value)?;
+pub fn borrow_bytes<V>(..ByteQuery) -> value:&V@map { map_get_bytes(..)?; }
+
+pub fn borrow_text<V>(map:&Map<PackedBytes,V>, query:&Utf8String) -> value:&V@map {
+  utf8_string_as_bytes(query,bytes)?;
+  borrow_bytes(map,bytes,value)?;
 }
 
-pub fn borrow_text<V>(map:ref<Map<PackedBytes,V>>, query:ref<Utf8String>)
-    -> value:ref<V>@map {
-  invoke utf8_string_as_bytes(query,bytes)?;
-  invoke borrow_bytes(map,bytes,value)?;
-}
-
-pub fn take_bytes<V>(edit map:Map<PackedBytes,V>, query:bytes) -> value:V {
-  invoke map_remove_bytes(map,query,value)?;
+pub fn take_bytes<V>(edit map:Map<PackedBytes,V>, query:bytes) -> value {
+  map_remove_bytes(..)?;
 }
 
 pub type Iter<K,V> = HashMapIter<K,V>;
 pub type Drain<K,V> = HashMapDrain<K,V>;
 
-pub fn iter<K,V>(map:ref<Map<K,V>>) -> cursor:Iter<K,V>@map {
-  invoke map_iter(map,cursor)?;
+signature Scan(map:&Map<K,V>, edit cursor:Iter<K,V>@map);
+
+pub fn iter<K,V>(map:&Map<K,V>) -> cursor:Iter<K,V>@map { map_iter(map,cursor)?; }
+
+pub fn iter_next<K,V>(..Scan) -> key:&K@map, value:&V@map {
+  map_iter_next(map, cursor, ..)?;
 }
 
-pub fn iter_next<K,V>(map:ref<Map<K,V>>, edit cursor:Iter<K,V>@map)
-    -> key:ref<K>@map, value:ref<V>@map {
-  invoke map_iter_next(map,cursor,key,value)?;
-}
+pub fn iter_len<K,V>(..Scan) -> count:word { map_iter_len(map,cursor,count)?; }
 
-pub fn iter_len<K,V>(map:ref<Map<K,V>>, edit cursor:Iter<K,V>@map) -> count:word {
-  invoke map_iter_len(map,cursor,count)?;
-}
+signature: held:Drain<K,V>;
 
-pub fn drain<K,V>(take map:Map<K,V>) -> held:Drain<K,V> ! map {
-  invoke map_drain(map,held)?;
-}
-
-pub fn drain_next<K,V>(edit held:Drain<K,V>) -> key:K, value:V {
-  invoke map_drain_next(held,key,value)?;
-}
-
-pub fn drain_close<K,V>(take held:Drain<K,V>) -> map:Map<K,V> ! held {
-  invoke map_drain_close(held,map)?;
-}
-
-pub fn drain_finish_empty<K,V>(take held:Drain<K,V>) -> map:Map<K,V> ! held {
-  invoke map_drain_finish_empty(held,map)?;
-}
+pub fn drain<K,V>(take map) -> held ! map { map_drain(map,held)?; }
+pub fn drain_next<K,V>(edit held) -> key,value { map_drain_next(held,..)?; }
+pub fn drain_close<K,V>(take held) -> map ! held { map_drain_close(held,map)?; }
+pub fn drain_finish_empty<K,V>(take held) -> map ! held { map_drain_finish_empty(held,map)?; }
