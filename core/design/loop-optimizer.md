@@ -71,8 +71,17 @@ and an address built with wrapping addition and multiplication when the
 address advances by exactly one field per lap. An ordered map holds each
 written slot’s change per lap. Other inputs have zero change. Recognizing
 an address with n operations takes O(n log n) time and O(n) space.
-The two scalar probes handle
-early hits. The [C worker](../Vive/Core/Native/PackedPredicate.lean) clips the
+
+Some comparisons ask whether a set of bits are all one. For example,
+`(x & 0x7fff) >= 0x7c00` holds exactly when
+`(x & 0x7c00) == 0x7c00`. The [mask analysis](../Vive/Core/Optimize/PackedPredicate/Mask.lean)
+recognizes this when reaching the threshold requires every selected bit
+at or above its lowest set bit. Equality also works on the encoded word
+if both constants use the field’s byte order. This saves a conversion
+per field. Other comparisons use the decoded value.
+
+Two scalar probes handle early hits. The
+[C worker](../Vive/Core/Native/PackedPredicate.lean) clips the
 remaining trip count to complete fields. It searches 64 bytes at a time,
 then tries batches of 32, 16 and 8 bytes and checks the remaining fields.
 A batch with a hit stops the search. If the caller needs the position or

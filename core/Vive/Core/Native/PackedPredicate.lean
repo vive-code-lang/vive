@@ -2,6 +2,7 @@
 import Vive.Core.Native.Operands
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.PackedPredicate
+import Vive.Core.Optimize.PackedPredicate.Mask
 import Vive.Core.CByteIO
 import Vive.C.Statement
 
@@ -9,12 +10,19 @@ namespace Vive.Core.Native
 
 open Vive.C (Statement go)
 
-private def condition (p : PackedPredicate.Plan) (decoded : String) : String :=
+private def condition (p : PackedPredicate.Plan) (decoded : String) : String := Id.run do
+  -- Equality survives a byte permutation. Convert the constants at compile
+  -- time and keep each lane in memory order until the winning lane is known.
+  if let some eq := PackedPredicate.equality? p.test (p.mask &&& p.layout.maxValue) then
+    if eq.bits ≤ p.layout.maxValue then
+      let constant := fun w : UInt64 => orderedWord p.layout s!"UINT64_C({w})"
+      let op := if eq.onTrue then "==" else "!="
+      return s!"((field & {constant eq.mask}) {op} {constant eq.bits})"
   let value := s!"({decoded} & UINT64_C({p.mask}))"
   let bound := s!"UINT64_C({p.test.bound})"
   let (a,b) := if p.test.byteOnLeft then (value,bound) else (bound,value)
   let comparison := Vive.C.compare p.test.cmp a b
-  (if p.test.onTrue then "(" else "!(") ++ comparison ++ ")"
+  return (if p.test.onTrue then "(" else "!(") ++ comparison ++ ")"
 
 private def prepare (e : Emitter) (p : PackedPredicate.Plan) : Statement :=
   Statement.text <| String.intercalate "\n" <| p.setup.map fun c =>
