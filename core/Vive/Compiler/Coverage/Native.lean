@@ -104,7 +104,7 @@ private def bounds (l : Native.Lowering) (root : String) (report : Native.Bounds
     "Vive.Core.Loops.Ordered.Elements.guard_bound",
     "Vive.Core.Loops.Lanes.Plan.read_bound","Vive.Core.Loops.Lanes.Plan.store_bound",
     "Vive.Core.Loops.Lanes.Span.paired_clip_fits","Vive.Core.Loops.Lanes.Span.descending_bound",
-    "Vive.Core.Loops.Lanes.PairedMap.read_bound","Vive.Core.Loops.Lanes.Span.paired_value",
+    "Vive.Core.Loops.Lanes.PairedMap.read_bound","Vive.Core.Loops.Lanes.Span.paired_value","Vive.Core.Loops.Lanes.Span.paired_store",
     "Vive.Core.Loops.Lanes.Span.cut_before","Vive.Core.Loops.Lanes.Plan.window_bound","Vive.Core.Loops.Lanes.Plan.block_bound",
     "Vive.Core.Loops.Lanes.Plan.transfer_bound","Vive.Core.Loops.Lanes.Span.Fit.unsigned",
     "Vive.Core.Native.Emitter.metadata_bound","Vive.Core.Native.Emitter.cell_checked","Vive.Core.Native.Emitter.next_link"]

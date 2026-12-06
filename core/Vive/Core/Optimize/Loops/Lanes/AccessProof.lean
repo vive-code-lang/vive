@@ -211,6 +211,25 @@ theorem Span.paired_value (s : Span) (v : Reference.ByteView) (mem : Reference.M
     intro j _ _
     simp [FieldSlice.regionOctets,low,wide]
 
+/-- The mask and narrow unsigned cast replace exactly the low field.
+    Every other bit of the resident pair survives the widened store. -/
+theorem Span.paired_store (s : Span) (old value : UInt64) (bit : Nat)
+    (inside : bit < 8 * s.paired.layout.bytes) :
+    let bits := 8 * s.layout.bytes
+    let low := (value.toNat % 2^bits).toUInt64
+    ((old &&& ~~~s.layout.maxValue) ||| low).toBitVec.getLsbD bit =
+      if bit < bits then value.toBitVec.getLsbD bit else old.toBitVec.getLsbD bit := by
+  have fit : bit < 64 := by
+    have top : s.paired.layout.bytes ≤ 8 := by cases s.paired.layout <;> decide
+    omega
+  have mask : s.layout.maxValue.toNat = 2^(8*s.layout.bytes)-1 := by cases s.layout <;> decide
+  dsimp only
+  simp only [UInt64.toBitVec_or, UInt64.toBitVec_and, UInt64.toBitVec_not,
+    BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_not]
+  simp only [BitVec.getLsbD,UInt64.toNat_toBitVec,UInt64.toNat_ofNat',mask,
+    Nat.testBit_two_pow_sub_one,Nat.testBit_mod_two_pow]
+  by_cases low : bit < 8 * s.layout.bytes <;> simp [fit,low]
+
 /-- Every clip of the common end only reduces the original fitted prefix.
     The half-open end used to test aliases fits without wrapping too. -/
 theorem PairedMap.read_bound (m : PairedMap plan) (issued : .read s ∈ plan.body.terms)
