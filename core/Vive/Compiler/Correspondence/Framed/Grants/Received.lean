@@ -8,11 +8,8 @@ import Vive.Compiler.Correspondence.PostedActions
 namespace Vive.Compiler.Correspondence.Framed.Grants
 open Core
 
-def producer? : Surface.Expr → Option (Surface.Token × List String)
-  | .call t _ => some (t,[])
-  | .propagate _ call => producer? call
-  | .field root key => (producer? root).map fun (t,fields) => (t,fields ++ [key.text])
-  | _ => none
+def storedFields (p : Frame.Order.Program) (receipt : ResultPlace) (fields : List String) :=
+  (Address.storagePath p.script (receipt.place,fields)).2
 
 /-- The observed producer occupies a position between the operand's
     markers. Its physical frame fills this vacant argument on success. -/
@@ -31,7 +28,7 @@ structure Received (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program)
   owner : Nat
   supplies : call.args[receipt.position]? = some owner
   addressed : Capture.operand p.script receipt.place = .ok (.reg owner)
-  selected : FieldLoan.locate p owner fields = .ok (slot,path)
+  selected : FieldLoan.locate p owner (storedFields p receipt fields) = .ok (slot,path)
   symbol : String
   step : ∃ y n, p.read call.pc = some (.step (.call symbol [] call.args call.windows) y n) ∧ (n ≤ call.pc ∨ stop < n)
   increasing : Frame.Order.Increasing p call.pc stop
@@ -48,7 +45,7 @@ def received (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : 
   let some ⟨f,formal⟩ := proc.args[r.position]?.attach | throw "missing grant result formal"
   let some ⟨owner,supplies⟩ := call.args[r.position]?.attach | throw "missing grant result place"
   let ⟨arg,key⟩ ← Capture.checked (Capture.operand p.script r.place)
-  let ⟨dest,route⟩ ← Capture.checked (FieldLoan.locate p owner fields)
+  let ⟨dest,route⟩ ← Capture.checked (FieldLoan.locate p owner (storedFields p r fields))
   if ok : producer? (parent e) = some (r.target,fields) ∧
       (a ≤ call.pc ∧ call.pc < b ∧ b ≤ stop) ∧ (f.live = false ∧ f.name ∈ proc.yes) ∧
       arg = .reg owner ∧ dest = (slot,path) then
@@ -73,7 +70,7 @@ variable {p : Frame.Order.Program} {worker : Entry σ} {policy : RunPolicy} {ora
 def Received.Delivered (r : Received e i p worker.proc stop slot path) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (now : Visit σ) (raw : Reference.Value) :=
   ∃ (a : Action σ) (y n : Nat), Issued a p policy oracle worker r.call.pc stop (.call r.symbol [] r.call.args r.call.windows) y n ∧
-    a.ok = true ∧ Visit.Before p.graph policy oracle a.prior now ∧ FieldLoan.Follows p a.slots r.owner r.fields raw
+    a.ok = true ∧ Visit.Before p.graph policy oracle a.prior now ∧ FieldLoan.Follows p a.slots r.owner (storedFields p r.receipt r.fields) raw
 
 theorem Received.delivered (r : Received e i p worker.proc stop slot path)
     (at_ : now.here p policy oracle worker stop) (got : readPlace now.slots slot path = .ok raw) :

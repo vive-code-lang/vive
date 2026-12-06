@@ -121,11 +121,24 @@ def locate (p : Frame.Order.Program) (name : String) :
 def lexicalPath? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) :=
   (scope.path? (parent expr)).map (Address.storagePath script)
 
-def byteRoot? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) :=
-  ((scope.path? (parent expr)).filter (Address.byteSelector script)).map Prod.fst
+def producer? (e : Surface.Expr) : Option (Surface.Token × List String) :=
+  go [] e
+where
+  go (fields : List String) : Surface.Expr → Option (Surface.Token × List String)
+    | .call t _ => some (t,fields)
+    | .propagate _ call => go fields call
+    | .field root key => go (key.text :: fields) root
+    | _ => none
+
+def byteRoot? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
+  let path := scope.path? (parent expr) <|> do
+    let r ← x.grant?.bind Grant.producer?
+    let (_,keys) ← producer? (parent expr)
+    return (r.place,keys)
+  (path.filter (Address.byteSelector script)).map Prod.fst
 
 def receiver (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
-  (byteRoot? script scope expr).getD x.actual
+  (byteRoot? script scope expr x).getD x.actual
 
 def Lexical (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
   (lexicalPath? script scope expr).all (fun path => (receiver script scope expr x).splitOn "." == path.1 :: path.2)
@@ -134,8 +147,9 @@ def Lexical (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (
     is evaluated. Without cuts the descriptor itself is the argument. -/
 def projected (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
     (slot dst : Nat) (mode : Option Method) : Bool := Id.run do
-  if (byteRoot? p.script scope expr).isNone then return !(mode matches some (.window _))
-  let .ok lo := Capture.lookup p.script x.first | return false
+  if (byteRoot? p.script scope expr x).isNone then return !(mode matches some (.window _))
+  let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD x.first
+  let .ok lo := Capture.lookup p.script start | return false
   let some (.step (.len n src) next _) := p.read lo | return false
   let some (.step (.openWindow w) end_ _) := p.read next | return false
   let stop := ((x.grant?.bind Grant.bounds?).map (·.1.first)).getD x.ready

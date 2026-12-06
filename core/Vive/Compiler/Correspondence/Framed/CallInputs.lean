@@ -207,7 +207,9 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
   let arg := bound.getD arg
   let saved := if bound.isSome then {saved with slots := {}} else saved
   let issued (where_ : String) (request : Grant) (state : Windows.Saved) := do
-    let producer? := latest.bind (·.resultPlace? where_)
+    let producer? := latest.bind fun call =>
+      let origin := arg.window?.bind fun w => scope.path? w.parent
+      call.resultPlace? ((origin.map Prod.fst).getD where_)
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name where_ none first ready (some {request with producer?}),state)
   if let some w := arg.window? then

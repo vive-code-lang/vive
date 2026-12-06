@@ -50,7 +50,7 @@ private fn lend(data:Wire) -> row:Wire@data = data[..]
 
 fn caller(data:Wire) -> code bits size
   cut := 1
-  result = measure(lend(data)?[..cut], step(edit cut)?.value, lend(data)?[..cut], step(edit cut)?.value)?
+  result = measure(lend(data)?[..cut], step(edit cut)?.value, borrow(data)?.f32be[..cut], step(edit cut)?.value)?
   value := 1.0 + borrow(data)?.f32be[..1][0]
   return result, value.bits, cut
 """
