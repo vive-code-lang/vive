@@ -32,9 +32,11 @@ done:
   return ok
 end")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "lanes" (profile := some true))
-  let wrong := a.product.unit.definitions.map (·.replace "_word_0 = a3 ^ UINT64_C(32768)" "_word_0 = a3 ^ UINT64_C(32767)")
-  if (Native.ViewC.Group.readGroup a.graph "lanes" a.header.wrapper.target {a.product.unit with definitions := wrong}).isOk then
-    throwError "accepted an invariant XOR with a changed operand in the copied loop"
+  for (from_,to_) in [("_word_0 = a3 ^ UINT64_C(32768)","_word_0 = a3 ^ UINT64_C(32767)"),
+                       ("_index_0 += UINT64_C(8);","_index_0 += UINT64_C(7);")] do
+    let wrong := a.product.unit.definitions.map (·.replace from_ to_)
+    if (Native.ViewC.Group.readGroup a.graph "lanes" a.header.wrapper.target {a.product.unit with definitions := wrong}).isOk then
+      throwError "accepted a changed invariant or cached offset in the copied loop"
 
 run_cmd
   -- Only the low 16 quotient bits survive. The divisor still
@@ -70,16 +72,15 @@ run_cmd
     throwError "accepted a tiled transpose whose destinations overlap at adjacent columns"
 
 run_cmd
-  -- The fast worker stores an address in each eight-byte plane.
-  -- Its private word replaces the source's shifted index.
+  -- A shifted column index changes the destination of every plane.
   let source ← Vive.Compiler.load "../../benchmarks/studies/avutil/subjects/samplefmt/format.vive"
   let root := "sample_fill"
   let (graph,_) ← IO.ofExcept (source.prepareRoots root)
   for mode in [false,true] do
     let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) graph root (origin := source) (profile := some true))
-    let wrong := hot.product.unit.definitions.map (·.replace " += UINT64_C(8);" " += UINT64_C(7);")
+    let wrong := hot.product.unit.definitions.map (·.replace " = aff_column;" " = aff_column + 1;")
     if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := wrong}).isOk then
-      throwError "accepted a cached offset that moves one byte short of the next plane"
+      throwError "accepted a shifted plane index in the copied loop"
 
 run_cmd
   let src ← Vive.Compiler.load "../../core/std/byte_search.vive"
