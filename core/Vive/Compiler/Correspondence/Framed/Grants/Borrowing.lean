@@ -12,6 +12,7 @@ inductive Method where
   | dense
   | elements (extent : LoanExtent) (elem : Ty)
   | slice (first count : Arg)
+  | view (first count : Arg) (layout : ObjectShape.Layout)
   | window (size : Nat)
   deriving DecidableEq
 
@@ -19,10 +20,11 @@ def Method.operation (d h : Nat) : Method → Op
   | .dense => .lendOctets d h
   | .elements n t => .object (.lend d h n t)
   | .slice a b => .openSlice d h a b
+  | .view a b layout => .object (.view d h a b ⟨layout,.same⟩)
   | .window n => .openWindow ⟨d,h,.lit 0,.reg n,none⟩
 
 def Method.coordinates : Method → List Arg
-  | .slice a b => [a,b]
+  | .slice a b | .view a b _ => [a,b]
   | .window n => [.reg n]
   | _ => []
 
@@ -39,13 +41,14 @@ theorem Method.executed {method : Method}
   | returned => cases method <;> cases eq
 
 def Method.issued (m : Method) (tag : Bool) : Bool := match m with
-  | .slice .. | .window .. => tag
+  | .slice .. | .view .. | .window .. => tag
   | _ => true
 
 theorem Method.success {method : Method} (hit : method.issued tag)
     (step : Performs g d policy s (method.operation target holder) e tag t) : tag = true := by
   cases method
   case slice => exact hit
+  case view => exact hit
   case window => exact hit
   all_goals
     cases step with

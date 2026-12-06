@@ -149,7 +149,7 @@ instance : Decidable (Suitable inv) := by unfold Suitable; infer_instance
 def accepts (mode : Option Method) (want : Option Bounds) (pos : Nat) (call : Invocation) :=
   let windows := call.windows.filter (·.position == pos)
   match mode with
-  | some (.slice i n) => windows.isEmpty && want.all (fun b => decide (Bounds.args b = (i,n)))
+  | some (.slice i n) | some (.view i n _) => windows.isEmpty && want.all (fun b => decide (Bounds.args b = (i,n)))
   | _ => decide (windows = ((want.map (Bounds.window · pos)).toList))
 
 end Vive.Compiler.Correspondence.Framed.Grants

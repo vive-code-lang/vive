@@ -12,7 +12,7 @@ variable {inv : Invocation} {p : Frame.Order.Program} {x : Bound plan inv p q e 
   {actual : List Nat} {slots args returned : Slots} {seen : Windows.Prior}
 
 def Bound.clip? (x : Bound plan inv p q e input) := match x.method with
-  | some (.slice ..) => none
+  | some (.slice ..) | some (.view ..) => none
   | _ => x.window
 
 theorem Bound.position (x : Bound plan inv p q e input) : inv.args[x.pos]? = some x.descriptor := by

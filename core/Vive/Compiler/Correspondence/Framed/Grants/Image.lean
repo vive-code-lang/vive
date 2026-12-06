@@ -29,6 +29,11 @@ inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Re
   | slice (available : Grants.elements raw = .ok cells) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
       (projected : Core.Span.project cells i.toNat n.toNat = some view) :
       Image s raw m (.slice a b) (.slice view.array view.start view.stop) m
+  | view (carrier : raw = .byteView parent) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
+      (fits : i.toNat + n.toNat ≤ parent.length) :
+      Image s raw m (.view a b layout)
+        (.byteView {parent with start := if n.toNat == 0 then parent.start else parent.start + i.toNat * layout.size,
+                                length := n.toNat}) m
   | window (view : raw = .byteView parent) (read : readArg s (.reg size) = .ok n)
       (projected : parent.window 0 n.toNat = some child) :
       Image s raw m (.window size) (.byteView child) m
@@ -66,6 +71,20 @@ theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner
     cases done
     exact ⟨v,_,read,.dense src,rfl⟩
   | slice => exact Grants.slice ran accept
+  | view a b layout =>
+    obtain ⟨parent,read,more⟩ := Result.bind_ok ran
+    obtain ⟨i,start,more⟩ := Result.bind_ok more
+    obtain ⟨n,count,done⟩ := Result.bind_ok more
+    dsimp only at done
+    rw [if_pos (show (ObjectShape.Opening.mk layout .same).byElement = true from rfl)] at done
+    split at done
+    · cases done; contradiction
+    · rename_i fits
+      cases done
+      obtain ⟨val,live,get⟩ := Result.bind_ok read
+      cases val <;> try contradiction
+      cases get
+      exact ⟨_,_,live,.view rfl start count (by omega),rfl⟩
   | window size =>
     obtain ⟨v,read,more⟩ := Result.bind_ok ran
     obtain ⟨n,count,finish⟩ := Result.bind_ok more
@@ -96,6 +115,8 @@ theorem Image.atCall (h : Image t raw m method item next) (same : ∀ a ∈ meth
   | dense h => exact .dense h
   | window raw n bounds =>
     exact .window raw ((same _ (by simp [Method.coordinates])).trans n) bounds
+  | view raw i n bounds =>
+    exact .view raw ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
   | slice has i n bounds =>
     exact .slice has ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
 

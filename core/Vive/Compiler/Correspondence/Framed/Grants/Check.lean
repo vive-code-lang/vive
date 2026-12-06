@@ -15,6 +15,7 @@ inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Plac
 private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.elements n t) else none
   | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
+  | .step (.object (.view i h a n ⟨layout,.same⟩)) .. => if i = dst then some (h,.view a n layout) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
   | .step (.openWindow ⟨i,h,.lit 0,.reg n,none⟩) .. => if i = dst then some (h,.window n) else none
   | _ => none
@@ -29,10 +30,14 @@ private def carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Pl
     let ends ← r.seal g q
     return ⟨some kind,.issued r rfl rfl rfl ok.down ends.down⟩
 
-/-- A slice supplies its whole visible interval for the duration of this call. -/
+/-- A view must open the requested interval in its declared layout.
+    A slice lent as a view supplies its whole visible interval. -/
 def scopedLoan (g : Checked) (q : CheckedProc) (inv : Invocation) (pos slot dst : Nat)
     (mode : Option Method) (want : Option Bounds) : Bool :=
   match mode with
+  | some (.view _ _ layout) =>
+    want.isSome && decide ((ObjectShape.opening g.records (Check.slotAt q.decl slot).ty
+      (Check.slotAt q.decl dst).ty).toOption = some ⟨layout,.same⟩)
   | some (.elements .slice t) =>
     want.isNone && (Check.slotAt q.decl slot).ty == .slice t &&
       (Check.slotAt q.decl dst).ty == .view false t &&
