@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallBounds.Plan
-import Vive.Core.Optimize.Access
 import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.Optimize.FixedGroups.Preflight
 import Vive.Core.Optimize.Loops.EntrySpan
@@ -48,12 +47,6 @@ deriving instance DecidableEq for Access
 def sameAddress (p : CheckedProc) (pc : Nat) (op : Op) :=
   (Access.ofOp op).any fun a => decide (p.code[pc]?.bind Access.atInstr = some a)
 
-/-- Re-evaluate the address of each access on the final worker. No access
-    bits are inherited from an earlier graph or a context's original body. -/
-def simple (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) (enabled : Bool) :=
-  if enabled && p.code.any (fun i => (Access.atInstr i).isSome)
-  then accessBounds p (effects p inputs summary .extent) else #[]
-
 structure Simple (p : CheckedProc) (graph : Checked) (inputs : InputPlan) where
   bodies : {b // b = CallFrame.bodies graph}
   frames : Frames
@@ -64,13 +57,16 @@ def Simple.bits (b : Simple p graph inputs) : Array Bool :=
   let pcs := b.sites.get.pcs
   if pcs.isEmpty then #[] else p.code.mapIdx fun pc _ => pcs.contains pc
 
-def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (summary : EffectPlan) (enabled : Bool)
+/-- Ask the certificate search about the final address of each access. -/
+def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (enabled : Bool)
     (lookup : {b // b = CallFrame.bodies graph} := ⟨_,rfl⟩) : Simple p graph inputs :=
   let frames := Frames.prepare lookup.val inputs p
-  ⟨lookup,frames,congrArg (Frames.prepare · inputs p) lookup.property,Thunk.mk fun _ =>
-    let claims := (simple p inputs summary enabled).toList.zipIdx.filterMap fun (ok,pc) =>
-      if ok then some pc else none
-    selectSites p frames {} {} claims.toArray⟩
+  ⟨lookup,frames,congrArg (Frames.prepare · inputs p) lookup.property,Thunk.mk fun _ => Id.run do
+    unless enabled do return {}
+    let mut claims := #[]
+    for h : pc in [:p.code.size] do
+      if (Access.atInstr p.code[pc]).isSome then claims := claims.push pc
+    return selectSites p frames {} {} claims⟩
 
 /-- A proposed stride supplies a multiplier only. Checking on the real
     incoming edges establishes induction even if discovery missed a path. -/

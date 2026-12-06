@@ -66,6 +66,11 @@ with live cursor, byte offset, raw field and masked value.
 
 An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposed removal after call specialization. The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A narrower physical read still owes the original logical width. A byte store may also need a value check.
 
+For ordinary loads and stores, the solver starts at each final access.
+It constructs predecessor rules as needed. Failed searches can share
+their result until a successful search adds facts. Before dropping
+checks, the validator replays the combined evidence on the worker.
+
 The [loop entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 first walks backward from each unresolved loop entry. It groups questions
 about distances between values across the procedure so that several loops

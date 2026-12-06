@@ -170,7 +170,7 @@ private abbrev Workers (g : Checked) (inputs : InputPlan) :=
 private def prepareBounds (g : Checked) (inputs : InputPlan) (effects : EffectPlan) (options : Options) : Workers g inputs :=
   let lookup := CallFrame.bodies g
   (CallBounds.plan g).map fun w =>
-    (⟨w, Loops.discover w.proc, Elision.start w.proc g inputs effects options.accesses ⟨lookup,rfl⟩⟩ :
+    (⟨w, Loops.discover w.proc, Elision.start w.proc g inputs options.accesses ⟨lookup,rfl⟩⟩ :
       Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc g inputs)
 
 private def chooseInputs (g : Checked) (root : String) (inputs : InputPlan) (effects : EffectPlan) (options : Options)

@@ -66,14 +66,18 @@ def Rule.factors (r : Rule) (g : Form) (hints : List Nat) : List Nat :=
 
 structure Edge where
   writes : Option (List Nat)
-  rules : List Rule
-  deriving Inhabited
+  delayed : Thunk (List Rule)
+
+@[inline] def Edge.rules (e : Edge) := e.delayed.get
+
+@[simp] theorem Edge.rules_mk (writes : Option (List Nat)) (f : Unit → List Rule) :
+    (Edge.mk writes (Thunk.mk f)).rules = f () := rfl
 
 def Edge.ofOp (len : Nat) (inputs : Frames) (op : Op) (ok : Bool) : Edge :=
-  ⟨Elision.writes inputs op ok,Rule.instruction len op ok⟩
+  ⟨Elision.writes inputs op ok,Thunk.mk fun _ => Rule.instruction len op ok⟩
 
 def edges (len : Nat) (inputs : Frames) : Instr → List (Nat × Edge)
-  | .jump dst => [(dst,⟨some [],[]⟩)]
+  | .jump dst => [(dst,⟨some [],Thunk.mk fun _ => []⟩)]
   | .step op yes no => [(yes,.ofOp len inputs op true),(no,.ofOp len inputs op false)]
   | _ => []
 
@@ -181,7 +185,8 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
 
 def verify (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (rows : Rows) : Option (Certificate p inputs scope) :=
-  if ok : closed p inputs scope hints rows then some ⟨rows,hints,ok⟩ else none
+  if rows.isEmpty then some ⟨{},hints,by simp [closed]⟩
+  else if ok : closed p inputs scope hints rows then some ⟨rows,hints,ok⟩ else none
 
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (pcs : Array Nat) (goal : Instr → Option Form := fun i => (Access.atInstr i).map Form.fits) :
@@ -189,9 +194,14 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
   guard (!pcs.isEmpty)
   let c := search p inputs scope hints
   let mut rows : Rows := {}
+  let mut misses := {}
   for pc in pcs do
     if let some g := p.code[pc]?.bind goal then
-      if let some more := (derive c [] rows pc g).run' {} then rows := more
+      let (found,failed) := (derive c [] rows pc g).run misses
+      if let some more := found then
+        rows := more
+        misses := {}
+      else misses := failed
   verify p inputs scope hints rows
 
 /-- Keep only the approved PCs in the executable plan. The derivation
