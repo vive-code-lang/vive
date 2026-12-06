@@ -2,10 +2,9 @@
 import ViveProofs.CoreSyntax.Composition.Concrete
 import ViveProofs.Parser.Family.Assembly.Rebind
 
-/-! A named declaration family can contain a physical assembly
-    procedure. Its header binds the names of the interpolation
-    plan. Each target section can include Surface fragment calls.
-    A body free of those calls derives the full Core production. -/
+/-! An assembly declaration family binds the interpolation names.
+    The body can start with either header and contain fragment calls.
+    An explicit frame without calls derives the full Core production. -/
 namespace ViveProofs.CoreSyntax.Composition
 open Grammar (Closed Rules Sentence)
 open Parser.Family.Assembly (Symbolic)
@@ -13,14 +12,14 @@ open Parser.Family.Declared (Document Signature header_iff)
 open Vive.Surface.Frame.DeclarationFamily (header readLine)
 namespace NamedAssembly
 
-def Content (sg cg : Rules) (path : String) : List String → Prop
+def Content (block : String → List String → Prop) : List String → Prop
   | [] => False
-  | hd::xs => SourceAssembly sg cg path hd xs
+  | hd::xs => block hd xs
 
-def content (c : Closed sg) (r : Ebnf.Reference md) (path xs) : Decidable (Content sg r.rules path xs) :=
+def content (check : ∀ hd xs, Decidable (block hd xs)) (xs) : Decidable (Content block xs) :=
   match xs with
   | [] => .isFalse id
-  | hd::xs => mixedAssembly c r path hd xs
+  | hd::xs => check hd xs
 
 def Bound (path hd : String) (lines : List String) :=
   ∃ pair, Document (Signature false) path hd 1 pair ∧ ∀ raw ∈ lines, Symbolic pair.2 raw
@@ -30,13 +29,16 @@ instance : Decidable (Bound path hd lines) := by
   simp only [←header_iff]
   exact found _ _ (fun _ => inferInstance)
 
-def Source (sg cg : Rules) (path hd : String) (xs : List String) :=
+def Family (sg : Rules) (path : String) (block : String → List String → Prop) (hd : String) (xs : List String) :=
   let rows := active true xs
-  Sentence sg "family-header" path hd .mixed ∧ Indented rows ∧ Content sg cg path rows ∧ Bound path hd rows
+  Sentence sg "family-header" path hd .mixed ∧ Indented rows ∧ Content block rows ∧ Bound path hd rows
 
-def source (c : Closed sg) (r : Ebnf.Reference md) (path hd xs) : Decidable (Source sg r.rules path hd xs) :=
+abbrev Source (sg cg : Rules) (path : String) := Family sg path (SourceAssembly sg cg path)
+
+def family (c : Closed sg) (path : String) (check : ∀ hd xs, Decidable (block hd xs)) (hd xs) :
+    Decidable (Family sg path block hd xs) :=
   letI := sentence c "family-header" path hd .mixed
-  letI := content c r path (active true xs)
+  letI := content check (active true xs)
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
 
 theorem Source.original (h : Source sg cg path hd xs) :

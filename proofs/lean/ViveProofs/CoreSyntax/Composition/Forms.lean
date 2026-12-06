@@ -41,19 +41,22 @@ def assemblyRows (rows : List String) : List String := Id.run do
   return out.toList
 
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
-  | .original => SourceAssembly sg cg path hd (assemblyRows rest) ∨ Fragment sg cg path hd (assemblyRows rest) ∨
-      Static sg cg path hd rest ∨ NamedAssembly.Source sg cg path hd (assemblyRows rest)
-  | .prepared => Assembly cg (Member cg) hd (assemblyRows rest)
+  | .original =>
+    let rows := assemblyRows rest
+    MixedAssembly sg cg path hd rows ∨ Fragment sg cg path hd rows ∨
+      Static sg cg path hd rest ∨ NamedAssembly.Family sg path (MixedAssembly sg cg path) hd rows
+  | .prepared => InstructionBlock sg cg path (CoreSections cg) hd (assemblyRows rest)
 
 def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
     Decidable (Body sg r.rules path hd rest stage) :=
+  let rows := assemblyRows rest
   match stage with
-  | .prepared => assembly r (Member r.rules) hd (assemblyRows rest)
+  | .prepared => instructionBlock c r path _ hd rows
   | .original =>
-    letI := mixedAssembly c r path hd (assemblyRows rest)
-    letI := fragment c r.rules path hd (assemblyRows rest)
+    letI := mixedAssembly c r path hd rows
+    letI := fragment c r.rules path hd rows
     letI := static_ c r.rules path hd rest
-    letI := NamedAssembly.source c r path hd (assemblyRows rest)
+    letI := NamedAssembly.family c path (mixedAssembly c r path) hd rows
     inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _))
 
 def Physical (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=

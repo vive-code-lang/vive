@@ -61,6 +61,13 @@ theorem coreGroups (s : CoreSections cg xs) : Groups cg (xs.map (located path)) 
   | nil => contradiction
   | cons x xs => exact grow (target_group (path := path) s.1) s.2
 
+theorem TypedAssembly.original (r : Ebnf.Reference md) (src : TypedAssembly sg path (CoreSections r.rules) hd xs) :
+    Grammar.Sentence sg "assembly-header" path hd .mixed ∧ ∃ body last,
+      active true xs = body ++ [last] ∧ words true last = ["end"] ∧
+      Ebnf.Accepts r.rules Ebnf.Assembly.sections (Ebnf.Assembly.content (body.map (located path)) ++ Ebnf.Assembly.finish) := by
+  obtain ⟨header,body,last,keep,closing,groups⟩ := src
+  exact ⟨header,body,last,keep,closing,(coreGroups groups).derives r.assemblyRules⟩
+
 theorem Assembly.source (src : Assembly cg (Member cg) hd xs) : ∃ body last,
     active true xs = body ++ [last] ∧ words true last = ["end"] ∧
     Ebnf.Assembly.Source cg (locate path (words false hd)) (body.map (located path)) := by

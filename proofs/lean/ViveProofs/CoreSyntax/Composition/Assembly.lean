@@ -76,30 +76,37 @@ instance [DecidablePred p] [DecidablePred q] : Decidable (SectionRows p q xs) :=
 
 abbrev Sections (cg : Rules) (member : String → Prop) := SectionRows (Target cg) (fun v => Target cg v ∨ member v)
 
-def CoreSections (cg : Rules) := Sections cg (Member cg)
+abbrev CoreSections (cg : Rules) := Sections cg (Member cg)
 
 def AssemblyBlock (cg : Rules) (parts : List String → Prop) (hd : String) (xs : List String) :=
   AssemblyHead cg (words false hd) ∧ Ended true xs parts
 
 abbrev Assembly (cg : Rules) (member : String → Prop) := AssemblyBlock cg (Sections cg member)
 
-abbrev SourceAssembly (sg cg : Rules) (path : String) := AssemblyBlock cg (SectionRows (Start sg cg path) (Item sg cg path))
+abbrev SourceSections (sg cg : Rules) (path : String) := SectionRows (Start sg cg path) (Item sg cg path)
 
-def assemblyBlock (r : Reference md) (p : List String → Prop) [DecidablePred p] (hd xs) :
-    Decidable (AssemblyBlock r.rules p hd xs) :=
+abbrev SourceAssembly (sg cg : Rules) (path : String) := AssemblyBlock cg (SourceSections sg cg path)
+
+def TypedAssembly (sg : Rules) (path : String) (parts : List String → Prop) (hd : String) (xs : List String) :=
+  Sentence sg "assembly-header" path hd .mixed ∧ Ended true xs parts
+
+def InstructionBlock (sg cg : Rules) (path : String) (parts : List String → Prop) (hd : String) (xs : List String) :=
+  AssemblyBlock cg parts hd xs ∨ TypedAssembly sg path parts hd xs
+
+abbrev MixedAssembly (sg cg : Rules) (path : String) := InstructionBlock sg cg path (SourceSections sg cg path)
+
+def instructionBlock (s : Closed sg) (r : Reference md) (path : String) (parts : List String → Prop)
+    [DecidablePred parts] (hd xs) : Decidable (InstructionBlock sg r.rules path parts hd xs) :=
   letI := assemblyHead r (words false hd)
-  letI := ended true xs p (fun _ => inferInstance)
-  inferInstanceAs (Decidable (_ ∧ _))
-
-def assembly (r : Reference md) (p : String → Prop) [DecidablePred p] (hd xs) :
-    Decidable (Assembly r.rules p hd xs) :=
-  assemblyBlock r _ hd xs
+  letI := sentence s "assembly-header" path hd .mixed
+  letI := ended true xs parts (fun _ => inferInstance)
+  decidable_of_iff ((AssemblyHead r.rules (words false hd) ∨ Sentence sg "assembly-header" path hd .mixed) ∧
+    Ended true xs parts) or_and_right
 
 def mixedAssembly (s : Closed sg) (r : Reference md) (path hd : String) (xs : List String) :
-    Decidable (SourceAssembly sg r.rules path hd xs) :=
+    Decidable (MixedAssembly sg r.rules path hd xs) :=
   letI : DecidablePred (Start sg r.rules path) := start s r.rules path
   letI : DecidablePred (Item sg r.rules path) := item s r.rules path
-  assemblyBlock r _ hd xs
+  instructionBlock s r path _ hd xs
 
 end ViveProofs.CoreSyntax.Composition
-
