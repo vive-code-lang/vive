@@ -13,12 +13,14 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   destination type. Arithmetic keeps its original width. A failed
   call leaves a live destination alone. Equal ranges copy directly.
   Conversions to a different restricted range still check the value.
+  A literal in a nonnegative range can test an integer place directly.
   [Worked example](../../surface/SYNTAX.md#widen-a-value-and-keep-the-original-arithmetic)
 - In an integer set, names opened by `codes:` can appear alongside
   literals. A family prefix restricts the names to that family.
-- Use `calls color: *` to [open a procedure prefix](../../surface/SYNTAX.md#select-calls-from-a-procedure-family).
-  Existing names and explicit selections take precedence. Adding a
-  competing name invalidates the dependent caller in a warm build.
+- Open a [type prefix](../../surface/SYNTAX.md#use-local-names-for-related-types)
+  with `types Pixel: *` or a [procedure prefix](../../surface/SYNTAX.md#select-calls-from-a-procedure-family)
+  with `calls color: *`. Existing names and explicit selections take
+  precedence. A warm build rechecks the caller if a competing name appears.
 - In [templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
   write `expand CopyFields dst src Row` for simple operands. Keep
   parentheses around calls with a row list.
@@ -8285,3 +8287,5 @@ Interface review at `03e01620b1cdbc8ccc91c433a90d1ca19f7e006c`: Review the physi
 Interface review at `fe95eb47acd3815374195ecbedd5120abe0ff348`: Review the shared package admission and source replacement procedures.
 
 Interface review at `52b8081e291e01b0c07959e98976328737112cb3`: Review the read budget for code vocabularies and the proofs of replaying captured package sources.
+
+Interface review at `a211c15a745c70988d6d32b35070af6270286529`: Review admitted comparisons, indexed field selection and file-local nominal families.
