@@ -1598,6 +1598,7 @@ mutual
       let mut residents := #[]
       let mut names : Std.HashMap String String := {}
       let mut windows : Std.HashMap String String := {}
+      let mut views : Callables.ViewReads := {}
       let mut saved : Std.HashMap String String := {}
       let mut i := 0
       let mut edits := args.countP mayEdit
@@ -1658,6 +1659,9 @@ mutual
           emit arg.site ["set",tmp,v]
           pure tmp
           else if mode.isEmpty then hold arg v (edits > 0) else pure v
+        if mode.isEmpty then
+          let s ← get
+          views := views.add s.calls callee f s.types value i
         names := names.insert f.name value
         if temporary.isSome then
           let s ← get
@@ -1667,6 +1671,15 @@ mutual
             closeOnExit a.site ["drop",value] false
             owners := owners.push (f.name,a.site,value)
         i := i+1
+      -- A later operand can edit the parent. Open the loans after it finishes.
+      for (_,formal,ty) in views.windows do
+        let src := names.get! formal
+        let site := t.toSite
+        let n ← freshWord
+        let dst ← freshSlot ty
+        emit site ["view.len",n,src]
+        emit site ["view.open",dst,src,"0",n,"?"]
+        names := names.insert formal dst
       return (names,windows,residents,owners)
     let mut names := names
     let callee ← inferResultStorage residents t callee names dests expected

@@ -48,6 +48,18 @@ fn increment(data:mutview<i32>, index:word) -> result:i32
   data[index] = value
   return value
 
+private fn matching_row<T>(keys values:view<T>, i:word) -> row:view<T>@values
+  guard keys.len == values.len
+  return values[i,1]?
+
+fn advance_row(data:mutbytes) -> result:i32
+  rows := project<i32>(data, 0, 2)?
+  item := matching_row(rows, rows, word(increment(rows, 0)?))?
+  value := item[0]
+  drop item
+  rows[1] = 0
+  return value
+
 fn length(data:bytes, offset:word, count:word) -> n:word
   let elements:view<u64>
   view.open elements data offset count ?

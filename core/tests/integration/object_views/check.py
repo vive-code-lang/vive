@@ -135,7 +135,7 @@ fn caller(data:slice<word>) -> n:word = count(data)?
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ('replace', 'increment', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
+        names = ('replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload')
@@ -146,6 +146,9 @@ def main():
                         '-I', CORE / 'runtime', *sorted(root.glob('*.c')), '-o', library], check=True)
         dll = c.CDLL(str(library))
         inline_arrays(dll, root)
+        advance = byte_probe(dll, 'advance_row', c.c_int32)
+        advance(struct.pack('=2i', 0, 19), (), 19, struct.pack('=2i', 1, 0))
+        advance(struct.pack('=2i', 1, 19), (), None, struct.pack('=2i', 2, 19))
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
         for name, cases in (('read_pair', ((1, 31), (2, 17))),
                             ('latest', ((0, 17), (1, 0), (2, 31))),
@@ -320,6 +323,13 @@ def main():
 """)
         check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
         assert check.returncode == 1 and 'mutable parent' in check.stderr, check.stderr
+        invalid.write_text("""private fn copy_first(src:view<u32>, dst:mutview<u32>)
+  dst[0] = src[0]
+fn overlap(rows:mutview<u32>)
+  copy_first(rows, rows)?
+""")
+        check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+        assert check.returncode == 1 and 'duplicate slot' in check.stderr, check.stderr
         for fields in ('flag:bool', 'value:range<0,7>', 'tag:u8 value:u32'):
             invalid.write_text(f"""record Row repr C {fields} derive copy forget
 fn raw(edit rows:mutview<Row>)

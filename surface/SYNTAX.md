@@ -1054,6 +1054,14 @@ If only this module calls the worker, declare it `private fn`.
 The [package compiler](../core/design/packages.md#compile-a-host-export-with-its-callees)
 can then specialize a single call site for a known array length.
 
+You can pass one view to several readers in the same call. For
+example, `matching_row(rows, rows, i)?` shares `rows` with both
+parameters. After evaluating the arguments, the caller opens a
+full shared window for each extra reader. A returned loan keeps
+the parent borrowed. If the callee takes an owner on both exits,
+you can open a named window before creating the owner so the
+window's refusal happens first.
+
 For a generic `view<T>` or `mutview<T>` parameter, an array supplies
 its elements by default. To work on the entire four-row array as
 one object, pass `array<Tally,4>` as the type argument. The

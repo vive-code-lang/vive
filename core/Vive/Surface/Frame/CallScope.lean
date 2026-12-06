@@ -210,6 +210,22 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
     if edit || target.any Core.Ty.isTypedView then return view elem
     return ("slice.open",(Core.Ty.slice elem).spelling)
 
+structure ViewReads where
+  first : Std.HashMap String Source.Formal := {}
+  windows : Array (Nat × String × String) := #[]
+
+/-- Reopen whole typed descriptors only at repeated shared positions.
+    Resolve aliases and the caller's element type only on a repeat. -/
+def ViewReads.add (reads : ViewReads) (s : Callables) (c : Callable) (f : Source.Formal)
+    (types : Std.HashMap String String) (src : String) (pos : Nat) : ViewReads := Id.run do
+  let formal := f.type.getD "word"
+  if formal == "word" || formal == "bytes" then return reads
+  let some prior := reads.first[src]? | return {reads with first := reads.first.insert src f}
+  let some (.view _ elem) := types[src]?.bind s.storageType? | return reads
+  let shared := fun x => c.mode x == .read && (x.type.bind s.storageType? matches some (.view false _))
+  unless shared prior && shared f do return reads
+  return {reads with windows := reads.windows.push (pos,f.name,(Core.Ty.view false elem).spelling)}
+
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=
   (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _

@@ -276,6 +276,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut pending := args.countP fun a => mayWrite a.term
     let mut held : Windows.Saved := {}
     let mut actual := #[]
+    let mut views : Surface.Frame.Callables.ViewReads := {}
     let mut resident := none
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
@@ -313,8 +314,18 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         unless ty.any scope.shapes.forgettable do
           keepUntilTaken arg.term.site v.actual
           owners := owners.push (f.name,arg.term.site,v.actual)
+      if v.grant?.isNone then
+        views := views.add (← read).calls c.signature f (← get).types v.actual actual.size
       actual := actual.push v
       held := next
+    for (pos,_,ty) in views.windows do
+      let some v := actual[pos]? | throw "missing view input"
+      let site := c.target.toSite
+      let n ← temporary
+      let dst ← temporary ty
+      effect site "view.len" [n,v.actual]
+      effect site "view.open" [dst,v.actual,"0",n] .propagate
+      actual := actual.set! pos {v with actual := dst}
     consumes held.reads.toList
     let mut onRefusal := none
     if !owners.isEmpty then

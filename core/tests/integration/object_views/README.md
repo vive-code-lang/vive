@@ -57,6 +57,12 @@ its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
 count without copying records. After either ordinary exit, the caller keeps
 the mutable descriptor. A returned loan still restricts access until it ends.
 
+The same view can supply several read-only parameters of a logical call.
+In `advance_row`, the last argument updates the cursor before `matching_row`
+borrows `rows` twice. Each extra reader receives a whole shared window.
+The returned row still borrows `rows`, so `advance_row` drops it before
+writing to the parent.
+
 When a call borrows storage as a read-only view, the native worker
 can pass its address and length in a temporary descriptor. This lets
 the native compiler reuse stack space between calls. A named window
