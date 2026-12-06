@@ -20,6 +20,13 @@ timing, it checks every valid mask by advancing independent pairs of scalar
 sums. The [C++](baseline.cpp) and [Rust](baseline.rs) controls update the
 heap-allocated rows in place and explicitly reject invalid peer keys.
 
+The dense controls have no membership bitmap. For a table that
+is always full, use `buffer.repeat` to initialize the rows together.
+Check `peer != i` and edit `rows[i].count` directly. Use
+`slots<Row>` when keys can be vacant or an item must leave the store.
+This case measures the cost of the sparse representation even after
+the compiler removes the array copy.
+
 From the repository root, compare the ordinary compiler with a second
 export that disables slot restoration. The [runner](../../../../README.md)
 reports the disabled time divided by the ordinary time as `after/before`.
