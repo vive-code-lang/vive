@@ -1151,35 +1151,46 @@ private def windowCount (parent : Expr) (resident : String) (count : Expr) : Exp
     .field base (count.site.token "len")
   else count
 
-/-- Preserve shared bounds for adjacent windows until an expression may
-    change their values. Core later checks the windows together. -/
+private abbrev WindowCaptures := Std.HashMap (String × Nat) String
+
+/-- Adjacent windows must share the captured cut, including its stride.
+    Any editing operand between them ends that sharing. -/
 private def windowBounds (eval : Expr → Compile String) (first count : Expr)
-    (later : Bool) (saved : Std.HashMap String String) : Compile (String × String × Std.HashMap String String) := do
+    (later : Bool) (saved : WindowCaptures) (stride : Nat) : Compile (String × String × WindowCaptures) := do
   let mut saved := saved
   let mut bounds := #[]
+  let mut scales := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
     let src ← eval e
     if mayEdit e then saved := {}
     let mut bound := src
     if keep && src.toNat?.isNone then
-      if let some copy := saved[src]? then bound := copy
+      if let some copy := saved[(src,1)]? then bound := copy
       else
         bound ← Observe.read src do
           let dst ← freshWord
           emit e.site ["set",dst,src]
           return dst
-        saved := saved.insert src bound
+        saved := saved.insert (src,1) bound
     else bound ← Observe.read src (pure src)
     bounds := bounds.push bound
+    -- If the count edits the cut, the earlier captured offset is still
+    -- valid for this window. Later windows must see the edit.
+    if stride != 1 then scales := scales.push (e.site,saved[(bound,stride)]?)
+  -- Evaluate both user operands before the checked byte conversion.
+  for ((site,known),i) in scales.zipIdx do
+    let key := (bounds[i]!,stride)
+    if let some offset := known then bounds := bounds.set! i offset
+    else
+      let offset ← cellOffset site stride key.1
+      bounds := bounds.set! i offset
+      if key.1.toNat?.isNone then saved := saved.insert key offset
   return (bounds[0]!,bounds[1]!,saved)
 
 private def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
-    (later : Bool) (saved : Std.HashMap String String) : Compile (String × Std.HashMap String String) := do
-  let (a,n,next) ← windowBounds eval first count later saved
-  if let some fmt ← cellFormat? (← nameType root) then
-    let a ← cellOffset first.site fmt.layout.bytes a
-    let n ← cellOffset count.site fmt.layout.bytes n
-    return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
+    (later : Bool) (saved : WindowCaptures) : Compile (String × WindowCaptures) := do
+  let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
+  let (a,n,next) ← windowBounds eval first count later saved stride
   return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
 
 private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
@@ -1390,13 +1401,10 @@ mutual
         let place ← resolvePlace token input
         pure (".".intercalate (place.root :: place.fields))
       let width := windowCount parent src count
-      let (a,n,_) ← Observe.group (windowBounds wordInput first width false {})
+      let stride := (← cellFormat? (some ty)).elim 1 (·.layout.bytes)
+      let (a,n,_) ← Observe.group (windowBounds wordInput first width false {} stride)
       let dst ← dest.elim (freshSlot ty) pure
-      if let some fmt ← cellFormat? (some ty) then
-        let a ← cellOffset first.site fmt.layout.bytes a
-        let n ← cellOffset count.site fmt.layout.bytes n
-        emit site [op,dst,src,a,n,"?"]
-      else emit site [op,dst,src,a,n,"?"]
+      emit site [op,dst,src,a,n,"?"]
       return dst
     | .literal t n =>
       if n > wordMax then problem t "integer does not fit in a word"
@@ -1730,7 +1738,7 @@ mutual
       let mut names : Std.HashMap String String := {}
       let mut windows : Std.HashMap String String := {}
       let mut views : Callables.ViewReads := {}
-      let mut saved : Std.HashMap String String := {}
+      let mut saved : WindowCaptures := {}
       let mut i := 0
       let last ← lastInputEdit args
       for f in inputs do
@@ -1988,7 +1996,7 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
     unless args.length == formals.size do problem target "supply every frame position for this call"
     callee? := some c
   let mut edits := args.foldl (fun n a => n + a.value.edits) 0
-  let mut saved : Std.HashMap String String := {}
+  let mut saved : WindowCaptures := {}
   let mut actuals := #[]
   let mut residents := #[]
   for ⟨mode,arg,_⟩ in args do

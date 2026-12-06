@@ -1262,6 +1262,11 @@ be borrowed for reading under the same layout.
 An [anchored position](../../core/spec/SPEC.md#positions-in-mutable-bytes)
 keeps that layout and the descriptor's permissions.
 
+In `copy(data[..cut], edit data[cut,1])?`, the windows meet at
+the same field boundary. If the second count edits `cut`, both
+windows still use the earlier boundary. Later arguments see the
+edit. [Worked call](../../core/tests/integration/object_views/access.vive)
+
 A literal table can derive row boundaries for a logical caller. For example, `private table octets u8 offsets ends u16` defines ordinary private lookup procedures for the payload and its endpoints. Consecutive endpoint lookups delimit one encoded fragment. [Core literal tables](../../core/spec/SPEC.md#vc-016)
 
 A [numeric table](../../core/design/packages.md#attach-attributes-to-named-codes)

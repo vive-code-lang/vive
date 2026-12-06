@@ -364,3 +364,13 @@ fn adjacent(edit data:mutbytes, n:word) -> next:word
   cut = n
   copy_first(cut, data[0,cut], edit data[cut,advance_cut(edit cut)?])?
   return cut
+
+private fn copy_last(before:Readings, edit dst:mutbytes<u24be>, after:Readings)
+  guard after.len == before.len + 1
+  dst[0] = after[before.len]
+
+fn append_reading(edit data:mutbytes<u24be>, n:word) -> next:word
+  values := "abcdef".u24be
+  cut := n
+  copy_last(data[..cut], edit data[cut,advance_cut(edit cut)?], values[..cut])?
+  return cut
