@@ -170,14 +170,16 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
     body := body.push {row with content := .text (name :: values)}
   return {d with body}
 
+def readColumns (family : String) (site : Line) (fields : List String) : Except String (Array Column) := do
+  let mut cols := #[]
+  for field in fields do
+    cols := cols.push (← Column.read family site field)
+  unless Vive.allDistinct (cols.toList.map Column.name) do site.problem "duplicate code column"
+  return cols
+
 def columns (d : Declaration) (locate : Line → Line) : Except String (Array Column) := do
   let some fields := schema? d | return #[]
-  let site := locate d.body[0]!
-  let mut result := #[]
-  for field in fields do
-    result := result.push (← Column.read d.header.words[1]! site field)
-  unless Vive.allDistinct (result.toList.map Column.name) do site.problem "duplicate code column"
-  return result
+  readColumns d.header.words[1]! (locate d.body[0]!) fields
 
 def Column.numericTable? (c : Column) : Option (String × TableKind) :=
   c.width.map fun _ =>

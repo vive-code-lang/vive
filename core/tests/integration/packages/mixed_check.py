@@ -463,6 +463,14 @@ codes Channel c VIVE_CODES_CHANNEL lookup channel by label
   First kind: Small Other
   Second Other label: "\\xffA\\07"
 end
+table Calibration
+  columns value:f32 group:u16
+  -0.0 33
+  1.000000059604644775390625000000000001 65535
+end
+table adjustment f64
+  -0.0 0.25
+end
 codes Sample c VIVE_CODES_SAMPLE
   columns gain:f32 delay:f64 note:bytes
   Zero -0.0 -5e-324 ""
@@ -543,6 +551,10 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
     n = 100 * n + kind_decode(label)?
   return n
 fn reported() -> value:word
+  gain := Calibration_value[1]
+  loss := adjustment[0]
+  guard gain.bits == 0x3f800001 && loss.bits == 0x8000000000000000
+  guard Calibration_group[1] == 65535
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
   low = Limit_a[::Low]

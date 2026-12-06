@@ -47,7 +47,7 @@ theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) lay
 theorem emitted (ctx : Vive.Source.Headers.Context) (body : Vive.Source.Bodies.Context) {item : Vive.Source.Declaration}
     (h : Schema (filled d) layout) {j : Nat} (pos : layout[j]? = some (named k w f)) (col : Name k) (family : Name f)
     (read_ : ctx.codes s d = .ok (next,#[item]))
-    (done_ : body.elaborate state item = .ok out) :
+    (done_ : body.elaborate r state item = .ok out) :
     ∃ (ds : Array Vive.Source.Declaration) (t : Vive.Source.Declaration),
       out = {state.append ds with blocks.shapes := state.blocks.shapes.add item.words} ∧ t ∈ ds.toList.tail ∧
       t.header = line d.header ["table",d.header.words[1]! ++ "_" ++ k,type_ w] ∧

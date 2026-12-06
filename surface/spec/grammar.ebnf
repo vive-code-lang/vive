@@ -21,7 +21,7 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 local-names = ( "types" | "calls" ), path, ":", IDENT, { IDENT }, NEWLINE
             | "private", "type", IDENT, "=", path, NEWLINE ;
-logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "imports", CORE-NAME, { CORE-NAME }, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
@@ -65,6 +65,12 @@ code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
 column-type = ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ] | "f32" | "f64" | "bytes" ;
 column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
 code-column = code-name, [ ":", column-type ], [ "=", code-attribute ] ;
+(* Table indices are row numbers. A column schema selects numeric types only. *)
+numeric-table = [ "private" ], "table", code-name,
+                ( ( "f32" | "f64" ), NEWLINE | NEWLINE, "columns", code-column, { code-column }, NEWLINE ),
+                numeric-row, { numeric-row }, "end", NEWLINE ;
+numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
+numeric-cell = [ "-" ], ( INT | FLOAT ) ;
 code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;

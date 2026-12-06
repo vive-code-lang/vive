@@ -64,7 +64,8 @@ theorem Original.ofHeaders (raw : needsFrameImports text = false)
     have bad : needsFrameImports text := by
       unfold needsFrameImports
       refine doc.any_iff.mpr ⟨r,List.mem_of_getElem? rowAt,?_⟩
-      rcases plan.group.2 with ⟨code,_⟩ | ⟨iface,_⟩
+      rcases plan.group.2 with ⟨numeric,_⟩ | ⟨code,_⟩ | ⟨iface,_⟩
+      · simp [numeric]
       · unfold ViveProofs.CoreSyntax.Headers.codeHead at code
         simp [code]
       · simp [iface]

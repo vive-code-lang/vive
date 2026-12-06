@@ -91,6 +91,9 @@ structure Declaration where
   header : Line
   body : Array Line := #[]
   procedure : Option Procedure := none
+  /-- Authored scalar type when lowering a positional column to its physical
+      word encodings. A package needs the type for indexed reads by importers. -/
+  tableType? : Option String := none
   sourceName? : Option String := none
   sourceSlots : List (String × String) := []
   /-- Lexical place aliases at authored labels, before Core resolves its slots. -/

@@ -182,7 +182,10 @@ private theorem module_books {m : Vive.Source.Module}
       · cases run; assumption
       obtain ⟨_,_,run⟩ := bind_ok run
       obtain ⟨_,_,run⟩ := bind_ok run
-      split at run <;> (try split at run) <;> cases run <;> apply Books.variant <;> assumption
+      split at run
+      · obtain ⟨_,_,run⟩ := bind_ok run
+        cases run; apply Books.variant; assumption
+      · split at run <;> (try split at run) <;> cases run <;> apply Books.variant <;> assumption
 
 theorem earlyProvider_books {files : Files}
     (raw : ∀ m, files.declaredModule? file = some m →

@@ -505,6 +505,30 @@ declared precision, including subnormals and overflow to signed infinity.
 Indexing returns a floating value of that precision. The package keeps
 its exact bits and exposes a numeric constant in the C99 or C++17 macro.
 
+For data addressed by its row number, a numeric `table` can group related
+columns. The first row has index zero. The following declaration defines
+`Price_unit` and `Price_group` with two entries each. `Price_unit[i]`
+returns an `f32` rounded at the declared precision, and `Price_group[i]`
+returns the unsigned group as a word. Both lookups refuse for `i >= 2`.
+
+```text
+table Price
+  columns unit:f32 group:u16
+  -0.0 33
+  1.25 65535
+end
+```
+
+A single floating table can place several values on each line. For example,
+`adjustment[1]` returns the `f64` value `0.25`. A private table is visible
+within its defining file.
+
+```text
+private table adjustment f64
+  -0.0 0.25
+end
+```
+
 The C macro supplies the name, row number and all attributes. A
 `bytes` column is a C string literal, including any embedded zero bytes.
 Only a selected lookup key contributes bytes to the search tables.

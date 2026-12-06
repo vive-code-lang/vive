@@ -32,7 +32,7 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
     let (stop,body) := Vive.Source.AssemblyText.read text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after d.body
     body.size ≠ d.body.size ∧ t = {s with blocks.current := some {d with body}} ∧ skip = r.after.extent stop
   | some .logical => LogicalStep text ctx r s t skip
-  | some (.interface stop ds) => ds.foldlM ctx.elaborate s = .ok t ∧ skip = r.after.extent stop
+  | some (.interface stop ds) => ds.foldlM (ctx.elaborate r) s = .ok t ∧ skip = r.after.extent stop
   | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
   | some .siblings =>
     ∃ deps, (¬ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty) ∧

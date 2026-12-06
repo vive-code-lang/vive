@@ -18,7 +18,7 @@ def familyHead (s : Substring) :=
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
-  RowHead.begins row ["codes"] ||
+  RowHead.begins row ["codes"] || Headers.numericTableHead row ||
   logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
@@ -105,8 +105,10 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     else shapes := shapes.add d.words
     codes := codes.includeVariant d.header
     for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
-    if let ["table",n,_] := d.words then
-      unless tables.contains n do tables := tables.insert n .word
+    if NumericTables.starts d.words then
+      tables ← NumericTables.declare tables d
+    else if let ["table",n,_] := d.words then
+      unless tables.contains n do tables := NumericTables.bind tables d
   return {calls,shapes,tables,codes}
 
 private def readFrameModule (path source : String) (file : Option String) :
@@ -124,6 +126,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
         if d.words.head? == some "codes" then do
           let d ← Surface.Frame.CodeColumns.qualify d id
           Surface.Frame.CodeColumns.elaborate env.codes d id
+        else if NumericTables.starts d.words then NumericTables.expand d
         else Surface.Frame.Interface.elaborate env.calls d
       | some body =>
         Surface.Frame.lower path p.unit.file d body.tokens body.logical

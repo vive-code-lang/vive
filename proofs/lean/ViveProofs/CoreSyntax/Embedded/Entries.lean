@@ -37,11 +37,11 @@ private theorem current (hit : directive interfaces row decl flag = some (.surfa
 
 def Carried (s t : State) := t.embedded = s.embedded ∧ t.blocks.current = s.blocks.current
 
-private theorem core (ok : (ctx : Context).elaborate s d = .ok t) : Carried s t := by
+private theorem core (ok : (ctx : Context).elaborate r s d = .ok t) : Carried s t := by
   unfold Context.elaborate at ok
-  split at ok <;> obtain ⟨ds,_,ok⟩ := bind_ok ok <;> cases ok <;> exact ⟨rfl,rfl⟩
+  split at ok <;> (try split at ok) <;> obtain ⟨ds,_,ok⟩ := bind_ok ok <;> cases ok <;> exact ⟨rfl,rfl⟩
 
-private theorem widen (ctx : Context) (items : List Declaration) (ok : items.foldlM ctx.elaborate s = .ok t) :
+private theorem widen (ctx : Context) (items : List Declaration) (ok : items.foldlM (ctx.elaborate r) s = .ok t) :
     Carried s t := by
   induction items generalizing s with
   | nil => cases ok; exact ⟨rfl,rfl⟩
@@ -50,7 +50,7 @@ private theorem widen (ctx : Context) (items : List Declaration) (ok : items.fol
     obtain ⟨_,first,rest⟩ := bind_ok ok
     exact ⟨(ih rest).1.trans (core first).1,(ih rest).2.trans (core first).2⟩
 
-theorem declarations (ctx : Context) (items : Array Declaration) (ok : items.foldlM ctx.elaborate s = .ok t) :
+theorem declarations (ctx : Context) (items : Array Declaration) (ok : items.foldlM (ctx.elaborate r) s = .ok t) :
     Carried s t := by
   rw [←Array.foldlM_toList] at ok
   exact widen ctx _ ok

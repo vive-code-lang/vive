@@ -62,21 +62,6 @@ def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
   | .group stop ds =>
     ({s with interfaces := s.interfaces.insert r.number (stop.number,⟨stop.byte⟩,ds)},r.after.extent stop)
 
-/-- Collect a code group's nonempty rows through the first unindented end. -/
-def codeBody (text : String) (c : Cursor) (d : Declaration) : Except String (Cursor × Declaration) := do
-  if _h : c.byte < text.utf8ByteSize then
-    let r := c.row text
-    if codeEnd r.slice then return (r.after,d)
-    let ws := lineTokens r.slice
-    let d := if ws.isEmpty then d else {d with body := d.body.push ⟨r.number,.text ws,d.header.file,1⟩}
-    codeBody text r.after d
-  else d.header.problem "expected end after code names"
-termination_by text.utf8ByteSize - c.byte
-decreasing_by
-  have := Rows.lineEnd_ge text c.byte
-  simp only [r,Cursor.row,Row.after]
-  omega
-
 /-- Both forms hand the same declaration to column and member admission. -/
 def codeDeclaration (source : String) (after : Cursor) (header : Line) : Except String (Cursor × Declaration) :=
   match inlineCodeRow? header.words with
@@ -276,7 +261,7 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   return ({s with privateTypes,calls},if ctx.exportedOnly then .skip else .logical h)
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
-  | ["table",n,_] => tables.insert n .word
+  | ["table",n,ty] => tables.insert n (NumericTables.kind ty)
   | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
   | _ => tables
 
@@ -329,10 +314,24 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := procedureRow false slice}
   return s
 
+def numericTableHead (row : Substring) : Bool :=
+  if RowHead.begins row ["table"] then NumericTables.starts (lineTokens row)
+  else RowHead.begins row ["private","table"] && NumericTables.starts (lineTokens row).tail!
+
+def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
+  let d ← NumericTables.header r (ctx.line r)
+  let d := {d with body := s.columnTypes.annotate d.body}
+  let tables ← NumericTables.declare (if d.isPrivate then s.privateTables else s.tables) d
+  let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
+  return (next,#[d])
+
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   let slice := r.slice
   if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
   if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
+  if numericTableHead slice then
+    let (next,ds) ← ctx.numeric s r
+    return (next,.group (NumericTables.stop slice.str r.after) ds)
   if RowHead.begins slice ["codes"] then
     let (stop,d) ← codeDeclaration slice.str r.after (ctx.line r)
     let (next,ds) ← ctx.codes s {d with body := s.columnTypes.annotate d.body}

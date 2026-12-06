@@ -96,6 +96,8 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       for d in file.declarations do
         shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
         codes ← IO.ofExcept (Surface.Frame.CodeColumns.addHeader codes d)
+        if let ["table",name,_] := d.words then
+          unless tables.contains name do tables := Source.Headers.addTable tables d.words
         for (column,kind) in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
           tables := tables.insert column kind
   let imported := shapes.direct
@@ -107,7 +109,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     for d in p.unit.declarations do shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
   let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
-  if !codes.direct.isEmpty || !imported.isEmpty then
+  if !codes.direct.isEmpty || !imported.isEmpty || !tables.isEmpty then
     frameImports := frameImports.map fun path env =>
       {env with
         codes := if codes.direct.isEmpty then env.codes else

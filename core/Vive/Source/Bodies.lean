@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.NumericTables
 import Vive.Source.LocalNames
 import Vive.Source.Blocks
 import Vive.Source.FileNames
@@ -152,11 +153,12 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := d
     state.blocks.shapes ctx.calls state.blocks.framePlaces state.defaults state.arithmetic ctx.tables state.qualifier ctx.codes ctx.sites
   return (state.append group,row.after.extent stop)
 
-def Context.elaborate (ctx : Context) (state : State) (d : Declaration) : Except String State := do
+def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
   let shapes := state.blocks.shapes.add d.words
   let ds ← if d.words.head? == some "codes" then
       -- parseCore remaps the generated rows and their diagnostics together.
       Surface.Frame.CodeColumns.elaborate ctx.codes d id
+    else if NumericTables.starts d.words then NumericTables.read row d
     else Surface.Frame.Interface.elaborate ctx.calls d
   return {state.append ds with blocks.shapes := shapes}
 
@@ -192,7 +194,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   | some .places =>
     let defaults ← Surface.Frame.Logical.placeTypes ctx.path row.number row.slice.toString state.defaults
     return ({state with defaults},{})
-  | some (.interface stop ds) => return (← ds.foldlM ctx.elaborate state, row.after.extent stop)
+  | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
   | some .logical => ctx.logical row state
 
 def Context.finish (ctx : Context) (state : State) : Except String (Module × Embedded) := do
