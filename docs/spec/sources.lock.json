@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d099d57451342f0b8c6d303cbbd6920f88186af2",
+  "reviewed_commit": "7ff81fb90e7a24e83b7ce686dc1c853bca1a2acb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18904,5 +18904,5 @@
       "path": "core/Vive/Core/Native/LinkedChoice.lean"
     }
   ],
-  "review_reason": "Review proof of each validated lane, packed source correspondence, and unnamed outcomes."
+  "review_reason": "Review complete and independently bounded traversals in the emitter and reader and typed store permissions."
 }

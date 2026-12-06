@@ -58,6 +58,10 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   indexes complete 24-bit values. `samples.bytes` includes the trailing
   bytes. [`samples.stride`](../../surface/SYNTAX.md#find-the-size-of-a-native-row)
   gives the field width in bytes, even before a view is open.
+- [Looping over complete fields](../../core/design/loop-optimizer.md#search-for-the-first-field-satisfying-a-masked-comparison)
+  bounds the index so its byte offset cannot overflow. If the caller
+  supplies an independent range with `over`, each offset is checked.
+
 - Packed views and plain bytes follow the same
   [rules for borrowing a position](../../core/spec/SPEC.md#positions-in-mutable-bytes).
   Two endpoints evaluated before an edit keep their shared boundary.
@@ -8627,3 +8631,5 @@ Interface review at `b1cba029a3c182417959bbea5d1644b3fcb6eb1c`: Review single re
 Interface review at `9f39b411e917f501a749d4a785bd68f7ce494521`: Review signature substitution, matching offset proofs and compound writes through windows.
 
 Interface review at `d099d57451342f0b8c6d303cbbd6920f88186af2`: Review proof of each validated lane, packed source correspondence, and unnamed outcomes.
+
+Interface review at `7ff81fb90e7a24e83b7ce686dc1c853bca1a2acb`: Review complete and independently bounded traversals in the emitter and reader and typed store permissions.
