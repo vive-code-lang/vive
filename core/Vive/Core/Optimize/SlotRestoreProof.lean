@@ -15,7 +15,7 @@ private def descend : List Nat → Value → Option Value
   | _,_ => none
 
 /-- Any read of this logical place must recover the same indexed store. -/
-private def Located (h : Holder) (s : Slots) (v : Value) :=
+def Located (h : Holder) (s : Slots) (v : Value) :=
   ∀ x, liveAt s h.slot = .ok x → descend h.fields x = some v
 
 private theorem readInst (h : liveAt (s.set! i (some v)) i = .ok x) : x = v := by
@@ -69,7 +69,7 @@ private theorem scatter_read (field : fs[j]? = some k) (val : vs[j]? = some v)
         exact readInst read
       | succ j => exact ih field val last read
 
-private theorem relocated (raw : runOp policy s m op = .ok out) (there : h.relocated? op = some g)
+theorem relocated (raw : runOp policy s m op = .ok out) (there : h.relocated? op = some g)
     (before : Located h s v) : Located g out.slots v := by
   unfold Holder.relocated? at there
   split at there
@@ -113,10 +113,10 @@ private theorem relocated (raw : runOp policy s m op = .ok out) (there : h.reloc
 private def Available (table : Holder) (idx : Arg) (s : Slots) :=
   ∃ pos count cells, readArg s idx = .ok pos ∧ Located table s (.indexed count cells) ∧ cells[pos.toNat]? = some none
 
-private def Unchanged (op : Op) (ok : Bool) (s t : Slots) :=
+def Unchanged (op : Op) (ok : Bool) (s t : Slots) :=
   ∀ i, CallFrame.keeps {} i ok op → t[i]? = s[i]?
 
-private theorem unchangedWord (still : stableIndex idx op ok) (same : Unchanged op ok s t) :
+theorem unchangedWord (still : stableIndex idx op ok) (same : Unchanged op ok s t) :
     readArg t idx = readArg s idx := by
   cases idx with
   | lit n => rfl
@@ -164,7 +164,7 @@ private theorem intact (old : Located h s v) (same : t[h.slot]? = s[h.slot]?) : 
   apply old
   simpa only [liveAt, same] using hit
 
-private theorem returns : Unchanged (.call name types args ws) ok s (restoreArgs (moveArgs s args) args values) := by
+theorem returns : Unchanged (.call name types args ws) ok s (restoreArgs (moveArgs s args) args values) := by
   intro i kept
   apply Range.call_other
   intro member
@@ -288,10 +288,10 @@ private theorem returnsLoan (ran : runOp policy s m op = .ok out) : RestoreLoan 
   cases Option.some.inj (before q read)
   exact ⟨v,fun _ hit => congrArg some (readInst hit),.returned history read restore⟩
 
-private def Relocation (op : Op) (s t : Slots) :=
+def Relocation (op : Op) (s t : Slots) :=
   ∀ {h g x}, h.relocated? op = some g → Located h s x → Located g t x
 
-private theorem following (loc : h.after? op ok = some g) (before : Located h s y)
+theorem following (loc : h.after? op ok = some g) (before : Located h s y)
     (keep : Unchanged op ok s t) (move : Relocation op s t) : Located g t y := by
   unfold Holder.after? at loc
   split at loc

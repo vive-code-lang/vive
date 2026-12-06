@@ -14,6 +14,7 @@ structure Options where
   differenceBounds : Bool := true
   wordGuards : Bool := true
   slotRestore : Bool := true
+  elementCheck : Bool := true
   deriveFolds : Bool := true
   loopLowering : Bool := true
   /-- Retain the bounds evidence for this worker at the planning boundary. -/
@@ -26,7 +27,7 @@ def Options.withDebug (o : Options) (info : DebugInfo) : Options :=
   if info.stepping then
     {o with debugInfo := some info, borrows := false, constants := false, accesses := false,
             contexts := false, variants := false, differenceBounds := false, wordGuards := false,
-            slotRestore := false, deriveFolds := false, loopLowering := false}
+            slotRestore := false, elementCheck := false, deriveFolds := false, loopLowering := false}
   else {o with debugInfo := some info}
 
 def Options.disable (o : Options) : String → Result Options
@@ -39,7 +40,8 @@ def Options.disable (o : Options) : String → Result Options
   | "derived-folds" => pure {o with deriveFolds := false}
   | "word-guards" => pure {o with wordGuards := false}
   | "slot-restore" => pure {o with slotRestore := false}
+  | "element-check" => pure {o with elementCheck := false}
   | "loop-lowering" => pure {o with loopLowering := false}
-  | other => throw s!"unknown optional pass '{other}' (borrows, constants, accesses, contexts, variants, difference-bounds, word-guards, slot-restore, derived-folds, loop-lowering)"
+  | other => throw s!"unknown optional pass '{other}' (borrows, constants, accesses, contexts, variants, difference-bounds, word-guards, slot-restore, element-check, derived-folds, loop-lowering)"
 
 end Vive.Core.Optimizer

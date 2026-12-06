@@ -122,6 +122,8 @@ int main(void) {
     uint64_t count = 0;
     assert(vive_revise(0, &count) && count == 36);
     assert(vive_revise(1, &count) && count == 49);
+    assert(vive_reread(0, &count) && count == 6);
+    assert(!vive_reread(1, &count) && count == 6);
     assert(!vive_amend(&jobs, 0, 0) && !refs[1]);
     assert(vive_remember(&jobs, 0, 0, 13) && vive_amend(&jobs, 0, 9));
     assert(!vive_amend(&jobs, 0, 0) && !refs[0] && refs[1] == 1);

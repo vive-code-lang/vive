@@ -305,6 +305,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   let low := fun operand => s!"(uint32_t)({C.word r operand})"
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
+  let checkedCell := fun test stmt =>
+    match e.knownCells.get[pc]?.join with
+    | some true => success stmt
+    | some false => go no
+    | none => guarded test stmt
   let (address,fittedCursor) := GuardedAccess.resolve e.toProcedure pc op body gate
   let position := fun i => fittedCursor.getD (a i)
   let elementAccess := fun test stmt => (address.test? test).elim (success stmt) (guarded · stmt)
@@ -545,7 +550,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
-    return guarded test (e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";")
+    return checkedCell test (e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src start =>
     return guarded (a start ++ " <= " ++ r src ++ ".len")
       (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++
@@ -691,6 +696,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let init := if e.layout.runStores.contains elem then "slots_init_runs" else "slots_init"
     return cond (e.layout.storeFunction elem init ++ "(&" ++ r i ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
   | .shas i idx =>
+    if let some ok := e.knownCells.get[pc]?.join then return go (if ok then yes else no)
     return cond ((← slotFn i "has") ++ "(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
   | .sput i idx elem =>
     let t ← elemType e i
@@ -707,7 +713,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     if e.layout.runStores.contains (← elemType e i) then
       return guarded (s!"vv_slots_change_one(&{r i}, {a idx}, false)") (e.layout.transfer (← elemType e i) (r elem) cell)
-    return guarded ((← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")")
+    return checkedCell ((← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")")
       (e.layout.transfer (← elemType e i) (r elem) cell ++ " " ++ (← slotFn i "vacate") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");")
   | .srotate table first cut stop => do
     let elem := e.layout.ctype (← elemType e table)

@@ -109,6 +109,28 @@ fn revise(grow:word) -> result:word
   drop table
   return sum
 
+private record Ledger rows:slots<Revision>
+
+private fn withdraw(edit ledger:Ledger)
+  slots.take ledger.rows 0 item ?
+  drop item
+
+fn reread(erase:word) -> sum:word
+  let rows:slots<Revision>
+  slots.init rows 1 ?
+  book := Ledger(move rows)
+  on fail drop(book)
+  state_insert(edit book.rows, 0, original()?)?
+  total := 0
+  repeat 2
+    slots.has book.rows 0 ?
+    row := &book.rows[0]
+    total += row.stamp
+    if erase
+      withdraw(edit book)?
+  drop book
+  return total
+
 fn finish(edit windows:slots<Window<word>>, i interrupt:word) -> count:word
   let row:Window<word>
   slots.take windows i row ?

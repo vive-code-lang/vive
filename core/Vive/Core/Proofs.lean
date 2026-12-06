@@ -36,6 +36,7 @@ import Vive.Core.SignedProductArithmetic
 import Vive.Core.WordProductBounds
 import Vive.Core.Optimize.RecordFieldsProof
 import Vive.Core.Optimize.SlotRestoreProof
+import Vive.Core.Optimize.ElementCheckProof
 import Vive.Core.ByteInputsProof
 import Vive.Core.LowWordBounds
 import Vive.Core.WordDemandBounds

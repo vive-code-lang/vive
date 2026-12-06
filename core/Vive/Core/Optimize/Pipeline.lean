@@ -12,7 +12,7 @@ import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.Optimize.Elision
 import Vive.Core.BytePrefix
 import Vive.Core.Optimize.Compaction.Vacancy
-import Vive.Core.Optimize.SlotRestore
+import Vive.Core.Optimize.ElementCheck
 import Vive.Core.CursorBounds
 import Vive.Core.WordNarrow
 import Vive.Core.WordDemand
@@ -45,6 +45,7 @@ structure Procedure extends CallBounds.Worker where
   cursors : CursorBounds.Plan proc
   vacancies : CursorVacancy.Plan proc
   restores : Thunk (Array (Option SlotRestore.Vacancy))
+  knownCells : Thunk (Array (Option Bool)) := Thunk.pure #[]
 
 def Procedure.bounds (p : Procedure) := p.elisions.data
 
@@ -104,7 +105,8 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     lowCandidates := low, lowWords := .ofList storage, storedWords,
     loops,
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p graph,
-    restores := if options.slotRestore then SlotRestore.plan p counts else Thunk.pure #[]}
+    restores := if options.slotRestore then SlotRestore.plan p counts else Thunk.pure #[],
+    knownCells := Thunk.mk fun _ => if options.elementCheck then ElementCheck.sites p else #[]}
 
 structure Program extends CallPlan where
   effects : EffectPlan
@@ -237,6 +239,7 @@ private structure PlanFacts (graph : Checked) (root : String) (inputs : InputPla
   compaction : CursorPlan graph w
   restores : w.restores = if options.slotRestore then
     SlotRestore.plan w.proc (SlotRestore.fieldCounts graph.records) else Thunk.pure #[]
+  knownCells : w.knownCells.get = if options.elementCheck then ElementCheck.sites w.proc else #[]
   fresh : w.freshOwners = Initialization.select (Thunk.mk fun _ => graph.proceduresByName) w.proc
 
 /-- Prove both policy branches over an arbitrary procedure list so the
@@ -251,12 +254,12 @@ private theorem selected_data (choices : Std.HashMap String ContextCalls.Choice)
   dsimp only at member
   split at member
   · obtain ⟨q,h,rfl⟩ := List.mem_map.mp member
-    obtain ⟨sel,b,v,words,cur,slots,f⟩ := valid q h
-    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,slots,f⟩
+    obtain ⟨sel,b,v,words,cur,slots,known,f⟩ := valid q h
+    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,slots,known,f⟩
   · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
     obtain ⟨q,h,rfl⟩ := List.mem_map.mp fromWorker
-    obtain ⟨sel,b,v,words,cur,slots,f⟩ := valid q h
-    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,slots,f⟩
+    obtain ⟨sel,b,v,words,cur,slots,known,f⟩ := valid q h
+    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,slots,known,f⟩
 
 private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
     let words := wordInputs graph extents.root summaries options
@@ -266,7 +269,7 @@ private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
         (SlotRestore.fieldCounts graph.records) words extents demands
         w (Loops.discover w.proc) base options) :=
   by
-    refine ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl,⟨rfl,rfl⟩,⟨?_,rfl⟩,rfl,rfl⟩
+    refine ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl,⟨rfl,rfl⟩,⟨?_,rfl⟩,rfl,rfl,rfl⟩
     intro bad
     change Reference.incomingArity graph w.proc = false at bad
     change (if _ && Reference.incomingArity graph w.proc then _ else []) = []
@@ -338,6 +341,15 @@ theorem run_restore {pc : Nat} {action : SlotRestore.Vacancy}
   · exact ⟨_,site⟩
   · change (#[] : Array (Option SlotRestore.Vacancy))[pc]?.join = some action at site
     simp at site
+
+theorem run_knownCell {pc : Nat} {answer : Bool}
+    (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) (found : w.knownCells.get[pc]?.join = some answer) :
+    (ElementCheck.sites w.proc)[pc]?.join = some answer := by
+  rw [(run_data ran member).knownCells] at found
+  split at found
+  · exact found
+  · simp at found
 
 theorem run_fresh (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :

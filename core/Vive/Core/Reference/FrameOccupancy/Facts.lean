@@ -215,19 +215,24 @@ theorem place_read (read : readPlace s i path = .ok v) :
   change ((do let parent ← liveAt #[some root] 0; _) >>= _) = _
   simp [liveAt,bind,Except.bind,selected]
 
+theorem resident_effect (ran : runOp policy s mem (.borrowCell dst src index) = .ok out) :
+    ∃ i root, readArg s index = .ok i ∧ liveAt s src = .ok root ∧
+      (match resident root i.toNat with
+        | some v => Effect.mk true (s.set! dst (some (.reference v))) mem
+        | _ => ⟨false,s,mem⟩) = out := by
+  obtain ⟨i,pos,next⟩ := Result.bind_ok ran
+  obtain ⟨root,read,done⟩ := Result.bind_ok next
+  refine ⟨i,root,pos,read,?_⟩
+  dsimp only at done
+  split at done <;> try contradiction
+  all_goals simp only [resident, bind, Except.bind, pure, Except.pure] at done ⊢
+  all_goals split <;> simp_all only [Except.ok.injEq]
+
 theorem resident_read (ran : runOp policy s mem (.borrowCell dst src index) = .ok out) :
     (out.ok = false ∧ out.slots = s) ∨
     ∃ root i v, s[src]! = some root ∧ resident root i = some v ∧ out.ok = true ∧
       out.slots = s.set! dst (some (.reference v)) := by
-  obtain ⟨i,_,next⟩ := Result.bind_ok ran
-  obtain ⟨root,read,done⟩ := Result.bind_ok next
-  have selected : (match resident root i.toNat with
-      | some v => Effect.mk true (s.set! dst (some (.reference v))) mem
-      | _ => ⟨false,s,mem⟩) = out := by
-    dsimp only at done
-    split at done <;> try contradiction
-    all_goals simp only [resident, bind, Except.bind, pure, Except.pure] at done ⊢
-    all_goals split <;> simp_all only [Except.ok.injEq]
+  obtain ⟨i,root,_,read,selected⟩ := resident_effect ran
   cases atIndex : resident root i.toNat with
   | none => simp [atIndex] at selected; cases selected; exact .inl ⟨rfl,rfl⟩
   | some v =>
