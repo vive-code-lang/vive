@@ -266,7 +266,7 @@ fn caller(val x) -> v
   return read(2)?
 """
     path = work / "scope.vive"
-    for call in ["change(..)", "invoke change(..)"]:
+    for call in ["change(..)", "invoke change(..)", "invoke change(_frame 0)"]:
         path.write_text(source.replace("change(..)", call))
         result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True)
         assert result.returncode == 1 and b"no visible place" in result.stderr, result.stderr

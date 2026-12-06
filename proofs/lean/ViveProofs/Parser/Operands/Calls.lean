@@ -79,10 +79,17 @@ inductive Call (name : Relation String) (expr : ExprRule) : Relation Frame.CallO
 
 abbrev CallRule := Call (Operand ["[",",",")"]) ReadExpr
 
-theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t := by
+variable {read : List String → Parse String} {rule : Relation String}
+
+def ReadsRoot (read : List String → Parse String) (rule : Relation String) :=
+  ∀ {s n t}, Reads (read ["[",",",")"]) s n t ↔ rule s n t
+
+theorem call_using (root : ReadsRoot read rule) :
+    Reads (Frame.parseCallOperand read) s x t ↔ Call rule ReadExpr s x t := by
+  unfold ReadsRoot at root
   unfold Frame.parseCallOperand
   simp only [reads_bind, accept_bind, reads_peek, reads_expect, reads_pure, reads_whole, reads_take, reads_ite]
-  simp [operand_iff,and_assoc, exists_and_left]
+  simp [root,and_assoc, exists_and_left]
   constructor
   · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,whole | ⟨form,i,v,e,tail⟩⟩)⟩
     · exact .place name plain
@@ -100,25 +107,39 @@ theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t := by
     | window name left form offset comma count right =>
       exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,offset,.inl ⟨by simp [comma],comma,_,_,count,right,rfl,rfl⟩⟩⟩⟩
 
+theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t :=
+  call_using operand_iff
+
 /-- A mode token is separate from the operand only before an identifier.
     In particular, a bare place can still be named `edit`, `move` or `take`. -/
-def MarkedCall (s : Cursor) (x : Option Token × Frame.CallOperand) (t : Cursor) :=
+def Marked (rule : Relation String) (s : Cursor) (x : Option Token × Frame.CallOperand) (t : Cursor) :=
   let marked := (token s).text ∈ ["edit","move","take"] ∧ Grammar.Lexical.Name (token s 1).text false
-  (marked ∧ CallRule (advance s) x.2 t ∧ some (token s) = x.1) ∨
-    (¬marked ∧ CallRule s x.2 t ∧ none = x.1)
+  (marked ∧ Call rule ReadExpr (advance s) x.2 t ∧ some (token s) = x.1) ∨
+    (¬marked ∧ Call rule ReadExpr s x.2 t ∧ none = x.1)
 
-theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t := by
+theorem marked_using (root : ReadsRoot read rule) :
+    Reads (Frame.parseMarkedOperand read) s x t ↔ Marked rule s x t := by
   cases x
-  simp [Frame.parseMarkedOperand,MarkedCall,reads_ite,Grammar.Lexical.name_iff,call_iff,
+  simp [Frame.parseMarkedOperand,Marked,reads_ite,Grammar.Lexical.name_iff,call_using root,
     and_assoc,exists_and_left]
+
+abbrev MarkedCall := Marked (Operand ["[",",",")"])
+
+theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t :=
+  marked_using operand_iff
 
 /-- Group delimiters carry no mode. Each marked operand keeps the mode's
     site and reads its selectors starting at the following token. -/
+theorem calls_using (root : ReadsRoot read rule) :
+    Reads (Frame.readCallOperands read) s xs t ↔
+      Arguments (fun name => (none, Frame.CallOperand.place name)) (Marked rule) .list s xs t := by
+  rw [Frame.readCallOperands, operands_iff]
+  exact Arguments.congr (fun _ _ _ => marked_using root)
+
 theorem calls_iff :
     Reads Frame.parseCallOperands s xs t ↔
-      Arguments (fun name => (none, Frame.CallOperand.place name)) MarkedCall .list s xs t := by
-  rw [Frame.parseCallOperands, operands_iff]
-  exact Arguments.congr (fun _ _ _ => marked_iff)
+      Arguments (fun name => (none, Frame.CallOperand.place name)) MarkedCall .list s xs t :=
+  calls_using operand_iff
 
 theorem Words.span (h : Words s xs t) : Span s t := (arguments_progress (arguments_segment_iff.mpr h)).1
 

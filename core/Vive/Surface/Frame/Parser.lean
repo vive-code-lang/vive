@@ -425,18 +425,33 @@ def scopedBody (body : Compile Unit) : Compile Unit := withScope do
 
 /-- Only the base and index/count slots of a window are local references.
     Field paths and type arguments otherwise preserve their source spelling. -/
-def resolveArgument (s : String) : Compile String := do
+@[specialize] def mapArgument [Monad m] (read : String → m String) (s : String) : m String := do
   if let [base,rest] := s.splitOn "[" then
     if rest.endsWith "]" then
-      let indexes ← (rest.dropRight 1 |>.splitOn ",").mapM resolve
-      return (← resolve base) ++ "[" ++ String.intercalate "," indexes ++ "]"
-  return ← resolve s
+      let indexes ← (rest.dropRight 1 |>.splitOn ",").mapM read
+      return (← read base) ++ "[" ++ String.intercalate "," indexes ++ "]"
+  read s
+
+def resolveArgument := mapArgument resolve
+
+/-- Only names visible in the caller can denote its existing storage.
+    A compound or quoted operand can name a slot that no token reserved. -/
+def State.operand (st : State) (stops : List String) : Parse String := do
+  let site ← Surface.peek
+  let word ← parseWord stops
+  if st.cursor.hasPlace word then return word
+  mapArgument (fun path => do
+    let root := path.takeWhile (· != '.')
+    if !st.cursor.hasPlace root && (st.types.contains root || st.bindings.contains root) then
+      syntaxError site s!"no visible place '{root}'"
+    return path) word
 
 def wordsUntil (stops : List String) : Compile String := syntaxP <| parseWord stops
 
 def name : Compile Token := syntaxP parseName
 
-def arguments : Compile (List String) := syntaxP parseArguments
+def arguments : Compile (List String) := do
+  syntaxP (parseOperands id ((← get).operand [",",")"]))
 
 def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.Declaration := Id.run do
   let start := s.cursor.tokens[0]!.toSite

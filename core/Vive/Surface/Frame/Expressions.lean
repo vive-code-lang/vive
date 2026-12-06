@@ -1678,7 +1678,7 @@ private def CallOperand.edits : CallOperand → Nat
 /-- A frame call uses the callee's modes. Match explicit markers and
     indexed residents after expanding any forwarded positions. -/
 def callOperands (target : Token) : Compile CallArguments := Observe.group do
-  let mut args ← syntaxP parseCallOperands
+  let mut args ← syntaxP (readCallOperands (← get).operand)
   let mut callee? := none
   let mut formals := #[]
   if args.any (fun (mode,arg) => mode.isSome || (arg matches .resident ..)) then
