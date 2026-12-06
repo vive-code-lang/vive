@@ -4,8 +4,8 @@ import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Lookup.Expand
 import ViveProofs.Codes.Lookup.Producer.Rows
 
-/-! Generated search tables and the instantiated standard lookup
-    family occupy one physical line per emitted row. -/
+/-! Both literal and indexed lookups occupy one physical line per
+    emitted row. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
@@ -85,6 +85,39 @@ private theorem column (c : Render.Column) (group : Single c.group) : Written c.
   simp [Written,Render.Column.lines,title,body]
   decide
 
+private theorem push {xs : Array String} (out : Written xs.toList) (line : Single s) :
+    Written (xs.push s).toList := by
+  rw [Array.push_toList]
+  exact out.append (by simp [Written,line])
+
+private theorem literal_word (n : UInt64) : Single (toString n) := number n.toNat
+
+open Vive.Surface.Frame.CodeLookup.Literals (rows) in
+private theorem literals (op : Single operation) : Written (rows operation ks).toList := by
+  simp only [rows,Std.Range.forIn_eq_forIn_range',List.forIn_eq_foldlM,Id.run,pure_bind]
+  simp only [bind,pure,Functor.map,←List.foldl_eq_foldlM,show ∀ x : String, toString x = x from fun _ => rfl]
+  refine push (push ?_ (by decide)) (by decide)
+  apply List.foldlRecOn (motive := fun v : ForInStep (Array String) => Written v.value.toList)
+  · simp [Written]
+    repeat' first | apply And.intro | exact op | exact number _ | apply Single.append | decide
+  intro x hx a _
+  cases x with
+  | done => exact hx
+  | yield =>
+    dsimp only
+    refine push (push ?_ ?_) ?_
+    all_goals repeat' first | exact number _ | apply Single.append | decide
+    apply List.foldlRecOn (motive := fun v : ForInStep (Array String) => Written v.value.toList)
+    · apply push hx
+      repeat' first | exact number _ | apply Single.append | decide
+    intro b hb pos _
+    cases b with
+    | done => exact hb
+    | yield =>
+      dsimp only
+      apply push (push hb ?_) ?_
+      all_goals repeat' first | exact number _ | exact literal_word _ | apply Single.append | decide | split
+
 private theorem packed (group : Single g) : Written (tables g xs).1.toList := by
   rw [Render.rendered]
   intro row mem
@@ -135,6 +168,9 @@ theorem lookup (h : Lookup.Expansion doc rows) (input : Written doc.header.words
   have last : Written [String.intercalate " " (r.plain ++ (Vive.Source.codeParts doc.header.words).2)] := by
     simp [Written]
     exact (rest.append suffix).join (by decide : Single " ")
+  unfold Lookup.emitted Lookup.rendered
+  split
+  · exact (literals (name prep.2)).append last
   let t := tables (Lookup.groupName doc) ks.toArray
   have a : Written t.1.toList := packed group
   have b : Written (renderAll d r.operation (Lookup.groupName doc) t.2.1 t.2.2) :=

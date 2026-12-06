@@ -63,7 +63,7 @@ theorem importSet (opt : Bool) (n : String) : Same (r.copies opt n).1 (l.copies 
 theorem part (n : String) : r.part o (r.copies o.optimize n).1 n = l.part o (l.copies o.optimize n).1 n := by
   funext k
   unfold Placement.part
-  rw [h.workers,h.dependencies,h.importSources,h.facts,h.boundaries k,h.localImports,(h.importSet _ n).1 k]
+  rw [h.workers,h.dependencies,h.importSources,h.facts,h.boundaries k,h.localImports,h.convention,(h.importSet _ n).1 k]
 
 private theorem reads : @Placement.literalReads r = @Placement.literalReads l := by
   unfold Placement.literalReads
