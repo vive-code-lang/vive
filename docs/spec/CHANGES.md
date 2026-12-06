@@ -4,76 +4,60 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
-## Draft 454 / contract 467 — reuse admitted numeric domains
+## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
 
-For [VC-001](../../surface/spec/SPEC.md#vc-001), the compiler uses
-the integer destination’s domain when it admits a read. If every
-source value fits in the full destination type, the implicit
-conversion always succeeds. Read a smaller integer into a live
-result or a record field without creating a temporary first.
-A restricted destination still checks the value. Calculations
-keep the arithmetic domain of their operands.
+### Write a shorter procedure
 
-An explicit conversion to a full integer type also preserves the operand’s arithmetic width and cannot refuse when every source value fits.
+- Under [VC-001](../../surface/spec/SPEC.md#vc-001), a read, argument or
+  fresh integer reply can widen when its whole range fits the full
+  destination type. Arithmetic keeps its original width. A failed
+  call leaves a live destination alone. Equal ranges copy directly.
+  Conversions to a different restricted range still check the value.
+  [Worked example](../../surface/SYNTAX.md#widen-a-value-and-keep-the-original-arithmetic)
+- In an integer set, names opened by `codes:` can appear alongside
+  literals. A family prefix restricts the names to that family.
+- Use `calls color: *` to [open a procedure prefix](../../surface/SYNTAX.md#select-calls-from-a-procedure-family).
+  Existing names and explicit selections take precedence. Adding a
+  competing name invalidates the dependent caller in a warm build.
+- In [templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
+  write `expand CopyFields dst src Row` for simple operands. Keep
+  parentheses around calls with a row list.
 
-When a call succeeds, its single fresh integer result can widen to the
-type requested by the caller. A refusal leaves the destination alone.
+Try `--shorten` on a cast. For a batch, use
+[`vive package inspect ROOT --edits changes.json`](../../surface/EDITING.md#try-shorter-spellings-in-a-package)
+and check `joint` before applying the selected edits.
 
-A struct can share its file’s `places:` default. An explicit type still
-governs the group it ends. The default supplies only a trailing group
-on each line.
+### Share data without changing its layout
 
-Type aliases of the same integer range need only a copy. The `--shorten`
-query can suggest replacing a redundant conversion with a bare read.
+- For [VC-001](../../surface/spec/SPEC.md#vc-001), a `struct` can
+  use the file's `places:` default for trailing untyped fields.
+  In `struct Page bounds(start limit):Span tag:u8`, `page.limit`
+  names `page.bounds.limit`. Construction, reflection and native
+  layout still see the stored fields `bounds` and `tag`.
+- An [expression call](../../core/tests/integration/object_views/README.md)
+  can lend one typed view to several readers. Each extra reader gets
+  a shared window after operand evaluation and can return a loan on
+  the same parent.
+- Under [VC-012](../../core/design/packages.md#borrow-a-mobile-record-from-a-host-method),
+  a host method can borrow a mobile record by reference. The reader
+  can pass to nested calls in the same domain and must stay inside
+  the callback.
 
-In an integer membership test, a name opened by `codes:` can appear
-alongside literal numbers. An explicit family prefix keeps the list
-within that family.
+### Library and optimizer
 
-The library provides `i64_magnitude` for signed words. An optimized
-build can import a scalar expression when its work fits the cost of
-the call. Constant table lookups may fold at a final host link.
+The library provides `i64_magnitude` and
+[bit packing across eight bytes](../../core/std/packed-words.md#pack-the-same-field-from-eight-bytes).
 
-The compiler can pack a record or variant in place after evaluating
-its fields. Repeated tests of a table element can reuse an earlier
-decision when the same element survives on every incoming path. For
-code vocabularies, both the literal comparisons and the indexed
-lookup implement the same byte-level specification.
+An optimized build can import an integer expression that costs no more
+than a call, fold a fixed table read and construct a fresh aggregate
+in place. Code-name lookup compares literal words or probes an index.
+Both match complete byte strings. Repeated element lookups can reuse
+an earlier check if the same element survives every incoming path.
 
-A [counted scan](../../core/design/loop-optimizer.md) of adjacent
-encoded integers can test a group at a time. If a group could contain
-the stopping value, execution resumes in the original loop at its
-first element. A short input takes the original refusal exit.
-
-An [expression call](../../core/tests/integration/object_views/README.md)
-can lend the same typed view to several readers. Each extra reader
-gets a full shared window after the operands have run. It can return
-a loan on the same parent.
-
-For [VC-012](../../core/design/packages.md#borrow-a-mobile-record-from-a-host-method),
-a host method can borrow a mobile record by reference. The reader
-uses the same domain as the nested calls. It must remain inside
-the host callback.
-
-In [template declarations and uses](../../surface/SYNTAX.md#visit-and-copy-record-fields),
-spaces can separate simple operands, as in `expand CopyFields dst src Row`.
-Keep parentheses around a call that takes a row list. Scope, arity
-and name capture follow the same rules in both forms.
-
-For [VC-001](../../surface/spec/SPEC.md#vc-001), a parent can expose
-named fields of a child. In `struct Page bounds(start limit):Span tag:u8`,
-`page.limit` refers to `page.bounds.limit`. Construction, reflection
-and the native layout still see the stored fields `bounds` and `tag`.
-
-A file can open a [procedure prefix](../../surface/SYNTAX.md#select-calls-from-a-procedure-family)
-with `calls color: *`. Normal declarations and explicit selections
-keep precedence. Adding a competing name invalidates the dependent
-caller in a warm build.
-
-Run [`vive package inspect ROOT --edits changes.json`](../../surface/EDITING.md#try-shorter-spellings-in-a-package)
-to try shorter spellings and check the selected batch. In the
-library, [bit_unpack](../../core/std/packed-words.md#pack-the-same-field-from-eight-bytes)
-can compact and expand unsigned fields across eight bytes.
+A [counted scan](../../core/design/loop-optimizer.md) of encoded
+integers can test several adjacent fields at once. If a group could
+contain the stopping value, the original loop examines it in order.
+Short inputs keep their original refusal behavior.
 
 Existing callers need no changes.
 
@@ -8299,3 +8283,5 @@ Interface review at `ab10304a0d715ebce2d40d192aefacff0153f965`: Review typed sel
 Interface review at `03e01620b1cdbc8ccc91c433a90d1ca19f7e006c`: Review the physical record grammar, fresh lexical dependencies, edit replay, and the portable packed-lane functions.
 
 Interface review at `fe95eb47acd3815374195ecbedd5120abe0ff348`: Review the shared package admission and source replacement procedures.
+
+Interface review at `52b8081e291e01b0c07959e98976328737112cb3`: Review the read budget for code vocabularies and the proofs of replaying captured package sources.
