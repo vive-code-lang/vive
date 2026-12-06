@@ -4,134 +4,92 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
-## Draft 455 / contract 468 — share row algorithms and declaration groups
+## Draft 455 / contract 468 — share row algorithms and call signatures
 
-### Compare ranges and rows
+### Write and inspect shorter calls
 
-- Under [VC-005](../../surface/spec/SPEC.md#vc-005), `byte_equal`
-  returns the equality bit directly. Its result and the two loans are
-  unchanged. The C readers share one model of byte comparison.
-- [`byte_rows_equal(data, origin, width, rows, pitch)?`](../../core/std/primitives.md)
-  tests whether every row matches the first. It checks the complete
-  range before comparing and respects gaps, overlaps and reversed
-  rows. Two shifted windows suffice when adjacent rows touch or overlap.
-- The [public C reader](../../core/design/packages.md) can check a
-  borrowed byte subrange against its parent, counting both its offset
-  and length in bytes.
+- Use [`..shape ..`](../../core/std/README.md#translate-bytes-with-a-lookup-table)
+  to fill inputs from a visible record, then from local names. An explicit
+  argument such as `count: limit` wins. Transfers still require `move`.
+  Editing the record can change which names bind, so a warm build looks
+  them up again.
+- Extend a named group with [`signature Work ..Queues edit completed:word`](../../surface/SYNTAX.md#share-a-signature-across-procedures).
+  `fn visit ..Work limit:word` inherits the group’s names, types and loans.
+  Adjacent typed groups work in both `signature:` and `places`.
+- Under [VC-012](../../surface/spec/SPEC.md#vc-012),
+  `pairs[i].advance(n)?` applies the usual method lookup to the indexed
+  place. Vive evaluates `i` once before the other inputs.
+- A signed integer condition succeeds for a positive or negative value.
+  `!n` tests for zero.
+- `codes: Color::* State::* Result` opens bare names from the first two
+  families. In a long [`static codes` declaration](../../core/design/packages.md),
+  group names on indented lines under `columns`.
+- With the [installed compiler](../../python/README.md#look-up-a-call),
+  run `vive signature FILE --entry NAME` on an unfinished file.
+  On a checked file, `vive inspect FILE PROCEDURE line:N --shorten`
+  can suggest a shorter call with the same checked frame and instructions.
 
-### Declare related names together
+### Choose a library operation
 
-`codes: Color::* State::* Result` admits bare names from the first two
-families. The third still requires qualified names. In a long
-[`static codes` declaration](../../core/design/packages.md), put related
-column names on indented lines under `columns`. Dedent to start the
-entries. The schema and the order of its fields stay the same.
+A standalone [`import std/byte_translate.vive`](../../core/std/README.md#add-a-module-to-a-program)
+uses the bundled library when no local file or editor replacement exists.
+Write `./std/` for a local path only. Package dependencies and native
+grants remain explicit.
 
-### Translate a grid of byte indices
+- [Byte comparisons](../../core/std/primitives.md) can test two windows
+  for equality, or test all rows against the first with
+  `byte_rows_equal(data, origin, width, rows, pitch)?`. Rows may touch,
+  overlap, have gaps or run in reverse.
+- [Table lookups](../../core/std/README.md#translate-bytes-with-a-lookup-table)
+  map byte indices to 1-, 2-, 4- or 8-byte cells. `byte_lookup_rows`
+  handles strided inputs and combines complete, contiguous rows.
+- [Transpose](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
+  can copy a matrix in column order or load a panel from groups of packed
+  rows. The optional native provider can also publish by strip. The
+  operation determines which writes survive a short input.
+- [Packing](../../core/std/packed-words.md) gathers or spreads low bits
+  in four byte lanes. [Integer NaN tests](../../core/std/ieee_bits.vive)
+  classify or canonicalize binary32 and binary64 encodings.
 
-[The two byte table providers](../../core/std/README.md) accept
-`byte_lookup` for one run and `byte_lookup_rows` for strided input
-rows. Each index selects one cell of 1, 2, 4 or 8 bytes. The rows
-call checks the source layout and each output row before translating
-it. Incomplete tables keep the cells already written. The optional
-native provider needs the same assembly grant as `byte_translate`.
+### Work across a native boundary
 
-### Share an input list
+- [Python callers](../../python/README.md#keep-a-vive-value-between-calls)
+  can keep an opaque Vive record across calls and dispose of it at the
+  end of the scope. The native compiler supplies its layout.
+- [Instruction blocks](../../core/tools/native.md) can name physical
+  register operands. Only marked operands such as `@mask` are replaced.
+- An [entry-specific inline request](../../core/design/packages.md)
+  can name an imported helper in that entry’s local closure.
 
-Write [`signature Work ..Queues edit completed:word`](../../surface/SYNTAX.md#share-a-signature-across-procedures)
-to extend a named group. A header such as `fn visit ..Work limit:word`
-keeps the names, types and loans of `Work` and adds one input. Both
-header forms expand the same declarations.
+### Reuse facts during compilation
 
-### Share checked compiler work
+- Under [VC-005](../../surface/spec/SPEC.md#vc-005), the
+  [loop planner](../../core/design/loop-optimizer.md) traces byte
+  windows to their allocation. It can check the bounds of a rectangle
+  of updates in one view while preserving row order.
+- The [package planner](../../core/design/packages.md#compile-a-host-export-with-its-callees)
+  prices a scalar helper by its most expensive reachable path. Small
+  total expressions that feed comparisons or narrowing stores can join
+  the caller’s checked body. Ordinary range analysis must still prove
+  the value fits. Word operations on literals supply known call inputs.
+  When every context produces just one constant, each costs one word.
+- [Worker planning](../../core/design/packages.md#what-the-compiler-reuses)
+  shares packed definitions with matching import permissions. Instruction
+  equality is derived at build time. The installed compiler no longer
+  needs the Lean elaborator.
+- The frame checker [builds occupancy](../../core/Vive/Core/Check/Flow/Presence.lean)
+  a word at a time and [skips settled states at joins](../../core/Vive/Core/Check/JoinProof.lean).
+  Its proofs preserve each slot’s state and the first error.
+- The [C readers](../../core/tests/integration/object_views/README.md)
+  check literal contents in a worker separately from the public entry.
+  They share a model of byte comparison. A borrowed byte subrange is
+  checked against its parent in bytes.
 
-The [planner](../../core/design/packages.md#what-the-compiler-reuses)
-can reuse a checked, packed definition across workers and public
-entries with matching import permissions. The Lean proof establishes
-the same plan for each unit. Instruction equality is derived while
-building Vive, so the installed compiler needs no Lean elaborator.
-
-The [C worker reader](../../core/tests/integration/object_views/README.md)
-checks the parsed bytes of each literal against its own entry in the
-checked program. Its `renderedWorker` result is independent of the
-`renderedViews` check for the public entry.
-
-### Pack fields and borrow ranges
-
-- [Four-lane packing](../../core/std/packed-words.md) takes up to
-  eight low bits from each of four bytes. Gathering puts the fields
-  side by side. Spreading restores their byte positions.
-- Under [VC-005](../../surface/spec/SPEC.md#vc-005), the loop planner
-  follows [checked byte borrows](../../core/design/loop-optimizer.md)
-  back to their allocation. Nested windows compose their offsets.
-  A row with variable position retains its width and allocation.
-- The [frame checker](../../core/Vive/Core/Check/Flow/Presence.lean)
-  builds occupancy a word at a time and proves that every bit has
-  the value required by the corresponding slot state.
-
-### Use shared types and libraries
-
-- Write [`signature: src:&Row dst:Row`](../../surface/SYNTAX.md#share-a-signature-across-procedures)
-  to set two header defaults. Both `signature:` and `places` accept
-  adjacent groups of names with types. Commas within a type stay
-  part of the type.
-- A [standalone `import std/byte_translate.vive`](../../core/std/README.md#add-a-module-to-a-program)
-  uses the bundled source when there is no local file or editor
-  replacement. Write `./std/` for a local path only. Package
-  dependencies and native grants remain explicit.
-- The [frame join](../../core/Vive/Core/Check/JoinProof.lean) checks
-  the two input sizes once and skips scalar states that further arrivals
-  cannot change. Its proof preserves the state of each slot and the
-  first error.
-
-### Supply fields and local inputs together
-
-For a [call or constructor](../../core/std/README.md#add-a-module-to-a-program),
-`..shape ..` takes each matching field from `shape` and fills the
-remaining positions with local names. An explicit `count: limit`
-takes priority. Write an ownership transfer with `move`. The
-record must have visible fields. Editing them can change which
-positions come from the caller, so a warm build resolves the call again.
-
-The [package planner](../../core/design/packages.md#compile-a-host-export-with-its-callees)
-prices a scalar helper by its most expensive reachable path. Every
-path must succeed, leave the inputs untouched and fit the budget
-before the planner can import it as a small expression.
-
-Use [`vive signature FILE --entry NAME`](../../python/README.md#look-up-a-call)
-to see the inputs and outcomes of a callable in an unfinished framed file.
-The wheel and checkout use the same signature reader. The native
-byte lookup provider combines complete contiguous rows before dispatch.
-
-A native entry can request that an imported helper in its local closure
-be inlined. The [package planner](../../core/design/packages.md) can
-check a small integer helper together with a narrowing store that uses
-its result. That lets range analysis prove the value fits.
-[Integer NaN tests](../../core/std/README.md) work on binary32 and binary64
-encodings. [Python callers](../../python/README.md) can hold an opaque
-Vive owner across calls and dispose of it at the end of a scope. The
-native compiler supplies the storage layout.
-
-[Transpose](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
-preserves complete cells on short input and can load columns from
-groups of packed rows. An optional native provider can also publish
-whole strips. The [loop planner](../../core/design/loop-optimizer.md)
-can check a rectangle of updates in one byte view once and preserve
-the scalar order between its rows.
-
-### Use a selected element as the receiver
-
-Under [VC-012](../../surface/spec/SPEC.md#vc-012), `pairs[i].advance(n)?`
-applies the usual method lookup to the element. Vive evaluates the index
-once before the other inputs. A signed integer used in a condition is
-true when its value is nonzero.
-
-The [installed inspector](../../python/README.md#look-up-a-call)
-can suggest `..shape ..` for a run of projected fields and local
-inputs. It checks the resulting instructions and keeps explicit
-edits visible. A [literal instruction block](../../core/tools/native.md)
-can give register operands names such as `@mask`. Ordinary labels
-and assembler directives keep their spelling.
+- Looking up a [nominal type](../../core/design/packages.md#what-the-compiler-reuses)
+  once can serve several ownership or native planning queries in the same
+  declaration scope. A [pure integer conversion](../../surface/SYNTAX.md#widen-a-value-and-keep-the-original-arithmetic)
+  leaves earlier inputs in place. If the name resolves to a procedure
+  that can edit them, the compiler still saves their earlier values.
 
 Existing callers need no changes.
 
@@ -8497,3 +8455,5 @@ Interface review at `223e2f09ecf436215c9b21f827ff6ba9877307a9`: Review computed 
 Interface review at `7d90637550ac4b32ce2170e226eee7ddbdf671c1`: Review the row preflight, loop lookup and portable and native transpose contracts.
 
 Interface review at `7b7873fc5d29cf29e9a4185bcddac09df62d1b78`: Review integer conditions, indexed receivers, operand names and the installed inspection command.
+
+Interface review at `0c2a0be55e734c1fde4dcf52eee9a66a5ebb14a0`: Review the cost of literal contexts, effect and type queries and the import of scalar comparisons.

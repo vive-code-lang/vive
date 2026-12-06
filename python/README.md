@@ -150,8 +150,11 @@ spellings. To override just one argument, set the function's `argtypes`
 before the first call.
 
 The [binding module](vive/ffi.py) uses only the Python standard library.
-Applications that build the native library ahead of time can ship that
-module with their host and leave the compiler out of the installation.
+To deploy without the compiler, copy the installed `vive.ffi.__file__`
+to `vive_ffi.py` in your application at build time. Ship it with your
+native library and the [distribution notices](../docs/licensing.md).
+On the host, use `from vive_ffi import Bindings`. The library supplies
+its own signatures and owner layouts.
 
 Use `kind="static"` and an archive filename for a static library. Pass
 `cflags=("-ffp-contract=off",)` to disable implicit FP contraction with

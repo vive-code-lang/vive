@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7b7873fc5d29cf29e9a4185bcddac09df62d1b78",
+  "reviewed_commit": "0c2a0be55e734c1fde4dcf52eee9a66a5ebb14a0",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18862,5 +18862,5 @@
       "path": "core/Vive/Source/AssemblyRoles.lean"
     }
   ],
-  "review_reason": "Review integer conditions, indexed receivers, operand names and the installed inspection command."
+  "review_reason": "Review the cost of literal contexts, effect and type queries and the import of scalar comparisons."
 }
