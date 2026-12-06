@@ -9,7 +9,7 @@ import Vive.Core.Parallel.Site
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.RecordValidation
 import Vive.Core.Native.LinearByteFold
-import Vive.Core.Native.WorkerPrototype
+import Vive.Core.Native.LinkedChoice
 import Vive.Core.Native.BoundWorker
 import Vive.Core.Native.WorkerSelection
 import Vive.Core.Native.LoopOrdered
@@ -472,12 +472,12 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   body ++ "\n\n" ++ String.intercalate "\n\n" (activation :: ordinary)
 
 def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
-    (prototype : String) (sites : List Parallel.Site) (direct : Bool := false) :
+    (prototype : String) (sites : List Parallel.Site) (direct : String → Bool := fun _ => false) :
     Result String := do
   let e := w.toEmitter
   if let some (.linked w) := e.proc.decl.nativeLeaf then
     let worker := workerLink w.toLinkedWorker e.fpEnvironment
-    if direct then
+    if direct e.proc.decl.name then
       if e.bound.forwarding?.isSome then return BoundWorker.invoke e worker prototype e.bound.fixed
       let link := directWorker worker e.layout e.proc.decl.args e.valueInputs true
       return "extern " ++ link.prototype ++ ";\n" ++ C.function prototype
@@ -500,6 +500,7 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     return e.foreignBody prototype symbol e.graph.records
   if !e.debugInfo.any (·.stepping) then
     if let some body ← e.residentBody? prototype then return e.sourceHelper body
+    if let some body := e.linkedChoice? prototype direct then return body
   let w := {w with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let privateBanks := e.frames.privateBanks[e.proc.decl.name]?
@@ -603,7 +604,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
       | none =>
         let addresses := if e.debugInfo.isSome then e.literalBytes else fun n => locations[n]?
         let worker := {e with literalBytes := addresses}
-        worker.emit read prototype sites (direct name)
+        worker.emit read prototype sites direct
     let body := if e.proc.decl.nativeLeaf.isSome then e.toEmitter.sourceHelper body else body
     if strict then
       if let some (.ambient op) := e.proc.decl.nativeLeaf then

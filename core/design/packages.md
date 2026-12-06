@@ -749,6 +749,13 @@ Editing the worker can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the
 shared worker.
 
+When many cases pass the same values to different linked workers, the
+[emitter](../Vive/Core/Native/LinkedChoice.lean) can select a function
+pointer and prepare the arguments once. It uses a table when at least
+half the indices have an entry. Gaps follow the original default case.
+It keeps the original branches if a call needs a new loan, forwards
+a captured frame or can fault. Debug builds preserve the source steps.
+
 The planner can also import a small integer function such as
 `min(x, y)` outside a loop. It must leave its inputs untouched,
 produce one fresh scalar and succeed on every path. Each calculation

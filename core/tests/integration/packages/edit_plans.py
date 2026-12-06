@@ -724,6 +724,79 @@ end
     assert bounds() == {"sites@1/lib.vive:10"}
 
 
+def linked_choices(work):
+    (work / "vive.toml").write_text('[package]\nname="choices"\nversion="1"\n[exports]\n'
+                                    'route="vive_route"\npaint="vive_paint"\ninvert="vive_invert"\n')
+    source = """places: word
+fn paint edit dst:mutbytes src:bytes count
+  for i in ..count
+    dst.u8[i] = src.u8[i]
+fn invert edit dst:mutbytes src:bytes count
+  for i in ..count
+    dst.u8[i] = src.u8[i] ^ {mask}
+fn route edit dst:mutbytes {src} count code
+  if code == 21
+    paint(..)?
+    return
+  if code == 23
+    invert(..)?
+    return
+  fail
+"""
+    # A worker edit changes its partial result. A mutable argument then
+    # requires a fresh read-only descriptor in the router.
+    for i, (src, mask) in enumerate([("src:bytes", 255), ("src:bytes", 127), ("edit src:mutbytes", 127)]):
+        (work / "lib.vive").write_text(source.format(src=src, mask=mask))
+        route = ctypes.CDLL(build(work, f"choices{i}")["output"]).vive_route
+        span = (ctypes.c_void_p, ctypes.c_size_t)
+        route.argtypes = span + span + (ctypes.c_uint64, ctypes.c_uint64)
+        route.restype = ctypes.c_bool
+        data = ctypes.create_string_buffer(b"\x73\x25")
+        for code, count, ok, expected in (
+            (21, 2, True, b"\x73\x25x"),
+            (23, 3, False, bytes((0x73 ^ mask, 0x25 ^ mask, 120))),
+            (22, 2, False, b"xxx"),
+            (20, 2, False, b"xxx"),
+            (2**64 - 1, 2, False, b"xxx"),
+        ):
+            dst = ctypes.create_string_buffer(b"xxx", 3)
+            assert route(dst, 3, data, 2, count, code) == ok
+            assert dst.raw == expected
+        files = emit(work, "warm")[1]
+        assert files == emit(work, f"cold{i}")[1]
+        if i == 2:
+            assert any(b"VV_LITERAL(vv_bytes)" in body for body in files.values())
+
+
+def captured_choice(work):
+    (work / "vive.toml").write_text('[package]\nname="captured"\nversion="1"\n[exports]\n'
+                                    'blend="vive_blend"\nadd_row="vive_sum"\nxor_row="vive_xor"\n'
+                                    '[native]\nseparate=["lib.vive#choose"]\n')
+    (work / "lib.vive").write_text("""places: word
+fn add_row cold edit dst:mutbytes i a b c d e f
+  dst.u8[i] = a + b + c + d + e + f
+fn xor_row cold edit dst:mutbytes i a b c d e f
+  dst.u8[i] = a ^ b ^ c ^ d ^ e ^ f
+fn choose edit dst:mutbytes i code a b c d e f
+  if code == 0
+    add_row(..)?
+    return
+  if code == 1
+    xor_row(..)?
+    return
+fn blend edit dst:mutbytes code a b c d e f
+  for i in ..2
+    choose(..)?
+""")
+    # The repeated call supplies a fresh index and captures the operands.
+    blend = ctypes.CDLL(build(work, "captured")["output"]).vive_blend
+    blend.argtypes = (ctypes.c_void_p, ctypes.c_size_t) + (ctypes.c_uint64,) * 7
+    blend.restype = ctypes.c_bool
+    dst = ctypes.create_string_buffer(2)
+    assert blend(dst, 2, 0, *range(6)) and dst.raw == b"\x0f\x0f"
+    assert not blend(dst, 1, 1, *range(6)) and dst.raw == b"\x01\x0f"
+
+
 def shared_targets(work):
     (work / "vive.toml").write_text('[package]\nname="targets"\nversion="1"\n'
                                     '[exports]\nanswer="vive_program"\n[bin]\nanswer="answer"\n')
@@ -741,6 +814,10 @@ def shared_targets(work):
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive-choices-") as tmp:
+        linked_choices(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-capture-") as tmp:
+        captured_choice(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-layout-") as tmp:
         layout_only(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:

@@ -74,7 +74,7 @@ theorem output {w : WorkerPlan} (enabled : w.debugInfo = some info) (selected : 
     exact .leaf leaf raw run (helper enabled included)
   simp only [wrapped,if_neg leaf] at included
   have normal : w.proc.decl.nativeLeaf = none := by simpa using leaf
-  rcases Definition.ordinary normal run with ⟨off,body,found,rfl⟩|⟨code,plans,reachable,clean,bodies⟩
+  rcases Definition.ordinary normal (noChoice (by simp [enabled])) run with ⟨off,body,found,rfl⟩|⟨code,plans,reachable,clean,bodies⟩
   · exact .resident normal (by simpa [enabled] using off) body found (helper enabled included)
   refine .blocks normal selected code plans reachable clean ?_
   intro frame hit

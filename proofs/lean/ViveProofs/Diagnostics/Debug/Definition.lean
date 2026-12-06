@@ -110,11 +110,16 @@ def Instructions (w : WorkerPlan) (table : LinearByteFold.ReadTable) (sites : Li
   ∃ code plans, w.proc.reachable = .ok code ∧ (adjusted w).toEmitter.cleanups code = .ok plans ∧
     ∀ selected ∈ w.bodies, Produces (adjusted w) table code sites plans selected text
 
+theorem noChoice {e : Emitter} (enabled : e.debugInfo.isSome) :
+    e.linkedChoice? prototype direct = none := by
+  simp [Emitter.linkedChoice?, enabled]
+
 theorem ordinary {w : WorkerPlan} (leaf : w.proc.decl.nativeLeaf = none)
-    (done : w.emit table prototype sites = .ok unit) :
+    (skip : w.toEmitter.linkedChoice? prototype direct = none)
+    (done : w.emit table prototype sites direct = .ok unit) :
     Resident w prototype unit ∨ Instructions w table sites unit := by
   unfold WorkerPlan.emit at done
-  simp only [leaf,Proc.foreignSymbol,pure_bind] at done
+  simp only [leaf,Proc.foreignSymbol,skip,pure_bind] at done
   let enabled := w.debugInfo.any (·.stepping)
   cases active : enabled <;> unfold enabled at active <;>
     simp only [active,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure_bind] at done
@@ -145,7 +150,8 @@ theorem worker {w : WorkerPlan} {selected : SelectedFrame w.proc w.storedWords}
     (done : w.emit table prototype sites = .ok unit) (member : selected ∈ w.bodies) :
     ∃ code plans, w.proc.reachable = .ok code ∧ (adjusted w).toEmitter.cleanups code = .ok plans ∧
       Produces (adjusted w) table code sites plans selected unit := by
-  rcases ordinary leaf done with ⟨no,_⟩|⟨code,plans,ran,clean,production⟩
+  have active : w.debugInfo.isSome := by cases h : w.debugInfo <;> simp_all
+  rcases ordinary leaf (noChoice active) done with ⟨no,_⟩|⟨code,plans,ran,clean,production⟩
   · simp [stepping] at no
   · exact ⟨code,plans,ran,clean,production _ member⟩
 
