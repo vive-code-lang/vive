@@ -156,6 +156,13 @@ even when the ranges overlap and earlier writes feed later reads.
 The loop performs its last iteration in source order if it writes the
 value through an argument or if another final value cannot be recovered.
 
+[Window analysis](../Vive/Core/Optimize/Loops/Backing.lean) keeps each
+successful byte borrow attached to its allocation. A nested window adds
+its start to its parent’s offset. A row selected by a signed pitch
+keeps its width, but its offset can vary. This matters when rows
+overlap. The generated code checks separation unless the known ranges
+or the caller’s loans already establish it.
+
 For a counted byte append, the compiler first checks capacity and separation from
 the source. It can skip the separation test for a fresh allocation.
 If either test fails, the original loop runs. A repeated byte needs

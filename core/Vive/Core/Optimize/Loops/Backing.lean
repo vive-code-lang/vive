@@ -41,7 +41,8 @@ def Backings.at? (b : Backings p) (pc slot : Nat) : Option Backing := do
   (row[j]?).join
 
 private def parent? : Op → Option (Nat × Nat)
-  | .move src dst | .openSpan dst src .. | .openSlice dst src .. | .borrow dst src ⟨false,[]⟩ => some (dst,src)
+  | .move src dst | .openSpan dst src .. | .openSlice dst src .. | .openWindow ⟨dst,src,_,_,_⟩
+  | .borrow dst src ⟨false,[]⟩ => some (dst,src)
   | _ => none
 
 private def dependencies (p : CheckedProc) (wanted : Array Nat) : Array Nat := Id.run do
@@ -75,13 +76,18 @@ private def entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Back
       return {root := .linked symbol, size := some extent}
     return {root := .literal b.region, size := some b.data.size}
 
+private def Backing.subrange (b : Backing) (start count : Option Nat) : Backing :=
+  {b with offset := (· + ·) <$> b.offset <*> start, size := count}
+
 private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     (get : Nat → Option Backing) (op : Op) : Option (Nat × Backing) := do
   match op with
   | .move src dst => return (dst, ← get src)
-  | .openSpan dst src a n | .openSlice dst src a n =>
-    let parent ← get src
-    return (dst,{parent with offset := (· + ·) <$> parent.offset <*> word? p pc a, size := word? p pc n})
+  | .openSpan dst src a n | .openSlice dst src a n | .openWindow ⟨dst,src,a,n,none⟩ =>
+    return (dst,(← get src).subrange (word? p pc a) (word? p pc n))
+  | .openWindow ⟨dst,src,_,n,some _⟩ =>
+    -- The origin names the first row. The selected row may start elsewhere.
+    return (dst,(← get src).subrange none (word? p pc n))
   | .borrow dst src ⟨false,[]⟩ =>
     if slots[src]!.ty.isScalar then return (dst,{root := .local src, size := some 1})
     return (dst, ← get src)
@@ -149,7 +155,7 @@ structure Window where
 
 private def Backing.project (b : Backing) (p : CheckedProc) (pc : Nat) : Option CallWindow → Backing
   | none => b
-  | some w => {b with offset := (· + ·) <$> b.offset <*> word? p pc w.start, size := word? p pc w.count}
+  | some w => b.subrange (word? p pc w.start) (word? p pc w.count)
 
 /-- Read/write byte inputs are separated only under an admitted loan frame.
     Two readonly inputs can alias. For unresolved byte roots the target can
