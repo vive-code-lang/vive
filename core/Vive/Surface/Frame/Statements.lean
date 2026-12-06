@@ -294,12 +294,15 @@ private def assignLocals (first : Token) : Compile Unit := do
   let declaration ← accept ":="
   unless declaration do expect "="
   let mut targets := #[first]
-  if !declaration && (← get).logical.isSome then
+  let logical := (← get).logical.isSome
+  if !declaration && logical then
     while Identifier.valid (← peek).text && (← peekAt 1).text == "=" do
       targets := targets.push (← name)
       expect "="
-  let e ← syntaxP valueExpression
-  let logical := (← get).logical.isSome
+  let ranged := logical && targets.size == 1 && (← peek).text == ".."
+  let operand ← syntaxP (if ranged then resultOperand else valueExpression)
+  let supply := if ranged then resultRange? [operand] 1 else none
+  let e := (supply.map (· first.text)).getD operand
   if logical && targets.size == 1 then
     if ← bindCall? targets e declaration then
       expect ";"
@@ -310,7 +313,9 @@ private def assignLocals (first : Token) : Compile Unit := do
     return
   let mut destinations := #[]
   for n in targets.reverse do
-    let dst ← if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
+    let dst ← if logical && !(← get).cursor.hasPlace n.text then do
+        let ty ← if supply.isSome then pure "word" else bindingType e
+        bindLocal n ty
       else writablePlace n
     if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
     destinations := destinations.push dst

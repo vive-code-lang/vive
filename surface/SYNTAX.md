@@ -232,6 +232,11 @@ Vive copies `sample.low` and `sample.high` into locals. In
 `return ..sample` selects fields by the declared result names.
 Use `place` when you need to keep referring to the original fields.
 
+One name works the same way. If `row.count` is a `u8`,
+`count := ..row` binds a local `u8`. With `count = ..row`,
+an existing destination keeps its type. A fresh destination is a
+`word`, so adding one to 255 gives 256. [Worked example](../core/tests/integration/tooling/forward.vive)
+
 ### Construct records from named inputs
 
 When building a record, use `..` for fields with matching local

@@ -93,6 +93,9 @@ def forward_inputs():
     edit = inline["shorter"]
     assert inline["source"][edit["start"]:edit["stop"]] == "first, second"
     assert edit["trial"]["line"].endswith("= joined(..)?")
+    # A procedure-local destination can retain the widening in a single-field copy.
+    copied = query("inspect", path, "count_next", "line:37", "--shorten")
+    assert copied["shorter"]["trial"]["line"].strip() == "count = ..row"
 
 
 def check():

@@ -280,7 +280,7 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values
                  | frame-place, ",", frame-place, { ",", frame-place }, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
-destination-names = CORE-NAME, CORE-NAME, { CORE-NAME } ;
+destination-names = CORE-NAME, { CORE-NAME } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;

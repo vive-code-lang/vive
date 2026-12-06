@@ -29,3 +29,11 @@ fn snapshot(src:&Pair, mode:word) -> a b stamp:word
     return 7, 7, 9
   return first, second, 0
 fn pass(first:&word, second:word) -> result:word = joined(first, second)?
+fn count_next(row:Row, narrow:word) -> size:word
+  if narrow
+    count := ..row
+    count += 1
+    return word(count)
+  count = word(row.count)
+  count += 1
+  return count

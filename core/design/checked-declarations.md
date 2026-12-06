@@ -152,6 +152,8 @@ For an integer conversion such as `size = word(row.count)`, the query
 can suggest `size = row.count`. A declared `size:word` preserves the
 widening. If `size` would instead inherit the field's narrower type,
 later arithmetic could overflow earlier. The tool leaves that cast alone.
+When the fresh destination is named `count`, it can suggest
+`count = ..row` to preserve the wider type.
 
 When the replacement passes admission and preserves the caller’s checked
 frame and instructions, `shorter` gives the replacement `text`, its span in

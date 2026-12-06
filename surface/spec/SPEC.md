@@ -548,6 +548,10 @@ A tuple assignment evaluates its right-hand sides before publishing its destinat
 
 A known-width result list may use one `..literal` or `..source` between its explicit prefix and suffix. This applies to tuple assignments and bindings, value returns on either continuation, and match arms returning values. The omitted width is the destination count minus the number of explicit values. A record place supplies the field named by each omitted destination. For example, `first, second, old = ..pair, first` stages `pair.first`, `pair.second` and the prior value of `first` before publishing the tuple. Each field expression has its usual copy requirements. A scalar literal supplies every omitted position, with the same typing and rounding as in a record constructor. `..0` initializes a typed zero. In a list that already has the declared width, multiple `..0` initializers each occupy one position. Expansion precedes ordinary operand evaluation, including refusal and snapshot handling.
 
+For one destination, `count := ..row` infers the type of `row.count`.
+`count = ..row` uses the destination type, or `word` for a fresh name,
+as it would in a longer destination list.
+
 In an indented procedure, simple result names can form a space-separated
 group, as in its header. `first second = pair(x)?` writes both results. In
 `first second = second, first`, the comma separates the two expressions

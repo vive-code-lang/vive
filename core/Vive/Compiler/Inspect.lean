@@ -264,7 +264,8 @@ private def bestRange? (args : Array Operand) (names : List String) (call : Bool
     let prior := run.bind fun (begin_,last) => (last.extend? source).map (begin_,·)
     let (begin_,joined) := prior.getD (start,source)
     run := some (begin_,joined)
-    unless prior.isSome do continue
+    let convertedField := !call && (arg matches .call ..) && (source matches .fields ..)
+    unless prior.isSome || convertedField do continue
     let text := joined.spelling
     let gain := stop - begin_ - text.length
     if gain > saved then
