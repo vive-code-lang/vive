@@ -94,9 +94,24 @@ def exercise(work):
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
+    check_std_import(work)
     check_replacements(work)
     retype_export(work)
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
+
+
+def check_std_import(work):
+    path = work / "bitmap.vive"
+    path.write_text("import std/bit_unpack.vive\nfn main -> value:word\n  return bits_expand_msb8(128)\n")
+
+    def run():
+        return json.loads(subprocess.check_output([sys.executable, "-I", "-m", "vive", "run", path]))
+
+    assert run() == {"status": "ok", "result": 1}
+    override = work / "std" / "bit_unpack.vive"
+    override.parent.mkdir(exist_ok=True)
+    override.write_text("fn bits_expand_msb8 x:word -> y:word\n  return x\n")
+    assert run() == {"status": "ok", "result": 128}
 
 
 def check_replacements(work):

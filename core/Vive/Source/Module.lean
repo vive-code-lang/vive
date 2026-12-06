@@ -313,22 +313,24 @@ def parse (source : String) (file : Option String := none) : Except String Modul
     return (← lowerGraph (Surface.ModuleGraph.single path source parsed)).unit
   parseCore source file
 
-/-- Resolve a dotted module relative to the lexical source root. Project
-    copies of std take precedence over the bundled library. -/
+/-- File paths start beside the caller. Dotted names start at its module root.
+    Both use the same standard library search as the lexical reader. -/
 private def moduleFile (path : System.FilePath) (owner : Option String) (name : String)
     (supplied : Std.HashMap String String) : IO String := do
-  if name.endsWith ".vive" || name.contains '/' then return name
   let dir := path.parent.getD "."
+  if name.endsWith ".vive" || name.contains '/' then
+    if let some std ← Surface.ModuleGraph.bundledFile name (dir / name) supplied then
+      return relativeImport std dir
+    return name
   let mut root := dir
   if let some mod := owner then
     for part in (mod.splitOn ".").reverse.drop 1 do
       if root.fileName != some part then break
       root := root.parent.getD "."
   let file := (name.replace "." "/") ++ ".vive"
-  let mut target := root / file
-  if name.startsWith "std." && !supplied.contains target.toString && !(← target.pathExists) then
-    if let some std ← Surface.ModuleGraph.bundledFile file then target := std
-  return relativeImport target dir
+  let target := root / file
+  let bundled ← Surface.ModuleGraph.bundledFile file target supplied
+  return relativeImport (bundled.getD target) dir
 
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with

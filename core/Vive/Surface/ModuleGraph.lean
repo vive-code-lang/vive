@@ -21,8 +21,11 @@ partial def overlayPath (path : FilePath) : IO FilePath := do
   return (← overlayPath p) / n
 
 /-- Project files and overlays take precedence over the compiler's library. -/
-def bundledFile (label : String) : IO (Option FilePath) := do
-  unless label.startsWith "std/" do return none
+def bundledFile (label : String) (project : FilePath) (files : Std.HashMap String String) :
+    IO (Option FilePath) := do
+  unless label.startsWith "std/" && label.endsWith ".vive" do return none
+  if (label.splitOn "/").contains ".." || files.contains label ||
+      files.contains project.toString || (← project.pathExists) then return none
   let path := (← IO.appPath).parent.getD "." / "../../.." / label
   if ← path.pathExists then return some (← IO.FS.realPath path)
   return none
@@ -36,9 +39,7 @@ def filesystem (entry : FilePath) (source : Option String) (files : Std.HashMap 
   let resolve := fun atFile (site : Site) label => do
     let logical := root / label
     let actual ← overlayPath logical
-    if label.startsWith "std/" && !files.contains label && !files.contains actual.toString &&
-        !(← logical.pathExists) then
-      if let some std ← bundledFile label then return std.toString
+    if let some std ← bundledFile label actual files then return std.toString
     unless root.components.isPrefixOf actual.components do
       throwThe String s!"{atFile}:{site.line}:{site.column}: S_IMPORT: module path escapes the entry directory"
     return actual.toString

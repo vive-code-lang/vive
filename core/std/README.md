@@ -41,7 +41,11 @@ Follow the `else lose_both` branch of `deque_push_back` to see who owns what on 
 
 ## Add a module to a program
 
-A standalone Core file can import a library by a path relative to that file, as in the example above. For a named module, `import std.map as table;` gives the caller names such as `table.Map` and `table.borrow_bytes`. In a package, list the modules you use in `vive.toml`. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
+In a standalone file, write `import std/byte_translate.vive` to load the
+compiler’s copy of that library. If `std/byte_translate.vive` exists beside
+your file, it wins. Use `./std/byte_translate.vive` to require the local copy.
+
+For a named module, `import std.map as table;` gives the caller names such as `table.Map` and `table.borrow_bytes`. In a package, list the modules you use in `vive.toml`. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
 
 ```toml
 [dependencies]
@@ -80,6 +84,7 @@ supplies the four layout inputs by name. The call widens the smaller
 unsigned fields to words. It borrows the record and both byte inputs.
 
 ```vive
+import std/byte_translate.vive
 places: word
 struct Grid width:u8 rows count:u32 pitch
 fn decode src table:bytes shape:&Grid edit dst:mutbytes
