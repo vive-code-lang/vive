@@ -240,7 +240,7 @@ in this loop uses its own sources and output directory.
 
 ```python
 for project in checkouts:
-    vive.build(project, project / "packet.so", cache_key="worker", seed_from=base)
+    vive.build(project, project / "packet.so", cache_key="worker")
 ```
 
 A key selects one writable cache for a package name and version under the
