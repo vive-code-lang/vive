@@ -40,8 +40,6 @@ theorem recipes_eq (h : ∀ d ∈ p.procs, Header d) : Keys.recipes p = p := by
     (List.map_congr_left fun d m => recipe_eq (h d m)).trans (List.map_id _)
   simp [Keys.recipes,stages]
 
-def bundled := Keys.keyFiles Keys.structuralKeySource >>= Vive.Frontend.fromFiles
-
 /-- Checking the authored headers independently establishes that the
     captured library equals the entire parsed input. -/
 def Unmodified := ∀ parsed, bundled = .ok parsed → Keys.recipes parsed.program = parsed.program

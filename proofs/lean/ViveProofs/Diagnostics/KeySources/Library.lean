@@ -7,6 +7,8 @@ open Vive.Core
 
 def files : Vive.Source.Files := (Keys.keyFiles Keys.structuralKeySource).toOption.getD {}
 
+def bundled := Keys.keyFiles Keys.structuralKeySource >>= Vive.Frontend.fromFiles
+
 /-- Exact separation of the empty request, which can skip loading
     the library, from generation using the captured source files. -/
 theorem generated (run : Keys.generate records requests name helpers = .ok out) :

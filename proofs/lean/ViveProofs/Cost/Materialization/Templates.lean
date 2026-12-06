@@ -24,7 +24,7 @@ structure Ready (lib : Program) : Prop where
   primary : ∀ n ∈ templates, Has lib n
   closed : Closed lib
 
-def Available := ∃ src, Vive.Frontend.fromFiles Diagnostics.KeySources.files = .ok src ∧ Ready (Keys.recipes src.program)
+def Available := ∃ src, Diagnostics.KeySources.bundled = .ok src ∧ Ready (Keys.recipes src.program)
 
 instance {lib : Program} : Decidable (Ready lib) :=
   decidable_of_iff ((∀ n ∈ templates, n ∈ lib.procs.map Proc.name) ∧
@@ -33,7 +33,7 @@ instance {lib : Program} : Decidable (Ready lib) :=
 
 /-- The compiler and this certificate read the same embedded source bytes. -/
 def certify : Result (PLift Available) :=
-  match read : Vive.Frontend.fromFiles Diagnostics.KeySources.files with
+  match read : Diagnostics.KeySources.bundled with
   | .error e => .error e
   | .ok src =>
     if h : Ready (Keys.recipes src.program) then .ok ⟨⟨src,read,h⟩⟩
@@ -110,7 +110,7 @@ theorem supplied (library_ : Available) (values : ∀ key ∈ req, Concrete rs k
     ∃ out, generate rs req name helpers = .ok out := by
   obtain ⟨src,read,ready⟩ := library_
   apply generates ?_ ready values
-  change ((Vive.Frontend.fromFiles Diagnostics.KeySources.files).map (fun d => Keys.recipes d.program)) = _
+  change ((Diagnostics.KeySources.bundled).map (fun d => Keys.recipes d.program)) = _
   rw [read];rfl
 
 end Library
