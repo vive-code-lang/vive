@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.453 / contract 466<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/8dd38a32fce434a7af755a188b0e193e6b152d09">8dd38a3</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.453 / contract 466<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/8852d62f78629ca7370201e1eee5f79599768e94">8852d62</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -547,6 +547,13 @@ Evaluate its indices once in source order before the first right side. Then
 evaluate each value and publish it using the ordinary typed assignment for
 that field. A later value can read an earlier write. On refusal, the caller
 sees all writes that reached publication.</p>
+<p>Append <code>?</code> to use the checked integer conversions of record construction
+for each field. Given <code>value:u8</code> and <code>next last:u16</code>,
+<code>set row(value: x, next: row.value +% 1, last)?</code> first checks and writes
+<code>x</code>. The second initializer reads the new byte, adds one in its own width
+and widens the result. If <code>last</code> falls outside its field's range, both earlier
+writes remain visible and <code>row.last</code> keeps its previous value.
+<a href="../../core/tests/integration/source_forms/logical_calls.py">Indexed update example</a></p>
 <p>A path such as <code>with edit frame.body as Data(items)?</code> opens each enclosing
 record in turn. At a variant, the pattern selects an arm and names its
 payloads in declaration order. Separate names with commas, use <code>..</code> to
@@ -781,6 +788,11 @@ arguments. Substituted accesses use the types and permissions of their
 actual places. Enumeration does not reveal private layouts, select a
 variant case, or inspect a type parameter. A code family of the same
 name takes precedence.</p>
+<p>In <code>static for name mode in [fast 1, exact 2]</code>, spaces separate
+names and cells. Commas separate rows. This binds the same rows as
+<code>static for (name, mode) in [(fast, 1), (exact, 2)]</code>.
+A grouped header also works with <code>static expand</code> and named tables.
+An indexed cell or a quoted string still occupies one position.</p>
 <p>In a <code>static for</code> or <code>static expand</code> row, a bare <code>_</code> occupies one
 position without binding a name. It may repeat. Named columns must
 be distinct. These rules apply in declarations, derived code tables
@@ -1103,7 +1115,7 @@ fragment-local = &quot;{&quot;, IDENT, &quot;}&quot; ;
 template-head = IDENT, &quot;(&quot;, [ family-names ], &quot;)&quot; ;
 family-parameter = IDENT | &quot;{&quot;, IDENT, &quot;}&quot; ;
 family-names = family-parameter, { &quot;,&quot;, family-parameter } ;
-family-parameters = family-parameter | &quot;(&quot;, family-names, &quot;)&quot; ;
+family-parameters = family-parameter, { family-parameter } | &quot;(&quot;, family-names, &quot;)&quot; ;
 family-instance = &quot;instantiate&quot;, IDENT, template-arguments ;
 fragment-call = &quot;expand&quot;, ( IDENT | family-name ), template-arguments ;
 template-arguments = &quot;(&quot;, [ template-argument, { &quot;,&quot;, template-argument } ], &quot;)&quot; ;
@@ -1115,7 +1127,8 @@ family-rows = &quot;[&quot;, [ family-lines ], &quot;]&quot;
             | &quot;[&quot;, NEWLINE, [ family-lines, [ &quot;,&quot; ], NEWLINE ], &quot;]&quot; ;
 family-body-rows = &quot;[&quot;, [ NEWLINE ], [ family-lines, [ NEWLINE ] ], &quot;]&quot;
                  | &quot;[&quot;, NEWLINE, family-lines, &quot;,&quot;, NEWLINE, &quot;]&quot; ;
-family-lines = family-row, { &quot;,&quot;, family-row } ;
+family-lines = static-family-row, { &quot;,&quot;, static-family-row } ;
+static-family-row = family-constant, { family-constant } | &quot;(&quot;, family-constant, { &quot;,&quot;, family-constant }, &quot;)&quot; ;
 family-row = family-constant | &quot;(&quot;, family-constant, { &quot;,&quot;, family-constant }, &quot;)&quot; ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
@@ -1284,7 +1297,7 @@ frame-assignment = frame-index-store | frame-place, &quot;=&quot;, logical-value
 logical-operation = ( CORE-NAME | family-name ), { ( &quot;.&quot; | &quot;-&quot; ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | &quot;..&quot; ), { frame-part } ;
 logical-update = frame-place, numeric-op, &quot;=&quot;, logical-value ;
-member-writes = &quot;set&quot;, frame-place, &quot;(&quot;, member-write, { &quot;,&quot;, member-write }, &quot;)&quot; ;
+member-writes = &quot;set&quot;, frame-place, &quot;(&quot;, member-write, { &quot;,&quot;, member-write }, &quot;)&quot;, [ &quot;?&quot; ] ;
 member-write = CORE-NAME, [ &quot;:&quot;, logical-value ] ;
 frame-window = &quot;..&quot;, [ logical-value ] | logical-value, &quot;,&quot;, logical-value ;
 frame-place = ( CORE-NAME | family-name ), { &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( frame-window | logical-value ), &quot;]&quot; } ;
@@ -1928,6 +1941,56 @@ Signed right shift extends the sign bit. Comparisons respect the operands'
 signedness. Wrapping arithmetic, masked shifts and bitwise operations
 require the full integer domain. In logical word expressions, <code>&lt;&lt;%</code> and
 <code>&gt;&gt;%</code> reduce the count modulo 64. Ordinary shifts check the count.</p>
+<p>In a logical body, <code>T.bit_width</code> is the width in bits of the declared
+integer or floating representation. A restricted integer range keeps
+the width of its carrier, even when the allowed values fit fewer bits.
+For a floating type <code>F</code>, the following names give integer literals.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th style="text-align: right;"><code>F.bit_width</code></th>
+<th style="text-align: right;"><code>F.fraction_bits</code></th>
+<th style="text-align: right;"><code>F.exponent_bits</code></th>
+<th style="text-align: right;"><code>F.exponent_bias</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>f32</code></td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">127</td>
+</tr>
+<tr>
+<td><code>f64</code></td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">1023</td>
+</tr>
+</tbody>
+</table></div>
+<p>These properties resolve through transparent aliases and declaration-family
+arguments. A local place with the same root name keeps its field access.</p>
+<h4 id="select-bits-of-a-scalar">Select bits of a scalar</h4>
+<p>In a logical function, <code>x.bits[start,width]</code> returns a word. Bit zero
+is the least significant bit. Write <code>x.bits[start]</code> for one bit or
+<code>x.bits[..width]</code> for the low bits. The width must be an integer
+literal from 0 through 64 after source expansion.</p>
+<p>The receiver is read once before the start. For a word, <code>x.bits</code>
+is the value of <code>x</code>. An unrestricted integer or float supplies its
+<code>.bits</code> representation, including sign extension for negative integers.
+A call supplies the representation of its actual result type.</p>
+<p>The start follows the word index rules. A checked shift refuses a
+start above 63. Wrapping arithmetic reduces the start modulo 64.
+After shifting right, the result keeps the low <code>width</code> bits. Positions
+past bit 63 contribute zero. For example, <code>i8.from_bits(255).bits[60,8]</code>
+is 15. Width 64 keeps the whole shifted word. Width 0 returns zero
+after the same operand evaluations and shift check. A sequence field
+named <code>bits</code> keeps its ordinary indexing and window rules.
+<a href="../../core/tests/integration/source_forms/logical_calls.py">Native and source checks</a></p>
 <h4 id="packed-integer-lanes">Packed integer lanes</h4>
 <p>Write <code>lane.OP(a,b,k)</code> or <code>lane.OP(a,k)</code> with static width <code>k</code> of 8,
 16 or 32 bits. Lane zero occupies the least significant bits of the word.
@@ -6566,5 +6629,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 8dd38a32fce434a7af755a188b0e193e6b152d09 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 8852d62f78629ca7370201e1eee5f79599768e94 -->
 </body></html>

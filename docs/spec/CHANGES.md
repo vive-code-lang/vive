@@ -20,6 +20,22 @@ arguments leave smaller, call-free bodies within the remaining
 instruction budget. The worker keeps its external calling
 convention. Editing its branches can change which callers import it.
 
+[VC-001](../../surface/spec/SPEC.md#vc-001) defines
+`x.bits[start,width]` for scalars. A checked shift keeps its refusal
+edge, even with a zero-width mask. Numeric types expose their bit
+width and floating types also expose the exponent and fraction
+widths and the exponent bias.
+
+Use `set row(low, high)?` to check conversions while updating
+selected fields. On refusal, earlier writes remain visible. A
+static loop can take grouped names and cells, as in
+`static for name mode in [first 0, last 1]`.
+
+An optional `vive inspect --shorten` trial offers a shorter argument
+list when it leaves the checked caller unchanged. Existing library
+interfaces for checksums, floating encodings and common byte
+prefixes retain their contracts.
+
 Existing code needs no migration for these forms.
 
 ## Draft 452 / contract 465 — share declarations and borrow selected fields
@@ -8136,3 +8152,5 @@ Interface review at `2e8a4db0dfbca3aa0f7b20a015ea903d8c179fea`: Reviewed checked
 Interface review at `b20abc69f1166eb88a5de44d2450ca1a3a7490db`: Reviewed the equivalent register lists and ascending native byte lookup blocks on AArch64.
 
 Interface review at `8dd38a32fce434a7af755a188b0e193e6b152d09`: Review projected tuple reads, member masks, shared caller specialization and equivalent checks on scalar permissions and SSA substitution.
+
+Interface review at `8852d62f78629ca7370201e1eee5f79599768e94`: Review grouped declarations, typed scalar selectors, checked destination writes, edit feedback and the revised library algorithms.
