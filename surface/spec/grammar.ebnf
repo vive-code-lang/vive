@@ -256,7 +256,9 @@ logical-output = [ "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = "..", CORE-NAME, ":", frame-word
-             | CORE-NAME, "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")", [ ":", frame-word ] ;
+             | selected-place, [ ":", frame-word ] ;
+selected-place = CORE-NAME, "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
+opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
@@ -323,7 +325,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | ( frame-assignment | destination-names, "=", logical-results ), [ "or", "return", [ logical-results ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
-                 | CORE-NAME, ":=", logical-values
+                 | ( CORE-NAME | opened-place ), ":=", logical-values
                  | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
                  | destination-names, ":=", logical-results
                  | logical-places | logical-update | member-writes

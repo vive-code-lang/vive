@@ -632,6 +632,37 @@ fn caller(n) -> first last accepted
         assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
 
 
+def check_opened_locals(work):
+    source = """places: word
+struct Span low high
+struct Result value
+private fn make n -> out:Span
+  guard n
+  return Span(n, n + 2)
+fn caller n -> first last marker
+  on fail return 0, 0, 7
+  span(low) := make(n)?
+  low += 1
+  tail(high) := &span
+  ..result := Result(high)
+  return span.low, value, result.value
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 3) == (4, 5, 5)
+    assert observe(fn, 0) == (0, 0, 7)
+    check_framed(work)
+    for before, after, diagnostic in [
+        ("tail(high)", "..tail", "duplicate local 'low'"),
+        ("tail(high)", "tail(missing)", "unknown field 'tail.missing'"),
+        ("  ..result", "  high += 1\n  ..result", "read-only"),
+        ("  ..result", "  span.low += 1\n  ..result", "overlaps a live loan"),
+    ]:
+        bad = work / "bad.vive"
+        bad.write_text(source.replace(before, after))
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
+        assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
+
+
 def check_selected_inputs(work):
     source = """places: word
 struct Range<T,U> low high:T bias:U
@@ -1596,7 +1627,7 @@ def main():
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
-        check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_selected_inputs,
+        check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors,
         check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):

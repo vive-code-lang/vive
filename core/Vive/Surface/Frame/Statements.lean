@@ -290,8 +290,7 @@ private def tupleAssign : Compile Unit := do
 
 /-- A chained assignment evaluates its word once. The rightmost place receives
     it first after successful evaluation. The refusal continuation sees no chained writes. -/
-private def assignLocals : Compile Unit := do
-  let first ← name
+private def assignLocals (first : Token) : Compile Unit := do
   let declaration ← accept ":="
   unless declaration do expect "="
   let mut targets := #[first]
@@ -325,6 +324,12 @@ private def assignLocals : Compile Unit := do
     for (n,dst) in targets.reverse.zip destinations do
       emit n.toSite ["set",dst,value]
   expect ";"
+
+private def assignOpened? : Compile Bool := do
+  let some (root,fields) ← syntaxP (Logical.openingBefore? ":=") | return false
+  assignLocals root
+  fields.forM namePlace
+  return true
 
 /-- Literal alternatives in one arm share its body and continuation. -/
 private def patterns : Compile (Array Token) := do
@@ -576,8 +581,8 @@ mutual
     else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
     else if logical.isSome && (← get).cursor.fieldNames[t.text]?.any (!·.2.isEmpty) &&
         (next == "=" || Logical.Layout.Line.updates.contains next && (← peekAt 2).text == "=") then store true
-    else if next == ":=" || next == "=" then
-      assignLocals
+    else if next == ":=" || next == "=" then assignLocals (← name)
+    else if logical.isSome && (← assignOpened?) then pure ()
     else if logical.isSome && form == .field then store true
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
     else if next == "[" || form == .indexed then
@@ -603,7 +608,7 @@ mutual
     else if logical.isSome && t.text == "using" && next != "(" then
       discard take
       let place ← peek
-      if (← peekAt 1).text == ":=" then assignLocals
+      if (← peekAt 1).text == ":=" then assignLocals (← name)
       else
         discard name
         if let some ty ← localType then

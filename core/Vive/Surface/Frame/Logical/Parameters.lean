@@ -72,6 +72,16 @@ def openingTarget : Parse (String × List String) := do
   Surface.expect ")"
   return (root, fields)
 
+/-- A selected name can also start a call. Read the opening only
+    when its binder is followed by the requested separator. -/
+def openingBefore? (separator : String) : Parse (Option (Token × List PlaceBinding)) := do
+  let marker ← Surface.peek
+  unless marker.text == ".." || (← Surface.peekAt 1).text == "(" do return none
+  let .ok (root,fields) cursor := openingTarget (← get) | return none
+  unless cursor.tokens[cursor.pos]?.any (·.text == separator) do return none
+  set cursor
+  return some (marker.toSite.token root, (InputOpening.mk marker.toSite fields).bindings root)
+
 /-- A selection inherits the named input's type when its annotation is
     absent. A bare prefix `..Name` still denotes a signature splice. -/
 def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes) : Parse Parameter := do

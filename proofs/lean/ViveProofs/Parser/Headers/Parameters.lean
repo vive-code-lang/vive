@@ -10,7 +10,7 @@ import ViveProofs.Parser.Declarations.Collect
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart symbol parameterMode parameterNames typeWord annotation parameter openingFields openingTarget openedParameter parameterGroup)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart symbol parameterMode parameterNames typeWord annotation parameter openingFields openingTarget openingBefore? InputOpening openedParameter parameterGroup)
 open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)
 open Grammar.Lexical (Name name_iff)
@@ -170,6 +170,48 @@ theorem Target.span (h : Target s target t) : Span s t := by
   rcases h with ⟨_,_,n,_⟩ | ⟨_,_,_,n,_,_,_,fields,_,_,rfl⟩
   · exact Span.advance.trans n.span
   · exact n.span.trans (Span.advance.trans (fields.span.trans Span.advance))
+
+private theorem openingBefore_eq (sep : String) (s : Cursor) :
+    openingBefore? sep s =
+      if (token s).text = ".." ∨ (token s 1).text = "(" then
+        match openingTarget s with
+        | .ok (name, fields) t =>
+          if t.tokens[t.pos]?.any (·.text == sep) then
+            .ok (some ((token s).toSite.token name, (InputOpening.mk (token s).toSite fields).bindings name)) t
+          else .ok none s
+        | .error .. => .ok none s
+      else .ok none s := by
+  unfold openingBefore?
+  simp only [bind,EStateM.bind,peek_eq,peekAt_eq]
+  by_cases h : (token s).text = ".." <;> by_cases h' : (token s 1).text = "(" <;> simp [h,h'] <;> try rfl
+  all_goals simp only [pure,EStateM.pure,get,getThe,MonadStateOf.get,EStateM.get,set,EStateM.bind]
+  all_goals cases hit : openingTarget s with
+    | error _ _ => rfl
+    | ok args q => cases args; simp only; split <;> rfl
+
+theorem openingBefore_iff : Reads (openingBefore? sep) s (some out) t ↔
+    ((token s).text = ".." ∨ (token s 1).text = "(") ∧
+    ∃ target, Target s target t ∧ t.tokens[t.pos]?.any (·.text == sep) ∧
+      ((token s).toSite.token target.1, (InputOpening.mk (token s).toSite target.2).bindings target.1) = out := by
+  simp only [← target_iff,Reads,openingBefore_eq]
+  by_cases h : (token s).text = ".." ∨ (token s 1).text = "("
+  · simp only [h,if_true,true_and]
+    cases hit : openingTarget s with
+    | error _ _ => simp
+    | ok pair q =>
+      cases pair
+      by_cases eq : q = t
+      · subst q; by_cases ok : t.tokens[t.pos]?.any (·.text == sep) <;> simp [ok]
+      · by_cases ok : q.tokens[q.pos]?.any (·.text == sep) <;> simp [eq,ok]
+  · simp [h]
+
+theorem openingBefore_absent (h : Reads (openingBefore? sep) s none t) : t = s := by
+  rw [Reads,openingBefore_eq] at h
+  split at h
+  · split at h
+    · split at h <;> cases h; rfl
+    · cases h; rfl
+  · cases h; rfl
 
 def Opened (stop : List String) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   m ≠ "out" ∧ ∃ target v, Target s target v ∧ ∃ ann, Annotation stop v ann t ∧

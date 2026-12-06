@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Rows
+import Vive.Surface.Frame.Logical.Parameters
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Syntax.Lists
@@ -61,6 +62,7 @@ inductive Statement where
   | tuple (names : List Token) (introduced : Bool) (exprs : List Expr)
   | chain (names : List Token) (rhs : Expr)
   | write (to_ : Expr) (value : Expr) (update : Option Token)
+  | openedLocal (place : Token) (fields : List Frame.PlaceBinding) (expr : Expr)
   | assign (place : Token) (introduced : Bool) (expr : Expr)
   | exit (success : Bool) (items : List Output)
   | returnValues (success : Bool) (values : List Expr)
@@ -288,6 +290,10 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     let dst ← Frame.valueExpression 12
     expect "="
     return .write dst (← Frame.valueExpression) none
+  if logical then
+    if let some (root,fields) ← Frame.Logical.openingBefore? ":=" then
+      expect ":="
+      return .openedLocal root fields (← Frame.valueExpression)
   if next == "=" || next == ":=" then
     let dst ← named
     discard take

@@ -163,6 +163,9 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .tuple names fresh es => Framed.tuple names fresh es
   | .chain names e => Framed.chain names e
   | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩
+  | .openedLocal token items e =>
+    Framed.assign token true e
+    items.forM namePlace
   | .assign token fresh e => Framed.assign token fresh e
   | .usingPlace item =>
     let token := item.token

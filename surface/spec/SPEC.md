@@ -423,6 +423,12 @@ reads no value and can precede construction of the record. Use
 binds the entire `lane0` under the name `lane`. `place cursor.pos`
 binds `pos`, `place offset = cursor.pos` binds `offset`, and
 `place ..cursor` binds every direct field by its declared name.
+An inferred local declaration can name fields at the point of binding.
+`span(low high) := decode(input)?` initializes `span` and then introduces
+`place span.low, span.high`. `..span := decode(input)?` opens every direct
+field. The initializer sees the enclosing scope. Each selected name refers
+to the field of the resulting place, including when the place holds a loan.
+
 Items separated by commas are introduced in order. A path consists of a
 typed root and fixed field names. The root is resolved at the declaration.
 Shadowing the root later leaves the binding attached to the original

@@ -336,6 +336,13 @@ whole record. List several names as `span(low high):&Span`.
 Use `place ..span` inside a block to limit the scope, or
 `place first = span.low` if another place already uses `low`.
 
+The same selection works when you create a local record. For example,
+`span(low) := next_span()?` names just `low`. Write `..span := next_span()?`
+to name every direct field. The names come into scope after the
+initializer succeeds. Assigning to `low` then writes to `span.low`.
+If `span` is a shared borrow, its fields stay read-only.
+[Worked example with both exits](../core/tests/integration/source_forms/logical_calls.py)
+
 When a loop should use the same small configuration throughout, pass
 the record by value to the procedure containing the loop.
 
