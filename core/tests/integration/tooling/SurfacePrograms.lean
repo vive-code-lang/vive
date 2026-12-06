@@ -382,7 +382,10 @@ fn probe(Ready:word) -> out:word
   let (flags,p) ← unit "codes Signal
   Ready=1 Error=63
 end
-fn probe(Ready:word) -> mask:word = maskof(Signal, Ready, Error: Ready)"
+record Request level:word derive copy forget
+fn probe(row:Request) -> mask:word
+  place Ready = row.level, Signal = row.level
+  return maskof(Signal, Ready, Error: Ready)"
   framedEdits (fileCatalog flags p) p [("probe","Error","Ready")]
   let nestedProducer := "type Cells<T> = buffer<T>
 private fn empty<T>() -> data:Cells<T>

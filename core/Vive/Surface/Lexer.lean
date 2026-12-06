@@ -14,7 +14,7 @@ def Site.atPosition (line column : Nat) : Site := {line,column}
 
 structure Token extends Site where
   text : String
-  /-- Resolver preserves a bare constructor spelling when qualifying a call. -/
+  /-- Original bare spelling after call qualification or place projection. -/
   constructorName : Option String := none
   deriving Inhabited, Repr
 

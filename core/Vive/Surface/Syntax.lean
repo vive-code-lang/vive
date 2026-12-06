@@ -79,11 +79,19 @@ structure Cursor where
   fieldNames : Std.HashMap String (String × List String) := {}
   deriving Inhabited
 
+/-- Recover a bare spelling when a place alias is also a code name. An
+    explicitly dotted field has no such spelling. -/
+def Expr.bareName? : Expr → Option Token
+  | .name n => some (n.toSite.token n.tagName)
+  | .field _ f => f.constructorName.map f.toSite.token
+  | _ => none
+
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
   match c.fieldNames[t.text]? with
   | none => .name t
   | some (root, fields) =>
-    fields.foldl (fun e field => .field e (t.toSite.token field)) (.name (t.toSite.token root))
+    let alias := fun text => { t with text, constructorName := some t.tagName }
+    fields.foldl (fun e field => .field e (alias field)) (.name (alias root))
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name || c.procedureNames.contains name

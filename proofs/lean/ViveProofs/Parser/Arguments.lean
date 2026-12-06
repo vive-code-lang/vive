@@ -35,6 +35,24 @@ theorem recording_span (name : Token) (s : Cursor) : Span s (recording name s) :
 theorem Span.placeExpr (h : Span s t) (n : Token) : t.placeExpr n = s.placeExpr n :=
   congrArg (·.placeExpr n) h.same
 
+/-- A bare label has its authored spelling even in a scope that binds a
+    field at the same name. The expression still denotes the live field. -/
+theorem place_bare (s : Cursor) (t : Token) :
+    (s.placeExpr t).bareName? = some (t.toSite.token t.tagName) := by
+  unfold Cursor.placeExpr
+  split
+  · rfl
+  · rename_i root fields h
+    let alias := fun text => { t with text, constructorName := some t.tagName }
+    have keep (xs : List String) (e : Expr)
+        (old : e.bareName? = some (t.toSite.token t.tagName)) :
+        (xs.foldl (fun x field => Expr.field x (alias field)) e).bareName? =
+          some (t.toSite.token t.tagName) := by
+      induction xs generalizing e with
+      | nil => exact old
+      | cons head tail ih => exact ih _ rfl
+    exact keep fields _ rfl
+
 inductive Reference (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
   | fields (root : Named s (token s).text) (links : Fields (advance s) xs t)
       (end_ : (token t).text ≠ "(") :

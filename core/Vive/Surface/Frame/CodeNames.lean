@@ -145,7 +145,7 @@ def memberValue (family : String) (group : CodeGroup) (key : Token) : Compile Na
 /-- A member's assigned code is its bit position, even for sparse families.
     Dynamic members use ordinary word conditions and keep their written order. -/
 def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
-  let some (Expr.name book) := args[0]? | problem site "maskof expects a code family"
+  let some book := args[0]?.bind Expr.bareName? | problem site "maskof expects a code family"
   let group ← findFamily book
   let bit := fun (key : Token) (n : Nat) => do
     if n ≥ 64 then problem key s!"code '{book.text}::{key.text}' does not fit a word mask"
@@ -156,9 +156,9 @@ def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
     for (name,n) in group.members do fixed := fixed ||| (← bit (book.toSite.token name) n)
   else
     for arg in args[1:] do
-      let (key,condition) ← match namedArgument? arg, arg with
+      let (key,condition) ← match namedArgument? arg, arg.bareName? with
         | some (name,test), _ => pure (name, some test)
-        | none, .name key => pure (key, none)
+        | none, some key => pure (key, none)
         | _, _ => problem site "expected a member name in maskof"
       let mask ← bit key (← memberValue book.text group key)
       if let some test := condition then

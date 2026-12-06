@@ -27,7 +27,7 @@ private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) : 
     each tagged condition with the ordinary literal selection and word OR. -/
 private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Read String := do
   let book :: members := terms | throw "missing mask family"
-  let .name name := book.term | throw "expected a mask family"
+  let some name := book.term.bareName? | throw "expected a mask family"
   let some group := (← read).source.environment.codes.group? name.text | throw "unknown mask family"
   let literal := fun (s : Site) (n : Nat) => scalar (.literal s n) fun d => put s d (toString n)
   let bit := fun (n : Nat) => do
@@ -40,8 +40,9 @@ private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Rea
   for m in members do
     let (key,test) ← match m.term with
       | .binary {text := ":", ..} (.name key) rhs => pure (key,some {m with term := rhs})
-      | .name key => pure (key,none)
-      | _ => throw "expected a mask member"
+      | e => do
+        let some key := e.bareName? | throw "expected a mask member"
+        pure (key,none)
     let some n := group.byName[key.text]? | throw "unknown mask member"
     let value ← bit n
     if let some test := test then

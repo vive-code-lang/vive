@@ -435,7 +435,9 @@ scope, so a bare name inside an arm still refers to a local.
 
 `maskof(Event, Resume, Stop: finished)` always sets the Resume bit.
 It also sets the Stop bit if `finished` is nonzero. Conditions run once,
-from left to right, even when a member repeats.
+from left to right, even when a member repeats. In `Stop: Stop`,
+the label selects the code and the condition reads a local or field
+called `Stop`.
 
 ### Choose a code family for one procedure
 
