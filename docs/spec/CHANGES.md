@@ -17,6 +17,9 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   in operand order. Refusal skips the read. A borrowed result retains
   its original storage and element type
   ([VC-003](../../surface/spec/SPEC.md#vc-003)).
+- [`using on fail name := acquire()?`](../../surface/spec/SPEC.md#scoped-disposal) installs
+  cleanup only after acquisition succeeds. A successful scope may
+  move the owner to its caller. Use `using` for cleanup on both exits.
 - Write [`place rows[i](low high)`](../../surface/SYNTAX.md#name-a-place-and-choose-its-lifetime)
   to capture the index once. Each read and edit uses the current
   contents of that record. Tested calls retain edits on either exit.
@@ -48,24 +51,19 @@ the declaration with `[checked]`, `[wrapping]` or either followed by
 - [A loop](../../core/design/loop-optimizer.md) can pick its input streams
   once when the same condition holds on every iteration. Only the chosen
   path must fit. Direct maps write full-width results in address order.
+- An [integer map](../../core/design/loop-optimizer.md) can replace
+  a tested value with a literal independently in each lane. Both
+  kinds of lane map respect the worker’s saved banks.
 - [Packed transposes](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
   have x86-64 and Arm implementations for three, six and twelve
   output columns. The API and checked fallback are unchanged.
+- [Philox](../../core/std/README.md#generate-a-philox4x32-10-block)
+  can fill a whole sequence of blocks or a window starting at any
+  lane. Both share the single-block permutation and counter order.
 - [Package builds](../../core/design/packages.md) can render changed
   workers from the preceding plan without decoding it again.
   A unit with shared state includes the provider headers required
   by its imported calls as well as by its stored types.
-
-- [Philox](../../core/std/README.md#generate-a-philox4x32-10-block)
-  can fill a whole sequence of blocks or a window starting at any
-  lane. Both share the single-block permutation and counter order.
-
-- [`using on fail name := acquire()?`](../../surface/SYNTAX.md) installs
-  cleanup only after acquisition succeeds. A successful scope may
-  move the owner to its caller. Use `using` for cleanup on both exits.
-- An [integer map](../../core/design/loop-optimizer.md) can replace
-  a tested value with a literal independently in each lane. Both
-  kinds of lane map respect the worker’s saved banks.
 
 Existing callers need no changes. If a call relied on two separated
 names being read as a single name, write that name without a space.

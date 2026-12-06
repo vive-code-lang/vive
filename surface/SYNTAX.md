@@ -1329,6 +1329,8 @@ exponent with `sample.bits[23,8]` and its fraction with
 `sample.bits[..23]`. The same selectors work on integers and
 words. On a word, `x.bits` reads `x` itself. Each selector returns a
 word. Use a constant width from 0 through 64.
+To read the bits of a numeric limit, first give the limit a type.
+For example, `i64(i64.min).bits` is `0x8000000000000000`.
 [Bit positions and shift checks](spec/SPEC.md#select-bits-of-a-scalar)
 
 Select a range first when the **whole record** must fit.
