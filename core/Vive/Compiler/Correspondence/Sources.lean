@@ -200,10 +200,10 @@ def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInte
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none
   let scope ← preceding schemas environment file hidden (rows.extract 0 (line-1))
-  let tokens ← h.body file body (row.number+1) { codes := environment.codes, fields? := scope.shapes.product? } captured.sites
+  let body ← h.body file body (row.number+1) { codes := environment.codes, fields? := scope.shapes.product? } captured.sites
   let logical ← h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
-    signature := d.frame,body := ⟨tokens,logical⟩,types := captured.names.types,resolve,params := sig.params
+    signature := d.frame,body := ⟨body,logical⟩,types := captured.names.types,resolve,params := sig.params
     expansion := captured.expansion
     declaration := h.declaration,environment := {environment with shapes := scope.shapes}
     defaults := scope.defaults,imports := scope.imports}
@@ -283,7 +283,7 @@ def directSource (schemas : Thunk (Result Layouts)) (environment : Source.FrameI
     let sig ← declaredProc p.name
     let tokens := Surface.Frame.Logical.privateTokens captured.sites tokens
     let source : Frame.Source := {
-      signature := p.frame,body := ⟨tokens,none⟩,params := sig.params
+      signature := p.frame,body := {tokens},params := sig.params
       expansion := captured.expansion
       declaration := d,types := captured.names.types,environment := {env with shapes},imports,resolve}
     return some (sig.name,source)
@@ -332,7 +332,7 @@ def withProjection (names : Definitions) (index : Slices.Index) (q : CheckedProc
     (read : Proc → (String → Option String) → Result (Option Authored)) : Result (Option Authored) := do
   let some b := index[q.decl.name]? | read q.decl (names.member q.decl)
   let some orig := b.original? | return some (.framed {
-    signature := default,body := ⟨#[],none⟩,slice? := some b,params := b.worker.params})
+    signature := default,body := {tokens := #[]},slice? := some b,params := b.worker.params})
   match ← read orig b.resolve with
   | some (.framed s) => return some (.framed {s with slice? := some b})
   | none => return none
@@ -388,7 +388,7 @@ def clientCatalog (files : Source.Files) (front : Surface.Frontend) (p : Checked
     if let some units := front.operations then
       let u ← units.member q.decl.sourceName
       let d ← Frame.operation u origin
-      return some (.framed {signature := d.procedure.get!.frame,body := ⟨#[],none⟩,
+      return some (.framed {signature := d.procedure.get!.frame,body := {tokens := #[]},
                             declaration := d,operation? := some u,resolve})
     let some c := values q.decl.name | missing
     return some (.value c)

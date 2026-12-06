@@ -19,7 +19,7 @@ def headerAt (ctx : Context) (r : Row) := ctx.headers[r.number]!
 def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array Declaration) :=
   let h := headerAt ctx r
   ∃ exits ts, h.exits s.arithmetic s.qualifier = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) { codes := ctx.codes, fields? := s.blocks.shapes.product? } ctx.sites ts ∧
-    Frame.lower ctx.path ctx.file h.declaration ts (some exits) s.blocks.shapes ctx.calls
+    Frame.lower ctx.path ctx.file h.declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes ctx.calls
       (Layout.groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes = .ok group
 
 def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
@@ -59,10 +59,10 @@ theorem step_iff (ctx : Context) (loc : File.Authored text row)
 /-- A non-inline body starts its mixed scalar scan on the source
     row following the declaration header. -/
 theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
-    ∃ raw ts : Array Vive.Surface.Token,
+    ∃ (raw : Array Vive.Surface.Token) (ts : Frame.Logical.ScopedBody),
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Prepared ctx.path { codes := ctx.codes, fields? := s.blocks.shapes.product? } (headerAt ctx row).codeNames (Frame.Logical.privateTokens ctx.sites raw) ts ∧ ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
-        Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts (some exits) s.blocks.shapes ctx.calls
+        Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes ctx.calls
           (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables ctx.codes = .ok group := by
   obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b
   cases input with

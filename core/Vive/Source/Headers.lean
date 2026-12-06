@@ -41,7 +41,7 @@ structure Scope where
   tables : Frame.Tables := {}
   calls : Frame.Callables := {}
   signatures : Frame.Logical.Signatures := {}
-  codeNames : List Token := []
+  codeNames : List Frame.CodeSelection := []
   columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""

@@ -100,7 +100,13 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
     if value < 0 then .unary {root with text := "-"} magnitude else magnitude
   | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
 
+structure ValueNames where
+  find? : String → Except String (Option Nat)
+  reflects : String → Bool
+
 structure Cursor where
+  values? : Option ValueNames := none
+  usedMembers : Std.HashMap String Token := {}
   path : String
   tokens : Array Token
   pos : Nat := 0

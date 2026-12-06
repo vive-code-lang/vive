@@ -217,7 +217,8 @@ private def enter (s : State) : State := {s with scope := {}, nested := true}
 private def leave (parent child : State) : State :=
   {child with bindings := parent.bindings, scope := parent.scope, nested := parent.nested
               closing := parent.closing, recoveryLabel := parent.recoveryLabel, calls := parent.calls, localCalls := parent.localCalls
-              cursor := {child.cursor with placeNames := parent.cursor.placeNames, fieldNames := parent.cursor.fieldNames}}
+              cursor := {child.cursor with placeNames := parent.cursor.placeNames, fieldNames := parent.cursor.fieldNames,
+                                           values? := parent.cursor.values?}}
 
 private theorem scoped_eq (body : Compile α) (s : State) :
     withScope body s = match body (enter s) with

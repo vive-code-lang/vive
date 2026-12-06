@@ -73,11 +73,12 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {path := s.cursor.path,tokens,placeNames := lexical,logicalFrame := true,
-               scalarEndpoint? := s.cursor.scalarEndpoint?}
+               values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?}
   }
   let child := paths.foldl (fun st (alias,path) =>
     st.bindField alias (names.get! path.head!) path.tail!) child
   let (_,compiled) ← liftM <| Pass.finish run child
+  liftM compiled.checkMembers
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (compiled,used)
 
@@ -96,6 +97,13 @@ def signature (sig : Source.Signature) (captures : List Capture) (env : Option E
   {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false,
             requiredReadOnly := sig.requiredReadOnly ++ readonly, logical}
 
+private def localName (cursor : Cursor) (name : String) : Cursor :=
+  if let some values := cursor.values? then
+    if values.reflects name then
+      {cursor with values? := some {values with reflects := fun n => n != name && values.reflects n}}
+    else cursor
+  else cursor
+
 private def lexical (t : Token) (target : String) (c : Callable) (captures : List Capture)
     (moveAll : Bool) : Compile Unit := do
   let mut actuals := #[]
@@ -109,6 +117,7 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
   modify fun s => {s with
     scope := s.scope.insert t.text
     calls := s.calls.insert t.text c
+    cursor := localName s.cursor t.text
     localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩}
 
 def read (run : Compile Unit) : Compile Unit := do
@@ -128,7 +137,7 @@ def read (run : Compile Unit) : Compile Unit := do
       pure (e.header site worker)
     | _, _ => readHeader worker
   let tokens ← if h.expression.isEmpty then syntaxP <| bracedBody t.text
-    else liftM <| h.expressionBody parent.cursor.path
+    else pure (← liftM <| h.expressionBody parent.cursor.path).tokens
   discard <| accept ";"
   let (compiled,captures) ← body run h tokens
   let decl := h.declaration

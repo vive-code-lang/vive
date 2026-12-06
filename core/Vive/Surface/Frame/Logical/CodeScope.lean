@@ -8,27 +8,65 @@ namespace Vive.Surface.Frame.Logical.CodeScope
 
 abbrev Issue := Site × String
 
-def declaration (ts : Array Token) : Except Issue (Nat × List Token) := do
+private def star (ts : Array Token) (i : Nat) : Bool :=
+  ts[i+1]!.text == ":" && ts[i+2]!.text == ":" && ts[i+3]!.text == "*" &&
+    Template.adjacent ts i && Template.adjacent ts (i+1) && Template.adjacent ts (i+2)
+
+def declaration (ts : Array Token) : Except Issue (Nat × List CodeSelection) := do
   let stop := Calls.through ts.size (fun i => ts[i]!.line == ts[0]!.line && ts[i]!.text != "<eof>") 2
-  let mut names := #[]
+  let mut names : Array CodeSelection := #[]
+  let mut next := 2
   for i in [2:stop] do
+    if i != next then continue
     let token := ts[i]!
-    if i % 2 == 0 then
-      unless Identifier.valid token.text do throw (token.toSite,"expected a code family name")
-      names := names.push token
-    else unless token.text == "," do throw (token.toSite,"separate code families with a comma")
-  if stop % 2 == 0 then throw (ts[stop-1]!.toSite,"expected a code family name")
-  unless Vive.allDistinct (names.toList.map (·.text)) do throw (ts[0]!.toSite,"duplicate code family")
+    unless Identifier.valid token.text do throw (token.toSite,"expected a code family name")
+    let opened := i+3 < stop && star ts i
+    names := names.push ⟨token,opened⟩
+    let after := if opened then i+4 else i+1
+    if after < stop && ts[after]!.text != "," then
+      throw (ts[after]!.toSite,"separate code families with a comma")
+    next := after + 1
+  if next == stop then throw (ts[stop-1]!.toSite,"expected a code family name")
+  unless Vive.allDistinct (names.toList.map (·.family.text)) do throw (ts[0]!.toSite,"duplicate code family")
   return (stop,names.toList)
 
-def fileNames (path : String) (ts : Array Token) : Except String (List Token) :=
+def fileNames (path : String) (ts : Array Token) : Except String (List CodeSelection) :=
   match declaration ts with
   | .error (site,msg) => failAt path site "S_SYNTAX" msg
   | .ok (_,names) => .ok names
 
-abbrev Families := List (String × CodeGroup)
+structure Selection where
+  name : String
+  group : CodeGroup
+  opened : Bool
 
-def settings (ts : Array Token) (codes : Codes) (inherited : List Token) : Except Issue (Nat × Families) := do
+abbrev Families := List Selection
+
+/-- Resolve one spelling through the selected dictionaries. Qualification
+    and explicit imports use the same ambiguity rule. -/
+private def selected? (groups : Families) (member qualifier : String) : Except String (Option (String × Nat)) := do
+  let mut found := none
+  for g in groups do
+    if let some n := g.group.byName[member]? then
+      if let some (first,_) := found then
+        throw s!"ambiguous code '{qualifier}{member}'. Write '{first}::{member}' or '{g.name}::{member}'"
+      found := some (g.name,n)
+  return found
+
+/-- A single opened family lends its dictionary. For several, index
+    only spellings in this body's expanded tokens, once per name. -/
+def symbols (groups : Families) (tokens : Array Token) : CodeSymbols := Id.run do
+  let chosen := groups.filter (·.opened)
+  if chosen.isEmpty then return .none
+  if let [only] := chosen then return .single only.group.byName
+  let mut index : Std.HashMap String (Except String (Option Nat)) := {}
+  for t in tokens do
+    if !Identifier.valid t.text || index.contains t.text then continue
+    let value := (selected? chosen t.text "").map (Option.map Prod.snd)
+    index := index.insert t.text value
+  return .merged index
+
+def settings (ts : Array Token) (codes : Codes) (inherited : List CodeSelection) : Except Issue (Nat × Families) := do
   let (start,names) ←
     if ts[0]?.any (·.text == "codes") && ts[1]?.any (·.text == ":") &&
         ts[2]?.any (fun t => t.line == ts[0]!.line && t.text != ":") then do
@@ -38,21 +76,15 @@ def settings (ts : Array Token) (codes : Codes) (inherited : List Token) : Excep
           throw (next.toSite,"align the procedure body with its code family")
       pure (stop,names)
     else pure (0,inherited)
-  let groups ← names.mapM fun t => do
+  let groups ← names.mapM fun ⟨t,opened⟩ => do
     let some group := codes.group? t.text | throw (t.toSite,s!"unknown code family '{t.text}'")
-    return (t.text,group)
+    return Selection.mk t.text group opened
   return (start,groups)
 
 -- The final spelling of a member is known after static substitution.
 def family (groups : Families) (member : String) : Except String String := do
   unless Identifier.valid member do throw "write the family name before '::'"
-  let mut found := none
-  for (name,group) in groups do
-    if group.byName.contains member then
-      if let some first := found then
-        throw s!"ambiguous code '::{member}'. Write '{first}::{member}' or '{name}::{member}'"
-      found := some name
-  let some name := found | throw s!"no selected family declares '::{member}'"
+  let some (name,_) ← selected? groups member "::" | throw s!"no selected family declares '::{member}'"
   return name
 
 /-- Anchor the implicit family at the first colon. -/
@@ -70,7 +102,7 @@ inductive Spelling where
     member, keep the relative operator as one token through expansion. -/
 def bindName (ts : Array Token) (groups : Families) (i : Nat) : Except String Spelling :=
   if !relative ts i then .ok .keep
-  else if let [(name,_)] := groups then .ok (.prefix name)
+  else if let [one] := groups then .ok (.prefix one.name)
   else .ok (.join "::")
 
 def lookup (ts : Array Token) (groups : Families) (i : Nat) : Except String Spelling := do
@@ -99,7 +131,7 @@ def atPath (path : String) : Except Issue α → Except String α
     (edit : Nat → Except String Spelling) : Except String (Array Token) :=
   if !active || ts.isEmpty then .ok ts else atPath path (spell edit ts start #[])
 
-def read (path : String) (ts : Array Token) (codes : Codes) (inherited : List Token) :
+def read (path : String) (ts : Array Token) (codes : Codes) (inherited : List CodeSelection) :
     Except String (Families × Array Token) := do
   let (start,groups) ← atPath path (settings ts codes inherited)
   let body ← apply path ts start (!groups.isEmpty) (bindName ts groups)

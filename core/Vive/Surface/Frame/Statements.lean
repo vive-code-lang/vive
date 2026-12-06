@@ -87,7 +87,7 @@ private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := 
   nameLocal n dst false
 
 private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
-  let e ← syntaxP Surface.expression
+  let e ← syntaxP valueExpression
   let s ← get
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
     if ← bindCall? #[n] e true then return
@@ -298,7 +298,7 @@ private def assignLocals : Compile Unit := do
     while Identifier.valid (← peek).text && (← peekAt 1).text == "=" do
       targets := targets.push (← name)
       expect "="
-  let e ← syntaxP Surface.expression
+  let e ← syntaxP valueExpression
   let logical := (← get).logical.isSome
   if logical && targets.size == 1 then
     if ← bindCall? targets e declaration then
@@ -446,7 +446,7 @@ private def procedureStatement? (head : Token) : Compile Bool := do
   else
     unless i >= 3 && Logical.Calls.writtenArguments (← peekAt i) (← peekAt (i+1)) do return false
     unless (← receiverCall? {head with text := target} #[]).isSome do return false
-  discard <| expressionValue (← syntaxP Surface.expression)
+  discard <| expressionValue (← syntaxP valueExpression)
   expect ";"
   return true
 
@@ -614,7 +614,7 @@ mutual
       modify fun s => {s with recoveryLabel := some ⟨handler,s.mark⟩}
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take
-      let source ← syntaxP Surface.expression
+      let source ← syntaxP valueExpression
       let ty ← bindingType source
       if ty == "bytes" || ty == "mutbytes" then
         return ← byteMatch t.toSite (← expressionValue source) block
@@ -711,7 +711,8 @@ end
     resolves storage, selects workers or assigns instruction positions. -/
 def elaborate (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false) (codes : Codes := {}) : Except String State := do
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false)
+    (codes : Codes := {}) (members : CodeSymbols := .none) : Except String State := do
   let proc := declaration.procedure.get!
   let calls := calls.enter proc.name
   let signature := proc.frame
@@ -722,19 +723,22 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {
       path,tokens,placeNames := scope,logicalFrame := logical.isSome
+      values? := members.valueNames? shapes calls logical
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
+  s.checkMembers
   return s
 
 /-- All operation semantics, slot lifetimes and entry/exit obligations are
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {}) : Except String (Array Source.Declaration) := do
-  let s ← elaborate path file declaration tokens logical shapes calls groupFormals placeTypes tables (codes := codes)
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {})
+    (members : CodeSymbols := .none) : Except String (Array Source.Declaration) := do
+  let s ← elaborate path file declaration tokens logical shapes calls groupFormals placeTypes tables (codes := codes) (members := members)
   return #[s.procedureBody declaration] ++ s.helpers
 
 namespace Logical
@@ -747,11 +751,11 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let logical ← h.exits arithmetic qualifier
-  let tokens ← h.body path source firstLine { codes, fields? := shapes.product? } sites
+  let body ← h.body path source firstLine { codes, fields? := shapes.product? } sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  Frame.lower path file h.declaration tokens (some logical) shapes calls groupFormals defaults tables codes
+  Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals defaults tables codes body.members
 
 end Logical
 end Vive.Surface.Frame

@@ -26,7 +26,7 @@ def read (c : Expression.Source) (records : List Record) : Result Body := do
   let scope := if c.types.hosts.isEmpty then none else some <| Thunk.mk fun _ =>
     TypeScope.prepare [] (records.map fun r => (r.name,r.params.length)) c.types.hosts.keys
   let frame : Frame.Source := {
-    signature := layout.frame,body := ⟨#[],none⟩,
+    signature := layout.frame,body := {tokens := #[]},
     expansion := c.expansion,
     resolve := c.resolve,environment := {calls := {aliasScope := scope}}}
   if let some i := c.adapter? then

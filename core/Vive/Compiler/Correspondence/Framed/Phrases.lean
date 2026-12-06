@@ -75,6 +75,7 @@ inductive Statement where
   | aliases (items : List Frame.PlaceBinding)
 
 structure SyntaxContext where
+  values? : Option ValueNames := none
   path : String
   logical : Bool
   places : Std.HashSet String
@@ -85,7 +86,7 @@ structure SyntaxContext where
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
-  {path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical,
+  {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical,
    fieldNames := ctx.fieldNames,scalarEndpoint? := ctx.scalarEndpoint?}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
@@ -148,7 +149,7 @@ private def locals (logical : Bool) : Parse Statement := do
     if logical then
       while ![":", ",", "<eof>", "="].contains (← peek).text do places := places.push (← named)
     let ty? ← if ← accept ":" then some <$> Frame.parseWord [",", "="] else pure none
-    let initial ← if places.size == 1 && (← accept "=") then some <$> expression else pure none
+    let initial ← if places.size == 1 && (← accept "=") then some <$> Frame.valueExpression else pure none
     return places.toList.map (fun n => Local.mk n ty? initial)
   return .locals (← commaList group).flatten
 
@@ -164,7 +165,7 @@ private def output : Parse Output := do
     let src ← named
     expect ")"
     pure (Value.moved src.text)
-  else Value.scalar <$> expression
+  else Value.scalar <$> Frame.valueExpression
   return ⟨target, value⟩
 
 private def exit : Parse Statement := do
@@ -256,9 +257,9 @@ private def sequence (reading : Bool) : Parse Statement := do
   discard take
   let base ← named
   expect "["
-  let start ← expression
+  let start ← Frame.valueExpression
   expect "]"
-  let field := if reading then Field.read <$> named else Field.write <$> expression
+  let field := if reading then Field.read <$> named else Field.write <$> Frame.valueExpression
   let mut fields := #[]
   repeat
     let layout ← named
@@ -283,9 +284,9 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     discard take
     return .aliases (← commaList Frame.PlaceBinding.parse)
   if logical && next == "=" && (← get).fieldNames[first]?.any (!·.2.isEmpty) then
-    let dst ← expression 12
+    let dst ← Frame.valueExpression 12
     expect "="
-    return .write dst (← expression) none
+    return .write dst (← Frame.valueExpression) none
   if next == "=" || next == ":=" then
     let dst ← named
     discard take
@@ -294,10 +295,10 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
       while (← peekAt 1).text == "=" do
         names := names.push (← named)
         expect "="
-      return .chain names.toList (← expression)
-    return .assign dst (next == ":=") (← expression)
+      return .chain names.toList (← Frame.valueExpression)
+    return .assign dst (next == ":=") (← Frame.valueExpression)
   if (next == "[" || next == ".") && (← get).tokens.any (·.text == "=") then
-    let target ← expression 12
+    let target ← Frame.valueExpression 12
     let op ← if logical && Frame.Logical.Layout.Line.updates.contains (← peek).text
       then some <$> take else pure none
     expect "="
@@ -308,8 +309,8 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     if ← accept ":" then
       let ty ← Frame.parseWord ["="]
       expect "="
-      return .usingPlace ⟨place,some ty,some (← expression)⟩
-    let initial ← if ← accept ":=" then some <$> expression else pure none
+      return .usingPlace ⟨place,some ty,some (← Frame.valueExpression)⟩
+    let initial ← if ← accept ":=" then some <$> Frame.valueExpression else pure none
     return .usingPlace ⟨place,none,initial⟩
   if first == "let" && next != "(" then discard take; return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
@@ -317,7 +318,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   if first == "return" && next != "(" then discard take; return ← exit
   if first == "guard" then
     discard take
-    return .guard (← commaList expression) (← suffix true)
+    return .guard (← commaList Frame.valueExpression) (← suffix true)
   if logical && ["drop", "clear"].contains first && next != "(" then
     discard take
     return .cleanup first ((← commaList named).map Token.text)
@@ -333,7 +334,7 @@ def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String State
     -- A comparison within expression arguments has the same opening
     -- token as type arguments in an explicit place operation.
     if ctx.logical then
-      if let .ok e := words.read ctx expression then
+      if let .ok e := words.read ctx Frame.valueExpression then
         match e with
         | .binary .. => return .returnValues true [e]
         | .call .. | .propagate _ (.call ..) => return .invoke e

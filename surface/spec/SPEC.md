@@ -830,7 +830,20 @@ explicit qualifier, such as `Color::[Red, Blue]`. Keep the qualifier
 adjacent to the first colon. Declarations and arguments to `expand`
 are read before the body, so use qualified names there.
 
-A selection introduces no bare names or runtime membership checks.
+To import the member names of a family for logical value expressions,
+write `codes: Color::*, Status`. This selection lets `tag == Red`
+compare `tag` with `Color::Red`. The suffix `::*` is adjacent to its
+family name. Each scope selects which families to open. A place binding
+such as `let Red:word = x` supplies the value of `Red` from that
+declaration onward. A bare import that also names physical storage in
+the finished procedure requires qualification, including a read
+reached by jumping back from a later assignment. A bare member used from several opened families
+is ambiguous even when their values coincide. Qualify it with its
+family name. `::Red` uses the full selection, including `Status`.
+Field and call names, argument labels and reflection keys keep their
+ordinary lookup. Use marked codes in type dimensions, sets and physical
+frame operands. Each imported value expands to its integer literal.
+
 See the [procedure](../SYNTAX.md#choose-a-code-family-for-one-procedure)
 and [file](../SYNTAX.md#share-code-names-across-procedures) examples.
 
@@ -1490,7 +1503,8 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     [ "[", ( "checked" | "wrapping" ), "]" ],
                     ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ) ;
-code-default = "codes", ":", code-name, { ",", code-name }, NEWLINE ;
+code-default = "codes", ":", code-import, { ",", code-import }, NEWLINE ;
+code-import = code-name, [ ":", ":", "*" ] ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", CORE-NAME, CORE-NAME ;

@@ -1290,11 +1290,75 @@ fn caller(x y) -> value less width
         assert bad.returncode and f"a borrowed {nested}" in bad.stderr
 
 
+def check_opened_members(work):
+    source = """places: word
+codes Light
+  go=3 wait=4
+end
+codes Signal
+  off=8
+end
+codes: Light::*, Signal
+struct Row x go:word
+private fn go(n) -> value = n + 1
+private fn other() -> n
+  codes: Signal::*
+  return off
+fn caller(x) -> early local fixed
+  row := Row(.., go: wait)
+  set row(go: go)?
+  first := go(row.go)?
+  code := ::go
+  band := maskof(Light, go)
+  marker := other()?
+  text := nameof(Light, wait)
+  guard text.len == 4
+  second = x
+  if x
+    let go:word = go + x
+    second = go
+  return first, second, code + band + marker
+"""
+    # Grow the imported vocabulary with ordinary names already in use.
+    for text in (source, source.replace("wait=4", "wait=4 x=5 row=6 other=7 Light=8 Row=9")):
+        with tempfile.TemporaryDirectory(dir=work) as directory:
+            fn = export(Path(directory), text, [WORD])
+            assert observe(fn, 11) == (4, 14, 19)
+
+    jumping = """places: word
+codes Marker = idle
+codes: Marker::*
+fn caller(x) -> value a b
+  goto start
+  done:
+  return routed, 0, 0
+  start:
+  routed = x
+  goto done
+"""
+    assert observe(export(work, jumping, [WORD]), 11) == (11, 0, 0)
+    file = work / "caller.vive"
+    for text, diagnostic in [
+        (jumping.replace("idle", "idle routed"), "Use '::routed' or rename the place"),
+        (source.replace("  if x\n    let go:word", "  let go:word").replace("    second = go", "  second = go"),
+         "Use '::go' or rename the place"),
+        (source.replace("Light::*, Signal", "Light, Signal"), "'go'"),
+        (source.replace("return off", "return wait"), "'wait'"),
+        (source.replace("off=8", "off=8 wait=4").replace("Light::*, Signal", "Light::*, Signal::*"),
+         "ambiguous code 'wait'. Write 'Light::wait' or 'Signal::wait'"),
+        (source.replace("off=8", "off=8 go=3"), "ambiguous code '::go'"),
+    ]:
+        file.write_text(text)
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
+                             capture_output=True, text=True)
+        assert bad.returncode and diagnostic in bad.stderr, bad.stderr
+
+
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
-        check_local_types, check_local_calls, check_tuple_binding, check_trailing_dimensions,
+        check_local_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
         check_contextual_constructor, check_checked_constructor, check_checked_constructor_move, check_checked_update,
         check_initializer_scope, check_scalar_order, check_prefix_count,

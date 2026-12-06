@@ -616,6 +616,22 @@ Name the family on a set or wildcard when several are in scope.
 A procedure can replace the file selection with its own `codes:` line.
 The selection stays in this file when other modules import it.
 
+Append `::*` to a family when you want to use its members as bare values.
+
+```vive
+fn handle(event:word) -> reply:word
+  codes: Event::*, Outcome
+  if event == Start return ::Accepted
+  if event == Stop return ::Rejected
+  return Outcome::Unknown
+```
+
+In this procedure, `Start` means `Event::Start`. Adding a member to
+`Event` leaves existing fields, parameter names and calls alone.
+A local in scope takes precedence. If a later declaration could change
+an earlier read, or two open families supply the same name, qualify
+that read. Use `Event::Start.mask` for the bit at the member’s position.
+
 ### Share column types across tables
 
 Put shared types on a `columns:` line. Each table lists the columns

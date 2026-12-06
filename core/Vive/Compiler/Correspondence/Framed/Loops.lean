@@ -150,7 +150,7 @@ def repeatBody (site : Site) (ending : Repetition) (body : Read Unit) : Read Uni
   let after ← match ending with
     | .post words => pure (condition words done_ begin)
     | .times words => do
-      let count ← liftM (words.read (← syntaxContext) Surface.expression)
+      let count ← liftM (words.read (← syntaxContext) Surface.Frame.valueExpression)
       let remaining ← temporary
       discard <| valueInto count remaining
       effect site "lt" ["0", remaining] (.otherwise done_)

@@ -201,16 +201,16 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
     let opening :: next :: _ := words.drop (2 * (op.target.splitOn ".").length - 1) | return none
     unless Surface.Frame.Logical.Calls.writtenArguments opening.val next.val do return none
     unless (← callee? (first.val.toSite.token op.target)).isSome do return none
-    return some (← liftM (words.read ctx Surface.expression))
+    return some (← liftM (words.read ctx Surface.Frame.valueExpression))
   if op.windows?.isSome then
-    let .ok e := words.read ctx Surface.expression | return none
+    let .ok e := words.read ctx Surface.Frame.valueExpression | return none
     let some (_,args) := invocation e | return none
     let granted := args.any fun a => match a with
       | .unary _ (.window ..) | .window (.field ..) .. | .window (.index ..) .. => true
       | _ => false
     if !granted then return none
   if op.operands.contains ".." then
-    let .ok e := words.read ctx Surface.expression | return none
+    let .ok e := words.read ctx Surface.Frame.valueExpression | return none
     let some (_, args) := invocation e | return none
     let before := op.operands.idxOf ".."
     let inputs := (suffix matches .edge .propagate) && op.windows?.isNone &&
@@ -219,7 +219,7 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
   let physical := (suffix matches .edge .propagate) && op.operands.length == sig.frame.entry.length &&
     sig.frame.formals.any (!·.live)
   if physical then return none
-  return some (← liftM (words.read ctx Surface.expression))
+  return some (← liftM (words.read ctx Surface.Frame.valueExpression))
 
 def atom (words : Phrase) : Read Unit := do
   let ctx ← syntaxContext

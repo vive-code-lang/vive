@@ -19,6 +19,25 @@ structure CodeGroup where
   attributes : Option CodeGroup.Attributes := none
   deriving Inhabited
 
+structure CodeSelection where
+  family : Token
+  opened : Bool := false
+  deriving Inhabited
+
+/-- An opened family supplies its member index directly. Several families
+    share one index recording both names at a conflicting spelling. -/
+inductive CodeSymbols where
+  | none
+  | single (index : Std.HashMap String Nat)
+  | merged (index : Std.HashMap String (Except String (Option Nat)))
+  deriving Inhabited
+
+def CodeSymbols.find? (opened : CodeSymbols) (name : String) : Except String (Option Nat) := do
+  match opened with
+  | .none => return Option.none
+  | .single index => return index[name]?
+  | .merged index => index.getD name (.ok Option.none)
+
 structure CodeGroup.Builder where
   byName : Std.HashMap String Nat := {}
   members : Array (String × Nat) := #[]

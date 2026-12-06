@@ -56,7 +56,7 @@ def sliceCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : 
   unless scope.logical && (op.policy matches .invoke | .infer) do return false
   if ← positionalSlice site op written edge then return true
   unless op.policy matches .infer do return false
-  let .ok expr := tokens.read scope Surface.expression | return false
+  let .ok expr := tokens.read scope Surface.Frame.valueExpression | return false
   let some (token,terms) := invocation expr | return false
   let some callee ← callee? token | return false
   let formals := callee.signature.frame.formals
@@ -77,7 +77,7 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
       | .join left right (.group (.edge .next)) =>
         return ← joined t.val.toSite left right (.group (.edge (.branch yes no)))
       | _ => throw "expected a tested operation"
-  let e ← liftM (tokens.read ctx Surface.expression)
+  let e ← liftM (tokens.read ctx Surface.Frame.valueExpression)
   branch e (.result yes no)
 
 private def test (e : Expr) (target : Option String) : Read Unit := do

@@ -8,8 +8,7 @@ import Vive.Surface.Frame.Nominal
     procedure, its retained located body. -/
 namespace Vive.Surface.Frame
 
-structure Body where
-  tokens : Array Token
+structure Body extends Logical.ScopedBody where
   logical : Option LogicalExits := none
   deriving Inhabited
 
@@ -30,7 +29,7 @@ def logicalBody (path : String) (h : Logical.Header) : Parse (Array Token) := do
     liftM <| Logical.Updates.expand path tokens
   else
     Surface.expect ";"
-    liftM <| h.expressionBody path
+    return (← liftM <| h.expressionBody path).tokens
 
 def logicalEntry (file : Option String) (modifier : List String) : Parse Entry := do
   let path := (← get).path
@@ -40,7 +39,7 @@ def logicalEntry (file : Option String) (modifier : List String) : Parse Entry :
     Surface.expect ";"
     return {declaration}
   let tokens ← logicalBody path h
-  return {declaration,body := some ⟨tokens,← liftM h.exits⟩}
+  return {declaration,body := some ⟨{tokens},← liftM h.exits⟩}
 
 def physicalEntry (modifier : List String) (d : Declaration) : Entry :=
   let header := {d.header with content := modifier ++ d.header.words}

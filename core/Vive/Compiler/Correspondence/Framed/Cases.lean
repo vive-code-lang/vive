@@ -34,8 +34,8 @@ private def words (site : Site) (subject skip : String) (arm : Arm) : Read Unit 
   let ctx ← syntaxContext
   let keys ← if ps[1]?.any (·.val.text == "|") then do
     let tokens ← liftM (alternativesOf ps)
-    tokens.mapM fun token => do word (← liftM (Phrase.read ctx [token] Surface.expression))
-  else do pure [← word (← liftM (ps.read ctx Surface.expression))]
+    tokens.mapM fun token => do word (← liftM (Phrase.read ctx [token] Surface.Frame.valueExpression))
+  else do pure [← word (← liftM (ps.read ctx Surface.Frame.valueExpression))]
   let enter ← label
   let some last := keys.getLast? | throw "missing match key"
   for key in keys.dropLast do
@@ -49,7 +49,7 @@ private def literals (ctx : SyntaxContext) (a : Arm) : Option (List Nat) := do
   if a.wild then return []
   let keys ← (alternativesOf a.pattern).toOption
   keys.mapM fun k => do
-    match ← (Phrase.read ctx [k] Surface.expression).toOption with
+    match ← (Phrase.read ctx [k] Surface.Frame.valueExpression).toOption with
     | .literal _ n => some n
     | .boolean _ b => some (if b then 1 else 0)
     | _ => none
@@ -162,7 +162,7 @@ private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : L
   mark site done_
 
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
-  let expr ← liftM (subject.read (← syntaxContext) Surface.expression)
+  let expr ← liftM (subject.read (← syntaxContext) Surface.Frame.valueExpression)
   let ty ← typeFor expr
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
   if let some (record, shared) := (← read).source.environment.shapes.variant? ty then

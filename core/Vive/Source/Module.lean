@@ -129,7 +129,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
         else if NumericTables.starts d.words then NumericTables.expand d
         else Surface.Frame.Interface.elaborate env.calls d
       | some body =>
-        Surface.Frame.lower path p.unit.file d body.tokens body.logical
+        Surface.Frame.lower path p.unit.file d body.tokens body.logical (members := body.members)
           (shapes := env.shapes) (calls := env.calls) (tables := env.tables)
     declarations := declarations ++ group
   return {p.unit with declarations}

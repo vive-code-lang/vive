@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Schema
+import Vive.Surface.Frame.Codes
 
 /-! Assemble a logical procedure from its declared frame states or
     individually typed places. -/
@@ -11,7 +12,7 @@ structure Header where
   failure : List String
   inputs : List Parameter
   expression : Array Token
-  codeNames : List Token := []
+  codeNames : List CodeSelection := []
   deriving Inhabited
 
 def access : Parse (List String) := do

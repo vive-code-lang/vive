@@ -1847,10 +1847,10 @@ def expressionTo (dest : String) (e : Expr) : Compile Unit := do
       return
   discard <| word e (some dest)
 
-def operand : Compile String := do word (← syntaxP Vive.Surface.expression)
+def operand : Compile String := do word (← syntaxP valueExpression)
 
 def expressionInto (dest : String) : Compile Unit := do
-  discard <| word (← syntaxP Vive.Surface.expression) (some dest)
+  discard <| word (← syntaxP valueExpression) (some dest)
 
 private def floatPayload (x : Expr) (precision : IEEE.Precision) : Compile String := do
   let value ← value x (some (← freshSlot precision.spelling))
@@ -1864,7 +1864,7 @@ private def floatPayload (x : Expr) (precision : IEEE.Precision) : Compile Strin
     complete extent is already known to fit the view. -/
 private def sequenceFields (reading : Bool) (root op : String) : Compile Unit := do
   expect "["
-  let e ← syntaxP Surface.expression
+  let e ← syntaxP valueExpression
   expect "]"
   let cursor ← match e with
     | .unary op arg => do
@@ -1901,7 +1901,7 @@ private def sequenceFields (reading : Bool) (root op : String) : Compile Unit :=
           emit field.toSite [op,bits,root,index,format.raw,"?"]
         pure index
       else do
-        let rhs ← syntaxP Surface.expression
+        let rhs ← syntaxP valueExpression
         let (atField, v) ← Observe.group do
           let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) index rhs else pure index
           return (atField, ← format.precision.elim (wordInput rhs) (floatPayload rhs))
@@ -2052,13 +2052,13 @@ def store (field : Bool) : Compile Unit := do
     return
   let layout ← if ← accept "." then some <$> name else pure none
   let endian ← if layout.isSome && (← accept "(") then do
-    let order ← syntaxP Surface.expression
+    let order ← syntaxP valueExpression
     expect ")"
     pure (some order)
     else pure none
   let mut lhs := layout.map (Expr.field base) |>.getD base
   repeat
-    lhs ← syntaxP (Surface.Parser.postfix (← get).cursor.logicalFrame lhs)
+    lhs ← syntaxP (scopedValue (Surface.Parser.postfix (← get).cursor.logicalFrame lhs))
     let .propagate _ inner := lhs | break
     lhs := inner
   -- A real indexed record field takes precedence over a layout name.
@@ -2105,7 +2105,7 @@ def condition (yes no : String) : Compile Unit := do
     discard take
     let (site,words) ← operationHead callOperands
     emitBranch site words yes no
-  else branch (← syntaxP Vive.Surface.expression) yes no
+  else branch (← syntaxP valueExpression) yes no
 
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
   let (predicate,negated) := match e with
@@ -2169,9 +2169,9 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
 /-- Evaluate each predicate in order and stop at the first rejected guard. -/
 def guardEdges : Compile Unit := do
   expect "guard"
-  let first ← syntaxP Surface.expression
+  let first ← syntaxP valueExpression
   let mut conditions := #[first]
-  while ← accept "," do conditions := conditions.push (← syntaxP Surface.expression)
+  while ← accept "," do conditions := conditions.push (← syntaxP valueExpression)
   if ← accept "->" then
     let yes ← name
     expect ","
@@ -2200,7 +2200,7 @@ private structure Traversal where
 
 private def rangeStart (site : Site) : Compile Expr := do
   if (← peek).text == ".." then return .literalAt site 0
-  syntaxP Surface.expression
+  syntaxP valueExpression
 
 /-- An explicit range selects absolute indices. Bind only the item
     reached by the count loop, so an early exit need not admit the tail. -/
@@ -2225,7 +2225,7 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
   let (start,limit) ← if bounded then do
     let start ← rangeStart s
     expect ".."
-    pure (start,← syntaxP Surface.expression)
+    pure (start,← syntaxP valueExpression)
   else
     pure (zero, match packed with
       | none => Expr.field source (s.token "len")
@@ -2340,7 +2340,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     let (lower,span) ← if indexed then Observe.group do
       let bound ← match walk with
         | some w => pure w.limit
-        | none => syntaxP Surface.expression
+        | none => syntaxP valueExpression
       let first ← holdBefore source lower bound
       expressionTo upper bound
       pure (first,false)

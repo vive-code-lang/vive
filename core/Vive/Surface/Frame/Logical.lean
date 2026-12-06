@@ -128,13 +128,20 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
-def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List Token) := do
+structure ScopedBody where
+  tokens : Array Token
+  members : CodeSymbols := .none
+  deriving Inhabited
+
+def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) :
+    Except String ScopedBody := do
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← expandStatic tables path (placeCalls scopedBody)
   let qualified ← CodeScope.resolve path groups expanded
-  Updates.expand path (← Layout.read path (markedInputs qualified) tables.codes)
+  let result ← Updates.expand path (← Layout.read path (markedInputs qualified) tables.codes)
+  return ⟨result,CodeScope.symbols groups result⟩
 
-def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String (Array Token) := do
+def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do
   let s := h.expression[0]!.toSite
   let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
     else #[s.token "return"] ++ h.expression
@@ -148,7 +155,7 @@ def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
     else t
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
-    (sites : Array RowOrigin := #[]) : Except String (Array Token) := do
+    (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
   let tokens ← lexFrame path source firstLine
   if h.expression.isEmpty then prepareBody path (privateTokens sites tokens) tables h.codeNames
   else if _extra : tokens.size > 1 then

@@ -107,9 +107,42 @@ def namedArgument? : Expr → Option (Token × Expr)
 
 def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).isSome
 
+/-- Look up an opened member in value positions after parsing at the
+    current lexical scope. A selector, argument label or reflection
+    key retains its name even if an opened family uses that spelling. -/
+private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := true) : Parse Expr := do
+  match e with
+  | .name t =>
+    if !value || (← get).hasPlace t.text then return e
+    match symbols.find? t.text with
+    | .ok none => return e
+    | .ok (some n) =>
+      modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
+      return .literal {t with text := toString n} n
+    | .error msg => syntaxError t msg
+  | .unary t a => return .unary t (← resolveSymbols symbols a (!["move","edit","&"].contains t.text))
+  | .binary t a b => return .binary t (← resolveSymbols symbols a (t.text != ":")) (← resolveSymbols symbols b)
+  | .call t args =>
+    let reflection := symbols.reflects t.text
+    let args ← args.mapIdxM fun i a => resolveSymbols symbols a (!reflection || (i > 0 && t.text == "nameof"))
+    return .call t args
+  | .field base f => return .field (← resolveSymbols symbols base false) f
+  | .index base at_ i => return .index (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols i)
+  | .window base at_ pos n =>
+    return .window (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols pos) (← resolveSymbols symbols n)
+  | .propagate t a => return .propagate t (← resolveSymbols symbols a)
+  | _ => return e
+
+def scopedValue (parser : Parse Expr) : Parse Expr := do
+  let e ← parser
+  if let some symbols := (← get).values? then resolveSymbols symbols e else pure e
+
+def valueExpression (minimum : Nat := 1) : Parse Expr :=
+  scopedValue (Surface.expression minimum)
+
 def resultOperand : Parse Expr := do
   if (← Surface.peek).text != ".." || (← Surface.peekAt 1).text == "0" then
-    return ← Surface.expression
+    return ← valueExpression
   let e ← Surface.Parser.argument true
   if operandRange? e matches some .scope then
     Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"

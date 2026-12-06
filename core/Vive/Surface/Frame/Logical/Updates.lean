@@ -14,8 +14,8 @@ def checkedField := "checked field"
 
 def initializer : Parse Expr := do
   let marker ← Surface.peek
-  if ← Surface.accept checkedField then return .unary marker (← Surface.expression)
-  Surface.expression
+  if ← Surface.accept checkedField then return .unary marker (← valueExpression)
+  valueExpression
 
 structure Span where
   start : Nat

@@ -19,20 +19,20 @@ inductive Sequence where
 private def lower : Parse Expr := do
   let first ← Surface.peek
   if first.text == ".." then return .literalAt first.toSite 0
-  Surface.expression
+  Surface.Frame.valueExpression
 
 private def interval? : Parse (Option (Expr × Expr)) := do
   unless ← Surface.accept "over" do return none
   let first ← lower
   Surface.expect ".."
-  return some (first, ← Surface.expression)
+  return some (first, ← Surface.Frame.valueExpression)
 
 def CollectionRange.parse : Parse CollectionRange := do
-  return ⟨← Surface.expression, ← interval?⟩
+  return ⟨← Surface.Frame.valueExpression, ← interval?⟩
 
 def Sequence.parse : Parse Sequence := do
   let source ← lower
-  if ← Surface.accept ".." then return .range source (← Surface.expression)
+  if ← Surface.accept ".." then return .range source (← Surface.Frame.valueExpression)
   let bounds ← interval?
   if let .index (.field (.name t) f) _ row := source then
     if bounds.isNone && f.text == "rows" then return .table t.text row

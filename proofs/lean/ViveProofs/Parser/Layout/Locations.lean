@@ -19,7 +19,7 @@ private theorem nonempty (term : EndMarker ts) : 0 < ts.size := by
     simp [EndMarker,Array.back?,end_] at term
 
 theorem Prepared.locations (h : Prepared path codes names raw result) (end_ : EndMarker raw) :
-    Sites (SourceSite raw.toList) result.toList := by
+    Sites (SourceSite raw.toList) result.tokens.toList := by
   obtain ⟨expanded,trace,marker,braced⟩ := h.sites
   have term : EndMarker expanded := by unfold EndMarker; rw [marker]; exact end_
   refine braced.sites (nonempty term) ?_
@@ -45,7 +45,7 @@ private theorem inline_row (h : Frame.Logical.Header) (ne : h.expression.isEmpty
 
 theorem Body.physical_sites (trace : Body h path source firstLine codes sites tokens) (physical : h.expression.isEmpty = true) :
     ∃ scanned, Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok scanned) ∧
-      Sites (SourceSite scanned) tokens.toList := by
+      Sites (SourceSite scanned) tokens.tokens.toList := by
   obtain ⟨raw,input,prepared⟩ := trace
   have locations := prepared.locations input.marker
   cases input with
@@ -53,7 +53,7 @@ theorem Body.physical_sites (trace : Body h path source firstLine codes sites to
   | inline ne => contradiction
 
 theorem Body.inline_sites (trace : Body h path source firstLine codes sites tokens) (ne : h.expression.isEmpty ≠ true) :
-    Sites (SourceSite h.expression.toList) tokens.toList := by
+    Sites (SourceSite h.expression.toList) tokens.tokens.toList := by
   obtain ⟨raw,input,prepared⟩ := trace
   have locations := prepared.locations input.marker
   cases input with

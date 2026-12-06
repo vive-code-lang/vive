@@ -35,6 +35,15 @@ structure LogicalExits where
   openings : List PlaceBinding := []
   deriving Inhabited
 
+def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
+    (logical : Option LogicalExits) : Option ValueNames :=
+  if members matches .none then Option.none
+  else some {
+    find? := members.find?
+    reflects := fun n => (n == "maskof" || n == "nameof") &&
+      !calls.contains n && (calls.localTarget? n).isNone && (shapes.lookup? (calls.nominals.resolve n)).isNone &&
+      !logical.any (fun l => !l.qualifier.isEmpty && calls.lexical (l.qualifier ++ n)) }
+
 /-- Actions for places whose lifetime ends at a structured scope boundary.
     A moved record is restored on refusal alone. -/
 structure Close where
@@ -122,6 +131,14 @@ structure State where
   codes : Codes := {}
 
 abbrev Compile := Pass State
+
+/-- A physical place can become visible across a jump from later in
+    the source. Detect collisions using the completed storage table. -/
+def State.checkMembers (s : State) : Except String Unit := do
+  for (name,site) in s.cursor.usedMembers do
+    if s.types.contains name then
+      failAt s.cursor.path site.toSite "S_SYNTAX"
+        s!"bare code '{name}' also names a place in this frame. Use '::{name}' or rename the place"
 
 /-- Prefix shared by worker generation and lookup of its lexical parent. -/
 def workerPrefix (kind base : String) := "_" ++ kind ++ "_" ++ Identifier.component base ++ "_"
@@ -414,12 +431,12 @@ def fallsThrough : Compile Bool := do
     | _ => true
 
 def withScope (action : Compile α) : Compile α := do
-  let {bindings,scope,nested,closing,recoveryLabel,calls,localCalls,cursor := {placeNames, fieldNames,..},..} ← get
+  let {bindings,scope,nested,closing,recoveryLabel,calls,localCalls,cursor := {placeNames, fieldNames,values?,..},..} ← get
   modify fun s => {s with scope := {},nested := true}
   let result ← action
   modify fun s => {s with
     bindings, scope, nested, closing, recoveryLabel, calls, localCalls
-    cursor := {s.cursor with placeNames, fieldNames}}
+    cursor := {s.cursor with placeNames, fieldNames,values?}}
   return result
 
 def scopedBody (body : Compile Unit) : Compile Unit := withScope do

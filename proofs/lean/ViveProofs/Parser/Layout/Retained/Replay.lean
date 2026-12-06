@@ -20,7 +20,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   indexed : row? (all capturedText.text) row.number = some row
   ordinary : h.declaration.words.head? ≠ some "foreign"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
-  parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.tokens
+  parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.toScopedBody
   ambientExits : ∃ exits, h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok exits ∧
     body.logical = some exits
 
@@ -49,7 +49,7 @@ theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h bo
 def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body) : Step := do
   let exits ← h.exits s.arithmetic s.qualifier
   let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens (some exits) s.blocks.shapes ctx.calls
-    (groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes
+    (groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes body.members
   return (s.append ds,row.after.extent (indented row).2)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ⟨ctx.codes,s.blocks.shapes.product?⟩ row h body)
@@ -82,7 +82,7 @@ theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt captur
     (ns : s.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do
       let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens body.logical s.blocks.shapes ctx.calls
-        (groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes
+        (groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes body.members
       return (s.append ds,row.after.extent (indented row).2)) := by
   obtain ⟨e,read,ok⟩ := source.ambientExits
   rw [source.step headers sites chosen,run,mode,ns,read,ok]

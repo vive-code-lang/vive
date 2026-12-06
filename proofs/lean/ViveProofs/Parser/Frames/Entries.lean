@@ -33,11 +33,18 @@ def Tail (path : String) (h : Frame.Logical.Header) (s : Cursor) (body : Array T
   if h.expression.isEmpty then
     ∃ tokens, Body s tokens t ∧ Frame.Logical.Updates.expand path tokens = .ok body
   else
-    (token s).text = ";" ∧ Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray body ∧ advance s = t
+    (token s).text = ";" ∧ (∃ prepared, Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray prepared ∧
+      prepared.tokens = body) ∧ advance s = t
 
 theorem tail_iff : Reads (Frame.logicalBody path h) s body t ↔ Tail path h s body t := by
   unfold Tail Frame.logicalBody
   split <;> simp [body_iff,Layout.expression_iff,lift_iff,and_assoc,exists_and_left]
+  intro _
+  constructor
+  · rintro ⟨v,body,done,eq⟩
+    exact ⟨⟨v,body,eq⟩,done⟩
+  · rintro ⟨⟨v,body,eq⟩,done⟩
+    exact ⟨v,body,done,eq⟩
 
 theorem Tail.span (h : Tail path hdr s body t) : Span s t := by
   unfold Tail at h
@@ -50,7 +57,7 @@ inductive Logical (file : Option String) (marks : List String) (s : Cursor) : En
       (stop : (token u).text = ";") : Logical file marks s {declaration := h.declaration} (advance u)
   | procedure (head : Header file marks s h u) (local_ : h.declaration.words.head? ≠ some "foreign")
       (tail : Tail s.path h u body t) (exits : Headers.Exits h .checked "" out) :
-      Logical file marks s {declaration := h.declaration,body := some ⟨body,some out⟩} t
+      Logical file marks s {declaration := h.declaration,body := some ⟨{tokens := body},some out⟩} t
 
 theorem logical_iff : Reads (Frame.logicalEntry file marks) s x t ↔ Logical file marks s x t := by
   simp [Frame.logicalEntry,Headers.exits_iff,header_iff,tail_iff,lift_iff,reads_ite,and_assoc,exists_and_left]

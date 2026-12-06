@@ -14,7 +14,7 @@ import ViveProofs.Parser.Layout.Static.Total
     Both pass through place-call and static expansion before layout. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
-open Vive.Surface.Frame.Logical (Header prepareBody placeCalls expandStatic markedInputs privateTokens)
+open Vive.Surface.Frame.Logical (Header ScopedBody prepareBody placeCalls expandStatic markedInputs privateTokens)
 
 /-- An inline returned value is marked at the first expression token. -/
 def inlineBody (h : Header) :=
@@ -156,16 +156,22 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
 def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scope) (result : Array Token) :=
   ∃ tokens, Braced path input codes.codes tokens ∧ Frame.Logical.Updates.expand path tokens = .ok result
 
-def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Token) (raw result : Array Token) :=
-  ∃ bound placed expanded resolved, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
+def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.CodeSelection)
+    (raw : Array Token) (result : ScopedBody) :=
+  ∃ bound placed expanded resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
     Frame.Logical.CodeScope.resolve path bound.1 expanded = .ok resolved ∧
-    WrittenBody path (markedInputs resolved) codes result
+    WrittenBody path (markedInputs resolved) codes tokens ∧ (⟨tokens,Frame.Logical.CodeScope.symbols bound.1 tokens⟩ : ScopedBody) = result
 
 theorem prepare_iff : prepareBody path raw codes names = .ok result ↔ Prepared path codes names raw result := by
   simp only [prepareBody,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
-  simp
+  simp [pure,Except.pure,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨a,b,r,c,hc,d,hd,e,he,f,hf,end_⟩
+    exact ⟨a,b,r,c,hc,d,hd,f,⟨e,he,hf⟩,end_⟩
+  · rintro ⟨a,b,r,c,hc,d,hd,f,⟨e,he,hf⟩,end_⟩
+    exact ⟨a,b,r,c,hc,d,hd,e,he,f,hf,end_⟩
 
 private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCalls ts).toList := by
   intro t mem
@@ -218,8 +224,8 @@ end Arguments
     physical or inline input, including copies and inserted delimiters. -/
 theorem Prepared.sites (h : Prepared path codes names raw result) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
-      WrittenBody path expanded codes result := by
-  obtain ⟨body,placed,ts,words,scope,calls,sel,resolve,braced⟩ := h
+      WrittenBody path expanded codes result.tokens := by
+  obtain ⟨body,placed,ts,words,_,scope,calls,sel,resolve,braced,rfl⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
@@ -241,7 +247,7 @@ theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result �
 /-- The selected authored tokens yield exactly this located,
     braced sequence after preprocessing and offside expansion. -/
 def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope)
-    (sites : Array Frame.RowOrigin) (tokens : Array Token) :=
+    (sites : Array Frame.RowOrigin) (tokens : ScopedBody) :=
   ∃ raw, Input h path source firstLine sites raw ∧ Prepared path codes h.codeNames raw tokens
 
 theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
@@ -318,7 +324,7 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
 theorem lower_iff :
     Frame.Logical.lower path file h source firstLine shapes calls places defaults arithmetic tables scopeName codes sites = .ok ds ↔
       ∃ exits tokens, h.exits arithmetic scopeName = .ok exits ∧ Body h path source firstLine { codes, fields? := shapes.product? } sites tokens ∧
-        Frame.lower path file h.declaration tokens (some exits) shapes calls (groups h places) defaults tables codes = .ok ds := by
+        Frame.lower path file h.declaration tokens.tokens (some exits) (members := tokens.members) shapes calls (groups h places) defaults tables codes = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff,groups]
   constructor
   · rintro ⟨x,a,t,b,c⟩; exact ⟨x,t,a,b,c⟩

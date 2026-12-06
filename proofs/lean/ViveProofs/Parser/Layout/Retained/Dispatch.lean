@@ -20,7 +20,7 @@ def Embedded (snap : Vive.Surface.Package.FramedText) (file proc : String) (s : 
   ∃ env unit blocks, Vive.Source.embeddedBodies snap.text file env = .ok (unit,blocks) ∧
     ∃ d ts shapes, (d,ts,shapes) ∈ blocks.frames.toList ∧
       ∃ owner sig, Vive.Core.declaredProc d.procedure.get!.name = .ok sig ∧
-        owner.declaration = d ∧ owner.body = ⟨privateTokens snap.sites ts,none⟩ ∧ owner.enclosing = none ∧
+        owner.declaration = d ∧ owner.body = {tokens := privateTokens snap.sites ts} ∧ owner.enclosing = none ∧
         Related file proc sig.name owner (bare s)
 
 theorem Embedded.physical (source : Embedded snap file proc s) : s.body.logical = none := by
@@ -87,7 +87,7 @@ def Requested (key : String) (s : Frame.Source) (proc : String) :=
     Its catalog entry contains the projection and an empty body. -/
 def Synthetic (s : Frame.Source) :=
   ∃ b : Slices.Projection, b.original? = none ∧
-    s = {signature := default,body := ⟨#[],none⟩,slice? := some b,params := b.worker.params}
+    s = {signature := default,body := {tokens := #[]},slice? := some b,params := b.worker.params}
 
 theorem Synthetic.physical (h : Synthetic s) : s.body.logical = none := by
   obtain ⟨_,_,rfl⟩ := h

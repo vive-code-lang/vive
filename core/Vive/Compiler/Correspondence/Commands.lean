@@ -302,7 +302,7 @@ def Source.elaborate (s : Source) (origin : String) : Result Surface.Frame.State
   let e := s.environment
   let (decl,sig) := s.enclosing.getD (s.declaration,s.signature)
   Surface.Frame.elaborate origin (some origin) (s.types.declaration decl) s.body.tokens s.body.logical
-    e.shapes e.calls (sig.formals.filter (·.brand.isSome)) s.defaults e.tables (observe := true) (codes := e.codes)
+    e.shapes e.calls (sig.formals.filter (·.brand.isSome)) s.defaults e.tables (observe := true) (codes := e.codes) (members := s.body.members)
 
 private def observed (s : Source) (st : Surface.Frame.State) : Result Surface.Frame.ObservedBody := do
   let some o := st.observed | throw "missing lexical observations"
