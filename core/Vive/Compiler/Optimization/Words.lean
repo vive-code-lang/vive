@@ -91,18 +91,22 @@ private theorem reduced (good : Reads s op) : runOp policy s m (reduce op) = run
 theorem reduce_raw (raw : runOp policy s m op = .ok out) : runOp policy s m (reduce op) = .ok out :=
   (reduced (read raw)).trans raw
 
-private def fold (shape : Thunk Facts) (op : Op) (y n : Nat) : Instr :=
-  if Requires (WordOperand shape.get) op then
+private def fold (facts : Point) (op : Op) (y n : Nat) : Instr :=
+  if Requires (WordOperand facts.shape.get) op then
     match op with
     | .cmp fn a b =>
       match foldCmp fn a b with
       | some take => .jump (if take then y else n)
       | none => if y = n then .jump y else .step op y n
+    | .bin .mulHi d a b =>
+      let cap := Intervals.bound facts.intervals.get
+      let value := SSA.WordFacts.binKnown .mulHi (cap a) (cap b)
+      if value.low == value.high then .step (.set d (.lit value.low)) y n else .step (reduce op) y n
     | _ => .step (reduce op) y n
   else .step op y n
 
-private theorem folded (seen : Matches rs args facts.shape.get s) :
-    perform (fold facts.shape op y n) policy s m = perform (.step op y n) policy s m := by
+private theorem folded (seen : Matches rs args facts.shape.get s) (bounds : Intervals.Holds facts.intervals.get s) :
+    perform (fold facts op y n) policy s m = perform (.step op y n) policy s m := by
   unfold fold
   split <;> try rfl
   rename_i h
@@ -114,6 +118,15 @@ private theorem folded (seen : Matches rs args facts.shape.get s) :
       have chosen := compare x z hit
       simp only [perform,runOp,x,z,chosen,pure,Except.pure,bind,Except.bind,Except.map]
     · split <;> simp_all [perform,runOp,pure,Except.pure,bind,Except.bind,Except.map]
+  · dsimp only
+    split
+    · rename_i eq
+      obtain ⟨⟨u,x⟩,⟨v,z⟩⟩ := r
+      have result := SSA.WordFacts.exact_of_eq (SSA.WordFacts.binary (bounds.read x) (bounds.read z) .mulHi)
+        (beq_iff_eq.mp eq)
+      simp only [perform,runOp,x,z,result,pure,Except.pure,bind,Except.bind,Except.map]
+      rfl
+    · simp only [perform,reduced r]
   · simp only [perform,reduced r]
 
 /-- A guaranteed-success operation ignores its syntactic refusal target. -/
@@ -132,16 +145,16 @@ private theorem routed : perform (route i) policy s m = perform i policy s m := 
 
 def normalized (facts : Point) (i : Instr) : Instr :=
   match i with
-  | .step op y n => route <| fold facts.shape (substitute (Homes.original facts.copies.get) op) y n
+  | .step op y n => route <| fold facts (substitute (Homes.original facts.copies.get) op) y n
   | _ => i
 
 theorem normalize (h : Holds facts s) :
     perform (normalized facts i) policy s m = perform i policy s m := by
-  obtain ⟨⟨_,seen⟩,aliases,_,_⟩ := h
+  obtain ⟨⟨_,seen⟩,aliases,_,_,bounds⟩ := h
   cases i <;> try rfl
   case step op y n =>
     dsimp only [normalized]
-    rw [routed,folded seen]
+    rw [routed,folded seen bounds]
     simp only [perform,substituted aliases]
 
 def Equivalent (facts : Point) (i j : Instr) :=

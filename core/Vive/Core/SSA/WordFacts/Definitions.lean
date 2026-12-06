@@ -96,13 +96,15 @@ def onEdge (p : CheckedProc) (edge : Edge) (value : Value) (base : Known) : Know
 /-- A comparison entering a straight-line block also constrains any
     forwarded value on the way out. A definition in that block is a fresh
     dynamic value, even if a backedge compared its previous instance. -/
-@[inline] def sitePredicate (c : Context) (pc : Nat) (v : Value) : Option Predicate := do
+@[inline] def siteEdge? (c : Context) (pc : Nat) (v : Value) : Option Edge := do
   let head := c.p.graph.heads[pc]!
   match v with
   | .param defPC _ | .result defPC .. => if c.p.graph.heads[defPC]! == head then none else pure ()
   | _ => pure ()
-  let edge ← c.incoming.get[head]!
-  edgePredicate c.p edge v
+  c.incoming.get[head]!
+
+@[inline] def sitePredicate (c : Context) (pc : Nat) (v : Value) : Option Predicate := do
+  edgePredicate c.p (← siteEdge? c pc v) v
 
 def atSite (c : Context) (pc : Nat) (v : Value) (base : Known) : Known :=
   base.when (sitePredicate c pc v)

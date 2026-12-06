@@ -38,7 +38,7 @@ private theorem joined {c : Context} {p : Parameter} {dst : Nat} {key : SSA.Valu
   · intro prm hit
     cases Option.some.inj (found.symm.trans hit)
     exact ⟨edge,v,src,birth,ok⟩
-  · simp [sitePredicate,Satisfies]
+  · simp [sitePredicate,siteEdge?,Satisfies]
 
 private def forJoin (c : Context) (dst : Nat) (key : SSA.Value) (edge : Edge) : Option {v // Lands c dst key edge v} :=
   match key with

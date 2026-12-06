@@ -53,6 +53,16 @@ it always fits. Both `for raw in samples` and an equivalent traversal
 of `data.u16le` can use the packed search. An independent range such
 as `over start..stop` still checks the offset when each item is read.
 
+An indexed loop such as `for i in ..samples.len` can use the same search.
+[Word propagation](../Vive/Core/Optimize/Constants.lean) replaces the high
+word of `i * 2` with zero when it can prove that doubling `i` fits.
+It uses a comparison only in a block entered solely through that edge
+and only for the same SSA operand. Reading a second view still requires
+that view to contain the field. If its fields are wider, the loop bound
+alone may be too large to rule out overflow in their offsets.
+The [optimizer certificate](../Vive/Compiler/Optimization/Words.lean)
+checks a constant high word against intervals from the original frame.
+
 In the [packed search fixture](../tests/integration/packed_predicates.vive), each
 lap reads a little-endian word, masks it and compares it to a literal. The
 `predicate` plan covers 16- and 32-bit fields. It accepts a unit cursor

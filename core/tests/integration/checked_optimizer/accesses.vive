@@ -533,3 +533,14 @@ proc interval_reads in data:bytes i:word j:word out?:word ok = out err =
   xor out first last
   return ok
 end
+
+# Only the index below the quotient is known to fit when scaled.
+proc scale_edge in index:word length:word high?:word ok = high err =
+  locals q:word rem:word
+  divmod q rem length 3 ?
+  lt index q -> fits other
+fits: mulhi high index 3
+  return ok
+other: mulhi high 3 index
+  return ok
+end

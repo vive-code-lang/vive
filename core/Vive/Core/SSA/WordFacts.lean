@@ -71,6 +71,31 @@ private def incomingGuards (p : CheckedProc) : Array (Option Edge) := Id.run do
 def contextOf (p : CheckedProc) (formals : Array (Option UInt64)) : Context :=
   ⟨p,formals,Std.HashMap.ofList (p.graph.parameters.toList.map fun a => (a.value,a)),Thunk.mk (fun _ => incomingGuards p)⟩
 
+/-- The other operand may be a bounded expression, such as a quotient.
+    The comparison applies only inside its single-entry successor. -/
+private def upperOperand? (c : Context) (pc : Nat) (v : Value) : Option Word := do
+  let .from i exit ← siteEdge? c pc v | none
+  let .step (.cmp cmp left right) .. := c.p.graph.sites[i]!.instruction | none
+  let relation := cmp.edge (exit == .success)
+  if relation.impliesLE && left.value? == some v then return right
+  if relation.flip.impliesLE && right.value? == some v then return left
+  none
+
+private def productOperand (c : Context) (pc : Nat) (w : Word) : StateM Cache Known := do
+  let bounds ← wordFacts c w
+  let .use v := w | return bounds
+  let some upper := upperOperand? c pc v | return bounds
+  return bounds.refine .atMost (← wordFacts c upper).high
+
+/-- Cache definitions separately from the edge facts applied at each use. -/
+def highProducts (c : Context) : StateM Cache (Std.HashMap Nat UInt64) := do
+  let mut found := {}
+  for h : pc in [:c.p.graph.sites.size] do
+    let .step (.bin .mulHi _ x y) .. := c.p.graph.sites[pc].instruction | continue
+    let result := binKnown .mulHi (← productOperand c pc x) (← productOperand c pc y)
+    if result.low == result.high then found := found.insert pc result.low
+  return found
+
 /-- Only provable comparisons occupy the result. All queries in a worker
     use the same procedure-local definition cache. -/
 def decisions (c : Context) : StateM Cache (Std.HashMap Nat Bool) := do

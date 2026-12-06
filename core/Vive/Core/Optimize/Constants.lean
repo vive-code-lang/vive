@@ -3,6 +3,7 @@ import Vive.Core.SSA.GraphOrigin
 import Vive.Core.Optimize.Sites
 import Vive.Analysis.WordFacts
 import Vive.Core.SSA.Arguments
+import Vive.Core.SSA.WordFacts
 import Vive.Core.Optimize.Effects
 import Vive.Core.Instantiation.Callees
 
@@ -21,10 +22,13 @@ private def meet (a b : Facts) : Facts :=
 private structure Context where
   graph : SSA.Graph
   aliases : SSA.Substitution
+  products : Thunk (Std.HashMap Nat UInt64)
 
-private def Context.make (g : SSA.Graph) (inputs : InputPlan) : Context := Id.run do
+private def Context.make (q : CheckedProc) (inputs : InputPlan) : Context := Id.run do
+  let g := q.graph
   let aliases := if inputs.isEmpty then {} else g.retainedValues (inputs.getD · [])
-  return ⟨g,aliases⟩
+  let products := Thunk.mk fun _ => (SSA.WordFacts.highProducts (SSA.WordFacts.contextOf q #[])).run' {}
+  return ⟨g,aliases,products⟩
 
 private def Context.valueAt? (c : Context) (pc i : Nat) :=
   let v := c.graph.valueAt? pc i
@@ -63,6 +67,8 @@ private def rewrite (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Ins
   match op,original with
   | .bin f d a b, .bin _ _ x y =>
     if let some v := WordFacts.foldBin f a (if same g pc x y then a else b) then return folded (.set d v)
+    if f matches .mulHi then
+      if let some v := g.products.get[pc]? then return folded (.set d (.lit v))
   | .cmp c a b, .cmp _ x y =>
     if let some ok := WordFacts.foldCmp c a (if same g pc x y then a else b) then
       return (.jump (if ok then yes else no), true)
@@ -132,7 +138,7 @@ structure Plan (q : CheckedProc) where
   private states : Array (Option Facts)
 
 def analyze (q : CheckedProc) (inputs : InputPlan) (entry : SSA.Environment := {}) : Option (Plan q) :=
-  let c := Context.make q.graph inputs
+  let c := Context.make q inputs
   (forward q.code.size (c.enter .entry entry) meet (successors q c)).map (Plan.mk c)
 
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
