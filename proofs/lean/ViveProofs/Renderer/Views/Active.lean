@@ -12,7 +12,7 @@ open C.Views (Vars Block Worker)
 variable {vars : Vars} {b : Block} {q : CheckedProc} {w : Worker}
 
 def atom : Op → Bool
-  | .endLoans .. | .borrow .. | .scalar .. => true
+  | .endLoans .. | .borrow .. | .scalar .. | .equalViews .. => true
   | .move .. | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .divmod .. | .lookup .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 
@@ -27,7 +27,7 @@ theorem packedAtom (rule : ViewC.packedWith bounds size vars y n t op) : atom op
 
 theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by
   unfold ViewC.operation at rule
-  split at rule <;> try rfl
+  split at rule <;> try {split at rule <;> first | rfl | contradiction}
   · have rule := rule.2
     unfold ViewC.assignments at rule
     split at rule <;> first | rfl | contradiction
@@ -76,6 +76,7 @@ private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands 
     Ready g.records (row g f) op := by
   cases op <;> try contradiction
   case scalar => exact scalar_inputs types reads
+  case equalViews => exact .inr (.inl (equal_views types reads))
   all_goals
     have refs := sources reads
     have args := wordArgs types reads rfl

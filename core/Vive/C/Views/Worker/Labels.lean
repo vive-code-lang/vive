@@ -29,7 +29,7 @@ def Block.targets : Block → List String
   | .capacity c => [c.trip.yes,c.trip.no]
   | .bounded b => [b.edges.yes,b.edges.no]
   | .gate t => [t.yes,t.no]
-  | .jump l | .assign _ _ l => [l]
+  | .jump l | .assign _ _ l | .equal _ _ _ l => [l]
   | .branch _ y n => [y,n]
   | .borrow _ _ l => [l]
   | .byte _ t => t.success :: t.failure.toList

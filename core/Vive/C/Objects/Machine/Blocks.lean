@@ -35,23 +35,9 @@ private def parsePlain : Tokens → Option Block
     | ⟨[],[.branch t y],n⟩ => return .branch t y n
     | _ => return .fragment f
 
-private def member (field : String) (ts : Tokens) : Option (Place × Tokens) := do
-  let (.load (.outer (.field p key)),rest) ← Scalar.Parser.head (2 * ts.length + 1) {} ts | none
-  guard (key == field)
-  return (p,rest)
-
-/-- All repeated operands must refer to the same descriptors. -/
 private def comparison (ts : Tokens) : Option Block := do
-  let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
-  let (x,.symbol "==" :: ts) ← member "len" ts | none
-  let (y,.symbol "&&" :: .symbol "(" :: .symbol "!" :: ts) ← member "len" ts | none
-  let (empty,.symbol "||" :: .name "memcmp" :: .symbol "(" :: ts) ← member "len" ts | none
-  let (left,.symbol "," :: ts) ← member "data" ts | none
-  let (right,.symbol "," :: ts) ← member "data" ts | none
-  let (count,.symbol ")" :: .symbol "==" :: .number 0 :: .symbol ")" :: .symbol ";" :: ts) ← member "len" ts | none
-  guard (x = empty ∧ x = left ∧ x = count ∧ y = right)
-  let (target,[]) ← Scalar.Parser.jump ts | none
-  return .equal dst x y target
+  let (b,[]) ← Views.comparison Block.equal ts | none
+  return b
 
 def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Option Block := do
   if let some f := Parser.fragment tokens then
@@ -108,16 +94,7 @@ def access (vars : Vars) (values : Slots) (m : Memory) (bases : Bases)
     let value ← (env vars values bases).word src
     return ⟨t.success,values,← Views.Packed.store Views.Packed.portable (ptr v) m i 0 .u8 value⟩
 
-/-- Unequal lengths and empty ranges bypass memcmp. Otherwise both
-    complete ranges must be readable, including the final octet. -/
-def equalBytes (m : Memory) (a b : View) : Option Bool := do
-  let n := a.length.toNat
-  if n ≠ b.length.toNat then return false
-  if n = 0 then return true
-  let x ← m[a.region]?
-  let y ← m[b.region]?
-  guard (a.start.toNat + n ≤ x.size ∧ b.start.toNat + n ≤ y.size)
-  return (List.range n).all fun i => x[a.start.toNat + i]! == y[b.start.toNat + i]!
+def equalBytes (m : Memory) (a b : View) := Views.equalBytes m (ptr a) (ptr b)
 
 def Block.eval (vars : Vars) (values : Slots) (m : Memory) (bases : Bases) : Block → Option Status
   | .ret ok => some (.returned ok values m)

@@ -121,14 +121,22 @@ def assignments (vars : Vars) (dst : Place) (e : Expr) : Op → Prop
   | _ => False
 instance : Decidable (assignments vars dst e op) := by unfold assignments; split <;> infer_instance
 
-def operation (vars : Vars) (y n : Nat) : Op → C.Views.Block → Prop
-  | .drop _,.jump l | .clear _,.jump l => l = C.label y
-  | op,.assign dst e l => l = C.label y ∧ assignments vars dst e op
-  | .cmp f a b,.branch e yes no => yes = C.label y ∧ no = C.label n ∧ binary vars (some (compare f)) a b e
-  | op,.byte guard t => t.success = C.label y ∧ t.failure = some (C.label n) ∧ byte vars guard t op
-  | op,.packed t => packedWith true true vars y n t op
-  | _,_ => False
-instance : Decidable (operation vars y n op code) := by unfold operation; split <;> infer_instance
+def operation (vars : Vars) (y n : Nat) (op : Op) : C.Views.Block → Prop
+  | .jump l => match op with
+    | .drop _ | .clear _ => l = C.label y
+    | _ => False
+  | .assign dst e l => l = C.label y ∧ assignments vars dst e op
+  | .branch e yes no => match op with
+    | .cmp f a b => yes = C.label y ∧ no = C.label n ∧ binary vars (some (compare f)) a b e
+    | _ => False
+  | .byte guard t => t.success = C.label y ∧ t.failure = some (C.label n) ∧ byte vars guard t op
+  | .packed t => packedWith true true vars y n t op
+  | .equal dst left right l => match op with
+    | .equalViews i a b => l = C.label y ∧ word? vars dst = some i ∧ view? vars left = some a ∧ view? vars right = some b
+    | _ => False
+  | _ => False
+instance : Decidable (operation vars y n op code) := by
+  unfold operation; split <;> first | infer_instance | split <;> infer_instance
 
 def block (vars : Vars) : Instr → C.Views.Block → Prop
   | .ret flag,.ret ok => flag = ok

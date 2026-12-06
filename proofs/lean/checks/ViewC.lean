@@ -420,6 +420,12 @@ run_cmd
       discard <| IO.ofExcept (Services.Comparison.certify bytes "compare" (request mode) .compare (some fast))
       discard <| IO.ofExcept (Services.Comparison.certify bytes "equal" (request mode) .equal (some fast))
 
+  let eq ← IO.ofExcept (Services.Comparison.certify bytes "equal" (request true) .equal (some true))
+  let alias := eq.code.product.unit.definitions.map (·.replace "memcmp(a0.data, a1.data," "memcmp(a0.data, a0.data,")
+  let self := {eq.code.product.unit with definitions := alias}
+  if (Native.ViewC.Group.readGroup eq.code.graph "equal" eq.wrapper.target self).isOk then
+    throwError "accepted comparison with the same data in both operands"
+
   -- The private comparison helper chooses a destination from the
   -- sign of memcmp on the remaining bytes after packed words.
   let cmp ← IO.ofExcept (Services.Comparison.certify bytes "compare" (request true) .compare (some true))

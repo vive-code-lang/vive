@@ -1,15 +1,36 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Packed
+import ViveProofs.Renderer.Views.Comparison
 
 namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
 open C.Views (Vars Block Worker)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {b : Block} {q : CheckedProc} {w : Worker}
 
+private theorem compareStep (h : Storage vars.length m s c homes) [Named homes vars]
+    (dst : C.Views.word? vars target = some i) (left : C.Views.view? vars src = some a)
+    (right : C.Views.view? vars other = some j)
+    (ran : runOp policy s m (.equalViews i a j) = .ok effect) :
+    Follows (.equal target src other (C.label y)) vars m c y n effect homes := by
+  obtain ⟨flag,comp,done⟩ := Result.bind_ok ran
+  obtain ⟨_,read,more⟩ := Result.bind_ok comp
+  have named := Named.named (homes := homes) a (C.Views.named_index (Option.filter_eq_some.mp left).1)
+  obtain ⟨_,found,held⟩ := h.paired (Workers.live_cell read) (fun _ _ => named)
+  cases held <;> try {simp [readSlice,read,bind,Except.bind] at more}
+  case view d v enc live =>
+    have got : C.Views.getView vars c src = some d := by simp [C.Views.getView,left,C.Views.readView,found]
+    obtain ⟨_,read',_⟩ := Result.bind_ok more
+    obtain ⟨_,get,_,enc',live'⟩ := h.binding read' right
+    have agrees := Library.Bytes.Order.Guard.result ⟨_,_,m⟩ read read'
+    have eq := Except.ok.inj (agrees.symm.trans comp)
+    cases done
+    refine ⟨_,?_,h.updated (number_bound (wide dst).1) .word,.assign _ _⟩
+    simp [Block.eval,got,get,compareBytes enc enc' live live',eq,h.target dst]
+
 theorem follows (h : Storage vars.length m s c homes) [Named homes vars] (rule : ViewC.operation vars y n op b)
     (ran : runOp policy s m op = .ok effect) : Follows b vars m c y n effect homes := by
   unfold ViewC.operation at rule
-  split at rule
+  split at rule <;> (try split at rule) <;> try contradiction
   · obtain ⟨v,live,e⟩ := Result.bind_ok ran
     cases e
     rw [h.release live,rule]
@@ -23,7 +44,8 @@ theorem follows (h : Storage vars.length m s c homes) [Named homes vars] (rule :
     exact branch h rule.2.2 ran
   · exact byteSteps h rule.2.2 rule.1 rule.2.1 ran
   · exact (Packed.transfer h rule (by simp) (by simp) ran).follows
-  · contradiction
+  · rw [rule.1]
+    exact compareStep h rule.2.1 rule.2.2.1 rule.2.2.2 ran
 
 private theorem plain (rule : ViewC.operation vars y n op b) :
     ∀ name sig args wins, op ≠ .call name sig args wins := by

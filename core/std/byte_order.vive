@@ -70,12 +70,4 @@ fn compare left right:bytes -> order
     return
   order = 1
 
-# Unequal lengths cannot compare equal, even if their shared prefix matches.
-fn equal left right:bytes -> equal
-  let order
-  n = left.len
-  if n == right.len
-    compare .. ?
-    equal = order == 1
-    return
-  equal = 0
+fn equal left right:bytes -> equal = left == right

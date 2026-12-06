@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
+import Vive.C.Views.Comparison
 import Vive.C.Views.Iteration.Parser
 import Vive.C.Views.Hoisted.Model
 import Vive.C.Views.Relocate.Projection
@@ -57,6 +58,7 @@ inductive Block where
   | packed (t : Packed)
   | byte (guard : Option Expr) (transfer : Transfer)
   | ret (success : Bool)
+  | equal (dst left right : Place) (target : String)
   deriving DecidableEq, Repr
 
 abbrev Worker := Scalar.Worker Block Variable
@@ -194,6 +196,7 @@ private def block : Tokens → Option (Block × Tokens)
       if let some op := Counted.Statement.scalar f then return (op.block,tail)
       if let some d := Calculation.read f then return (.calculation d,tail)
       if let some prod := Product.read f then return (.product prod,tail)
+    if let some code := comparison Block.equal ts then return code
     let (f,tail) ← Floating.Parser.fragment ts
     return (.calculation (.numeric f),tail)
 
@@ -415,6 +418,9 @@ def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.H
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩
+  | .equal p left right l =>
+    let same ← equalBytes m (← getView vars s left) (← getView vars s right)
+    return .running ⟨l,← putWord vars s p (if same then 1 else 0),m⟩
   | .assign p e l =>
     let n ← value (lookup vars s) e
     return .running ⟨l,← putWord vars s p n,m⟩

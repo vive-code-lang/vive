@@ -56,7 +56,7 @@ theorem eval (b : Block) :
       simp [Function.comp_def,target,Block.eval,Control.gate,Ordered.choose,Ordered.takes,status,frame,h]
     split <;> rfl
   | seeking _ | spanCopy _ | lanes _ | scan _ | copying _ | mapping _ | affine _ | rectangle _ | fill _ | capacity _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | bounded _ | tiled _ | counted _ | product _ | calculation _ | call _ | jump _ | ret _ => rfl
-  | borrow _ _ _ | assign _ _ _ => simp [Function.comp_def,target,Block.eval,status,frame]
+  | borrow _ _ _ | assign _ _ _ | equal _ _ _ _ => simp [Function.comp_def,target,Block.eval,status,frame]
   | branch c y n =>
     simp [Function.comp_def,target,Block.eval,status,frame]
     congr 1; funext b; cases b <;> rfl

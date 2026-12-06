@@ -25,6 +25,7 @@ def target : Block → Block
   | .jump l => .jump (name l)
   | .borrow p q l => .borrow p q (name l)
   | .assign p e l => .assign p e (name l)
+  | .equal p x y l => .equal p x y (name l)
   | .branch c y n => .branch c (name y) (name n)
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)

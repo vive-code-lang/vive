@@ -12,7 +12,7 @@ def Transfer.Action.output : Transfer.Action → Option Scalar.Place
   | .store _ => none
 
 def Block.output : Block → Option Scalar.Place
-  | .assign p .. => some p
+  | .assign p .. | .equal p .. => some p
   | .packed t => t.action.output
   | .byte _ t => t.action.output
   | _ => none
@@ -94,6 +94,13 @@ theorem Block.successor (run_ : b.eval vars s heap = some (.running u)) :
     obtain ⟨_,cap,ret⟩ := Option.bind_eq_some.mp run_
     cases ret
     exact ⟨.head _,.ref cap⟩
+  | equal p x y l =>
+    obtain ⟨_,_,left⟩ := Option.bind_eq_some.mp run_
+    obtain ⟨_,_,right⟩ := Option.bind_eq_some.mp left
+    obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp right
+    obtain ⟨_,write,ret⟩ := Option.bind_eq_some.mp next
+    cases ret
+    exact ⟨.head _,.word rfl write⟩
   | assign p e l =>
     obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp run_
     obtain ⟨_,write,ret⟩ := Option.bind_eq_some.mp next
