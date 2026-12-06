@@ -431,10 +431,10 @@ static for precision sign_bit frac bias in [
     mag = bits & ((1 << sign_bit) - 1)
     limit = (bias + 63) << frac
     if mag >= limit
-      if mag == limit && sign return 0x8000000000000000
+      if mag == limit && sign return i64.min.bits
       if invalid & 1
         invoke arm_signal_invalid 0 ?
-      if sign return 0x8000000000000000
+      if sign return i64.min.bits
       return i64.max
     if mag < ((bias + frac) << frac)
       let rounded:precision

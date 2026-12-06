@@ -10,7 +10,7 @@ arithmetic wrapping
 # On overflow, consume every digit and saturate. No digits returns zero with
 # the original cursor, including when whitespace or a sign was examined.
 fn ascii_signed src:bytes start radix -> next value overflow
-  expand AsciiMagnitude(radix, 0x7fffffffffffffff, 0x8000000000000000)
+  expand AsciiMagnitude(radix, i64.max, i64.min.bits)
   if neg != 0
     n = 0 - n
   return pos, n, large

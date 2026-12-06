@@ -34,8 +34,8 @@ static for op leaf in [trunc_i32 truncate, trunc_u32 truncate_u32, trunc_u64 uns
 fn round_i32 x:f32 -> result
   let scale padded rounded:f32
   bits = x.bits
-  if 0x4b000000 > (bits & 0x7fffffff)
-    bits = bits & 0x80000000 | 0x4b000000
+  if 0x4b000000 > (bits & i32.max)
+    bits = bits & f32.msb_mask | 0x4b000000
     fp.from_bits scale bits ?
     invoke add_f32 x scale padded ?
     invoke sub_f32 padded scale rounded ?
@@ -51,7 +51,7 @@ fn ambient_f32_unit_scale factor:word fraction:f32 -> result
   let bits, scale product:f32
   guard factor <= 2147483520
   bits = fraction.bits
-  if bits != 0x80000000
+  if bits != f32.msb_mask
     guard bits <= 0x3f800000
   invoke from_u32 factor scale ?
   invoke multiply scale fraction product ?

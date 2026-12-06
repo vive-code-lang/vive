@@ -11,7 +11,7 @@ fn byte_rows_envelope width count stride -> first span
   magnitude = i64_magnitude(stride)?
   travel = (count -% 1) * magnitude
   extent = travel + width
-  select.lt first stride 0x8000000000000000 0 travel
+  select.lt first stride i64.msb_mask 0 travel
   span = extent
 
 # Enclose every element, including any gaps between them.
@@ -57,9 +57,9 @@ fn byte_row_offset origin capacity stride y x width -> offset
   # Form origin + x + stride*y in two words. Sign extension subtracts
   # the opposite factor from the unsigned high word for each negative factor.
   mulhi high stride y
-  if stride >= 0x8000000000000000
+  if stride >= i64.msb_mask
     high -= y
-  if y >= 0x8000000000000000
+  if y >= i64.msb_mask
     high -= stride
   low = stride * y
   static for part in [origin, x]

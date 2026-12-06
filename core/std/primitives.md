@@ -165,6 +165,16 @@ Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_e
 
 The `f32_bits_` functions use only the low 32 bits. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
 
+For sorting, `key = f32_bits_sort_key(raw)?` gives each encoding a
+distinct unsigned rank. Negative NaNs precede negative infinity,
+`-0` immediately precedes `+0`, and positive NaNs follow positive
+infinity. The order distinguishes NaN payloads. Use `f32_bits_lt`
+when a NaN must make the comparison false.
+
+Inside a loop, `expand FloatSortKey key raw F` computes the same rank
+in the caller. It reads the word once and uses the width of `F`.
+Choose `u16` for raw binary16 or bfloat16 encodings.
+
 Use [ieee_bits.vive](ieee_bits.vive) to classify encodings with integer operations.
 `f32_bits_is_nan(raw)` returns 1 for a quiet or signaling NaN and 0 otherwise.
 `f32_bits_canonical(raw)` replaces any NaN with `f32.nan.bits`. It returns

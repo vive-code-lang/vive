@@ -7,7 +7,7 @@ places: word
 # A read may have overlapping rows. Empty views touch no address.
 fn byte_rows_end base width rows pitch -> end
   guard rows != 0, width != 0 else empty
-  guard pitch < 0x8000000000000000
+  guard pitch < i64.msb_mask
   first, span = byte_rows_envelope(width, rows, pitch)?
   return base + span
   empty:

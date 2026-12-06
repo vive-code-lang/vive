@@ -15,8 +15,8 @@ fn bf16_bits_to_canonical_f32_bits bits -> wide
 # Widen with canonical NaNs and signed zero for subnormals.
 fn bf16_bits_to_f32_flush_bits bits -> wide
   raw = bf16_bits_to_f32_bits(bits)?
-  mag = raw & 0x7fffffff
-  sign = raw & 0x80000000
+  mag = raw & i32.max
+  sign = raw & f32.msb_mask
   let clean
   select.lt clean mag 0x800000 sign raw
   select.lt wide f32.inf.bits mag f32.nan.bits clean
@@ -27,7 +27,7 @@ fragment RoundBfloat bits rounded
 
 # Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
 fn f32_bits_to_bf16_bits bits -> narrow
-  magnitude = bits & 0x7fffffff
+  magnitude = bits & i32.max
   expand RoundBfloat bits rounded
   let canonical
   select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
@@ -71,7 +71,7 @@ fn f32_to_finite_bf16_row(edit dst:mutbytes, src:bytes)
   guard src.len & 3 == 0, dst.len == count <<% 1
   let largest:i32 = 0
   for i, bits in src.u32le
-    magnitude := i32(bits & 0x7fffffff)
+    magnitude := i32(bits & i32.max)
     if magnitude > largest
       largest = magnitude
     expand RoundBfloat bits rounded

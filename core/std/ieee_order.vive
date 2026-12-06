@@ -1,6 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 places: word
 
+# The negative half runs in reverse. The positive half starts at +0.
+fragment RankEncoding dst bits sign mask local {flip}
+  let {flip}:word
+  select.lt {flip} bits sign sign mask
+  dst = bits ^ {flip}
+
+fragment FloatSortKey key raw F local {bits}
+  let {bits}:word = raw & F.bit_mask
+  expand RankEncoding key {bits} F.msb_mask F.bit_mask
+
 family BinaryOrder fp sign mask
   # Reflect negatives about zero. Both zeros have key sign. NaNs sort
   # above every number on the left and below every number on the right.
@@ -31,11 +41,9 @@ family BinaryOrder fp sign mask
     b = {fp}_ordered_key(right, 0)?
     select.lt yes b a 0 1
 
-  # Flipping all bits of a negative encoding orders -0 just below +0.
   private fn {fp}_number_key bits unordered -> key
     magnitude = bits & (sign -% 1)
-    select.lt flip bits sign sign mask
-    ordered = bits ^ flip
+    expand RankEncoding ordered bits sign mask
     select.lt key fp.inf.bits magnitude unordered ordered
 
   fn {fp}_bits_min_number left right -> bits
@@ -54,5 +62,8 @@ family BinaryOrder fp sign mask
     select.eq other y 0 fp.nan.bits b
     select.lt bits y x a other
 
-instantiate BinaryOrder f32 0x80000000 u32.max
-instantiate BinaryOrder f64 0x8000000000000000 word.max
+static for F in [f32, f64]
+  instantiate BinaryOrder F F.msb_mask F.bit_mask
+
+  fn {F}_bits_sort_key raw -> key
+    expand FloatSortKey key raw F

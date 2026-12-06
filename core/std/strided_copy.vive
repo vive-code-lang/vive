@@ -26,7 +26,7 @@ fn rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   invoke byte_rows_within first extent width rows pitch fits ?
   guard fits == 1
   low, step = first, pitch
-  if pitch >= 0x8000000000000000
+  if pitch >= i64.msb_mask
     step = 0 - pitch
     low = first - (rows - 1) * step
   active_width, active_rows = width, rows
@@ -135,7 +135,7 @@ fn fill_rows pattern:bytes edit dst, start stride width rows
   guard fits == 1
   if rows > 1
     pitch = stride
-    if stride >= 0x8000000000000000
+    if stride >= i64.msb_mask
       pitch = 0 - stride
     guard width <= pitch
   first = step

@@ -19,15 +19,15 @@ static for F I in [f32 i32, f64 i64]
 # Finite magnitudes are ordered as unsigned words. Negative encodings reverse
 # that order. Both zero encodings compare equal and neither NaN compares true.
 fn f64_bits_ge left right -> yes
-  a = left & 0x7fffffffffffffff
+  a = left & i64.max
   guard f64.inf.bits >= a else miss
-  b = right & 0x7fffffffffffffff
+  b = right & i64.max
   guard f64.inf.bits >= b else miss
   a |= b
   guard a != 0 else hit
-  if left < 0x8000000000000000
-    guard right < 0x8000000000000000 -> ascending, hit
-  guard right < 0x8000000000000000 -> miss, descending
+  if left < f64.msb_mask
+    guard right < f64.msb_mask -> ascending, hit
+  guard right < f64.msb_mask -> miss, descending
   ascending:
   guard left < right -> miss, hit
   descending:
