@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5",
+  "reviewed_commit": "75009769ca6690c22520ca95269948795d994a2c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Review checked range reuse across rebinding and the unchanged invocation contract"
+  "review_reason": "Review package-local inlining of eligible definitions and unchanged host interfaces"
 }

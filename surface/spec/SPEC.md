@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.431 / contract 444.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5`.
+> **Paired edition 0.1-draft.432 / contract 445.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `75009769ca6690c22520ca95269948795d994a2c`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4857,6 +4857,11 @@ Use `entries:slice<bytes>` for a sequence of read-only byte regions. `block = en
 An inline export can reach a private assembly leaf under that exact origin grant. Selection uses the header caller’s architecture, feature flags and `VIVE_DISABLE_ASM`. A target-only private leaf with no parameters or results can probe an alternative before a portable fallback. [Header conditions](../../core/spec/SPEC.md#native-export-metadata)
 
 A `local` entry such as `"read.vive#compact"` selects a concrete worker by its package-relative file and procedure name. When reachable from a C export, it has a separate worker unit with the same local import policy. Selecting a worker adds no C entry and leaves the procedure’s visibility unchanged. Callers may still import eligible definitions.
+
+A file and procedure selector in `native.inline` requests early native
+inlining wherever a caller already has an eligible local definition.
+It leaves visibility, ABI and separate calls unchanged.
+[Select a helper](../../core/design/packages.md#inline-a-helper-at-its-vive-call-sites)
 
 For [VC-013](#vc-013), the final package can map a declaring
 module’s exact origin to a relative C include name under
