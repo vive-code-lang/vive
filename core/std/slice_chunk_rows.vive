@@ -71,25 +71,19 @@ private fn reverse_mut_rows<P,T> edit remainder rows:mutslice<T> edit shape:Chun
 
 namespace slice
 
-fn as_chunks_mut<P,T> edit child:mutslice<T> val width edit state
-  let first at remainder, shape:ChunkRowShape
-  n = child.len
-  partition_rows .. 0 shape first at remainder ?
-  if try split.call(visit_mut_chunk_rows<P,T>, child, at, shape, state)
+static for operation reverse split_at callback in [
+  as_chunks_mut 0 at visit_mut_chunk_rows,
+  as_rchunks_mut 1 remainder reverse_mut_rows
+]
+  fn operation<P,T> edit child:mutslice<T> val width edit state
+    let first at remainder, shape:ChunkRowShape
+    n = child.len
+    partition_rows .. reverse shape first at remainder ?
+    if try split.call(callback<P,T>, child, split_at, shape, state)
+      drop(shape)
+      return
     drop(shape)
-    return
-  drop(shape)
-  fail
-
-fn as_rchunks_mut<P,T> edit child:mutslice<T> val width edit state
-  let first at remainder, shape:ChunkRowShape
-  n = child.len
-  partition_rows .. 1 shape first at remainder ?
-  if try split.call(reverse_mut_rows<P,T>, child, remainder, shape, state)
-    drop(shape)
-    return
-  drop(shape)
-  fail
+    fail
 
 fn mut_chunk_row<P,T> edit rows:mutslice<T> edit shape val index edit state
   let start width

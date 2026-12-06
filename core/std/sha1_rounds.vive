@@ -67,10 +67,8 @@ fn compress_words(edit state ring:mutbytes)
   # Five rounds rotate the working words back to their original positions.
   round = 0
   while round < 80
-    round ring .. ?
-    static for (source, target, value, field, lane) in [(e, a, b, c, d), (d, e, a, b, c), (c, d, e, a, b), (b, c, d, e, a)]
+    static for A B C D E in [a b c d e, e a b c d, d e a b c, c d e a b, b c d e a]
+      invoke round .. A B C D E ?
       round += 1
-      invoke round ring round source target value field lane ?
-    round += 1
-  static for (offset, source) in [(0, a), (4, b), (8, c), (12, d), (16, e)]
-    invoke accumulate state offset source ?
+  static for offset value in [0 a, 4 b, 8 c, 12 d, 16 e]
+    invoke accumulate state offset value ?
