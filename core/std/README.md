@@ -79,6 +79,12 @@ one. A zero pitch reuses the first window. The output packs all rows
 consecutively. The operation checks the source layout and then each output
 window before translating that row. An empty grid succeeds.
 
+If you have the whole grid, pass it in one call. The
+[portable loop](byte_lookup_api.vive) selects the cell width once
+and applies the same cell assignment to each row. A short destination
+preserves the previous rows. A missing table cell preserves all the
+preceding cells, including those in the current row.
+
 A caller can keep the layout in a record. In this example, `..shape`
 supplies the four layout inputs by name. The call widens the smaller
 unsigned fields to words. It borrows the record and both byte inputs.

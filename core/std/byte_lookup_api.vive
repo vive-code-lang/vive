@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+fragment LookupCells(src, table, dst, cell, n)
+  for i, key in src
+    dst.cell[i * n] = table.cell[key * n]
+
 family ByteLookups(Providers)
   # Apply one row without retrying the grid provider.
   private fn lookup_row src table:bytes width:word edit dst:mutbytes
@@ -8,9 +12,7 @@ family ByteLookups(Providers)
       return
     static for (cell, n) in [(u16le,2), (u32le,4), (u64le,8)]
       if width == n
-        for i in ..src.len
-          key = src[i]
-          dst.cell[i * n] = table.cell[key * n]
+        expand LookupCells(src, table, dst, cell, n)
         return
     fail
 
@@ -33,9 +35,15 @@ family ByteLookups(Providers)
     if rows == 1 || (pitch == count && rows <= dst.len / size)
       lookup_row(src[0,rows * count], table, width, edit dst[0,rows * size])?
       return
-    offset = 0
-    for row in ..rows
-      let lane:bytes
-      bytes.window lane src 0 count pitch rows row ?
-      lookup_row(lane, table, width, edit dst[offset,size])?
-      offset += size
+    # Check each output row separately so a short destination keeps whole rows.
+    static for (cell, n) in [(u8,1), (u16le,2), (u32le,4), (u64le,8)]
+      if width == n
+        offset = 0
+        for row in ..rows
+          let lane:bytes, out:mutbytes
+          bytes.window lane src 0 count pitch rows row ?
+          bytes.window out dst offset size ?
+          expand LookupCells(lane, table, out, cell, n)
+          offset += size
+        return
+    fail
