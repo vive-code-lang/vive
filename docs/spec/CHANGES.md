@@ -69,7 +69,9 @@ reductions and masked arithmetic can use 32-bit intermediates.
 [Byte predicates](../../core/bench/byte-ranges/README.md) recognize uniform
 and repeated data, including partial copies. The
 [loop optimizer](../../core/design/loop-optimizer.md) can prove that a
-store fits and still return the last full-width result. A refusal exposes
+store fits and still return the last full-width result. A fitted read
+also proves an optional input is present. A stable condition can choose
+the input view once for all iterations. A refusal exposes
 the same completed prefix (VC-019).
 
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
@@ -8821,3 +8823,5 @@ Interface review at `0866efe3116228f0234af546de259193550a57a0`: Review ordered c
 Interface review at `825873b5626e3cda7e768b7c9befcb10c00fd8b5`: Review projected loans, typed stores and scalar and native row conversions
 
 Interface review at `b379b5a4e7056b2882b004aefdcc2830fde80245`: Review typed store separation, low-word arithmetic in maps and compact float layouts
+
+Interface review at `7942a9bef26ee485f2486ac3ad010c233f2ed0ac`: Review optional input preflights, conditional views and access coverage
