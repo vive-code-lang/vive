@@ -103,13 +103,22 @@ private def placeEvidence (shapes : RecordShapes) (lookup : String → Option St
     return if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">"
   | _ => none
 
+/-- All tokens are already in the procedure inventory. Look up the
+    selected spellings before installing a typed resolver. -/
+def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet String) : Bool :=
+  let keys := shapes.selectedNames
+  if keys.isEmpty then false
+  else if keys.size ≤ names.size then keys.any names.contains else names.any keys.contains
+
 /-- Resolve child selections using the same place and index types as calls.
     The closure holds the lexical names visible when this statement starts. -/
 def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
     (types bindings : Std.HashMap String String) : Option ValueNames :=
-  if !shapes.hasSelectors then symbols else
+  if shapes.selectedNames.isEmpty then symbols else
     let find := fun root => shapes.placeType? types (bindings.getD root root)
-    let select := fun base name => (placeEvidence shapes find base).bind (shapes.selected? · name)
+    let select := fun base name => do
+      guard (shapes.selectedNames.contains name)
+      (placeEvidence shapes find base).bind (shapes.selected? · name)
     some {(symbols.getD {}) with selected? := some select}
 
 namespace Callables

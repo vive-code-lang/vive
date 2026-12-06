@@ -101,8 +101,11 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
     declared := next
     parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
   let records := parsedRecords.toList
-  for raw in rawRecords, parent in records do
-    if raw.fields.contains "(" then problemAt raw.location (raw.checkSelectors parent records)
+  let selects := fun raw : RecordSource => raw.fields.contains "("
+  if rawRecords.any selects then
+    let products := RecordSource.indexProducts records
+    for raw in rawRecords, parent in records do
+      if selects raw then problemAt raw.location (raw.checkSelectors parent products)
   let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
     problemAt ln.location (LayoutSet.parse ln.words)
   distinct "layout set" (sets.map (·.name))

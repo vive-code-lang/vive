@@ -550,7 +550,7 @@ private def dottedStore : Compile StoreForm := do
 
 mutual
   private partial def statement : Compile Unit := do
-    if (← get).shapes.hasSelectors then
+    if (← get).cursor.values?.any (·.selected?.isSome) then
       modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings}}
     let t ← peek
     let next := (← peekAt 1).text
@@ -723,10 +723,12 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
+  let values := members.valueNames? shapes calls logical
+  let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {
       path,tokens,placeNames := scope,logicalFrame := logical.isSome
-      values? := members.valueNames? shapes calls logical
+      values?
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name

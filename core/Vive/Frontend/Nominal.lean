@@ -172,19 +172,27 @@ def declaration (resolve : Resolve) (r : RecordSource) : Result Record :=
     let (fields,readable) ← readFields resolve r members.productFields
     return product r members attrs fields readable
 
-def checkSelector (records : List Record) (parent : Record) (key : String × String) : Result Unit := do
+/-- Build this index only if a declaration selects fields. The membership
+    evidence is erased from the native lookup. -/
+abbrev ProductIndex (records : List Record) :=
+  Std.DHashMap String (fun key => {r : Record // r ∈ records ∧ r.name = key})
+
+def indexProducts (records : List Record) : ProductIndex records :=
+  records.attach.foldl (fun index r => index.insert r.val.name ⟨r.val,r.property,rfl⟩) {}
+
+def checkSelector (products : ProductIndex records) (parent : Record) (key : String × String) : Result Unit := do
   let (name,child) := key
   let some field := parent.fields.find? (·.name == child) | throw s!"unknown field '{child}'"
   let .named ty _ := field.ty | throw s!"'{child}' must be a product to select a field"
-  let some value := records.find? (·.name == ty) | throw s!"unknown record '{ty}'"
-  unless value.fields.any (·.name == name) do throw s!"'{ty}' has no field '{name}'"
+  let some value := products.get? ty | throw s!"unknown record '{ty}'"
+  unless value.val.fields.any (·.name == name) do throw s!"'{ty}' has no field '{name}'"
 
 /-- Check declarations together so a selection can refer to a later product
     or a product named through a type alias. No selection reaches Core. -/
-def checkSelectors (r : RecordSource) (parent : Record) (records : List Record) : Result Unit := do
+def checkSelectors (r : RecordSource) (parent : Record) (products : ProductIndex records) : Result Unit := do
   let selectors := (Vive.Source.recordMembers r.fields).selectors
   distinct "record field" (parent.fields.map (·.name) ++ selectors.map (·.1))
-  selectors.forM (checkSelector records parent)
+  selectors.forM (checkSelector products parent)
 
 end RecordSource
 end Vive.Frontend

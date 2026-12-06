@@ -92,7 +92,8 @@ def Declared (records : List Record) (parent : Record) (key : String × String) 
   ∃ child ∈ parent.fields, child.name = key.2 ∧ ∃ ty args, child.ty = .named ty args ∧
     ∃ value ∈ records, value.name = ty ∧ ∃ field ∈ value.fields, field.name = key.1
 
-theorem selectedChild (ok : RecordSource.checkSelector records parent (key,part) = .ok ()) :
+theorem selectedChild (products : RecordSource.ProductIndex records)
+    (ok : RecordSource.checkSelector products parent (key,part) = .ok ()) :
     Declared records parent (key,part) := by
   unfold RecordSource.checkSelector at ok
   dsimp only at ok
@@ -107,14 +108,15 @@ theorem selectedChild (ok : RecordSource.checkSelector records parent (key,part)
           have leaf := List.any_eq_true.mp includes
           obtain ⟨f,mem,n⟩ := leaf
           exact ⟨field,List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit,
-            ty,args,typed,value,List.mem_of_find?_eq_some has,by simpa using List.find?_some has,
+            ty,args,typed,value.val,value.property.1,value.property.2,
             f,mem,by simpa using n⟩
         · cases ok
       · cases ok
     · cases ok
   · cases ok
 
-theorem checkedMembers (ok : RecordSource.checkSelectors raw parent records = .ok ()) :
+theorem checkedMembers (products : RecordSource.ProductIndex records)
+    (ok : RecordSource.checkSelectors raw parent products = .ok ()) :
     let keys := (recordMembers raw.fields).selectors
     (parent.fields.map Field.name ++ keys.map Prod.fst).Nodup ∧ ∀ key ∈ keys, Declared records parent key := by
   unfold RecordSource.checkSelectors at ok
@@ -125,10 +127,10 @@ theorem checkedMembers (ok : RecordSource.checkSelectors raw parent records = .o
     induction keys with
     | nil => simp
     | cons x xs ih =>
-      change forM (x :: xs) (RecordSource.checkSelector records parent) = .ok () at known
+      change forM (x :: xs) (RecordSource.checkSelector products parent) = .ok () at known
       rw [List.forM_cons] at known
       obtain ⟨_,hit,more⟩ := bind_iff.mp known
-      exact List.forall_mem_cons.mpr ⟨selectedChild hit,ih more⟩
+      exact List.forall_mem_cons.mpr ⟨selectedChild products hit,ih more⟩
 
 
 inductive Layout (scope : TypeScope) (raw : RecordSource) (m : RecordMembers)

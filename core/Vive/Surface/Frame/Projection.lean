@@ -28,10 +28,13 @@ structure RecordShape where
   forget : Bool := false
   deriving Inhabited
 
+def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String) :=
+  shape.selectors.foldl (fun acc field => acc.insert field.1) names
+
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
 structure RecordShapes where
-  hasSelectors : Bool := false
+  selectedNames : Std.HashSet String := {}
   direct : Std.HashMap String RecordShape := {}
   indirect : Option (String → Option RecordShape) := none
   deriving Inhabited
@@ -45,10 +48,10 @@ def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List 
   return (← shape.product).ordered
 
 def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordShape) : RecordShapes :=
-  {scope with direct := scope.direct.insert name value, hasSelectors := scope.hasSelectors || !value.selectors.isEmpty}
+  {scope with direct := scope.direct.insert name value, selectedNames := value.indexSelectors scope.selectedNames}
 
 def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
-  {scope with direct := scope.direct.insertMany provider.direct.toList, hasSelectors := scope.hasSelectors || provider.hasSelectors}
+  {scope with direct := scope.direct.insertMany provider.direct.toList, selectedNames := scope.selectedNames.insertMany provider.selectedNames}
 
 private def fieldList (tokens : List String) : Option (List (String × String)) := do
   let mut shape := #[]
@@ -285,9 +288,8 @@ where
 
 def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option String := do
   let (kind,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption
-  let parent := if kind == "ref" then args.head! else ty
-  let (_,shape,_) ← (shapes.applied parent).toOption
-  shape.selectors.lookup field
+  let parent ← if kind == "ref" then Prod.fst <$> (Core.typeApplication args.head!).toOption else pure kind
+  (← shapes.lookup? parent).selectors.lookup field
 
 /-- A projected place keeps its specialized field type through nested
     records and a shared reference to the enclosing object. -/
