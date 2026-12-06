@@ -246,13 +246,14 @@ region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
 logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
-                    | logical-input, { [ "," ], logical-input } ),
-                    [ "->", logical-group, { ",", logical-group } ],
-                    [ "!", logical-error, { [ "," ], logical-error } ] ;
+                    | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
+                    | logical-exits ;
 grouped-signature = ( "(", named-input, { ",", named-input }, ")"
-                    | named-input, { [ "," ], named-input } ),
-                    [ "->", logical-group, { ",", logical-group } ],
-                    [ "!", logical-error, { [ "," ], logical-error } ] ;
+                    | named-input, { [ "," ], named-input } ), [ logical-exits ] ;
+logical-exits = "->", logical-output, { [ "," ], logical-output }, [ logical-refusal ]
+              | logical-refusal ;
+logical-output = [ "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
+logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = "..", CORE-NAME, ":", frame-word
              | CORE-NAME, "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")", [ ":", frame-word ] ;

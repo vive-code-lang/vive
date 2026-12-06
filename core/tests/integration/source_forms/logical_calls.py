@@ -556,6 +556,22 @@ fn caller ..Banks -> a b c
         assert result.returncode == 1 and "inputs only" in result.stderr
 
 
+def check_typed_exits(work):
+    fn = export(work, """private fn byte_limits n:word -> first last:u8 count:word ! count code:u8 limit:word
+  if n > 255 fail n, 2, 255
+  return 0, 255, n
+
+fn caller(n:word) -> tag:word size value:word
+  let first last code:u8, count limit:word
+  if try invoke byte_limits(n, first, last, count, code, limit)
+    return word(first), count, word(last)
+  return word(code), count, limit
+""", [WORD])
+    check_framed(work)
+    assert observe(fn, 8) == (0, 8, 255)
+    assert observe(fn, 300) == (2, 300, 255)
+
+
 def check_imported_input_type(work):
     # The defining file gives its spliced input a checked byte range.
     (work / "next_byte.vive").write_text("""places: u8
@@ -1580,7 +1596,7 @@ def main():
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
-        check_input_groups, check_imported_input_type, check_opened_inputs, check_selected_inputs,
+        check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors,
         check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):

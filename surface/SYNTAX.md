@@ -80,6 +80,12 @@ fn pair(?low, val x, ?high) -> low high ! low high
 
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls.py) reads both outputs on each exit.
 
+With either input spelling, write `-> low high:u8 count:word` for two
+bytes and a word. Use `! count code:u8 limit:word` to return the same
+count, a byte and a word on refusal. Each failure name denotes its own
+place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
+after a type annotation.
+
 ### Forward arguments by name
 
 A standalone logical call such as `add_to(.., word(n), field.x)?`

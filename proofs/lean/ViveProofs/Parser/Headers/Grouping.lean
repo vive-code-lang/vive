@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Start
 
-/-! Each direct input token is retained, with a comma only at a
+/-! Each direct signature token is retained, with a comma only at a
     spaced, top-level boundary between groups. -/
 namespace ViveProofs.Parser.Headers.Direct
 open Vive.Surface (Token)
@@ -9,14 +9,14 @@ open Vive.Surface.Frame.Logical.Direct (consume separator completes scan)
 abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
 def Boundary (st : Context) (prior t next : Token) :=
-  (st.inputs = false ∨ st.names = true) ∧ st.nesting = 0 ∧ prior.column + prior.text.length < t.column ∧ prior.text ≠ ":" ∧ prior.text ≠ "&" ∧
-    ((st.closed ∧ Grammar.Lexical.Name t.text (!st.inputs)) ∨
+  (st.inputs = false ∨ st.names = true) ∧ st.nesting = 0 ∧ prior.column + prior.text.length < t.column ∧ prior.text ∉ [":","&","@",".","|"] ∧
+    ((st.closed ∧ (Grammar.Lexical.Name t.text (!st.inputs) ∨ t.text = "?")) ∨
       (st.inputs ∧ (t.text ∈ ["edit","val","take","?",".."] ∨ (Grammar.Lexical.Name t.text (!st.inputs) ∧ next.text = "("))))
 
 theorem separator_iff : separator st prior t next ↔ Boundary st prior t next := by
   simp [separator,Boundary,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc,or_assoc]
 
-def End (st : Context) (t : Token) := st.inputs ∧ st.nesting = 0 ∧ t.text ∈ ["->","!","="]
+def End (st : Context) (t : Token) := st.nesting = 0 ∧ (t.text = "=" ∨ (st.inputs ∧ t.text ∈ ["->","!"]))
 
 theorem completes_iff : completes st t.text ↔ End st t := by simp [completes,End,and_assoc]
 

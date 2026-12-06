@@ -166,6 +166,13 @@ A static loop can declare `signature Pair{i}(edit row{i}:mutbytes, size{i}:word)
 
 A logical procedure or named signature can list its input groups directly after its name. In `fn grow edit cap val shift`, `cap` names the caller's edited place and `shift` names a detached value. A mode begins a new group. A type annotation, field selection or named splice completes a group. For example, `fn inspect ..Bounds row(first last) limit` takes the inputs of `Bounds`, the record `row` whose fields it selects, and an ordinary `limit`. A comma can end a group explicitly, including when an ordinary input follows untyped edited names. Grouped names before a type annotation share that type. Procedures with empty frames can use `()`. The reader normalizes both header forms before expanding named inputs, so they share the same type defaults, ownership on both exits and caller ABI.
 
+Both input spellings accept adjacent typed groups on either exit. After `->`,
+a type annotation applies to every name in its group. After `!`, each
+name denotes one failure place. In `-> low high:u8 count:word ! count code:u8 limit:word`,
+`low` and `high` are bytes. On refusal `count` keeps its declared type
+because only `code` has the `:u8` annotation. A comma can separate groups
+on success and individual places on refusal.
+
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
 In `places left right:word ready:bool`, the annotation closes the group of
@@ -1574,13 +1581,14 @@ region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
 logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
-                    | logical-input, { [ "," ], logical-input } ),
-                    [ "->", logical-group, { ",", logical-group } ],
-                    [ "!", logical-error, { [ "," ], logical-error } ] ;
+                    | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
+                    | logical-exits ;
 grouped-signature = ( "(", named-input, { ",", named-input }, ")"
-                    | named-input, { [ "," ], named-input } ),
-                    [ "->", logical-group, { ",", logical-group } ],
-                    [ "!", logical-error, { [ "," ], logical-error } ] ;
+                    | named-input, { [ "," ], named-input } ), [ logical-exits ] ;
+logical-exits = "->", logical-output, { [ "," ], logical-output }, [ logical-refusal ]
+              | logical-refusal ;
+logical-output = [ "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
+logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = "..", CORE-NAME, ":", frame-word
              | CORE-NAME, "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")", [ ":", frame-word ] ;

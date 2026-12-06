@@ -19,8 +19,8 @@ theorem Direct.Start.pos (h : Start ts i) : 0 < i := by have := h.forward; omega
 theorem Direct.Normal.first (h : Normal ts out) (orig : ts[0]? = some x) : out[0]? = some x := by
   rw [←Array.getElem?_toList] at orig
   cases h with
-  | missing | given => exact orig
-  | inserted begin_ => exact first_take orig begin_.pos _
+  | missing => exact orig
+  | given begin_ | inserted begin_ => exact first_take orig begin_.pos _
 
 private theorem remove_first (orig : ts[0]? = some x) (pos : 0 < i) :
     (Vive.Surface.Frame.Logical.removeMarker ts i)[0]? = some x := by
