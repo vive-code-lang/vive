@@ -1,4 +1,5 @@
 import Vive.Core.Difference.Plan
+import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.StoredWordPlan
 import Lean.Data.Json
 
@@ -14,6 +15,52 @@ def endpoint (p : CheckedProc) : Value → String
 
 private def relation (p : CheckedProc) (e : Gap) :=
   s!"{endpoint p e.low} + {e.width} <= {endpoint p e.high}"
+
+private def transition (p : CheckedProc) (src dst : Nat) (kind claim : String) : Json :=
+  let edge := match p.code[src]! with
+    | .step _ yes no => if yes == no then "shared" else if yes == dst then "success" else "refusal"
+    | _ => "jump"
+  let line := p.decl.body[src]!
+  Json.mkObj [("pc",toJson src),("next",toJson dst),("edge",toJson edge),
+    ("effect",toJson kind),("relation",toJson claim),("location",toJson line.location),
+    ("source",toJson (String.intercalate " " line.words))]
+
+open Optimizer.Elision in
+private def inequality (p : CheckedProc) (g : Form) : String :=
+  let side := fun (sign : Int) => Id.run do
+    let mut parts := #[]
+    for (x,k) in g.terms do
+      if k * sign ≤ 0 then continue
+      let name := endpoint p (match x with | .word i => .word i | .size i => .extent i)
+      parts := parts.push (if k.natAbs == 1 then name else s!"{k.natAbs} * {name}")
+    if g.offset * sign > 0 then parts := parts.push (toString g.offset.natAbs)
+    return if parts.isEmpty then "0" else String.intercalate " + " parts.toList
+  side (-1) ++ " <= " ++ side 1
+
+open Optimizer.Elision in
+/-- Follow the validated premises of the selected access, including those
+    on other incoming edges. Skip steps that just carry the same fact. -/
+def accessEvidence (p : CheckedProc) (frames : Frames) (rows : Rows)
+    (preds : Array (List Nat)) (pc : Nat) (access : Optimizer.Access) : List Json := Id.run do
+  let mut result := #[]
+  let mut seen : Std.HashSet (Nat × Form) := {}
+  let mut pending := [(pc,Form.fits access)]
+  let count := p.decl.slots.length
+  while !pending.isEmpty do
+    let (dst,need) :: rest := pending | break
+    pending := rest
+    if need.obvious then continue
+    let some goal := (rows.getD dst []).find? (fun g => Row.entails [g] need) | continue
+    if seen.contains (dst,goal) then continue
+    seen := seen.insert (dst,goal)
+    for src in preds[dst]!.eraseDups do
+      for (next,e) in edges count frames p.code[src]! do
+        if next != dst then continue
+        let some proof := (e.alternatives goal []).find? (·.all (rows.getD src []).entails) | continue
+        if proof != [goal] then
+          result := result.push (transition p src dst "established" (inequality p goal))
+        for g in proof do pending := (src,g) :: pending
+  return result.toList
 
 /-- Walk the certified incoming states. Report where a transfer establishes
     or loses the selected relation, and where a join weakens it. -/
@@ -53,18 +100,12 @@ def evidence (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.Demand) : Li
           let some before := (cert.states.atPC src) | continue
           let after := t.apply before
           let previous := {goal with low := t.source lo, high := t.source hi}
-          let edge := match p.code[src]! with
-            | .step _ yes no => if yes == no then "shared" else if yes == pc then "success" else "refusal"
-            | _ => "jump"
           let change := if fit previous before != fit current after then
               some (if fit current after then "established" else "invalidated")
             else if fit current after && !(joined.any (fit current)) then some "weakened at join"
             else none
           if let some kind := change then
-            let line := p.decl.body[src]!
-            result := result.push (Json.mkObj [("pc",toJson src),("next",toJson pc),("edge",toJson edge),
-              ("effect",toJson kind),("relation",toJson (relation p current)),("location",toJson line.location),
-              ("source",toJson (String.intercalate " " line.words))])
+            result := result.push (transition p src pc kind (relation p current))
           else pending := (src,previous.low,previous.high) :: pending
   return (result.toList.eraseDups,groups.toList)
 

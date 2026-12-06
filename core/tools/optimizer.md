@@ -4,14 +4,23 @@ Use `./dev opt inspect` to explain a compiler decision, `./dev opt compare` to i
 
 ## Explain a missing bounds check
 
-The [Opus header fixture](../tests/fixtures/media/opus.vive) reads the channel count at byte offset 9. Check which earlier operations make that read safe, then compare its generated C with the difference-bounds pass disabled.
+The [Opus header fixture](../tests/fixtures/media/opus.vive) reads the
+channel count at byte offset 9. Two passes can prove the read safe.
+Ask which one did so, then disable it to see the other proof.
 
 ```sh
 ./dev opt inspect core/tests/fixtures/media/opus.vive opus_head --at 'bytes.load channels'
-./dev opt compare core/tests/fixtures/media/opus.vive opus_head --without difference-bounds --emit c
+./dev opt inspect core/tests/fixtures/media/opus.vive opus_head --at 'bytes.load channels' --without accesses
+./dev opt compare core/tests/fixtures/media/opus.vive opus_head --without accesses --without difference-bounds --emit c
 ```
 
-Look for the requirement `0 + 10 <= extent(header)`. The successful `bytes.window` establishes a window containing `size` bytes. The parser then checks `size == 19`, so every path to the channel load has at least 19 bytes available. In the C diff, the experimental arm adds a length comparison before the load of byte 9. The compiler report explains the decision before Clang optimizes the C.
+Look for `0 + 10 <= extent(header)`. The successful `bytes.window`
+creates a view of `size` bytes. Access simplification traces the read
+back to an earlier successful load at offset 18. Without that pass,
+the difference solver uses the window and the test `size == 19`.
+When the first pass succeeds, the solver need not build a separate
+group for this site. Disable both passes to see the length check in C.
+Ordinary compilation drops the trace after validation.
 
 For a retained check, inspect the guaranteed gap on each incoming edge. A null gap means the solver has no certified lower bound for that pair. With `--json`, the report includes the required inequality, the producer of the proof and the solver's certificate, edge and visit counts. Requesting extra projections can increase memory use. See the [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 

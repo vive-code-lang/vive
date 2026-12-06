@@ -63,7 +63,7 @@ private def scalar (g : Checked) : IO Unit := do
     let worker : CallBounds.Worker := {proc := q,ranges := Range.select q}
     let evidence : Elision.Evidence worker := {
       graph := pr.graph, inputs := pr.inputs, summary := pr.effects,
-      basic := Elision.start q pr.graph pr.inputs pr.effects true,
+      basic := Elision.start q pr.graph pr.inputs true,
       returned := Thunk.mk fun _ => none, groups := [],window := none,
       stored := StoredWord.analyze q, extents := Elision.incoming pr.graph "take" pr.inputs {},
       gaps := GapPlan.planAccesses q (fun _ => false)}

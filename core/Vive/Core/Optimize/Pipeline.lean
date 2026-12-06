@@ -23,6 +23,8 @@ namespace Vive.Core.Optimizer
 
 structure Inspection (p : CheckedProc) where
   differences : GapPlan.Plan p
+  frames : Elision.Frames
+  accesses : Elision.Rows
 
 structure Procedure extends CallBounds.Worker where
   wordGuards : Bool := true
@@ -100,7 +102,9 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
   return {
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
-    inspection := if options.observeBounds == some p.decl.name then some ⟨gaps⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
+    inspection := if options.observeBounds == some p.decl.name then
+      some ⟨gaps,base.frames,base.sites.get.observed⟩ else none,
+    caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
     freshOwners := Initialization.select procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := .ofList storage, storedWords,
     loops,
@@ -167,10 +171,11 @@ def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options 
 private abbrev Workers (g : Checked) (inputs : InputPlan) :=
   List (Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc g inputs)
 
-private def prepareBounds (g : Checked) (inputs : InputPlan) (effects : EffectPlan) (options : Options) : Workers g inputs :=
+private def prepareBounds (g : Checked) (inputs : InputPlan) (options : Options) : Workers g inputs :=
   let lookup := CallFrame.bodies g
   (CallBounds.plan g).map fun w =>
-    (⟨w, Loops.discover w.proc, Elision.start w.proc g inputs options.accesses ⟨lookup,rfl⟩⟩ :
+    let observe := options.observeBounds == some w.proc.decl.name
+    (⟨w, Loops.discover w.proc, Elision.start w.proc g inputs options.accesses ⟨lookup,rfl⟩ observe⟩ :
       Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc g inputs)
 
 private def chooseInputs (g : Checked) (root : String) (inputs : InputPlan) (effects : EffectPlan) (options : Options)
@@ -187,7 +192,7 @@ private def chooseInputs (g : Checked) (root : String) (inputs : InputPlan) (eff
 /-- The incoming facts used by this concrete optimizer invocation. -/
 def wordInputs (g : Checked) (root : String) (effects : EffectPlan) (options : Options) :=
   let inputs := InputPlan.analyze g
-  chooseInputs g root inputs effects options (prepareBounds g inputs effects options)
+  chooseInputs g root inputs effects options (prepareBounds g inputs options)
 
 /-- Optimize every concrete Core body at its original checked PCs. Frame and
     target choices consume this result after the interprocedural facts close. -/
@@ -196,7 +201,7 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let ⟨called,choices⟩ ← throughCalls graph root freshBanks options ctx
   let inputs := InputPlan.analyze called.graph
   let effects := EffectPlan.build called.graph inputs ctx
-  let workers := prepareBounds called.graph inputs effects options
+  let workers := prepareBounds called.graph inputs options
   let wordInputs := chooseInputs called.graph root inputs effects options workers
   let demands := BitDemand.program called.graph root wordInputs.arguments
   let extents := Elision.incoming called.graph root inputs (if options.accesses then wordInputs.extents else {})

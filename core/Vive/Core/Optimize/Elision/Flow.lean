@@ -204,21 +204,20 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
       else misses := failed
   verify p inputs scope hints rows
 
-/-- Keep only the approved PCs in the executable plan. The derivation
-    concerns the final code, independent of SSA, loop detection and
-    proposed effect summaries. Its rows are discarded after verification. -/
+/-- Only an inspected worker retains the rows behind its approved PCs. -/
 structure Sites (p : CheckedProc) (frames : Frames) (scope : Scope := {}) where
   pcs : Std.HashSet Nat := {}
+  observed : Rows := {}
   checked : ∀ pc a, pcs.contains pc = true → p.code[pc]?.bind Access.atInstr = some a →
     ∃ c : Certificate p frames scope, c.admits pc a := by simp
 
 def selectSites (p : CheckedProc) (frames : Frames) (scope : Scope) (hints : Hints)
-    (claims : Array Nat) : Sites p frames scope :=
+    (claims : Array Nat) (observe := false) : Sites p frames scope :=
   match establish p frames scope hints claims with
   | none => {}
   | some c =>
     let pcs := claims.toList.filter fun pc => (p.code[pc]?.bind Access.atInstr).any (c.admits pc)
-    ⟨.ofList pcs,fun pc a hit atPC => by
+    ⟨.ofList pcs,if observe then c.rows else {},fun pc a hit atPC => by
       have member : pc ∈ pcs := by simpa using hit
       exact ⟨c,by simpa [atPC] using (List.mem_filter.mp member).2⟩⟩
 

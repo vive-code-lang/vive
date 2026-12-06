@@ -37,7 +37,7 @@ private def proved (p : CheckedProc) (others : List CheckedProc := []) : Array N
   let region := info.regions[0]!
   let f := (Definitions.build p {} info effects).facts region
   let claimed := EntrySpan.covered p effects {} #[(region, f)] fun _ => false
-  let base := Optimizer.Elision.start p graph (InputPlan.analyze graph) effects false
+  let base := Optimizer.Elision.start p graph (InputPlan.analyze graph) false
   let sites := Optimizer.Elision.selectSites p base.frames {} (Optimizer.Elision.hintsOf #[f]) (f.accesses.map (·.pc))
   -- Ask the verifier about every proposal, including candidates the
   -- initial loop analysis rejected for a weaker second entry.

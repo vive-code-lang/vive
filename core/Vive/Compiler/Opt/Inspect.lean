@@ -101,7 +101,10 @@ def decisions (w : Optimizer.Procedure) (sel : Option String) : List Json := Id.
     let producer := if inBounds then proof.producer else "checked fallback"
     let line := p.decl.body[pc]!
     let evidence := if sel.isSome then facts p trace.differences q else []
-    let (history,groups) := if sel.isSome then Opt.evidence p trace.differences q else ([],[])
+    let (history,groups) :=
+      if sel.isNone then ([],[])
+      else if proof matches .simplified then (accessEvidence p trace.frames trace.accesses preds pc a,[])
+      else Opt.evidence p trace.differences q
     let incoming := preds[pc]!.eraseDups
     rows := rows.push <| Json.mkObj [("pc",toJson pc),("location",toJson line.location),
       ("source",toJson (String.intercalate " " line.words)),("proved",toJson inBounds),

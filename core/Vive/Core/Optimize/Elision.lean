@@ -59,14 +59,14 @@ def Simple.bits (b : Simple p graph inputs) : Array Bool :=
 
 /-- Ask the certificate search about the final address of each access. -/
 def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (enabled : Bool)
-    (lookup : {b // b = CallFrame.bodies graph} := ⟨_,rfl⟩) : Simple p graph inputs :=
+    (lookup : {b // b = CallFrame.bodies graph} := ⟨_,rfl⟩) (observe := false) : Simple p graph inputs :=
   let frames := Frames.prepare lookup.val inputs p
   ⟨lookup,frames,congrArg (Frames.prepare · inputs p) lookup.property,Thunk.mk fun _ => Id.run do
     unless enabled do return {}
     let mut claims := #[]
     for h : pc in [:p.code.size] do
       if (Access.atInstr p.code[pc]).isSome then claims := claims.push pc
-    return selectSites p frames {} {} claims⟩
+    return selectSites p frames {} {} claims observe⟩
 
 /-- A proposed stride supplies a multiplier only. Checking on the real
     incoming edges establishes induction even if discovery missed a path. -/
