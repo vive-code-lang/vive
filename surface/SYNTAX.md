@@ -816,6 +816,24 @@ Use `_` to skip a column in a static loop. For example,
 binding their names. You can skip several columns in one row and
 use `_` again in nested loops.
 
+Use `static if` to include only the selected rows. For example, with
+[`LECells`](../core/std/byte_layouts.vive) in scope, this loop generates
+a packed read only for widths greater than one byte.
+
+```vive
+import std/byte_layouts.vive
+
+fn read_wide(data:bytes, width:word) -> value:word
+  static for cell n _ in LECells
+    static if n > 1
+      if width == n return data.cell[0]
+  fail
+```
+
+`static if` accepts a Boolean flag, its negation or a comparison of
+two word literals after substitution. The ordinary `if` above selects
+the read at run time.
+
 In a static loop, family or fragment, a parameter declared as `{field}`
 replaces only occurrences of `{field}`. A bare `field` can still refer to
 a local or to a member named `field`. A parameter declared as `field`

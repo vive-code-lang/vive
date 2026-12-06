@@ -115,7 +115,8 @@ fn cost() -> total:word
   static for (x, y) in [(2,3)
                         , (5,
                            7)]
-    out = x + y"
+    static if x < y
+      out = x + y"
   discard <| IO.ofExcept (Vive.Source.parse continued)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "continued" continued .logical)
 

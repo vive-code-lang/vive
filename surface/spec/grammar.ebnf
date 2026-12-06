@@ -342,9 +342,12 @@ logical-control = logical-inline | ( fragment-call | lexical-head | logical-usin
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
-                    | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
+                    | "static", "if", static-condition ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+static-condition = [ "!" ], ( "true" | "false" | CORE-NAME | family-name )
+                 | static-word, ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), static-word ;
+static-word = INT | CORE-NAME | family-name ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;

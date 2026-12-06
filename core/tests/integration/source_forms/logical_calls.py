@@ -1799,9 +1799,10 @@ fn caller(x) -> left right calls
   places: word
   fn {name}_offset(val x) -> value
     value = x
-    static for active in [enabled]
-      static if active
-        value +%= delta
+    static for active target step in [true absent 0, enabled value delta]
+      static if step > 0
+        static if active
+          target +%= step
 """)
         (work / "offsets.vive").write_text("""import family.vive
 instantiate Offset(first, 2, false)

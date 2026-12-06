@@ -41,9 +41,10 @@ theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static
     split
     · trivial
     · trivial
-    · exact (Total.Result.syntaxError _ _).bind (by intros; trivial)
-  · simp only [pure_bind]
-    exact (family term).bind (by rintro ⟨_,_⟩ _; trivial)
+    · split
+      · trivial
+      · exact Total.Result.syntaxError _ _
+  · exact (family term).bind (by rintro ⟨_,_⟩ _; trivial)
 
 theorem checked_region (path ts anchor first) : Result path (region path ts anchor first) := by
   unfold region

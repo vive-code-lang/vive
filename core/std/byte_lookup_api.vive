@@ -11,10 +11,11 @@ family ByteLookups(Packed)
     if width == 1
       byte_translate(..)?
       return
-    static for (cell, n) in [(u16le,2), (u32le,4), (u64le,8)]
-      if width == n
-        expand LookupCells(src, table, dst, cell, n)
-        return
+    static for cell n _ in LECells
+      static if n > 1
+        if width == n
+          expand LookupCells(src, table, dst, cell, n)
+          return
     fail
 
   # Select one little-endian cell per input byte. A short table or
