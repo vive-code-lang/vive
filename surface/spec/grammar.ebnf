@@ -248,8 +248,9 @@ logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
 grouped-signature = "(", named-input, { ",", named-input }, ")",
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
-logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input, ":", frame-word ;
-opened-input = "..", CORE-NAME | CORE-NAME, "(", CORE-NAME, { CORE-NAME }, ")" ;
+logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
+opened-input = "..", CORE-NAME, ":", frame-word
+             | CORE-NAME, "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")", [ ":", frame-word ] ;
 named-input = logical-input | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;

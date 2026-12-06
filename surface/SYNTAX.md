@@ -484,6 +484,12 @@ Use `signature: row:&Row, items:slice<Row>` when just the
 headers share those types. For instance, `fn count(items) -> n:word`
 can still declare a word named `row` inside its body.
 
+With the same signature, `fn area(row(width height)) -> size:word`
+opens two fields of the shared row. Use `row(..)` for every field.
+Both forms keep `row` available, so you can pass it to another
+reader. The named input supplies the type. A general default like
+`places: word` alone cannot supply it.
+
 In `pair.advance(n)?`, the method's first parameter determines how
 it uses `pair`. A parameter `edit pair:Pair` requests exclusive access.
 The call has the same effect and loan checks as

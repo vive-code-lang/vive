@@ -499,6 +499,7 @@ fn caller(n) -> first last accepted
         ("s(low):&Span", "low = 1\n  return 0", "read-only"),
         ("?..s:Span", "return 0", "vacant parameter"),
         ("..s:Span, low:word", "return high", "duplicate local 'low'"),
+        ("s(low)", "return low", "missing type for 's'"),
         ("..s:Span, ..other:Span", "return high", "duplicate local 'low'"),
         ("..s:ref<Span>", "low = 1\n  return high", "read-only"),
         ("take ..s:Span", "drop(s)\n  return high", "not definitely live"),
@@ -512,14 +513,16 @@ def check_selected_inputs(work):
     source = """places: word
 struct Span low high bias:word
 struct Box span:Span
+signature: source:&Span, span:Span
 signature Bounds(span(low high):&Span)
 private fn width(..Bounds, bias) -> size = high - low + bias
-private fn trim(edit span(low bias):Span, high) -> left
+private fn adjustment(source(..)) -> amount = bias
+private fn trim(edit span(low bias), high) -> left
   let start = fn(span:word)
     low = span
     bias += 1
   start(high)?
-  return width(&span, bias)?
+  return width(&span, adjustment(&span)?)?
 fn caller(n) -> first last adjustment
   box := Box(Span(0, 7, 1))
   on fail return box.span.low, box.span.high, box.span.bias

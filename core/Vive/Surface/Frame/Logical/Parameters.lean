@@ -60,28 +60,32 @@ def parameter (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : 
   let some t := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
   return {name := n, ty := t, mode}
 
+def openingFields : Parse (List String) := do
+  if ← Surface.accept ".." then return []
+  parameterNames [")"]
+
 def openingTarget : Parse (String × List String) := do
   if ← Surface.accept ".." then return (← symbol, [])
   let root ← symbol
   Surface.expect "("
-  let fields ← parameterNames [")"]
+  let fields ← openingFields
   Surface.expect ")"
   return (root, fields)
 
-/-- An opening names one live, explicitly typed input. Without the colon,
-    an unmarked `..Name` in parentheses denotes a signature splice. -/
-def openedParameter (stop : List String) (mode : String) : Parse Parameter := do
+/-- A selection inherits the named input's type when its annotation is
+    absent. A bare prefix `..Name` still denotes a signature splice. -/
+def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes) : Parse Parameter := do
   let marker ← Surface.peek
   if mode == "out" then Surface.syntaxError marker "cannot open a vacant parameter"
   let (n, fields) ← openingTarget
-  Surface.expect ":"
-  let ty ← typeWord ("," :: stop)
-  return {name := n, ty, mode, opening? := some ⟨marker.toSite, fields⟩}
+  let roles := if marker.text == ".." then {} else defaults.named
+  let p ← parameter {named := roles} mode (← annotation stop) n
+  return {p with opening? := some ⟨marker.toSite, fields⟩}
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   let mode ← parameterMode part
   if (part matches .inputs) && ((← Surface.peek).text == ".." || (← Surface.peekAt 1).text == "(") then
-    return [← openedParameter stop mode]
+    return [← openedParameter stop mode defaults]
   let names ← parameterNames stop
   let ty ← annotation stop
   names.mapM (parameter defaults mode ty)

@@ -151,7 +151,7 @@ in the same scope as a function. Its first expanded input must still
 be `Self` or `ref<Self>`. This lets several methods share the
 receiver and the stores they edit.
 
-A group of the form `..name:Type` binds the direct fields of one live record input as if the body began with `place ..name`. The group `name(first second):Type` selects named direct fields in order, as `place name.first, name.second` at entry. Both forms accept the ordinary input modes, including `edit ..name:Type` and `edit name(first):Type`. The whole place, its permissions and its place on each exit are unchanged. The type is required even if a default is in scope. This form cannot open a vacant parameter or a result. The bindings follow input order and must be fresh in the procedure scope, including all parameters, results and previously opened fields. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)
+A group of the form `..name:Type` binds the direct fields of one live record input as if the body began with `place ..name`. The group `name(first second):Type` selects named direct fields in order, as `place name.first, name.second` at entry. Both forms accept the ordinary input modes, including `edit ..name:Type` and `edit name(first):Type`. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from `signature:` or a named `places` declaration. Given `signature: row:&Span`, write `row(low high)` to select those fields or `row(..)` to open the whole input. A type annotation overrides the named role. The prefix `..name:Type` requires its type because a bare `..Name` splices a signature. This form cannot open a vacant parameter or a result. The bindings follow input order and must be fresh in the procedure scope, including all parameters, results and previously opened fields. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)
 
 In a parenthesized input list, `..Name` inserts the inputs of an earlier signature in the same file. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Each place keeps its name, mode and written type. Omitted types use the surrounding `places` declarations as in whole-signature substitution. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
 
@@ -1497,8 +1497,9 @@ logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
 grouped-signature = "(", named-input, { ",", named-input }, ")",
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
-logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input, ":", frame-word ;
-opened-input = "..", CORE-NAME | CORE-NAME, "(", CORE-NAME, { CORE-NAME }, ")" ;
+logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
+opened-input = "..", CORE-NAME, ":", frame-word
+             | CORE-NAME, "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")", [ ":", frame-word ] ;
 named-input = logical-input | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
