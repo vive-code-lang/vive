@@ -507,3 +507,29 @@ empty:
   drop cells
   return err
 end
+
+# A successful read at j covers an earlier address even when the proof
+# and the use are in reverse source order.
+proc ordered_reads in data:bytes i:word j:word out?:word ok = out err =
+  locals first:word last:word
+  jump bound
+consume:
+  bytes.read first data i u16le ?
+  xor out first last
+  return ok
+bound:
+  le i j ?
+  bytes.read last data j u32le ?
+  jump consume
+end
+
+# Separate comparisons can establish the same order.
+proc interval_reads in data:bytes i:word j:word out?:word ok = out err =
+  locals first:word last:word
+  lt i 4 ?
+  le 4 j ?
+  bytes.read last data j u32le ?
+  bytes.read first data i u16le ?
+  xor out first last
+  return ok
+end
