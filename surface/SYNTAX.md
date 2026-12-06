@@ -612,6 +612,7 @@ Use `Other::Start` to select a different family.
 ### Share code names across procedures
 
 Put `codes:` at the left margin to choose the families for later procedures in the same file.
+Separate the families with spaces or commas.
 Here both families have a member named `Unknown`.
 
 ```vive
@@ -621,7 +622,7 @@ end
 codes Outcome
   Unknown Accepted Rejected
 end
-codes: Event, Outcome
+codes: Event Outcome
 
 fn handle(event:word) -> reply:word
   if event == ::Start return ::Accepted
@@ -641,7 +642,7 @@ Append `::*` to a family when you want to use its members as bare values.
 
 ```vive
 fn handle(event:word) -> reply:word
-  codes: Event::*, Outcome
+  codes: Event::* Outcome
   if event == Start return ::Accepted
   if event == Stop return ::Rejected
   return Outcome::Unknown

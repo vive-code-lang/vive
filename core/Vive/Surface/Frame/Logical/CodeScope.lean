@@ -24,8 +24,10 @@ def declaration (ts : Array Token) : Except Issue (Nat × List CodeSelection) :=
     names := names.push ⟨token,opened⟩
     let after := if opened then i+4 else i+1
     if after < stop && ts[after]!.text != "," then
-      throw (ts[after]!.toSite,"separate code families with a comma")
-    next := after + 1
+      if Template.adjacent ts (after-1) then
+        throw (ts[after]!.toSite,"separate code families with a space or comma")
+      next := after
+    else next := after + 1
   if next == stop then throw (ts[stop-1]!.toSite,"expected a code family name")
   unless Vive.allDistinct (names.toList.map (·.family.text)) do throw (ts[0]!.toSite,"duplicate code family")
   return (stop,names.toList)

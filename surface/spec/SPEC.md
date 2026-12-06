@@ -852,7 +852,8 @@ expressions. A later directive replaces the list. An indented
 procedure can select its own list on the first body line. Align the
 next statement with that line. This list replaces the file selection
 for that procedure only. Each family must be visible to the procedure
-and named once. Importing the file leaves the caller’s selection unchanged.
+and named once. A space or comma separates successive selections, as in
+`codes: Color::* Status`. Importing the file leaves the caller’s selection unchanged.
 
 With one family, `::Blue`, `::[Red, Blue]` and `::*` use that family.
 With several, a relative name must belong to exactly one selected
