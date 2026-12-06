@@ -173,7 +173,7 @@ private theorem recorded_limit (spans : List Span) (i : Nat) :
     · have off : s.cursorCap i = StoredWord.wordMax := by simp [Span.cursorCap, same]
       split <;> simp [Std.TreeMap.getD_insert, same, prev, off, Nat.min_eq_right ih.2]
 
-@[inline] private def Value.boundWith (bounds : StoredWord.Bounds) (limit : Nat → Nat) (v : Value) : Nat :=
+@[inline] def Value.boundWith (bounds : StoredWord.Bounds) (limit : Nat → Nat) (v : Value) : Nat :=
   if let .input i := v then limit i else StoredWord.argBound bounds (v.boundArg bounds)
 
 def Value.capIn (bounds : StoredWord.Bounds) (spans : List Span) (v : Value) : Nat :=
@@ -192,11 +192,11 @@ def Value.literal? : Value → Option UInt64
   | .fromInt32 .binary64 .. | .truncInt32 _ true _ => StoredWord.wordMax
   | .extent _ | .truncWord .. => StoredWord.wordMax
   | .zeros .. => 64
-  | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
+  | .magnitude x => x.boundWith bounds limit
   | .binary op x y => StoredWord.binaryUpper op x.literal? y.literal? (x.boundWith bounds limit) (y.boundWith bounds limit)
   | .select test yes no =>
-    let a := StoredWord.argBound bounds (yes.boundArg bounds)
-    let b := StoredWord.argBound bounds (no.boundArg bounds)
+    let a := yes.boundWith bounds limit
+    let b := no.boundWith bounds limit
     if test.isMinimum yes no then min a b else max a b
 
 def Term.upperBound (bounds : StoredWord.Bounds) (t : Term) (spans : List Span := []) : Nat :=
@@ -210,10 +210,13 @@ def gatherExtent (bounds : StoredWord.Bounds) (layout : ByteLayout) (index : Val
 @[noinline] private def prepareLimits (spans : List Span) : Option (Thunk Limits) :=
   if spans.isEmpty then none else some (Thunk.mk fun _ => spans.foldr recordLimit {})
 
+def Body.upperWith (body : Body) (limit : Nat → Nat) : StoredWord.Bounds :=
+  body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.boundWith bounds limit))) #[]
+
 def Body.upperBounds (body : Body) (spans : List Span := []) : StoredWord.Bounds :=
   let table := prepareLimits spans
   let limit i := if let some t := table then t.get.getD i StoredWord.wordMax else StoredWord.wordMax
-  body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.boundWith bounds limit))) #[]
+  body.upperWith limit
 
 /-- Indexing the fitted cursors preserves every encoded lane bound. -/
 theorem Body.upperBounds_eq (body : Body) (spans : List Span) :

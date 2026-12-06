@@ -503,3 +503,14 @@ fn wide_fma(src:bytes, edit dst:mutbytes, scale:word, bias:word)
     fp.fma wide wide factor offset
     fp.convert result wide
     dst.u32le[4 *% i] = result.bits
+
+private fn xor_key(x key:word) -> y:word = x ^ key
+
+fn xor_bytes(src:bytes, edit dst:mutbytes, seed:word)
+  key = seed & 255
+  for i, x in src.u8
+    dst.u8[i] = xor_key(x key)
+
+fn xor_indexes(src:bytes, edit dst:mutbytes)
+  for i, x in src.u8
+    dst.u8[i] = xor_key(x i)

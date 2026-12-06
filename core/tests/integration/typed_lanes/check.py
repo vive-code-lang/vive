@@ -56,6 +56,12 @@ def sobel_frames():
 
 
 def map_frames():
+    src = bytes(range(256)) + b"!"
+    mapped = bytes(x ^ 254 for x in src)
+    yield Frame("xor_bytes", (src,), b"!" * 257, (510,), True, mapped)
+    yield Frame("xor_bytes", (src,), b"!" * 19, (510,), False, mapped[:19])
+    yield Frame("xor_indexes", (src,), b"!" * 257, (), False, bytes(256) + b"!")
+
     cells = [0, 1, 65535, 65536, 0xFFFF1234] * 7
     fields = struct.pack("<35I", *cells)
     expanded = struct.pack("<35Q", *((v % 65536) or 65536 for v in cells))

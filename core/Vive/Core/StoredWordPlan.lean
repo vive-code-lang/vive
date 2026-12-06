@@ -171,4 +171,17 @@ def analyze (p : CheckedProc) (inspectAll := false) : Plan p := do
   | some table => return ⟨table,closed⟩
   | none => none
 
+/-- Word bounds for a pass that can use the retained positions of calls.
+    All other edges, including their widening, use the ordinary analysis. -/
+def heldEdges (writes : String → List Nat → List Nat) (p : CheckedProc) (pc : Nat)
+    (facts : Bounds) : List (Nat × Bounds) :=
+  match p.code[pc]? with
+  | some (.step (.call name _ args _) yes no) =>
+    let next := forget facts (writes name args)
+    [(yes,arrival pc yes next),(no,arrival pc no next)]
+  | _ => edges p pc facts
+
+def retainedBounds (writes : String → List Nat → List Nat) (p : CheckedProc) :=
+  Analysis.forward p.code.size (entry p) join (heldEdges writes p)
+
 end Vive.Core.StoredWord

@@ -55,6 +55,38 @@ def Plan.pendingTests (plan : Plan p) : Array Test :=
     let fitted := Thunk.mk fun _ => body.upperBounds body.fittedSpans
     body.tests.filter fun t => !(t.fittedMap body plan.wordBounds.get || t.fittedMap body fitted.get)
 
+/-- A changed home cannot carry its header bound to later ordinals. -/
+def Plan.stableInput (plan : Plan p) (i : Nat) : Bool :=
+  !plan.cursors.contains i && !plan.writebacks.any (·.1 == i) && !plan.reductions.any (·.slot == i)
+
+def Plan.inputUpper (plan : Plan p) (slots : Array Slot) (facts : StoredWord.Bounds) (i : Nat) :=
+  if slots[i]?.any (·.ty == .word) && plan.stableInput i then StoredWord.argBound facts (.reg i)
+  else StoredWord.wordMax
+
+abbrev HeaderBounds := Thunk (Option (Array (Option StoredWord.Bounds)))
+
+def Plan.headerBounds (plan : Plan p) (stored : StoredWord.Plan p) (retained : HeaderBounds) :=
+  if plan.expandedInstructions == 0 then stored.bind fun c => c.table[plan.header]?.join
+  else retained.get.bind fun table => table[plan.header]?.join
+
+/-- Try header bounds only when a constant upper limit could discharge every
+    remaining test. Keep the existing widths and original plan on failure. -/
+def Plan.fitInputs (plan : Plan p) (stored : StoredWord.Plan p) (retained : HeaderBounds) : Plan p := Id.run do
+  if plan.fittedMap || plan.body.stores.isEmpty || plan.body.readsAfterStore then return plan
+  let pending := plan.pendingTests
+  if !pending.all (·.acceptsUpper 0) then return plan
+  let some cap := plan.headerBounds stored retained | return plan
+  let upper := plan.inputUpper p.decl.slots.toArray cap
+  let bounds := plan.body.upperWith upper
+  if !pending.all (fun t => t.acceptsUpper (t.left.boundWith bounds upper)) then return plan
+  let body := { plan.body with tests := #[] }
+  return { plan with
+    body
+    transfer := body.transfer? plan.counter plan.reductions plan.wordBounds
+    transfer_eq := rfl
+    fittedMap := body.fittedMap plan.wordBounds
+    fitted_eq := rfl }
+
 /-- A transaction covers at most sixteen source bytes per stream by default.
     A profile can vary the commit boundary to trade guard work against replay. -/
 def Plan.naturalBatch (plan : Plan p) : Nat :=

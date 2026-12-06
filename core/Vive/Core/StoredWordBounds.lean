@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Reference.ObjectCodec.Numbers
 import Vive.Core.StoredWordPlan
 import Vive.Core.WordProductBounds
@@ -496,5 +497,74 @@ theorem Plan.value_fits (plan : Plan proc) (reach : Reachable prog policy root a
     | some cap =>
       simp [Plan.admits,found] at hit
       exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (plan.upper_bound (a := .reg j) reach found value) hit)
+
+private def Advanced (inputs : InputPlan) (proc : CheckedProc) (pc : Nat) (s : Slots) (dst : Nat) (t : Slots) :=
+  ∀ facts, Valid facts s → ∃ out, (dst,out) ∈ heldEdges inputs.writes proc pc facts ∧ Valid out t
+
+private theorem advanced_call (site : proc.code[pc]? = some (.step (.call name types args ws) yes no))
+    (ok : Bool) (same : ∀ i, i ∉ inputs.writes name args → t[i]? = s[i]?) :
+    Advanced inputs proc pc s (if ok then yes else no) t := by
+  intro facts valid
+  refine ⟨arrival pc (if ok then yes else no) (forget facts (inputs.writes name args)),?_,?_⟩
+  · cases ok <;> simp [heldEdges,site]
+  · exact arrival_valid (call_valid (name := name) (types := types) (windows := ws) (ok := ok) valid same)
+
+private theorem heldVisit (held : InputPlan.Held graph inputs grant)
+    (trace : Provider.History graph policy grant proc start pc slots) :
+    Analysis.Visit (Advanced inputs proc) start pc slots := by
+  induction trace with
+  | entry => exact .entry
+  | jump _ site ih =>
+    refine .next ih fun facts ok => ?_
+    simpa [heldEdges,site] using edge_sound ok (.jump (policy := policy) site)
+  | op _ site ran ih =>
+    refine .next ih fun facts ok => ?_
+    unfold heldEdges
+    split
+    · rename_i eq
+      rw [site] at eq
+      cases Option.some.inj eq
+      contradiction
+    · exact edge_sound ok (.op site ran)
+  | denied _ site why ih =>
+    refine .next ih fun facts ok => ?_
+    have eligible := Provider.mayDeny why
+    unfold heldEdges
+    split
+    · rename_i eq
+      rw [site] at eq
+      cases Option.some.inj eq
+      cases eligible
+    · exact edge_sound ok (.denied (policy := policy) site eligible)
+  | scheduled _ site obs ih =>
+    refine .next ih fun facts ok => ?_
+    unfold heldEdges
+    split
+    · rename_i eq
+      rw [site] at eq
+      cases Option.some.inj eq
+      cases obs
+    · exact edge_sound ok (.scheduled (policy := policy) site obs)
+  | windowRefused _ site _ ih => exact .next ih (advanced_call site false fun _ _ => rfl)
+  | call _ site prep found child _ ih _ =>
+    exact .next ih (advanced_call site _ fun _ kept => held.call prep found child kept)
+  | native _ site prep found _ reply ih =>
+    exact .next ih (advanced_call site _ fun _ kept => held.native prep found reply kept)
+
+theorem retained_bound (held : InputPlan.Held graph inputs grant)
+    (trace : Provider.History graph policy grant proc start pc slots)
+    (row : (retainedBounds inputs.writes proc).bind (fun table => table[pc]?.join) = some facts)
+    (read : readArg slots arg = .ok w) : w.toNat ≤ argBound facts arg := by
+  obtain ⟨table,closed,atPC⟩ := Option.bind_eq_some.mp row
+  have initialOK : Valid (entry proc) start := by
+    intro i code found
+    simp [entry,Array.getElem?_replicate] at found
+    rw [← found.2]
+    exact full _
+  obtain ⟨_,eq,valid⟩ := Analysis.facts_on_visit closed initialOK
+    (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) (fun ok next => next _ ok) (heldVisit held trace)
+  have := Option.some.inj (eq.symm.trans atPC)
+  subst facts
+  exact arg_bound valid read
 
 end Vive.Core.StoredWord

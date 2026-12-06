@@ -4,13 +4,15 @@ import Vive.Core.Optimize.Loops.Lanes.Expression
 namespace Vive.Core.Loops.Lanes
 
 /-- Upper bounds on lane values discharge comparisons with a constant limit. -/
-def Test.fitted (test : Test) (bounds : StoredWord.Bounds) : Bool :=
-  let cap := StoredWord.argBound bounds (test.left.boundArg bounds)
+def Test.acceptsUpper (test : Test) (cap : Nat) : Bool :=
   match test.takeTrue, test.cmp, test.right with
   | true, .le, .literal n => cap ≤ n.toNat
   | true, .lt, .literal n => cap < n.toNat
   | true, .eq, .literal n => cap == 0 && n == 0
   | _, _, _ => false
+
+def Test.fitted (test : Test) (bounds : StoredWord.Bounds) : Bool :=
+  test.acceptsUpper (StoredWord.argBound bounds (test.left.boundArg bounds))
 
 /-- Two contiguous fields with the same layout transfer their bytes in iteration order. -/
 structure Transfer where

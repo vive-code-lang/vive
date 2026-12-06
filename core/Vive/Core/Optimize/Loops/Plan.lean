@@ -221,6 +221,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let replay := Thunk.mk fun _ => Definitions.build p {} info effects
   let mut orderedCount := 0
   let mut spanCount := 0
+  let retained := Thunk.mk fun _ => StoredWord.retainedBounds effects.writtenActuals p
   let mut laneCount := 0
   let mut views := #[]
   let mut offers := recipes.offers
@@ -240,6 +241,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       match Lanes.choice? effects p r f (inputWords r) with
       | none => pure ()
       | some (.inl candidate) =>
+        let candidate := candidate.fitInputs stored retained
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1

@@ -198,6 +198,16 @@ lane first needs one. Later terms share that table.
 [`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
 shows that each term gets the same bound as scanning every fitted span.
 
+A word that stays fixed across a lane group can retain its checked
+upper bound at the loop header. In [`xor_bytes`](../tests/integration/typed_lanes/maps.vive),
+masking the key once before the loop suffices to prove that every
+result fits in a byte. A helper can use the key if its call contract
+preserves that input. In `xor_indexes`, the key is the advancing
+cursor, so the store keeps its range check. The
+[omitted-test proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+uses the typed header frame and the program's input-retention facts.
+It excludes cursors, reductions and other slots written back by the group.
+
 In `sum_u32le`, two unsigned 32-bit inputs add to at most
 `2 * (2^32 - 1)`. The 64-bit sum is therefore at least as large as
 either operand. The planner can omit the overflow test inside the

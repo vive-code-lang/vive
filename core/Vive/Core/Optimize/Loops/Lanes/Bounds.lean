@@ -100,9 +100,21 @@ private theorem Value.capIn_of_eval (v : Value) (fits : liveSpans input spans)
       exact Nat.le_min.mpr ⟨s.cursorCap_fits (fits s (by simp)) observed,
         ih (fun t member => fits t (.tail _ member))⟩
 
-theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
-    (observed : term.eval? input values = some w) (spans : List Span := [])
-    (fits : liveSpans input spans := by simp [liveSpans]) : w.toNat ≤ term.upperBound bounds spans := by
+def Inputs.limits (input : Inputs) (limit : Nat → Nat) :=
+  ∀ i w, input.word i = some w → w.toNat ≤ limit i
+
+private theorem Value.boundWith_of_eval (v : Value) (bound : Bounded values bounds)
+    (known : input.limits limit) (observed : v.eval? input values = some w) :
+    w.toNat ≤ v.boundWith bounds limit := by
+  cases v with
+  | literal k => exact (Value.literal k).bound_of_eval bound observed
+  | term i => exact (Value.term i).bound_of_eval bound observed
+  | input i => exact known i w observed
+
+/-- Each represented input may use its own upper bound. -/
+theorem Term.boundWith_of_eval (term : Term) (bound : Bounded values bounds)
+    (known : input.limits limit) (observed : term.eval? input values = some w) :
+    w.toNat ≤ term.boundWith bounds limit := by
   cases term with
   | gather slot layout index =>
     cases h : gatherAddress? input values slot layout index with
@@ -148,7 +160,7 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
     | some value =>
       simp [Term.eval?,hx] at observed
       subst w
-      apply Nat.le_trans _ (x.bound_of_eval bound hx)
+      apply Nat.le_trans _ (x.boundWith_of_eval bound known hx)
       unfold wordMagnitude
       split <;> simp only [UInt64.le_iff_toNat_le] at * <;> omega
   | binary op a b =>
@@ -160,7 +172,7 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
       | some y =>
         simp [Term.eval?,ha,hb] at observed
         subst w
-        exact StoredWord.binaryUpper_sound (a.capIn_of_eval fits bound ha) (b.capIn_of_eval fits bound hb)
+        exact StoredWord.binaryUpper_sound (a.boundWith_of_eval bound known ha) (b.boundWith_of_eval bound known hb)
           (fun _ => a.bound_literal ha) (fun _ => b.bound_literal hb)
   | select test yes no =>
     by_cases isMin : test.isMinimum yes no = true
@@ -173,28 +185,33 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
         | none => simp [hy,hn] at result
         | some n =>
           simp [hy,hn] at result
-          have h₁ := yes.bound_of_eval bound hy
-          have h₂ := no.bound_of_eval bound hn
-          simp only [Term.upperBound,Term.boundWith,isMin,if_true]
+          have h₁ := yes.boundWith_of_eval bound known hy
+          have h₂ := no.boundWith_of_eval bound known hn
+          simp only [Term.boundWith,isMin,if_true]
           omega
-    · simp only [Term.upperBound,Term.boundWith,isMin,Bool.false_eq_true,↓reduceIte]
+    · simp only [Term.boundWith,isMin,Bool.false_eq_true,↓reduceIte]
       cases tested : test.eval? input values with
       | none => simp [Term.eval?,tested] at observed
       | some branch =>
         cases branch <;> simp [Term.eval?,tested] at observed
-        · exact Nat.le_trans (no.bound_of_eval bound observed) (Nat.le_max_right ..)
-        · exact Nat.le_trans (yes.bound_of_eval bound observed) (Nat.le_max_left ..)
+        · exact Nat.le_trans (no.boundWith_of_eval bound known observed) (Nat.le_max_right ..)
+        · exact Nat.le_trans (yes.boundWith_of_eval bound known observed) (Nat.le_max_left ..)
 
-private theorem fold_bounds (fits : liveSpans input spans) (nodes : List Term) (initial : Bounded values bounds)
+theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
+    (observed : term.eval? input values = some w) (spans : List Span := [])
+    (fits : liveSpans input spans := by simp [liveSpans]) : w.toNat ≤ term.upperBound bounds spans :=
+  term.boundWith_of_eval bound (fun i _ h => (Value.input i).capIn_of_eval fits bound h) observed
+
+private theorem fold_bounds (known : input.limits limit) (nodes : List Term) (initial : Bounded values bounds)
     (observed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :
-    Bounded out (nodes.foldl (fun bs t => bs.push (StoredWord.encode (t.upperBound bs spans))) bounds) := by
+    Bounded out (nodes.foldl (fun bs t => bs.push (StoredWord.encode (t.boundWith bs limit))) bounds) := by
   induction nodes generalizing values bounds with
   | nil => cases observed; exact initial
   | cons node rest ih =>
     cases next : node.eval? input values with
     | none => simp [List.foldlM,next] at observed
     | some w =>
-      apply ih (initial.push (node.bound_of_eval initial next _ fits))
+      apply ih (initial.push (node.boundWith_of_eval initial known next))
       simpa [List.foldlM,next] using observed
 
 private theorem Body.values_bounded (body : Body) (got : body.values? input = some values)
@@ -202,7 +219,15 @@ private theorem Body.values_bounded (body : Body) (got : body.values? input = so
     Bounded values (body.upperBounds spans) := by
   rw [Body.values?,← Array.foldlM_toList] at got
   rw [Body.upperBounds_eq,← Array.foldl_toList]
-  exact fold_bounds fits body.terms.toList ⟨rfl,by simp⟩ got
+  apply fold_bounds _ body.terms.toList ⟨rfl,by simp⟩ got
+  intro i x seen
+  exact Value.capIn_of_eval (.input i) fits (values := #[]) (bounds := #[]) ⟨rfl,by simp⟩ seen
+
+theorem Body.values_bounded_with (body : Body) (known : input.limits limit) (got : body.values? input = some values) :
+    Bounded values (body.upperWith limit) := by
+  rw [Body.values?,← Array.foldlM_toList] at got
+  rw [Body.upperWith,← Array.foldl_toList]
+  exact fold_bounds known body.terms.toList ⟨rfl,by simp⟩ got
 
 /-- Every value supplied by a successfully prepared lane fits the cap used
     by native temporary sizing, comparison narrowing and grouped reduction. -/
@@ -218,15 +243,16 @@ theorem gather_fitted (bound : Bounded values bounds) (index : Value)
     (fits : gatherExtent bounds layout index ≤ len) : w.toNat + layout.bytes ≤ len :=
   Nat.le_trans (Nat.add_le_add_right (index.bound_of_eval bound observed) layout.bytes) fits
 
-private theorem Test.fitted_passes (test : Test) (bound : Bounded values bounds)
-    (fit : test.fitted bounds = true) (got : test.eval? input values = some answer) : answer = true := by
+private theorem Test.upper_passes (test : Test)
+    (bound : ∀ w, test.left.eval? input values = some w → w.toNat ≤ cap)
+    (fit : test.acceptsUpper cap = true) (got : test.eval? input values = some answer) : answer = true := by
   rcases test with ⟨cmp,left,right,takeTrue⟩
-  cases takeTrue <;> cases cmp <;> cases right <;> simp [Test.fitted] at fit
+  cases takeTrue <;> cases cmp <;> cases right <;> simp [Test.acceptsUpper] at fit
   all_goals
     cases observed : left.eval? input values with
     | none => simp [Test.eval?,observed] at got
     | some w =>
-      have h := left.bound_of_eval bound observed
+      have h := bound w observed
       simp only [Test.eval?,observed,Option.bind_some] at got
       first
       | have zero : w = 0 := UInt64.toNat_inj.mp (by simp only [UInt64.toNat_zero]; omega)
@@ -297,7 +323,7 @@ private theorem Test.fittedMap_passes (test : Test) (body : Body) (bound : Bound
     (computed : body.values? input = some values) (fit : test.fittedMap body bounds = true)
     (got : test.eval? input values = some answer) : answer = true := by
   rcases Bool.or_eq_true_iff.mp fit with fixed | sum
-  · exact test.fitted_passes bound fixed got
+  · exact test.upper_passes (fun _ h => test.left.bound_of_eval bound h) fixed got
   cases h : test.addends? body with
   | none => simp [h] at sum
   | some pair =>
@@ -347,6 +373,87 @@ theorem Plan.omitted_test (plan : Plan p) (member : test ∈ plan.body.tests)
   · rw [plan.bounds_eq] at ordinary
     exact test.fittedMap_passes plan.body (plan.body.values_bounded computed) computed ordinary got
   · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fitted got
+
+open Reference in
+private theorem Plan.inputUpper_valid (plan : Plan p)
+    (held : InputPlan.Held graph inputs grant)
+    (trace : Provider.History graph policy grant p start plan.header slots)
+    (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
+    (hit : plan.headerBounds stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p) = some facts) :
+    (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).limits (plan.inputUpper p.decl.slots.toArray facts) := by
+  intro i w seen
+  unfold Plan.inputUpper
+  split
+  next ok =>
+    obtain ⟨word,stable⟩ := Bool.and_eq_true_iff.mp ok
+    have noncursor : plan.cursors.contains i = false := by
+      simp only [Plan.stableInput, Bool.and_eq_true, Bool.not_eq_true'] at stable
+      exact stable.1.1
+    have read : readArg slots (.reg i) = .ok w := by
+      cases h : liveAt slots i with
+      | error err => simp [Inputs.word,h,Except.toOption] at seen
+      | ok v =>
+        obtain ⟨x,rfl⟩ := typed i v (by simpa using word) h
+        have value : (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).word i = some x := by
+          simp only [Inputs.word,h,noncursor]; rfl
+        cases Option.some.inj (value.symm.trans seen)
+        simp only [readArg,h]; rfl
+    unfold Plan.headerBounds at hit
+    split at hit
+    · obtain ⟨c,rfl,row⟩ := Option.bind_eq_some.mp hit
+      cases got : facts[i]? with
+      | none => simpa [StoredWord.argBound,got,StoredWord.decode] using extent_bound w
+      | some code =>
+        apply StoredWord.Plan.upper_on_visit (some c) trace.toRaw _ read
+        change c.table[plan.header]?.join.bind _ = _
+        rw [row]
+        simp [StoredWord.argBound,got]
+    · exact StoredWord.retained_bound held trace hit read
+  next => exact extent_bound w
+
+theorem Plan.changed_input (plan : Plan p)
+    (changed : i ∈ plan.cursors ∨ (∃ write ∈ plan.writebacks, write.1 = i) ∨
+      ∃ r ∈ plan.reductions, r.slot = i) :
+    plan.inputUpper slots facts i = StoredWord.wordMax := by
+  have unstable : plan.stableInput i = false := by
+    rcases changed with h | h | h
+    · simp [Plan.stableInput,h]
+    · have : plan.writebacks.any (·.1 == i) := by simpa [← Array.any_toList,List.any_eq_true] using h
+      simp [Plan.stableInput,this]
+    · have : plan.reductions.any (·.slot == i) := by simpa [← Array.any_toList,List.any_eq_true] using h
+      simp [Plan.stableInput,this]
+  simp [Plan.inputUpper,unstable]
+
+open Reference in
+/-- Under the ordinary call-retention contract, every omitted comparison
+    still succeeds at any ordinal of the fitted prefix. -/
+theorem Plan.fitInputs_omitted (plan : Plan p) (stored : StoredWord.Plan p)
+    (held : InputPlan.Held graph inputs grant)
+    (trace : Provider.History graph policy grant p start plan.header slots)
+    (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
+    (input : Inputs) (frame : input.slots = slots) (cursors : input.cursors = plan.cursors)
+    (member : test ∈ plan.body.tests) (physical : liveSpans input plan.body.fittedSpans)
+    (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer)
+    (omitted : test ∉ (plan.fitInputs stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p)).pendingTests) :
+    answer = true := by
+  by_cases present : test ∈ plan.pendingTests
+  · unfold Plan.fitInputs at omitted
+    dsimp only [Id.run,pure,bind,Id.instMonad] at omitted
+    split at omitted <;> try contradiction
+    split at omitted <;> try contradiction
+    split at omitted <;> try contradiction
+    rename_i facts hit
+    split at omitted <;> try contradiction
+    rename_i all
+    simp only [Bool.not_eq_true',Bool.not_eq_false] at all
+    have fit := Array.all_eq_true_iff_forall_mem.mp all test present
+    obtain ⟨_,mem,_,ordinal⟩ := input
+    dsimp only at frame cursors
+    subst_vars
+    have known := plan.inputUpper_valid (mem := mem) (ordinal := ordinal) held trace typed hit
+    have bound := plan.body.values_bounded_with known computed
+    exact test.upper_passes (fun _ hx => test.left.boundWith_of_eval bound known hx) fit got
+  · exact plan.omitted_test member present physical computed got
 
 /-- The actual per-reduction limit guards the total contribution, including
     the uncapped case where every contribution is known to be zero. -/
