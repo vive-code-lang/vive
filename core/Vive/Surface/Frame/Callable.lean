@@ -98,6 +98,11 @@ def mode (c : Callable) (f : Source.Formal) : CallMode :=
       else if m.consumed.contains f.name then .take
       else .read
 
+/-- Receiver syntax can infer the first live input's edit. A transfer
+    still needs an explicit move at the call site. -/
+def editsReceiver (c : Callable) : Bool :=
+  (c.frame.formals.find? (·.live)).any (fun f => c.mode f == .edit)
+
 def inputs (c : Callable) := c.frame.formals.filter (·.live)
 
 /-- Logical results follow source order, including returned taken inputs.

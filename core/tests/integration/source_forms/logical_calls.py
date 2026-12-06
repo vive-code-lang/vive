@@ -217,7 +217,7 @@ def check_named_range_inputs(work):
     source = """record Pair before after:word derive copy forget
 record Row tag before middle after tail:word derive copy forget
 
-private fn advance(edit pair:Pair) -> value:word
+private fn Pair_advance(edit pair:Pair) -> value:word
   pair.before += 20
   pair.after += 1
   return 6
@@ -233,7 +233,7 @@ private fn tick(edit log:mutbytes) -> value:word
 
 fn caller(before after:word, edit log:mutbytes) -> a b c:word
   pair := Pair(..)
-  row := Row(1, ..pair, middle: advance(edit pair)?, 2)
+  row := Row(1, ..pair, middle: pair.advance()?, 2)
   filled := Row(..7, before: row.before, after: pair.after)
   x := encode(..row)?
   y := encode(.., before: tick(edit log)?, middle: tick(edit log)?)?
@@ -257,9 +257,9 @@ fn caller(before after:word, edit log:mutbytes) -> a b c:word
         ("middle: 1, middle: 2", b"unique names"),
         ("after: 1, middle: 2", b"declaration order"),
         ("0, middle: 1", b"immediately follow"),
-        ("middle: advance(pair)?", b"edit"),
+        ("middle: Pair_advance(pair)?", b"edit"),
     ]:
-        bad.write_text(source.replace("middle: advance(edit pair)?", operand))
+        bad.write_text(source.replace("middle: pair.advance()?", operand))
         check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
         assert check.returncode == 1 and diagnostic in check.stderr, check.stderr
 
@@ -358,7 +358,7 @@ def check_opened_inputs(work):
 struct Span low high:word
 signature Steps(n)
 private fn width ..span:&Span -> size = high - low
-private fn trim(edit ..span:Span, ..Steps) -> left
+private fn Span_trim(edit ..span:Span, ..Steps) -> left
   let size = fn(src:ref<Span>) -> count
     return width(&src)?
   let start = fn(span:word)
@@ -368,7 +368,7 @@ private fn trim(edit ..span:Span, ..Steps) -> left
 fn caller(n) -> first last accepted
   span := Span(0, 7)
   on fail return span.low, span.high, 0
-  left = trim(edit span, n)?
+  left = span.trim(n)?
   return span.low, left, 1
 """
     fn = export(work, source, [WORD])

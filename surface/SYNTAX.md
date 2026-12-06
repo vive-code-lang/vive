@@ -376,21 +376,28 @@ signature Work(..Queues, edit completed:word)
 ```
 
 A worker can take `..Work`. An interface method can take
-`fn visit(self:ref<Self>, ..Queues)` to borrow just the queues.
+`fn visit(self:&Self, ..Queues)` to borrow just the queues.
 Composition keeps each input's declared name, order and access mode.
 
-If many methods borrow the same receiver, write `places self:ref<Self>`
+If many methods borrow the same receiver, write `places self:&Self`
 once above the interfaces. With `places: word`, the method
 `fn visit self slot value` then takes a shared receiver and two words.
 Use a comma before a group with an explicit type, as in
 `fn visit self, value:u32`.
 
-Use `signature: row:ref<Row>, items:slice<Row>` when just the
+Use `signature: row:&Row, items:slice<Row>` when just the
 headers share those types. For instance, `fn count(items) -> n:word`
 can still declare a word named `row` inside its body.
 
+In `pair.advance(n)?`, the method's first parameter determines how
+it uses `pair`. A parameter `edit pair:Pair` requests exclusive access.
+The call has the same effect and loan checks as
+`Pair_advance(edit pair, n)?`. A caller holding only `pair:&Pair`
+cannot make that edit. If the function takes ownership of the receiver,
+name the function and pass `move pair` explicitly.
+
 An open method can take a mobile record. Write
-`fn submit(self:ref<Self>, take job:Print)` and
+`fn submit(self:&Self, take job:Print)` and
 `printer.submit(move job)?`. Once called, the method owns the job on
 both outcomes. For a fresh result, write `-> job:Print`. Only a
 successful call gives the owner to its caller. See [retaining a job in C++](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method).

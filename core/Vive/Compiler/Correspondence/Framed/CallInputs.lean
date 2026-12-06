@@ -105,7 +105,9 @@ def Callee.supplied (c : Callee) (given : List Input) :=
   let positional := Input.positional given
   match c.receiver with
   | none => positional
-  | some n => Input.inferred c.fieldNames [] c.target.toSite n "" :: positional
+  | some n =>
+    let mode := if c.signature.editsReceiver then "edit" else ""
+    Input.inferred c.fieldNames [] c.target.toSite n mode :: positional
 
 def Callee.arguments (c : Callee) (given : List Input) :=
   forwarded (c.supplied given) (c.formals given) Input.spelling

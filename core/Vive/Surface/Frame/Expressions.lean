@@ -718,7 +718,9 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     return if ← hasCall (Source.Targets.name target) then some target else none) | return none
   let token := {t with text := target}
   let recv := (← get).cursor.placeExpr {t with text := receiver}
-  return (← lookupCall token).map fun c => ResolvedCall.mk token (#[recv] ++ args) c
+  return (← lookupCall token).map fun c =>
+    let arg := if c.editsReceiver then Expr.unary (t.toSite.token "edit") recv else recv
+    ⟨token, #[arg] ++ args, c⟩
 
 def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   let token := {t with text := ← callTarget t.text}
