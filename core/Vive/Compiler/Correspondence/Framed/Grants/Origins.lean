@@ -76,6 +76,7 @@ def Sourced (x : Bound plan inv p worker.proc e input) (policy : RunPolicy) (ora
     (now : Visit σ) (raw : Reference.Value) :=
   (∃ root keys owner, plan.arguments.scope.path? (parent e) = some (root,keys) ∧ Capture.operand p.script root = .ok (.reg owner) ∧
     FieldLoan.Follows p now.slots owner keys raw) ∨
+  (∃ r : Received e input p worker.proc inv.pc x.slot x.path, r.Delivered policy oracle now raw) ∨
   Nonempty (IndexedValue plan.arguments.scope e input p policy oracle worker now inv.pc x.slot x.path raw)
 
 theorem Bound.originates (x : Bound plan inv p worker.proc e input) (width : Indexed.Residents.Width worker)
@@ -87,8 +88,9 @@ theorem Bound.originates (x : Bound plan inv p worker.proc e input) (width : Ind
     obtain ⟨owner,hit,_,val⟩ := x.field spell
     exact .inl ⟨root,keys,owner,spell,hit,(val _ _).mpr read_⟩
   | none =>
-    obtain ⟨source,⟨path⟩⟩ := x.indexed (by simp [spell])
-    obtain ⟨item,selected,same,owner,found⟩ := path.read width here read_
-    exact .inr ⟨source,path,selected,item,same,owner,found⟩
+    rcases x.indexed (by simp [spell]) with ⟨⟨r⟩⟩ | ⟨source,⟨path⟩⟩
+    · exact .inr (.inl ⟨r,r.delivered here read_⟩)
+    · obtain ⟨item,selected,same,owner,found⟩ := path.read width here read_
+      exact .inr (.inr ⟨source,path,selected,item,same,owner,found⟩)
 
 end Vive.Compiler.Correspondence.Framed.Grants

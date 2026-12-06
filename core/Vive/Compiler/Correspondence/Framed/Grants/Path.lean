@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Grants.Requests
+import Vive.Compiler.Correspondence.Framed.Grants.Received
 import Vive.Compiler.Correspondence.Framed.Indexed.Residents.Check
 
 /-! Recover a sequence grant's source from its parent expression.
@@ -68,14 +68,18 @@ private def traverse (x : PathRead) (p : Frame.Order.Program) (q : CheckedProc) 
 
 def CarrierOf (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
     (stop slot : Nat) (path : Core.PlacePath) :=
-  (scope.path? (parent e)).isNone = true → ∃ x : PlaceRead scope e i, Nonempty (Traversal x.toPathRead p q stop slot path)
+  (scope.path? (parent e)).isNone = true → Nonempty (Received e i p q stop slot path) ∨
+    ∃ x : PlaceRead scope e i, Nonempty (Traversal x.toPathRead p q stop slot path)
 
 def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Grant) (p : Frame.Order.Program)
     (q : CheckedProc) (stop slot : Nat) (path : Core.PlacePath) : Result (PLift (CarrierOf scope e i p q stop slot path)) := do
   if direct : (scope.path? (parent e)).isNone then
+    if (producer? (parent e)).isSome then
+      let r ← received e i p q stop slot path
+      return ⟨fun _ => .inl ⟨r⟩⟩
     let x ← readPath scope e i grant
     let ok ← traverse x.toPathRead p q stop slot path
-    return ⟨fun _ => ⟨x,⟨ok⟩⟩⟩
+    return ⟨fun _ => .inr ⟨x,⟨ok⟩⟩⟩
   else return ⟨fun no => (direct no).elim⟩
 
 end Vive.Compiler.Correspondence.Framed.Grants

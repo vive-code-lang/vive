@@ -48,7 +48,16 @@ structure SequencePlace where
   name : String
   indices : List Windows.Coordinate
 
+/-- One logical result and its position in the issued call. -/
+structure ResultPlace where
+  target : Token
+  position : Nat
+  place : String
+  first : String
+  last : String
+
 structure Grant where
+  producer? : Option ResultPlace := none
   indices : List Windows.Coordinate
   bounds? : Option (Windows.Coordinate × Windows.Coordinate) := none
   bytes? : Option (Windows.Coordinate × Windows.Coordinate) := none
@@ -203,6 +212,12 @@ structure InvocationPlan where
   failure? : Option CallOutputs
   first : String
   last : String
+
+def InvocationPlan.resultPlace? (p : InvocationPlan) (receiver : String) : Option ResultPlace := do
+  let [out] := p.success.places | none
+  guard ((receiver.splitOn ".").head? == some out.destination)
+  let pos := p.signature.formals.findIdx (·.name == out.formal)
+  return ⟨p.target,pos,out.destination,p.first,p.last⟩
 
 def InvocationPlan.outputs (site : InvocationPlan) (ok : Bool) := if ok then some site.success else site.failure?
 

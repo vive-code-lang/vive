@@ -52,6 +52,7 @@ inductive Interior (a : Action σ) (p : Program) (q : CheckedProc) (policy : Run
   | start : Interior a p q policy oracle first last a.slots (a.prior.events++[a.event]) a.mem a.host
   | act (rest : Interior a p q policy oracle first last s log m h)
       (reached : Reached p q i pc) (within : first < i ∧ i ≤ last)
+      (source : ∃ j, first < j ∧ j ≤ last ∧ SourceTick p q policy i s log j out (log++[e]))
       (fetched : q.code[pc]? = some (.step op y n))
       (step : Performs p.graph q.decl policy s op e ok out) (effect : EffectOf p.graph policy oracle e m h mem host) :
       Interior a p q policy oracle first last out (log++[e]) mem host
@@ -86,7 +87,7 @@ theorem Joint.previous {first : Nat} (at_ : Joint p policy oracle worker i pc sl
       let a := Action.mk ⟨priorPC,priorSlots,log,before,state⟩ phys yes no event ok out after host
       exact ⟨a,⟨prior,fetch,match_,performed,ran,effect,choice ▸ And.intro lo hi⟩,.start⟩
     · obtain ⟨a,issued,history⟩ := ih (by omega) (by omega)
-      exact ⟨a,issued,.act history prior.reached ⟨by omega,by omega⟩ fetch ran effect⟩
+      exact ⟨a,issued,.act history prior.reached ⟨by omega,by omega⟩ ⟨_,lo,hi,source⟩ fetch ran effect⟩
 
 theorem Issued.accepted (issue : Issued a p policy oracle worker first last op y n) (failure : n ≤ first ∨ last < n) :
     a.ok = true := by
@@ -97,7 +98,7 @@ theorem Interior.effects (history : Interior a p q policy oracle first last slot
     ∃ suffix, a.prior.events ++ (a.event::suffix) = log ∧ Effects p.graph policy oracle suffix a.mem a.host m h := by
   induction history with
   | start => exact ⟨[],rfl,.nil⟩
-  | act _ _ _ _ _ effect ih =>
+  | act _ _ _ _ _ _ effect ih =>
     obtain ⟨xs,seen,past⟩ := ih
     exact ⟨xs++[_],by simp only [←seen,List.append_assoc,List.cons_append],past.append (.cons effect .nil)⟩
 
@@ -106,7 +107,7 @@ theorem Interior.before (history : Interior a p worker.proc policy oracle first 
     Visit.Before p.graph policy oracle a.prior ⟨pc,slots,log,m,h⟩ := by
   induction history with
   | start => exact Visit.Before.one issue.effect
-  | act _ _ _ _ _ effect ih => exact ih.trans (Visit.Before.one effect)
+  | act _ _ _ _ _ _ effect ih => exact ih.trans (Visit.Before.one effect)
 
 /-- Transport a predicate on the slots and memory through the
     subsequent actions satisfying the interval condition. -/
@@ -116,13 +117,21 @@ theorem Interior.carries (history : Interior a p q policy oracle first last slot
       EffectOf p.graph policy oracle e mem state n host → prop s mem → prop t n) : prop slots m := by
   induction history with
   | start => exact start
-  | act _ at_ within get act effect ih => exact next (pass.preserves at_ within.1 within.2 get) act effect ih
+  | act _ at_ within _ get act effect ih => exact next (pass.preserves at_ within.1 within.2 get) act effect ih
 
 theorem Interior.kept (history : Interior a p q policy oracle first last slots log m h)
     (pass : Throughout p q first last (Homes.stable · dst)) : liveAt slots dst = liveAt a.slots dst := by
   refine history.carries pass (fun s _ => liveAt s dst = liveAt a.slots dst) rfl ?_
   intro _ _ _ _ _ _ _ _ _ safe run _ held
   exact (Lifetime.unchanged (key:=.reg dst) run safe).trans held
+
+theorem Interior.retained (history : Interior a p q policy oracle first last slots log m h)
+    (keep : (Lifetime.mk (.reg dst) (.reg dst) first last).Retained p q) : liveAt slots dst = liveAt a.slots dst := by
+  induction history with
+  | start => rfl
+  | act _ _ within tick _ _ _ ih =>
+    obtain ⟨_,lo,hi,src⟩ := tick
+    exact (keep.keeps src within ⟨lo,hi⟩).trans ih
 
 end Serial
 end Vive.Compiler.Correspondence.Frame.Order

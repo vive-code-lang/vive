@@ -167,9 +167,10 @@ owner after the read, give the result a name.
 
 `sourceFramed` traces the producer at the position of its operand,
 including nested expressions, an indexed read and a loan such as
-`&borrow(&packet)?.field`. If another call takes a window on a
-returned view, giving the view a name lets the checker trace its
-origin. Check the first unsupported site with `vive coverage`.
+`&borrow(&packet)?.field`. When a call consumes a window on a
+returned view, the proof follows the successful producer and the
+value it supplied to that window. Check the first unsupported site
+with `vive coverage`.
 
 ### Name a place and choose its lifetime
 

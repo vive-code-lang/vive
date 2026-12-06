@@ -8,6 +8,11 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core
 
 namespace Capture
+def checked (r : Result α) : Result {x // r = .ok x} :=
+  match r with
+  | .ok x => .ok ⟨x,rfl⟩
+  | .error e => .error e
+
 def lookup (s : Frame.Script) (key : String) : Result Nat :=
   (s.frame.labels.lookup key).elim (.error s!"missing result marker '{key}'") .ok
 
@@ -46,6 +51,11 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
   let mut loans := []
   for site in calls do
     for arg in site.arguments.inputs do
+      if let some src := arg.grant?.bind Grant.producer? then
+        let .reg slot ← Capture.operand s src.place | throw "missing returned grant"
+        let produced ← Invocation.between s src.first src.last
+        let last := (← site.call s).pc
+        loans := ⟨slot,slot,produced.pc,last⟩ :: loans
       let some read := arg.read? | continue
       let some (.loan,_) := read.access | continue
       let .reg src ← Capture.operand s read.place | throw "missing loan source"

@@ -270,9 +270,42 @@ instance : Decidable (Holds r p ins) := by
 abbrev Protected (r : Lifetime) (p : Order.Program) :=
   ∃ u ∈ p.script.loans, u.start ≤ r.start ∧ r.stop ≤ u.stop ∧ r.saved = .reg u.saved
 
+abbrev Transfers (r : Lifetime) (p : Order.Program) (q : CheckedProc) :=
+  Protected r p ∨ ∀ ins ∈ q.code.toList, Holds r p ins
+
+theorem Transfers.preserves (extra : Transfers r p q) :
+    ∀ i op, emitted p q i op = true → r.during i → stable op r.saved = true := by
+  intro i op allow active
+  obtain ⟨perm,y,n,found⟩ := emitted_iff.mp allow
+  obtain ⟨ordinary,keep⟩ := Bool.and_eq_true_iff.mp perm
+  rcases extra with ⟨u,member,lo,hi,eq⟩ | all
+  · rw [eq]
+    exact of_decide_eq_true keep u (List.mem_append_left _ member)
+      ⟨Nat.lt_of_le_of_lt lo active.1, Nat.le_trans active.2 hi⟩
+  · exact all _ found ordinary
+
+/-- The saved slot holds the same value from the result of the first
+    instruction until the input of the last one. -/
+abbrev Retained (r : Lifetime) (p : Order.Program) (q : CheckedProc) :=
+  (∀ i ∈ List.range p.schedule.code.size, r.during i → r.Protects i p.schedule.code[i]!) ∧ Transfers r p q
+
+theorem Retained.keeps (stay : Retained r p q) (src : SourceTick p q policy i s before j t log)
+    (prior : r.during i) (next : r.during j) : content t r.saved = content s r.saved := by
+  cases src with
+  | stay | jump => rfl
+  | localTransfer ok ran => exact unchanged ran (stay.2.preserves _ _ ok prior)
+  | act hit ran =>
+    obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp hit
+    have valid := stay.1 i (List.mem_range.mpr bound) prior
+    rw [getElem!_pos p.schedule.code i bound,eq] at valid
+    have use := valid (by split at next; exact .inl next; exact .inr next)
+    rcases use with ⟨_,fixed⟩ | ⟨at_,_⟩
+    · exact unchanged ran fixed
+    · exact (Nat.ne_of_gt prior.1 at_).elim
+
 abbrev Available (r : Lifetime) (p : Order.Program) (q : CheckedProc) (mode := Mode.value) :=
   (r.start = r.stop ∧ r.Skip mode) ∨
-    Valid r p q.decl.slots.length mode ∧ (Protected r p ∨ ∀ ins ∈ q.code.toList, Holds r p ins)
+    Valid r p q.decl.slots.length mode ∧ Transfers r p q
 
 theorem Available.le (v : Available r p q mode) : r.start ≤ r.stop :=
   v.elim (fun h => Nat.le_of_eq h.1) (fun h => Nat.le_of_lt h.1.1)
@@ -291,15 +324,7 @@ theorem Available.point (v : Available r p q mode) :
     change r.start < j at lo
     change j ≤ r.stop at hi
     omega
-  · refine valid.point ?_
-    intro i op allow active
-    obtain ⟨perm,y,n,found⟩ := emitted_iff.mp allow
-    obtain ⟨ordinary,keep⟩ := Bool.and_eq_true_iff.mp perm
-    rcases extra with ⟨u,member,lo,hi,eq⟩ | all
-    · rw [eq]
-      exact of_decide_eq_true keep u (List.mem_append_left _ member)
-        ⟨Nat.lt_of_le_of_lt lo active.1, Nat.le_trans active.2 hi⟩
-    · exact all _ found ordinary
+  · exact valid.point extra.preserves
 
 /-- Crossing the first position of a field access requires actually
     reading the selected value. Every later position until publication

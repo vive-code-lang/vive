@@ -203,11 +203,13 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
   let bound ← arg.prepare?
+  let latest ← if bound.isSome then do pure (← get).program.calls.back? else pure none
   let arg := bound.getD arg
   let saved := if bound.isSome then {saved with slots := {}} else saved
   let issued (where_ : String) (request : Grant) (state : Windows.Saved) := do
+    let producer? := latest.bind (·.resultPlace? where_)
     let ready ← checkpoint arg.term.site
-    return (NamedInput.mk f.name where_ none first ready (some request),state)
+    return (NamedInput.mk f.name where_ none first ready (some {request with producer?}),state)
   if let some w := arg.window? then
     let (root,grant,next) ← w.evaluate later saved
     return ← issued root grant next
