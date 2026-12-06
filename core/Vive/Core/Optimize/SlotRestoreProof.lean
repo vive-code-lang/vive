@@ -347,7 +347,7 @@ private theorem retained (old : Tracks v ⟨s,origin⟩)
   obtain ⟨⟨pos,count,cells,read,holder,vacancy⟩,original,remember,marks⟩ := old a found
   refine ⟨⟨pos,count,cells,(unchangedWord held keep).trans read,following there holder keep move,vacancy⟩,original,remember,?_⟩
   intro j h val placed src
-  simp only [Array.getElem?_map] at placed
+  simp only [project_eq,Array.getElem?_map] at placed
   cases old_ : a.origins[j]?.join with
   | none =>
     cases some_ : a.origins[j]? <;> simp_all

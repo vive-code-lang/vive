@@ -1,20 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallFrame.Model
+import Vive.Core.Optimize.SlotRestore.Projection
 
 namespace Vive.Core.SlotRestore
-
-/-- Logical location of a store. Packing follows it into an enclosing
-    product and unpacking takes it out again. -/
-structure Holder where
-  slot : Nat
-  fields : List Nat := []
-  deriving DecidableEq
-
-/-- The original element and its first-level projections all start in
-    the take's output. Position zero represents the whole slot. -/
-def Holder.part (slot : Nat) : Nat → Holder
-  | 0 => ⟨slot,[]⟩
-  | j+1 => ⟨slot,[j]⟩
 
 structure Vacancy where
   table : Holder
@@ -36,28 +23,6 @@ def join (a b : Option Vacancy) : Option Vacancy := do
   guard (x.table == y.table && x.index == y.index)
   return {x with origins := x.origins.zipWith shared y.origins}
 
-def Holder.relocated? (h : Holder) : Op → Option Holder
-  | .pack dst fields => do
-    let j ← fields.findIdx? (· == h.slot)
-    return ⟨dst,j :: h.fields⟩
-  | .unpack src fields => do
-    guard (src == h.slot)
-    let j :: rest := h.fields | none
-    let dst ← fields[j]?
-    guard (!(fields.drop (j+1)).contains dst)
-    return ⟨dst,rest⟩
-  | _ => none
-
-def Holder.after? (h : Holder) (op : Op) (ok : Bool) :=
-  if CallFrame.keeps {} h.slot ok op then some h else if ok then h.relocated? op else none
-
-/-- Returning an octet loan leaves the descriptor in its original
-    place. Edits went straight to its separately allocated bytes. -/
-def Holder.payload? (h : Holder) (op : Op) (ok : Bool) :=
-  match op with
-  | .returnOctets _ src _ => if h == Holder.mk src [] then some h else h.after? op ok
-  | _ => h.after? op ok
-
 def stableIndex (idx : Arg) (op : Op) (ok : Bool) : Bool :=
   match idx with | .lit _ => true | .reg i => CallFrame.keeps {} i ok op
 
@@ -65,7 +30,7 @@ def kept? (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy := do
   let s ← v
   guard (stableIndex s.index op ok)
   let table ← s.table.after? op ok
-  return {s with table, origins := s.origins.map fun f => f.bind (·.payload? op ok)}
+  return {s with table, origins := project op ok s.origins}
 
 def next (width : Nat → Nat) (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy :=
   if ok then
