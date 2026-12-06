@@ -40,12 +40,7 @@ fn f64_bits_ge left right -> yes
 # Test the complete little-endian binary32 fields in a byte view. Ignore the
 # final one to three bytes, which cannot contribute an arithmetic operand.
 fn f32_view_finite(data:bytes)
-  end = data.len & 0xfffffffffffffffc
-  any = i = 0
-  while i < end
-    bits = data.u32le[i]
-    bits &= f32.inf.bits
-    special = bits == f32.inf.bits
-    any |= special
-    i +%= 4
-  guard any == 0
+  finite = 1
+  for x in data.u32le
+    finite &= f32_bits_is_finite(x)?
+  guard finite
