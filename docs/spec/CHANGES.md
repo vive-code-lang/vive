@@ -4,6 +4,22 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 442 / contract 455 — return views of owned regions
+
+Under [VC-005](../../core/spec/SPEC.md#vc-005), a procedure may return
+windows of an allocation it borrowed from a retained owner or an
+owning field. Each result names the owner. The caller regains access
+after the last loan ends.
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a status export can
+return byte and typed views. [C and C++ callers](../../core/design/packages.md#return-views-of-an-owned-region)
+must keep the owner and allocation live and stationary and respect
+each loan. Use the generated header and runtime from the same
+compiler. Existing signatures need no edits.
+
+[CMake builds](../../python/README.md) can select a generated worker
+by its source declaration with `VIVE_PROCEDURE`.
+
 ## Draft 441 / contract 454 — split mutable byte regions
 
 Under [VC-005](../../core/spec/SPEC.md#vc-005), use
@@ -7846,3 +7862,5 @@ Interface review at `c849a752a62d9ae7c1589660bfe664e438f84800`: VC-013 allows a 
 Interface review at `c58f90ef361078dad4382b874482620b71daf7a2`: Reviewed returned windows, call separation, unchanged position anchors and fresh multiple-result bindings.
 
 Interface review at `88f10d7315814d05ad97d250644ee63b314b81d2`: Reviewed composable mutable byte splits, bounds on both projected arguments and nested typed loans.
+
+Interface review at `8effd3d515837bf3e4d7e383e4c5443cdc438f9e`: Reviewed allocation origins through retained edits and owning fields, typed host results and native source attribution.

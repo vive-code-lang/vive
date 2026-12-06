@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "88f10d7315814d05ad97d250644ee63b314b81d2",
+  "reviewed_commit": "8effd3d515837bf3e4d7e383e4c5443cdc438f9e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18755,7 +18755,10 @@
     },
     {
       "path": "core/tools/packages/regions.py"
+    },
+    {
+      "path": "core/Vive/Core/Loans/Homes.lean"
     }
   ],
-  "review_reason": "Reviewed composable mutable byte splits, bounds on both projected arguments and nested typed loans."
+  "review_reason": "Reviewed allocation origins through retained edits and owning fields, typed host results and native source attribution."
 }
