@@ -381,9 +381,10 @@ def selectSites (p : CheckedProc) (frames : Frames) (scope : Scope) (hints : Hin
     the values at its backedges. The supporting table still closes on
     the entire graph, so earlier exits and later re-entry are covered. -/
 def external (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) (rows : Rows) :=
+  let len := p.decl.slots.length
   (head != 0 || facts.all Form.obvious) &&
     (List.range p.code.size).all fun pc => inside.contains pc ||
-      (edges p.decl.slots.length .opaque p.code[pc]!).all fun (dst,e) => dst != head ||
+      (edges len .opaque p.code[pc]!).all fun (dst,e) => dst != head ||
         facts.all fun g => (e.alternatives g []).any fun needs => needs.all (rows.getD pc []).entails
 
 def AtEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) : Prop :=
