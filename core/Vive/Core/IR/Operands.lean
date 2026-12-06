@@ -13,6 +13,16 @@ end Vive.Core.IR
 
 namespace Vive.Core
 
+/-- Index caller slots with multiple formal positions on first use. -/
+def repeatedSlots (args : List Nat) : Nat → Bool :=
+  let index := Thunk.mk fun _ => Id.run do
+    let mut seen : Std.HashSet Nat := {}
+    let mut duplicates : Std.HashSet Nat := {}
+    for i in args do
+      if seen.contains i then duplicates := duplicates.insert i else seen := seen.insert i
+    return duplicates
+  fun i => index.get.contains i
+
 @[specialize inst] def ScalarOp.traverse [inst : Monad m] (s : S → m T) (w : A → m B) :
     ScalarOp S A → m (ScalarOp T B)
   | .integer op a b => return .integer op (← w a) (← w b)

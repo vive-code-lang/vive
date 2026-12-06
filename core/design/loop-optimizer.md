@@ -178,6 +178,10 @@ sets the width and byte order. The table's shared access permission and
 the range of the byte key let the planner check the whole table before
 the loop. A short table still uses checked reads in source order.
 
+If a helper adds two samples, the map can call it with the same
+sample twice. Call admission checks that both parameters preserve
+the value. Each imported byte view still needs its own slot.
+
 For a map that writes directly to fields of one width, the
 [emitter](../Vive/Core/Native/LoopLanes.lean) works back from
 full-width expressions. Suppose a rounding operation adds one

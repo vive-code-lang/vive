@@ -424,6 +424,8 @@ fn lookup_after src table:bytes edit dst:mutbytes first:word
     dst.u32le[4 * i +% 4] = table.u32le[key * 4]
     i = i +% 1
 
+private fn add_samples(a b:f32) -> value:f32 = a + b
+
 fn lookup_scale src table:bytes edit dst:mutbytes
   for i in 0..src.len
     code = src[i]
@@ -431,7 +433,7 @@ fn lookup_scale src table:bytes edit dst:mutbytes
     raw = table.u32be[index]
     let x:f32
     fp.from_bits x raw ?
-    x = x + x
+    x = add_samples(x, x)?
     dst.u32le[i *% 4] = x.bits
 
 # Clearing a sign preserves the NaN class. Clearing the quiet bit does not.

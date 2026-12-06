@@ -164,10 +164,13 @@ private partial def enter (context : Context) (stack : List String) (active : Op
     (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) : Option Lap := do
   guard (caller.mapperSteps != 0)
   let slots := p.decl.slots.toArray
-  guard (args.Nodup && args.length == p.decl.args.length)
+  guard (args.length == p.decl.args.length)
+  let repeated := repeatedSlots args
   let mut state := {caller with frame := Array.replicate slots.size none, views := Array.replicate slots.size none}
   for (actual,formal) in args.zipIdx do
+    -- Sharing checks prove that each repeated scalar formal preserves its input.
     if slots[formal]!.ty.isByteView then
+      guard (!repeated actual)
       let view ← caller.views[actual]?.join
       state := {state with views := state.views.set! formal (some view)}
     else if slots[formal]!.live then

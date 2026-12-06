@@ -26,15 +26,6 @@ structure Argument where
 
 def Argument.writes (a : Argument) : Bool := a.passing matches .address
 
-def repeatedSlots (args : List Nat) : Nat → Bool :=
-  let index := Thunk.mk fun _ => Id.run do
-    let mut seen : Std.HashSet Nat := {}
-    let mut duplicates : Std.HashSet Nat := {}
-    for i in args do
-      if seen.contains i then duplicates := duplicates.insert i else seen := seen.insert i
-    return duplicates
-  fun i => index.get.contains i
-
 @[inline] def wholeArgument (views : Thunk (Std.HashSet Nat)) (value : Bool) (repeated : Nat → Bool)
     (i : Nat) (formal : Slot) (actual : Ty) : Argument :=
   let localView := !value && formal.live && formal.ty.isWindow && !formal.ty.isExclusiveView &&
