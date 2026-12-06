@@ -393,12 +393,14 @@ fn write(edit c:Cell, n:word)
 fn caller(start:word) -> left right end:word
   let cells:Cell[2] = ..0
   i = start
+  other = start ^ 1
+  edit.call write cells other 20 ?
   cells[advance(edit i)?].write(advance(edit i)?)?
   return cells[0].value()?, cells[1].value, i
 
 """, [WORD])
-    assert observe(fn, 0) == (11, 0, 2)
-    assert observe(fn, 1) == (10, 2, 3)
+    assert observe(fn, 0) == (11, 20, 2)
+    assert observe(fn, 1) == (30, 2, 3)
     check_framed(work)
 
 

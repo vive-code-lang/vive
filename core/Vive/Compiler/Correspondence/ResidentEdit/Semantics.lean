@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.ResidentEdit.Worker
 import Vive.Compiler.Correspondence.ResidentEdit.Answer
+import Vive.Core.Reference.Provider.Execution
 
 /-! Specify one selected wrapper by its invocation. A preflight
     refusal preserves the entire public input. On either ordinary
@@ -40,19 +41,26 @@ inductive Response (w : Worker k n p q) (u : Given (Available k n)) (oracle : Pr
   | fault (handler : w.call.handlerRun u oracle host (.fault why) after final) :
       Response w u oracle host (.fault why) (w.faultMemory u after) final
 
-private theorem outputs (w : Worker k n p q) (ans : Answer) (u : Given (Available k n)) (ok : Bool) :
-    publicStop (u.x.args n).size (.returned ok ((w.next ok).slots {u with y:=ans})) = .returned ok (ans.out u.x n) := by
-  have prefix_ := (w.next ok).outputs {u with y:=ans}
+private theorem Call.ret_mem (call : Call (Available k n) p q) (u : Given (Available k n))
+    (run : call.handlerRun u oracle host (.returned ok slots) m final) : .ret ok ∈ call.handler.code := by
+  obtain ⟨pc,_,ret⟩ := Provider.Execution.history (supplied := fun _ _ _ _ => True)
+    (by unfold Provider.Supplies; intros; trivial) run
+  exact Array.mem_of_getElem? ret
+
+private theorem outputs (w : Worker k n p q) (ans : Answer) (u : Given (Available k n))
+    (exit_ : .ret ok ∈ w.call.handler.code) :
+    publicStop (u.x.args n).size (.returned ok ((w.next ok exit_).slots {u with y:=ans})) = .returned ok (ans.out u.x n) := by
+  have prefix_ := (w.next ok exit_).outputs {u with y:=ans}
   rw [Given.result] at prefix_
   rw [←ans.width]
   exact published prefix_
 
 private theorem returns (w : Worker k n p q) (ans : Answer) (u : Given (Available k n))
-    (prefix_ : Library.Prefix (ans.args n) slots) :
+    (exit_ : .ret ok ∈ w.call.handler.code) (prefix_ : Library.Prefix (ans.args n) slots) :
     Provider.Continues p u.x.policy oracle (w.call.saved u) [] (.returned ok slots) ans.mem h out m final ↔
-      out = .returned ok ((w.next ok).slots {u with y:=ans}) ∧ m = ans.final u.x ∧ final = h := by
+      out = .returned ok ((w.next ok exit_).slots {u with y:=ans}) ∧ m = ans.final u.x ∧ final = h := by
   rw [Provider.Continues,w.call.receives u ans prefix_]
-  have done := (w.next ok).execution (g:=p) (oracle:=oracle) (host:=h) (result:=out) (final:=m) (k:=final) {u with y:=ans}
+  have done := (w.next ok exit_).execution (g:=p) (oracle:=oracle) (host:=h) (result:=out) (final:=m) (k:=final) {u with y:=ans}
   rw [Given.mem] at done
   exact done
 
@@ -60,7 +68,8 @@ theorem Response.executed {u : Given (Available k n)} (ans : Response w u oracle
     Public p q oracle u.x n host response m final := by
   cases ans with
   | returned a ran pref =>
-    exact ⟨_,(w.call.invokes u).mpr ⟨_,_,_,ran,(returns w a u pref).mpr ⟨rfl,rfl,rfl⟩⟩,outputs w a u _⟩
+    have exit_ := w.call.ret_mem u ran
+    exact ⟨_,(w.call.invokes u).mpr ⟨_,_,_,ran,(returns w a u exit_ pref).mpr ⟨rfl,rfl,rfl⟩⟩,outputs w a u exit_⟩
   | fault ran => exact ⟨_,(w.call.invokes u).mpr ⟨_,_,_,ran,⟨rfl,rfl,rfl⟩⟩,rfl⟩
 
 theorem Worker.responds (w : Worker k n p q) (u : Given (Available k n)) (live : w.Live u oracle host) :
@@ -76,8 +85,9 @@ theorem Worker.responds (w : Worker k n p q) (u : Given (Available k n)) (live :
     obtain ⟨⟨item,found⟩,size⟩ := live _ _ _ _ called
     let y := Answer.accept item slots mid
     have prefix_ : Library.Prefix (y.args n) slots := Answer.prefix_ found size
-    obtain ⟨eq,mem,state⟩ := (returns w y u prefix_).mp rest
-    rw [eq,mem,state,outputs w y u]
+    have exit_ := w.call.ret_mem u called
+    obtain ⟨eq,mem,state⟩ := (returns w y u exit_ prefix_).mp rest
+    rw [eq,mem,state,outputs w y u exit_]
     exact .returned y called prefix_
 
 end Vive.Compiler.Correspondence.ResidentEdit

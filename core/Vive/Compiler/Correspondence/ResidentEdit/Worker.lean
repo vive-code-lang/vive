@@ -27,20 +27,28 @@ structure Worker (kind : Kind) (n : Nat) (p : Checked) (q : CheckedProc) where
   miss : Before kind n q
   call : Call (Available kind n) p q
   keeps : Keeps call.handler n
-  next : (ok : Bool) → After call ok
+  next : (ok : Bool) → .ret ok ∈ call.handler.code → After call ok
 
 def Call.next? (call : Call (Available k n) p q) (ok : Bool) : Option (After call ok) := do
   let b := Available k n
   let route ← follow b p q q.code.size (call.edge ok) call.output 1
   route.returned? ok b.result k.final
 
+/-- A refusal-free handler can have its continuation redirected to
+    success before recognition. Check the exits the handler can return. -/
+def Call.continuation? (call : Call (Available k n) p q) (ok : Bool) :
+    Option (.ret ok ∈ call.handler.code → After call ok) :=
+  if let some route := call.next? ok then some (fun _ => route)
+  else if h : call.handler.code.any (fun | .ret b => b == ok | _ => false) then none
+  else some (fun exit_ => False.elim (h (Array.any_eq_true'.mpr ⟨_,exit_,by simp⟩)))
+
 def worker? (k : Kind) (n : Nat) (p : Checked) (q : CheckedProc) : Option (Worker k n p q) := do
   let absent := Absent k n
   let route ← enter absent p q
   let miss ← route.returned? false absent.args 0
   let call ← call? (Available k n) p q
-  let yes ← call.next? true
-  let no ← call.next? false
+  let yes ← call.continuation? true
+  let no ← call.continuation? false
   if h : Keeps call.handler n then return ⟨miss,call,h,fun | true => yes | false => no⟩
   none
 

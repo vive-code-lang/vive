@@ -493,7 +493,10 @@ does not yet cover sparse stores or boxed cells.
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
 adapter. For a supported indexed call, `sourceFramed` also checks the
 saved index, the ordered field arguments, the selected procedure and
-both exits against the written call. The source correspondence covers one
+both exits against the written call. The initial index check can refuse
+even when the handler always succeeds. In that case the proof checks
+the handler’s success continuation and proves the other return impossible.
+The source correspondence covers one
 store with one subscript per edited argument. Surrounding expressions and all
 reached procedures need independent readings too.
 
