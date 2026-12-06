@@ -63,12 +63,26 @@ destination, the call refuses and keeps the prefix already written.
 An empty source succeeds. The two inputs may overlap, but neither may
 overlap the destination.
 
-Choose one provider of `byte_translate` in the package graph.
-[`byte_translate`](byte_translate.vive) uses an indexed loop.
-[`native/byte_translate`](native/byte_translate.vive) can use AVX-512
-VBMI or ARM NEON when the table and destination are complete. Otherwise
-it uses the same loop. The [native provider](../design/packages.md#select-a-native-standard-module)
-requires the root package to grant `asm:std@1/native/byte_translate.vive`.
+Use `byte_lookup(src, table, width, edit dst)?` for a table of
+little-endian cells. The width is 1, 2, 4 or 8 bytes. Each source byte
+selects one complete cell. The call retains all preceding cells when
+the table or destination ends early.
+
+`byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)?`
+reads `rows` windows of `count` byte indices. The first begins at byte
+zero and each subsequent window starts `pitch` bytes after the previous
+one. A zero pitch reuses the first window. The output packs all rows
+consecutively. The operation checks the source layout and then each output
+window before translating that row. An empty grid succeeds.
+
+Choose one provider for the three operations. The portable provider
+uses checked indexing. The native provider reuses the table across rows
+on AVX-512 (VBMI for byte results, BW for halfwords, F for words) and
+uses ARM NEON for byte rows. It selects the checked loop for other
+widths, machines and incomplete windows. The root package grants
+`asm:std@1/native/byte_translate.vive` to enable native instructions.
+[Portable provider](byte_translate.vive), [native provider](native/byte_translate.vive),
+[package configuration](../design/packages.md#select-a-native-standard-module).
 
 ## Choose a guide
 

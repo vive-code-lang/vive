@@ -18,6 +18,17 @@ def run_main(exe, generated, *flags):
     return int(subprocess.check_output([exe]))
 
 
+def check_table(tmp):
+    exe = tmp / "table"
+    for provider in ["byte_translate", "native/byte_translate"]:
+        source = CORE / "std" / (provider + ".vive")
+        result = subprocess.check_output([ISSUER, "export", source, "byte_lookup_rows", "vive_lookup",
+                                          "--trust-asm-module", source])
+        subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-I", CORE / "runtime",
+                        "-x", "c", "-", HERE / "lookup.c", "-o", exe], input=result, check=True)
+        subprocess.run([exe], check=True)
+
+
 def check():
     reference = subprocess.check_output([ISSUER, "reference", SOURCE, "main"])
     assert json.loads(reference) == {"status": "ok", "result": 99}
@@ -26,6 +37,7 @@ def check():
         assert refused.returncode and b"--trust-asm-module" in refused.stderr
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
+        check_table(tmp)
         generated = subprocess.check_output([ISSUER, SOURCE, "--trust-asm-module", SOURCE])
         for flags, answer in (([], 0x0807060504030201 if platform.machine().lower() in
                                {"arm64", "aarch64", "amd64", "x86_64"} else 99), (["-DVIVE_DISABLE_ASM"], 99)):

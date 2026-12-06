@@ -1,4 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../byte_lookup_api.vive
+
+fragment LowerBanks()
+  instructions
+    vmovdqu8   0(%[table]), %zmm0
+    vmovdqu8  64(%[table]), %zmm1
+    vmovdqu8 128(%[table]), %zmm2
+    vmovdqu8 192(%[table]), %zmm3
 
 # The four registers hold the complete byte table. The low seven
 # bits select within each pair, and the top bit selects the pair.
@@ -16,11 +24,8 @@ fragment ByteLookup()
 private asm proc translate_blocks in src:bytes table:bytes dst:mutbytes ok = err =
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
   clobber rax rcx zmm[0..6] k1
+  expand LowerBanks()
   instructions
-    vmovdqu8   0(%[table]), %zmm0
-    vmovdqu8  64(%[table]), %zmm1
-    vmovdqu8 128(%[table]), %zmm2
-    vmovdqu8 192(%[table]), %zmm3
     cmp $64, %[src_len]
     jb 2f
     lea -1(%[src_len]), %rcx
@@ -92,3 +97,111 @@ fn byte_translate src table:bytes edit dst:mutbytes
     if try translate_blocks(src, table, dst) return
   for i in ..src.len
     dst[i] = table[src[i]]
+
+# Mask a short row. For longer rows only the first two blocks
+# can overlap, with all subsequent blocks ending on the row boundary.
+fragment BeginRows(mask, move, reg)
+  instructions
+    mov %[rows], %r8
+    mov %[src], %r9
+    mov %[dst], %r10
+    mov %[count], %rcx
+    mov $-1, %rax
+    cmp $64, %rcx
+    jae 3f
+    shl %cl, %rax
+    not %rax
+    3:
+  |> {move} %%{reg}, %%k3
+  |> lea -1(%[count]), %%r11
+  |> and ${mask}, %%r11d
+  instructions
+    inc %r11d
+    2: xor %eax, %eax
+    mov %r11, %rcx
+    1:
+
+fragment EndRows(width, step)
+  |> add %%rcx, %%rax
+  |> mov ${step}, %%ecx
+  |> cmp %[count], %%rax
+  |> jb 1b
+  |> add %[pitch], %%r9
+  |> lea (%%r10,%[count],{width}), %%r10
+  |> dec %%r8
+  |> jne 2b
+
+# The high bit selects between two pairs of 64-byte registers.
+private asm proc translate_bytes in src:bytes table:bytes dst:mutbytes rows:word count:word pitch:word ok = err =
+  target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
+  clobber rax rcx r8 r9 r10 r11 zmm[0..6] k1 k3
+  expand LowerBanks()
+  expand BeginRows(63, kmovq, rax)
+  instructions
+    vmovdqu8 (%r9,%rax), %zmm4{%k3}{z}
+  expand ByteLookup()
+  instructions
+    vmovdqu8 %zmm4, (%r10,%rax){%k3}
+  expand EndRows(1, 64)
+end
+
+# The high two bits select a bank of 64 halfwords.
+private asm proc translate_halfwords in src:bytes table:bytes dst:mutbytes rows:word count:word pitch:word ok = err =
+  target x86_64 cpu.avx512f cpu.avx512bw
+  clobber rax rcx r8 r9 r10 r11 zmm[0..14] k[1..4]
+  expand LowerBanks()
+  instructions
+    vmovdqu16 256(%[table]), %zmm4
+    vmovdqu16 320(%[table]), %zmm5
+    vmovdqu16 384(%[table]), %zmm6
+    vmovdqu16 448(%[table]), %zmm7
+    mov $64, %eax
+    vpbroadcastw %eax, %zmm12
+    mov $128, %eax
+    vpbroadcastw %eax, %zmm13
+  expand BeginRows(31, kmovd, eax)
+  instructions
+    vpmovzxbw (%r9,%rax), %zmm8{%k3}{z}
+    vptestmw %zmm12, %zmm8, %k1
+    vptestmw %zmm13, %zmm8, %k2
+    vmovdqa64 %zmm8, %zmm9
+    vmovdqa64 %zmm8, %zmm10
+    vmovdqa64 %zmm8, %zmm11
+    vpermi2w %zmm1, %zmm0, %zmm8
+    vpermi2w %zmm3, %zmm2, %zmm9
+    vpermi2w %zmm5, %zmm4, %zmm10
+    vpermi2w %zmm7, %zmm6, %zmm11
+    vpblendmw %zmm9, %zmm8, %zmm8{%k1}
+    vpblendmw %zmm11, %zmm10, %zmm10{%k1}
+    vpblendmw %zmm10, %zmm8, %zmm8{%k2}
+    vmovdqu16 %zmm8, (%r10,%rax,2){%k3}
+  expand EndRows(2, 32)
+end
+
+# Gather one word for each active key.
+private asm proc translate_words in src:bytes table:bytes dst:mutbytes rows:word count:word pitch:word ok = err =
+  target x86_64 cpu.avx512f
+  clobber rax rcx r8 r9 r10 r11 zmm0 zmm1 k1 k3
+  expand BeginRows(15, kmovw, eax)
+  instructions
+    vpmovzxbd (%r9,%rax), %zmm0{%k3}{z}
+    kmovw %k3, %k1
+    vpgatherdd (%[table],%zmm0,4), %zmm1{%k1}
+    vmovdqu32 %zmm1, (%r10,%rax,4){%k3}
+  expand EndRows(4, 16)
+end
+
+# Check every source row, output row and table cell before the assembly
+# entry. Empty rows and partial prefixes use the checked indexed loop.
+private fn translate_row_blocks(src table:bytes, width rows count pitch:word, edit dst:mutbytes)
+  guard rows && count && (pitch >> 63) == 0
+  guard (rows - 1) * pitch + count <= src.len
+  guard rows * count * width <= dst.len
+  guard width * 256 <= table.len
+  static for (kernel, n) in [(translate_bytes,1), (translate_halfwords,2), (translate_words,4)]
+    if width == n
+      kernel(src, table, dst, rows, count, pitch)?
+      return
+  fail
+
+instantiate ByteLookups([translate_row_blocks])

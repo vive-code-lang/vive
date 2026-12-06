@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+family ByteLookups(Providers)
+  # Select one little-endian cell per input byte. A short table or
+  # output preserves the prefix up to the first unavailable cell.
+  fn byte_lookup(src table:bytes, width:word, edit dst:mutbytes)
+    if width == 1
+      byte_translate(src, table, edit dst)?
+      return
+    static for translate in Providers
+      count = src.len
+      if try translate(src, table, width, 1, count, 0, edit dst) return
+    static for (cell, n) in [(u16le,2), (u32le,4), (u64le,8)]
+      if width == n
+        for i in ..src.len
+          key = src[i]
+          dst.cell[i * n] = table.cell[key * n]
+        return
+    fail
+
+  # Source rows have count byte indices and a byte pitch. Output rows
+  # of count cells are packed consecutively.
+  fn byte_lookup_rows(src table:bytes, width rows count pitch:word, edit dst:mutbytes)
+    if !rows || !count return
+    static for translate in Providers
+      if try translate(src, table, width, rows, count, pitch, edit dst) return
+    size = count * width
+    for row in ..rows
+      let lane:bytes
+      bytes.window lane src 0 count pitch rows row ?
+      byte_lookup(lane, table, width, edit dst[row * size,size])?
