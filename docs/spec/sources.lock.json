@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0a189bc760f174a39c2797c6b7223f3bdeb7cb18",
+  "reviewed_commit": "c849a752a62d9ae7c1589660bfe664e438f84800",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "VC-013 lends plain native slices under the assembly grant and preserves the VC-007 initialized prefix when batching buffer transfers"
+  "review_reason": "VC-013 allows a C++ host to implement several interface methods with bound worker fields while preserving each logical input and loan"
 }

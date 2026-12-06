@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 439 / contract 452 — borrow several bound workers
+
+The C++20 adapter for [VC-013](../../core/spec/SPEC.md#vc-013) can
+select a bound worker field for a method with no fresh results.
+One interface can use these fields alongside ordinary host methods.
+Regenerate the C++ header with the matching runtime to use this feature.
+The C ABI and existing calls are unchanged.
+[Example](../../core/tests/integration/open_interface/README.md#borrow-several-workers-through-one-receiver)
+
 ## Draft 438 / contract 451 — read native rows and batch buffer appends
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a granted assembly leaf
@@ -7811,3 +7820,5 @@ Interface review at `b280233a9f75a2e8a479c19f96123fcf2ba5d4fc`: Allow indexed ce
 Interface review at `1d3da231c3138e2514b882aff56ab0343ce1a757`: Keep worker requests local to a named entry without changing the owner checks, separate calls or public ABI
 
 Interface review at `0a189bc760f174a39c2797c6b7223f3bdeb7cb18`: VC-013 lends plain native slices under the assembly grant and preserves the VC-007 initialized prefix when batching buffer transfers
+
+Interface review at `c849a752a62d9ae7c1589660bfe664e438f84800`: VC-013 allows a C++ host to implement several interface methods with bound worker fields while preserving each logical input and loan
