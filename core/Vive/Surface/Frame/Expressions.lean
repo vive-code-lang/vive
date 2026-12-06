@@ -1724,6 +1724,13 @@ mutual
         let dst ← freshSlot ((← placeType results[pos]!).getD (f.type.getD "word"))
         emit t.toSite ["move",results[pos]!,dst]
         published := published.set! pos dst
+    if let #[result] := published then
+      let dst := destinations[0]?
+      if let some (ty,domain) ← callee.resultPromotion? (← get).shapes placeType result dst expected then
+        let src ← expressionResult t.toSite result
+        let out ← dst.elim (freshSlot ty) pure
+        integerInto t.toSite (some domain) out src
+        return #[out]
     if dests.isSome then
       for (src,dst) in published.zip destinations do publishResult t.toSite dst src
       return destinations

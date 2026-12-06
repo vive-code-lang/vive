@@ -925,6 +925,10 @@ Neither can refuse, even though `result` already holds a value.
 Writing `i16(floor)` gives the same guarantee. In `i16(floor +% 1)`
 the addition wraps at eight bits before widening.
 
+A call can supply a narrower integer too. In `update_or_keep` in the
+same file, `result = update(x, delta)?` widens the successful reply to
+`i64`. If the call refuses, the handler can still read the old result.
+
 ```vive
 fn raise_floor(floor:i8, score:i16) -> result:i16
   result = score

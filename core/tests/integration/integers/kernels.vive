@@ -37,6 +37,12 @@ fn update(x:Score, delta:Score) -> result:WideScore
   next = x + delta
   return next
 
+fn update_or_keep(x delta:Score) -> result:i64
+  result = x
+  on fail
+    return result
+  result = update(x, delta)?
+
 private fn read_at(data:bytes, i:u8) -> value:word = data[i]
 fn lookup(i:u8, enabled:u16) -> result:word
   guard enabled

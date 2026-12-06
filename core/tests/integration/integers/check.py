@@ -48,6 +48,7 @@ def main():
         update = exercise(root, 'update', [i8, i8], i32, [(34, -40, -6), (100, 1, None)])
         result = i32(73)
         assert not update(101, -40, c.byref(result)) and result.value == 73
+        exercise(root, 'update_or_keep', [i8, i8], i64, [(34, -40, -6), (100, 1, 100)])
         exercise(root, 'wrapping', [u16, u16], u16, [(65535, 65535, 1)])
         exercise(root, 'unsigned', [u64, u64], u64, [(2**64 - 1, 1, 2**64 - 1), (2**63, 2, None)])
         exercise(root, 'quotient', [i64, i64], i64, [(-9, 2, -4), (-2**63, -1, None), (1, 0, None)])
@@ -80,6 +81,8 @@ def main():
         for text in ['proc bad in x?:range<-,1> ok x err -\n  int.set x 0\n  return ok\nend',
                      'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
                      'type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
+                     'type T = u8\nprivate fn pass<T>(take x:T) -> y:T = move x\n'
+                     'fn bad(val x:i64) -> out:u16 = pass(move x)?',
                      'fn bad() -> y:i8 = u8.max',
                      'fn bad(x:i16) -> y:word = x', 'fn bad(x:u8) -> y:i8 = x',
                      'fn bad(a:u8, b:i8) -> result:bool = a < b',

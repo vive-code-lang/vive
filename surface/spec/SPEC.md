@@ -2089,6 +2089,11 @@ original type. For a conversion that can refuse, use an explicit cast
 or a checked record constructor.
 [Integer example](../../core/tests/integration/integers/README.md)
 
+When a logical call returns one fresh integer on success, its consumer
+can widen the result. The call resolves its type arguments and finishes
+before the conversion. If it refuses, the consumer makes no assignment.
+This rule does not apply to a returned input or a result shared by both exits.
+
 When two integer operands have different types, a comparison can use
 either operand’s type if its interval contains the other interval.
 For example, comparing a `u8` with an `i16` uses signed 16-bit order

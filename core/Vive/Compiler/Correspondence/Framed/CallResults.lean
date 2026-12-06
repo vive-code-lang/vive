@@ -165,7 +165,14 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
     let dst ← temporary ((← typeOf src).getD (f.type.getD "word"))
     effect site "move" [src, dst]
     return dst
-  let results ← match cs.destinations,saved with
+  -- Keep the delivered value in its original type. The consumer's
+  -- optional conversion comes after the call's last checkpoint.
+  let mut direct := cs.destinations
+  if let (some [(_,dst)], [src]) := (direct,saved) then
+    let shapes := (← read).source.environment.shapes
+    if (← cs.signature.resultPromotion? shapes typeOf src (some dst) none).isSome then
+      direct := none
+  let results ← match direct,saved with
     | some destinations,_ => do
       let dst := destinations.map Prod.snd
       for (src,target) in saved.zip dst do publishValue site src target
@@ -272,10 +279,20 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     throw "unexpanded resident forwarding"
 
 def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String := none) : Read (List String) :=
+    (expected : Option String := none) : Read (List String) := do
   let indexed := fun (x : Input) =>
     (EditCall.path? ((Surface.Frame.namedArgument? x.term).map Prod.snd |>.getD x.term)).isSome
-  if given.any indexed then c.resident given dest expected
-  else c.bind given dest expected
+  let values ← if given.any indexed then c.resident given dest expected else c.bind given dest expected
+  let [src] := values | return values
+  let dst ← match dest with
+    | none => pure none
+    | some [.place n] => pure (some n)
+    | some [.binding key _] => pure (some ((← get).scope.names.place key))
+    | _ => return values
+  let shapes := (← read).source.environment.shapes
+  let some (target,domain) ← c.signature.resultPromotion? shapes typeOf src dst expected | return values
+  let out ← result dst target
+  integerInto c.target.toSite (some domain) out src
+  return [out]
 
 end Vive.Compiler.Correspondence.Framed
