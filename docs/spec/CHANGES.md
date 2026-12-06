@@ -4,6 +4,40 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 455 / contract 468 — share row algorithms and declaration groups
+
+### Compare ranges and rows
+
+- Under [VC-005](../../surface/spec/SPEC.md#vc-005), `byte_equal`
+  returns the equality bit directly. Its result and the two loans are
+  unchanged. The C readers share one model of byte comparison.
+- [`byte_rows_equal(data, origin, width, rows, pitch)?`](../../core/std/primitives.md)
+  tests whether every row matches the first. It checks the complete
+  range before comparing and respects gaps, overlaps and reversed
+  rows. Two shifted windows suffice when adjacent rows touch or overlap.
+- The [public C reader](../../core/design/packages.md) can check a
+  borrowed byte subrange against its parent, counting both its offset
+  and length in bytes.
+
+### Declare related names together
+
+`codes: Color::* State::* Result` admits bare names from the first two
+families. The third still requires qualified names. In a long
+[`static codes` declaration](../../core/design/packages.md), put related
+column names on indented lines under `columns`. Dedent to start the
+entries. The schema and the order of its fields stay the same.
+
+### Translate a grid of byte indices
+
+[The two byte table providers](../../core/std/README.md) accept
+`byte_lookup` for one run and `byte_lookup_rows` for strided input
+rows. Each index selects one cell of 1, 2, 4 or 8 bytes. The rows
+call checks the source layout and each output row before translating
+it. Incomplete tables keep the cells already written. The optional
+native provider needs the same assembly grant as `byte_translate`.
+
+Existing callers need no changes.
+
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
 
 ### Write a shorter procedure
@@ -8348,3 +8382,5 @@ Interface review at `1498529f89ad22afe1efd467b18200f798c1858f`: Review byte rang
 Interface review at `245a5a10550a1f124a6e2e3240016400f38cfda8`: Review propagation of bounds across total unsigned transfers
 
 Interface review at `592d7e77ef133e3a78322a7d52d5da5392d03327`: Review receiver implementation selection on incremental package checks and the shared value type
+
+Interface review at `c1a0e790c284dc031da02f0ef2b5b3458076f096`: Review byte equality, strided table lookup and compact code declarations

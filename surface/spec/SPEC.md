@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `592d7e77ef133e3a78322a7d52d5da5392d03327`.
+> **Paired edition 0.1-draft.455 / contract 468.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c1a0e790c284dc031da02f0ef2b5b3458076f096`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1358,8 +1358,10 @@ code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-
                    ( "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
 static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
                           [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
-                          INDENT, "columns", code-column, { code-column }, NEWLINE,
+                          INDENT, "columns", projected-columns,
                           [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
+projected-columns = column-line | NEWLINE, INDENT, column-line, { column-line }, DEDENT ;
+column-line = code-column, { code-column }, NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
 projected-name = code-member | family-name ;
 projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
@@ -1550,7 +1552,7 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     [ "[", ( "checked" | "wrapping" ), "]" ],
                     ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ) ;
-code-default = "codes", ":", code-import, { ",", code-import }, NEWLINE ;
+code-default = "codes", ":", code-import, { [ "," ], code-import }, NEWLINE ;
 code-import = code-name, [ ":", ":", "*" ] ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
