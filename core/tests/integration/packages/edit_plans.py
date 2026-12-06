@@ -326,7 +326,8 @@ fn total n -> result
         assert value(lib, "total", 2) == (True, 2 if slot == "mode" else 2 + addend)
         # The copy of first inside total supplies the same literal.
         imported = info["imported_bodies"]
-        for caller in ("vive_first", "vive_total"):
+        first, = (name for name in imported["vive_total"] if name.endswith("first"))
+        for caller in (first, "vive_total"):
             assert any("select" in name for name in imported[caller]) == (slot == "mode")
         assert not imported["vive_other"]
 
