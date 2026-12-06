@@ -141,7 +141,7 @@ checked lookup as a single span. The root package grants
 ### Transpose strided matrices and packed panels
 
 Select `transpose` for checked cell copies or `native/transpose` for an
-implementation that also uses x86 vector instructions. The native provider
+implementation that also uses x86 or AArch64 vector instructions. The native provider
 needs the grant `asm:std@1/native/transpose.vive`.
 
 `transpose_matrix(edit dst, src, dp, sp, rows, columns, size)?` reads
@@ -158,6 +158,13 @@ make each pixel a source row. Call
 for `count` pixels. The first `count` bytes of the result hold the
 first channel, and so on. The [installed example](../../python/smoke.py)
 combines this operation with a lookup table.
+
+On little-endian AArch64 with NEON, the native operation also separates
+packed records of 3, 6 or 12 columns up to 12 bytes per record. For
+example, twelve byte columns and three four-byte columns use the same
+12-byte input stride. Each output column needs at least 16 bytes for
+vector processing. Short windows and overlapping output columns use
+the checked column traversal.
 
 The native provider exposes `transpose_strips` with the same arguments
 for callers that publish intermediate results by strip. It visits blocks
