@@ -374,6 +374,7 @@ def savedIndex (e : Expr) (slot : String) : Read Expr := do
 
 private def replacement (eval : Expr → Option String → Read String) (site : Site) (p : Selected) (target : Indexed.Inputs) :
     Read {r : Indexed.Store // r.toResidentSource = target.toResidentSource} := do
+  request p.root .edit
   let rhs := target.rhs
   let names := (← get).scope.names
   let saved ← positions rhs.term (target.terms.countP (mayWrite ·.term)) target.terms
