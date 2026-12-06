@@ -799,11 +799,11 @@ def check_selected_inputs(work):
 struct Range<T,U> low high:T bias:U
 type Span = Range<word,word>
 struct Box span:Span
-signature: source:&Range<word,word> span:Span
+signature: source:&Range<word,word> span Bounds:Span
 places low take:word edit high:word
 signature Bounds(span(low high):&Span)
 private fn width ..Bounds bias -> size = high - low + bias
-private fn adjustment(source(..)) -> amount = bias
+private fn adjustment(..source) -> amount = bias
 private fn trim edit span(low bias) high -> left
   let start = fn(span:word)
     low = span

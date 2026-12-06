@@ -598,8 +598,9 @@ such as `edit` and `take` name places in these declarations. For instance, `fn c
 can still declare a word named `row` inside its body.
 
 With the same signature, `fn area(row(width height)) -> size:word`
-opens two fields of the shared row. Use `row(..)` for every field.
-Both forms keep `row` available, so you can pass it to another
+opens two fields of the shared row. Write `..row` to open every field.
+If `row` also names an input signature, use `row(..)` to select the record.
+Each opening keeps `row` available, so you can pass it to another
 reader. The named input supplies the type. A general default like
 `places: word` alone cannot supply it.
 

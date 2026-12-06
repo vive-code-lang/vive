@@ -38,7 +38,7 @@ def contents (sig : Array Token) : List Token :=
 
 /-- Splice whole input groups. The closing parenthesis and everything
     after it belong to the caller, including any expression forwarding. -/
-def scan (path : String) (table : Signatures) (depth : Nat) (start : Bool) :
+def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : Nat) (start : Bool) :
     List Token → Except String (List Token)
   | [] => .ok []
   | t :: ts => do
@@ -47,18 +47,20 @@ def scan (path : String) (table : Signatures) (depth : Nat) (start : Bool) :
       let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
       unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
         failAt path t.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
-      let some sig := table[name.text]? | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
+      let some sig := table[name.text]? | do
+        if defaults.named.contains name.text then return t :: name :: (← scan path table defaults 0 false rest)
+        failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
       unless eligible sig do
         failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
-      return contents sig ++ (← scan path table 0 false rest)
-    return t :: (← scan path table (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts)
+      return contents sig ++ (← scan path table defaults 0 false rest)
+    return t :: (← scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts)
 termination_by xs => xs.length
 
-def expand (path : String) (table : Signatures) (ts : Array Token) : Except String (Array Token) := do
+def expand (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token) : Except String (Array Token) := do
   let ts := signaturePlaces ts
   let i := argumentStart ts
   unless ts[i]?.any (·.text == "(") && ts.any (·.text == "..") do return ts
-  let tail ← scan path table 0 true (ts.extract (i+1) ts.size).toList
+  let tail ← scan path table defaults 0 true (ts.extract (i+1) ts.size).toList
   return ts.extract 0 (i+1) ++ tail.toArray
 
 end InputGroup
@@ -66,7 +68,7 @@ end InputGroup
 /-- Expand earlier groups once, when the signature enters the lexical table. -/
 def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (table : Signatures) :
     Except String (String × Array Token) := do
-  checkSignature path (← InputGroup.expand path table ts) defaults
+  checkSignature path (← InputGroup.expand path table defaults ts) defaults
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures) :
     Except String (String × Array Token) := do
@@ -77,11 +79,11 @@ def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array To
     tokens.modify index (fun name => {name with text := qualifier ++ name.text})
   else tokens
 
-def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (qualifier : String) :
+def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (defaults : PlaceTypes) (qualifier : String) :
     Except String (Array Token) := do
   let index := nameIndex tokens
   let named ← expandNamed path signatures tokens (index+1)
-  return qualify (← InputGroup.expand path signatures named) index qualifier
+  return qualify (← InputGroup.expand path signatures defaults named) index qualifier
 
 def decorate (prepared : Prepared) (h : Header) : Header :=
   let header := h.declaration.header
@@ -106,7 +108,7 @@ def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : He
 def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
   let prepared ← prepareHeader path input
-  let tokens ← substitute path prepared.tokens signatures qualifier
+  let tokens ← substitute path prepared.tokens signatures defaults qualifier
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
   completeHeader path tokens prepared h
 

@@ -215,7 +215,7 @@ theorem openingBefore_absent (h : Reads (openingBefore? sep) s none t) : t = s :
 
 def Opened (stop : List String) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   m ≠ "out" ∧ ∃ target v, Target s target v ∧ ∃ ann, Annotation stop v ann t ∧
-    ∃ ty, lookup {named := if (token s).text == ".." then {} else defaults.named} ann target.1 = some ty ∧
+    ∃ ty, lookup {named := defaults.named} ann target.1 = some ty ∧
       ⟨target.1,ty,m,some ⟨(token s).toSite,target.2⟩⟩ = p
 
 theorem opened_iff : Reads (openedParameter stop m defaults) s p t ↔ Opened stop m defaults s p t := by

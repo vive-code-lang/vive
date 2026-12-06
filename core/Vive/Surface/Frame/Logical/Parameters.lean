@@ -87,13 +87,12 @@ def itemBinder : Parse (Token × List PlaceBinding) := do
   return (← parseName, [])
 
 /-- A selection inherits the named input's type when its annotation is
-    absent. A bare prefix `..Name` still denotes a signature splice. -/
+    absent. Named signatures have already been spliced. -/
 def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes) : Parse Parameter := do
   let marker ← Surface.peek
   if mode == "out" then Surface.syntaxError marker "cannot open a vacant parameter"
   let (n, fields) ← openingTarget
-  let roles := if marker.text == ".." then {} else defaults.named
-  let p ← parameter {named := roles} mode (← annotation stop) n
+  let p ← parameter {named := defaults.named} mode (← annotation stop) n
   return {p with opening? := some ⟨marker.toSite, fields⟩}
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
