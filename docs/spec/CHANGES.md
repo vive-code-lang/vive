@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 438 / contract 451 — read native rows and batch buffer appends
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a granted assembly leaf
+can borrow a read-only slice of plain C objects. Its length operand
+counts elements. Existing grants and calling conventions are unchanged.
+[Example](../../core/tests/integration/native_assembly/segments.vive)
+
+The native optimizer can use a buffer's length as the index for a
+[scalar fill or copy](../../core/design/loop-optimizer.md#copying-and-filling-typed-ranges).
+The [VC-007](../../core/spec/SPEC.md#vc-007) rule for each put and the
+[VC-013](../../core/spec/SPEC.md#vc-013) native interface stay the same.
+If an append refuses, earlier writes remain visible. No caller migration is needed.
+
 ## Draft 437 / contract 450 — scope an inline request to one entry
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a package can use
@@ -7796,3 +7809,5 @@ Interface review at `797b2d6963538943f6a0c5d0a024f915a78adc8a`: Review editable 
 Interface review at `b280233a9f75a2e8a479c19f96123fcf2ba5d4fc`: Allow indexed cell loans and retaining edits, and specify the transfer of a single live allocation between a cell and a buffer
 
 Interface review at `1d3da231c3138e2514b882aff56ab0343ce1a757`: Keep worker requests local to a named entry without changing the owner checks, separate calls or public ABI
+
+Interface review at `0a189bc760f174a39c2797c6b7223f3bdeb7cb18`: VC-013 lends plain native slices under the assembly grant and preserves the VC-007 initialized prefix when batching buffer transfers

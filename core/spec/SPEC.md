@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.437 / contract 450.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1d3da231c3138e2514b882aff56ab0343ce1a757`.
+> **Paired edition 0.1-draft.438 / contract 451.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0a189bc760f174a39c2797c6b7223f3bdeb7cb18`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3174,7 +3174,9 @@ A private assembly procedure with no parameters or results can serve as a capabi
 
 In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. An `ARM-FEATURE` is an `ASM-NAME` or three dot-separated names `MACRO.FLAG.EXTENSION`. `FLAG` starts with `HWCAP_` or `HWCAP2_` followed by a nonempty suffix. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
 
-A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes` and `mutbytes`, and fresh word results. Both exits retain the byte loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
+A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes`, `mutbytes` and read-only slices, and fresh word results. Both exits retain the loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
+
+For `rows:slice<T>`, `%[rows]` is the base address and `%[rows_len]` counts elements. Each element must be an immutable byte descriptor or a plain C object. Assembly must honor the element layout, extent and read-only loan. A word field interpreted as an address gives no guarantee about the referenced storage. [Typed and segmented inputs](../tests/integration/native_assembly/segments.vive)
 
 ```text
 private asm proc swap_word in x:word y?:word ok = y err =
@@ -3217,7 +3219,7 @@ requirement explicitly. For VEX-encoded FMA, use `cpu.avx cpu.fma` so the
 worker checks AVX availability as well as FMA.
 [Selector tests](../tests/integration/native_assembly/check.py)
 
-A line beginning with `|` contains a GNU assembler template line. Named operands bind a word or view pointer as `%[name]` and a view's byte count as `%[name_len]`. The target may qualify the register, as in `%w[name]` on Arm. Inputs are read-only register operands. Fresh words occupy distinct early-clobber output registers. A `clobber REGISTER...` line declares additional modified registers. The emitter models condition-code effects and declares memory effects for borrowed views. The author must initialize outputs, respect the borrowed bounds and mutability, preserve the stack and other undeclared state, and fall through without unwinding. These are trusted machine-level obligations.
+A line beginning with `|` contains a GNU assembler template line. Named operands bind a word or view pointer as `%[name]` and its length in bytes or slice elements as `%[name_len]`. The target may qualify the register, as in `%w[name]` on Arm. Inputs are read-only register operands. Fresh words occupy distinct early-clobber output registers. A `clobber REGISTER...` line declares additional modified registers. The emitter models condition-code effects and declares memory effects for borrowed views. The author must initialize outputs, respect the borrowed bounds and mutability, preserve the stack and other undeclared state, and fall through without unwinding. These are trusted machine-level obligations.
 
 Each named operand must close with `]` on the same template line. A literal percent is spelled `%%`. An unfinished `%[out` or `%w[out` fails with `unterminated named assembly operand` at the declaring procedure. The checker requires every fresh output to occur in every selected target’s instructions. [Assembly operand proof](../../proofs/lean/ViveProofs/CoreSyntax/Physical/Assembly/Checked.lean)
 
@@ -4104,10 +4106,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/1d3da231c3138e2514b882aff56ab0343ce1a757/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/0a189bc760f174a39c2797c6b7223f3bdeb7cb18/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 1d3da231c3138e2514b882aff56ab0343ce1a757:core/Vive/Core/Check.lean
+git show 0a189bc760f174a39c2797c6b7223f3bdeb7cb18:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

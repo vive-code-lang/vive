@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.437 / contract 450.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1d3da231c3138e2514b882aff56ab0343ce1a757`.
+> **Paired edition 0.1-draft.438 / contract 451.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0a189bc760f174a39c2797c6b7223f3bdeb7cb18`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4895,6 +4895,11 @@ portable path. On Linux AArch64, a requirement such as
 the OS advertises the instruction. A build targeting CRC needs no
 runtime query. Grant the declaring module's `asm:` origin in `[native].trust`
 when building the package. [Core assembly rules](../../core/spec/SPEC.md#native-assembly)
+
+A private instruction leaf can read a `slice<T>` of plain native elements
+directly. The leaf gets the original address and element count. A caller
+can lend the same slice to its portable fallback. See
+[`last_stop`](../../core/tests/integration/native_assembly/segments.vive).
 
 Use `entries:slice<bytes>` for a sequence of read-only byte regions. `block = entries[i]` borrows one region. Its length can be zero. An index outside the sequence refuses. Each byte access checks the selected region’s extent, and its loan retains the input origin. [Segment example](../../core/tests/integration/native_assembly/segments.vive) · [C descriptor requirements](../../core/spec/SPEC.md#vc-013)
 

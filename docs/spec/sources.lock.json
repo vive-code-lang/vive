@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1d3da231c3138e2514b882aff56ab0343ce1a757",
+  "reviewed_commit": "0a189bc760f174a39c2797c6b7223f3bdeb7cb18",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Keep worker requests local to a named entry without changing the owner checks, separate calls or public ABI"
+  "review_reason": "VC-013 lends plain native slices under the assembly grant and preserves the VC-007 initialized prefix when batching buffer transfers"
 }
