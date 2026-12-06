@@ -301,7 +301,7 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
   let graph : Checked := {records := records.toList.map Prod.snd, procs := []}
   let layout ← Native.Layout.make graph types
   let layout := {layout with separate := true}
-  let decls ← layout.emit graph (providerIncludes := includes headers layout [])
+  let decls ← layout.emit graph (providerIncludes := includes headers layout (entries.flatMap (·.bodies)))
   -- Release each decoded entry once its declaration scope and product are known.
   let (products,_) ← entries.zipIdx.foldlM (init := (#[], ({} : UnitDeclarations))) fun (products,seen) (entry,i) => do
     let (g,l) ← entry.prepare

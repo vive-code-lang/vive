@@ -2,6 +2,7 @@
 
 record Stamp repr C era tick:u32 derive copy forget
 record Range repr C first last:word derive copy forget
+pub extern c page_offset(page origin:word) -> index:word = relative_page value
 private variant Payload = Mark stamp:Stamp | Sweep range:Range derive copy forget
 private record Job key:word payload:Payload derive copy forget
 

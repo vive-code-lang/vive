@@ -113,7 +113,7 @@ fn sheet_index(job:&Print, origin:word) -> index:word
   sar index page 1 32
 
 fn reviewed_sheet(port:&PrintReaderIO, job:&Print, origin:word) -> index:word
-  page = port.inspect(job)? -% origin
+  page = page_offset(port.inspect(job)?, origin)?
   sar index page 1 32
 
 fn verify_print(log:ref<Ledger>) -> number:word
