@@ -185,6 +185,19 @@ run_cmd
       throwError "accepted the wrong element count or comparison result"
 
 run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "fn matches(data signature:bytes) -> same:word = data[..signature.len] == signature")
+  let r : Request := {symbol := "vive_entry"}
+  let g ← IO.ofExcept (Objects.specialize r input "matches")
+  let worker ← IO.ofExcept (r.prepare g "matches")
+  let raw ← IO.ofExcept (r.emit input "matches")
+  let read := ObjectExports.readArtifact g worker.lowering "matches" r.symbol
+  let _ ← IO.ofExcept (read (.ok raw))
+  let definitions := raw.unit.definitions.map (·.replace "a0.len ||" "a1.len ||")
+  if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+    throwError "accepted the wrong window bound"
+
+run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
   let root := "copy_pairs"
   let r : Request := {symbol := "vive_entry"}

@@ -45,7 +45,10 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
 /-- Public C wrappers for a graph using typed objects. -/
 def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Export)) : Option Value := do
   let objects := Native.ObjectC.applicable g
-  guard (objects || g.procs.any fun f => f.code.any (· matches .step (.equalViews ..) ..))
+  guard (objects || g.procs.any fun f => f.code.any fun ins => match ins with
+    | .step (.equalViews ..) .. => true
+    | .step (.openWindow w) .. => w.series?.isNone
+    | _ => false)
   let name := q.decl.name
   let missing (why : String) := if objects && q.decl.args.any (fun i => i.ty.isByteView || (i.ty matches .view ..))
     then some (unsupported g name none why) else none

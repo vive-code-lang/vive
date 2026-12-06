@@ -893,8 +893,9 @@ relates this count limit to opening the exact byte range.
 The [C reader](../Vive/C/Objects/Public/Parser.lean) checks that the
 pointer, count, size and alignment all refer to the same argument.
 It recognizes both [typed range helpers](../Vive/C/Views/Runtime/Elements.lean)
-in the active runtime header. For comparison of two byte windows
-it interprets the standard C `memcmp` result. The host supplies live
+in the active runtime header. For `guard data[..key.len] == key`, it
+checks that the new range and its guard use the same parent, offset
+and length. It interprets the standard C `memcmp` result. The host supplies live
 storage of the declared length.
 Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.

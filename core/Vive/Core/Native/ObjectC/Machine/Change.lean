@@ -10,6 +10,7 @@ def writesSlot : Core.Op → Option Nat
   | .set i _ | .move _ i | .countZeros _ i _ | .bin _ i .. | .select _ i .. | .len i _
   | .byteLoad i .. | .scalar i _ | .pack i _ | .borrow i .. | .borrowCell i ..
   | .openSlice i .. | .exchange i .. | .equalViews i .. => some i
+  | .openWindow w => some w.dst
   | .object op => some op.destination
   | _ => none
 

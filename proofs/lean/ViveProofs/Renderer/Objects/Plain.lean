@@ -78,11 +78,36 @@ private theorem compareStep (st : Match ctx base m s c)
     simp only [Block.eval,got,get,Option.bind_eq_bind,Option.some_bind,compareBytes live.resident live'.resident,eq]
     cases flag <;> simp [word] at write_ ⊢ <;> rw [write_] <;> rfl
 
+/-- Byte guards subtract the count first. Element guards subtract the offset. -/
+theorem byte_window_bound (len off count : UInt64) :
+    (count > len || off > len - count) = (off > len || count > len - off) := by
+  have bound (o n : UInt64) : (o > len || n > len-o) = decide (o.toNat+n.toNat > len.toNat) := by
+    simpa using ObjectC.limits len o n (w := 1) (by decide) (by decide)
+  rw [bound,bound,Nat.add_comm]
+
+private theorem window (w : WindowBorrow Nat Arg) (single : w.series?.isNone)
+    (ran : runOp policy s m (.openWindow w) = .ok out) :
+    runOp policy s m (.object (byteWindow w)) = .ok out := by
+  obtain ⟨dst,src,off,n,series⟩ := w
+  cases series <;> try contradiction
+  obtain ⟨parent,base,more⟩ := Result.bind_ok ran
+  obtain ⟨count,size,more⟩ := Result.bind_ok more
+  obtain ⟨_,first,more⟩ := Result.bind_ok more
+  obtain ⟨start,at_,last⟩ := Result.bind_ok first
+  cases last
+  have same : (ObjectShape.OpenMode.same != .fromBytes) = true := rfl
+  by_cases outside : start.toNat + count.toNat > parent.length <;>
+    simpa [runOp,objectOp,byteWindow,base,at_,size,same,ObjectShape.Opening.byElement,
+      ByteView.window,bind,Except.bind,pure,Except.pure,outside] using more
+
 theorem plainStep (h : Match ctx base m s c) (ref : plain ctx (.step op y z) b)
     (ran : runOp policy s m op = .ok out) :
     Follows ctx base m c (writesSlot op) out (C.label y) (C.label z) (b.eval ctx.vars c m.regions base) := by
   cases b <;> try contradiction
-  case ret | byte | packed | fragment | object => cases op <;> contradiction
+  case ret | byte | packed | fragment => cases op <;> contradiction
+  case object =>
+    cases op <;> try contradiction
+    exact h.object ref.2.1 (by simp [byteWindow,ObjectC.Inspectable,ObjectC.Geometric]) ref.2.2 (window _ ref.1 ran)
   case jump => exact jump h (by cases op <;> exact ref) ran
   case assign =>
     cases op <;> try contradiction
