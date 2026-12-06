@@ -243,21 +243,20 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
     emit t.toSite ["clear",n]
   emit t.toSite ["return",if failing then "err" else "ok"]
 
+private def installRecovery (label : String) : Compile Unit :=
+  modify fun s => {s with recoveryLabel := some ⟨label,s.mark⟩}
+
 /-- Compile the body before installing its handler. Both a propagated
     refusal and normal completion of cleanup reach the enclosing handler. -/
-private def recoveryHandler (site : Site) (body : Compile Unit) : Compile String := do
-  if ← accept "goto" then
-    let label ← name
-    expect ";"
-    return label.text
+private def recoveryHandler (site : Site) (body : Compile Unit) : Compile Unit := do
   let handler ← freshLabel
   let after ← freshLabel
   emit site ["jump",after]
   emit site [handler ++ ":"]
-  scopedBody body
+  body
   if ← fallsThrough then emitFailure site
   emit site [after ++ ":"]
-  return handler
+  installRecovery handler
 
 private def tupleAssign : Compile Unit := do
   let mut names := #[← name]
@@ -610,19 +609,27 @@ mutual
       else localPlaces
     else if logical.isSome && t.text == "using" && next != "(" then
       discard take
+      let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
+      if failureOnly then discard take; discard take
       let place ← peek
-      if (← peekAt 1).text == ":=" then assignLocals (← name)
+      let op := (← peekAt 1).text
+      if op == ":=" || failureOnly && op == "=" then assignLocals (← name)
       else
         discard name
         if let some ty ← localType then
           expect "="
           initializedPlace place (some ty)
         expect ";"
-      closeOnExit place.toSite ["drop",← resolve place.text]
+      let action := ["drop",← resolve place.text]
+      if failureOnly then recoveryHandler t.toSite (emit place.toSite action)
+      else closeOnExit place.toSite action
     else if logical.isSome && t.text == "on" && next == "fail" then
       discard take; discard take
-      let handler ← recoveryHandler t.toSite statement
-      modify fun s => {s with recoveryLabel := some ⟨handler,s.mark⟩}
+      if ← accept "goto" then
+        let label ← name
+        expect ";"
+        installRecovery label.text
+      else recoveryHandler t.toSite (scopedBody statement)
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take
       let source ← syntaxP valueExpression

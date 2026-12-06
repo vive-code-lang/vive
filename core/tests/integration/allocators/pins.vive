@@ -20,6 +20,13 @@ fn pair_of(first last:word)
   pair := Pair(claim(first)?, claim(last)?)
   drop pair
 
+fn marked_pair(first last:word)
+  using on fail left := claim(first)?
+  using on fail right:PagePin = claim(last)?
+  guard first == 0
+  pair := Pair(move left, move right)
+  drop pair
+
 fn scoped(mode:word) -> page:word
   using outer := claim(0)?
   using first := claim(1)?

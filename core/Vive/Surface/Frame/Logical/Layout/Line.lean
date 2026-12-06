@@ -43,7 +43,9 @@ def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
   (!assigned && controls.contains first && !(first == "match" && word line 1 "(") && line.back!.text != ":") ||
     arm == some (line.size-1) ||
     (indented && first == "let" && line.any (·.text == "fn")) ||
-    (indented && first == "using" && (line.size == 2 && !word line 1 ":" || word line 2 ":=")) ||
+    (indented && first == "using" && (line.size == 2 && !word line 1 ":" || word line 2 ":=" ||
+      word line 1 "on" && word line 2 "fail" &&
+        (line.size == 4 && !word line 3 ":" || word line 4 ":=" || word line 4 "=" || word line 4 ":"))) ||
     (first == "on" && line.size == 2 && line.back!.text == "fail")
 
 def recovery (line : Array Token) (opens : Bool) :=

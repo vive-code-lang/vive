@@ -854,6 +854,14 @@ instead when success moves the owner elsewhere. An explicit jump to
 a named label uses its written edge and must satisfy the destination's
 ownership obligations.
 
+`using on fail name := expression` binds the result and installs
+`on fail drop(name)` after successful initialization. Write
+`using on fail name:Type = expression` for an explicitly typed binding,
+`using on fail name = expression` for an ordinary assignment, or
+`using on fail name` for an existing place. An indented body sets the
+handler’s scope. The ordinary refusal handler rules apply. On success
+the caller still owns the place and can transfer it.
+
 ### Transfer a fresh owner
 
 Pass a constructor or single-result call directly to a `take` parameter
@@ -1766,7 +1774,8 @@ logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
 logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
-logical-using = "using", CORE-NAME, [ ( ":=" | ":", frame-word, "=" ), logical-value ] ;
+logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( ":=" | ":", frame-word, "=" ), logical-value ]
+              | "using", "on", "fail", CORE-NAME, "=", logical-value ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 (* Each initialized local binds one destination. *)

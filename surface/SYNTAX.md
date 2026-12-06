@@ -1121,6 +1121,12 @@ Vive releases it on the way out, including on early return and loop
 exit. On refusal, an earlier handler sees the owners it held when
 installed. See [the scope rules](spec/SPEC.md#scoped-disposal).
 
+To transfer a pin on success, write `using on fail pin := claim(page)?`.
+This installs `on fail drop(pin)` after the claim succeeds. A later `?`
+that reaches this handler releases the pin. On success, move it into
+the result or consume it in the block. Use `using on fail pin` to
+mark a place that already holds the pin.
+
 For a fresh owner that goes straight into storage, write
 `vector_push(edit items, claim(page)?)?`. If the push returns the pin
 on refusal, Vive drops it. Pass a named `move pin` to keep that pin

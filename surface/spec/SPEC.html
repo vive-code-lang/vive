@@ -695,6 +695,13 @@ at that point, and end any conflicting loans. Use a refusal handler
 instead when success moves the owner elsewhere. An explicit jump to
 a named label uses its written edge and must satisfy the destination's
 ownership obligations.</p>
+<p><code>using on fail name := expression</code> binds the result and installs
+<code>on fail drop(name)</code> after successful initialization. Write
+<code>using on fail name:Type = expression</code> for an explicitly typed binding,
+<code>using on fail name = expression</code> for an ordinary assignment, or
+<code>using on fail name</code> for an existing place. An indented body sets the
+handler’s scope. The ordinary refusal handler rules apply. On success
+the caller still owns the place and can transfer it.</p>
 <h3 id="transfer-a-fresh-owner">Transfer a fresh owner</h3>
 <p>Pass a constructor or single-result call directly to a <code>take</code> parameter
 when the caller has no use for a returned owner.</p>
@@ -1525,7 +1532,8 @@ logical-field-offset = &quot;edit&quot;, CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, &quot;(&quot;, logical-values, &quot;)&quot; ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
 logical-condition = logical-value | [ &quot;!&quot; ], &quot;try&quot;, ( frame-call | parallel-call | logical-place-call ) ;
-logical-using = &quot;using&quot;, CORE-NAME, [ ( &quot;:=&quot; | &quot;:&quot;, frame-word, &quot;=&quot; ), logical-value ] ;
+logical-using = &quot;using&quot;, [ &quot;on&quot;, &quot;fail&quot; ], CORE-NAME, [ ( &quot;:=&quot; | &quot;:&quot;, frame-word, &quot;=&quot; ), logical-value ]
+              | &quot;using&quot;, &quot;on&quot;, &quot;fail&quot;, CORE-NAME, &quot;=&quot;, logical-value ;
 logical-cleanup = ( &quot;drop&quot; | &quot;clear&quot; ), CORE-NAME, { &quot;,&quot;, CORE-NAME } | logical-using ;
 static-bytes = &quot;static&quot;, &quot;bytes&quot;, CORE-NAME, [ &quot;as&quot;, CORE-NAME ] ;
 (* Each initialized local binds one destination. *)

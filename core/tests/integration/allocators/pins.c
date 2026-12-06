@@ -98,6 +98,9 @@ int main(void) {
     assert(!vive_claim_pair(1) && !refs[1]);
     assert(vive_pair_of(0, 1) && !refs[0] && !refs[1] && last == 0);
     assert(!vive_pair_of(1, 1) && !refs[1] && last == 1);
+    assert(vive_marked_pair(0, 1) && !refs[0] && !refs[1] && last == 0);
+    assert(!vive_marked_pair(1, 1) && !refs[1] && last == 1);
+    assert(!vive_marked_pair(1, 0) && !refs[0] && !refs[1] && last == 1);
     /* Both consumed, only b returned, or b never acquired. */
     for (unsigned next = 0; next < 3; ++next) {
         assert(vive_transfer_pair(next) == (next == 0));
