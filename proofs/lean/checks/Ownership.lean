@@ -91,7 +91,7 @@ run_cmd
   let .function fn := source.fn.decl.value | throwError "missing function"
   let .statements stmts := fn.body | throwError "missing statements"
   let .count i endpoint body := stmts[1]! | throwError "missing counted loop"
-  let stmts := stmts.set! 1 (.count i (.literal endpoint.site 0) body)
+  let stmts := stmts.set! 1 (.count i (.literal (endpoint.site.token "0") 0) body)
   let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
   if (Marked.Body.certify {source with fn := {source.fn with decl}} c.proc).isOk then
     throwError "a zero-trip loop authorized the original iteration-local acquisitions"
