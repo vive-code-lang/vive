@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b42fa0a2485e38936cedd23f555f68f4af69a613",
+  "reviewed_commit": "2b394476a3d8702fc933ca0facc2c99c46a7286f",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18901,5 +18901,5 @@
       "path": "core/Vive/Core/IR/ByteLayout.lean"
     }
   ],
-  "review_reason": "Review shared carrier names, repeated packed views, static stride queries and BF16 half selection."
+  "review_reason": "Review shared byte permissions, anchored positions, paired windows and typed table and frame access."
 }

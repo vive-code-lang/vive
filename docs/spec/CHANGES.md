@@ -4,123 +4,87 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
-## Draft 456 / contract 469 — reuse fields, layouts and signatures
+## Draft 456 / contract 469 — share layouts and shorten calls
 
-### Write and inspect shorter functions
+### Write and edit calls
 
-- Use [`s(low) := next()?`](../../surface/SYNTAX.md#borrow-or-copy-record-fields)
-  to name a field of a fresh record. On success, `low` and `s.low`
-  refer to the same place. In a loop, `for i, job(start limit) in &jobs`
-  borrows those fields from the current item. Without `&`, it opens
-  the copied item. These names follow the original place's access and
-  lifetime rules ([VC-005](../../surface/spec/SPEC.md#vc-005),
-  [VC-014](../../surface/spec/SPEC.md#vc-014)).
-- [Copy a named field](../../surface/SYNTAX.md#bind-and-return-several-results)
-  with `count := ..row` to keep its type. Use `count = ..row` to
-  write to a destination of the required type.
-- [Group typed results](../../surface/SYNTAX.md) as
-  `-> first last:u8 count:word ! code:u8 limit:word`. On success a
-  type applies to the preceding names in its group. On refusal each
-  name has its own type ([VC-003](../../surface/spec/SPEC.md#vc-003)).
-- Write [`if try invoke advance(.., step: 1)`](../../surface/SYNTAX.md#forward-arguments-by-name)
-  to replace one forwarded operand. The other inputs and output
-  places keep their declared roles. Use `if !try` to handle refusal
-  in the first branch and continue on success.
-- Run [`vive inspect FILE PROCEDURE line:N --shorten`](../../core/design/checked-declarations.md#inspect-a-call)
-  on an assignment, either exit or a call, including a one-line
-  function. The editor only suggests edits that preserve the checked
-  frame and instructions.
+- [Open a record](../../surface/SYNTAX.md#borrow-or-copy-record-fields)
+  with `s(low) := next()?` or `for i, job(start limit) in &jobs`.
+  Each short name follows the field's lifetime and permissions
+  ([VC-005](../../surface/spec/SPEC.md#vc-005), [VC-014](../../surface/spec/SPEC.md#vc-014)).
+  To keep a copy, use `count := ..row` for the field's type or
+  `count = ..row` for the destination's type.
+- Group success outputs as `-> first last:u8 count:word`. On refusal,
+  write each type separately, as in `! code:u8 limit:word`
+  ([VC-003](../../surface/spec/SPEC.md#vc-003)).
+- Write `if try advance value step` to test a framed call.
+  Use [`if try invoke advance(.., step: 1)`](../../surface/SYNTAX.md#forward-arguments-by-name)
+  to forward the other inputs and outputs. Use `if !try` to handle refusal first.
+- [Inspect an assignment or call](../../core/design/checked-declarations.md#inspect-a-call)
+  with `vive inspect FILE PROCEDURE line:N --shorten`. The
+  [editor](../../surface/EDITING.md) also checks edits that open a
+  record at a shared header and shorten its uses. It compares instructions,
+  names and permissions in each affected procedure.
 
 ### Share declarations
 
 - [`static codes`](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
-  can copy an existing family's names and integers, including gaps,
-  and add new codes without changing its C header.
-- With `types Lane: Phase`, `Phase::Busy` can name `LanePhase::Busy`.
+  copies names and integer assignments, including gaps. In
+  `static for i, member in Color`, `i` counts from zero even when
+  `member` has a different assigned code.
+- With `types Lane: Phase`, `Phase::Busy` resolves to `LanePhase::Busy`.
   With `codes: Phase::*`, a match arm can use `Busy | Waiting`.
-  Adding a competing declaration rechecks affected callers.
-- In `static for field in [left right]`, each name is one row.
-  For several binders, use a comma between rows.
-- Use `static if width > 1` to choose which
-  [`LECells` rows](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
-  generate code. Word comparisons run after substitution and before
-  checking the selected body.
+  An import that adds a competing declaration rechecks affected callers.
+- In `static for field in [left right]`, each name is a row. Separate
+  multi-column rows with a comma. A condition such as `static if width > 1`
+  [selects rows](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
+  after substitution and before checking the body.
 - An [assembly leaf](../../core/tools/native.md#native-instructions-and-module-selection)
-  can use a function signature. Write `private asm fn swap x:word -> y:word`
-  or name a shared signature. Refusal preserves the inputs and produces
-  no result ([VC-013](../../core/spec/SPEC.md#vc-013)).
+  can use a shared signature or write `private asm fn swap x:word -> y:word`.
+  Refusal preserves the inputs and produces no result
+  ([VC-013](../../core/spec/SPEC.md#vc-013)).
 
-### Compile shared algorithms
+### Work with packed data
+
+- [`samples:bytes<u24be>`](../../surface/spec/SPEC.md#read-and-write-packed-fields)
+  indexes complete 24-bit values. `samples.bytes` includes the trailing
+  bytes. [`samples.stride`](../../surface/SYNTAX.md#find-the-size-of-a-native-row)
+  gives the field width in bytes, even before a view is open.
+- Packed views and plain bytes follow the same
+  [rules for borrowing a position](../../core/spec/SPEC.md#positions-in-mutable-bytes).
+  Two endpoints evaluated before an edit keep their shared boundary.
+  When several shared results use one destination, the last result in
+  the signature determines its final value.
+- [BF16 conversions](../../core/std/primitives.md#pack-two-planes-of-bf16-values)
+  pack pairs, select one half of a word or fill the other half. Portable
+  and native providers agree on subnormals, signed zero, NaNs and
+  short inputs. The [floating-point library](../../core/std/README.md)
+  shares operation names between its assembly leaves and wrappers.
+- The [portable table lookup](../../core/std/README.md#translate-bytes-with-a-lookup-table)
+  selects the cell width once for a complete grid. Both implementations
+  preserve the written prefix when a later row is short.
+
+### Compile and inspect a procedure
 
 - The [package planner](../../core/design/packages.md#compile-a-host-export-with-its-callees)
-  counts the scalar operations that remain with known inputs and
-  the distinct callers that might duplicate them.
-- [Bounds analysis](../../core/design/loop-optimizer.md#what-a-region-can-change)
-  checks final addresses in each specialized body. The loop report
-  shows which output still needs an overlap check. A scaled
-  address may prove that a checked product fits only within a nonwrapping
-  prefix. [A reverse stride](../../core/tests/integration/typed_lanes/words.vive)
-  can reach valid cells even when a checked product must refuse.
-  All terms in a lane share the tightest bound for each cursor.
-- The [portable table lookup](../../core/std/README.md#translate-bytes-with-a-lookup-table)
-  selects the cell width once for a complete grid. Either provider
-  keeps the same partial writes if a later row is short. Clang can
-  vectorize independent reads and writes of full words.
-
-- [Host bindings](../../core/design/packages.md) check byte and typed views
-  against the same address limit. The [C reader](../../core/Vive/C/Views/Runtime/Elements.lean)
-  checks the active helper definitions before using the flat-address proof.
-- In a [resident edit](../../surface/SYNTAX.md), the source proof checks
-  the index even when the callback never refuses.
-
-- [Test a framed call](../../surface/SYNTAX.md) with
-  `if try advance value step`. Parentheses still group expressions
-  and named replacements.
-- The [floating-point library](../../core/std/README.md) shares
-  operation names between its assembly leaves and wrappers.
-- [Bit demand](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
-  chooses a smaller integer load only inside the original field.
-  Access checks still cover the whole field.
-
-- [Direct maps](../../core/design/loop-optimizer.md) can retain the
-  width of masks and shifts used by a wider operation. Smaller
-  arithmetic still uses the width of its proven range.
-
-- [BF16 conversions](../../core/std/primitives.md#convert-numeric-encodings)
-  can read and write packed pairs, select one half of a word or add a
-  fixed upper half. Scalar and vector providers use the same checked
-  layouts. `bf.widen_flush` preserves signed zero for subnormals.
-- The [loop planner](../../core/design/loop-optimizer.md) may omit
-  the overflow test on addition if the bounds of both operands
-  prove the mathematical sum fits a word.
-
-- [Indexed static loops](../../surface/SYNTAX.md) bind a zero-based
-  position with `static for i, member in Color`. The member's assigned
-  code can differ from its position.
-- A [name lookup](../../core/design/packages.md) can test one candidate.
-  It still compares the complete spelling, including every byte.
-- Repeated [linked calls](../../core/design/packages.md) share a
-  private argument frame when values and addresses stay fixed. Nested
-  calls get independent frames and can observe edits through either
-  forwarding path.
-- [Inspect an access](../../core/tools/optimizer.md#explain-a-missing-bounds-check)
-  to see which instructions established its bound. The proof search can
-  skip independent indices and discards intermediate failures.
-
-- [Packed scalar views](../../surface/spec/SPEC.md#read-and-write-packed-fields)
-  keep a field layout in the signature. `bytes<u24be>` reads complete
-  24-bit values by index. The raw `.bytes` view includes any trailing bytes.
-  The C ABI still counts bytes ([VC-005](../../surface/spec/SPEC.md#vc-005)).
-- The [Surface editor](../../surface/EDITING.md) can open a record at a
-  function header and shorten its uses together. It checks the resulting
-  instructions, names and permissions in every affected function.
-
-- [`data.stride`](../../surface/SYNTAX.md#find-the-size-of-a-native-row)
-  gives the size in bytes of an element, even before a view is open.
-  A packed view uses the encoded field size. Plain bytes use 1.
-- When a caller reuses one local for several shared view results,
-  it receives the last result in signature order, including for
-  [packed fields](../../core/tests/integration/optimizer_tools.py).
+  counts work left after substituting known arguments and how many callers
+  might duplicate it. Repeated calls can reuse retained inputs and slot
+  addresses in a frame private to each activation.
+- [Bounds analysis](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
+  checks final addresses in each worker. Bounds on both operands can
+  prove that a sum cannot wrap. An address proves that a checked product fits only
+  within a nonwrapping prefix, even for
+  [reverse strides](../../core/tests/integration/typed_lanes/words.vive).
+  [Inspect an access](../../core/tools/optimizer.md#explain-a-missing-bounds-check)
+  to find the instructions that established the bound.
+- A narrower load stays inside the original field. Its access check
+  covers the entire field. In a map, a mask or shift can use the width
+  of the operation consuming it. A single-candidate name lookup checks
+  the complete spelling.
+- [Host bindings](../../core/design/packages.md) apply the same address
+  limit to byte and typed views. The [C reader](../../core/Vive/C/Views/Runtime/Elements.lean)
+  checks the active helper before using its flat-address proof. A
+  resident edit checks the index even when its callback never refuses.
 
 Existing callers need no changes.
 
@@ -8625,3 +8589,5 @@ Interface review at `92bc063f4cfe66121070604a68dc4d5aef1f0fde`: Review static in
 Interface review at `0eb6e8a08b05689022dc01c2816fdd1cc25aa8ed`: Review typed packed fields, shared header edits and proofs of worker operands, emitted instructions and frame planning.
 
 Interface review at `b42fa0a2485e38936cedd23f555f68f4af69a613`: Review shared carrier names, repeated packed views, static stride queries and BF16 half selection.
+
+Interface review at `2b394476a3d8702fc933ca0facc2c99c46a7286f`: Review shared byte permissions, anchored positions, paired windows and typed table and frame access.
