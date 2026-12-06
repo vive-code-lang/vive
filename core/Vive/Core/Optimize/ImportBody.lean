@@ -73,9 +73,20 @@ private structure Site where
   no : Nat
   queries : Array GapPlan.Demand
 
+/-- Fold a pure in-place table read when the caller already knows its
+    input. Refusal preserves the slot, just as the checked lookup does. -/
+def constantRead? (p : CheckedProc) (table : WordTable) (pc : Nat)
+    (args : List Nat) (yes no : Nat) : Option Instr := do
+  let [dst] := args | none
+  let .literal index ← p.graph.valueAt? pc dst | none
+  return match table.words[index.toNat]? with
+    | some value => .step (.set dst (.lit value)) yes yes
+    | none => .jump no
+
 /-- Keep failure and success continuations separate. Rechecking the composed
     frame also accounts for partial writes and independently live caller owners. -/
-def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false) : CheckedProc × List String := Id.run do
+def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false)
+    (table? : CheckedProc → Option WordTable := fun _ => none) : CheckedProc × List String := Id.run do
   let mut sites := #[]
   let mut code := caller.code
   let mut imported := []
@@ -83,6 +94,11 @@ def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Boo
     let .step (.call n [] args []) yes no := caller.code[pc] | continue
     let some q := p.procs[n]? | continue
     if external q then continue
+    if let some table := table? q then
+      if let some read := constantRead? caller table pc args yes no then
+        code := code.set! pc read
+        imported := n :: imported
+      continue
     let insert := insertion? q
     unless insert.isSome || portable q do continue
     unless args.Nodup && (args.zip q.decl.args).all (fun (i,s) => (Check.slotAt caller.decl i).ty == s.ty) do continue

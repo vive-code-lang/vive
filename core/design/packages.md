@@ -2617,7 +2617,11 @@ An optimized worker reading a literal table from a separate source
 object can index the provider's read-only array directly. The provider
 owns the data and keeps its ordinary callable entry. Editing values
 rebuilds the provider, while changing the length or element type also
-updates readers that use its bounds or layout. Packed readers keep
+updates readers that use its bounds or layout. When the optimizer knows
+the index at a call site, it replaces the read with the selected value
+or follows the refusal edge. It tracks the provider's body in the
+reader's recipe, so editing a value can also rebuild that reader.
+Packed readers keep
 the callable interface, so a later link can replace the source table
 even if its shape changes. A declaration-only dependency also uses
 the callable interface. [Edit and archive example](../tests/integration/packages/check.py)

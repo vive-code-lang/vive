@@ -15,8 +15,9 @@ structure Identity (a b : Proc) : Prop where
 
 private theorem identity (q : Proc) : Identity q q := ⟨rfl,rfl,rfl⟩
 
-theorem atCalls (p : Optimizer.ImportBody.Sources) (q : CheckedProc) (external : CheckedProc → Bool) :
-    Identity q.decl (Optimizer.ImportBody.atCalls p q external).1.decl := by
+theorem atCalls (p : Optimizer.ImportBody.Sources) (q : CheckedProc) (external : CheckedProc → Bool)
+    (table? : CheckedProc → Option WordTable := fun _ => none) :
+    Identity q.decl (Optimizer.ImportBody.atCalls p q external table?).1.decl := by
   unfold Optimizer.ImportBody.atCalls
   dsimp only [Id.run,bind,pure]
   repeat' first | exact ⟨rfl,rfl,rfl⟩ | split
@@ -25,7 +26,7 @@ theorem localBody (l : Placement) (o : RecipeOptions) (root n : String) :
     Identity l.workers.byName[n]!.decl (Contents.localBody l o root n).decl := by
   unfold Contents.localBody Contents.included
   split
-  · exact atCalls _ _ _
+  · exact atCalls _ _ _ _
   · exact identity _
 
 theorem Identity.provider {q r : CheckedProc} (h : Identity q.decl r.decl) :

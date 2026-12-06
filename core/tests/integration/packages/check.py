@@ -835,7 +835,7 @@ def literal_objects(work):
     app.mkdir()
     (data/"vive.toml").write_text('[package]\nname="literal"\nversion="1"\n')
     source = data/"lib.vive"
-    exports = 'read="vive_read"\nbump="vive_bump"\n'
+    exports = 'read="vive_read"\nbump="vive_bump"\nsecond="vive_second"\n'
     manifest = f'[package]\nname="readers"\nversion="1"\n[exports]\n{exports}[dependencies]\n'
     (app/"vive.toml").write_text(manifest + 'literal={path="../literal"}\n')
     (app/"lib.vive").write_text("""fn read val i:word -> out:word
@@ -844,6 +844,10 @@ def literal_objects(work):
 fn bump val i:word -> out:word
   invoke prices i ?
   return i + 1
+fn second() -> out:word
+  let i:word = 1
+  invoke prices i ?
+  return i
 """)
 
     def observe(step, values, reader=app):
@@ -857,11 +861,18 @@ fn bump val i:word -> out:word
             assert not fn(len(values), ctypes.byref(out)) and out.value == 987
             for i, v in enumerate(values):
                 assert fn(i, ctypes.byref(out)) and out.value == v + inc
+        lib.vive_second.argtypes, lib.vive_second.restype = [ctypes.POINTER(word)], ctypes.c_bool
+        out = word(987)
+        ok = lib.vive_second(ctypes.byref(out))
+        if len(values) > 1:
+            assert ok and out.value == values[1]
+        else:
+            assert not ok and out.value == 987
         return set(stats["objects"])
 
     rows = [3, 65535]
     larger = [2**40, 1]
-    edits = [(16, rows), (16, [9, 7]), (16, rows), (64, larger), (64, [*larger, 12]), (16, rows)]
+    edits = [(16, rows), (16, [9, 7]), (16, rows), (64, larger), (64, [*larger, 12]), (64, larger[:1]), (16, rows)]
     for step, (width, values) in enumerate(edits):
         source.write_text(f'table prices u{width}\n  {" ".join(map(str, values))}\nend\n')
         changed = observe(step, values)
