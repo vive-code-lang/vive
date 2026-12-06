@@ -79,6 +79,7 @@ theorem execute_included (r : Recipe) (worker : r.host = false)
     obtain ⟨q,read,selected⟩ := Result.bind_ok selected
     obtain ⟨w,emit,present⟩ := Result.bind_ok selected
     cases present
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,defs,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
