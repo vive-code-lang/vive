@@ -14,6 +14,8 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   also uses the native x86-64 provider for three, six and twelve
   output columns. The API and checked fallback are unchanged.
 
+[Masked field searches](../../core/design/loop-optimizer.md) handle both byte orders for 16-, 32- and 64-bit inputs. When a threshold is a test of selected bits, the native worker can compare them without decoding each field. Packed maps write full-width results in address order.
+
 Existing callers need no changes.
 
 ## Draft 456 / contract 469 — share layouts and shorten calls
@@ -8652,3 +8654,5 @@ Interface review at `7ff81fb90e7a24e83b7ce686dc1c853bca1a2acb`: Review complete 
 Interface review at `6cdd72eb6a5c278833a98a3986a39f56e1e44c0a`: Check whole fields in the BF16 conversion laws and parse unreachable mapped blocks.
 
 Interface review at `2b829e9afd2c28e5b216222bb5c0d1f945bffe7f`: Review comparison-bound word propagation, grouped search and three-way byte permutations.
+
+Interface review at `04fac39f8551dc225ce250b032c32e52b3945b63`: Review full-width map stores and searches in both byte orders.

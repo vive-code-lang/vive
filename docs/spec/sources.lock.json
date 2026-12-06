@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2b829e9afd2c28e5b216222bb5c0d1f945bffe7f",
+  "reviewed_commit": "04fac39f8551dc225ce250b032c32e52b3945b63",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18902,7 +18902,10 @@
     },
     {
       "path": "core/Vive/Core/Native/LinkedChoice.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/PackedPredicate/Mask.lean"
     }
   ],
-  "review_reason": "Review comparison-bound word propagation, grouped search and three-way byte permutations."
+  "review_reason": "Review full-width map stores and searches in both byte orders."
 }
