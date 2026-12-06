@@ -32,6 +32,42 @@ def emit(work, cache, *flags):
     return info["planned"], {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
 
 
+def service_edits(work):
+    """Render a changed dependency while keeping another export and the same service."""
+    import sys
+    from contextlib import nullcontext, redirect_stdout
+    from io import StringIO
+    from unittest.mock import patch
+    with patch.object(sys, "path", [str(driver.parent / "core/tools/packages"), *sys.path]):
+        import build as package_driver
+
+    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
+                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    (work / "lib.vive").write_text('''import step.vive
+fn first(n:word) -> x:word = step(n)?
+fn other(n:word) -> x:word = n +% 4
+''')
+    binary = driver.parent / "core/.lake/build/bin/packageCore"
+    with package_driver.package_compiler(binary) as call:
+        def run(mode, source, output):
+            # One request between planning and emission invalidates the shortcut.
+            if delta == 3 and mode == "emit-many":
+                call("declarations", package_driver.write(work/"empty", []), work/"names")
+            return call(mode, source, output)
+
+        with patch.object(package_driver, "package_compiler", lambda _: nullcontext(run)):
+            for delta in (1, 2, 3):
+                (work / "step.vive").write_text(f"fn step(n:word) -> x:word = n +% {delta}\n")
+                output = work / f"step{delta}.so"
+                with redirect_stdout(StringIO()) as result:
+                    assert not package_driver.main(["build", str(work), "--cache", str(work/"cache"), "-o", str(output)])
+                if delta != 1:
+                    assert "vive_other" not in json.loads(result.getvalue())["objects"]
+                lib = ctypes.CDLL(str(output))
+                assert value(lib, "first", 10) == (True, 10 + delta)
+                assert value(lib, "other", 10) == (True, 14)
+
+
 def field_locations(work):
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\n'
@@ -814,6 +850,8 @@ def shared_targets(work):
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive-service-") as tmp:
+        service_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-choices-") as tmp:
         linked_choices(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-capture-") as tmp:

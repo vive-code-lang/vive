@@ -564,12 +564,15 @@ def build(args, packages, store, work, compiler, compiler_id):
         if not root.headers or not headers_changed(store.json("header-inputs", output_key, {})):
             stats["cache_hit"] = True
             return stats, output_key
+    recent = {}
     if valid_plan:
         link = store.json("link-plan", plan_key)
     else:
         started = time.perf_counter()
         index = index or images.call_index(packages)
+        requests = 0
         def compile_plan(scope):
+            nonlocal requests, recent
             roots = [e["name"] for e in exports]
             if scope:
                 roots = scope["roots"] or roots
@@ -581,8 +584,12 @@ def build(args, packages, store, work, compiler, compiler_id):
                        debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),
                        objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
             dest = work / "plan.json"
-            compiler("plan", write(work / "link-request", req), dest)
+            # Several refresh rounds can visit different compiler processes.
+            requests += 1
+            path = write(work / f"link-request-{requests}", req)
+            compiler("plan", path, dest)
             result = planning.read(dest)
+            recent = {u["symbol"]: i for i, u in enumerate(result["units"])} if scope else {}
             stats["plan_workers"] += len(result["nodes"])
             return result
 
@@ -609,6 +616,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     layouts = planning.worker_frames(link["units"])
     plan = list(planning.objects(link))
     objects, tasks, object_keys = [], [], []
+    positions = []
     dependencies = {}
     dirty = set()
     signatures = {}
@@ -655,6 +663,10 @@ def build(args, packages, store, work, compiler, compiler_id):
         if protect or requested or frames:
             policy = {"protect": protect, "inlineWorkers": requested, "frames": frames}
             recipe = '{"policy":' + encode(policy) + ',"recipe":' + recipe + '}'
+        # A plain recipe can reuse the last scoped plan. Keep the disk
+        # product for grouped or wrapped recipes and for other processes.
+        if recent:
+            positions.append(None if "members" in unit or protect or requested or frames else recent.get(name))
         obj.with_suffix(".input").write_text(recipe)
         tasks.append(i)
 
@@ -684,6 +696,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         metadata = work / "emitted"
         started = time.perf_counter()
         request = dict(paths=paths, headers=list(root.headers.items()), signatures=bool(table))
+        if positions:
+            request["previous"] = [str(work / f"link-request-{requests}"), positions]
         compiler("emit-many", write(work / "emit-request", request), metadata)
         stats["render_seconds"] = time.perf_counter() - started
         emitted = dict(zip(tasks, json.loads(metadata.read_bytes()), strict=True))

@@ -2852,7 +2852,15 @@ same symbol can have different bodies. They share a table entry only if
 their encodings agree. The [index proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Intern.lean)
 covers lookup and order. The [publication proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Plan.lean)
 covers both output files. The driver expands the indices and stores each
-complete recipe once per plan. A rendered object
+complete recipe once per plan.
+
+When emission immediately follows an incremental plan in the same
+compiler process, it can reuse an individual recipe from that plan.
+The [rendering proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Rendering.lean)
+relates that recipe to the one read from disk. Grouped units, extra
+rendering policies and any interruption use the saved files.
+
+A rendered object
 records which revisions of those recipes it used. Two targets can share
 a render when the saved revisions are still available and the ordered
 recipes match. If a revision has changed, the driver renders again.

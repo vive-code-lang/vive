@@ -69,15 +69,24 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   for r in u.records do names := names.erase r.name
   return names.toList
 
+def renderOne (recipe : Recipe) (headers : ProviderHeaders) (policy : RenderPolicy := {}) :
+    Result (NativeFiles × List (String × Nat)) := do
+  let p ← render recipe headers policy
+  let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
+  return (p.files,split.toList)
+
 def renderRecipes (input : Json) (headers : ProviderHeaders) (policy : RenderPolicy := {}) :
     Result (NativeFiles × List (String × Nat)) := do
   match input with
   | .arr _ => renderStateWithSplits (← fromJson? input) headers policy
-  | _ =>
-    let recipe : Recipe ← fromJson? input
-    let p ← render recipe headers policy
-    let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
-    return (p.files,split.toList)
+  | _ => renderOne (← fromJson? input) headers policy
+
+/-- An encoded recipe stores the words of each source instruction. The
+    in-process path supplies exactly the fields the package reader returns. -/
+def Recipe.reopened (r : Recipe) : Recipe :=
+  let openBody := fun (b : Body) =>
+    {b with decl := {b.decl with body := b.decl.body.map fun l => {l with content := .text l.words}}}
+  {r with bodies := r.bodies.map openBody, inlineBodies := r.inlineBodies.map openBody}
 
 /-- A recipe with its own symbol takes precedence over request metadata. -/
 def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (NativeFiles × List (String × Nat)) :=
@@ -100,7 +109,17 @@ structure EmitBatch where
   paths : List (String × String)
   headers : List (String × String)
   signatures : Bool
+  previous : Option (String × Array (Option Nat))
   deriving FromJson
+
+private abbrev SelectedPlan := String × Array Recipe
+
+private def EmitBatch.recipe? (r : EmitBatch) (previous : Option SelectedPlan) (i : Nat) : Option Recipe := do
+  let (path,positions) ← r.previous
+  let (source,recipes) ← previous
+  guard (source == path)
+  let pos ← positions[i]?.join
+  recipes[pos]?
 
 deriving instance ToJson for Native.TypeExtent
 
@@ -110,10 +129,11 @@ structure Emission where
   typeExtents : List Native.TypeExtent
   deriving ToJson
 
-def emit (input output : String) (headers : ProviderHeaders := {}) (signatures := false) :
-    IO Emission := do
-  let request ← JsonInput.readFile input
-  let (product, offsets) ← IO.ofExcept (renderRequest request headers)
+def emit (input output : String) (headers : ProviderHeaders := {}) (signatures := false)
+    (recent : Option Recipe := none) : IO Emission := do
+  let (product, offsets) ← match recent with
+    | some r => IO.ofExcept (renderOne r.reopened headers)
+    | none => do IO.ofExcept (renderRequest (← JsonInput.readFile input) headers)
   writeNative output product
   let types := if signatures then product.prototypes.map fun p => (p.symbol,p.types) else []
   return ⟨offsets,types,product.typeExtents⟩
@@ -185,7 +205,16 @@ def admitRequest (input output : String) : IO Json := do
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
   return data.mergeObj (admitted.metadata request)
 
-private def run (mode input output : String) : IO PUnit := do
+private def planRequest (input output : String) : IO (Option SelectedPlan) := do
+  let r : LinkRequest ← read input
+  let units ← r.packages.mapM (fun f => read (α := Unit) f)
+  let result ← IO.ofExcept (r.compile units)
+  let selected := if r.selection.isSome then some (input, result.units.toArray) else none
+  let data ← publishPlan output result
+  IO.FS.writeFile output data.compress
+  return selected
+
+private def run (mode input output : String) (previous : Option SelectedPlan := none) : IO PUnit := do
   let data ← match mode with
     | "admit" => admitRequest input output
     | "inspect-edits" => do
@@ -238,11 +267,7 @@ private def run (mode input output : String) : IO PUnit := do
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
       let checked ← IO.ofExcept (link units)
       IO.ofExcept (Opt.report checked {root := r.root, stage := "input", emit := "ssa", json := true})
-    | "plan" => do
-      let r : LinkRequest ← read input
-      let units ← r.packages.mapM (fun f => read (α := Unit) f)
-      let result ← IO.ofExcept (r.compile units)
-      publishPlan output result
+    | "plan" => return ← discard (planRequest input output)
     | "loops" => do
       let paths : List String ← read input
       let profiles ← paths.mapM fun path => do
@@ -255,25 +280,31 @@ private def run (mode input output : String) : IO PUnit := do
     | "emit-many" => do
       let r : EmitBatch ← read input
       let headers := Std.HashMap.ofList r.headers
-      let jobs ← r.paths.mapM fun (src,dst) => IO.asTask (emit src dst headers r.signatures)
+      let jobs ← r.paths.zipIdx.mapM fun ((src,dst),i) =>
+        IO.asTask (emit src dst headers r.signatures (r.recipe? previous i))
       let emitted ← (jobs.map Task.get).mapM IO.ofExcept
       return ← IO.FS.writeFile output (toJson emitted).compress
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
   IO.FS.writeFile output data.compress
   return
 
-/-- A build may submit successive operations to the same compiler process.
-    Each request still opens its own inputs and publishes its own output. -/
+/-- An incremental plan may supply recipes to the very next operation.
+    Nonmatching requests and fresh processes use the published files. -/
 private def serve : IO PUnit := do
   let input ← IO.getStdin
   let output ← IO.getStdout
+  let mut selected := none
   repeat
     let line ← input.getLine
     if line.isEmpty then break
+    let previous := selected
+    selected := none
     let reply ← try
       let args : List String ← IO.ofExcept ((JsonInput.parse line).bind fromJson?)
       let [mode,src,dst] := args | throw (IO.userError "expected operation, input and output")
-      run mode src dst
+      if mode == "plan" then
+        selected ← planRequest src dst
+      else run mode src dst previous
       pure Json.null
     catch e => pure (Json.str (toString e))
     output.putStrLn reply.compress

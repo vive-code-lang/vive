@@ -27,12 +27,22 @@ private theorem many (hit : fromJson? j = .ok (rs : List Recipe)) : ∃ a, j = J
 
 def rendered (text : String) := (Vive.JsonInput.parse text >>= renderRequest).map Prod.fst
 
-theorem one (ok : (certify native r doc).isOk) : rendered doc = (render (recipe r)).map NativeProduct.files := by
+/-- A certified single recipe and its in-process form have identical
+    native output, including header offsets, for all provider headers. -/
+theorem one_recent (ok : (certify native r doc).isOk) (headers : Vive.Compiler.Package.ProviderHeaders) :
+    (Vive.JsonInput.parse doc >>= fun j => renderRequest j headers) =
+      Vive.Compiler.Package.renderOne r.reopened headers := by
   obtain ⟨j,read,typed⟩ := Result.bind_ok ((certify_iff ..).mp ok)
   obtain ⟨_,_,rfl,symbol⟩ := single typed
-  unfold rendered
   rw [read]
-  simp only [bind,Except.bind,renderRequest,symbol,renderRecipes,typed,native,Std.HashSet.contains_empty]
+  simp only [bind,Except.bind,renderRequest,symbol,renderRecipes,typed,native]
+  rfl
+
+theorem one (ok : (certify native r doc).isOk) : rendered doc = (render (recipe r)).map NativeProduct.files := by
+  unfold rendered
+  rw [one_recent ok {}]
+  change (Vive.Compiler.Package.renderOne (recipe r) {}).map _ = _
+  unfold Vive.Compiler.Package.renderOne
   cases render (recipe r) <;> rfl
 
 theorem grouped (ok : (certify group rs doc).isOk) : rendered doc = renderState (rs.map recipe) := by
