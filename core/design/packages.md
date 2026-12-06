@@ -1289,6 +1289,12 @@ At the end of the block the failure handler goes out of scope.
 See [`amend` and `update`](../tests/integration/allocators/pins.vive)
 for the difference between taking ownership and borrowing a slot.
 
+For a bitmap-backed store, a successful take proves that the index
+exists and the slot is vacant. The native worker can put the item
+back without repeating either test if both facts still hold on every
+path. Moving the store into a record preserves them. An edit that can
+change the slot or its index requires a fresh check.
+
 In C, zero-initialize each `vv_slot_state` and pass its address.
 Exports in one package share a disposer for each resident type.
 The wrapper rejects conflicting handle addresses and incompatible types before

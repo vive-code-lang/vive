@@ -1,5 +1,6 @@
 import Vive.Core.SSA.FloatFacts
 import Vive.Core.Optimize.RecordFields.Exchange
+import Vive.Core.Optimize.SlotRestore
 import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Native.Module
 import Vive.Core.Optimize.Workers
@@ -52,6 +53,7 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
     for (_,(root,_)) in fieldHomes do roots := roots.insert root
     return proc.decl.args.zipIdx.filterMap fun (s,i) =>
       if !s.live && roots.contains i && !recordFields.contains i then some i else none
+  restores : Thunk (Array Bool) := Thunk.mk fun _ => SlotRestore.sites proc
   /-- A capture names the same immutable descriptor as its incoming argument. -/
   sharedInputs : List (Nat × Nat) := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
     match s.byteSource with

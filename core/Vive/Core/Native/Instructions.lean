@@ -680,8 +680,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     if e.layout.runStores.contains (← elemType e i) then
       return guarded (s!"vv_slots_change_one(&{r i}, {a idx}, true)") (e.layout.transfer (← elemType e i) cell (r elem))
-    return guarded ((← slotFn i "vacant") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")")
-      (e.layout.transfer (← elemType e i) cell (r elem) ++ " " ++ (← slotFn i "occupy") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");")
+    let put := e.layout.transfer (← elemType e i) cell (r elem) ++ " " ++ (← slotFn i "occupy") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");"
+    if e.restores.get[pc]?.getD false then return success put
+    return guarded ((← slotFn i "vacant") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")") put
   | .stake i idx elem =>
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     if e.layout.runStores.contains (← elemType e i) then
