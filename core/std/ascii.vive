@@ -84,7 +84,8 @@ fragment AsciiDigits(radix, hex)
     divmod remaining digit remaining radix ?
     pos -= 1
     static if hex
-      dst[pos] = digit + (if digit < 10 then 48 else 87)
+      bytes.load byte "0123456789abcdef" digit ?
+      dst[pos] = byte
     static if !hex
       dst[pos] = digit + 48
   until !remaining
