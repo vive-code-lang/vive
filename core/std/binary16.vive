@@ -12,7 +12,7 @@ fn f16_bits_to_f32_bits bits -> wide
     clz zeros mag
     shift = zeros - 53
     return sign | (((112 - shift) << 23) + (mag << (shift + 13)))
-  if mag >= 0x7c00 return sign | 0x7f800000 | ((mag & 0x3ff) << 13)
+  if mag >= 0x7c00 return sign | f32.inf.bits | ((mag & 0x3ff) << 13)
   return sign | ((mag << 13) + 0x38000000)
 
 fn f16_bits_to_quiet_f32_bits bits -> wide
@@ -36,23 +36,22 @@ family NarrowHalf(name, width, fraction, bias, raw_nan)
     half = 1 << (shift - 1)
     if mag > ((2 * bias + 1) << fraction)
       if raw_nan == 1
-        payload = (mag >> shift) & 0x3ff
+        payload = mag.bits[shift,10]
         return sign | 0x7c00 | max(payload, 1)
       else
         return 0x7e00
     if mag >= (((bias + 16) << fraction) - half) return sign | 0x7c00
     if mag <= ((bias - 25) << fraction) return sign
     if mag >= ((bias - 14) << fraction)
-      odd = (mag >> shift) & 1
+      odd = mag.bits[shift]
       return sign | ((mag - ((bias - 15) << fraction) + half - 1 + odd) >> shift)
     # Express the significand in units of 2^-24 for a subnormal result.
     shift = bias + fraction - 24 - (mag >> fraction)
     unit = 1 << fraction
     sig = (mag & (unit - 1)) | unit
-    odd = (sig >> shift) & 1
+    odd = sig.bits[shift]
     return sign | ((sig + (1 << (shift - 1)) - 1 + odd) >> shift)
 
-instantiate NarrowHalf(f32_bits_to_f16_bits, 32, 23, 127, 0)
-instantiate NarrowHalf(f32_bits_to_raw_f16_bits, 32, 23, 127, 1)
-instantiate NarrowHalf(f64_bits_to_f16_bits, 64, 52, 1023, 0)
-instantiate NarrowHalf(f64_bits_to_raw_f16_bits, 64, 52, 1023, 1)
+static for F in [f32, f64]
+  static for mode raw in [f16 0, raw_f16 1]
+    instantiate NarrowHalf({F}_bits_to_{mode}_bits, F.bit_width, F.fraction_bits, F.exponent_bias, raw)
