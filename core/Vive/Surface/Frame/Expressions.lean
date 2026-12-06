@@ -255,7 +255,8 @@ private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := d
     choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (assignSlot s (some dst) a) (assignSlot s (some dst) b)
   else emit s ["select." ++ op,dst,x,y,a,b]
 
-private def emitArithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
+private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
+    (wordOnly := false) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
     unless (← get).ambientArithmetic && (comparison? t.text).isSome do
@@ -267,7 +268,7 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String := n
       return ← floatResult s ty dest ("fp." ++ operation) [x,y]
   let op := if (← get).logical.any (·.arithmetic == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
-  if (comparison? op).isNone then
+  if !wordOnly && (comparison? op).isNone then
     if let some ty := (← integerType? x) <|> (← integerType? y) <|> (← dest.mapM integerType?).join then
       let fn ← match op with
         | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul"
@@ -663,8 +664,26 @@ private def packedRead (site : Site) (precision : Option IEEE.Precision)
 
 private def bitProjection? (ty : String) : Compile (Option String) := do
   let s ← get
+  if s.shapes.scalar? ty == some .word then return some "set"
   let some source := s.shapes.bitType? ty (s.logical.bind (·.floatParam)) | return none
   return some (if source matches .integer .. | .octet then "int.bits" else "fp.bits")
+
+private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
+  | .index (.field value field) site first =>
+    if field.text == "bits" then some (value,field,first,.literalAt site 1) else none
+  | .window (.field value field) _ first count =>
+    if field.text == "bits" then some (value,field,first,count) else none
+  | _ => none
+
+/-- Distinguish scalar selectors from sequence fields without evaluating
+    the receiver or start. An omitted start needs no shift. -/
+private def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (Site × Expr × Option Expr × Nat)) := do
+  let some (value,field,first,count) := encodedWindow? e | return none
+  unless (← bitProjection? (← typeOf value)).isSome do return none
+  let .literal _ width := count | problem field "expected a constant bit count"
+  if width > 64 then problem field "bit count exceeds word width"
+  let start := if first matches .literal {text := "..", ..} 0 then none else some first
+  return some (field.toSite,.field value field,start,width)
 
 private def tableKind? (t : Token) : Compile (Option TableKind) := do
   if (← nameType t.text).isSome then return none
@@ -678,6 +697,7 @@ private def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) 
   return some path
 
 partial def bindingType (e : Expr) : Compile String := do
+  if (← bitField? bindingType e).isSome then return "word"
   if let .field base {text := "bits", ..} := e then
     if (← bitProjection? (← bindingType base)).isSome then return "word"
   if let some ty ← hostType? e then return ty
@@ -984,6 +1004,7 @@ def mayEdit : Expr → Bool
     their identity across evaluation of the other arguments. -/
 private def namesScalar : Expr → Bool
   | .name t => !t.isDecimal
+  | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
   | .field .. => true
   | .propagate _ e => namesScalar e
   | .call n _ => n.text == "Word" || n.text == "word"
@@ -1185,6 +1206,20 @@ mutual
 
   private partial def value (e : Expr) (dest : Option String := none)
       (expected : Option String := none) (checked := false) : Compile String := do
+    if let some (site,payload,start,width) ← bitField? bindingType e then
+      let op := fun (symbol x y : String) (dst : Option String) =>
+        let t := site.token symbol
+        Observe.calculate t x y (emitArithmetic t x y dst (wordOnly := true))
+      let dst := if width == 64 then dest else none
+      let selected ← match start with
+        | none => value payload dst
+        | some first => do
+          let (x,y) ← Observe.group do
+            let x ← holdBefore payload (← word payload) first
+            return (x,← wordInput first)
+          op ">>" x y dst
+      if width == 64 then return selected
+      return ← op "&" selected (toString (2 ^ width - 1 : Nat)) dest
     if let some dst ← typedPredicate? e dest expected then return dst
     if let some t := decimalAtom? e then
       let ty := (← dest.mapM placeType).join <|> expected
@@ -1278,8 +1313,12 @@ mutual
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
       if field.text == "bits" then
-        if let some op ← bitProjection? (← bindingType base) then
+        let inferred ← bindingType base
+        if (← bitProjection? inferred).isSome then
+          -- A call resolves its actual result type from the live inputs.
           let x ← value base
+          let some op ← bitProjection? ((← placeType x).getD inferred) | problem field "expected a numeric encoding"
+          if op == "set" then return ← assignSlot field.toSite dest x
           let dst ← resultPlace dest
           emit field.toSite [op,dst,x]
           return dst
@@ -1546,7 +1585,9 @@ mutual
         let (arg,mode) := match a with
           | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
           | _ => (a,"")
-        if let .window root site first count := arg then
+        let bits := (← bitField? bindingType a).isSome
+        let range := if bits then none else some arg
+        if let some (.window root site first count) := range then
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
@@ -1570,7 +1611,7 @@ mutual
             i := i+1
             continue
         let hint := callee.inputHint f <|> hints[f.name]?
-        let temporary ← if mode.isEmpty && computedInput arg && callee.mode f == .take then do
+        let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
           if let some v ← application? arg hint none then pure (some v)
           else
             let ty ← hint.elim (bindingType arg) pure

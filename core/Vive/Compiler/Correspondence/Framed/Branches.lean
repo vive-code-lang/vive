@@ -63,7 +63,7 @@ def sliceCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : 
   let calls := (← read).calls
   let typed := formals.any (fun f => (calls.storageType? (f.type.getD "")) matches some (.slice _))
   unless typed && formals.all (·.live) do return false
-  issue callee site (terms.toList.map (fun e => (term e).toInput)) edge
+  issue callee site (← terms.toList.mapM fun e => (term e).callInput) edge
   return true
 
 def condition (tokens : Phrase) (yes no : String) : Read Unit := do

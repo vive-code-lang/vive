@@ -107,14 +107,39 @@ private def selectedRead (site : Site) (p : Selected) (base : Term)
   else readPath site p coordinates out
   return out
 
+/-- Use the word shift and mask rules. Save the payload before evaluating
+    an index that can edit it, including when the mask is zero. -/
+def bitSlice? (source start : Input) (count : Expr) : Read (Option Input) := do
+  let .field base {text := "bits", ..} := source.term | return none
+  unless (← bitProjection? (← typeFor base)).isSome do return none
+  let .literal _ n := count | throw "expected a literal bit count"
+  unless n ≤ 64 do throw "invalid bit count"
+  let field := source.term.site
+  let selected := if start.term matches .literal {text := "..", ..} 0 then source
+    else operation (field.token ">>") source start
+  if n == 64 then return some selected
+  let mask := 2 ^ n - 1
+  let low : Input := {term := .literalAt field mask, eval := fun dst => put field dst (toString mask)}
+  return some (operation (field.token "&") selected low)
+where
+  operation (op : Surface.Token) (a b : Input) : Input :=
+    {term := .binary op a.term b.term, eval := fun dst => do
+      let x ← holdBefore a.term (← a.word) b.term
+      let y ← b.wordInput
+      consumes [x]
+      arithmetic op x.saved y dst}
+
 private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
   if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
   if let .field _ key := e then
     if key.text == "bits" then
-      if let some op ← bitProjection? (← typeFor base.term) then
+      let inferred ← typeFor base.term
+      if (← bitProjection? inferred).isSome then
         let value ← base.eval none
+        let some op ← bitProjection? ((← typeOf value).getD inferred) | throw "expected a numeric encoding"
+        if op == "set" then return ← put e.site dst value
         let out ← result dst
         effect e.site op [out,value]
         return out
@@ -126,6 +151,7 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
         effect e.site "drop" [view]
         return out
   let some pos := index | projection e dst
+  if let some bits ← bitSlice? base.toInput pos (.literalAt e.site 1) then return ← bits.eval dst
   load e.site base.term pos.wordInput dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do

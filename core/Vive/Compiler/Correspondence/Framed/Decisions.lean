@@ -164,6 +164,7 @@ structure Term extends Input where
   inspect : Inspect
   coordinates : Array Input := #[]
   element? : Option Input := none
+  scalarWindow? : Option (Read (Option Input)) := none
 
 def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 

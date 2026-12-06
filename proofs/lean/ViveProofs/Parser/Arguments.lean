@@ -31,16 +31,16 @@ def recording (name : Token) (s : Cursor) :=
 theorem recording_span (name : Token) (s : Cursor) : Span s (recording name s) := ⟨rfl, Nat.le_refl _⟩
 
 /-- Reading a qualified spelling preserves resolution from its first token. -/
-theorem Span.fieldExpr (h : Span s t) (n : Token) (xs : Array Token) :
-    t.fieldExpr n xs = s.fieldExpr n xs := congrArg (·.fieldExpr n xs) h.same
+theorem Span.fieldExpr (h : Span s t) (n : Token) (xs : Array Token) (after : Nat) :
+    t.fieldExpr n xs after = s.fieldExpr n xs after := congrArg (·.fieldExpr n xs after) h.same
 
 private theorem ordinary_fields {s : Cursor} (h : s.logicalFrame = false) (n : Token) (xs : Array Token) :
-    s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
+    s.fieldExpr n xs after = xs.foldl Expr.field (s.placeExpr n) := by
   simp [Cursor.fieldExpr, Cursor.endpoint?, h, Id.run]
 
 theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
     (place : s.hasPlace n.text = true) :
-    s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
+    s.fieldExpr n xs after = xs.foldl Expr.field (s.placeExpr n) := by
   simp [Cursor.fieldExpr, Cursor.endpoint?, place, Id.run]
 
 /-- Resolved endpoints expand at the use site. Integer endpoints synthesize
@@ -49,9 +49,19 @@ theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
     (logical : s.logicalFrame = true) (free : s.hasPlace n.text = false)
     (endpoint : s.scalarEndpoint? n.text key.text = some v)
     (which : key.text = "min" ∨ key.text = "max" ∨ key.text = "inf" ∨ key.text = "nan") :
-    s.fieldExpr n #[key] = v.expr n := by
+    s.fieldExpr n #[key] after = v.expr n := by
   rcases which with h | h | h | h <;> rw [h] at endpoint <;>
     simp [Cursor.fieldExpr, Cursor.endpoint?, callName, Id.run, *]
+
+/-- The subscript selects from the resolved word. Without a subscript
+    the same raw endpoint remains a literal in the enclosing expression. -/
+theorem endpoint_bits {s : Cursor} (n key : Token) (path : Array Token) (v : Int)
+    (tag : key.text = "bits")
+    (known : s.endpoint? n.text "bits" (fun () => (callName n path).text) = some (.integer v)) :
+    s.fieldExpr n (path.push key) after =
+      if s.tokens[after]?.any (·.text == "[") then .field ((ScalarEndpoint.integer v).expr n) key
+      else (ScalarEndpoint.integer v).expr n := by
+  simp [Cursor.fieldExpr, tag, known, Id.run]
 
 /-- A bare label has its authored spelling even in a scope that binds a
     field at the same name. The expression still denotes the live field. -/
@@ -289,7 +299,7 @@ inductive Member (xs : Array Token) (s : Cursor) : ForInStep (Array Token) → C
 
 inductive Qualified (mode : Bool) (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
   | fields (root : Component s n u) (rest : Steps Member #[] u xs t) (end_ : (token t).text ≠ "(") :
-      Qualified mode child s (s.fieldExpr n xs) t
+      Qualified mode child s (s.fieldExpr n xs t.pos) t
   | call (root : Component s n u) (rest : Steps Member #[] u xs v) (open_ : (token v).text = "(")
       (args : Arguments (CallActual mode child) (recording (callName n xs) (advance v)) vals t) :
       Qualified mode child s (.call (callName n xs) vals) t

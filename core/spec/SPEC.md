@@ -197,6 +197,13 @@ A signed decimal operand consists of an optional minus sign followed by one or m
 
 Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` for conversion modulo the destination width.
 
+[Scalar bit selectors](../../surface/spec/SPEC.md#select-bits-of-a-scalar)
+use a word directly or obtain one with `int.bits` or `fp.bits`.
+An explicit start uses a logical word shift under the procedure's
+arithmetic mode. A width below 64 masks the shifted word with
+`2^width - 1`. Both operands retain their evaluation order even
+when the mask is zero.
+
 A Surface read with a known integer destination can supply an
 `int.cast` if the destination interval contains the source interval.
 This conversion [preserves every legal input](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean).

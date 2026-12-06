@@ -231,10 +231,14 @@ def Parser.patternPayloads : Parse (Array Token) := do
 def callName (root : Token) (fields : Array Token) : Token :=
   if fields.isEmpty then root else {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text))}
 
-def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr := Id.run do
+def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after := c.pos) : Expr := Id.run do
   if !fields.isEmpty then
     let typeName := fun () => (callName root fields.pop).text
     if let some value := c.endpoint? root.text fields.back!.text typeName then
+      -- A raw floating endpoint is already a word. Keep the bit selector
+      -- on that word when a subscript follows its final field.
+      if fields.back!.text == "bits" && c.tokens[after]?.any (·.text == "[") then
+        return .field (value.expr root) fields.back!
       return value.expr root
   return fields.foldl .field (c.placeExpr root)
 

@@ -2089,6 +2089,27 @@ signedness. Wrapping arithmetic, masked shifts and bitwise operations
 require the full integer domain. In logical word expressions, `<<%` and
 `>>%` reduce the count modulo 64. Ordinary shifts check the count.
 
+#### Select bits of a scalar
+
+In a logical function, `x.bits[start,width]` returns a word. Bit zero
+is the least significant bit. Write `x.bits[start]` for one bit or
+`x.bits[..width]` for the low bits. The width must be an integer
+literal from 0 through 64 after source expansion.
+
+The receiver is read once before the start. For a word, `x.bits`
+is the value of `x`. An unrestricted integer or float supplies its
+`.bits` representation, including sign extension for negative integers.
+A call supplies the representation of its actual result type.
+
+The start follows the word index rules. A checked shift refuses a
+start above 63. Wrapping arithmetic reduces the start modulo 64.
+After shifting right, the result keeps the low `width` bits. Positions
+past bit 63 contribute zero. For example, `i8.from_bits(255).bits[60,8]`
+is 15. Width 64 keeps the whole shifted word. Width 0 returns zero
+after the same operand evaluations and shift check. A sequence field
+named `bits` keeps its ordinary indexing and window rules.
+[Native and source checks](../../core/tests/integration/source_forms/logical_calls.py)
+
 #### Packed integer lanes
 
 Write `lane.OP(a,b,k)` or `lane.OP(a,k)` with static width `k` of 8,

@@ -1077,6 +1077,54 @@ fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
     check_framed(work)
 
 
+def check_bit_selectors(work):
+    source = """places: word
+struct Row bits:array<word,2>
+private fn read_row(xs:slice<word>) -> value = xs[1]
+private fn echo<T>(x:T) -> value:T = x
+private fn combine(a b) -> value = a ^ b
+private fn reset(edit raw) -> value
+  raw = 0
+  return raw
+private fn mark(edit trace:mutbytes, digit raw) -> value
+  trace[0] = 10 * trace[0] + digit
+  if digit == 1 then guard raw != 0
+  return raw
+fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
+  selected := combine(mark(edit trace, 1, raw)?, (mark(edit trace, 2, raw)?).bits[mark(edit trace, 3, pos)?,0])?
+  guard f32.nan.bits[23,8] == 255
+  saved := selected.bits[..64] & (selected.bits ^ reset(edit selected)?)
+  let row:Row = ..0
+  row.bits[1] = f64.from_bits(raw).bits[..52]
+  low = read_row(row.bits[..2])?
+  byte := i8.from_bits(raw)
+  offset := u8(60)
+  return saved.bits[pos,64], (echo(byte)?).bits[offset,8] ^ raw.bits[pos], low
+"""
+    for wrapping in [False, True]:
+        case = work / str(wrapping)
+        case.mkdir()
+        mode = "arithmetic wrapping\n" if wrapping else ""
+        fn = export(case, mode + source, [BYTE, c.c_size_t, WORD, WORD])
+        check_framed(case)
+        for pos in [0, 60, 63, 64, 65, 2**64 - 1]:
+            for raw in [0, 0x7ff8000000000001, 0xfedcba98876543ff]:
+                trace = (c.c_uint8 * 1)()
+                outputs = [WORD(999) for _ in range(3)]
+                ok = fn(trace, 1, raw, pos, *(c.byref(x) for x in outputs))
+                assert trace[0] == (123 if raw else 1)
+                assert ok == (raw != 0 and (wrapping or pos < 64))
+                shifted = raw >> (pos & 63)
+                high = 15 if raw & 128 else 0
+                expected = [shifted, high ^ (shifted & 1), raw & (2**52 - 1)]
+                assert [x.value for x in outputs] == (expected if ok else [999] * 3)
+    path = work / "caller.vive"
+    for count, message in [("pos", "constant bit count"), ("65", "exceeds word width")]:
+        path.write_text(source.replace("saved.bits[pos,64]", f"saved.bits[pos,{count}]"))
+        bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+        assert bad.returncode and message in bad.stderr
+
+
 def check_packed_floats(work):
     fn = export(work, """places: word
 struct Record f32le:array<word,2>
@@ -1191,7 +1239,7 @@ def main():
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
-        check_input_groups, check_opened_inputs, check_selected_inputs, check_bit_constructors,
+        check_input_groups, check_opened_inputs, check_selected_inputs, check_bit_constructors, check_bit_selectors,
         check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:

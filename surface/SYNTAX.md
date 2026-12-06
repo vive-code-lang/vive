@@ -859,6 +859,13 @@ For integers, choose `u8(x)` to check that the value fits or
 `.bits` extends the sign to a full word. See
 [bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
 
+Read the sign of a binary32 `sample` with `sample.bits[31]`, its
+exponent with `sample.bits[23,8]` and its fraction with
+`sample.bits[..23]`. The same selectors work on integers and
+words. On a word, `x.bits` reads `x` itself. Each selector returns a
+word. Use a constant width from 0 through 64.
+[Bit positions and shift checks](spec/SPEC.md#select-bits-of-a-scalar)
+
 Select a range first when the **whole record** must fit.
 
 ```vive

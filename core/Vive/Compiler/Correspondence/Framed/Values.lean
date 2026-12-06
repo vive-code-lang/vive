@@ -58,6 +58,15 @@ private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Rea
       else scalar (.binary op acc.term choice.term) (calculateTerms op acc choice)
   acc.eval dst
 
+/-- Resolve scalar windows before classifying ordered arguments and loans.
+    The original spelling remains attached to every sequence argument. -/
+def Term.callInput (arg : Term) : Read Input := do
+  let some resolve := arg.scalarWindow? | return arg.toInput
+  let some value ← resolve | return arg.toInput
+  if let .binary label@{text := ":", ..} key _ := arg.term then
+    return {value with term := .binary label key value.term}
+  return value
+
 private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
   let args := terms.map Term.toInput
   if let some out ← copyBytes? token args dst then return out
@@ -114,7 +123,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | construct token.toSite target args expected dst checked
-  match ← callee.apply args (dst.map (fun n => [.place n])) expected with
+  match ← callee.apply (← terms.mapM Term.callInput) (dst.map (fun n => [.place n])) expected with
   | [out] => return out
   | [] => return ""
   | _ => throw "expected one call result"
@@ -131,7 +140,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
   else
     let word? := fun (dst : Option String) => do
       let some callee ← callee? t | return none
-      let [out] ← callee.apply inputs (dst.map (fun n => [.word n])) | throw "expected one call result"
+      let [out] ← callee.apply (← args.mapM Term.callInput) (dst.map (fun n => [.word n])) | throw "expected one call result"
       return some out
     {scalar e (application t args checked none) with
       produce? := some ⟨fun expected => application t args checked expected none,word?⟩}
@@ -224,8 +233,13 @@ def term (e : Expr) : Term :=
       if let some src ← sequencePlace base root.coordinates then return src
       let (place,keys) ← address base
       return ⟨".".intercalate (place::keys),[]⟩
-    let window : WindowRead := ⟨base,parent,i,(term i).toInput.wordInput,n,(term n).toInput.wordInput⟩
-    {scalar e (window.open site false) with window? := some window}
+    let first := (term i).toInput
+    let window : WindowRead := ⟨base,parent,i,first.wordInput,n,(term n).toInput.wordInput⟩
+    let resolve := bitSlice? root.toInput first n
+    let selected := fun dst => do
+      if let some bits ← resolve then return ← bits.eval dst
+      window.open site false dst
+    {scalar e selected with window? := some window, scalarWindow? := some resolve}
   | .unary t arg =>
     let input := term arg
     if t.text == "edit" then
@@ -279,7 +293,7 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
 def applied? (e : Expr) (dest : Option (List Destination)) : Read (Option (List String)) := do
   let some (token, args) := invocation e | return none
   let some callee ← callee? token | return none
-  let given := args.toList.map fun e => (term e).toInput
+  let given ← args.toList.mapM fun e => (term e).callInput
   some <$> callee.apply given dest
 
 def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do

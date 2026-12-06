@@ -29,6 +29,7 @@ def floating (ty : String) : Read Bool := do
 def bitProjection? (ty : String) : Read (Option String) := do
   let source := (← read).source
   let param := source.body.logical.bind (·.floatParam)
+  if source.environment.shapes.scalar? ty == some .word then return some "set"
   let some kind := source.environment.shapes.bitType? ty param | return none
   return some (if kind matches .octet | .integer .. then "int.bits" else "fp.bits")
 
@@ -70,6 +71,8 @@ def decimals (ctx : Context) : Expr → Bool
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
   | e@(.window x ..) | e@(.unary { text := "edit", .. } (.window x ..)) => do
+    if let .field base {text := "bits", ..} := x then
+      if (e matches .window ..) && (← bitProjection? (← typeFor base)).isSome then return "word"
     let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)
       | throw "expected a contiguous sequence"
     return ty
@@ -258,6 +261,7 @@ def mayWrite : Expr → Bool
 
 private def aliasesPlace : Expr → Bool
   | .name t => !t.isDecimal
+  | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
   | .field .. => true
   | .propagate _ a => aliasesPlace a
   | .call n _ => ["word", "Word"].contains n.text
