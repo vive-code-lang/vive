@@ -9,7 +9,7 @@ import Vive.Core.Check.Names
 namespace ViveProofs.CoreSyntax.Physical.Assembly
 open Vive.Core (Proc Record ForeignMode Slot)
 open Vive.Core.Assembly (Variant)
-open Vive.Core.Foreign (assemblyNames checkOperands checkInstruction checkShape)
+open Vive.Core.Foreign (assemblyNames checkOperands checkInstruction checkReadOnly checkShape)
 open Grammar.Lexical (Name)
 
 def Probe (d : Proc) (vs : List Variant) :=
@@ -27,10 +27,13 @@ def Conditions (d : Proc) (vs : List Variant) :=
 def Interface (d : Proc) (vs : List Variant) :=
   d.isPrivate = true ∧ d.foreignMode = .noescape ∧ Conditions d vs
 
-def Admitted (d : Proc) (records : List Record) (vs : List Variant) :=
-  d.isPrivate = true ∧ d.foreignMode = .noescape ∧ checkShape d records = .ok () ∧ Conditions d vs
+def ReadOnly (d : Proc) :=
+  ∀ i ∈ d.requiredReadOnly, (d.args[i]?.map (·.ty)) ≠ some .mutbytes
 
-theorem Admitted.frame (h : Admitted d rs vs) : Interface d vs := ⟨h.1,h.2.1,h.2.2.2⟩
+def Admitted (d : Proc) (records : List Record) (vs : List Variant) :=
+  d.isPrivate = true ∧ d.foreignMode = .noescape ∧ checkShape d records = .ok () ∧ ReadOnly d ∧ Conditions d vs
+
+theorem Admitted.frame (h : Admitted d rs vs) : Interface d vs := ⟨h.1,h.2.1,h.2.2.2.2⟩
 
 private theorem mode (m : ForeignMode) : (m == .noescape) = true ↔ m = .noescape := by
   cases m <;> constructor <;> intro h <;> first | rfl | contradiction
@@ -48,10 +51,14 @@ theorem all_iff (xs : List α) (f : α → Except String Unit) :
 theorem branch (q : Prop) [Decidable q] (a b : Except String Unit) :
     (if q then a else b) = .ok () ↔ (q ∧ a = .ok ()) ∨ (¬q ∧ b = .ok ()) := by split <;> simp_all
 
+private theorem read_only_iff (arg : Option Slot) :
+    checkReadOnly arg = .ok () ↔ arg.map (·.ty) ≠ some .mutbytes := by
+  cases arg <;> simp [checkReadOnly,branch,pure,Except.pure,throw]
+
 theorem admitted_iff (selected : (d : Proc).nativeLeaf = some (.assembly vs)) :
     checkInstruction d records = .ok () ↔ Admitted d records vs := by
   by_cases p : ∃ v ∈ vs, v.instructions = #[] <;>
-    simp [p,Admitted,Conditions,checkInstruction,selected,unit_bind,branch,mode,all_iff,Probe,Names,Live,pure,Except.pure,throw,
+    simp [p,Admitted,ReadOnly,read_only_iff,Conditions,checkInstruction,selected,unit_bind,branch,mode,all_iff,Probe,Names,Live,pure,Except.pure,throw,
     operands_iff,Grammar.Lexical.name_iff,Vive.allDistinct_iff,and_assoc]
 
 theorem Interface.output (ok : Interface d vs) (target : v ∈ vs) (arg : s ∈ d.args) (fresh : s.live = false) :

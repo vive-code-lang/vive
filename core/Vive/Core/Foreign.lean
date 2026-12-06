@@ -152,15 +152,18 @@ def checkRegion (d : Proc) (records : List Record) (address extent : String) : R
     throw "a region must lend mutbytes or a mutable view of plain C objects from its edited owner, or a slice of bytes or plain C objects from its shared owner on success only"
   discard <| regionFields d records address extent
 
+def checkReadOnly (arg : Option Slot) : Result Unit := do
+  if let some s := arg then
+    if s.ty == .mutbytes then throw s!"mutable assembly input '{s.name}' requires edit"
+
 /-- Native instructions have no C symbol. Their operands and both
     exit shapes still form an interface with the calling procedure. -/
 def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
   if let some (.assembly variants) := d.nativeLeaf then
     unless d.isPrivate && d.foreignMode == .noescape do throw "assembly requires a private leaf with call-scoped operands"
     checkShape d records
-    for i in d.requiredReadOnly do
-      if let some s := d.args[i]? then
-        if s.ty == .mutbytes then throw s!"mutable assembly input '{s.name}' requires edit"
+    let args := d.args.toArray
+    d.requiredReadOnly.forM fun i => checkReadOnly args[i]?
     if variants.any (·.instructions.isEmpty) then
       unless d.args.isEmpty && variants.all (fun v => v.instructions.isEmpty && v.clobbers.isEmpty) do
         throw "empty assembly implementation"

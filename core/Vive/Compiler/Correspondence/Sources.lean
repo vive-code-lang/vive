@@ -195,7 +195,7 @@ def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInte
   let (line,h) := item
   let some d := h.declaration.procedure | return none
   let sig ← declaredProc d.name
-  if h.declaration.words.head? == some "foreign" then return none
+  if h.declaration.isTypedAssembly || h.declaration.words.head? == some "foreign" then return none
   let some row := row? rows line | return none
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none

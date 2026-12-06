@@ -16,20 +16,49 @@ open Vive.Surface.Frame (TypeNames)
 open Vive.Core.Result (bind_ok)
 open Parser.Headers (Tokens Point Initial)
 
+open Vive.Source.Headers (assemblyHeader assemblyPrefix)
+
+private theorem first (initial : Initial ts x) :
+    Initial (if assemblyPrefix ts then ts.eraseIdx! 1 else ts) x := by
+  split
+  · rename_i asm
+    obtain ⟨priv,tag⟩ := Bool.and_eq_true_iff.mp asm
+    have live : 1 < ts.size := by
+      cases eq : ts[1]? with
+      | none => simp [eq] at tag
+      | some t => exact (Array.getElem?_eq_some_iff.mp eq).1
+    rcases initial with ⟨hit,kw⟩ | ⟨pub,_⟩
+    · exact .inl ⟨by rw [Array.eraseIdx!,dif_pos live,Array.getElem?_eraseIdx_of_lt live (by decide),hit],kw⟩
+    · cases at_ : ts[0]? <;> simp_all [Parser.Headers.Direct.word]
+  · exact initial
+
+private theorem retained {flag : Bool} (wrap : (if flag then assemblyHeader h else pure h) = .ok raw)
+    (site : Point path file line text h.declaration.header) (has : h.declaration.procedure = some p) :
+    Point path file line text raw.declaration.header ∧ raw.declaration.procedure = some p := by
+  split at wrap
+  · unfold assemblyHeader at wrap
+    obtain ⟨_,_,ok⟩ := bind_ok wrap
+    cases ok
+    exact ⟨⟨site.file,site.number,site.spelling⟩,has⟩
+  · cases wrap
+    exact ⟨site,has⟩
+
 theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.toList) :
     Point ctx.path ctx.file r.number r.slice.toString (renamed ctx s raw).declaration.header := by
   obtain ⟨ts,read,header⟩ := bind_ok h.1
   obtain ⟨tokens,lex,next_⟩ := bind_ok read
   cases next_
-  have parsed := Parser.Headers.parseTokens_iff.mp header
+  obtain ⟨h,reader,wrap⟩ := bind_ok header
+  have parsed := Parser.Headers.parseTokens_iff.mp reader
   have scan := Grammar.Lexer.lexMixed_ok_iff.mp lex
   have same : ∀ x, Initial tokens x → Initial (if ctx.types.isEmpty then tokens else dimensionTokens ctx.types tokens) x := by
     intro x before
     split
     · exact before
     · exact Dimensions.initial before
-  have first := parsed.point scan one same
-  obtain ⟨p,proc,_⟩ := parsed.procedure
+  have origin := parsed.point scan one (fun x before => first (same x before))
+  obtain ⟨p,has,_⟩ := parsed.procedure
+  obtain ⟨first,proc⟩ := retained wrap origin has
   simp only [renamed,TypeNames.declaration,proc]
   split
   · exact first

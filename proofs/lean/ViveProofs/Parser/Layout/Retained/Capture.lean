@@ -35,7 +35,7 @@ theorem numbered (key : row? (all text) line = some row) :
 /-- The original logical procedure before any helper selection. -/
 structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
     (resolve : String → Option String) (line : Nat) (h : Header) (owner : Frame.Source) : Prop where
-  ordinary : h.declaration.words.head? ≠ some "foreign"
+  ordinary : ¬h.declaration.isTypedAssembly ∧ h.declaration.words.head? ≠ some "foreign"
   interval : Interval snapshot.text line
   declaration : owner.declaration = h.declaration
   original : owner.enclosing = none
@@ -69,6 +69,7 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
     split at ok
     · cases ok
     rename_i ordinary
+    simp only [Bool.or_eq_true,beq_iff_eq,not_or] at ordinary
     obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok
     · rename_i row indexed

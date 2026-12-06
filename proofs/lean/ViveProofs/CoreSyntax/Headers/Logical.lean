@@ -20,7 +20,7 @@ def isPrivate (r : Row) := Vive.Source.RowHead.begins r.slice ["private","fn"]
 def Authored (ctx : Context) (s : Scope) (r : Row) (overlay : Overlays) (h : LogicalHeader) :=
   (do
     let tokens ← ctx.tokens r
-    let assembly := Vive.Source.RowHead.begins r.slice Vive.Source.Bodies.assemblyWords
+    let assembly := Vive.Source.Headers.assemblyPrefix tokens
     let inputs := if assembly then tokens.eraseIdx! 1 else tokens
     let raw ← Vive.Surface.Frame.Logical.parseTokens ctx.path ctx.file inputs s.signatures
       (privateDefaults s.defaults overlay r.number) s.qualifier
