@@ -122,6 +122,7 @@ def Opening.parse : Parse Opening := do
   let first ← named
   let mut path := first.text
   while ← accept "." do path := path ++ "." ++ (← named).text
+  path := Frame.selectedPath (← get).values? path
   let base : Opening := {site := first.toSite,consume,path}
   unless ← accept "as" do return base
   let label := do
@@ -200,7 +201,7 @@ private def root : Frame.CallOperand → String
 private def callArguments : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
   let operand := Frame.readOperand cursor (fun _ => false)
   let words := Frame.parseOperands id (operand [",",")"])
-  match Frame.readCallOperands operand cursor with
+  match Frame.scopedCallOperands operand cursor with
   | .ok written rest =>
     let args := written.map Prod.snd
     if args.all (· matches .place ..) then .ok (args.map root, none) rest

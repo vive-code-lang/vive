@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Frames.Prefix
+import ViveProofs.Parser.Headers.Parameters
 import ViveProofs.Parser.Frames.Settings
 import ViveProofs.Parser.Frames.Directives
 
@@ -52,17 +53,47 @@ theorem Arm.span (h : Arm s words t) : Span s t := by
   · exact Span.advance.trans payload.span
 
 def fieldPrefix (now next : Token) :=
-  (Vive.Source.RecordMembers.isMarker now.text && next.text != ":") ||
+  (Vive.Source.RecordMembers.isMarker now.text && next.text != ":" && next.text != "(") ||
   (Vive.Identifier.valid now.text true && Vive.Identifier.valid next.text true)
 
+def PrefixChoice (s : Cursor) (names : List String) (t : Cursor) :=
+  if (token s 1).text = "(" then
+    ∃ target : String × List String, Headers.Target s target t ∧ target.1 :: "(" :: target.2 ++ [")"] = names
+  else [] = names ∧ s = t
+
+theorem selectedPrefix_iff : Reads Nominal.selectedPrefix s names t ↔ PrefixChoice s names t := by
+  by_cases h : (token s 1).text = "(" <;>
+    simp [Nominal.selectedPrefix,PrefixChoice,reads_ite,Headers.target_iff,and_assoc,exists_and_left,h]
+
+theorem PrefixChoice.span (h : PrefixChoice s names t) : Span s t := by
+  unfold PrefixChoice at h
+  split at h
+  · obtain ⟨_,target,_⟩ := h
+    exact target.span
+  · rw [h.2]; exact .refl
+
+/-- A visible selector inserts the physical child ahead of the authored
+    field token. An ordinary read keeps its original expression. -/
+theorem childPath (symbols : Vive.Surface.ValueNames) (base : Vive.Surface.Expr) (key : Token)
+    (hit : symbols.selected?.bind (· base key.text) = some child) :
+    selectedField symbols base key = .field (.field base (key.toSite.token child)) key := by
+  simp [selectedField,hit]
+
+theorem directPath (symbols : Vive.Surface.ValueNames) (base : Vive.Surface.Expr) (key : Token)
+    (absent : symbols.selected?.bind (· base key.text) = none) :
+    selectedField symbols base key = .field base key := by
+  simp [selectedField,absent]
+
+
 def Member (s : Cursor) (words : List String) (t : Cursor) :=
-  ∃ flags u, TokenPrefix fieldPrefix s flags u ∧ ∃ field v, Operand [";","}"] u field v ∧
-    field.contains ':' ∧ (Vive.Source.RecordMembers.expand [] [] (flags.map (·.text) ++ [field])).isSome ∧
-    (token v).text = ";" ∧ advance v = t ∧ flags.map (·.text) ++ [field] = words
+  ∃ flags u, TokenPrefix fieldPrefix s flags u ∧ ∃ selectors q, PrefixChoice u selectors q ∧
+    ∃ field v, Operand [";","}"] q field v ∧ field.contains ':' ∧
+    (Vive.Source.RecordMembers.expand [] [] (Vive.Source.RecordMembers.selections (flags.map (·.text) ++ selectors ++ [field])).1).isSome ∧
+    (token v).text = ";" ∧ advance v = t ∧ flags.map (·.text) ++ selectors ++ [field] = words
 
 theorem member_iff : Reads Nominal.member s words t ↔ Member s words t := by
   unfold Member fieldPrefix
-  simp [Nominal.member,reads_ite,takePrefix_iff,operand_iff,and_assoc,exists_and_left]
+  simp [Nominal.member,reads_ite,takePrefix_iff,selectedPrefix_iff,operand_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨fs,_,flags,rest⟩
     exact ⟨fs.toList,_,flags,rest⟩
@@ -70,8 +101,8 @@ theorem member_iff : Reads Nominal.member s words t ↔ Member s words t := by
     exact ⟨fs.toArray,_,flags,rest⟩
 
 theorem Member.span (h : Member s words t) : Span s t := by
-  obtain ⟨_,_,flags,_,_,field,_,_,_,rfl,_⟩ := h
-  exact (flags.span.trans field.span).trans .advance
+  obtain ⟨_,_,flags,_,_,selected,_,_,field,_,_,_,rfl,_⟩ := h
+  exact ((flags.span.trans selected.span).trans field.span).trans .advance
 
 def Item (kind : String) := if kind = "variant" then Arm else Member
 

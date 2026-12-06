@@ -101,8 +101,9 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
   | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
 
 structure ValueNames where
-  find? : String → Except String (Option Nat)
-  reflects : String → Bool
+  find? : String → Except String (Option Nat) := fun _ => pure none
+  reflects : String → Bool := fun _ => false
+  selected? : Option (Expr → String → Option String) := none
 
 structure Cursor where
   values? : Option ValueNames := none

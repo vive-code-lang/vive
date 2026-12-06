@@ -107,6 +107,28 @@ def namedArgument? : Expr → Option (Token × Expr)
 
 def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).isSome
 
+def fieldPath (e : Expr) : Expr × List String := collect e []
+where
+  collect : Expr → List String → Expr × List String
+    | .field base field, fields => collect base (field.text :: fields)
+    | base, fields => (base,fields)
+
+/-- Insert the declaring child only at explicit field reads. Constructor
+    slots, ranges, reflection lists and whole record openings stay physical. -/
+def selectedField (symbols : ValueNames) (base : Expr) (field : Token) : Expr :=
+  match symbols.selected?.bind (· base field.text) with
+  | some child => .field (.field base (field.toSite.token child)) field
+  | none => .field base field
+
+/-- The operand grammar also names a place as a single dotted word. -/
+def selectedPath (symbols : Option ValueNames) (path : String) : String := Id.run do
+  let some symbols := symbols | return path
+  if symbols.selected?.isNone || !path.contains '.' then return path
+  let root :: keys := path.splitOn "." | return path
+  let token := fun text => (default : Token).toSite.token text
+  let value := keys.foldl (fun base key => selectedField symbols base (token key)) (.name (token root))
+  return ".".intercalate (root :: (fieldPath value).2)
+
 /-- Look up an opened member in value positions after parsing at the
     current lexical scope. A selector, argument label or reflection
     key retains its name even if an opened family uses that spelling. -/
@@ -121,7 +143,7 @@ private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := t
     let reflection := symbols.reflects t.text
     let args ← args.mapIdxM fun i a => resolveSymbols symbols a (!reflection || (i > 0 && t.text == "nameof"))
     return .call t args
-  | .field base f => return .field (← resolveSymbols symbols base false) f
+  | .field base f => return selectedField symbols (← resolveSymbols symbols base false) f
   | .index base at_ i => return .index (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols i)
   | .window base at_ pos n =>
     return .window (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols pos) (← resolveSymbols symbols n)
@@ -138,7 +160,7 @@ def valueExpression (minimum : Nat := 1) : Parse Expr :=
 def resultOperand : Parse Expr := do
   if (← Surface.peek).text != ".." || (← Surface.peekAt 1).text == "0" then
     return ← valueExpression
-  let e ← Surface.Parser.argument true
+  let e ← scopedValue (Surface.Parser.argument true)
   if operandRange? e matches some .scope then
     Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"
   return e
@@ -190,6 +212,18 @@ def parseMarkedOperand (operand : List String → Parse String := parseWord) : P
 
 abbrev readCallOperands (operand : List String → Parse String) :=
   parseOperands (fun name => (none, CallOperand.place name)) (parseMarkedOperand operand)
+
+/-- Resolve member paths in the explicit index and window suffixes.
+    Their initial place has already passed through the operand reader. -/
+def scopedCallOperands (operand : List String → Parse String) : Parse (List (Option Token × CallOperand)) := do
+  let args ← readCallOperands operand
+  let some lookup := (← get).values?.bind (·.selected?) | return args
+  let project := fun e => resolveSymbols {selected? := some lookup} e
+  args.mapM fun (mode,arg) => do
+    match arg with
+    | .place .. => return (mode,arg)
+    | .resident e => return (mode,.resident (← project e))
+    | .window n i len => return (mode,.window n (← project i) (← project len))
 
 def parseCallOperands := readCallOperands parseWord
 

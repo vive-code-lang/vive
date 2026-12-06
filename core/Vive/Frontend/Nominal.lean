@@ -172,5 +172,19 @@ def declaration (resolve : Resolve) (r : RecordSource) : Result Record :=
     let (fields,readable) ← readFields resolve r members.productFields
     return product r members attrs fields readable
 
+def checkSelector (records : List Record) (parent : Record) (key : String × String) : Result Unit := do
+  let (name,child) := key
+  let some field := parent.fields.find? (·.name == child) | throw s!"unknown field '{child}'"
+  let .named ty _ := field.ty | throw s!"'{child}' must be a product to select a field"
+  let some value := records.find? (·.name == ty) | throw s!"unknown record '{ty}'"
+  unless value.fields.any (·.name == name) do throw s!"'{ty}' has no field '{name}'"
+
+/-- Check declarations together so a selection can refer to a later product
+    or a product named through a type alias. No selection reaches Core. -/
+def checkSelectors (r : RecordSource) (parent : Record) (records : List Record) : Result Unit := do
+  let selectors := (Vive.Source.recordMembers r.fields).selectors
+  distinct "record field" (parent.fields.map (·.name) ++ selectors.map (·.1))
+  selectors.forM (checkSelector records parent)
+
 end RecordSource
 end Vive.Frontend

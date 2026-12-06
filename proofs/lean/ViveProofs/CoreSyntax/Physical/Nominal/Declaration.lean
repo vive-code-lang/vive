@@ -56,6 +56,81 @@ theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMember
     simp only [List.cons_append,RecordMembers.expand,if_pos name]
     simpa [List.append_assoc] using ih (fun x mem => bare x (.tail _ mem)) (pending := n::pending) (by simp)
 
+/-- A selected group removes exactly its parenthesized names from the
+    storage list. The explicit selectors keep their source order. -/
+private theorem scanKeys (names : List String)
+    (valid : ∀ n ∈ names, Vive.Identifier.valid n true)
+    (notEnd : ∀ n ∈ names, n ≠ ")") :
+    RecordMembers.collectSelections (names ++ ")" :: ty :: rest) (some (child,prior)) =
+      RecordMembers.collectSelections (")" :: ty :: rest) (some (child,names.reverse ++ prior)) := by
+  induction names generalizing prior with
+  | nil => rfl
+  | cons n names ih =>
+    have key := valid n (.head _)
+    have keep := notEnd n (.head _)
+    simp [RecordMembers.collectSelections, guard, key, keep, List.append_assoc,
+      ih (fun x h => valid x (.tail _ h)) (fun x h => notEnd x (.tail _ h))]
+
+theorem selectedGroup (names : List String) (present : names ≠ [])
+    (valid : ∀ n ∈ names, Vive.Identifier.valid n true)
+    (annotated : ty.startsWith ":" = true)
+    (tail : RecordMembers.collectSelections rest none = some (storage, selections)) :
+    RecordMembers.selections (child :: "(" :: names ++ ")" :: ty :: rest) =
+      ((child ++ ty) :: storage, names.map (·,child) ++ selections) := by
+  have notEnd (n : String) (h : n ∈ names) : n ≠ ")" := by
+    intro eq; subst n
+    have no : Vive.Identifier.valid ")" true = false := by decide
+    simpa [no] using valid ")" h
+  simp [RecordMembers.selections,RecordMembers.collectSelections,guard,scanKeys names valid notEnd,tail,annotated,present]
+
+theorem sameStorage (a b : RecordMembers)
+    (same : (RecordMembers.selections a.fields).1 = (RecordMembers.selections b.fields).1) :
+    a.productFields = b.productFields := by
+  simp only [RecordMembers.productFields,same]
+
+def Declared (records : List Record) (parent : Record) (key : String × String) :=
+  ∃ child ∈ parent.fields, child.name = key.2 ∧ ∃ ty args, child.ty = .named ty args ∧
+    ∃ value ∈ records, value.name = ty ∧ ∃ field ∈ value.fields, field.name = key.1
+
+theorem selectedChild (ok : RecordSource.checkSelector records parent (key,part) = .ok ()) :
+    Declared records parent (key,part) := by
+  unfold RecordSource.checkSelector at ok
+  dsimp only at ok
+  split at ok
+  · rename_i field hit
+    split at ok
+    · rename_i ty args typed
+      split at ok
+      · rename_i value has
+        split at ok
+        · rename_i includes
+          have leaf := List.any_eq_true.mp includes
+          obtain ⟨f,mem,n⟩ := leaf
+          exact ⟨field,List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit,
+            ty,args,typed,value,List.mem_of_find?_eq_some has,by simpa using List.find?_some has,
+            f,mem,by simpa using n⟩
+        · cases ok
+      · cases ok
+    · cases ok
+  · cases ok
+
+theorem checkedMembers (ok : RecordSource.checkSelectors raw parent records = .ok ()) :
+    let keys := (recordMembers raw.fields).selectors
+    (parent.fields.map Field.name ++ keys.map Prod.fst).Nodup ∧ ∀ key ∈ keys, Declared records parent key := by
+  unfold RecordSource.checkSelectors at ok
+  obtain ⟨_,names,known⟩ := bind_iff.mp ok
+  constructor
+  · exact Resolved.distinct_iff.mp names
+  · generalize (recordMembers raw.fields).selectors = keys at known ⊢
+    induction keys with
+    | nil => simp
+    | cons x xs ih =>
+      change forM (x :: xs) (RecordSource.checkSelector records parent) = .ok () at known
+      rw [List.forM_cons] at known
+      obtain ⟨_,hit,more⟩ := bind_iff.mp known
+      exact List.forall_mem_cons.mpr ⟨selectedChild hit,ih more⟩
+
+
 inductive Layout (scope : TypeScope) (raw : RecordSource) (m : RecordMembers)
     (attrs : RecordSource.Attributes) : Record → Prop
   | variant (tagged : raw.isVariant) (cases_ : Cases scope raw m.fields arms) :

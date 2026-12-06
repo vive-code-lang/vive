@@ -101,6 +101,15 @@ private def placeEvidence (shapes : RecordShapes) (lookup : String → Option St
     return if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">"
   | _ => none
 
+/-- Resolve child selections using the same place and index types as calls.
+    The closure holds the lexical names visible when this statement starts. -/
+def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
+    (types bindings : Std.HashMap String String) : Option ValueNames :=
+  if !shapes.hasSelectors then symbols else
+    let find := fun root => shapes.placeType? types (bindings.getD root root)
+    let select := fun base name => (placeEvidence shapes find base).bind (shapes.selected? · name)
+    some {(symbols.getD {}) with selected? := some select}
+
 namespace Callables
 
 /-- A client can name an opaque type returned by an imported function even
@@ -378,13 +387,15 @@ private def receiverHeads (ty : String) : Except String (List String) := do
 /-- Preserve written receiver names and bound interfaces. An alias can
     also use the ordinary procedures of its fully expanded type. -/
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
-    (call : String) (typeOf findCall : String → m (Option String)) : m (Option (Receiver × String)) := do
+    (call : String) (expand : String → String) (typeOf findCall : String → m (Option String)) : m (Option (Receiver × String)) := do
   let root :: rest := (Source.Targets.name call).splitOn "." | return none
   if rest.isEmpty then return none
   let fields := rest.dropLast
   let key := ".".intercalate (root :: fields)
   let method := call.drop (key.length + 1)
-  let some ty ← typeOf key | return none
+  let path := expand key
+  let fields := if path == key then fields else (path.splitOn ".").tail!
+  let some ty ← typeOf path | return none
   if ty == "mutbytes" && method == "write" then return none
   let receiver : Receiver := ⟨root, fields, ty⟩
   let spelling := (ty.splitOn "@").head!

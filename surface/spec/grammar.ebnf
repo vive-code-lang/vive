@@ -378,7 +378,8 @@ record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-N
               | "resource", place-name, record-layout, [ anchor ] ;
 (* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
    GROUP-TAIL is an unquoted identifier excluding derive. *)
-record-field = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ], place-field ;
+selected-field = CORE-NAME, "(", GROUP-TAIL, { GROUP-TAIL }, ")", ":", place-type ;
+record-field = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ], ( place-field | selected-field ) ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
 struct-fields = record-field, { record-field }, [ default-fields ] | default-fields ;

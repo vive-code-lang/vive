@@ -469,7 +469,7 @@ def readOperand (cursor : Cursor) (hidden : String → Bool) (stops : List Strin
         return toString n
     if !cursor.hasPlace root && hidden root then
       syntaxError site s!"no visible place '{root}'"
-    return path) word
+    return selectedPath cursor.values? path) word
 
 def State.operand (st : State) :=
   readOperand st.cursor fun root => st.types.contains root || st.bindings.contains root

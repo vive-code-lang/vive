@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Data
+import Vive.Surface.Frame.Logical.Parameters
 
 /-! Braced nominal declarations enter the Core nominal table with
     their representation, storage, disposal and mobility annotations. -/
@@ -59,15 +60,22 @@ def arm : Parse (List String) := do
   unless (← Surface.accept ",") || (← Surface.peek).text == "}" do Surface.expect "}"
   return tag.text :: fields args
 
+def selectedPrefix : Parse (List String) := do
+  if (← Surface.peekAt 1).text == "(" then
+    let fields ← Logical.openingTarget
+    return fields.1 :: "(" :: fields.2 ++ [")"]
+  return []
+
 def member : Parse (List String) := do
   let leading ← Parser.takePrefix fun t next =>
-    (Source.RecordMembers.isMarker t.text && next.text != ":") ||
+    (Source.RecordMembers.isMarker t.text && next.text != ":" && next.text != "(") ||
     (Identifier.valid t.text true && Identifier.valid next.text true)
+  let selectors ← selectedPrefix
   let field ← parseWord [";","}"]
-  unless field.contains ':' do syntaxError (← peek) "expected a type before the field terminator"
-  let words := leading.toList.map (·.text) ++ [field]
-  unless (Source.RecordMembers.expand [] [] words).isSome do
-    syntaxError (← peek) "expected a field group; type a leading reserved name directly"
+  unless field.contains ':' do syntaxError (← Surface.peek) "expected a type before the field terminator"
+  let words := leading.toList.map (·.text) ++ selectors ++ [field]
+  unless (Source.RecordMembers.expand [] [] (Source.RecordMembers.selections words).1).isSome do
+    syntaxError (← Surface.peek) "expected a field group; type a leading reserved name directly"
   Surface.expect ";"
   return words
 

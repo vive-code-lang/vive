@@ -651,6 +651,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let expanded := visible.add ["type",lhs,"=",target.spelling]
     if let some shape := expanded.direct[name]? then
       shapes := shapes.insert name (file,shape)
+  let selected := shapes.fold (fun found _ pair => found || !pair.2.selectors.isEmpty) false
   let mut imported := {}
   for (file,paths) in scopes do
     let deps := files.dependencies.getD file []
@@ -660,7 +661,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let calls := {calls with nominals := calls.nominals.insertMany (dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers codeGroups paths
     let env := if shapes.isEmpty || deps.isEmpty then env else
-      {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths)}}
+      {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths), hasSelectors := selected}}
     imported := imported.insert file env
   return {files with frameImports := imported, preparedFrames, publicCalls}
 

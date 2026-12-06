@@ -57,7 +57,8 @@ private def operation : Compile Unit := do
 private def namePlace (b : PlaceBinding) : Compile Unit := do
   let ⟨target,path,alias?⟩ := b
   let s ← get
-  let root :: fields := (s.path path).splitOn "." | problem target "expected a typed place"
+  let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings
+  let root :: fields := (s.path (selectedPath symbols path)).splitOn "." | problem target "expected a typed place"
   let some ty := s.types[root]? | problem target s!"unknown place '{target.text}'"
   let .ok ty := s.shapes.project ty fields | problem target s!"unknown field '{path}'"
   let names ← if let some alias := alias? then pure [(alias,fields)] else do
@@ -549,6 +550,8 @@ private def dottedStore : Compile StoreForm := do
 
 mutual
   private partial def statement : Compile Unit := do
+    if (← get).shapes.hasSelectors then
+      modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings}}
     let t ← peek
     let next := (← peekAt 1).text
     let logical := (← get).logical

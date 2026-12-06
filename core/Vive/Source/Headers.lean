@@ -135,7 +135,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     if declarationWord word then
       line.problem "expected fields, indent only members of the product"
     let words := complete words
-    unless words.getLast!.contains ':' && (RecordMembers.expand [] [] words).isSome do
+    unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
     return ((state.1 ++ words.toArray,[]),{})) start.after (#[],[])
   if let "struct" :: name :: rest := head then

@@ -420,12 +420,6 @@ private def writeBytes (t : Token) (dst at_ src : String) (dest : Option String)
   mark s done_
   return out
 
-private def fieldPath (e : Expr) : Expr × List String := collect e []
-where
-  collect : Expr → List String → Expr × List String
-    | .field base field, fields => collect base (field.text :: fields)
-    | base, fields => (base,fields)
-
 private def placePath (e : Expr) : Option (Token × List String) :=
   match fieldPath e with
   | (.name n, fields) => some (n,fields)
@@ -782,7 +776,7 @@ structure ResolvedCall where
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   unless (← get).logical.isSome do return none
   let calls := (← get).calls
-  let some (receiver,target) ← calls.receiverTarget? t.text nameType (fun name => do
+  let some (receiver,target) ← calls.receiverTarget? t.text (selectedPath (← get).cursor.values?) nameType (fun name => do
     let target ← callTarget name
     return if ← hasCall (Source.Targets.name target) then some target else none) | return none
   let token := {t with text := target}
@@ -1833,7 +1827,7 @@ private def CallOperand.edits : CallOperand → Nat
 /-- A frame call uses the callee's modes. Match explicit markers and
     indexed residents after expanding any forwarded positions. -/
 def callOperands (target : Token) : Compile CallArguments := Observe.group do
-  let mut args ← syntaxP (readCallOperands (← get).operand)
+  let mut args ← syntaxP (scopedCallOperands (← get).operand)
   let mut callee? := none
   let mut formals := #[]
   if args.any (fun (mode,arg) => mode.isSome || (arg matches .resident ..)) then
@@ -2074,14 +2068,15 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) : Compile
 def store (field : Bool) : Compile Unit := do
   let first ← if field then take else name
   let mut t := first
-  let mut base := (← get).cursor.placeExpr t
+  let cursor := (← get).cursor
+  let mut base := cursor.placeExpr t
   while (← peek).text == "." do
-    let target := t.text ++ "." ++ (← peekAt 1).text
+    let target := selectedPath cursor.values? (t.text ++ "." ++ (← peekAt 1).text)
     if !field && (← nameType target).isNone then break
     discard take
     let part ← name
-    base := .field base part
-    t := {t with text := t.text ++ "." ++ part.text}
+    base := selectedField (cursor.values?.getD {}) base part
+    t := {t with text := target}
   if field then
     let (op,rhs) ← assignment
     let dst ← if op.isSome then writablePlace t else resolve t.text

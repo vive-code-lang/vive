@@ -519,6 +519,10 @@ makes only `x` and `y` readable outside a private record's module.
 In `x read y:word`, `read` is the second field's name. At the start of a
 group, spell that field `read:word`.
 
+To give a nested field a name on its parent, list it after the child name.
+For `struct Page bounds(start limit):Span tag:u8`, an edit to `page.limit`
+writes `page.bounds.limit`. The constructor takes a span and a tag.
+
 For longer declarations, keep the layout on the header and indent complete
 field groups below it. Put any `derive` clause on the last indented line.
 

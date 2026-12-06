@@ -83,8 +83,32 @@ def expand (flags names : List String) : List String → Option (List String)
       let before := names.reverse.flatMap fun n => (n ++ ":" ++ ty) :: flags.reverse
       return before ++ x :: rest
 
+/-- Separate explicit selections from typed storage, keeping the original
+    member list available to the source reader. -/
+def collectSelections : List String → Option (String × List String) →
+    Option (List String × List (String × String))
+  | [], none => some ([], [])
+  | child :: "(" :: rest, none => collectSelections rest (some (child, []))
+  | ")" :: ty :: rest, some (child, keys) => do
+    guard (!keys.isEmpty && ty.startsWith ":")
+    let (fields, paths) ← collectSelections rest none
+    return ((child ++ ty) :: fields, keys.reverse.map (·,child) ++ paths)
+  | key :: rest, some (child, keys) => do
+    guard (Identifier.valid key true)
+    collectSelections rest (some (child, key :: keys))
+  | word :: rest, none => do
+    let (fields, paths) ← collectSelections rest none
+    return (word :: fields, paths)
+  | [], some _ => none
+
+def selections (words : List String) : List String × List (String × String) :=
+  if words.contains "(" then (collectSelections words none).getD (words, []) else (words, [])
+
+def selectors (m : RecordMembers) := (selections m.fields).2
+
 def productFields (m : RecordMembers) : List String :=
-  if m.fields.any (bare · true) then (expand [] [] m.fields).getD m.fields else m.fields
+  let fields := (selections m.fields).1
+  if fields.any (bare · true) then (expand [] [] fields).getD fields else fields
 
 end RecordMembers
 

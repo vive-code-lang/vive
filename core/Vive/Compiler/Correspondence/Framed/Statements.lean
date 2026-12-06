@@ -64,7 +64,7 @@ private def localPlace (x : Local) : Read Unit := do
 def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do
   let ctx ← read
   let s ← get
-  let path := s.scope.names.place b.path
+  let path := s.scope.names.place (Surface.Frame.selectedPath (← syntaxContext).values? b.path)
   let root :: fields := path.splitOn "." | throw "expected a place"
   let some ty := ctx.source.environment.shapes.placeType? s.types path | throw "expected a typed place"
   let bindOne := fun key parts => modify fun s : Environment =>

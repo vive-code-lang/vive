@@ -593,6 +593,51 @@ fn caller(n) -> first last adjustment
     check_framed(work)
 
 
+def check_selected_members(work):
+    (work / "window.vive").write_text("""places: word
+struct Cell payload
+struct Bounds<T> first:T limit:word
+type Span = Bounds<Cell>
+struct Window
+  span(first limit):Span
+  marker
+fn lend(row:&Window) -> cell:&Cell@row = &row.first
+""")
+    source = """import window.vive
+places: word
+private fn adjust(edit row(limit):Window, n)
+  limit += n
+fn caller(n) -> value bound mark
+  row := Window(Bounds<Cell>(Cell(3), 7), 11)
+  adjust(edit row, n)?
+  let rows:Window[2]
+  array.fill rows row
+  rows[1].first.payload += n
+  row = rows[1]
+  copy := Window(..row)
+  cell := lend(&copy)?
+  return cell.payload, copy.span.limit, row.marker
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 4) == (7, 11, 11)
+    check_framed(work)
+
+    bad = work / "bad.vive"
+    for program, diagnostic in [
+        ("struct Bad span(first):Span first:word", "duplicate record field"),
+        ("struct Bad a(first):Span b(first):Span", "duplicate record field"),
+        ("struct Bad span(missing):Span", "no field 'missing'"),
+        ("struct Target limit:word\nfn ranges(row:&Window) -> x:Target = Target(..row)",
+         "has no field 'limit'"),
+        ("fn conflict(edit row:Window) -> x:word\n"
+         "  cell := lend(&row)?\n  row.span.first.payload = 0\n  return cell.payload",
+         "overlaps a live loan"),
+    ]:
+        bad.write_text("import window.vive\n" + program + "\n")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
+        assert result.returncode and diagnostic in result.stderr, result.stderr
+
+
 def check_local_types(work):
     (work / "lane.vive").write_text("""types Lane: Packet Header
 record LanePacket payload:word derive copy forget
@@ -1422,7 +1467,7 @@ def main():
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
-        check_input_groups, check_opened_inputs, check_selected_inputs, check_bit_constructors, check_bit_selectors,
+        check_input_groups, check_opened_inputs, check_selected_inputs, check_selected_members, check_bit_constructors, check_bit_selectors,
         check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:

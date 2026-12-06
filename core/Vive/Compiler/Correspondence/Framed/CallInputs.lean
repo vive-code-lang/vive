@@ -27,7 +27,7 @@ private def resolved (ctx : Context) (s : Environment) (t : Token) (target : Str
 
 private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
-  let some (receiver,target) ← ctx.calls.receiverTarget? t.text nameType (fun name => do
+  let some (receiver,target) ← ctx.calls.receiverTarget? t.text (Surface.Frame.selectedPath (← syntaxContext).values?) nameType (fun name => do
     let target := resolveTarget ctx name
     return if ctx.calls.contains (Source.Targets.name target) then some target else none) | return none
   let s ← get
