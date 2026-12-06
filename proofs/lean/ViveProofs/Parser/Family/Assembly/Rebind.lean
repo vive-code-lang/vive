@@ -7,7 +7,6 @@ import ViveProofs.Parser.Family.Bindings
     The original source partition still covers the same scalars. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (RowOrigin expandLine)
-open Vive.Surface.Frame.Substitution (environment)
 open Std (HashMap)
 namespace Assembly
 
@@ -44,7 +43,7 @@ theorem Plan.rebind (src : Plan path line row k env pad ps) (bind_ : Subsumes en
 
 /-- The symbolic value of a formal is its identifier in either binding mode. -/
 def formals (names : Array String) :=
-  environment names (names.map Vive.Surface.Frame.Family.unbraced)
+  HashMap.ofList (names.toList.zip (names.map Vive.Surface.Frame.Family.unbraced).toList)
 
 def Supports (names : Array String) (env : HashMap String String) :=
   ∀ name, name ∈ names.toList ∨ ("{" ++ name ++ "}") ∈ names.toList → ∃ v, Bound env name v

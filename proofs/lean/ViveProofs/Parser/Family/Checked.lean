@@ -52,7 +52,7 @@ namespace Declared
 
 private theorem head_end (kind) : Ends (Frame.DeclarationFamily.header kind) := by
   intro base term
-  have params := parameters_end true false term
+  have params := parameters_end true false false term
   unfold Frame.DeclarationFamily.header
   resolve params
 

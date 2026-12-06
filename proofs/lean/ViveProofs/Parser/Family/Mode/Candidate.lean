@@ -34,7 +34,7 @@ private theorem spelling (h : Selects row m) : row.toList.takeWhile identifier =
 private theorem in_keys {names values : Array String} (h : ((environment names values)[key]?).isSome) :
     names.contains key := by
   obtain ⟨v,hit⟩ := Packages.table_has.mp h
-  exact Array.contains_iff_mem.mpr (Array.mem_toList.mp (List.of_mem_zip hit).1)
+  exact Array.contains_iff_mem.mpr (Array.mem_toList.mp (List.of_mem_zip (List.mem_filter.mp hit).1).1)
 
 private theorem possible (shown : Selects (String.mk (rendered (environment names values) chars)) mode) :
     let stem := chars.takeWhile identifier

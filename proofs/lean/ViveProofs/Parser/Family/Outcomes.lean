@@ -38,7 +38,7 @@ private theorem name (joined) : Ends (Frame.Family.parameter joined) := by
   unfold Frame.Family.parameter
   resolve Total.After.expect
 
-theorem parameters_end (tuple) (joined := false) : Ends (Frame.Family.parameters tuple joined) := by
+theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.parameters tuple joined selection) := by
   intro base term
   let more := if tuple then accept "," else pure false
   have mark : Ends more := by intro base _; unfold more; resolve Total.After.expect
@@ -134,7 +134,7 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
 
 theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term
-  have params (tuple) := parameters_end tuple scope.isSome term
+  have params (tuple) := parameters_end tuple scope.isSome true term
   have items (tuple) (n) := table scope tuple n term
   unfold Frame.familyHeader
   resolve params, items

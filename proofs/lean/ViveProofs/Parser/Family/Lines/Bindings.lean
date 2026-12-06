@@ -32,6 +32,13 @@ theorem environment (names : List String) (h : Written values) :
   obtain ⟨i,hi⟩ := List.mem_iff_getElem?.mp mem
   exact h.value (List.getElem?_zip_eq_some.mp hi).2
 
+theorem selectedColumns (names : Array String) {values : Array String} (h : Written values.toList)
+    (valid : Environment env) :
+    Environment (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) := by
+  apply many valid
+  rintro ⟨k,v⟩ mem
+  exact h _ (List.of_mem_zip (List.mem_filter.mp mem).1).2
+
 end Lines
 
 end ViveProofs.Parser.Family

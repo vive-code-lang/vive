@@ -503,7 +503,7 @@ codes(Labels) {
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
-    reporting = """static for (member,wire,fallback,text) in Channel
+    reporting = """static for (member,wire,_,_) in Channel
   private fn reported_{member}() -> n:word = wire
 private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
 private fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word = rows[2].cells[7]?
@@ -527,6 +527,10 @@ fn reported() -> value:word
   guard Index_group[0] == 3 && Index_id[0] == 1
   guard index_key(Index_label[2])? == 2
   guard Index_group[2] == 17 && Tokens_row[2] == 2
+  static for (_,left) in Groups
+    static for (_,right) in Groups
+      if left < right
+        guard left == Groups::Dark
   sum = 0
   static for (member,text,ordinal) in Labels
     guard Labels::{member} == ordinal

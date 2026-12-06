@@ -13,7 +13,7 @@ open Composed (Task Piece Child all extend)
 private theorem added {v : Array String} (env : Environment parent) (values : Written v.toList) : Environment (extend b parent v) := by
   apply many env
   rintro ⟨k,x⟩ mem
-  obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp mem
+  obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp (List.mem_filter.mp mem).1
   have value := List.mem_of_getElem? (List.getElem?_zip_eq_some.mp hit).2
   obtain ⟨key,seen,rfl⟩ := List.mem_map.mp value
   cases found : parent[key]? with

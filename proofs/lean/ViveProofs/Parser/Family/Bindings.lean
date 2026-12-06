@@ -23,8 +23,25 @@ theorem bindings (distinct : names.Nodup) (same : values.length = names.length) 
     simp only [Packages.table_iff unique,List.mem_iff_getElem?,List.getElem?_zip_eq_some]
 
 theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
-    Bindings f.names.toList row.toList (HashMap.ofList (f.names.toList.zip row.toList)) :=
-  Family.bindings h.names.1 (h.width hit)
+    let env := Frame.Substitution.environment f.names row
+    env.size = (f.names.toList.filter (· != "_")).length ∧
+      ∀ key v, env[key]? = some v ↔ key ≠ "_" ∧
+        ∃ i : Nat, f.names[i]? = some key ∧ row[i]? = some v := by
+  have keys : (Frame.Substitution.columns f.names row).map Prod.fst =
+      f.names.toList.filter (· != "_") := by
+    have width := h.width hit
+    have eq := List.map_fst_zip (l₁:=f.names.toList) (l₂:=row.toList) (by simp [width])
+    conv => rhs; rw [← eq, List.filter_map]
+    rfl
+  have unique : ((Frame.Substitution.columns f.names row).map Prod.fst).Nodup := by
+    rw [keys]
+    exact h.names.1
+  dsimp only [Frame.Substitution.environment]
+  constructor
+  · rw [HashMap.size_ofList (by simpa [List.Nodup,List.pairwise_map] using unique),←keys,List.length_map]
+  · intro key value
+    rw [Packages.table_iff unique,Frame.Substitution.columns,List.mem_filter]
+    simp [List.mem_iff_getElem?,List.getElem?_zip_eq_some,and_comm]
 
 namespace Declared
 

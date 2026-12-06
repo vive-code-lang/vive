@@ -30,7 +30,7 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
   guard (ts[i]!.text == "static" && ts[i+1]?.any fun t => t.text == "for" || t.text == "expand")
   let binders := do
     let tuple ← accept "("
-    let names ← Family.parameters tuple true
+    let names ← Family.parameters tuple (joined := true) (selection := true)
     expect "in"
     return names.filter (·.startsWith "{")
   let (names,s) ← (Pass.finish binders {path := "", tokens := ts, pos := i+2}).toOption

@@ -5,7 +5,12 @@ namespace Vive.Surface.Frame.Substitution
 
 abbrev Bindings := Std.HashMap String String
 
-def environment (names values : Array String) : Bindings := Std.HashMap.ofList (names.toList.zip values.toList)
+/-- A discarded column still occupies its position in the selected row. -/
+def columns (names values : Array String) : List (String × String) :=
+  (names.toList.zip values.toList).filter (·.1 != "_")
+
+def environment (names values : Array String) : Bindings :=
+  Std.HashMap.ofList (columns names values)
 
 /-- A braced-only parameter has a separate key. Unbraced parameters
     continue to allow interpolation. -/

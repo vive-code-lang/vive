@@ -832,6 +832,11 @@ actual places. Enumeration does not reveal private layouts, select a
 variant case, or inspect a type parameter. A code family of the same
 name takes precedence.
 
+In a `static for` or `static expand` row, a bare `_` occupies one
+position without binding a name. It may repeat. Named columns must
+be distinct. These rules apply in declarations, derived code tables
+and procedure bodies. Each row still has the full declared width.
+
 For example, `static for {field} in Limits` followed by
 `target.{field} = field` assigns the caller's value named `field` to
 each selected member. The [field operations](../SYNTAX.md#visit-and-copy-record-fields)

@@ -59,7 +59,7 @@ def call (families : DeclarationFamilies) (statements : Bool) : Parse Use := do
   expect "("
   let values ← Family.cells argument family.parameters.size #[]
   expect ")"
-  return ⟨name.text,family,Substitution.environment family.parameters values⟩
+  return ⟨name.text,family,Std.HashMap.ofList (family.parameters.toList.zip values.toList)⟩
 
 def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) :=
   readLine (call families statements) path line number

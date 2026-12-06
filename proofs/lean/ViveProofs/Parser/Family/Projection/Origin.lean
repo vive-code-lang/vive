@@ -29,7 +29,7 @@ theorem member (mem : row ∈ content lines pos stop) :
   simp [original,show pos+2+j=pos+1+j+1 by omega]
 
 def Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) :=
-  ∀ r env f, P env → Selected codes path r env f → ∀ vs ∈ f.rows.toList, P (env.insertMany (f.names.zip vs))
+  ∀ r env f, P env → Selected codes path r env f → ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
 
 def Captured (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
   ∃ row ∈ before, ∃ env, P env ∧ x = instantiate row.origin row.text (indent row) env "  "
@@ -41,7 +41,7 @@ theorem origin (plan : Rows codes path env margin xs ys) (ok : Binds P codes pat
     Captured xs P x := by
   let one := fun env m xs ys (_ : Rows codes path env m xs ys) => P env → x ∈ ys → Captured xs P x
   let many := fun env names m xs vs ys (_ : Copies codes path env names m xs vs ys) =>
-    (∀ v ∈ vs, P (env.insertMany (names.zip v))) → x ∈ ys → Captured xs P x
+    (∀ v ∈ vs, P (env.insertMany (Vive.Surface.Frame.Substitution.columns names v))) → x ∈ ys → Captured xs P x
   refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ plan valid hit
   · intros; simp [one]
   · intro r m env tail out aligned _ _ ih valid hit

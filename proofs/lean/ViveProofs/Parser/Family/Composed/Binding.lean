@@ -13,18 +13,15 @@ namespace Composed
 open Std (HashMap)
 
 def fields (b : StaticBlock) (parent : ScopeMap) (row : Array String) :=
-  b.family.names.toList.zip (row.toList.map fun v => parent[v]?.getD v)
+  (b.family.names.toList.zip (row.toList.map fun v => parent[v]?.getD v)).filter (·.1 != "_")
 
 def extend (b : StaticBlock) (parent : ScopeMap) (row : Array String) :=
   parent.insertMany (fields b parent row)
 
-theorem insert_array (xs : Array (String × String)) (env : ScopeMap) : env.insertMany xs = env.insertMany xs.toList := by
-  simp only [HashMap.insertMany,Std.DHashMap.Const.insertMany,Std.DHashMap.Internal.Raw₀.Const.insertMany,Array.forIn_toList]
-
 theorem extend_eq (b : StaticBlock) (parent : ScopeMap) (row : Array String) :
-    parent.insertMany (b.family.names.zip (row.map fun v => parent.getD v v)) = extend b parent row := by
-  rw [insert_array,Array.toList_zip,Array.toList_map]
-  simp [extend,fields,HashMap.getD_eq_getD_getElem?]
+    parent.insertMany (Vive.Surface.Frame.Substitution.columns b.family.names (row.map fun v => parent.getD v v)) =
+      extend b parent row := by
+  simp [extend, fields, Vive.Surface.Frame.Substitution.columns, HashMap.getD_eq_getD_getElem?]
 
 private theorem many (env : ScopeMap) (xs : List (String × String)) :
     env.insertMany xs = xs.foldl (fun h field => h.insert field.1 field.2) env := by

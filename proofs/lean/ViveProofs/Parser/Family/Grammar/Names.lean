@@ -57,7 +57,8 @@ theorem optional_names (valid : Schema g) (plain : PlainNames s) (h : Declared.F
     obtain ⟨_,u,items,mark,rfl⟩ := h
     exact (formals valid plain items).present.seq (Syntax.literal mark)
 
-theorem binder (valid : Schema g) (plain : PlainNames s) (mark : Probe true "(" s tuple u) (ns : Parameters tuple u xs t) :
+theorem binder (valid : Schema g) (plain : PlainNames s) (mark : Probe true "(" s tuple u)
+    (ns : Parameters tuple u xs t false selecting) :
     Syntax g (ref "family-parameters") s t := by
   unfold Probe at mark
   split at mark

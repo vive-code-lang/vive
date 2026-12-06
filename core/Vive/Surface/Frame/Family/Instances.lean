@@ -40,7 +40,7 @@ mutual
       (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
     b.family.rows.foldlM (init := out) fun s row =>
       let values := row.map fun v => parent.getD v v
-      let env := parent.insertMany (b.family.names.zip values)
+      let env := parent.insertMany (Substitution.columns b.family.names values)
       instanceRows path fs mask b.body env 0 s
   partial_fixpoint
 

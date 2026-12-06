@@ -87,11 +87,15 @@ def parameter (joined : Bool) : Parse String := do
   if joined && joinedName (← peek).text then return (← take).text
   return (← identifier).text
 
-def parameters (tuple : Bool) (joined := false) : Parse (Array String) := do
+def boundNames (selection : Bool) (names : List String) : List String :=
+  if selection then names.filter (· != "_") else names
+
+def parameters (tuple : Bool) (joined selection := false) : Parse (Array String) := do
   let between := if tuple then accept "," else pure false
   let names ← series (parameter joined) between
   if tuple then expect ")"
-  unless Vive.allDistinct (names.toList.map unbraced) do syntaxError (← peek) "duplicate family parameter"
+  unless Vive.allDistinct ((boundNames selection names.toList).map unbraced) do
+    syntaxError (← peek) "duplicate family parameter"
   return names
 
 def cells (read : Parse String) : Nat → Array String → Parse (Array String)
@@ -136,7 +140,7 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family 
   expect "static"
   expect (if splice then "expand" else "for")
   let tuple ← accept "("
-  let names ← Family.parameters tuple scope.isSome
+  let names ← Family.parameters tuple scope.isSome (selection := true)
   expect "in"
   let rows ← Family.table scope tuple names.size
   return ⟨names,rows⟩

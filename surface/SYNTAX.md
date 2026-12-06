@@ -392,6 +392,11 @@ Inside a procedure, `static for field in Cursor` expands its body once
 for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
 
+Use `_` to skip a column in a static loop. For example,
+`static for (_, tag) in Color` visits the numeric codes without
+binding their names. You can skip several columns in one row and
+use `_` again in nested loops.
+
 In a static loop, family or fragment, a parameter declared as `{field}`
 replaces only occurrences of `{field}`. A bare `field` can still refer to
 a local or to a member named `field`. A parameter declared as `field`

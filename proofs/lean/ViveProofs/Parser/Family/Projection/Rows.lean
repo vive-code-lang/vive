@@ -50,7 +50,7 @@ mutual
       Substitution.Bindings → Array String → Nat → List ExpandedRow →
         List (Array String) → List ExpandedRow → Prop where
     | nil : Copies codes path env names m body [] []
-    | cons (bound : Rows codes path (env.insertMany (names.zip values)) m body rows)
+    | cons (bound : Rows codes path (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) m body rows)
         (rest : Copies codes path env names m body tail out) :
         Copies codes path env names m body (values::tail) (rows ++ out)
 end
@@ -58,7 +58,7 @@ end
 private theorem copies (go : ∀ env acc out, emit codes path env m body acc = .ok out →
     ∃ ys, Rows codes path env m body ys ∧ out.toList = acc.toList ++ ys)
     (h : List.foldlM (fun acc values =>
-      emit codes path (env.insertMany (names.zip values)) m body acc) acc vs = .ok out) :
+      emit codes path (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) m body acc) acc vs = .ok out) :
     ∃ ys, Copies codes path env names m body vs ys ∧ out.toList = acc.toList ++ ys := by
   induction vs generalizing acc with
   | nil => cases h; exact ⟨[],.nil,by simp⟩

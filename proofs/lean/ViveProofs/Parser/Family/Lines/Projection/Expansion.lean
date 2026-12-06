@@ -15,13 +15,7 @@ open Diagnostics.Substitution (output)
 
 private theorem binds (books : Books codes) : Binds Environment codes path := by
   intro r env f ok use_ vs hit
-  have values := selected use_ books ok vs hit
-  rw [Composed.insert_array,Array.toList_zip]
-  apply many ok
-  intro pair m
-  obtain ⟨i,h⟩ := List.mem_iff_getElem?.mp m
-  cases pair
-  exact values.value (List.getElem?_zip_eq_some.mp h).2
+  exact selectedColumns _ (selected use_ books ok vs hit) ok
 
 private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : intro path lines pos row) : Single row.text := by
   obtain ⟨data,rs,title_,mem⟩ := h

@@ -441,6 +441,11 @@ embedded zero. An index outside the table refuses. Use
 `nameof(Action, row)` for the member name instead. Row 1 has the name
 `End` and the label `"end stream"`.
 
+To generate one worker per name and cost, use
+`static for (member, _, cost, _) in Action`. Each `_` consumes
+a column without introducing a name. The same form works inside a
+procedure and in a [derived table](#derive-a-lookup-from-several-code-families).
+
 The [framed source reader](../Vive/Compiler/Correspondence/Framed/CodeNames.lean)
 checks the instructions and refusal paths for these reads, including the
 search for a sparse tag. The reader and the compiler share the construction

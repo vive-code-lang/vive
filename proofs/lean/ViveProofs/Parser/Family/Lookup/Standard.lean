@@ -12,7 +12,6 @@ open Vive.Core.Result (bind_ok)
 open Grammar.Lexical (Name)
 namespace Lookup
 open Vive.Surface.Frame (DeclarationFamily declarationFamilies)
-open Vive.Surface.Frame.Substitution (environment)
 open Vive.Surface.Frame.Substitution renaming Bindings → Env
 open Diagnostics.Substitution (plan Segment)
 
@@ -22,7 +21,7 @@ def render (family : DeclarationFamily) (env : Env) (i : Nat) :=
   String.mk ((plan family.body[i]! family.indent env "").flatMap Segment.output)
 
 def renderAll (family : DeclarationFamily) (op group : String) (longest mask : Nat) :=
-  let env := environment family.parameters (actuals op group longest mask)
+  let env := Std.HashMap.ofList (family.parameters.toList.zip (actuals op group longest mask).toList)
   (List.range family.body.size).map (render family env)
 
 def Library (family : DeclarationFamily) := Collection.Origin "std/code_lookup.vive" source "CodeLookup" family
@@ -40,7 +39,7 @@ private theorem generate (read : declarationFamilies "std/code_lookup.vive" sour
   unfold standard
   rw [read]
   simp only [bind,Except.bind,found,pure,Except.pure,Except.ok.injEq,row_eq]
-  unfold renderAll environment actuals
+  unfold renderAll actuals
   apply Array.toList_inj.mp
   simp
 

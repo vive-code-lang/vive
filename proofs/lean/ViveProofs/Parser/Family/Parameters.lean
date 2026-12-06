@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Series
 import ViveProofs.CoreSyntax.Header.Distinct
 
 /-! A parenthesized family parameter list collects identifiers in order,
-    while a plain binder consumes one identifier. Names are distinct. -/
+    while a plain binder consumes one identifier. Bound names are distinct. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
@@ -75,11 +75,11 @@ theorem Binder.span (one : Binder joined s key t) : Span s t ∧ s.pos < t.pos :
   · exact ⟨(Span.advance.trans .advance).trans .advance,by simp [advance]; omega⟩
   · exact ⟨.advance,Nat.lt_succ_self _⟩
 
-def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined := false) :=
-  (names.map Frame.Family.unbraced).Nodup ∧ ∃ u,
+def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false) :=
+  ((Frame.Family.boundNames selection names).map Frame.Family.unbraced).Nodup ∧ ∃ u,
     Series (Binder joined) (Probe tuple ",") s names u ∧ Required tuple ")" u t
 
-theorem Parameters.distinct (h : Parameters tuple s xs t joined) : xs.Nodup := by
+theorem Parameters.distinct (h : Parameters tuple s xs t joined selection) : (Frame.Family.boundNames selection xs).Nodup := by
   have unique := h.1
   unfold List.Nodup at unique ⊢
   rw [List.pairwise_map] at unique
@@ -87,11 +87,11 @@ theorem Parameters.distinct (h : Parameters tuple s xs t joined) : xs.Nodup := b
 
 private theorem finish_iff (names : Array String) :
     Reads (do
-      unless Vive.allDistinct (names.toList.map Frame.Family.unbraced) do syntaxError (← peek) "duplicate family parameter"
-      return names) s xs t ↔ (names.toList.map Frame.Family.unbraced).Nodup ∧ names = xs ∧ s = t := by
-  by_cases ok : Vive.allDistinct (names.toList.map Frame.Family.unbraced) <;> simp [←CoreSyntax.allDistinct_iff,ok]
+      unless Vive.allDistinct ((Frame.Family.boundNames selection names.toList).map Frame.Family.unbraced) do syntaxError (← peek) "duplicate family parameter"
+      return names) s xs t ↔ ((Frame.Family.boundNames selection names.toList).map Frame.Family.unbraced).Nodup ∧ names = xs ∧ s = t := by
+  by_cases ok : Vive.allDistinct ((Frame.Family.boundNames selection names.toList).map Frame.Family.unbraced) <;> simp [←CoreSyntax.allDistinct_iff,ok]
 
-theorem parameters_iff : Reads (Frame.Family.parameters tuple joined) s names t ↔ Parameters tuple s names.toList t joined := by
+theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection) s names t ↔ Parameters tuple s names.toList t joined selection := by
   unfold Frame.Family.parameters Parameters
   rw [reads_bind]
   simp only [series_as binder_iff probe_iff,require_then,finish_iff]
@@ -101,16 +101,16 @@ theorem parameters_iff : Reads (Frame.Family.parameters tuple joined) s names t 
   · rintro ⟨nd,u,items,close⟩
     exact ⟨names,u,items,t,close,nd,rfl,rfl⟩
 
-theorem Parameters.nonempty (h : Parameters tuple s xs t joined) : xs ≠ [] := by
+theorem Parameters.nonempty (h : Parameters tuple s xs t joined selection) : xs ≠ [] := by
   obtain ⟨_,u,items,_⟩ := h
   exact items.nonempty
 
-theorem Parameters.span (h : Parameters tuple s xs t joined) : Span s t ∧ s.pos < t.pos := by
+theorem Parameters.span (h : Parameters tuple s xs t joined selection) : Span s t ∧ s.pos < t.pos := by
   obtain ⟨_,u,items,close⟩ := h
   obtain ⟨i,lt⟩ := items.span Binder.span Probe.span
   exact ⟨i.trans close.span, Nat.lt_of_lt_of_le lt close.span.2⟩
 
-theorem Parameters.single (h : Parameters false s xs t joined) : xs = [binderKey s] ∧ t = binderEnd s := by
+theorem Parameters.single (h : Parameters false s xs t joined selection) : xs = [binderKey s] ∧ t = binderEnd s := by
   obtain ⟨_,u,items,close⟩ := h
   cases items with
   | last one stop =>

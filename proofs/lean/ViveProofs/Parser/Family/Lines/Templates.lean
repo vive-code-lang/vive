@@ -39,7 +39,8 @@ private theorem item (copy : Output.Item path b vs out) (template_ : Written b.b
   intro r mem
   obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp mem
   obtain ⟨_,src⟩ := copy.member hit
-  exact substituted src (template_.at_ _) (by decide : Single "") (environment _ data)
+  exact substituted src (template_.at_ _) (by decide : Single "")
+    (selectedColumns _ data (env:={}) (by intro k v eq; simp at eq))
 
 private theorem copies (emit : Output.Copies path b sets out) (template_ : Written b.body.rows.toList)
     (data : ∀ vs ∈ sets, Written vs.toList) : OutputRows out := by

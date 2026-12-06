@@ -49,7 +49,7 @@ def emit (codes : Codes) (path : String) (env : Substitution.Bindings)
     let (body,next) := tail.span (fun r => margin < indent r)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let out ← f.rows.foldlM (fun acc values =>
-      emit codes path (env.insertMany (f.names.zip values)) (indent first) body acc) out
+      emit codes path (env.insertMany (Substitution.columns f.names values)) (indent first) body acc) out
     emit codes path env margin next out
   else
     let bound := Substitution.instantiate row.origin row.text margin env "  "
