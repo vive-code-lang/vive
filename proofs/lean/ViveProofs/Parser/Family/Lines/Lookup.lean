@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Delimiter
 import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Lookup.Expand
 import ViveProofs.Codes.Lookup.Producer.Rows
@@ -105,15 +106,35 @@ private theorem second (h : Written ws) : Single ws[1]! := by
   | none => exact (by decide : Single "")
   | some s => exact h.value hit
 
+theorem parts_written (input : Written ws) :
+    Written (Vive.Source.codeParts ws).1 ∧ Written (Vive.Source.codeParts ws).2 := by
+  unfold Vive.Source.codeParts
+  rw [CoreSyntax.span_eq]
+  apply List.forall_mem_append.mp
+  rw [List.takeWhile_append_dropWhile]
+  exact input
+
+theorem inline_written (input : Written ws) (read : Vive.Source.inlineCodeRow? ws = some (opts,ms)) : Written ms := by
+  unfold Vive.Source.inlineCodeRow? at read
+  obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
+  obtain ⟨_,tail⟩ := parts_written input
+  cases p : Vive.Source.codeParts ws with
+  | mk h rest =>
+    cases rest <;> simp [p] at read
+    rw [p] at tail
+    rw [←read.2]
+    exact (List.forall_mem_cons.mp tail).2
+
 theorem lookup (h : Lookup.Expansion doc rows) (input : Written doc.header.words) : Written rows := by
   obtain ⟨r,ks,d,prep,_,lib,rfl⟩ := h
   have group : Single (Lookup.groupName doc) := (by decide : Single "_codes_").append (second input)
+  obtain ⟨header,suffix⟩ := parts_written input
   have rest : Written r.plain := by
-    rw [prep.1] at input
-    exact (List.forall_mem_append.mp (List.forall_mem_append.mp input).1).1
-  have last : Written [String.intercalate " " r.plain] := by
+    rw [prep.1] at header
+    exact (List.forall_mem_append.mp (List.forall_mem_append.mp header).1).1
+  have last : Written [String.intercalate " " (r.plain ++ (Vive.Source.codeParts doc.header.words).2)] := by
     simp [Written]
-    exact rest.join (by decide : Single " ")
+    exact (rest.append suffix).join (by decide : Single " ")
   let t := tables (Lookup.groupName doc) ks.toArray
   have a : Written t.1.toList := packed group
   have b : Written (renderAll d r.operation (Lookup.groupName doc) t.2.1 t.2.2) :=

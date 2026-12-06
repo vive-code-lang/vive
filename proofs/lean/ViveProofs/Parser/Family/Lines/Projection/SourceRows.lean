@@ -78,6 +78,49 @@ decreasing_by
   simp only [row,Vive.Source.Rows.Cursor.row,Vive.Source.Rows.Row.after]
   omega
 
+/-- At this early index a code body either has physically bounded
+    member rows or comes entirely from the header. A single row
+    publishes only member names, which the group reader validates. -/
+theorem codeDeclaration_rows (read : Vive.Source.Headers.codeDeclaration text c line = .ok (stop,result)) :
+    Raw result.body ∨ result.body.size = 1 := by
+  unfold Vive.Source.Headers.codeDeclaration at read
+  cases x : Vive.Source.inlineCodeRow? line.words with
+  | none =>
+    rw [x] at read
+    exact .inl (codeBody_rows (by simp [Raw]) read)
+  | some pair =>
+    obtain ⟨opts,ms⟩ := pair
+    cases ms <;> simp [x,Vive.Source.Line.problem] at read
+    rw [←read.2]
+    exact .inr rfl
+
+open Vive.Surface.Frame (ColumnTypes)
+open Vive.Surface.Frame.CodeColumns (expandMembers)
+
+private theorem expandedOne (rows : Array Vive.Source.Line) (single : rows.size = 1) :
+    (expandMembers rows).size = 1 := by
+  unfold expandMembers
+  split <;> try exact single
+  next fields head =>
+    split <;> try exact single
+    next grouped =>
+      rw [Bool.and_eq_true] at grouped
+      obtain ⟨i,live,label⟩ := Array.any_eq_true.mp grouped.2
+      have zero : i = 0 := by omega
+      subst i
+      rw [Array.getElem?_eq_getElem live] at head
+      have one : rows[0].words = "columns" :: fields := Option.some.inj head
+      simp [one] at label
+
+private theorem preparedRows (types : ColumnTypes) (input : Raw rows ∨ rows.size = 1) :
+    Raw (expandMembers (types.annotate rows)) ∨ (expandMembers (types.annotate rows)).size = 1 := by
+  rcases input with raw | single
+  · exact .inl (expandedMembers (annotated raw))
+  right
+  apply expandedOne
+  unfold ColumnTypes.annotate
+  split <;> simp [single]
+
 open Vive.Source (codeHeaders FrameInterface Files)
 open Vive.Core.Result (bind_ok forIn_inv)
 
@@ -97,7 +140,7 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed) := by
   split <;> try exact inv
   split <;> try exact inv
   rename_i read _ _ _ dec
-  exact declared inv (expandedMembers (annotated (codeBody_rows (by simp [Raw]) read))) dec
+  exact declaredRow inv (preparedRows _ (codeDeclaration_rows read)) dec
 
 private theorem module_books {m : Vive.Source.Module}
     (raw : ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body)

@@ -94,9 +94,8 @@ theorem qualify_rows (in_ : Raw d.body) (read : qualify d locate = .ok out) : Ra
 theorem qualify_items (in_ : Raw d.body) (read : qualify d locate = .ok out) : Items out :=
   fun _ m => qualify_rows in_ read _ (List.mem_of_mem_drop m)
 
-theorem capture (input : Written lines.toList) : Raw (Lookup.block path lines pos types).body := by
-  apply fill
-  apply captured
+private theorem block_rows {lines : Array String} (input : Written lines.toList) :
+    Raw (Lookup.rows path (lines.toList.drop (pos+1)) (pos+2)).toArray := by
   intro r mem
   obtain ⟨⟨s,n⟩,in_,read⟩ := List.mem_filterMap.mp mem
   obtain ⟨j,index⟩ := List.mem_iff_getElem?.mp in_
@@ -113,6 +112,23 @@ theorem capture (input : Written lines.toList) : Raw (Lookup.block path lines po
   cases ts : (Vive.Source.tokens s).isEmpty <;> simp [guard,ts] at read
   · cases read; exact words text
   · contradiction
+
+theorem capture (input : Written lines.toList) (header : Written ws) :
+    Raw (Vive.Surface.Frame.CodeLookup.capture path lines pos ws types).body := by
+  apply fill
+  apply captured
+  unfold Vive.Surface.Frame.CodeLookup.vocabulary
+  cases read : Vive.Source.inlineCodeRow? ws with
+  | none =>
+    intro r mem
+    dsimp only at mem
+    rw [Lookup.members_eq] at mem
+    exact block_rows input _ mem
+  | some pair =>
+    obtain ⟨opts,ms⟩ := pair
+    have safe := inline_written header read
+    cases ms <;> simp [Raw]
+    exact safe
 
 end Projection
 

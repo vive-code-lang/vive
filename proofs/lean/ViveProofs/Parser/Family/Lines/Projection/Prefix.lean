@@ -44,7 +44,7 @@ private theorem overlay {env : Library} (old : Books env) (valid : Book g) (k : 
   · cases hit; exact valid
   · exact old _ _ hit
 
-theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok (out,g)) : Books out := by
+theorem declaredRow (old : Books env) (input : Raw d.body ∨ d.body.size = 1) (h : declare env d = .ok (out,g)) : Books out := by
   unfold declare Library.declare at h
   split at h <;> try contradiction
   obtain ⟨_,_,h⟩ := bind_ok h
@@ -57,7 +57,17 @@ theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok
     refine ⟨good.names,?_⟩
     intro a eq
     cases eq
-    exact ⟨_,rfl,input⟩
+    rcases input with raw | size
+    · exact ⟨_,rfl,raw⟩
+    have empty : (vocabulary d).body = #[] := by
+      apply Array.eq_empty_of_size_eq_zero
+      simp [vocabulary,attr,size]
+    rw [empty] at read
+    simp [CodeGroup.read,Line.problem] at read
+    cases read
+
+theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok (out,g)) : Books out :=
+  declaredRow old (.inl input) h
 
 theorem Books.variant (old : Books env) (row : Line) : Books (env.includeVariant row) := by
   unfold Library.includeVariant
@@ -80,10 +90,11 @@ private theorem slice {rows : Array ExpandedRow} (h : OutputRows rows.toList) (s
   apply OutputRows.written
   exact fun _ m => h _ (List.mem_of_mem_drop (List.mem_of_mem_take m))
 
-private theorem capturedRows (words : List String) : (Vive.Surface.Frame.CodeLookup.capture path lines i words types).body =
-    (Lookup.block path lines i types).body := by
-  have h := congrArg Vive.Source.Declaration.body (Lookup.capture_eq (path:=path) (lines:=lines) (pos:=i) (types:=types))
-  exact h
+private theorem physical {lines : Array String} (input : Written lines.toList) (i : Nat) : Single lines[i]! := by
+  rw [getElem!_def]
+  cases e : lines[i]? with
+  | none => exact (by decide : Single "")
+  | some s => exact input s (Array.mem_toList_iff.mpr (Array.mem_of_getElem? e))
 
 theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
     (h : p.advance path previous = .ok out) : Books out.codes := by
@@ -111,7 +122,7 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact declared inv (qualify_rows (located _ (by rw [capturedRows]; exact capture safe)) qual) dec
+  exact declared inv (qualify_rows (located _ (capture safe (words (physical safe i)))) qual) dec
 
 end Projection
 
