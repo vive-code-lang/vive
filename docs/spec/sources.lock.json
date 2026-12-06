@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f61ec27e639d0480aa0c77e0c20bb96a7750e25a",
+  "reviewed_commit": "3c73725063e4061c49f746fbdc134558ce2ad86c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18806,7 +18806,19 @@
     },
     {
       "path": "core/Vive/Core/Optimize/ElementCheckProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/PackedPredicate.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/PackedPredicate.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/PackedPredicate/Range.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/PackedPredicate/Stride.lean"
     }
   ],
-  "review_reason": "Review typed construction, pure host worker imports, indexed occupancy, named lookup certification, and the signed magnitude routine."
+  "review_reason": "Review the portable scan over adjacent encoded integers, its scalar continuation and its reconstruction proofs."
 }

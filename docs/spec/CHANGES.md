@@ -40,6 +40,11 @@ decision when the same element survives on every incoming path. For
 code vocabularies, both the literal comparisons and the indexed
 lookup implement the same byte-level specification.
 
+A [counted scan](../../core/design/loop-optimizer.md) of adjacent
+encoded integers can test a group at a time. If a group could contain
+the stopping value, execution resumes in the original loop at its
+first element. A short input takes the original refusal exit.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8250,3 +8255,5 @@ Interface review at `93f9fa3c3534e28e8cb29674043e8c4243114cce`: Review the typed
 Interface review at `bf9f930933689a92e2f13a93d827815429ccbf0e`: Review the shared integer classification, source edit suggestions and lexical membership lookup.
 
 Interface review at `f61ec27e639d0480aa0c77e0c20bb96a7750e25a`: Review typed construction, pure host worker imports, indexed occupancy, named lookup certification, and the signed magnitude routine.
+
+Interface review at `3c73725063e4061c49f746fbdc134558ce2ad86c`: Review the portable scan over adjacent encoded integers, its scalar continuation and its reconstruction proofs.
