@@ -1281,8 +1281,9 @@ if (!v::vive_row(image, 0, 16, row)) return false;
 return row.data()[0] == 0;
 ```
 
-A default owner is vacant. Construct into it once, or call `reset()`
-before replacing it. The constructor publishes on success. A reader
+A default C++ owner is vacant. Creating it initializes only the
+disposer, even for a large inline array. Construct into it once, or
+call `reset()` before replacing it. The constructor publishes on success. A reader
 or editor requires a live owner from the same package. An ordinary
 refusal preserves ownership and any edits already made. A native
 fault releases the edited value and leaves this carrier vacant.

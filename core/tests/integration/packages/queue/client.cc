@@ -484,6 +484,8 @@ static void check_value_owner() {
     assert(create() && resize(2) && !resize(0) && !resize(1));
     assert(create() && vive::entry<v::vive_resize_image>(image, 2));
     assert(vive::entry<v::vive_first_pixel>(&album, &pixel));
+    image = vv_val_Image{};
+    assert(!resize(1) && create());
     image.reset();
     assert(!resize(1));
 

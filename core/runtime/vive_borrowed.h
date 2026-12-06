@@ -82,6 +82,8 @@ template<class State> class value_owner {
   friend struct borrowed::detail::handle_access;
 
 public:
+  // Keep value-initialization from clearing the entire inactive payload.
+  value_owner() noexcept {}
   explicit operator bool() const noexcept { return owner_.get()->drop != nullptr; }
   void reset() noexcept { owner_.reset(); }
 };
@@ -217,10 +219,9 @@ template<class Owner, auto Value> struct owner_parameter {
       using Result = std::remove_pointer_t<decltype(out)>;
       static_assert(std::is_same_v<Owner, typename Result::owner_type>,
                     "host method and Vive owner types differ");
-      out->state = std::exchange(*from, {});
+      vive::detail::move_state(out->state, *from);
     } else {
-      *operand_at<I, decltype(from)>(args) = *from;
-      vive::detail::vacate(*from);
+      vive::detail::move_state(*operand_at<I, decltype(from)>(args), *from);
     }
   }
 };

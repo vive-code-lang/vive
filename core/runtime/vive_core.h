@@ -194,23 +194,29 @@ template<class State> void vacate(State& state) noexcept { state.drop = nullptr;
 inline void vacate(vv_slot_state& state) noexcept { state = {}; }
 inline void vacate(vv_buffer_state& state) noexcept { state = {}; }
 
+// C carriers are trivially copyable. Transfer their representation without
+// evaluating fields of a vacant payload or an inactive variant arm.
+template<class State> void move_state(State& to, State& from) noexcept {
+    memcpy(&to, &from, sizeof(State));
+    vacate(from);
+}
+
 template<class State, void (*Dispose)(State*)>
 class owned_state {
-    State state_{};
+    State state_;
 
 public:
-    owned_state() noexcept = default;
+    owned_state() noexcept { vacate(state_); }
     owned_state(const owned_state&) = delete;
     owned_state& operator=(const owned_state&) = delete;
 
-    owned_state(owned_state&& other) noexcept : state_(other.state_) {
-        vacate(other.state_);
+    owned_state(owned_state&& other) noexcept {
+        move_state(state_, other.state_);
     }
     owned_state& operator=(owned_state&& other) noexcept {
         if (this != &other) {
             reset();
-            state_ = other.state_;
-            vacate(other.state_);
+            move_state(state_, other.state_);
         }
         return *this;
     }
