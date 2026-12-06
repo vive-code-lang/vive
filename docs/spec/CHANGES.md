@@ -57,6 +57,12 @@ The portable [grid lookup](../../core/std/README.md#translate-bytes-with-a-looku
 selects the cell width once for a complete pitched grid. A short
 destination or table retains exactly the preceding writes.
 
+The [package planner](../../core/design/packages.md#compile-a-host-export-with-its-callees)
+prices a scalar helper using the operations left after substituting
+known inputs. It counts the caller bodies that may duplicate those
+operations. The editor can also suggest a shorter call after `=`
+in a one-line function.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8534,3 +8540,5 @@ Interface review at `aae103aa29cc625a9a251c215b6f451feda5b55a`: Review fresh lex
 Interface review at `9abfa786c2a24445c9e919bbc2087f2c0f22203c`: Scope the VC-005 arithmetic proof to nonwrapping spans and keep a checked tail when grouping table reads.
 
 Interface review at `93cdc1fe310d80adbcf73ecaf0f5e278ed0df158`: Review the VC-014 item binding and VC-012 tuple editing with the grid and single-row contracts.
+
+Interface review at `19ea9f095708606552f9304d4ffda7b4a942c6aa`: Review expression body edits and scalar helper placement by distinct callers

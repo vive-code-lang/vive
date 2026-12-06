@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "93cdc1fe310d80adbcf73ecaf0f5e278ed0df158",
+  "reviewed_commit": "19ea9f095708606552f9304d4ffda7b4a942c6aa",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18877,5 +18877,5 @@
       "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Review the VC-014 item binding and VC-012 tuple editing with the grid and single-row contracts."
+  "review_reason": "Review expression body edits and scalar helper placement by distinct callers"
 }
