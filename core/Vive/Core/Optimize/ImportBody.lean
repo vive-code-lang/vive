@@ -4,6 +4,8 @@ import Vive.Core.SSA.Build
 import Vive.Core.Difference.Plan
 import Vive.Core.Check.Flow
 import Vive.Core.ValueInputs
+import Vive.Core.StoredWordPlan
+import Vive.Core.Optimize.Loops.Pricing
 
 namespace Vive.Core.Optimizer.ImportBody
 
@@ -32,6 +34,68 @@ def insertion? (q : CheckedProc) : Option Op := do
   guard (q.decl.args.zipIdx.all fun (s,i) =>
     s.live && q.decl.liveOnExit false s && q.decl.liveOnExit true s == (i != item))
   return op
+
+/-- A total scalar step can write scratch or a fresh result. -/
+private def publishes (p : CheckedProc) (op : Op) : Bool :=
+  match op with
+  | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
+  | .scalar d (.integer ..) | .scalar d (.copy _) =>
+    !op.mayFail && !p.decl.args[d]?.any (·.live)
+  | _ => false
+
+/-- Charge along each reachable path. Both comparison arms must fit
+    the remaining budget. A forward jump issues no scalar operation. -/
+private def scalarPath (p : CheckedProc) (pc budget : Nat) : Bool :=
+  if h : pc < p.code.size then
+    match p.code[pc] with
+    | .ret ok => ok
+    | .jump target => if pc < target then scalarPath p target budget else false
+    | .step op yes no =>
+      match budget with
+      | 0 => false
+      | rest+1 => match op with
+        | .cmp .. | .boolEq .. => scalarPath p yes rest && scalarPath p no rest
+        | _ => publishes p op && scalarPath p yes rest
+    | _ => false
+  else false
+termination_by (budget,p.code.size - pc)
+decreasing_by all_goals simp_wf <;> omega
+
+/-- Exporting a single scalar expression can cost as much as computing it.
+    Keep the usual placement for edits, cold code and native providers. -/
+def scalarExpression (p : CheckedProc) : Bool :=
+  !p.decl.cold && p.decl.nativeLeaf.isNone &&
+  scalarPath p 0 ({} : Loops.Prices).call &&
+  p.decl.args.countP (!·.live) == 1 && p.decl.slots.all (·.ty.isScalar)
+
+/-- Follow word definitions back from stores with a width check. Only
+    the reachable call sites become eligible. The store's own analysis
+    must still prove the bound on the composed graph. -/
+private def storedCalls (q : CheckedProc) : Std.HashSet Nat := Id.run do
+  let mut work := []
+  for site in q.graph.sites do
+    if let .step (.byteStore _ _ value layout) .. := site.instruction then
+      if layout.bytes == 8 then continue
+      -- A truncated word can fit independently of the producer.
+      let .use (.result pc _ true) := value | continue
+      if let .step op .. := q.code[pc]! then
+        if (StoredWord.learned #[] op true).any (·.2 ≤ layout.maxValue.toNat) then continue
+      work := value :: work
+  let mut seen : Std.HashSet Nat := {}
+  let mut result := {}
+  while !work.isEmpty do
+    let value :: rest := work | break
+    work := rest
+    let .use (.result pc _ true) := value | continue
+    if seen.contains pc then continue
+    seen := seen.insert pc
+    match q.graph.sites[pc]!.instruction with
+    | .step (.call ..) .. => result := result.insert pc
+    | .step (.set _ a) .. => work := a :: work
+    | .step (.bin _ _ a b) .. | .step (.select _ _ _ _ a b) .. =>
+      work := a :: b :: work
+    | _ => pure ()
+  return result
 
 private def remap (op : Op) (homes : Array Nat) : Op :=
   op.mapOperands (fun _ i => homes[i]!) fun
@@ -73,6 +137,22 @@ private structure Site where
   no : Nat
   queries : Array GapPlan.Demand
 
+/-- The caller immediately publishes and clears a fresh temporary.
+    Reuse the destination only when every write to the result ends the
+    callee. Earlier steps then see the original arguments even if they
+    name that destination. Leave both continuations intact for other edges. -/
+private def Site.publish? (site : Site) (caller : CheckedProc) : Option Site := do
+  let .step (.set dst (.reg tmp)) clear _ ← caller.code[site.yes]? | none
+  let .step (.clear discarded) .. ← caller.code[clear]? | none
+  let formal ← site.callee.decl.args.findIdx? (!·.live)
+  guard (tmp == discarded && site.args[formal]? == some tmp &&
+    (Check.slotAt caller.decl dst).ty == .word)
+  guard (site.callee.code.all fun
+    | .step op yes _ => Range.preservesSlot formal op ||
+      (site.callee.code[yes]? matches some (.ret true))
+    | _ => true)
+  return {site with args := site.args.set! formal dst, yes := clear}
+
 /-- Fold a pure in-place table read when the caller already knows its
     input. Refusal preserves the slot, just as the checked lookup does. -/
 def constantRead? (p : CheckedProc) (table : WordTable) (pc : Nat)
@@ -83,10 +163,9 @@ def constantRead? (p : CheckedProc) (table : WordTable) (pc : Nat)
     | some value => .step (.set dst (.lit value)) yes yes
     | none => .jump no
 
-/-- Keep failure and success continuations separate. Rechecking the composed
-    frame also accounts for partial writes and independently live caller owners. -/
-def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false)
-    (table? : CheckedProc → Option WordTable := fun _ => none) : CheckedProc × List String := Id.run do
+private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool)
+    (table? : CheckedProc → Option WordTable) : Array Instr × List String × Array Site := Id.run do
+  let stored := Thunk.mk fun _ => storedCalls caller
   let mut sites := #[]
   let mut code := caller.code
   let mut imported := []
@@ -107,16 +186,31 @@ def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Boo
       imported := n :: imported
       continue
     let queries := demands q pc args.toArray
-    unless queries.isEmpty do sites := sites.push (⟨pc,q,args.toArray,yes,no,queries⟩ : Site)
+    -- An interior byte access can pay for a larger leaf. Without one,
+    -- only a tiny total scalar required by a narrow store is eligible.
+    if queries.isEmpty then
+      unless !caller.decl.cold && q.code.size ≤ ({} : Loops.Prices).call + 1 &&
+        scalarExpression q && q.decl.args.all (q.decl.liveOnExit true) && stored.get.contains pc do continue
+    sites := sites.push (⟨pc,q,args.toArray,yes,no,queries⟩ : Site)
+  return (code,imported,sites)
+
+/-- Keep failure and success continuations separate. Rechecking the composed
+    frame also accounts for partial writes and independently live caller owners. -/
+def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false)
+    (table? : CheckedProc → Option WordTable := fun _ => none) : CheckedProc × List String := Id.run do
+  let (initial,replaced,sites) := collect p caller external table?
+  let mut code := initial
+  let mut imported := replaced
   if sites.isEmpty && imported.isEmpty then return (caller,[])
   let proof := GapPlan.analyze caller (sites.flatMap (·.queries))
-  let mut lines := caller.decl.body
+  let mut lines := #[]
   let mut locals := caller.decl.locals.toArray
   for site in sites do
     let saved := site.queries.countP proof.proves
     -- Price one shared call and each removed guard against the leaf's work.
     let work := site.callee.code.countP fun ins => ins matches .step ..
-    unless saved > 0 && work ≤ site.args.size + saved do continue
+    unless site.queries.isEmpty || (saved > 0 && work ≤ site.args.size + saved) do continue
+    let site := if site.queries.isEmpty then (site.publish? caller).getD site else site
     let start := code.size
     let base := caller.decl.args.length + locals.size
     let homes := site.args ++ (List.range' base site.callee.decl.locals.length).toArray
@@ -130,10 +224,11 @@ def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Boo
         | .jump j => .jump (start+j)
         | .fault => .fault
       code := code.push next
-    lines := lines ++ site.callee.decl.body.map fun l => {location := l.location, content := .text []}
+    for l in site.callee.decl.body do
+      lines := lines.push ({location := l.location, content := .text []} : Line)
     imported := site.callee.decl.name :: imported
   if imported.isEmpty then return (caller,[])
-  let decl := {caller.decl with body := lines, locals := locals.toList}
+  let decl := {caller.decl with body := caller.decl.body ++ lines.toList, locals := locals.toList}
   -- Imported leaves introduce no calls. A frame needs only its direct
   -- signatures for occupancy and loans, even in a large package.
   let .ok calls := caller.callSites | return (caller,[])

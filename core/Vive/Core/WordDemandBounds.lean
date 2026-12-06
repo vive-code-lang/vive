@@ -249,6 +249,11 @@ theorem step_of_reads {bounds : StoredWord.Plan p} {mask : Mask}
     ∃ alt, runOp policy (project mask s) mem op = .ok alt ∧
       alt.ok = out.ok ∧ alt.mem = out.mem ∧ project mask alt.slots = project mask out.slots := by
   cases op <;> try contradiction
+  case clear i =>
+    cases run
+    refine ⟨⟨true,(project mask s).set! i none,mem⟩,rfl,rfl,rfl,?_⟩
+    change project mask ((project mask s).set! i none) = project mask (s.set! i none)
+    rw [project_set, project_set, project_twice]
   case set dst a =>
     obtain ⟨x,read,done⟩ := Result.bind_ok run
     cases done

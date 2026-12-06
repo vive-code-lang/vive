@@ -295,7 +295,8 @@ def literalWorker? (p : CheckedProc) : Option WordTable := do
 def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) : Boundary :=
   let wrapper := if (suppliedLeaf records q.decl).isSome then q else opaqueBody q (worker ())
   {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code,
-   literal? := (literalWorker? q).map Native.TableShape.ofTable, scalarExpression := scalarExpression q}
+   literal? := (literalWorker? q).map Native.TableShape.ofTable,
+   scalarExpression := Optimizer.ImportBody.scalarExpression q}
 
 structure BoundaryCache where
   read : String → Boundary

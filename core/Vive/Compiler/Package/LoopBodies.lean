@@ -29,39 +29,6 @@ private def transparentTransfer (p : CheckedProc) : Bool :=
     | .scalar _ (.project ..) | .scalar _ (.copy _) => scalar
     | _ => false
 
-/-- A total scalar step can write scratch or a fresh result. -/
-private def publishes (p : CheckedProc) (op : Op) : Bool :=
-  match op with
-  | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
-  | .scalar d (.integer ..) | .scalar d (.copy _) =>
-    !op.mayFail && !p.decl.args[d]?.any (·.live)
-  | _ => false
-
-/-- Charge along each reachable path. Both comparison arms must fit
-    the remaining budget. A forward jump issues no scalar operation. -/
-private def scalarPath (p : CheckedProc) (pc budget : Nat) : Bool :=
-  if h : pc < p.code.size then
-    match p.code[pc] with
-    | .ret ok => ok
-    | .jump target => if pc < target then scalarPath p target budget else false
-    | .step op yes no =>
-      match budget with
-      | 0 => false
-      | rest+1 => match op with
-        | .cmp .. | .boolEq .. => scalarPath p yes rest && scalarPath p no rest
-        | _ => publishes p op && scalarPath p yes rest
-    | _ => false
-  else false
-termination_by (budget,p.code.size - pc)
-decreasing_by all_goals simp_wf <;> omega
-
-/-- Exporting a single scalar expression can cost as much as computing it.
-    Keep the usual placement for edits, cold code and native providers. -/
-def scalarExpression (p : CheckedProc) : Bool :=
-  !p.decl.cold && p.decl.nativeLeaf.isNone &&
-  scalarPath p 0 ({} : Loops.Prices).call &&
-  p.decl.args.countP (!·.live) == 1 && p.decl.slots.all (·.ty.isScalar)
-
 /-- Estimate the extra work in an inlined body. Local word copies, lengths
     carried by byte arguments and loan cleanup need no new computation.
     Only literal expressions propagate as constants. -/

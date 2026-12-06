@@ -174,6 +174,36 @@ fn other val n -> out = choose(edit n)?
         assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
 
 
+def scalar_stores(work):
+    (work / "vive.toml").write_text('[package]\nname="words"\nversion="1"\n'
+                                    '[exports]\nstamp="vive_stamp"\n')
+    source = """places: word
+private fn marked x -> value
+  {bits} = x & 15
+  select.eq value {bits} 0 {choice} x
+fn stamp edit dst:mutbytes src:bytes
+  for i, x in src.u16be
+    x = marked(x)?
+    dst.u16le[i * 2] = x
+"""
+    # A same-size edit changes whether the result fits. Earlier stores
+    # must survive a refusal, and the original high bits remain live.
+    for i, (bits, choice, fits) in enumerate([
+        ("low", 7, True), ("low", 65536, False), ("value", 9, True),
+    ]):
+        (work / "lib.vive").write_text(source.format(bits=bits,choice=choice))
+        plan = build(work, f"word{i}")
+        stamp = ctypes.CDLL(plan["output"]).vive_stamp
+        stamp.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t)
+        stamp.restype = ctypes.c_bool
+        output = ctypes.create_string_buffer(4)
+        assert stamp(output, 4, b"\x91\x23\x90\x00", 4) == fits
+        assert output.raw == b"\x23\x91" + (choice if fits else 0).to_bytes(2, "little")
+        files = emit(work, "warm")[1]
+        assert files == emit(work, f"cold{i}")[1]
+        assert any(b"value > UINT64_C(65535)" in body for body in files.values()) == (not fits)
+
+
 def resident_transfers(work):
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\nsources=["lib.vive","put.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nfull="vive_full"\n')
@@ -580,6 +610,8 @@ if __name__ == "__main__":
         scalar_expressions(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-paths-") as tmp:
         scalar_paths(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-stored-") as tmp:
+        scalar_stores(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-resident-") as tmp:
         resident_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:

@@ -731,6 +731,14 @@ longer one. The budget is the estimated cost of a call and return.
 The native compiler decides whether to inline. Editing the function
 can rebuild callers that imported it.
 
+When a narrow store uses the result, Vive can bring the expression
+itself into the caller’s checked body. For example, a helper can mask or
+replace certain encodings from a 16-bit field before the caller writes
+a 16-bit field. The store still checks that the result fits unless range
+analysis proves it. If the helper writes its result only at the end,
+it can write directly to the caller’s destination without overwriting
+an input still in use.
+
 In optimized builds, the worker for `vive_scale` can import reachable
 definitions across package boundaries without the usual size budget.
 The public header and calling convention stay the same. Cold and opaque
