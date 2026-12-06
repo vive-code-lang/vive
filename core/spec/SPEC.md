@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.430 / contract 443.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8e134b4c52b9134e20eef03d4af0a63c2c331f23`.
+> **Paired edition 0.1-draft.431 / contract 444.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2593,7 +2593,16 @@ taking method. The library supplies the store's disposer for a fault
 between those operations. Operations that manage the storage itself
 remain in the library.
 
-With `VIVE_CPP_SPANS`, the C++20 [`vive::borrowed::call_bound` adapter](../design/packages.md#watch-the-arguments-that-can-change) accepts all inputs and outputs in their original order. Mark retained storage that can change with `vive::borrowed::watch`. An unbound frame or a change to any watched or reborrowed address or count causes full validation and binding. A failed bind skips the worker. A watched argument with the same address still uses the saved pointer. Reset before its loan expires. The typed adapters reject temporary owning containers for retained ranges.
+With `VIVE_CPP_SPANS`, the C++20 [`vive::borrowed::call_bound` adapter](../design/packages.md#watch-the-arguments-that-can-change) accepts all inputs and outputs in their original order. Mark retained storage that can change with `vive::borrowed::watch`. A change to a watched or reborrowed address or count binds the current arguments. A failed bind invalidates the frame and skips the worker. An unchanged watched input uses its saved pointer. Reset before its loan expires. The typed adapters reject temporary owning containers for retained ranges.
+
+A first bind or a change to a writable range checks separation anew.
+If the writers stay fixed, a flat binding can reuse the checks for
+unchanged readers. Each new read range must be valid and disjoint
+from every writer, including the frame and results. The
+[range theorem](../../proofs/lean/ViveProofs/Renderer/Views/Runtime.lean)
+establishes equivalence to full admission given a previously admitted
+frame and matching intervals. Native address comparisons and host
+storage lifetimes remain trusted.
 
 A `slice<bytes>` parameter borrows an array of immutable byte views. `slice.get block entries index ?` supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a `const vv_bytes *` and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. A bound call checks every row at bind time. Keep every row's address, length and backing storage valid until reset. Payload bytes can change between calls. Watching the table compares only its address and row count. Reset before editing any descriptor in place. A call site cannot cache a descriptor table. An explicitly granted assembly leaf can consume the descriptor pointer and count. [Segmented inputs](../tests/integration/native_assembly/segments.vive) · [Native and inline clients](../tests/integration/packages/check.py)
 
@@ -4043,10 +4052,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/8e134b4c52b9134e20eef03d4af0a63c2c331f23/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 8e134b4c52b9134e20eef03d4af0a63c2c331f23:core/Vive/Core/Check.lean
+git show 03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

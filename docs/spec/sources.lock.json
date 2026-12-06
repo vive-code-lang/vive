@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8e134b4c52b9134e20eef03d4af0a63c2c331f23",
+  "reviewed_commit": "03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Review C++ typed result collection, callback forwarding and the reserved byte append"
+  "review_reason": "Review checked range reuse across rebinding and the unchanged invocation contract"
 }

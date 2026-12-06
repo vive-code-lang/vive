@@ -4,6 +4,13 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 431 / contract 444 — reuse checks when a bound reader changes
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a bind with unchanged
+writers can validate just the new read ranges against them. A changed
+writer, invalid frame or nested descriptor table gets full validation.
+Existing callers and the ABI are unchanged. [Watch a changing input](../../core/design/packages.md#watch-the-arguments-that-can-change)
+
 ## Draft 430 / contract 443 — return related loans together in C++
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++ reader can
@@ -7705,3 +7712,6 @@ Interface review at `0c1d0b9de5036d4c9eeade6880ed8b57d3659356`: Review field-bas
 Interface review at `982728d858e1d48a24653365adc3cdb69beacc50`: Review scoped product and variant transfers, borrowed matches and native aggregate placement
 
 Interface review at `8e134b4c52b9134e20eef03d4af0a63c2c331f23`: Review C++ typed result collection, callback forwarding and the reserved byte append
+
+
+Interface review at `03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5`: Review checked range reuse across rebinding and the unchanged invocation contract

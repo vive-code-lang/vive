@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.430 / contract 443.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8e134b4c52b9134e20eef03d4af0a63c2c331f23`.
+> **Paired edition 0.1-draft.431 / contract 444.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4926,6 +4926,12 @@ the pinned original. Surface sees ordinary `edit` and `ref` parameters
 and can decide whether to publish a fresh version.
 
 For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind all pointers and counts once. Keep the retained storage and output locations valid. With `slice<bytes>`, keep the table and each descriptor fixed until reset. You can update the payload bytes between calls.
+
+A [watched loan](../../core/design/packages.md#watch-the-arguments-that-can-change)
+can provide a different reader on the next call. When writable
+storage stays fixed, the binder can reuse its separation checks for
+unchanged readers. The handle and its package identity are checked
+on each invocation.
 
 Bind a taking input as an lvalue. Each call must supply it again at
 the bound address, as in `vive::borrowed::call(advance, std::move(newer), expected)`.
