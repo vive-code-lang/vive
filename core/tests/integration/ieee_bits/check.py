@@ -24,8 +24,9 @@ def static_scope(work):
         src.write_text(f'fn use() -> v:f32 = {expr}\n')
         p = subprocess.run([native, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode != 0 and b'expected' in p.stderr, p.stderr
-    src.write_text('fn static(x:word) -> n:word = x + 1\nfn shadow() -> n:word = static(2)?\n')
-    assert json.loads(subprocess.check_output([native, 'reference', src, 'shadow']))['result'] == 3
+    for name in ('static', 'f32'):
+        src.write_text(f'fn {name}(x:word) -> n:word = x + 1\nfn shadow() -> n:word = {name}(2)?\n')
+        assert json.loads(subprocess.check_output([native, 'reference', src, 'shadow']))['result'] == 3
 
 
 def literals(work):
@@ -50,7 +51,17 @@ def literals(work):
         (64, "1e+999999999", 0x7ff0000000000000),
     ]
     source = work/'literals.vive'
-    source.write_text("""private fn identity<T>(item:T) -> value:T
+    source.write_text("""type Sample = f32
+
+fn convert raw:word -> wide direct twice literal:word
+  n := i64.from_bits(raw)
+  x := f64(n)
+  y := Sample(n)
+  z := f32(x)
+  k := f32(18014399583223809)
+  return x.bits, y.bits, z.bits, k.bits
+
+private fn identity<T>(item:T) -> value:T
   return item
 
 fn contextual(x:f32) -> rounded left right sign zero overflow quotient:word
@@ -344,6 +355,14 @@ instantiate RoundedInteger(rounded_field, f32, word, checked_bits, true)
         assert [v.value for v in values] == [
             0x5a800001, 0x40200000, 0x40000000, 0xc031000000000000, 1 << 63, 0x7f800000, 3
         ]
+        values = values[:4]
+        lib.vive_convert.argtypes = [C.c_uint64] + [C.POINTER(C.c_uint64)] * len(values)
+        lib.vive_convert.restype = C.c_bool
+        for n, direct, twice in [(-(1 << 63), 0xdf000000, 0xdf000000),
+                                  (18014399583223809, 0x5a800001, 0x5a800000)]:
+            assert lib.vive_convert(n, *(C.byref(x) for x in values))
+            wide = int.from_bytes(struct.pack('<d', float(n)), 'little')
+            assert [v.value for v in values] == [wide, direct, twice, 0x5a800001]
         order(lib, 32, 0x7f800000, 0x7fc00000)
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)

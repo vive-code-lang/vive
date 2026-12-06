@@ -46,8 +46,8 @@ def borrowType (e : Expr) : Read String := do
   if fields.isEmpty && (← read).calls.reborrows base then return base
   return "ref<" ++ base ++ ">"
 
-def Context.integerConstructor (ctx : Context) (name : String) :=
-  Id.run (ctx.source.environment.shapes.integerConstructor (pure ∘ ctx.calls.contains) name)
+def Context.numericConstructor? (ctx : Context) (name : String) :=
+  Id.run (ctx.source.environment.shapes.numericConstructor? (pure ∘ ctx.calls.contains) name)
 
 def fixed (ty : String) : Read Bool :=
   return (← read).source.environment.shapes.fixedInteger ty
@@ -143,7 +143,7 @@ def typeFor : Expr → Read String
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
-    if (← read).integerConstructor target then return target
+    if let some ty := (← read).numericConstructor? target then return ty
     if let .ok (some call) := (← read).calls.lookup target then
       if let [out] := call.successResults then
         if let some ty := out.type then

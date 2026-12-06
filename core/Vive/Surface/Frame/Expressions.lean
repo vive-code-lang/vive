@@ -185,7 +185,7 @@ private def expressionResult (site : Site) (src : String) (dest : Option String 
 
 /-- Each operator calls a concrete private leaf in the current file.
     A fresh output permits either operand to be the assignment destination. -/
-private def ambientBinary (site : Site) (ty op x y output : String)
+private def ambient (site : Site) (ty op : String) (args : List String) (output : String)
     (dest : Option String := none) : Compile String := do
   unless ty == "f32" || ty == "f64" do
     problem (site.token op) "ambient operators require concrete f32 or f64 operands"
@@ -193,7 +193,7 @@ private def ambientBinary (site : Site) (ty op x y output : String)
     let header := ["private","ambient",name.stem,ty ++ "." ++ op]
     return {header := ⟨site.line,.text header,st.file,site.column⟩}
   let result ← freshSlot output
-  emit site ["call",worker.stem,x,y,result,"?"]
+  emit site (["call",worker.stem] ++ args ++ [result,"?"])
   expressionResult site result dest
 
 private def openWholeView (site : Site) (src ty : String) (op := "view.open") : Compile String := do
@@ -263,7 +263,7 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
   let (op,l,r) := cmp.operands x y
   if (← get).ambientArithmetic then
     if let some ty ← floatType? x then
-      let pred ← ambientBinary site ty op l r "word"
+      let pred ← ambient site ty op [l,r] "word"
       return ("eq",pred,"1")
   if (← integerType? x).isSome || (← integerType? y).isSome then
     return ("eq",← integerPredicate site op l r,"1")
@@ -281,6 +281,31 @@ private def choose (s : Site) (test : String → String → Compile Unit)
   mark s no
   discard onFalse
   mark s done_
+
+private def toFloat (s : Site) (ty x : String) (dst : Option String) : Compile String := do
+  let from_ := (← placeType x).getD "word"
+  let env := (← get).ambientArithmetic
+  if let some precision := (← get).shapes.floatName? from_ then
+    if precision == ty then return ← assignSlot s dst x
+    if env then return ← ambient s ty ("from_" ++ precision) [x] ty dst
+    return ← floatResult s ty dst "fp.convert" [x]
+  let some d := (← get).shapes.integerDomain? from_
+    | problem (s.token ty) "floating conversion expects an integer or concrete float"
+  let bits ← if from_ == "word" then pure x else do
+    let w ← freshWord
+    emit s ["int.bits",w,x]
+    pure w
+  if env then return ← ambient s ty (floatIntegerLeaf d.rep) [bits] ty dst
+  if d.lo >= 0 then return ← floatResult s ty dst "fp.of_word" [bits]
+  -- Round the unsigned magnitude once, then restore the sign. This
+  -- handles the most negative input in the same word as every other one.
+  let out ← dst.elim (freshSlot ty) pure
+  let positive := fun a => floatResult s ty (some out) "fp.of_word" [a]
+  choose s (fun yes no => emit s ["lt",bits,"9223372036854775808","->",yes,no]) (positive bits) do
+    let magnitude ← freshWord
+    emit s ["sub",magnitude,"0",bits]
+    return ← floatResult s ty (some out) "fp.neg" [← positive magnitude]
+  return out
 
 private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := do
   if op == "str-eq" then
@@ -301,7 +326,7 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
         | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul" | "/" => pure "div"
         | _ => problem t "expected a floating arithmetic operator"
       if (← get).ambientArithmetic then
-        return ← ambientBinary s ty operation x y ty dest
+        return ← ambient s ty operation [x,y] ty dest
       return ← floatResult s ty dest ("fp." ++ operation) [x,y]
   let op := if (← get).logical.any (·.arithmetic.word == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
@@ -700,10 +725,8 @@ private def readIndexed (site : Site) (kind elem root idx out : String) (borrowe
     emit site ["drop",cell]
     if borrowed then emit site ["drop",root]
 
-/-- An explicit callable has priority in expression position, even if its
-    name is also an integer type. Type annotations use their own scope. -/
-private def integerConstructor (name : String) : Compile Bool := do
-  (← get).shapes.integerConstructor hasCall name
+private def numericConstructor? (name : String) : Compile (Option String) := do
+  (← get).shapes.numericConstructor? hasCall name
 
 private def bitsConstructor? (target : String) : Compile (Option (String × Core.Ty)) := do
   let s ← get
@@ -936,7 +959,7 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
-    if ← integerConstructor target then return target
+    if let some ty ← numericConstructor? target then return ty
     if projecting then
       if let some call ← resolveCall? t args then
         if let some ty ← call.resultHint? bindingType then return ty
@@ -1727,10 +1750,13 @@ mutual
           emit t.toSite ["select.lt",r,x,y,yes,no]
         else emit t.toSite (t.text :: r :: operands.toList)
         return r
-      if ← integerConstructor t.text then
-        let #[arg] := args | problem t "integer conversion expects one argument"
-        let dst ← if (← dest.mapM placeType).join == some t.text then pure dest.get! else freshSlot t.text
-        if arg matches .literal .. | .unary { text := "-", .. } (.literal ..) then
+      if let some ty ← numericConstructor? t.text then
+        let #[arg] := args | problem t "numeric conversion expects one argument"
+        let dst ← if (← dest.mapM placeType).join == some ty then pure dest.get! else freshSlot ty
+        if ty == "f32" || ty == "f64" then
+          if (decimalAtom? arg).isSome then discard <| value arg (some dst)
+          else discard <| toFloat t.toSite ty (← word arg) (some dst)
+        else if arg matches .literal .. | .unary { text := "-", .. } (.literal ..) then
           discard <| value arg (some dst)
         else if (← typedPredicate? arg (some dst) none).isNone then
           castInto t.toSite dst (← word arg)

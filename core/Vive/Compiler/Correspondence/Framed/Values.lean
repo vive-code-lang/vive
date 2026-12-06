@@ -126,6 +126,38 @@ def Callee.writtenInputs (c : Callee) (terms : List Term) : Read (List Input) :=
     return ← (input :: rest).mapM Term.callInput
   terms.mapM Term.callInput
 
+private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Option String) : Read String := do
+  if (Surface.Frame.decimalAtom? arg.term).isSome then return ← arg.readAs dst (some ty)
+  let x ← arg.word
+  let host := (← get).scope.ambient
+  let source := (← typeOf x).getD "word"
+  if let some source := (← read).source.environment.shapes.floatName? source then
+    if source == ty then return ← put site dst x
+    if host then return ← ambient site ty ("from_" ++ source) [x] ty dst
+    let out ← result dst ty
+    effect site "fp.convert" [out,x]
+    return out
+  let some domain := (← read).source.environment.shapes.integerDomain? source | throw "expected an integer"
+  let n ← if source == "word" then pure x else do
+    let n ← temporary
+    effect site "int.bits" [n,x]
+    pure n
+  if host then return ← ambient site ty (Surface.Frame.floatIntegerLeaf domain.rep) [n] ty dst
+  let out ← result dst ty
+  let unsigned := fun w => do
+    effect site "fp.of_word" [out,w]
+    return out
+  if domain.lo >= 0 then return ← unsigned n
+  let nonnegative := fun route => do
+    let (a,b) := successors route
+    effect site "lt" [n,toString (2^63 : Nat)] (.branch a b)
+  alternatives site nonnegative (unsigned n) do
+    let magnitude ← temporary
+    effect site "sub" [magnitude,"0",n]
+    effect site "fp.neg" [out,← unsigned magnitude]
+    return out
+  return out
+
 private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
   let args := terms.map Term.toInput
   if let some out ← copyBytes? token args dst then return out
@@ -154,12 +186,14 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one bit payload"
     let bits ← if kind matches .fp .. then arg.wordInput else arg.word
     return ← fromRawBits token.toSite ty kind bits dst
-  if ctx.integerConstructor target then
-    let [arg] := args | throw "expected one integer conversion input"
-    let direct := (← fixedDestination? dst) == some target
-    let out ← result (if direct then dst else none) target
-    if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
-        (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? target).isSome) then
+  if let some ty := ctx.numericConstructor? target then
+    let [arg] := args | throw "expected one numeric conversion input"
+    let direct := (← dst.mapM typeOf).join == some ty
+    let out ← result (if direct then dst else none) ty
+    if ty == "f32" || ty == "f64" then
+      discard <| floatConversion token.toSite ty arg (some out)
+    else if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
+        (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
       discard <| arg.eval (some out)
     else castInto token.toSite out (← arg.word)
     if direct then return out

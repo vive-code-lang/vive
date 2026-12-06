@@ -126,7 +126,10 @@ void check_wide(void) {
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
     for (unsigned m=0; m<sizeof(modes)/sizeof(*modes); ++m) {
         assert(fesetround(modes[m]) == 0);
-        for (unsigned op=0; op<27; ++op)
+        /* Entries 34..37 use the typed spellings of conversions 2..5. */
+        for (unsigned code=0; code<38; ++code) {
+            if (code >= 27 && code < 34) continue;
+            const unsigned op = code % 32;
             for (size_t i=0; i<sizeof(cases)/sizeof(*cases); ++i)
                 for (size_t j=0; j<sizeof(partners)/sizeof(*partners); ++j) {
                     double b=partners[j][0], c=partners[j][1], d=partners[j][2];
@@ -140,16 +143,17 @@ void check_wide(void) {
                     assert(feclearexcept(FE_ALL_EXCEPT) == 0);
                     assert(feraiseexcept(FE_DIVBYZERO) == 0);
                     errno=E2BIG;
-                    assert(vive_evaluate64(op,cases[i],raw64(b),raw64(c),raw64(d),&got) == expected);
+                    assert(vive_evaluate64(code,cases[i],raw64(b),raw64(c),raw64(d),&got) == expected);
                     int actual_errno = errno, actual_flags = fetestexcept(FE_ALL_EXCEPT);
                     if (got != want || fegetround() != modes[m] || actual_flags != flags ||
                         (op >= 21 && actual_errno != want_errno)) {
                         fprintf(stderr, "mode=%d op=%u input=%016" PRIx64
                                 " actual=%016" PRIx64 "/%x/%d expected=%016" PRIx64 "/%x/%d\n",
-                                modes[m], op, cases[i], got, actual_flags, actual_errno, want, flags, want_errno);
+                                modes[m], code, cases[i], got, actual_flags, actual_errno, want, flags, want_errno);
                         abort();
                     }
                 }
+        }
     }
 }
 

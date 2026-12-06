@@ -3,10 +3,5 @@
 # Interpret all 64 bits as a two's-complement integer and round to binary64,
 # nearest with ties to even. Integer zero produces positive zero.
 fn i64_to_f64 value:word -> result:f64
-  let positive:f64
-  if value < i64.msb_mask
-    fp.of_word result value
-    return
-  magnitude = 0 -% value
-  fp.of_word positive magnitude
-  result = -positive
+  if value < i64.msb_mask return f64(value)
+  return -f64(0 -% value)

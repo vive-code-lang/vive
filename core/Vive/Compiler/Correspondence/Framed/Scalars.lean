@@ -65,16 +65,16 @@ private def typed (site : Site) (dst : Option String) (ty op : String) (args : L
   effect site op (out :: args) (if checked then .propagate else .next)
   return out
 
-private def ambient (site : Site) (ty op a b out : String) (dst : Option String) : Read String := do
+def ambient (site : Site) (ty op : String) (args : List String) (out : String) (dst : Option String) : Read String := do
   let (worker,_) ← intern "ambient" (ty ++ "_" ++ op)
   let tmp ← temporary out
-  effect site "call" [worker.stem,a,b,tmp] .propagate
+  effect site "call" (worker.stem :: args ++ [tmp]) .propagate
   scalarResult site tmp dst
 
 def calculate (t : Token) (a b : String) (dst : Option String) : Read String := do
   if let some ty ← floatPlace? a then
     let some (op,_) := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
-    if (← get).scope.ambient then return ← ambient t.toSite ty (op.drop 3) a b ty dst
+    if (← get).scope.ambient then return ← ambient t.toSite ty (op.drop 3) [a,b] ty dst
     return ← typed t.toSite dst ty op [a, b]
   if let some ty := (← fixedPlace? a) <|> (← fixedPlace? b) <|> (← fixedDestination? dst) then
     let wrapping := (← read).source.body.logical.any (·.arithmetic == .wrapping)
@@ -101,7 +101,7 @@ def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × S
     return out
   let (operator, l, r) := cmp.operands a b
   if (← get).scope.ambient then
-    if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator l r "word" none,"1")
+    if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
   if operator == "eq" then
     if let some ty ← typeOf a then
       if ty == "str" then return ("str-eq", a, b)

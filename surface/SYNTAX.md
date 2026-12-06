@@ -1441,6 +1441,16 @@ For example, `sizeof<slots<Row>>()` measures the descriptor, and
 
 For a typed float, write `let weight:f64 = 16` or multiply a floating value by a whole decimal literal as in `weight * 2`. To infer a floating local from its initializer, write `weight := 16.0`.
 
+Use `f32(x)` or `f64(x)` to convert a word, fixed-width integer, integer range
+or float. The source type determines signedness. A conversion to the same
+precision preserves every bit. Ordinary conversion rounds once to nearest with
+ties to even. Under ambient arithmetic, a runtime conversion uses the caller's
+floating environment and requires the module's native grant. An explicit decimal
+literal such as `f32(18014399583223809)` rounds directly to the selected
+precision at compile time in either mode. For `f32(7 / 2)` the integer division
+yields 3 before the conversion. A transparent alias such as `type Sample = f32`
+also works as `Sample(x)`. A visible procedure of the same name takes precedence.
+
 A floating parameter can take a computed constant such as
 `static(1.0 / 3.0)`. The compiler rounds each step to the parameter's
 precision and passes the result as a literal. See the [rounding
