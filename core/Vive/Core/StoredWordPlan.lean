@@ -66,6 +66,9 @@ def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
     let a := argBound facts yes
     let b := argBound facts no
     some (d, if selectsMin cmp x y yes no then min a b else max a b)
+  | .scalar d (.integer op _ _) =>
+    if ok && (op.fn matches .set | .cast | .bits) && !op.src.signed && op.dst == .word
+    then some (d,op.src.upper.toNat) else none
   | .byteLoad d _ _ layout => if ok then some (d,layout.maxValue.toNat) else none
   | _ => none
 
