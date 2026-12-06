@@ -1184,7 +1184,7 @@ private def windowActual (eval : Expr → Compile String) (root : String) (first
 
 private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
   unless (e matches .field .. | .index ..) &&
-      ((← get).calls.storageType? formal).any (fun dst => dst matches .bytes | .view false _ | .slice _) do
+      ((← get).calls.storageType? formal).any (fun dst => dst.byteCarrier matches .bytes | .view false _ | .slice _) do
     return none
   let sequence := (← get).calls.viewStorage
   if (placePath e).isSome then

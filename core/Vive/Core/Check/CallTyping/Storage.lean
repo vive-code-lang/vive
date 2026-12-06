@@ -43,8 +43,8 @@ theorem Suffix.record (ok : Suffix base now m) (input : LoanKey) (from_ : base.s
 theorem Suffix.push (ok : Suffix base now m) (s : Slot) (plain : s.placeHome = none) :
     Suffix base (now.push s) m := ⟨ok.temps.push _ plain,fun _ _ h => by have := ok.upper _ _ h; simp; omega⟩
 
-theorem Suffix.upgrade (ok : Suffix base now m) (i : LoanKey) :
-    Suffix base (now.modify (m.getD i now.size) fun s => {s with ty := .mutbytes}) m :=
+theorem Suffix.upgrade {ty : Ty} (ok : Suffix base now m) (i : LoanKey) :
+    Suffix base (now.modify (m.getD i now.size) fun s => {s with ty}) m :=
   ⟨ok.temps.upgrade _,fun _ _ h => by simpa using ok.upper _ _ h⟩
 
 abbrev Work := MProd (Array Actual) (MProd Builder (MProd CallLoans (MProd (Array Line) (Array String))))

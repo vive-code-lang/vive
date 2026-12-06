@@ -175,8 +175,8 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
         if j == b.slots.size then
           b := {b with toBuilder := b.toBuilder.lend line src.name ty elements}
           callLoans := callLoans.insert key j
-        else if formal.ty == .mutbytes then
-          b := {b with slots := b.slots.modify j fun s => {s with ty := .mutbytes}}
+        else if ty.byteCarrier == .mutbytes then
+          b := {b with slots := b.slots.modify j fun s => {s with ty}}
         names := names.push (b.slots[j]!.name ++ (n.drop b.slots[i]!.name.length))
         actuals := actuals.push (j,w)
       else

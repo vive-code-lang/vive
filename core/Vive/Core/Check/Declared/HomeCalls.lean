@@ -46,9 +46,9 @@ private theorem tail_modify (xs ys : List α) (i : Nat) (f : α → α) (after :
       simp [List.modify] at h ⊢
       exact h
 
-private def mutable (s : Slot) := {s with ty := Ty.mutbytes}
+private def upgradeTo (ty : Ty) (s : Slot) := {s with ty}
 
-private theorem mutable_plain (ok : plain xs) (i : Nat) : plain (xs.modify i mutable) := by
+private theorem upgrade_plain (ok : plain xs) (i : Nat) : plain (xs.modify i (upgradeTo ty)) := by
   induction xs generalizing i with
   | nil => rw [List.modify_eq_self (by simp)]; exact ok
   | cons x xs ih =>
@@ -58,10 +58,10 @@ private theorem mutable_plain (ok : plain xs) (i : Nat) : plain (xs.modify i mut
     | succ n => exact List.forall_mem_cons.mpr ⟨one,ih tail n⟩
 
 theorem Temps.upgrade (ok : Temps base now m) (i : LoanKey) :
-    Temps base (now.modify (m.getD i now.size) mutable) m := by
+    Temps base (now.modify (m.getD i now.size) (upgradeTo ty)) m := by
   obtain ⟨xs,eq,plain_⟩ := ok.shape
   have bound : base.toList.length ≤ m.getD i now.size := by simpa only [Array.length_toList] using ok.indices i _ ok.size
-  refine ⟨⟨xs.modify (m.getD i now.size - base.toList.length) mutable,?_,mutable_plain plain_ _⟩,ok.indices⟩
+  refine ⟨⟨xs.modify (m.getD i now.size - base.toList.length) (upgradeTo ty),?_,upgrade_plain plain_ _⟩,ok.indices⟩
   rw [Array.toList_modify,eq,tail_modify _ _ _ _ bound]
 
 theorem Temps.valid (ok : Temps base now m) : Appends rs origin (frame base) (frame now) plan plan := by

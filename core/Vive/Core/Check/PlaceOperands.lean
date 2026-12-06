@@ -88,7 +88,7 @@ private def unboundPath? (d : Proc) (token : String) : Option (String × List St
 private def readsSequence (site : Line) (token : String) (formal : Option Slot) (ty : Ty) : Bool :=
   if ty matches .named .. then formal.any (fun f => f.live && f.ty.isTypedView)
   else (ty matches .array .. | .buf _) && match formal with
-    | some f => f.live && (f.ty matches .bytes | .view false _ | .slice _)
+    | some f => f.live && (f.ty.byteCarrier matches .bytes | .view false _ | .slice _)
     | none => match site.words with
       | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "view.open" || op == "array.get")
       | _ => false
