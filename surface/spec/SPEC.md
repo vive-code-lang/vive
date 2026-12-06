@@ -169,7 +169,9 @@ A logical procedure or named signature can list parameters after its name withou
 Use `signature: row:ref<Row>, left right:word` for named types
 that apply only to later procedure headers and named signatures in
 the file. A local named `row` in another body keeps its own type.
-An explicit annotation wins. Each name may be declared only once
+Physical instruction labels such as `signature:` and `columns:` inside a
+`proc` leave these file settings unchanged. An explicit annotation
+wins. Each name may be declared only once
 across `signature:` and named `places` declarations.
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.

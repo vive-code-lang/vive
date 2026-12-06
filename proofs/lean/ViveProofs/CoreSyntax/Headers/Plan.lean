@@ -41,7 +41,8 @@ def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop 
   stop = boundary text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
 
 def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
-  if ignored ctx r then t = s ∧ entry = .skip
+  if s.physicalBody then t = {s with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
+  else if ignored ctx r then t = s ∧ entry = .skip
   else if codeHead r then ∃ stop ds, CodeGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if Vive.Source.Headers.indentedHead r.slice then
     ∃ stop ds, IndentedGroup text ctx r s t stop ds ∧ entry = .group stop ds
@@ -54,6 +55,8 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
   dsimp only
   split
   · simp [pure,Except.pure,eq_comm]
+  split
+  · simp only [pure_bind]; simp [pure,Except.pure,eq_comm]
   simp only [pure_bind]
   split
   · simp only [row.source,CodeGroup,← codeBody_iff at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
@@ -76,6 +79,8 @@ theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
   unfold Plan at h
   split at h
   · cases h.2
+  split at h
+  · cases h.2
   refine ⟨by assumption,?_⟩
   split at h
   · obtain ⟨_,_,g,e⟩ := h; cases e; exact .inl ⟨by assumption,g⟩
@@ -94,6 +99,8 @@ theorem Plan.resume (h : Plan text ctx r s t (.group stop ds)) (cur : CursorAt t
 theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :
     ¬ignored ctx r ∧ logicalHead r.slice ∧ Logical ctx r s t (.logical head) := by
   unfold Plan at h
+  split at h
+  · cases h.2
   split at h
   · cases h.2
   refine ⟨by assumption,?_⟩

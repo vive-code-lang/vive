@@ -437,6 +437,11 @@ def package_codes(tmp):
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
 columns: kind:u8<Kind> fallback:u8<Kind> label:bytes
+private proc advance in n:word ok = err =
+columns:
+  add n n 1
+signature: return ok
+end
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label
   columns kind fallback = Other label
   First Small "one"
@@ -691,7 +696,8 @@ int main(void) {
     for invalid in ('1e-', '2147483648'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
-    for value, error in (("MultiwordTestCode", "line 5: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
+    row = original.splitlines().index('  First Small "one"') + 1
+    for value, error in (("MultiwordTestCode", f"line {row}: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
                          ("Absent", "unknown code 'Kind::Absent'"),
                          ("Channel::Second", "expected a member of 'Kind'")):
         getter.write_text(original.replace('First Small', 'First ' + value))

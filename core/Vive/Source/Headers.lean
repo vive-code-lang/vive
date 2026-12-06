@@ -32,6 +32,7 @@ def Context.path (ctx : Context) := ctx.file.getD "<source>"
 def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,lineTokens r.slice,ctx.file,1⟩
 
 structure Scope where
+  physicalBody : Bool := false
   privateTypes : Overlays := {}
   privateTables : Frame.Tables := {}
   privateCases : Frame.Codes := {}
@@ -185,10 +186,14 @@ structure Dimensions where
 def dimensions (src : String) : Dimensions := Id.run do
   let mut info : Dimensions := {}
   let mut cursor : Cursor := {}
+  let mut body := false
+  let hidden := Thunk.mk fun _ => Comments.hidden src
   while cursor.byte < src.utf8ByteSize do
     let r := cursor.row src
     cursor := r.after
-    if RowHead.begins r.slice ["codes"] || staticCodes r.slice || Frame.ColumnTypes.starts r.slice then
+    let inside := procedureRow body r.slice
+    if inside != body && !hidden.get.contains r.number then body := inside
+    if !body && (RowHead.begins r.slice ["codes"] || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
       info := {info with groups := info.groups.push r}
     if Frame.variantHead r.slice then
       if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
@@ -296,11 +301,12 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let proc ← Declaration.parseProcedure {header}
     let d := ctx.types.declaration {header,procedure := some proc}
     let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
-    return {s with calls := s.calls.declare n c ctx.exportedOnly}
+    return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := procedureRow false slice}
   return s
 
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   let slice := r.slice
+  if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
   if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
   if RowHead.begins slice ["codes"] then
     let (stop,d) ← codeBody slice.str r.after {header := ctx.line r}

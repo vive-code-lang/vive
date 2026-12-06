@@ -10,6 +10,15 @@ namespace Vive.Source
 
 def staticCodes (row : Substring) := RowHead.begins row ["static","codes"]
 
+/-- At the left margin, a physical instruction label can use any
+    directive name. A braced Surface body replaces the instruction body. -/
+def procedureRow (body : Bool) (row : Substring) : Bool :=
+  if body then
+    let s := row.trimLeft
+    !(Braced.starts s || (s.front == 'e' && lineTokens s == ["end"]))
+  else
+    row.front == 'p' && [["proc"], ["private","proc"], ["policy","proc"]].any (RowHead.begins row)
+
 namespace Comments
 open Surface.Frame
 open Surface.Lexer (BlockRange LineInfo)

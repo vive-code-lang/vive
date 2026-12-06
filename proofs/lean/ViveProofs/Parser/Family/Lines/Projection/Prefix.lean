@@ -101,6 +101,8 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   · cases step; exact inv
   simp only [pure_bind] at step
   split at step
+  · cases step; exact inv
+  split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
     cases step; exact inv
   split at step

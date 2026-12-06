@@ -49,9 +49,13 @@ def index (lines : Array String) : Thunk (Std.HashMap Nat ColumnTypes) :=
     let hidden := Source.Comments.hidden (String.intercalate "\n" lines.toList)
     let mut types : ColumnTypes := {}
     let mut sites : Std.HashMap Nat ColumnTypes := {}
+    let mut body := false
     for i in [:lines.size] do
       let row := lines[i]!.toSubstring
-      if starts row && !hidden.contains (i+1) then
+      if hidden.contains (i+1) then continue
+      body := Source.procedureRow body row
+      if body then continue
+      if starts row then
         types := (read ⟨i+1,Source.lineTokens row,none,1⟩).toOption.getD {}
       else if !types.isEmpty && Source.RowHead.begins row ["codes"] then sites := sites.insert i types
     return sites

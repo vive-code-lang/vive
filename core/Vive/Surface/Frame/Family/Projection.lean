@@ -11,6 +11,7 @@ structure Prefix where
   stop : Nat := 0
   codes : Codes := {}
   types : ColumnTypes := {}
+  physicalBody : Bool := false
 
 def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
   let src := rows.extract p.stop rows.size
@@ -21,6 +22,10 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
   for i in [:lines.size] do
     let row := lines[i]!
     if hidden.contains (i+1) then continue
+    let inside := Source.procedureRow next.physicalBody row.toSubstring
+    if next.physicalBody || inside then
+      next := {next with physicalBody := inside}
+      continue
     if ColumnTypes.starts row.toSubstring then
       next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}
       continue
