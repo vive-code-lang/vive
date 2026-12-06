@@ -2004,6 +2004,14 @@ checks the result. Operand evaluation retains its own types, effects,
 short-circuit rules and possible failures.
 [Pinned-page example](../../core/tests/integration/allocators/pins.vive)
 
+In a logical function, `T.inf` is positive infinity and `T.nan` is a positive
+quiet NaN for `f32`, `f64` or a transparent alias. Use `-T.inf` for negative
+infinity. `f32.nan.bits` is `0x7fc00000` and `f64.nan.bits` is
+`0x7ff8000000000000`. You can use `T.inf.bits` and `T.nan.bits` directly
+in word expressions and instruction operands. As with integer endpoints,
+a local place named `T` takes precedence for field access. Use `T.from_bits`
+for a particular payload or a signaling NaN.
+
 In a logical procedure, `f32.from_bits(raw)?` and `f64.from_bits(raw)`
 interpret an unsigned word as an IEEE encoding. The binary32 form refuses
 above `0xffffffff`. The binary64 form accepts every word. Reading `x.bits`

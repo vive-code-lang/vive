@@ -36,22 +36,22 @@ theorem Span.fieldExpr (h : Span s t) (n : Token) (xs : Array Token) :
 
 private theorem ordinary_fields {s : Cursor} (h : s.logicalFrame = false) (n : Token) (xs : Array Token) :
     s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
-  simp [Cursor.fieldExpr, Cursor.integerLimit?, h, Id.run]
+  simp [Cursor.fieldExpr, Cursor.endpoint?, h, Id.run]
 
 theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
     (place : s.hasPlace n.text = true) :
     s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
-  simp [Cursor.fieldExpr, Cursor.integerLimit?, place, Id.run]
+  simp [Cursor.fieldExpr, Cursor.endpoint?, place, Id.run]
 
-/-- An endpoint projection is a literal at the use site, with a separate
-    unary sign for negative bounds so the receiving domain checks the value. -/
-theorem endpoint_literal {s : Cursor} (n key : Token) (lo hi : Int)
+/-- Resolved endpoints expand at the use site. Integer endpoints synthesize
+    a signed literal, and floating endpoints preserve their width and bits. -/
+theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
     (logical : s.logicalFrame = true) (free : s.hasPlace n.text = false)
-    (bounds : s.integerBounds? n.text = some (lo,hi)) (which : key.text = "min" ∨ key.text = "max") :
-    let value := if key.text == "min" then lo else hi
-    let magnitude := Expr.literalAt n.toSite value.natAbs
-    s.fieldExpr n #[key] = if value < 0 then .unary {n with text := "-"} magnitude else magnitude := by
-  cases which <;> simp [Cursor.fieldExpr, Cursor.integerLimit?, callName, Id.run, *]
+    (endpoint : s.scalarEndpoint? n.text key.text = some v)
+    (which : key.text = "min" ∨ key.text = "max" ∨ key.text = "inf" ∨ key.text = "nan") :
+    s.fieldExpr n #[key] = v.expr n := by
+  rcases which with h | h | h | h <;> rw [h] at endpoint <;>
+    simp [Cursor.fieldExpr, Cursor.endpoint?, callName, Id.run, *]
 
 /-- A bare label has its authored spelling even in a scope that binds a
     field at the same name. The expression still denotes the live field. -/

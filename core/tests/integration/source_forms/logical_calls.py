@@ -932,6 +932,24 @@ fn caller(active) -> errors enabled all
     assert bad.returncode and "Signal::Fatal" in bad.stderr
 
 
+def check_float_endpoints(work):
+    fn = export(work, """places: word
+types Lane: Sample
+type LaneSample = f32
+struct Tag inf:word nan:word
+fn caller(x) -> a b c
+  narrow := -Sample.inf
+  wide := f64.nan
+  Sample := Tag(x, Sample.nan.bits)
+  a = narrow.bits ^ Sample.inf
+  b = wide.bits
+  select.eq c x 0 f64.inf.bits Sample.nan
+""", [WORD])
+    assert observe(fn, 0) == (0xff800000, 0x7ff8000000000000, 0x7ff0000000000000)
+    assert observe(fn, 1) == (0xff800001, 0x7ff8000000000000, 0x7fc00000)
+    check_framed(work)
+
+
 def check_bit_constructors(work):
     fn = export(work, """places: word
 types Lane: Sample Offset
@@ -1046,7 +1064,7 @@ def main():
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_opened_inputs, check_selected_inputs, check_bit_constructors,
-        check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks,
+        check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

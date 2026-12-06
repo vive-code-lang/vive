@@ -80,13 +80,13 @@ structure SyntaxContext where
   places : Std.HashSet String
   fieldNames : Std.HashMap String (String × List String) := {}
   exits? : Option Frame.LogicalExits := none
-  integerBounds? : String → Option (Int × Int) := fun _ => none
+  scalarEndpoint? : String → String → Option ScalarEndpoint := fun _ _ => none
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical,
-   fieldNames := ctx.fieldNames,integerBounds? := ctx.integerBounds?}
+   fieldNames := ctx.fieldNames,scalarEndpoint? := ctx.scalarEndpoint?}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
   let (value, rest) ← Pass.finish reader (words.cursor ctx)

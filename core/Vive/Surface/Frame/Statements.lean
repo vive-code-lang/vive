@@ -722,7 +722,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {
       path,tokens,placeNames := scope,logicalFrame := logical.isSome
-      integerBounds? := shapes.integerBounds? calls
+      scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes

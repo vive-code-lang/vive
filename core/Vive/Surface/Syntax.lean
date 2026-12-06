@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Lexer
 import Vive.Surface.Pass.Recursion
+import Vive.IEEE.Format
 import Vive.Identifier
 import Std
 
@@ -70,6 +71,18 @@ def Stmt.site : Stmt → Site
 
 abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
 
+inductive ScalarEndpoint where
+  | integer (value : Int)
+  | floating (precision : IEEE.Precision) (bits : Nat)
+
+/-- The floating form is a resolved bit constructor. Its internal call spelling
+    keeps subsequent lookup independent of local methods and type aliases. -/
+def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
+  | .integer value =>
+    let magnitude := Expr.literalAt root.toSite value.natAbs
+    if value < 0 then .unary {root with text := "-"} magnitude else magnitude
+  | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
+
 structure Cursor where
   path : String
   tokens : Array Token
@@ -81,7 +94,7 @@ structure Cursor where
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
   fieldNames : Std.HashMap String (String × List String) := {}
-  integerBounds? : String → Option (Int × Int) := fun _ => none
+  scalarEndpoint? : String → String → Option ScalarEndpoint := fun _ _ => none
   deriving Inhabited
 
 /-- Recover a bare spelling when a place alias is also a code name. An
@@ -101,11 +114,10 @@ def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name || c.procedureNames.contains name
 
-/-- A place shadows a type in a dotted expression. Endpoints expand as
-    ordinary integer literals in the receiving expression's domain. -/
-@[inline] def Cursor.integerLimit? (c : Cursor) (root field : String) (typeName : Unit → String) : Option Int :=
-  if c.logicalFrame && (field == "min" || field == "max") && !c.hasPlace root then
-    (c.integerBounds? (typeName ())).map fun (lo,hi) => if field == "min" then lo else hi
+/-- A place shadows a type in a dotted expression. -/
+@[inline] def Cursor.endpoint? (c : Cursor) (root field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
+  if c.logicalFrame && (field == "min" || field == "max" || field == "inf" || field == "nan" || field == "bits")
+      && !c.hasPlace root then c.scalarEndpoint? (typeName ()) field
   else none
 
 open scoped Pass.Recursion
@@ -222,9 +234,8 @@ def callName (root : Token) (fields : Array Token) : Token :=
 def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr := Id.run do
   if !fields.isEmpty then
     let typeName := fun () => (callName root fields.pop).text
-    if let some value := c.integerLimit? root.text fields.back!.text typeName then
-      let magnitude := Expr.literalAt root.toSite value.natAbs
-      return if value < 0 then .unary {root with text := "-"} magnitude else magnitude
+    if let some value := c.endpoint? root.text fields.back!.text typeName then
+      return value.expr root
   return fields.foldl .field (c.placeExpr root)
 
 /-- Recover the spelling represented by a source coordinate in an editor diagnostic.

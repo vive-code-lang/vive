@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.IEEE
 import Vive.Surface.Frame.Observations
 import Vive.Source.Call
 import Vive.Source.Syntax
@@ -447,7 +448,7 @@ def readOperand (cursor : Cursor) (hidden : String → Bool) (stops : List Strin
     let root := path.takeWhile (· != '.')
     if path != root then
       let fields := path.splitOn "."
-      if let some n := cursor.integerLimit? root fields.getLast! (fun () => ".".intercalate fields.dropLast) then
+      if let some (.integer n) := cursor.endpoint? root fields.getLast! (fun () => ".".intercalate fields.dropLast) then
         return toString n
     if !cursor.hasPlace root && hidden root then
       syntaxError site s!"no visible place '{root}'"
@@ -456,15 +457,34 @@ def readOperand (cursor : Cursor) (hidden : String → Bool) (stops : List Strin
 def State.operand (st : State) :=
   readOperand st.cursor fun root => st.types.contains root || st.bindings.contains root
 
-def RecordShapes.integerBounds? (shapes : RecordShapes) (calls : Callables) (ty : String) : Option (Int × Int) := do
+def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
+    (ty field : String) : Option ScalarEndpoint := do
+  let raw := field == "bits"
+  let (ty,field) ← if raw then do
+      guard (ty.endsWith ".inf" || ty.endsWith ".nan")
+      let path := ty.splitOn "."
+      some (String.intercalate "." path.dropLast, path.getLast!)
+    else some (ty,field)
   guard (!calls.parameters.contains ty)
-  let d ← shapes.integerDomain? (calls.nominals.resolve ty)
-  return (d.lo,d.hi)
+  let scalar ← shapes.scalar? (calls.nominals.resolve ty)
+  if let .fp p := scalar then
+    let bits ← match field with
+      | "inf" => some (IEEE.infinity p false).toNat
+      | "nan" => some (IEEE.quietNaN p).toNat
+      | _ => none
+    return if raw then .integer (.ofNat bits) else .floating p bits
+  let d ← scalar.intDomain?
+  match field with
+  | "min" => return .integer d.lo
+  | "max" => return .integer d.hi
+  | _ => none
 
 /-- Resolve the written type through the same file scope as an annotation.
     Keep its lexical name available for value receiver lookup. -/
 def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
     (target : String) : Option (String × String × Core.Ty) := do
+  if target == "literal f32" then return (target,"f32",.fp .binary32)
+  if target == "literal f64" then return (target,"f64",.fp .binary64)
   guard (target.endsWith ".from_bits")
   let [spelling,_] := target.splitOn "." | none
   guard (!calls.parameters.contains spelling)

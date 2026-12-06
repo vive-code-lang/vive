@@ -785,6 +785,11 @@ fields. For example, `dst.f32le[j] = src.f32be[i]` swaps byte order
 while preserving signed zero and every NaN payload. To work with
 the encoding directly, use `f32.from_bits(raw)` and `sample.bits`.
 
+Write `f32.inf`, `-f32.inf` or `f32.nan` for a typed infinity or quiet
+NaN. The same names work on `f64` and transparent aliases. Use
+`f32.nan.bits` to get its exact encoding or `f32.from_bits(raw)` to
+choose a different payload.
+
 For integers, choose `u8(x)` to check that the value fits or
 `u8.from_bits(x)` to keep the low eight bits. A signed value's
 `.bits` extends the sign to a full word. See

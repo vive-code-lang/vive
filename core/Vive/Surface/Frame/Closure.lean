@@ -73,7 +73,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {path := s.cursor.path,tokens,placeNames := lexical,logicalFrame := true,
-               integerBounds? := s.cursor.integerBounds?}
+               scalarEndpoint? := s.cursor.scalarEndpoint?}
   }
   let child := paths.foldl (fun st (alias,path) =>
     st.bindField alias (names.get! path.head!) path.tail!) child

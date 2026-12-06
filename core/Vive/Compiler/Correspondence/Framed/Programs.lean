@@ -160,7 +160,7 @@ def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
   return ⟨c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
-    s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.integerBounds? c.calls⟩
+    s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls⟩
 
 def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
   unless (← get).uses.outer.isEmpty do
