@@ -66,7 +66,7 @@ theorem Span.fit_nonempty (s : Span) (fits : s.Fit f k) : (f.extent s.view == 0)
   unfold Span.length at enough
   have nz : f.extent s.view ≠ 0 := by
     intro hz
-    rw [hz] at enough
+    rw [hz,UInt64.toNat_zero] at enough
     omega
   simp [nz]
 
