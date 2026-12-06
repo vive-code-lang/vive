@@ -8,6 +8,12 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 ### Write and edit calls
 
+- [Return one value](../../surface/SYNTAX.md#return-one-value) with
+  `fn half x => x >> 1` under `places: word`, or specify the type with
+  `-> :u32`. A framed caller binds an unnamed output by position.
+  Use an explicit type in a reusable signature or interface. The
+  signature tool suggests a fresh destination
+  ([VC-003](../../surface/spec/SPEC.md#vc-003)).
 - [Open a record](../../surface/SYNTAX.md#borrow-or-copy-record-fields)
   with `s(low) := next()?` or `for i, job(start limit) in &jobs`.
   Each short name follows the field's lifetime and permissions
@@ -36,7 +42,9 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   With `codes: Phase::*`, a match arm can use `Busy | Waiting`.
   An import that adds a competing declaration rechecks affected callers.
 - In `static for field in [left right]`, each name is a row. Separate
-  multi-column rows with a comma. A condition such as `static if width > 1`
+  multi-column rows with a comma, as in `[left 2, right 4]`.
+  A family or fragment accepts the same rows as a static loop.
+  A condition such as `static if width > 1`
   [selects rows](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
   after substitution and before checking the body.
 - An [assembly leaf](../../core/tools/native.md#native-instructions-and-module-selection)
@@ -55,6 +63,13 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   Two endpoints evaluated before an edit keep their shared boundary.
   When several shared results use one destination, the last result in
   the signature determines its final value.
+- In `data[start()?,count][i] += delta`, both accesses use the
+  same window. The checker rejects overlapping loans through the
+  parent. [`ByteWindows`](../../surface/SYNTAX.md#visit-a-collection)
+  opens corresponding rows of several views, each with its own pitch.
+- The [native transpose](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
+  can split packed records into three, six or twelve columns on
+  little-endian AArch64. The last vector stays within the given extent.
 - [BF16 conversions](../../core/std/primitives.md#pack-two-planes-of-bf16-values)
   pack pairs, select one half of a word or fill the other half. Portable
   and native providers agree on subnormals, signed zero, NaNs and
@@ -70,6 +85,10 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   counts work left after substituting known arguments and how many callers
   might duplicate it. Repeated calls can reuse retained inputs and slot
   addresses in a frame private to each activation.
+- When dense cases forward the same values to different linked
+  workers, the [C emitter](../../core/design/packages.md#compile-a-host-export-with-its-callees)
+  can prepare one argument list. Entries sharing a state disposer
+  also share the frame declarations and integer helpers in their C unit.
 - [Bounds analysis](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
   checks final addresses in each worker. Bounds on both operands can
   prove that a sum cannot wrap. An address proves that a checked product fits only
@@ -77,6 +96,13 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   [reverse strides](../../core/tests/integration/typed_lanes/words.vive).
   [Inspect an access](../../core/tools/optimizer.md#explain-a-missing-bounds-check)
   to find the instructions that established the bound.
+- To avoid long searches, the solver tries independent inputs and
+  propagates their values through word expressions. A trial can only
+  keep an access check. Omission still requires a certificate.
+- A loop group checks each unresolved predicate separately. It can
+  call a helper with the same read-only scalar in several positions.
+  The [source reader](../../core/tests/integration/object_views/README.md)
+  follows declared field indices, projections and traversals.
 - A narrower load stays inside the original field. Its access check
   covers the entire field. In a map, a mask or shift can use the width
   of the operation consuming it. A single-candidate name lookup checks
@@ -85,35 +111,6 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   limit to byte and typed views. The [C reader](../../core/Vive/C/Views/Runtime/Elements.lean)
   checks the active helper before using its flat-address proof. A
   resident edit checks the index even when its callback never refuses.
-
-- A [packed transpose](../../core/std/README.md) on little-endian
-  AArch64 can split records into three, six or twelve columns. The
-  optional native provider handles the tail in the same byte extent.
-- Exported entries sharing one state disposer also share the bound
-  frame declarations and integer helpers in their C translation unit.
-
-- A [family or fragment](../../surface/SYNTAX.md) accepts the same rows
-  as a static loop. For example, `[left 2, right 4]` supplies two
-  values per row and `[left right]` supplies one.
-- When the cases in a dense selection forward the same arguments
-  to linked workers, one [call site](../../core/design/packages.md#compile-a-host-export-with-its-callees)
-  can prepare the arguments for every case.
-
-- [Return one value](../../surface/SYNTAX.md#return-one-value) with
-  `fn half x => x >> 1` under `places: word`, or specify the type
-  with `-> :u32`. A framed caller binds an unnamed output by position
-  ([VC-003](../../surface/spec/SPEC.md#vc-003)).
-- [`ByteWindows`](../../surface/SYNTAX.md#visit-a-collection) opens
-  corresponding rows of several byte views, each with its own signed pitch.
-- The [bounds solver](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
-  tries independent input values before searching for a proof. It can
-  keep an access check after a failed trial. Removing a check still
-  requires a certificate.
-
-- An explicit packed window used for both a read and a write, as in
-  `data[start()?,count][i] += delta`, evaluates the window once.
-  A second access through the parent while this exclusive loan is live
-  is refused. [Window and index order](../../surface/spec/SPEC.md#read-and-write-packed-fields)
 
 Existing callers need no changes.
 
@@ -8628,3 +8625,5 @@ Interface review at `0406de824055cf2d8915f0ce01d80094d4c1971d`: Review uniform s
 Interface review at `b1cba029a3c182417959bbea5d1644b3fcb6eb1c`: Review single results, aligned window expansion, linked call eligibility and scalar trials.
 
 Interface review at `9f39b411e917f501a749d4a785bd68f7ce494521`: Review signature substitution, matching offset proofs and compound writes through windows.
+
+Interface review at `d099d57451342f0b8c6d303cbbd6920f88186af2`: Review proof of each validated lane, packed source correspondence, and unnamed outcomes.

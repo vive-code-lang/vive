@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9f39b411e917f501a749d4a785bd68f7ce494521",
+  "reviewed_commit": "d099d57451342f0b8c6d303cbbd6920f88186af2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18904,5 +18904,5 @@
       "path": "core/Vive/Core/Native/LinkedChoice.lean"
     }
   ],
-  "review_reason": "Review signature substitution, matching offset proofs and compound writes through windows."
+  "review_reason": "Review proof of each validated lane, packed source correspondence, and unnamed outcomes."
 }
