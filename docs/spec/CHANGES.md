@@ -103,6 +103,15 @@ to see the inputs and outcomes of a callable in an unfinished framed file.
 The wheel and checkout use the same signature reader. The native
 byte lookup provider combines complete contiguous rows before dispatch.
 
+A native entry can request that an imported helper in its local closure
+be inlined. The [package planner](../../core/design/packages.md) can
+check a small integer helper together with a narrowing store that uses
+its result. That lets range analysis prove the value fits.
+[Integer NaN tests](../../core/std/README.md) work on binary32 and binary64
+encodings. [Python callers](../../python/README.md) can hold an opaque
+Vive owner across calls and dispose of it at the end of a scope. The
+native compiler supplies the storage layout.
+
 Existing callers need no changes.
 
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
@@ -8461,3 +8470,5 @@ Interface review at `25ccd1362ada75a996285676646b311405d8a445`: Review typed dec
 Interface review at `7041b202cb73b6053406de95cc01aeeebeb04331`: Review call and constructor expansion, scalar path prices and flag packing
 
 Interface review at `6439d95281b35263592746eada6ce4185c816567`: Review installed signatures and contiguous table translation
+
+Interface review at `223e2f09ecf436215c9b21f827ff6ba9877307a9`: Review computed store values, imported helpers and native owner descriptions.
