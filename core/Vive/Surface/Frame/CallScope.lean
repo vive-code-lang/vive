@@ -420,16 +420,17 @@ structure Receiver where
 
 /-- Use the selected procedure's first live input to edit or borrow a
     place. A transfer still needs an explicit move. -/
-def receiverInput (s : Callables) (c : Callable) (cursor : Cursor) (t : Token)
-    (r : Receiver) : Expr × String := Id.run do
+def receiverMode (s : Callables) (c : Callable) (ty : String) : String := Id.run do
+  let some f := c.frame.formals.find? (·.live) | return ""
+  match c.mode f with
+  | .edit => return "edit"
+  | .read => return s.referenceMode f (some ty)
+  | _ => return ""
+
+def receiverInput (s : Callables) (c : Callable) (cursor : Cursor) (t : Token) (r : Receiver) : Expr × String :=
   let root := cursor.placeExpr {t with text := r.root}
   let place := r.fields.foldl (fun x n => Expr.field x (t.toSite.token n)) root
-  let some f := c.frame.formals.find? (·.live) | return (place, "")
-  let mode := match c.mode f with
-    | .edit => "edit"
-    | .read => s.referenceMode f (some r.ty)
-    | _ => ""
-  return (place, mode)
+  (place,s.receiverMode c r.ty)
 
 private def receiverHeads (ty : String) : Except String (List String) := do
   let (name,args) ← Core.typeApplication ty
@@ -443,6 +444,25 @@ private def physicalNamespace (root : String) : Bool :=
     ["borrow","call","edit","fp","int","lock","ranges","read","select","split","table","type","value"].contains root
 
 /-- Try type-specific methods before the free procedure in the caller's scope. -/
+def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
+    (ty method : String) (allowFree : Bool) (findCall : String → m (Option String))
+    (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option String) := do
+  if ty == "mutbytes" && method == "write" then return none
+  let spelling := (ty.splitOn "@").head!
+  let written ← liftM (receiverHeads spelling)
+  let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
+  if let some target ← select written then return some target
+  if let some type := s.storageType? ty then
+    observe type.referent method
+    if let some target ← liftM (s.boundMember? ty method type.referent) then return some target
+  if let some aliases := s.aliasScope.bind (·.get.toOption) then
+    if written.any (fun n => (aliases.alias? n).isSome) then
+      let expanded ← liftM (aliases.resolve s.parameters spelling)
+      let heads ← liftM (receiverHeads expanded.spelling)
+      if let some target ← select (heads.filter (!written.contains ·)) then
+        return some target
+  if allowFree then findCall method else pure none
+
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (call : String) (expand : String → String) (typeOf findCall : String → m (Option String))
     (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option (Receiver × String)) := do
@@ -454,23 +474,9 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let path := expand key
   let fields := if path == key then fields else (path.splitOn ".").tail!
   let some ty ← typeOf path | return none
-  if ty == "mutbytes" && method == "write" then return none
-  let receiver : Receiver := ⟨root, fields, ty⟩
-  let spelling := (ty.splitOn "@").head!
-  let written ← liftM (receiverHeads spelling)
-  let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
-  if let some target ← select written then return some (receiver,target)
-  if let some type := s.storageType? ty then
-    observe type.referent method
-    if let some target ← liftM (s.boundMember? ty method type.referent) then return some (receiver,target)
-  if let some aliases := s.aliasScope.bind (·.get.toOption) then
-    if written.any (fun n => (aliases.alias? n).isSome) then
-      let expanded ← liftM (aliases.resolve s.parameters spelling)
-      let heads ← liftM (receiverHeads expanded.spelling)
-      if let some target ← select (heads.filter (!written.contains ·)) then
-        return some (receiver,target)
-  if physicalNamespace root || s.package.any (·.qualifier root) then return none
-  return (← findCall method).map (receiver, ·)
+  let allowFree := !physicalNamespace root && !s.package.any (·.qualifier root)
+  let some target ← s.methodTarget? ty method allowFree findCall observe | return none
+  return some (⟨root,fields,ty⟩,target)
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target

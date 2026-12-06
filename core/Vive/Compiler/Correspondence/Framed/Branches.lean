@@ -58,12 +58,12 @@ def sliceCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : 
   unless op.policy matches .infer do return false
   let .ok expr := tokens.read scope Surface.Frame.valueExpression | return false
   let some (token,terms) := invocation expr | return false
-  let some callee ← callee? token | return false
+  let some callee ← callee? token terms[0]? | return false
   let formals := callee.signature.frame.formals
   let calls := (← read).calls
   let typed := formals.any (fun f => (calls.storageType? (f.type.getD "")) matches some (.slice _))
   unless typed && formals.all (·.live) do return false
-  issue callee site (← terms.toList.mapM fun e => (term e).callInput) edge
+  issue callee site (← callee.writtenInputs (terms.toList.map term)) edge
   return true
 
 def condition (tokens : Phrase) (yes no : String) : Read Unit := do

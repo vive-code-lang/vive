@@ -61,6 +61,7 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   have x := reads.value 12 (by decide)
   have b := reads.body
   rw [Vive.Surface.Parser.primary.eq_def]
+  unfold Vive.Surface.Parser.arguments
   split
   all_goals try solve | resolve leading, After.arms, After.argument, forward.argument
   split
@@ -105,7 +106,7 @@ theorem After.postfix (term : Terminal base.tokens) (reads : Readers base)
     (logical value) : After base (Vive.Surface.Parser.postfix logical value) := by
   have val := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.postfix]
-  unfold Vive.Surface.Parser.windowPrefix?
-  resolve Option.forall, and_self, Shortens.select, Consumes.first
+  unfold Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments
+  resolve Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.recordCall, After.argument, forward.argument, advances_recordCall, advances_application
 
 end ViveProofs.Parser.Total

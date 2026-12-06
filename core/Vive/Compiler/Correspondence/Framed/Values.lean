@@ -67,6 +67,59 @@ def Term.callInput (arg : Term) : Read Input := do
     return {value with term := .binary label key value.term}
   return value
 
+private def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
+  let target ← dst.elim (pure none) typeOf
+  let some (op,ty) := (← read).calls.window? (← typeFor window.parent) edit target | throw "expected a contiguous sequence"
+  let (src,grant,saved) ← window.evaluate false {}
+  let some (first,count) := grant.bounds? | throw "missing window bounds"
+  consumes saved.reads.toList
+  let out ← result dst ty
+  effect site op [out,src,first.saved,count.saved] .propagate
+  return out
+
+private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term :=
+  if t.text == Surface.Frame.Logical.Updates.checkedField then
+    scalar e fun dst => do
+      let some field := dst | throw "checked update needs a field"
+      input.toInput.payload field true
+  else if t.text == "edit" then
+    let v := scalar e fun dst => do
+      let some w := input.window? | throw "an edit binding requires a window"
+      w.open arg.site true dst
+    {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
+            coordinate? := input.coordinates[0]?.map Input.wordInput}
+  else if t.text == ".." then scalar e fun dst => do
+    let .literal site 0 := input.term | return ← input.eval dst
+    let some ty := (← dst.mapM typeOf).join | throw "..0 needs a destination type"
+    zero site.toSite (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
+  else if t.text == "!" then negation e input
+  else scalar e fun dst => do
+    match t.text with
+    | "&" =>
+      if let some p ← selected? input.term then
+        return ← borrowPath t.toSite input.term.site p input.coordinates dst
+      borrow t.toSite input.term dst
+    | "move" => move t.toSite input.term dst
+    | "-" =>
+      if let some n := Surface.Frame.decimalAtom? e then
+        let ty := (← dst.mapM typeOf).join
+        if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst true
+      if let some number := negative? e then
+        if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
+      let v ← if decimals (← read) input.term then input.toInput.number input.term dst else input.toInput.word
+      minus t v dst
+    | other => throw s!"unsupported unary operator '{other}'"
+
+/-- An indexed receiver already occupies the first operand. Use the
+    same marked input and coordinate reader as a written loan. -/
+def Callee.writtenInputs (c : Callee) (terms : List Term) : Read (List Input) := do
+  if !c.indexedMode.isEmpty then
+    let first :: rest := terms | throw "missing indexed receiver"
+    let site := first.term.site.token c.indexedMode
+    let input := unaryTerm (.unary site first.term) site first.term first
+    return ← (input :: rest).mapM Term.callInput
+  terms.mapM Term.callInput
+
 private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
   let args := terms.map Term.toInput
   if let some out ← copyBytes? token args dst then return out
@@ -122,8 +175,8 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     return ← put token.toSite dest x
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
-  let some callee ← callee? token | construct token.toSite target args expected dst checked
-  match ← callee.apply (← terms.mapM Term.callInput) (dst.map (fun n => [.place n])) expected with
+  let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
+  match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
   | [out] => return out
   | [] => return ""
   | _ => throw "expected one call result"
@@ -139,8 +192,8 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
     {scalar e (receive false) with checked? := some (fun dst => receive true (some dst))}
   else
     let word? := fun (dst : Option String) => do
-      let some callee ← callee? t | return none
-      let [out] ← callee.apply (← args.mapM Term.callInput) (dst.map (fun n => [.word n])) | throw "expected one call result"
+      let some callee ← callee? t (args.head?.map (·.term)) | return none
+      let [out] ← callee.apply (← callee.writtenInputs args) (dst.map (fun n => [.word n])) | throw "expected one call result"
       return some out
     {scalar e (application t args checked none) with
       produce? := some ⟨fun expected => application t args checked expected none,word?⟩}
@@ -158,29 +211,6 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
       return dst.get!
     calculateTerms t lhs rhs dst
 
-private def unary (e : Expr) (t : Token) (x : Term) : Term :=
-  if t.text == ".." then scalar e fun dst => do
-    let .literal site 0 := x.term | return ← x.eval dst
-    let some ty := (← dst.mapM typeOf).join | throw "..0 needs a destination type"
-    zero site.toSite (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
-  else if t.text == "!" then negation e x
-  else scalar e fun dst => do
-    match t.text with
-    | "&" =>
-      if let some p ← selected? x.term then
-        return ← borrowPath t.toSite x.term.site p x.coordinates dst
-      borrow t.toSite x.term dst
-    | "move" => move t.toSite x.term dst
-    | "-" =>
-      if let some n := Surface.Frame.decimalAtom? e then
-        let ty := (← dst.mapM typeOf).join
-        if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst true
-      if let some number := negative? e then
-        if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-      let v ← if decimals (← read) x.term then x.toInput.number x.term dst else x.toInput.word
-      minus t v dst
-    | other => throw s!"unsupported unary operator '{other}'"
-
 private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
     (dst : Option String) : Read String := do
   let [order] := args | throw "expected one packed order"
@@ -192,16 +222,6 @@ private def readPacked (site : Site) (path : String) (args : List Input) (index 
     consumes [held]
     packed site path held.saved fun base layout =>
       effect site "bytes.read" [out, base, i, layout] .propagate
-
-private def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
-  let target ← dst.elim (pure none) typeOf
-  let some (op,ty) := (← read).calls.window? (← typeFor window.parent) edit target | throw "expected a contiguous sequence"
-  let (src,grant,saved) ← window.evaluate false {}
-  let some (first,count) := grant.bounds? | throw "missing window bounds"
-  consumes saved.reads.toList
-  let out ← result dst ty
-  effect site op [out,src,first.saved,count.saved] .propagate
-  return out
 
 /-- Fold the expression syntax to its value and conditional readings.
     Each binary decision selects which continuation can inspect the next
@@ -240,19 +260,7 @@ def term (e : Expr) : Term :=
       if let some bits ← resolve then return ← bits.eval dst
       window.open site false dst
     {scalar e selected with window? := some window, scalarWindow? := some resolve}
-  | .unary t arg =>
-    let input := term arg
-    if t.text == Surface.Frame.Logical.Updates.checkedField then
-      scalar e fun dst => do
-        let some field := dst | throw "checked update needs a field"
-        input.toInput.payload field true
-    else if t.text == "edit" then
-      let v := scalar e fun dst => do
-        let some w := input.window? | throw "an edit binding requires a window"
-        w.open arg.site true dst
-      {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
-              coordinate? := input.coordinates[0]?.map Input.wordInput}
-    else unary e t input
+  | .unary t arg => unaryTerm e t arg (term arg)
   | .binary t lhs rhs =>
     if t.text == ":" then {term rhs with term := e}
     else binary e t (term lhs) (term rhs)
@@ -296,8 +304,8 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
     positions in an assignment or forwarded logical return. -/
 def applied? (e : Expr) (dest : Option (List Destination)) : Read (Option (List String)) := do
   let some (token, args) := invocation e | return none
-  let some callee ← callee? token | return none
-  let given ← args.toList.mapM fun e => (term e).callInput
+  let some callee ← callee? token args[0]? | return none
+  let given ← callee.writtenInputs (args.toList.map term)
   some <$> callee.apply given dest
 
 def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
@@ -307,7 +315,7 @@ theorem term_written (e : Expr) : (term e).term = e := by
   rw [term.eq_def]
   split <;> try rfl
   all_goals
-    first | unfold unary | unfold binary | unfold invokeTerm
+    first | unfold unaryTerm | unfold binary | unfold invokeTerm
     dsimp only
     repeat' first | rfl | split
 

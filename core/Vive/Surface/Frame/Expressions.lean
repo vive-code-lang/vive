@@ -800,9 +800,19 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
   let calls := (← get).calls
   let observe (receiver : Core.Ty) (method : String) : Compile Unit :=
     modify fun s => {s with memberLookups := s.memberLookups.insert (receiver,method)}
-  let some (receiver,target) ← calls.receiverTarget? t.text (selectedPath (← get).cursor.values?) nameType (fun name => do
+  let findCall (name : String) : Compile (Option String) := do
     let target ← callTarget name
-    return if ← hasCall (Source.Targets.name target) then some target else none) observe | return none
+    return if ← hasCall (Source.Targets.name target) then some target else none
+  if let some method := t.indexedMethod? then
+    let some place := args[0]? | return none
+    let some path ← indexedPath? place | return none
+    let some target ← calls.methodTarget? path.ty method true findCall observe | return none
+    let token := {t with text := target}
+    return (← lookupCall token).map fun c =>
+      let mode := calls.receiverMode c path.ty
+      let arg := if mode.isEmpty then place else Expr.unary (place.site.token mode) place
+      ⟨token,args.set! 0 arg,c⟩
+  let some (receiver,target) ← calls.receiverTarget? t.text (selectedPath (← get).cursor.values?) nameType findCall observe | return none
   let token := {t with text := target}
   let cursor := (← get).cursor
   return (← lookupCall token).map fun c =>
@@ -812,6 +822,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
 
 def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   if t.text == "." then return none
+  if t.indexedMethod?.isSome then return ← receiverCall? t args
   let token := {t with text := ← callTarget t.text}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
     if let some c ← receiverCall? t args then return some c
@@ -2115,8 +2126,13 @@ def store (field : Bool) : Compile Unit := do
   let mut lhs := layout.map (Expr.field base) |>.getD base
   repeat
     lhs ← syntaxP (scopedValue (Surface.Parser.postfix (← get).cursor.logicalFrame lhs))
+    if lhs.indexedMethodCall then break
     let .propagate _ inner := lhs | break
     lhs := inner
+  if lhs.indexedMethodCall then
+    discard <| expressionValue lhs
+    expect ";"
+    return
   -- A real indexed record field takes precedence over a layout name.
   if layout.isNone then
     if let some path ← indexedPath? lhs then return ← storeIndexed t lhs path

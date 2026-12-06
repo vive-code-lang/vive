@@ -8,7 +8,7 @@ import ViveProofs.Parser.Declarations.Sentinel
     this marker in the unread suffix. -/
 namespace ViveProofs.Parser.Frames
 open Vive.Surface (Cursor Token Parse)
-open Operands (Ended input Word Arguments Header Placement)
+open Operands (Ended input Word Header Placement)
 open Declarations (Terminated Commas Parens)
 
 abbrev Live (s : Cursor) := Ended (input s)
@@ -29,7 +29,7 @@ theorem Live.inside (h : Live s) : s.pos < s.tokens.size := by
 
 theorem Live.take (h : Live s) (ok : (token s).text ≠ "<eof>") : Live (advance s) := Ended.step h ok
 
-abbrev Args := Arguments id (Word [",",")"]) .list
+abbrev Args := Operands.Arguments id (Word [",",")"]) .list
 
 theorem Args.live (h : Args s xs t) (live : Live s) : Live t :=
   (h.transfer (inv := Live) live (fun _ => Live.take)

@@ -123,11 +123,10 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
       have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
       obtain ⟨rest,ops⟩ := ih (scope.next span)
       exact ⟨span.trans rest,index.append ops⟩
-    | field dot name =>
-      have label : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
-      have field : AngleSyntax g suffix _ _ := ((AngleSyntax.literal dot).seq label).left.right
-      obtain ⟨span,ops⟩ := ih scope.advance.advance
-      exact ⟨(Span.advance.trans .advance).trans span,(Series.single field).append ops⟩
+    | field dot name pick =>
+      obtain ⟨before,head⟩ := selection_syntax read forms scope dot name pick
+      obtain ⟨span,ops⟩ := ih (scope.next before)
+      exact ⟨before.trans span,head.append ops⟩
     | index start _ val close =>
       obtain ⟨a,first⟩ := read.full forms scope.advance val
       obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance

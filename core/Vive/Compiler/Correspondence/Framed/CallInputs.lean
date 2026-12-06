@@ -16,6 +16,7 @@ structure Callee where
   fieldNames : Std.HashMap String (String × List String)
   sourceFields : Expr → Option Surface.Frame.ProductFields
   forwardedMode : Source.Formal → Expr → String
+  indexedMode : String := ""
 
 def sourceFields (ctx : Context) (s : Environment) :=
   let types := s.types
@@ -29,24 +30,33 @@ private def resolved (ctx : Context) (s : Environment) (t : Token) (target : Str
   let names := s.scope.names
   let types := s.types
   ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c cursor t),
-    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?)⟩
+    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?), ""⟩
 
-private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
+private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
-  let some (receiver,target) ← ctx.calls.receiverTarget? t.text (Surface.Frame.selectedPath (← syntaxContext).values?) nameType (fun name => do
+  let findCall (name : String) : Read (Option String) := do
     let target := resolveTarget ctx name
-    return if ctx.calls.contains (Source.Targets.name target) then some target else none) | return none
+    return if ctx.calls.contains (Source.Targets.name target) then some target else none
+  if let some method := t.indexedMethod? then
+    let some place := first | return none
+    let some path ← selected? place | return none
+    let some target ← ctx.calls.methodTarget? path.ty method true findCall | return none
+    let some c ← liftM (ctx.calls.lookup target) | return none
+    let choice := resolved ctx (← get) t target c
+    return some {choice with indexedMode := ctx.calls.receiverMode c path.ty}
+  let some (receiver,target) ← ctx.calls.receiverTarget? t.text (Surface.Frame.selectedPath (← syntaxContext).values?) nameType findCall | return none
   let s ← get
   let signature ← liftM (ctx.calls.lookup target)
   return signature.map fun c => resolved ctx s t target c (some receiver)
 
-def callee? (t : Token) : Read (Option Callee) := do
+def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := do
   if t.text == "." then return none
   let ctx ← read
+  if t.indexedMethod?.isSome then return ← member? ctx t first
   let name := resolveTarget ctx t.text
   let signature ← liftM (ctx.calls.lookup name)
   if let some c := signature then return some (resolved ctx (← get) t name c)
-  member? ctx t
+  member? ctx t first
 
 structure Application where
   produce : Option String → Read String
@@ -201,9 +211,9 @@ def invocation : Expr → Option (Token × Array Expr)
   | _ => none
 
 private def Input.consumed (arg : Input) (hint : Option String) : Read String := do
-  if let some (t, _) := invocation arg.term then
+  if let some (t, args) := invocation arg.term then
     if let some app := arg.produce? then
-      if (← callee? t).isSome || (← constructorType? t.text hint).isSome then
+      if (← callee? t args[0]?).isSome || (← constructorType? t.text hint).isSome then
         return ← app.produce hint
   let ty ← hint.elim (typeFor arg.term) pure
   arg.readAs (some (← temporary ty))

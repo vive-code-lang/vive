@@ -116,6 +116,28 @@ private theorem applied (scope : Scope g body s) (h : Applied root s n t) : Pend
     obtain ⟨_,inside,op⟩ := candidate.call
     exact .inr ⟨scope.args .refl candidate,by simpa [token,inside] using op⟩
 
+theorem selection_syntax (read : Children g body child) (forms : Supplies g shapes)
+    (scope : Scope g body s) (dot : (token s).text = ".")
+    (name : Named (advance s) (token (advance s)).text)
+    (pick : Applications.Selection true child base (token (advance s)) (advance (advance s)) e t) :
+    Span s t ∧ Series g suffix s t := by
+  have label : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
+  have member : AngleSyntax g suffix _ _ := ((AngleSyntax.literal dot).seq label).left.right
+  have before : Span s (advance (advance s)) := Span.advance.trans .advance
+  cases pick with
+  | plain _ => exact ⟨before,Series.single member⟩
+  | field _ method stop =>
+    rcases applied (scope.next before) method with rfl | ⟨_,open_⟩
+    · exact ⟨before,Series.single member⟩
+    · contradiction
+  | @method n u vs _ _ method bracket vals =>
+    have pending := applied (scope.next before) method
+    have lead := ((before.trans method.span).trans .advance).trans (recording_span n.methodSuffix _)
+    obtain ⟨after,body⟩ := arguments_syntax read forms (scope.next lead) vals
+    have list : AngleSyntax g (optional args ⋅ literal ")") (advance u) t := body.focus rfl rfl rfl rfl
+    have tail : AngleSyntax g suffix _ _ := (pending.all.seq ((AngleSyntax.literal bracket).seq list)).left
+    exact ⟨lead.trans after,(Series.single member).append (Series.single tail)⟩
+
 private def Callee (g : Rules) (s t : Cursor) := ∃ u, Prefix g s u ∧ Pending g u t
 
 private theorem Callee.finish (h : Callee g s t) (end_ : (token t).text ≠ "(") : Prefix g s t := by

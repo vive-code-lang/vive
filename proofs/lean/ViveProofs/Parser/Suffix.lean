@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Infix
+import ViveProofs.Parser.Arguments
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Region
 
@@ -11,9 +11,6 @@ namespace ViveProofs.Parser
 open Vive.Surface
 open Pass.Recursion (loop)
 open scoped Pass.Recursion
-
-abbrev ExprRule := Nat → ReadRule Expr
-abbrev ReadExpr : ExprRule := fun m => Reads (expression m)
 
 def leadingDots (logical : Bool) (s : Cursor) := logical && (token s).text == ".."
 
@@ -35,8 +32,9 @@ inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor
   | stop (boundary : (token s).text ≠ "." ∧ (token s).text ≠ "[") :
       Selector logical child base s (.done base) s
   | field (dot : (token s).text = ".")
-      (name : Named (advance s) (token (advance s)).text) :
-      Selector logical child base s (.yield (.field base (token (advance s)))) (advance (advance s))
+      (name : Named (advance s) (token (advance s)).text)
+      (pick : Applications.Selection logical child base (token (advance s)) (advance (advance s)) e t) :
+      Selector logical child base s (.yield e) t
   | whole (bracket : (token s).text = "[") (dots : whole logical (advance s)) :
       Selector logical child base s
         (.yield (.window base (token s).toSite (.literal (token (advance s)) 0) (.name (token (advance s)))))
@@ -65,7 +63,8 @@ theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (
   intro s x t h
   cases h with
   | stop end_ => exact .known .refl (.stop end_)
-  | field dot name => exact .known (Span.advance.trans .advance) (.field dot name)
+  | field dot name pick =>
+    exact (((Applications.selection_lifts f pick).before .advance).lead).map (.field dot name ·)
   | whole bracket dots => exact .known ((Span.advance.trans .advance).trans .advance) (.whole bracket dots)
   | counted bracket dots written count close =>
     exact (((f count).before .advance).after .advance).lead.map fun n => .counted bracket dots written n close
@@ -99,11 +98,11 @@ private theorem loops (logical : Bool) :
     exact rfl
   · intro base s e t
     simp only [accept_bind, ↓prefix_bind, reads_bind, reads_ite, reads_peek, reads_take, reads_discard, reads_identifier,
-      reads_expect, reads_pure, pure_bind, and_assoc, exists_and_left, exists_eq_left']
+      Applications.selection_iff, reads_expect, reads_pure, pure_bind, and_assoc, exists_and_left, exists_eq_left']
     simp [and_assoc, exists_and_left]
     constructor
-    · rintro (⟨dot, name, rfl, rfl⟩ | ⟨noDot, rest⟩)
-      · exact .field dot name
+    · rintro (⟨dot, name, _, pick, rfl⟩ | ⟨noDot, rest⟩)
+      · exact .field dot name pick
       rcases rest with ⟨bracket, whole | ⟨form, _, _, first, tail⟩⟩ | ⟨end_, rfl, rfl⟩
       · rcases whole with ⟨dots,⟨stop,rfl,rfl⟩ | ⟨written,_,_,count,close,rfl,rfl⟩⟩
         · exact .whole bracket ⟨dots,stop⟩
@@ -115,7 +114,7 @@ private theorem loops (logical : Bool) :
     · intro h
       cases h with
       | stop stop => exact .inr ⟨stop.1, .inr ⟨stop.2, rfl, rfl⟩⟩
-      | field dot name => exact .inl ⟨dot, name, rfl, rfl⟩
+      | field dot name pick => exact .inl ⟨dot, name, _, pick, rfl⟩
       | whole bracket dots =>
         exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inl ⟨dots.1,.inl ⟨dots.2,rfl,rfl⟩⟩⟩⟩
       | counted bracket dots written count close =>

@@ -398,6 +398,53 @@ def Parser.windowPrefix? (logical : Bool) : Parse (Option Token) := do
   if logical && (← peek).text == ".." then return some (← take)
   return none
 
+/-- An indexed method keeps the written suffix as its callee token.
+    The indexed place is the first argument, including its original
+    subscript expressions. The bare dot is a contextual constructor. -/
+def Token.indexedMethod? (t : Token) : Option String :=
+  if t.text.startsWith "." && t.text != "." then some (t.text.drop 1) else none
+
+def Expr.afterIndex : Expr → Bool
+  | .index .. => true
+  | .field owner _ => owner.afterIndex
+  | _ => false
+
+def Expr.indexedMethodCall : Expr → Bool
+  | .call t _ | .propagate _ (.call t _) => t.indexedMethod?.isSome
+  | _ => false
+
+@[inline] def Parser.arguments (read : Parse Expr) : Parse (Array Expr) := do
+  if ← accept ")" then return #[]
+  let mut args := #[]
+  repeat
+    args := args.push (← read)
+    unless ← accept "," do break
+  expect ")"
+  return args
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.arguments_mono {γ : Type} [PartialOrder γ]
+    (read : γ → Parse Expr) (hf : monotone read) : monotone (fun k => Parser.arguments (read k)) := by
+  unfold Parser.arguments
+  repeat' first | assumption | apply monotone_const | monotonicity
+
+def Token.methodSuffix (method : Token) : Token := {method with text := "." ++ method.text}
+
+@[inline] def Parser.selectMember (base : Expr) (field : Token) (logical : Bool)
+    (read : Parse Expr) : Parse Expr := do
+  unless logical && base.afterIndex do return .field base field
+  let method ← Parser.applicationName field
+  unless ← accept "(" do return .field base field
+  Parser.recordCall method.methodSuffix
+  return .call method.methodSuffix (#[base] ++ (← Parser.arguments read))
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.selectMember_mono {γ : Type} [PartialOrder γ]
+    (base : Expr) (field : Token) (logical : Bool) (read : γ → Parse Expr) (hf : monotone read) :
+    monotone (fun k => Parser.selectMember base field logical (read k)) := by
+  unfold Parser.selectMember
+  repeat' first | assumption | apply monotone_const | monotonicity
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
@@ -412,14 +459,6 @@ mutual
   partial_fixpoint
 
   def Parser.primary (t : Token) (logical : Bool) (spelling : String) : Parse Expr := do
-    let call (name : Token) (read : Parse Expr) : Parse Expr := do
-      let mut args := #[]
-      unless ← accept ")" do
-        repeat
-          args := args.push (← read)
-          unless ← accept "," do break
-        expect ")"
-      return .call name args
     match spelling with
     | ".." => do
       unless logical do syntaxError t "expected an expression"
@@ -453,7 +492,7 @@ mutual
       unless logical do syntaxError t "expected an expression"
       discard take
       expect "("
-      call t (Parser.argument logical)
+      return .call t (← Parser.arguments (Parser.argument logical))
     | _ => do
       if logical && t.text.startsWith "\"" then discard take; pure (.name t)
       else if t.isDecimal then discard take; pure (.name t)
@@ -465,7 +504,7 @@ mutual
         if ← accept "(" then
           let name := callName root fields
           Parser.recordCall name
-          call name (Parser.argument logical)
+          return .call name (← Parser.arguments (Parser.argument logical))
         else pure ((← get).fieldExpr root fields)
   partial_fixpoint
 
@@ -492,7 +531,9 @@ mutual
     let mut lhs := first
     repeat
       let next ← peek
-      if next.text == "." then discard take; lhs := .field lhs (← identifier)
+      if next.text == "." then
+        discard take
+        lhs ← Parser.selectMember lhs (← identifier) logical (Parser.argument logical)
       else if next.text == "[" then
         discard take
         if let some dots ← Parser.windowPrefix? logical then

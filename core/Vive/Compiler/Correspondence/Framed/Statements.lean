@@ -194,6 +194,9 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
   let c ← read
   if !ctx.logical || !(op.policy matches .infer) then return none
   unless suffix matches .edge .next | .edge .propagate do return none
+  if op.target.contains '[' then
+    if let .ok e := words.read ctx Surface.Frame.valueExpression then
+      if e.indexedMethodCall then return some e
   let target := resolveTarget c op.target
   let some sig := c.calls.find? (Source.Targets.name target) | do
     let first :: dot :: _ := words | return none

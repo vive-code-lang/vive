@@ -252,7 +252,7 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
         return .call fn (← parseArguments mode)
       return (← get).fieldExpr root xs) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
-  unfold field parseArguments arg
+  unfold field parseArguments arg Vive.Surface.Parser.arguments
   simp only [Token.isDecimal,Token.isBase10, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
     pure_bind, forIn_eq]
 
@@ -305,7 +305,7 @@ theorem contextual_iff : Reads (primary (token s) true ".") s e t ↔ Contextual
       expect "("
       return .call (token s) (← parseArguments true)) := by
     rw [primary]
-    unfold parseArguments arg
+    unfold parseArguments arg Vive.Surface.Parser.arguments
     simp only [Bool.false_eq_true,↓reduceIte,bind_assoc,ite_bind,pure_bind,forIn_eq]
   rw [impl]
   simp [Contextual,reads_bind,reads_discard,arguments_iff,and_assoc,exists_and_left,eq_comm]
@@ -377,6 +377,58 @@ theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
       have same := (Span.advance.trans root.2.span).trans (members_span rest)
       exact ⟨root.1,_,_,root.2,_,_,rest,.inl ⟨stop,by rw [same.fieldExpr],rfl⟩⟩
     | call root rest start vals => exact ⟨root.1,_,_,root.2,_,_,rest,.inr ⟨start,_,vals,rfl⟩⟩
+
+/-- The selected field can acquire type arguments and a call frame when
+    its receiver contains a subscript. The arguments follow that receiver. -/
+inductive Selection (mode : Bool) (child : ExprRule) (base : Expr) (field : Token) (s : Cursor) : Expr → Cursor → Prop
+  | plain (disabled : (mode && base.afterIndex) = false) :
+      Selection mode child base field s (.field base field) s
+  | field (enabled : (mode && base.afterIndex) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
+      Selection mode child base field s (.field base field) t
+  | method (enabled : (mode && base.afterIndex) = true) (name : Applied field s n u) (open_ : (token u).text = "(")
+      (args : Arguments (CallActual mode child) (recording n.methodSuffix (advance u)) vals t) :
+      Selection mode child base field s (.call n.methodSuffix (#[base] ++ vals)) t
+
+theorem selection_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) :
+    Lifts (Selection mode child base key) (Selection mode other base key) lo hi := by
+  intro s x t h
+  cases h with
+  | plain off => exact .known .refl (.plain off)
+  | field on name stop => exact .known name.span (.field on name stop)
+  | method on name open_ vals =>
+    have pass : Lifts (CallActual mode child 1) (CallActual mode other 1) lo hi := f.callActual mode
+    exact ((pass.arguments vals).before ((name.span.trans .advance).trans (recording_span _ _))).map
+      fun args => .method on name open_ args
+
+private theorem frame_args_eq (mode : Bool) : Parser.arguments (Parser.argument mode) = parseArguments mode := by
+  unfold Parser.arguments parseArguments arg
+  simp only [forIn_eq,bind_assoc,pure_bind]
+
+theorem selection_iff :
+    Reads (Parser.selectMember base key mode (Parser.argument mode)) s e t ↔ Selection mode ReadExpr base key s e t := by
+  unfold Parser.selectMember
+  rw [frame_args_eq]
+  cases active : (mode && base.afterIndex)
+  · simp only [Bool.false_eq_true,↓reduceIte,reads_pure]
+    constructor
+    · rintro ⟨rfl,rfl⟩
+      exact .plain active
+    · intro h
+      cases h with
+      | plain => exact ⟨rfl,rfl⟩
+      | field on | method on => simp [active] at on
+  · simp only [↓reduceIte,reads_bind,application_iff,accept_bind,reads_record,arguments_iff,reads_pure,
+      pure_bind,Bool.false_eq_true,and_assoc,exists_and_left,exists_eq_left']
+    simp [and_assoc,exists_and_left,reads_record,arguments_iff]
+    constructor
+    · rintro ⟨_,_,name,⟨stop,rfl,rfl⟩ | ⟨start,_,args,rfl⟩⟩
+      · exact .field active name stop
+      · exact .method active name start args
+    · intro h
+      cases h with
+      | plain off => simp [active] at off
+      | field _ name end_ => exact ⟨_,_,name,.inl ⟨end_,rfl,rfl⟩⟩
+      | method _ name open_ vals => exact ⟨_,_,name,.inr ⟨open_,_,vals,rfl⟩⟩
 
 end Applications
 

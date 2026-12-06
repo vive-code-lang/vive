@@ -515,7 +515,8 @@ call if the receiver name also names a module or instruction namespace
 such as `buffer`. The function's first parameter determines how
 it uses `pair`. A parameter `edit pair:Pair` requests exclusive access.
 The call has the same effect and loan checks as
-`advance(edit pair, n)?`. A caller holding only `pair:&Pair`
+`advance(edit pair, n)?`. Write `pairs[i].advance(n)?` to edit one
+indexed pair. The caller evaluates `i` once before `n`. A caller holding only `pair:&Pair`
 cannot make that edit. If the function takes ownership of the receiver,
 name the function and pass `move pair` explicitly.
 

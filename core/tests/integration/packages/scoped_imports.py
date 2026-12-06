@@ -162,11 +162,24 @@ fn run_stage(x:word) -> n:word
   stage.counter.step()?
   return stage.counter.read_count()?
 """, "counts")
+    indexed = package(work, "stages", """struct Stage counter:Count
+fn run_stage(x:word) -> n:word
+  let stages:Stage[1] = ..0
+  stages[0].counter.value = x
+  stages[0].counter.step()?
+  return stages[0].counter.read_count()?
+""", "counts")
+
     args = ("run", "--entry", "run_stage", "--inputs", "7")
-    assert invoke(app, *args)["result"] == 8
+
+    def check(expected, cache="cache"):
+        for client in (app, indexed):
+            assert invoke(client, *args, cache=cache)["result"] == expected
+
+    check(8)
     (lib / "lib.vive").write_text(source + "fn Counter_step(edit c:Count)\n  c.value +%= 5\n")
     for cache in ("cache", "cold"):
-        assert invoke(app, *args, cache=cache)["result"] == 12
+        check(12, cache)
 
     impl = """interface Adjust
   fn step(edit self:Self)
@@ -175,13 +188,14 @@ impl Adjust for Counter<word>
 """
     source += "fn adjust(edit c:Count)\n  c.value +%= 2\n"
     (lib / "lib.vive").write_text(source)
-    assert invoke(app, *args)["result"] == 8
+    check(8)
     (lib / "lib.vive").write_text(source + impl)
     for cache in ("cache", "cold-bound"):
-        assert invoke(app, *args, cache=cache)["result"] == 9
+        check(9, cache)
     (lib / "lib.vive").write_text(source + impl + impl.replace("Adjust","Advance"))
     for cache in ("cache", "cold-conflict"):
-        invoke(app, cache=cache, error="ambiguous method 'step'")
+        for client in (app, indexed):
+            invoke(client, cache=cache, error="ambiguous method 'step'")
 
     (app / "lib.vive").write_text("""fn init(x:word) -> n:word = x
 fn run_stage(buffer:word) -> n:word

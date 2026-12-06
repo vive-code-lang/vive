@@ -90,7 +90,8 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
       have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
       obtain ⟨rest,ops⟩ := ih (plain.span span)
       exact ⟨span.trans rest,(indexing start ((left.compose op right forms).syntax forms) close).append ops⟩
-    | field dot name =>
+    | field dot name pick =>
+      cases pick <;> try contradiction
       obtain ⟨span,ops⟩ := ih plain.advance.advance
       have head : Syntax g suffix _ _ := ((Syntax.literal dot).seq (Syntax.ident (plain.advance _ name))).left.right
       exact ⟨(Span.advance.trans .advance).trans span, (Series.single head).append ops⟩

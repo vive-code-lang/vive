@@ -50,21 +50,22 @@ theorem forward : Forward := by
     (fun f => ∀ l p e seen, Advances (f l p e seen))
     (fun f => ∀ t e, Advances (f t e))
     (fun f => ∀ l e, Advances (f l e))
-    (fun f => ∀ t l spelling, Advances (f t l spelling))
     (fun f => ∀ l, Advances (f l))
+    (fun f => ∀ t l spelling, Advances (f t l spelling))
     Advances Advances (fun f => ∀ t, Advances (f t))
     (all_admissible (advances_admissible _))
     (all_admissible (all_admissible (all_admissible (all_admissible (advances_admissible _)))))
     (all_admissible (all_admissible (advances_admissible _)))
     (all_admissible (all_admissible (advances_admissible _)))
-    (all_admissible (all_admissible (all_admissible (advances_admissible _))))
     (all_admissible (advances_admissible _))
+    (all_admissible (all_admissible (all_admissible (advances_admissible _))))
     (advances_admissible _) (advances_admissible _) (all_admissible (advances_admissible _))
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ with
-    | ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩ =>
+    | ⟨expr, op, member, post, arg, atom, block, stmt, from_⟩ =>
       ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩
   all_goals intros
-  all_goals try simp only [Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces, Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
+  all_goals try simp only [Vive.Surface.Parser.arguments, Vive.Surface.Parser.selectMember,
+    Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces, Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
   all_goals try motions
   all_goals intros; split <;> motions
 

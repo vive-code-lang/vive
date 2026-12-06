@@ -10,6 +10,9 @@ open Vive.Surface
 
 abbrev ReadRule (α : Type) := Cursor → α → Cursor → Prop
 
+abbrev ExprRule := Nat → ReadRule Expr
+abbrev ReadExpr : ExprRule := fun m => Reads (expression m)
+
 def Framed (p : ReadRule α) := ∀ {s x t}, p s x t → Span s t
 
 /-- A read occupies the segment from `s` to `t`. The proposed replacement

@@ -346,6 +346,29 @@ fn caller(value, last:i32) -> a b c
     check_framed(work)
 
 
+def check_indexed_methods(work):
+    fn = export(work, """struct Cell value:word
+
+fn advance(edit i:word) -> old:word
+  old = i
+  i +%= 1
+
+fn Cell_value(c:&Cell) -> n:word = c.value + 10
+fn write(edit c:Cell, n:word)
+  c.value = n
+
+fn caller(start:word) -> left right end:word
+  let cells:Cell[2] = ..0
+  i = start
+  cells[advance(edit i)?].write(advance(edit i)?)?
+  return cells[0].value()?, cells[1].value, i
+
+""", [WORD])
+    assert observe(fn, 0) == (11, 0, 2)
+    assert observe(fn, 1) == (10, 2, 3)
+    check_framed(work)
+
+
 def check_projected_ranges(work):
     # The first range edits a member. The second lends the whole mobile pair.
     source = """mobile record Pair high low:word
@@ -1545,7 +1568,7 @@ def main():
         check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
-        check_constructor_replacement, check_checked_constructor_move, check_checked_update,
+        check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_indexed_methods,
         check_initializer_scope, check_scalar_order, check_prefix_count,
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
