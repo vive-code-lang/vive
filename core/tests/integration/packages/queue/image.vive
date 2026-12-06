@@ -138,13 +138,14 @@ fn image_capacity(store:ref<slots<Image>>, index:word) -> room:word
   pixels := plane(store, index)?
   return pixels.capacity
 
-record Spread left:Image right:Image
+variant Binding = Loose | Bound page:word derive copy forget
+record Spread left:Image right:Image binding:Binding
 
 interface Editor
   fn paint(self:ref<Self>, edit left right:Image, count:word)
 dynamic Studio = Editor
 
-fn new_spread() -> pages:Spread = Spread(Image(..0), Image(..0))
+fn new_spread() -> pages:Spread = Spread(Image(..0), Image(..0), Bound(1))
 
 fn paint_images(studio:ref<Studio>, edit left right:Image, count:word)
   studio.paint(..)?

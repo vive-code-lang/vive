@@ -6,18 +6,20 @@ import Vive.Core.Requirements.Structural
     layouts private. Duplicable values and owners have different lifetimes. -/
 namespace Vive.Core.Foreign
 
-def headerStep (records : List Record) (borrowed : Bool) : Ty → Option ParamStep
-  | .buf _ | .slots _ => if borrowed then some (.done []) else none
+def headerStep (records : List Record) (stores : Bool) : Ty → Option ParamStep
+  | .buf _ | .slots _ => if stores then some (.done []) else none
   | .array _ elem => some (.element elem)
   | .named name args => do
     let r ← records.find? (·.name == name)
     guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
-      r.vtable.isEmpty && (borrowed || r.cases.isEmpty) && r.allocator.isNone)
+      r.vtable.isEmpty && r.allocator.isNone)
     return .fields (r.fieldsAt args)
   | t => if t.isScalar then some (.done []) else none
 
-def headerValue (records : List Record) (t : Ty) (borrowed := false) : Bool :=
-  (t.collectParams (headerStep records borrowed)).isSome
+/-- A header can handle a product, array or variant locally if each
+    member has a local layout. Store descriptors need a linked disposer. -/
+def headerValue (records : List Record) (t : Ty) (stores := false) : Bool :=
+  (t.collectParams (headerStep records stores)).isSome
 
 def admitsSnapshot (records : List Record) (t : Ty) : Bool :=
   (t.useParams records .duplicate).isSome && (t.useParams records .forget).isSome &&

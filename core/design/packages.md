@@ -712,7 +712,10 @@ inline = ["vive_scale"]
 The generated header includes the checked procedure and its local callees. Each
 may use scalars, fixed arrays, `repr C` products, references, slices
 and typed views of those values, and borrowed byte views. Plain records
-used only as values inside the worker need no `repr C` annotation.
+and variants used only inside the worker need no `repr C` annotation.
+For example, an inline [spread editor](../tests/integration/packages/queue/image.vive)
+hands off two images while keeping the page binding. If the editor
+faults, the header cleans up the remaining binding, including its active arm.
 The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
