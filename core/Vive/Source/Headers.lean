@@ -173,7 +173,6 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       calls := calls.declare name c ctx.exportedOnly
     if !d.isPrivate then
       shapes := shapes.add d.words
-      calls := calls.withAlias d
   return ({s with calls,shapes},ds)
 
 /-- Each pair brackets one symbolic count, excluding the closing bracket. -/

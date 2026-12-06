@@ -9,10 +9,10 @@ theorem expression_none (e : Expr) : expression e = expressionCore e none := by
   rw [Elaboration.expression.eq_def]
   simp
 
-theorem literal_generates (site : Site) (value : Nat) :
-    Generates (expression (.literal site value)) (fun _ => Rule.anchor none) := by
+theorem literal_generates (spelling : Token) (value : Nat) :
+    Generates (expression (.literal spelling value)) (fun _ => Rule.anchor none) := by
   rw [expression_none, expressionCore]
-  exact fun q ready => (fresh_defines ready (by simp)).note site
+  exact fun q ready => (fresh_defines ready (by simp)).note spelling.toSite
 
 theorem boolean_generates (site : Site) (value : Bool) :
     Generates (expression (.boolean site value)) (fun _ => Rule.anchor (some boolTy)) := by
