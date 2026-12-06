@@ -10,14 +10,15 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
   let mut users : Std.HashMap Value (List (Fin ps.size)) := {}
   let mut leaders : Std.HashMap Parameter.Column (Fin ps.size) := {}
   let mut pending : Std.TreeSet (Fin ps.size) := {}
-  for h : k in [:ps.size] do
-    let i : Fin ps.size := ⟨k,h.upper⟩
-    pending := pending.insert i
-    for v in ps[k].inputs do
-      users := users.alter (initial.resolve v) fun us => some (i :: us.getD [])
+  -- Untouched parameters are already queued in ascending order. Revisit
+  -- earlier parameters before advancing to the next one.
+  let mut next := 0
   while true do
-    let some i := pending.min? | break
-    pending := pending.erase i
+    let i : Fin ps.size ← match pending.min? with
+      | some i => pure i
+      | none => if h : next < ps.size then pure ⟨next,h⟩ else break
+    let first := i.val == next
+    if first then next := next + 1 else pending := pending.erase i
     let p := ps[i.val]
     if aliases.val.contains p.value then continue
     let .param .. := p.value | continue
@@ -27,6 +28,13 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
     let change : Edit initial ps ← match hit : p.uniform? norm with
       | some v => pure (⟨(p.value,v),.uniform here norm prior hit⟩ : Edit initial ps)
       | none => do
+        -- Only a surviving, nonuniform column may need another visit,
+        -- and only its current parameter inputs can be substituted.
+        if first then
+          for v in p.inputs do
+            let current := norm v
+            if current matches .param .. then
+              users := users.alter current fun us => some (i :: us.getD [])
         let key := p.column norm
         if let some j := leaders[key]? then
           let other := ps[j.val]
@@ -44,10 +52,11 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
           continue
     let (loser,winner) := change.val
     aliases := aliases.apply change
-    let waiting := users.getD loser []
-    users := users.erase loser
-    users := users.alter winner fun us => some (waiting ++ us.getD [])
-    for j in waiting do pending := pending.insert j
+    if let some waiting := users[loser]? then
+      users := users.erase loser
+      if winner matches .param .. then
+        users := users.alter winner fun us => some (waiting ++ us.getD [])
+      for j in waiting do pending := pending.insert j
   return aliases
 
 def Substitution.simplify (initial : Substitution) (parameters : Array Parameter) : Substitution :=

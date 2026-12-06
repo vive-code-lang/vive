@@ -82,3 +82,15 @@ private def callWindow : Bool := Id.run do
     fun (exit,expected) => (g.enter (.from 0 exit) env).read returned == some expected
 
 #guard callWindow
+
+-- A later substitution makes two earlier columns coincide. Keep the first
+-- parameter, then wake it again if the common input also collapses.
+#guard Id.run do
+  let p := SSA.Value.param 3
+  let x := SSA.Value.input 0
+  let column := fun (i : Nat) (a b : SSA.Value) =>
+    SSA.Parameter.pack (p i) [.entry, .from 4 .success] 2 [(.entry,a), (.from 4 .success,b)]
+  let rows := #[column 0 x (p 2), column 1 x (p 3), column 2 (p 3) (p 3)]
+  let different := SSA.Substitution.simplify {} (rows.push (column 3 x (.input 1)))
+  let equal := SSA.Substitution.simplify {} (rows.push (column 3 x x))
+  return different.resolve (p 1) == p 0 && equal.resolve (p 1) == x
