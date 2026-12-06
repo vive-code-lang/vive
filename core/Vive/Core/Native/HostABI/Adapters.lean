@@ -20,10 +20,25 @@ inductive Parameter where
 
 def Parameter.consumed (ty cpp name : String) : Parameter := .wrapped ty cpp name true
 
-def Parameter.c : Parameter → List String
-  | .single ty name | .pointer ty name | .wrapped ty _ name _ => [ty ++ name]
-  | .reader ty _ name => [ty ++ " " ++ name]
-  | .range t i .. => [s!"{t} *p{i}", s!"size_t n{i}"]
+@[inline] def Parameter.physical (field : String → String → α) : Parameter → List α
+  | .single ty name | .pointer ty name | .wrapped ty _ name _ => [field ty name]
+  | .reader ty _ name => [field (ty ++ " ") name]
+  | .range t i .. => [field (t ++ " *") s!"p{i}", field "size_t " s!"n{i}"]
+
+def Parameter.c := Parameter.physical (fun ty name => ty ++ name)
+
+/-- Use the same physical arguments for C declarations and dynamic clients. -/
+structure Prototype where
+  symbol : String
+  result : String
+  parameters : List Parameter
+
+def Prototype.declare (p : Prototype) (embedded : Bool) :=
+  (if embedded then "static inline " else "") ++ p.result ++ " " ++ p.symbol ++
+  "(" ++ cParameters (p.parameters.flatMap Parameter.c) ++ ")"
+
+def Prototype.types (p : Prototype) : List String :=
+  p.result :: p.parameters.flatMap (Parameter.physical fun ty _ => ty.trimRight)
 
 private def spanType (ty : String) (bytes : Bool) :=
   (if bytes then "detail::bytes" else "std::span") ++ s!"<{ty}>"

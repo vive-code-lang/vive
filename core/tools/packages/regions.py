@@ -43,6 +43,16 @@ class Regions:
             if self.store.json("data-inputs", name) != key:
                 self.publish(name, key, distribution.data_bytes(pkg.path, name))
 
+    def signatures(self, name, entries):
+        """Publish the external C prototypes as one NUL-terminated JSON object."""
+        types = {}
+        functions = {symbol: [types.setdefault(t, len(types)) for t in entries[symbol]]
+                     for symbol in sorted(entries)}
+        payload = encode(dict(types=list(types), functions=functions)).encode() + b"\0"
+        self.declarations[name] = {"size": len(payload)}
+        self.publish(name, {"prototypes": True}, payload)
+        self.versions[name] = self.store.expected("data", name)
+
     def generate(self, scope, images, bodies, base, compiler, stats):
         pkg = scope[-1]
         calls = None

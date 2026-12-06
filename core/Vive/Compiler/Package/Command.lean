@@ -91,11 +91,19 @@ def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
 
-def emit (input output : String) (headers : ProviderHeaders := {}) : IO (List (String × Nat)) := do
+structure EmitBatch where
+  paths : List (String × String)
+  headers : List (String × String)
+  signatures : Bool
+  deriving FromJson
+
+def emit (input output : String) (headers : ProviderHeaders := {}) (signatures := false) :
+    IO (List (String × Nat) × List (String × List String)) := do
   let request ← JsonInput.readFile input
   let (product, offsets) ← IO.ofExcept (renderRequest request headers)
   writeNative output product
-  return offsets
+  let types := if signatures then product.prototypes.map fun p => (p.symbol,p.types) else []
+  return (offsets,types)
 
 structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
@@ -202,11 +210,11 @@ private def run (mode input output : String) : IO PUnit := do
       return ← IO.FS.writeFile output (JsonOutput.object profiles).compress
     | "emit" => return ← discard (emit input output)
     | "emit-many" => do
-      let (paths,bindings) ← read (α := List (String × String) × List (String × String)) input
-      let headers := Std.HashMap.ofList bindings
-      let jobs ← paths.mapM fun (src,dst) => IO.asTask (emit src dst headers)
-      let offsets ← (jobs.map Task.get).mapM IO.ofExcept
-      return ← IO.FS.writeFile output (toJson offsets.flatten).compress
+      let r : EmitBatch ← read input
+      let headers := Std.HashMap.ofList r.headers
+      let jobs ← r.paths.mapM fun (src,dst) => IO.asTask (emit src dst headers r.signatures)
+      let emitted ← (jobs.map Task.get).mapM IO.ofExcept
+      return ← IO.FS.writeFile output (toJson (emitted.flatMap Prod.fst,emitted.flatMap Prod.snd)).compress
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
   IO.FS.writeFile output data.compress
   return

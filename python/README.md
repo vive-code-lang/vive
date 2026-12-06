@@ -54,6 +54,9 @@ sources = ["reader.vive"]
 
 [exports]
 read = "vive_read"
+
+[native]
+signatures = "packet_api"
 ```
 
 Run `python -m vive check packet/reader.vive` to check the procedure. Run
@@ -63,11 +66,11 @@ process.
 ```python
 import ctypes as C
 import vive
+from vive.ffi import Bindings
 
 report = vive.build("packet", "packet.so", header="packet.h", cc="clang")
-read = C.CDLL("./packet.so").vive_read
-read.restype = C.c_bool
-read.argtypes = [C.POINTER(C.c_uint8), C.c_size_t, C.c_uint64, C.POINTER(C.c_uint64)]
+api = Bindings(C.CDLL("./packet.so"), "packet_api")
+read = api.bind("vive_read")
 
 data = bytearray([1, 2, 0, 0])
 span = (C.c_uint8 * len(data)).from_buffer(data)
@@ -82,10 +85,38 @@ print(read(span, len(span), 1, C.byref(value)))
 False
 ```
 
-`packet.h` gives the signature used by `ctypes`. The native function borrows
+The native function borrows
 the original `bytearray` for the duration of each call. Offset 0 yields
 1 + 2 × 256. Offset 1 leaves only three bytes, so the call returns false.
 Consume the output word only on success.
+
+`Bindings` reads the [C signatures](../core/design/packages.md#read-function-signatures-from-a-library)
+from the loaded library. `api.signatures["vive_read"]` lists the C return type
+followed by the argument types in `packet.h`. Bind once and reuse the returned
+`ctypes` function. By default, `CDLL` releases the GIL during the call and
+`PyDLL` holds it. To choose per function, pass `release_gil=True` or
+`release_gil=False` to `bind`.
+
+The binding preserves integer widths, including floating-point bit patterns
+carried as integers. Pointers use `c_void_p`. Supply correctly sized and
+aligned storage, keep it alive and respect the borrow and ownership rules
+in the header. Use the exact C spelling to specify a stricter pointer
+type or the layout of a by-value record.
+
+```python
+api = Bindings(C.CDLL("./packet.so"), "packet_api",
+               types={"uint64_t *": C.POINTER(C.c_uint64)})
+```
+
+For a `vv_obj_Pair` parameter, define a `ctypes.Structure` named `Pair`
+that matches the C layout. Register `types={"vv_obj_Pair": Pair}` and
+pass a `Pair` instance by value. Pointers to `Pair` have their own
+spellings. To override just one argument, set the function's `argtypes`
+before the first call.
+
+The [binding module](vive/ffi.py) uses only the Python standard library.
+Applications that build the native library ahead of time can ship that
+module with their host and leave the compiler out of the installation.
 
 Use `kind="static"` and an archive filename for a static library. Pass
 `cflags=("-ffp-contract=off",)` to disable implicit FP contraction with

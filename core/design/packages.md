@@ -74,6 +74,40 @@ guarded_read = "vive_guarded_read"
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
 
+### Read function signatures from a library
+
+If a host resolves functions by name, ask Vive to include their C signatures
+in the library. Choose a public symbol unique to this package.
+
+```toml
+[native]
+signatures = "packet_api"
+```
+
+In the [Python reader example](../../python/README.md), `packet_api` is a
+constant byte array containing NUL-terminated JSON.
+
+```json
+{"types":["bool","const uint8_t *","size_t","uint64_t","uint64_t *"],
+ "functions":{"vive_read":[0,1,2,3,4]}}
+```
+
+Look up the exported symbol in `functions`. The first index selects the
+return type in `types`. Each subsequent index selects one argument in C
+declaration order. A borrowed byte slice, for instance, takes a pointer
+and a length. Read the table from the library you call. Type indices are
+local to that build.
+
+The table and the C header use the same checked declarations. The table
+covers the root package's ordinary out-of-line exports, including those
+with inline definitions. Use the header for record layouts and auxiliary
+entry points. The table does not describe lifetimes. A host must still
+honor the [native contract](../spec/SPEC.md#vc-013).
+
+`package emit` includes the table as a separate C unit. A body edit that
+preserves the signatures leaves this unit alone. Omit `signatures` to
+leave the table out of the build.
+
 ### Select a native standard module
 
 Use the module path within the standard library, without the `.vive` suffix.

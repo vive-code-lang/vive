@@ -204,6 +204,7 @@ def Interface.header (i : Interface) : Option String :=
 
 structure Wrapper extends Interface where
   code : String
+  prototype? : Option Prototype := none
   inlineBorrowed : String := ""
   snapshots : List Ty := []
 
@@ -272,11 +273,13 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
   let lines := ["  if (!result || (count && !data)) return false;"] ++
     (if ieee then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ bankInit ++
     args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};")
-  let signature := (if embedded then "static inline " else "") ++ "bool " ++ symbol ++ "(" ++ (if workspace then "vv_word_workspace *workspace, " else "") ++ "const uint64_t *data, size_t count, uint64_t *result)"
+  let base : List Parameter := [.pointer "const uint64_t *" "data", .single "size_t " "count", .pointer "uint64_t *" "result"]
+  let api : Prototype := ⟨symbol, "bool", if workspace then .pointer "vv_word_workspace *" "workspace" :: base else base⟩
+  let signature := api.declare embedded
   let typedHeader := if workspace then
     some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
   return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n" ++ finish ++ "\n}",
-          signature, typedHeader, emitHeader := !embedded}
+          signature, prototype? := some api, typedHeader, emitHeader := !embedded}
 
 def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
@@ -409,8 +412,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let parameters := inputs.map (Input.parameter layout hidden owned windows)
   let destinations := publication.pointers.map (Lane.parameter layout owned)
   let abi := parameters ++ destinations
-  let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ abi.flatMap Parameter.c
-  let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbolName ++ "(" ++ cParameters params ++ ")"
+  let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
+  let api : Prototype := ⟨symbolName, ret, params⟩
+  let signature := api.declare embedded
   let typeDecl := if byValue then
     resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
     else ""
@@ -501,7 +505,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else adapter
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
-  return { code, signature, typedHeader, snapshots := snaps, emitHeader, inlineBorrowed := if embedded then adapter else "",
+  return { code, signature, prototype? := some api, typedHeader, snapshots := snaps, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
              some ⟨inputs, publication.fields.map (fun l => (l.name, Object.rustType l.carrier)), rustObjects⟩ else none }
 

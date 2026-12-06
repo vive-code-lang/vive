@@ -424,6 +424,9 @@ def build(args, packages, store, work, compiler, compiler_id):
         raise ValueError("duplicate host export symbol")
     if overlap := data.versions.keys() & {e["symbol"] for e in exports}:
         raise ValueError(f"data and procedure share the symbol {min(overlap)!r}")
+    table = root.signatures if not args.program and args.action in ("build", "emit") else None
+    if table and (table in data.versions or table in root.exports.values()):
+        raise ValueError(f"native.signatures needs a distinct symbol, got {table!r}")
     sources = {name: [] for name in ("os", "sync", "owned_channel")
                if f"std@1/{name}.vive" in root.trusted}
     if args.program:
@@ -470,7 +473,9 @@ def build(args, packages, store, work, compiler, compiler_id):
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
         runtime / (name + ".c") for name in [*sources, "runtime"]), root.headers, quote_dir]
     if data.versions:
-        selection.append(data.versions)
+        selection.append(data.versions.copy())
+    if table:
+        selection.append({"signatures": table})
     if inline_workers or inline_in:
         selection.append({"inlineWorkers": sorted(inline_workers),
                           "inlineIn": {k: sorted(ns) for k, ns in inline_in.items()}})
@@ -525,6 +530,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     objects, tasks, object_keys = [], [], []
     dependencies = {}
     dirty = set()
+    signatures = {}
     for i, unit in enumerate(plan):
         name = unit["symbol"]
         bindings = header_bindings(root.headers, unit, link["units"])
@@ -549,7 +555,11 @@ def build(args, packages, store, work, compiler, compiler_id):
         object_keys.append([key, generation])
         same_compiler = previous.get("compiler") == compiler_id
         if i not in dirty and same_compiler and planning.rendered(store, plan_key, unit, previous["input"]):
-            continue
+            if not (table and unit["host"]):
+                continue
+            if "signatures" in previous:
+                signatures.update(previous["signatures"])
+                continue
         if "members" in unit:
             recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
                                     for n in unit["members"]) + "]"
@@ -584,11 +594,14 @@ def build(args, packages, store, work, compiler, compiler_id):
     if tasks:
         paths = [(str(objects[i].with_suffix(".input")), str(objects[i].with_suffix(".c")))
                  for i in tasks]
-        boundaries = work / "inline-boundaries"
+        metadata = work / "emitted"
         started = time.perf_counter()
-        compiler("emit-many", write(work / "emit-request", (paths, list(root.headers.items()))), boundaries)
+        request = dict(paths=paths, headers=list(root.headers.items()), signatures=bool(table))
+        compiler("emit-many", write(work / "emit-request", request), metadata)
         stats["render_seconds"] = time.perf_counter() - started
-        offsets = dict(json.loads(boundaries.read_bytes()))
+        splits, types = json.loads(metadata.read_bytes())
+        offsets = dict(splits)
+        signatures.update(types)
     with ThreadPoolExecutor() as pool:
         for i, code, remarks, changed in pool.map(compile_unit, tasks):
             key, _ = object_keys[i]
@@ -596,6 +609,9 @@ def build(args, packages, store, work, compiler, compiler_id):
             name = plan[i]["symbol"]
             object_keys[i][1] += int(changed)
             saved = dict(input=reference, compiler=compiler_id, generation=object_keys[i][1])
+            if table and plan[i]["host"]:
+                saved["signatures"] = {n: signatures[n] for n in plan[i].get("members", [name])
+                                       if link["units"][n]["host"]}
             splits = [(n, offsets[n]) for n in plan[i].get("members", [name]) if n in offsets]
             if i in dependencies:
                 saved["headers"] = dependencies[i]
@@ -641,6 +657,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
     entries = [(r["symbol"], key) for r, (key, _) in zip(plan, object_keys) if r["host"]]
+    if table:
+        data.signatures(table, signatures)
     codes = code_macros(m for pkg in packages for m in images.header(pkg)["headers"])
 
     def public_header():

@@ -93,12 +93,17 @@ def export_groups(path, entries, native):
     return exports, placement
 
 
+def data_symbol(symbol):
+    if not isinstance(symbol, str) or not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", symbol) or symbol.startswith("vv_"):
+        raise ValueError(f"{symbol!r} is not a public data symbol")
+    return symbol
+
+
 def data_exports(declarations):
     if not isinstance(declarations, dict):
         raise ValueError("[data] maps native symbols to byte initializers")
     for symbol, row in declarations.items():
-        if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", symbol) or symbol.startswith("vv_"):
-            raise ValueError(f"{symbol!r} is not a public data symbol")
+        data_symbol(symbol)
         if not isinstance(row, dict) or set(row) != {"size", "init"} or not isinstance(row["init"], str):
             raise ValueError(f"data.{symbol} needs a byte size and an init procedure")
         if type(row["size"]) is not int or row["size"] <= 0:
@@ -133,6 +138,7 @@ class Package:
     split_headers: bool = False
     templates: list = field(default_factory=list)
     data: dict = field(default_factory=dict)
+    signatures: str | None = None
 
     @property
     def data_symbols(self):
@@ -195,6 +201,7 @@ def resolve(root, requested):
                       separate=native.get("separate", []),
                       headers=provider_headers(native),
                       split_headers=native.get("split_headers", False),
+                      signatures=data_symbol(native["signatures"]) if "signatures" in native else None,
                       templates=templates, data=data_exports((info if binary else data).get("data", {})))
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))

@@ -10,6 +10,7 @@ import tempfile
 import zlib
 
 import vive
+from vive.ffi import Bindings
 
 FIXTURES = Path(__file__).resolve().parents[1] / "core/tests/integration"
 CC = os.environ.get("CC", "clang")
@@ -31,10 +32,12 @@ def exercise(work):
 
     assert build()["objects"]
     assert build("-ffp-contract=off")["objects"]
+    # Add reflection after the worker and its inline header are cached.
+    with (package / "vive.toml").open("a") as manifest:
+        manifest.write('signatures = "packet_api"\n')
+    assert build("-ffp-contract=off")["objects"] == ["packet_api"]
     assert not build("-ffp-contract=off")["objects"]
-    accept = C.CDLL(str(product)).vive_packet_accept
-    accept.restype = C.c_bool
-    accept.argtypes = [C.POINTER(C.c_uint8), C.c_size_t, Word, C.POINTER(Word)]
+    accept = Bindings(C.CDLL(str(product)), "packet_api").bind("vive_packet_accept")
     raw = bytearray([1, 0, 0, 0])
     data = (C.c_uint8 * len(raw)).from_buffer(raw)
     result = Word()
@@ -61,7 +64,33 @@ def exercise(work):
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
+    retype_export(work)
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
+
+
+def retype_export(work):
+    class Pair(C.Structure):
+        _fields_ = [("tag", C.c_uint32), ("value", Word)]
+
+    src = work / "identity"
+    src.mkdir()
+    (src / "vive.toml").write_text(
+        '[package]\nname="identity"\nversion="1"\n[exports]\nsame="vive_same"\n'
+        '[native]\nsignatures="identity_api"\n')
+    types = {"vv_obj_Pair": Pair, "vv_obj_Pair *": C.POINTER(Pair)}
+    for ty, value in (("word", Word(91)), ("Pair", Pair(3, 1 << 48))):
+        (src / "lib.vive").write_text(
+            "record Pair repr C tag:u32 value:word derive copy forget\n"
+            f"fn same(x:{ty}) -> result:{ty}\n  return x\n")
+        # Different filenames let the loader retain both versions of vive_same.
+        product = work / f"{ty}.so"
+        vive.build(src, product, cc=CC, cache=work / "cache")
+        api = Bindings(C.PyDLL(str(product)), "identity_api", types=types)
+        same = api.bind("vive_same", release_gil=True)
+        out = type(value)()
+        assert same(value, C.byref(out)) and out.value == value.value
+        if isinstance(out, Pair):
+            assert out.tag == value.tag
 
 
 def stage_native(work, package, src):

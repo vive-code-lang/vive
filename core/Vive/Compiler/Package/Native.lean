@@ -82,8 +82,12 @@ structure NativeFiles where
   code : String
   header : Option String
   remarks : Array AccessRemark
+  prototypes : List Native.HostABI.Prototype
 
-def NativeProduct.files (p : NativeProduct) : NativeFiles := ⟨p.code,p.header,p.remarks⟩
+def NativeProduct.prototype? (p : NativeProduct) := p.host?.bind (·.prototype?)
+
+def NativeProduct.files (p : NativeProduct) : NativeFiles :=
+  ⟨p.code,p.header,p.remarks,p.prototype?.toList⟩
 
 def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
@@ -280,7 +284,8 @@ def renderStateWithSplits (entries : List Recipe) (headers : ProviderHeaders := 
     if let some h := p.inline? then
       splits := (h.symbol,header.utf8ByteSize) :: splits
       header := header ++ "\n" ++ h.definition
-  return (⟨String.join (products.map (·.code)), some header, #[]⟩,splits.reverse)
+  let prototypes := products.filterMap (·.prototype?)
+  return (⟨String.join (products.map (·.code)), some header, #[], prototypes⟩,splits.reverse)
 
 def renderState (entries : List Recipe) : Result NativeFiles :=
   (renderStateWithSplits entries).map Prod.fst
