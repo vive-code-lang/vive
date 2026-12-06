@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.436 / contract 449.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b280233a9f75a2e8a479c19f96123fcf2ba5d4fc`.
+> **Paired edition 0.1-draft.437 / contract 450.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1d3da231c3138e2514b882aff56ab0343ce1a757`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4907,6 +4907,11 @@ inlining wherever a caller already has an eligible local definition.
 The request follows indexed edits through eligible workers that select
 a resident or adapt its frame for one call. The checks, both exits,
 visibility, ABI and separate calls stay unchanged.
+The `native.inline_in` table maps a source selector such as
+`"lib.vive#twice"` to additional worker names for that entry alone.
+A bare name selects a procedure in the same file. A file-qualified
+name selects a procedure in the named file. The entry may select itself
+to request inlining of the local implementation into its adapter.
 [Select a helper](../../core/design/packages.md#inline-a-helper-at-its-vive-call-sites)
 
 For [VC-013](#vc-013), the final package can map a declaring

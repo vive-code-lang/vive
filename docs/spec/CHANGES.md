@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 437 / contract 450 — scope an inline request to one entry
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a package can use
+`native.inline_in` to select eligible workers already compiled with
+one entry. The entry can select itself. Other entries keep their
+own policy. No changes to existing manifests or native callers are
+needed. [Example](../../core/design/packages.md#limit-an-inline-request-to-one-entry)
+
 ## Draft 436 / contract 449 — edit an initialized cell
 
 Under [VC-006](../../core/spec/SPEC.md#vc-006), a worker can borrow
@@ -7786,3 +7794,5 @@ Interface review at `13c7493a8a86e5db861b46187735412a7fec4955`: Review typed fun
 Interface review at `797b2d6963538943f6a0c5d0a024f915a78adc8a`: Review editable typed regions and explicit modes in whole-frame calls
 
 Interface review at `b280233a9f75a2e8a479c19f96123fcf2ba5d4fc`: Allow indexed cell loans and retaining edits, and specify the transfer of a single live allocation between a cell and a buffer
+
+Interface review at `1d3da231c3138e2514b882aff56ab0343ce1a757`: Keep worker requests local to a named entry without changing the owner checks, separate calls or public ABI

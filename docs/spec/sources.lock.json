@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b280233a9f75a2e8a479c19f96123fcf2ba5d4fc",
+  "reviewed_commit": "1d3da231c3138e2514b882aff56ab0343ce1a757",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Allow indexed cell loans and retaining edits, and specify the transfer of a single live allocation between a cell and a buffer"
+  "review_reason": "Keep worker requests local to a named entry without changing the owner checks, separate calls or public ABI"
 }
