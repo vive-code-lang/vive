@@ -250,6 +250,13 @@ The [native code](../Vive/Core/Native/LoopLanes.lean) tests the original
 condition once, then fits only the selected map's streams. The scalar
 header resumes at the first unprocessed lane, including on a short view.
 
+Some maps store a narrow field and keep the last full value. For
+example, [`retain_full`](../tests/integration/typed_lanes/maps.vive)
+writes the low byte but returns the whole sum. A direct integer map can
+leave the last iteration that fits to the scalar loop. Earlier iterations
+can then compute just the bits they store. Even if the next write refuses,
+the scalar iteration has already restored the full value.
+
 For a map that writes directly to fields of one width, the
 [emitter](../Vive/Core/Native/LoopLanes.lean) works back from
 full-width expressions. Suppose a rounding operation adds one

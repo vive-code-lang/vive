@@ -287,6 +287,13 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (partialBits plan r true)).min? else none
   let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
+  -- The final scalar lap can restore a wide frame value without widening
+  -- every lane. Peel from the clipped prefix so it also runs before refusal.
+  let peel := fitted && plan.reductions.isEmpty && period?.isNone && !plan.hasFloat &&
+    let cap := plan.body.fields.foldl (fun w (s,_) => max w s.layout.maxValue.toNat) 0
+    cap < StoredWord.wordMax && writes.any fun (slot,value) =>
+      e.proc.occupiedAt plan.header slot && cap < plan.wordCap value
+  let writes := if peel then #[] else writes
   let body? := group? e plan writes count mask (schedule := schedule) (paired := paired.isSome || packed) (move := move)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
@@ -315,9 +322,10 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"] else []
     let active := match mask with
       | some (bits,_) => s!"lane_count == {bits}"
-      | none => "lane_count"
+      | none => if peel then "lane_count > 1" else "lane_count"
     let guards := String.intercalate " && " ([active] ++ controls ++ separate)
     lines := lines.push (s!"  if ({guards})" ++ " {")
+    if peel then lines := lines.push "    --lane_count;"
   else
     -- Stage the group's stores alongside its floating results. This
     -- avoids an inner alias check between loads and direct stores.

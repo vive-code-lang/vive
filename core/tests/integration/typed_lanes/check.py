@@ -245,6 +245,9 @@ def map_frames():
     yield Frame("optional_payload", (src, b""), dst, (9,), True, bytes([12]) * 33)
     yield Frame("optional_payload", (src, extra), dst, (6,), False, bytes([137]) * 17 + dst[17:])
     yield Frame("alternating_payload", (src, extra), dst, (6,), False, bytes((137, 10)) * 9 + dst[18:])
+    for count in (0, 1, 23, 33):
+        yield Frame("retain_full", (bytes(range(33)),), dst[:count], (256,), True,
+                    bytes(range(count)), 255 + count if count else 0)
     folded = bytes([252]) * 17 + bytes([3]) * 16
     yield Frame("conditional_map", (folded,), dst, (252,), True, bytes([3]) * 33)
     yield Frame("conditional_map", (folded,), dst, (3,), False, bytes([3]) * 17 + dst[17:])
@@ -455,8 +458,9 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         return ",".join(map(str, values)) or "-"
 
     records = []
+    with_output = {f.name for f in cases if f.result is not None}
     for f in cases:
-        returns_word = f.name == "planar_rows"
+        returns_word = f.name in with_output
         call = getattr(image, "vive_test_" + f.name)
         call.argtypes = [ct.c_void_p, ct.c_size_t] * (len(f.reads) + 1) + [ct.c_uint64] * len(f.words)
         if returns_word:
