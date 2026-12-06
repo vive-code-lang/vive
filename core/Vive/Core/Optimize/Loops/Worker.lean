@@ -53,7 +53,7 @@ def available (w : Optimizer.Procedure) (mode : Optimizer.Body) (banked : Bool)
     (o : Offer w.proc w.storedWords) : Bool :=
   match o.implementation with
   | .lap (.fitted l) => !l.windows.isEmpty || l.rows.isSome || l.fields.any fun f => !w.inBounds f.pc mode
-  | .ordered _ | .affine _ | .lanes _ | .channels _ => !banked
+  | .ordered _ | .affine _ | .lanes _ | .splitLanes _ | .channels _ => !banked
   | _ => true
 
 def folds (graph : Checked) (effects : EffectPlan) (p : CheckedProc) (info : Info p)
