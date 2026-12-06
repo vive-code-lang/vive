@@ -13,6 +13,9 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   argument such as `count: limit` wins. Transfers still require `move`.
   Editing the record can change which names bind, so a warm build looks
   them up again.
+- Write [`pair.score(..3, 5)?`](../../surface/SYNTAX.md#forward-arguments-by-name)
+  to repeat a literal across inputs. Vive checks the literal separately
+  at each position. Explicit named inputs take precedence.
 - Extend a named group with [`signature Work ..Queues edit completed:word`](../../surface/SYNTAX.md#share-a-signature-across-procedures).
   `fn visit ..Work limit:word` inherits the group’s names, types and loans.
   Adjacent typed groups work in both `signature:` and `places`.
@@ -47,6 +50,10 @@ grants remain explicit.
   can copy a matrix in column order or load a panel from groups of packed
   rows. The optional native provider can also publish by strip. The
   operation determines which writes survive a short input.
+- [BF16 conversion](../../core/std/primitives.md) can round a subnormal
+  binary32 input to a signed zero **before** narrowing. Select
+  `bf.narrow_flush_row` for this rule. `bf.narrow_row` preserves
+  gradual underflow.
 - [Packing](../../core/std/packed-words.md) gathers or spreads low bits
   in four byte lanes. [Integer NaN tests](../../core/std/ieee_bits.vive)
   classify or canonicalize binary32 and binary64 encodings.
@@ -84,7 +91,6 @@ grants remain explicit.
   check literal contents in a worker separately from the public entry.
   They share a model of byte comparison. A borrowed byte subrange is
   checked against its parent in bytes.
-
 - Looking up a [nominal type](../../core/design/packages.md#what-the-compiler-reuses)
   once can serve several ownership or native planning queries in the same
   declaration scope. A [pure integer conversion](../../surface/SYNTAX.md#widen-a-value-and-keep-the-original-arithmetic)
@@ -8457,3 +8463,5 @@ Interface review at `7d90637550ac4b32ce2170e226eee7ddbdf671c1`: Review the row p
 Interface review at `7b7873fc5d29cf29e9a4185bcddac09df62d1b78`: Review integer conditions, indexed receivers, operand names and the installed inspection command.
 
 Interface review at `0c2a0be55e734c1fde4dcf52eee9a66a5ebb14a0`: Review the cost of literal contexts, effect and type queries and the import of scalar comparisons.
+
+Interface review at `f37b9cea986c71f70afbc1fa2d13291ea3a0b8e4`: Review literal inputs, indexed argument origins, packed columns and BF16 input flushing

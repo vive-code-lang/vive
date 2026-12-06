@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0c2a0be55e734c1fde4dcf52eee9a66a5ebb14a0",
+  "reviewed_commit": "f37b9cea986c71f70afbc1fa2d13291ea3a0b8e4",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18860,7 +18860,22 @@
     },
     {
       "path": "core/Vive/Source/AssemblyRoles.lean"
+    },
+    {
+      "path": "core/std/native/bfloat16_rows.vive"
+    },
+    {
+      "path": "core/std/transpose_api.vive"
+    },
+    {
+      "path": "core/std/transpose.vive"
+    },
+    {
+      "path": "core/std/native/transpose.vive"
+    },
+    {
+      "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Review the cost of literal contexts, effect and type queries and the import of scalar comparisons."
+  "review_reason": "Review literal inputs, indexed argument origins, packed columns and BF16 input flushing"
 }
