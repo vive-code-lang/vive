@@ -47,11 +47,11 @@ theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
     a signed literal, and floating endpoints preserve their width and bits. -/
 theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
     (logical : s.logicalFrame = true) (free : s.hasPlace n.text = false)
-    (endpoint : s.scalarEndpoint? n.text key.text = some v)
-    (which : key.text = "min" ∨ key.text = "max" ∨ key.text = "inf" ∨ key.text = "nan") :
+    (member : NumericMember.named? key.text = some property)
+    (endpoint : s.scalarEndpoint? n.text property = some v)
+    (direct : key.text ≠ "bits") :
     s.fieldExpr n #[key] after = v.expr n := by
-  rcases which with h | h | h | h <;> rw [h] at endpoint <;>
-    simp [Cursor.fieldExpr, Cursor.endpoint?, callName, Id.run, *]
+  simp [Cursor.fieldExpr, Cursor.endpoint?, callName, Id.run, *]
 
 /-- The subscript selects from the resolved word. Without a subscript
     the same raw endpoint remains a literal in the enclosing expression. -/

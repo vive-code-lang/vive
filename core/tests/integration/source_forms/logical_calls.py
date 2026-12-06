@@ -1001,8 +1001,16 @@ def check_float_endpoints(work):
     fn = export(work, """places: word
 types Lane: Sample
 type LaneSample = f32
+type Index = range<0,7,u16>
 struct Tag inf:word nan:word
+family Exponent(read, F)
+  private fn read(value:F) -> field:word
+    return value.bits[F.fraction_bits,F.exponent_bits]
+instantiate Exponent(exponent32, Sample)
+instantiate Exponent(exponent64, f64)
 fn caller(x) -> a b c
+  guard Index.bit_width == 16, word.bit_width == 64, Sample.bit_width == 32
+  guard exponent32(Sample.inf)? == 255, exponent64(1.0)? == f64.exponent_bias
   narrow := -Sample.inf
   wide := f64.nan
   Sample := Tag(x, Sample.nan.bits)

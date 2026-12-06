@@ -458,25 +458,29 @@ def State.operand (st : State) :=
   readOperand st.cursor fun root => st.types.contains root || st.bindings.contains root
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
-    (ty field : String) : Option ScalarEndpoint := do
-  let raw := field == "bits"
-  let (ty,field) ← if raw then do
-      guard (ty.endsWith ".inf" || ty.endsWith ".nan")
-      let path := ty.splitOn "."
-      some (String.intercalate "." path.dropLast, path.getLast!)
-    else some (ty,field)
+    (ty : String) (member : NumericMember) : Option ScalarEndpoint := do
+  let raw := member matches .bits
+  let (ty,member) ← if !raw then some (ty,member)
+    else if ty.endsWith ".inf" then some (ty.dropRight 4, .infinity)
+    else if ty.endsWith ".nan" then some (ty.dropRight 4, .nan)
+    else none
   guard (!calls.parameters.contains ty)
   let scalar ← shapes.scalar? (calls.nominals.resolve ty)
   if let .fp p := scalar then
-    let bits ← match field with
-      | "inf" => some (IEEE.infinity p false).toNat
-      | "nan" => some (IEEE.quietNaN p).toNat
-      | _ => none
-    return if raw then .integer (.ofNat bits) else .floating p bits
+    match member with
+    | .width => return .integer p.width
+    | .fractionBits => return .integer p.fractionBits
+    | .exponentBits => return .integer p.exponentBits
+    | .bias => return .integer p.bias
+    | .infinity | .nan =>
+      let bits := (if member matches .nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
+      return if raw then .integer bits else .floating p bits
+    | _ => none
   let d ← scalar.intDomain?
-  match field with
-  | "min" => return .integer d.lo
-  | "max" => return .integer d.hi
+  match member with
+  | .lower => return .integer d.lo
+  | .upper => return .integer d.hi
+  | .width => return .integer d.rep.bits
   | _ => none
 
 /-- Resolve the written type through the same file scope as an annotation.

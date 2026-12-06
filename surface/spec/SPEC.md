@@ -2089,6 +2089,19 @@ signedness. Wrapping arithmetic, masked shifts and bitwise operations
 require the full integer domain. In logical word expressions, `<<%` and
 `>>%` reduce the count modulo 64. Ordinary shifts check the count.
 
+In a logical body, `T.bit_width` is the width in bits of the declared
+integer or floating representation. A restricted integer range keeps
+the width of its carrier, even when the allowed values fit fewer bits.
+For a floating type `F`, the following names give integer literals.
+
+| Type | `F.bit_width` | `F.fraction_bits` | `F.exponent_bits` | `F.exponent_bias` |
+|---|---:|---:|---:|---:|
+| `f32` | 32 | 23 | 8 | 127 |
+| `f64` | 64 | 52 | 11 | 1023 |
+
+These properties resolve through transparent aliases and declaration-family
+arguments. A local place with the same root name keeps its field access.
+
 #### Select bits of a scalar
 
 In a logical function, `x.bits[start,width]` returns a word. Bit zero

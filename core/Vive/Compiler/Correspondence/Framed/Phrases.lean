@@ -80,7 +80,7 @@ structure SyntaxContext where
   places : Std.HashSet String
   fieldNames : Std.HashMap String (String × List String) := {}
   exits? : Option Frame.LogicalExits := none
-  scalarEndpoint? : String → String → Option ScalarEndpoint := fun _ _ => none
+  scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray

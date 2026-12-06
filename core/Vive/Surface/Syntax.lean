@@ -71,6 +71,22 @@ def Stmt.site : Stmt → Site
 
 abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
 
+/-- Recognize a numeric type member before resolving the qualified type. -/
+inductive NumericMember where
+  | lower | upper | width | exponentBits | fractionBits | bias | infinity | nan | bits
+
+def NumericMember.named? : String → Option NumericMember
+  | "min" => some .lower
+  | "max" => some .upper
+  | "bit_width" => some .width
+  | "inf" => some .infinity
+  | "nan" => some .nan
+  | "bits" => some .bits
+  | "fraction_bits" => some .fractionBits
+  | "exponent_bits" => some .exponentBits
+  | "exponent_bias" => some .bias
+  | _ => none
+
 inductive ScalarEndpoint where
   | integer (value : Int)
   | floating (precision : IEEE.Precision) (bits : Nat)
@@ -94,7 +110,7 @@ structure Cursor where
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
   fieldNames : Std.HashMap String (String × List String) := {}
-  scalarEndpoint? : String → String → Option ScalarEndpoint := fun _ _ => none
+  scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   deriving Inhabited
 
 /-- Recover a bare spelling when a place alias is also a code name. An
@@ -116,9 +132,9 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
 
 /-- A place shadows a type in a dotted expression. -/
 @[inline] def Cursor.endpoint? (c : Cursor) (root field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
-  if c.logicalFrame && (field == "min" || field == "max" || field == "inf" || field == "nan" || field == "bits")
-      && !c.hasPlace root then c.scalarEndpoint? (typeName ()) field
-  else none
+  if !c.logicalFrame then none else
+    (NumericMember.named? field).bind fun member =>
+      if c.hasPlace root then none else c.scalarEndpoint? (typeName ()) member
 
 open scoped Pass.Recursion
 

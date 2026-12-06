@@ -859,6 +859,22 @@ For integers, choose `u8(x)` to check that the value fits or
 `.bits` extends the sign to a full word. See
 [bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
 
+Use a type’s properties to write a single operation for both float formats.
+
+```vive
+family Exponent(read, F)
+  private fn read(value:F) -> field:word
+    return value.bits[F.fraction_bits,F.exponent_bits]
+
+instantiate Exponent(exponent32, f32)
+instantiate Exponent(exponent64, f64)
+```
+
+This extracts the encoded exponent. For a normal finite value, subtract
+`F.exponent_bias` in a signed domain to get the power of two.
+`F.bit_width` counts all the stored bits and works on integers too.
+These properties become literals when the family is instantiated.
+
 Read the sign of a binary32 `sample` with `sample.bits[31]`, its
 exponent with `sample.bits[23,8]` and its fraction with
 `sample.bits[..23]`. The same selectors work on integers and
