@@ -102,11 +102,11 @@ borrow `src`, `table` and `dst` from the caller. If you have a separate
 `byte_lookup_rows(..shape .., count: limit)?`. That explicit argument
 wins over `shape.count`.
 
-Choose one provider for the three operations. The portable provider
+Choose one provider for the three operations. Both can translate adjacent
+rows as one span when the source and destination windows fit. The portable provider
 uses checked indexing. The native provider reuses the table across rows
 on AVX-512 (VBMI for byte results, BW for halfwords, F for words) and
-uses ARM NEON for byte rows. When whole rows fit and touch, it
-translates them as one span. It selects the checked loop for other
+uses ARM NEON for byte rows. It selects the checked loop for other
 widths, machines and incomplete windows. The root package grants
 `asm:std@1/native/byte_translate.vive` to enable native instructions.
 [Portable provider](byte_translate.vive), [native provider](native/byte_translate.vive),

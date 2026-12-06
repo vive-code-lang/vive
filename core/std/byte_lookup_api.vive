@@ -25,7 +25,12 @@ family ByteLookups(Providers)
     static for translate in Providers
       if try translate(src, table, width, rows, count, pitch, edit dst) return
     size = count * width
+    if rows == 1 || (pitch == count && rows <= dst.len / size)
+      byte_lookup(src[0,rows * count], table, width, edit dst[0,rows * size])?
+      return
+    offset = 0
     for row in ..rows
       let lane:bytes
       bytes.window lane src 0 count pitch rows row ?
-      byte_lookup(lane, table, width, edit dst[row * size,size])?
+      byte_lookup(lane, table, width, edit dst[offset,size])?
+      offset += size
