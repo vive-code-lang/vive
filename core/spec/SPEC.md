@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.444 / contract 457.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `86d1620fdbf6ea970aad29b1da29f5528f881aee`.
+> **Paired edition 0.1-draft.445 / contract 458.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e3680c3a09fb739db61223d78e3fe97f4af682f6`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3280,6 +3280,14 @@ to write a C header for the package's `[exports]` entries. Its declarations
 come from the checked wrappers selected for the library. Shared library
 builds accept the same option. [Building the package and its caller](../design/packages.md)
 
+For a library, `[native] signatures = "packet_api"` publishes the root
+package's ordinary export signatures as a constant byte array. Its name
+must be a distinct public data symbol. Each row gives the C return type
+and the physical argument types, in declaration order. The table and
+the C header derive from the same checked prototypes. The host remains
+responsible for record layout, pointer validity and ownership.
+[Signature format and scope](../design/packages.md#read-function-signatures-from-a-library)
+
 `vive package emit PACKAGE -o DIR` writes `package.h` and the planned C
 units without compiling or linking. Its JSON report lists input paths in
 `sources`, generated C filenames in `units` and required runtime C
@@ -4140,10 +4148,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/86d1620fdbf6ea970aad29b1da29f5528f881aee/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/e3680c3a09fb739db61223d78e3fe97f4af682f6/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 86d1620fdbf6ea970aad29b1da29f5528f881aee:core/Vive/Core/Check.lean
+git show e3680c3a09fb739db61223d78e3fe97f4af682f6:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

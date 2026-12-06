@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "86d1620fdbf6ea970aad29b1da29f5528f881aee",
+  "reviewed_commit": "e3680c3a09fb739db61223d78e3fe97f4af682f6",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18760,5 +18760,5 @@
       "path": "core/Vive/Core/Loans/Homes.lean"
     }
   ],
-  "review_reason": "Reviewed optional code families in logical bodies and explicit interpolation in templates, including nested selectors, source locations and archived clients."
+  "review_reason": "Reviewed VC-013 function metadata, inline and grouped host declarations, cache reuse after edits and dynamic binding. The ordinary C calling convention and host obligations are unchanged."
 }

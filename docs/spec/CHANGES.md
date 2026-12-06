@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 445 / contract 458 — publish C function signatures
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a library can export
+a [signature table](../../core/design/packages.md#read-function-signatures-from-a-library)
+with the same C types as its header. Dynamic clients can bind exports
+directly from the loaded library. Existing packages and calling conventions
+are unchanged. To opt in, set `signatures` under `[native]` to a new
+public data symbol.
+
 ## Draft 444 / contract 457 — scope field and code names
 
 Under [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003), a braced
@@ -7897,3 +7906,5 @@ Interface review at `2420ce67887e934d0e7da1afb79e5b664e87a05b`: Reviewed native 
 Interface review at `be01dc0b6360c43af601f9d23fc477923f69e60d`: Reviewed input-only forwarding, agreement with the source reader and fresh public results of C++ status entries.
 
 Interface review at `86d1620fdbf6ea970aad29b1da29f5528f881aee`: Reviewed optional code families in logical bodies and explicit interpolation in templates, including nested selectors, source locations and archived clients.
+
+Interface review at `e3680c3a09fb739db61223d78e3fe97f4af682f6`: Reviewed VC-013 function metadata, inline and grouped host declarations, cache reuse after edits and dynamic binding. The ordinary C calling convention and host obligations are unchanged.

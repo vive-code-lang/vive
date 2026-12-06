@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.444 / contract 457.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `86d1620fdbf6ea970aad29b1da29f5528f881aee`.
+> **Paired edition 0.1-draft.445 / contract 458.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e3680c3a09fb739db61223d78e3fe97f4af682f6`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4995,6 +4995,11 @@ and before the checked prototypes. The module still needs its
 Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds eligible bodies in the header up to any linked store worker. The planner selects a compiled worker when a callee takes a store and needs to own or change storage directly. This includes the editor generated for an indexed call. Use `local` to stop expansion earlier.
 
 For an optimized C export, `[native] local` selects host workers that can import eligible callees across packages. For inline exports, `[native] split_headers` puts declarations and code macros in `package-decls.h` and groups inline bodies by declaring source. `package.h` includes the full set. [Core placement and header rules](../../core/spec/SPEC.md#native-export-metadata)
+
+Use `[native] signatures = "packet_api"` to let a dynamic client read the
+library's [C function signatures](../../core/design/packages.md#read-function-signatures-from-a-library).
+Moving a procedure between Surface and Core preserves its row when its
+checked host interface stays the same.
 
 An [inline worker](../../core/design/packages.md) may keep a variant
 while it lends or transfers another field. On a fault it cleans up
