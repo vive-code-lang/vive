@@ -8,7 +8,7 @@ import Vive.Core.Check.Sharing.Roles
 namespace Vive.Core.ScalarInputs
 open Typing
 
-def ScalarStores (q : CheckedProc) := ∀ j x v n y z, .step (.byteStore j x v n) y z ∈ q.code.toList →
+def ScalarStores (q : CheckedProc) := ∀ ins ∈ q.code.toList, ∀ j, stored ins = some j →
   ∀ s, q.decl.args[j]? = some s → s.ty.isScalar = false
 
 structure ScalarScope (p : Checked) : Prop where
@@ -88,15 +88,13 @@ theorem Confirmed.input (ready : Confirmed xs r i) (scope_ : ScalarWorker q) (sa
     rwa [at_] at allowed
 
 theorem permits_keeps (ty : t.isScalar)
-    (separate : ∀ j x v n y z, ins = .step (.byteStore j x v n) y z → i ≠ j)
+    (separate : stored ins ≠ some i)
     (h : permits xs i ins) : Keeps d i t ins ∧ forwards i ins ⊆ xs := by
   refine ⟨?_,forwarded h⟩
   unfold permits at h
   split at h
   · exact call_keeps (no_bytes ty)
-  · refine scalar_keeps (no_bytes ty) ?_ h
-    rintro j x v n rfl
-    exact separate j x v n _ _ rfl
+  · exact scalar_keeps (no_bytes ty) separate h
   unfold Keeps
   split <;> simp_all
 
@@ -110,8 +108,8 @@ private theorem confirmed (scope_ : ScalarWorker q) (ready : Confirmed xs q i) :
     · rfl
     simp [Array.isEmpty_iff.mp (scope_.leaves (by simp [eq]))] at present
   refine permits_keeps ty ?_ (rows body _ present)
-  rintro j x v n y z rfl rfl
-  have impossible := scope_.stores _ _ _ _ _ _ present s hit
+  intro eq
+  have impossible := scope_.stores ins present i eq s hit
   simp [ty] at impossible
 
 theorem inSet (xs : List Formal) (k : Formal) : k ∈ Std.HashSet.ofList xs ↔ k ∈ xs := by

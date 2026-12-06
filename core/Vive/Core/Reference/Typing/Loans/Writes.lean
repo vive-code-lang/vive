@@ -44,7 +44,7 @@ theorem physical (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok
     try solve
       | apply ScalarInputs.primitive_keeps ran
         simp [ScalarInputs.primitiveKeeps,ScalarInputs.written,Range.writtenSlots,Range.destinationWrites,
-          ObjectOp.destination,HostView.Operation.destination]
+          ObjectOp.slotWrites,ObjectOp.destination,HostView.Operation.destination]
         all_goals
           first
           | omega

@@ -31,9 +31,19 @@ private theorem passes (js : List α) (xs : List Nat) : ((js.mapM pass).run xs).
     rw [List.mapM_cons]
     exact ih
 
-private def changed : Op → List Nat
-  | .byteStore a .. => [a]
-  | op => (written true op).getD []
+/-- Stores update memory behind a descriptor while preserving the descriptor itself. -/
+def backingStore : Op → Option Nat
+  | .byteStore j .. | .object (.write j ..) => some j
+  | _ => none
+
+def stored : Instr → Option Nat
+  | .step op .. => backingStore op
+  | _ => none
+
+private def changed (op : Op) :=
+  match backingStore op with
+  | some j => [j]
+  | none => (written true op).getD []
 
 private theorem footprint (op : Op) (known : (written true op).isSome) :
     writes op ⊆ changed op := by
@@ -111,7 +121,7 @@ private theorem unknown (op : Op) (h : written true op = none) (disjoint : SlotU
     exact prev done.1
 
 theorem scalar_keeps (noBytes : ty.isByteView = false)
-    (separate : ∀ j x v n, op = .byteStore j x v n → i ≠ j)
+    (separate : backingStore op ≠ some i)
     (h : primitiveKeeps i op) : Keeps d i ty (.step op y no) := by
   simp only [Keeps,noBytes,Bool.false_eq_true,↓reduceIte]
   constructor
@@ -126,7 +136,8 @@ theorem scalar_keeps (noBytes : ty.isByteView = false)
     have changed := footprint op (by simp [eq]) mem
     unfold ScalarInputs.changed at changed
     split at changed
-    · exact separate _ _ _ _ rfl (List.mem_singleton.mp changed)
+    · rename_i j store
+      exact separate (by rw [List.mem_singleton.mp changed, store])
     · simpa [eq,List.contains_iff_mem] using (show i ∉ slots from by simpa [eq] using h)
         (by simpa [eq] using changed)
 

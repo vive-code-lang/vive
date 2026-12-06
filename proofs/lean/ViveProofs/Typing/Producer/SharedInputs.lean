@@ -21,15 +21,23 @@ private theorem formal (slot : d.args[i]? = some s) : (env p d plan).ty i = s.ty
 
 theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (member : q ∈ p.procs) : ScalarStores q := by
-  intro j x v n y z use s slot
+  intro ins use j eq s slot
+  unfold stored at eq
+  split at eq <;> try contradiction
+  rename_i op y z
   obtain ⟨pc,bound,at_⟩ := List.getElem_of_mem use
-  have hit : q.code[pc]? = some (.step (.byteStore j x v n) y z) := by
-    exact Array.getElem?_eq_some_iff.mpr ⟨by simpa using bound,by simpa using at_⟩
-  rcases (produced_operator (plan := {}) ok member hit).resolved with h | impossible
+  have hit : q.code[pc]? = some (.step op y z) :=
+    Array.getElem?_eq_some_iff.mpr ⟨by simpa using bound,by simpa using at_⟩
+  have resolved := (produced_operator (plan := {}) ok member hit).resolved
+  unfold backingStore at eq
+  split at eq <;> try contradiction
+  all_goals cases Option.some.inj eq
+  all_goals rcases resolved with h | impossible <;> try contradiction
   · have ty : ((env p q.decl {}).ty j).byteCarrier = .mutbytes := h.1
     rw [formal slot] at ty
-    cases eq : s.ty <;> first | rfl | rw [eq] at ty; contradiction
-  contradiction
+    cases t : s.ty <;> first | rfl | rw [t] at ty; contradiction
+  · rw [←formal (p := p) (plan := {}) slot, h.1.1]
+    rfl
 
 theorem produced_scalar_scope {o : Admission.Origin} (ok : o.Produces input mode excluded p) (mono : Monomorphic p)
     (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w)) : ScalarScope p := by

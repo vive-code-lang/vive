@@ -11,10 +11,6 @@ open Vive.Core Vive.Core.Typing
 open ScalarInputs SharedProjection
 open Vive.Core.Typing.Allocation (keeps_iff forwards_eq)
 
-private def stored : Instr → Option Nat
-  | .step (.byteStore j ..) .. => some j
-  | _ => none
-
 private theorem stored_eq (m : ReadMap) (ins : Instr) : stored (m.instruction ins) = stored ins := by
   cases ins <;> try rfl
   rename_i op y z
@@ -43,14 +39,11 @@ theorem scalar {n : Notes} (map_ : Matches g s) (targets : Packages.Preparation.
   have visit := vis q mem pc body (name.symm ▸ active) (Array.getElem?_eq_some_iff.mp fetch).1
   obtain ⟨m,_,at_⟩ := align.scan pc ins visit fetch
   have permitted := rows body.1 _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
-  have separate : ∀ j x v size y z, m.instruction ins = .step (.byteStore j x v size) y z → k.2 ≠ j := by
-    rintro j x v size y z site rfl
-    have same : stored ins = some k.2 := by rw [←stored_eq m,site]; rfl
-    unfold stored at same
-    split at same <;> try contradiction
-    cases Option.some.inj same
-    have stored := scope_.stores _ mem _ _ _ _ _ _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? fetch)) slot arg
-    simp [ty] at stored
+  have separate : stored (m.instruction ins) ≠ some k.2 := by
+    rw [stored_eq]
+    intro same
+    have impossible := scope_.stores _ mem _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? fetch)) _ same slot arg
+    simp [ty] at impossible
   obtain ⟨safe,children⟩ := permits_keeps (d := q.decl) ty separate permitted
   rw [forwards_eq] at children
   refine ⟨(keeps_iff ..).mp safe,fun child forwarded => kept.mpr ⟨(inSet ..).mpr (children forwarded),?_⟩⟩

@@ -125,7 +125,9 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
         | plain => contradiction
         | product width _ => simpa using width
       exact rows.field (by simp [width,bound]) idx
-  case write d _ _ _ | lend d _ _ _ | view d _ _ _ _ | project d _ _ _ =>
+  case write =>
+    exact h.values.outside fun _ _ => Reference.object_frame run (by simp [ObjectOp.slotWrites])
+  case lend d _ _ _ | view d _ _ _ _ | project d _ _ _ =>
     have bare : relevant g.records (g.ty d) = false := by
       first
       | rw [shape.1]; rfl
@@ -136,7 +138,7 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     apply h.values.outside
     intro i tracked
     apply Reference.object_frame run
-    change i ≠ d
+    simp only [ObjectOp.slotWrites, ObjectOp.destination, List.mem_singleton]
     rintro rfl
     rw [bare] at tracked
     contradiction

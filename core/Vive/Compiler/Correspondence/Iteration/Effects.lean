@@ -25,7 +25,8 @@ theorem privateSlot.stable (h : privateSlot s i = true) (inserted : allowed s pc
   case h_4 | h_5 =>
     obtain ⟨st,in_,same⟩ := Array.any_eq_true.mp (Bool.and_eq_true_iff.mp aux).2
     have other := h.2 st in_
-    split at same <;> simp_all [Homes.stable,Core.Range.preservesSlot,Core.Range.writtenSlots,Core.ObjectOp.destination,ne_comm]
+    split at same <;> simp_all [Homes.stable,Core.Range.preservesSlot,Core.Range.writtenSlots,
+      Core.ObjectOp.slotWrites,Core.ObjectOp.destination,ne_comm]
   case h_6 => contradiction
 
 theorem targets (step : Performs g decl policy s op sample ok t) :
