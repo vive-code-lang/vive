@@ -13,7 +13,7 @@ theorem row (h : Row tuple n s xs t) (input : Stream s) : Written xs.toList := b
   obtain ⟨_,_,_,req,values,_⟩ := h
   exact cells values (input.span req.span)
 
-private theorem seq (h : Series (Row tuple n) (Separator flag) s xs t)
+private theorem seq (h : Series (Row tuple n) (Separator flag scalar) s xs t)
     (positive : 0 < n) (input : Stream s) : ∀ vs ∈ xs, Written vs.toList := by
   induction h with
   | last item _ => simpa using row item input

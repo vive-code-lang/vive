@@ -20,11 +20,12 @@ private theorem previous : prev (advance (advance s)) = s := by
   unfold prev advance
   simp
 
-private theorem closed (h : Separator lines s false t) (last : TightEnd t) : (token s).text = "]" ∧ advance s = t := by
+private theorem closed (h : Separator lines scalar s false t) (last : TightEnd t) : (token s).text = "]" ∧ advance s = t := by
   unfold Separator at h
   split at h
   · rename_i eq; exact ⟨eq,h.2⟩
-  · obtain ⟨comma,rest⟩ := h
+  · split at h <;> try cases h.1
+    obtain ⟨comma,rest⟩ := h
     split at rest
     · rename_i yes
       obtain ⟨_,rfl⟩ := rest
@@ -32,31 +33,58 @@ private theorem closed (h : Separator lines s false t) (last : TightEnd t) : (to
       simp [TightEnd,previous,comma,nl] at last
     · cases rest.1
 
-theorem continuation (h : Separator lines s true t) : (token s).text = "," ∧ advance s = t := by
+theorem continuation (h : Separator lines scalar s true t) :
+    ((token s).text = "," ∧ advance s = t) ∨ (scalar = true ∧ s = t) := by
   unfold Separator at h
   split at h
   · cases h.1
-  · obtain ⟨comma,rest⟩ := h
-    split at rest
-    · cases rest.1
-    · exact ⟨comma,rest.2⟩
+  · split at h
+    · rename_i more
+      simp at more
+      exact .inr ⟨more.1.1,h.2⟩
+    · obtain ⟨comma,rest⟩ := h
+      split at rest
+      · cases rest.1
+      · exact .inl ⟨comma,rest.2⟩
 
+private theorem appendCells (a : RowCells Value false flag s xs u) (b : RowCells Value false false u ys t)
+    (first : flag = false) : RowCells Value false flag s (xs ++ ys) t := by
+  induction a with
+  | nil => cases first; exact b
+  | cons mark item _ ih => exact .cons mark item (ih b rfl)
+
+private theorem adjacent (a : Row false n s xs u) (b : Row false m u ys t) :
+    Row false (n+m) s (xs++ys) t := by
+  simp only [Row,Required,Bool.false_eq_true,↓reduceIte,Array.size_append,Array.toList_append] at a b ⊢
+  obtain ⟨size,_,_,rfl,left,rfl⟩ := a
+  obtain ⟨len,_,_,rfl,right,rfl⟩ := b
+  exact ⟨by omega,_,_,rfl,appendCells left right rfl,rfl⟩
+
+/-- The grammar groups adjacent cells up to the next comma. A single
+    binder selects one row for each cell of this grammatical sequence. -/
 private theorem entries (valid : StaticSchema g) (src : Input s)
-    (h : Series (Row tuple n) (Separator lines) s rs t)
+    (h : Series (Row tuple n) (Separator lines (!tuple && n == 1)) s rs t)
     (positive : 0 < n) :
-    ∃ u v, Syntax g staticItem s u ∧ Syntax g (many (literal "," ⋅ staticItem)) u v ∧ Separator lines v false t := by
+    ∃ m xs u v, 0 < m ∧ Row tuple m s xs u ∧ Syntax g (many (literal "," ⋅ staticItem)) u v ∧
+      Separator lines (!tuple && n == 1) v false t := by
   induction h with
   | last row end_ =>
-    exact ⟨_,_,tableRow valid src row positive,.none,end_⟩
+    exact ⟨_,_,_,_,positive,row,.none,end_⟩
   | next row more _ ih =>
-    obtain ⟨comma,rfl⟩ := continuation more
-    obtain ⟨_,_,a,b,c⟩ := ih (src.span (row.span positive).1).advance
-    exact ⟨_,_,tableRow valid src row positive,((Syntax.literal comma).seq a).more b,c⟩
+    rcases continuation more with ⟨comma,rfl⟩ | ⟨plain,rfl⟩
+    · have input := (src.span (row.span positive).1).advance
+      obtain ⟨_,_,_,_,size,head,b,c⟩ := ih input
+      exact ⟨_,_,_,_,positive,row,((Syntax.literal comma).seq (tableRow valid input head size)).more b,c⟩
+    · obtain ⟨m,_,_,_,size,head,b,c⟩ := ih (src.span (row.span positive).1)
+      simp at plain
+      cases plain.1
+      exact ⟨n+m,_,_,_,by omega,adjacent row head,b,c⟩
 
-theorem items (valid : StaticSchema g) (src : Input s) (h : Series (Row tuple n) (Separator lines) s rs t)
-    (positive : 0 < n) :
-    ∃ v, Syntax g (ref "family-lines") s v ∧ Separator lines v false t := by
-  obtain ⟨_,_,a,b,end_⟩ := entries valid src h positive
+theorem items (valid : StaticSchema g) (src : Input s)
+    (h : Series (Row tuple n) (Separator lines (!tuple && n == 1)) s rs t) (positive : 0 < n) :
+    ∃ v, Syntax g (ref "family-lines") s v ∧ Separator lines (!tuple && n == 1) v false t := by
+  obtain ⟨_,_,_,_,size,row,b,end_⟩ := entries valid src h positive
+  let a := tableRow valid src row size
   exact ⟨_,(a.seq b).grant (valid.rules _ (sequence staticItem) (by simp [staticShapes])),end_⟩
 
 theorem table (valid : StaticSchema g) (src : Input s) (h : Literal tuple n s rows t) (tail : TightEnd t)

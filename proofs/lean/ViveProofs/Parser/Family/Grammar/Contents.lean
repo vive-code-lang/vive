@@ -17,14 +17,15 @@ def bareTable := literal "[" ⋅ optional contents ⋅ literal "]"
 
 def bare := leading ⋅ bareTable
 
-private theorem ending (stop : Separator lines s false t) :
+private theorem ending (stop : Separator lines scalar s false t) :
     ∃ u, Syntax g (optional (literal ",")) s u ∧ Syntax g (literal "]") u t := by
   unfold Separator at stop
   split at stop
   · rename_i right
     rw [←stop.2]
     exact ⟨_,.absent,.literal right⟩
-  · obtain ⟨comma,end_⟩ := stop
+  · split at stop <;> try cases stop.1
+    obtain ⟨comma,end_⟩ := stop
     split at end_
     · rename_i trailing
       have right := eq_of_beq (Bool.and_eq_true_iff.mp trailing).2
