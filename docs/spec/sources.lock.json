@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3e70e32c8bdb6c5d238e5e4d0d191196bbfeb320",
+  "reviewed_commit": "96dd5aea33243ecc8f0cda70e5c9a720658049b6",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18832,5 +18832,5 @@
       "path": "core/std/philox.vive"
     }
   ],
-  "review_reason": "Review host range admission, record selections, Philox and the bound on unsigned integer input conversions."
+  "review_reason": "Review typed-window comparison, the shared operand loan and the exact host count limit."
 }

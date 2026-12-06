@@ -46,6 +46,11 @@ and check `joint` before applying the selected edits.
   can pass to nested calls in the same domain and must stay inside
   the callback.
 
+Under [VC-001](../../surface/spec/SPEC.md#vc-001), two typed windows
+of the same concrete unrestricted integer type accept `==` and `!=`.
+They borrow the complete ranges even when they overlap. See the
+[sample comparison](../../core/tests/integration/object_views/README.md).
+
 ### Library and optimizer
 
 The library provides `i64_magnitude`,
@@ -8302,3 +8307,5 @@ Interface review at `a211c15a745c70988d6d32b35070af6270286529`: Review admitted 
 Interface review at `658e8444994bb7908379a4c8e3e1b28f7c1d090c`: Review the typed scope in editor symbol lookup and the declaration boundary for selected fields.
 
 Interface review at `3e70e32c8bdb6c5d238e5e4d0d191196bbfeb320`: Review host range admission, record selections, Philox and the bound on unsigned integer input conversions.
+
+Interface review at `96dd5aea33243ecc8f0cda70e5c9a720658049b6`: Review typed-window comparison, the shared operand loan and the exact host count limit.
