@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "df1cc7aa8b351edbad592c88ce6620a350fe1fe2",
+  "reviewed_commit": "a634d26330328dfe6ecd29b817b631e8b57bb16d",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18877,5 +18877,5 @@
       "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Review the typed assembly grammar, shared cursor bounds and byte capacity proof"
+  "review_reason": "Align single destination reads and negated operation tests in the paired readers"
 }

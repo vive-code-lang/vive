@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `df1cc7aa8b351edbad592c88ce6620a350fe1fe2`.
+> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a634d26330328dfe6ecd29b817b631e8b57bb16d`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1641,7 +1641,7 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values
                  | frame-place, ",", frame-place, { ",", frame-place }, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
-destination-names = CORE-NAME, CORE-NAME, { CORE-NAME } ;
+destination-names = CORE-NAME, { CORE-NAME } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
@@ -1676,7 +1676,7 @@ frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | 
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
-logical-condition = logical-value | "try", ( frame-call | parallel-call ) ;
+logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call ) ;
 logical-using = "using", CORE-NAME, [ ( ":=" | ":", frame-word, "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;

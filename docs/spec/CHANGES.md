@@ -15,13 +15,17 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   the copied item. These names follow the original place's access and
   lifetime rules ([VC-005](../../surface/spec/SPEC.md#vc-005),
   [VC-014](../../surface/spec/SPEC.md#vc-014)).
+- [Copy a named field](../../surface/SYNTAX.md#bind-and-return-several-results)
+  with `count := ..row` to keep its type. Use `count = ..row` to
+  write to a destination of the required type.
 - [Group typed results](../../surface/SYNTAX.md) as
   `-> first last:u8 count:word ! code:u8 limit:word`. On success a
   type applies to the preceding names in its group. On refusal each
   name has its own type ([VC-003](../../surface/spec/SPEC.md#vc-003)).
 - Write [`if try invoke advance(.., step: 1)`](../../surface/SYNTAX.md#forward-arguments-by-name)
   to replace one forwarded operand. The other inputs and output
-  places keep their declared roles.
+  places keep their declared roles. Use `if !try` to handle refusal
+  in the first branch and continue on success.
 - Run [`vive inspect FILE PROCEDURE line:N --shorten`](../../core/design/checked-declarations.md#inspect-a-call)
   on an assignment, either exit or a call, including a one-line
   function. The editor only suggests edits that preserve the checked
@@ -8551,3 +8555,5 @@ Interface review at `6e0cf1896ab5d523b5b3ead0e072677eac6e49ec`: Review code fami
 Interface review at `92a871f8df476d94e496ca5c5463ac785843d778`: Review typed signatures and retained operands for private assembly leaves
 
 Interface review at `df1cc7aa8b351edbad592c88ce6620a350fe1fe2`: Review the typed assembly grammar, shared cursor bounds and byte capacity proof
+
+Interface review at `a634d26330328dfe6ecd29b817b631e8b57bb16d`: Align single destination reads and negated operation tests in the paired readers
