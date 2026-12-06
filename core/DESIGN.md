@@ -86,6 +86,12 @@ Start an algorithm in the [checked library](std/README.md). For example, [compac
 
 The [native module](Vive/Core/Native/Module.lean) selects procedures reachable from the export root. Each [worker](Vive/Core/Native/WorkerBody.lean) uses a plan for its concrete instance. A callable wrapper validates host arguments and publishes the declared outputs. A [borrowed binding](Vive/Core/Native/BorrowedABI.lean) must preserve the caller’s original backing storage. For executable builds, host exports and target-specific instructions, see the [native manual](tools/native.md).
 
+An expression such as `Envelope(7, Loaded(move data))` can construct
+the payload directly in the returned envelope. The [emitter](Vive/Core/Native/Emitter.lean)
+works back from each pack or move, assigning a temporary the address of
+its next consumer when the storage is vacant and the temporary has no
+other use. The checked slots keep their separate ownership histories.
+
 ### Optimizer facts and compile cost
 
 A successful four-byte read establishes that a two-byte read at the same offset fits the same descriptor. A subsequent call may write the index or replace that descriptor. The [effect analysis](Vive/Core/Optimize/Effects.lean) decides whether the fact survives on each call exit. The [difference planner](Vive/Core/Difference/Plan.lean) answers questions of the form `offset + width ≤ length` at the instruction that needs the answer. When it exhausts its analysis budget, the access keeps its check. The [optimizer guide](tools/optimizer.md) shows how to inspect decisions. The [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md) measures the cost of producing plans separately from native execution.

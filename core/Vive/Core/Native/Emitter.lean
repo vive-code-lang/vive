@@ -31,8 +31,8 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
   /-- The saved-slot closure connects both sides of every move and call. -/
   savedBanks : Std.HashSet Nat :=
     if banked then .ofList (frames.saved.getD proc.decl.name []) else {}
-  /-- A checked partition can itself be rooted in an opened field. Resolve
-      both kinds of projections once, in parent-before-child slot order. -/
+  /-- Resolve partitions in parent-before-child slot order. Paths run from
+      leaf to root so siblings can share their enclosing path. -/
   fieldHomes : Std.HashMap Nat (Nat × List Nat) := Id.run do
     let mut homes : Std.HashMap Nat (Nat × List Nat) := {}
     for (root,fields) in recordFields do
@@ -42,7 +42,7 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
     for (s,i) in proc.decl.locals.zipIdx argumentCount do
       if let some (parent,field) := s.placeHome then
         let (root,path) := homes.getD parent (parent,[])
-        homes := homes.insert i (root,path ++ [field])
+        homes := homes.insert i (root,field :: path)
     return homes
   /-- Fresh partitions publish on their declared exit. A result proven
       safe to forward already occupies the caller's storage. -/
@@ -68,24 +68,32 @@ structure Lowering extends Module where
   copySymbol : String := toModule.helperSymbols "copy_bounded"
   libraryScans : Bool := true
 
-/-- An aggregate built in a private local and immediately moved to a
-    vacant result can use the result's physical home. The move still
-    transfers custody and exchanges the independent slot banks. -/
+/-- Construct into the next consumer's place. Walk backwards so a pack
+    can supply the final field address to its own payload constructor.
+    No write crosses an effect. Moves still exchange their slot banks. -/
 private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × List Nat) := Id.run do
   let mut homes := e.fieldHomes
   if e.debugInfo.any (·.stepping) then return homes
-  unless e.proc.decl.args.any (fun s => !s.live && (s.ty matches .named .. | .array ..)) do return homes
-  let mut candidates := #[]
-  for ins in e.proc.code do
-    let .step op next _ := ins | continue
+  let code := e.proc.code
+  unless e.proc.decl.locals.any (fun s => s.ty matches .named .. | .array ..) do return homes
+  let mut candidates := []
+  for h : pc in [:code.size] do
+    let .step op next _ := code[pc] | continue
     let some (tmp,fields) := (match op with
       | .inject i _ fs | .pack i fs => some (i,fs)
+      | .move src i => some (i,[src])
       | _ => none) | continue
-    let some (.step (.move src dst) ..) := e.proc.code[next]? | continue
-    unless src == tmp && tmp ≥ e.argumentCount && dst < e.argumentCount &&
-      !e.slots[tmp]!.live && !e.slots[dst]!.live && e.slots[tmp]!.ty == e.slots[dst]!.ty &&
-      !fields.contains dst do continue
-    candidates := candidates.push (tmp,dst)
+    unless tmp ≥ e.argumentCount && !e.slots[tmp]!.live &&
+      (e.slots[tmp]!.ty matches .named .. | .array ..) do continue
+    match code[next]? with
+    | some (.step (.move src dst) ..) =>
+      if src == tmp && !e.slots[dst]!.live && e.slots[tmp]!.ty == e.slots[dst]!.ty then
+        candidates := (pc,tmp,fields,dst,none) :: candidates
+    | some (.step (.pack dst fs) ..) =>
+      if next == pc+1 && (e.slots[dst]!.ty matches .named ..) then
+        if let some field := fs.findIdx? (· == tmp) then
+          candidates := (pc,tmp,fields,dst,some field) :: candidates
+    | _ => pure ()
   if candidates.isEmpty then return homes
   let mut shared : Std.HashSet Nat := {}
   for (field,(root,_)) in homes do shared := (shared.insert root).insert field
@@ -96,9 +104,12 @@ private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × Lis
     if op matches .bank _ | .protocol _ | .choice | .joinStart then return homes
     uses := op.foldOperands uses (fun ns _ i => ns.modify i (· + 1)) fun ns a =>
       match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
-  for (tmp,dst) in candidates do
-    if uses[tmp]! == 2 && !shared.contains tmp && !shared.contains dst then
-      homes := homes.insert tmp (dst,[])
+  for (pc,tmp,fields,dst,field) in candidates do
+    unless uses[tmp]! == 2 && !shared.contains tmp && !shared.contains dst do continue
+    if field.isNone && dst ≥ e.argumentCount && !homes.contains dst then continue
+    let (root,path) := homes.getD dst (dst,[])
+    if root == tmp || e.proc.occupiedAt pc root || fields.contains root then continue
+    homes := homes.insert tmp (root,field.elim path (· :: path))
   return homes
 
 def Lowering.emitter (l : Lowering) (frame : Optimizer.Workers.Frame) : Emitter :=

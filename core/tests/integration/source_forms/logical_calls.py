@@ -67,7 +67,7 @@ fn caller(x) -> a b c
 def check_variant_retry(work):
     fn = export(work, """places: word
 private variant Parcel = Empty | Loaded payload:owner attempts:word
-private record Delivery parcel:Parcel zone:word
+private record Delivery zone:word parcel:Parcel
 
 private fn retire(take box:Delivery) ! box
   with move box
@@ -82,7 +82,7 @@ private fn deliver(edit box:Delivery)
 fn caller(x) -> value count zone
   let data:owner
   owner.from data x ?
-  box := Delivery(Loaded(move data, 0), 7)
+  box := Delivery(7, Loaded(move data, 0))
   if try invoke retire(box)
     fail
   on fail drop(box)
