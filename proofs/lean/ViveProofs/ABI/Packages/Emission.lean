@@ -114,7 +114,10 @@ theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
     obtain ⟨_,_,found⟩ := Result.bind_ok found
     obtain ⟨_,rendered,last⟩ := Result.bind_ok found
     obtain ⟨_,_,last⟩ := Result.bind_ok last
-    have present := Exports.rendered_wrapper _ rendered (List.mem_cons_self ..)
+    obtain ⟨_,_,rendered⟩ := Result.bind_ok rendered
+    obtain ⟨_,defs,done⟩ := Result.bind_ok rendered
+    cases Except.ok.inj done
+    have present := Exports.wrapper_included _ defs _ (List.mem_cons_self ..)
     cases last
     exact ⟨rfl,present⟩
 

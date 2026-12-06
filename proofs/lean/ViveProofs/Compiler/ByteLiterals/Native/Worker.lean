@@ -135,9 +135,7 @@ theorem compiled {l : Lowering} {tables : PreparedTables}
     ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name} ∧
       ∃ w ∈ (l.planWorkers (tables.words l.graph) kernels).workers, w.proc = q ∧
         w.bodies ≠ [] ∧ Initializers p w unit.render := by
-  obtain ⟨_,_,made⟩ := Result.bind_ok made
-  obtain ⟨defs,rendered,made⟩ := Result.bind_ok made
-  cases Except.ok.inj made
+  have rendered := Exports.rendered_defs l made
   obtain ⟨p,orig,decl,w,member,same,live,txt,found,init⟩ := definitions prep rendered kept route
   exact ⟨p,orig,decl,w,member,same,live,init.larger ((joined (List.mem_append_right _ found) _).after _)⟩
 
