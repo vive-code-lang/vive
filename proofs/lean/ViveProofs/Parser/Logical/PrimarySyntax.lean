@@ -82,9 +82,9 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
     exact ⟨.advance,.atom forms (num.grant ((common forms).get _ _ (by simp [expressionShapes])))⟩
   · exact callee_syntax read forms scope h
 
-private theorem indexing (start : (token s).text = "[") (expr : AngleSyntax g value (advance s) u)
+private theorem indexing (start : (token s).text = "[") (part : AngleSyntax g Shapes.selection (advance s) u)
     (stop : (token u).text = "]") : Series g suffix s (advance u) :=
-  Series.single ((AngleSyntax.literal start).seq (expr.seq (AngleSyntax.absent.seq (AngleSyntax.literal stop)))).left.right.right
+  Series.single ((AngleSyntax.literal start).seq (part.seq (AngleSyntax.literal stop))).left.right.right
 
 private theorem selectors (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (h : Steps (Selector true child) x s y t) : Span s t ∧ Series g suffix s t := by
@@ -94,19 +94,17 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
     cases step with
     | whole start hit =>
       simp only [whole,Bool.and_eq_true,beq_iff_eq,true_and] at hit
-      have form : AngleSyntax g Shapes.wholeRange _ _ :=
-        (AngleSyntax.literal start).seq ((AngleSyntax.literal hit.1).seq (AngleSyntax.literal hit.2))
+      have form := indexing (g:=g) start (AngleSyntax.literal hit.1).left hit.2
       obtain ⟨rest,ops⟩ := ih scope.advance.advance.advance
-      exact ⟨((Span.advance.trans .advance).trans .advance).trans rest,(Series.single form.left.right.right.right).append ops⟩
+      exact ⟨((Span.advance.trans .advance).trans .advance).trans rest,form.append ops⟩
     | window start _ lo comma hi close =>
       obtain ⟨a,left⟩ := read.chain 1 (by decide) scope.advance lo
       obtain ⟨b,right⟩ := read.chain 1 (by decide) (scope.advance.next a).advance hi
       have count := ((AngleSyntax.literal comma).seq (right.syntax forms)).present
-      have index : AngleSyntax g Shapes.index _ _ :=
-        (AngleSyntax.literal start).seq ((left.syntax forms).seq (count.seq (AngleSyntax.literal close)))
+      have index := indexing start ((left.syntax forms).seq count).right close
       have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
       obtain ⟨rest,ops⟩ := ih (scope.next span)
-      exact ⟨span.trans rest,(Series.single index.left.right.right).append ops⟩
+      exact ⟨span.trans rest,index.append ops⟩
     | field dot name =>
       have label : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
       have field : AngleSyntax g suffix _ _ := ((AngleSyntax.literal dot).seq label).left.right
@@ -115,7 +113,7 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
     | index start _ val close =>
       obtain ⟨a,first⟩ := read.full forms scope.advance val
       obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
-      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first close).append ops⟩
+      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start (first.seq AngleSyntax.absent).right close).append ops⟩
 
 private theorem questions (h : Steps Question x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with
@@ -123,7 +121,7 @@ private theorem questions (h : Steps Question x s y t) : Span s t ∧ Series g s
   | more step tail ih =>
     cases step with
     | add question =>
-      have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right.right
+      have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right
       exact ⟨Span.advance.trans ih.1,(Series.single op).append ih.2⟩
 
 theorem atom_syntax (read : Children g body child) (forms : Supplies g shapes) :
