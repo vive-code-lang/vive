@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 440 / contract 453 — return typed views of byte windows
+
+Under [VC-005](../../core/spec/SPEC.md#vc-005), a typed view returned
+from a projected byte input retains its backing and its own extent.
+Use [`byte_views_mut`](../../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
+to edit two disjoint regions of one allocation. Positions still need
+their original descriptor. The source reader can check the fresh
+result names of a call such as `tags, values := borrow(...) ?`.
+Existing callers and host signatures need no changes.
+
 ## Draft 439 / contract 452 — borrow several bound workers
 
 The C++20 adapter for [VC-013](../../core/spec/SPEC.md#vc-013) can
@@ -7822,3 +7832,5 @@ Interface review at `1d3da231c3138e2514b882aff56ab0343ce1a757`: Keep worker requ
 Interface review at `0a189bc760f174a39c2797c6b7223f3bdeb7cb18`: VC-013 lends plain native slices under the assembly grant and preserves the VC-007 initialized prefix when batching buffer transfers
 
 Interface review at `c849a752a62d9ae7c1589660bfe664e438f84800`: VC-013 allows a C++ host to implement several interface methods with bound worker fields while preserving each logical input and loan
+
+Interface review at `c58f90ef361078dad4382b874482620b71daf7a2`: Reviewed returned windows, call separation, unchanged position anchors and fresh multiple-result bindings.
