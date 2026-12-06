@@ -105,6 +105,7 @@ structure Declaration where
   /-- Absent declarations consulted during body elaboration. A package consumer
       may select a different target when any of these become visible. -/
   missingCalls? : Option (List String) := none
+  missingTypes? : Option (List String) := none
   deriving Inhabited
 
 def Declaration.words (d : Declaration) : List String :=

@@ -1469,9 +1469,7 @@ mutual
           let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"
           return ← codeSpelling t book (← wordInput args[1]!) dest
         problem t "nameof expects a field or a code family and its numeric value"
-      let builtin := ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text ||
-        (Core.IR.LaneOp.parse? t.text).isSome
-      if (← get).logical.isSome && builtin && !(← hasCall t.text) then
+      if (← get).logical.isSome && Callables.wordBuiltin t.text && !(← hasCall t.text) then
         let operands ← operands args
         let r ← resultPlace dest
         if ["min","max"].contains t.text then

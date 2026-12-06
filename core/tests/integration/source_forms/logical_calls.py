@@ -689,25 +689,33 @@ fn caller(x:word) -> a b c:word
 
 
 def check_local_calls(work):
-    (work / "lane.vive").write_text("""calls lane: adjust
+    (work / "lane.vive").write_text("""calls lane: *
 struct LanePacket value:word
 private fn lane_adjust(x:word) -> n:word = x +% 2
 fn lane_advance(x:word) -> n:word = adjust(x)?
 fn lane_echo<T>(x:T) -> value:T = x
+fn lane_apply(x:word) -> n:word = 17
+fn lane_pack(x:word) -> n:word = 42
+fn other_advance(x:word) -> n:word = 50
 """)
     imports = "imports lane\n"
     fn = export(work, imports + """types Lane: Packet
-calls lane: advance echo
+calls lane: *
+calls other: *
+calls lane: advance
 namespace other
 fn lane_advance(x:word) -> n:word = 100
 fn apply(x:word) -> n:word = advance(x)?
+fn choose(x:word) -> n:word = apply(x)?
 namespace
 fn caller(x:word) -> a b c:word
-  first := other_apply(x)?
+  first := other_choose(x)?
   let second:word
   invoke advance first second ?
-  packet := echo<Packet>(Packet(second))?
-  return first, second, packet.value
+  let packet:Packet
+  pack packet second
+  copy := echo<Packet>(packet)?
+  return first, copy.value, lane_advance(first)?
 """, [WORD])
     assert observe(fn, 19) == (21, 23, 23)
     check_framed(work)
@@ -716,6 +724,8 @@ fn caller(x:word) -> a b c:word
     for source, message in [
         ("fn caller(x:word) -> n:word = adjust(x)?\n", "unknown"),
         ("calls lane: advance advance\n", "already in scope"),
+        ("calls lane: *\ncalls other: *\nfn caller(x:word) -> n:word = advance(x)?\n", "ambiguous procedure"),
+        ("calls lane: *\nfn caller(advance:word) -> n:word = advance(0)?\n", "unknown procedure"),
         ("calls lane: adjust\n", "unknown procedure 'lane_adjust'"),
         ("calls lane: missing\n", "unknown procedure 'lane_missing'"),
         ("calls lane: advance\nfn advance(x:word) -> n:word = x\n", "already in scope"),

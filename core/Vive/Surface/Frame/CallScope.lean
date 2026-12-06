@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Callable
+import Vive.Core.IR.Lanes
+import Vive.Source.Word
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax
 import Vive.Source.Visibility
@@ -34,7 +36,7 @@ structure Callables where
   directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
-  localTargets : Std.HashMap String String := {}
+  localTargets : Source.Targets.Local := {}
   typeOrigins : Std.HashMap String (List String) := {}
   package : Option PackageResolver := none
   members : MemberNames := {}
@@ -269,9 +271,9 @@ def missingImport? (s : Callables) (name : String) : Option String := do
       some s!"procedure '{name}' requires import of {← c.modulePath}"
 
 def localTarget? (s : Callables) (name : String) : Option String := do
-  if s.localTargets.isEmpty then none else
+  if s.localTargets.selected.isEmpty then none else
     let stem := (name.splitOn "<").head!
-    let target ← s.localTargets[stem]?
+    let target ← s.localTargets.selected[stem]?
     return target ++ name.drop stem.length
 
 def find? (s : Callables) (name : String) : Option Callable :=
@@ -289,6 +291,33 @@ def lexical (s : Callables) (name : String) :=
     s.shared[name]?.any (fun c => c.modulePath.any s.directImports.contains)
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
+
+def wordBuiltin (name : String) :=
+  ["min","max","clz","ctz","sext","sar","mulhi"].contains name || (Core.IR.LaneOp.parse? name).isSome
+
+/-- A bare instruction stays an instruction when a procedure family is
+    opened. Explicit selectors keep their ordinary lexical priority. -/
+private def intrinsic (stem : String) :=
+  Core.reservedTypeName stem || wordBuiltin stem || (Source.LayoutQuery.fromCall? stem).isSome ||
+    (Core.IR.Bin.common? stem).isSome || (Core.IR.Cmp.parse? stem).isSome ||
+    ["Word","static","maskof","nameof","set","divmod","alloc","grow","release","len","capacity","load","store",
+     "field","get","clear","dup","move","drop","pack","unpack","case","inject","call","branch","jump","fault","return"].contains stem
+
+/-- One visible procedure can abbreviate a call. Observe missing candidates so
+    adding a declaration invalidates the same short spelling on reload. -/
+def prefixTarget (s : Callables) (shapes : RecordShapes) (sig : Source.Signature)
+    (name : String) : Except String (String × List String) := do
+  if s.localTargets.prefixes.isEmpty then return (name,[])
+  let stem := Source.Targets.name name
+  if !Surface.validName stem || s.contains stem || intrinsic stem || sig.formals.any (·.name == stem) ||
+      s.parameters.contains stem || (shapes.lookup? (s.nominals.resolve stem)).isSome then return (name,[])
+  let candidates := s.localTargets.prefixes.map (· ++ stem)
+  let (visible,missing) := candidates.partition s.contains
+  match visible with
+  | [] => return (name,missing)
+  | [n] => return (n ++ name.drop stem.length,stem :: missing)
+  | a :: b :: _ => throw s!"ambiguous procedure '{stem}' from '{a}' and '{b}'. Use its full name"
+
 def get! (s : Callables) (name : String) := (s.find? name).get!
 def hidden? (s : Callables) (name : String) := (s.package.bind fun pkg => pkg.hidden name) <|> s.hidden[name]?
 

@@ -12,6 +12,29 @@ open Vive.Surface.Frame (TypeNames Expansion DeclarationFamilies)
 open Header (bind_iff)
 open Vive.Source.LocalNames (Scope)
 
+/-- A rewritten call has exactly one visible candidate. Record the
+    spelling and each absent alternative for incremental resolution. -/
+theorem openedCall (s : Vive.Surface.Frame.Callables) (changed : target ≠ name)
+    (result : s.prefixTarget shapes params name = .ok (target,misses)) :
+    ∃ hit absent,
+      (s.localTargets.prefixes.map (· ++ Vive.Source.Targets.name name)).partition s.contains = ([hit],absent) ∧
+      target = hit ++ name.drop (Vive.Source.Targets.name name).length ∧
+      misses = Vive.Source.Targets.name name :: absent := by
+  unfold Vive.Surface.Frame.Callables.prefixTarget at result
+  simp only [pure_bind] at result
+  split at result
+  · cases result; contradiction
+  split at result
+  · cases result; contradiction
+  generalize (s.localTargets.prefixes.map (· ++ Vive.Source.Targets.name name)).partition s.contains = pair at result ⊢
+  obtain ⟨hits,absent⟩ := pair
+  cases hits with
+  | nil => cases result; contradiction
+  | cons hit tail =>
+    cases tail with
+    | nil => cases result; exact ⟨hit,absent,rfl,rfl,rfl⟩
+    | cons _ _ => cases result
+
 def start (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line) (localNames : Scope) : Context :=
   ⟨file,exports,types.insertMany localNames.types,locate,Vive.Source.Comments.hidden text⟩
 

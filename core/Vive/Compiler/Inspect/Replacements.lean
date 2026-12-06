@@ -66,7 +66,8 @@ private def withoutPosition (line : Source.Line) := {line with number := 0,colum
 
 /-- A fresh read also refreshes negative lookups for incremental invalidation. -/
 private def declaration (d : Source.Declaration) : Source.Declaration :=
-  {d with header := withoutPosition d.header, body := d.body.map withoutPosition, missingCalls? := none}
+  {d with header := withoutPosition d.header, body := d.body.map withoutPosition,
+    missingCalls? := none, missingTypes? := none}
 
 def sameDeclaration (x y : Source.Declaration) := decide (declaration x = declaration y)
 

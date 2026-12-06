@@ -99,6 +99,7 @@ structure State where
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
+  missingTypes : Std.HashSet String := {}
   tables : Tables := {}
   matchStack : List MatchContext := []
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
@@ -402,14 +403,19 @@ def callTarget (name : String) : Compile String := do
   let name := st.calls.nominals.call name
   if let some target := st.calls.localTarget? name then return target
   if let some member := st.calls.memberTarget? name then return member
-  let some scope := st.logical | return name
-  if scope.qualifier.isEmpty then return name
-  let stem := (name.splitOn "<").head!
-  if !stem.startsWith scope.qualifier then
-    let qualified := scope.qualifier ++ stem
-    if st.calls.lexical qualified then return scope.qualifier ++ name
-    rememberMiss qualified
-  return name
+  let qualifier := (st.logical.map (·.qualifier)).getD ""
+  if !qualifier.isEmpty then
+    let stem := Source.Targets.name name
+    if !stem.startsWith qualifier then
+      let qualified := qualifier ++ stem
+      if st.calls.lexical qualified then return qualifier ++ name
+      rememberMiss qualified
+  if st.calls.localTargets.prefixes.isEmpty then return name
+  let (target,missing) ← liftM <| st.calls.prefixTarget st.shapes st.signature name
+  missing.forM rememberMiss
+  if target != name then
+    modify fun s => {s with missingTypes := s.missingTypes.insert (Source.Targets.name name)}
+  return target
 
 /-- The target token carries the canonical name selected by callTarget. -/
 def lookupCall (t : Token) : Compile (Option Callable) := do
@@ -536,6 +542,7 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     body := lines
     labelPlaces := s.labelPlaces
     wordArithmetic := s.logical.map (·.arithmetic)
-    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
+    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList
+    missingTypes? := if s.missingTypes.isEmpty then none else some s.missingTypes.toList}
 
 end Vive.Surface.Frame

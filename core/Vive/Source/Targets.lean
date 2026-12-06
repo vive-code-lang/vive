@@ -3,6 +3,14 @@ import Vive.Source.Syntax
 
 namespace Vive.Source.Targets
 
+/-- One file's explicit procedure bindings and opened procedure families. -/
+structure Local where
+  selected : Std.HashMap String String := {}
+  prefixes : List String := []
+  deriving Inhabited
+
+def Local.isEmpty (scope : Local) := scope.selected.isEmpty && scope.prefixes.isEmpty
+
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
 def name (word : String) := (word.splitOn "<").head!
 

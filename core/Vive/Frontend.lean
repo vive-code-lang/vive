@@ -146,7 +146,7 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
       let line := {d.header with content := .text ["table",d.words[1]!,ty]}
       return some {header := line}
     let some p ← d.procedure? | return none
-    return some {d with procedure := some p, body := #[], missingCalls? := none}
+    return some {d with procedure := some p, body := #[], missingCalls? := none, missingTypes? := none}
   let headers ← own.mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
   return (← parseLinked (own ++ imported), headers)
 

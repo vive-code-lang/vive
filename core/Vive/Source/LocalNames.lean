@@ -37,7 +37,7 @@ structure Alias where
 structure Scope where
   aliases : Array Alias := #[]
   types : TypeNames := {}
-  targets : Std.HashMap String String := {}
+  targets : Targets.Local := {}
   own : Std.HashSet String := {}
   deriving Inhabited
 
@@ -46,8 +46,10 @@ private def qualified (name : String) := (name.splitOn ".").all Surface.validNam
 private def group (site : Line) (kind : Kind) (words : List String) : Except String (List Alias) := do
   let message := s!"expected {site.words.head!} Prefix: Name ..."
   let some (stem,names) := members? words | site.problem message
-  unless qualified stem && !names.isEmpty && names.all Surface.validName do site.problem message
+  unless qualified stem do site.problem message
   let lead := if kind == .procedure then stem ++ "_" else stem
+  if kind == .procedure && names == ["*"] then return [⟨kind,"*",lead,site⟩]
+  unless !names.isEmpty && names.all Surface.validName do site.problem message
   return names.map fun name => ⟨kind,name,lead ++ name,site⟩
 
 def parse (site : Line) : Except String (List Alias) :=
@@ -83,14 +85,18 @@ def read (file : Option String) (src : String) (hidden : Std.HashSet Nat) (types
   for row in rows do
     let site : Line := ⟨row.number,lineTokens row.slice,file,1⟩
     for alias in ← parse site do
+      if alias.kind == .procedure && alias.name == "*" then
+        if !scope.targets.prefixes.contains alias.target then
+          scope := {scope with targets.prefixes := alias.target :: scope.targets.prefixes}
+        continue
       let target := if alias.kind == .nominal then types.resolve alias.target else alias.target
-      if scope.types.contains alias.name || scope.targets.contains alias.name || scope.own.contains alias.name ||
+      if scope.types.contains alias.name || scope.targets.selected.contains alias.name || scope.own.contains alias.name ||
           intrinsic alias.name || types[alias.name]?.any (· != target) then
         site.problem s!"{alias.kind.description} name '{alias.name}' is already in scope"
       scope := {scope with aliases := scope.aliases.push {alias with target}}
       scope := match alias.kind with
         | .nominal => {scope with types := scope.types.insert alias.name target}
-        | .procedure => {scope with targets := scope.targets.insert alias.name target}
+        | .procedure => {scope with targets.selected := scope.targets.selected.insert alias.name target}
   return scope
 
 /-- Imports have been bound before body elaboration. Validate even a

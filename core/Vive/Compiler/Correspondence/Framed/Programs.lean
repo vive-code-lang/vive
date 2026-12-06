@@ -407,7 +407,7 @@ def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
     let stem := (named.splitOn "<").head!
     if !(stem.startsWith l.qualifier) && ctx.calls.lexical (l.qualifier ++ stem) then
       return l.qualifier ++ named
-  return named
+  return ((ctx.calls.prefixTarget ctx.source.environment.shapes ctx.source.signature named).toOption.map Prod.fst).getD named
 
 theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
   let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}

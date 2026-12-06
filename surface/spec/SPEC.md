@@ -269,6 +269,15 @@ In the same file, `calls lane: advance observe` selects `lane_advance` and `lane
 
 A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
+`calls lane: *` opens a procedure family for the file. For each unbound
+call name `n`, query each open prefix `p` for the visible procedure
+`p_n`. A single match selects that procedure with its type arguments.
+Two matches are ambiguous and require an explicit selector or the full
+name. Qualified names, explicitly selected names, local procedures,
+active namespaces, declared types, parameters and primitive spellings
+retain their ordinary meanings. Package admission observes missing
+procedure and nominal lookups that can affect the choice.
+
 To call a function or macro in a granted header, put its
 [return convention](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
 after the symbol and before any effect clause. For example,
@@ -1301,6 +1310,7 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 local-names = ( "types" | "calls" ), path, ":", IDENT, { IDENT }, NEWLINE
+            | "calls", path, ":", "*", NEWLINE
             | "private", "type", IDENT, "=", path, NEWLINE ;
 logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "imports", CORE-NAME, { CORE-NAME }, NEWLINE

@@ -70,6 +70,32 @@ end
     invoke(pkg, error="file imports must be written outside templates")
 
 
+def opened_calls(work):
+    declaration = "fn text_decode(x:word) -> n:word = x\n"
+    lib = package(work, "decoders", declaration)
+    app = package(work, "parser", """calls text: *
+calls image: *
+fn parse(x:word) -> value:word = decode(x)?
+""", "decoders")
+    invoke(app)
+    for extra, reason in [
+        ("struct decode value:word\n", "expected decode"),
+        (declaration.replace("text_", "image_"), "ambiguous procedure 'decode'"),
+    ]:
+        (lib / "lib.vive").write_text(declaration + extra)
+        for cache in ("cache", "cold"):
+            invoke(app, cache=cache, error=reason)
+
+    package(work, "tones", "module tones;\npub fn lane_shift(x:word) -> n:word { return x; }\n", module="tones")
+    reader = package(work, "reader", """import tones as tone
+calls tone.lane: *
+fn parse(x:word) -> n:word = shift(tone.lane_shift(x)?)?
+""", "tones")
+    manifest = reader / "vive.toml"
+    manifest.write_text(manifest.read_text() + '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
+    invoke(reader)
+
+
 def policy_diamond(work):
     methods = """method pick<T> in r:ref<T> x:word out?:word ok = out err =
 proc apply<T> in r:ref<T> x:word out?:word ok = out err =
@@ -225,6 +251,7 @@ end
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
         sibling_files(Path(d))
+        opened_calls(Path(d))
         scope(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))

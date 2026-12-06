@@ -136,6 +136,7 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
   let names := clients.filterMap fun (symbol,_) =>
     (prepared.signatures[symbol]?).map fun call => (symbol,toJson (call.frame.formals.map (·.name)))
   let mut missingCalls : Std.HashSet String := {}
+  let mut missingTypes : Std.HashSet String := {}
   let mut moduleNames : Std.HashSet String := {}
   for info in prepared.infos do
     for (_,name) in info.aliases do moduleNames := moduleNames.insert name
@@ -144,10 +145,12 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
       if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
       for name in d.missingCalls?.getD [] do
         missingCalls := missingCalls.insert name
+      for name in d.missingTypes?.getD [] do
+        missingTypes := missingTypes.insert name
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
   return Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
     ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
-    ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),
+    ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("missingTypes",toJson missingTypes.toList),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
 def admitRequest (input output : String) : IO Json := do

@@ -722,6 +722,12 @@ uses `lane_advance` or selects its own short name. The selected
 procedure can also come from an import. Add suffixes on the same
 line, as in `calls lane: advance observe`.
 
+`calls lane: *` lets a short call name select a visible procedure
+in the `lane_` family. For example, `advance(x)?` selects `lane_advance`
+when the current scope has no `advance`. Existing bindings, parameters
+and primitive operations take priority. If two opened families supply
+`advance`, choose one with `calls lane: advance` or call `lane_advance`.
+
 ### Visit and copy record fields
 
 Inside a procedure, `static for field in Cursor` expands its body once
