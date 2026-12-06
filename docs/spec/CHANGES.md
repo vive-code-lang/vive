@@ -56,6 +56,19 @@ checks the parsed bytes of each literal against its own entry in the
 checked program. Its `renderedWorker` result is independent of the
 `renderedViews` check for the public entry.
 
+### Pack fields and borrow ranges
+
+- [Four-lane packing](../../core/std/packed-words.md) takes up to
+  eight low bits from each of four bytes. Gathering puts the fields
+  side by side. Spreading restores their byte positions.
+- Under [VC-005](../../surface/spec/SPEC.md#vc-005), the loop planner
+  follows [checked byte borrows](../../core/design/loop-optimizer.md)
+  back to their allocation. Nested windows compose their offsets.
+  A row with variable position retains its width and allocation.
+- The [frame checker](../../core/Vive/Core/Check/Flow/Presence.lean)
+  builds occupancy a word at a time and proves that every bit has
+  the value required by the corresponding slot state.
+
 Existing callers need no changes.
 
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
@@ -8406,3 +8419,5 @@ Interface review at `592d7e77ef133e3a78322a7d52d5da5392d03327`: Review receiver 
 Interface review at `c1a0e790c284dc031da02f0ef2b5b3458076f096`: Review byte equality, strided table lookup and compact code declarations
 
 Interface review at `9f0190d0fd05fa3c617e0f7db3691ede99432c38`: Review direct signatures, linked literal certificates and checked import reuse
+
+Interface review at `167b0e7b4040b3b3e9758b29590f3f38b92ab59a`: Review word occupancy, checked window origins and bit-field packing
