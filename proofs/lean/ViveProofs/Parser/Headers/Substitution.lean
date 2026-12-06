@@ -69,10 +69,10 @@ theorem qualified_iff : qualify ts i q = out ↔ Qualified ts i q out := by
     intro j
     exact qualify_at.trans (h j).symm
 
-def Substituted (ts : Array Token) (table : Signatures) (q : String) (out : Array Token) :=
-  ∃ raw, Replaced table ts (nameIndex ts+1) raw ∧ ∃ expanded, Grouped table raw expanded ∧ Qualified expanded (nameIndex ts) q out
+def Substituted (ts : Array Token) (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (q : String) (out : Array Token) :=
+  ∃ raw, Replaced table ts (nameIndex ts+1) raw ∧ ∃ expanded, Grouped table defaults raw expanded ∧ Qualified expanded (nameIndex ts) q out
 
-theorem substituted_iff : substitute path ts table q = .ok out ↔ Substituted ts table q out := by
+theorem substituted_iff : substitute path ts table defaults q = .ok out ↔ Substituted ts table defaults q out := by
   simp only [substitute,except_bind_ok,pure,Except.pure,Except.ok.injEq,replaced_iff,grouped_iff,qualified_iff,Substituted]
 
 end ViveProofs.Parser.Headers

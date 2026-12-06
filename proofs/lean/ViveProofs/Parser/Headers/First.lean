@@ -54,7 +54,7 @@ theorem Qualified.first (h : Qualified ts i q out) (pos : 0 < i) : out[0]? = ts[
   rw [h 0]
   simp [qualifyAt,show i ≠ 0 by omega]
 
-theorem Substituted.first (h : Substituted ts table q out) (orig : ts[0]? = some x) : out[0]? = some x := by
+theorem Substituted.first (h : Substituted ts table defaults q out) (orig : ts[0]? = some x) : out[0]? = some x := by
   obtain ⟨raw,read,_,grouped,qual⟩ := h
   rw [qual.first (index_pos ts)]
   obtain ⟨direct,normal,grouped⟩ := grouped

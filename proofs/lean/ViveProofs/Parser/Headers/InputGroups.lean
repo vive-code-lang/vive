@@ -5,24 +5,25 @@ import ViveProofs.Parser.Headers.Normalize
 
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
+open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Signatures argumentStart)
 open Vive.Surface.Frame.Logical.InputGroup
 open Vive.Surface.Frame.Logical.Direct (nesting)
 open Declarations (except_bind_ok)
 
-inductive InputRows (table : Signatures) : Nat → Bool → List Token → List Token → Prop where
-  | empty : InputRows table d b [] []
-  | tail (end_ : d == 0 && t.text == ")") : InputRows table d b (t::ts) (t::ts)
-  | literal (more : (d == 0 && t.text == ")") = false) (plain : (b && t.text == ".." && !(ts[1]?.any (·.text == ":"))) = false)
-      (rest : InputRows table (nesting d t.text) (d == 0 && t.text == ",") ts xs) :
-      InputRows table d b (t::ts) (t::xs)
-  | named (site : b && t.text == ".." && !((name::ts)[1]?.any (·.text == ":")))
+inductive InputRows (table : Signatures) (defaults : PlaceTypes) : Nat → Bool → List Token → List Token → Prop where
+  | empty : InputRows table defaults d b [] []
+  | tail (end_ : d == 0 && t.text == ")") : InputRows table defaults d b (t::ts) (t::ts)
+  | literal (more : (d == 0 && t.text == ")") = false) (plain : (b && t.text == ".." && !(opening table defaults ts)) = false)
+      (rest : InputRows table defaults (nesting d t.text) (d == 0 && t.text == ",") ts xs) :
+      InputRows table defaults d b (t::ts) (t::xs)
+  | named (site : b && t.text == ".." && !(opening table defaults (name::ts)))
       (delimiter : ts.head?.any (fun n : Token => n.text == "," || n.text == ")"))
       (lookup : table[name.text]? = some sig) (inputs : eligible sig)
-      (rest : InputRows table 0 false ts xs) :
-      InputRows table d b (t::name::ts) (contents sig ++ xs)
+      (rest : InputRows table defaults 0 false ts xs) :
+      InputRows table defaults d b (t::name::ts) (contents sig ++ xs)
 
-theorem InputRows.run (h : InputRows table d b ts out) : scan path table d b ts = .ok out := by
+theorem InputRows.run (h : InputRows table defaults d b ts out) : scan path table defaults d b ts = .ok out := by
   induction h with
   | empty => rw [scan]
   | tail end_ => rw [scan,if_pos end_]; rfl
@@ -37,7 +38,7 @@ theorem InputRows.run (h : InputRows table d b ts out) : scan path table d b ts 
     simp only [more,site,delimiter,lookup,inputs,Bool.false_eq_true,↓reduceIte,pure_bind,ih]
     rfl
 
-theorem inputRows_of_scan (run : scan path table d b ts = .ok out) : InputRows table d b ts out := by
+theorem inputRows_of_scan (run : scan path table defaults d b ts = .ok out) : InputRows table defaults d b ts out := by
   cases ts with
   | nil => rw [scan] at run; cases run; exact .empty
   | cons t ts =>
@@ -62,20 +63,20 @@ theorem inputRows_of_scan (run : scan path table d b ts = .ok out) : InputRows t
         (by apply Bool.eq_false_iff.mpr; assumption) (inputRows_of_scan more)
 termination_by ts.length
 
-theorem inputRows_iff : scan path table d b ts = .ok out ↔ InputRows table d b ts out :=
+theorem inputRows_iff : scan path table defaults d b ts = .ok out ↔ InputRows table defaults d b ts out :=
   ⟨inputRows_of_scan, InputRows.run⟩
 
-def Spliced (table : Signatures) (ts out : Array Token) : Prop :=
+def Spliced (table : Signatures) (defaults : PlaceTypes) (ts out : Array Token) : Prop :=
   let i := argumentStart ts
   if ts[i]?.any (·.text == "(") && ts.any (·.text == "..") then
-    ∃ tail, InputRows table 0 true (ts.extract (i+1) ts.size).toList tail ∧
+    ∃ tail, InputRows table defaults 0 true (ts.extract (i+1) ts.size).toList tail ∧
       ts.extract 0 (i+1) ++ tail.toArray = out
   else ts = out
 
-def Grouped (table : Signatures) (ts out : Array Token) : Prop :=
-  ∃ direct : Array Token, Direct.Normal ts direct.toList ∧ Spliced table direct out
+def Grouped (table : Signatures) (defaults : PlaceTypes) (ts out : Array Token) : Prop :=
+  ∃ direct : Array Token, Direct.Normal ts direct.toList ∧ Spliced table defaults direct out
 
-theorem grouped_iff : expand path table ts = .ok out ↔ Grouped table ts out := by
+theorem grouped_iff : expand path table defaults ts = .ok out ↔ Grouped table defaults ts out := by
   simp only [Grouped,←Direct.normalize_iff,exists_eq_left']
   unfold expand Spliced
   dsimp only

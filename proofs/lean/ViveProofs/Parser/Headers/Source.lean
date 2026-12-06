@@ -16,7 +16,7 @@ open Declarations (except_bind_ok)
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) :=
-  ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table qualifier norm ∧
+  ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table defaults qualifier norm ∧
     ∃ h t, Procedure file defaults {path,tokens := norm} h t ∧ Finished prep h out
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier = .ok result ↔

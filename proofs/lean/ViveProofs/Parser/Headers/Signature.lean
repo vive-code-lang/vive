@@ -24,7 +24,7 @@ def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : S
 
 def Reusable (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures)
     (out : String × Array Token) :=
-  ∃ ts, Scanned path line text ts ∧ ∃ expanded, Grouped table ts expanded ∧ Template path defaults expanded out
+  ∃ ts, Scanned path line text ts ∧ ∃ expanded, Grouped table defaults ts expanded ∧ Template path defaults expanded out
 
 private theorem checked (m : Except String α) (answer : β) :
     (do discard m; return answer) = .ok out ↔ ∃ a, m = .ok a ∧ answer = out := by

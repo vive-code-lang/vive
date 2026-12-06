@@ -36,6 +36,10 @@ def contents (sig : Array Token) : List Token :=
   let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
   (sig.extract 1 stop).toList
 
+def opening (table : Signatures) (defaults : PlaceTypes) (ts : List Token) :=
+  ts[1]?.any (·.text == ":") ||
+    ts.head?.any fun name => defaults.named.contains name.text && !table.contains name.text
+
 /-- Splice whole input groups. The closing parenthesis and everything
     after it belong to the caller, including any expression forwarding. -/
 def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : Nat) (start : Bool) :
@@ -43,13 +47,11 @@ def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : N
   | [] => .ok []
   | t :: ts => do
     if depth == 0 && t.text == ")" then return t :: ts
-    if start && t.text == ".." && !(ts[1]?.any (·.text == ":")) then
+    if start && t.text == ".." && !(opening table defaults ts) then
       let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
       unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
         failAt path t.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
-      let some sig := table[name.text]? | do
-        if defaults.named.contains name.text then return t :: name :: (← scan path table defaults 0 false rest)
-        failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
+      let some sig := table[name.text]? | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
       unless eligible sig do
         failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
       return contents sig ++ (← scan path table defaults 0 false rest)
