@@ -15,7 +15,7 @@ open Declarations (except_bind_ok)
 
 def Replaced (table : Signatures) (tokens : Array Token) (i : Nat) (out : Array Token) :=
   if word tokens i = some ":" then
-    ∃ sig, table[tokens[i+1]!.text]? = some sig ∧
+    ∃ sig, (table[tokens[i+1]!.text]? = some sig ∧ word tokens (i+2) ≠ some "=>") ∧
       out = tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
   else out = tokens
 
@@ -23,8 +23,8 @@ theorem replaced_iff : expandNamed path table tokens i = .ok out ↔ Replaced ta
   unfold expandNamed Replaced
   simp only [word_test]
   by_cases mark : word tokens i = some ":"
-  · cases eq : table[tokens[i+1]!.text]? <;>
-      simp [mark,eq,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
+  · cases eq : table[tokens[i+1]!.text]? <;> by_cases arrow : word tokens (i+2) = some "=>" <;>
+      simp [mark,eq,arrow,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
     exact eq_comm
   · simp [mark,pure,Except.pure,eq_comm]
 

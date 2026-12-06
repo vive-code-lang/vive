@@ -11,7 +11,7 @@ def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : 
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   let signature := ts.extract 2 (ts.size-1)
-  if signature.any (·.text == "=") then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
+  if signature.any (fun t => t.text == "=" || t.text == "=>") then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
   let tokens := signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
   discard <| Pass.finish (parseHeader none defaults) {path,tokens}
   return (name.text,tokens.extract 2 (tokens.size-1))
@@ -20,6 +20,8 @@ def expandNamed (path : String) (table : Signatures) (tokens : Array Token) (i :
   unless tokens[i]?.any (·.text == ":") do return tokens
   let site := tokens[i+1]!
   let some sig := table[site.text]? | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
+  if tokens[i+2]?.any (·.text == "=>") then
+    failAt path tokens[i+2]!.toSite "S_SIGNATURE" "use '=' for the body of a named signature"
   return tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
 
 namespace InputGroup

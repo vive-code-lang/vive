@@ -124,7 +124,9 @@ private def openDispatch (d : Source.Declaration) (name receiver : String)
     let specialized ← call.specialize types
     let signature := specialized.frame
     let fields := signature.formals.tail!.flatMap fun f =>
-      let field := f.name ++ (if f.live then ":" else "?:") ++ f.type.get!
+      -- The table row keeps only type and mode. The worker keeps the full signature.
+      let label := if f.name == anonymousResult then "_" else f.name
+      let field := label ++ (if f.live then ":" else "?:") ++ f.type.get!
       if f.live && specialized.mode f == .edit && f.type != some "mutbytes" then ["edit",field] else [field]
     rows := rows.push (member :: fields)
     let worker := "_indirect_" ++ Identifier.component receiver ++ "_" ++ member
