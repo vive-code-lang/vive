@@ -279,7 +279,9 @@ frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( frame-windo
 logical-values = logical-value, { ",", logical-value } ;
 logical-result = logical-value | "..", ( field-literal | place-path ) ;
 logical-results = logical-result, { ",", logical-result } ;
-logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;
+(* A bare identifier here must resolve to an opened code member. *)
+logical-set-member = code-number | IDENT ;
+logical-membership-set = code-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,

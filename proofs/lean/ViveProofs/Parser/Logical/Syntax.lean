@@ -10,23 +10,29 @@ open Grammar.Rule (ref literal many optional alt)
 open Grammar.Angles (Supplies)
 local infixr:60 " ⋅ " => Rule.seq
 
-private theorem integer (forms : Supplies g shapes) (val : IntegerAt s n) :
-    AngleSyntax g int s (advance s) := by
-  have token_ : AngleSyntax g (Rule.token "INT") s (advance s) :=
-    .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨n,val.2⟩)
-  exact token_.grant (forms.get _ _ (by simp [shapes]))
+private theorem set_item (forms : Supplies g shapes) (val : SetValue (token s) (advance s) x t) :
+    AngleSyntax g setItem s t := by
+  cases val with
+  | number _ integer =>
+    have tok : AngleSyntax g (Rule.token "INT") s (advance s) :=
+      .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨_,integer⟩)
+    have number := tok.grant (forms.get "code-number" _ (by simp [shapes]))
+    exact number.grant (forms.get _ _ (by simp [shapes]))
+  | name _ valid _ =>
+    have tok : AngleSyntax g (Rule.token "IDENT") s (advance s) := .lexical valid
+    exact tok.grant (forms.get "logical-set-member" _ (by simp [shapes]))
 
 private theorem members (forms : Supplies g shapes) (all : Steps Element xs s ys t) :
-    ∃ u v, AngleSyntax g int s u ∧ AngleSyntax g (many nextInt) u v ∧ AngleSyntax g (literal "]") v t := by
+    ∃ u v, AngleSyntax g setItem s u ∧ AngleSyntax g (many nextItem) u v ∧ AngleSyntax g (literal "]") v t := by
   induction all with
   | done stop =>
     cases stop with
-    | last val close => exact ⟨_,_,integer forms val,.none,.literal close⟩
+    | last val close => exact ⟨_,_,set_item forms val,.none,.literal close⟩
   | more one _ ih =>
     cases one with
     | more val comma =>
       obtain ⟨_,_,first,rest,close⟩ := ih
-      exact ⟨_,_,integer forms val,((AngleSyntax.literal comma).seq first).more rest,close⟩
+      exact ⟨_,_,set_item forms val,((AngleSyntax.literal comma).seq first).more rest,close⟩
 
 private theorem elements (forms : Supplies g shapes) (h : Elements lhs s xs t) :
     AngleSyntax g (optional list ⋅ literal "]") s t := by

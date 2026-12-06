@@ -113,13 +113,8 @@ def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).i
 private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := true) : Parse Expr := do
   match e with
   | .name t =>
-    if !value || (← get).hasPlace t.text then return e
-    match symbols.find? t.text with
-    | .ok none => return e
-    | .ok (some n) =>
-      modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
-      return .literal {t with text := toString n} n
-    | .error msg => syntaxError t msg
+    if !value then return e
+    return (← openedLiteral? t).getD e
   | .unary t a => return .unary t (← resolveSymbols symbols a (!["move","edit","&"].contains t.text))
   | .binary t a b => return .binary t (← resolveSymbols symbols a (t.text != ":")) (← resolveSymbols symbols b)
   | .call t args =>

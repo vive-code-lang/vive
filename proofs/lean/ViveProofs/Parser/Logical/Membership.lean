@@ -3,7 +3,7 @@ import ViveProofs.Parser.Logical.Head
 import ViveProofs.Text.Prefix
 
 /-! Membership in the logical reader. The right operand can be a
-    quoted token, a list of integer literals, or an interval with
+    quoted token, a list of integer constants, or an interval with
     two expressions whose operators bind tighter than comparison. -/
 namespace ViveProofs.Parser.Logical
 open Vive.Surface
@@ -12,14 +12,66 @@ open Grammar.Lexical (Integer)
 open Pass.Recursion (loop)
 open scoped Pass.Recursion
 
-def IntegerAt (s : Cursor) (n : Nat) :=
-  (token s).text.front.isDigit = true ∧ Integer (token s).text n
+def Opened (s : Cursor) (name : String) (n : Nat) :=
+  s.hasPlace name = false ∧ s.fieldNames.contains name = false ∧
+    ∃ names, s.values? = some names ∧ names.find? name = .ok (some n)
+
+def used (s : Cursor) (tok : Token) := {s with usedMembers := s.usedMembers.insert tok.text tok}
+
+def imported (tok : Token) (n : Nat) := Expr.literal {tok with text := toString n} n
+
+inductive SetValue (tok : Token) (s : Cursor) : Expr → Cursor → Prop
+  | number (digit : tok.text.front.isDigit) (integer : Integer tok.text n) : SetValue tok s (.literal tok n) s
+  | name (digit : tok.text.front.isDigit = false) (valid : validName tok.text) (found : Opened s tok.text n) :
+      SetValue tok s (imported tok n) (used s tok)
+
+theorem SetValue.span (h : SetValue tok s x t) : Span s t := by
+  cases h <;> exact ⟨rfl, Nat.le_refl _⟩
+
+private theorem opens : s.openedMember? name = .ok (some n) ↔ Opened s name n := by
+  unfold Cursor.openedMember? Opened
+  cases s.values? <;> cases s.hasPlace name <;> cases s.fieldNames.contains name <;> simp
+
+private theorem read_opened :
+    Reads (openedLiteral? tok) s (some x) u ↔ ∃ n, Opened s tok.text n ∧ x = imported tok n ∧ u = used s tok := by
+  unfold openedLiteral?
+  have unit (p : Unit → Prop) : (∃ x, p x) ↔ p () := by
+    constructor
+    · rintro ⟨⟨⟩,h⟩; exact h
+    · exact fun h => ⟨(),h⟩
+  simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left',← opens]
+  cases s.openedMember? tok.text with
+  | error _ => simp
+  | ok value => cases value <;> simp [unit, reads_modify, imported, used, eq_comm, and_comm]
+
+theorem setValue_iff : Reads (Vive.Surface.Parser.setMember tok) s x t ↔ SetValue tok s x t := by
+  unfold Vive.Surface.Parser.setMember
+  by_cases digit : tok.text.front.isDigit = true
+  · simp [digit,reads_bind,integer_read,reads_pure,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨_,value,rfl,rfl⟩; exact .number digit value
+    · intro h
+      cases h with
+      | number _ integer => exact ⟨_,integer,rfl,rfl⟩
+      | name other _ _ => simp_all
+  · have small : tok.text.front.isDigit = false := Bool.eq_false_iff.mpr digit
+    by_cases valid : validName tok.text = true
+    · simp [small, valid,reads_bind,Option.exists,reads_pure,read_opened,and_assoc,exists_and_left]
+      constructor
+      · rintro ⟨_,found,rfl,rfl⟩; exact .name small valid found
+      · intro h
+        cases h with
+        | number digit _ => contradiction
+        | name _ _ found => exact ⟨_,found,rfl,rfl⟩
+    · simp [small, valid]
+      intro h
+      cases h <;> contradiction
 
 inductive Element (xs : Array Expr) (s : Cursor) : ForInStep (Array Expr) → Cursor → Prop
-  | last (value : IntegerAt s n) (end_ : (token (advance s)).text = "]") :
-      Element xs s (.done (xs.push (.literal (token s) n))) (advance (advance s))
-  | more (value : IntegerAt s n) (comma : (token (advance s)).text = ",") :
-      Element xs s (.yield (xs.push (.literal (token s) n))) (advance (advance s))
+  | last (value : SetValue (token s) (advance s) x t) (end_ : (token t).text = "]") :
+      Element xs s (.done (xs.push x)) (advance t)
+  | more (value : SetValue (token s) (advance s) x t) (comma : (token t).text = ",") :
+      Element xs s (.yield (xs.push x)) (advance t)
 
 inductive Elements (lhs : Expr) (s : Cursor) : Array Expr → Cursor → Prop
   | empty (end_ : (token s).text = "]") : Elements lhs s #[lhs] (advance s)
@@ -32,7 +84,8 @@ theorem Elements.span (h : Elements lhs s xs t) : Span s t := by
     have value (xs) : Lifts (Element xs) (Element xs) s t := by
       intro a x b h
       refine .known ?_ h
-      cases h <;> exact Span.advance.trans .advance
+      cases h with
+      | last v _ | more v _ => exact (Span.advance.trans v.span).trans .advance
     exact (Lifts.steps value read).span
 
 inductive Membership (child : ExprRule) (op : Token) (lhs : Expr) (s : Cursor) : Expr → Cursor → Prop
@@ -73,17 +126,17 @@ private theorem run (op lhs) :
     simp only [forIn_eq,bind_pure]
     exact rfl
   · intro xs s out t
-    simp only [reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,integer_read,
+    simp only [reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,setValue_iff,
       reads_expect,accept_bind,and_assoc,exists_and_left,exists_eq_left']
     simp [and_assoc,exists_and_left]
     constructor
-    · rintro ⟨first,_,value,⟨_,comma,rfl,rfl⟩ | ⟨stop,rfl,rfl⟩⟩
-      · exact .more ⟨first,value⟩ comma
-      · exact .last ⟨first,value⟩ stop
+    · rintro ⟨_,_,value,⟨_,comma,rfl,rfl⟩ | ⟨stop,rfl,rfl⟩⟩
+      · exact .more value comma
+      · exact .last value stop
     · intro h
       cases h with
-      | more value comma => exact ⟨value.1,_,value.2,.inl ⟨by simp [comma],comma,rfl,rfl⟩⟩
-      | last value close => exact ⟨value.1,_,value.2,.inr ⟨close,rfl,rfl⟩⟩
+      | more value comma => exact ⟨_,_,value,.inl ⟨by simp [comma],comma,rfl,rfl⟩⟩
+      | last value close => exact ⟨_,_,value,.inr ⟨close,rfl,rfl⟩⟩
 
 private theorem unquoted : "[".startsWith "\"" = false := by
   apply Bool.eq_false_iff.mpr

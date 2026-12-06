@@ -618,7 +618,7 @@ fn known(event:word) -> ok:word = event in Event::[Start, Stop]
 
 A short name must belong to exactly one selected family. Write
 `Outcome::Unknown` even if both unknown values happen to be zero.
-Name the family on a set or wildcard when several are in scope.
+Name the family on a `::[...]` set or `::*` wildcard when several are in scope.
 A procedure can replace the file selection with its own `codes:` line.
 The selection stays in this file when other modules import it.
 
@@ -630,6 +630,10 @@ fn handle(event:word) -> reply:word
   if event == Start return ::Accepted
   if event == Stop return ::Rejected
   return Outcome::Unknown
+
+fn active(event:word) -> result:word
+  codes: Event::*
+  return event in [Start, Stop]
 ```
 
 In this procedure, `Start` means `Event::Start`. Adding a member to
@@ -639,6 +643,12 @@ an earlier read, or two open families supply the same name, qualify
 that read. Qualify a member before a dot, as in `Event::Stop.mask`
 or `Event::Stop.bits[0]`. This keeps `row.bits` a field of `row`
 even if someone adds a code named `row`.
+
+Each name in `[Start, Stop]` uses the same lookup as a comparison with
+that name. You can mix members of several opened families and integer
+literals. If a local shadows `Start`, write `Event::Start` to select
+the constant, or use `Event::[Start, Stop]` to select the whole list
+from `Event`.
 
 ### Share column types across tables
 

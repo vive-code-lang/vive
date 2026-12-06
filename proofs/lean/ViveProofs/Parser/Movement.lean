@@ -111,6 +111,20 @@ theorem advances_number (t : Token) : Advances (number t) := by
   dsimp only
   split <;> cursor_motion
 
+theorem advances_useMember (t : Token) :
+    Advances (modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}) :=
+  Advances.modify _ fun _ => ⟨rfl, Nat.le_refl _⟩
+
+private theorem advances_literal? (t : Token) : Advances (openedLiteral? t) := by
+  unfold openedLiteral?
+  apply Advances.bind _ _ Advances.get
+  intro _
+  split <;> cursor_motion advances_useMember
+
+theorem advances_setMember (t : Token) : Advances (Vive.Surface.Parser.setMember t) := by
+  unfold Vive.Surface.Parser.setMember
+  cursor_motion advances_literal?, advances_number, Option.forall, and_self
+
 theorem advances_reference : Advances reference := by
   unfold reference referenceFields
   cursor_motion

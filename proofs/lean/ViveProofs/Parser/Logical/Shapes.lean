@@ -23,7 +23,7 @@ abbrev arg := ref "frame-value-argument"
 abbrev args := ref "frame-value-arguments"
 abbrev spec := ref "frame-type-arguments"
 abbrev bound := ref "logical-bound"
-abbrev int := ref "code-number"
+abbrev setItem := ref "logical-set-member"
 def binary := ref "binary-op" ⋅ pref
 def numeric := ref "numeric-op" ⋅ pref
 def interval := bound ⋅ literal ".." ⋅ bound
@@ -49,8 +49,8 @@ def placePath := core ⋅ many field
 def remaining := literal ".." ⋅ optional (alt (ref "field-literal") (ref "place-path"))
 def nextArg := literal "," ⋅ arg
 def arguments := arg ⋅ many nextArg
-def nextInt := literal "," ⋅ int
-def list := int ⋅ many nextInt
+def nextItem := literal "," ⋅ setItem
+def list := setItem ⋅ many nextItem
 def set := literal "[" ⋅ optional list ⋅ literal "]"
 end Shapes
 
@@ -60,7 +60,8 @@ def shapes : Rules := expressionShapes ++ [
   ("logical-value",expr), ("logical-bound",high), ("frame-prefix",pre), ("frame-window",window), ("frame-primary",ref "atom"),
   ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
   ("frame-primary",contextual),
-  ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-membership-set",bytes), ("logical-membership-set",set),
+  ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-set-member",ref "code-number"),
+  ("logical-set-member",Rule.token "IDENT"), ("logical-membership-set",bytes), ("logical-membership-set",set),
   ("field-literal",signedLiteral), ("field-literal",literal "true"), ("field-literal",literal "false"),
   ("place-path",placePath), ("argument-range",remaining), ("frame-value-argument",ref "argument-range"),
   ("frame-value-argument",labeled), ("frame-value-arguments",arguments)]

@@ -30,7 +30,7 @@ theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recor
 
 local macro "motions" : tactic =>
   `(tactic| cursor_motion Option.forall, and_self, advances_typeRef, advances_number, advances_payloads, advances_close,
-    advances_application, advances_heads, advances_recordCall)
+    advances_application, advances_heads, advances_recordCall, advances_setMember)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/
 structure Forward : Prop where

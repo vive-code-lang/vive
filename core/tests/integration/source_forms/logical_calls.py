@@ -1344,6 +1344,19 @@ fn caller(x) -> early local fixed
             fn = export(Path(directory), text, [WORD])
             assert observe(fn, 11) == (4, 14, 19)
 
+    members = """places: word
+codes Light = go=3 wait=4
+codes Signal = off=8
+codes: Light::*, Signal::*
+fn caller(x) -> mixed qualified explicit
+  return x in [go, off, 9], x in Light::[go, wait], x in [::wait, Signal::off]
+"""
+    with tempfile.TemporaryDirectory(dir=work) as directory:
+        fn = export(Path(directory), members, [WORD])
+        for x in range(11):
+            assert observe(fn, x) == (x in (3, 8, 9), x in (3, 4), x in (4, 8))
+        check_framed(Path(directory))
+
     jumping = """places: word
 codes Marker = idle
 codes: Marker::*
@@ -1366,6 +1379,11 @@ fn caller(x) -> value a b
         (source.replace("off=8", "off=8 wait=4").replace("Light::*, Signal", "Light::*, Signal::*"),
          "ambiguous code 'wait'. Write 'Light::wait' or 'Signal::wait'"),
         (source.replace("off=8", "off=8 go=3"), "ambiguous code '::go'"),
+        (members.replace("caller(x)", "caller(x go)"), "expected a literal set member"),
+        (members.replace("fn caller(x)", "struct Row go:word\nfn caller(x, ..row:Row)"), "expected a literal set member"),
+        (members.replace("Signal = off=8", "Signal = off=8 go=3"), "ambiguous code 'go'"),
+        (jumping.replace("idle", "idle routed").replace("return routed,", "return x in [routed],"),
+         "Use '::routed' or rename the place"),
     ]:
         file.write_text(text)
         bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],

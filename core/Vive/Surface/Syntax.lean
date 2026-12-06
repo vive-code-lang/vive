@@ -242,6 +242,27 @@ def number (t : Token) : Parse Nat := do
   let some n := readDigits (if hex then 2 else 0) 0 true | syntaxError t "invalid numeric literal"
   return n
 
+/-- A local or a field alias takes precedence over a code import. -/
+def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
+  if c.hasPlace name || c.fieldNames.contains name then .ok none
+  else if let some symbols := c.values? then symbols.find? name else .ok none
+
+/-- Record a bare value so the finished procedure can check for
+    conflicting physical storage declared later in its body. -/
+def openedLiteral? (t : Token) : Parse (Option Expr) := do
+  match (← get).openedMember? t.text with
+  | .ok none => return none
+  | .ok (some n) =>
+    modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
+    return some (.literal {t with text := toString n} n)
+  | .error msg => syntaxError t msg
+
+def Parser.setMember (t : Token) : Parse Expr := do
+  if t.text.front.isDigit then return .literal t (← number t)
+  let member ← if validName t.text then openedLiteral? t else pure none
+  let some literal := member | syntaxError t "expected a literal set member"
+  return literal
+
 def Parser.patternPayloads : Parse (Array Token) := do
   unless ← accept "(" do return #[]
   if (← peek).text == ")" then syntaxError (← peek) "nullary patterns use the bare alternative name, without parentheses"
@@ -505,9 +526,7 @@ mutual
       let mut args := #[lhs]
       unless ← accept "]" do
         repeat
-          let literal ← take
-          unless literal.text.front.isDigit do syntaxError literal "expected a literal set member"
-          args := args.push (.literal literal (← number literal))
+          args := args.push (← Parser.setMember (← take))
           if ← accept "]" then break
           expect ","
       return .call {op with text := "in []"} args

@@ -72,11 +72,21 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   intro _
   resolve After.application, After.recordCall, After.argument, forward.argument
 
+private theorem After.literal? (tok : Token) : After base (openedLiteral? tok) := by
+  unfold openedLiteral?
+  apply After.bind _ _ After.get
+  intro _
+  split <;> preserves advances_useMember
+
+private theorem After.setMember (tok : Token) : After base (Vive.Surface.Parser.setMember tok) := by
+  unfold Vive.Surface.Parser.setMember
+  preserves After.literal?, After.number, Option.forall, and_self
+
 theorem After.membership (term : Terminal base.tokens) (reads : Readers base)
     (tok lhs) : After base (Vive.Surface.Parser.membership tok lhs) := by
   have val := reads.value 5 (by decide)
   rw [Vive.Surface.Parser.membership]
-  resolve
+  resolve After.setMember, advances_setMember
 
 /-- An operator selected by the spelling of a live token consumes
     that token before the loop begins its next iteration. -/

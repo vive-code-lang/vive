@@ -848,8 +848,12 @@ reached by jumping back from a later assignment. A bare member used from several
 is ambiguous even when their values coincide. Qualify it with its
 family name. `::Red` uses the full selection, including `Status`.
 Field and call names, argument labels and reflection keys keep their
-ordinary lookup. Use marked codes in type dimensions, sets and physical
-frame operands. Each imported value expands to its integer literal.
+ordinary lookup. Use marked codes in type dimensions and physical frame
+operands. Each imported value expands to its integer literal. A logical
+set test such as `tag in [Red, Status::Ready, 42]` resolves each bare
+member in the current scope. Set members must be constants. If `Red`
+names a place, use `Color::Red` to select the code. In a qualified set
+such as `Color::[Red, Blue]` every member belongs to `Color`.
 
 See the [procedure](../SYNTAX.md#choose-a-code-family-for-one-procedure)
 and [file](../SYNTAX.md#share-code-names-across-procedures) examples.

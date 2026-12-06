@@ -71,9 +71,9 @@ def Named (s : Cursor) (n : String) : Prop := validName n ∨ s.hasPlace n
   by_cases eq : token s = n <;> split <;> simp_all [Named, advance, Cursor.hasPlace]
 
 /-- The fields a read-only view of the input fixes. The mutable fields
-    collect positions, call names and statement heads. -/
+    collect positions, calls, statement heads and uses of opened members. -/
 def context (s : Cursor) : Cursor :=
-  {s with pos := 0, collectedCalls := none, statementHeads := {}}
+  {s with pos := 0, collectedCalls := none, statementHeads := {}, usedMembers := {}}
 
 structure Span (s t : Cursor) : Prop where
   same : context t = context s
