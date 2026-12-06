@@ -62,7 +62,7 @@ theorem OwnerShape.of_header (layout : Inline.Sized rs t) (h : Foreign.headerVal
         simp only [ParamStep.children,Foreign.headerStep,row,bind,Option.some_bind] at read
         obtain ⟨accepted,rfl⟩ := selected read
         simp only [Bool.and_eq_true,List.isEmpty_iff] at accepted
-        refine .record row accepted.1.1.2 fun u m => ?_
+        refine .record row accepted.1.2 fun u m => ?_
         exact ih u (by simpa only [Inline.stored,findDecl?_eq,row] using m) (all u m)
     | _ => first | exact .leaf rfl | contradiction
 
