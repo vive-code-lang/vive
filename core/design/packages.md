@@ -2606,6 +2606,14 @@ its own history. `--reuse-from` discards its cache updates, so the trial
 alone cannot supply a baseline for a later checkout. Neither option
 writes to the other checkout's cache. See the [wheel commands](../../python/README.md#generate-c-for-an-existing-build).
 
+An optimized worker reading a literal table from a separate source
+object can index the provider's read-only array directly. The provider
+owns the data and keeps its ordinary callable entry. Editing values
+rebuilds the provider, while changing the length or element type also
+updates readers that use its bounds or layout. A declaration-only
+dependency supplies the callable entry through its normal object
+interface. [Edit and archive example](../tests/integration/packages/check.py)
+
 For successive checkouts, `--cache-key worker` selects a writable
 store by package name, version and key within the compiler's cache.
 Concurrent builders share the same writer and publication locks.

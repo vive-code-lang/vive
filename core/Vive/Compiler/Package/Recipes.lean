@@ -30,6 +30,7 @@ structure Recipe where
   boundEntries : List BoundEntry := []
   directEntry? : Option LinkedWorker := none
   directCalls : List String := []
+  literalReads : List (String × Native.TableShape) := []
   inlineBodies : List Body := []
   stateTypes : List Ty := []
   deriving ToJson, FromJson
@@ -164,6 +165,13 @@ def Placement.sourceLinks (layout : Placement) (separate : Std.HashSet String)
     else none
   (entry,contacts.filter separate.contains)
 
+/-- Reuse the table in its provider's object. A recipe depends on the
+    bounds and element type. Value edits recompile the provider. -/
+def Placement.literalReads (layout : Placement) (options : RecipeOptions) (contacts : List String) :=
+  if options.inlineCalls then
+    contacts.filterMap fun n => ((layout.facts.read n).literal?).map (n,·)
+  else []
+
 def buildWorker (layout : Placement) (options : RecipeOptions) (member : String) : Result (Recipe × UnitReads) := do
   let (copies,examined) := layout.copies options.optimize member
   let collected ← layout.gather options copies examined member
@@ -181,6 +189,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
     boundEntries := layout.framesFor member
     directEntry? := direct.1
     directCalls := direct.2
+    literalReads := layout.literalReads options contacts
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
   return (recipe,⟨content.reads.toList,contacts,prices⟩)
@@ -288,6 +297,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
     stateTypes := headerStores records wrapper.decl inlineBodies
     bodies := [wrapper], records, inlineBodies
+    literalReads := if direct then [] else layout.literalReads options [root]
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}
   let reads := if entry.headerInline then names else if direct then [root] else []

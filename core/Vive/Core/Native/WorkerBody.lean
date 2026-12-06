@@ -491,10 +491,39 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     code sites region
   return privateBanks.elim body (e.activation prototype body)
 
+/-- A reader can survive edits to the entries. Its bounds check and address
+    calculation depend on the shape, which is part of the link name. -/
+structure TableShape where
+  width : WordWidth
+  count : Nat
+
+def TableShape.ofTable (t : WordTable) : TableShape := ⟨t.width, t.words.size⟩
+
+abbrev LiteralReads := String → Option TableShape
+
+private def TableShape.symbol (t : TableShape) (name : String) :=
+  s!"vv_data_{t.width.bits}_{t.count}_{name}"
+
+private def TableShape.declaration (t : TableShape) (name : String) :=
+  "#if defined(__GNUC__) && !defined(_WIN32)\n__attribute__((visibility(\"hidden\")))\n#endif\n" ++
+    s!"extern const uint{t.width.bits}_t {t.symbol name}[];"
+
+def tableDefinition (name : String) (t : WordTable) :=
+  let shape := TableShape.ofTable t
+  shape.declaration name ++ "\n" ++ Instructions.tableDeclaration t.words t.width (some (shape.symbol name))
+
+private def tableGetter (e : Emitter) (prototype : String) (shape : TableShape) :=
+  let name := e.proc.decl.name
+  let index := e.place 0
+  shape.declaration name ++ "\n" ++ C.function prototype [
+    .text s!"  if ({index} >= UINT64_C({shape.count})) return false;",
+    .text s!"  {index} = {shape.symbol name}[{index}];",
+    .text "  return true;"]
+
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
     (direct : String → Bool := fun _ => false) (inheritFrom : Option Module := none)
-    (inlineWorkers : Std.HashSet String := {}) : Result (List String) := do
+    (inlineWorkers : Std.HashSet String := {}) (tableReads : LiteralReads := fun _ => none) : Result (List String) := do
   let ⟨read,workers,fpEnvironment⟩ := plan
   let extra := inheritFrom.map fun m =>
     workers.filterMap fun w =>
@@ -514,7 +543,9 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← e.emit read prototype sites (direct e.proc.decl.name)
+    let body ← match tableReads e.proc.decl.name with
+      | some shape => pure (tableGetter e.toEmitter prototype shape)
+      | none => e.emit read prototype sites (direct e.proc.decl.name)
     let body := if e.proc.decl.nativeLeaf.isSome then e.toEmitter.sourceHelper body else body
     if strict then
       if let some (.ambient op) := e.proc.decl.nativeLeaf then

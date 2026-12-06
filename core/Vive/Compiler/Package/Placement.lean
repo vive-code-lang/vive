@@ -12,6 +12,8 @@ import Vive.Compiler.Package.Objects
 namespace Vive.Compiler.Package
 open Core Lean
 
+deriving instance ToJson, FromJson for Native.TableShape
+
 structure Export where
   name : String
   symbol : String
@@ -69,6 +71,7 @@ structure Boundary where
   effects : CallSummary
   flags : Nat
   neverRefuses : Bool
+  literal? : Option Native.TableShape := none
   deriving ToJson
 
 def rootsFor (selection : Option Selection) (exports : List Export) :=
@@ -277,9 +280,21 @@ def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
   let decl := {clientSignature (Admission.header q.decl) with nativeLeaf := some call}
   CheckedProc.ofCode decl #[] #[] #[] q.graph.calls
 
+/-- Only an actual table definition can supply its backing data.
+    An archived signature keeps the ordinary call protocol. -/
+def literalWorker? (p : CheckedProc) : Option WordTable := do
+  guard p.decl.linkageOrigin.isNone
+  guard p.decl.nativeLeaf.isNone
+  guard (p.decl.args.length == 1 && p.code.size == 3)
+  let .step (.lookup 0 words) 1 2 := p.code[0]! | none
+  let .ret true := p.code[1]! | none
+  let .ret false := p.code[2]! | none
+  return words
+
 def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) : Boundary :=
   let wrapper := if (suppliedLeaf records q.decl).isSome then q else opaqueBody q (worker ())
-  {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code}
+  {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code,
+   literal? := (literalWorker? q).map Native.TableShape.ofTable}
 
 structure BoundaryCache where
   read : String → Boundary

@@ -111,7 +111,7 @@ def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args :
   return .jump ("F" ++ toString (plans.idxOf (← e.cleanup pc args)))
 
 /-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
-def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) : String := Id.run do
+def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) (name : Option String := none) : String := Id.run do
   let mut rows := #[]
   let mut row := #[]
   let suffix := if width == .u64 then "ULL" else ""
@@ -121,7 +121,9 @@ def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) : S
       rows := rows.push ("    " ++ String.intercalate "," row.toList)
       row := #[]
   unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
-  return "static const uint" ++ toString width.bits ++ "_t table[] = {\n" ++
+  let spec := "const uint" ++ toString width.bits ++ "_t "
+  let header := name.elim ("static " ++ spec ++ "table") (spec ++ ·)
+  return header ++ "[] = {\n" ++
     String.intercalate ",\n" rows.toList ++ "\n  };"
 
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=

@@ -233,19 +233,29 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         (form := .bound .execute) (reborrow := frame.reborrow)
       return w.code
     pure (workers ++ extra ++ frames, none, none)
+  let mut shapes := Std.HashMap.ofList recipe.literalReads
+  let mut definitions := []
+  unless recipe.host do
+    for (n,_) in recipe.roots do
+      if let some table := literalWorker? (← graph.procedure n) then
+        definitions := Native.tableDefinition n table :: definitions
+        unless recipe.debugDirs?.isSome do
+          shapes := shapes.insert n (Native.TableShape.ofTable table)
+  let tableReads := shapes
   let direct := Std.HashSet.ofList recipe.directCalls
   -- A linked host needs no raw worker bridge when every path calls vv_exec.
   let bodies := if recipe.host && recipe.sharedFrame then {l with workerFrames := []} else l
   let policy : Native.InlinePolicy := if recipe.host then .host else .clones
   let defs ← bodies.definitions (some ⟨root, policy⟩) (wrappers := wrappers)
     (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := inlineWorkers)
+    (tableReads := fun n => tableReads[n]?)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let bindings := (embedded.bind (·.imports?)).toList.map (importTable l.layout)
-  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, bindings ++ defs⟩
+  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, bindings ++ definitions ++ defs⟩
   return ⟨code, host, embedded, remarks⟩
 
 /-- A header can own a temporary that the external entry never sees.

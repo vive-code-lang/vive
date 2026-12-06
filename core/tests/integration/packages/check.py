@@ -827,6 +827,50 @@ fn total n -> result
         assert total(5, ctypes.byref(out)) and out.value == 10 + 5*step
 
 
+def literal_objects(work):
+    data, app, cache = (work / name for name in ("literal", "readers", "literal-cache"))
+    data.mkdir()
+    app.mkdir()
+    (data/"vive.toml").write_text('[package]\nname="literal"\nversion="1"\n')
+    source = data/"lib.vive"
+    manifest = ('[package]\nname="readers"\nversion="1"\n[exports]\n'
+                'read="vive_read"\nbump="vive_bump"\n[dependencies]\n')
+    (app/"vive.toml").write_text(manifest + 'literal={path="../literal"}\n')
+    (app/"lib.vive").write_text("""fn read val i:word -> out:word
+  invoke prices i ?
+  return i
+fn bump val i:word -> out:word
+  invoke prices i ?
+  return i + 1
+""")
+
+    def observe(step, values):
+        path = work/f"reads-{step}.so"
+        stats = invoke(app, cache, "build", "-o", path)
+        lib = ctypes.CDLL(str(path))
+        word = ctypes.c_uint64
+        for inc, fn in enumerate((lib.vive_read, lib.vive_bump)):
+            fn.argtypes, fn.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
+            out = word(987)
+            assert not fn(len(values), ctypes.byref(out)) and out.value == 987
+            for i, v in enumerate(values):
+                assert fn(i, ctypes.byref(out)) and out.value == v + inc
+        return set(stats["objects"])
+
+    rows = [3, 65535]
+    larger = [2**40, 1]
+    edits = [(16, rows), (16, [9, 7]), (16, rows), (64, larger), (64, [*larger, 12]), (16, rows)]
+    for step, (width, values) in enumerate(edits):
+        source.write_text(f'table prices u{width}\n  {" ".join(map(str, values))}\nend\n')
+        changed = observe(step, values)
+        if step in (1, 2):
+            assert not {"vive_read", "vive_bump"} & changed
+    invoke(data, cache, "pack", "-o", work/"prices.vpkg")
+    source.unlink()
+    (app/"vive.toml").write_text(manifest + 'literal={artifact="../prices.vpkg"}\n')
+    observe("archive", rows)
+
+
 def helper_objects(work):
     src, cache = work/"helpers", work/"helper-cache"
     shutil.copytree(HERE/"helpers", src)
@@ -1401,6 +1445,7 @@ if __name__ == "__main__":
         saved_move(Path(directory))
         resident_queue(Path(directory))
         loop_helpers(Path(directory))
+        literal_objects(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))
         held_callback(Path(directory))
