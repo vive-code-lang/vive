@@ -248,6 +248,11 @@ def map_frames():
     for count in (0, 1, 23, 33):
         yield Frame("retain_full", (bytes(range(33)),), dst[:count], (256,), True,
                     bytes(range(count)), 255 + count if count else 0)
+    data = bytes(34) + b"!"
+    yield Frame("retain_shifted", (), data, (0, 0, 65537), True, data, 0)
+    yield Frame("retain_shifted", (), data, (0, 18, 65537), True, bytes((1, 0)) * 17 + b"!", 65537)
+    # Each store supplies the next read. The last complete word is 16 + 65536.
+    yield Frame("retain_shifted", (), data, (2, 18, 65537), True, struct.pack("<17H", *range(17)) + b"!", 65552)
     folded = bytes([252]) * 17 + bytes([3]) * 16
     yield Frame("conditional_map", (folded,), dst, (252,), True, bytes([3]) * 33)
     yield Frame("conditional_map", (folded,), dst, (3,), False, bytes([3]) * 17 + dst[17:])

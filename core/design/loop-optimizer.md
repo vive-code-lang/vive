@@ -253,9 +253,17 @@ header resumes at the first unprocessed lane, including on a short view.
 Some maps store a narrow field and keep the last full value. For
 example, [`retain_full`](../tests/integration/typed_lanes/maps.vive)
 writes the low byte but returns the whole sum. A direct integer map can
-leave the last iteration that fits to the scalar loop. Earlier iterations
-can then compute just the bits they store. Even if the next write refuses,
-the scalar iteration has already restored the full value.
+leave its last complete iteration to the scalar loop. Earlier iterations
+then need only the bits they store.
+
+For independent strided maps of 1-, 2-, 4- or 8-byte fields, the emitter
+can keep the full prefix in the loop. It computes the final wide values
+before the first store, then publishes them after the prefix. This also
+works in place when a store affects only its own iteration. In
+[`retain_shifted`](../tests/integration/typed_lanes/maps.vive), shifting
+the destination forward by one field lets each write change the next
+read, so the scalar loop handles that overlap. Both paths restore the
+last successful value before a short read or write refuses.
 
 For a map that writes directly to fields of one width, the
 [emitter](../Vive/Core/Native/LoopLanes.lean) works back from

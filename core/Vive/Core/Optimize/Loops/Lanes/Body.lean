@@ -542,21 +542,25 @@ def Plan.ambientEffects (plan : Plan p) : AmbientEffects := Id.run do
       used := node.operands.foldl markTerm used
   return effects
 
-/-- Only emit DAG nodes that feed a guard, observable output or a reduction.
-Reads with dead values still contribute their required range to the preflight. -/
-def Plan.termsFor (plan : Plan p) (tests : Array Test) : Array Bool := Id.run do
-  let roots := tests.toList.flatMap (fun t => [t.left,t.right]) ++
-    plan.body.fields.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
-  let mut used := roots.foldl markTerm (Array.replicate plan.body.terms.size false)
+/-- Close a set of expression roots over their operands and floating effects. -/
+def Body.liveTerms (body : Body) (roots : List Value) : Array Bool := Id.run do
+  let mut used := roots.foldl markTerm (Array.replicate body.terms.size false)
   -- Floating arithmetic can set the admitted FP environment even when no
   -- register observes its result bits.
   for i in [:used.size] do
-    if plan.body.terms[i]!.changesFPStatus then used := used.set! i true
+    if body.terms[i]!.changesFPStatus then used := used.set! i true
   for n in [:used.size] do
     let i := used.size - 1 - n
     if used[i]! then
-      used := plan.body.terms[i]!.operands.foldl markTerm used
+      used := body.terms[i]!.operands.foldl markTerm used
   return used
+
+/-- Only emit DAG nodes that feed a guard, observable output or a reduction.
+Reads with dead values still contribute their required range to the preflight. -/
+def Plan.termsFor (plan : Plan p) (tests : Array Test) : Array Bool :=
+  let roots := tests.toList.flatMap (fun t => [t.left,t.right]) ++
+    plan.body.fields.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
+  plan.body.liveTerms roots
 
 def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool :=
   plan.termsFor (if includeTests then plan.body.tests else #[])

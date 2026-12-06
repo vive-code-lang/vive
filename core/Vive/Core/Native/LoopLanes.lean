@@ -115,7 +115,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (count : String) (mask : Option (Nat × Value) := none)
     (place : Nat → String := e.place) (schedule : Grouping := grouping plan)
     (paired : Bool := false) (move : Option FieldMove := none)
-    (wholeRows := false) : Option (Array String) := Id.run do
+    (wholeRows := false) (captureOver? : Option Nat := none) : Option (Array String) := Id.run do
   -- Keep the original branches unless the target preserves explicit
   -- selection of neutral operands before performing arithmetic.
   if plan.body.floatMode == .predicated then return none
@@ -160,36 +160,50 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (bits,_) := mask then
       lines := lines.push s!"      uint8_t flags[{bits}];"
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
-  lines := lines ++ iteration plan count schedule move wholeRows
   let cap := plan.operandCap e.storedWords
-  let (used, choices) := SignedLanes.choices exprs plan cap (plan.termsFor tests)
   let bounds := plan.wordBounds.get
-  let widths := if fitted then laneWidths plan outputs used choices else #[]
-  for (node,i) in plan.body.terms.toList.zipIdx do
-    unless used[i]! do continue
-    if let .fromInt32 _ signed x := node then
-      if plan.checkConversion node then
-        let value := exprs.value plan x
-        let offset := if signed then signed32Offset value else value
-        lines := lines.push s!"        lane_ok &= ({offset} <= UINT32_MAX);"
-    if let .truncWord p x := node then
-      lines := lines.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
-    let read? := match node with
-      | .read span => some (span.layout, span.view, exprs.index span (some "lane"))
-      | .gather view layout index => some (layout, view, exprs.value plan index)
-      | _ => none
-    if let some (layout,view,index) := read? then
-      if [2, 4, 8].contains layout.bytes then
-        let src := s!"{place view}.data + {index}"
-        let field := match node with
-          | .read s => if paired then s.paired.layout else layout
-          | _ => layout
-        lines := lines ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
-          (readElement field src).toArray ++ #[s!"          lv{i} = value;", "        }"]
-        continue
-    let bits := widths[i]?.getD minBits
-    let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! bits | return none
-    lines := lines.push line
+  let bindings? (used : Array Bool) : Option (Array String) := Id.run do
+    let mut terms := #[]
+    let (used, choices) := SignedLanes.choices exprs plan cap used
+    let widths := if fitted then laneWidths plan outputs used choices else #[]
+    for (node,i) in plan.body.terms.toList.zipIdx do
+      unless used[i]! do continue
+      if let .fromInt32 _ signed x := node then
+        if plan.checkConversion node then
+          let value := exprs.value plan x
+          let offset := if signed then signed32Offset value else value
+          terms := terms.push s!"        lane_ok &= ({offset} <= UINT32_MAX);"
+      if let .truncWord p x := node then
+        terms := terms.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
+      let read? := match node with
+        | .read span => some (span.layout, span.view, exprs.index span (some "lane"))
+        | .gather view layout index => some (layout, view, exprs.value plan index)
+        | _ => none
+      if let some (layout,view,index) := read? then
+        if [2, 4, 8].contains layout.bytes then
+          let src := s!"{place view}.data + {index}"
+          let field := match node with
+            | .read s => if paired then s.paired.layout else layout
+            | _ => layout
+          terms := terms ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
+            (readElement field src).toArray ++ #[s!"          lv{i} = value;", "        }"]
+          continue
+      let bits := widths[i]?.getD minBits
+      let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! bits | return none
+      terms := terms.push line
+    return some terms
+  let final (ws : Array (Nat × Value)) := ws.map fun (i,v) =>
+    s!"        last{i} = {exprs.value plan v};"
+  let (saved,regular) := match captureOver? with
+    | none => (#[],writes)
+    | some fieldMax => writes.partition fun (_,v) => fieldMax < plan.wordCap v
+  unless saved.isEmpty do
+    let some terms := bindings? (plan.body.liveTerms (saved.toList.map Prod.snd)) | return none
+    lines := lines ++ #["      {",s!"        const uint64_t lane = {count} - 1;"] ++ terms ++ final saved ++ #["      }"]
+  let used := if saved.isEmpty then plan.termsFor tests else
+    plan.body.liveTerms (outputs.toList.map Prod.snd ++ regular.toList.map Prod.snd)
+  let some terms := bindings? used | return none
+  lines := lines ++ iteration plan count schedule move wholeRows ++ terms
   for (term,i) in effects.observe.toList.zipIdx do
     lines := lines.push s!"        observed.bits[{i}][lane] = lv{term};"
   for t in tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
@@ -220,7 +234,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (_,flag) := mask then
       lines := lines.push s!"        flags[lane] = {exprs.value plan flag};"
     else lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
-  for (i,v) in writes do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
+  lines := lines ++ final regular
   lines := lines ++ #["      }"]
   unless effects.observe.isEmpty do
     -- Observe every result without putting a compiler barrier in the lane loop.
@@ -287,14 +301,22 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (partialBits plan r true)).min? else none
   let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
-  -- The final scalar lap can restore a wide frame value without widening
-  -- every lane. Peel from the clipped prefix so it also runs before refusal.
-  let peel := fitted && plan.reductions.isEmpty && period?.isNone && !plan.hasFloat &&
+  -- A wide final value need not widen the arithmetic of every store.
+  let wide? : Option Nat := do
+    guard (fitted && plan.reductions.isEmpty && period?.isNone && !plan.hasFloat)
     let cap := plan.body.fields.foldl (fun w (s,_) => max w s.layout.maxValue.toNat) 0
-    cap < StoredWord.wordMax && writes.any fun (slot,value) =>
-      e.proc.occupiedAt plan.header slot && cap < plan.wordCap value
-  let writes := if peel then #[] else writes
-  let body? := group? e plan writes count mask (schedule := schedule) (paired := paired.isSome || packed) (move := move)
+    guard (cap < StoredWord.wordMax && writes.any fun (slot,value) =>
+      e.proc.occupiedAt plan.header slot && cap < plan.wordCap value)
+    return cap
+  -- A strided map establishes independence across laps over the clipped
+  -- prefix. Capture the final wide words before an in-place store. Packed
+  -- fields without a native integer width keep the ordinary final lap.
+  let peel := wide?.isSome && !(plan.stridedMapCandidate &&
+    plan.spans.all (fun s => [1,2,4,8].contains s.layout.bytes))
+  let writes := if peel then #[] else if wide?.isNone then writes else
+    writes.filter fun w => e.proc.occupiedAt plan.header w.1
+  let body? := group? e plan writes count mask (schedule := schedule) (paired := paired.isSome || packed)
+    (move := move) (captureOver? := if peel then none else wide?)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
   -- must instead resume at the original header after an exceptional group.

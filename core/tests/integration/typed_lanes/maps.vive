@@ -127,6 +127,16 @@ fn retain_full(src:bytes, edit dst:mutbytes, bias:word) -> result:word
     last = v
   return last
 
+fn retain_shifted(edit data:mutbytes, offset count bias:word) -> result:word
+  last = 0
+  on fail return last
+  for i in ..count
+    pos = 2 *% i
+    v = data.u16le[pos] +% bias
+    data.u16le[offset +% pos] = v & 65535
+    last = v
+  return last
+
 proc conditional_map in src:bytes dst:mutbytes reject:word ok = err =
   locals pos:word stop:word byte:word value?:word
   bytes.len stop dst
