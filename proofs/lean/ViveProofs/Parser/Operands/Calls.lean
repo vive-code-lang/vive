@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Identifier
 import ViveProofs.Parser.Operands.Groups
 import ViveProofs.Parser.Operands.Reader
 import ViveProofs.Parser.Suffix
@@ -72,37 +73,45 @@ inductive Call (name : Relation String) (expr : ExprRule) : Relation Frame.CallO
       (count : expr 1 (advance v) len w) (right : (token w).text = "]") :
       Call name expr s (.window n i len) (advance w)
 
-abbrev CallRule := Call (Reads (Frame.parseWord ["[",",",")"])) ReadExpr
+abbrev CallRule := Call (Operand ["[",",",")"]) ReadExpr
 
-private theorem call :
-    ∃ arg, Frame.parseCallOperands = Frame.parseOperands Frame.CallOperand.place arg ∧
-      ∀ s x t, Reads arg s x t ↔ CallRule s x t := by
-  refine ⟨?_, ?_, ?_⟩
-  rotate_left 1
-  · exact rfl
-  · intro s x t
-    simp only [reads_bind, accept_bind, reads_peek, reads_expect, reads_pure]
-    simp [and_assoc, exists_and_left]
-    constructor
-    · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,i,v,e,tail⟩)⟩
-      · exact .place name plain
-      · rcases tail with ⟨_,comma,len,w,count,right,rfl,rfl⟩ | ⟨right,path,h,rfl⟩
-        · exact .window name left e comma count right
-        · exact .resident name left e right (postfix_iff.mp h)
-    · intro h
-      cases h with
-      | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
-      | resident name left i right suffix =>
-        exact ⟨_,_,name,.inr ⟨left,_,_,i,.inr ⟨right,_,postfix_iff.mpr suffix,rfl⟩⟩⟩
-      | window name left offset comma count right =>
-        exact ⟨_,_,name,.inr ⟨left,_,_,offset,.inl ⟨by simp [comma],comma,_,_,count,right,rfl,rfl⟩⟩⟩
+theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t := by
+  unfold Frame.parseCallOperand
+  simp only [reads_bind, accept_bind, reads_peek, reads_expect, reads_pure]
+  simp [operand_iff,and_assoc, exists_and_left]
+  constructor
+  · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,i,v,e,tail⟩)⟩
+    · exact .place name plain
+    · rcases tail with ⟨_,comma,len,w,count,right,rfl,rfl⟩ | ⟨right,path,h,rfl⟩
+      · exact .window name left e comma count right
+      · exact .resident name left e right (postfix_iff.mp h)
+  · intro h
+    cases h with
+    | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
+    | resident name left i right suffix =>
+      exact ⟨_,_,name,.inr ⟨left,_,_,i,.inr ⟨right,_,postfix_iff.mpr suffix,rfl⟩⟩⟩
+    | window name left offset comma count right =>
+      exact ⟨_,_,name,.inr ⟨left,_,_,offset,.inl ⟨by simp [comma],comma,_,_,count,right,rfl,rfl⟩⟩⟩
 
-/-- Exact call arguments, with each nested expression read by the
-    production expression parser. -/
+/-- A mode token is separate from the operand only before an identifier.
+    In particular, a bare place can still be named `edit`, `move` or `take`. -/
+def MarkedCall (s : Cursor) (x : Option Token × Frame.CallOperand) (t : Cursor) :=
+  let marked := (token s).text ∈ ["edit","move","take"] ∧ Grammar.Lexical.Name (token s 1).text false
+  (marked ∧ CallRule (advance s) x.2 t ∧ some (token s) = x.1) ∨
+    (¬marked ∧ CallRule s x.2 t ∧ none = x.1)
+
+theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t := by
+  cases x
+  simp [Frame.parseMarkedOperand,MarkedCall,reads_ite,Grammar.Lexical.name_iff,call_iff,
+    and_assoc,exists_and_left]
+
+/-- Group delimiters carry no mode. Each marked operand keeps the mode's
+    site and reads its selectors starting at the following token. -/
 theorem calls_iff :
-    Reads Frame.parseCallOperands s xs t ↔ Arguments Frame.CallOperand.place CallRule .list s xs t := by
-  obtain ⟨arg,e,read⟩ := call
-  rw [e, operands_iff, Arguments.congr read]
+    Reads Frame.parseCallOperands s xs t ↔
+      Arguments (fun name => (none, Frame.CallOperand.place name)) MarkedCall .list s xs t := by
+  rw [Frame.parseCallOperands, operands_iff]
+  exact Arguments.congr (fun _ _ _ => marked_iff)
 
 theorem Words.span (h : Words s xs t) : Span s t := (arguments_progress (arguments_segment_iff.mpr h)).1
 

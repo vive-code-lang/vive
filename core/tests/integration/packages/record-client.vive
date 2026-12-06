@@ -63,7 +63,7 @@ fn edit_rows(count) -> result
   expand ReserveTo(rows, 4)
   guard rows.capacity == 6
   ok := 0
-  if try invoke stamp(rows[1,count])
+  if try stamp(edit rows[1,count])
     ok = 100
   first := edit rows[0,1]
   first[0].stamp = 3

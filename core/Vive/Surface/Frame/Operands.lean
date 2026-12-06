@@ -69,7 +69,7 @@ inductive CallOperand where
   | resident (arg : Expr)
   deriving Inhabited
 
-def parseCallOperands : Parse (List CallOperand) := parseOperands CallOperand.place do
+def parseCallOperand : Parse CallOperand := do
   let start ← Surface.peek
   let root ← parseWord ["[",",",")"]
   unless ← Surface.accept "[" do return .place root
@@ -83,5 +83,17 @@ def parseCallOperands : Parse (List CallOperand) := parseOperands CallOperand.pl
   let count ← Surface.expression
   Surface.expect "]"
   return .window root offset count
+
+/-- A whole frame can omit its modes. Keep an explicit mode separate
+    from the operand until the receiving signature is known. -/
+def parseMarkedOperand : Parse (Option Token × CallOperand) := do
+  let head ← Surface.peek
+  let next ← Surface.peekAt 1
+  let mode ← if ["edit","move","take"].contains head.text && Identifier.valid next.text then
+    some <$> Surface.take
+  else pure none
+  return (mode, ← parseCallOperand)
+
+def parseCallOperands := parseOperands (fun name => (none, CallOperand.place name)) parseMarkedOperand
 
 end Vive.Surface.Frame

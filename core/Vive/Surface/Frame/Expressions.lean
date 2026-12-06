@@ -1658,24 +1658,29 @@ private def CallOperand.edits : CallOperand → Nat
   | .window _ a b => (mayEdit a).toNat + (mayEdit b).toNat
   | .resident e => (mayEdit e).toNat
 
-/-- Only indexed edits need the formals before evaluating coordinates.
-    They lodge each selected field with the same editor as a value call. -/
+/-- A frame call uses the callee's modes. Match explicit markers and
+    indexed residents after expanding any forwarded positions. -/
 def callOperands (target : Token) : Compile CallArguments := Observe.group do
   let mut args ← syntaxP parseCallOperands
   let mut callee? := none
   let mut formals := #[]
-  if args.any (· matches .resident ..) then
-    let some c ← lookupCall target | problem target "indexed edits require a visible signature"
+  if args.any (fun (mode,arg) => mode.isSome || (arg matches .resident ..)) then
+    let some c ← lookupCall target | problem target "call modes and indexed edits require a visible signature"
     formals := c.frame.formals.toArray
-    let names := c.frame.formals.map fun f => CallOperand.place f.name
-    args ← forwardPlaces target args names fun a => match a with | .place n => n | _ => ""
-    unless args.length == formals.size do problem target "supply every frame position for an indexed call"
+    let names := c.frame.formals.map fun f => (none, CallOperand.place f.name)
+    args ← forwardPlaces target args names fun (_,a) => match a with | .place n => n | _ => ""
+    unless args.length == formals.size do problem target "supply every frame position for this call"
     callee? := some c
-  let mut edits := args.foldl (fun n arg => n + arg.edits) 0
+  let mut edits := args.foldl (fun n (_,arg) => n + arg.edits) 0
   let mut saved : Std.HashMap String String := {}
   let mut actuals := #[]
   let mut residents := #[]
-  for arg in args do
+  for (mode,arg) in args do
+    if let some mark := mode then
+      let f := formals[actuals.size]!
+      let declared := callee?.get!.mode f
+      unless mark.text == declared.argument || mark.text == declared.parameter do
+        problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
     edits := edits - arg.edits
     match arg with
     | .place name => actuals := actuals.push name
@@ -1690,7 +1695,8 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
       if mayEdit e then saved := {}
       residents ← Resident.select residents wordInput target c f e
       actuals := actuals.push f.name
-  let some c := callee? | return .places actuals.toList
+  if residents.isEmpty then return .places actuals.toList
+  let c := callee?.get!
   let paths := actuals.toList.map (← get).path
   let names := Std.HashMap.ofList ((c.frame.formals.map (·.name)).zip paths)
   let outputs := c.successResults.map fun f => Destination.place (names.get! f.name)

@@ -188,12 +188,6 @@ private def suffix (propagate := false) : Parse Suffix := do
     return .edge (.target yes.text)
   return .edge (if propagate then .propagate else .next)
 
-private def selections? (cursor : Cursor) : Option (List Frame.CallOperand × Cursor) := do
-  guard (cursor.tokens.any (·.text == "["))
-  let .ok args rest := Frame.parseCallOperands cursor | none
-  guard (args.any (fun a => !(a matches .place ..)))
-  return (args, rest)
-
 private def root : Frame.CallOperand → String
   | .place n | .window n .. => n
   | .resident _ => ""
@@ -201,12 +195,18 @@ private def root : Frame.CallOperand → String
 /-- Preserve the parsed expressions of an explicit window. The raw
     operand spellings also serve primitives in physical frames. -/
 private def callArguments : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
-  match selections? cursor, Frame.parseArguments cursor with
-  | some (args, rest), raw =>
-    let names := match raw with | .ok ns _ => ns | _ => args.map root
-    .ok (names, some args) rest
-  | none, .ok names rest => .ok (names, none) rest
-  | none, .error e rest => .error e rest
+  match Frame.parseCallOperands cursor with
+  | .ok written rest =>
+    let args := written.map Prod.snd
+    if args.all (· matches .place ..) then .ok (args.map root, none) rest
+    else
+      let names := match Frame.parseArguments cursor with
+        | .ok ns _ => ns
+        | _ => args.map root
+      .ok (names, some args) rest
+  | .error .. => match Frame.parseArguments cursor with
+    | .ok names rest => .ok (names, none) rest
+    | .error e rest => .error e rest
 
 private def operation : Parse Operation := do
   let policy ← if (← peek).text == "permit" && (← peekAt 1).text == "[" then do

@@ -190,11 +190,13 @@ selected page and gives you its previous image. If either index is
 invalid, both owners stay in place.
 
 To handle refusal immediately, name the whole frame. The receiving
-signature supplies the edit modes, and `..` can supply output names too.
+signature supplies the argument modes, and `..` can supply output
+names too. You can write `edit` or `move` explicitly. The compiler
+then checks that the argument has that mode.
 
 ```vive
 total := 0
-if try pair(a[0].left, b[index].right, ..)
+if try pair(edit a[0].left, edit b[index].right, ..)
   total = sum
 ```
 
