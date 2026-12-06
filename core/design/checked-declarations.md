@@ -128,11 +128,16 @@ a primitive without a call. Trials leave disk unchanged and do not execute
 code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
-Add `--shorten` to look for one shorter spelling of a call on the selected
-line inside an indented `fn`. For example, `choose(mode, bits)` can become
+Add `--shorten` to look for one shorter spelling on the selected line
+inside an indented `fn`. For example, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. The query tries a run of
 at least two names. It leaves explicit edits, transfers and borrows in place.
+
+For an integer conversion such as `size = word(row.count)`, the query
+can suggest `size = row.count`. A declared `size:word` preserves the
+widening. If `size` would instead inherit the field's narrower type,
+later arithmetic could overflow earlier. The tool leaves that cast alone.
 
 When the replacement passes admission and preserves the caller’s checked
 frame and instructions, `shorter` gives the replacement `text`, its span in

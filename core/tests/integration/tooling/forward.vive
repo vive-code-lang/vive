@@ -13,3 +13,11 @@ fn copy(edit dst:Pair, src:&Pair) -> result:word
   return joined(src.first, src.second)?
 fn relay(first:&word, second:word) -> result:word
   return joined(first, second)?
+
+struct Row count:u8
+fn length(row:Row, terminated:word) -> size:word
+  if terminated
+    n = word(row.count)
+    n += 1
+    return n
+  size = word(row.count)

@@ -239,6 +239,25 @@ private def inputRange? (row : String) (callee : Proc) : Option RangeEdit := do
       saved := gain
   best
 
+/-- On a line with a total integer conversion, try an innermost
+    application to a single place. Admission resolves type aliases. -/
+private def bareRead? (row : String) : Option RangeEdit := do
+  let ts ← (Surface.lexFrame "" row 1).toOption
+  let mut left? := none
+  for i in [1:ts.size] do
+    let t := ts[i]!
+    if t.text == "(" then left? := some i
+    if t.text != ")" then continue
+    let some j := left? | continue
+    left? := none
+    let name := ts[j-1]!
+    unless Identifier.valid name.text do continue
+    let start := ts[j]!.column
+    let path := ((row.drop start).take (t.column - 1 - start)).trim
+    if (path.splitOn ".").all (fun n => Identifier.valid n) then
+      return ⟨name.column-1, t.column, path⟩
+  none
+
 /-- Only edit a line inside its own authored, indented function. -/
 private def inputLine? (sources : Source.Texts) (header location : String) : Option String := do
   let (file,line) ← sourceLine? location
@@ -252,12 +271,15 @@ private def inputLine? (sources : Source.Texts) (header location : String) : Opt
 
 private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked)
     (q : CheckedProc) : Option (RangeEdit × String) := do
-  let targets ← (q.filterMapReachable fun op pc =>
-    if q.decl.body[pc]!.location == site.location then Correspondence.Link.target op else none).toOption
-  let [target] := targets | none
-  let callee ← p.findProc? target
   let row ← inputLine? sources q.decl.location site.location
-  let edit ← inputRange? row callee.decl
+  let atLine ← (q.filterMapReachable fun op pc =>
+    if q.decl.body[pc]!.location == site.location then some op else none).toOption
+  let forward := do
+    let [target] := atLine.filterMap Correspondence.Link.target | none
+    inputRange? row (← p.findProc? target).decl
+  let edit ← forward <|> do
+    guard (atLine.any fun op => op matches .step (.scalar _ (.integer ⟨.bits,_,_⟩ ..)) ..)
+    bareRead? row
   guard (!p.procs.any fun r => r.decl.name != q.decl.name && r.decl.body.any (·.location == site.location))
   return (edit,row.take edit.start ++ edit.text ++ row.drop edit.stop)
 
@@ -265,8 +287,8 @@ private def unchanged (q r : CheckedProc) : Bool :=
   q.decl.body.map Line.words == r.decl.body.map Line.words &&
     decide (Correspondence.Link.SameFrame q.decl r.decl ∧ q.code = r.code)
 
-/-- Re-elaborate through the ordinary argument resolver. A successful call
-    alone need not preserve its argument order, projected loans or exits. -/
+/-- Admission alone cannot show that the edit preserves arithmetic width,
+    argument order, projected loans or exits. Compare the checked bodies. -/
 def Point.shorten [Monad m] (site : Point) (sources : Source.Texts) (p : Checked)
     (admit : String → m (Result Checked)) : m Point := do
   let some q := p.findProc? site.procedure | return site
