@@ -711,8 +711,11 @@ edit_rows = "vive_edit_rows"
     assert read() == 3
     rows.write_text(rows.read_text().replace('first last', 'first middle last'))
     assert read() == 6
+    command('emit', app, cache, '-o', tmp / 'units')
     rows.write_text(rows.read_text().replace('position + 1', 'position + 2'))
     assert read() == 9
+    edit = command('emit', app, cache, '-o', tmp / 'units')
+    assert edit['planned'] == ['vive_observe'], edit['planned']
     command('pack', api, cache, '-o', tmp / 'schema.vpkg')
     manifest.write_text(manifest.read_text().replace('path = "../schema"', 'artifact = "../schema.vpkg"'))
     library = tmp / 'record-client.so'

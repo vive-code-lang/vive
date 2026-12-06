@@ -122,34 +122,38 @@ def native_facts(image):
     return {m["signature"]["name"]: [m["abi"],m["effects"]] for m in image["members"]}
 
 
-def static_inputs(index):
-    """Names and templates that can disappear completely during expansion."""
-    for key, v in index.items():
-        if key.startswith("template/"):
-            yield key, v
-        elif key.startswith("type/") and not (v["isPrivate"] or v["isResource"] or v["cases"]):
-            yield key, [f["name"] for f in v["fields"]]
-
-
 def declaration_versions(index, old, revision):
-    """Keep record field locations for diagnostics and consumers."""
+    """Track what expansion, native layout and source diagnostics can each observe."""
     def declarations(api):
-        return {k: v for k, v in api.items() if not k.startswith(("proc/", "impl/"))}
+        return {k for k in api if not k.startswith(("proc/", "impl/"))}
+
+    def fields(record):
+        if record and not (record["isPrivate"] or record["isResource"] or record["cases"]):
+            return [f["name"] for f in record["fields"]]
 
     def layout(record):
         return dict(record, fields=[dict(f, location=None) for f in record["fields"]])
 
-    new, prior = declarations(index), declarations(old.get("index", {}))
-    if new.keys() != prior.keys():
-        return revision, revision
+    prior = old.get("index", {})
+    static = old.get("static_version", 0)
     located = old.get("structure_version", 0)
     native = old.get("layout_version", located)
-    for k, v in new.items():
-        if v != prior[k]:
-            if not k.startswith("type/") or layout(v) != layout(prior[k]):
-                return revision, revision
-            located = revision
-    return native, located
+    for key in declarations(index) | declarations(prior):
+        before, after = prior.get(key), index.get(key)
+        if before == after:
+            continue
+        if key.startswith("template/"):
+            # Expanded procedures and types carry their own revisions.
+            static = revision
+            continue
+        located = revision
+        if key.startswith("type/"):
+            if fields(before) != fields(after):
+                static = revision
+            if before and after and layout(before) == layout(after):
+                continue
+        native = revision
+    return dict(static_version=static, structure_version=located, layout_version=native)
 
 
 def moved_files(base, target, original):
@@ -360,17 +364,11 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             old_summaries = old.get("summaries", {})
             versions = {n: revision if n in changed_procs or old_summaries.get(n) != v else old_versions[n]
                         for n, v in summaries.items()}
-            layout_version, structure_version = declaration_versions(index, old, revision)
-            static_version = old.get("static_version", 0)
-            if layout_version == revision and dict(static_inputs(index)) != dict(static_inputs(old.get("index", {}))):
-                static_version = revision
             opened = {n: revision if n in changed_procs else opened.get(n, revision) for n in admission_bodies(image)}
             updated = dict(compiler=compiler_id, manifest=manifest, inputs=inputs, files=files,
                            local_files=local_files, opened=opened, index=index,
-                         static_version=static_version,
-                         structure_version=structure_version, layout_version=layout_version,
-                         versions=versions, summaries=summaries,
-                         uses=uses, native_uses=observed, edges=edges, revision=revision)
+                           versions=versions, summaries=summaries, uses=uses, native_uses=observed,
+                           edges=edges, revision=revision, **declaration_versions(index, old, revision))
             store.save("admission", p.key, encode(updated))
         indices[p.key] = index
         structure[p.key] = updated["structure_version" if located else "layout_version"]

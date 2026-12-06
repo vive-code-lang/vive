@@ -180,9 +180,12 @@ templates = ["rows.vive"]
 Consumers use the declared name in `instantiate` or `expand`. A compiled
 archive carries the selected definitions, including their source locations.
 A statement fragment uses the caller’s names, arithmetic and refusal path.
-The consumer checks the resulting operations and grants. Template edits
-and changes to the order or names of public fields invalidate admission
-even when expansion leaves no runtime reference to the provider.
+The consumer checks the resulting operations and grants. Editing a
+template or changing a public field list makes the compiler check
+consumers again, even if expansion leaves no runtime reference to the
+provider. The expanded declarations determine which native code and
+data to rebuild. An edit to a fragment's arithmetic can leave other
+workers and tables intact.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules
@@ -269,6 +272,13 @@ The [chained example](../tests/integration/packages/data/lib.vive)
 and [its manifest](../tests/integration/packages/data/vive.toml) also
 work with `python -m vive.stage`. Its timing report gives the number
 of initializers evaluated and the time spent on package data.
+
+For a large application, put the table and its initializer in a small
+dependency. An edit confined to the initializer can then skip checking
+the application. If a hot loop also computes individual entries, use a
+[private helper family](#share-a-private-helper-across-modules) in both
+places. This keeps one formula in source and lets the C compiler inline
+it in the loop. Editing the formula updates both the table and the loop.
 
 ### Share integer codes with a C or C++ caller
 
