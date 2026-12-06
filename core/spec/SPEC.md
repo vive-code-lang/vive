@@ -825,6 +825,13 @@ A private record can anchor its fields directly to an incoming immutable byte de
 
 ### Positions in mutable bytes
 
+A position can name a layout, as in
+`private record ReadingPos anchored mutbytes<u24be> index:word`.
+The anchor must have that layout. The same rules for exclusive edits
+apply to both plain and packed mutable bytes. A position anchored to
+`bytes<u24be>` follows the immutable rules above.
+[Pass a position to a writer](../tests/integration/object_views/access.vive)
+
 A private position may also name an external `mutbytes` descriptor. For example, `private record RecordSpanMut anchored mutbytes base:word count:word width:word` stores three words and borrows its exact named byte slot. At most one such position on that descriptor may be live at procedure entry, on either ordinary return, or after construction. While the position lives, the descriptor cannot be written directly or forwarded to a mutating procedure that does not receive the position. A checked transition can consume one position and return another on the same descriptor. Distinct descriptors can each have their own position. A synchronous read-only byte call may inspect checked subranges while the position remains live. The comparator's noescape promise belongs to the granted host implementation.
 
 Constructing a variant with `inject` checks the same exclusive descriptor ownership as constructing a record with `pack`. For `private variant Cursor anchored mutbytes = CursorAt pos:word`, a second injection on the same descriptor must consume or transfer the live position. A distinct descriptor can support an independent position. Paired roles require an ordinary record, including in a program supplied through `Compiler.fromFiles`. [Variant constructor proof](../Vive/Core/Check/Flow/Products/Variants.lean)

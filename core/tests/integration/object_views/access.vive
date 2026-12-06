@@ -9,9 +9,18 @@ type Readings = bytes<u24be>
 
 private fn reading<T>(data:Readings, i:word, context:T) -> v:word = data[i]
 
+private record ReadingPos anchored mutbytes<u24be> index:word
+
+private fn write_reading(edit data:mutbytes<u24be>, take pos:ReadingPos@data, value:word)
+  unpack pos ..
+  data[index] = value
+
 fn replace_reading(edit data:mutbytes<u24be>, start count i value:word) -> previous:word
   prior := reading(data[start,count], i, 0)?
-  data[start + i] = value
+  let pos:ReadingPos@data
+  index := start + i
+  pack pos index
+  write_reading(edit data, move pos, value)?
   return prior
 
 fn readings_total(data:mutbytes) -> n:word

@@ -1259,6 +1259,8 @@ starts at byte `i * w`. A window must fit in the complete-field count.
 Use `src.u24be` as a view value to choose a layout. In the explicit
 access `src.u24be[at]`, `at` is a byte offset. A mutable argument can
 be borrowed for reading under the same layout.
+An [anchored position](../../core/spec/SPEC.md#positions-in-mutable-bytes)
+keeps that layout and the descriptor's permissions.
 
 A literal table can derive row boundaries for a logical caller. For example, `private table octets u8 offsets ends u16` defines ordinary private lookup procedures for the payload and its endpoints. Consecutive endpoint lookups delimit one encoded fragment. [Core literal tables](../../core/spec/SPEC.md#vc-016)
 

@@ -56,19 +56,19 @@ def Parts (c : TransferScope) (s : Live) (dst : Nat) (ids : List Nat) : Roots �
       ∃ bindings, nestedPositions c.program c.decl s dst roots.first ids = .ok bindings ∧ Locked s bindings
 
 def Mutable (c : TransferScope) (s : Live) (dst : Nat) (ids : List Nat) (root : Nat) :=
-  (c.slot dst).ty.scopeRoot? c.program.records = some .mutbytes →
+  (c.slot dst).ty.mutablePosition c.program.records →
     (partition c.slot dst ids ∧ (s[dst]! matches .partitioned ..)) ∨
       ScopedRecords.canPackMutable (moveFields s dst ids) c.slot dst root
 
 theorem parent_ok {restored : Bool} {u : Unit} (h : requireParent c s dst root restored = .ok u) :
     requireState c.decl s root true = .ok () ∧
-    ((c.slot dst).ty.scopeRoot? c.program.records = some .mutbytes → restored ∨ ScopedRecords.canPackMutable s c.slot dst root) := by
+    ((c.slot dst).ty.mutablePosition c.program.records → restored ∨ ScopedRecords.canPackMutable s c.slot dst root) := by
   unfold requireParent at h
   obtain ⟨_,active,h⟩ := bind_ok h
   refine ⟨active,fun bytes => ?_⟩
   cases restored
   · right
-    simp only [bytes,beq_self_eq_true,Bool.not_false,Bool.true_and] at h
+    simp only [bytes,Bool.not_false,Bool.true_and] at h
     split at h <;> first | contradiction | simpa using (by assumption : ¬!ScopedRecords.canPackMutable s c.slot dst root)
   exact .inl rfl
 

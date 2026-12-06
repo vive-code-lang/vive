@@ -115,7 +115,7 @@ def Check.moveFields (s : Live) (dst : Nat) (fields : List Nat) :=
     Rejoining a partition restores the position in its own home. -/
 def Check.requireParent (scope : TransferScope) (moved : Live) (dst parent : Nat) (restored : Bool) : Result Unit := do
   requireState scope.decl moved parent true
-  if !restored && (scope.slot dst).ty.scopeRoot? scope.program.records == some .mutbytes &&
+  if !restored && (scope.slot dst).ty.mutablePosition scope.program.records &&
       !ScopedRecords.canPackMutable moved scope.slot dst parent then
     throw "mutable record position requires sole access to its descriptor"
 
@@ -206,7 +206,7 @@ def Check.actualRoots (d : Proc) (args : List Nat) (ns : LoanOrigin String) :
     (bindings : List (Nat × Slot)) (actual : Nat) (formal : Slot) : Result Unit := do
   if formal.ty.byteCarrier == .mutbytes && SlotState.hasLoan s actual then
     let passed := bindings.filterMap fun (i,arg) =>
-      if arg.live && arg.ty.scopeRoot? scope.program.records == some .mutbytes then some i else none
+      if arg.live && arg.ty.mutablePosition scope.program.records then some i else none
     unless ScopedRecords.coversMutableLoans s actual passed.contains do
       throw (s!"mutable byte call would bypass a live record position on '{(scope.slot actual).name}'" ++
         scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))

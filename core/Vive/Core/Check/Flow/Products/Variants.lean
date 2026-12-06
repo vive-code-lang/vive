@@ -56,23 +56,25 @@ private theorem produced (root : g.roots dst = some (.exact j none)) :
 
 theorem Matched.mutableInjection (h : Matched c g) (schema : Schema g)
     (types : Typing.HasOperands g (.inject dst tag ids)) (ran : transfer c pc held s (.inject dst tag ids) = .ok out)
-    (mutable_ : (g.ty dst).scopeRoot? g.records = some .mutbytes) :
+    (mutable_ : (g.ty dst).mutablePosition g.records) :
     ∃ j, g.roots dst = some (.exact j none) ∧ out.1 = Typing.result g s (.inject dst tag ids) true ∧
       ScopedRecords.canPackMutable (out.1.setIfInBounds dst .vacant) g.slot dst j := by
-  obtain ⟨key,raw⟩ := h.single schema (Bounded.inject types).1 mutable_
+  cases anchor : (g.ty dst).scopeRoot? g.records
+  · simp [Ty.mutablePosition,anchor] at mutable_
+  obtain ⟨key,raw⟩ := h.single schema (Bounded.inject types).1 anchor
   obtain ⟨parent,loc,guard_,_,_,post⟩ := source_inject raw ran
   have issued : declaredLoan c.decl (.exact key ()) = .ok (.exact parent none) := by
     simp [declaredLoan,LoanOrigin.mapM,loc,pure,bind,Except.bind,Except.pure]
   have root := h.named _ _ _ (exact_name raw) issued
   have result_ := post.trans (produced (tag := tag) root).symm
   refine ⟨parent,root,result_,?_⟩
-  have permit := ((parent_ok guard_).2 (by rw [h.ty,h.records.root]; exact mutable_)).resolve_left (by decide)
+  have permit := ((parent_ok guard_).2 (by rw [Ty.mutablePosition,h.ty,h.records.root]; exact mutable_)).resolve_left (by decide)
   rw [result_,injected]
   exact h.allows (exact_name raw) issued permit
 
 theorem Matched.injectMutable (h : Matched c g) (schema : Schema g)
     (types : Typing.HasOperands g (.inject dst tag ids)) (ran : transfer c pc held s (.inject dst tag ids) = .ok out)
-    (mutable_ : (g.ty dst).scopeRoot? g.records = some .mutbytes) (named : src ∈ (g.roots dst).toList) :
+    (mutable_ : (g.ty dst).mutablePosition g.records) (named : src ∈ (g.roots dst).toList) :
     ScopedRecords.canPackMutable ((Typing.result g s (.inject dst tag ids) true).setIfInBounds dst .vacant) g.slot dst src.first := by
   obtain ⟨_,origin,result_,ok⟩ := h.mutableInjection schema types ran mutable_
   cases Option.some.inj ((Option.mem_toList.mp named).symm.trans origin)
@@ -83,7 +85,7 @@ theorem Matched.injectMutable (h : Matched c g) (schema : Schema g)
     Every other position in that row is independent of the same parent. -/
 theorem Matched.injectExclusive (h : Matched c g) (schema : Schema g)
     (types : Typing.HasOperands g (.inject dst tag ids)) (ran : transfer c pc held s (.inject dst tag ids) = .ok out)
-    (mutable_ : (g.ty dst).scopeRoot? g.records = some .mutbytes) :
+    (mutable_ : (g.ty dst).mutablePosition g.records) :
     ∃ j, g.roots dst = some (.exact j none) ∧ Typing.SolePosition g out.1 dst j := by
   obtain ⟨j,origin,_,permit⟩ := h.mutableInjection schema types ran mutable_
   exact ⟨j,origin,Typing.exclusive_constructor permit⟩

@@ -19,10 +19,15 @@ def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
     r.singleRoot? args
   | _ => none
 
+/-- Byte layouts affect the anchor type but grant the same permissions
+    as the underlying byte descriptor. -/
+def Ty.mutablePosition (ty : Ty) (records : List Record) : Bool :=
+  (ty.scopeRoot? records).any (·.byteCarrier == .mutbytes)
+
 /-- A slice or external byte-view anchor names the descriptor itself. Other
     anchors name the referent of an immutable reference. The position stores no view. -/
 def Ty.anchorView (root : Ty) : Ty := match root with
-  | .slice _ | .bytes | .mutbytes => root
+  | .slice _ | .bytes | .mutbytes | .packedBytes .. => root
   | _ => .ref root
 
 def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
@@ -32,7 +37,7 @@ def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isS
 def Record.sameRootField (r : Record) (records : List Record) (field : Field) : Bool :=
   match r.anchor with
   | some root => r.anchorField.isNone && r.isPrivate && !r.isResource &&
-    r.readableFields.isEmpty && root != .mutbytes && field.ty.scopeRoot? records == some root
+    r.readableFields.isEmpty && root.byteCarrier != .mutbytes && field.ty.scopeRoot? records == some root
   | none => false
 
 /-- Field positions in a paired record retain the roles named in its declaration,
@@ -60,7 +65,7 @@ def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Op
   let fields := r.fieldsAt args
   let a ← fields[left]!.ty.scopeRoot? records
   let b ← fields[right]!.ty.scopeRoot? records
-  guard (a != .mutbytes && b != .mutbytes)
+  guard (a.byteCarrier != .mutbytes && b.byteCarrier != .mutbytes)
   return (a, b)
 
 /-- Check the authority for every outstanding loan of an exclusive descriptor.

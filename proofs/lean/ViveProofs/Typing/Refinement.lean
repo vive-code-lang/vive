@@ -214,7 +214,7 @@ def PathFormal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s :
   (s.ty.isBorrowed = false → Available f i
     (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none)) ∧
   ((s.ty.byteCarrier == .mutbytes) → ∀ h ∈ f.toList.zipIdx, i ∈ h.1.parents →
-    ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ (a.2.ty.scopeRoot? g.records == some .mutbytes)) ∧
+    ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ a.2.ty.mutablePosition g.records) ∧
   ∀ src ∈ (formalRoots q args s).toList,
     if s.ty.isBorrowed then PathFrom g f i src
     else g.roots i = some src ∧ (s.live → FitsOrigin g f i src)

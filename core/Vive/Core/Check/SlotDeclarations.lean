@@ -66,7 +66,7 @@ def Check.checkPositions (p : Program) (d : Proc) (slots : List Slot) : Result U
     | some (.single root) =>
       let some src := s.exactRoot? | throw (if s.origins.isSome then "a scoped record requires one exact shared view" else s!"scoped record '{s.name}' must name its shared view")
       checkView d s src root
-      if root == .mutbytes && d.args.any (·.name == s.name) then
+      if root.byteCarrier == .mutbytes && d.args.any (·.name == s.name) then
         mutableArgs ← addMutablePosition d mutableArgs s
     | none =>
       if s.productRoots?.isSome then throw "an ordered pair of exact views requires a paired position"

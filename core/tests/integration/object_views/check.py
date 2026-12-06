@@ -343,6 +343,14 @@ fn test(data:bytes<u16be>) -> n:word = use(data[..1], 0)?
 """)
         mismatch = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
         assert mismatch.returncode and 'bytes<u16le>' in mismatch.stderr and 'bytes<u16be>' in mismatch.stderr
+        invalid.write_text("""private record Position anchored mutbytes<u16le> index:word
+fn skip(edit data:mutbytes<u16le>, pos:Position@data)
+  clear(edit data)?
+fn clear(edit data:mutbytes<u16le>)
+  data[0] = 0
+""")
+        check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+        assert check.returncode and 'live record position' in check.stderr, check.stderr
         invalid.write_text("""fn overwrite(rows:view<u32>)
   let child:mutview<u32>
   view.open child rows 0 1 ?

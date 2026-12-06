@@ -8,7 +8,7 @@ namespace Vive.Core.Typing
 variable {rs : List Record} {ps qs : List String} {args : List Ty} {bs : List (String × Ty)} {t : Ty}
 
 def MemberRole (rs : List Record) (t : Ty) :=
-  ∃ root, t.scopeRoot? rs = some root ∧ root ≠ .mutbytes
+  ∃ root, t.scopeRoot? rs = some root ∧ root.byteCarrier ≠ .mutbytes
 
 private theorem looked {args : List Ty} {keys : List String} (found : (keys.zip args).lookup n = some t) : t ∈ args := by
   induction keys generalizing args with
@@ -22,15 +22,14 @@ private theorem looked {args : List Ty} {keys : List String} (found : (keys.zip 
       simp [found]
 
 private theorem mutable_subst {keys : List String} (types : ∀ x ∈ args, Formed (findDecl? rs Record.name) ps false x) :
-    t.subst (keys.zip args) = .mutbytes ↔ t = .mutbytes := by
-  cases t <;> simp only [Ty.subst] <;> try simp
+    (t.subst (keys.zip args)).byteCarrier = .mutbytes ↔ t.byteCarrier = .mutbytes := by
+  cases t <;> simp only [Ty.subst] <;> try simp [Ty.byteCarrier]
   rename_i n
   cases x : (keys.zip args).lookup n
   · simp
   have h := (types _ (looked x)).noLoan
-  intro same
-  cases same
-  contradiction
+  rename_i a
+  cases a <;> first | contradiction | simp [Ty.byteCarrier]
 
 theorem loan_subst {keys : List String} (types : ∀ x ∈ args, Formed (findDecl? rs Record.name) ps false x) :
     (t.subst (keys.zip args)).isLoan = t.isLoan := by
@@ -42,13 +41,13 @@ theorem loan_subst {keys : List String} (types : ∀ x ∈ args, Formed (findDec
   all_goals trivial
 
 private def DeclaredRole (rs : List Record) (n : String) :=
-  ∃ r, findDecl? rs Record.name n = some r ∧ ∃ a, r.anchor = some a ∧ a ≠ .mutbytes
+  ∃ r, findDecl? rs Record.name n = some r ∧ ∃ a, r.anchor = some a ∧ a.byteCarrier ≠ .mutbytes
 
 private theorem named (types : ∀ x ∈ args, Formed (findDecl? rs Record.name) ps false x) :
     MemberRole rs (.named n args) ↔ DeclaredRole rs n := by
   unfold MemberRole DeclaredRole
   change (∃ root, ((findDecl? rs Record.name n).bind fun r => r.anchor.bind fun a =>
-    some (a.subst (r.params.zip args))) = some root ∧ root ≠ .mutbytes) ↔ _
+    some (a.subst (r.params.zip args))) = some root ∧ root.byteCarrier ≠ .mutbytes) ↔ _
   simp only [Option.bind_eq_some,Option.some.injEq]
   constructor
   · rintro ⟨root,⟨r,mem,a,source,rfl⟩,allowed⟩
@@ -81,7 +80,7 @@ theorem Representation.memberRole (ty : Representation rs ps t)
       rw [valid.unanchored] at exists_
       contradiction
     rintro ⟨_,bad,_⟩; contradiction
-  all_goals first | rfl | simp [MemberRole,Ty.scopeRoot?]
+  all_goals first | rfl | simp [MemberRole,Ty.scopeRoot?,Ty.byteCarrier]
 
 
 private theorem bounds {r : Record} (chosen : r.pairIndices? = some (i,j)) :

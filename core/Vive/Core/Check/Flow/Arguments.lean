@@ -17,7 +17,7 @@ private theorem no_windows (h : caller.childWindows = []) : ChildLoans.callWindo
 
 private def Allowed (rs : List Record) (bindings : List (Nat × Slot)) (s : Live) (i : Nat) :=
   ∀ cell ∈ s.toList.zipIdx, i ∈ cell.1.parents →
-    ∃ pair ∈ bindings, pair.1 = cell.2 ∧ pair.2.live ∧ (pair.2.ty.scopeRoot? rs == some .mutbytes)
+    ∃ pair ∈ bindings, pair.1 = cell.2 ∧ pair.2.live ∧ pair.2.ty.mutablePosition rs
 
 private theorem hasLoan {s : Live} {i j : Nat} {v : SlotState} (slot : s[j]? = some v) (parent : i ∈ v.parents) : SlotState.hasLoan s i := by
   obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp slot
@@ -41,7 +41,7 @@ private theorem allowed (records : SameLookup c.program.records rs) (ty : formal
   split at selected <;> try contradiction
   rename_i condition
   obtain ⟨live,root⟩ := Bool.and_eq_true_iff.mp condition
-  rw [records.root] at root
+  rw [Ty.mutablePosition,records.root] at root
   exact ⟨(k,t),arg,Option.some.inj selected,live,root⟩
 
 theorem window_available (granted : ChildLoans.allows s i ws) : Typing.Available s i (some ws) := by

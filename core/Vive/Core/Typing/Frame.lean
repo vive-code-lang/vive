@@ -112,7 +112,7 @@ def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slo
   (s.ty.isBorrowed = false → Available f i
     (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none)) ∧
   ((s.ty.byteCarrier == .mutbytes) → ∀ h ∈ f.toList.zipIdx, i ∈ h.1.parents →
-    ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ (a.2.ty.scopeRoot? g.records == some .mutbytes)) ∧
+    ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ a.2.ty.mutablePosition g.records) ∧
   ∀ src ∈ (formalRoots q args s).toList,
     if s.ty.isBorrowed then From g f i src
     else g.roots i = some src ∧ (s.live → f[i]? = some (.loan src))
@@ -326,7 +326,7 @@ def Product (g : Env) (f : Frame) (a : Nat) (ids : List Nat) (packing : Bool) : 
 instance : Decidable (Product g f a ids pack) := by unfold Product; infer_instance
 
 def MutableAccess (g : Env) (f : Frame) (op : Op) (dst : Nat) : Prop :=
-  (g.ty dst).scopeRoot? g.records == some .mutbytes →
+  (g.ty dst).mutablePosition g.records →
     (partitioned g op ∧ (f[dst]? matches some (.partitioned ..))) ∨
       ∀ src ∈ (g.roots dst).toList,
         ScopedRecords.canPackMutable ((result g f op true).setIfInBounds dst .vacant) g.slot dst src.first

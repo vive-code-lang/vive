@@ -21,7 +21,7 @@ theorem constructor_loans {slots : Frame} {slot : Nat → Slot}
   exact ⟨allowed.1,by simpa using used⟩
 
 def SolePosition (g : Env) (f : Frame) (dst root : Nat) :=
-  ∀ i, i ≠ dst → (g.ty i).scopeRoot? g.records = some .mutbytes →
+  ∀ i, i ≠ dst → (g.ty i).mutablePosition g.records →
     ∀ v, f[i]? = some v → v.retains root = false
 
 theorem exclusive_constructor {g : Env} {f : Frame} (allowed : ScopedRecords.canPackMutable (f.setIfInBounds dst .vacant) g.slot dst root) :
@@ -31,19 +31,19 @@ theorem exclusive_constructor {g : Env} {f : Frame} (allowed : ScopedRecords.can
   intro holds
   have loan := (constructor_loans allowed other present holds).2.1
   change (g.ty i).isByteView = true at loan
-  cases ty : g.ty i <;> simp [ty,Ty.scopeRoot?,Ty.isByteView] at position loan
+  cases ty : g.ty i <;> simp [ty,Ty.mutablePosition,Ty.scopeRoot?,Ty.isByteView] at position loan
 
 theorem inject_exclusive (checked : Obligations g f (.inject dst tag ids))
-    (mutable_ : (g.ty dst).scopeRoot? g.records = some .mutbytes) (named : g.roots dst = some src) :
+    (mutable_ : (g.ty dst).mutablePosition g.records) (named : g.roots dst = some src) :
     SolePosition g (result g f (.inject dst tag ids) true) dst src.first := by
-  rcases checked.2 (by simp [mutable_]) with ⟨home,_⟩ | allowed
+  rcases checked.2 mutable_ with ⟨home,_⟩ | allowed
   · contradiction
   exact exclusive_constructor (allowed _ (by simp [named]))
 
 theorem pack_exclusive (checked : Obligations g f (.pack dst ids))
-    (mutable_ : (g.ty dst).scopeRoot? g.records = some .mutbytes) (named : g.roots dst = some src)
+    (mutable_ : (g.ty dst).mutablePosition g.records) (named : g.roots dst = some src)
     (fresh : ¬(partitioned g (.pack dst ids) ∧ (f[dst]? matches some (.partitioned ..)))) :
     SolePosition g (result g f (.pack dst ids) true) dst src.first :=
-  exclusive_constructor (((checked.2 (by simp [mutable_])).resolve_left fresh) _ (by simp [named]))
+  exclusive_constructor (((checked.2 mutable_).resolve_left fresh) _ (by simp [named]))
 
 end Vive.Core.Typing

@@ -77,7 +77,7 @@ theorem Matched.pack (h : Matched c g) (schema : Schema g)
   obtain ⟨ns,raw⟩ := h.namedAt member
   obtain ⟨roots,issued,_,valid,_⟩ := source_pack raw ran
   cases Option.some.inj ((Option.mem_toList.mp member).symm.trans (h.named _ _ _ raw issued))
-  have use_ := valid (by rw [h.ty,h.records.root]; exact eq_of_beq mutable_)
+  have use_ := valid (by rw [Ty.mutablePosition,h.ty,h.records.root]; exact mutable_)
   rcases use_ with ⟨home,p⟩ | use_
   · rw [h.places] at home
     exact False.elim (already ⟨home,Typing.partition_slot p⟩)

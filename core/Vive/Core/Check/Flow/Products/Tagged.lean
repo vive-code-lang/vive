@@ -15,7 +15,7 @@ variable {c : TransferScope} {g : Env} {s : Live} {ids : List Nat} {held : Nat �
 theorem Matched.inject_of_attributed (h : Matched c g) (schema : Schema g) (seen : Typing.Attributed g s)
     (types : Typing.HasOperands g (.inject dst tag ids)) (ran : transfer c pc held s (.inject dst tag ids) = .ok out) :
     Typing.Obligations g s (.inject dst tag ids) := by
-  refine ⟨?_,fun b => .inr (fun _ named => h.injectMutable schema types ran (eq_of_beq b) named)⟩
+  refine ⟨?_,fun b => .inr (fun _ named => h.injectMutable schema types ran b named)⟩
   intro origin member
   have actual := Option.mem_toList.mp member
   have bounds := Bounded.inject types
