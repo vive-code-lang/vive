@@ -52,6 +52,20 @@ theorem supported_of_covered (h : CoveredBy via f roots i) : SupportedBy f roots
       (by simpa [SlotState.parents, LoanOrigin.roots] using ih)
   | choices _ slot _ ih => exact .derived slot rfl (by simp [States.terminal, SlotState.parents, LoanOrigin.roots]) ih
 
+/-- Checking the named roots before searching their physical fields
+    decides the same paths as checking the full family of lenders. -/
+theorem window_accepts_iff {h : WindowHomes} :
+    h.accepts window f roots i ↔ h.Covers window f roots i := by
+  refine ⟨WindowHomes.accepts_sound,fun path => ?_⟩
+  have reached := CoveredBy.check_iff.mpr path
+  unfold WindowHomes.accepts
+  dsimp only
+  split
+  · rfl
+  cases window
+  · contradiction
+  · exact reached
+
 theorem slot_of_fits (fit : Fits g a b) (h : b[i]? = some target) :
     ∃ s, a[i]? = some s ∧ Weakens (g.slot i) s target := by
   have bound : i < a.size := by
@@ -181,10 +195,16 @@ theorem loan_of_fits (fit : Fits g a b) (fixed : (g.ty i).isLoan = false)
   FitsOrigin.exact (slot_of_fits fit h) fixed
 
 def PathFrom (g : Env) (f : Frame) (dst : Nat) (src : Roots) : Prop :=
-  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots, SupportedBy f expected.roots parent
+  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots,
+    SupportedBy f (g.windowHomes.lenders (g.ty dst).isWindow expected.roots f.size) parent
+
+private theorem supported_window (fit : Fits g a b) (h : g.windowHomes.Covers view b roots i) :
+    SupportedBy a (g.windowHomes.lenders view roots a.size) i := by
+  rw [fit.1, ←fit.2.1]
+  exact supported_of_fits fit (supported_of_covered h)
 
 theorem path_from_of_fits (fit : Fits g a b) (h : From g b i src) : PathFrom g a i src :=
-  fun _ expected _ parent => supported_of_fits fit (supported_of_covered (h _ expected _ parent))
+  fun _ expected _ parent => supported_window fit (h _ expected _ parent)
 
 /-- On each incoming path, the actual has the declared occupancy, writes
     have access to their windows, and each required loan has the roots
@@ -222,7 +242,7 @@ def PathReturns (g : Env) (f : Frame) (ok : Bool) : Prop :=
       Holds f i (g.caller.liveOnExit ok s) ∧
       (g.caller.liveOnExit ok s → ∀ want ∈ (g.roots i).toList,
         FitsOrigin g f i want ∨
-          (s.ty.isWindow ∧ SupportedBy f want.roots i ∧
+          (s.ty.isWindow ∧ SupportedBy f (g.windowHomes.lenders s.ty.isWindow want.roots f.size) i ∧
             ∀ j ∈ (f[i]?.getD .vacant).parents, (g.ty j).isExclusiveView → (g.roots j).isNone))
     else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
 
@@ -235,17 +255,23 @@ theorem path_returns_of_fits (fit : Fits g a b) (h : Returns g b ok) : PathRetur
     intro live src bound
     rcases result.2 live src bound with loan | ⟨window, covered, roots⟩
     · exact .inl (slot_of_fits fit loan)
-    · exact .inr ⟨window, supported_of_fits fit (supported_of_covered covered),
+    · exact .inr ⟨window, supported_window fit covered,
         fun _ parent => roots _ (States.parents (fit.get i) parent)⟩
   · exact result.imp_right fun rest => rest.imp_right (holds_of_fits fit)
 
+private theorem SupportedBy.lenders (path : SupportedBy f roots i) (h : WindowHomes) :
+    SupportedBy f (h.lenders view roots f.size) i := by
+  induction path with
+  | named mem => exact .named (h.named mem)
+  | derived at_ live parents _ ih => exact .derived at_ live parents ih
+
 theorem PathReturns.supported (exit : PathReturns g f ok) (slot : g.slots[i]? = some s)
     (arg : i < g.caller.args.length) (held : g.caller.liveOnExit ok s) (roots : g.roots i = some src) :
-    SupportedBy f src.roots i := by
+    SupportedBy f (g.windowHomes.lenders s.ty.isWindow src.roots f.size) i := by
   have result := exit (s, i) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using slot))
   simp only [arg, if_true] at result
   rcases result.2 held src (by simp [roots]) with loan | ⟨_, covered, _⟩
-  · exact loan.supported
+  · exact loan.supported.lenders _
   · exact covered
 
 /-- A scoped result that cannot widen its roots retains its declared

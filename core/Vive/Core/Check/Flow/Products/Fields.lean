@@ -27,7 +27,7 @@ theorem field_sources (all_ : ∀ i ∈ ids, Supplied g s op i)
   exact all_ _ here
 
 theorem lend_fields (h : Parents c g) (out_ :
-    ids.foldlM (fun (next : Live) i => do return next.set! i (← borrowState c.decl s i parent)) base = .ok out) :
+    ids.foldlM (fun (next : Live) i => do return next.set! i (← borrowState c s i parent)) base = .ok out) :
     out = fillGroup base ids (fun i => issued g i (.exact parent none)) ∧
       ∀ i ∈ ids, From g s i (.exact parent none) := by
   induction ids generalizing base with

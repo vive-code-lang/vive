@@ -655,8 +655,8 @@ def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (
   d.checkHostEntry d.args
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
   unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
-      (objects && ((a.ty matches .array .. | .named .. | .fp _ | .ref _ | .slice _) ||
-        (a.live && (a.ty matches .view .. | .slots _ | .buf _)))) ||
+      (objects && (a.ty.isWindow || (a.ty matches .array .. | .named .. | .fp _ | .ref _ | .slice _) ||
+        (a.live && (a.ty matches .slots _ | .buf _)))) ||
       ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner) || (byteSlices && a.ty == .slice .bytes)) && a.live)) do
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"
   return vacantParams d.args.zipIdx

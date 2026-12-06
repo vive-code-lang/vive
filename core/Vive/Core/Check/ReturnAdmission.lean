@@ -35,16 +35,16 @@ private theorem visit {items : List α} {start stop : Nat} {body : α → Nat �
         have atJ' : rest[j]? = some x := by simpa using atJ
         simpa [Nat.add_assoc, Nat.add_comm 1 j] using duties j x atJ'
 
-private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ()) :
+private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok records = .ok ()) :
     (∀ (j : Nat) (arg : Slot), d.args[j]? = some arg →
-      s[j]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok j arg = .ok ()) ∧
+      s[j]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok j arg records = .ok ()) ∧
     (∀ (j : Nat) (slot : Slot), d.locals[j]? = some slot → slot.canForget = false → slot.byteSource.isSome = false →
       s[d.args.length + j]!.present = some false) := by
   unfold checkReturn at accepted
   obtain ⟨base, args, rest⟩ := Result.bind_ok accepted
   obtain ⟨finish, locals, _⟩ := Result.bind_ok rest
   have ⟨nArgs, formals⟩ := visit (duty := fun arg i =>
-      s[i]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok i arg = .ok ()) (ran := args) (by
+      s[i]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok i arg records = .ok ()) (ran := args) (by
     intro arg i next ran
     obtain ⟨_, required, ran⟩ := Result.bind_ok ran
     obtain ⟨_, origin, ran⟩ := Result.bind_ok ran
@@ -66,12 +66,12 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
 
 /-- At either admitted return, every formal has the occupancy declared for that exit. -/
 theorem formal_present {j : Nat} {arg : Slot} (d : Proc) (s : Live) (ok : Bool)
-    (accepted : checkReturn d s ok = .ok ()) (formal : d.args[j]? = some arg) :
+    (accepted : checkReturn d s ok records = .ok ()) (formal : d.args[j]? = some arg) :
     s[j]!.present = some (d.liveOnExit ok arg) :=
   ((checked_slots d s ok accepted).1 j arg formal).1
 
 /-- A non-scalar local without a byte literal must be vacant at either admitted return. -/
-theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
+theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok records = .ok ())
     (slotAt : d.locals[j]? = some slot) (owning : slot.canForget = false) (literal : slot.byteSource.isSome = false) :
     s[d.args.length + j]! = .vacant := by
   have absent := (checked_slots d s ok accepted).2 j slot slotAt owning literal
@@ -98,10 +98,10 @@ private theorem unshared {diagnostic : Nat → String} {items : List Nat}
 /-- The published origin either matches the returned loan exactly
     or covers its transitive parents through a window. A returned
     window cannot still borrow an exclusive result. -/
-theorem formal_origin {j : Nat} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
+theorem formal_origin {j : Nat} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok records = .ok ())
     (formal : d.args[j]? = some arg) (named : arg.origins = some ns) (live_ : d.liveOnExit ok arg) :
     ∃ want, declaredLoan d ns = .ok want ∧ (s[j]! = .loan want ∨
-      (arg.ty.isWindow ∧ CoveredBy (fun i => (slotAt d i).ty.isLoan) s want.roots j ∧
+      (arg.ty.isWindow ∧ (WindowHomes.ofSlots (slotAt d) records).Covers arg.ty.isWindow s want.roots j ∧
         ∀ i ∈ s[j]!.parents, (slotAt d i).ty.isExclusiveView → (slotAt d i).origins.isNone)) := by
   have h := ((checked_slots d s ok accepted).1 j arg formal).2
   unfold checkReturnOrigin at h
@@ -116,7 +116,7 @@ theorem formal_origin {j : Nat} (d : Proc) (s : Live) (ok : Bool) (accepted : ch
   rename_i allow
   obtain ⟨window,covered⟩ := Bool.and_eq_true_iff.mp allow
   right
-  refine ⟨window,CoveredBy.accepts_sound covered,?_⟩
+  refine ⟨window,WindowHomes.accepts_sound covered,?_⟩
   obtain ⟨_,parents,_⟩ := Result.bind_ok h
   exact unshared parents
 

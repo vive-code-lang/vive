@@ -36,7 +36,7 @@ private theorem positions (prior : Edited c (.unpack src fields) s row) :
       ∀ e ∈ xs, touches op e.1 := fun _ h => items _ (paired_member hit h)
   have borrowed (p : Nat → Bool) (r) (v : Live) (hv : Edited c op s v) :
       Ensures (Edited c op s) ((fields.filter p).foldlM (init := v)
-        fun current i => do return current.set! i (← borrowState c.decl s i r)) := by
+        fun current i => do return current.set! i (← borrowState c s i r)) := by
     apply fold hv
     intro i h current old
     apply with_result

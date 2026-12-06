@@ -17,20 +17,31 @@ namespace Vive.Core.Native
 
 namespace HostABI
 
-/-- An exported loan must refer to storage the caller still owns after
-    success. A worker copy of a value parameter ends with the call. -/
-private def checkLenders (d : Proc) (byValue : Bool) : Result Unit := do
+/-- Only caller storage can back a result. Return the input windows
+    whose C++ adapters must also refuse a temporary owning container. -/
+private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
+    (owned : Std.HashSet Ty) : Result (Std.HashSet Nat) := do
   let loans := d.args.filter fun s => !s.live && s.ty.isLoan
-  if loans.isEmpty then return
+  if loans.isEmpty then return {}
   let live := Std.HashSet.ofList d.yes
-  let lenders := Std.HashSet.ofList <| d.args.filterMap fun s =>
-    if s.live && live.contains s.name && (s.ty matches .ref _ | .slice _ | .slots _ | .buf _)
-    then some s.name else none
+  let lenders := Std.HashMap.ofList <| d.args.zipIdx.filterMap fun (s,i) =>
+    if s.live && live.contains s.name then some (s.name, (s,i)) else none
+  let mut windows : Std.HashSet Nat := {}
   for s in loans do
     if byValue || isState s.ty || s.ty == .slice .bytes then
       throw "a native loan result needs the status ABI and a C object element"
-    if s.roots.isEmpty || !s.roots.all lenders.contains then
-      throw s!"borrowed result '{s.name}' needs a retained host lender"
+    if let .view _ elem := s.ty then
+      unless (← ObjectShape.ofType records elem).plain do
+        throw s!"borrowed result '{s.name}' requires unrestricted elements"
+    let missing := s!"borrowed result '{s.name}' needs a retained host lender"
+    if s.roots.isEmpty then throw missing
+    for root in s.roots do
+      let some (parent,i) := lenders[root]? | throw missing
+      if s.ty.isWindow then
+        if parent.ty.isWindow then windows := windows.insert i
+        else unless Object.edited parent && owned.contains parent.ty && (parent.ty matches .named ..) do throw missing
+      else unless parent.ty matches .ref _ | .slice _ | .slots _ | .buf _ do throw missing
+  return windows
 
 /-- A by-value parameter cannot publish writes to the caller's place. -/
 def checkEdits (m : Module) (entry : CheckedProc) : Result Unit := do
@@ -71,7 +82,7 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
 
-private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) : Input → Parameter
+private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Std.HashSet Nat) : Input → Parameter
   | .boolean i => .single "bool " s!"x{i}"
   | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
   | .host i .text => .range "const uint8_t" i true
@@ -80,7 +91,7 @@ private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) : 
   | .address i e w =>
     if !layout.isPublicObject e then Snapshot.parameter e (owned.contains e) (!w) s!"x{i}"
     else .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
-  | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i
+  | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i false (windows.contains i)
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i
   | .object i ty =>
     if isState ty then stateParameter hidden ty i
@@ -88,10 +99,16 @@ private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) : 
       .consumed (Snapshot.carrier ty true ++ " *") ("vv_val_" ++ Snapshot.label ty) s!"x{i}"
     else .single (layout.ctype ty ++ " ") s!"x{i}"
   | .span i => .range "const uint64_t" i
-  | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true
+  | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true (windows.contains i)
+
+private def Lane.window (layout : Layout) (lane : Lane) (elem : Ty) : Parameter :=
+  let name := if lane.carrier.isExclusiveView then "mutview" else "view"
+  .wrapped (layout.ctype lane.carrier ++ " *") s!"::vive::borrowed::{name}<{layout.ctype elem}>" lane.name
 
 private def Lane.parameter (layout : Layout) (owned : Std.HashSet Ty) (lane : Lane) : Parameter :=
   match lane.carrier with
+  | .view _ elem => lane.window layout elem
+  | .bytes | .mutbytes => lane.window layout .octet
   | .slice elem => .wrapped "vv_slice *" s!"::vive::borrowed::slice<{layout.ctype elem}>" lane.name
   | .ref elem =>
     if owned.contains elem then
@@ -285,7 +302,7 @@ private def scopedInputs (entry : Proc) (layout : Layout) (hidden owned : Std.Ha
   for i in indices do
     let some slot := slots[i]? | throw s!"unknown reborrow position {i}"
     let some input := hostInput? slot i | throw s!"cannot reborrow output '{slot.name}'"
-    let arg := input.parameter layout hidden owned
+    let arg := input.parameter layout hidden owned {}
     if (arg matches .single ..) || slot.ty == .slice .bytes then
       throw s!"reborrow position {i} requires a flat borrowed input"
     loans := loans.insert arg.field
@@ -339,7 +356,6 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
   checkEdits module proc
-  checkLenders entry byValue
   checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
@@ -359,6 +375,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
   let snaps := (exposed.filterMap fun (s,_) => Snapshot.type? layout s).eraseDups
   let owned := Std.HashSet.ofList (snaps.filter (!Foreign.admitsSnapshot module.graph.records ·))
+  let windows ← checkLenders module.graph.records entry byValue owned
   let snapshotStates := String.join (snaps.map fun t => Snapshot.state layout t (owned.contains t))
   let (objects,rustObjects) ← Snapshot.objects module.graph layout entry owned byValue snaps exposed
   let objects := objects ++ opaqueDeclarations opaqueElems
@@ -389,7 +406,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let site := if form == .site then some (CallSite.plan owned views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
-  let parameters := inputs.map (Input.parameter layout hidden owned)
+  let parameters := inputs.map (Input.parameter layout hidden owned windows)
   let destinations := publication.pointers.map (Lane.parameter layout owned)
   let abi := parameters ++ destinations
   let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ abi.flatMap Parameter.c

@@ -15,7 +15,7 @@ structure Unbound (c : TransferScope) : Prop where
   formal : ∀ i, (slotAt c.decl i).origins = none
 
 theorem Unbound.borrow (h : Unbound c) :
-    borrowState c.decl s dst src field more = pure (.fromOrigins src more field) := by
+    borrowState c s dst src field more = pure (.fromOrigins src more field) := by
   simp [borrowState,h.formal]
 
 private theorem unchanged {success : Result Live} (h : Ensures (· = v) success) :

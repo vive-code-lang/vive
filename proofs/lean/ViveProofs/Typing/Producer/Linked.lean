@@ -44,7 +44,7 @@ theorem Links.action {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r :
       cases cleanup prim plain
       exact sent.clear links.retained pt row width ran
     by_cases bound : Unbounded q.decl (r.operation op)
-    case neg => exact sent.child links.origins r raw map bound pt row ran
+    case neg => exact sent.child links.origins links.records r raw map bound pt row ran
     have ok := (Plain.local_eq r op).trans plain
     by_cases roots : Unrooted q.decl
     · exact sent.effect roots links.records r ok bound ready.1 pt row ran

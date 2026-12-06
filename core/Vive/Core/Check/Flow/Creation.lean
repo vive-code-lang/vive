@@ -16,7 +16,7 @@ def borrowed (g : Env) (dst : Nat) (src : Roots) :=
   | none => SlotState.loan src
   | some named => if (g.ty dst).isWindow then .borrowed src.first else .loan named
 
-theorem issuance (p : Parents c g) (ok : borrowState c.decl s dst src field = .ok v) :
+theorem issuance (p : Parents c g) (ok : borrowState c s dst src field = .ok v) :
     v = borrowed g dst (.exact src field) := by
   simp only [borrowState,←p.slots] at ok
   cases eq : (c.slot dst).origins <;> simp only [eq] at ok

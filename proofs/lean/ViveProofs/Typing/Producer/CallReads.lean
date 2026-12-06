@@ -19,7 +19,7 @@ theorem Links.call_duties (links : Links p q c) (made : Issued q c t) (names : N
   have arity := (applicable_shape types.1).2
   have expected (d) (found : Check.findProc c.scope.program n = .ok d) := links.formal arity found
   have same d (found : Check.findProc c.scope.program n = .ok d) : Check.Flow.Arguments.Alignment c.scope g d args :=
-    Or.inr ⟨made.parents names,(expected d found).2.2⟩
+    Or.inr ⟨made.parents names links.records,(expected d found).2.2⟩
   have windows d (found : Check.findProc c.scope.program n = .ok d) : Check.Flow.Arguments.Matching c.scope g d :=
     Or.inr ⟨made.childWindows,links.names d (found_mem found)⟩
   have bound : ∀ i ∈ args, i < f.size := fun _ h => legal.1 ▸ Check.Flow.Arguments.bound types h

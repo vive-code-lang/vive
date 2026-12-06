@@ -1,4 +1,4 @@
-import Vive.Core.IR.Program
+import Vive.Core.ScopedRecords
 
 /-! Call permissions for whole slots and projected byte windows. -/
 namespace Vive.Core
@@ -49,20 +49,23 @@ theorem Ty.byteView_actual (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg 
   · rfl
   · contradiction
 
-/-- A native region lends its editable window through the one named edit.
-    Other declarations must derive returned windows from incoming windows. -/
-def Proc.regionLender (d : Proc) (view owner : Slot) : Bool :=
-  d.isRegion && view.ty.isExclusiveView && view.exactRoot? == some owner.name &&
-    decide (owner.methodMode = .edit) && (owner.ty matches .named ..)
+/-- A product can retain an allocation through its fields. Inline C objects
+    and scoped positions can lend temporary storage that ends with the frame. -/
+def Ty.isWindowOwner (ty : Ty) (records : List Record) : Bool :=
+  match ty with
+  | .named name _ => (findDecl? records Record.name name).any fun r =>
+      !r.reprC && !r.isScoped && !r.derives.contains .duplicate && r.cases.isEmpty && r.vtable.isEmpty
+  | _ => false
 
-theorem Proc.regionLender_iff {d : Proc} {view owner : Slot} : d.regionLender view owner ↔
-    (∃ addr size, d.nativeLeaf = some (.region addr size)) ∧ view.ty.isExclusiveView ∧
-      view.exactRoot? = some owner.name ∧ owner.methodMode = .edit ∧ (∃ n ts, owner.ty = .named n ts) := by
-  simp only [regionLender,Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,and_assoc]
-  have provider : d.isRegion ↔ ∃ addr size, d.nativeLeaf = some (.region addr size) := by
-    unfold isRegion; split <;> simp_all
-  rw [provider]
-  split <;> simp_all
+/-- Region providers create windows. Checked workers can return a window
+    derived from the same retained edit, including through a product field. -/
+def Proc.regionLender (d : Proc) (records : List Record) (view owner : Slot) : Bool :=
+  view.ty.isWindow && view.exactRoot? == some owner.name && decide (owner.methodMode = .edit) &&
+    (if d.isRegion then view.ty.isExclusiveView && (owner.ty matches .named ..)
+     else owner.ty.isWindowOwner records)
+
+theorem Proc.regionLender_window {d : Proc} (h : d.regionLender records view owner) : view.ty.isWindow :=
+  (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).1).1
 
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool

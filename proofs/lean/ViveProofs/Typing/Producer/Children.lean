@@ -8,7 +8,8 @@ namespace ViveProofs.Typing.Producer
 
 open Vive.Core Vive.Core.Typing
 
-theorem Issued.child {pc : Nat} (sent : Issued q c t) (names : Names q.decl) (r : ReadMap)
+theorem Issued.child {pc : Nat} (sent : Issued q c t) (names : Names q.decl)
+    (records : Check.SameLookup c.scope.program.records p.records) (r : ReadMap)
     (orig : c.code[pc]? = some (.step op y n)) (fetch : q.code[pc]? = some (.step (r.operation op) y n))
     (bounds : ¬Unbounded q.decl (r.operation op)) (pt : Point) (row : Check.Flow.Payload)
     (ran : Check.transfer c.scope pc held (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
@@ -25,6 +26,6 @@ theorem Issued.child {pc : Nat} (sent : Issued q c t) (names : Names q.decl) (r 
   obtain ⟨eq,_,_⟩ := IR.Instruction.step.inj (Option.some.inj (fetch.symm.trans (keep _ (some dst) _ _ _ _ orig)))
   rw [eq]
   simp [Check.Flow.promote,Check.Flow.retireWindows,Id.run,pure] at ran
-  exact (sent.parents (p:=p) (plan:=plan) names).slice sent.childWindows (sent.origins _).symm ran
+  exact (sent.parents (p:=p) (plan:=plan) names records).slice sent.childWindows (sent.origins _).symm ran
 
 end ViveProofs.Typing.Producer

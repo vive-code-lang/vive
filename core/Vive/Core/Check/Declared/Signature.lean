@@ -85,6 +85,7 @@ theorem roots_eq {g h : Env} (look : SameLookup g.records h.records) (decl : g.c
     RootsMatch g s = RootsMatch h s := by
   unfold RootsMatch
   rw [look.roots]
+  simp only [Proc.regionLender,look.windowOwner]
   cases g; cases h; cases decl; rfl
 
 private theorem growth (ok : checkIssued p d xs = .ok ()) :

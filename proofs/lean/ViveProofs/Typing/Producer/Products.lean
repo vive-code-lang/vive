@@ -12,7 +12,7 @@ open Vive.Core Vive.Core.Typing
 theorem Issued.aggregates (made : Issued q c t) (names : Names q.decl)
     (records : Check.SameLookup c.scope.program.records p.records) :
     Check.Flow.Product.Matched c.scope (env p q.decl plan) where
-  toParents := made.parents names
+  toParents := made.parents names records
   places := (made.products records).places
   record := (made.products records).record
   origins := fun i => (made.origins i).symm

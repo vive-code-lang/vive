@@ -16,10 +16,10 @@ def forwarded (c : Config) (pc : Nat) (op : Op) (no : Nat) := c.possible pc op &
     propagated refusal checks a return at the sending instruction. -/
 def emission (c : Config) (pc : Nat) (input : Payload) : CheckedStep Unit := do
   match c.code[pc]! with
-  | .ret ok => (checkReturn c.scope.decl input.live ok).mapError (Cause.result ok)
+  | .ret ok => (checkReturn c.scope.decl input.live ok c.scope.program.records).mapError (Cause.result ok)
   | .step op _ no =>
     let (_,onNo) ← FlowIssues.outcomes c pc input.live input.loans op
-    if forwarded c pc op no then (checkReturn c.scope.decl onNo false).mapError Cause.propagated else .ok ()
+    if forwarded c pc op no then (checkReturn c.scope.decl onNo false c.scope.program.records).mapError Cause.propagated else .ok ()
   | _ => .ok ()
 
 private theorem done {d : Proc} (ok : Bool) (run : Result Unit) (value : α) :

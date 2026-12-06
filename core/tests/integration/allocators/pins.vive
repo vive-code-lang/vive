@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-private record PagePin dispose c release_page page:word
+private mobile record PagePin dispose c release_page page:word
 record Window<T> pin:PagePin rows:T
 extern c retain page:word = retain_page
 
@@ -126,7 +126,7 @@ fn queue(edit roots:slots<Node>, page:word)
 fn child(edit roots:slots<Node>)
   state_store(edit roots[0].children, 0, node(0)?)?
 
-private record PageOwner pin:PagePin address extent:word
+private mobile record PageOwner pin:PagePin address extent:word
 extern c noescape map_page(edit address extent:word) = map_page
 extern region page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
 
@@ -144,6 +144,30 @@ fn paint_page(write:word) -> size:word
     stamp_words(edit data[0,4], edit data[4,4])?
   drop data
   return page.extent
+
+mobile record Book page:PageOwner
+
+fn open_book() -> book:Book
+  page := PageOwner(claim(1)?, ..0)
+  on fail drop(page)
+  map_page(edit page.address, edit page.extent)?
+  return Book(move page)
+
+fn columns(edit book:Book, count:word) -> keys:mutview<u32>@book, flags:mutview<u16>@book
+  boundary := count * sizeof<u32>()
+  data := page_bytes(edit book.page)?
+  return byte_views_mut(edit data, count, boundary, count)?
+
+fn mark_book(count:word)
+  using book := open_book()?
+  keys, flags := columns(edit book, count)?
+  keys[0] = 23
+  flags[count - 1] = 51
+
+fn key_views(keys:view<u32>) -> data:bytes@keys, first:view<u32>@keys
+  view.open first keys 0 1 ?
+  on fail drop(first)
+  data = view_bytes(keys)?
 
 record PageRow repr C tag:u8 count:word derive copy forget
 extern region counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent

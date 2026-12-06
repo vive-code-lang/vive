@@ -16,20 +16,20 @@ inductive Parameter where
   | pointer (ty name : String)
   | wrapped (ty cpp name : String) (take : Bool := false)
   | reader (ty cpp name : String)
-  | range (elem : String) (index : Nat) (bytes : Bool := false)
+  | range (elem : String) (index : Nat) (bytes : Bool := false) (lender : Bool := false)
 
 def Parameter.consumed (ty cpp name : String) : Parameter := .wrapped ty cpp name true
 
 def Parameter.c : Parameter → List String
   | .single ty name | .pointer ty name | .wrapped ty _ name _ => [ty ++ name]
   | .reader ty _ name => [ty ++ " " ++ name]
-  | .range t i _ => [s!"{t} *p{i}", s!"size_t n{i}"]
+  | .range t i .. => [s!"{t} *p{i}", s!"size_t n{i}"]
 
 private def spanType (ty : String) (bytes : Bool) :=
   (if bytes then "detail::bytes" else "std::span") ++ s!"<{ty}>"
 
 def Parameter.field : Parameter → String
-  | .range _ i _ => s!"x{i}"
+  | .range _ i .. => s!"x{i}"
   | .single _ n | .pointer _ n | .wrapped _ _ n _ | .reader _ _ n => n
 
 private def Parameter.cpp (p : Parameter) (binding := false) (loaned := false) : String := match p with
@@ -38,16 +38,16 @@ private def Parameter.cpp (p : Parameter) (binding := false) (loaned := false) :
   -- Binding remembers the address. Each invocation supplies the owner again.
   | .wrapped _ cpp name true => cpp ++ (if binding then "& " else "&& ") ++ name
   | .reader _ cpp name => cpp ++ " " ++ name
-  | .range t i bytes =>
+  | .range t i bytes lender =>
     let view := spanType t bytes
-    (if binding && !loaned then s!"detail::retained<{view}>" else view) ++ s!" p{i}"
+    (if lender || (binding && !loaned) then s!"detail::retained<{view}>" else view) ++ s!" p{i}"
 
 private def Parameter.args : Parameter → List String
   | .single _ name | .pointer _ name => [name]
   | .wrapped _ _ name false => [name ++ ".address()"]
   | .wrapped _ _ name true => [s!"detail::handle_access::address({name})"]
   | .reader _ _ name => [s!"detail::handle_access::read({name})"]
-  | .range _ i _ => [s!"p{i}.data()", s!"p{i}.size()"]
+  | .range _ i .. => [s!"p{i}.data()", s!"p{i}.size()"]
 
 inductive BoundPart where
   | whole | dispatch | execute
@@ -82,7 +82,7 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
 
 private def Parameter.raw : Parameter → List String
   | .single _ n | .pointer _ n | .wrapped _ _ n _ | .reader _ _ n => [n]
-  | .range _ i _ => [s!"p{i}", s!"n{i}"]
+  | .range _ i .. => [s!"p{i}", s!"n{i}"]
 
 /-- A pointer publishes its pointee. A lender publishes the typed C++ value
     represented by the raw descriptor. -/
@@ -119,7 +119,7 @@ private def Parameter.keys (p : Parameter) (cpp := false) : List Saved :=
   let raw := if cpp then p.args else p.raw
   let address : Saved := ⟨"uintptr_t ", p.field, "(uintptr_t)" ++ raw.head!⟩
   match p with
-  | .range _ i _ => [address, ⟨"size_t ", s!"n{i}", raw[1]!⟩]
+  | .range _ i .. => [address, ⟨"size_t ", s!"n{i}", raw[1]!⟩]
   | .reader .. =>
     [{address with value := address.value ++ ".value"},
      ⟨"uintptr_t ", p.field ++ "_domain", address.value ++ ".domain"⟩]
@@ -145,7 +145,7 @@ def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : N
   let stored : List Saved := addresses.flatMap fun p =>
     if loaned p then p.keys else
     match p with
-    | .range _ i _ => [⟨descriptor i ++ " ",p.field,p.field⟩]
+    | .range _ i .. => [⟨descriptor i ++ " ",p.field,p.field⟩]
     | .reader ty _ n => [⟨ty ++ " ",n,n⟩]
     | .pointer ty n | .wrapped ty _ n _ | .single ty n => [⟨ty,n,n⟩]
   { symbol, abi, addresses, arguments, loans,
@@ -164,7 +164,7 @@ def sameAddresses (b : BoundFrame) : Std.HashMap String String := Id.run do
       p.keys.map fun x => s!"frame->{x.name} == {x.value}"
     else match p with
       | .reader _ _ n => [s!"{old}.value == {n}.value", s!"{old}.domain == {n}.domain"]
-      | .range _ i _ => [s!"(uintptr_t){old}.data == (uintptr_t)p{i}", s!"{old}.len == n{i}"]
+      | .range _ i .. => [s!"(uintptr_t){old}.data == (uintptr_t)p{i}", s!"{old}.len == n{i}"]
       | _ => [old ++ " == " ++ p.field]
     same := same.insert p.field (String.intercalate " && " keys)
   return same
@@ -216,7 +216,7 @@ private def calls (b : BoundFrame) : List String :=
     | .pointer ty n => s!"detail::bindable<{ty}> auto&& {n}"
     | .wrapped _ cpp n _ => s!"detail::bindable<{cpp}&> auto&& {n}"
     | .reader _ cpp n => s!"detail::readable<{cpp}> auto&& {n}"
-    | .range t i bytes => s!"detail::bindable<{spanType t bytes}> auto&& p{i}"
+    | .range t i bytes _ => s!"detail::bindable<{spanType t bytes}> auto&& p{i}"
   let change := b.addresses.flatMap fun p =>
     if b.loans.contains p.field then
       (p.keys true).map fun x => s!"frame.{x.name} != {x.value}"

@@ -2690,6 +2690,13 @@ as two mutable byte loans. An offset beyond the end refuses the call.
 Either loan may serve as the parent of another split or typed view.
 [Borrow two writable regions](../../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
 
+When a function retains `edit owner:T` and borrows an allocation
+inside it, `rows:mutview<E>@owner` ties the result to that owner.
+The [Core origin rule](../../core/spec/SPEC.md#vc-005) follows
+windows back to the original owner or a nested owning field.
+Holding the result prevents the caller from moving or releasing
+the owner. [Example and native interface](../../core/design/packages.md#return-views-of-an-owned-region)
+
 With `slice<T>` inputs, `scan(data[0,2], data[2,n])?` lends two
 read-only ranges of elements. The parent can be an array, buffer,
 compaction cursor, reference to one of these, or another slice.

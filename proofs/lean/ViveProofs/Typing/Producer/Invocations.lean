@@ -9,12 +9,21 @@ namespace ViveProofs.Typing.Producer
 
 open Vive.Core Vive.Core.Typing
 
-theorem Issued.parents (made : Issued q c t) (names : Names q.decl) :
+theorem Issued.windowHomes (made : Issued q c t) (records : Check.SameLookup c.scope.program.records p.records) :
+    WindowHomes.ofSlots c.scope.slot c.scope.program.records = (env p q.decl plan).windowHomes := by
+  simp only [Env.windowHomes, WindowHomes.ofSlots, WindowHomes.mk.injEq]
+  refine ⟨funext (fun i => (made.ty i).symm),?_,funext records.windowOwner⟩
+  funext i
+  simpa using congrArg Slot.placeHome (made.home (p:=p) (plan:=plan) i).symm
+
+theorem Issued.parents (made : Issued q c t) (names : Names q.decl)
+    (records : Check.SameLookup c.scope.program.records p.records) :
     Check.Flow.Parents c.scope (env p q.decl plan) := by
   constructor
   · obtain ⟨_,d,_,_,_,rfl⟩ := made.recorded.trace.configured
     exact Check.indexedSlot d
   · exact fun i => (made.ty i).symm
+  · exact made.windowHomes records
   · exact fun i o => made.unnamed o
   exact fun i ns v o h => made.declared names o h
 
@@ -76,7 +85,7 @@ theorem Links.invokes (h : Links p q c) (made : Issued q c tab) (names : Names q
   rw [arriving] at hit
   have rule (candidate) (found : Check.findProc c.scope.program name = .ok candidate) :=
     h.formal arity found
-  have law := (made.parents (p:=p) (plan:=plan) names).produces (pc:=pc) (held:=held) (s:=row.live)
+  have law := (made.parents (p:=p) (plan:=plan) names h.records).produces (pc:=pc) (held:=held) (s:=row.live)
     (ts:=ts) (windows:=ws) (fun candidate found => (rule candidate found).2)
   unfold Result.Ensures at law
   obtain ⟨target,found,eq⟩ := law _ hit

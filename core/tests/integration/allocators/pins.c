@@ -18,6 +18,7 @@ void release_page(uint64_t page) {
 }
 
 static uint64_t base, length;
+void edit_columns(uint32_t *keys, uint16_t *flags);
 
 bool map_page(uint64_t *address, uint64_t *extent) {
     assert(refs[1] == 1);
@@ -48,6 +49,20 @@ int main(void) {
     assert(cells[0] == 0 && cells[1] == 0 && cells[2] == 42);
     assert(paint(base_addr, 8, true));
     assert(cells[0] == 17 && cells[1] == 31 && cells[2] == 42);
+
+    struct { uint32_t keys[2]; uint16_t flags[2]; } book = {0};
+    base = (uintptr_t)&book;
+    length = sizeof(book) - 1;
+    assert(!vive_mark_book(2) && !refs[1] && !book.keys[0]);
+    ++length;
+    assert(vive_mark_book(2) && !refs[1] && book.keys[0] == 23 && book.flags[1] == 51);
+    edit_columns(book.keys, book.flags);
+    assert(!refs[1] && book.keys[1] == 71 && book.flags[0] == 82);
+    vv_bytes octets = {NULL, 17}, first = {NULL, 31};
+    assert(!vive_key_views(NULL, 0, &octets, &first) && octets.len == 17 && first.len == 31);
+    assert(vive_key_views(book.keys, 2, &octets, &first));
+    assert(octets.data == (const uint8_t *)book.keys && first.data == octets.data);
+    assert(octets.len == sizeof book.keys && first.len == 1);
 
     vv_obj_PageRow counters[] = {{1, 21}, {2, 34}}, changed;
     base = (uintptr_t)counters;

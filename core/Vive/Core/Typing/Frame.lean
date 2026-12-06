@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Loans.Rebase
+import Vive.Core.Loans.Homes
 import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Operands
 import Vive.Core.Check.ChildLoans
@@ -15,6 +16,8 @@ abbrev Roots := LoanOrigin Nat (Option Nat)
 
 def origins (names : List String) (where_ : Nat → Nat) (s : Slot) : Option Roots :=
   s.origins.map fun o => Id.run (o.mapM (pure ∘ where_ ∘ names.idxOf) (fun _ => none))
+
+def Env.windowHomes (g : Env) := WindowHomes.ofSlots g.slot g.records
 
 def Env.roots (g : Env) (i : Nat) := origins (g.caller.slots.map (·.name)) id (g.slot i)
 
@@ -90,7 +93,8 @@ instance : Decidable (Available f i w) := by unfold Available; infer_instance
 /-- Unlike a union of possible read roots, a scoped position carries a
     specific view or an ordered pair of views. -/
 def From (g : Env) (f : Frame) (dst : Nat) (src : Roots) : Prop :=
-  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots, CoveredBy (fun i => (g.ty i).isLoan) f expected.roots parent
+  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots,
+    g.windowHomes.Covers (g.ty dst).isWindow f expected.roots parent
 
 instance : Decidable (From g f dst src) := by unfold From; infer_instance
 
@@ -361,7 +365,7 @@ def Returns (g : Env) (f : Frame) (ok : Bool) : Prop :=
       Holds f i (g.caller.liveOnExit ok s) ∧
       (g.caller.liveOnExit ok s → ∀ want ∈ (g.roots i).toList,
         f[i]? = some (.loan want) ∨
-          (s.ty.isWindow ∧ CoveredBy (fun i => (g.ty i).isLoan) f want.roots i ∧
+          (s.ty.isWindow ∧ g.windowHomes.Covers s.ty.isWindow f want.roots i ∧
             ∀ j ∈ (f[i]?.getD .vacant).parents, (g.ty j).isExclusiveView → (g.roots j).isNone))
     else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
 

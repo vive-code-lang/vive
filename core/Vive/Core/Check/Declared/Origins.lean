@@ -108,8 +108,8 @@ private theorem compatible (t v : Ty) (ok : (if t.isTypedView then
   · rw [if_neg typed] at ok
     exact ok
 
-private def NamedRoot (d : Proc) (s : Slot) (n : String) :=
-  Root d n ∧ Found (d.args.find? (·.name == n)) (fun parent => lends s.ty parent.ty ∨ d.regionLender s parent)
+private def NamedRoot (p : Program) (d : Proc) (s : Slot) (n : String) :=
+  Root d n ∧ Found (d.args.find? (·.name == n)) (fun parent => lends s.ty parent.ty ∨ d.regionLender p.records s parent)
 
 private def BareInput (p : Program) (d : Proc) (s : Slot) :=
   (s.ty.isBorrowed → s.origins = none → s.live ∧ s.name ∈ d.yes ∧ s.name ∈ d.no) ∧ AllRoots d s ∧ (s.origins.isSome → s.ty.isBorrowed) ∧
@@ -140,10 +140,10 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
   obtain ⟨⟨vacant,type_⟩,returns⟩ := allowed
   have loan : s.ty.isLoan ∧ s.ty.isBorrowed := by
     cases t : s.ty <;> rw [t] at type_ <;> first | exact ⟨rfl,rfl⟩ | rcases type_ with h|h <;> contradiction
-  have all : ∀ n ∈ s.roots, NamedRoot d s n := by
+  have all : ∀ n ∈ s.roots, NamedRoot p d s n := by
     simp only [Slot.roots,named,Option.map_some,Option.getD_some]
     obtain ⟨_,ok,_⟩ := bind_ok ran
-    refine each (p := NamedRoot d s) ok ?_
+    refine each (p := NamedRoot p d s) ok ?_
     intro n _ _ ran
     split at ran <;> try contradiction
     rename_i parent found
@@ -153,7 +153,7 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
     have eq := List.find?_some found
     exact ⟨⟨_,(Except.ok.inj ran).symm⟩,
       ⟨parent,List.mem_of_find?_eq_some found,eq_of_beq eq,live,yes,no⟩,
-      parent,found,(Bool.or_eq_true_iff.mp lends).imp (compatible _ _) id⟩
+      parent,found,(Bool.or_eq_true_iff.mp lends).imp (compatible _ _) (fun h => (Bool.and_eq_true_iff.mp h).1)⟩
   refine ⟨by simp [named],fun n h => (all n h).1,fun _ => loan.2,?_⟩
   intro product
   unfold RootsMatch

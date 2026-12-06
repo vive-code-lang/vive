@@ -82,8 +82,10 @@ def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit := do
         let sourceOK := if a.ty.isTypedView then
             parent.ty == a.ty || (if a.ty.isExclusiveView then parent.ty == .mutbytes else parent.ty.isByteView)
           else if a.ty.isByteView then a.ty.acceptsByteOrigin parent.ty else (parent.ty matches .ref _ | .slice _)
-        unless parent.live && (sourceOK || d.regionLender a parent) && d.yes.contains origin && d.no.contains origin do
-          throw (if a.ty.isWindow then s!"borrow source '{origin}' must be a compatible incoming view on both exits"
+        let region := d.regionLender p.records a parent &&
+          (!d.isMethod && d.nativeLeaf.all (· matches .linked _ | .region ..))
+        unless parent.live && (sourceOK || region) && d.yes.contains origin && d.no.contains origin do
+          throw (if a.ty.isWindow then s!"borrow source '{origin}' must be a compatible incoming view or edited allocation owner on both exits"
               else s!"borrow source '{origin}' must be an incoming reference or slice on both exits")
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"

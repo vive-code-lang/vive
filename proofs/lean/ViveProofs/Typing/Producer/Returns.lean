@@ -40,11 +40,12 @@ theorem Issued.atSlot (made : Issued q c t) : Check.slotAt c.scope.decl i = c.sc
   simp [getElem!_def]
 
 private theorem Issued.returned (made : Issued q c t) (names : Names q.decl)
-    (done : Check.checkReturn c.scope.decl f ok = .ok ()) (i : Nat) (inside : i < f.size)
+    (records : Check.SameLookup c.scope.program.records p.records)
+    (done : Check.checkReturn c.scope.decl f ok c.scope.program.records = .ok ()) (i : Nat) (inside : i < f.size)
     (raw : c.scope.decl.args[i]? = some arg) (live : c.scope.decl.liveOnExit ok arg) :
     let g := env p q.decl plan
     ∀ want ∈ (g.roots i).toList, f[i]? = some (.loan want) ∨
-      ((g.ty i).isWindow ∧ CoveredBy (fun i => (g.ty i).isLoan) f want.roots i ∧
+      ((g.ty i).isWindow ∧ g.windowHomes.Covers (g.ty i).isWindow f want.roots i ∧
         ∀ j ∈ (f[i]?.getD .vacant).parents, (g.ty j).isExclusiveView → (g.roots j).isNone) := by
   intro g want src
   have at_ : c.scope.slot i = arg := (scope_slot made.recorded.trace.configured i).trans (formal_slot raw)
@@ -62,10 +63,8 @@ private theorem Issued.returned (made : Issued q c t) (names : Names q.decl)
     · left; simpa [inside,getElem!_pos f i inside] using exact_
     right
     have shape : g.ty i = arg.ty := (made.ty i).trans (congrArg (fun x : Slot => x.ty) at_)
-    have descriptors : (fun i => (Check.slotAt c.scope.decl i).ty.isLoan) = (fun i => (g.ty i).isLoan) := by
-      funext i
-      rw [made.atSlot,←made.ty (p:=p) (plan:=plan)]
-    rw [descriptors] at covered
+    have slots : Check.slotAt c.scope.decl = c.scope.slot := funext fun _ => made.atSlot
+    rw [slots,made.windowHomes (plan:=plan) records,←shape] at covered
     refine ⟨shape ▸ window,covered,?_⟩
     intro j parent exclusive
     have lock : (Check.slotAt c.scope.decl j).ty.isExclusiveView := by
@@ -90,8 +89,8 @@ private theorem home_literal (s : Slot) : (Admission.home s).byteSource.isSome =
 /-- Successful checking of a return entails its full declarative
     rule under the issued public slot layout. -/
 theorem Issued.returns (made : Issued q c t) (names : Names q.decl) (exits : ExitNames q.decl)
-    (forget : Check.MergeableFrame (env p q.decl plan).slots init) (width : f.size = q.decl.slots.length)
-    (done : Check.checkReturn c.scope.decl f ok = .ok ()) : Returns (env p q.decl plan) f ok := by
+    (records : Check.SameLookup c.scope.program.records p.records) (forget : Check.MergeableFrame (env p q.decl plan).slots init) (width : f.size = q.decl.slots.length)
+    (done : Check.checkReturn c.scope.decl f ok c.scope.program.records = .ok ()) : Returns (env p q.decl plan) f ok := by
   let d := c.scope.decl
   let g := env p q.decl plan
   rintro ⟨s,i⟩ mem
@@ -110,7 +109,7 @@ theorem Issued.returns (made : Issued q c t) (names : Names q.decl) (exits : Exi
     refine ⟨(holds_iff inside).mpr (formal_present _ _ _ done raw), fun live_ => ?_⟩
     have ty : g.ty i = s.ty := by rw [Env.ty,slot_eq,here]
     rw [←ty]
-    exact made.returned names done i inside raw live_
+    exact made.returned names records done i inside raw live_
   simp only [if_neg formal]
   have len : d.slots.length = q.decl.slots.length := (Admission.layout_size made.layout).symm
   have nArgs : d.args.length = q.decl.args.length := made.args
@@ -140,7 +139,7 @@ theorem Issued.returns (made : Issued q c t) (names : Names q.decl) (exits : Exi
   exact (holds_iff inside).mpr (by rw [vacant]; rfl)
 
 private theorem checked_exit (sent : Issued q c t) (at_ : t pc = some row) (fetch : q.code[pc]? = some (.ret ok)) :
-    Check.checkReturn c.scope.decl row.live ok = .ok () := by
+    Check.checkReturn c.scope.decl row.live ok c.scope.program.records = .ok () := by
   obtain ⟨r,mapped⟩ := sent.graph pc
   obtain ⟨ins,found,eq⟩ := Option.map_eq_some'.mp (mapped.symm.trans fetch)
   cases ins <;> try contradiction
@@ -154,7 +153,7 @@ theorem Links.returned (links : Links p q c) (sent : Issued q c t)
     (here : t pc = some row) (fetch : q.code[pc]? = some (.ret ok)) :
     Returns (env p q.decl plan) row.live ok := by
   have width := (sent.masks (Array.getElem?_eq_some_iff.mp fetch).1 here).width
-  exact sent.returns links.origins links.exits links.initial width (checked_exit sent here fetch)
+  exact sent.returns links.origins links.exits links.records links.initial width (checked_exit sent here fetch)
 
 theorem Links.returns (links : Links p q c) (sent : Issued q c t)
     (hit : assignment facts t pc = some point) (fetch : q.code[pc]? = some (.ret ok)) :

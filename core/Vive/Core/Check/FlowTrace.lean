@@ -49,7 +49,7 @@ def branches (c : Config) (pc : Nat) (input : Payload) (op : Op)
   if c.possible pc op then [(no, child c input op b),success] else [success]
 
 inductive Sent (c : Config) (pc : Nat) (input : Payload) : Instr → List Edge → Prop where
-  | finish (accepted : checkReturn c.scope.decl input.live ok = .ok ()) : Sent c pc input (.ret ok) []
+  | finish (accepted : checkReturn c.scope.decl input.live ok c.scope.program.records = .ok ()) : Sent c pc input (.ret ok) []
   | fault : Sent c pc input .fault []
   | jump : Sent c pc input (.jump j) [(j,input)]
   | step (out : outcomes c pc input.live input.loans op = .ok (a,b)) :

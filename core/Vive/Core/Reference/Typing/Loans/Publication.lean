@@ -41,7 +41,10 @@ theorem Links.publish (h : Links g f before) (kept : KeptNames g before after)
   · rename_i dst
     rw [declared] at support
     have scope := support.retains (kept i kind dst declared)
-    exact fun j mem => h.covered scope (from_ _ (Option.mem_toList.mpr declared) j mem)
+    intro j mem
+    have path := from_ _ (Option.mem_toList.mpr declared) j mem
+    rw [read_window kind] at path
+    exact h.covered scope path
 
 theorem issue_parents (kind : readType (g.ty i)) : (issued g i src).parents = ((g.roots i).getD src).roots := by
   simp [issued,read_window kind,SlotState.parents]

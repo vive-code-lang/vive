@@ -538,6 +538,15 @@ starting at the prefix length can each lend a writable result. The
 caller regains access to the parent after both loans end. An anchored
 position that enters or leaves the call requires its original descriptor.
 
+A checked procedure can also name an edited allocation owner as the
+exact root of a returned window. The owner is a noncopyable nominal
+product without a C layout, a scoped position or a method table. It
+stays live on both exits. The window must come from that owner or
+an owning field in its original storage. The checker follows each
+intermediate window, including every alternative at a join. An
+inline field, a staged copy or a reference to a temporary cannot
+serve as the allocation backing the returned window.
+
 #### Positions tied to one or two views
 
 A shared reference names the actual projected place. Mutating a disjoint sibling through a helper preserves the loan. Overlapping edits, transfers and disposal must wait until last use. A single-anchor record or variant may contain immutable `bytes`, `ref<T>` and `slice<T>` fields. Every possible origin of a stored loan must derive from the exact view named by the aggregate's slot. An extracted field can outlive the aggregate while retaining its backing. The anchor occupies no storage. This grants no right to store an unanchored loan or use a borrowed generic argument in a heap collection. [Borrowed map fields](../std/map.md)
@@ -2896,6 +2905,14 @@ their own grants.
 An exclusive window excludes access to the owner, including through
 overlapping fields exposed by an in-place partition. Disjoint fields
 remain accessible. See the [package example](../design/packages.md#borrow-a-native-allocation).
+
+A worker can [return views through an edited owner](../design/packages.md#return-views-of-an-owned-region)
+without another native grant. The caller retains the named owner
+until the last derived window expires. A status export can return
+windows of retained input views or mobile owners. Its C descriptors
+count bytes for byte windows and elements for typed windows. A returned
+typed window needs a plain C element that accepts every bit pattern. The
+C or C++ caller must uphold the same lifetime and access rules.
 
 ##### Lending bytes to a provider
 

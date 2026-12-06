@@ -495,6 +495,11 @@ in its module. Callers borrow `mutbytes` from the owner and can use
 borrow `slice<T>` through a reference to the owner. Its extent counts
 rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
 
+To keep a native region borrowed after a helper returns, name the
+retained owner on each result, as in `rows:mutview<u32>@book`.
+The helper may reach the allocation through `edit book.page`.
+[Return views of an owned region](../core/design/packages.md#return-views-of-an-owned-region)
+
 ### Read a table shared with native code
 
 Inside a package function, `static bytes palette` brings a

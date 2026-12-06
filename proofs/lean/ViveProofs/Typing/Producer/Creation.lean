@@ -50,7 +50,7 @@ theorem Links.create {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r :
   have apart := Plain.apart_of_shape types.1
   have raw := (direct_map r op).symm.trans local_
   rw [Plain.apart_eq] at apart
-  have use_ := Creation.computes (g:=g) (sent.parents links.origins) raw apart (child bounded)
+  have use_ := Creation.computes (g:=g) (sent.parents links.origins links.records) raw apart (child bounded)
     (s:=retire g row.live (r.operation op)) (pc:=pc) (blocked:=blocked)
   rw [sent.retired (p:=p) (plan:=plan) (r:=r) observed] at ran
   unfold Result.Ensures at use_

@@ -20,7 +20,7 @@ private theorem bare (no : (g.ty i).isLoan = false) (own : g.roots i = none) :
   simp [writeState,Typing.writeRoots,no,own,Supplied,pure,Id.run]
 
 private theorem lends (h : Matched c g) (named : g.roots src = some (.exact parent none))
-    (kind : (g.ty i).isLoan ∨ (g.roots i).isSome) (hit : borrowState c.decl s i parent = .ok v) :
+    (kind : (g.ty i).isLoan ∨ (g.roots i).isSome) (hit : borrowState c s i parent = .ok v) :
     v = writeState g (.caseOf src tag ids false) i ∧ Supplied g s (.caseOf src tag ids false) i := by
   have eq : v = issued g i (.exact parent none) := h.borrow hit
   rw [eq]
@@ -72,7 +72,7 @@ theorem Matched.case_out (h : Matched c g) (schema : Schema g)
       rename_i name key
       obtain ⟨parent,found,done⟩ := bind_ok done
       have root := h.exact (h.slots _ ▸ key) found
-      have action (v : SlotState) (read : borrowState c.decl s i parent = .ok v) (ok : ForInStep.yield (old.set! i v) = ack) :
+      have action (v : SlotState) (read : borrowState c s i parent = .ok v) (ok : ForInStep.yield (old.set! i v) = ack) :
           ack = .yield (old.setIfInBounds i (writeState g op i)) ∧ Supplied g s op i := by
         obtain ⟨value,supplies⟩ := lends (tag:=tag) (ids:=ids) h root kind read
         exact ⟨by rw [←ok,value]; rfl,supplies⟩

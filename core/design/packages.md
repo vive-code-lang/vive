@@ -1017,6 +1017,49 @@ the range is live, initialized, writable and exclusively available
 until the last derived loan ends. Use zero extent for storage that
 has no initialized bytes yet.
 
+#### Return views of an owned region
+
+A procedure can borrow a page from inside a record and return views
+that keep the record live. This [example](../tests/integration/allocators/pins.vive)
+stores a table of keys followed by one flag per key.
+
+```vive
+mobile record Book page:PageOwner
+
+fn columns(edit book:Book, count:word) -> keys:mutview<u32>@book, flags:mutview<u16>@book
+  boundary := count * sizeof<u32>()
+  data := page_bytes(edit book.page)?
+  return byte_views_mut(edit data, count, boundary, count)?
+```
+
+The result types tell `byte_views_mut` which element types to use.
+In the body the loan belongs to `book.page`. At the call site both
+results keep the **whole book** borrowed. Once the last view ends,
+the caller can edit or release the book. The two tables stay in
+the allocation. If either table fails to fit, neither view escapes.
+
+To lend storage to a native caller, use the status ABI. In C the
+output descriptors are `vv_bytes` and `vv_mutbytes`. A byte view
+counts bytes. A returned typed view counts elements. Each element must
+have a C layout that accepts every bit pattern, since a host may read
+it directly. With `VIVE_CPP_SPANS`,
+the [C++20 caller](../tests/integration/allocators/pins.cc) uses typed
+ranges and the same allocation.
+
+```cpp
+namespace v = vive::borrowed;
+v::mutview<uint32_t> keys;
+v::mutview<uint16_t> flags;
+if (!v::vive_columns(book, count, keys, flags)) return false;
+```
+
+The host must keep the owner and storage live and at the same address.
+End every loan before editing, moving, releasing or borrowing the
+owner again. This applies to every copy of a view, including spans
+saved in callbacks. The C++ adapter rejects temporary owning inputs,
+but it cannot track the lifetime of a saved pointer. A native caller
+must also respect the object layout and each view's count.
+
 #### Edit typed rows in place
 
 If the host owns an array of initialized C objects, use the number
@@ -1571,11 +1614,11 @@ auto [whole, ticket] = *parts;
 return v::vive_print_number(whole, &number);
 ```
 
-For an export that lends a reference or slice, `get_if` can collect
+For an export that lends a reference, slice or window, `get_if` can collect
 all the loans and accompanying public values. Multiple results form
 an optional tuple in declaration order. A single public reference is a
-nullable pointer. A single private reference or slice is an optional,
-so a successful empty slice is distinct from refusal. In an inline
+nullable pointer. A single private reference, slice or window is an optional,
+so a successful empty range is distinct from refusal. In an inline
 entry the result storage is private to the call. Only inputs need
 range checks. A linked entry uses the ordinary checked C wrapper.
 

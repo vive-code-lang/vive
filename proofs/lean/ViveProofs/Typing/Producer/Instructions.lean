@@ -43,7 +43,7 @@ private theorem Links.backing (links : Links p q c) (made : Issued q c t) (r : R
   rcases Check.Flow.Creation.direct_or_product (direct_local one) with result | group_
   · have backs := Check.Flow.Creation.backed (links.scope plan) types
     rw [backed_map] at backs
-    exact .inl (.inr ⟨made.parents links.origins,result,backs⟩)
+    exact .inl (.inr ⟨made.parents links.origins links.records,result,backs⟩)
   exact .inr ⟨roots,group_⟩
 
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=

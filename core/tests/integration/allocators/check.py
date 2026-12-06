@@ -149,6 +149,10 @@ transfer_pair = "vive_transfer_pair"
 child = "vive_child"
 keep_pins = "vive_keep_pins"
 paint_page = "vive_paint_page"
+open_book = "vive_open_book"
+columns = "vive_columns"
+mark_book = "vive_mark_book"
+key_views = "vive_key_views"
 increment_page = "vive_increment_page"
 inspect_table = "vive_inspect_table"
 """
@@ -159,16 +163,34 @@ inspect_table = "vive_inspect_table"
     manifest.write_text(spec + '[native]\ntrust = ["pins@1/pins.vive"]\n')
     refused(build, "--trust-region-module")
     manifest.write_text(spec + 'remember = "vive_remember"\nqueue = "vive_queue"\n'
-                        '[native]\ntrust = ["pins@1/pins.vive", "region:pins@1/pins.vive"]\n')
+                        '[native]\ntrust = ["pins@1/pins.vive", "region:pins@1/pins.vive"]\n'
+                        'inline = ["vive_columns", "vive_key_views"]\n')
     subprocess.check_output(build)
-    subprocess.run([os.getenv('CC','clang'), '-std=c11', '-O2', '-I', CORE/'runtime', '-I', work,
-                    HERE/'pins.c', work/'pins.a', '-o', work/'pins-test'], check=True)
+    flags = ['-O2', '-I', CORE/'runtime', '-I', work]
+    subprocess.run([os.getenv('CC', 'clang'), '-std=c11', *flags, '-c', HERE/'pins.c', '-o', work/'pins.o'], check=True)
+    subprocess.run([os.getenv('CXX', 'c++'), '-std=c++20', *flags, HERE/'pins.cc', work/'pins.o',
+                    work/'pins.a', '-o', work/'pins-test'], check=True)
     subprocess.run([work/'pins-test'], check=True)
     pin = Path(source)
     valid = pin.read_text()
     for conflict in ('guard page.extent == data.len', 'drop page', 'second := page_bytes(edit page)?'):
         pin.write_text(valid.replace('  if write', f'  {conflict}\n  if write'))
         refused(build, "Finish using 'data'")
+    pin.write_text(valid.replace('  flags[count - 1]', '  drop keys\n  drop book\n  flags[count - 1]'))
+    refused(build, "Finish using 'flags'")
+    # An inline field can move during reassembly even if a sibling owns a region.
+    pin.write_text(valid + """
+record Shelf page:PageOwner keys:array<u32,2>
+fn inline_keys(edit shelf:Shelf) -> data:view<u32>@shelf
+  keys := &shelf.keys
+  view.open data keys 0 2 ?
+""")
+    refused(build, "derive from 'shelf'")
+    pin.write_text(valid.replace('fn key_views(', 'fn read_keys(') + """
+fn key_views(data:bytes) -> flag:view<bool>@data
+  view.open flag data 0 1 ?
+""")
+    refused(build, "borrowed result 'flag' requires unrestricted elements")
     pin.write_text(valid.replace('  rows[index].count', '  drop page\n  rows[index].count'))
     refused(build, "Finish using 'rows'")
     pin.write_text(valid.replace('  return row[0]', '  drop table\n  return row[0]'))

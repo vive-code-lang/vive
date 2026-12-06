@@ -195,7 +195,7 @@ private theorem emit_eq {c : Config} (ok : Compatible c.scope.program q c.code) 
     emit c pc x tail = emit (move c q) pc x tail := by
   have here := ok.here pc
   have code : (move c q).code = c.code := rfl
-  simp only [emit,code]
+  simp only [emit,code,ok.records]
   cases e : c.code[pc]! <;> try rfl
   case step op y n =>
     rw [e] at here

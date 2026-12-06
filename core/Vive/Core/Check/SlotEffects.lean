@@ -1,6 +1,7 @@
 import Vive.Core.Requirements.Structural
 import Vive.SystemViewCheck
 import Vive.Core.Check.PlaceState
+import Vive.Core.Loans.Homes
 import Vive.Core.ValueInputs
 import Vive.Core.Check.ChildLoans
 import Vive.Core.Check.Operands
@@ -72,12 +73,14 @@ private def updateMark (s : Live) (i : Nat) (live : Bool) : Live :=
 def Check.declaredLoan (d : Proc) (origins : LoanOrigin String) : Result (LoanOrigin Nat (Option Nat)) :=
   origins.mapM (slotIndex d) (fun _ => none)
 
-def Check.borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat := none)
+def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field : Option Nat := none)
     (otherSources : List Nat := []) : Result SlotState := do
+  let d := scope.decl
   let slot := slotAt d dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
   let origins ← declaredLoan d declared
-  unless (src :: otherSources).all (CoveredBy.accepts (fun i => (slotAt d i).ty.isLoan) s origins.roots) do
+  let homes := WindowHomes.ofSlots scope.slot scope.program.records
+  unless (src :: otherSources).all (homes.accepts slot.ty.isWindow s origins.roots) do
     throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" declared.roots}'"
   -- Preserve the *immediate* descriptor while it is live. The declared
   -- root establishes where this result may escape, but lending through
@@ -171,7 +174,7 @@ def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (f
     let borrowed := fields.filter fun i => (slot i).ty.isLoan
     unless nested.isEmpty && borrowed.isEmpty do ScopedRecords.checkSource s[src]! parent
     let opened := nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
-    return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState d s i parent)
+    return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState scope s i parent)
   pure opened
 
 /-- Resolve a formal origin into the caller's argument slots. -/
@@ -186,7 +189,7 @@ def Check.actualRoots (d : Proc) (args : List Nat) (ns : LoanOrigin String) :
   let origins ← actualRoots callee args named
   let parent := origins.first
   if (formal.ty.scopedRoots? scope.program.records).isNone then
-    return ← borrowState scope.decl s actual parent (otherSources := origins.roots.tail)
+    return ← borrowState scope s actual parent (otherSources := origins.roots.tail)
   let some actualRoots := (scope.slot actual).origins | throw "scoped actual must name its view"
   let actualOrigins ← declaredLoan scope.decl actualRoots
   if actualOrigins != origins then
@@ -236,17 +239,17 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     if let some dst := access.destination then
       fresh dst
       if let .get _ src _ := access then
-        if (slot dst).ty == .bytes then return s.set! dst (← borrowState d s dst src)
+        if (slot dst).ty == .bytes then return s.set! dst (← borrowState scope s dst src)
       return mark s dst true
     return s
   | .lendOctets dst src => unchanged do
     fresh dst; read src
     if (slot dst).ty == .mutbytes then available src
-    pure (s.set! dst (← borrowState d s dst src))
+    pure (s.set! dst (← borrowState scope s dst src))
   | .object (.lend dst src ..) => unchanged do
     fresh dst; read src
     if (slot dst).ty.isExclusiveView then available src
-    pure (s.set! dst (← borrowState d s dst src))
+    pure (s.set! dst (← borrowState scope s dst src))
   | .returnOctets view root _ | .object (.restore root view ..) =>
     unless s[view]! == .borrowed root do
       throw s!"'{(slot view).name}' must hold the storage loan of '{(slot root).name}'"
@@ -326,7 +329,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     return moved.set! dst (.borrowed parent)
   | .caseOf src _ fields true => unchanged do
     read src; fields.forM fresh
-    fields.foldlM (init := s) fun live i => do return live.set! i (← borrowState d s i src)
+    fields.foldlM (init := s) fun live i => do return live.set! i (← borrowState scope s i src)
   | .caseOf src _ fields false => unchanged do
     openValue src; fields.forM fresh
     let mut opened := mark s src false
@@ -338,7 +341,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
         ScopedRecords.checkSource s[src]! parent
         if (f.ty.scopeRoot? p.records).isSome then
           unless f.exactRoot? == some root do throw "a stored position must retain its exact view"
-        opened := opened.set! i (← borrowState d s i parent)
+        opened := opened.set! i (← borrowState scope s i parent)
       else opened := mark opened i true
     return opened
   | .destination (.prepare dst n) => unchanged do
@@ -364,11 +367,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .object (.project dst src index _) => unchanged do
     fresh dst; read src; word index
     if (slot dst).ty.isExclusiveView then available src
-    pure (s.set! dst (← borrowState d s dst src))
+    pure (s.set! dst (← borrowState scope s dst src))
   | .object (.view dst src first count _) => unchanged do
     fresh dst; read src; word first; word count
     if (slot dst).ty.isExclusiveView then available src
-    pure (s.set! dst (← borrowState d s dst src))
+    pure (s.set! dst (← borrowState scope s dst src))
   | .openWindow ⟨dst,src,first,size,series⟩ => unchanged do
     fresh dst; read src; word first; word size
     if let some grid := series then
@@ -376,7 +379,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       word grid.rows
       word grid.index
     if (slot dst).ty == .mutbytes then available src
-    pure (s.set! dst (← borrowState d s dst src))
+    pure (s.set! dst (← borrowState scope s dst src))
   | .pack dst fields => unchanged do
     let inplace := partition (slot) dst fields
     if inplace then
@@ -422,13 +425,13 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     if (slot dst).origins.isNone then
       if let some first := ChildLoans.window? d src start count then
         return s.set! dst (.child src first)
-    pure (s.set! dst (← borrowState d s dst src))
+    pure (s.set! dst (← borrowState scope s dst src))
   | .borrow dst src path => unchanged do
-    fresh dst; read src; pure (s.set! dst (← borrowState d s dst src path.fieldsRev.getLast?))
+    fresh dst; read src; pure (s.set! dst (← borrowState scope s dst src path.fieldsRev.getLast?))
   | .compactLast dst src => unchanged do
-    fresh dst; read src; pure (s.set! dst (← borrowState d s dst src))
+    fresh dst; read src; pure (s.set! dst (← borrowState scope s dst src))
   | .borrowCell dst src idx => unchanged do
-    fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))
+    fresh dst; read src; word idx; pure (s.set! dst (← borrowState scope s dst src))
   | .relateRefs _ dst a b | .equalViews dst a b | .octetFind dst a b _ => unchanged do
     fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n | .shrinkTo buf n => unchanged do need buf; word n; pure s
@@ -492,11 +495,12 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
 def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
   transfer {program := p, decl := d, slot := slotAt d} 0 (SlotState.hasLoan s) s op
 
-def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot) : Result Unit := do
+def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot) (records : List Record) : Result Unit := do
   if let some named := arg.origins then
     let expected ← declaredLoan d named
     if d.liveOnExit ok arg && s[i]! != .loan expected then
-      if arg.ty.isWindow && CoveredBy.accepts (fun i => (slotAt d i).ty.isLoan) s expected.roots i then
+      let homes := WindowHomes.ofSlots (slotAt d) records
+      if arg.ty.isWindow && homes.accepts arg.ty.isWindow s expected.roots i then
         for j in s[i]!.parents do
           let parent := slotAt d j
           if parent.ty.isExclusiveView && parent.origins.isSome then
@@ -504,11 +508,11 @@ def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : S
       else
         throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
 
-def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
+def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) (records : List Record := []) : Result Unit := do
   let mut i := 0
   for arg in d.args do
     requireState d s i (d.liveOnExit ok arg)
-    checkReturnOrigin d s ok i arg
+    checkReturnOrigin d s ok i arg records
     i := i + 1
   for localSlot in d.locals do
     unless localSlot.canForget || localSlot.byteSource.isSome do requireState d s i false

@@ -141,30 +141,40 @@ public:
 }
 
 namespace vive::borrowed {
-// The caller keeps the lender alive and unchanged while using the result.
-template<class T> class slice {
-  vv_slice value_{};
-  friend struct detail::handle_access;
-  friend struct detail::range_parameter<slice, const T>;
-  slice(const T* p, std::size_t n) noexcept : value_{p, n} {}
+namespace detail {
+// A result borrows the original storage. Keep its lender live and stationary
+// and end every incompatible access while using it. Length counts elements.
+template<class T, class Descriptor> class result_range {
+  Descriptor value_{};
+  friend struct handle_access;
+  template<class, class> friend struct range_parameter;
+  result_range(T* p, std::size_t n) noexcept : value_{reinterpret_cast<decltype(value_.data)>(p), n} {}
 
 public:
-  slice() = default;
-  const T* data() const noexcept { return static_cast<const T*>(value_.data); }
-  const T* begin() const noexcept { return data(); }
-  const T* end() const noexcept { return begin() + size(); }
+  result_range() = default;
+  T* data() const noexcept { return reinterpret_cast<T*>(value_.data); }
+  T* begin() const noexcept { return data(); }
+  T* end() const noexcept { return begin() + size(); }
   std::size_t size() const noexcept { return value_.len; }
   bool empty() const noexcept { return size() == 0; }
   explicit operator bool() const noexcept { return !empty(); }
-  std::span<const T> span() const noexcept { return {data(), size()}; }
-  const T& operator[](std::size_t i) const noexcept { return span()[i]; }
-  const T& front() const noexcept { return span().front(); }
-  const T& back() const noexcept { return span().back(); }
+  std::span<T> span() const noexcept { return {data(), size()}; }
+  T& operator[](std::size_t i) const noexcept { return span()[i]; }
+  T& front() const noexcept { return span().front(); }
+  T& back() const noexcept { return span().back(); }
 };
+}
+
+template<class T> class slice : public detail::result_range<const T, vv_slice> {
+  using detail::result_range<const T, vv_slice>::result_range;
+};
+template<class T> using view = detail::result_range<const T, vv_bytes>;
+template<class T> using mutview = detail::result_range<T, vv_mutbytes>;
 
 namespace detail {
 
 template<class T> struct parameter<slice<T>> : range_parameter<slice<T>, const T> {};
+template<class T, class D> struct parameter<result_range<T,D>> : range_parameter<result_range<T,D>, T> {};
 
 // Keep the real descriptor address for overlap checks and bound calls.
 struct handle_access {
@@ -175,7 +185,7 @@ struct handle_access {
   template<class S, class R> static R read(value_ref<S,R> x) noexcept { return x.value_; }
   template<class T> static auto address(snapshot<T>& x) noexcept { return &x.state_; }
   template<class T> static auto address(const snapshot<T>& x) noexcept { return &x.state_; }
-  template<class T> static auto address(slice<T>& x) noexcept { return &x.value_; }
+  template<class T, class D> static auto address(result_range<T,D>& x) noexcept { return &x.value_; }
   template<class T> static auto address(opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
   template<class T> static auto address(const opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
 };
@@ -320,6 +330,8 @@ auto last_parameter(bool (*)(Params...)) -> decltype((std::type_identity<Params>
 
 template<class T> auto reference_result(std::type_identity<const T**>) -> const T*;
 template<class T> auto reference_result(std::type_identity<lender<slice<T>>>) -> slice<T>;
+template<class T, class D>
+auto reference_result(std::type_identity<lender<result_range<T,D>>>) -> result_range<T,D>;
 template<class S, class R>
 auto reference_result(std::type_identity<lender<value_ref<S,R>>>) -> value_ref<S,R>;
 
@@ -532,4 +544,8 @@ auto watch(T&& input) {
 
 template<class T>
 inline constexpr bool std::ranges::enable_view<vive::borrowed::slice<T>> = true;
+template<class T, class D>
+inline constexpr bool std::ranges::enable_view<vive::borrowed::detail::result_range<T,D>> = true;
+template<class T, class D>
+inline constexpr bool std::ranges::enable_borrowed_range<vive::borrowed::detail::result_range<T,D>> = true;
 #endif

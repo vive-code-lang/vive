@@ -144,6 +144,10 @@ theorem record_nominal (hit : checkRecords p = .ok rs) (h : r ∈ p.records) (sh
 
 def SameLookup (rs ts : List Record) := findDecl? rs Record.name = findDecl? ts Record.name
 
+theorem SameLookup.windowOwner (same : SameLookup rs ts) (ty : Ty) : ty.isWindowOwner rs = ty.isWindowOwner ts := by
+  unfold SameLookup at same
+  cases ty <;> simp only [Ty.isWindowOwner, same]
+
 theorem SameLookup.slot (same : SameLookup rs ts) : Typing.SlotType rs ps t = Typing.SlotType ts ps t := by
   unfold SameLookup at same
   unfold Typing.SlotType

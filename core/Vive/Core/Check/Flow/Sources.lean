@@ -61,7 +61,7 @@ private theorem one {i j : Nat} (mem : (i,SlotState.live) ∈ [(j,SlotState.live
 private theorem supported (backed : ∀ r ∈ (g.roots dst).toList, src ∈ r.roots) : From g s dst (.exact src none) := by
   intro r at_ j orig
   cases List.mem_singleton.mp orig
-  exact CoveredBy.named (backed _ at_)
+  exact CoveredBy.named (g.windowHomes.named (backed _ at_))
 
 set_option maxHeartbeats 0 in
 theorem sources (p : Parents c g) (simple : direct op) (backed : Backed g op)
