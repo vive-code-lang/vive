@@ -53,7 +53,8 @@ namespace Declared
 private theorem head_end (kind) : Ends (Frame.DeclarationFamily.header kind) := by
   intro base term
   have params := parameters_end true false false term
-  unfold Frame.DeclarationFamily.header
+  have plain := plainParameters_end term
+  unfold Frame.DeclarationFamily.header Frame.DeclarationFamily.formals
   resolve params
 
 private theorem definition_end (kind) : Ends (Frame.DeclarationFamily.definition kind) := by
@@ -69,27 +70,33 @@ private theorem definition_end (kind) : Ends (Frame.DeclarationFamily.definition
   rintro ⟨nm,args⟩
   resolve locals
 
-private theorem marked_end (row) : Ends (Frame.DeclarationFamily.markedArgument row) := by
+private theorem marked_end (row paren) : Ends (Frame.DeclarationFamily.markedArgument row paren) := by
   intro base term
-  have item := argument_end term
+  have item := argument_end paren term
   unfold Frame.DeclarationFamily.markedArgument
   resolve item
 
-private theorem actuals_end (params origin) : Ends (Frame.DeclarationFamily.actuals params origin) := by
+private theorem actuals_end (params origin paren) : Ends (Frame.DeclarationFamily.actuals params origin paren) := by
   intro base term
   cases origin with
   | none =>
-    have plain := cells_end argument_end params.size #[] term
+    have plain := separated_end (argument_end paren) params.size #[] paren term
     unfold Frame.DeclarationFamily.actuals
     resolve plain
   | some row =>
-    have marked := cells_end (marked_end row) params.size #[] term
+    have marked := separated_end (marked_end row paren) params.size #[] paren term
     unfold Frame.DeclarationFamily.actuals
     resolve marked
 
+private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.operands params origin) := by
+  intro base term
+  have values (paren) := actuals_end params origin paren term
+  unfold Frame.DeclarationFamily.operands
+  resolve Total.After.expect
+
 private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs kind origin) := by
   intro base term
-  have values (params) := actuals_end params origin term
+  have values (params) := operands_end params origin term
   unfold Frame.DeclarationFamily.call
   apply Total.After.bind _ _ (Total.After.expect _)
   intro _
@@ -101,7 +108,14 @@ private theorem checked (h : Ends p) : Result path (readLine p path text lineNum
   unfold readLine
   refine (Result.lexFrame ..).bind ?_
   intro ts read
-  exact (finished h (mixed_terminal read)).bind (by intros; trivial)
+  let s : Cursor := {path,tokens:=ts}
+  have parsed := Result.finish (h (base:=s) (mixed_terminal read).last).start
+  refine parsed.bind ?_
+  rintro ⟨v,last⟩ _
+  dsimp only
+  split
+  · trivial
+  · exact Result.syntaxError _ _
 
 theorem signature_checked (kind path text n) : Result path (readLine (Frame.DeclarationFamily.header kind) path text n) :=
   checked (head_end kind)

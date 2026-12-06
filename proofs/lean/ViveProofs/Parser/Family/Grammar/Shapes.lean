@@ -56,7 +56,8 @@ def named : Rules := [
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-row", cell), ("family-row", paren (sequence cell)),
   ("template-argument", cell), ("template-argument", pack),
-  ("template-head", head), ("template-arguments", arguments),
+  ("template-head", head), ("template-head", ident ⋅ many parameter),
+  ("template-arguments", arguments), ("template-arguments", many cell),
   (definitionName true, definition true), (definitionName false, definition false),
   (useName true, use true), (useName false, use false)]
 

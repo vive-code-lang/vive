@@ -46,19 +46,20 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
 namespace Declared
 
 theorem Arguments.bindings (h : Arguments params s env t source keys) (distinct : params.toList.Nodup) :
-    ∃ values u, Actuals false s values u ∧ values.length = params.size ∧ (token u).text = ")" ∧
-      advance u = t ∧ Bindings params.toList values env := by
-  obtain ⟨xs,u,cells,width,close,after_,rfl,_⟩ := h
-  exact ⟨xs,u,cells,width,close,after_,Family.bindings distinct width⟩
+    ∃ values, Supplied params source s values keys t ∧ Bindings params.toList values env := by
+  obtain ⟨xs,chosen,rfl⟩ := h
+  refine ⟨xs,chosen,?_⟩
+  obtain ⟨_,_,len,_⟩ := chosen
+  exact Family.bindings distinct len
 
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.parameters.toList.Nodup) :
-    ∃ ts values u, Scanned path row lineNum ts ∧ Actuals false (start {path,tokens:=ts}) values u ∧
-      values.length = out.family.parameters.size ∧ (token u).text = ")" ∧ u.pos+2 = ts.size ∧
+    ∃ ts values t, Scanned path row lineNum ts ∧
+      Supplied out.family.parameters source (afterName {path,tokens:=ts}) values out.keys t ∧ t.pos+1 = ts.size ∧
       Bindings out.family.parameters.toList values out.bindings := by
   obtain ⟨ts,scan,t,form,last⟩ := h
-  obtain ⟨xs,u,cells,len,mark,rfl,bound⟩ := form.2.2.2.2.bindings known
-  exact ⟨ts,xs,u,scan,cells,len,mark,last,bound⟩
+  obtain ⟨xs,chosen,bound⟩ := form.2.2.2.2.bindings known
+  exact ⟨ts,xs,t,scan,chosen,last,bound⟩
 
 end Declared
 

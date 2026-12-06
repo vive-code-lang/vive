@@ -27,14 +27,30 @@ namespace DeclarationFamily
 
 def readLine (p : Parse α) (path line : String) (number : Nat) : Except String α := do
   let tokens ← lexFrame path line number
-  return (← Pass.finish (p <* expect "<eof>") {path,tokens}).1
+  let (value,next) ← Pass.finish p {path,tokens}
+  if next.pos+1 == tokens.size then return value
+  let found := tokens[next.pos]!
+  failAt path found.toSite "S_SYNTAX" s!"expected <eof>, found {found.text}"
+
+def moreParameters : Parse Bool := do
+  let next := (← peek).text
+  return next != "local" && next != "<eof>"
+
+def plainParameters : Parse (Array String) := do
+  unless ← moreParameters do return #[]
+  let names ← Family.series (Family.parameter false) moreParameters
+  unless Vive.allDistinct (names.toList.map Family.unbraced) do
+    syntaxError (← peek) "duplicate family parameter"
+  return names
+
+def formals : Parse (Array String) := do
+  unless ← accept "(" do return ← plainParameters
+  if ← accept ")" then return #[]
+  Family.parameters true
 
 def header (statements : Bool) : Parse (Token × Array String) := do
   expect (if statements then "fragment" else "family")
-  let name ← identifier
-  expect "("
-  let names ← if ← accept ")" then pure #[] else Family.parameters true
-  return (name,names)
+  return (← identifier,← formals)
 
 def localName : Parse String := do
   expect "{"
@@ -95,12 +111,12 @@ def composed? (ts : Array Token) (i : Nat) : Option (Nat × String) := do
   guard (i+1 < j)
   return (j,head)
 
-def argument : Parse String := do
+def argument (packed := true) : Parse String := do
   let s ← get
   if let some (stop,name) := composed? s.tokens s.pos then
     set {s with pos := stop}
     return name
-  grouped "[" "]" (grouped "(" ")" Family.value)
+  if packed then grouped "[" "]" (grouped "(" ")" Family.value) else Family.value
 
 /-- The argument grammar retains each token, removing only the spacing
     between them. Preserve marked token positions in the resulting value. -/
@@ -113,26 +129,30 @@ def marks (row : RowOrigin) (start stop : Cursor) : LocalMarks := Id.run do
     offset := offset+size
   return out
 
-def markedArgument (row : RowOrigin) : Parse (String × LocalMarks) := do
+def markedArgument (row : RowOrigin) (packed := true) : Parse (String × LocalMarks) := do
   let start ← get
-  let value ← argument
+  let value ← argument packed
   return (value,marks row start (← get))
 
-def actuals (parameters : Array String) (origin : Option RowOrigin) : Parse (Array String × LocalKeys) := do
-  let some row := origin | return (← Family.cells argument parameters.size #[],[])
-  let pairs ← Family.cells (markedArgument row) parameters.size #[]
+def actuals (parameters : Array String) (origin : Option RowOrigin) (paren := true) : Parse (Array String × LocalKeys) := do
+  let some row := origin | return (← Family.cells (argument paren) parameters.size #[] paren,[])
+  let pairs ← Family.cells (markedArgument row paren) parameters.size #[] paren
   let keys := (parameters.toList.zip pairs.toList).filterMap fun (param,_,roles) =>
     if roles.isEmpty then none else some (param,roles)
   return (pairs.map Prod.fst,keys)
+
+def operands (parameters : Array String) (origin : Option RowOrigin) : Parse (Array String × LocalKeys) := do
+  let paren ← accept "("
+  let operands ← actuals parameters origin paren
+  if paren then expect ")"
+  return operands
 
 def call (families : DeclarationFamilies) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
   expect (if statements then "expand" else "instantiate")
   let name ← identifier
   let some family := families[name.text]? | syntaxError name s!"unknown declaration family '{name.text}'"
   if family.statements != statements then syntaxError name "template used in the wrong context"
-  expect "("
-  let (values,keys) ← actuals family.parameters origin
-  expect ")"
+  let (values,keys) ← operands family.parameters origin
   return ⟨name.text,family,Std.HashMap.ofList (family.parameters.toList.zip values.toList),keys⟩
 
 def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) :=

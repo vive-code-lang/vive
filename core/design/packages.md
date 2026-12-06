@@ -224,10 +224,13 @@ workers and tables intact.
 
 ### Share a private helper across modules
 
-Put a declaration family in `arithmetic.vive`.
+Put a declaration family in `arithmetic.vive`. Names after the family name
+are its positional parameters. Supply the same number of scalar operands at
+each use. Enclose comma-separated operands in parentheses when passing a
+table of rows.
 
 ```text
-family Sum(name)
+family Sum name
   private fn name x y:f32 -> z:f32 = x + y
 ```
 
@@ -235,7 +238,7 @@ Each consuming file imports the template directly and chooses a local name.
 
 ```text
 import arithmetic.vive
-instantiate Sum(add)
+instantiate Sum add
 fn run x y:f32 -> z:f32 = add(x, y)?
 ```
 

@@ -93,7 +93,7 @@ private theorem joinedName (h : Stream s) (part : NamePart s.tokens i j word) : 
     rw [←eq,←getElem!_pos _ k live] at lf
     exact safe k live lf
 
-private theorem actual (v : Argument s w t) (h : Stream s) : Single w := by
+private theorem actual (v : Argument packed s w t) (h : Stream s) : Single w := by
   unfold Argument at v
   split at v
   · rename_i hit
@@ -101,8 +101,10 @@ private theorem actual (v : Argument s w t) (h : Stream s) : Single w := by
     cases composed hit with
     | single name => exact joinedName h name
     | qualified first _ _ last => exact ((joinedName h first).append (by decide : Single "::")).append (joinedName h last)
-  · exact grouped (grouped value Value.span (by decide) (by decide))
-      (fun r => r.span Value.span) (by decide) (by decide) v h
+  · cases packed
+    · exact value v h
+    · exact grouped (grouped value Value.span (by decide) (by decide))
+        (fun r => r.span Value.span) (by decide) (by decide) v h
 
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)
@@ -119,9 +121,9 @@ theorem cells (values : RowCells Value comma flag s xs t) (h : Stream s) : Writt
 
 theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,hs,_,_,_,eq,_⟩ := spec.2.2.2.2
+  obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
   rw [eq]
-  exact environment _ (entries actual Argument.progress hs ((stream scan).span Declared.start_span))
+  exact environment _ (entries actual Argument.progress hs ((stream scan).span (Declared.afterName_span.trans Declared.opening_span)))
 
 end Lines
 

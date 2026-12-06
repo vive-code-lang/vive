@@ -107,47 +107,52 @@ theorem Composed.progress (h : Composed ts i j w) : i < j := by
   | single part => exact part.bounds.1
   | qualified head _ _ member => have := head.bounds; have := member.bounds; omega
 
-def Argument (s : Cursor) (v : String) (t : Cursor) :=
+def Argument (packed : Bool) (s : Cursor) (v : String) (t : Cursor) :=
   match composed? s.tokens s.pos with
   | some (j,w) => w = v ∧ {s with pos := j} = t
-  | none => Grouped "[" "]" (Grouped "(" ")" Value) s v t
+  | none => if packed then Grouped "[" "]" (Grouped "(" ")" Value) s v t else Value s v t
 
-abbrev Actuals := Entries Argument
+abbrev Actuals (packed : Bool) := RowCells (Argument packed) packed
 
-theorem argument_iff : Reads argument s v t ↔ Argument s v t := by
+theorem argument_iff : Reads (argument packed) s v t ↔ Argument packed s v t := by
   simp only [argument,Argument,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
   cases composed? s.tokens s.pos with
-  | none => exact grouped_iff (grouped_iff value_iff)
+  | none =>
+    cases packed
+    · exact value_iff
+    · exact grouped_iff (grouped_iff value_iff)
   | some part =>
     rcases part with ⟨j,w⟩
     change (EStateM.Result.ok w {s with pos := j} : EStateM.Result String Cursor String) = .ok v t ↔ _
     simp
 
-theorem Argument.progress (x : Argument s v t) : Span s t ∧ s.pos < t.pos := by
+theorem Argument.progress (x : Argument packed s v t) : Span s t ∧ s.pos < t.pos := by
   unfold Argument at x
   split at x
   · rename_i part
     obtain ⟨_,rfl⟩ := x
     have forward := (composed part).progress
     exact ⟨⟨rfl,Nat.le_of_lt forward⟩,forward⟩
-  · exact x.span (fun r => r.span Value.span)
+  · cases packed
+    · exact Value.span x
+    · exact Grouped.span x (fun r => r.span Value.span)
 
-theorem Actuals.span (h : Actuals flag s xs t) : Span s t := by
+theorem Actuals.span (h : Actuals packed flag s xs t) : Span s t := by
   induction h with
   | nil => exact .refl
   | cons mark v _ ih => exact mark.span.trans (v.progress.1.trans ih)
 
 theorem actuals_iff :
-    Reads (Frame.Family.cells argument n #[]) s xs t ↔ Actuals false s xs.toList t ∧ xs.size = n :=
-  entries_iff argument_iff
+    Reads (Frame.Family.cells (argument packed) n #[] packed) s xs t ↔ Actuals packed false s xs.toList t ∧ xs.size = n :=
+  fields_iff argument_iff
 
 namespace Marks
 open Frame (RowOrigin LocalKeys LocalMarks)
 
-def Value (row : RowOrigin) (s : Cursor) (v : String × LocalMarks) (t : Cursor) :=
-  Argument s v.1 t ∧ v.2 = Frame.DeclarationFamily.marks row s t
+def Value (packed : Bool) (row : RowOrigin) (s : Cursor) (v : String × LocalMarks) (t : Cursor) :=
+  Argument packed s v.1 t ∧ v.2 = Frame.DeclarationFamily.marks row s t
 
-theorem value_iff : Reads (Frame.DeclarationFamily.markedArgument row) s v t ↔ Value row s v t := by
+theorem value_iff : Reads (Frame.DeclarationFamily.markedArgument row packed) s v t ↔ Value packed row s v t := by
   cases v
   simp [Frame.DeclarationFamily.markedArgument,Value,argument_iff,and_assoc,
     exists_and_left,eq_comm]
@@ -155,7 +160,7 @@ theorem value_iff : Reads (Frame.DeclarationFamily.markedArgument row) s v t ↔
   · rintro ⟨_,_,a,rfl,rfl,h⟩; exact ⟨a,h⟩
   · rintro ⟨a,h⟩; exact ⟨_,_,a,rfl,rfl,h⟩
 
-theorem unmarked (h : Entries (Value row) flag s xs t) : Actuals flag s (xs.map Prod.fst) t := by
+theorem unmarked (h : RowCells (Value packed row) packed flag s xs t) : Actuals packed flag s (xs.map Prod.fst) t := by
   induction h with
   | nil => exact .nil
   | cons comma item _ ih => exact .cons comma item.1 ih
@@ -164,14 +169,14 @@ def keys (parameters : Array String) (xs : List (String × LocalMarks)) :=
   (parameters.toList.zip xs).filterMap fun (param,_,roles) =>
     if roles.isEmpty then none else some (param,roles)
 
-def Issued (origin : Option RowOrigin) (params : Array String) (s : Cursor) (values : List String)
+def Issued (packed : Bool) (origin : Option RowOrigin) (params : Array String) (s : Cursor) (values : List String)
     (out : LocalKeys) (t : Cursor) : Prop :=
   match origin with
   | none => out = []
-  | some row => ∃ xs, Entries (Value row) false s xs t ∧ values = xs.map Prod.fst ∧ out = keys params xs
+  | some row => ∃ xs, RowCells (Value packed row) packed false s xs t ∧ values = xs.map Prod.fst ∧ out = keys params xs
 
-theorem supplied_iff : Reads (Frame.DeclarationFamily.actuals params origin) s (vs,marks) t ↔
-    Actuals false s vs.toList t ∧ vs.size = params.size ∧ Issued origin params s vs.toList marks t := by
+theorem supplied_iff : Reads (Frame.DeclarationFamily.actuals params origin packed) s (vs,marks) t ↔
+    Actuals packed false s vs.toList t ∧ vs.size = params.size ∧ Issued packed origin params s vs.toList marks t := by
   cases origin with
   | none =>
     simp [Frame.DeclarationFamily.actuals,actuals_iff,Issued,and_assoc,exists_and_left,eq_comm]
@@ -179,7 +184,7 @@ theorem supplied_iff : Reads (Frame.DeclarationFamily.actuals params origin) s (
     · rintro ⟨_,a,len,rfl,h⟩; exact ⟨a,len,h⟩
     · rintro ⟨a,len,h⟩; exact ⟨_,a,len,rfl,h⟩
   | some row =>
-    simp only [Frame.DeclarationFamily.actuals,reads_bind,reads_pure,Prod.mk.injEq,entries_iff value_iff,
+    simp only [Frame.DeclarationFamily.actuals,reads_bind,reads_pure,Prod.mk.injEq,fields_iff value_iff,
       and_assoc,exists_and_left,Issued]
     constructor
     · rintro ⟨xs,u,hs,n,rfl,rfl,rfl⟩

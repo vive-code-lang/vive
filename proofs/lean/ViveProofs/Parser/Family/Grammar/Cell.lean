@@ -231,7 +231,7 @@ private theorem nameArgument (valid : Schema g) (p : Composed ts i j text) :
     apply Syntax.grant _ (valid.cells _ composedCode (by simp [values]))
     exact lhs.seq (colon.seq (next.seq ((composedPart valid member).elim Syntax.left (fun h => h.left.right))))
 
-private theorem argument (valid : Schema g) (src : Input s) (h : Argument s v t) :
+private theorem argument (valid : Schema g) (src : Input s) (h : Argument true s v t) :
     Syntax g actual s t := by
   unfold Argument at h
   split at h
@@ -240,6 +240,7 @@ private theorem argument (valid : Schema g) (src : Input s) (h : Argument s v t)
     have raw := nameArgument valid (composed joined)
     have parsed := raw.grant (valid.cells "family-constant" (ref "family-symbol") (by simp [values]))
     exact (parsed.grant (valid.forms _ cell (by simp [named]))).focus rfl rfl rfl rfl
+  simp only [↓reduceIte] at h
   unfold Grouped at h
   split at h
   next op =>
@@ -274,7 +275,7 @@ theorem filled (valid : Schema g) (input : Input s) (h : Cells false s xs t) (no
     cases mark
     exact (value valid input x).seq (later (value valid) Value.span (input.span x.span.1) rest rfl)
 
-theorem actuals (valid : Schema g) (input : Input s) (h : Actuals false s xs t) :
+theorem actuals (valid : Schema g) (input : Input s) (h : Actuals true false s xs t) :
     Syntax g (optional (sequence actual)) s t := by
   cases h with
   | nil => exact .absent
@@ -282,6 +283,28 @@ theorem actuals (valid : Schema g) (input : Input s) (h : Actuals false s xs t) 
     cases mark
     exact ((argument valid input x).seq
       (later (argument valid) Argument.progress (input.span x.progress.1) rest rfl)).present
+
+private theorem operand (valid : Schema g) (src : Input s) (h : Argument false s v t) :
+    Syntax g cell s t := by
+  unfold Argument at h
+  split at h
+  · rename_i joined
+    obtain ⟨_,rfl⟩ := h
+    have raw := nameArgument valid (composed joined)
+    exact (raw.grant (valid.cells "family-constant" (ref "family-symbol") (by simp [values]))).focus rfl rfl rfl rfl
+  · exact value valid src h
+
+private theorem plainCells (valid : Schema g) (input : Input s) (h : Actuals false flag s xs t)
+    (no : flag = false) : Syntax g (many cell) s t := by
+  induction h with
+  | nil => exact .none
+  | cons mark x _ ih =>
+    rw [no] at mark
+    cases mark
+    exact (operand valid input x).more (ih (input.span x.progress.1) rfl)
+
+theorem plain_actuals (valid : Schema g) (input : Input s) (h : Actuals false false s xs t) :
+    Syntax g (many cell) s t := plainCells valid input h rfl
 
 end Form
 

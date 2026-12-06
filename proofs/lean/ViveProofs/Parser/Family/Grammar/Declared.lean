@@ -16,11 +16,16 @@ namespace Form
 
 private theorem headSyntax (valid : Schema g) (plain : PlainNames s) (h : Signature kind s pair t) :
     Syntax g (ref "template-head") (advance s) t := by
-  obtain ⟨⟨tag,id,left⟩,_,ns⟩ := h
+  obtain ⟨⟨_,id⟩,_,ns⟩ := h
   have word_ := Syntax.ident (g:=g) (plain.advance _ id)
-  have prefix_ : Syntax g head (advance s) t :=
-    word_.seq ((Syntax.literal left).seq (optional_names valid plain.advance.advance.advance ns))
-  exact prefix_.grant (valid.forms _ _ (by simp [named]))
+  unfold Declared.FormalList at ns
+  split at ns
+  next left =>
+    have prefix_ : Syntax g head (advance s) t :=
+      word_.seq ((Syntax.literal left).seq (optional_names valid plain.advance.advance.advance ns))
+    exact prefix_.grant (valid.forms _ _ (by simp [named]))
+  next =>
+    exact (word_.seq (plain_names valid plain.advance.advance ns)).grant (valid.forms _ _ (by simp [named]))
 
 theorem signature (valid : Schema g) (plain : PlainNames s) (h : Signature kind s pair t) :
     Syntax g (ref (definitionName kind)) s t := by
@@ -46,7 +51,7 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
   · rename_i mark
     obtain ⟨rfl,word⟩ := Bool.and_eq_true_iff.mp mark
     obtain ⟨_,_,keys,_⟩ := suffix
-    obtain ⟨_,name_,tail⟩ := series (localName valid) Declared.LocalName.span (src.span first.closes.1).advance keys
+    obtain ⟨_,name_,tail⟩ := series (localName valid) Declared.LocalName.span (src.span first.span).advance keys
     have added : Syntax g locals u t := (Syntax.literal (beq_iff_eq.mp word)).seq (name_.seq tail)
     have shape : Syntax g (definition true) s t :=
       (Syntax.literal first.1.1).seq ((headSyntax valid src.plain first).seq added.present)
@@ -54,14 +59,25 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
   · rw [←suffix.2]
     exact signature valid src.plain first
 
+private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied params origin s xs keys t) :
+    Syntax g (ref "template-arguments") s t := by
+  obtain ⟨v,cells,_,_,end_⟩ := h
+  by_cases left : (token s).text = "(" <;> simp [Declared.opening,Declared.paren,left,Required] at cells end_
+  · obtain ⟨close,rfl⟩ := end_
+    have args : Syntax g arguments s (advance v) :=
+      (Syntax.literal left).seq ((actuals valid raw.advance cells).seq (Syntax.literal close))
+    exact args.grant (valid.forms _ _ (by simp [named]))
+  · have bare : ((token s).text == "(") = false := by simpa using left
+    rw [bare] at cells
+    subst t
+    exact (plain_actuals valid raw cells).grant (valid.forms _ _ (by simp [named]))
+
 theorem invocation (valid : Schema g) (raw : Input s) (h : UseSpec fs kind s out t) :
     Syntax g (ref (useName kind)) s t := by
-  obtain ⟨⟨tag,id,left⟩,_,_,_,values,v,cells,_,close,rfl,_⟩ := h
+  obtain ⟨⟨tag,id⟩,_,_,_,_,args,_⟩ := h
   have word_ := Syntax.ident (g:=g) (raw.plain.advance _ id)
-  have args : Syntax g arguments (advance (advance s)) (advance v) :=
-    (Syntax.literal left).seq ((actuals valid raw.advance.advance.advance cells).seq (Syntax.literal close))
-  have shape : Syntax g (use kind) s (advance v) :=
-    (Syntax.literal tag).seq (word_.seq (args.grant (valid.forms _ _ (by simp [named]))))
+  have shape : Syntax g (use kind) s t :=
+    (Syntax.literal tag).seq (word_.seq (operands valid raw.advance.advance args))
   exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
 
 theorem whole (h : Syntax g rule {path,tokens:=ts} t) (last : t.pos+1=ts.size) :

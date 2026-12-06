@@ -519,7 +519,7 @@ record Counts cells:array<word,Kind.len> marks:array<word,Limit.len> derive copy
 fn mark(edit slot:word)
   slot = 1
 type Size = EntrySize
-family Select(operation)
+family Select operation
   fn operation() -> result:word
     let tag:u8
     tag = Kind::Small
@@ -598,7 +598,7 @@ fn reported() -> value:word
 """
     (tags/'lib.vive').write_text("""imports getter palette
 import labels.vive
-instantiate Select(selected)
+instantiate Select selected
 """ + reporting)
     assert command('run', tags, cache, '--entry', 'reported') == {'status': 'ok', 'result': 3334}
     assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 33}
@@ -767,7 +767,7 @@ def record_templates(tmp):
     rows = api / 'rows.vive'
     (api / 'vive.toml').write_text('[package]\nname="schema"\nversion="1"\ntemplates=["rows.vive"]\n')
     rows.write_text('''record Columns<T> first last:T derive copy forget
-fragment CountColumns(total, order)
+fragment CountColumns total order
   static for (col, position) in order
     total += position + 1
 ''')

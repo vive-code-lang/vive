@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Named.Arguments
+import ViveProofs.Parser.Family.Named.Signature
 import Vive.Surface.Frame.Family.Named
 import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Total.Loops
@@ -51,22 +52,41 @@ private theorem name (joined) : Ends (Frame.Family.parameter joined) := by
   unfold Frame.Family.parameter
   resolve Total.After.expect
 
+private theorem binderSeries (joined) (mark : Ends more)
+    (go : ∀ {u t}, Reads more u true t → Span u t ∧ (token u).text ≠ "<eof>") :
+    Ends (Frame.Family.series (Frame.Family.parameter joined) more) := by
+  apply series_progress (name joined) mark
+  intro s x u t marker one sep
+  obtain ⟨span,lt⟩ := (binder_iff.mp one).span
+  obtain ⟨tail,live⟩ := go sep
+  have available := (marker.next span).smaller live (Span.refl (s:=advance u))
+  refine Nat.lt_of_le_of_lt tail.available ?_
+  unfold remaining at available ⊢
+  rw [span.tokens] at available ⊢
+  omega
+
 theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.parameters tuple joined selection) := by
   intro base term
-  let more := Frame.Family.moreNames tuple selection
-  have mark : Ends more := by intro base _; unfold more Frame.Family.moreNames; resolve Total.After.expect
-  have all : Total.After base (Frame.Family.series (Frame.Family.parameter joined) more) := by
-    refine series_progress (name joined) mark ?_ term
-    intro s x u t marker one sep
-    obtain ⟨span,lt⟩ := (binder_iff.mp one).span
-    have go := moreNames_iff.mp sep
-    have available := (marker.next span).smaller go.live (Span.refl (s:=advance u))
-    refine Nat.lt_of_le_of_lt go.span.available ?_
-    unfold remaining at available ⊢
-    rw [span.tokens] at available ⊢
-    omega
-  unfold more at all
+  have mark : Ends (Frame.Family.moreNames tuple selection) := by
+    intro base _; unfold Frame.Family.moreNames; resolve Total.After.expect
+  have all := binderSeries joined mark (by
+    intro u t h
+    have go := moreNames_iff.mp h
+    exact ⟨go.span,go.live⟩) term
   unfold Frame.Family.parameters
+  resolve Total.After.expect
+
+theorem plainParameters_end : Ends Frame.DeclarationFamily.plainParameters := by
+  intro base term
+  have mark : Ends Frame.DeclarationFamily.moreParameters := by
+    intro base _; unfold Frame.DeclarationFamily.moreParameters; resolve Total.After.expect
+  have look := mark term
+  have all := binderSeries false mark (by
+    intro u t h
+    obtain ⟨live,rfl⟩ := Declared.more_iff.mp h
+    simp [Declared.more] at live
+    exact ⟨.refl,live.2⟩) term
+  unfold Frame.DeclarationFamily.plainParameters
   resolve Total.After.expect
 
 private theorem qualified (symbol : String) : Ends (Frame.Family.qualified symbol) := by
@@ -98,12 +118,15 @@ private theorem grouped (left right) (entry : Ends item) :
   unfold Frame.DeclarationFamily.grouped
   resolve seq, scalar, Total.After.expect
 
-theorem argument_end : Ends Frame.DeclarationFamily.argument := by
+theorem argument_end (packed := true) : Ends (Frame.DeclarationFamily.argument packed) := by
   intro base term s earlier
   unfold Total.Preserves Frame.DeclarationFamily.argument
   simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
   cases found : Frame.DeclarationFamily.composed? s.tokens s.pos with
-  | none => exact grouped "[" "]" (grouped "(" ")" value) term s earlier
+  | none =>
+    cases packed
+    · exact value term s earlier
+    · exact grouped "[" "]" (grouped "(" ")" value) term s earlier
   | some part =>
     rcases part with ⟨j,w⟩
     exact ⟨rfl,Nat.le_of_lt (composed found).progress⟩

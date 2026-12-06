@@ -1315,6 +1315,12 @@ even if the block changes the index. A propagated refusal drops the item. Use an
 [edit loan](../core/design/packages.md#keep-private-state-between-c-or-c-calls)
 if the item must stay in the store on refusal.
 
+You can list parameters after the name of a fragment or family, as in
+`fragment Match opcode worker`. In a call, separate scalar operands with
+spaces, as in `expand Match Op::lt compare_lt`. A call without operands
+can use just the template name, as in `instantiate ByteBuffers`. Use
+the parenthesized argument list when passing a table of rows.
+
 When writing a fragment, add `local {at}` after its parameter list
 to give each expansion a private name. For example, `UpdateSlot` binds
 the index with `using {at} := index`. A caller’s own `at` remains

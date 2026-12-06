@@ -86,6 +86,22 @@ theorem binder (valid : Schema g) (plain : PlainNames s) (mark : Probe true "(" 
     obtain ⟨_,one,rest⟩ := grouped valid plain params
     exact (one.seq rest).grant (valid.forms _ (adjacentItems parameter) (by simp [named]))
 
+
+private theorem plainSeries (valid : Schema g) (plain : PlainNames s)
+    (h : Series (Binder false) Declared.More s ns t) : Syntax g (many parameter) s t := by
+  induction h with
+  | last item end_ => rw [←end_.2]; exact (first valid plain item).more .none
+  | next item more _ ih =>
+    obtain ⟨_,rfl⟩ := more
+    exact (first valid plain item).more (ih (plain.span item.span.1))
+
+theorem plain_names (valid : Schema g) (plain : PlainNames s) (h : Declared.PlainFormals s ns t) :
+    Syntax g (many parameter) s t := by
+  unfold Declared.PlainFormals at h
+  split at h
+  · exact plainSeries valid plain h.1
+  · rw [←h.2]; exact .none
+
 end Form
 
 end ViveProofs.Parser.Family
