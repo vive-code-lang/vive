@@ -73,6 +73,42 @@ fn amend(edit windows:slots<Window<word>>, i count:word)
       remember(edit windows, i, 1, 7)?
   guard count != 1
 
+private record Revision stamp:word bytes:buffer<u8>
+
+private fn paint(edit part:mutbytes)
+  part[0] = 29
+
+private fn original() -> result:Revision
+  let bytes:buffer<u8>
+  buffer.init bytes 1 ?
+  on fail drop(bytes)
+  byte := u8(7)
+  buffer.put bytes byte ?
+  return Revision(3, move bytes)
+
+fn revise(grow:word) -> result:word
+  let table:slots<Revision>
+  slots.init table 1 ?
+  on fail drop(table)
+  state_insert(edit table, 0, original()?)?
+  expand UpdateSlot(table, 0, item)
+    invoke paint item.bytes[0,1] ?
+    item.stamp += 4
+  expand UpdateSlot(table, 0, item)
+    if grow
+      buffer.reserve item.bytes 8 ?
+      byte := u8(13)
+      buffer.put item.bytes byte ?
+  if grow
+    expand UpdateSlot(table, 0, item)
+      slots.reserve table 16 ?
+  row := &table[0]
+  sum := row.stamp + word(row.bytes[0])
+  if grow
+    sum += word(row.bytes[1])
+  drop table
+  return sum
+
 fn finish(edit windows:slots<Window<word>>, i interrupt:word) -> count:word
   let row:Window<word>
   slots.take windows i row ?

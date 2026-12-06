@@ -3,6 +3,12 @@ import Vive.Core.CallFrame.Model
 
 namespace Vive.Core.SlotRestore
 
+def fieldCount (p : Checked) : Ty → Nat
+  | .named name _ =>
+    let record := p.records.find? (·.name == name)
+    record.elim 0 fun r => if r.isHostOwned || !r.cases.isEmpty then 0 else r.fields.length
+  | _ => 0
+
 /-- Logical location of a store. Packing follows it into an enclosing
     product and unpacking takes it out again. -/
 structure Holder where
@@ -10,12 +16,31 @@ structure Holder where
   fields : List Nat := []
   deriving DecidableEq
 
+/-- The original element and its first-level projections all start in
+    the take's output. Position zero represents the whole slot. -/
+def Holder.part (slot : Nat) : Nat → Holder
+  | 0 => ⟨slot,[]⟩
+  | j+1 => ⟨slot,[j]⟩
+
 structure Vacancy where
   table : Holder
   index : Arg
+  origins : Array (Option Holder)
   deriving DecidableEq
 
-def join (a b : Option Vacancy) := if a == b then a else none
+def Vacancy.captured (table : Nat) (idx : Arg) (out fields : Nat) : Vacancy :=
+  ⟨⟨table,[]⟩, idx, Array.ofFn (n := fields+1) fun j => some (Holder.part out j)⟩
+
+def Vacancy.resident (v : Vacancy) (out j : Nat) :=
+  v.origins[j]?.join == some (Holder.part out j)
+
+def shared (a b : Option Holder) := if a == b then a else none
+
+def join (a b : Option Vacancy) : Option Vacancy := do
+  let x ← a
+  let y ← b
+  guard (x.table == y.table && x.index == y.index)
+  return {x with origins := x.origins.zipWith shared y.origins}
 
 def Holder.relocated? (h : Holder) : Op → Option Holder
   | .pack dst fields => do
@@ -32,6 +57,13 @@ def Holder.relocated? (h : Holder) : Op → Option Holder
 def Holder.after? (h : Holder) (op : Op) (ok : Bool) :=
   if CallFrame.keeps {} h.slot ok op then some h else if ok then h.relocated? op else none
 
+/-- Returning an octet loan leaves the descriptor in its original
+    place. Edits went straight to its separately allocated bytes. -/
+def Holder.payload? (h : Holder) (op : Op) (ok : Bool) :=
+  match op with
+  | .returnOctets _ src _ => if h == Holder.mk src [] then some h else h.after? op ok
+  | _ => h.after? op ok
+
 def stableIndex (idx : Arg) (op : Op) (ok : Bool) : Bool :=
   match idx with | .lit _ => true | .reg i => CallFrame.keeps {} i ok op
 
@@ -39,39 +71,40 @@ def kept? (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy := do
   let s ← v
   guard (stableIndex s.index op ok)
   let table ← s.table.after? op ok
-  return {s with table}
+  return {s with table, origins := s.origins.map fun f => f.bind (·.payload? op ok)}
 
-def next (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy :=
+def next (width : Nat → Nat) (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy :=
   if ok then
     match op with
-    | .stake t idx out => if t != out && stableIndex idx op ok then some ⟨⟨t,[]⟩,idx⟩ else none
+    | .stake t idx out => if t != out && stableIndex idx op ok then some (Vacancy.captured t idx out (width out)) else none
     | _ => kept? op ok v
   else kept? op ok v
 
 def refuses (op : Op) := CallFrame.canRefuse op || op matches .call ..
 
-def edges (q : CheckedProc) (pc : Nat) (v : Option Vacancy) : List (Nat × Option Vacancy) :=
+def edges (q : CheckedProc) (width : Nat → Nat) (pc : Nat) (v : Option Vacancy) : List (Nat × Option Vacancy) :=
   match q.code[pc]? with
   | some (.jump dst) => [(dst,v)]
   | some (.step op y n) =>
-    let pass := (y,next op true v)
-    if refuses op then [pass, (n,next op false v)] else [pass]
+    let pass := (y,next width op true v)
+    if refuses op then [pass, (n,next width op false v)] else [pass]
   | _ => []
 
-def choose (ins : Instr) (before : Option Vacancy) : Bool :=
+def choose (ins : Instr) (before : Option Vacancy) : Option Vacancy :=
   match ins with
-  | .step (.sput t idx _) .. => before == some ⟨⟨t,[]⟩,idx⟩
-  | _ => false
+  | .step (.sput t idx _) .. => before.filter fun v => v.table == Holder.mk t [] && v.index == idx
+  | _ => none
 
-def solve (p : CheckedProc) := Analysis.forward p.code.size none join (edges p)
+def solve (p : CheckedProc) (width : Nat → Nat) :=
+  Analysis.forward p.code.size none join (edges p width)
 
 /-- A successful take supplies both bounds and vacancy. Follow that fact
     through reads and edits of separate places, intersecting it at joins.
     Any write to the store or key, including via a containing record, kills
     it. Passing the store to an arbitrary worker counts as a write. -/
-def sites (p : CheckedProc) : Array Bool :=
+def sites (p : CheckedProc) (width : Nat → Nat) : Array (Option Vacancy) :=
   if !p.code.any (· matches .step (.stake ..) ..) then #[] else
-    match solve p with
+    match solve p width with
     | none => #[]
     | some before => p.code.mapIdx fun pc ins => choose ins before[pc]?.join.join
 

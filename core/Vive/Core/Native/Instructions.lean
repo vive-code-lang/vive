@@ -67,6 +67,20 @@ def Instructions.wordIndex (offset : Arg) (spelling : String) :=
 def Instructions.defaultIndex (n : Nat) :=
   wordIndex (.lit n.toUInt64) s!"UINT64_C({n})"
 
+private def restoreCell (e : Emitter) (fact : SlotRestore.Vacancy) (t : Ty) (cell : String) (elem : Nat) :
+    Result String := do
+  let src := e.place elem
+  if fact.resident elem 0 then return ""
+  if fact.origins.size > 1 then
+    let fields ← concreteFields e.graph t
+    let changed := fields.zipIdx.filter fun (_,j) => !fact.resident elem (j+1)
+    if changed.length < fields.length then
+      let writes := changed.map fun (f,j) =>
+        let path := ".f" ++ toString j
+        e.layout.transfer f.ty (cell ++ path) (src ++ path)
+      return String.intercalate " " writes
+  return e.layout.transfer t cell src
+
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
   | .destinations t | .ref (.destinations t)
@@ -677,12 +691,16 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .shas i idx =>
     return cond ((← slotFn i "has") ++ "(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
   | .sput i idx elem =>
-    let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
-    if e.layout.runStores.contains (← elemType e i) then
-      return guarded (s!"vv_slots_change_one(&{r i}, {a idx}, true)") (e.layout.transfer (← elemType e i) cell (r elem))
-    let put := e.layout.transfer (← elemType e i) cell (r elem) ++ " " ++ (← slotFn i "occupy") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");"
-    if e.restores.get[pc]?.getD false then return success put
-    return guarded ((← slotFn i "vacant") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")") put
+    let t ← elemType e i
+    let cell := e.layout.typedCell t (r i) (a idx)
+    let write := e.layout.transfer t cell (r elem)
+    if e.layout.runStores.contains t then
+      return guarded (s!"vv_slots_change_one(&{r i}, {a idx}, true)") write
+    let occupy := (← slotFn i "occupy") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");"
+    if let some v := e.restores.get[pc]?.join then
+      let retained ← restoreCell e v t cell elem
+      return success (if retained.isEmpty then occupy else retained ++ " " ++ occupy)
+    return guarded ((← slotFn i "vacant") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")") (write ++ " " ++ occupy)
   | .stake i idx elem =>
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     if e.layout.runStores.contains (← elemType e i) then

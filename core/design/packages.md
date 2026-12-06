@@ -1298,6 +1298,14 @@ back without repeating either test if both facts still hold on every
 path. Moving the store into a record preserves them. An edit that can
 change the slot or its index requires a fresh check.
 
+The worker can also leave unchanged fields in the slot. For example,
+editing the bytes of a detached buffer keeps its descriptor intact.
+Growing that buffer can replace its allocation and requires writing the
+descriptor back. [Slot restoration](../Vive/Core/Optimize/SlotRestoreProof.lean)
+proves that a selected put succeeds and traces each omitted field to
+the preceding take. The native implementation relies on the checked
+owners keeping other writes out of the vacant slot.
+
 In C, zero-initialize each `vv_slot_state` and pass its address.
 Exports in one package share a disposer for each resident type.
 The wrapper rejects conflicting handle addresses and incompatible types before

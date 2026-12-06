@@ -120,6 +120,8 @@ int main(void) {
     }
     vv_slot_state jobs = {0};
     uint64_t count = 0;
+    assert(vive_revise(0, &count) && count == 36);
+    assert(vive_revise(1, &count) && count == 49);
     assert(!vive_amend(&jobs, 0, 0) && !refs[1]);
     assert(vive_remember(&jobs, 0, 0, 13) && vive_amend(&jobs, 0, 9));
     assert(!vive_amend(&jobs, 0, 0) && !refs[0] && refs[1] == 1);
