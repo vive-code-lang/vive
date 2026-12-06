@@ -49,6 +49,9 @@ private theorem selector (f : Children child) : Add Term (Selector logical child
   | stop => exact ⟨ctx,base⟩
   | field => exact ⟨ctx.step.step,.field base⟩
   | whole => exact ⟨ctx.step.step.step,.window base .literal (.reference ctx.step.member)⟩
+  | counted _ _ _ count _ =>
+    obtain ⟨next,ok⟩ := f 1 count ctx.step.step
+    exact ⟨next.step,.window base .literal ok⟩
   | index _ _ val _ =>
     obtain ⟨next,ok⟩ := f 1 val ctx.step
     exact ⟨next.step,.index base ok⟩
