@@ -374,3 +374,8 @@ fn append_reading(edit data:mutbytes<u24be>, n:word) -> next:word
   cut := n
   copy_last(data[..cut], edit data[cut,advance_cut(edit cut)?], values[..cut])?
   return cut
+
+fn bump_reading(edit data:mutbytes<u24be>) -> advances:word
+  cut := 0
+  data[advance_cut(edit cut)?,2][cut] += advance_cut(edit cut)?
+  return cut

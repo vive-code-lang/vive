@@ -1267,6 +1267,12 @@ be borrowed for reading under the same layout.
 An [anchored position](../../core/spec/SPEC.md#positions-in-mutable-bytes)
 keeps that layout and the descriptor's permissions.
 
+In `data[start()?,count][i] += delta`, Vive opens the window once,
+then reads and updates cell `i` inside it. Evaluate a separate read
+of the parent before opening an exclusive window, or give the window
+a name and read from it. Without an explicit window,
+`data[0] = data[1]` can read the parent before the write.
+
 In `copy(data[..cut], edit data[cut,1])?`, the windows meet at
 the same field boundary. If the second count edits `cut`, both
 windows still use the earlier boundary. Later arguments see the

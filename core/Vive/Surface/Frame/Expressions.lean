@@ -2291,18 +2291,22 @@ def store (field : Bool) : Compile Unit := do
         if let some order := endian then endianAccess tag.toSite field.raw order access
         else access field.raw
       | none => emit site [writeOp,root,idx,v,"?"]
-  if let some (raw, .bytes) ← byteProjection? parent then
-    return ← withPackedView raw true (← prepare raw (some (site.token "u8")))
-  if let some (tag,_) := implicitLayout then
-    return ← withPackedView parent true (← prepare parent (some tag))
-  if let .field source field := parent then
+  let packed := fun (source : Expr) (field : Token) => do
+    -- Open an explicit window before its relative index. A compound
+    -- assignment must read and write through that same descriptor.
     if source matches .window .. then
       return ← withPackedView source true fun root writeOp => do
         let put ← prepare (.name (site.token root)) (some field)
         put root writeOp
-    if layout.isSome then
-      -- Delay the implicit exclusive loan so the value can read the same storage.
-      return ← withPackedView source true (← prepare source (some field))
+    -- Delay an implicit loan so the value can read the same storage.
+    withPackedView source true (← prepare source (some field))
+  if let some (raw, .bytes) ← byteProjection? parent then
+    return ← packed raw (site.token "u8")
+  if let some (tag,_) := implicitLayout then
+    return ← packed parent tag
+  if let .field source field := parent then
+    if (source matches .window ..) || layout.isSome then
+      return ← packed source field
   unless (placePath parent).isSome do problem t "expected a named view"
   let (root,op) ← viewAccess t .store
   let put ← prepare (.name t) none
