@@ -192,6 +192,16 @@ For a floating-point variable `x`, pass `x.bits`.
 
 For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
 
+### Unsigned limb remainders
+
+Select `word_product` for unsigned integers stored in `view<u32>`, least significant
+limb first. `limb_length(words)?` counts the limbs through the highest nonzero
+one. `limb_remainder(edit dst, dividend, divisor)?` uses the result span as
+working storage and zero-extends the remainder through its end. The span must
+hold the smaller of the two significant lengths. A short span or a zero divisor
+refuses before the first store. `limb_remainder_u32(dividend, divisor)?` takes
+a single `u32` divisor and returns the remainder as a `u32`. [Implementation](word_product.vive)
+
 ## Convert numeric encodings
 
 Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. Inputs use the low 16 or 32 bits for binary16 and binary32, and the whole word for binary64. Widening is exact for finite values and infinities. `f16_bits_to_f32_bits` preserves NaN sign, payload and signaling. `f16_bits_to_quiet_f32_bits` also sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.

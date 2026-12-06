@@ -13,13 +13,17 @@ NATIVE = CORE / '.lake/build/bin/nativeC'
 SOURCE = HERE / 'kernels.vive'
 
 
-def exercise(root, name, inputs, output, cases, input_source=SOURCE):
+def compile_probe(root, name, input_source):
     source = root / (name + '.c')
     library = root / (name + '.so')
     source.write_bytes(subprocess.check_output([NATIVE, 'export', input_source, name, 'vive_probe']))
     subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
                     '-I', CORE / 'runtime', source, '-o', library], check=True)
-    fn = c.CDLL(str(library)).vive_probe
+    return c.CDLL(str(library)).vive_probe
+
+
+def exercise(root, name, inputs, output, cases, input_source=SOURCE):
+    fn = compile_probe(root, name, input_source)
     fn.argtypes, fn.restype = [*inputs, c.POINTER(output)], c.c_bool
     for *args, expected in cases:
         result = output(73)
@@ -28,6 +32,40 @@ def exercise(root, name, inputs, output, cases, input_source=SOURCE):
         ref = json.loads(subprocess.check_output([VIVE, 'run', input_source, name, *map(str, args)]))
         assert ref['result'] == expected, (name, args, ref)
     return fn
+
+
+def limb_remainders(root):
+    source = CORE / 'std' / 'word_product.vive'
+    u32 = c.c_uint32
+    span = [c.POINTER(u32), c.c_size_t]
+    array = compile_probe(root, 'limb_remainder', source)
+    array.argtypes, array.restype = span * 3, c.c_bool
+    scalar = compile_probe(root, 'limb_remainder_u32', source)
+    scalar.argtypes, scalar.restype = [*span, u32, c.POINTER(u32)], c.c_bool
+
+    base = 1 << 32
+
+    def encode(value, width):
+        return (u32 * width)(*(value >> (32 * i) & (base - 1) for i in range(width)))
+
+    # d = base^3/2 + 1 and x = d-1 have identical leading words.
+    # The low limb forces the algorithm to add the divisor back.
+    for d in (0, 1, base - 1, base + 1, base**2 // 2 + base - 1, base**3 // 2 + 1, base**3 - 1):
+        for x in (0, 1, max(0, d - 1), d, d + 1, base * d - 1 if d else 0, base**8 - 7):
+            m, n = ((k.bit_length() + 31) // 32 for k in (x, d))
+            a, b = encode(x, m + 1), encode(d, n + 2)
+            need = min(m, n)
+            for width in (need, need + 2, max(0, need - 1)):
+                dst = (u32 * width)(*([17] * width))
+                ok = array(dst, width, a, len(a), b, len(b))
+                assert ok == (bool(d) and width >= need), (x, d, width)
+                expected = list(encode(x % d, width)) if ok else [17] * width
+                assert list(dst) == expected, (x, d, width)
+            if d < base:
+                r = u32(17)
+                assert scalar(a, len(a), d, c.byref(r)) == bool(d)
+                assert r.value == (x % d if d else 17)
+
 
 
 def byte_lanes(root):
@@ -51,6 +89,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         byte_lanes(root)
+        limb_remainders(root)
         exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
         exercise(root, 'upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])
         exercise(root, 'projected_bound', [u64], u64, [(9, 2**64 - 10), (0, 2**64 - 1)])

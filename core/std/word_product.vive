@@ -36,3 +36,77 @@ fn wide_divmod hi lo divisor:word -> quotient remainder:word
   bottom, residual = divide_digit(residual suffix.low d)?
   quotient = (top <<% 32) | bottom
   remainder = residual >>% shift
+
+# Base-2^32 limbs in least significant first order.
+places: word
+signature: dst:mutview<u32> dividend divisor words:view<u32>
+arithmetic wrapping
+namespace limb
+
+fn length words =>
+  n = words.len
+  while n && !words[n - 1]
+    n -= 1
+  return n
+
+fn remainder_u32 dividend, divisor:u32 -> :u32
+  d = divisor.bits
+  guard d
+  r = 0
+  at = dividend.len
+  while at
+    at -= 1
+    r = ((r << 32) | dividend[at].bits) % d
+  return u32.from_bits(r)
+
+# In a two-limb window, tail supplies the incoming bits.
+private fn window words, val tail shift =>
+  n = words.len
+  pair = (words[n - 1].bits << 32) | words[n - 2].bits
+  if n > 2 then tail = words[n - 3].bits
+  return (pair << shift) | (tail >> (32 - shift))
+
+fn remainder edit dst, dividend divisor
+  n = length(divisor)?
+  m = length(dividend)?
+  guard n, dst.len >= min(m, n)
+
+  # Start with the leading digits that fit below the divisor.
+  prefix = min(m, n - 1)
+  at = m - prefix
+  for i in ..prefix
+    dst[i] = dividend[at + i]
+  for i in prefix..dst.len
+    dst[i] = u32(0)
+  if !at return
+  if n == 1
+    dst[0] = remainder_u32(dividend, divisor[0])?
+    return
+
+  digits := edit dst[0,n]
+  factor := divisor[0,n]
+  high = factor[n - 1].bits << 32
+  clz shift high
+  d = window(factor, 0, shift)?
+  while at
+    at -= 1
+    incoming = dividend[at].bits
+    head = window(digits, incoming, shift)?
+    # With 64 divisor bits, appending ones gives the true digit or one more.
+    digit = u32.max
+    if head < d then digit rest = divide_digit(head, u32.max, d)?
+
+    # Add digit * (~factor) + digit. The extra limb is digit-1 on borrow.
+    carry = digit
+    for i, part in factor
+      next = digits[i].bits
+      sum = digit * (part.bits ^ u32.max) + incoming + carry
+      digits[i] = u32.from_bits(sum)
+      carry = sum.high
+      incoming = next
+    if incoming + carry != digit
+      carry = 0
+      for i, part in factor
+        sum = digits[i].bits + part.bits + carry
+        digits[i] = u32.from_bits(sum)
+        carry = sum.high

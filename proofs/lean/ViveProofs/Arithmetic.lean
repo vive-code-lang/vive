@@ -10,6 +10,7 @@ import ViveProofs.Arithmetic.Floating
 import ViveProofs.Arithmetic.Conversion.Signed
 import ViveProofs.Arithmetic.Conversion.Unsigned
 import ViveProofs.Arithmetic.Word.Execution
+import ViveProofs.Arithmetic.Word.LimbRemainder
 import ViveProofs.Arithmetic.Widening
 
 /-!
@@ -29,6 +30,10 @@ for every binary word instruction in a reachable typed frame. For `lane.*`,
 `Packed.eval_field` gives the mathematical value of any output digit.
 `Packed.eval_reduction` gives the low 64 bits of the sum
 of digits or of full digit products.
+
+`Word.LimbRemainder` proves the quotient estimate and single add-back
+for one mathematical step of [unsigned limb division](../../../core/std/primitives.md#unsigned-limb-remainders).
+The digit loop and its compiled code are outside this proof.
 
 `Conversion.computes` identifies the status and designated result of
 an acyclic numerical procedure by a decision tree on its input bits.
