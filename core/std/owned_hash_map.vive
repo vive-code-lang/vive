@@ -256,6 +256,40 @@ fn map_insert<K,V> edit map take key take value -> inserted ! key value
     hm_insert_at .. ?
     return 1
 
+# Copy a resident value or keep the placement information for insertion.
+private fn hm_copied<K,V> edit cells, mask edit key -> selected:V ! hash pos
+  view = &cells
+  needle = &key
+  invoke hm_digest<K> needle hash either
+  let bucket:ref<HmBucket<K,V>>
+  hm_find view mask needle hash pos bucket ?
+  drop hash, pos
+  actual := &bucket.value
+  dup selected actual
+
+fn map_get_or_insert<K,V> edit map take key val value:V -> selected:V ! key
+  let hash pos
+  with edit map as ..
+    if try hm_copied(..)
+      drop key, value
+      return
+    dup selected value
+    on fail drop(selected)
+    on fail drop(value)
+    hm_insert_at .. ?
+
+# Starting with an empty map, interning alone assigns dense, stable IDs.
+fn map_intern<K> edit map:HashMap<K,word> take key -> selected ! key
+  let hash pos
+  with edit map as ..
+    if try hm_copied(..)
+      drop(key)
+      return
+    n = cells.len
+    value = n
+    hm_insert_at .. ?
+    return n
+
 # After deletion, shift a resident into the hole only when it crossed the hole
 # while probing from home. Both distances wrap around the power-of-two table.
 private fn hm_close<K,V> edit cells, mask edit hole

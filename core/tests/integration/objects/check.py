@@ -31,7 +31,7 @@ def main():
                  ('edit_entry', [], 31), ('edit_buffer', [], 0), ('chain', [7], 6), ('fan', [], 9),
                  ('edit_child', [0, 3], 10), ('edit_child', [0, 0], 0), ('edit_child', [1, 3], 7),
                  ('narrow_cell', [1, 0], 8), ('narrow_cell', [1, 1], None), ('narrow_cell', [2, 0], 1),
-                 ('replace_twice', [7], 21787),
+                 ('replace_twice', [7], 21787), ('assign_ids', [1], 1), ('assign_ids', [32], 3),
                  ('detached', [0], 33), ('detached', [1], 17), ('detached', [2], 17),
                  ('mark_sheet', [1], 10), ('mark_sheet', [2], None),
                  ('resident_fields', [0, 9], 3), ('resident_fields', [0, 0], 2), ('resident_fields', [1, 7], 0),

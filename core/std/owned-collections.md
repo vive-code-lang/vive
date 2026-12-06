@@ -68,6 +68,8 @@ Choose the close operation according to what you need to recover.
 | Operation | Existing key | Missing key |
 | --- | --- | --- |
 | `map_insert` | Keep the resident pair, dispose of the offered pair and return `inserted = 0`. | Insert the offered pair and return `inserted = 1`. |
+| `map_get_or_insert` | Return a copy of the resident value. | Store and return the proposed value. |
+| `map_intern` | Return the word already assigned to the key. | Use the current entry count as its ID. |
 | `map_put` | Keep the original key, replace its value and dispose of the old value and offered key. | Insert the offered pair. |
 | `map_merge<P,K,V>` | Call the bound `map_merge_values<P,V>` with a shared resident and an editable proposal. Success installs the proposal as in `map_put`. Refusal keeps the resident and returns the key and current proposal. | Insert the proposal directly. [Counting client](../../examples/benchmarks-game/k-nucleotide.vive) |
 | `map_entry` | `Occupied` holds a ticket and the original value. The ticket owns the resident key. The equal candidate is disposed of. | `Vacant` holds a ticket with the candidate key and the probe position. |
@@ -77,6 +79,24 @@ the borrowed byte string and calls `map_put`. Refusal returns the value and
 disposes of any temporary key. Use `map_copy_bytes` with a shared map view to
 copy a duplicable value without allocating a key. Use `map_get_bytes` to
 borrow the value.
+
+Use `map_intern` to number distinct keys in the order you see them.
+For example, the keys `9, 3, 9` get IDs `0, 1, 0` in an empty map.
+Keep that map append-only and use `map_intern` for every insertion.
+Deleting keys or inserting arbitrary values can give two keys the same ID.
+
+```vive
+fn number(edit ids:HashMap<word,word>, keys:view<word>, edit out:mutview<word>)
+  for i in 0..keys.len
+    out[i] = map_intern(edit ids, keys[i])?
+```
+
+For an explicit default use `map_get_or_insert(edit pairs, move key, candidate)?`.
+The value must be copyable. The caller evaluates the default even on a hit.
+Both calls consume the key on success and return it if insertion refuses.
+They reuse the first vacancy on a miss. Growing the table requires finding
+a vacancy in the new storage. Use `map_entry` when you need to create an
+owned value only after learning that a key is absent.
 
 ### Edit one binding or several
 

@@ -88,6 +88,12 @@ fn update(first, delta) -> total
 
 private record Pair tag:word payload:word derive copy forget
 
+fn assign_ids(count) -> selected
+  using ids:HashMap<word,word> = map_init(0)?
+  for i in 0..count
+    guard map_intern(edit ids, i + 1)? == i
+  return map_get_or_insert(edit ids, 4, count)?
+
 private record Group samples:array<word,2> stamp:word derive forget
 
 private fn mark_group(edit groups:buffer<Group>, edit index:word) -> value:word
