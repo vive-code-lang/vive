@@ -50,6 +50,11 @@ can lend the same typed view to several readers. Each extra reader
 gets a full shared window after the operands have run. It can return
 a loan on the same parent.
 
+For [VC-012](../../core/design/packages.md#borrow-a-mobile-record-from-a-host-method),
+a host method can borrow a mobile record by reference. The reader
+uses the same domain as the nested calls. It must remain inside
+the host callback.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8264,3 +8269,5 @@ Interface review at `f61ec27e639d0480aa0c77e0c20bb96a7750e25a`: Review typed con
 Interface review at `3c73725063e4061c49f746fbdc134558ce2ad86c`: Review the portable scan over adjacent encoded integers, its scalar continuation and its reconstruction proofs.
 
 Interface review at `639f5bf74c50880fcd14c62f3654dae2356f59fc`: Review the new shared-window lowering, the bounded scan analysis and the typed reader proofs.
+
+Interface review at `3b218462bad958bda6395814bc309949d7d93007`: Review the shared reader ABI, package domain dependencies and nested mobile borrows.
