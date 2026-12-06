@@ -146,6 +146,16 @@ a group, as can inputs that repeat across several iterations. The
 native compiler chooses the instructions and vector width. A tail
 runs through the original checked loop.
 
+For a map that writes directly to fields of one width, the
+[emitter](../Vive/Core/Native/LoopLanes.lean) works back from stores
+and full-width expressions. Suppose a rounding operation adds one
+bit from a 32-bit field to another 32-bit value. Keeping the masked
+bit in a 32-bit temporary avoids packing bytes and widening them
+again. The width propagates through masks, shifts and choices already
+computed in 32 bits. Arithmetic and comparisons on smaller values
+keep their own widths. This changes neither the checked values nor
+when an incomplete group commits its writes.
+
 Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
 
 - In the [direct RGB converter](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.

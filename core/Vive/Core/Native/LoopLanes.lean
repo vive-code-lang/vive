@@ -54,14 +54,34 @@ def grouping (plan : Plan p) : Grouping :=
     width := if effects.staged then "VV_IEEE_GROUP" else toString (compact.getD plan.groupWidth)
     validating := !total && !plan.body.tests.isEmpty }
 
-/-- Small values may occupy narrow temporaries. Keep computed addresses
-    word-sized so a scaled byte index does not need a narrow and a widening. -/
-private def addresses (plan : Plan p) : Array Bool := Id.run do
-  if plan.tables.isEmpty then return #[]
-  let mut marks := Array.replicate plan.body.terms.size false
-  for term in plan.body.terms do
-    if let .gather _ _ (.term j) := term then marks := marks.set! j true
-  return marks
+/-- Keep a bit field at the width of the operation that consumes it.
+    Stop at narrow arithmetic: its smaller lanes can be useful. -/
+private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
+    (used : Array Bool) (choices : Array (Option String)) : Array Nat := Id.run do
+  let terms := plan.body.terms
+  if !plan.tables.isEmpty then
+    let mut widths := Array.replicate terms.size 8
+    for term in terms do
+      if let .gather _ _ (.term j) := term then widths := widths.set! j 64
+    return widths
+  let some (out,_) := fields[0]? | return #[]
+  let bytes := out.layout.bytes
+  unless [2,4,8].contains bytes && plan.body.reads.all (·.layout.bytes == bytes) &&
+      fields.all (·.1.layout.bytes == bytes) do return #[]
+  let bits := bytes * 8
+  let demand := fun (widths : Array Nat) (v : Value) => Id.run do
+    let .term i := v | return widths
+    -- SignedLanes already computed both arms of this choice at 32 bits.
+    if choices[i]!.isSome then return widths.set! i (min bits 32)
+    let .binary op .. := terms[i]! | return widths
+    return if op matches .band | .bor | .xor | .shl | .shr then widths.set! i bits else widths
+  let mut widths := fields.foldl (fun w f => demand w f.2) (Array.replicate terms.size 8)
+  let bounds := plan.wordBounds.get
+  for j in [:terms.size] do
+    let i := terms.size - 1 - j
+    if used[i]! && (widths[i]! == bits || bits ≤ storageBits (StoredWord.decode bounds[i]!)) then
+      widths := terms[i]!.operands.foldl demand widths
+  return widths
 
 /-- Every store and input stream must be independent across laps to
     advertise vector safety. A full-word table map has no narrow
@@ -122,7 +142,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   -- source order, so native compilers can combine neighboring stores.
   let mut fields := #[]
   let mut width := 0
-  for field in plan.body.fields do
+  let outputs := plan.body.fields
+  for field in outputs do
     fields := fields.push (field, width)
     width := width + field.1.layout.bytes
   if !fitted && !fields.isEmpty then
@@ -142,7 +163,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let cap := plan.operandCap e.storedWords
   let (used, choices) := SignedLanes.choices exprs plan cap (plan.usedTerms validating)
   let bounds := plan.wordBounds.get
-  let indexed := if fitted then addresses plan else #[]
+  let widths := if fitted then laneWidths plan outputs used choices else #[]
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
     if let .fromInt32 _ signed x := node then
@@ -165,7 +186,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
         lines := lines ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
           (readElement field src).toArray ++ #[s!"          lv{i} = value;", "        }"]
         continue
-    let bits := if indexed[i]?.getD false then 64 else minBits
+    let bits := widths[i]?.getD minBits
     let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! bits | return none
     lines := lines.push line
   for (term,i) in effects.observe.toList.zipIdx do
