@@ -131,8 +131,12 @@ against unsaved sources and a project's selected implementations.
 Add `--shorten` to look for one shorter spelling on the selected line
 inside an indented `fn`. For example, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
-such as `row.mode, row.bits`, can become `..row`. The query tries a run of
-at least two names. It leaves explicit edits, transfers and borrows in place.
+such as `row.mode, row.bits`, can become `..row`. If one run mixes
+record fields and local variables, the tool can propose `..row ..`.
+It tries adjacent names, including fields widened with a conversion.
+A record field that would shadow a different input rules out the edit.
+Explicit edits, transfers and borrows remain in place.
+[Try it with the installed compiler](../../python/README.md#look-up-a-call).
 
 For an integer conversion such as `size = word(row.count)`, the query
 can suggest `size = row.count`. A declared `size:word` preserves the

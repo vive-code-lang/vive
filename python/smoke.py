@@ -110,6 +110,23 @@ def check_std_import(work):
     assert info["scope"] == "imported"
     assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
 
+    draft.write_text("""import std/byte_translate.vive
+places: word
+struct Grid width:u8 rows count:u32 pitch
+fn decode src table:bytes shape:&Grid edit dst:mutbytes
+  byte_lookup_rows(src, table, word(shape.width), shape.rows, shape.count, shape.pitch, edit dst)?
+""")
+    def shorten():
+        return json.loads(subprocess.check_output(
+            [sys.executable, "-I", "-m", "vive", "inspect", draft, "decode", "line:5", "--shorten"]))
+    line = "byte_lookup_rows(..shape .., edit dst)?"
+    assert shorten()["shorter"]["trial"]["line"].strip() == line
+    # The same edit would typecheck but read the wrong pitch.
+    draft.write_text(draft.read_text().replace("&Grid edit", "&Grid pitch edit")
+                     .replace("shape.pitch,", "pitch,"))
+    other = shorten().get("shorter")
+    assert other is None or other["trial"]["line"].strip() != line
+
     path = work / "bitmap.vive"
     path.write_text("import std/bit_unpack.vive\nfn main -> value:word\n  return bits_expand_msb8(128)\n")
 

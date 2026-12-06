@@ -12,14 +12,14 @@ def main (args : List String) : IO UInt32 := do
     return ← child.wait
   if let "opt" :: rest := args then return ← Compiler.Opt.run rest
   if let "loops" :: rest := args then return ← Compiler.LoopReport.command rest
+  if let "inspect" :: rest := args then return ← Compiler.Inspect.command rest
   let usage := "usage: " ++ String.intercalate "\n       "
     ["vive (check | check-exe | run | ssa) FILE [flags or procedure]",
      Compiler.Inspect.usage, Compiler.Coverage.usage, Compiler.LoopReport.usage,
      "vive package (check|build|pack|interface|contract|lock) MANIFEST", Compiler.Opt.usage]
   let cmd :: path :: flags := args | IO.eprintln usage; return 2
   unless cmd == "run" || (cmd == "ssa" && flags.length == 1) || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) ||
-      cmd == "coverage" ||
-      (cmd == "inspect" && flags.length ≥ 2 && (Compiler.Inspect.options? (flags.drop 2)).isSome) do
+      cmd == "coverage" do
     IO.eprintln usage; return 2
   try
     if cmd == "coverage" then return ← Compiler.Coverage.file path flags
@@ -28,9 +28,6 @@ def main (args : List String) : IO UInt32 := do
     let result : Frontend.Result String := do
       match cmd with
       | "check" => pure s!"checked {program.procs.length} procedures"
-      | "inspect" =>
-        let (shorten,trials) := (Compiler.Inspect.options? (flags.drop 2)).get!
-        return (← Compiler.Inspect.atSite files program flags[0]! flags[1]! trials shorten).compress
       | "ssa" =>
         let p ← program.entry flags.head!
         return p.graph.format p.decl

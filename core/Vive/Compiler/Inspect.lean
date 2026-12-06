@@ -208,12 +208,29 @@ private structure RangeEdit where
   stop : Nat
   text : String
 
-/-- Propose the shortest line obtainable from one run of named inputs.
-    Leave explicit edits, transfers and borrows outside the run. -/
+/-- Match a local or a projection, possibly under a conversion. Admission
+    decides whether the conversion can be omitted. -/
+private def inputSource? (written name : String) : Option String := do
+  let value := written.trim
+  let arg := match value.splitOn "(" with
+    | [cast,inner] => if Identifier.valid cast && inner.endsWith ")" then (inner.dropRight 1).trim else value
+    | _ => value
+  let path := arg.splitOn "."
+  guard (path.getLast? == some name && path.all (fun n => Identifier.valid n))
+  return ".." ++ ".".intercalate path.dropLast
+
+/-- A run can draw from one record and the surrounding local scope. -/
+private def combineInputs? (a b : String) : Option String :=
+  if a == b || a == b ++ " .." then some a
+  else if a == ".." then some (b ++ " ..")
+  else if b == ".." then some (if a.endsWith " .." then a else a ++ " ..")
+  else none
+
+/-- Keep explicit edits, transfers and borrows outside the proposed run. -/
 private def inputRange? (row : String) (callee : Proc) : Option RangeEdit := do
   let ts ← (Surface.lexFrame "" row 1).toOption
-  let [left,right] := ts.toList.filter (fun t => ["(",")"].contains t.text) | none
-  guard (left.text == "(" && right.text == ")")
+  let left ← ts.find? (·.text == "(")
+  let right ← ts.findRev? (·.text == ")")
   let written := (row.drop left.column).take (right.column - 1 - left.column)
   guard (!written.contains '[' && !written.contains '"' && (written.splitOn "..").length == 1)
   let args := written.splitOn ","
@@ -227,15 +244,15 @@ private def inputRange? (row : String) (callee : Proc) : Option RangeEdit := do
     let start := offset + arg.length - arg.trimLeft.length
     let stop := offset + arg.trimRight.length
     offset := offset + arg.length + 1
-    let path := arg.trim.splitOn "."
-    unless path.getLast? == some name && path.all (fun n => Identifier.valid n) do
-      run := none
-      continue
-    let text := ".." ++ ".".intercalate path.dropLast
-    let some before := run.filter (·.text == text) | run := some {start, stop, text}; continue
-    let gain := stop - before.start - text.length
+    let some text := inputSource? arg name | run := none; continue
+    let before := run
+    run := some {start, stop, text}
+    let some prior := before | continue
+    let some joined := combineInputs? prior.text text | continue
+    run := some {start := prior.start, stop, text := joined}
+    let gain := stop - prior.start - joined.length
     if gain > saved then
-      best := some {before with stop}
+      best := run
       saved := gain
   best
 
@@ -307,5 +324,15 @@ def atSite (files : Source.Files) (p : Checked) (name selector : String)
     fromFiles (← input.restore files.surfaceCaptures.toList.toArray)
   let site := if shorten then Id.run (site.shorten sources p admit) else site
   return site.report (trials.map fun line => site.trial line (admit line))
+
+def command (args : List String) : IO UInt32 := do
+  let file :: name :: selector :: flags := args | IO.eprintln usage; return 2
+  let some (shorten, trials) := options? flags | IO.eprintln usage; return 2
+  try
+    let files ← Source.load file
+    let program ← IO.ofExcept (fromFiles files)
+    IO.println (← IO.ofExcept (atSite files program name selector trials shorten)).compress
+    return 0
+  catch err => IO.eprintln (toString err); return 1
 
 end Vive.Compiler.Inspect

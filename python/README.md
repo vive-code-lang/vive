@@ -44,6 +44,26 @@ The JSON report includes parameter modes, outcomes and the call
 Omit `--entry` to list visible signatures. For a package, pass its directory
 and use the qualified name of a public callable.
 
+Once the file typechecks, ask the compiler to shorten a call.
+
+```sh
+cat > decode.vive <<'VIVE'
+import std/byte_translate.vive
+places: word
+struct Grid width:u8 rows count:u32 pitch
+fn decode src table:bytes shape:&Grid edit dst:mutbytes
+  byte_lookup_rows(src, table, word(shape.width), shape.rows, shape.count, shape.pitch, edit dst)?
+VIVE
+vive inspect decode.vive decode line:5 --shorten
+```
+
+Look for `byte_lookup_rows(..shape .., edit dst)?` under
+`shorter.trial.line`. The first four grid properties come from
+`shape`. The other inputs come from local names. The explicit edit
+remains visible. Vive offers the edit only if the checked frame and
+instructions stay the same. The [inspection command](../core/design/checked-declarations.md#inspect-a-call)
+also accepts your own replacement with `--try LINE` and leaves the file alone.
+
 ## Build a library
 
 Create a `packet/` directory. Save this Core procedure as `packet/reader.vive`.
