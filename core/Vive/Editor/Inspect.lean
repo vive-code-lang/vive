@@ -25,7 +25,7 @@ private def symbol (graph : Core.Checked) (file entry : String) : Core.Result St
 /-- A package trial reuses the manifest and admits affected importers against
     the proposed line. The server retains its original project and buffers. -/
 def inspect (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
-    (entry selector : String) (trials : List String) : IO JsonOutput.Value := do
+    (entry selector : String) (trials : List String) (shorten := false) : IO JsonOutput.Value := do
   if let some project := project then
     let (graph,docs) ← IO.ofExcept (link project)
     if let some (file,_) := docs.toList.find? (·.2.path == doc.path) then
@@ -33,18 +33,19 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
       let sources := docs.toList.map fun (k,d) => (k,d.map.source)
       let site ← IO.ofExcept (point sources graph name selector)
       let overlay := docs.fold (fun m _ d => m.insert d.path d.map.source) texts
-      let reports ← trials.mapM fun replacement => do
-        let result ← match replaceLine sources site.location replacement with
+      let admit := fun replacement => do
+        match replaceLine sources site.location replacement with
           | .error e => pure (.error e)
           | .ok (key,text) => do
             let path := docs[key]!.path
             let trial ← project.refresh (overlay.insert path text) (some path)
             pure ((link trial).map Prod.fst)
-        return site.trial replacement result
+      let site ← if shorten then site.shorten sources graph admit else pure site
+      let reports ← trials.mapM fun line => do return site.trial line (← admit line)
       return site.report reports
   let files ← Source.load doc.path texts.toList
   let graph ← IO.ofExcept (Compiler.fromFiles files)
   let name ← IO.ofExcept (symbol graph doc.path entry)
-  IO.ofExcept (atSite files graph name selector trials)
+  IO.ofExcept (atSite files graph name selector trials shorten)
 
 end Vive.Editor

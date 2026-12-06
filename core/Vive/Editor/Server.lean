@@ -175,7 +175,8 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
       let pos ← IO.ofExcept (params.getObjValAs? Lean.Lsp.Position "position")
       pure s!"line:{pos.line+1}"
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
-  return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []))
+  let shorten ← IO.ofExcept (params.getObjValAs? (Option Bool) "shorten")
+  return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []) (shorten.getD false))
 
 /-- Keep text after the replaced block outside any trailing line comment. -/
 def Document.replacement (doc : Document) (range : Lean.Lsp.Range) (text : String) (openLine : Bool) : String :=

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Std.GrantSyntax
 import Vive.Compiler.Load
+import Vive.Compiler.Correspondence.Link
 import Vive.Core.DebugInfo
 import Vive.Core.Declarations.Projection
 
@@ -11,11 +12,12 @@ namespace Vive.Compiler.Inspect
 open Core
 open JsonOutput (Value encode object)
 
-def usage := "vive inspect FILE PROCEDURE (PC | line:N) [--try LINE]..."
+def usage := "vive inspect FILE PROCEDURE (PC | line:N) [--shorten] [--try LINE]..."
 
-def trials? : List String → Option (List String)
-  | [] => some []
-  | "--try" :: line :: more => (trials? more).map (line :: ·)
+def options? : List String → Option (Bool × List String)
+  | [] => some (false,[])
+  | "--shorten" :: more => (options? more).map fun (_,lines) => (true,lines)
+  | "--try" :: line :: more => (options? more).map fun (shorten,lines) => (shorten,line :: lines)
   | _ => none
 
 def declarations (p : Checked) : Program :=
@@ -201,15 +203,91 @@ def point (sources : Source.Texts) (p : Checked) (name selector : String) : Resu
     ("location",encode loc),("source",encode line),("effects",e.report q (q.decl.params.map Ty.var)),
     ("sites",encode sites)]⟩
 
+private structure RangeEdit where
+  start : Nat
+  stop : Nat
+  text : String
+
+/-- Propose the shortest line obtainable from one run of named inputs.
+    Leave explicit edits, transfers and borrows outside the run. -/
+private def inputRange? (row : String) (callee : Proc) : Option RangeEdit := do
+  let ts ← (Surface.lexFrame "" row 1).toOption
+  let [left,right] := ts.toList.filter (fun t => ["(",")"].contains t.text) | none
+  guard (left.text == "(" && right.text == ")")
+  let written := (row.drop left.column).take (right.column - 1 - left.column)
+  guard (!written.contains '[' && !written.contains '"' && (written.splitOn "..").length == 1)
+  let args := written.splitOn ","
+  let fields := (callee.args.filter (·.live)).map (·.name)
+  guard (args.length == fields.length || args.length + 1 == fields.length)
+  let mut offset := left.column
+  let mut run : Option RangeEdit := none
+  let mut best := none
+  let mut saved := 0
+  for (arg,name) in args.zip (fields.drop (fields.length - args.length)) do
+    let start := offset + arg.length - arg.trimLeft.length
+    let stop := offset + arg.trimRight.length
+    offset := offset + arg.length + 1
+    let path := arg.trim.splitOn "."
+    unless path.getLast? == some name && path.all (fun n => Identifier.valid n) do
+      run := none
+      continue
+    let text := ".." ++ ".".intercalate path.dropLast
+    let some before := run.filter (·.text == text) | run := some {start, stop, text}; continue
+    let gain := stop - before.start - text.length
+    if gain > saved then
+      best := some {before with stop}
+      saved := gain
+  best
+
+/-- Only edit a line inside its own authored, indented function. -/
+private def inputLine? (sources : Source.Texts) (header location : String) : Option String := do
+  let (file,line) ← sourceLine? location
+  let (origin,head) ← sourceLine? header
+  guard (origin == file && head < line)
+  let src ← sources.lookup file
+  let rows := Source.Rows.all src
+  let h ← rows[head-1]?
+  guard (Source.Bodies.logicalHead h.slice && line ≤ (Source.Rows.endIndented src h.after).number)
+  return (← rows[line-1]?).slice.toString
+
+private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked)
+    (q : CheckedProc) : Option (RangeEdit × String) := do
+  let targets ← (q.filterMapReachable fun op pc =>
+    if q.decl.body[pc]!.location == site.location then Correspondence.Link.target op else none).toOption
+  let [target] := targets | none
+  let callee ← p.findProc? target
+  let row ← inputLine? sources q.decl.location site.location
+  let edit ← inputRange? row callee.decl
+  guard (!p.procs.any fun r => r.decl.name != q.decl.name && r.decl.body.any (·.location == site.location))
+  return (edit,row.take edit.start ++ edit.text ++ row.drop edit.stop)
+
+private def unchanged (q r : CheckedProc) : Bool :=
+  q.decl.body.map Line.words == r.decl.body.map Line.words &&
+    decide (Correspondence.Link.SameFrame q.decl r.decl ∧ q.code = r.code)
+
+/-- Re-elaborate through the ordinary argument resolver. A successful call
+    alone need not preserve its argument order, projected loans or exits. -/
+def Point.shorten [Monad m] (site : Point) (sources : Source.Texts) (p : Checked)
+    (admit : String → m (Result Checked)) : m Point := do
+  let some q := p.findProc? site.procedure | return site
+  let some (edit,line) := site.proposal? sources p q | return site
+  let .ok next ← admit line | return site
+  let some r := next.findProc? site.procedure | return site
+  unless unchanged q r do return site
+  let shorter := object [("start",encode edit.start),("stop",encode edit.stop),
+    ("text",encode edit.text),("trial",site.trial line (.ok next))]
+  return {site with fields := ("shorter",shorter) :: site.fields}
+
 def atSite (files : Source.Files) (p : Checked) (name selector : String)
-    (trials : List String) : Result Value := do
+    (trials : List String) (shorten := false) : Result Value := do
   let sources := files.sourceTexts
   let site ← point sources p name selector
-  let admit := fun line => do
+  let admit : String → Result Checked := fun line => do
     let (path,changed) ← replaceLine sources site.location line
     let texts := files.texts.map fun (f,t) => (f, if f == path then changed else t)
     let input : Source.Files := {texts, dependencies := files.dependencies, lexicalTexts := files.lexicalTexts.insert path changed}
     fromFiles (← input.restore files.surfaceCaptures.toList.toArray)
+  let site := if shorten then Id.run (site.shorten sources p admit) else site
   return site.report (trials.map fun line => site.trial line (admit line))
 
 end Vive.Compiler.Inspect
