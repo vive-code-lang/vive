@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d847b3de19332e02d49d6dff07c3f7e4d64abecb",
+  "reviewed_commit": "44df3a55a82e831f3f5530369b5615f8ab40b2c0",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18910,5 +18910,5 @@
       "path": "core/Vive/Surface/Frame/Logical/Inputs.lean"
     }
   ],
-  "review_reason": "Check positional indices, selected edits and width-dependent library expressions."
+  "review_reason": "Review lexical arithmetic, dense borrows and conditional inputs in checked loops."
 }

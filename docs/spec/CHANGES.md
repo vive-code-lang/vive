@@ -4,49 +4,60 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
-## Draft 457 / contract 470 — propagate bounds to explicit byte offsets
+## Draft 457 / contract 470 — compose calls, fields and checked loops
 
-- A [comparison with a derived bound](../../core/design/loop-optimizer.md#search-for-the-first-field-satisfying-a-masked-comparison)
-  can prove that multiplying an index by a field width fits. Core
-  retains the high word when it is live. A search can scan groups
-  as small as eight bytes and recover the first matching field.
-- [Transposing packed records](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
-  also uses the native x86-64 provider for three, six and twelve
-  output columns. The API and checked fallback are unchanged.
+### Give values a name only where it helps
 
-[Masked field searches](../../core/design/loop-optimizer.md) handle both byte orders for 16-, 32- and 64-bit inputs. When a threshold is a test of selected bits, the native worker can compare them without decoding each field. Packed maps write full-width results in address order.
-
-- Read a [field or element of a call result](../../surface/SYNTAX.md#read-part-of-a-call-result)
-  at the call's position in the expression. Refusal skips the read.
-  A captured view retains its original storage and element type
-  ([VC-003](../../surface/spec/SPEC.md#vc-003)).
-- [Select fields together](../../surface/SYNTAX.md#name-a-place-and-choose-its-lifetime)
-  with `place rows[i](low high)`. The declaration saves the index.
-  Both names continue to read or edit the selected record.
-- [Open all fields of a typed input role](../../surface/SYNTAX.md#share-a-signature-across-procedures)
-  with `..row` or `row(..)`. A declared input signature still
-  takes priority for `..row`. Use `codes: * Event Outcome`
-  to open the members of both code families.
-- [Incremental package builds](../../core/design/packages.md) can render
-  individual workers from the preceding plan without decoding it again.
-
-- In calls and constructors, [spaces can separate simple values](../../surface/SYNTAX.md#pass-positional-values).
-  `f(a b)` supplies two inputs even if a place named `ab` exists.
+- In a [call or constructor](../../surface/SYNTAX.md#pass-positional-values),
+  `f(a b)` supplies two inputs, even if a place named `ab` exists.
   The same rule applies to `if try`. Use commas around expressions.
-- A shared native state unit includes the provider headers needed by
-  its imported calls as well as by its stored types.
+  `cells[Status::Open]` is a single positional input.
+- [Select a call result](../../surface/SYNTAX.md#read-part-of-a-call-result)
+  with `fetch(key)?.value` or `load(..)?[i]`. The call runs once,
+  in operand order. Refusal skips the read. A borrowed result retains
+  its original storage and element type
+  ([VC-003](../../surface/spec/SPEC.md#vc-003)).
+- Write [`place rows[i](low high)`](../../surface/SYNTAX.md#name-a-place-and-choose-its-lifetime)
+  to capture the index once. Each read and edit uses the current
+  contents of that record. Tested calls retain edits on either exit.
+- Use [`..row` or `row(..)`](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+  to open the fields of a typed input role. A declared input signature
+  takes priority for `..row`. Use `codes: * Event Outcome` to open
+  the members of both code families.
+- [`.msb`, `.high` and `.low`](../../surface/SYNTAX.md#compute-with-a-types-bit-layout)
+  read the highest bit and the two halves of a numeric encoding.
+  The operand's type supplies the width. [Wide division](../../core/std/word_product.vive)
+  binds both halves with `high low := ..d`. Fields of a record with
+  these names retain their meanings.
 
-- [Numeric selectors](../../surface/SYNTAX.md#compute-with-a-types-bit-layout)
-  read the high bit with `.msb` and the upper and lower halves with
-  `.high` and `.low`. The operand's type supplies the width.
-  Record fields with those names keep their meaning.
+### Choose arithmetic where the formula is defined
 
-Qualified constants such as `cells[Status::Open]` work in positional
-groups. A field opened from an indexed record can supply an edit
-on either exit of a tested call. [Wide division](../../core/std/word_product.vive)
-uses the same field selection to split a divisor into its two halves.
+Add `ambient` to an [arithmetic declaration](../../core/design/packages.md#use-the-callers-floating-point-rounding-mode)
+to use the caller's floating-point environment. A procedure can override
+the declaration with `[checked]`, `[wrapping]` or either followed by
+`ambient`. A package still needs permission to use ambient operators.
 
-Existing callers need no changes.
+### Reuse facts and work
+
+- [Checked arithmetic](../../core/design/loop-optimizer.md#search-for-the-first-field-satisfying-a-masked-comparison)
+  can use a comparison on the incoming edge to prove a product's
+  upper word. Search loops can scan 16-, 32- and 64-bit fields
+  in either byte order and recover the first match.
+- [A length comparison](../../core/tools/optimizer.md) can prove that
+  a dense element exists. Sparse storage still requires evidence of occupancy.
+- [A loop](../../core/design/loop-optimizer.md) can pick its input streams
+  once when the same condition holds on every iteration. Only the chosen
+  path must fit. Direct maps write full-width results in address order.
+- [Packed transposes](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
+  have x86-64 and Arm implementations for three, six and twelve
+  output columns. The API and checked fallback are unchanged.
+- [Package builds](../../core/design/packages.md) can render changed
+  workers from the preceding plan without decoding it again.
+  A unit with shared state includes the provider headers required
+  by its imported calls as well as by its stored types.
+
+Existing callers need no changes. If a call relied on two separated
+names being read as a single name, write that name without a space.
 
 ## Draft 456 / contract 469 — share layouts and shorten calls
 
@@ -8694,3 +8705,5 @@ Interface review at `dc79ec47c81c9850285c7f133b353bdb612b34b4`: Review positiona
 Interface review at `1fe28933a019366f7dde7728df9c1c4e060d69c1`: Review the numeric selector rule on fixed-width values and call results.
 
 Interface review at `d847b3de19332e02d49d6dff07c3f7e4d64abecb`: Check positional indices, selected edits and width-dependent library expressions.
+
+Interface review at `44df3a55a82e831f3f5530369b5615f8ab40b2c0`: Review lexical arithmetic, dense borrows and conditional inputs in checked loops.
