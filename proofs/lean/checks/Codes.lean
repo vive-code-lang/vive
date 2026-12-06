@@ -19,7 +19,7 @@ codes\tKind c VIVE_CODES_KIND lookup decode
   ITEM Ready=32 Prepared
   MultiwordState00A0 MultiwordState00B0=0xffffffffffffffff
 end
-codes Channel c VIVE_CODES_CHANNEL lookup channel by label
+codes IOChannel2Flags c lookup channel by label
   columns flags:u8 label:bytes gain:f32 delay:f64
   Input Kind::Ready \"in, (put)\" -0.0 -5e-324
   Output 2 \"\\xffout\\07\" 1.0 1e999
@@ -29,10 +29,10 @@ end"
   let script := "import build, json, sys\nsys.stdout.buffer.writelines(build.code_macros(json.loads(sys.argv[1])))"
   let header ← IO.Process.run {cmd := "python3",args := #["-c",script,(Lean.toJson modules).compress],
                                cwd := some "../../core/tools/packages"}
-  for (root,symbol) in [("status_decode","VIVE_CODES_KIND"),("status_channel","VIVE_CODES_CHANNEL")] do
+  for (root,symbol) in [("status_decode","VIVE_CODES_KIND"),("status_channel","VIVE_CODES_IO_CHANNEL2_FLAGS")] do
     discard <| IO.ofExcept (ViveProofs.Parser.Family.Lookup.certify files root)
     discard <| IO.ofExcept (ViveProofs.Codes.CHeader.both files root symbol header)
   -- This changes the exact value while rounding to the same binary32.
   let corrupt := header.replace "0x1.0000000000000p+0f" "0x1.0000000000001p+0f"
-  if (ViveProofs.Codes.CHeader.certify files "status.vive" "VIVE_CODES_CHANNEL" corrupt).isOk then
+  if (ViveProofs.Codes.CHeader.certify files "status.vive" "VIVE_CODES_IO_CHANNEL2_FLAGS" corrupt).isOk then
     throwError "accepted altered hexadecimal coefficient"

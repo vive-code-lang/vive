@@ -83,9 +83,12 @@ open Vive.Core.Result (bind_ok forIn_inv)
 
 theorem codeHeaders_books : Books (codeHeaders file rows needed) := by
   unfold codeHeaders
-  apply Array.foldl_induction (fun _ => Books) init
+  dsimp only
+  apply Array.foldl_induction (fun _ (s : Vive.Surface.Frame.Codes × Vive.Surface.Frame.ColumnTypes) => Books s.1) init
   intro i codes inv
   dsimp only [Id.run]
+  split
+  · split <;> exact inv
   split <;> try exact inv
   split <;> try exact inv
   split
@@ -94,7 +97,7 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed) := by
   split <;> try exact inv
   split <;> try exact inv
   rename_i read _ _ _ dec
-  exact declared inv (codeBody_rows (by simp [Raw]) read) dec
+  exact declared inv (annotated (codeBody_rows (by simp [Raw]) read)) dec
 
 private theorem module_books {m : Vive.Source.Module}
     (raw : ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body)

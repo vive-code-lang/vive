@@ -10,50 +10,60 @@ open scoped Vive.Analysis.ResultOrder
 structure Prefix where
   stop : Nat := 0
   codes : Codes := {}
+  types : ColumnTypes := {}
 
 def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
   let src := rows.extract p.stop rows.size
   let lines := src.map (·.text)
   let expanded := Expansion.pack src
   let hidden := Source.Comments.hidden expanded.source
-  let mut codes := p.codes
+  let mut next := p
   for i in [:lines.size] do
     let row := lines[i]!
     if hidden.contains (i+1) then continue
+    if ColumnTypes.starts row.toSubstring then
+      next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}
+      continue
     if variantHead row.toSubstring then
-      codes := codes.includeVariant ⟨i+1,Source.tokens row,some path,1⟩
+      next := {next with codes := next.codes.includeVariant ⟨i+1,Source.tokens row,some path,1⟩}
       continue
     unless Source.RowHead.begins row.toSubstring ["codes"] do continue
-    let d := CodeLookup.capture path lines i (Source.tokens row)
+    let d := CodeLookup.capture path lines i (Source.tokens row) (Thunk.pure next.types)
     let book ← CodeColumns.qualify {d with header := expanded.locate d.header, body := d.body.map expanded.locate} id
-    let (updated,_) ← CodeColumns.declare codes book
-    codes := updated
-  return ⟨rows.size,codes⟩
+    let (updated,_) ← CodeColumns.declare next.codes book
+    next := {next with codes := updated}
+  return {next with stop := rows.size}
 
-def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
+def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :
     Except String Family := do
-  let template := rowTemplate (← lexFrame path row.text row.origin.number)
+  let template := rowTemplate ts
   let tokens := template.map fun t =>
     if t.text.contains '{' then {t with text := Substitution.text t.text env} else t
   return (← Pass.finish (familyHeader (some { codes }) <* expect "<eof>") {path,tokens}).1
 
+def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
+    Except String Family := do
+  selectTokens codes path (← lexFrame path row.text row.origin.number) env
+
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
-def emit (codes : Codes) (path : String) (env : Substitution.Bindings)
+def emit (codes : Codes) (path : String) (lines : Array String) (env : Substitution.Bindings)
     (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
   let row :: tail := rows | return out
   let site := Site.atPosition row.origin.number (indent row+1)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
   if FamilyDirective.selection row.text.toSubstring.trimLeft then
-    let f ← select codes path row env
-    let (body,next) := tail.span (fun r => margin < indent r)
+    let (ts,stop) ← StaticBlock.header path lines (row.origin.number-1)
+    let f ← selectTokens codes path ts env
+    let rest := tail.dropWhile (·.origin.number ≤ stop)
+    let (body,next) := rest.span (fun r => margin < indent r)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let out ← f.rows.foldlM (fun acc values =>
-      emit codes path (env.insertMany (Substitution.columns f.names values)) (indent first) body acc) out
-    emit codes path env margin next out
+      emit codes path lines (env.insertMany (Substitution.columns f.names values)) (indent first) body acc) out
+    emit codes path lines env margin next out
   else
     let bound := Substitution.instantiate row.origin row.text margin env "  "
-    emit codes path env margin tail (out.push bound)
+    emit codes path lines env margin tail (out.push bound)
 partial_fixpoint
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
@@ -79,17 +89,17 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let rows := body.filterMap fun (text,number) =>
       if !FamilyBody.content text then none else some ({text,origin:={number}} : ExpandedRow)
     let schema :: rest := rows | failAt path site "S_SYNTAX" "expected columns after static codes"
-    let fields := Source.tokens schema.text
+    let index ← p.advance path previous
+    let fields := index.types.words (Source.tokens schema.text)
     unless fields.head? == some "columns" && fields.tail.any (·.contains ':') do
       failAt path site "S_SYNTAX" "expected columns after static codes"
     let sorted := rest.head?.any fun row => Source.tokens row.text == ["order","by","name"]
-    let index ← p.advance path previous
-    let expanded ← emit index.codes path {} (indent schema) (if sorted then rest.drop 1 else rest) #[]
+    let expanded ← emit index.codes path lines {} (indent schema) (if sorted then rest.drop 1 else rest) #[]
     let entries := if sorted then byName expanded else expanded
     let data := (#[schema] ++ entries).push ⟨"end",{number:=stop+1}⟩
     let intro_ ← if (head.drop 2).contains "lookup" then do
       let src := #[header] ++ data
-      let lookup ← (CodeLookup.expand path (src.map (·.text)) 0).mapError ((Expansion.pack src).locateError (some path))
+      let lookup ← (CodeLookup.expand path (src.map (·.text)) 0 (Thunk.pure index.types)).mapError ((Expansion.pack src).locateError (some path))
       pure (lookup.map fun text => {header with text})
       else pure #[header]
     have := FamilyBody.next_ge lines (fun r => !r.front.isWhitespace && Source.tokens r == ["end"]) (pos+1)

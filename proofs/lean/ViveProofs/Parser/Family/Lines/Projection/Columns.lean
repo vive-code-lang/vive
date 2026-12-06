@@ -94,8 +94,9 @@ theorem qualify_rows (in_ : Raw d.body) (read : qualify d locate = .ok out) : Ra
 theorem qualify_items (in_ : Raw d.body) (read : qualify d locate = .ok out) : Items out :=
   fun _ m => qualify_rows in_ read _ (List.mem_of_mem_drop m)
 
-theorem capture (input : Written lines.toList) : Raw (Lookup.block path lines pos).body := by
+theorem capture (input : Written lines.toList) : Raw (Lookup.block path lines pos types).body := by
   apply fill
+  apply captured
   intro r mem
   obtain ⟨⟨s,n⟩,in_,read⟩ := List.mem_filterMap.mp mem
   obtain ⟨j,index⟩ := List.mem_iff_getElem?.mp in_

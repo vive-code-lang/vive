@@ -73,7 +73,16 @@ private def initial (d : Declaration) (names : List Field) :=
   #[line d.body[0]! ("columns" :: names.map Prod.fst)]
 
 /-- Constant columns occupy their declared indexes during qualification. -/
-abbrev filled (d : Declaration) : Declaration := {d with body := complete d.body}
+abbrev filled (d : Declaration) : Declaration :=
+  {d with header := {d.header with content := .text (Vive.Surface.Frame.Codes.namedMacro d.header.words)}, body := complete d.body}
+
+theorem filled_name (d : Declaration) : (filled d).header.words[1]! = d.header.words[1]! := by
+  change (Vive.Surface.Frame.Codes.namedMacro d.header.words)[1]! = _
+  unfold Vive.Surface.Frame.Codes.namedMacro
+  split <;> first | rfl | split <;> simp_all
+
+theorem filled_site (d : Declaration) (words : List String) :
+    line (filled d).header words = line d.header words := rfl
 
 theorem filled_size (d : Declaration) : (filled d).body.size = d.body.size := by
   change (complete d.body).size = _
@@ -82,7 +91,8 @@ theorem filled_size (d : Declaration) : (filled d).body.size = d.body.size := by
   · split <;> simp
   · rfl
 
-theorem filled_eq (schema : Schema d fields) (plain : fields.any (·.contains '=') = false) : filled d = d := by
+theorem filled_eq (schema : Schema d fields) (plain : fields.any (·.contains '=') = false) :
+    filled d = {d with header := (filled d).header} := by
   obtain ⟨_,r,h,words,_⟩ := schema
   simp [filled,complete,h,words,plain]
 

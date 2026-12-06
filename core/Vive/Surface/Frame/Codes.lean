@@ -84,6 +84,28 @@ def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
 def Codes.includeDirect (scope provider : Codes) : Codes :=
   {scope with direct := scope.direct.insertMany provider.direct.toList}
 
+/-- Split before capitals at word boundaries, including the end of an acronym. -/
+def Codes.macroName (name : String) : String := Id.run do
+  let chars := name.toList.toArray
+  let mut symbol := "VIVE_CODES_"
+  let mut prev := '_'
+  for h : i in [:chars.size] do
+    let c := chars[i]
+    if c.isUpper && (prev.isLower || prev.isDigit || (prev.isUpper && chars[i+1]?.any Char.isLower)) then
+      symbol := symbol.push '_'
+    symbol := symbol.push c.toUpper
+    prev := c
+  return symbol
+
+/-- Supply the conventional symbol before ordinary header checks and lookup expansion. -/
+def Codes.namedMacro (words : List String) : List String :=
+  match words with
+  | "codes" :: name :: "c" :: suffix =>
+    if suffix.isEmpty || suffix.head? == some "lookup" then
+      "codes" :: name :: "c" :: Codes.macroName name :: suffix
+    else words
+  | _ => words
+
 def Codes.checkHeader (line : Source.Line) (name : String) (options : List String) : Except String Unit := do
   unless Identifier.valid name do line.problem "expected a code family name"
   match options with

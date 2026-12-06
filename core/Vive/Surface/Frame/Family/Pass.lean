@@ -38,14 +38,14 @@ def classify (masked : Bool) (line : String) : Kind :=
 def original (line : Nat) (text : String) : ExpandedRow := ⟨text,{number:=line}⟩
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : DeclarationFamilies)
-    (s : State) : Except String State := do
+    (s : State) (sites := ColumnTypes.index lines) : Except String State := do
   let first := s.pos+1
   let line := lines[s.pos]!
   let out := s.output
   match classify (hidden.contains first) line with
   | .hidden => return ⟨first,{out with rows:=out.rows.push (original first line)},s.expanded,s.books⟩
   | .lookup =>
-    let generated ← CodeLookup.expand path lines s.pos
+    let generated ← CodeLookup.expand path lines s.pos (Thunk.mk fun _ => ColumnTypes.preceding lines s.pos sites)
     return ⟨first,{out with rows:=out.rows ++ generated.map (original first)},true,s.books⟩
   | .project =>
     let group ← CodeProjection.expand path lines s.pos out.rows s.books
@@ -67,8 +67,8 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
   | .literal => return ⟨first,out.add (original first line),s.expanded,s.books⟩
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : DeclarationFamilies)
-    (s : State := {}) : Except String State := do
-  if s.pos < lines.size then run path lines hidden families (← visit path lines hidden families s) else return s
+    (s : State := {}) (sites := ColumnTypes.index lines) : Except String State := do
+  if s.pos < lines.size then run path lines hidden families (← visit path lines hidden families s sites) sites else return s
 partial_fixpoint
 
 structure Prepared where

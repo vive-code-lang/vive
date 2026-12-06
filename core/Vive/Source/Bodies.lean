@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Blocks
-import Vive.Source.Comments
+import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Module
@@ -20,7 +20,8 @@ def isPlaceDeclaration (s : Substring) :=
 
 def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome
 
-def isSignatureOrCodes (s : Substring) := isCodeSelection s || RowHead.begins s ["signature"]
+def isSignatureOrCodes (s : Substring) :=
+  isCodeSelection s || Surface.Frame.ColumnTypes.starts s || RowHead.begins s ["signature"]
 
 def isNamespace (s : Substring) :=
   s.trimRight == "namespace".toSubstring || RowHead.begins s ["namespace"]

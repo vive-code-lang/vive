@@ -13,21 +13,6 @@ open Vive.Surface.Frame.CodeProjection (indent)
 open Vive.Surface.Frame.FamilyPass (original)
 namespace Projection
 
-theorem member (mem : row ∈ content lines pos stop) :
-    ∃ i, ∃ hi : i < lines.size, row = original (i+1) lines[i] := by
-  obtain ⟨⟨s,n⟩,hit,eq⟩ := List.mem_filterMap.mp mem
-  dsimp only at eq
-  split at eq <;> try contradiction
-  obtain ⟨j,idx⟩ := List.mem_iff_getElem?.mp hit
-  rw [List.getElem?_zipIdx] at idx
-  obtain ⟨_,source,rfl_⟩ := Option.map_eq_some.mp idx
-  cases rfl_
-  obtain ⟨live,rfl⟩ := List.getElem?_eq_some_iff.mp source
-  have bound : pos+1+j < lines.size := by simp at live; omega
-  refine ⟨_,bound,?_⟩
-  cases eq
-  simp [original,show pos+2+j=pos+1+j+1 by omega]
-
 def Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) :=
   ∀ r env f, P env → Selected codes path r env f → ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
 
@@ -37,10 +22,10 @@ def Captured (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
 theorem Captured.include_ (h : Captured xs P r) (all_ : ∀ x ∈ xs, x ∈ ys) : Captured ys P r := by
   obtain ⟨x,mem,proof⟩ := h; exact ⟨x,all_ _ mem,proof⟩
 
-theorem origin (plan : Rows codes path env margin xs ys) (ok : Binds P codes path) (valid : P env) (hit : x ∈ ys) :
+theorem origin (plan : Rows codes path lines env margin xs ys) (ok : Binds P codes path) (valid : P env) (hit : x ∈ ys) :
     Captured xs P x := by
-  let one := fun env m xs ys (_ : Rows codes path env m xs ys) => P env → x ∈ ys → Captured xs P x
-  let many := fun env names m xs vs ys (_ : Copies codes path env names m xs vs ys) =>
+  let one := fun env m xs ys (_ : Rows codes path lines env m xs ys) => P env → x ∈ ys → Captured xs P x
+  let many := fun env names m xs vs ys (_ : Copies codes path lines env names m xs vs ys) =>
     (∀ v ∈ vs, P (env.insertMany (Vive.Surface.Frame.Substitution.columns names v))) → x ∈ ys → Captured xs P x
   refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ plan valid hit
   · intros; simp [one]
@@ -48,10 +33,10 @@ theorem origin (plan : Rows codes path env margin xs ys) (ok : Binds P codes pat
     rcases List.mem_cons.mp hit with rfl|h
     · exact ⟨_,.head _,_,valid,by rw [aligned]⟩
     · exact (ih valid h).include_ (fun _ m => .tail _ m)
-  · intro r m env f tail first body next expanded out _ _ sel cut _ _ inner rest valid hit
+  · intro r m ts stop env f tail first body next expanded out _ _ _ sel cut _ _ inner rest valid hit
     rcases List.mem_append.mp hit with h|h
-    · exact (inner (ok _ _ _ valid sel) h).include_ (fun _ v => .tail _ (cut.source.symm ▸ List.mem_append_left _ v))
-    · exact (rest valid h).include_ (fun _ v => .tail _ (cut.source.symm ▸ List.mem_append_right _ v))
+    · exact (inner (ok _ _ _ valid sel) h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_left _ v)))
+    · exact (rest valid h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_right _ v)))
   · intros; simp [many]
   · intro env names values m body rows tail out _ _ left right valid hit
     obtain ⟨one,more⟩ := List.forall_mem_cons.mp valid
@@ -62,7 +47,7 @@ theorem origin (plan : Rows codes path env margin xs ys) (ok : Binds P codes pat
 def endRow (n : Nat) := original (n+1) "end"
 
 def intro (file : String) (lines : Array String) (pos : Nat) (row : ExpandedRow) :=
-  ∃ data out, Intro file ((Vive.Source.tokens lines[pos]!).drop 1) (pos+1) data out ∧ row ∈ out.toList
+  ∃ types data out, Intro file ((Vive.Source.tokens lines[pos]!).drop 1) (pos+1) types data out ∧ row ∈ out.toList
 
 theorem row_origin (plan : Expansion path lines pos previous books index stop ys) (ok : Binds P index.codes path)
     (valid : P {}) (m : x ∈ ys) :
@@ -72,7 +57,7 @@ theorem row_origin (plan : Expansion path lines pos previous books index stop ys
   obtain ⟨n,schema,rest,expanded,entries,head,_,live,_,slice,_,_,_,_,rows,order,title,rfl⟩ := plan
   rw [List.mem_append] at m
   rcases m with pre|data
-  · exact .inl ⟨_,_,title,pre⟩
+  · exact .inl ⟨_,_,_,title,pre⟩
   simp only [Array.push_toList,Array.toList_append,List.mem_append,List.mem_singleton] at data
   rcases data with (hd|entry)|end_
   · have eq : x = schema := hd
@@ -88,7 +73,7 @@ theorem row_origin (plan : Expansion path lines pos previous books index stop ys
   · exact .inr (.inl ⟨n,live,end_⟩)
 
 theorem intro_site (h : intro path lines pos row) : row.origin = {number:=pos+1} := by
-  obtain ⟨data,rs,title,mem⟩ := h
+  obtain ⟨types,data,rs,title,mem⟩ := h
   unfold Intro at title
   split at title
   · obtain ⟨_,_,rfl⟩ := title

@@ -784,13 +784,21 @@ fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 
 A static row inside a logical procedure supplies whole names and parts of names. With `name` bound to `Red`, `Color::name` selects `Color::Red` and `shade_{name}(x)` calls `shade_Red(x)`. Nested rows can use qualified names from an outer row. [Static calls](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
-A static list in a procedure can continue on later lines inside its brackets. Row expansion finishes before call parsing, so each interpolated procedure name sees the row that supplied it. [Multiline example](../../core/tests/integration/source_forms/logical_calls.py)
+A static list in a procedure or a `static codes` declaration can continue on later lines inside its brackets. Row expansion finishes before call parsing, so each interpolated procedure name sees the row that supplied it. [Multiline example](../../core/tests/integration/source_forms/logical_calls.py)
 
 Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset. A top-level loop can select an earlier family from the same file, including an instantiated or derived family. It can also select a `codes` declaration from its source import closure or a resolved family in a package header. An imported source file’s generated families are available after declaration expansion, in procedure bodies. It accepts both single names and tuples. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. A nested declaration loop needs an explicit list. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
 For a code family with columns, `static for (member, event, cost, text) in Action` binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. `static for member in Action` selects only the member. Imported package headers provide the same rows to expansion. [Column example](../../core/design/packages.md#attach-attributes-to-named-codes) · [Row reader](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
 
 Inside a named tuple loop, calls accept both whitespace operands and parenthesized operands. For example, `invoke pair total value tmp ?` passes the current row’s `value` to `pair`. A bracketed table starts with `in [` after the binder.
+
+Write `codes Color c` to request the conventional C macro. Insert an
+underscore before an uppercase letter after a lowercase letter or
+digit, and between two uppercase letters when the second begins a
+lowercase word. Keep existing underscores, capitalize the name and
+prefix it with `VIVE_CODES_`. For example, `HTTP2Code` becomes
+`VIVE_CODES_HTTP2_CODE`. A symbol that collides or fails the ordinary
+macro checks needs an explicit name.
 
 The optional `c VIVE_CODES_COLOR` emits an X-macro in the package’s C header. Its name must begin with `VIVE_CODES_`, contain a suffix and exclude consecutive underscores. For this family, `VIVE_CODES_COLOR(ITEM)` expands to `ITEM(Red, 0) ITEM(Green, 1) ITEM(Blue, 2)`. The generated macro and the Vive expressions use the same order. The family is available through file imports and archived package dependencies. [C and C++ example](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller) · [Archive client](../../core/tests/integration/packages/mixed_check.py)
 
@@ -823,6 +831,14 @@ Place `order by name` immediately after the schema to sort the expanded rows lex
 Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. A logical procedure can index the column as `Family_column[row]` to borrow the selected literal as immutable `bytes`. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
+
+A left-margin `columns: mode:u8<Mode> count:u16` supplies types for
+subsequent code tables in this file. For example, `columns count mode=Slow`
+keeps that order, takes `count` from the row and uses `Mode::Slow`
+for every member. A type written on a table column overrides its
+default. Each missing type must have a matching name. A new
+`columns:` replaces the selection, and an empty one clears it.
+Imports and archives expose the resolved schema.
 
 A floating column uses `f32` or `f64`. Write each value as a decimal with a point or exponent and an optional leading minus, for example `-0.0` or `1e3`. The compiler rounds the exact decimal once to nearest with ties to even at the declared precision. A Surface index expression returns a float of that precision. A raw Core table read observes the binary32 or binary64 encoding in a `u32` or `u64` carrier. The C99 or C++17 macro exposes a numeric constant with the same value, including signed zero and signed infinity. [Column cells](../../proofs/lean/ViveProofs/CodeColumns/Cells.lean) · [Floating tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 

@@ -436,8 +436,9 @@ def package_codes(tmp):
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
+columns: kind:u8<Kind> fallback:u8<Kind> label:bytes
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label
-  columns kind:u8<Kind> fallback:u8<Kind> = Other label:bytes
+  columns kind fallback = Other label
   First Small "one"
   Second Large "\\xffA\\07"
 end
@@ -450,25 +451,29 @@ end
 codes Groups
   Light=17 Dark=3
 end
+columns: key:bytes group:u8<Groups> id:u8 label:bytes
 codes ColorLight
-  columns key:bytes
+  columns key
   Yellow "bright"
 end
 codes ColorDark
-  columns key:bytes
+  columns key
   Blue "sky"
   Black "ink"
 end
-static codes Index c VIVE_CODES_INDEX lookup index_key by label
-  columns group:u8<Groups> id:u16 label:bytes
+static codes Index c lookup index_key by label
+  columns group id:u16 label
   order by name
   /* Hidden directives
   static for member in Unknown
     member 1 1 "hidden"
   */
-  static for kind in Groups
-    static for (member,text) in Color{kind}
-      member kind Color{kind}::{member} text
+  static for (kind,book) in [
+    (Light, ColorLight),
+    (Dark, ColorDark),
+  ]
+    static for (member,text) in {book}
+      member kind {book}::{member} text
 end
 static codes Tokens lookup token_key
   columns row:u16
@@ -507,6 +512,7 @@ codes(Labels) {
 static for (member,wire,_,_) in Channel
   private fn reported_{member}() -> n:word = wire
 private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
+private fn reported_channel(row:ref<array<word,Channel.len>>) -> value:word = row[1]?
 private fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word = rows[2].cells[7]?
 private fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n = 0
@@ -675,6 +681,8 @@ int main(void) {
     original = getter.read_text()
     getter.write_text(original.replace('Yellow "bright"', 'Black "bright"'))
     command('check', tags, cache, error="duplicate code 'Index::Black'")
+    getter.write_text(original.replace('columns key', 'columns kind'))
+    command('check', tags, cache, error="missing type for code column 'kind'")
     getter.write_text(original.replace('= Other', '= MultiwordTestCode'))
     command('check', tags, cache, error="Channel_fallback: 'Kind::MultiwordTestCode' does not fit u8")
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
@@ -683,7 +691,7 @@ int main(void) {
     for invalid in ('1e-', '2147483648'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
-    for value, error in (("MultiwordTestCode", "line 4: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
+    for value, error in (("MultiwordTestCode", "line 5: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
                          ("Absent", "unknown code 'Kind::Absent'"),
                          ("Channel::Second", "expected a member of 'Kind'")):
         getter.write_text(original.replace('First Small', 'First ' + value))

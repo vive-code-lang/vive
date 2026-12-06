@@ -319,7 +319,7 @@ it in the loop. Editing the formula updates both the table and the loop.
 Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
 
 ```text
-codes Color c VIVE_CODES_COLOR lookup read_color
+codes Color c lookup read_color
   Red Green Blue
 end
 
@@ -403,7 +403,7 @@ declarations, generate both in the same file or import the compiled header.
 
 The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Three byte probes select a range of names for binary search. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
-The optional `c VIVE_CODES_COLOR` names a macro in the package's generated header. Its list of names and ordinals can supply both an enum and a string table.
+With `c`, the package header exposes `VIVE_CODES_COLOR`. To keep a different symbol for existing callers, specify it after `c`. Its list of names and ordinals can supply both an enum and a string table.
 
 ```c
 #define MEMBER(name, value) color_##name = value,

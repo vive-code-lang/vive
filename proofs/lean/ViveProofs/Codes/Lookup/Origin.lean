@@ -14,13 +14,14 @@ def ended (line : String) : Bool := !line.front.isWhitespace && Source.tokens li
 /-- Capture the original vocabulary block at a zero-based source row. -/
 def document (path text : String) (index : Nat) : Source.Declaration :=
   let lines := text.splitOn "\n"
+  let types := Thunk.mk fun _ => Vive.Surface.Frame.ColumnTypes.preceding lines.toArray index
   let body := ((lines.drop (index+1)).takeWhile (!ended ·)).zipIdx (index+2)
   {
-    header := ⟨index+1, .text (Source.tokens lines[index]!), some path, 1⟩
-    body := Vive.Surface.Frame.CodeColumns.complete (body.filterMap fun (raw,n) => do
+    header := ⟨index+1, .text (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[index]!)), some path, 1⟩
+    body := Vive.Surface.Frame.CodeColumns.complete (Vive.Surface.Frame.ColumnTypes.capture types (body.filterMap fun (raw,n) => do
       let xs := Source.tokens raw
       guard (!xs.isEmpty)
-      return ⟨n, .text xs, some path, 1⟩).toArray
+      return ⟨n, .text xs, some path, 1⟩).toArray)
   }
 
 open Parser.Layout.Retained (prefixAt? prior preceding_prefix)

@@ -36,7 +36,7 @@ private theorem shape_at {header : Column} {i : Nat} (h : Shape f layout fields)
     All rows stay at their original locations. -/
 theorem header {j : Nat} (h : Schema (filled d) layout) (pos : layout[j]? = some (named k w f)) (col : Name k) (family : Name f)
     (ok : qualify d locate = .ok result) :
-    ∃ fields, Schema result (fields.map Prod.fst) ∧ result.header = d.header ∧
+    ∃ fields, Schema result (fields.map Prod.fst) ∧ result.header = (filled d).header ∧
       result.body.size = d.body.size ∧ fields[j]? = some (ordinary k w,some f) ∧
       ∀ i src, (filled d).body[i+1]? = some src → ∃ next, result.body[i+1]? = some next ∧ Row fields src next := by
   have uses : layout.any (·.contains '<') := List.any_eq_true.mpr ⟨_,List.mem_of_getElem? pos,angle ..⟩
@@ -89,7 +89,9 @@ theorem table {j : Nat} (h : Schema (filled d) layout) (pos : layout[j]? = some 
     simpa [u] using shape_at ((columns_iff schema).mp read_).1 hit (read w col)
   obtain ⟨t,member,head_,size,cells⟩ := numeric_table schema read_ ok entry_ rfl
   obtain ⟨rows,valid,_⟩ := materialized schema read_ ok
-  refine ⟨t,member,by simpa [u,same,type_] using head_,by rw [size,width],?_⟩
+  have name_ : u = d.header.words[1]! := by unfold u; rw [same,filled_name]
+  have site (words) : line result.header words = line d.header words := by rw [same,filled_site]
+  refine ⟨t,member,by simpa only [name_,site,type_] using head_,by rw [size,width],?_⟩
   intro i src source
   obtain ⟨next,next_,pair⟩ := origin i src source
   obtain ⟨m,_,holds,data⟩ := valid.located next_

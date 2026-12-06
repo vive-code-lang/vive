@@ -14,6 +14,16 @@ open Vive.Core.Result (bind_ok)
 
 namespace Scope
 
+/-- A file's selection can only annotate the schema. Every other row and
+    the schema's source location remain those of the authored table. -/
+theorem selected_rows (types : ColumnTypes) (body : Array Line) :
+    (types.annotate body).size = body.size ∧
+    ∀ i, (types.annotate body)[i]? =
+      if i = 0 ∧ ¬types.isEmpty then body[i]?.map (fun r => {r with content := .text (types.words r.words)})
+      else body[i]? := by
+  unfold ColumnTypes.annotate
+  by_cases empty : types.isEmpty <;> simp [empty,Array.getElem?_modify,eq_comm]
+
 /-- Successful header collection retains exactly the qualified declaration
     at a column family. Its dense row numbering was checked there. -/
 theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) layout) {j : Nat}

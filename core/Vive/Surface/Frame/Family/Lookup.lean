@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Render
-import Vive.Surface.Frame.CodeColumns
+import Vive.Surface.Frame.ColumnTypes
 import ViveCodeLookup
 
 /-! Prepare a code lookup from the authored vocabulary. Its ordinary
@@ -35,8 +35,10 @@ def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Sou
   else rows
 termination_by lines.size-pos
 
-def capture (path : String) (lines : Array String) (pos : Nat) (words : List String) : Source.Declaration :=
-  {header:=⟨pos+1,.text words,some path,1⟩,body:=CodeColumns.complete (members path lines (pos+1))}
+def capture (path : String) (lines : Array String) (pos : Nat) (words : List String)
+    (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
+  {header:=⟨pos+1,.text words,some path,1⟩,
+   body:=CodeColumns.complete (ColumnTypes.capture types (members path lines (pos+1)))}
 
 abbrev Key := Array UInt8 × Nat
 
@@ -71,10 +73,11 @@ def standard (operation group : String) (longest mask : Nat) : Except String (Ar
   let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
   return (Array.range family.body.size).map fun j => (family.row j bindings).text
 
-def expand (path : String) (lines : Array String) (pos : Nat) : Except String (Array String) := do
-  let header := Source.tokens lines[pos]!
+def expand (path : String) (lines : Array String) (pos : Nat)
+    (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Except String (Array String) := do
+  let header := Codes.namedMacro (Source.tokens lines[pos]!)
   let req ← request path (pos+1) header
-  let labels ← keys (capture path lines pos header) req.field
+  let labels ← keys (capture path lines pos header types) req.field
   let group := "_codes_" ++ header[1]!
   let (packed,longest,mask) := tables group labels
   let body ← standard req.operation group longest mask

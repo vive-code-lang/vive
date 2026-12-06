@@ -18,7 +18,7 @@ private theorem binds (books : Books codes) : Binds Environment codes path := by
   exact selectedColumns _ (selected use_ books ok vs hit) ok
 
 private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : intro path lines pos row) : Single row.text := by
-  obtain ⟨data,rs,title_,mem⟩ := h
+  obtain ⟨types,data,rs,title_,mem⟩ := h
   have seen := words (input.at_ pos)
   have rest : Written ((Vive.Source.tokens lines[pos]!).drop 1) := fun _ m => seen _ (List.mem_of_mem_drop m)
   have head := rest.join (by decide : Single " ")

@@ -2,6 +2,8 @@
 import ViveProofs.Parser.Family.Lines.Lookup
 import ViveProofs.CodeColumns.Scope.Qualification
 import ViveProofs.Text.Trim
+import ViveProofs.Text.Pattern
+import ViveProofs.Text.Suffix
 
 /-! A completed column declaration copies its names and values
     from complete fields or their prefixes and suffixes. -/
@@ -92,6 +94,75 @@ theorem fill (h : Raw rows) : Raw (complete rows) := by
       next => exact given
     · exact h _ mem
   next => exact h _ mem
+
+open Vive.Surface.Frame (ColumnTypes)
+
+private theorem encoding (e : Vive.Surface.Frame.CodeColumns.Encoding) : Single (CodeColumns.typeName e) := by
+  cases e with
+  | bytes => decide
+  | unsigned w => cases w <;> decide
+  | floating p => cases p <;> decide
+
+private theorem type_spelling (h : (Vive.Surface.Frame.CodeColumns.storage ty).1 = CodeColumns.typeName e) :
+    Single ty := by
+  unfold Vive.Surface.Frame.CodeColumns.storage at h
+  split at h
+  · rename_i width tail split_
+    dsimp only at h
+    split at h
+    · rename_i valid
+      simp only [Bool.and_eq_true] at valid
+      have suffix := (Text.endsWith_dropRight tail ">").mp valid.1.2
+      have family := name ((Grammar.Lexical.name_iff _).mp valid.2)
+      have end_ : Single tail := by
+        change '\n' ∉ tail.toList
+        rw [suffix]
+        exact List.not_mem_append family (by decide)
+      rw [Text.Pattern.two split_]
+      exact ((h.symm ▸ encoding e).append (by decide : Single "<")).append end_
+    · dsimp only at h; exact h.symm ▸ encoding e
+  · dsimp only at h; exact h.symm ▸ encoding e
+
+private theorem selected_words (types : ColumnTypes) (src : Written xs) : Written (types.words xs) := by
+  unfold ColumnTypes.words
+  split <;> try exact src
+  split <;> try exact src
+  refine List.forall_mem_cons.mpr ⟨by decide,?_⟩
+  intro x mem
+  obtain ⟨⟨k,v⟩,at_,rfl⟩ := List.mem_map.mp mem
+  obtain ⟨key,value⟩ := cols (List.forall_mem_cons.mp src).2 _ at_
+  let typed := if k.contains ':' then k else (types[k]?.map Subtype.val).getD (k ++ ":")
+  have field : Single typed := by
+    unfold typed
+    split
+    · exact key
+    cases types[k]? with
+    | none => exact key.append (by decide : Single ":")
+    | some t =>
+      obtain ⟨site,col,read⟩ := t.property
+      obtain ⟨key,ty,split_,enc,label,_⟩ := (CodeColumns.field_iff ..).mp read
+      change Single t.val
+      rw [Text.Pattern.two split_]
+      exact ((name label).append (by decide : Single ":")).append (type_spelling enc)
+  cases v with
+  | none => exact field
+  | some v => exact (field.append (by decide : Single "=")).append (value v rfl)
+
+theorem annotated (src : Raw rows) : Raw (ColumnTypes.annotate types rows) := by
+  unfold ColumnTypes.annotate
+  split <;> try exact src
+  intro r mem
+  obtain ⟨i,at_⟩ := List.getElem?_of_mem mem
+  rw [Array.getElem?_toList,Array.getElem?_modify] at at_
+  split at at_
+  · obtain ⟨old,hit,rfl⟩ := Option.map_eq_some'.mp at_
+    exact selected_words types (src old (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit)))
+  · exact src r (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
+
+theorem captured (src : Raw rows) : Raw (ColumnTypes.capture types rows) := by
+  unfold ColumnTypes.capture
+  split <;> try exact src
+  split <;> first | exact src | exact annotated src
 
 end Projection
 

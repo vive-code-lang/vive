@@ -34,7 +34,8 @@ theorem boundary_eq (h : CursorAt text r.after) : boundary text r = endIndented 
   simp only [boundary,endIndented,tail.seekBy_eq]
 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
-  ∃ d, CodeRows (remaining text r.after) {header := ctx.line r} stop d ∧ ctx.codes s d = .ok (t,ds)
+  ∃ d, CodeRows (remaining text r.after) {header := ctx.line r} stop d ∧
+    ctx.codes s {d with body := s.columnTypes.annotate d.body} = .ok (t,ds)
 
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = boundary text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)

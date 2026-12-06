@@ -41,6 +41,7 @@ structure Scope where
   calls : Frame.Callables := {}
   signatures : Frame.Logical.Signatures := {}
   codeNames : List Token := []
+  columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""
 
@@ -177,7 +178,7 @@ def dimensions (src : String) : Dimensions := Id.run do
   while cursor.byte < src.utf8ByteSize do
     let r := cursor.row src
     cursor := r.after
-    if RowHead.begins r.slice ["codes"] || staticCodes r.slice then
+    if RowHead.begins r.slice ["codes"] || staticCodes r.slice || Frame.ColumnTypes.starts r.slice then
       info := {info with groups := info.groups.push r}
     if Frame.variantHead r.slice then
       if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
@@ -261,6 +262,8 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if isPlaceDeclaration slice then
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
     return {s with defaults}
+  if Frame.ColumnTypes.starts slice then
+    return {s with columnTypes := ← Frame.ColumnTypes.read (ctx.line r)}
   if Bodies.isCodeSelection slice then
     let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
     return {s with codeNames := names}
@@ -290,7 +293,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
   if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
   if RowHead.begins slice ["codes"] then
     let (stop,d) ← codeBody slice.str r.after {header := ctx.line r}
-    let (next,ds) ← ctx.codes s d
+    let (next,ds) ← ctx.codes s {d with body := s.columnTypes.annotate d.body}
     return (next,.group stop ds)
   if indentedHead slice then
     let stop := Rows.endIndented slice.str r.after

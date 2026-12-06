@@ -74,6 +74,18 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
   · rename_i key spelling shape
     by_cases valid : Vive.Identifier.valid key
     · simp only [valid,↓reduceIte,pure_bind]
+      by_cases empty : spelling == ""
+      · have : spelling = "" := beq_iff_eq.mp empty
+        subst spelling
+        have no : (storage "").1 ≠ typeName ty := by
+          have split_ : "".splitOn "<" = [""] := (Text.splitOn_one _ '<').mpr ⟨rfl,by decide⟩
+          simp only [storage,split_]
+          cases ty with
+          | bytes => decide
+          | floating p => cases p <;> decide
+          | unsigned w => cases w <;> decide
+        simp [shape,Line.problem,empty,no,bind,Except.bind,and_assoc]
+      simp only [empty,↓reduceIte,pure_bind]
       change (do
         let w ← Column.parseEncoding site (storage spelling).1
         return (⟨family ++ "_" ++ key,w⟩ : Column)) = .ok _ ↔ _

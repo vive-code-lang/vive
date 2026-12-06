@@ -1,0 +1,69 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CodeColumns
+import Vive.Source.Comments
+
+namespace Vive.Surface.Frame
+open Source (Line)
+
+/-- Keep the full spelling, including any code family. -/
+abbrev ColumnTypes := Std.HashMap String {f : String // ∃ site col, CodeColumns.Column.read "" site f = .ok col}
+
+namespace ColumnTypes
+
+def starts (s : Substring) := (s.dropPrefix? "columns:".toSubstring).isSome
+
+def read (site : Line) : Except String ColumnTypes := do
+  let "columns:" :: fields := site.words | site.problem "expected columns: NAME:TYPE ..."
+  let mut types : ColumnTypes := {}
+  for field in fields do
+    match h : CodeColumns.Column.read "" site field with
+    | .error msg => throw msg
+    | .ok col =>
+      let name := field.takeWhile (· != ':')
+      if types.contains name then site.problem s!"duplicate code column '{name}'"
+      types := types.insert name ⟨field,site,col,h⟩
+  return types
+
+/-- Selection supplies only missing types. Each table chooses its own
+    column order and constants. -/
+def field (types : ColumnTypes) (entry : String × Option String) : String :=
+  let (name,value) := entry
+  let typed := if name.contains ':' then name else
+    (types[name]?.map Subtype.val).getD (name ++ ":")
+  value.elim typed (fun v => typed ++ "=" ++ v)
+
+def words (types : ColumnTypes) (xs : List String) : List String :=
+  match xs with
+  | "columns" :: fields =>
+    if types.isEmpty then xs else "columns" :: (CodeColumns.constants fields).map types.field
+  | _ => xs
+
+def annotate (types : ColumnTypes) (body : Array Line) : Array Line :=
+  if types.isEmpty then body else
+  body.modify 0 fun row => {row with content := .text (types.words row.words)}
+
+/-- Physical lookups precede header collection. Build their lexical scope
+    once per file, on demand for the first abbreviated schema. -/
+def index (lines : Array String) : Thunk (Std.HashMap Nat ColumnTypes) :=
+  Thunk.mk fun _ => Id.run do
+    let hidden := Source.Comments.hidden (String.intercalate "\n" lines.toList)
+    let mut types : ColumnTypes := {}
+    let mut sites : Std.HashMap Nat ColumnTypes := {}
+    for i in [:lines.size] do
+      let row := lines[i]!.toSubstring
+      if starts row && !hidden.contains (i+1) then
+        types := (read ⟨i+1,Source.lineTokens row,none,1⟩).toOption.getD {}
+      else if !types.isEmpty && Source.RowHead.begins row ["codes"] then sites := sites.insert i types
+    return sites
+
+def preceding (lines : Array String) (pos : Nat) (sites := index lines) : ColumnTypes :=
+  sites.get.getD pos {}
+
+def capture (types : Thunk ColumnTypes) (body : Array Line) : Array Line :=
+  match body[0]?.map (·.words) with
+  | some ("columns" :: fields) =>
+    if (CodeColumns.constants fields).any (!·.1.contains ':') then types.get.annotate body else body
+  | _ => body
+
+end ColumnTypes
+end Vive.Surface.Frame

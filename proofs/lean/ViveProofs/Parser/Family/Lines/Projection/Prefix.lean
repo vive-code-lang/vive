@@ -80,26 +80,37 @@ private theorem slice {rows : Array ExpandedRow} (h : OutputRows rows.toList) (s
   apply OutputRows.written
   exact fun _ m => h _ (List.mem_of_mem_drop (List.mem_of_mem_take m))
 
+private theorem capturedRows (words : List String) : (Vive.Surface.Frame.CodeLookup.capture path lines i words types).body =
+    (Lookup.block path lines i types).body := by
+  have h := congrArg Vive.Source.Declaration.body (Lookup.capture_eq (path:=path) (lines:=lines) (pos:=i) (types:=types))
+  exact h
+
 theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
     (h : p.advance path previous = .ok out) : Books out.codes := by
   unfold Prefix.advance at h
+  dsimp only at h
+  generalize e : (previous.extract p.stop previous.size).map ExpandedRow.text = lines at h
+  generalize Image.pack (previous.extract p.stop previous.size) = expanded at h
+  have safe : Written lines.toList := e ▸ slice input _
   obtain ⟨codes,loop,eq⟩ := bind_ok h
   cases eq
   rw [Std.Range.forIn_eq_forIn_range'] at loop
-  apply forIn_inv loop Books old
+  apply forIn_inv loop (fun s => Books s.codes) old
   intro i _ next s inv step
-  dsimp only at step
   split at step
   · cases step; exact inv
   simp only [pure_bind] at step
   split at step
+  · obtain ⟨_,_,step⟩ := bind_ok step
+    cases step; exact inv
+  split at step
   · cases step; exact inv.variant _
   split at step <;> try {cases step; exact inv}
-  simp only [pure_bind,Lookup.capture_eq] at step
+  simp only [pure_bind,capturedRows] at step
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact declared inv (qualify_rows (located _ (capture (slice input _))) qual) dec
+  exact declared inv (qualify_rows (located _ (capture safe)) qual) dec
 
 end Projection
 

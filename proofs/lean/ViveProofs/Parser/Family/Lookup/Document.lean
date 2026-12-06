@@ -8,6 +8,7 @@ import ViveProofs.Codes.Lookup.Origin
 namespace ViveProofs.Parser.Family
 open Vive
 open Vive.Surface.Frame.CodeLookup
+open Vive.Surface.Frame (ColumnTypes)
 open Vive.Core.Result (bind_ok)
 open Grammar.Lexical (Name)
 namespace Lookup
@@ -49,13 +50,14 @@ theorem rows_filled (hit : row ∈ rows path xs first) : row.words ≠ [] := by
   | nil => simp [words,guard] at read; contradiction
   | cons x xs => simp [words] at read; cases read; exact List.cons_ne_nil _ _
 
-def block (path : String) (lines : Array String) (pos : Nat) : Source.Declaration :=
-  {header:=⟨pos+1,.text (Source.tokens lines[pos]!),some path,1⟩,
-   body:=Vive.Surface.Frame.CodeColumns.complete (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray}
+def block (path : String) (lines : Array String) (pos : Nat)
+    (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
+  {header:=⟨pos+1,.text (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)),some path,1⟩,
+   body:=Vive.Surface.Frame.CodeColumns.complete (ColumnTypes.capture types (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray)}
 
-theorem capture_eq : capture path lines pos (Source.tokens lines[pos]!) = block path lines pos := by
+theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)) types = block path lines pos types := by
   unfold capture block
-  congr 2
+  congr 3
   exact congrArg List.toArray (members_eq path lines (pos+1) #[])
 
 private theorem complete_filled {src : Array Source.Line}
@@ -74,8 +76,27 @@ private theorem complete_filled {src : Array Source.Line}
     · exact List.cons_ne_nil _ _
     · exact all _ (List.mem_of_getElem? (by simpa using read))
 
-theorem block_filled (hit : row ∈ (block path lines pos).body.toList) : row.words ≠ [] :=
-  complete_filled (fun _ mem => rows_filled mem) hit
+private theorem capture_filled {src : Array Source.Line}
+    (all : ∀ row ∈ src.toList, row.words ≠ [])
+    (hit : row ∈ (ColumnTypes.capture types src).toList) : row.words ≠ [] := by
+  unfold ColumnTypes.capture at hit
+  split at hit <;> try exact all row hit
+  split at hit <;> try exact all row hit
+  unfold ColumnTypes.annotate at hit
+  split at hit <;> try exact all row hit
+  obtain ⟨i,at_⟩ := List.getElem?_of_mem hit
+  rw [Array.getElem?_toList,Array.getElem?_modify] at at_
+  split at at_
+  · obtain ⟨original,read,rfl⟩ := Option.map_eq_some'.mp at_
+    have old := all original (Array.mem_toList_iff.mpr (Array.mem_of_getElem? read))
+    change types.get.words original.words ≠ []
+    unfold ColumnTypes.words
+    split <;> try exact old
+    split <;> first | exact old | exact List.cons_ne_nil _ _
+  · exact all _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
+
+theorem block_filled (hit : row ∈ (block path lines pos types).body.toList) : row.words ≠ [] :=
+  complete_filled (fun _ mem => capture_filled (fun _ h => rows_filled h) mem) hit
 
 theorem document_eq (live : pos < (text.splitOn "\n").length) :
     block path (text.splitOn "\n").toArray pos = Codes.Lookup.document path text pos := by

@@ -277,7 +277,7 @@ def isSurface (text : String) := Surface.Preamble.value text
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
     logicalHead row || Headers.indentedHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    Bodies.isPlaceDeclaration row || Bodies.isCodeSelection row ||
+    Bodies.isPlaceDeclaration row || Bodies.isCodeSelection row || Surface.Frame.ColumnTypes.starts row ||
     Headers.physicalHeads.any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
@@ -427,16 +427,22 @@ def Files.bindFileNames (files : Files) : Except String Files := do
     checks the export and lookup options separately. -/
 def codeHeaders (file : String) (rows : Array Rows.Row) (needed : String → Bool) : Surface.Frame.Codes :=
   let hidden := Thunk.mk fun _ => Comments.hidden rows[0]!.slice.str
-  rows.foldl (init := {}) fun codes r => Id.run do
+  let initial : Surface.Frame.Codes × Surface.Frame.ColumnTypes := ({},{})
+  let index := rows.foldl (init := initial) fun state r => Id.run do
     let words := lineTokens r.slice
-    let (_,_,kind :: raw :: _) := recordModifiers words | return codes
+    if Surface.Frame.ColumnTypes.starts r.slice && !hidden.get.contains r.number then
+      let .ok types := Surface.Frame.ColumnTypes.read ⟨r.number,words,file,1⟩ | return state
+      return (state.1,types)
+    let (_,_,kind :: raw :: _) := recordModifiers words | return state
     let name := (raw.splitOn "<").head!
-    unless needed name && !hidden.get.contains r.number do return codes
-    if kind == "variant" then return codes.includeVariant ⟨r.number,words,file,1⟩
-    unless kind == "codes" do return codes
-    let .ok (_,raw) := Headers.codeBody r.slice.str r.after {header := ⟨r.number,["codes",name],file,1⟩} | return codes
-    let .ok (updated,_) := Surface.Frame.CodeColumns.declare codes raw | return codes
-    return updated
+    unless needed name && !hidden.get.contains r.number do return state
+    if kind == "variant" then return (state.1.includeVariant ⟨r.number,words,file,1⟩,state.2)
+    unless kind == "codes" do return state
+    let .ok (_,raw) := Headers.codeBody r.slice.str r.after {header := ⟨r.number,["codes",name],file,1⟩} | return state
+    let d := {raw with body := Surface.Frame.ColumnTypes.annotate state.2 raw.body}
+    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state.1 d | return state
+    return (updated,state.2)
+  index.1
 
 def Files.earlyProvider (files : Files) (file : String) (rows : Array Rows.Row)
     (needed : String → Bool) : FrameInterface :=

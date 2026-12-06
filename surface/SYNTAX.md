@@ -440,6 +440,31 @@ Name the family on a set or wildcard when several are in scope.
 A procedure can replace the file selection with its own `codes:` line.
 The selection stays in this file when other modules import it.
 
+### Share column types across tables
+
+Put shared types on a `columns:` line. Each table lists the columns
+it needs, in order, and can supply a constant for any of them.
+
+```vive
+codes Mode
+  Fast Slow
+end
+columns: mode:u8<Mode> cost:u16
+codes IOAction c
+  columns mode=Fast cost
+  Poll 4
+  Scan 12
+end
+codes Timer
+  columns cost mode
+  Tick 1 Slow
+end
+```
+
+`Poll` and `Scan` share a mode. `Tick` has its own. The `c` on
+`IOAction` asks the package to export `VIVE_CODES_IO_ACTION`.
+Write an explicit macro name after `c` to keep a different spelling.
+
 ### Visit and copy record fields
 
 Inside a procedure, `static for field in Cursor` expands its body once

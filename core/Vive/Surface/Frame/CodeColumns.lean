@@ -69,6 +69,7 @@ def storage (ty : String) : String × Option String :=
 def Column.read (family : String) (site : Line) (field : String) : Except String Column := do
   let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
   unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
+  if ty == "" then site.problem s!"missing type for code column '{name}'"
   let encoding ← Column.parseEncoding site (storage ty).1
   return ⟨family ++ "_" ++ name,encoding⟩
 
@@ -106,7 +107,8 @@ def complete (body : Array Line) : Array Line :=
 /-- Expand a family annotation before collecting headers. The ordinary cell
     resolver still checks visibility, member names and the storage width. -/
 def qualify (d : Declaration) (locate : Line → Line) : Except String Declaration := do
-  let d := {d with body := complete d.body}
+  let hdr := {d.header with content := .text (Codes.namedMacro d.header.words)}
+  let d := {d with header := hdr, body := complete d.body}
   let some fields := schema? d | return d
   unless fields.any (·.contains '<') do return d
   let site := locate d.body[0]!
