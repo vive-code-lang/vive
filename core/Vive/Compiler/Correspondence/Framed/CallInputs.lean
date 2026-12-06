@@ -54,7 +54,12 @@ def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) 
   let root ← x.receiver
   let saved := if mayWrite x.parent then {saved with slots := {}} else saved
   let (a,saved) ← Windows.Bound.evaluate ⟨x.start,later || mayWrite x.count⟩ x.readStart saved
-  let (b,saved) ← Windows.Bound.evaluate ⟨x.count,later⟩ x.readCount saved
+  let width := if x.count matches .name {text := "..", ..} then
+    let site := x.count.site
+    let base := if (components x.parent).isSome then x.parent else .name (site.token root.name)
+    projection (.field base (site.token "len")) none
+    else x.readCount
+  let (b,saved) ← Windows.Bound.evaluate ⟨x.count,later⟩ width saved
   return (root.name,⟨root.indices,some (a.val,b.val)⟩,saved)
 
 structure Input where

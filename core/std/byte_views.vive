@@ -11,9 +11,9 @@ static for (entry, Bytes, Items) in [(byte_view, bytes, view), (byte_view_mut, m
 
 # Check separation at the call site and retain a loan of each range.
 private fn lend_ranges(edit prefix suffix:mutbytes) -> left:mutbytes@prefix, right:mutbytes@suffix
-  left = edit prefix[0,prefix.len]
+  left = edit prefix[..]
   on fail drop(left)
-  right = edit suffix[0,suffix.len]
+  right = edit suffix[..]
 
 fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes@data
   # The prefix check refuses offset > data.len before either range is lent.

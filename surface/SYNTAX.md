@@ -764,6 +764,12 @@ For a read-only call, pass the field directly. In the
 byte view from a shared record. The provider receives each field's address
 and element count. A generic Vive reader uses the same storage.
 
+Use `row[..]` to borrow the whole sequence. For example,
+`using saved := vector_from_slice(rows[i].items[..])?` opens
+a shared window on that field and copies its elements into a new
+vector. The window itself allocates nothing. Pass `edit row[..]`
+when the callee needs to write to the whole sequence.
+
 Use `part := row[first, count]` to name a shared window, or pass
 `scan(row[first, count])?` directly. The second bound is a length.
 A `slice<T>` can also supply a shared `view<T>` input when `T` is a

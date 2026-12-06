@@ -64,11 +64,15 @@ def residentBase (site : Site) (root : String) (i : Expr) : Expr :=
     ends after its offset and count. -/
 inductive Call (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
   | place (root : name s n u) (plain : (token u).text ≠ "[") : Call name expr s (.place n) u
-  | resident (root : name s n u) (left : (token u).text = "[")
+  | whole (root : name s n u) (left : (token u).text = "[") (dots : whole true (advance u)) :
+      Call name expr s (.window n (.literal (token (advance u)).toSite 0)
+        (.field (.name ((token s).toSite.token n)) ((token (advance u)).toSite.token "len")))
+        (advance (advance (advance u)))
+  | resident (root : name s n u) (left : (token u).text = "[") (explicit : whole true (advance u) = false)
       (index : expr 1 (advance u) i v) (right : (token v).text = "]")
       (suffix : Suffix true expr (residentBase (token s).toSite n i) (advance v) arg t) :
       Call name expr s (.resident arg) t
-  | window (root : name s n u) (left : (token u).text = "[")
+  | window (root : name s n u) (left : (token u).text = "[") (explicit : whole true (advance u) = false)
       (offset : expr 1 (advance u) i v) (comma : (token v).text = ",")
       (count : expr 1 (advance v) len w) (right : (token w).text = "]") :
       Call name expr s (.window n i len) (advance w)
@@ -77,21 +81,24 @@ abbrev CallRule := Call (Operand ["[",",",")"]) ReadExpr
 
 theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t := by
   unfold Frame.parseCallOperand
-  simp only [reads_bind, accept_bind, reads_peek, reads_expect, reads_pure]
+  simp only [reads_bind, accept_bind, reads_peek, reads_expect, reads_pure, reads_whole, reads_take, reads_ite]
   simp [operand_iff,and_assoc, exists_and_left]
   constructor
-  · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,i,v,e,tail⟩)⟩
+  · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,whole | ⟨form,i,v,e,tail⟩⟩)⟩
     · exact .place name plain
+    · obtain ⟨dots,_,rfl,rfl⟩ := whole
+      exact .whole name left dots
     · rcases tail with ⟨_,comma,len,w,count,right,rfl,rfl⟩ | ⟨right,path,h,rfl⟩
-      · exact .window name left e comma count right
-      · exact .resident name left e right (postfix_iff.mp h)
+      · exact .window name left form e comma count right
+      · exact .resident name left form e right (postfix_iff.mp h)
   · intro h
     cases h with
     | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
-    | resident name left i right suffix =>
-      exact ⟨_,_,name,.inr ⟨left,_,_,i,.inr ⟨right,_,postfix_iff.mpr suffix,rfl⟩⟩⟩
-    | window name left offset comma count right =>
-      exact ⟨_,_,name,.inr ⟨left,_,_,offset,.inl ⟨by simp [comma],comma,_,_,count,right,rfl,rfl⟩⟩⟩
+    | whole name left dots => exact ⟨_,_,name,.inr ⟨left,.inl ⟨dots,whole_close dots,rfl,rfl⟩⟩⟩
+    | resident name left form i right suffix =>
+      exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,i,.inr ⟨right,_,postfix_iff.mpr suffix,rfl⟩⟩⟩⟩
+    | window name left form offset comma count right =>
+      exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,offset,.inl ⟨by simp [comma],comma,_,_,count,right,rfl,rfl⟩⟩⟩⟩
 
 /-- A mode token is separate from the operand only before an identifier.
     In particular, a bare place can still be named `edit`, `move` or `take`. -/

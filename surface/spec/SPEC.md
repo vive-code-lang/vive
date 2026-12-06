@@ -2822,6 +2822,13 @@ the parent in the same call, first take a snapshot with
 `saved = rows[i].samples` and lend `saved`.
 [Examples](../../core/tests/integration/object_providers/provider.vive)
 
+`data[..]` selects every initialized element. It uses the same bounds,
+loan and element type as a window starting at zero with the current
+length. For a computed place such as `rows[next()?].items[..]`, the
+receiver and index are evaluated once. Use `edit data[..]` for an
+exclusive window. These forms work as local bindings and call
+arguments, including explicit `invoke` operands.
+
 In an indented logical procedure, `part := data[first,count]` binds a
 shared region in place. The parent determines its type. Byte views yield
 `bytes`, owners and spans yield `span`, typed views yield `view<T>` and

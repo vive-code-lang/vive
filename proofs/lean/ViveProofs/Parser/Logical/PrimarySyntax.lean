@@ -92,7 +92,13 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
   | done stop => cases stop; exact ⟨.refl,Series.empty⟩
   | more step tail ih =>
     cases step with
-    | window start lo comma hi close =>
+    | whole start hit =>
+      simp only [whole,Bool.and_eq_true,beq_iff_eq,true_and] at hit
+      have form : AngleSyntax g Shapes.wholeRange _ _ :=
+        (AngleSyntax.literal start).seq ((AngleSyntax.literal hit.1).seq (AngleSyntax.literal hit.2))
+      obtain ⟨rest,ops⟩ := ih scope.advance.advance.advance
+      exact ⟨((Span.advance.trans .advance).trans .advance).trans rest,(Series.single form.left.right.right.right).append ops⟩
+    | window start _ lo comma hi close =>
       obtain ⟨a,left⟩ := read.chain 1 (by decide) scope.advance lo
       obtain ⟨b,right⟩ := read.chain 1 (by decide) (scope.advance.next a).advance hi
       have count := ((AngleSyntax.literal comma).seq (right.syntax forms)).present
@@ -106,7 +112,7 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
       have field : AngleSyntax g suffix _ _ := ((AngleSyntax.literal dot).seq label).left.right
       obtain ⟨span,ops⟩ := ih scope.advance.advance
       exact ⟨(Span.advance.trans .advance).trans span,(Series.single field).append ops⟩
-    | index start val close =>
+    | index start _ val close =>
       obtain ⟨a,first⟩ := read.full forms scope.advance val
       obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
       exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first close).append ops⟩
@@ -117,7 +123,7 @@ private theorem questions (h : Steps Question x s y t) : Span s t ∧ Series g s
   | more step tail ih =>
     cases step with
     | add question =>
-      have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right
+      have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right.right
       exact ⟨Span.advance.trans ih.1,(Series.single op).append ih.2⟩
 
 theorem atom_syntax (read : Children g body child) (forms : Supplies g shapes) :

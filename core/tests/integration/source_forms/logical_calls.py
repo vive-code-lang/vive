@@ -1,5 +1,6 @@
 """Read failure payloads inside a Core caller before crossing the public C ABI."""
 import ctypes as c
+import json
 from pathlib import Path
 import os
 import subprocess
@@ -383,6 +384,32 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
         assert observe(fn, packet, len(packet), x) == expected
 
 
+def check_whole_windows(work):
+    fn = export(work, """places: word
+record Row pair:array<word,2> derive copy forget
+fn next(edit i) -> n
+  n = i
+  i +%= 1
+fn width(xs:slice<word>) -> n = xs.len
+fn write(edit dst:mutbytes, n)
+  dst[0] = n
+fn caller(edit dst:mutbytes) -> a b c
+  let rows:array<Row,1> = ..0
+  i := 0
+  n := width(rows[next(edit i)?].pair[..])?
+  invoke write(edit dst[..],n)?
+  seen := dst[..]
+  return i, n, seen.len
+""", [BYTE, c.c_size_t])
+    data = (c.c_uint8 * 3)(7, 8, 9)
+    assert observe(fn, data, len(data)) == (1, 2, 3)
+    assert list(data) == [2, 8, 9]
+    assert not fn(None, 0, *(c.byref(WORD()) for _ in range(3)))
+    result = subprocess.check_output([CORE / ".lake/build/bin/vive", "coverage", work / "caller.vive", "caller"])
+    proof = json.loads(result)["exports"][0]["proofs"]["sourceFramed"]
+    assert proof["status"] == "proved", proof["firstUnsupported"]
+
+
 def check_code_masks(work):
     source = """places: word
 codes Signal
@@ -418,6 +445,8 @@ def main():
         check_return_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_window_expressions(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_whole_windows(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_extraction(Path(directory))
         check_private_calls(Path(directory))

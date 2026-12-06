@@ -973,6 +973,14 @@ private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String 
       return ← hold e src ((src.splitOn ".").head? == (moved.splitOn ".").head?)
   hold e src (mayEdit next)
 
+/-- A named parent retains its lexical aliases. An indexed parent already
+    has a resident loan, so its indices must not be evaluated again. -/
+private def windowCount (parent : Expr) (resident : String) (count : Expr) : Expr :=
+  if count matches .name {text := "..", ..} then
+    let base := if (placePath parent).isSome then parent else .name (count.site.token resident)
+    .field base (count.site.token "len")
+  else count
+
 /-- Preserve shared bounds for adjacent windows until an expression may
     change their values. Core later checks the windows together. -/
 private def windowBounds (eval : Expr → Compile String) (first count : Expr)
@@ -1169,7 +1177,8 @@ mutual
       let src ← if let some path ← sharedSequence? parent ty wordInput then pure path else do
         let place ← resolvePlace token parent
         pure (".".intercalate (place.root :: place.fields))
-      let (a,n,_) ← Observe.group (windowBounds wordInput first count false {})
+      let width := windowCount parent src count
+      let (a,n,_) ← Observe.group (windowBounds wordInput first width false {})
       let dst ← dest.elim (freshSlot ty) pure
       emit site [op,dst,src,a,n,"?"]
       return dst
@@ -1481,7 +1490,8 @@ mutual
             captureUse place.root (callee.mode f)
             pure (String.intercalate "." (place.root :: place.fields))
           if mayEdit root then saved := {}
-          let (value,next) ← windowActual wordInput name first count (edits > 0) saved
+          let width := windowCount root name count
+          let (value,next) ← windowActual wordInput name first width (edits > 0) saved
           saved := next
           names := names.insert f.name name
           windows := windows.insert f.name value

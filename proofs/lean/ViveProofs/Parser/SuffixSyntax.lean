@@ -82,7 +82,8 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
   | done stop => cases stop; exact ⟨.refl,Series.empty⟩
   | more step tail ih =>
     cases step with
-    | window start from_ dots to_ close =>
+    | whole _ dots => simp [whole] at dots
+    | window start _ from_ dots to_ close =>
       obtain ⟨a,left,_⟩ := read.flat 1 plain.advance from_
       obtain ⟨b,right,_⟩ := read.flat 1 (plain.advance.span a).advance to_
       have op : Syntax g (ref "binary-op") _ _ := (Syntax.literal dots).grant (forms _ _ (by simp [expressionShapes]))
@@ -93,7 +94,7 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
       obtain ⟨span,ops⟩ := ih plain.advance.advance
       have head : Syntax g suffix _ _ := ((Syntax.literal dot).seq (Syntax.ident (plain.advance _ name))).left.right
       exact ⟨(Span.advance.trans .advance).trans span, (Series.single head).append ops⟩
-    | index start value close =>
+    | index start _ value close =>
       obtain ⟨a,first⟩ := read.term forms plain.advance value
       obtain ⟨b,ops⟩ := ih (plain.advance.span a).advance
       exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first close).append ops⟩

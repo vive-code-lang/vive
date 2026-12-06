@@ -287,6 +287,9 @@ def Parser.applicationName (root : Token) : Parse Token := do
   if let some calls := (← get).collectedCalls then
     modify fun st => {st with collectedCalls := some (name.text :: calls)}
 
+def Parser.wholeWindow (logical : Bool) : Parse Bool := do
+  return logical && (← peek).text == ".." && (← peekAt 1).text == "]"
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
@@ -371,10 +374,14 @@ mutual
       if next.text == "." then discard take; lhs := .field lhs (← identifier)
       else if next.text == "[" then
         discard take
-        let first ← expression
-        if ← accept (if logical then "," else "..") then
-          lhs := .window lhs next.toSite first (← expression)
-        else lhs := .index lhs next.toSite first
+        if ← Parser.wholeWindow logical then
+          let dots ← take
+          lhs := .window lhs next.toSite (.literal dots.toSite 0) (.name dots)
+        else
+          let first ← expression
+          if ← accept (if logical then "," else "..") then
+            lhs := .window lhs next.toSite first (← expression)
+          else lhs := .index lhs next.toSite first
         expect "]"
       else break
     while (← peek).text == "?" do lhs := .propagate (← take) lhs
