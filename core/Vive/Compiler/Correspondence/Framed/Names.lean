@@ -198,9 +198,8 @@ private theorem window_reads (base : String) (coords : List String) :
 
 theorem argument_reads (word : String) : Reads (resolveArgument word) (·.argument word) := by
   intro s
-  have plain : ∃ t, (do return ← resolve word : Compile String) s = .ok ((names s).place word) t ∧
-      names t = names s := (resolve_reads word).bind (fun x => Reads.pure x) s
-  unfold resolveArgument Names.argument
+  have plain := resolve_reads word s
+  unfold resolveArgument mapArgument Names.argument
   generalize word.splitOn "[" = xs
   rcases xs with _|⟨base, _|⟨rest, _|_⟩⟩ <;> try exact plain
   by_cases closed : rest.endsWith "]" = true <;> simp only [closed, Bool.false_eq_true, ↓reduceIte]
