@@ -8289,3 +8289,5 @@ Interface review at `fe95eb47acd3815374195ecbedd5120abe0ff348`: Review the share
 Interface review at `52b8081e291e01b0c07959e98976328737112cb3`: Review the read budget for code vocabularies and the proofs of replaying captured package sources.
 
 Interface review at `a211c15a745c70988d6d32b35070af6270286529`: Review admitted comparisons, indexed field selection and file-local nominal families.
+
+Interface review at `658e8444994bb7908379a4c8e3e1b28f7c1d090c`: Review the typed scope in editor symbol lookup and the declaration boundary for selected fields.

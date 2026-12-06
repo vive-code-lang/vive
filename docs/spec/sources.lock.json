@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a211c15a745c70988d6d32b35070af6270286529",
+  "reviewed_commit": "658e8444994bb7908379a4c8e3e1b28f7c1d090c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18829,5 +18829,5 @@
       "path": "core/Vive/Compiler/Package/Replacements.lean"
     }
   ],
-  "review_reason": "Review admitted comparisons, indexed field selection and file-local nominal families."
+  "review_reason": "Review the typed scope in editor symbol lookup and the declaration boundary for selected fields."
 }
