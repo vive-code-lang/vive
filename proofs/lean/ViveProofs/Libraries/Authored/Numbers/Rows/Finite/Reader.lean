@@ -18,12 +18,12 @@ private theorem next (site : q.code[j]? = some (.step instr (j+1) err))
     go mem (n+1) j (ss j) = go mem n (j+1) (ss (j+1)) :=
   step site ran
 
-variable (b : Body q code 28)
+variable (b : Body q code 27)
 include b
 private theorem start (ready : r.ready .narrow) :
     Machine.exec p r.policy (n+12) (Machine.frame q r.args) [] r.mem =
       go r.mem n 12 (state r 0 none 12) := by
-  let s := Guard.slots r .narrow 22 7
+  let s := Guard.slots r .narrow 21 7
   let init := s.set! 8 (val 0)
   let size := init.set! 10 (r.w .narrow)
   let counted := (size.set! 9 (r.n .narrow)).set! 11 (word (r.src.length.toUInt64 % 4))
@@ -38,36 +38,35 @@ private theorem start (ready : r.ready .narrow) :
     rw [div]
     rfl
   have zero : op counted r.mem (.set 13 (.lit 0)) = .ok ⟨true,state r 0 none 12,r.mem⟩ := rfl
-  rw [Guard.passed (spare:=22) b ready,step (b.site 8) a,if_pos rfl,step (b.site 9) l,if_pos rfl,
+  rw [Guard.passed (spare:=21) b ready,step (b.site 8) a,if_pos rfl,step (b.site 9) l,if_pos rfl,
     step (b.site 10) d,if_pos rfl]
   exact step (b.site 11) zero
 
 private theorem load (ready : r.ready .narrow) (hit : i < r.count .narrow) :
-    go mem (n+11) 12 (ss 12) = go mem n (if largest r i < mag r i then 23 else 24) (ss 23) := by
+    go mem (n+9) 12 (ss 12) = go mem n (if largest r i < mag r i then 21 else 22) (ss 21) := by
   rw [step (b.site 12) (test (Nat.le_of_lt hit)),decide_eq_true hit,if_pos rfl]
-  change go mem (n+10) 13 (ss 13) = _
-  rw [next (b.site 13) rfl,next (b.site 14) (high hit),next (b.site 15) rfl,
-    next (b.site 16) offset,next (b.site 17) (fetched ready hit),next (b.site 18) mask,
-    next (b.site 19) narrowed,next (b.site 20) compared,next (b.site 21) rfl,step (b.site 22) larger]
+  change go mem (n+8) 13 (ss 13) = _
+  rw [next (b.site 13) rfl,next (b.site 14) offset,next (b.site 15) (fetched ready hit),next (b.site 16) mask,
+    next (b.site 17) narrowed,next (b.site 18) compared,next (b.site 19) rfl,step (b.site 20) larger]
   simp only [decide_eq_true_eq]
 
 private theorem store (ready : r.ready .narrow) (hit : i < r.count .narrow) :
-    go mem (n+10) 24 (ss 24) = go (image r (i+1)) n 12 (state r (i+1) (some i) 12) := by
-  rw [next (b.site 24) rfl,next (b.site 25) rfl,next (b.site 26) rfl,next (b.site 27) rfl,
-    next (b.site 28) rfl,next (b.site 29) (dest hit),next (b.site 30) half,
-    step (b.site 31) (wrote ready hit),if_pos rfl,step (b.site 32) bump,if_pos rfl]
-  exact jump (b.site 33)
+    go mem (n+10) 22 (ss 22) = go (image r (i+1)) n 12 (state r (i+1) (some i) 12) := by
+  rw [next (b.site 22) rfl,next (b.site 23) rfl,next (b.site 24) rfl,next (b.site 25) rfl,
+    next (b.site 26) rfl,next (b.site 27) (dest hit),next (b.site 28) half,
+    step (b.site 29) (wrote ready hit),if_pos rfl,step (b.site 30) bump,if_pos rfl]
+  exact jump (b.site 31)
 
 local notation "end_" => image r (r.count Format.narrow)
 local notation "ok" => decide (largest r (r.count Format.narrow) < limit)
 
 private theorem more (ready : r.ready .narrow) (hit : i < r.count .narrow)
     (rest : Returns p r.policy n ⟨q,12,state r (i+1) (some i) 12⟩ (image r (i+1)) ok r.args end_) :
-    Returns p r.policy (n+22) ⟨q,12,ss 12⟩ mem ok r.args end_ := by
+    Returns p r.policy (n+20) ⟨q,12,ss 12⟩ mem ok r.args end_ := by
   have tail := rest.before (store (prev:=prev) b ready hit)
   by_cases raise : largest r i < mag r i
   · have front := load (p:=p) (prev:=prev) (n:=n+11) b ready hit
-    rw [if_pos raise,next (b.site 23) (raised raise)] at front
+    rw [if_pos raise,next (b.site 21) (raised raise)] at front
     exact tail.before front
   · have front := load (p:=p) (prev:=prev) (n:=n+10) b ready hit
     rw [if_neg raise,kept raise] at front
@@ -77,26 +76,26 @@ private theorem done : Returns p r.policy 5 ⟨q,12,state r (r.count .narrow) pr
   let k := r.count .narrow
   let s := state r k prev 12
   let result := flag (largest r k) limit
-  let tested := s.set! 28 (word result)
-  let marked := tested.set! 29 (word result)
+  let tested := s.set! 27 (word result)
+  let marked := tested.set! 28 (word result)
   have stop := test (r:=r) (prev:=prev) (Nat.le_refl k)
   rw [decide_eq_false (Nat.lt_irrefl _)] at stop
-  have a : op s end_ (.scalar 28 (.integer lt (.reg 8) (.lit limit.toUInt64))) = .ok ⟨true,tested,end_⟩ :=
+  have a : op s end_ (.scalar 27 (.integer lt (.reg 8) (.lit limit.toUInt64))) = .ok ⟨true,tested,end_⟩ :=
     integer (lt_eval (bounded r k) (by decide : limit < 2^31)) rfl rfl
-  have v : op tested end_ (.scalar 29 (.wordOfBool 28)) = .ok ⟨true,marked,end_⟩ := rfl
-  have c : op marked end_ (.cmp .eq (.reg 29) (.lit 1)) = .ok ⟨ok,marked,end_⟩ := by
+  have v : op tested end_ (.scalar 28 (.wordOfBool 27)) = .ok ⟨true,marked,end_⟩ := rfl
+  have c : op marked end_ (.cmp .eq (.reg 28) (.lit 1)) = .ok ⟨ok,marked,end_⟩ := by
     rw [←test_flag]
     rfl
   refine ⟨marked,?_,rfl⟩
   change go end_ 5 12 s = _
-  rw [step (b.site 12) stop,if_neg Bool.false_ne_true,step (b.site 34) a,if_pos rfl,
-    step (b.site 35) v,if_pos rfl,step (b.site 36) c]
+  rw [step (b.site 12) stop,if_neg Bool.false_ne_true,step (b.site 32) a,if_pos rfl,
+    step (b.site 33) v,if_pos rfl,step (b.site 34) c]
   cases ok
-  · exact ret (b.site 38)
-  · exact ret (b.site 37)
+  · exact ret (b.site 36)
+  · exact ret (b.site 35)
 
 theorem scan (ready : r.ready .narrow) (n : Nat) (bound : i+n = r.count .narrow) :
-    Returns p r.policy (5+22*n) ⟨q,12,ss 12⟩ mem ok r.args end_ := by
+    Returns p r.policy (5+20*n) ⟨q,12,ss 12⟩ mem ok r.args end_ := by
   induction n generalizing i prev with
   | zero =>
     replace bound : i = r.count .narrow := bound
@@ -107,19 +106,19 @@ theorem scan (ready : r.ready .narrow) (n : Nat) (bound : i+n = r.count .narrow)
     exact more b ready (by omega) (ih (by omega))
 
 def build : Adapter.Implementation spec p q where
-  cost := ⟨17,22⟩
+  cost := ⟨17,20⟩
   executes r := by
-    change Returns p r.policy (17+22*r.count .narrow) (Machine.frame q r.args) r.mem (status r) r.args (final r)
+    change Returns p r.policy (17+20*r.count .narrow) (Machine.frame q r.args) r.mem (status r) r.args (final r)
     by_cases h : r.ready .narrow
     · simp only [status,final,h,↓reduceIte,true_and]
       have loop := scan (p:=p) (prev:=none) b h (r.count .narrow) (Nat.zero_add _)
       exact (loop.before (start b h)).extend (by omega)
     · obtain ⟨no,same⟩ := mismatch r h
       rw [show status r = false from no,show final r = r.mem from same]
-      exact (Guard.rejected (spare:=22) b (b.site 38) h).extend (by omega)
+      exact (Guard.rejected (spare:=21) b (b.site 36) h).extend (by omega)
 omit b
 def read? (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
-  let b ← body? q code 28
+  let b ← body? q code 27
   return build b.down
 
 end ViveProofs.Libraries.Authored.Numbers.Rows.Finite
