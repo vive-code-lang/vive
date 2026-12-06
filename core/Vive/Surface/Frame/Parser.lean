@@ -347,11 +347,7 @@ def bindLocal (n : Token) (ty : String) : Compile String := do
     current scope. Only source names go through lexical lookup. -/
 def placeType (name : String) : Compile (Option String) := do
   let st ← get
-  if let some ty := st.types[name]? then return some ty
-  if name.contains '.' then
-    let path := name.splitOn "."
-    if let some ty := st.types[path.head!]? then return (st.shapes.project ty path.tail!).toOption
-  return none
+  return st.shapes.placeType? st.types name
 
 def nameType (name : String) : Compile (Option String) := do
   placeType (← resolve name)

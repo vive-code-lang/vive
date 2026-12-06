@@ -301,6 +301,11 @@ end
 
 A `frame module` names the physical places and both continuation signatures in Surface source. In a mixed file, `surface frame {` introduces this body grammar inside an existing Core `proc`. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See [physical frame procedures](../../surface/spec/SPEC.md#physical-frame-procedures) for a success/failure example.
 
+The [logical call](../../surface/SYNTAX.md#read-both-exits-of-a-procedure)
+can use sibling and result types to infer a nested argument's storage.
+Each consuming input still receives a place. A computed input supplies
+a fresh place, and the checked frame governs its state on either exit.
+
 For an embedded Surface body, the closing brace matches the opening brace at the current lexical nesting depth. Braces and the word `end` in strings or comments do not close the body. A Surface identifier spelled `end` is an ordinary token inside the braces. The Core `end` marker follows the completed block. The loader accepts Core whitespace at the introducer and `#` comments after the closing brace or marker. [Lexical boundary proof](../../proofs/lean/ViveProofs/CoreSyntax/Embedded/Opening.lean)
 
 A multiline Surface comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. Enclosing namespace and arithmetic directives come from the latest visible declarations. A lowered frame can publish a group of private helpers together with its procedure. [Source prepasses](../Vive/Source/Comments.lean) · [Embedding cases](../tests/integration/source_forms/frame_places.py)

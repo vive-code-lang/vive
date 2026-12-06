@@ -100,6 +100,32 @@ call can construct it in that local. Splitting the declaration and
 assignment or using a type alias preserves this choice. You still
 have to return, move or drop the owner on every exit that holds it.
 
+Use `using` for an owner that should be dropped when you leave the
+block. To transfer a fresh owner straight to another procedure, put
+its constructor in the call. With `owned_hash_map` and `slot_state`
+in your [package](../core/design/packages.md), both of these procedures
+infer the arguments to `map_init`.
+
+```vive
+type Counts = HashMap<word,word>
+
+fn room(n:word) -> count:word
+  using counts:Counts = map_init(n)?
+  return map_capacity_ref(&counts)?
+
+fn install(edit state:slots<Counts>)
+  state_install(edit state, map_init(0)?)?
+```
+
+In `install`, the slot type supplies `Counts`. A place later in the
+argument list or a typed result can supply the type too. Calls still
+evaluate their inputs from left to right. If a later expression refuses,
+the caller disposes of a fresh owner that has yet to transfer.
+
+A consuming parameter can take a literal, an arithmetic result or
+an indexed read directly. Passing `rows[i]` reads a copy and transfers
+it. Use `move row` to transfer an existing local.
+
 Use `:=` to introduce several locals with different types in one scope.
 Each initializer sees the surrounding names. A single call can supply
 all the results.

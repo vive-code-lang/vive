@@ -206,19 +206,16 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
   let some (subject, members) := members? token.text inputs | return false
   members.guard? arg token.toSite subject fail negated
 
-def invocation : Expr → Option (Token × Array Expr)
-  | .call t args => some (t, args)
-  | .propagate _ e => invocation e
-  | _ => none
-
 /-- Evaluate the live inputs before allocating names for new result
     positions in an assignment or forwarded logical return. -/
-def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
-  let some (token, args) := invocation e | return false
-  let some callee ← callee? token | return false
+def applied? (e : Expr) (dest : Option (List Destination)) : Read (Option (List String)) := do
+  let some (token, args) := invocation e | return none
+  let some callee ← callee? token | return none
   let given := args.toList.map fun e => (term e).toInput
-  discard <| callee.apply given dest
-  return true
+  some <$> callee.apply given dest
+
+def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
+  return (← applied? e dest).isSome
 
 theorem term_written (e : Expr) : (term e).term = e := by
   rw [term.eq_def]

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.TypeNames
+import Vive.Surface.Syntax
 import Vive.Source.Visibility
 
 namespace Vive.Surface.Frame
@@ -52,6 +53,43 @@ def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
   if c.typeParams.isEmpty then f.type
   else f.type.filter fun ty => !needsTypeArgument c.typeParams (ty.splitOn "@").head!
 
+/-- Types are keyed by physical place. Resolve a source name just once,
+    before projecting fields of its declared record. -/
+def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)
+    (name : String) : Option String := do
+  if let some ty := types[name]? then return ty
+  guard (name.contains '.')
+  let root :: fields := name.splitOn "." | none
+  (shapes.project (← types[root]?) fields).toOption
+
+/-- A computed operand can initialize a fresh place. Borrow, edit and move
+    expressions identify existing storage and retain their explicit modes. -/
+def computedInput : Expr → Bool
+  | .literal .. | .boolean .. | .binary .. | .index .. | .call .. => true
+  | .name t => t.isDecimal
+  | .unary op _ => !["move","edit","&"].contains op.text
+  | .field root _ | .propagate _ root => computedInput root
+  | _ => false
+
+def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool
+  | .call .. => true
+  | .propagate _ e => c.needsContext f e
+  | e => computedInput e && c.mode f == .take
+
+/-- Observe the declared type, never the subscript or the contents. -/
+private def placeEvidence (shapes : RecordShapes) (lookup : String → Option String) :
+    Expr → Option String
+  | .name t => lookup t.text
+  | .field base f => do (shapes.project (← placeEvidence shapes lookup base) [f.text]).toOption
+  | .index base .. => do return (← shapes.indexed? (← placeEvidence shapes lookup base)).2
+  | .unary op e => do
+    let ty ← placeEvidence shapes lookup e
+    if op.text == "edit" || op.text == "move" then return ty
+    guard (op.text == "&")
+    let ty := (ty.splitOn "@").head!
+    return if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">"
+  | _ => none
+
 namespace Callables
 
 def withAlias (s : Callables) (d : Source.Declaration) : Callables :=
@@ -79,6 +117,26 @@ def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal
   if matched.typeParams.isEmpty then return matched
   let some scope := s.aliasScope | return matched
   c.inferStorage evidence s.associated (← scope.get) s.parameters
+
+/-- A sibling place or destination can fix the type of a nested producer.
+    Match once for the call. Final admission still uses the evaluated inputs. -/
+def nestedHints (s : Callables) (c : Callable) (args : List Expr)
+    (shapes : RecordShapes) (lookup : String → Option String)
+    (results : List (Option String)) : Std.HashMap String String := Id.run do
+  let inputs := c.inputs.zip args
+  unless inputs.any (fun (f,e) => c.needsContext f e && (c.inputHint f).isNone) do return {}
+  let mut known := #[]
+  for (f,e) in inputs do
+    if let some ty := placeEvidence shapes lookup e then known := known.push (f,ty)
+  for (f,ty?) in c.successResults.zip results do
+    if let some ty := ty? then known := known.push (f,ty)
+  if known.isEmpty then return {}
+  let .ok instance_ := s.inferStorage c known | return {}
+  let mut hints := {}
+  for (f,e) in instance_.inputs.zip args do
+    if instance_.needsContext f e then
+      if let some ty := instance_.inputHint f then hints := hints.insert f.name ty
+  return hints
 
 def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String))
     (expected : Option String) : Except String Callable := do

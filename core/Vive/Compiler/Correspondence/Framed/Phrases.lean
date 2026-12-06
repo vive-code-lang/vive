@@ -70,7 +70,7 @@ inductive Statement where
   | goto (label : String)
   | guard (conditions : List Expr) (suffix : Suffix)
   | transfer (leave : Bool)
-  | usingPlace (place : Token) (initial : Option Expr)
+  | usingPlace (item : Local)
 
 structure SyntaxContext where
   path : String
@@ -287,8 +287,12 @@ private def statement (logical : Bool) : Parse Statement := do
   if logical && first == "using" && next != "(" then
     discard take
     let place ← named
+    if ← accept ":" then
+      let ty ← Frame.parseWord ["="]
+      expect "="
+      return .usingPlace ⟨place,some ty,some (← expression)⟩
     let initial ← if ← accept ":=" then some <$> expression else pure none
-    return .usingPlace place initial
+    return .usingPlace ⟨place,none,initial⟩
   if first == "let" && next != "(" then discard take; return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
   if logical && ["return", "fail"].contains first then discard take; return ← values (first == "return")

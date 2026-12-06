@@ -82,6 +82,20 @@ private def nameFields : Compile Unit := do
     if !(← accept ",") then break
   expect ";"
 
+private def localType : Compile (Option String) := do
+  unless ← accept ":" do return none
+  let raw ← wordsUntil [",",";","="]
+  return some ((← get).calls.nominals.resolve raw)
+
+private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
+  let e ← syntaxP Surface.expression
+  let s ← get
+  if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
+    if ← bindCall? #[n] e true then return
+  let annotation := ty <|> s.placeTypes.lookup n.text
+  let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
+  expressionTo (← declare n ty) e
+
 private def localPlaces : Compile Unit := do
   expect "let"
   if (← get).logical.isSome && (← accept "..") then
@@ -96,23 +110,11 @@ private def localPlaces : Compile Unit := do
     discard <| accept "?"
     if (← get).logical.isSome then
       while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
-    let ty ← if ← accept ":" then do
-        let raw ← wordsUntil [",",";","="]
-        pure (some ((← get).calls.nominals.resolve raw))
-      else pure none
-    let context := (← get).placeTypes
-    let initialized ← if names.size == 1 then accept "=" else pure false
-    for n in names do
-      let annotation := ty <|> context.lookup n.text
-      if initialized then
-        let e ← syntaxP Surface.expression
-        if ty.isNone && !(context.named.contains n.text) && (← get).logical.isSome then
-          if ← bindCall? #[n] e true then continue
-        let ty ← if annotation.isNone && (← get).logical.isSome then bindingType e else pure (annotation.getD "")
-        let dst ← declare n ty
-        expressionTo dst e
-      else
-        discard <| declare n (annotation.getD "")
+    let ty ← localType
+    if names.size == 1 && (← accept "=") then initializedPlace names[0]! ty
+    else
+      let context := (← get).placeTypes
+      for n in names do discard <| declare n ((ty <|> context.lookup n.text).getD "")
     if !(← accept ",") then break
   expect ";"
 
@@ -594,6 +596,9 @@ mutual
       if (← peekAt 1).text == ":=" then assignLocals
       else
         discard name
+        if let some ty ← localType then
+          expect "="
+          initializedPlace place (some ty)
         expect ";"
       closeOnExit place.toSite ["drop",← resolve place.text]
     else if logical.isSome && t.text == "on" && next == "fail" then

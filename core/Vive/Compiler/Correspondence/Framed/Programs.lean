@@ -176,11 +176,7 @@ def name (place : String) : Read String := do
 
 def typeOf (place : String) : Read (Option String) := do
   let place ← name place
-  let env ← get
-  if let some ty := env.types[place]? then return some ty
-  let root :: fields := place.splitOn "." | return none
-  let some ty := env.types[root]? | return none
-  return ((← read).source.environment.shapes.project ty fields).toOption
+  return (← read).source.environment.shapes.placeType? (← get).types place
 
 def slot (place ty : String) : Read String := do
   modify fun st =>
@@ -192,14 +188,17 @@ def temporary (ty : String := "word") : Read String := do
   let state ← get
   slot ((← read).privateStem.val ++ toString state.program.locals.size) ty
 
-def introduce (key ty : String) : Read String := do
-  let env ← get
-  let place ← if !env.scope.inner && !env.types.contains key then slot key ty else temporary ty
+def nameLocal (key place : String) : Read Unit :=
   modify fun e =>
     let bound := e.scope.names.bindings.insert key place
     {e with newlyDeclared := place :: e.newlyDeclared,
             scope := {e.scope with names := {e.scope.names with bindings := bound},
                                    declared := e.scope.declared.insert key}}
+
+def introduce (key ty : String) : Read String := do
+  let env ← get
+  let place ← if !env.scope.inner && !env.types.contains key then slot key ty else temporary ty
+  nameLocal key place
   return place
 
 def ensure (key ty : String) : Read String := do

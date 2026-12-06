@@ -376,7 +376,19 @@ end
 fn probe(Ready:word) -> out:word
   codes: Choice
   select.eq out Ready ::Ready Other::Ready ::Ready"
-  for source in [family,table,call,columns,named,selected,scopedCodes] do
+  let nestedProducer := "type Cells<T> = buffer<T>
+private fn empty<T>() -> data:Cells<T>
+  buffer.init data 0 ?
+private fn through<T>(take item:T) -> item
+  return
+private fn count<T>(take extra:Cells<T>, edit first:Cells<T>, take bias:word) -> n:word
+  n = first.len +% extra.len +% bias
+  drop(extra)
+fn probe() -> out:word
+  using a:Cells<u8> = through(empty()?)?
+  low, high := 2, 7
+  return count(empty()?, edit a, max(low, high))?"
+  for source in [family,table,call,columns,named,selected,scopedCodes,nestedProducer] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace\tns # local calls

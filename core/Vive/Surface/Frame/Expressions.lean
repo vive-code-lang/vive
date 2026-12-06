@@ -1444,6 +1444,14 @@ mutual
       pure expanded.toArray
     else pure args
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
+    let hints ← if !callee.typeParams.isEmpty then do
+      let results ← match dests with
+        | some ds => ds.toList.mapM Destination.expectedType
+        | none => pure [expected]
+      let s ← get
+      pure <| s.calls.nestedHints callee args.toList s.shapes
+        (fun n => s.shapes.placeType? s.types (s.path n)) results
+    else pure {}
     let mut actuals := #[]
     let mut fresh := #[]
     -- A result may borrow a later input, so evaluate all supplied actuals
@@ -1486,7 +1494,13 @@ mutual
             names := names.insert f.name f.name
             i := i+1
             continue
-        let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg (callee.inputHint f) none else pure none
+        let hint := callee.inputHint f <|> hints[f.name]?
+        let temporary ← if mode.isEmpty && computedInput arg && callee.mode f == .take then do
+          if let some v ← application? arg hint none then pure (some v)
+          else
+            let ty ← hint.elim (bindingType arg) pure
+            some <$> value arg (some (← freshSlot ty))
+        else pure none
         let v ← if let some n := temporary then pure n
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
           -- Acquire the projected loan before any later argument runs.
@@ -1496,7 +1510,7 @@ mutual
             (← resolvePlace n arg).borrow n expected
           else
             resolve (".".intercalate (n.text :: fields))
-        else input a (f.type <|> some "word") (callee.inputHint f)
+        else input a (f.type <|> some "word") hint
         let needed ← if callee.logical || f.byValue || !mode.isEmpty then pure false
           else match f.type with
             | some ty => pure (ty == "word")

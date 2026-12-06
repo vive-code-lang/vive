@@ -90,8 +90,15 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
 private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) : Read Unit := do
   if let [e] := es then
     if ← applyCall? e (some (names.map fun n => .binding n.text fresh)) then return
-  if fresh then throw "expected a single call for a fresh tuple"
   unless names.length = es.length do throw "tuple assignment arity"
+  if fresh then
+    let slots ← es.mapM fun e => do
+      if let some outputs ← applied? e none then
+        let [out] := outputs | throw "expected one result in each tuple position"
+        return out
+      valueInto e (← temporary (← typeFor e))
+    for (n, src) in names.zip slots do nameLocal n.text src
+    return
   let places ← names.mapM (fun n => name n.text)
   let staged ← match ← Tuple.propose places es with
     | some sources => pure sources.val
@@ -132,8 +139,10 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .chain names e => Framed.chain names e
   | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩
   | .assign token fresh e => Framed.assign token fresh e
-  | .usingPlace token initial =>
-    if let some e := initial then Framed.assign token true e
+  | .usingPlace item =>
+    let token := item.token
+    if item.ty?.isSome then localPlace item
+    else if let some e := item.initial then Framed.assign token true e
     register token.toSite ["drop",← name token.text]
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es

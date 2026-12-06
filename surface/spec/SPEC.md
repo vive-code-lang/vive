@@ -301,6 +301,18 @@ destinations in that order. A generic call infers temporary storage
 types by matching the formals to known argument and destination
 types. A concrete type argument supplies missing type information.
 
+For a nested call or constructor, the enclosing generic call can
+specialize an input type from the declared types of sibling places
+and known success destinations. This includes places later in the
+argument list. Reading a type does not evaluate an index, acquire a
+loan or transfer a value. Inputs still evaluate in source order. The
+checker verifies the complete call with the actual types and modes.
+
+A consuming input can take a computed value. For example, `xs[i]`
+reads a copy under the ordinary indexed access rules and transfers
+that copy. It leaves `xs[i]` in place. Passing an existing local or
+owned field still requires `move`.
+
 A [constructor call](../SYNTAX.md#read-both-exits-of-a-procedure) can place its single owned aggregate directly in a fresh local of the same type. This works for a typed initializer, a declaration immediately followed by assignment, and an inferred binding. The destination must be vacant before the call. Outputs from a consumed input, conversions and paths that could revisit a declaration retain their existing staging rules. The two exits keep their declared ownership obligations.
 
 A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bump(edit b)?)?`, the second argument cannot edit `b` or `b.x` while `&b.x` is live. An edit confined to a disjoint sibling `b.y` is permitted. To read after a conflicting edit, perform the edit in a separate statement, retain its result and then call `inspect`. [Argument cases](../../core/tests/integration/source_forms/frame_places.py)
@@ -597,7 +609,8 @@ A block can direct propagated failures to a shared local handler with `on fail g
 ### Scoped disposal
 
 In a logical `fn`, `using name := expression` binds a local and
-registers its disposal after initialization succeeds. Write `using name`
+registers its disposal after initialization succeeds. Use
+`using name:Type = expression` to supply a destination type. Write `using name`
 to register an existing place. An indented body gives either form its
 own scope. Without a body, the enclosing block sets the lifetime.
 On leaving the scope, Vive runs the registered drops in reverse order.

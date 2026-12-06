@@ -19,6 +19,9 @@ def Destination.type? : Destination → Read (Option String)
     let ty ← if fresh then pure none else typeOf key
     return ty <|> (← read).source.defaults.named[key]?
 
+private def resultHints (dest : Option (List Destination)) (expected : Option String) :=
+  dest.elim (pure [expected]) (·.mapM Destination.type?)
+
 def Destination.allocate (d : Destination) (ty : String) : Read String :=
   match d with
   | .place n => pure n
@@ -180,7 +183,7 @@ def Callee.symbol (callee : Callee) (ctx : Context) :=
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
-  let supplied ← callee.evaluate given
+  let supplied ← callee.evaluate given false (resultHints dest expected)
   let frame ← prepare callee.signature supplied.val.row dest expected declared
   let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs)
   let results ← frame.accepted callee.target.toSite
@@ -228,7 +231,7 @@ def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) : Program :=
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
-  let args := (← callee.evaluate given true).val
+  let args := (← callee.evaluate given true (resultHints dest expected)).val
   let paths := EditCall.paths args
   match first : paths.head? with
   | none => throw "missing indexed edit"
