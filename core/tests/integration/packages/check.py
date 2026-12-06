@@ -828,6 +828,8 @@ fn total n -> result
 
 
 def literal_objects(work):
+    work = work / "table-objects"
+    work.mkdir()
     data, app, cache = (work / name for name in ("literal", "readers", "literal-cache"))
     data.mkdir()
     app.mkdir()
