@@ -73,13 +73,14 @@ def main():
         rows = Path(tmp) / "rows.vive"
         for guard in ("", "  guard src.len == 288, dst.len == 144"):
             rows.write_text(f"""defaults word wrapping
+private fn difference a b => a ^ b
 fn combine src:bytes edit dst:mutbytes
 {guard}
   for row in ..3
     for i in ..12
       from = row * 96 + 4 * i
       to = row * 48 + 4 * i
-      dst.u32le[to] = src.u32le[from] ^ src.u32le[from + 48]
+      dst.u32le[to] = difference(src.u32le[from], src.u32le[from + 48])?
 """)
             status, data = report(binary, rows, "combine", "combine", "c")
             assert status == 0

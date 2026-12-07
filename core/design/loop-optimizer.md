@@ -753,7 +753,9 @@ the advancing term. [`Capture.apply_value`](../Vive/Core/Optimize/Loops/Lanes/Ac
 shows why the invariant product keeps its low word. Tests for
 checked multiplication still apply. If the caller's bounds or a
 preflight cover each access, the original loop needs no extra work
-to find the end of each row. The planner also keeps that loop when
+to find the end of each row. It can keep this schedule across calls
+to scalar helpers. A helper that takes a view can introduce accesses
+outside the caller's proof. The planner also keeps the original loop when
 a scaled read and write would test the same view against itself.
 
 When a unit-step loop indexes its view by its counter, the access on

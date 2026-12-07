@@ -100,11 +100,19 @@ private def directBits? (plan : Lanes.Plan p) : Option Nat := do
 
 /-- Preserve a preflighted scalar loop when capturing a scaled coordinate
     would only regroup its accesses or clip a resident view against itself. -/
-private def retainStream (p : Lanes.Plan proc) (region : Region)
+private def retainStream (effects : EffectPlan) (p : Lanes.Plan proc) (region : Region)
     (ordered : Option (Ordered.Plan proc)) (proved : Nat → Bool) : Bool := Id.run do
   let spans := p.body.requiredSpans
   unless spans.any (fun s => s.base.any (fun b => b.scale != 1 || b.divisor != 1)) do return false
-  if Ordered.allAccesses proc region proved || ordered.any (·.coversAccesses proved) then return true
+  if Ordered.allAccesses proc region proved || ordered.any (·.coversAccesses proved) then
+    if p.expandedInstructions == 0 then return true
+    -- Caller bounds cover its accesses. Expanding a call on a view may
+    -- expose more accesses, but a scalar helper cannot introduce any.
+    return region.members.all fun pc => match proc.code[pc]! with
+      | .step (.call name ..) .. =>
+        (effects.procedure? name).any fun f => !f.decl.args.any (·.ty.isByteView)
+      | _ => true
+  if p.expandedInstructions != 0 then return false
   if ordered.isSome && spans.any (·.descending) then return true
   let destinations := p.body.stores.foldl (fun (ds : Std.HashSet Nat) store =>
     ds.insert store.window.first.view) {}
@@ -113,10 +121,10 @@ private def retainStream (p : Lanes.Plan proc) (region : Region)
 /-- Prefer the whole scalar loop when it has no checks left to remove
     and grouping buys no narrower operation. A counted variant with a
     full preflight already exposes at least C's promoted arithmetic. -/
-private def keepOrdered (plan : Lanes.Plan p) (stored : StoredWord.Plan p) (region : Region)
+private def keepOrdered (effects : EffectPlan) (plan : Lanes.Plan p) (stored : StoredWord.Plan p) (region : Region)
     (ordered : Option (Ordered.Plan p)) (proved : Nat → Bool) : Bool := Id.run do
+  if retainStream effects plan region ordered proved then return true
   if plan.expandedInstructions != 0 then return false
-  if retainStream plan region ordered proved then return true
   if let #[r] := plan.reductions then
     if plan.fittedReduction && (r.op matches .least | .greatest) then
       let scalarBits := if (stored.bound? region.header r.slot).any (· < UInt32.size) then 32 else 64
@@ -314,7 +322,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       match candidate with
       | none => pure ()
       | some (.inl candidate) =>
-        if keepOrdered candidate stored r schedule proved then continue
+        if keepOrdered effects candidate stored r schedule proved then continue
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1
