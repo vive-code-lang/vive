@@ -92,11 +92,13 @@ def CodeGroup.Builder.add (family : String) (line : Source.Line) (b : Builder) (
   unless Identifier.valid member do line.problem s!"invalid code '{member}'"
   if b.byName.contains member then line.problem s!"duplicate code '{family}::{member}'"
   if value ≥ 2^64 then line.problem s!"code '{member}' exceeds a word"
-  if b.seen.contains value then line.problem s!"duplicate value {value} in '{family}'"
+  -- Extract the set before the push so the builder can release its array reference.
+  let seen := b.seen
+  if seen.contains value then line.problem s!"duplicate value {value} in '{family}'"
   return {
     byName := b.byName.insert member value
     members := b.members.push (member,value)
-    seen := b.seen.insert value
+    seen := seen.insert value
     next := value + 1
   }
 
