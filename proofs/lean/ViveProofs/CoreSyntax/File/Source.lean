@@ -15,7 +15,7 @@ def Physical (source : String) (file : Option String) (m : Module) :=
     Read (Transition file) rows (Draft.close {file}) (Draft.close m)
 
 private theorem projected (doc : Document text rows stop) (file : Option String) :
-    (∃ b, Read (Block (bodyContext file {} {} false)) rows (initial file {}) b ∧ draft b = Draft.close m) ↔
+    (∃ b, Read (Block (bodyContext file {} {} false)) rows (initial file (initialShapes {} {})) b ∧ draft b = Draft.close m) ↔
       Read (Transition file) rows (Draft.close {file}) (Draft.close m) := by
   refine Read.project_iff (f := draft) ?_
   intro row mem a z

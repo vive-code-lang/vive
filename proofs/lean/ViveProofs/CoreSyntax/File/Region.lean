@@ -125,8 +125,8 @@ theorem named_region (physical : direct text) (cache : Original prepared?)
   obtain ⟨rows,stop,doc⟩ := Document.exists text
   obtain ⟨b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
   let ctx := scope file imports prepared?
-  have init : History ctx.calls.nominals ctx.file [] (initial file imports.shapes) := ⟨by simp [initial],by simp [initial]⟩
-  exact ⟨rows,stop,doc,(init.read (Stream.authored doc (Text.Suffix.start text)) steps).complete d member proc⟩
+  have init shapes : History ctx.calls.nominals ctx.file [] (initial file shapes) := ⟨by simp [initial],by simp [initial]⟩
+  exact ⟨rows,stop,doc,((init _).read (Stream.authored doc (Text.Suffix.start text)) steps).complete d member proc⟩
 
 end ViveProofs.CoreSyntax.File
 

@@ -20,6 +20,12 @@ run_cmd
     discard <| IO.ofExcept (parse "(src, dst)")
     for bad in ["()", "(src,)", "(src, dst]"] do
       if (parse bad).isOk then throwError "expected complete, nonempty callback captures"
+  for (rule, profile, decl) in [("logical-type-decl", Grammar.Profile.logical, "struct Window bounds(*):Span\n"),
+                                 ("braced-type", .mixed, "struct Window { bounds(*):Span; }")] do
+    let parse := fun keys => Grammar.recognize grammar rule "child fields" (decl.replace "*" keys) profile
+    discard <| IO.ofExcept (parse "*")
+    for bad in ["* first", "first *", ""] do
+      if (parse bad).isOk then throwError "expected a lone * or a nonempty list of field names"
   let predicates ← IO.FS.readFile "../../core/tests/integration/source_forms/column_predicates.vive"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "finite predicates" predicates .logical)
   let methods ← IO.FS.readFile "../../core/tests/integration/source_forms/column_methods.vive"

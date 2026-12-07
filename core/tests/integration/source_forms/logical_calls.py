@@ -1874,11 +1874,11 @@ fn caller(n) -> first last adjustment
 def check_selected_members(work):
     (work / "window.vive").write_text("""places: word
 struct Cell payload
+struct Window
+  span(*):Bounds<Cell>
+  marker
 struct Bounds<T> first:T limit:word
 type Span = Bounds<Cell>
-struct Window
-  span(first limit):Span
-  marker
 fn lend(row:&Window) -> cell:&Cell@row = &row.first
 """)
     source = """import window.vive
@@ -1910,6 +1910,8 @@ fn caller(n) -> value bound result
     for program, diagnostic in [
         ("struct Bad span(first):Span first:word", "duplicate record field"),
         ("struct Bad a(first):Span b(first):Span", "duplicate record field"),
+        ("struct Bad span(*):Span limit:word", "duplicate record field"),
+        ("struct Bad a(*):Span b(limit):Span", "duplicate record field"),
         ("struct Bad span(missing):Span", "no field 'missing'"),
         ("struct Target limit:word\nfn ranges(row:&Window, limit:word) -> x:Target = Target(..row ..)",
          "ambiguous 'limit' between 'row.span.limit' and local 'limit'"),

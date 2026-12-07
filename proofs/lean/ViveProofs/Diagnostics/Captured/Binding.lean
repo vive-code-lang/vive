@@ -118,8 +118,7 @@ theorem binding_preserves {start : Files} {key : String} (direct : native start.
     cases Except.ok.inj step
     exact old.insert direct mem made)
   obtain ⟨codes,hs,frames,calls,shapes⟩ := state
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+  repeat' obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases Except.ok.inj ok
   exact ⟨⟨found.frame,found.braces⟩,fmt,.inr stored⟩
 

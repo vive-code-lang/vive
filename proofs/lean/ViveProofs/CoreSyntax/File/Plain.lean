@@ -38,6 +38,10 @@ private theorem simple (at_ : physical (r : Row).slice) (clear : ctx.interfaces[
 def scope (file : Option String) (imports : FrameInterface) (prep : Option FrameSource) :=
   bodyContext file imports (prep.getD {}) false
 
+/-- Resolve selections in the prepared local and imported type scope. -/
+def initialShapes (imports : FrameInterface) (p : FrameSource) :=
+  imports.shapes.withChildNames ((imports.includeProvider p.localScope).calls.childNames p.scope.calls)
+
 private theorem same_rows (h : direct source) (frame : Original prep) (doc : Document source rows stop) :
     Plain (scope file imports prep) rows := by
   have no : Vive.Source.Rows.any source (!physical ·) = false := by simpa using (Bool.and_eq_true_iff.mp h).2
@@ -53,19 +57,19 @@ private theorem same_rows (h : direct source) (frame : Original prep) (doc : Doc
 
 theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Document text rows stop) :
     parseCore text file imports prep = .ok m ↔
-      ∃ b, Read (Block (scope file imports prep)) rows (initial file imports.shapes) b ∧
+      ∃ b, Read (Block (scope file imports prep)) rows (initial file (initialShapes imports (prep.getD {}))) b ∧
         b.current = none ∧ b.result = m := by
   have absent : needsFrameImports text = false := by simpa using (Bool.and_eq_true_iff.mp h).1
   let ctx := scope file imports prep
   have local_ := same_rows (file := file) (imports := imports) h frame input
-  have plain : parseCore text file imports prep = Prod.fst <$> ctx.read text imports.shapes := by
+  have plain : parseCore text file imports prep = Prod.fst <$> ctx.read text (initialShapes imports (prep.getD {})) := by
     have unexpanded := frame.1
     have empty : (prep.getD {}).checkNames imports = pure () := by
       simp [Vive.Source.FrameSource.checkNames,Vive.Source.LocalNames.Scope.check,frame.2.1]
     cases prep <;> simp only [Option.getD] at unexpanded empty
-    all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Vive.Source.coreBodies,ctx,scope,Option.getD,empty]
+    all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Vive.Source.coreBodies,ctx,scope,Option.getD,empty,initialShapes,bodyContext]
   rw [plain]
-  change (do let pair ← ctx.read text imports.shapes; return pair.1) = .ok m ↔ _
+  change (do let pair ← ctx.read text (initialShapes imports (prep.getD {})); return pair.1) = .ok m ↔ _
   rw [bind_iff]
   constructor
   · rintro ⟨⟨_,_⟩,done,eq⟩
@@ -78,7 +82,7 @@ theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Docum
 
 theorem parseCore_iff (h : direct text) (input : Document text rows stop) :
     parseCore text file imports = .ok m ↔
-      ∃ b, Read (Block (bodyContext file imports {} false)) rows (initial file imports.shapes) b ∧
+      ∃ b, Read (Block (bodyContext file imports {} false)) rows (initial file (initialShapes imports {})) b ∧
         b.current = none ∧ b.result = m :=
   parseCore_plain h Original.none input
 

@@ -100,6 +100,7 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
             exact ⟨_,rfl,assigned (project:=FrameInterface.families) (value:=fun k => env.getD k {}) rfl⟩)
       simpa using setup
     obtain ⟨codes,views,frames,calls,shapes⟩ := state
+    obtain ⟨_,_,h⟩ := bind_ok h
     obtain ⟨shapeMap,_,h⟩ := bind_ok h
     obtain ⟨out,visit,h⟩ := bind_ok h
     have visible : Visible linked (callers linked focus seed) out := by

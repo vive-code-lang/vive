@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Layouts.Order
 import ViveProofs.CoreSyntax.Physical.Nominal.Attributes
 import ViveProofs.CoreSyntax.Physical.Nominal.Cases
 import ViveProofs.CoreSyntax.Physical.Nominal.Product
@@ -83,55 +84,88 @@ theorem selectedGroup (names : List String) (present : names ≠ [])
     simpa [no] using valid ")" h
   simp [RecordMembers.selections,RecordMembers.collectSelections,guard,scanKeys names valid notEnd,tail,annotated,present]
 
+theorem selectedAll (annotated : ty.startsWith ":" = true)
+    (tail : RecordMembers.collectSelections rest none = some (storage, selections)) :
+    RecordMembers.selections (child :: "(" :: "*" :: ")" :: ty :: rest) =
+      ((child ++ ty) :: storage, ("*",child) :: selections) := by
+  simp [RecordMembers.selections,RecordMembers.collectSelections,guard,tail,annotated]
+
 theorem sameStorage (a b : RecordMembers)
     (same : (RecordMembers.selections a.fields).1 = (RecordMembers.selections b.fields).1) :
     a.productFields = b.productFields := by
   simp only [RecordMembers.productFields,same]
 
+def Child (records : List Record) (parent : Record) (part : String) (value : Record) :=
+  ∃ child ∈ parent.fields, child.name = part ∧ ∃ ty args, child.ty = .named ty args ∧
+    value ∈ records ∧ value.name = ty ∧ value.cases = []
+
 def Declared (records : List Record) (parent : Record) (key : String × String) :=
-  ∃ child ∈ parent.fields, child.name = key.2 ∧ ∃ ty args, child.ty = .named ty args ∧
-    ∃ value ∈ records, value.name = ty ∧ ∃ field ∈ value.fields, field.name = key.1
+  ∃ value, Child records parent key.2 value ∧ ∃ field ∈ value.fields, field.name = key.1
 
 theorem selectedChild (products : RecordSource.ProductIndex records)
-    (ok : RecordSource.checkSelector products parent (key,part) = .ok ()) :
-    Declared records parent (key,part) := by
-  unfold RecordSource.checkSelector at ok
-  dsimp only at ok
+    (ok : RecordSource.selectedProduct products parent part = .ok value) :
+    Child records parent part value := by
+  unfold RecordSource.selectedProduct at ok
   split at ok
   · rename_i field hit
     split at ok
     · rename_i ty args typed
       split at ok
-      · rename_i value has
+      · rename_i result has
         split at ok
-        · rename_i includes
-          have leaf := List.any_eq_true.mp includes
-          obtain ⟨f,mem,n⟩ := leaf
+        · rename_i empty
+          cases Except.ok.inj ok
           exact ⟨field,List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit,
-            ty,args,typed,value.val,value.property.1,value.property.2,
-            f,mem,by simpa using n⟩
+            ty,args,typed,result.property.1,result.property.2,List.isEmpty_iff.mp empty⟩
         · cases ok
       · cases ok
     · cases ok
   · cases ok
 
+/-- Each wildcard contributes the stored field names of its direct child, in order. -/
+def StoredNames (records : List Record) (parent : Record) (key : String × String) (names : List String) :=
+  ∃ value, Child records parent key.2 value ∧ names = value.fields.map Field.name
+
 theorem checkedMembers (products : RecordSource.ProductIndex records)
     (ok : RecordSource.checkSelectors raw parent products = .ok ()) :
-    let keys := (recordMembers raw.fields).selectors
-    (parent.fields.map Field.name ++ keys.map Prod.fst).Nodup ∧ ∀ key ∈ keys, Declared records parent key := by
+    let (all,named) := (recordMembers raw.fields).selectors.partition (·.1 == "*")
+    ∃ children, Layouts.Segments (StoredNames records parent) all children ∧
+      (parent.fields.map Field.name ++ named.map Prod.fst ++ children).Nodup ∧
+      ∀ key ∈ named, Declared records parent key := by
   unfold RecordSource.checkSelectors at ok
-  obtain ⟨_,names,known⟩ := bind_iff.mp ok
-  constructor
-  · exact Resolved.distinct_iff.mp names
-  · generalize (recordMembers raw.fields).selectors = keys at known ⊢
-    induction keys with
+  generalize (recordMembers raw.fields).selectors.partition (·.1 == "*") = parts at ok ⊢
+  obtain ⟨all,named⟩ := parts
+  dsimp only at ok
+  rw [bind_iff] at ok
+  obtain ⟨children,walk,ok⟩ := ok
+  rw [bind_iff] at ok
+  obtain ⟨_,names,ok⟩ := ok
+  rw [bind_iff] at ok
+  obtain ⟨_,known,_⟩ := ok
+  refine ⟨children,?_,Resolved.distinct_iff.mp names,?_⟩
+  · clear names
+    induction all generalizing children with
+    | nil => cases walk; exact ⟨[],.nil,rfl⟩
+    | cons x xs ih =>
+      obtain ⟨_,part⟩ := x
+      simp only [List.flatMapM_cons,bind_iff,pure,Except.pure,Except.ok.injEq] at walk
+      obtain ⟨_,⟨value,read,rfl⟩,_,rest,rfl⟩ := walk
+      obtain ⟨_,tail,rfl⟩ := ih _ rest
+      exact ⟨_,.cons ⟨value,selectedChild products read,rfl⟩ tail,rfl⟩
+  · clear names
+    induction named with
     | nil => simp
     | cons x xs ih =>
-      change forM (x :: xs) (RecordSource.checkSelector products parent) = .ok () at known
-      rw [List.forM_cons] at known
-      obtain ⟨_,hit,more⟩ := bind_iff.mp known
-      exact List.forall_mem_cons.mpr ⟨selectedChild products hit,ih more⟩
-
+      obtain ⟨name,part⟩ := x
+      rw [List.forIn_cons] at known
+      obtain ⟨_,step,more⟩ := bind_iff.mp known
+      obtain ⟨value,read,step⟩ := bind_iff.mp step
+      split at step
+      · rename_i includes
+        cases Except.ok.inj step
+        obtain ⟨f,mem,n⟩ := List.any_eq_true.mp includes
+        exact List.forall_mem_cons.mpr ⟨⟨value,selectedChild products read,f,mem,beq_iff_eq.mp n⟩,ih more⟩
+      · cases step
 
 inductive Layout (scope : TypeScope) (raw : RecordSource) (m : RecordMembers)
     (attrs : RecordSource.Attributes) : Record → Prop

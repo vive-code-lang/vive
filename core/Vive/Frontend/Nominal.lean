@@ -185,19 +185,23 @@ abbrev ProductIndex (records : List Record) :=
 def indexProducts (records : List Record) : ProductIndex records :=
   records.attach.foldl (fun index r => index.insert r.val.name ⟨r.val,r.property,rfl⟩) {}
 
-def checkSelector (products : ProductIndex records) (parent : Record) (key : String × String) : Result Unit := do
-  let (name,child) := key
+def selectedProduct (products : ProductIndex records) (parent : Record) (child : String) : Result Record := do
   let some field := parent.fields.find? (·.name == child) | throw s!"unknown field '{child}'"
   let .named ty _ := field.ty | throw s!"'{child}' must be a product to select a field"
   let some value := products.get? ty | throw s!"unknown record '{ty}'"
-  unless value.val.fields.any (·.name == name) do throw s!"'{ty}' has no field '{name}'"
+  unless value.val.cases.isEmpty do throw s!"'{child}' must be a product to select a field"
+  return value.val
 
 /-- Check declarations together so a selection can refer to a later product
     or a product named through a type alias. No selection reaches Core. -/
 def checkSelectors (r : RecordSource) (parent : Record) (products : ProductIndex records) : Result Unit := do
-  let selectors := (Vive.Source.recordMembers r.fields).selectors
-  distinct "record field" (parent.fields.map (·.name) ++ selectors.map (·.1))
-  selectors.forM (checkSelector products parent)
+  let (all,named) := (Vive.Source.recordMembers r.fields).selectors.partition (·.1 == "*")
+  let children ← all.flatMapM fun (_,child) => do
+    return (← selectedProduct products parent child).fields.map (·.name)
+  distinct "record field" (parent.fields.map (·.name) ++ named.map (·.1) ++ children)
+  for (name,child) in named do
+    let value ← selectedProduct products parent child
+    unless value.fields.any (·.name == name) do throw s!"'{value.name}' has no field '{name}'"
 
 end RecordSource
 end Vive.Frontend

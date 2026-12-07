@@ -71,7 +71,7 @@ theorem origin (physical : direct text) (cache : Original prepared) (doc : Docum
     Origin (scope file imports prepared).calls.nominals file rows d := by
   obtain ⟨b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
   let ctx := scope file imports prepared
-  have init : History ctx.calls.nominals ctx.file [] (initial file imports.shapes) := ⟨by simp [initial],by simp [initial]⟩
-  exact (init.read (Stream.authored doc (Text.Suffix.start text)) steps).result d mem single
+  have init shapes : History ctx.calls.nominals ctx.file [] (initial file shapes) := ⟨by simp [initial],by simp [initial]⟩
+  exact ((init _).read (Stream.authored doc (Text.Suffix.start text)) steps).result d mem single
 
 end ViveProofs.CoreSyntax.File.Immediate

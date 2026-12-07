@@ -52,11 +52,24 @@ def RecordShape.product (shape : RecordShape) : Option ProductFields :=
 def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String) :=
   shape.selectors.ordered.foldl (fun acc field => acc.insert field.1) names
 
+/-- A header inventory supplies the declaration spellings even if the
+    caller can only borrow the child opaquely. Access still follows its path. -/
+abbrev ChildNames := List String → String → List String
+
+def RecordShape.resolveSelectors (shape : RecordShape) (names : ChildNames) : RecordShape :=
+  if !shape.selectors.ordered.any (·.1 == "*") then shape else
+    let choices := shape.selectors.ordered.flatMap fun (name,child) =>
+      if name != "*" then [(name,child)] else
+        let ty := shape.visible.lookup? child
+        (ty.toList.flatMap (names shape.parameters)).map (·,child)
+    {shape with selectors := .ofList choices}
+
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
 structure RecordShapes where
   peerLayouts : List (String × List String) := []
   selectedNames : Std.HashSet String := {}
+  childNames? : Option ChildNames := none
   direct : Std.HashMap String RecordShape := {}
   indirect : Option (String → Option RecordShape) := none
   deriving Inhabited
@@ -70,10 +83,20 @@ def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List 
   return (← shape.product).ordered
 
 def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordShape) : RecordShapes :=
+  let value := scope.childNames?.elim value value.resolveSelectors
   {scope with direct := scope.direct.insert name value, selectedNames := value.indexSelectors scope.selectedNames}
 
 def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
   {scope with direct := scope.direct.insertMany provider.direct.toList, selectedNames := scope.selectedNames.insertMany provider.selectedNames}
+
+/-- Complete previously imported selections and use the same inventory
+    for declarations read in source order, including forward children. -/
+def RecordShapes.withChildNames (scope : RecordShapes) (names : ChildNames) : RecordShapes :=
+  let scope := {scope with childNames? := some names}
+  if !scope.selectedNames.contains "*" then scope else
+    let direct := scope.direct.map (fun _ shape => shape.resolveSelectors names)
+    let selectedNames := direct.fold (fun keys _ shape => shape.indexSelectors keys) (scope.selectedNames.erase "*")
+    {scope with direct,selectedNames}
 
 private def fieldList (tokens : List String) (readableOnly := false) : Option (List (String × String)) := do
   let mut shape := #[]
@@ -86,6 +109,11 @@ private def fieldList (tokens : List String) (readableOnly := false) : Option (L
     if !readableOnly || readable then shape := shape.push (key,ty)
     readable := false
   return shape.toList
+
+def productNames (words : List String) : List String := Id.run do
+  let (_,_,kind :: _ :: fields) := Source.recordModifiers words | return []
+  unless kind == "record" || kind == "resource" do return []
+  return ((fieldList (Source.recordMembers fields).productFields).getD []).map Prod.fst
 
 /-- A client can project explicitly readable fields without receiving the
     ordered product used for construction and positional unpacking. -/

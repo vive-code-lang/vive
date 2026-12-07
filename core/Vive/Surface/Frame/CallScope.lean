@@ -39,7 +39,7 @@ structure FileScope where
   imports : List String
   publicImports : Thunk Source.PublicImports
   packageCalls : Bool
-  packageTypes : Std.HashMap String (List String)
+  packageTypes : Std.HashMap String (List Source.Line)
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -55,7 +55,7 @@ structure Callables where
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   localTargets : Source.Targets.Local := {}
-  typeOrigins : Std.HashMap String (List String) := {}
+  typeOrigins : Std.HashMap String (List Source.Line) := {}
   package : Option PackageResolver := none
   members : MemberNames := {}
   associated : Associations := {}
@@ -183,8 +183,7 @@ namespace Callables
     when the producer keeps its representation private. -/
 def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   let some name := TypeNames.declared? d | return s
-  let origin := d.header.file.getD "<source>"
-  let typeOrigins := s.typeOrigins.insert name (origin :: s.typeOrigins.getD name [])
+  let typeOrigins := s.typeOrigins.insert name (d.header :: s.typeOrigins.getD name [])
   let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
   return {s with aliases,typeOrigins}
 
@@ -193,7 +192,7 @@ def knowsType (s : Callables) (name : String) : Bool :=
   | none => s.typeOrigins.contains name
   | some scope =>
     scope.packageTypes.contains name ||
-      (s.typeOrigins.getD name []).any fun path => scope.reachable.get.contains path
+      (s.typeOrigins.getD name []).any fun h => scope.reachable.get.contains (h.file.getD "<source>")
 
 /-- All callers share this scope. An ordinary structural match needs no
     alias table and keeps the author's spelling in the inferred place. -/
@@ -266,6 +265,18 @@ def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.For
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
   (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
+
+/-- Only a wildcard needs the child's header. Share the same type
+    scope used for storage and preserve the declaration's parameter names. -/
+def childNames (calls : Callables) (locals : Callables := {}) : ChildNames :=
+  let own := locals.typeOrigins
+  let shared := calls.typeOrigins
+  let aliases := calls.aliasScope
+  fun params ty => Id.run do
+    let scope := (aliases.bind fun f => f.get.toOption).getD {}
+    let .ok (.named name _) := scope.resolve params ty | return []
+    let some (h :: _) := own[name]? <|> shared[name]? | return []
+    return productNames h.words
 
 /-- Reinterpretation first forgets the old layout through a raw byte
     reborrow. The following window has the requested layout. -/

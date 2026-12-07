@@ -110,7 +110,7 @@ def collectSelections : List String → Option (String × List String) →
     let (fields, paths) ← collectSelections rest none
     return ((child ++ ty) :: fields, keys.reverse.map (·,child) ++ paths)
   | key :: rest, some (child, keys) => do
-    guard (Identifier.valid key true)
+    guard (Identifier.valid key true || (key == "*" && keys.isEmpty && rest.head? == some ")"))
     collectSelections rest (some (child, key :: keys))
   | word :: rest, none => do
     let (fields, paths) ← collectSelections rest none

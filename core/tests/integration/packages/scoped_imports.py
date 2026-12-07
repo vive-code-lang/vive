@@ -188,6 +188,12 @@ def child_fields(work):
     (lib / "lib.vive").write_text(decl.replace("bounds(start limit)", "bounds(start)"))
     invoke(app, error="has no field 'limit'")
 
+    all_fields = decl.replace("bounds(start limit)", "bounds(*)")
+    (lib / "lib.vive").write_text(all_fields)
+    invoke(app)
+    (lib / "lib.vive").write_text(all_fields.replace("start limit:word", "start stop:word"))
+    invoke(app, error="has no field 'limit'")
+
 
 def opened_types(work):
     rows = package(work, "rows", "struct LaneKey first:word\n")

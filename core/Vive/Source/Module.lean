@@ -48,7 +48,9 @@ def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface
    families := env.families.union provider.families}
 
 def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
-  {env.importFields provider with calls := env.calls.withLocals provider.calls}
+  let calls := env.calls.withLocals provider.calls
+  let env := env.importFields provider
+  {env with calls, shapes := env.shapes.withChildNames (calls.childNames provider.calls)}
 
 abbrev Origins (α : Type) := Std.HashMap String (String × α)
 abbrev CodeOrigins := Origins Surface.Frame.CodeGroup
@@ -211,7 +213,8 @@ def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) :
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
   prepared.checkNames imports
-  (bodyContext file imports prepared retain).read source imports.shapes
+  let ctx := bodyContext file imports prepared retain
+  ctx.read source (imports.shapes.withChildNames (ctx.calls.childNames prepared.scope.calls))
 
 /-- Recover Surface blocks while they still carry tokens or authored text. -/
 def embeddedBodies (source file : String) (scope : FrameInterface) : Except String (Module × Embedded) := do
@@ -726,6 +729,10 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let expanded := visible.add ["type",lhs,"=",target.spelling]
     if let some shape := expanded.direct[name]? then
       shapes := shapes.insert name (file,shape)
+  let names := publicCalls.childNames {}
+  for (name,(file,shape)) in shapes do
+    if shape.selectors.ordered.any (·.1 == "*") then
+      shapes := shapes.insert name (file,shape.resolveSelectors names)
   let selectedNames := shapes.fold (fun keys _ pair => pair.2.indexSelectors keys) {}
   let rowOrigins := headers.fold RowOrigins.addProvider {}
   let mut imported := {}
@@ -738,6 +745,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let calls := (files.names[file]?).elim calls (·.calls calls)
     let calls := {calls with nominals := calls.nominals.insertMany (dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers codeGroups paths
+    let env := {env with shapes := env.shapes.withChildNames names}
     let env := if shapes.isEmpty || deps.isEmpty then env else
       {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths), selectedNames}}
     let env := {env with shapes := (peerLayouts[file]?).elim env.shapes env.shapes.includeDirect}

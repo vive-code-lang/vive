@@ -1073,6 +1073,11 @@ or `resize(..page .., limit: limit)`.
 A package that imports `Page` sees the same field names. Removing
 a selection requires updating callers that use its short name.
 
+Write `bounds(*):Span` if every field stored in `Span` should also
+have a name on `Page`. The selection stops after one level and preserves
+each field's access permissions. When `Span` gains a field, its name
+must be free on `Page`. Use a list to keep the selection fixed.
+
 For longer declarations, keep the layout on the header and indent complete
 field groups below it. Put any `derive` clause on the last indented line.
 
