@@ -25,7 +25,7 @@ def build(work):
                     "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
                    check=True)
     lib = c.PyDLL(str(product))
-    for name, arity in (("lookup", 3), ("assemble", 5), ("collect", 1), ("replace", 4), ("inspect", 4), ("recover", 1)):
+    for name, arity in (("lookup", 3), ("assemble", 5), ("collect", 1), ("replace", 4), ("inspect", 4), ("recover", 1), ("names", 1), ("choose", 3)):
         fn = getattr(lib, "vive_" + name)
         fn.restype = c.c_bool
         fn.argtypes = [c.c_uint64] * arity
@@ -45,6 +45,26 @@ def result(fn, *inputs):
 def exercise(lib):
     c.pythonapi.Py_DecRef.argtypes = [c.c_void_p]
     c.pythonapi.Py_DecRef.restype = None
+
+    positions = result(lib.vive_names, 0)
+    assert positions == ("First", "Other", "Last")
+    for tag, slot in ((2**64 - 1, 2), (300, 0), (1, 1), (300, 0)):
+        assert result(lib.vive_choose, 0, id(positions), tag) is positions[slot]
+    assert result(lib.vive_choose, 0, id(positions), 64) is None
+    kept = result(lib.vive_choose, 0, id(positions), 1)
+    del positions
+    assert kept == "Other"
+
+    aliases = result(lib.vive_names, 1)
+    assert aliases == ("Right", "Left")
+    assert result(lib.vive_choose, 1, id(aliases), 1) is aliases[1]
+    try:
+        result(lib.vive_choose, 0, id(()), 1)
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("missing name did not raise IndexError")
+
     released = []
 
     class Item:

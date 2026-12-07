@@ -46,3 +46,20 @@ fn recover source =>
   data := held.bytes()?
   guard !data.len && !held.owner.handle
   return py_detach(move owner)?
+
+# The tag domain may have large gaps and a different order than the tuple.
+codes Position = First=300 Other=1 Last=18446744073709551615
+codes Alias columns wire:u16 label:bytes
+  Right 300 echo
+  Left 300 echo
+
+instantiate PyFieldNames Position make_positions position_name
+instantiate PyFieldNames Alias make_aliases alias_name
+
+fn names aliases =>
+  if aliases return py_detach(make_aliases()?)?
+  return py_detach(make_positions()?)?
+
+fn choose aliases names tag =>
+  if aliases return py_detach(alias_name(names tag)?)?
+  return py_detach(position_name(names tag)?)?

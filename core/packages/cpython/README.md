@@ -123,3 +123,30 @@ Run the [sample client](../../../python/examples/cpython/lib.vive) with the
 ```sh
 python -I python/cpython_smoke.py
 ```
+
+## Reuse the names of a code family
+
+The generated initializer returns a `PyRef` owning a tuple of Python strings
+in declaration order. A binding can create its tuple once and hold it for its
+lifetime. The accessor accepts a tag from the same family, even if tag values
+are sparse or out of order. It returns a new `PyRef` to the declared spelling.
+
+```vive
+codes Side = Right=32 Left=8
+instantiate PyFieldNames Side make_names side_name
+
+fn labels tags:bytes -> :PyRef
+  using names := make_names()?
+  using row := py_begin(tags.len 1)?
+  for tag in tags
+    row.put(side_name(names.handle tag)?)?
+  return row.finish()?
+```
+
+Here the bytes `[32, 8, 32]` produce `("Right", "Left", "Right")`.
+Both occurrences of `"Right"` use the same string object. To reuse
+names across calls, keep the result of `make_names()?` with the
+binding and pass its handle to `side_name`.
+A missing tag refuses with no Python exception. A failed tuple read preserves
+the Python exception. Keep the tuple alive through the call and release it
+under the GIL in its creating interpreter.

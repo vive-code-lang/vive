@@ -120,3 +120,23 @@ fn PyBuilder_finish edit row -> owner:PyRef
   if row.count then track(row.owner.handle)?
   unpack row owner count used
   row = .(py_adopt()?, 0 0)
+
+# Each declared spelling occupies one tuple cell, in source order.
+family PyFieldNames Fields create lookup
+  fn create() -> :PyRef
+    using names := py_begin(Fields.len 1)?
+    static for field in Fields
+      names.put(py_text(nameof(Fields Fields::field))?)?
+    return names.finish()?
+
+  private fn {lookup}_index tag:word -> :word
+    static for index, field in Fields
+      if tag == Fields::field return index
+    fail
+
+  fn lookup names tag:word -> :PyRef
+    index = {lookup}_index(tag)?
+    return py_tuple_item(names index)?
+
+extern c noescape column keys index -> raw = PyTuple_GetItem(PyObject*) nonnull
+fn py_tuple_item keys index -> :PyRef = py_retain(column(keys index)?)?

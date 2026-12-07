@@ -2,3 +2,4 @@
 name = "cpython"
 version = "1"
 sources = ["objects.vive"]
+templates = ["objects.vive"]
