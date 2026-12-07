@@ -547,13 +547,15 @@ A [carried exchange](../Vive/Core/Optimize/ExchangeRuns.lean) moves one value th
 consecutive initialized cells of a buffer or fixed array. Each exchange puts the
 carried value into one cell and picks up its resident. The matcher proves that
 the successful path increments the cursor by one and returns to the same test
-with an independent limit. A single cell exchanges directly. Short moves use the original loop,
-whose scalar backedge bypasses the entry test. When the preceding cells exceed
-the runtime’s 64-byte small-copy width, the worker saves the last resident in the carrier, shifts the preceding cells with
-`memmove` and writes the incoming value at the start. The cursor reaches the
-limit. The Reference history theorem gives this final frame for arbitrary
-residents, including owners. Empty intervals exit at the comparison. Incomplete intervals follow
-the original exchanges through the first refusal. [Standalone permutations](../bench/vector-shifts/loops.vive) observe the
+with an independent limit. For a complete nonempty interval, the worker
+checks the range once. It exchanges the first resident with the carrier directly
+for a singleton. When the following cells fit the common 64-byte copy
+budget, it moves each displaced resident to the next cell and publishes the
+tail to the carrier once. The loop ends at the last occupied cell. Longer runs move the
+intervening cells with `memmove`. The incoming value goes at the start and the
+cursor reaches the limit. The Reference history theorem gives the final frame
+for arbitrary residents, including owners. Empty intervals exit at the comparison.
+Incomplete intervals follow the original exchanges through the first refusal. [Standalone permutations](../bench/vector-shifts/loops.vive) observe the
 carrier and cursor after the loop. [Reserved insertion](../std/owned_vector.vive)
 puts the carrier into a spare slot.
 

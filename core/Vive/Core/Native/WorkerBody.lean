@@ -124,13 +124,21 @@ private def Emitter.exchangeRun (e : Emitter) (run : ExchangeRuns.Loop p head) :
   let work : List Statement := [
     s!"{tyName} *p = &({first});",
     s!"const size_t n = {limit} - {pos} - 1;",
-    s!"{tyName} tmp;",
+    s!"{tyName} carry;",
     "if (!n) {",
-    copy "tmp" "*p", copy "*p" item, copy item "tmp", finish, "}",
-    "if (n * sizeof(*p) > VV_SMALL_COPY_BYTES) {",
-    copy "tmp" item, copy item "p[n]",
+    copy "carry" "*p", copy "*p" item, copy item "carry", finish, "}",
+    "const size_t cells = VV_SMALL_COPY_BYTES / sizeof(*p);",
+    "if (n > cells) {",
+    copy "carry" item, copy item "p[n]",
     "(memmove)(p+1, p, n * sizeof(*p));",
-    copy "*p" "tmp", finish, "}"]
+    copy "*p" "carry", finish, "}",
+    copy "carry" "*p", copy "*p" item,
+    "for (size_t j = 1; j <= cells; ++j) {",
+    s!"{tyName} next;",
+    copy "next" "p[j]", copy "p[j]" "carry",
+    "if (j == n) {", copy item "next", "break; }",
+    copy "carry" "next", "}",
+    finish]
   return "if (" ++ pos ++ " >= " ++ limit ++ ") " ++ go run.finish ++
     " if (" ++ limit ++ " <= " ++ len ++ ") { " ++ Statement.join " " work ++ " }"
 

@@ -590,6 +590,12 @@ its complete formal signature, locates the label and parses the whole
 statement. It checks the test, both continuations and each temporary
 and assignment against the Core operands and both type layouts.
 
+A [loop of carried exchanges](loop-optimizer.md#which-schedules-share-an-implementation)
+can enter a bulk move before reaching that label. The source history
+theorem describes the full shift. The C certificate here covers the
+individual exchange on the scalar path. The
+[native tests](../bench/vector-shifts/loops.vive) exercise both paths.
+
 At that label, `execution` relates the parsed C transfer to `runOp`
 on the selected Core instruction. Every read of a moved leaf is
 initialized. Success produces the same residents and returned item,
