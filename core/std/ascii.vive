@@ -86,7 +86,7 @@ fragment AsciiDigits(radix, hex)
     static if hex
       bytes.load byte "0123456789abcdef" digit ?
       dst[pos] = byte
-    static if !hex
+    static else
       dst[pos] = digit + 48
   until !remaining
 

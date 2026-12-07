@@ -56,7 +56,7 @@ family Float16Rows Providers
                 static if mode == 8
                   low = f32_bits_to_f16_bits(raw)?
                   bits = low | fill
-                static if mode != 8
+                static else
                   bits = cast(raw)?
 
     private float16_rows_{mode} edit dst, src rows count pitch step

@@ -63,7 +63,7 @@ static for (append, grow) in [(extend_bytes, true), (extend_bytes_reserved, fals
   fn append(edit vec:Vector<u8>, src:bytes)
     static if grow
       reserve(edit vec, src.len)?
-    static if !grow
+    static else
       guard src.len <= vec.capacity -% vec.len
     for b in src
       byte := u8(b)

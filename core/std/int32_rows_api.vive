@@ -66,24 +66,27 @@ family Int32Layout(name, ambient, Kernels)
             expand PackedCells u32le UnitStep
               raw = src.cell[at]
               if signed then raw = word_sign_extend(raw, width)?
-              static if fp && !ambient
-                raw = integer_to_f32_bits(..)?
-              static if fp && ambient
-                if signed then raw = (wide_signed(raw)?).bits
-                else raw = (wide_unsigned(raw)?).bits
+              static if fp
+                static if !ambient
+                  raw = integer_to_f32_bits(..)?
+                static else
+                  if signed then raw = (wide_signed(raw)?).bits
+                  else raw = (wide_unsigned(raw)?).bits
               bits = raw.low
-          static if !read
+          static else
             unit = 4
             expand PackedCells cell UnitStep
               raw = if src.len then src.u32le[at] else dst.u32le[at]
-              static if fp && !ambient
-                result = integer_from_f32_bits(raw, ..)?
-              static if ambient && fp == 64
-                wide := integer_promote(f32.from_bits(raw)?)?
-                result = ambient_integer_from_f64_bits(wide.bits, ..)?
-              static if ambient && fp == 32
-                result = ambient_integer_from_f32_bits(raw, ..)?
-              static if !fp
+              static if fp
+                static if !ambient
+                  result = integer_from_f32_bits(raw, ..)?
+                static else
+                  static if fp == 64
+                    wide := integer_promote(f32.from_bits(raw)?)?
+                    result = ambient_integer_from_f64_bits(wide.bits, ..)?
+                  static else
+                    result = ambient_integer_from_f32_bits(raw, ..)?
+              static else
                 if clamp then raw = word_sign_extend(raw 32)?
                 result = clamp_integer_bits(raw clamp, ..)?
               bits = result & mask

@@ -23,13 +23,13 @@ family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rota
   private fn {prefix}_get view:bytes, at -> value
     static if wide
       value = view.u64be[at]
-    static if !wide
+    static else
       value = view.u32be[at]
 
   private fn {prefix}_put view:mutbytes, at value
     static if wide
       view.u64be[at] = value
-    static if !wide
+    static else
       view.u32be[at] = value & mask
 
   private fn {prefix}_schedule w a b c -> value

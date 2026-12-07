@@ -21,7 +21,7 @@ fragment OrderedScan ring read storage
     base, offset, size = head, 0, first
     start:
     pos = base
-  static if !ring
+  static else
     let order, item:ref<T>
     size = data.len
     pos = 0
