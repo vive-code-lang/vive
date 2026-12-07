@@ -94,3 +94,20 @@ private def callWindow : Bool := Id.run do
   let different := SSA.Substitution.simplify {} (rows.push (column 3 x (.input 1)))
   let equal := SSA.Substitution.simplify {} (rows.push (column 3 x x))
   return different.resolve (p 1) == p 0 && equal.resolve (p 1) == x
+
+-- Each call rejoins at the next instruction. The intervening calls
+-- leave the other slots alone even if this call took its refusal edge.
+private def rejoinedCalls : Bool := Id.run do
+  let callee : Proc := {(default : Proc) with name := "replace", args := [slot "x"], yes := ["x"], no := ["x"]}
+  let names := ["a","b","c"]
+  let d : Proc := {(default : Proc) with args := names.map (slot ·), yes := names}
+  let code := (Array.range 3).map fun i => step i (.call callee.name [] [i] [])
+  let g := SSA.build d (code.push (.ret true)) (SSA.signatures [callee])
+  for returned in g.sites[3]!.returns do
+    let i := returned.home
+    let env : SSA.Environment := ({} : SSA.Environment).insert (.result i i true) 17 |>.insert (.result i i false) 23
+    if (g.enter (.from i .success) env).read returned.value != some 17 ||
+       (g.enter (.from i .refusal) env).read returned.value != some 23 then return false
+  return g.sites[3]!.returns.length == 3
+
+#guard rejoinedCalls
