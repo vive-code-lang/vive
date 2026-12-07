@@ -162,7 +162,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         "the final lap runs in source order with the live backing and scalar outputs"])
     let fitted := v.fittedMap || v.fittedReduction
     let minimum := v.compactionWidth?.getD (if fitted then 1 else o.cost.lanes)
-    let minimum := ((Vive.Core.Native.LoopLanes.maskReduction? v).map Prod.fst).getD minimum
+    let minimum := v.maskWidth?.getD minimum
     let minimum := if v.extremumPrefix.isSome then v.groupWidth * Native.PrefixLanes.tiles else minimum
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       (v.physicalSpans view.admittedByteLoans).map (fun span => s!"{window span} covers the prefix")

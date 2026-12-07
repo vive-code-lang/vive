@@ -254,6 +254,14 @@ fn collect_bits(src:bytes, edit dst:mutbytes, count seed:word)
   dst.u64le[24] = low
   dst.u64le[32] = high
 
+fn pack_octets(src:bytes, edit dst:mutbytes, first:word)
+  for group in ..dst.len
+    start = group *% 8
+    mask = 0
+    for bit in first..8
+      mask |= (src[start +% bit] & 1) << bit
+    dst[group] = mask & 255
+
 fn intersect_flags(src:bytes, edit dst:mutbytes)
   mask = word.max
   for i in ..32

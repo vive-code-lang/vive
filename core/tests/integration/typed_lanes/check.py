@@ -124,6 +124,10 @@ def map_frames():
             low, high = min([seed, *terms]), max([seed, *terms])
             yield Frame("collect_bits", (packed[:size],), bytes(40), (count, seed), True,
                         struct.pack("<5Q", common, seen, sum(terms), low, high))
+    flags = bytes.fromhex("01 00 02 03 04 05 06 ff 09 00 00 00 00 00 00 01")
+    yield Frame("pack_octets", (flags + b"\xff",), b"!!", (0,), True, b"\xa9\x81")
+    yield Frame("pack_octets", (flags,), b"!!", (4,), True, b"\xa0\x80")
+    yield Frame("pack_octets", (flags[:-1],), b"!!", (1,), False, b"\xa8!")
     yield Frame("intersect_flags", (bytes([1]) * 32,), b"!" * 8, (), True, bytes(8))
 
     src = bytes(range(256)) + b"!"

@@ -478,6 +478,12 @@ distinct position, OR packs the flags and AND gives zero after two
 iterations. The [fold proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
 cover the initial word, partial width and distinct positions.
 
+[Packing eight flags](../tests/integration/typed_lanes/maps.vive)
+needs eight inputs even when the ordinary batch would read more. The
+planner caps its batch estimate at the mask width. The worker packs
+only a complete mask starting at bit zero. If the loop starts later
+or the input ends early, the ordered loop handles those bits.
+
 [The mixed reduction](../tests/integration/typed_lanes/maps.vive)
 also records the smallest and largest unsigned values. The planner
 recognizes `min`, `max` and equivalent comparisons in either

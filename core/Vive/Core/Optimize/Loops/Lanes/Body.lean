@@ -915,4 +915,29 @@ def Plan.termsFor (plan : Plan p) (tests : Array Test) : Array Bool :=
 def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool :=
   plan.termsFor (if includeTests then plan.body.tests else #[])
 
+inductive FlagFold where
+  | pack (value : Value)
+  | zero
+
+private def Plan.flagFold? (plan : Plan p) : Option FlagFold := do
+  guard plan.fittedReduction
+  let [r] := plan.reductions.toList | none
+  let .term k := r.value | none
+  let .binary .shl flag (.input cursor) ← plan.body.terms[k]? | none
+  guard (cursor == plan.counter && plan.wordCap flag ≤ 1)
+  if r.op.packsFlags then return .pack flag
+  guard (r.op == .band)
+  return .zero
+
+/-- A full prefix equal to the literal limit starts at zero. Distinct
+    one-bit positions give the same packed partial for ADD, XOR and OR.
+    Their intersection is zero after the first two contributions. -/
+def Plan.maskReduction? (plan : Plan p) : Option (Nat × FlagFold) := do
+  let .lit w := plan.limit | none
+  guard ([8,16,32,64].contains w.toNat)
+  return (w.toNat, ← plan.flagFold?)
+
+def Plan.maskWidth? (plan : Plan p) : Option Nat :=
+  plan.maskReduction?.map Prod.fst
+
 end Vive.Core.Loops.Lanes

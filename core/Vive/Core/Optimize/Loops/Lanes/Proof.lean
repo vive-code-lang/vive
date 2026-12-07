@@ -563,6 +563,17 @@ theorem Combine.extremum_fold (op : Combine) (extreme : op = .least ∨ op = .gr
     apply UInt64.toNat_inj.mp
     rw [Combine.least_nat,Nat.min_eq_right (UInt64.le_iff_toNat_le.mp (fits x hx))]
 
+/-- A flag pack processes the complete prefix. The count guard implies
+    a zero initial position and keeps every shift within a word. -/
+theorem Plan.maskReduction_prefix (q : Plan p) {bits : Nat} {fold : FlagFold}
+    {limit : UInt64} {start : Nat} (chosen : q.maskReduction? = some (bits,fold))
+    (bound : q.limit = .lit limit) (covers : bits ≤ limit.toNat - start) :
+    limit.toNat = bits ∧ start = 0 ∧ 0 < bits ∧ bits ≤ 64 := by
+  unfold Plan.maskReduction? at chosen
+  simp only [guard, bind, Option.bind] at chosen
+  repeat' first | split at chosen | contradiction
+  all_goals simp_all [pure] <;> omega
+
 /-- The word cap of a flag and distinct positions below the shift modulus
     suffice to establish the pairwise premise of disjoint_pack. -/
 theorem flag_shifts_disjoint (a b i j : UInt64) (ha : a.toNat ≤ 1) (hb : b.toNat ≤ 1)

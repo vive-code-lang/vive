@@ -149,7 +149,8 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   -- Grouped guards reduce independent lane predicates to a single decision
   -- before any writes commit. A boolean reduction across the group is part of
   -- the success path as well as the price of replaying a failing group.
-  let width := plan.groupWidth
+  -- A pack needs the full mask, but a physical batch cannot exceed it.
+  let width := min plan.groupWidth (plan.maskWidth?.getD plan.groupWidth)
   group := group.times ((width + plan.naturalBatch - 1) / plan.naturalBatch)
   if validating then
     group := group + {arithmetic := Nat.log2 width, branches := 1}

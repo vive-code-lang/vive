@@ -15,25 +15,6 @@ private def combine (op : Combine) (a b : String) :=
   op.apply (fun bin => C.binary bin a b)
     s!"(({a}) < ({b}) ? ({a}) : ({b}))" s!"(({a}) < ({b}) ? ({b}) : ({a}))"
 
-inductive FlagFold where
-  | pack (value : Value)
-  | zero
-
-/-- A full prefix equal to the literal limit starts at zero. Distinct
-    one-bit positions give the same packed partial for ADD, XOR and OR.
-    Their intersection is zero after the first two contributions. -/
-def maskReduction? (plan : Plan p) : Option (Nat × FlagFold) := do
-  guard plan.fittedReduction
-  let .lit width := plan.limit | none
-  guard ([8,16,32,64].contains width.toNat)
-  let [r] := plan.reductions.toList | none
-  let .term k := r.value | none
-  let .binary .shl flag (.input cursor) ← plan.body.terms[k]? | none
-  guard (cursor == plan.counter && plan.wordCap flag ≤ 1)
-  if r.op.packsFlags then return (width.toNat,.pack flag)
-  guard (r.op == .band)
-  return (width.toNat,.zero)
-
 /-- Only a directly published range can have a dynamic length. A staged
     group's loop, buffers and commit all use the same fixed extent. -/
 inductive Batch where
@@ -360,7 +341,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let schedule := grouping plan
   let fitted := schedule.direct
   let effects := schedule.effects
-  let mask := maskReduction? plan
+  let mask := plan.maskReduction?
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (r.partialBits plan true)).min? else none
   let schedule := if limit.isSome then {schedule with batch := .fitted "lane_batch"} else schedule
