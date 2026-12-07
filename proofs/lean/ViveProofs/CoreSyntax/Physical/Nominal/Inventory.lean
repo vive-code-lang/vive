@@ -34,9 +34,10 @@ theorem classify_iff : classify path d = .ok (.record ln) ↔ Start d.header.wor
       exact ⟨start_iff.mp kind,rfl⟩
     obtain ⟨_,_,h⟩ := bind_iff.mp h
     split at h
-    case h_3 => exact (other h).elim
-    case h_8 => obtain ⟨_,_,h⟩ := bind_iff.mp h; cases h
-    all_goals cases h
+    all_goals first
+    | exact (other h).elim
+    | obtain ⟨_,_,h⟩ := bind_iff.mp h; cases h
+    | cases h
   · rintro ⟨head,rfl⟩
     simp [classify,words,head.nonproc,start_iff.mpr head]; rfl
 

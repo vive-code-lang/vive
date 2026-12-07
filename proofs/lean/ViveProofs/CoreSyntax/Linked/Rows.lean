@@ -67,11 +67,12 @@ theorem classify_iff (k : RowKind) : classify path d = .ok (k.item ln) ↔
     · cases k <;> cases h
     obtain ⟨_,_,h⟩ := bind_iff.mp h
     split at h
-    case h_3 => exact (other k h).elim
-    case h_8 => obtain ⟨_,_,h⟩ := bind_iff.mp h; cases k <;> cases h
-    all_goals rename_i eq
-    all_goals cases k <;> cases h
-    all_goals exact ⟨congrArg List.head? eq,rfl⟩
+    all_goals first
+    | exact (other k h).elim
+    | obtain ⟨_,_,h⟩ := bind_iff.mp h; cases k <;> cases h
+    | rename_i eq
+      cases k <;> cases h
+      all_goals exact ⟨congrArg List.head? eq,rfl⟩
   · rintro ⟨tag,rfl⟩
     cases hdr : d.header.words with
     | nil => simp [hdr] at tag

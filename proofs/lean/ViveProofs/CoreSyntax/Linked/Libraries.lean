@@ -51,12 +51,12 @@ theorem classify_iff : classify path d = .ok (.library lib) ↔ d.header.words =
     · cases h
     obtain ⟨_,_,h⟩ := bind_iff.mp h
     split at h
-    case h_3 =>
-      rename_i dep eq
+    all_goals first
+    | rename_i dep eq
       rw [imported.mp h] at eq
       exact eq
-    case h_8 => obtain ⟨_,_,h⟩ := bind_iff.mp h; cases h
-    all_goals cases h
+    | obtain ⟨_,_,h⟩ := bind_iff.mp h; cases h
+    | cases h
   · intro raw
     have lead : (locatedLine path d.header).words = ["import",lib.name] := raw
     simp [classify,Declaration.words,lead,raw,Inputs.nominalHead,imported]
