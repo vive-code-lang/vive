@@ -3065,6 +3065,10 @@ admission intact. Changing only the source line of a record field
 preserves the native plan while debug builds and reports use the new
 location. An unchanged build skips admission.
 
+When requests overlap, the package driver runs separate compiler processes.
+Sequential requests reuse the most recently idle process so the next phase
+can reuse its memory. The processes exit when the build ends.
+
 Files that open a type family share the package's index of visible declarations.
 For a short name such as `Key` in a file with `types Tree: *`, a cached result
 depends on the choice of `TreeKey` and the absence of competing declarations.

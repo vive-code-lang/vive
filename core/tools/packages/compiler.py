@@ -1,7 +1,7 @@
 """Run the Core and native compilers with deterministic diagnostics."""
 from contextlib import contextmanager
 import json
-from queue import Empty, SimpleQueue
+from queue import Empty, LifoQueue
 import subprocess
 
 from manifest import encode
@@ -15,8 +15,8 @@ def execute(argv, *, stdin=None):
 
 @contextmanager
 def package_compiler(binary):
-    """Reuse idle Core processes across a build's independent package operations."""
-    idle = SimpleQueue()
+    """Keep sequential requests on one warm heap. Overlapping requests get separate workers."""
+    idle = LifoQueue()
 
     def invoke(mode, source, output):
         try:
