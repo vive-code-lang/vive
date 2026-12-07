@@ -4,35 +4,33 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
-## Draft 462 / contract 475 — Preserve floating effects and choose native operand locations
-
-A trusted assembly template may declare `operand rm` for word inputs
-whose instructions accept either registers or memory. Each input is
-a value sampled before the assembly runs, even if an instruction
-changes the bytes it came from. Targets choose their own inputs.
-
-For floating arithmetic, a caller may consume every numeric result,
-normalize NaNs, overwrite a result, or discard the whole destination.
-All four preserve the required exception flags. Row preflight also
-covers whole groups that save intermediate results. The inner loop
-handles any partial group.
-
-A generic call can infer the type of an integer literal from another
-operand or the result. The enclosing integer domain still checks the
-literal's range. Two installations of the same released compiler can
-reuse package checks and native builds. Debug locations, external
-headers and the native toolchain keep their own cache identities.
+## Draft 462 / contract 475 — Share typed algorithms and keep their effects visible
 
 An anonymous result may end with ordered `predicate => value` rows
 and a fallback. Only the first matching value is evaluated.
-A private record may let a named sibling open its layout. Both
-declarations must come from the stated files. The heap and deque
+A generic call can infer the type of an integer literal from another
+operand or the result. The enclosing domain still checks its range.
+In a function or assembly template, `static else` selects the other
+arm of a compile-time condition.
+
+An ordinary private record can let a named sibling open its layout.
+Both declarations must come from the stated files. The heap and deque
 offer smaller storage modules, and explicit re-exports carry their
-provider's proof coverage.
+provider's proof coverage. Unmodified installations of the same
+released compiler can share a package cache. Native CPU flags limit
+reuse of the compiled objects to a single boot session.
+
+A trusted assembly template may declare `operand rm` for word inputs
+whose instructions accept either registers or memory. An input is
+sampled before the assembly runs, even if an instruction later
+changes the bytes it came from.
 
 The loop planner retains the scalars needed when a batch resumes.
 Independent floating accumulators can share one traversal without
-changing the arithmetic order within a stream.
+changing the arithmetic order within a stream. Discarding a result,
+overwriting it or normalizing its NaN payload must preserve the
+arithmetic's exception flags. Row preflight also covers whole groups
+with saved intermediates.
 
 ## Draft 461 / contract 474 — Share typed traversals and complete rows
 
@@ -9371,3 +9369,5 @@ Interface review at `f014b3630bc713e192a00f4a48597ce0293620d1`: Resolve literal 
 Interface review at `f4174cd47141fffc6f279f68b4f22fe3fe813c4a`: Review ordered results, module grants and ordered stream folds
 
 Interface review at `7c0f85a5933afe0975b44c6790f7ff460b65e0ee`: Maintain private layout visibility during inspection and archive loading
+
+Interface review at `3b11776a71bf7367fed751a6a92a8accfaae72a4`: Review static alternatives, ordered results and layout visibility
