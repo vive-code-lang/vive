@@ -43,8 +43,9 @@ theorem compiled {request : LinkRequest} {units : List Vive.Compiler.Package.Uni
   exact ⟨program,placement,workers,hosts,linked,cert⟩
 
 theorem accepts : (∃ out, plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) ↔
-    ∃ l ws hs, Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l ∧
-      Products.Produced l exports ⟨summaries,optimize,debugDirs?,separate⟩ ws hs := by
+    let options : RecipeOptions := ⟨summaries,optimize,debugDirs?,separate⟩
+    ∃ l ws hs, Placement.prepare p exports trusted summaries objects archive closed selection separate options.inlineCalls = .ok l ∧
+      Products.Produced l exports options ws hs := by
   constructor
   · rintro ⟨_,hit⟩
     obtain ⟨l,ready,linked⟩ := Result.bind_ok hit
@@ -52,7 +53,7 @@ theorem accepts : (∃ out, plan p exports trusted summaries optimize objects ar
     exact ⟨l,ws,hs,ready,h.toProduced⟩
   · rintro ⟨l,ws,hs,ok,made⟩
     obtain ⟨out,ran⟩ := Products.accepted.mpr ⟨ws,hs,made⟩
-    exact ⟨out,by unfold plan; rw [ok]; exact ran⟩
+    exact ⟨out,by unfold plan; dsimp only; rw [ok]; exact ran⟩
 
 /-- The source read list is exact even for polymorphic and recursive
     dependencies. The set of roots is supplied by the host or its slice. -/

@@ -63,7 +63,7 @@ theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,rebor
 
 /-- Each executor assigned to a separate worker protects its invocation and publication. -/
 theorem packaged_executor {r : Recipe} (worker : r.host = false) (requested : frame ∈ r.splitFrames)
-    (prepared : r.prepareUnit = .ok (graph,l)) (needs : Mask.required graph)
+    (prepared : r.prepareUnit policy.rows = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
     ∃ q w, graph.procedure r.root = .ok q ∧
       HostABI.exportWrapper l.toModule q frame.symbol true false false

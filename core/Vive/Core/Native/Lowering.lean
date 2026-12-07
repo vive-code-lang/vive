@@ -15,7 +15,7 @@ def Lowering.definitions (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
     (wrappers : List String := []) (direct : String → Bool := fun _ => false)
     (inheritFrom : Option Module := none) (inlineWorkers : Std.HashSet String := {})
-    (tableReads : LiteralReads := fun _ => none) (provider : Option LinkedWorker := none)
+    (tableReads : TableReads := {}) (provider : Option LinkedWorker := none)
     (frames : BoundWorker.Frames := {}) : Result (List String) :=
   let plan := l.planWorkers (tables.words l.graph) prepared
   WorkerBody.render plan inlineRoot (Scan.kernelDefinitions l.toModule) wrappers direct inheritFrom
@@ -29,9 +29,9 @@ def Lowering.renderWithTypes (l : Lowering) (inlineRoot : Option InlineRoot := n
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
     (wrappers : List String := []) (boundary : List Ty := [])
     (providerIncludes : List String := []) (inlineWorkers : Std.HashSet String := {})
-    (locate := true) : Result (C.TranslationUnit × List TypeExtent) := do
+    (locate := true) (tableReads : TableReads := {}) : Result (C.TranslationUnit × List TypeExtent) := do
   let (types,extents) ← l.layout.emitWithTypes l.graph boundary providerIncludes locate
-  let defs ← l.definitions inlineRoot tables prepared wrappers (inlineWorkers := inlineWorkers)
+  let defs ← l.definitions inlineRoot tables prepared wrappers (inlineWorkers := inlineWorkers) (tableReads := tableReads)
   return (⟨types :: l.wordHelpers,defs⟩,extents)
 
 def Lowering.render (l : Lowering) (inlineRoot : Option InlineRoot := none)

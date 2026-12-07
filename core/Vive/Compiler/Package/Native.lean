@@ -180,6 +180,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
   let (unit,extents) ← (← localRecipe.emitted l).renderWithTypes (tables := localRecipe.tables graph) (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
     (providerIncludes := includes headers layout recipe.inlineBodies) (inlineWorkers := inlineWorkers)
+    (tableReads := {image? := l.rowImage?})
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
   let declarations := unit.declarations ++ foreigns
@@ -300,7 +301,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let policy : Native.InlinePolicy := if recipe.host then .host else .clones
   let defs ← bodies.definitions (some ⟨root, policy⟩) tables (wrappers := wrappers)
     (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := inlineWorkers)
-    (tableReads := fun n => tableReads[n]?) (provider := recipe.directEntry?) (frames := options.frames)
+    (tableReads := {literal? := fun n => tableReads[n]?, image? := l.rowImage?})
+    (provider := recipe.directEntry?) (frames := options.frames)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do

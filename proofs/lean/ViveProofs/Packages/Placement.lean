@@ -79,7 +79,7 @@ structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : 
 
 private theorem made (abi : _root_.Unit → LinkedWorker) (h : Linked w c grants n (abi ())) :
     Fact w c summaries grants n (boundary w.graph.records w.byName[n]! abi ((flags w).getD n 0) ((effects w.graph summaries).published n n)
-      ((head w exports separate).scalar n)) :=
+      ((head w exports separate).scalar n) image?) :=
   ⟨scalar w exports n,rfl,rfl,rfl,fun present => by simp [boundary,present],
     fun absent => ⟨abi (),h,by simp [boundary,absent]⟩⟩
 
@@ -110,7 +110,14 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   facts : ∃ table, originGrants l.workers.graph = .ok table ∧
     ∀ n, Fact l.workers l.convention summaries table n (l.facts.read n)
 
-private theorem configured (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l) :
+private theorem indexed (w : Workers) : ScalarInputs.Forwarding.indexed w.graph (Thunk.pure w.byName) =
+    ScalarInputs.Forwarding.indexed w.graph := by
+  unfold ScalarInputs.Forwarding.indexed
+  congr 1
+  funext n
+  exact (w.byName_eq n).trans (Vive.Core.Typing.Contracts.indexed w.graph n).symm
+
+private theorem configured (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) :
     Derived l p exports trusted summaries objects archive closed selection ∧
       l.convention.headers = head l.workers exports separate := by
   obtain ⟨w,prepared,more⟩ := Result.bind_ok ran
@@ -130,11 +137,12 @@ private theorem configured (ran : Placement.prepare p exports trusted summaries 
     rfl
   dsimp only
   rw [cached]
+  rw [indexed]
   apply made
   exact ⟨rfl,rfl,rfl,⟨faulty,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨unsafe_,workers,rfl⟩,
     ⟨isolated,isolation,rfl⟩,rfl⟩
 
-theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l) :
+theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) :
     Derived l p exports trusted summaries objects archive closed selection := (configured ran).1
 
 private theorem named (f : String → Bool) (names : List String) (m : n ∈ names) :
@@ -156,7 +164,7 @@ private theorem named (f : String → Bool) (names : List String) (m : n ∈ nam
 
 /-- Full and sliced requests observe the same scalar and native exclusion
     tests on every resolved header entry, even with repeated exports. -/
-theorem header_choice (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l)
+theorem header_choice (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l)
     (entry : e ∈ exports) (asked : e.headerInline) (found : l.workers.index.concrete[e.name]? = some n) :
     let w := l.workers
     let q := w.byName[n]!

@@ -13,14 +13,14 @@ open Vive.Compiler.Package (Recipe NativeProduct WordContract ProviderHeaders Re
 structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : NativeProduct)
     (g : Checked) (l : Native.Lowering) (q : CheckedProc) (w : Native.HostABI.Wrapper)
     (policy : RenderPolicy) : Prop where
-  prepared : r.prepareUnit = .ok (g,l)
+  prepared : r.prepareUnit policy.rows = .ok (g,l)
   selected : g.procedure r.root = .ok q
   wrapper : Native.HostABI.exportWrapper l.toModule q r.symbol (Native.Mask.required g)
     false false (invalidInputs := r.entryRanges.map WordContract.invalidInput)
     (reborrow := r.reborrow) (sharedFrame := r.sharedFrame) = .ok w
   code : product.host?.map (·.code) = some w.code
   included : w.code ∈ product.unit.definitions
-  embedded : r.inlineHost? headers (policy.inlineWorkers.getD r.symbol {}) = .ok product.inline?
+  embedded : r.inlineHost? headers (policy.inlineWorkers.getD r.symbol {}) policy.rows = .ok product.inline?
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
     Native.HostABI.companion form l.toModule q r.symbol (Native.Mask.required g)
         (r.entryRanges.map WordContract.invalidInput) reborrow r.sharedFrame = .ok (code,header) ∧
@@ -41,6 +41,11 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
     obtain ⟨extra,made,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    split at emitted
+    rotate_left
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  all_goals
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
@@ -56,7 +61,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     wrapper of the selected procedure with the requested loan indices. -/
 theorem execute_included (r : Recipe) (worker : r.host = false)
     (request : frame ∈ r.splitFrames) (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
-    ∃ g l q w, r.prepareUnit = .ok (g,l) ∧ g.procedure r.root = .ok q ∧
+    ∃ g l q w, r.prepareUnit policy.rows = .ok (g,l) ∧ g.procedure r.root = .ok q ∧
       Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g) false false
         (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
       w.code ∈ product.unit.definitions := by
@@ -79,6 +84,8 @@ theorem execute_included (r : Recipe) (worker : r.host = false)
     obtain ⟨q,read,selected⟩ := Result.bind_ok selected
     obtain ⟨w,emit,present⟩ := Result.bind_ok selected
     cases present
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,defs,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
@@ -112,6 +119,7 @@ theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
   rotate_left
   obtain ⟨_,_,found⟩ := Result.bind_ok found
   all_goals
+    obtain ⟨_,_,found⟩ := Result.bind_ok found
     obtain ⟨_,_,found⟩ := Result.bind_ok found
     obtain ⟨_,rendered,last⟩ := Result.bind_ok found
     obtain ⟨_,_,last⟩ := Result.bind_ok last

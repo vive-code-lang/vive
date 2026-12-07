@@ -603,7 +603,10 @@ structure TableShape where
 
 def TableShape.ofTable (t : WordTable) : TableShape := ⟨t.width, t.words.size⟩
 
-abbrev LiteralReads := String → Option TableShape
+/-- Substitutions selected by the linker for this translation unit. -/
+structure TableReads where
+  literal? : String → Option TableShape := fun _ => none
+  image? : String → Option RowImage := fun _ => none
 
 private def TableShape.symbol (t : TableShape) (name : String) :=
   s!"vv_data_{t.width.bits}_{t.count}_{name}"
@@ -626,7 +629,7 @@ private def tableGetter (e : Emitter) (prototype symbol : String) (count : Nat) 
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
     (direct : String → Bool := fun _ => false) (inheritFrom : Option Module := none)
-    (inlineWorkers : Std.HashSet String := {}) (tableReads : LiteralReads := fun _ => none)
+    (inlineWorkers : Std.HashSet String := {}) (tableReads : TableReads := {})
     (provider : Option LinkedWorker := none) (frames : BoundWorker.Frames := {}) : Result (List String) := do
   let ⟨read,workers,fpEnvironment⟩ := plan
   let extra := inheritFrom.map fun m =>
@@ -668,7 +671,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
             if w.debugInfo.isSome then continue
             let name := c.scan.accessor
             unless locations.contains name do
-              let (symbol,count,data) := match tableReads name with
+              let (symbol,count,data) := match tableReads.literal? name with
                 | some t => (t.symbol name,t.count,t.declaration name)
                 | none =>
                   let symbol := w.toModule.helperSymbols s!"literal_bytes_{literals.size}"
@@ -686,10 +689,10 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let name := e.proc.decl.name
-    let body ← if let some image := (e.rowImage? name).filter (·.complete) then
+    let body ← if let some image := (tableReads.image? name).filter (·.complete) then
       let fast := e.toEmitter.tablePrefix ("(*" ++ e.formal 1 ++ ")") (image.symbol name) image.count true
       pure (C.function prototype ((e.bound.parameters ++ [fast]).map Statement.text))
-    else match tableReads name with
+    else match tableReads.literal? name with
       | some shape =>
         let decl := if locations.contains name then "" else shape.declaration name ++ "\n"
         pure (decl ++ tableGetter e.toEmitter prototype (shape.symbol name) shape.count)
