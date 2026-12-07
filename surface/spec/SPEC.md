@@ -656,7 +656,10 @@ captures the iteration index, even when the body later assigns to `i`.
 It resolves like `place item = rows[i]` at each read or write, with the same
 bounds, projection and permission rules. Empty ranges and skipped accesses
 perform no item read. Select fields with `place item(field ...)` or open all
-fields with `place ..item`.
+fields with `place ..item`. A place has the type of the indexed expression,
+including for method lookup. A byte view supplies a `word` for raw octets
+and unsigned cells, or the declared precision for floating cells. A typed
+collection such as `buffer<u8>` keeps its element type.
 
 The item forms `for set item in rows` and `for i, set item in rows` start each
 iteration with `item = rows[i]`. Existing aliases of the item or its fields see

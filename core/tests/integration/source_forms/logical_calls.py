@@ -2307,6 +2307,28 @@ fn caller edit rows:mutview<Entry> first limit skip stop -> sum visits last
             assert tuple(v.value for v in result) == out
             assert tuple(rows) == expected
 
+    # Dispatch on the value read from the place, including the floating layout.
+    fn = export(work, """places: word
+fn word_next(x:word) => x + 1
+fn f32_next(x:f32) -> :f32 = x + x
+fn caller edit tags:mutbytes edit pairs:mutbytes<u16le> edit weights:mutbytes<f32le> -> a b c
+  for place tag in tags
+    tag = tag.next()?
+  for place pair in pairs
+    pair = pair.next()?
+  for place weight in weights
+    weight = weight.next()?
+  return tags.len pairs.len weights.len
+""", [BYTE, WORD] * 3)
+    check_framed(work)
+    tags = (c.c_uint8 * 2)(0, 254)
+    pairs = (c.c_uint8 * 5)(255, 0x12, 0x21, 0xac, 0xa5)
+    weights = (c.c_uint8 * 4)(0, 0, 0x80, 0x3f)
+    assert observe(fn, tags, 2, pairs, 5, weights, 4) == (2, 2, 1)
+    assert bytes(tags) == bytes([1, 255])
+    assert bytes(pairs) == bytes.fromhex("00 13 22 ac a5")
+    assert bytes(weights) == bytes.fromhex("00 00 00 40")
+
 
 def check_traversal(work):
     fn = export(work, """places: word

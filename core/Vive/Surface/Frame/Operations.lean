@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.PackedLayout
 import Vive.Source.Selectors
 import Vive.Surface.Frame.Range
 
@@ -406,9 +407,9 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     let elem ← match shapes.indexed? path.ty with
       | some (_,elem) => pure elem
       | none =>
-        unless (calls.storageType? path.ty).any Core.Ty.isByteView do
-          throw s!"expected indexed storage, found '{path.ty}'"
-        pure "u8"
+        let some ty := (calls.storageType? path.ty).filter Core.Ty.isByteView
+          | throw s!"expected indexed storage, found '{path.ty}'"
+        pure (ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType)
     let (ty,fs) ← fieldsAt shapes elem fields
     path := {path with ty,items := path.items ++ [(idx,fs)]}
   match b.names with

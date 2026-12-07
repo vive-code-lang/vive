@@ -733,6 +733,10 @@ An iteration that skips the access can keep going, even when the given
 range runs past the end of the collection. To access fields by name,
 write `for place job(ticks) in jobs` or `for place ..job in jobs`.
 
+The place has the same type as a read of `jobs[i]`. For example, a
+`mutbytes<u16le>` view gives you a `word` for each complete two-byte
+cell. Writing back checks that the new value fits in 16 bits.
+
 To update an outer `job` each time, write `for set job in jobs` or
 `for i, set job in jobs`. This assigns `job = jobs[i]` before the body.
 If you previously opened `job(start limit)`, those names follow each new
