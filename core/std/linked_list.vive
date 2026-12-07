@@ -72,17 +72,10 @@ fn reserve<T>(edit list, capacity)
 
 # Join adjacent handles, updating the head or tail when a neighbor is absent.
 private fn connect edit links edit first last, left right
-  if left == 0
-    first = right
-    goto other
-  at = (left - 1 << 1) + 1
-  links[at] = right
-  other:
-  if right == 0
-    last = left
-    return
-  at = right - 1 << 1
-  links[at] = left
+  if left then links[(left - 1 << 1) + 1] = right
+  else first = right
+  if right then links[right - 1 << 1] = left
+  else last = left
 
 private fn neighbor edit links, node direction edit other
   other = links[(node - 1 << 1) + direction]?
