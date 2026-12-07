@@ -55,6 +55,13 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   the strongest direct evidence shared by incoming edges. The same
   verifier checks each access proposed for removal (VC-019).
 
+- A [field exposed for reading](../../surface/SYNTAX.md#declare-a-record-layout)
+  stays readable through an array or a buffer of private records.
+  Hidden fields and constructors stay private (VC-004, VC-012).
+- A guarded read at the end of a packed view can share the loop
+  over all complete fields. The original branch handles the first
+  field outside that prefix (VC-014).
+
 Existing application source and native callers need no changes.
 
 - Write `count(.. limit: n)?` to supply all the other inputs by name.
@@ -8922,3 +8929,5 @@ Interface review at `36383f5ff4722d742031b2331dd20b86c70e5d1c`: Review literal t
 Interface review at `236d2840c338491d5abf13e93ade7f3288f4d2eb`: Review code catalogs and source declarations shared through module, package and static expansion
 
 Interface review at `6d2523bfc1207155962ec3a3a46e6e3eaa53219c`: Review computed names and typed window origins, with shared inequality evidence
+
+Interface review at `e94465a6b097d4e55dce95a6b4c987fdc1f88f1c`: Review opaque field projections, positional calls and the fitted read prefix

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6d2523bfc1207155962ec3a3a46e6e3eaa53219c",
+  "reviewed_commit": "e94465a6b097d4e55dce95a6b4c987fdc1f88f1c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18947,7 +18947,10 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Parser/Layout/StaticWord.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Optimization/Elision.lean"
     }
   ],
-  "review_reason": "Review computed names and typed window origins, with shared inequality evidence"
+  "review_reason": "Review opaque field projections, positional calls and the fitted read prefix"
 }
