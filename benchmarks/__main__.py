@@ -95,6 +95,8 @@ def main(argv=None):
                        help="disable an optional optimizer pass in the after arm (repeatable)")
         p.add_argument("--after", type=Path, default=ROOT, help="candidate checkout or Python with vive-compiler installed")
         p.add_argument("--before", type=Path, help="baseline checkout or Python with vive-compiler installed")
+        p.add_argument("--compiler-stdlib", action="store_true",
+                       help="select each compiler's standard library for explicit core/std sources and imports")
         p.add_argument("--lake", help="Lake executable (default: PATH or the pinned repository toolchain cache)")
         p.add_argument("--jobs", type=int, default=4, help="parallel exports and native builds")
         if action != "prepare":
@@ -186,6 +188,8 @@ def main(argv=None):
         return
     built = getattr(args, "built", None)
     prepared = getattr(args, "prepared", None)
+    if (built or prepared) and args.compiler_stdlib:
+        parser.error("--compiler-stdlib selects sources when preparing a fresh build")
     if built:
         build = read(built.resolve() / "build.json")
         meta = build["manifest"]
@@ -207,7 +211,8 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     if not built and not prepared:
         prepared = out if args.action == "prepare" else out / "prepared"
-        meta = prepare(prepared, kernels, cases, args.after, args.before, args.lake, args.jobs, args.after_without)
+        meta = prepare(prepared, kernels, cases, args.after, args.before, args.lake, args.jobs, args.after_without,
+                       compiler_stdlib=args.compiler_stdlib)
     if args.action == "prepare":
         print(f"Portable inputs: {prepared}")
         return

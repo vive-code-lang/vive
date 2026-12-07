@@ -63,6 +63,12 @@ Either side can also be a source checkout.
 
 The compiler and runtime come from each installation. Both compile the same workload and its explicit source imports. The report records the full wheel version, including any development build ID. A development wheel's revision names its base commit. Wheel comparisons skip the compiler build. Some historical workload generators still need Lean.
 
+To compare compiler and library changes together, add `--compiler-stdlib` when preparing a fresh build. Each arm selects its own standard library for sources and imports under `core/std`, including native providers. An explicit provider choice in the case still takes precedence. Workload generators run once. The manifest records `stdlib_source: compiler` for each arm. Without the option, explicit imports continue to use the workload checkout.
+
+```sh
+./benchmarks/bench check 'crc32-*' --compiler-stdlib --before /path/to/old/bin/python --after /path/to/new/bin/python --out "$bench_dir/paired"
+```
+
 The default screen uses eight blocks and targets 1 ms for the fastest implementation in each sample. Increase `--blocks` or `--sample-ms` when variation obscures the effect. On Linux, `--cpu` selects a logical CPU. To compare two hosts, copy the directory from `prepare` and compile it on each host with `--prepared`. Use `--built` for repeats with the same local products. Regenerate the portable inputs after changing a compiler, source or fixture. Recompile when changing native tools or flags. [Build stages](build.py)
 
 ## Check and diagnose

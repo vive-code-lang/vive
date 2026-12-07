@@ -142,7 +142,45 @@ def freeze_kernel(kernel, dest, source_dir, *, lake=None):
     return entry
 
 
-def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=()):
+def library_modules(stdlib, work):
+    """Select the same two source directories distributed in a compiler wheel."""
+    source = ROOT / "core/std"
+    if stdlib == source:
+        return {}
+    work.mkdir(parents=True)
+    library = work / "compiler"
+    library.symlink_to(stdlib, target_is_directory=True)
+    selected = {}
+    for folder in (source, source / "native"):
+        for path in folder.glob("*.vive"):
+            relative = path.relative_to(source)
+            target = library / relative
+            if not target.is_file():
+                # --use-module resolves both paths eagerly. An import of an
+                # absent module should fail only in a workload that reaches it.
+                entry = work / relative
+                entry.parent.mkdir(parents=True, exist_ok=True)
+                entry.write_text("import " + os.path.relpath(target, entry.parent) + "\n")
+                target = entry
+            selected[path] = target
+    return selected
+
+
+def export_flags(kernel, modules):
+    def selected(path):
+        return modules.get(ROOT / path, ROOT / path)
+
+    choices = modules.copy()
+    for src, dst in kernel.module_choices:
+        # Either a workload or another selected library can import src.
+        choices[ROOT / src] = choices[selected(src)] = selected(dst)
+    flags = [arg for src, dst in choices.items() for arg in ("--use-module", src, dst)]
+    flags += [arg for p in kernel.trusted_modules for arg in ("--trust-foreign-module", selected(p))]
+    flags += [arg for p in kernel.assembly for arg in ("--trust-asm-module", selected(p))]
+    return flags
+
+
+def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), compiler_stdlib=False):
     out.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(c.kernel for c in cases))
     meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {},
@@ -163,6 +201,8 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=()):
         directive = "import storage" in (build.stdlib / "bit_reader_le.vive").read_text().splitlines()
         disabled = after_without if arm == "after" else ()
         meta["compilers"][arm] = {**build.provenance, "storage_directive": directive, "disabled_passes": list(disabled)}
+        if compiler_stdlib:
+            meta["compilers"][arm]["stdlib_source"] = "compiler"
         compilers[arm] = (build.compiler, directive, [arg for p in disabled for arg in ("--without", p)])
         runtime = out / "runtime" / arm
         runtime.mkdir(parents=True, exist_ok=True)
@@ -170,19 +210,19 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=()):
             if file.suffix in {".h", ".c"}:
                 shutil.copyfile(file, runtime / file.name)
     with tempfile.TemporaryDirectory(prefix="vive-bench-source-") as temp:
+        modules = {arm: library_modules(builds[source].stdlib, Path(temp) / "stdlib" / arm)
+                   for arm, source in sources.items()} if compiler_stdlib else {}
         def emit(key):
             k = kernels[key]
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
             entry = freeze_kernel(k, dest, directory, lake=builds[after].lake)
-            trusted = [arg for p in k.trusted_modules for arg in ("--trust-foreign-module", ROOT / p)]
-            trusted += [arg for p in k.assembly for arg in ("--trust-asm-module", ROOT / p)]
-            choices = [arg for src, dst in k.module_choices for arg in ("--use-module", ROOT / src, ROOT / dst)]
             for arm, (compiler, directive, options) in compilers.items():
                 unit = entry
                 if directive and k.legacy_storage:
                     unit = directory / (arm + "-entry.vive")
                     unit.write_text(f"import storage\nimport {os.path.relpath(entry, directory)}\n")
-                code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *choices, *trusted, *options])
+                flags = export_flags(k, modules.get(arm, {}))
+                code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *flags, *options])
                 (dest / (arm + ".c")).write_text(code)
             return key, {"source": k.source, "module_choices": dict(k.module_choices), "procedure": k.procedure, "description": k.description,
                          "evidence": k.evidence, "support": [p.name for p in k.support],
