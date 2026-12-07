@@ -69,13 +69,13 @@ fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
     right = f32.inf.bits & (y * y).bits
     dst.f32le[pos] = f32(max(left right) >> 23)
 
-fn ordered_sums(a b c:bytes, edit dst:mutbytes, n:word)
-  static expand src in [a b c]
+fn ordered_sums(a b c d e:bytes, edit dst:mutbytes, n:word)
+  static expand src in [a b c d e]
     sum_{src} := src.f32le[0]
   for i in 1..n
-    static for src in [a b c]
+    static for src in [a b c d e]
       sum_{src} += src.f32le[4 *% i]
-  static for j, src in [a b c]
+  static for j, src in [a b c d e]
     dst.f32le[4 *% j] = sum_{src}
 
 fn subtract_broadcast(src:bytes, edit dst:mutbytes, n:word)

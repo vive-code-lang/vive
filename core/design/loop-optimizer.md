@@ -949,12 +949,17 @@ slot for these loops. Refusal conditions, stores and floating-point
 effects remain observable.
 
 A counted loop can carry several independent floating-point accumulators.
-For example, `ordered_sums` reads three streams and adds each sample to
+For example, `ordered_sums` reads five streams and adds each sample to
 its own sum. The GNU C schedule checks the entire input range, transposes
-a tile of samples into columns, and applies each column in order. It fills
-a short pack by repeating one active lane and reads the final samples
-individually. A NaN in any sum replays the original counted loop before
-publishing results, preserving scalar payload selection. The schedule
+a tile of samples into columns, and applies each column in order. Up
+to four packs of independent accumulators share a loop over the samples.
+This lets the processor start another pack while an addition completes.
+Larger families split into balanced batches to leave registers for the
+input tiles. The schedule fills a short pack by repeating one active lane
+and reads the final samples individually. It combines the NaN bits of
+all packs and tests the resulting word once. A NaN in any sum replays
+the original counted loop before publishing results, preserving scalar
+payload selection. The schedule
 requires masked exceptions and the ordinary floating-point controls.
 [Matcher and lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
 [scheduled updates](../Vive/Core/Native/StreamFold.lean),
