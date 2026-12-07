@@ -62,8 +62,8 @@ def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := 
     coordinates and storage using the same readers as explicit inputs. -/
 private def placeTerm (e : Expr) : Term :=
   match e with
-  | .field base _ => selectionWith (fun ctx _ _ => ctx.editsInput) e (placeTerm base) none
-  | .index base _ pos => selectionWith (fun ctx _ _ => ctx.editsInput) e (placeTerm base) (some (placeTerm pos).toInput)
+  | .field base _ => selectionWith (fun ctx _ _ _ => ctx.editsInput) e (placeTerm base) none
+  | .index base _ pos => selectionWith (fun ctx _ _ _ => ctx.editsInput) e (placeTerm base) (some (placeTerm pos).toInput)
   | .literal t n => scalar e fun dst => put t.toSite dst (toString n)
   | .unary {text := "-", ..} (.literal t n) => scalar e fun dst => put t.toSite dst ("-" ++ toString n)
   | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
@@ -155,14 +155,15 @@ private def editedOperands (backing? : Option InputEdits.Backing)
 
 /-- An unresolved edit may alias the receiver. Resolve the names without
     advancing the reader past the point where the parent is selected. -/
-def Context.editsStorage (ctx : Context) (s : Environment) (src index : Expr) : Bool :=
+def Context.indexEffects (ctx : Context) (s : Environment) (resident : Bool) (src index : Expr) : Bool :=
   if !ctx.editsInput index then false else
   let backing : InputEdits.Backing := ⟨ctx.calls, ctx.source.environment.shapes.placeType? s.types⟩
-  let scalar := fun name => (backing.placeType? name).any ctx.isScalar
-  let edits := InputEdits.affects s.scope.names.place scalar (editedOperands (some backing)) src index
+  let edits := InputEdits.affects s.scope.names.place backing ctx.isScalar resident (editedOperands (some backing)) src index
   ((edits.run ctx).run' s).toOption.getD true
 
-abbrev selection := selectionWith Context.editsStorage
+abbrev Context.editsStorage (ctx : Context) (s : Environment) := ctx.indexEffects s true
+
+abbrev selection := selectionWith Context.indexEffects
 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.readAs none expected

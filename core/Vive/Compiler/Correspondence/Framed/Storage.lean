@@ -213,7 +213,7 @@ private def readSnapshot (edits : Expr → Bool) (site : Site) (src : Expr) (sel
       effect site op [bits,root,← position,fmt.raw] .propagate
     effect site "clear" [item]
 
-private def readField (affects : Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
+private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   let root := base.element?.getD base.toInput
   if let some (src,ty) ← byteProjection? base.term then
@@ -223,7 +223,7 @@ private def readField (affects : Expr → Expr → Bool) (e : Expr) (base : Term
         let (wire,width) ← byteAccess base.term
         if let some fmt := Surface.Frame.PackedLayout.access? wire then
           let position := do byteOffset e.site (← pos.wordInput) width
-          if affects src pos.term then return ← readSnapshot (affects src) e.site src base array fmt position dst
+          if affects false src pos.term then return ← readSnapshot (affects true src) e.site src base array fmt position dst
           if let some w := whole then return ← readWindow e.site w fmt position dst
       if let .field _ key := e then
         if key.text == "len" || key.text == "stride" then
@@ -263,10 +263,10 @@ private def readField (affects : Expr → Expr → Bool) (e : Expr) (base : Term
       return ← readWindow e.site root fmt (do byteOffset e.site (← pos.wordInput) width) dst
   load e.site base.term pos.wordInput dst
 
-private def readPlace (affects : Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
+private def readPlace (affects : Bool → Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
-  if let some p ← selected? e then return ← selectedRead (affects e) e.site p base index coordinates dst
+  if let some p ← selected? e then return ← selectedRead (affects true e) e.site p base index coordinates dst
   readField affects e base index coordinates dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
@@ -279,7 +279,7 @@ def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePl
   return some (← loanPath e.site p positions)
 
 /-- Resolve subscript effects in the lexical scope at the start of the read. -/
-abbrev IndexEffects := Context → Environment → Expr → Expr → Bool
+abbrev IndexEffects := Context → Environment → Bool → Expr → Expr → Bool
 
 def selectionWith (affects : IndexEffects) (e : Expr) (base : Term) (index : Option Input) : Term :=
   let coordinates := index.elim base.coordinates base.coordinates.push
@@ -326,7 +326,7 @@ private theorem selection_run {affects : IndexEffects} (base : Term) (pos : Opti
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (ran : (((selectionWith affects e base pos).eval target).run ctx).run state = .ok (dst,out)) :
-    ((selectedRead (affects ctx state e) e.site p base pos
+    ((selectedRead (affects ctx state true e) e.site p base pos
       (pos.elim base.coordinates base.coordinates.push) target).run ctx).run ready = .ok (dst,out) := by
   simp only [selectionWith,scalar,scalarInput,ReaderT.run,StateT.run] at ran
   change ((readPlace (affects ctx state) e base pos
@@ -337,7 +337,7 @@ theorem selection_recorded {affects : IndexEffects} (base : Term) (pos : Input)
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
-    (category : singleIndex p step || snapshotNeeded (affects ctx state e) (base.coordinates.push pos))
+    (category : singleIndex p step || snapshotNeeded (affects ctx state true e) (base.coordinates.push pos))
     (ran : (((selectionWith affects e base (some pos)).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedLookup (.index base.term e.site pos.term) (!singleIndex p step) dst out := by
   have selected := selection_run base (some pos) host typed ran
@@ -348,7 +348,7 @@ theorem selection_path {affects : IndexEffects} (base : Term) (pos : Option Inpu
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded (affects ctx state e) (selectionWith affects e base pos).coordinates = false)
+    (quiet : snapshotNeeded (affects ctx state true e) (selectionWith affects e base pos).coordinates = false)
     (ran : (((selectionWith affects e base pos).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedPath p.view e dst out := by
   have tail_ := selection_run base pos host typed ran
@@ -367,7 +367,7 @@ theorem selection_field {affects : IndexEffects} (base : Term)
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded (affects ctx state e) (selectionWith affects e base none).coordinates = true)
+    (quiet : snapshotNeeded (affects ctx state true e) (selectionWith affects e base none).coordinates = true)
     (ran : (((selectionWith affects e base none).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedField e dst out := by
   have tail_ := selection_run base none host typed ran
@@ -386,7 +386,7 @@ theorem selection_view {affects : IndexEffects} (base : Term) (pos : Option Inpu
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded (affects ctx state e) (selectionWith affects e base pos).coordinates = false)
+    (quiet : snapshotNeeded (affects ctx state true e) (selectionWith affects e base pos).coordinates = false)
     (view : p.steps[0]?.any (·.kind == "view"))
     (ran : (((selectionWith affects e base pos).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedView e dst out := by

@@ -1392,12 +1392,11 @@ private def editsInput (e : Expr) : Compile Bool := do
     hasCall target
   if s.logical.isSome then s.shapes.editsInput e callTarget bound else pure (mayEdit e)
 
-private def editsStorage (src index : Expr) : Compile Bool := do
+private def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
   unless ← editsInput index do return false
   let s ← get
   let backing : InputEdits.Backing := ⟨s.calls, s.shapes.placeType? s.types⟩
-  let scalar := fun name => (backing.placeType? name).any s.isScalar
-  InputEdits.affects s.path scalar (editedOperands (some backing)) src index
+  InputEdits.affects s.path backing s.isScalar resident (editedOperands (some backing)) src index
 
 /-- An operand before the last possible edit must be read early.
     Index zero has no predecessor, so it also represents no later edits. -/
@@ -1555,7 +1554,7 @@ mutual
       (access : String → String → Compile Unit) : Compile Unit := do
     let source := ((← byteProjection? base).map Prod.fst).getD base
     if let some ty@(.array _ .octet) ← declaredByteType? source then
-      if ← editsStorage source index then
+      if ← editsStorage false source index then
         let snapshot ← value source (some (← freshSlot ty.spelling))
         withPackedView (.name (base.site.token snapshot)) false access
         emit base.site ["clear",snapshot]
@@ -1580,7 +1579,7 @@ mutual
     let out ← match dest with | some d => pure d | none => freshSlot path.ty
     -- Each loan checks its outer coordinate before the next index runs.
     -- Copy the parent only if a later index could replace its storage.
-    if (← lastInputEdit path.steps IndexedStep.index (editsStorage e)) == 0 then
+    if (← lastInputEdit path.steps IndexedStep.index (editsStorage true e)) == 0 then
       if path.steps[0]?.any (·.kind == "view") then
         let place ← resolvePlace (e.site.token "[") path.base
         let root := String.intercalate "." (place.root :: place.fields)

@@ -75,20 +75,70 @@ private def visit {m} [Monad m] (path : String → String) (call : Token → Arr
 termination_by sizeOf e
 decreasing_by all_goals first | (have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega) | (simp_wf; omega)
 
-/-- A distinct scalar slot is independent of the array. A borrowed
-    alias can reach the same bytes under another root, so keep the
-    snapshot unless the edited slot has independent value storage. -/
-def affects {m} [Monad m] (path : String → String) (scalar : String → Bool)
+/-- The selected storage starts at the last named place before indexing.
+    Applying a lexical alias may itself introduce subscripts. -/
+private def storage? (path : String → String) (source : Expr) : Option String := go source []
+where
+  go : Expr → List String → Option String
+    | .name t, fs =>
+      let place := path (".".intercalate (t.text :: fs))
+      some (place.takeWhile (· != '['))
+    | .field x f, fs => go x (f.text :: fs)
+    | .index x .., _ | .window x .., _ => go x []
+    | _,_ => none
+
+/-- Resolve frame storage only. A reference can project fields
+    under a different name, and a subscript can reach shared backing. -/
+def Backing.inlineType? (b : Backing) (name : String) : Option String := do
+  guard (!name.contains '[')
+  if name.contains '.' then
+    let root := name.takeWhile (· != '.')
+    let some (.named ..) := (b.placeType? root).bind b.calls.storageType? | none
+  b.placeType? name
+
+/-- A projected scalar can accompany an active loan of a frame
+    collection. Byte views need a separate proof for the backing bytes. -/
+def Backing.frameScalar (b : Backing) (scalar : String → Bool) (resident : Bool) (source target : String) : Bool :=
+  (b.inlineType? target).any scalar && (!target.contains '.' ||
+    (resident && ((b.inlineType? source).bind b.calls.storageType?).any Core.Ty.owns))
+
+private def interferes (scalar : String → Bool) (src : List String) : Option String → Bool
+  | none => true
+  | some target =>
+    let dst := target.splitOn "."
+    src.isPrefixOf dst || dst.isPrefixOf src || !scalar target
+
+def touches (scalar : String → Bool) (src : List String) (edits : InputEdits) :=
+  edits.toList.any fun (target,_) => interferes scalar src target
+
+/-- If the storage test permits a loan, every recorded edit has a
+    scalar home. No descendant of the home is under the selection. -/
+theorem disjoint {b : Backing} {scalar : String → Bool} {src : String} {edits : InputEdits} {target : Option String}
+    (ok : touches (b.frameScalar scalar resident src) (src.splitOn ".") edits = false) (hit : (target,index) ∈ edits.toList) :
+    ∃ name ty, target = some name ∧ b.inlineType? name = some ty ∧ scalar ty ∧ ∀ leaf,
+      List.IsPrefix (src.splitOn ".") leaf → ¬List.IsPrefix (name.splitOn ".") leaf := by
+  have free : interferes (b.frameScalar scalar resident src) (src.splitOn ".") target = false := by
+    simpa using List.any_eq_false.mp ok (target,index) hit
+  cases target with
+  | none => contradiction
+  | some name =>
+    simp only [interferes,Bool.or_eq_false_iff,Bool.not_eq_false'] at free
+    have typed := (Bool.and_eq_true_iff.mp free.2).1
+    cases decl : b.inlineType? name <;> simp [decl] at typed
+    rename_i ty
+    refine ⟨name,ty,rfl,decl,typed,?_⟩
+    intro leaf left right
+    rcases List.prefix_or_prefix_of_prefix left right with h | h
+    · simpa [List.isPrefixOf_iff_prefix.mpr h] using free.1.1
+    · simpa [List.isPrefixOf_iff_prefix.mpr h] using free.1.2
+
+/-- A potentially mutable descriptor always needs a snapshot. A scalar
+    edit in a disjoint subtree cannot replace the selected storage. -/
+def affects {m} [Monad m] (path : String → String) (backing : Backing) (scalar : String → Bool) (resident : Bool)
     (call : Token → Array Expr → m (List (Option String))) (source index : Expr) : m Bool := do
-  let some place := place? path source | return true
+  let some src := storage? path source | return true
   let edits ← visit path call 0 {} index
-  let root := (place.splitOn ".").head!
-  return edits.toList.any fun (target,_) =>
-    match target with
-    | none => true
-    | some place =>
-      let key := (place.splitOn ".").head!
-      key == root || !scalar key
+  return touches (backing.frameScalar scalar resident src) (src.splitOn ".") edits
 
 /-- Resolve hidden and forwarded operands in a nested call. The outer
     call's own edits and transfers happen at dispatch. -/
