@@ -102,12 +102,27 @@ private def rejoinedCalls : Bool := Id.run do
   let names := ["a","b","c"]
   let d : Proc := {(default : Proc) with args := names.map (slot ·), yes := names}
   let code := (Array.range 3).map fun i => step i (.call callee.name [] [i] [])
-  let g := SSA.build d (code.push (.ret true)) (SSA.signatures [callee])
-  for returned in g.sites[3]!.returns do
+  let g := SSA.build d (code ++ #[.jump 4,.ret true]) (SSA.signatures [callee])
+  for returned in g.sites[4]!.returns do
     let i := returned.home
     let env : SSA.Environment := ({} : SSA.Environment).insert (.result i i true) 17 |>.insert (.result i i false) 23
     if (g.enter (.from i .success) env).read returned.value != some 17 ||
        (g.enter (.from i .refusal) env).read returned.value != some 23 then return false
-  return g.sites[3]!.returns.length == 3
+  return g.sites[4]!.returns.length == 3
 
 #guard rejoinedCalls
+
+-- Refusal can enter from any call. The middle two edges see the
+-- first call's success value. The later two see the intervening write.
+private def refusedCalls : Bool := Id.run do
+  let callee : Proc := {(default : Proc) with name := "replace", args := [slot "x"], yes := ["x"], no := ["x"]}
+  let d : Proc := {(default : Proc) with args := [slot "a",slot "b"], no := ["a","b"]}
+  let call := fun pc i => (.step (.call callee.name [] [i] []) (pc+1) 7 : Instr)
+  let code := #[call 0 0,call 1 1,call 2 1,step 3 (.set 0 (.lit 29)),call 4 1,call 5 1,.ret true,.ret false]
+  let g := SSA.build d code (SSA.signatures [callee])
+  let some arg := g.sites[7]!.returns.find? (·.home == 0) | return false
+  let env : SSA.Environment := ({} : SSA.Environment).insert (.result 0 0 true) 17 |>.insert (.result 0 0 false) 23
+  return ([(0,23),(1,17),(2,17),(4,29),(5,29)] : List (Nat × UInt64)).all fun (i,x) =>
+    (g.enter (.from i .refusal) env).read arg.value == some x
+
+#guard refusedCalls
