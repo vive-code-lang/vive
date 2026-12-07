@@ -23,7 +23,7 @@ theorem Embedded.authored (source : Embedded snap file proc s) : AtBlock snap fi
 /-- Either way of authoring a frame in retained text has an exact
     physical site and a derivation of the selected worker's tokens. -/
 theorem Payload.authored (source : Payload snap file proc s) :
-    (∃ row h, AuthoredAt snap file ⟨s.environment.codes,s.environment.shapes.product?⟩ row h s.body) ∨
+    (∃ row h, AuthoredAt snap file {codes := s.environment.codes, fields? := s.environment.shapes.product?} row h s.body) ∨
       AtBlock snap file s := by
   rcases source with logical | embedded
   · exact .inl logical.authored

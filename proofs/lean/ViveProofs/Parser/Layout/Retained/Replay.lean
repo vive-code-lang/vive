@@ -29,7 +29,7 @@ theorem AuthoredAt.metadata (source : AuthoredAt capturedText file codes row h b
   ⟨_,_,source.ambientExits⟩
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
-    ∃ row h, AuthoredAt capturedText file ⟨codes h,s.environment.shapes.product?⟩ row h s.body := by
+    ∃ row h, AuthoredAt capturedText file {codes := codes h, fields? := s.environment.shapes.product?} row h s.body := by
   obtain ⟨line,h,owner,stored,at_,route⟩ := capture
   obtain ⟨row,_,key,number,_⟩ := at_.interval
   have exact_ : contents capturedText.text line = (indented row).1 := by simp [contents,key]
@@ -52,7 +52,7 @@ def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body)
     (groups h s.blocks.framePlaces) s.defaults ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
   return (s.append ds,row.after.extent (indented row).2)
 
-theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ⟨Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h,s.blocks.shapes.product?⟩ row h body)
+theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path {codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h, fields? := s.blocks.shapes.product?} row h body)
     (sites : ctx.sites = capturedText.sites) (selected : CoreSyntax.Logical.headerAt ctx row = h) :
     ctx.logical row s = run ctx s row h body := by
   have parsed := (body_iff h).mpr source.parsed
@@ -66,7 +66,7 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ⟨Frame.L
     simp only [Frame.Logical.lower,sites,parsed,run,eq,groups,bind_assoc]
     rfl
 
-theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ⟨Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h,s.blocks.shapes.product?⟩ row h body)
+theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path {codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h, fields? := s.blocks.shapes.product?} row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical) :
     ctx.step row s = run ctx s row h body := by
@@ -75,7 +75,7 @@ theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ⟨Frame.Logi
 
 /-- When the ambient directives agree, the forward pass consumes
     both the token stream and the exit metadata of the retained body. -/
-theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path ⟨Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h,s.blocks.shapes.product?⟩ row h body)
+theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path {codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h, fields? := s.blocks.shapes.product?} row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical)
     (mode : s.arithmetic = ambient capturedText.text row.number)
