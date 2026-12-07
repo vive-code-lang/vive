@@ -27,7 +27,7 @@ def snapshotInput (site : Site) (mode : CallMode) (actual : String)
 
 private def worker (site : Site) (op : Operation) : Read (List String) := do
   let target := resolveTarget (← read) op.target
-  let args ← actuals op target
+  let args ← actuals site op target
   let some sig := args.signature | return target :: args.places
   let fs := sig.frame.formals
   unless fs.length == args.places.length do return target :: args.places

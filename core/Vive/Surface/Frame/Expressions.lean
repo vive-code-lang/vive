@@ -166,21 +166,12 @@ private def publishResult (site : Site) (dst src : String) : Compile Unit := do
   let ty ← placeType src
   if ty == some "word" || (ty.any (← get).shapes.boolean && (← placeType dst) == some "word") then
     discard <| assignSlot site (some dst) src
-    emit site ["clear",src]
   else emit site ["move",src,dst]
 
-private def State.singleVisit (st : State) : Bool :=
-  !st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone
-
-/-- A fresh result can serve as the expression value. Vacate the call
-    slot if a backedge can revisit it. -/
-private def expressionResult (site : Site) (src : String) (dest : Option String := none) : Compile String := do
-  if dest.isNone && (← get).singleVisit then return src
-  let some ty ← placeType src | return src
-  unless (← get).isScalar ty do return src
-  let dst ← match dest with | some dst => pure dst | none => freshSlot ty
-  publishResult site dst src
-  return dst
+private def resultSlot (site : Site) (ty : String) : Compile String := do
+  let slot ← freshSlot ty
+  beginResult site slot ty
+  return slot
 
 /-- Each operator calls a concrete private leaf in the current file.
     A fresh output permits either operand to be the assignment destination. -/
@@ -191,9 +182,11 @@ private def ambient (site : Site) (ty op : String) (args : List String) (output 
   let worker ← internWorker "ambient" (ty ++ "_" ++ op) fun name st => do
     let header := ["private","ambient",name.stem,ty ++ "." ++ op]
     return {header := ⟨site.line,.text header,st.file,site.column⟩}
-  let result ← freshSlot output
+  let result ← resultSlot site output
   emit site (["call",worker.stem] ++ args ++ [result,"?"])
-  expressionResult site result dest
+  let some dst := dest | return result
+  publishResult site dst result
+  return dst
 
 private def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp := "view.len") : Compile String := do
   let n ← freshWord
@@ -2230,7 +2223,7 @@ mutual
           (st.singleVisit && vacant n && st.types[n]?.any (calls.inlineResult place.ty))
         let tmp ← match dst with
           | some n => pure n
-          | none => freshSlot place.ty
+          | none => resultSlot t.toSite place.ty
         names := names.insert f.name tmp
         fresh := fresh.push (f,tmp)
         actuals := actuals.push tmp
@@ -2261,21 +2254,18 @@ mutual
     let mut published := results
     for (f,pos) in success.zipIdx do
       if f.live then
-        let dst ← freshSlot ((← placeType results[pos]!).getD (f.type.getD "word"))
+        let dst ← resultSlot t.toSite ((← placeType results[pos]!).getD (f.type.getD "word"))
         emit t.toSite ["move",results[pos]!,dst]
         published := published.set! pos dst
     if let #[result] := published then
       let dst := destinations[0]?
       if let some (ty,domain) ← callee.resultPromotion? (← get).shapes placeType result dst expected then
-        let src ← expressionResult t.toSite result
         let out ← dst.elim (freshSlot ty) pure
-        integerInto t.toSite (some domain) out src
+        integerInto t.toSite (some domain) out result
         return #[out]
     if dests.isSome then
       for (src,dst) in published.zip destinations do publishResult t.toSite dst src
       return destinations
-    if let #[result] := published then
-      return #[← expressionResult t.toSite result]
     return published
 
   private partial def branch (e : Expr) (yes no : String)

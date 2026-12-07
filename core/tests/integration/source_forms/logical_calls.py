@@ -35,6 +35,49 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_repeated_result(work):
+    source = """places: word
+arithmetic wrapping
+private fn read_small i =>
+  guard i < 3
+  return i + 1
+
+fn caller n -> sum accepted refused
+  sum accepted refused = ..0
+  for i in ..n
+    if try read_small(i, part)
+      sum += part
+      accepted += 1
+    else refused += 1
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 5) == (6, 3, 2)
+    check_framed(work)
+    src = work / "bad.vive"
+    for bad, reason in [
+        (source.replace("refused += 1", "refused += part"), "not definitely live"),
+        (source.replace("  for i", "  part = 9\n  for i"), "must be vacant"),
+    ]:
+        src.write_text(bad)
+        result = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", src, "caller", "vive_caller"],
+                                capture_output=True, text=True)
+        assert result.returncode and reason in result.stderr, result.stderr
+
+
+def check_result_index(work):
+    fn = export(work, """places: word
+private fn head window:bytes => window[0]
+fn caller data:bytes n -> final total count
+  index sum = ..0
+  for i in ..n
+    index = head(data[index,1])?
+    sum += index
+  return index sum n
+""", [BYTE, WORD, WORD])
+    data = (c.c_uint8 * 3)(2, 0, 1)
+    assert observe(fn, data, len(data), 4) == (2, 5, 4)
+
+
 def check_default_results(work):
     fn = export(work, """places: word
 private fn next x =>
@@ -3016,7 +3059,7 @@ def main():
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_indexed_header, check_slot_header,
-        check_default_inputs, check_default_results, check_resident_windows, check_projected_capture,
+        check_default_inputs, check_default_results, check_repeated_result, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,

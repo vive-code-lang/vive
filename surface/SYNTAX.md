@@ -305,6 +305,24 @@ caller’s vacant outputs. In [`observe`](../core/tests/integration/source_forms
 declaration from its initializer or using a type alias preserves this
 choice. Return, move or drop each owner on every exit that holds it.
 
+A call inside a loop can introduce a scalar local in its result position.
+Here each visit to `read_small` starts with a fresh `part`, and the
+successful call makes `part` available to the sum.
+
+```vive
+places: word
+fn read_small i =>
+  guard i < 3
+  return i + 1
+
+fn subtotal n =>
+  sum = 0
+  for i in ..n
+    if try read_small(i, part)
+      sum += part
+  return sum
+```
+
 Use `using` for an owner that should be dropped when you leave the
 block. To transfer a fresh owner straight to another procedure, put
 its constructor in the call. With `owned_hash_map` and `slot_state`

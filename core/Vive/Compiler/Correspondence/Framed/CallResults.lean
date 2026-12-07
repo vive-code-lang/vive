@@ -64,7 +64,7 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
     cs.row[i]? = some place := by
   simp [CallFrame.row, formal, CallFrame.slot, found]
 
-private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
+private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
     (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
   let callee ← instanceFor sig inputs (outs.getD []) expected hints
   let calls := (← read).calls
@@ -82,7 +82,8 @@ private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List De
     let env ← get
     let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
       (env.singleVisit && vacant n && env.types[n]?.any (calls.inlineResult place.ty))
-    return (f.name, ← result dst place.ty)
+    let slot ← dst.elim (resultSlot site place.ty) pure
+    return (f.name, slot)
   return ⟨callee, inputs, fresh, destinations⟩
 
 inductive Transfer where
@@ -166,7 +167,7 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
   let saved ← cs.signature.successResults.mapM fun f => do
     let src := cs.slot f
     if !f.live then return src
-    let dst ← temporary ((← typeOf src).getD (f.type.getD "word"))
+    let dst ← resultSlot site ((← typeOf src).getD (f.type.getD "word"))
     effect site "move" [src, dst]
     return dst
   -- Keep the delivered value in its original type. The consumer's
@@ -181,7 +182,6 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
       let dst := destinations.map Prod.snd
       for (src,target) in saved.zip dst do publishValue site src target
       pure dst
-    | none,[src] => do pure [← scalarResult site src]
     | none,_ => pure saved
   let last ← checkpoint site
   let row := ((cs.signature.successResults.zip saved).zip results).map fun ((f,h),dst) =>
@@ -195,7 +195,7 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
     (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
   let supplied ← callee.evaluate given false (resultHints dest expected)
-  let frame ← prepare callee.signature supplied.val.row dest expected declared [] edge.isSome
+  let frame ← prepare callee.target.toSite callee.signature supplied.val.row dest expected declared [] edge.isSome
   let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs (edge.getD .propagate))
   let results ← frame.accepted callee.target.toSite
   unless results.names = callee.signature.successResults.map (·.name) ∧
@@ -307,7 +307,7 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let hints ← (EditCall.selections args).mapM fun (key,p) => do
       let ty ← liftM (args.scope.shapes.project item p.parent.selectors.getLast!)
       return (key,cuts.input ctx.calls key ty ((paths.lookup key).isSome))
-    let frame ← prepare callee.signature args.row dest expected declared hints edge.isSome
+    let frame ← prepare callee.target.toSite callee.signature args.row dest expected declared hints edge.isSome
     let c := frame.signature
     unless c.retainsOnRefusal &&
         c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) &&

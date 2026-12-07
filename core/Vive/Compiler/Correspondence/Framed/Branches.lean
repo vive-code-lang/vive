@@ -10,7 +10,7 @@ private def issue (callee : Callee) (site : Surface.Site) (given : List Input) (
   let args ← callee.evaluate given
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
   let frame := CallFrame.mk callee.signature row outputs none
-  if !outputs.isEmpty then freshResults callee.signature frame.row
+  if !outputs.isEmpty then freshResults site callee.signature frame.row
   let outputs ← outputs.mapM fun (key,place) => do return (key,← name place)
   let first ← checkpoint site
   effect site "call" (callee.target.text :: {frame with vacant:=outputs}.row) edge

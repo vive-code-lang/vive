@@ -65,9 +65,11 @@ private def typed (site : Site) (dst : Option String) (ty op : String) (args : L
 
 def ambient (site : Site) (ty op : String) (args : List String) (out : String) (dst : Option String) : Read String := do
   let (worker,_) ← intern "ambient" (ty ++ "_" ++ op)
-  let tmp ← temporary out
+  let tmp ← resultSlot site out
   effect site "call" (worker.stem :: args ++ [tmp]) .propagate
-  scalarResult site tmp dst
+  let some dest := dst | return tmp
+  publishValue site tmp dest
+  return dest
 
 def integerOperands (site : Site) (a b : String) : Read (String × String) := do
   let shapes := (← read).source.environment.shapes

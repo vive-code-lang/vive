@@ -22,9 +22,16 @@ private def needsPlace (key : String) : Read Bool := do
   unless (← get).hasPlace key do return true
   return (← nameType key).isNone
 
+private def inferOutput (key ty : String) (site : Option Site := none) : Read String := do
+  unless (← get).scope.inner do return ← introduce key ty
+  if (← read).shared.get.contains key then return ← ensure key ty
+  let place ← introduce key ty
+  if let some s := site then beginResult s place ty
+  return place
+
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
-def freshResults (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
+def freshResults (site : Site) (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
   let skip := if store.isSome then 1 else 0
   let c ← read
   if callee.frame.entry.length != callee.frame.formals.length then return
@@ -40,7 +47,7 @@ def freshResults (callee : Callable) (args : List String) (store : Option String
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
-      discard <| inferOutput key place.ty
+      discard <| inferOutput key place.ty (some site)
 
 def policyName (p : Policy) (args : List String) : Core.Result String := do
   match p with
@@ -65,13 +72,13 @@ private def supplied (op : Operation) (logical : Bool) (formals : List String) :
     | none => pure ()
   return (← liftM (forwarded op.operands formals id),none)
 
-def actuals (op : Operation) (target : String) : Read (Actuals op) := do
+def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let formals := signature.elim [] (·.frame.formals)
   let (args,windows) ← supplied op c.source.body.logical.isSome (formals.map (·.name))
   if c.source.body.logical.isSome then
-    if let some callee := signature then freshResults callee args
+    if let some callee := signature then freshResults site callee args
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
@@ -112,7 +119,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
     discard <| c.bind inputs.toList (some dest) none (some edge)
 
 private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
-  let args ← actuals op target
+  let args ← actuals site op target
   let kind ← liftM (policyName op.policy args.supplied)
   let command := effect site kind (target :: args.places) edge
   let some rows := args.windows? | return ← command
@@ -156,7 +163,7 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
 def invokes (c : Context) (op : Operation) :=
   !(op.policy matches .infer) || (c.source.body.logical.isSome && c.calls.contains (Source.Targets.name (resolveTarget c op.target)))
 
-private def editorArgs (c : Context) (target store : String) (written : List String) :
+private def editorArgs (c : Context) (site : Site) (target store : String) (written : List String) :
     Read (EditCall.Extra written) := do
   let signature ← if c.source.body.logical.isSome || written.contains ".." then liftM (c.calls.lookup target) else pure none
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
@@ -165,7 +172,7 @@ private def editorArgs (c : Context) (target store : String) (written : List Str
   | .error why => throw why
   | .ok actual =>
     if c.source.body.logical.isSome then
-      if let some callee := signature then freshResults callee actual (some store)
+      if let some callee := signature then freshResults site callee actual (some store)
     return ⟨fields,actual,forwarded_iff.mp h⟩
 
 private def callbackPlan (c : Context) (more : String → String → (xs : List String) → Read (EditCall.Extra xs)) (site : Site) (op : Operation) :
@@ -180,7 +187,7 @@ private def callbackPlan (c : Context) (more : String → String → (xs : List 
   | _ => throw "missing resident edit arguments"
 
 private def issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let plan ← callbackPlan c (editorArgs c) site op
+  let plan ← callbackPlan c (editorArgs c site) site op
   effect site "edit.call" plan.val.request edge
   modify fun s => {s with program := {s.program with editors := s.program.editors.push plan.val}}
 
@@ -291,7 +298,7 @@ private theorem supplied_window {op : Operation} {given : Option (Written op)}
 
 private theorem actuals_window {op : Operation} {row : Actuals op}
     (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
-    (read_ : ((actuals op target).run ctx).run s = .ok (row,t)) : ∃ w, row.windows? = some w := by
+    (read_ : ((actuals site op target).run ctx).run s = .ok (row,t)) : ∃ w, row.windows? = some w := by
   unfold actuals at read_
   obtain ⟨⟨sig,t'⟩,_,next⟩ := Core.Result.bind_ok read_
   obtain ⟨⟨⟨args,w⟩,state⟩,origin,after_⟩ := Core.Result.bind_ok next

@@ -281,7 +281,7 @@ private def assignmentTargets (tokens : Array Token) : Std.HashSet String := Id.
       for j in [:wordResults op] do names := names.insert (token (pos+1+2*j))
   return names
 
-private def bindOutput (name : Token) (ty : String) : Compile String := do
+private def bindOutput (name : Token) (ty : String) (callResult := false) : Compile String := do
   if !(← get).nested then return ← declare name ty
   let targets ← match (← get).assignmentTargets with
     | some names => pure names
@@ -289,7 +289,10 @@ private def bindOutput (name : Token) (ty : String) : Compile String := do
       let names := assignmentTargets (← get).cursor.tokens
       modify fun s => {s with assignmentTargets := some names}
       pure names
-  if targets.contains name.text then bindLocal name ty else declare name ty
+  if targets.contains name.text then return ← bindLocal name ty
+  let slot ← declare name ty
+  if callResult then beginResult name.toSite slot ty
+  return slot
 
 /-- Implicit destinations can reuse lexical places, but never a temporary
     whose physical name happens to match a formal or a field. -/
@@ -475,7 +478,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
           formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
         else pure []
       let place := (← get).calls.resultPlace ty fun root => (actual.lookup root).getD root
-      discard <| bindOutput (start.toSite.token n) place.ty
+      discard <| bindOutput (start.toSite.token n) place.ty true
 
 /-- An editor's first formal comes from the indexed store. The remaining
     places use the same forwarding and output inference as an ordinary call. -/

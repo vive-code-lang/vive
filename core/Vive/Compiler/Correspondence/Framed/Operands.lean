@@ -411,19 +411,19 @@ def publishValue (site : Site) (src dst : String) : Read Unit := do
   let ty ← typeOf src
   if ty == some "word" || (ty.any (← read).source.environment.shapes.boolean && (← typeOf dst) == some "word") then
     discard <| put site (some dst) src
-    effect site "clear" [src]
   else effect site "move" [src, dst]
 
 def Environment.singleVisit (env : Environment) : Bool :=
   !env.pastLabel && env.scope.loop.isNone && env.scope.retry.isNone
 
-/-- Vacate the fresh result when a later invocation can fill the same slot. -/
-def scalarResult (site : Site) (src : String) (dst : Option String := none) : Read String := do
-  if dst.isNone && (← get).singleVisit then return src
-  let some ty ← scalarType? src | return src
-  let out ← result dst ty
-  publishValue site src out
-  return out
+def beginResult (site : Site) (place ty : String) : Read Unit := do
+  if !(← get).singleVisit && (← read).isScalar ty then
+    effect site "clear" [place]
+
+def resultSlot (site : Site) (ty : String) : Read String := do
+  let place ← temporary ty
+  beginResult site place ty
+  return place
 
 /-- Keep evidence of the read even when the source needs no copy. The
     validator checks stability over the entire intervening expression. -/

@@ -239,11 +239,6 @@ def ensure (key ty : String) : Read String := do
   modify fun st => {st with newlyDeclared := dst :: st.newlyDeclared, implicitPlaces := st.implicitPlaces.insert key}
   slot dst ty
 
-def inferOutput (key ty : String) : Read String := do
-  if (← get).scope.inner then
-    if (← read).shared.get.contains key then return ← ensure key ty
-  introduce key ty
-
 def label : Read String := do
   let n := (← get).labelCount
   modify fun s => {s with labelCount := n + 1}
