@@ -150,7 +150,8 @@ fn idle(x:word) -> y:word = x +% 2
     # the import budget, then crosses it in the other direction.
     for i, (expr, bias, copied) in enumerate([
         ("box.item", 0, True),
-        ("(box.item & 31) +% (box.item >> 5) +% 2", 2, False),
+        ("(box.item & 31) +% (box.item >> 5) +% 2", 2, True),
+        ("(box.item & 31) +% ((box.item >> 5) & 31) +% 2", 2, False),
         ("box.item +% 3", 3, True),
     ]):
         (work / "box.vive").write_text("private record Box item:word derive copy forget\n"
@@ -184,16 +185,17 @@ fn scale x -> y = x *% {factor}
 fn first x -> y = wrap(x)? ^ scale(x)?
 fn other x -> y = wrap(x)? +% scale(x)?
 """
-    # Naming the constant costs no arithmetic. An extra local copy crosses
-    # the expression budget. Editing the constant must still rebuild callers.
-    for i, (extra, step, factor) in enumerate((("set y x", 2, 3), ("", 2, 3),
-                                                ("", 4, 3), ("", 4, 5), ("set y x", 4, 5))):
+    # A named constant costs no arithmetic. One extra copy fits in the
+    # result store budget, while two copies need their shared worker.
+    two = "set y x\n  set y x"
+    for i, (extra, step, factor) in enumerate(((two, 2, 3), ("set y x", 2, 3),
+                                                ("", 4, 3), ("", 4, 5), (two, 4, 5))):
         source.write_text(body.format(extra=extra, step=step, factor=factor))
         plan = build(work, f"scalar{i}")
         lib = ctypes.CDLL(plan["output"])
         assert value(lib, "first", 7) == (True, (3 + step) ^ (7 * factor))
         assert value(lib, "other", 7) == (True, (3 + step) + (7 * factor))
-        assert len(plan["imported_bodies"]["vive_first"]) == (0 if extra else 1)
+        assert len(plan["imported_bodies"]["vive_first"]) == (0 if extra == two else 1)
         if i == 3:
             assert len(plan["objects"]) == 1
 

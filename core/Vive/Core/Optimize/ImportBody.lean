@@ -74,11 +74,15 @@ private def scalarBody (p : CheckedProc) (allowRefusal : Bool) : Bool := Id.run 
   let recordInput := fun (s : Slot) => s.live && (s.ty.referent matches .named ..)
   let inputs := args.countP (fun s => (s.live && s.ty == .word) || recordInput s)
   let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra + inputs}
+  -- A native caller receives the first result through a slot. Only a
+  -- successful path can eliminate that store. Keep the total budget.
+  let firstStore := Loops.Work.units {stores := if allowRefusal then min 1 count else 0}
   let mut space := budget + Loops.Work.units {loads := args.size - count, stores := min 1 count}
   -- Zero denotes an unreachable instruction. Other entries hold cost + 1.
   let mut costs := (Array.replicate p.code.size 0).set! 0 1
   let mut succeeds := false
   let mut refuses := false
+  let mut needsStore := false
   for h : pc in [:p.code.size] do
     let spent := costs[pc]!
     if spent == 0 then continue
@@ -89,7 +93,7 @@ private def scalarBody (p : CheckedProc) (allowRefusal : Bool) : Bool := Id.run 
       succeeds := true
       continue
     | .ret false =>
-      if !allowRefusal then return false
+      if !allowRefusal || spent > budget + 1 then return false
       refuses := true
       continue
     | .jump target => targets := [target]
@@ -99,13 +103,19 @@ private def scalarBody (p : CheckedProc) (allowRefusal : Bool) : Bool := Id.run 
       targets := if op.mayFail then [yes,no] else [yes]
     | _ => return false
     let next := spent + cost
-    if next > budget + 1 || cost > space then return false
+    if cost > space then return false
+    if next > budget + 1 then
+      if next > budget + 1 + firstStore then return false
+      needsStore := true
     space := space - cost
     for target in targets do
       if target ≤ pc then return false
       costs := costs.modify target (max next)
   if !succeeds || (count == 0 && !refuses) then return false
   let retained := Thunk.mk fun _ => Std.HashSet.ofList p.decl.yes
+  if needsStore then
+    let names := retained.get
+    unless args.any (fun s => !s.live && names.contains s.name) do return false
   if refuses || !allowRefusal then
     let returned := retained.get
     unless args.all (fun s => returned.contains s.name) do return false

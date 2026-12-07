@@ -930,6 +930,8 @@ refuses, so the planner follows both outcomes and keeps the check.
 The estimate allows for a call and return. An indirect call passes
 each word or record input through an addressable slot. Count one store
 for each, and an address, store and read per additional result.
+On paths that return a fresh value, the caller can also eliminate
+the first result store. A path to refusal has no such saving.
 A function with many short branches
 can still be large. The planner counts each reachable calculation and
 comparison once across the whole body. For this estimate it adds
