@@ -4,6 +4,140 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 465 / contract 478 — Reuse input declarations and byte windows
+
+### Keep the value from each argument's turn
+
+Given `type Tick = word`, `sum(n, advance(edit n)?)?` passes the old
+`n` as its first argument. The rule also covers boolean aliases and generic
+inputs. Saving a generic input across a declared edit to the same place requires a copy.
+Such a call now rejects a noncopyable type. An unrelated borrowed
+owner can stay in place. Earlier compilers could pass the edited value
+and the framed proof reader could miss the error. To pass the new
+value, finish the edit in one statement and call `sum` in the next.
+[Call evaluation](../../surface/SYNTAX.md#read-both-exits-of-a-procedure)
+and [regressions](../../core/tests/integration/source_forms/logical_calls.py)
+cover both exits (VC-001, VC-002, VC-003 and VC-015).
+
+A boolean success result can supply a word, including through
+transparent aliases. The consumer converts it to zero or one after
+the call returns.
+
+A call can introduce a result inside a loop. Each visit to
+`if try read_small(i, part)` starts with `part` vacant. The callee
+determines which exits have a value. A variable that already exists
+keeps its ordinary vacancy and ownership obligations (VC-003 and VC-004).
+
+### Borrow a named input
+
+With `signature edit: meter(value):Meter`, write
+`fn inspect &meter => value` to borrow the selected field for reading.
+A name following `&meter` keeps its own declared mode. The full form
+`meter(value):&Meter` still works. [Shared signatures](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+describe the type and access rules (VC-005 and VC-007).
+
+### Set a default type and arithmetic policy together
+
+`defaults word wrapping` sets the type of unannotated places and
+the arithmetic policy for the following declarations. Replace
+`word` with a type name or use `checked` for arithmetic that can
+refuse. The optional `ambient` suffix selects the caller's
+floating-point settings. A later `places:` or `arithmetic` directive
+changes only its own setting.
+
+### Name a collection element in a loop
+
+Use `for place job in jobs` to read or edit each element in its
+original storage. `for i, place job(ticks) in jobs` also names the
+iteration index and opens the `ticks` field. Assigning to `i` cannot
+redirect the place. Bounds and permissions are checked at each use,
+so an iteration that skips an access need not read the element.
+A byte view uses the type of its indexed expression for method
+lookup, including when you name the cell with `place` outside a
+loop (VC-003, VC-007 and VC-014).
+
+### Copy and edit checked storage
+
+[Copy a byte window](../../core/std/primitives.md#copy-a-byte-window)
+with `byte_copy_range(src, edit dst, read, write, count)?`. For
+overlapping windows in a single view, use `byte_move`. An invalid
+range leaves the destination unchanged, including when a zero count
+starts beyond the end.
+
+[Packed layouts](../../core/std/primitives.md#index-whole-cells) let
+a reader use `packet.data.BE24` whether `data` is a fixed array, a
+buffer or a borrowed view of octets. Indexed records can read
+and update packed cells inside a fixed octet array. This preserves the backing
+storage and the permission to edit. Asking for a constant stride
+still checks the selected window and runs any calls in its
+coordinates.
+
+In `rows[pos][next(edit pos)?]`, Vive selects the row before evaluating
+the inner index. The compiler can keep a loan to the row when the only
+edits are to distinct scalar inputs. This avoids an array copy and allows
+rows with move-only contents. A missing row skips the call. A subscript
+that can change the selected storage still needs its earlier value.
+This includes writes through an exclusive view, even when the called
+procedure keeps the view itself unchanged.
+
+For a nested indexed assignment, the framed reader can now check each
+array, cell, sparse row and buffer along the path. On refusal, already
+evaluated edits survive and unrelated storage stays intact. See
+[proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
+(VC-003, VC-005, VC-007 and VC-015).
+
+### Reserve a batch of stable IDs
+
+Use `rows.slot_extent(count)?` to compute how much capacity a
+[slot pool](../../core/std/linked-list.md) needs before starting a
+batch. The first reservation includes the free-list head. An
+overflow refuses before any state changes.
+
+### Lend floating-point controls to a callback
+
+Use `extern c noescape ambient ... via handler` for a synchronous
+callback that must use the provider's rounding or subnormal mode.
+The callback must stay on the calling thread. Admission follows the
+selected method implementations and rejects strict arithmetic or
+calls that can change the controls. The surrounding strict caller
+recovers its controls and keeps accrued flags, even on refusal.
+The C signature stays the same (VC-013 and VC-016).
+[Example and C provider](../../core/tests/integration/foreign_callback/README.md)
+
+### Compiler and native placement
+
+On x86-64 a protected callback only enters the repair routine if the
+host changes a floating-point control. The caller retains the exception
+flags raised during the callback.
+
+The optimizer can reuse a bound on a divided index across a control-flow join. The C
+emitter evaluates wrapping arithmetic in an unsigned carrier wide
+enough for both the result and C's integer promotions. The change
+preserves the declared width and all checked exits (VC-001 and VC-016).
+
+When deciding which helpers to import, the [package planner](../../core/design/packages.md)
+treats a scalar result initialized from an unchanged input in the
+entry block as a copy. A branch that selects a result still contributes
+to the estimated cost. This keeps small loop helpers visible when
+a caller omits an unnecessary local.
+
+A small scalar check can also share its caller's native unit when
+it keeps all inputs on both outcomes and writes fresh results only
+on success. The C compiler can see the check at the call site while
+Vive keeps the two exits intact.
+
+Typed unsigned comparisons, shifts and wrapping arithmetic can use
+the same [running minimum or maximum](../../core/design/loop-optimizer.md#save-every-running-minimum-or-maximum)
+as word operations. The checked loop handles overlapping inputs,
+a possible narrowing failure and the final incomplete group.
+
+The compiler indexes argument uses once for shared read-only checks
+and traces memory effects back to their inputs. It prepares the
+required state of each parameter once per exit. SSA reuses names
+for unchanged values on a chain of calls or at a shared exit. The
+[wide-call study](../../benchmarks/studies/core/compiler_exports/README.md#wide-calls)
+measures these costs at admission and after a private edit.
+
 ## Draft 464 / contract 477 — Choose a width and reuse the algorithm
 
 ### Keep the intended arithmetic
@@ -9660,3 +9794,5 @@ Interface review at `47c6eb255a9b17a3dc4c186a859ba8fa89988e96`: Review typed inp
 Interface review at `453855a4cdeeefcdc1e1eafa8f588788e173260b`: Review the new typed collections, header and loop modules, and the independent private allocation test.
 
 Interface review at `ce2828137862bf0d4087028db0eb1dd4e5e499e9`: Check each declared byte order after family expansion and each map transition after the scalar capacity call.
+
+Interface review at `85c98c1404c78209ed0c65bb24358574e4d4eab3`: Review argument order, named field loans, nested storage, provider controls and scalar worker placement
