@@ -1184,7 +1184,8 @@ For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
 to name the family once for a column of bare member names.
 In a match, name the family once for all labels. A bit mask uses
-the assigned codes as bit positions.
+the assigned codes as bit positions. With `columns flags:u16<Event.mask>=0`,
+a member name selects its bit and `0` supplies the empty mask.
 
 ```vive
 codes Event = Start=1 Resume=2 Stop=7

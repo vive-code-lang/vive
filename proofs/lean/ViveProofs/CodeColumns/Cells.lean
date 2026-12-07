@@ -9,28 +9,51 @@ open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeColumns
 open Vive.Core.Result (bind_ok)
 
-/-- A numeric attribute is either a qualified code from the importing
-    file's visible scope or a physical word literal. -/
+/-- A numeric attribute is a visible ordinal, a checked bit selected
+    from a visible family, its empty mask, or a physical word literal. -/
 def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
-  match Codes.qualified? raw with
-  | some (family,member) => Codes.lookup codes family member = some n
-  | none => ∃ w, Vive.Core.wordLiteral? raw = .ok (some w) ∧ w.toNat = n
+  match CodeLabel.joined? raw with
+  | some key =>
+    if key.read == .mask then
+      ∃ i, Codes.lookup codes key.family key.member = some i ∧ i < 64 ∧ n = 1 <<< i
+    else Codes.lookup codes key.family key.member = some n
+  | none => if raw.endsWith "::[]" then (codes.group? (raw.dropRight 4)).isSome ∧ n = 0
+    else ∃ w, Vive.Core.wordLiteral? raw = .ok (some w) ∧ w.toNat = n
+
+private theorem lookup_eq : Codes.lookup codes family member =
+    (codes.group? family).bind (·.byName[member]?) := rfl
+
+private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes raw n := by
+  unfold resolveNumber Value
+  cases CodeLabel.joined? raw with
+  | some key =>
+    simp only [lookup_eq]
+    cases h : codes.group? key.family with
+    | none => simp [h,bind,Except.bind,pure,Except.pure,throw]
+    | some group =>
+      cases entry : group.byName[key.member]? with
+      | none =>
+        cases mask : (key.read == .mask) <;>
+          simp [h,entry,mask,CodeGroup.value,bind,Except.bind,pure,Except.pure,throw]
+      | some idx =>
+        by_cases fits : idx < 64 <;> cases mask : (key.read == .mask) <;>
+          simp [fits,h,entry,mask,CodeGroup.value,CodeGroup.bit,bind,Except.bind,pure,Except.pure,eq_comm]
+  | none =>
+    by_cases empty : raw.endsWith "::[]" = true
+    · cases h : codes.group? (raw.dropRight 4) <;> simp [h,empty,bind,Except.bind,pure,Except.pure,eq_comm,throw]
+    · cases read : Vive.Core.wordLiteral? raw with
+      | error err => simp [empty,read,bind,Except.bind,pure,Except.pure]
+      | ok value => cases value <;> simp [empty,read,bind,Except.bind,pure,Except.pure]
 
 theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w : Vive.Core.IR.WordWidth) :
     cell codes site ⟨name,.unsigned w⟩ raw = .ok text ↔
       ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ text = toString n := by
-  unfold cell Value Vive.Surface.Frame.Codes.group?
+  simp only [← resolve_iff]
+  unfold cell
   dsimp only
-  cases Codes.qualified? raw with
-  | some pair =>
-    rcases pair with ⟨family,member⟩
-    cases v : Codes.lookup codes family member <;>
-      simp only [Codes.lookup,Codes.group?] at v <;>
-      simp [v,Codes.lookup,Codes.group?,bind,Except.bind,pure,Except.pure,eq_comm] <;> split <;> simp_all <;> omega
-  | none =>
-    cases read : Vive.Core.wordLiteral? raw with
-    | error e => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure]
-    | ok value => cases value <;> simp [read,Except.mapError,bind,Except.bind,pure,Except.pure,eq_comm] <;> split <;> simp_all <;> omega
+  cases read : resolveNumber codes raw with
+  | error e => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure]
+  | ok value => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure,eq_comm] <;> split <;> simp_all <;> omega
 
 theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
     cell codes site ⟨name,.bytes⟩ raw = .ok text ↔

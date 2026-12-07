@@ -48,13 +48,16 @@ def Column.parseEncoding (site : Line) (ty : String) : Except String Encoding :=
     let w ← (Core.IR.WordWidth.parseBits bits.toString).mapError (site.location ++ ": " ++ ·)
     pure (.unsigned w)
 
+def familyRole (name : String) : String × Bool :=
+  if name.endsWith ".mask" then (name.dropRight 5,true) else (name,false)
+
 /-- A family supplies unsigned column values without changing their storage type. -/
-def storage (ty : String) : String × Option String :=
+def storage (ty : String) : String × Option (String × Bool) :=
   match ty.splitOn "<" with
   | [width,tail] =>
-    let family := tail.dropRight 1
-    if width.startsWith "u" && tail.endsWith ">" && Identifier.valid family then
-      (width,some family)
+    let role := familyRole (tail.dropRight 1)
+    if width.startsWith "u" && tail.endsWith ">" && Identifier.valid role.1 then
+      (width,some role)
     else (ty,none)
   | _ => (ty,none)
 
@@ -175,9 +178,11 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   for row in d.body.extract 1 d.body.size do
     let name :: cells := row.words | (locate row).problem "missing code name"
     let values ← cells.zipIdx.mapM fun (raw,i) => do
-      let some family := families[i]?.join | return raw
+      let some (family,mask) := families[i]?.join | return raw
+      if mask && raw == "0" then return family ++ "::[]"
       unless Identifier.valid raw do (locate row).problem s!"expected a member of '{family}', got '{raw}'"
-      return family ++ "::" ++ raw
+      let key := family ++ "::" ++ raw
+      return if mask then key ++ ".mask" else key
     body := body.push {row with content := .text (name :: values)}
   return {d with body}
 
@@ -216,6 +221,19 @@ def decimalBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) := do
   let bits := IEEE.ofDecimal p magnitude
   return if negative then IEEE.negate p bits else bits
 
+/-- Resolve a tagged cell in the importing file's scope. The empty mask
+    retains its family until this point so even an empty column checks visibility. -/
+def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
+  if let some key := CodeLabel.joined? raw then
+    let some group := codes.group? key.family | throw s!"unknown code '{raw}'"
+    return ← group.value key.family key.member (key.read == .mask)
+  if raw.endsWith "::[]" then
+    let family := raw.dropRight 4
+    unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
+    return 0
+  let some n ← Core.wordLiteral? raw | throw "expected a code or word literal"
+  return n.toNat
+
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
   if let .floating p := col.encoding then
@@ -225,13 +243,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
     let data ← (Core.ByteLiterals.decode raw).mapError atRow
     -- A compiled header carries exact bytes, independent of the host's string escapes.
     return data.foldl (fun out b => out ++ b.toBitVec.toHex) ""
-  let value ← if let some (family,member) := Codes.qualified? raw then do
-    let group := codes.group? family
-    let some n := group.bind (·.byName[member]?) | throw (atRow s!"unknown code '{raw}'")
-    pure n
-  else do
-    let some n ← (Core.wordLiteral? raw).mapError atRow | throw (atRow "expected a code or word literal")
-    pure n.toNat
+  let value ← (resolveNumber codes raw).mapError atRow
   unless value < 2^width.bits do throw (atRow s!"'{raw}' does not fit u{width.bits}")
   return toString value
 

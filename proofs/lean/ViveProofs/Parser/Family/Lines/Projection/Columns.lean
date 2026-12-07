@@ -25,8 +25,8 @@ private theorem handed {R : α → β → Prop} {P : α → Prop} {Q : β → Pr
     obtain ⟨one,rest⟩ := List.forall_mem_cons.mp all_
     exact List.forall_mem_cons.mpr ⟨lift _ _ hit one,ih rest⟩
 
-private theorem family (h : Each Assign labels fields) (hit : position fields j = some f) : Single f := by
-  have clean : ∀ b ∈ fields, ∀ f, b.2 = some f → Single f :=
+private theorem family (h : Each Assign labels fields) (hit : position fields j = some f) : Single f.1 := by
+  have clean : ∀ b ∈ fields, ∀ f, b.2 = some f → Single f.1 :=
     handed h (P:=fun _ => True) (by simp) (fun _ _ at_ _ _ ok => name (at_.name ok))
   cases got : fields[j]? with
   | none => simp [position,got] at hit
@@ -49,7 +49,16 @@ private theorem qualified_row (h : Each Assign labels fields) (ok : CodeColumns.
   have clean := tail _ (List.getElem_mem in_)
   cases kind : position fields i <;> rw [kind] at tag
   · rwa [tag]
-  · rw [tag.2]; exact ((family h kind).append (by decide : Single "::")).append clean
+  · rename_i role
+    rcases role with ⟨label,mask⟩
+    have base : Single label := family h kind
+    have key := (base.append (by decide : Single "::")).append clean
+    simp only [CodeColumns.Scope.Select] at tag
+    split at tag
+    · rw [tag]; exact base.append (by decide : Single "::[]")
+    · rw [tag.2]; split
+      · exact key.append (by decide : Single ".mask")
+      · exact key
 
 private theorem pieces (s : Single raw) (h : raw.splitOn sep = [a,b]) : Single a ∧ Single b := by
   rw [Text.Pattern.two h] at s

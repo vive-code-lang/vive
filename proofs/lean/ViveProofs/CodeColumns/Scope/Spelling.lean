@@ -15,8 +15,9 @@ open Vive.Core.IR (WordWidth)
 namespace Scope
 
 def type_ (w : WordWidth) := typeName (.unsigned w)
-def spec (w : WordWidth) (f : String) := type_ w ++ "<" ++ f ++ ">"
-def named (k : String) (w : WordWidth) (f : String) := k ++ ":" ++ spec w f
+def familyName (f : String) (mask : Bool) := if mask then f ++ ".mask" else f
+def spec (w : WordWidth) (f : String) (mask := false) := type_ w ++ "<" ++ familyName f mask ++ ">"
+def named (k : String) (w : WordWidth) (f : String) (mask := false) := k ++ ":" ++ spec w f mask
 def ordinary (k : String) (w : WordWidth) := k ++ ":" ++ type_ w
 
 private theorem before (h : Name k) : '<' ∉ k.toList := h.excludes (by
@@ -33,27 +34,49 @@ private theorem cut (f : String) : (f ++ ">").dropRight 1 = f := by
   have eq : (f ++ ">").toList = f.toList ++ ['>'] := by simp
   exact Text.dropRight_of_append eq
 
-theorem annotated (w : WordWidth) (family : Name f) : storage (spec w f) = (type_ w, some f) := by
-  have split_ : (spec w f).splitOn "<" = [type_ w,f ++ ">"] :=
-    (Text.splitOn_two _ '<').mpr ⟨by simp [spec],noOpen w,by simp; exact before family⟩
-  have end_ : (f ++ ">").endsWith ">" := (Text.endsWith_iff ..).mpr ⟨f.toList,by simp⟩
-  simp [storage,split_,end_,unsigned,cut,(name_iff _).mpr family]
+private theorem familyRole_name (family : Name f) (mask : Bool) : familyRole (familyName f mask) = (f,mask) := by
+  cases mask with
+  | false =>
+    have plain : ¬f.endsWith ".mask" := by
+      rintro post
+      obtain ⟨_,eq⟩ := (Text.endsWith_iff ..).mp post
+      apply noDot family
+      rw [eq]; simp
+    simp [familyRole,familyName,plain]
+  | true =>
+    have post : (f ++ ".mask").endsWith ".mask" := (Text.endsWith_iff ..).mpr ⟨f.toList,by simp⟩
+    have eq : (f ++ ".mask").toList = f.toList ++ ['.','m','a','s','k'] := by simp
+    have trim := Text.dropRight_of_append eq
+    change (f ++ ".mask").dropRight 5 = f at trim
+    simp [familyRole,familyName,post,trim]
+
+theorem annotated (w : WordWidth) (family : Name f) (mask := false) :
+    storage (spec w f mask) = (type_ w, some (f,mask)) := by
+  have less : '<' ∉ (familyName f mask).toList := by
+    cases mask <;> simp [familyName] <;> exact before family
+  have split_ : (spec w f mask).splitOn "<" = [type_ w,familyName f mask ++ ">"] :=
+    (Text.splitOn_two _ '<').mpr ⟨by simp [spec],noOpen w,by simp; exact less⟩
+  have end_ : (familyName f mask ++ ">").endsWith ">" :=
+    (Text.endsWith_iff ..).mpr ⟨(familyName f mask).toList,by simp⟩
+  simp [storage,split_,end_,unsigned,cut,familyRole_name family mask,(name_iff _).mpr family]
 
 theorem basic (w : WordWidth) : storage (type_ w) = (type_ w,none) := by
   have split_ : (type_ w).splitOn "<" = [type_ w] := (Text.splitOn_one _ '<').mpr ⟨rfl,noOpen w⟩
   simp [storage,split_]
 
-theorem normalized (col : Name k) (family : Name f) :
-    Assign (named k w f) (ordinary k w,some f) := by
-  have split_ : (named k w f).splitOn ":" = [k,spec w f] :=
-    (Text.splitOn_two _ ':').mpr ⟨by simp [named],Codes.plain col,by simp [spec]; exact ⟨noColon w,Codes.plain family⟩⟩
-  exact ⟨k,spec w f,split_,by simp [ordinary,annotated w family]⟩
+theorem normalized (col : Name k) (family : Name f) (mask := false) :
+    Assign (named k w f mask) (ordinary k w,some (f,mask)) := by
+  have plain : ':' ∉ (familyName f mask).toList := by
+    cases mask <;> simp [familyName] <;> exact Codes.plain family
+  have split_ : (named k w f mask).splitOn ":" = [k,spec w f mask] :=
+    (Text.splitOn_two _ ':').mpr ⟨by simp [named],Codes.plain col,by simp [spec]; exact ⟨noColon w,plain⟩⟩
+  exact ⟨k,spec w f mask,split_,by simp [ordinary,annotated w family mask]⟩
 
 theorem read (w : WordWidth) (col : Name k) : CodeColumns.Field name (ordinary k w) ⟨name ++ "_" ++ k,.unsigned w⟩ := by
   refine ⟨k,type_ w,(Text.splitOn_two _ ':').mpr ⟨by simp [ordinary],Codes.plain col,noColon w⟩,?_,col,rfl⟩
   rw [basic]; rfl
 
-theorem angle (k : String) (w : WordWidth) (f : String) : (named k w f).contains '<' :=
+theorem angle (k : String) (w : WordWidth) (f : String) (mask := false) : (named k w f mask).contains '<' :=
   (Text.contains_iff ..).mpr (by simp [named,spec])
 
 theorem colon (k : String) (w : WordWidth) : (ordinary k w).contains ':' :=

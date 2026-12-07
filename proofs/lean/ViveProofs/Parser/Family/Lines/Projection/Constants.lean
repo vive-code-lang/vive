@@ -166,6 +166,21 @@ private theorem encoding (e : Vive.Surface.Frame.CodeColumns.Encoding) : Single 
   | unsigned w => cases w <;> decide
   | floating p => cases p <;> decide
 
+private theorem role_spelling {s : String} (ok : Vive.Identifier.valid (Vive.Surface.Frame.CodeColumns.familyRole s).1) :
+    Single s := by
+  by_cases tagged : s.endsWith ".mask" = true
+  · simp only [Vive.Surface.Frame.CodeColumns.familyRole,tagged,↓reduceIte] at ok
+    rw [Grammar.Lexical.name_iff] at ok
+    have tail := (Text.endsWith_dropRight s ".mask").mp tagged
+    rw [show ".mask".length = 5 by decide] at tail
+    generalize s.dropRight 5 = key at tail ok
+    change '\n' ∉ s.toList
+    rw [tail]
+    exact List.not_mem_append (name ok) (by decide)
+  · simp only [Vive.Surface.Frame.CodeColumns.familyRole,tagged,↓reduceIte] at ok
+    rw [Grammar.Lexical.name_iff] at ok
+    exact name ok
+
 private theorem type_spelling (h : (Vive.Surface.Frame.CodeColumns.storage ty).1 = CodeColumns.typeName e) :
     Single ty := by
   unfold Vive.Surface.Frame.CodeColumns.storage at h
@@ -176,7 +191,7 @@ private theorem type_spelling (h : (Vive.Surface.Frame.CodeColumns.storage ty).1
     · rename_i valid
       simp only [Bool.and_eq_true] at valid
       have suffix := (Text.endsWith_dropRight tail ">").mp valid.1.2
-      have family := name ((Grammar.Lexical.name_iff _).mp valid.2)
+      have family := role_spelling valid.2
       have end_ : Single tail := by
         change '\n' ∉ tail.toList
         rw [suffix]

@@ -476,18 +476,26 @@ static for key in Operation
     fn end_{key} -> :word = 0
 
 fn last -> :word = end_Scale()? + end_Move()?
+fn flags -> :word
+  static let selected = Operation::Move.bits + Operation::Copy.bits + Operation::Scale.bits
+  return selected
 """)
     for mode, expected in (("Hidden", 2), ("Single", 3)):
         (book / 'lib.vive').write_text(f"""codes Lane = Hidden Single Pair=9
-codes Operation columns lane:u8<Lane>={mode}
-  Copy Single
+codes Operation columns lane:u8<Lane>={mode} bits:u16<Lane.mask>=0
+  Copy Single {mode}
   Move
-  Scale Pair
+  Scale Pair Pair
 """)
         command('pack', book, cache, '-o', tmp/'lanes.vpkg')
         for dep in (manifest, manifest.replace('path="../lanes"', 'artifact="../lanes.vpkg"')):
             (app / 'vive.toml').write_text(dep)
             assert command('run', app, cache, '--entry', 'last') == {'status': 'ok', 'result': expected}
+            bits = 513 if mode == "Hidden" else 514
+            assert command('run', app, cache, '--entry', 'flags') == {'status': 'ok', 'result': bits}
+    source = book / 'lib.vive'
+    source.write_text(source.read_text().replace('bits:u16', 'bits:u8'))
+    command('pack', book, cache, '-o', tmp/'lanes.vpkg', error="'Lane::Pair.mask' does not fit u8")
 
 
 def package_codes(tmp):
