@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.459 / contract 472.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b98181181ebcf1f78d7c02260bf04b7c0dd55918`.
+> **Paired edition 0.1-draft.459 / contract 472.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `df0eaa65cfb565da27e5980e371622462d338907`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -669,13 +669,14 @@ A braced or indented `with ambient` block uses the native thread’s floating-po
 
 `f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion. A visible procedure takes precedence. The source integer type determines its signedness. Converting to the same floating precision copies every bit. A decimal literal in the operand position rounds directly at the requested precision during compilation. Other operands are evaluated once at their own type. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
 
-For integers, `min(a,b)` and `max(a,b)` evaluate their operands
-once, in source order. They use the common domain of an integer
-comparison, including the peer type for a bare literal. If the
-domain admits negative values, the comparison and its result use
-that domain. Nonnegative inputs produce the ordinary word result.
-A pair of untyped literals defaults to words. A visible procedure
-with the same name takes precedence.
+For integers, `min(a,b)` and `max(a,b)` evaluate both operands
+once, in source order. If either operand has a type that admits
+negative values, use the common domain of an integer comparison.
+Here a bare literal must fit the typed operand’s domain. The result can
+widen to fit a destination as in an ordinary assignment. If both
+types admit only nonnegative values, the result is a word.
+Two untyped literals default to words. A visible procedure with
+the same name takes precedence.
 
 In ambient arithmetic the two-operand `min(a,b)` and `max(a,b)` also accept a pair of the same concrete floating precision. Each operand is evaluated once in source order. The minimum selects `b` exactly when `b < a`, and the maximum selects `b` exactly when `a < b`. Equal operands (including opposite signed zeros) and unordered operands (including either quiet or signaling NaN) select the first operand's exact bits. The corresponding private ambient leaves are `f32.min_first`, `f32.max_first`, `f64.min_first` and `f64.max_first`. Their comparisons observe the caller's environment, including sticky exception flags. A visible callable of the same name wins. [Signed zeros, NaN payloads and flags](../../core/tests/integration/ambient_f32/wide.c)
 

@@ -64,9 +64,9 @@ names the SDK installation path, refresh it with `vive lock DIR`.
 
 - A [package worker](../../core/design/packages.md) has one entry.
   A unit can specialize its copy for individual inputs shared by
-  all local calls. When inputs differ, it can also split the calls
-  into groups if they cover every site and the combined estimated
-  cost of their bodies fits within the cost of the original.
+  all local calls. If those inputs save too little work, it can
+  group calls by their known arguments. Every site must be covered,
+  and the groups together must cost no more than one general body.
   For a single body that still makes calls, the estimated
   saving must cover the remaining work. An exported entry keeps
   its full input domain (VC-003, VC-016, VC-019).
@@ -75,8 +75,7 @@ names the SDK installation path, refresh it with `vive lock DIR`.
   bound a traversal and combine bitwise AND or OR at the input
   width. A proven bound on a loop input can narrow the intermediate
   arithmetic that consumes it. The loop retains the full result when
-  needed, including the seed
-  of an empty fold. Strict floating-point operations recheck the
+  needed, including the seed of an empty fold. Strict floating-point operations recheck the
   controls after a host accessor (VC-001, VC-003, VC-014).
 - Bounds analysis shares unchanged slot ranges across branches.
   It keeps the strongest evidence common to the incoming edges.
@@ -8971,3 +8970,5 @@ Interface review at `0296c0cfbbff2e01c7a664b2eaf6fb073c6a91c8`: Review compositi
 Interface review at `dbcd82388a528468ec5245c8ffcc4fc3a9e61fda`: Review optional SDK packages, signed strides and complete local call contexts
 
 Interface review at `b98181181ebcf1f78d7c02260bf04b7c0dd55918`: Review signed comparison domains and propagated operand widths at loop entry
+
+Interface review at `df0eaa65cfb565da27e5980e371622462d338907`: Review specialization of distinct groups after a shared trial and conversion of signed selections
