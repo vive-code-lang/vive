@@ -23,6 +23,8 @@ structure Module where
   lanes : List (IR.LaneOp × IR.LaneWidth)
   fixedReads : Bool
   fpEnvironment : Bool
+  /-- The caller has admitted default controls and every intervening call preserves them. -/
+  admittedFP : Bool := false
   admittedByteLoans : Bool
 
 private def symbolAt (namePrefix : String) (id : Nat) := namePrefix ++ "p_" ++ toString id

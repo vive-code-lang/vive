@@ -85,7 +85,8 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
   let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => scalar) | return ""
   let whole := s!"{e.arg (.reg plan.counter)} == 0 && {e.arg plan.limit} == VV_IEEE_GROUP"
   let bytes := s!"VV_IEEE_GROUP * {dst.layout.bytes}"
-  let mut lines := #[s!"if ({whole} && VV_IEEE_GROUP >= {minimum} && {dest}.len >= {bytes} && vv_ieee_admitted()) " ++ "{",
+  let controls := if e.admittedFP then "" else " && vv_ieee_admitted()"
+  let mut lines := #[s!"if ({whole} && VV_IEEE_GROUP >= {minimum} && {dest}.len >= {bytes}{controls}) " ++ "{",
     s!"  uint8_t carry[{bytes}];",
     "  vv_mutbytes tile = {carry, " ++ dest ++ ".len};",
     s!"  (memcpy)(carry, {dest}.data, sizeof carry);",

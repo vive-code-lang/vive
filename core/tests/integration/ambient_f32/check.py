@@ -13,6 +13,8 @@ def main():
         work = Path(work)
         sources = [CORE / "bench/ieee/binary_rows.c"]
         binary = Path(work) / "probe"
+        subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / "rows.vive",
+                        work, "after_projection", "vive_after_projection"], check=True)
         for name, root, grants in (
             ("operations", "evaluate", [CORE / "std/ambient_f32.vive"]),
             *(("rows", "row_" + op, [CORE / "std/ambient_f32.vive"]) for op in ("add", "sub", "mul", "div", "chain", "shift")),
@@ -33,7 +35,7 @@ def main():
             sources.append(source)
         for flags in (["-O2"], ["-O3", "-ffp-contract=off"]):
             subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-frounding-math", *flags,
-                            "-I", CORE / "runtime", *sources, HERE / "probe.c", HERE / "wide.c", HERE / "half.c",
+                            "-I", work, "-I", CORE / "runtime", *sources, HERE / "probe.c", HERE / "wide.c", HERE / "half.c",
                             "-lm", "-o", binary], check=True)
             subprocess.run([binary], check=True)
         policy = HERE / "policy.vive"

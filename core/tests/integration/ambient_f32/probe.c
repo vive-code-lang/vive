@@ -11,6 +11,8 @@
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "vive_after_projection.c"
+static void trap_prefix(bool via_projection);
 #endif
 #if defined(__x86_64__)
 #include <xmmintrin.h>
@@ -91,6 +93,18 @@ int main(void) {
     uint64_t untouched = 143;
     assert(!vive_evaluate(0, UINT64_C(1) << 32, 0, &untouched) && untouched == 143);
 #ifdef __GLIBC__
+    trap_prefix(false);
+    trap_prefix(true);
+#endif
+}
+
+#ifdef __GLIBC__
+static uint64_t unmask_invalid(const void *size) {
+    feenableexcept(FE_INVALID);
+    return *(const uint64_t *)size;
+}
+
+static void trap_prefix(bool via_projection) {
     /* Lane five traps on the addition in (+inf * -1) + inf. */
     uint8_t x[32*4] = {0}, y[32*4] = {[5*4+2] = 0x80, [5*4+3] = 0xbf};
     for (size_t i = 0; i < 32; ++i) x[4*i+3] = 0x80;
@@ -102,8 +116,16 @@ int main(void) {
     assert(pid >= 0);
     if (!pid) {
         feclearexcept(FE_ALL_EXCEPT);
-        feenableexcept(FE_INVALID);
-        vive_row_chain(x, sizeof(x), y, sizeof(y), out, sizeof(x), 32);
+        if (via_projection) {
+            assert(fesetenv(FE_DFL_ENV) == 0);
+            /* A Rust host accessor can change controls after entry admission. */
+            const struct vv_host_api api = {.field_0_0 = unmask_invalid};
+            const uint64_t count = 32;
+            vive_after_projection(&api, &count, x, sizeof(x), y, sizeof(y), out, sizeof(x));
+        } else {
+            feenableexcept(FE_INVALID);
+            vive_row_chain(x, sizeof(x), y, sizeof(y), out, sizeof(x), 32);
+        }
         _exit(0);
     }
     int status;
@@ -111,5 +133,5 @@ int main(void) {
     for (size_t i = 0; i < sizeof(x); ++i)
         assert(out[i] == (i < 5*4 && i % 4 == 3 ? 0x80 : 0));
     munmap(out, sizeof(x));
-#endif
 }
+#endif

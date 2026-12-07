@@ -297,11 +297,14 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   return (target,lines)
 
 def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans : Bool) (replay : Unit → Array String) : Option (String × String) := do
+    (admittedByteLoans admittedFP : Bool) (replay : Unit → Array String) : Option (String × String) := do
   let (target,body) ← group? plan writes place arg replay
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
-  let controls := if plan.body.ambient then "vv_ieee_ambient_lanes()" else "vv_ieee_admitted()"
-  let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", controls] ++ guards)
+  -- A deterministic entry admits its controls before any source effect
+  -- and restores them across foreign calls, including protected links.
+  let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"]
+      else if admittedFP then [] else ["vv_ieee_admitted()"]
+  let test := String.intercalate " && " ("lane_count >= VV_IEEE_LANES" :: controls ++ guards)
   let mut lines := #[s!"  if ({test})" ++ " {", "    do {"]
   lines := lines ++ body
   for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"

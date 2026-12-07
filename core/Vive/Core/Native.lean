@@ -86,7 +86,10 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let inlineRoot : Option Native.InlineRoot :=
     if entry.fuseResultAdapter || inlineRequested then some ⟨proc, .always⟩
     else if !embedded && binding.isNone then some ⟨proc, .host⟩ else none
-  let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code] entry.wrapper.snapshots
+  -- A Rust host projection may call an arbitrary accessor within the worker.
+  let admittedFP := entry.lowering.fpEnvironment && !(entry.lowering.layout.viewABI matches .callbacks)
+  let lowering := {entry.lowering with admittedFP}
+  let workers ← lowering.render inlineRoot tables prepared [entry.wrapper.code] entry.wrapper.snapshots
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns}
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers

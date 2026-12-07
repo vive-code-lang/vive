@@ -43,3 +43,13 @@ fn row_shift(edit data:mutbytes, start count:word)
     fp.from_bits x raw ?
     y = ambient_f32_add(x, one)?
     data.u32le[start +% i *% 4] = y.bits & 0x7fffffff
+
+host Row count:word
+
+fn after_projection(val info:Row, a b:bytes, edit dst:mutbytes)
+  let count:word
+  field count info Row.count
+  for i in ..count
+    x := a.f32le[i <<% 2]
+    y := b.f32le[i <<% 2]
+    dst.f32le[i <<% 2] = x * y + x
