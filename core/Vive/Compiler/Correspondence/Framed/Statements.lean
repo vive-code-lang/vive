@@ -165,10 +165,10 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
   for (n, src) in names.zip staged.val do
     let dst ← ensure n.text "word"
     let ty := (← typeOf dst).getD "word"
-    if (← fixed ty) || (← floating ty) then
+    if ty == "word" then effect n.toSite "set" [dst, src]
+    else
       effect n.toSite "dup" [dst, src]
       effect n.toSite "clear" [src]
-    else effect n.toSite "set" [dst, src]
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let slots ← names.reverse.mapM (fun n => ensure n.text "word")

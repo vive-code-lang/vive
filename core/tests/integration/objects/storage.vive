@@ -166,6 +166,7 @@ private fn recycle(edit pair total:Pair, delta:word) -> spare:word
 fn reuse_tag(x:word) -> result:word
   p = Pair(10, 4)
   q = Pair(1, 5)
+  if !x then p, q = q, p
   part = recycle(edit p q, x)?
   return part + p.tag + q.tag
 

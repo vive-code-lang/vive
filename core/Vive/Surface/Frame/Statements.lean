@@ -276,10 +276,10 @@ private def tupleAssign : Compile Unit := do
   for (n,tmp) in names.toList.zip values.toList do
     let dst ← bindLocal n "word"
     let ty := (← placeType dst).getD "word"
-    if (← isFloatType ty) || (← isFixedInteger ty) then
+    if ty == "word" then emit n.toSite ["set",dst,tmp]
+    else
       emit n.toSite ["dup",dst,tmp]
       emit n.toSite ["clear",tmp]
-    else emit n.toSite ["set",dst,tmp]
 
 /-- A chained assignment evaluates its word once. The rightmost place receives
     it first after successful evaluation. The refusal continuation sees no chained writes. -/

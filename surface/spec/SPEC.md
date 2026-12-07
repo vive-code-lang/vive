@@ -638,6 +638,8 @@ In an indented procedure, simple result names can form a space-separated
 group, as in its header. `first second = pair(x)?` writes both results.
 An assignment or binding can use the same positional cells as a call
 on its right side. `first second = second first` swaps two values.
+Existing destinations keep their types. Copying a record and replacing
+its previous value require `copy` and `forget`, respectively.
 The same groups work in explicit returns on either exit, as in
 `return 1 row.low row.high` and `fail start stop, length - start`.
 If the first destination is a statement keyword, use commas throughout
