@@ -1,0 +1,24 @@
+source = "benchmarks/cases/core/optimizer/checked_byte_lanes/strided_sum/rows.vive"
+procedure = "add"
+description = "Widen two byte planes into sums and advance a row cursor."
+evidence = "benchmarks/cases/core/optimizer/opt_support/README.md"
+cpp_standard = "c++20"
+
+[files]
+"rows.hpp" = "benchmarks/cases/core/optimizer/opt_support/rows.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-strided-sum-short"
+shape = "7"
+unit = "cell"
+units_per_call = 91
+probe_calls = 256
+
+[[cases]]
+name = "opt-strided-sum-long"
+shape = "521"
+unit = "cell"
+units_per_call = 6773
+probe_calls = 64

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+record Plane repr C first:word stride:word derive copy forget
+
+private fn add_row(a b:bytes, edit sum:mutbytes, width:word)
+  for i in ..width
+    sum.u16le[2 * i] = a[i] + b[i]
+
+fn add(left right:&Plane, edit out:Plane, a b:bytes, edit sum:mutbytes, rows width:word)
+  for row in ..rows
+    i = left.first + row * left.stride
+    j = right.first + row * right.stride
+    add_row(a[i,width], b[j,width], edit sum[out.first,2 * width], width)?
+    out.first += out.stride
