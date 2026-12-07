@@ -841,12 +841,14 @@ preserve the source steps.
 
 The planner can also import a small integer function such as
 `min(x, y)` outside a loop. It must leave its inputs untouched,
-produce one fresh scalar and succeed on every path. Each calculation
-or comparison costs one step. At a branch both arms must fit the
-remaining budget, so two short alternatives cost as much as the
-longer one. The budget is the estimated cost of a call and return.
-The native compiler decides whether to inline. Editing the function
-can rebuild callers that imported it.
+produce one or more fresh scalars and succeed on every path.
+For example, one helper can return both endpoints of a span.
+The planner prices the longest forward path once, counting each
+calculation or comparison. Returning a register adds no calculation.
+The estimate allows for a call and return, plus an address, store and
+read for each additional result. The native compiler decides whether
+to inline. Editing the function can rebuild callers that imported it.
+Use `separate` to keep a shared worker in its own object.
 
 When a comparison or narrow store uses the result, Vive can bring
 the expression into the caller’s checked body. The compiler tracks

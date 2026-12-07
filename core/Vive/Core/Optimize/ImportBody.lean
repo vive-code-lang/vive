@@ -35,38 +35,52 @@ def insertion? (q : CheckedProc) : Option Op := do
     s.live && q.decl.liveOnExit false s && q.decl.liveOnExit true s == (i != item))
   return op
 
-/-- A total scalar step can write scratch or a fresh result. -/
-private def publishes (p : CheckedProc) (op : Op) : Bool :=
-  match op with
-  | .len d _ | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
-  | .scalar d (.integer ..) | .scalar d (.copy _) =>
-    !op.mayFail && !p.decl.args[d]?.any (·.live)
-  | _ => false
+/-- A pure result expression may inspect a length or compute an integer.
+    Publishing an existing register into a fresh output adds no computation. -/
+private def scalarCost? (args : Array Slot) (op : Op) : Option Nat := do
+  let dst ← match op with
+    | .len d _ | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
+    | .scalar d (.integer ..) | .scalar d (.copy _) => some d
+    | _ => none
+  let formal := args[dst]?
+  guard (!op.mayFail && !formal.any (·.live))
+  if formal.isSome && (op matches .set _ (.reg _) | .scalar _ (.copy _)) then return 0
+  return 1
 
-/-- Charge along each reachable path. Both comparison arms must fit
-    the remaining budget. A forward jump issues no scalar operation. -/
-private def scalarPath (p : CheckedProc) (pc budget : Nat) : Bool :=
-  if h : pc < p.code.size then
+/-- Each extra result at the call boundary needs an address, a store and
+    a read. Compare that cost with the longest reachable scalar path.
+    Forward edges let us visit each join once, regardless of the path count. -/
+def scalarExpression (p : CheckedProc) : Bool := Id.run do
+  if p.decl.cold || p.decl.nativeLeaf.isSome || p.code.isEmpty then return false
+  let args := p.decl.args.toArray
+  let count := args.countP (!·.live)
+  if count == 0 then return false
+  let extra := count - 1
+  let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra}
+  -- Zero denotes an unreachable instruction. Other entries hold cost + 1.
+  let mut costs := (Array.replicate p.code.size 0).set! 0 1
+  for h : pc in [:p.code.size] do
+    let spent := costs[pc]!
+    if spent == 0 then continue
+    let mut next := spent
+    let mut targets := []
     match p.code[pc] with
-    | .ret ok => ok
-    | .jump target => if pc < target then scalarPath p target budget else false
+    | .ret true => continue
+    | .jump target => targets := [target]
     | .step op yes no =>
-      match budget with
-      | 0 => false
-      | rest+1 => match op with
-        | .cmp .. | .boolEq .. => scalarPath p yes rest && scalarPath p no rest
-        | _ => publishes p op && scalarPath p yes rest
-    | _ => false
-  else false
-termination_by (budget,p.code.size - pc)
-decreasing_by all_goals simp_wf <;> omega
-
-/-- Exporting a single scalar expression can cost as much as computing it.
-    Reading the length of a live view charges one scalar operation. -/
-def scalarExpression (p : CheckedProc) : Bool :=
-  !p.decl.cold && p.decl.nativeLeaf.isNone &&
-  scalarPath p 0 ({} : Loops.Prices).call &&
-  p.decl.args.countP (!·.live) == 1 && p.decl.slots.all fun s =>
+      if op matches .cmp .. | .boolEq .. then
+        next := spent + 1
+        targets := [yes,no]
+      else
+        let some charge := scalarCost? args op | return false
+        next := spent + charge
+        targets := [yes]
+    | _ => return false
+    if next > budget + 1 then return false
+    for target in targets do
+      if target ≤ pc then return false
+      costs := costs.modify target (max next)
+  return p.decl.slots.all fun s =>
     s.ty.isScalar || (s.live && (s.ty.isWindow || s.ty matches .slice _))
 
 /-- Follow the inputs of narrow stores and collect words tested directly.
@@ -199,12 +213,11 @@ private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc
         scalarExpression q && q.decl.args.all (q.decl.liveOnExit true) do continue
       let (stores,tests) := uses.get
       unless stores.contains pc do
-        let some output := q.decl.args.findIdx? (!·.live) | continue
-        let slot := args[output]!
-        -- A total call can send both exits to the same block. Its fresh
-        -- output then appears as a parameter joining success with vacancy.
-        unless tests.contains (.result pc slot true) ||
-          (yes == no && tests.contains (.param yes slot)) do continue
+        -- A fresh result can join vacancy at a common exit block.
+        let tested := (args.zip q.decl.args).any fun (slot,formal) =>
+          !formal.live && (tests.contains (.result pc slot true) ||
+            (yes == no && tests.contains (.param yes slot)))
+        unless tested do continue
     sites := sites.push (⟨pc,q,args.toArray,yes,no,queries⟩ : Site)
   return (code,imported,sites)
 

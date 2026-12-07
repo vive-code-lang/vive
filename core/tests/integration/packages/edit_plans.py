@@ -228,6 +228,32 @@ fn first n =>
         assert bool(plan["imported_bodies"]["vive_first"]) == fixed
 
 
+def tuple_results(work):
+    (work / "vive.toml").write_text('[package]\nname="tuple"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    body = """places: word
+fn split n -> lo hi
+  {guard}
+  if n < 128 return n, 0
+  return n & 127, n >> 7
+fn first n -> x
+  x x = split(n)?
+fn other n -> x
+  lo hi = split(n)?
+  return lo ^ hi
+"""
+    # Distinct destinations can receive the results in place. A repeated
+    # destination must publish in order, even after an import changes.
+    for i, guard in enumerate(("", "guard n != 0", "")):
+        (work / "lib.vive").write_text(body.format(guard=guard))
+        plan = build(work, i)
+        lib = ctypes.CDLL(plan["output"])
+        assert bool(plan["imported_bodies"]["vive_first"]) == (not guard)
+        assert value(lib, "first", 257) == (True, 2)
+        assert value(lib, "other", 257) == (True, 3)
+        assert value(lib, "first", 0) == ((False, 99) if guard else (True, 0))
+
+
 def scalar_paths(work):
     (work / "vive.toml").write_text('[package]\nname="paths"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\n')
@@ -503,7 +529,7 @@ def shared(work):
     manifest.write_text('[package]\nname="edits"\nversion="1"\n[exports]\nmapped="vive_mapped"\n'
                         'a="vive_a"\nb="vive_b"\nkeyed="vive_keyed"\n')
     source = work/"lib.vive"
-    original = """private proc read<T> in v:T copy?:T out?:word ok = copy out err =
+    original = """private proc read<T> cold in v:T copy?:T out?:word ok = copy out err =
   dup copy v
   set out 7
   return ok
@@ -940,6 +966,8 @@ if __name__ == "__main__":
         length_expressions(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-windows-") as tmp:
         fixed_windows(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-tuples-") as tmp:
+        tuple_results(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-paths-") as tmp:
         scalar_paths(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-tests-") as tmp:
