@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b940e7306d8d8a779dd053dddcddd51872e54a09",
+  "reviewed_commit": "04cc745856bdb53f3f72cb3e00eb9eaca955fb95",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19121,7 +19121,13 @@
     },
     {
       "path": "core/Vive/Surface/Frame/Logical/ColumnTest.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/ColumnTest.lean"
+    },
+    {
+      "path": "core/tests/integration/source_forms/column_predicates.vive"
     }
   ],
-  "review_reason": "Read finite columns for tuple assignments and short-circuit predicates and repeat typed masks in the standard library"
+  "review_reason": "Check paired scalar placement, finite short-circuit predicates and portable object assertions."
 }

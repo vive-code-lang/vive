@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.462 / contract 475<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b940e7306d8d8a779dd053dddcddd51872e54a09">b940e73</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.462 / contract 475<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/04cc745856bdb53f3f72cb3e00eb9eaca955fb95">04cc745</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -559,12 +559,24 @@ and its bracketed cells on one line with a space before <code>[</code> and betwe
 cells. Each column has as many cells as there are destinations. Multiple
 columns pair their cells by position. The ordinary tuple rules govern
 evaluation, refusal and publication.</p>
-<p>An <code>all</code> or <code>any</code> expression uses the same column of cells. An
-optional field path and comparison to an integer literal or a qualified
-code apply to each cell. With no comparison, the cell or field supplies
-the condition. <code>all</code> tests in order until the first false condition,
-<code>any</code> until the first true condition. Negation reverses the combined
-result. A failing tested operand still takes the ordinary refusal exit.</p>
+<p><code>all [a b c]</code> and <code>any [a b c]</code> test cells of a column from left
+to right. A space separates the keyword from the column. An optional
+field path and comparison to an integer literal or a qualified code
+apply to every cell. For instance, <code>all [a b c].state == Link::Ready</code>
+tests whether all three links are ready. Without a comparison, the
+cell or field supplies the condition.</p>
+<p>The first false condition decides <code>all</code>. The first true condition
+decides <code>any</code>. A failing operand takes the ordinary refusal exit.
+If a later name refers to an indexed place, the reader accesses it
+only if the preceding tests leave the answer open.</p>
+<p>The result is zero or one. Negation applies to the whole test.
+<code>!any [x y] == 7</code> means both values differ from 7.
+A following <code>&amp;&amp;</code> or <code>||</code> belongs to the surrounding expression.
+For other operators, enclose the complete test in parentheses,
+as in <code>1 + (any [a b c])</code>. Places named <code>all</code> and <code>any</code> retain their
+usual index and window syntax, such as <code>all[i]</code> and <code>any[start, count]</code>.
+<a href="../../core/tests/integration/source_forms/column_predicates.vive">Example</a> ·
+<a href="../../proofs/lean/ViveProofs/Parser/Layout/ColumnTest.lean">Expansion proof</a></p>
 <p>A known-width result list may use one <code>..literal</code> or <code>..source</code> between its explicit prefix and suffix. This applies to tuple assignments and bindings, value returns on either continuation, and match arms returning values. The omitted width is the destination count minus the number of explicit values. A record place supplies the field named by each omitted destination. For example, <code>first, second, old = ..pair, first</code> stages <code>pair.first</code>, <code>pair.second</code> and the prior value of <code>first</code> before publishing the tuple. Each field expression has its usual copy requirements. A scalar literal supplies every omitted position, with the same typing and rounding as in a record constructor. <code>..0</code> initializes a typed zero. In a list that already has the declared width, multiple <code>..0</code> initializers each occupy one position. Expansion precedes ordinary operand evaluation, including refusal and snapshot handling.</p>
 <p>The final group of named success results can have a signed integer literal as its initializer. The literal must fit each integer type in that group. At least one preceding group supplies the required prefix. An explicit success exit supplying exactly that prefix uses the initializer once for each name in the final group. A full tuple supplies every value directly. A scalar call can supply a single required value. A tuple call forwards its whole result. A bare <code>return</code> publishes the assigned places and a refusal follows the declared failure exit. The initializer belongs to the procedure body. Its callers bind the complete result list.</p>
 <p>To migrate a decoder with repeated zero detail fields, give the final group its zero at the declaration. In the example below, <code>return 5, 0, 0</code> or <code>return 5, ..0</code> becomes <code>return 5</code>. The full return on the other path still names both details.</p>
@@ -1811,6 +1823,8 @@ frame-value-arguments = frame-value-argument, { &quot;,&quot;, frame-value-argum
    with a gap before each successive head. *)
 finite-cell = INT | CORE-NAME, { &quot;.&quot;, CORE-NAME } ;
 finite-column = &quot;[&quot;, finite-cell, finite-cell, { finite-cell }, &quot;]&quot; ;
+column-test = ( &quot;all&quot; | &quot;any&quot; ), finite-column, { &quot;.&quot;, CORE-NAME },
+              [ ( &quot;==&quot; | &quot;!=&quot; | &quot;&lt;&quot; | &quot;&lt;=&quot; | &quot;&gt;&quot; | &quot;&gt;=&quot; ), ( code-number | signed-integer ) ] ;
 positional-cell = family-constant, { &quot;.&quot;, ( IDENT | family-name ) } ;
 result-cell = positional-cell | &quot;..&quot;, ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
@@ -1825,7 +1839,7 @@ field-literal = [ &quot;-&quot; ], ( INT | FLOAT ) | &quot;true&quot; | &quot;fa
 (* In the single right-hand expression of a multiple assignment or
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = &quot;each&quot;, finite-column ;
-frame-primary = tuple-column | family-name | [ [ code-name ], &quot;:&quot;, &quot;:&quot; ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
+frame-primary = tuple-column | column-test | family-name | [ [ code-name ], &quot;:&quot;, &quot;:&quot; ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
               | &quot;.&quot;, &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot;
               | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, [ logical-values ], &quot;]&quot; ;
 logical-field-offset = &quot;edit&quot;, CORE-NAME | logical-value ;
@@ -7251,5 +7265,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: b940e7306d8d8a779dd053dddcddd51872e54a09 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 04cc745856bdb53f3f72cb3e00eb9eaca955fb95 -->
 </body></html>

@@ -10,7 +10,9 @@ An anonymous result may end with ordered `predicate => value` rows
 and a fallback. Only the first matching value is evaluated.
 In a tuple, `each [x y]` supplies the differing inputs to one
 calculation. Several columns are paired by position. Evaluation
-and output publication follow the ordinary tuple rules.
+and output publication follow the ordinary tuple rules. A fresh call
+result can serve directly as an expression value when control cannot
+revisit the call. A refusal handler can run more than once.
 `all` and `any` apply the same test to a list of inputs in order,
 stopping when the answer is known.
 A generic call can infer the type of an integer literal from another
@@ -20,7 +22,8 @@ arm of a compile-time condition. A named code can supply one of its
 own columns, as in `Color::Blue.wire`. Projected code families expand
 member fragments before sorting, numbering and generating a lookup.
 The standard library’s `WordSplat` repeats a bit pattern at the width
-of a supplied type during expansion.
+of a supplied type during expansion. `wrapping_last_offset` computes
+the modular displacement from the first to the last element.
 
 An ordinary private record can let a named sibling open its layout.
 Both declarations must come from the stated files. A checked promise
@@ -29,12 +32,18 @@ calls that forward its only possible refusal. The heap and deque
 offer smaller storage modules, and explicit re-exports carry their
 provider's proof coverage. Private helpers with several callers can
 share their object when all callers belong to the same native unit.
-Unmodified installations of the same
-released compiler can share a package cache. Native CPU flags limit
-reuse of the compiled objects to a single boot session.
+An addressable inline entry can include small, total scalar helpers
+under the same conditions as its header. Changing one of those
+helpers refreshes its callers' placement.
+A loop can include a small helper that calls a primitive ambient
+operation even if the operation has no vector form.
+Unmodified installations of the same released compiler can share
+a package cache. Native CPU flags limit reuse of the compiled
+objects to a single boot session.
 
 A native C call can pass or return an ordinary public C product by
 value. A function pointer must use the generated product type.
+One set of layout assertions checks that type in C11 and C++.
 A trusted assembly template may declare `operand rm` for word inputs
 whose instructions accept either registers or memory. An input is
 sampled before the assembly runs, even if an instruction later
@@ -9397,3 +9406,5 @@ Interface review at `184b6499ea1e9f287e21c6253e6437b014f12a59`: Resolve named co
 Interface review at `9967653f6d9d59646ecce7dafc4bfdbf4fc020b1`: Check common ownership at native object boundaries and prove uniform lane tests from unsigned conversions
 
 Interface review at `b940e7306d8d8a779dd053dddcddd51872e54a09`: Read finite columns for tuple assignments and short-circuit predicates and repeat typed masks in the standard library
+
+Interface review at `04cc745856bdb53f3f72cb3e00eb9eaca955fb95`: Check paired scalar placement, finite short-circuit predicates and portable object assertions.
