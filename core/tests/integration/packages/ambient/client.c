@@ -14,6 +14,10 @@ int main(void) {
     assert(vive_sum(0x3f800000, 0x33c00000, &out) && out == 0x3f800000);
     assert(vive_family_sum(0x3f800000, 0x33c00000, &out) && out == 0x3f800000);
     assert(!vive_double_sum(0, 0, &out) && out == 0x3f800000);
+    /* Both conversions inherit the caller's rounding mode. */
+    assert(feclearexcept(FE_ALL_EXCEPT) == 0);
+    assert(vive_samples(16777219, 2, &out) && out == 0x4c000001);
+    assert(fetestexcept(FE_INEXACT));
     /* Static arithmetic rounds each step at its declared precision. */
     uint64_t narrow, wide, tiny, invalid;
     assert(feclearexcept(FE_ALL_EXCEPT) == 0 && feraiseexcept(FE_DIVBYZERO) == 0);

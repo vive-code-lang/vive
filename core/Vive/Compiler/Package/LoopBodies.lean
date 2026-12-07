@@ -2,7 +2,6 @@
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.ImportBody
 import Vive.Core.Optimize.Loops.Info
-import Vive.Core.Optimize.Loops.Lanes.Helpers
 
 namespace Vive.Compiler.Package
 open Core
@@ -35,10 +34,12 @@ private def transparentTransfer (p : CheckedProc) : Bool :=
 def importPrice (p : CheckedProc) : Option Nat := Id.run do
   if p.decl.cold then return none
   if let some leaf := p.decl.nativeLeaf then
-    -- A direct C symbol contributes a call site. Its host supplies the
-    -- body and the C compiler sees any implementation from a header.
-    if leaf matches .external _ then return some 1
-    return (Loops.Lanes.Helpers.ambientOperation? leaf).map fun _ => 1
+    -- A primitive ambient operation or direct external symbol contributes
+    -- one host expression. A supplied formula brings its own evaluation policy.
+    return match leaf with
+      | .ambient (.expression ..) | .ambient (.expressionCall ..) | .ambient (.expressionGroup ..) => none
+      | .ambient _ | .external _ => some 1
+      | _ => none
   if transparentTransfer p || (Optimizer.ImportBody.insertion? p).isSome then return some 0
   let args := p.decl.args.toArray
   let mut folded : Std.HashSet Nat := {}

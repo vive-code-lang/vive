@@ -21,3 +21,11 @@ fn constants() -> narrow wide tiny invalid
   c := static(-1.0 * 5e-324 / 2.0)
   d := static(0.0 / 0.0)
   return a, b.bits, c.bits, d.bits
+
+fn sample raw:i64 -> :f32 = f32(raw)
+
+fn sum_samples raw:i64 count:word -> :f32
+  let total:f32 = 0.0
+  for i in ..count
+    total += sample(raw +% i64(i))?
+  return total

@@ -99,7 +99,7 @@ private def unary (op : Value → Term) (active : Option Test) (s : Lap) : Optio
   let (s,x) ← operand active s 0
   return s.term 1 (op x)
 
-/-- Package placement imports the same native leaves that a loop can expand.
+/-- Lift primitive ambient operations supported by the loop planner.
     Inactive casts accept zero. Inactive arithmetic is exact in every mode. -/
 def ambientOperation? : NativeLeaf → Option (Option Test → Lap → Option Lap)
   | .ambient (.binary p op) => some fun active s => do

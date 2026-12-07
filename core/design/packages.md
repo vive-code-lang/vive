@@ -772,10 +772,13 @@ scale = "vive_scale"
 local = ["vive_scale"]
 ```
 
-The default planner can import small helpers called in a loop. A call
-to a direct C provider costs one call site in that budget. If the
-provider supplies a header, the C compiler can inline its definition
-in the worker. Use `separate` when you need an independent unit.
+The default planner can import a small helper called in a loop. A primitive
+ambient operation counts as one expression even when the loop planner has
+no vector form for it. In this [example](../tests/integration/packages/ambient/client.vive),
+`sum_samples` can include `sample` and still use the caller's rounding mode.
+A direct C call also counts as one expression. If the provider supplies a
+header, the C compiler can inline its definition in the worker.
+Use `separate` when you need an independent unit.
 
 A call such as `convert(1, x)?` may need just one branch of a
 shared worker. A word operation on two literals, such as `16 >> 3`,

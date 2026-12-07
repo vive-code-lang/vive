@@ -64,8 +64,9 @@ def ambient_calls(work):
     assert path[-1]["operation"].startswith("fp.add ") and "client.vive" in path[-1]["location"]
     lib = work / "rounding.so"
     exe = work / "rounding"
-    invoke(project, work / "cache", "build", "--profile", "release",
-           "--header", work / "rounding.h", "-o", lib)
+    plan = invoke(project, work / "cache", "build", "--profile", "release",
+                  "--header", work / "rounding.h", "-o", lib)
+    assert plan["imported_bodies"]["vive_samples"]
     subprocess.run(["cc", "-I", work, HERE / "ambient/client.c", lib, "-lm", "-o", exe], check=True)
     subprocess.run([exe], check=True)
 
