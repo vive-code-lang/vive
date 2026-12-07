@@ -267,7 +267,9 @@ refuses.
 
 [`std/bitmap.vive`](bitmap.vive) numbers bits from the least significant bit
 of word zero. Bit 64 is the least significant bit of word one. For a
-little-endian byte image, access each word through `LE64`.
+little-endian byte image, access each word through `LE64`. In a
+[package](../design/packages.md), use `std = { modules = ["bitmap"] }`
+under `[dependencies]` and omit the file import below.
 
 ```vive
 import std/bitmap.vive
@@ -295,7 +297,14 @@ value)?` sets it for nonzero `value` or clears it for zero and returns the
 previous bit. An optional last argument `base` selects the first word of a
 bitmap within a larger view. Both calls refuse if `base + bit / 64`
 overflows or that word is absent. An exchange publishes its write after
-this check.
+this check. The [job scan](../examples/collect_once.vive) uses the old
+bit to charge each match once.
+
+If several exports call the same small operation, inspect the package’s
+native plan. A hot loop can import the body while a one-call wrapper
+still calls a separate worker. To let the C compiler specialize a
+wrapper that always sets or clears a bit, list the wrapper’s export
+in [`native.local`](../design/packages.md#compile-a-host-export-with-its-callees).
 
 `expand CoverShifts count step shift` builds a union of translated copies
 from one initial copy. In the body, combine the current union with itself
