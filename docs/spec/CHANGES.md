@@ -23,6 +23,10 @@ loop planner uses any established separation of the other input.
 The shared-view path still checks the pitch and the relative
 positions of the cells. Shifted dependencies preserve source order.
 
+Write `x in lo..=hi` to include the upper bound. Both interval
+forms support signed integers. They capture the subject and endpoints
+in order and compare values in the usual pairwise integer domains.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9182,3 +9186,5 @@ Interface review at `4468134cd0b2ecb9d9bf75ba57ff49b3964deddb`: The C entry grou
 Interface review at `cec75c5999b429e34d59bad109f4ace37f35905a`: A full row map can carry the choice between an independent input and the destination into its dependence check.
 
 Interface review at `f02740feaef2f0400b184790b927d879638913fb`: For packed literal lookups the emitter keeps all reachable source arms. Matching returns may share a checked C exit.
+
+Interface review at `56461f6e4e2b6d1d1189fad1dc18e9276dee205a`: Integer interval membership admits inclusive upper endpoints and signed operands. Check the original operand order and signed comparisons.
