@@ -29,7 +29,8 @@ def parameter := literal "proc" ⋅ token "NAME"
 def qualified := token "MODULE" ⋅ literal "as" ⋅ token "NAME"
 def target := Rule.alt (ref "library") (.alt filename (.alt parameter qualified))
 def grouped := literal "imports" ⋅ token "NAME" ⋅ .many (token "NAME")
-def command := Rule.alt (literal "import" ⋅ target) grouped ⋅ token "NL"
+def public_ := literal "pub" ⋅ Rule.alt (literal "import" ⋅ token "PATH") grouped
+def command := Rule.alt (literal "import" ⋅ target) (.alt grouped public_) ⋅ token "NL"
 
 def Ruleset (g : Rules) := g.lookup "library" = some library ∧ g.lookup "import-line" = some command
 
@@ -71,27 +72,48 @@ theorem target_iff (r : Ruleset g) : Accepts g target ws ↔ Import.Line ("impor
       · exact .inr (.inl ⟨[_],_,rfl,⟨_,rfl,path⟩,.inr ⟨_,rfl,alias⟩⟩)
       · exact .inr (.inr (.inr ⟨[_],_,rfl,⟨_,rfl,dotted⟩,_,rfl,alias⟩))
 
+private theorem stems : Accepts g grouped ws ↔ ∃ names, ws = "imports" :: names ∧ Import.Stems names := by
+  simp only [grouped,keyword,name_first,FrameRules.name_list]
+  constructor
+  · rintro ⟨_,rfl,_,_,rfl,a,rest⟩
+    exact ⟨_,rfl,by simp,List.forall_mem_cons.mpr ⟨a,rest⟩⟩
+  · rintro ⟨ns,rfl,valid⟩
+    cases ns with
+    | nil => exact (valid.1 rfl).elim
+    | cons a rest =>
+      obtain ⟨head,tail⟩ := List.forall_mem_cons.mp valid.2
+      exact ⟨_,rfl,_,_,rfl,head,tail⟩
+
+private theorem group_iff : (Accepts g grouped ws ∨ Accepts g public_ ws) ↔ ∃ line ds, Import.Group line ws ds := by
+  simp only [choice,stems,public_,keyword,path_iff]
+  constructor
+  · rintro (⟨_,rfl,h⟩ | ⟨_,rfl,⟨_,rfl,_,rfl,h⟩ | ⟨_,rfl,h⟩⟩)
+    · exact ⟨0,_,.plain h⟩
+    · exact ⟨0,_,.file h⟩
+    · exact ⟨0,_,.public_ h⟩
+  · rintro ⟨_,_,h⟩
+    cases h with
+    | plain ok => exact .inl ⟨_,rfl,ok⟩
+    | file ok => exact .inr ⟨_,rfl,.inl ⟨_,rfl,_,rfl,ok⟩⟩
+    | public_ ok => exact .inr ⟨_,rfl,.inr ⟨_,rfl,ok⟩⟩
+
 theorem line_iff (r : Ruleset g) :
     Accepts g (ref "import-line") ts ↔ ∃ ws, Import.Directive ws ∧ ts = ws ++ ["\n"] := by
   rw [reference r.2,command,sequence]
-  simp only [choice,grouped,keyword,target_iff r,name_first,FrameRules.name_list,newline_iff]
+  simp only [choice,group_iff,keyword,target_iff r,newline_iff]
   constructor
   · rintro ⟨ws,_,rfl,read,rfl⟩
     refine ⟨ws,?_,rfl⟩
-    rcases read with ⟨_,rfl,ok⟩ | ⟨_,rfl,_,_,rfl,a,rest⟩
+    rcases read with ⟨_,rfl,ok⟩ | ok
     · exact .inl ok
-    · exact .inr ⟨_,rfl,by simp,List.forall_mem_cons.mpr ⟨a,rest⟩⟩
+    · exact .inr ok
   · rintro ⟨ws,ok,rfl⟩
     refine ⟨ws,_,rfl,?_,rfl⟩
-    rcases ok with single | ⟨ns,rfl,valid⟩
+    rcases ok with single | group
     · have starts : ∃ tail, ws = "import" :: tail := by cases single <;> exact ⟨_,rfl⟩
       obtain ⟨tail,rfl⟩ := starts
       exact .inl ⟨tail,rfl,single⟩
-    · cases ns with
-      | nil => exact (valid.1 rfl).elim
-      | cons a rest =>
-        obtain ⟨head,tail⟩ := List.forall_mem_cons.mp valid.2
-        exact .inr ⟨_,rfl,_,_,rfl,head,tail⟩
+    · exact .inr group
 
 theorem physical_iff (r : Ruleset g) : Accepts g (ref "import-line") (ws ++ ["\n"]) ↔ Import.Directive ws := by
   rw [line_iff r]; simp
@@ -132,8 +154,7 @@ theorem discovered (r : Ruleset g) (hit : d ∈ Vive.Source.fileImports text non
     subst dep
     exact ⟨_,_,at_,active,lex,.inl shape,(dependency_iff r ((Import.form_iff _).mpr shape)).mpr name⟩
   · refine ⟨_,_,at_,active,lex,.inr ⟨ds,group,mem⟩,(physical_iff r).mpr ?_⟩
-    obtain ⟨_,rfl,ok,_⟩ := group
-    exact .inr ⟨_,rfl,ok⟩
+    exact .inr ⟨_,_,group⟩
 
 end Imports
 end ViveProofs.CoreSyntax.Ebnf

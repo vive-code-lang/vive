@@ -56,9 +56,14 @@ inductive Line : List String → Prop where
   | parameter (id_ : Name n) : Line ["import","proc",n]
   | qualified (name : Path n ∨ Dotted n) (alias : Name a) : Line ["import",n,"as",a]
 
-def Directive (ws : List String) := Line ws ∨ ∃ names, ws = "imports" :: names ∧ Stems names
+def Directive (ws : List String) := Line ws ∨ ∃ line ds, Group line ws ds
 
-theorem singular (ws) : Directive ("import" :: ws) ↔ Line ("import" :: ws) := by simp [Directive]
+theorem singular (ws) : Directive ("import" :: ws) ↔ Line ("import" :: ws) := by
+  refine ⟨?_,Or.inl⟩
+  rintro (line | ⟨_,_,group⟩)
+  · exact line
+  · generalize e : "import" :: ws = terms at group
+    cases group <;> simp at e
 
 theorem bare_iff : (Line ["import",n] ∧ (Path n → Relative n)) ↔ ∃ item, importItem loc n = .ok item := by
   constructor

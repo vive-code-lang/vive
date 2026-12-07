@@ -6,6 +6,7 @@ import Vive.Source.Word
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax
 import Vive.Source.Visibility
+import Vive.Source.Reachable
 import Vive.Std.Manifest
 
 namespace Vive.Surface.Frame
@@ -28,6 +29,13 @@ structure PackageResolver where
   members : Thunk MemberNames
   qualifier : String → Bool
 
+/-- Exact names can use the import closure. Namespace shorthand follows
+    only public edges after the first import. -/
+structure FileScope where
+  reachable : Option (Thunk (Std.HashSet String))
+  imports : List String
+  publicImports : Thunk Source.PublicImports
+
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
@@ -35,7 +43,7 @@ structure Callables where
   own : Std.HashMap String Callable := {}
   shared : Std.HashMap String Callable := {}
   bindings : Std.HashSet String := {}
-  reachable : Option (Thunk (Std.HashSet String)) := none
+  fileScope : Option FileScope := none
   directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
@@ -157,6 +165,8 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   let typeOrigins := s.typeOrigins.insert name (origin :: s.typeOrigins.getD name [])
   let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
   return {s with aliases,typeOrigins}
+
+private def reachable (s : Callables) := s.fileScope.bind (·.reachable)
 
 def knowsType (s : Callables) (name : String) : Bool :=
   (s.typeOrigins.getD name []).any fun path => s.reachable.all (·.get.contains path)
@@ -396,9 +406,13 @@ def resultPlace (s : Callables) (ty : String) (actual : String → String := id)
   else if (s.storageType? ty).any Core.Ty.isLoan then ⟨(ty.splitOn "@").head!, true⟩
   else ⟨reanchor ty actual, false⟩
 
+private def namespaceImport (s : Callables) (path : String) : Bool :=
+  s.directImports.contains path || s.fileScope.any fun scope =>
+    !scope.imports.isEmpty && scope.publicImports.get.reexports scope.imports path
+
 private def visible (s : Callables) (c : Callable) : Bool :=
   match s.reachable, c.modulePath with
-  | some paths, some path => s.directImports.contains path || paths.get.contains path
+  | some paths, some path => s.namespaceImport path || paths.get.contains path
   | _, _ => true
 
 def missingImport? (s : Callables) (name : String) : Option String := do
@@ -425,7 +439,7 @@ def find? (s : Callables) (name : String) : Option Callable :=
     Linking another caller cannot change the expansion of a short name. -/
 def lexical (s : Callables) (name : String) :=
   s.own.contains name || s.package.any (fun pkg => (pkg.resolve name).isSome) ||
-    s.shared[name]?.any (fun c => c.modulePath.any s.directImports.contains)
+    s.shared[name]?.any (fun c => c.modulePath.any s.namespaceImport)
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
 

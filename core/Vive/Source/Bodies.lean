@@ -80,7 +80,7 @@ inductive Directive where
   | note (following : Nat)
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
   | logical
-  | siblings
+  | fileGroup
 
 def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
@@ -93,7 +93,7 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
     if surfaceNotes then
       if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
     if RowHead.begins slice ["arithmetic"] then return some .arithmetic
-    if siblingDirective slice then return some .siblings
+    if fileGroupDirective slice then return some .fileGroup
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isNamespace slice then return some .namespace_
     if isPlaceDeclaration slice then return some .places
@@ -176,13 +176,14 @@ def afterNote (r : Rows.Row) (count : Nat) :=
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   match directive ctx.interfaces row state.blocks.current ctx.surfaceNotes with
-  | some .siblings =>
+  | some .fileGroup =>
     if ctx.sites[row.number-1]?.any (fun site => !site.changes.isEmpty) then
       Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
         "file imports must be written outside templates"
-    let some imports := siblingImports? row
+    let some imports := fileGroup? row
       | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
-          "expected one or more sibling file stems after 'imports'"
+          (if lineTokens row.slice matches "pub" :: "import" :: _ then "expected a file path after 'pub import'"
+           else "expected one or more sibling file stems after 'imports'")
     let group := imports.map (fun dep => ({header := ⟨dep.line, ["import",dep.name], ctx.file, 1⟩} : Declaration))
     return (state.append group,{})
   | none =>

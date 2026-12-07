@@ -49,4 +49,42 @@ end Reachable
 def reachableFiles (deps : Reachable.Imports) (file : String) : Reachable.Paths :=
   Reachable.visit deps {} [file]
 
+/-- Components have dependency-first indices. Every index from first to self
+    is reachable. Earlier reachable indices, if any, start at low. -/
+structure ExportSpan where
+  low : Nat
+  first : Nat
+  self : Nat
+
+/-- Extend the guaranteed interval only across adjacent or overlapping
+    components. The lower bound includes every dependency. -/
+@[inline] def ExportSpan.add (s child : ExportSpan) : ExportSpan :=
+  {s with low := min s.low child.low,
+          first := if s.first <= child.self + 1 then min s.first child.first else s.first}
+
+structure PublicImports where
+  edges : Reachable.Imports := {}
+  spans : Std.HashMap String ExportSpan := {}
+
+def PublicImports.ofOrder (edges : Reachable.Imports) (components : List (List String)) : PublicImports := Id.run do
+  let mut spans : Std.HashMap String ExportSpan := {}
+  for (group,i) in components.zipIdx do
+    let children : List ExportSpan := (group.flatMap (edges.getD · [])).filterMap (fun p => spans[p]?)
+    let ordered := children.mergeSort (fun a b => a.self >= b.self)
+    let span := ordered.foldl ExportSpan.add ⟨i,i,i⟩
+    for file in group do spans := spans.insert file span
+  return {edges,spans}
+
+/-- A gap has no shortcut. Check the actual edges without retaining a
+    separate transitive closure for every caller or every provider. -/
+def PublicImports.reexports (p : PublicImports) (deps : List String) (path : String) : Bool := Id.run do
+  let some target := p.spans[path]? | return false
+  let mut gaps := []
+  for dep in deps do
+    let some span := p.spans[dep]? | continue
+    if span.low <= target.self && target.self <= span.self then
+      if span.first <= target.self then return true
+      gaps := dep :: gaps
+  return !gaps.isEmpty && (Reachable.visit p.edges {} gaps).contains path
+
 end Vive.Source

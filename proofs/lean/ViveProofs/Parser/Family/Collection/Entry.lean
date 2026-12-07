@@ -39,7 +39,7 @@ def Allowed (indent : Nat) (codes : Bool) : List String → Prop
   | [] => True
   | s::rows =>
     let row := (s.drop indent).toSubstring
-    ¬Forbidden (s.toList.drop indent) ∧ (Vive.Source.siblingDirective row → codes = true) ∧
+    ¬Forbidden (s.toList.drop indent) ∧ (Vive.Source.fileGroupDirective row → codes = true) ∧
     Allowed indent (Vive.Source.codeRegion codes row) rows
 
 def Clean (b : FamilyBody) := Allowed b.indent false b.rows.toList
@@ -56,7 +56,7 @@ private theorem remaining (b : FamilyBody) (j : Nat) (codes : Bool) :
     rw [←cut,←misplaced_iff,←ok]
     dsimp only
     cases misplaced (b.rows[j].drop b.indent) <;> cases codes <;>
-      cases Vive.Source.siblingDirective (b.rows[j].drop b.indent).toSubstring <;> simp
+      cases Vive.Source.fileGroupDirective (b.rows[j].drop b.indent).toSubstring <;> simp
   · rw [dif_neg live,List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt live)]
     simp [Allowed]
 termination_by b.rows.size - j

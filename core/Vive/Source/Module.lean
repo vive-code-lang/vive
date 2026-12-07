@@ -296,7 +296,7 @@ def isSurface (text : String) := Surface.Preamble.value text
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
     logicalHead row || Headers.indentedHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    siblingDirective row || Bodies.isPlaceDeclaration row || Bodies.isHeaderDirective row ||
+    fileGroupDirective row || Bodies.isPlaceDeclaration row || Bodies.isHeaderDirective row ||
     Headers.physicalHeads.any (RowHead.begins row))
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
@@ -642,6 +642,19 @@ def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Fra
   let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
   {nominals with provider? := nominalProvider? seed scope.index scope.visible[file]?}
 
+/-- Pair import rows with resolved paths as in snapshot replay. A contiguous
+    run shares one interval even in a long chain of distinct providers. -/
+private def Files.publicImports (files : Files) : PublicImports := Id.run do
+  let mut edges : Reachable.Imports := {}
+  for (file,src) in files.texts do
+    let some deps := files.dependencies[file]? | continue
+    unless Rows.any src publicImport do continue
+    for dep in fileImports src (files.declaredModule? file), path in deps.reverse do
+      if dep.public_ then
+        edges := edges.alter file (fun paths => some (path :: paths.getD []))
+  if edges.isEmpty then return {}
+  return .ofOrder edges {files with dependencies := edges}.importOrder
+
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
@@ -658,6 +671,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let sources := files.expansions available codes templates
   let dimensions := files.dimensions sources codes
   let imports := files.dependencies
+  let publicImports := Thunk.mk fun _ => files.publicImports
   let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles imports file)
   let scope := files.nominalScope sources scopes
   let nominalTypes := files.headerTypes scope seed types dimensions
@@ -703,7 +717,8 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   for (file,paths) in scopes do
     let deps := files.dependencies.getD file []
     let reachable := if seed.own.isEmpty then some paths else none
-    let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
+    let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file,
+                                    fileScope := some ⟨reachable,deps,publicImports⟩}
     let calls := (files.names[file]?).elim calls (·.calls calls)
     let calls := {calls with nominals := calls.nominals.insertMany (dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers codeGroups paths

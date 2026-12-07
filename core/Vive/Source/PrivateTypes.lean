@@ -270,9 +270,9 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
-    let siblings := !codes && siblingDirective text.toSubstring
+    let fileGroup := !codes && fileGroupDirective text.toSubstring
     codes := codeRegion codes text.toSubstring
-    if top text && (siblings || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
+    if top text && (fileGroup || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
     if top text && Bodies.functionHead text.toSubstring then

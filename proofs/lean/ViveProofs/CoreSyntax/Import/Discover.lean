@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Import.Group
     authored file import, in order, on its original source row.
     A pre-parsed module supplies its own ordered declarations. -/
 namespace ViveProofs.CoreSyntax.Import
-open Vive.Source (fileImports FileImport Module Declaration siblingDirective siblingImports? codeGroup codeEnd)
+open Vive.Source (fileImports FileImport Module Declaration fileGroupDirective fileGroup? codeGroup codeEnd)
 open Vive.Source.Comments (hidden)
 open Vive.Source.Rows (all Cursor Row)
 open File (Authored Document Trace)
@@ -63,7 +63,7 @@ private theorem select_iff (pick : α → Option β) (read : α → β → Prop)
       | keep some_ after => simp [(first _).mpr some_,rest.mpr after]
 
 def Grouped (text : String) (r : Row) (deps : List FileImport) :=
-  ¬Comments.Masked text r.number ∧ siblingDirective r.slice ∧
+  ¬Comments.Masked text r.number ∧ fileGroupDirective r.slice ∧
   ∃ ws, Unicode.Sentence r.slice.toString.toList ws ∧ Group r.number ws deps
 
 def Batch (text : String) (r : Row) (deps : List FileImport) :=
@@ -76,17 +76,17 @@ theorem Batch.number (h : Batch text r deps) (mem : d ∈ deps) : d.line = r.num
 
 private theorem disjoint (src : Authored text r) (s : Written text r d) (g : Grouped text r deps) : False := by
   obtain ⟨_,ws,lex,shape⟩ := s
-  obtain ⟨_,_,_,group,names,rfl,_,_⟩ := g
+  obtain ⟨_,_,_,group,form⟩ := g
   have eq := ((src.words _).mpr lex).symm.trans ((src.words _).mpr group)
-  cases shape <;> simp at eq
+  cases shape <;> cases form <;> simp at eq
 
 theorem batch_iff (src : Authored text r) :
     (FileImport.batch? (hidden text) r).map Array.toList = some deps ↔ Batch text r deps := by
-  let g := if siblingDirective r.slice && !(hidden text).contains r.number then siblingImports? r else none
+  let g := if fileGroupDirective r.slice && !(hidden text).contains r.number then fileGroup? r else none
   have group (ds) : g.map Array.toList = some ds ↔ Grouped text r ds := by
     unfold g Grouped
     simp only [←src.words,exists_eq_left',←Comments.hidden_iff,←group_iff]
-    cases siblingDirective r.slice <;> cases (hidden text).contains r.number <;> simp
+    cases fileGroupDirective r.slice <;> cases (hidden text).contains r.number <;> simp
   change (g <|> (FileImport.fromRow (hidden text) r).map (fun d => #[d])).map Array.toList = some deps ↔ _
   unfold Batch
   cases hit : g with

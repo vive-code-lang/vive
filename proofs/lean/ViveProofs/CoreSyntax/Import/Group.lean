@@ -2,56 +2,77 @@
 import ViveProofs.CoreSyntax.Import.Grammar
 import ViveProofs.CoreSyntax.Header.Names
 
-/-! Each name on a sibling-import row contributes one unqualified file
-    at that row, in the order written, including repeated names. -/
+/-! Each directive contributes the indicated files in order, preserving
+    the line and public visibility of every dependency. -/
 namespace ViveProofs.CoreSyntax.Import
-open Vive.Source (FileImport siblingImports? lineTokens)
+open Vive.Source (FileImport siblingFiles? fileGroup? lineTokens)
 open Vive.Source.Rows (Row)
 
 def Stems (names : List String) := names ≠ [] ∧ ∀ n ∈ names, Header.Name n
 
-def sibling (line : Nat) (stem : String) : FileImport := ⟨stem ++ ".vive",none,line⟩
+def sibling (line : Nat) (public_ : Bool) (stem : String) : FileImport :=
+  ⟨stem ++ ".vive",none,line,public_⟩
 
-def Group (line : Nat) (ws : List String) (deps : List FileImport) :=
-  ∃ names, ws = "imports" :: names ∧ Stems names ∧ deps = names.map (sibling line)
+inductive Group (line : Nat) : List String → List FileImport → Prop where
+  | plain (valid : Stems names) : Group line ("imports" :: names) (names.map (sibling line false))
+  | public_ (valid : Stems names) : Group line ("pub" :: "imports" :: names) (names.map (sibling line true))
+  | file (valid : Path path) : Group line ["pub","import",path] [⟨path,none,line,true⟩]
 
-theorem group_iff (r : Row) : (siblingImports? r).map Array.toList = some deps ↔
+private theorem stems_iff : (siblingFiles? n vis names).map Array.toList = some deps ↔
+    Stems names ∧ deps = names.map (sibling n vis) := by
+  have valid : (!names.isEmpty && names.all (fun n => Vive.Identifier.valid n true)) ↔ Stems names := by
+    simp [Stems,Header.Name,Grammar.Lexical.name_iff]
+  unfold siblingFiles?
+  split
+  · rename_i h
+    change some (names.toArray.map (sibling n vis)).toList = some deps ↔ _
+    simp only [valid.mp h,true_and,Option.some.injEq,Array.toList_map,List.toList_toArray]
+    exact eq_comm
+  · rename_i h
+    simp [←valid,h]
+
+theorem group_iff (r : Row) : (fileGroup? r).map Array.toList = some deps ↔
     Group r.number (lineTokens r.slice) deps := by
-  unfold siblingImports? Group
+  unfold fileGroup?
   generalize lineTokens r.slice = ws
-  cases ws with
-  | nil => simp
-  | cons head names =>
-    by_cases h : head = "imports"
-    · subst head
-      cases names with
-      | nil => simp [Stems]
-      | cons first rest =>
-        have ok (ns : List String) : ns.all (fun n => Vive.Identifier.valid n true) ↔
-            ∀ n ∈ ns, Header.Name n := by simp [Header.Name,Grammar.Lexical.name_iff]
-        have valid : Stems (first::rest) ↔ (first::rest).all (fun n => Vive.Identifier.valid n true) := by
-          simp only [Stems,List.cons_ne_nil,ne_eq,not_false_eq_true,true_and,ok]
-        simp only [List.cons.injEq,true_and,exists_eq_left']
-        rw [valid]
-        split
-        · rename_i h
-          change some ((first::rest).toArray.map (sibling r.number)).toList = some deps ↔ _
-          simp only [h,true_and,Option.some.injEq,Array.toList_map,List.toList_toArray]
-          exact eq_comm
-        · rename_i h
-          change none = some deps ↔ _
-          simp only [h,reduceCtorEq,false_and]
-    · simp [h]
+  constructor
+  · intro h
+    split at h
+    · obtain ⟨ok,rfl⟩ := stems_iff.mp h
+      exact .plain ok
+    · obtain ⟨ok,rfl⟩ := stems_iff.mp h
+      exact .public_ ok
+    · simp [FileImport.parse?] at h
+      obtain ⟨path,rfl⟩ := h
+      exact .file ((path_iff _).mp (Bool.or_eq_true_iff.mpr path))
+    · cases h
+  · intro h
+    cases h with
+    | plain ok => exact stems_iff.mpr ⟨ok,rfl⟩
+    | public_ ok => exact stems_iff.mpr ⟨ok,rfl⟩
+    | file ok => simp [FileImport.parse?,(path_iff _).mpr ok]
 
 theorem Group.number (h : Group line ws deps) (mem : d ∈ deps) : d.line = line := by
-  obtain ⟨_,_,_,rfl⟩ := h
-  obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-  rfl
+  cases h with
+  | file _ => rw [List.mem_singleton.mp mem]
+  | plain _ | public_ _ =>
+    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
+    rfl
 
 theorem Group.direct (h : Group line ws deps) (mem : d ∈ deps) :
-    Form line ["import",d.name] d := by
-  obtain ⟨_,_,_,rfl⟩ := h
-  obtain ⟨stem,_,rfl⟩ := List.mem_map.mp mem
-  exact .direct (.inl ⟨stem.toList,by simp [sibling]⟩)
+    Form line ["import",d.name] {d with public_ := false} := by
+  cases h with
+  | file valid => rw [List.mem_singleton.mp mem]; exact .direct valid
+  | plain _ | public_ _ =>
+    obtain ⟨stem,_,rfl⟩ := List.mem_map.mp mem
+    exact .direct (.inl ⟨stem.toList,by simp [sibling]⟩)
+
+theorem Group.public_iff (h : Group line ws deps) (mem : d ∈ deps) :
+    d.public_ = true ↔ ws.head? = some "pub" := by
+  cases h with
+  | file _ => rw [List.mem_singleton.mp mem]; simp
+  | plain _ | public_ _ =>
+    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
+    simp [sibling]
 
 end ViveProofs.CoreSyntax.Import

@@ -70,6 +70,24 @@ end
     invoke(pkg, error="file imports must be written outside templates")
 
 
+def public_imports(work):
+    pkg = package(work, "steps", """imports facade
+namespace lane
+fn run() -> out:word = next()? +% lane_next()?
+""")
+    (pkg / "facade.vive").write_text("pub import detail.vive\nimports values\n")
+    (pkg / "values.vive").write_text("""private record Row value:word
+fn lane_make(n:word) -> row:Row = Row(n)
+fn next() -> n:word = 1
+fn lane_next() -> n:word = 2
+""")
+    for prefix, total in [("pub ", 4), ("", 3), ("pub ", 4)]:
+        (pkg / "detail.vive").write_text(prefix + "imports values\n")
+        assert invoke(pkg, "run", "--entry", "lane_run")["result"] == total
+    (pkg / "lib.vive").write_text("imports facade\nnamespace lane\nfn run() -> out:word = make(9)?.value\n")
+    invoke(pkg, error="private to its module")
+
+
 def child_fields(work):
     decl = "struct Span start limit:word\nstruct Page bounds(start limit):Span tag:u8\n"
     lib = package(work, "viewshape", decl)
@@ -440,6 +458,7 @@ end
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
         sibling_files(Path(d))
+        public_imports(Path(d))
         child_fields(Path(d))
         opened_types(Path(d))
         opened_families(Path(d))

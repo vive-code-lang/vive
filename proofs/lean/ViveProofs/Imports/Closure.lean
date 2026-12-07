@@ -69,4 +69,34 @@ theorem reachable_iff (deps : Imports) (file origin : String) :
     | here => simpa using done_.start
     | edge _ link ih => simpa using done_.edge _ ih _ link
 
+open Vive.Source (ExportSpan)
+
+/-- Between the two bounds a lookup still consults the file graph. -/
+structure Covers (s : ExportSpan) (hits : Nat → Prop) : Prop where
+  inside : ∀ i, s.first ≤ i → i ≤ s.self → hits i
+  outside : ∀ i, hits i → s.low ≤ i ∧ i ≤ s.self
+
+theorem Covers.single (i : Nat) : Covers ⟨i,i,i⟩ (· = i) := by
+  constructor <;> simp <;> omega
+
+/-- Adding a dependency in component order preserves both lookup answers.
+    This argument needs no assumption about the order among siblings. -/
+theorem Covers.add (outer : Covers s a) (child : Covers d b) (earlier : d.self ≤ s.self) :
+    Covers (s.add d) (fun i => a i ∨ b i) := by
+  constructor
+  · intro i lo hi
+    by_cases inSelf : s.first ≤ i
+    · exact .inl (outer.inside i inSelf hi)
+    · simp only [ExportSpan.add] at lo
+      split at lo
+      · exact .inr (child.inside i (by omega) (by omega))
+      · contradiction
+  · rintro i (hit | hit)
+    · have h := outer.outside i hit
+      simp only [ExportSpan.add]
+      omega
+    · have h := child.outside i hit
+      simp only [ExportSpan.add]
+      omega
+
 end ViveProofs.Imports

@@ -39,7 +39,7 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   | some .logical => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM (ctx.elaborate r) s = .ok t ∧ skip = r.after.extent stop
   | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
-  | some .siblings =>
+  | some .fileGroup =>
     ∃ deps, (¬ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty) ∧
       Import.Group r.number (Vive.Source.lineTokens r.slice) deps) ∧
       s.append (deps.toArray.map fun d => {header := ⟨d.line,["import",d.name],ctx.file,1⟩}) = t ∧ skip = {}
@@ -108,12 +108,13 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
     | logical => exact logical_eq auth ctx
     | arithmetic =>
       cases Vive.Surface.Frame.arithmeticMode? r.slice <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
-    | siblings =>
+    | fileGroup =>
       by_cases generated : ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty)
       · simp [generated,Vive.Surface.failAt,bind,Except.bind]
       simp only [generated,if_false,not_false_eq_true,true_and,pure_bind,←Import.group_iff]
-      cases Vive.Source.siblingImports? r <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
-      intro _; rw [←Array.toList_map,Array.toArray_toList]
+      cases Vive.Source.fileGroup? r <;> simp [Vive.Surface.failAt,pure,Except.pure]
+      rw [←Array.toList_map,Array.toArray_toList]
+      exact and_congr_right (fun _ => eq_comm)
     | note | metadata => simp [pure,Except.pure,eq_comm]
     | namespace_ | places | interface =>
       simp [bind_iff,pure,Except.pure,←and_assoc,exists_and_right]

@@ -20,21 +20,26 @@ structure FileImport where
   name : String
   alias : Option String
   line : Nat
+  public_ : Bool := false
 
 def FileImport.parse? (line : Nat) : List String → Option FileImport
-  | ["import",name,"as",alias] => some ⟨name,some alias,line⟩
-  | ["import",name] => if name.endsWith ".vive" || name.contains '/' then some ⟨name,none,line⟩ else none
+  | ["import",name,"as",alias] => some ⟨name,some alias,line,false⟩
+  | ["import",name] => if name.endsWith ".vive" || name.contains '/' then some ⟨name,none,line,false⟩ else none
   | _ => none
 
-/-- Both dependency discovery and the declaration reader expand the same
-    line. A stem always names a file beside the importing source. -/
-def siblingImports? (r : Rows.Row) : Option (Array FileImport) :=
+def siblingFiles? (line : Nat) (public_ : Bool) (names : List String) : Option (Array FileImport) :=
+  if !names.isEmpty && names.all (fun n => Identifier.valid n true) then
+    some (names.toArray.map fun n => ⟨n ++ ".vive",none,line,public_⟩)
+  else none
+
+/-- Discovery and declaration lowering agree on the files in a source row.
+    Visibility affects call names only. Each dependency keeps its origin. -/
+def fileGroup? (r : Rows.Row) : Option (Array FileImport) :=
   match lineTokens r.slice with
-  | "imports" :: first :: rest =>
-    let names := first :: rest
-    if names.all (fun n => Identifier.valid n true) then
-      some (names.toArray.map fun n => ⟨n ++ ".vive",none,r.number⟩)
-    else none
+  | "imports" :: names => siblingFiles? r.number false names
+  | "pub" :: "imports" :: names => siblingFiles? r.number true names
+  | ["pub","import",name] => (FileImport.parse? r.number ["import",name]).map fun dep =>
+    #[{dep with public_ := true}]
   | _ => none
 
 def FileImport.fromRow (hidden : Std.HashSet Nat) (r : Rows.Row) : Option FileImport :=
@@ -43,7 +48,7 @@ def FileImport.fromRow (hidden : Std.HashSet Nat) (r : Rows.Row) : Option FileIm
   else none
 
 def FileImport.batch? (hidden : Std.HashSet Nat) (r : Rows.Row) : Option (Array FileImport) :=
-  let group := if siblingDirective r.slice && !hidden.contains r.number then siblingImports? r else none
+  let group := if fileGroupDirective r.slice && !hidden.contains r.number then fileGroup? r else none
   group <|> (FileImport.fromRow hidden r).map (fun dep => #[dep])
 
 /-- An unindented member of a code family may itself be named `imports`. -/

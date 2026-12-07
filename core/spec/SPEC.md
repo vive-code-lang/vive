@@ -89,7 +89,8 @@ Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha`
 ```ebnf
 document = { import-line }, { frame | procedure } ;
 import-line = ( "import", ( library | PATH, [ "as", NAME ] | "proc", NAME | MODULE, "as", NAME )
-              | "imports", NAME, { NAME } ), NL ;
+              | "imports", NAME, { NAME }
+              | "pub", ( "import", PATH | "imports", NAME, { NAME } ) ), NL ;
 library = "channel" | "publication" | "transaction" ;
 frame = "frame", NAME, field, { field }, NL, { frame-clause }, "end", NL ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
@@ -149,6 +150,8 @@ Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub
 ### Importing files, modules and procedures
 
 At the left margin, `imports bounds rows` expands to `import bounds.vive` and `import rows.vive` in that order. Each name is the stem of a sibling file. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, `imports channel` loads `channel.vive`, and `import channel` selects the built-in protocol.
+
+A file can re-export public procedure names for namespace lookup with `pub import subdir/rows.vive` or `pub imports bounds rows`. The usual file and sibling rules apply. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
 Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
 

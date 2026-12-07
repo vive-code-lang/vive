@@ -29,7 +29,7 @@ def misplaced (line : String) :=
 def misplacedAt? (body : FamilyBody) (j := 0) (codes := false) : Option Nat :=
   if h : j < body.rows.size then
     let row := body.rows[j].drop body.indent
-    if misplaced row || (!codes && Source.siblingDirective row.toSubstring) then some j
+    if misplaced row || (!codes && Source.fileGroupDirective row.toSubstring) then some j
     else misplacedAt? body (j+1) (Source.codeRegion codes row.toSubstring)
   else none
 termination_by body.rows.size - j

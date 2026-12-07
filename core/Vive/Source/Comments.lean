@@ -175,7 +175,13 @@ def codeGroup (row : Substring) : Bool := Id.run do
 @[inline] def codeRegion (inside : Bool) (row : Substring) (masked := false) : Bool :=
   if inside then !codeEnd row else codeGroup row && !masked
 
-def siblingDirective (row : Substring) : Bool :=
-  (row.dropPrefix? "imports".toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
+private def startsWord (row : Substring) (word : String) : Bool :=
+  (row.dropPrefix? word.toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
+
+def publicImport (row : Substring) : Bool :=
+  (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"
+
+def fileGroupDirective (row : Substring) : Bool :=
+  startsWord row "imports" || publicImport row
 
 end Vive.Source

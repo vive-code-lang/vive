@@ -1088,6 +1088,13 @@ when the current scope has no `advance`. Existing bindings, parameters
 and primitive operations take priority. If two opened families supply
 `advance`, choose one with `calls lane: advance` or call `lane_advance`.
 
+To split a namespace across files, put `pub imports steps` in
+`lane.vive`. A file with `imports lane` and `namespace lane` can
+then call `advance(x)?` when `steps.vive` declares `lane_advance`.
+For a relative path, write `pub import detail/steps.vive`. With
+ordinary `imports steps`, callers through `lane.vive` can still use
+the full name `lane_advance`. Private declarations stay private.
+
 ### Visit and copy record fields
 
 Inside a procedure, `static for field in Cursor` expands its body once

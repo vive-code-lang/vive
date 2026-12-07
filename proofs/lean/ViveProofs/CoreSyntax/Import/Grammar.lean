@@ -20,8 +20,8 @@ theorem path_iff (name : String) : (name.endsWith ".vive" || name.contains '/') 
   simp only [Bool.or_eq_true,Text.endsWith_iff,Text.contains_iff,Path]
 
 inductive Form (line : Nat) : List String → FileImport → Prop where
-  | aliased : Form line ["import",name,"as",alias] ⟨name,some alias,line⟩
-  | direct (path : Path name) : Form line ["import",name] ⟨name,none,line⟩
+  | aliased : Form line ["import",name,"as",alias] ⟨name,some alias,line,false⟩
+  | direct (path : Path name) : Form line ["import",name] ⟨name,none,line,false⟩
 
 theorem form_iff (line : Nat) : FileImport.parse? line ws = some dep ↔ Form line ws dep := by
   constructor
