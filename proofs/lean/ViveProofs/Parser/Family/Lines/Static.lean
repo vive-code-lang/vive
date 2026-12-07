@@ -27,7 +27,7 @@ theorem literal (h : Literal n s xs t) (positive : 0 < n) (input : Stream s) :
   · simp [rows.1]
   · exact seq rows positive input.advance
 
-theorem counted (h : Counted n s rows t) : ∀ vs ∈ rows.toList, Written vs.toList := by
+theorem counted (h : Counted n s rows t scope) : ∀ vs ∈ rows.toList, Written vs.toList := by
   obtain ⟨_,_,_,_,_,rfl,_⟩ := h
   intro vs hv
   simp only [Frame.Family.indicesTo,Array.toList_map,List.mem_map] at hv

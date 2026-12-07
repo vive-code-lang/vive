@@ -55,7 +55,7 @@ theorem named_header (h : Header (some { codes, collection }) s f t) (books : Bo
   rcases tab with limit | ⟨_,lit | ⟨_,same,sel⟩⟩
   · exact counted limit
   · exact literal lit head.fields (input.advance.advance.span head.span.1).advance
-  · cases same; exact byName sel books
+  · cases same; exact byName sel books head.fields
 
 theorem selected (h : Selected codes path r env f) (books : Books codes) (bounds : Environment env) :
     ∀ vs ∈ f.rows.toList, Written vs.toList := by

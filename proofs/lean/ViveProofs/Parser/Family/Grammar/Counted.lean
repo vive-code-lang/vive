@@ -85,6 +85,7 @@ theorem count (h : Counted n s rows t) (tail : NoOpening t) : NoOpening s := by
   obtain ⟨dots,_,n,digit,high,_,rfl⟩ := h
   have safe : (token (advance s)).text ≠ "[" := by
     intro bad
+    change (token (advance s)).text.front.isDigit = true at digit
     rw [bad] at digit
     have no : "[".front.isDigit = false := by decide +kernel
     rw [no] at digit; contradiction

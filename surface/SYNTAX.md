@@ -1102,6 +1102,18 @@ value of `i - 1` may be negative. A final negative value such as
 
 #### Share rows in static loops
 
+A declaration family can accept rows and generate one procedure per row.
+Here `step_left(10)` returns 12 and `step_right(10)` returns 15.
+
+```vive
+family Steps(rows)
+  static for side delta in rows
+    fn step_{side}(n:word) -> result:word = n + delta
+instantiate Steps([(left, 2), (right, 5)])
+```
+
+Pass a visible table name to use the same rows at several instances.
+
 Put the position before a comma to number the values in a table.
 For `static for lane, field in [lo, hi]`, the first body uses `lane`
 0 with `field` set to `lo`, and the second uses 1 with `hi`.

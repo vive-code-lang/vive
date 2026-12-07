@@ -49,6 +49,9 @@ theorem Header.ends (h : Header scope s f t)
     refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
     intro bad
     rw [bad] at digit
+    have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
+    have same : limitText scope "<eof>" = "<eof>" := by cases scope <;> simp [limitText,invalid]
+    rw [same] at digit
     have no : "<eof>".front.isDigit = false := by decide +kernel
     rw [no] at digit; contradiction
   · refine ⟨"]",?_,by decide⟩
@@ -66,16 +69,6 @@ theorem Header.ends (h : Header scope s f t)
 
 def Whole {α} (syntax_ : Reading α) (path : String) (ts : Array Token) (value : α) :=
   ∃ t, syntax_ {path,tokens:=ts} value t ∧ t.pos+1=ts.size
-
-theorem end_check {p : Parse α} :
-    Pass.finish (p <* expect "<eof>") s = .ok (v,u) ↔
-      ∃ t, Reads p s v t ∧ (token t).text = "<eof>" ∧ advance t = u := by
-  rw [Parser.finish_iff]
-  change Reads (p >>= fun x => expect "<eof>" >>= fun _ => pure x) s v u ↔ _
-  simp [and_assoc,exists_and_left]
-  constructor
-  · rintro ⟨_,t,parsed,mark,next_,rfl⟩; exact ⟨t,parsed,mark,next_⟩
-  · rintro ⟨t,h,mark,next_⟩; exact ⟨v,t,h,mark,next_,rfl⟩
 
 theorem whole_closed {p : Parse α} {spec : Reading α}
     (read : ∀ {s x t}, Reads p s x t ↔ spec s x t)

@@ -46,6 +46,16 @@ theorem Document.named {files : Vive.Source.Files}
   obtain ⟨call,rows⟩ := step.named pick
   exact ⟨call,(h.elected loaded).mp call.resolves.1,_,rows⟩
 
+theorem Document.repeated {files : Vive.Source.Files}
+    (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
+    (loaded : files.availableFamilies = .ok inventory) (at_ : e ∈ es) (pick : e.cause = .repeated u) :
+    Declared.Document (Declared.UseSpec p.families false) path lines[e.first]! (e.first+1) u ∧
+      Scope.Resolved files path text u.name u.family ∧ ∃ scope mode, Composed.Expanded scope u (e.first+1) mode e.rows := by
+  obtain ⟨_,_,_,step⟩ := h.event at_
+  cases step <;> cases pick
+  rename_i call _ made
+  exact ⟨call,(h.elected loaded).mp call.resolves.1,_,_,made⟩
+
 theorem Document.provider {files : Vive.Source.Files}
     (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
     (loaded : files.availableFamilies = .ok inventory) (stored : (path,text) ∈ files.texts)

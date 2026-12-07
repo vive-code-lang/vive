@@ -23,11 +23,16 @@ theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (
     simp [gen,append,bind,Except.bind,pure,Except.pure]
   | project at_ made => rw [at_]; dsimp only; rw [made]; rfl
   | definition at_ extent => rw [at_]; dsimp only; rw [Body.limit_iff.mpr extent]; rfl
-  | instance_ at_ call emit state =>
+  | instance_ at_ call flat emit state =>
     have made := Output.named_iff.mpr ⟨_,emit,state⟩
     rw [at_]; dsimp only
     rw [Declared.application_iff.mpr call]
-    simp only [bind,Except.bind,made]; rfl
+    simp only [bind,Except.bind,if_neg (mt Composed.loops_iff.mp flat),made]; rfl
+  | repeated at_ call loops index emit state =>
+    have made := Composed.expanded_iff.mpr ⟨_,emit,state⟩
+    rw [at_]; dsimp only
+    rw [Declared.application_iff.mpr call]
+    simp only [bind,Except.bind,if_pos (Composed.loops_iff.mpr loops),index,made]; rfl
   | iteration at_ index family body made =>
     rw [at_]; dsimp only
     unfold copy at family
@@ -70,10 +75,18 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     exact ⟨_,.definition at_ (Body.limit_extent ..)⟩
   case instance_ =>
     obtain ⟨u,call,pass⟩ := bind_ok h
-    obtain ⟨buf,emit,end_⟩ := bind_ok pass
-    obtain ⟨rs,plan,flow⟩ := Output.named_iff.mp emit
-    cases end_
-    exact ⟨_,.instance_ at_ (Declared.application_iff.mp call) plan flow⟩
+    have used := Declared.application_iff.mp call
+    split at pass
+    · obtain ⟨books,index,pass⟩ := bind_ok pass
+      obtain ⟨buf,emit,end_⟩ := bind_ok pass
+      obtain ⟨_,plan,flow⟩ := Composed.expanded_iff.mp emit
+      cases end_
+      exact ⟨_,.repeated at_ used (Composed.loops_iff.mp (by assumption)) index plan flow⟩
+    · simp only [pure_bind] at pass
+      obtain ⟨buf,emit,end_⟩ := bind_ok pass
+      obtain ⟨_,plan,flow⟩ := Output.named_iff.mp emit
+      cases end_
+      exact ⟨_,.instance_ at_ used (mt Composed.loops_iff.mpr (by assumption)) plan flow⟩
   case iteration =>
     obtain ⟨books,index,h⟩ := bind_ok h
     obtain ⟨f,family,h⟩ := bind_ok h

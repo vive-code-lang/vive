@@ -37,32 +37,35 @@ private theorem instance_iff {u : Use} :
     copy (fun i => u.family.expandRow i u.bindings "" u.keys) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=
   copy_iff named_row
 
-theorem named_iff : named u line s = .ok t ↔ ∃ rows, Named u line s.arithmetic rows ∧ Flow s rows t := by
-  let first := u.family.arithmetic
-  let prior := s.arithmetic
+/-- Both flat copies and loop expansion run in the definition's mode,
+    then restore the caller's mode at the invocation site. -/
+theorem enclosed_iff {s : Buffer} {run : Except String Buffer} {made : List ExpandedRow → Prop}
+    (read : ∀ {mid}, run = .ok mid ↔ ∃ body, made body ∧ Flow (s.selectMode line first) body mid) :
+    (run >>= fun mid => pure (mid.selectMode line s.arithmetic)) = .ok t ↔
+      ∃ rows, (∃ body final, made body ∧ current first body final ∧
+        rows = enclosed line s.arithmetic first final body) ∧ Flow s rows t := by
   let base := s.selectMode line first
   have open_ := switch_flow s line first
-  have mode : base.arithmetic = u.family.arithmetic := switch_mode ..
-  unfold named
-  dsimp only
+  have mode : base.arithmetic = first := switch_mode ..
   constructor
   · intro got
     obtain ⟨mid,one,close⟩ := Vive.Core.Result.bind_ok got
-    obtain ⟨body,rows,flow⟩ := instance_iff.mp one
+    obtain ⟨body,rows,flow⟩ := read.mp one
     have effect : current base.arithmetic body mid.arithmetic := flow.2
     rw [mode] at effect
     cases close
-    exact ⟨_,⟨body,_,rows,effect,rfl⟩,(open_.append flow).append (switch_flow mid line prior)⟩
+    exact ⟨_,⟨body,_,rows,effect,rfl⟩,(open_.append flow).append (switch_flow mid line s.arithmetic)⟩
   · rintro ⟨_,⟨body,m,rows,effect,rfl⟩,done⟩
     let mid := body.foldl Buffer.add base
     have flow : Flow base body mid := flow_iff.mp rfl
     rw [←mode] at effect
     have eq := current_unique flow.2 effect
     subst m
-    have close := (open_.append flow).append (switch_flow mid line prior)
-    have read := instance_iff.mpr ⟨body,rows,flow⟩
-    change (copy _ _ _ base >>= _) = _
-    rw [read,←close.unique done]; rfl
+    have close := (open_.append flow).append (switch_flow mid line s.arithmetic)
+    rw [read.mpr ⟨body,rows,flow⟩,←close.unique done]; rfl
+
+theorem named_iff : named u line s = .ok t ↔ ∃ rows, Named u line s.arithmetic rows ∧ Flow s rows t :=
+  enclosed_iff instance_iff
 
 theorem restored (h : named u line s = .ok t) : t.arithmetic = s.arithmetic := by
   obtain ⟨mid,_,eq⟩ := Vive.Core.Result.bind_ok h

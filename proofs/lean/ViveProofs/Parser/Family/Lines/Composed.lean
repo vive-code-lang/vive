@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Lines.Projection.Selection
-import ViveProofs.Parser.Family.Composed.Reader
+import ViveProofs.Parser.Family.Composed.Emission
 
 /-! A child uses its parent's physical source and its own lexical
     scope. Both parent-resolved and literal operands remain single
@@ -21,15 +21,6 @@ private theorem added {v : Array String} (env : Environment parent) (values : Wr
   | none => exact values key seen
   | some x => exact env key x found
 
-private theorem piece (h : Piece path fs mask block_ env i mode rows) (providers : Providers fs)
-    (line : Single block_.rows[i]!) (scope : Environment env) : OutputRows rows := by
-  cases h with
-  | row _ copy =>
-    intro x hit
-    rw [List.mem_singleton.mp hit]
-    exact substituted copy line (by decide : Single "") scope.scoped_
-  | named _ _ used made => exact named used providers made
-
 def Supplies : Task → Prop
   | .copies b env vs => Written b.body.rows.toList ∧ Environment env ∧ ∀ v ∈ vs, Written v.toList
   | .rows b env _ => Written b.rows.toList ∧ Environment env
@@ -46,18 +37,43 @@ private theorem child (h : Child codes path b env i sub) (live : i < b.rows.size
     obtain ⟨_,scan,_,header_,_⟩ := src.source_header (by simpa [Composed.relative] using live)
     exact Projection.named_header header_ books (stream scan)
 
-theorem composed (h : Composed.Trace codes path fs mask task mode rows) (defs : Providers fs)
-    (books : Projection.Books codes) (input : Supplies task) :
-    OutputRows rows := by
+private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.Books r.writer.codes)
+    (input : Supplies task) (written : ∀ {body env i prior xs}, r.piece body env i prior xs →
+      Single body.rows[i]! → Environment env → OutputRows xs) : OutputRows rows := by
   induction h with
   | empty | end_ => simp [OutputRows]
   | copy _ _ _ first ih =>
     obtain ⟨rows,env,vs⟩ := input
     obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs
     exact (first ⟨rows,added env one⟩).append (ih ⟨rows,env,tail⟩)
-  | emit _ _ emitted _ _ ih => exact (piece emitted defs (input.1.at_ _) input.2).append (ih input)
-  | nest live _ block_ _ _ _ inner ih =>
+  | emit _ _ emitted _ _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
+  | nest live _ block_ _ _ _ _ inner ih =>
     exact ((inner (child block_ live input.1 input.2 books)).append (marks _ _ _)).append (ih input)
+
+theorem repeated (call : Declared.Document (Declared.UseSpec fs false) path src n u)
+    (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes u k mode rows) : OutputRows rows := by
+  obtain ⟨body_,_,walk,_,rfl⟩ := h
+  have center : OutputRows body_ := by
+    apply trace walk books ⟨defs _ _ call.resolves.1,arguments call⟩
+    rintro body env i prior xs ⟨r,copy,rfl⟩ line scope x hit
+    rw [List.mem_singleton.mp hit]
+    change Single r.text
+    exact substituted copy line (by decide : Single "") scope.scoped_
+  exact ((marks _ _ _).append center).append (marks _ _ _)
+
+theorem composed (h : Composed.Trace (Composed.declarations codes path fs mask) task mode rows) (defs : Providers fs)
+    (books : Projection.Books codes) (input : Supplies task) : OutputRows rows := by
+  apply trace h books input
+  intro body env i prior xs item line scope
+  cases item with
+  | row _ copy =>
+    intro x hit
+    rw [List.mem_singleton.mp hit]
+    exact substituted copy line (by decide : Single "") scope.scoped_
+  | named _ _ used made =>
+    rcases made with ⟨_,expanded⟩ | ⟨_,flat⟩
+    · exact repeated used defs books expanded
+    · exact named used defs flat
 
 theorem instances (src : Block path lines start b) (input : Written lines.toList) (defs : Providers fs)
     (books : Projection.Books codes) (plan : Composed.Plan codes path fs mask b mode rows) : OutputRows rows := by

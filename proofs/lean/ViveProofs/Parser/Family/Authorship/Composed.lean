@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Authorship.Aligned
 import ViveProofs.Parser.Family.Authorship.Template
-import ViveProofs.Parser.Family.Composed.Reader
+import ViveProofs.Parser.Family.Composed.Emission
 
 /-! A nested copy keeps the source ordinal obtained by adding its
     parent's start to the child interval. Repeated selection, named
@@ -46,31 +46,53 @@ theorem Captured.copy (h : Captured text body) (live : i < body.rows.size) (copy
   obtain ⟨raw,pos,width⟩ := h.2 _ live
   exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map⟩
 
-private theorem piece (defs : Scope texts fs) (read : Captured text body) (home : (path,text) ∈ texts)
-    (live : i < body.rows.size) (item : Piece path fs mask body env i prior rows) : All texts path rows := by
+def template : Task → FamilyBody
+  | .copies b .. => b.body
+  | .rows body .. => body
+
+private theorem trace (h : Composed.Trace r task prior rows) (source : Captured text (template task))
+    (written : ∀ {body env i mode xs}, Captured text body → i < body.rows.size → r.piece body env i mode xs → All texts path xs)
+    (restore : ∀ {n}, Site text n → ∀ a b, All texts path (Output.marks (r.writer.site.getD n) a b)) : All texts path rows := by
+  induction h with
+  | empty | end_ => simp [All]
+  | copy _ _ _ left right => exact (left source).append (right source)
+  | emit live _ one _ _ rest => exact (written source live one).append (rest source)
+  | nest live _ child _ _ _ _ inner rest =>
+    exact ((inner (source.nested live child)).append (restore (source.site live) _ _)).append (rest source)
+
+private theorem templateSource (h : Collection.Origin d.file text key d) : Captured text (Composed.definition d) := by
+  obtain ⟨_,part,input,body,rows,depth,_⟩ := h.body
+  have found := region body input
+  simpa only [Captured,Padded,line,Composed.definition,rows,depth,body.1] using found
+
+theorem repeated (h : Composed.Expanded codes u n prior rows) (defs : Scope texts fs) (found : fs[u.name]? = some u.family)
+    (home : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
+  obtain ⟨body_,_,walk,_,rfl⟩ := h
+  obtain ⟨src,at_,origin⟩ := defs _ _ found
+  have center : All texts path body_ := by
+    refine trace walk (templateSource origin) ?_ (fun _ => marks home site)
+    rintro body env i mode xs capture live ⟨r,copy,rfl⟩ x hit
+    rw [List.mem_singleton.mp hit]
+    obtain ⟨raw,ps,pos,len,no,_,map⟩ := capture.copy live copy
+    have stamped : Output.Located src body.rows[i] {number:=line body i,file:=some u.family.file}
+        (Composed.recorded u.family.file r) :=
+      ⟨raw,ps,pos,len,no,rfl,⟨map.fragment,map.source,map.output,map.column⟩⟩
+    exact located stamped (Nat.zero_lt_succ _) rfl at_
+  exact ((marks home site _ _).append center).append (marks home site _ _)
+
+theorem composed (h : Composed.Plan codes path fs mask b prior rows) (parent : Body lines i b.body)
+    (input : Input text lines) (defs : Scope texts fs) (home : (path,text) ∈ texts) : All texts path rows := by
+  refine trace h (region parent input) ?_ (fun site => marks home site)
+  intro body env j mode xs read live item
   cases item with
   | row _ hit =>
     intro x mem
     rw [List.mem_singleton.mp mem]
     exact located (read.copy live hit) (Nat.zero_lt_succ _) rfl home
-  | named _ _ use_ made => exact named made defs use_.resolves.1 home (read.site live)
-
-def template : Task → FamilyBody
-  | .copies b .. => b.body
-  | .rows body .. => body
-
-private theorem trace (h : Composed.Trace codes path fs mask task prior rows)
-    (source : Captured text (template task)) (defs : Scope texts fs) (home : (path,text) ∈ texts) : All texts path rows := by
-  induction h with
-  | empty | end_ => simp [All]
-  | copy _ _ _ left right => exact (left source).append (right source)
-  | emit live _ one _ _ rest => exact (piece defs source home live one).append (rest source)
-  | nest live _ child _ _ _ inner rest =>
-    exact ((inner (source.nested live child)).append (marks home (source.site live) _ _)).append (rest source)
-
-theorem composed (h : Composed.Plan codes path fs mask b prior rows) (parent : Body lines i b.body)
-    (input : Input text lines) (defs : Scope texts fs) (home : (path,text) ∈ texts) : All texts path rows :=
-  trace h (region parent input) defs home
+  | named _ _ use_ made =>
+    rcases made with ⟨_,expanded⟩ | ⟨_,flat⟩
+    · exact repeated expanded defs use_.resolves.1 home (read.site live)
+    · exact named flat defs use_.resolves.1 home (read.site live)
 
 end Authorship
 

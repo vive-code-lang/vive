@@ -53,6 +53,9 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
   | .definition => return ⟨FamilyBody.limit lines first,out,true,s.books⟩
   | .instance_ =>
     let use ← DeclarationFamily.application path line first families
+    if FamilyOutput.needsCollections use then
+      let books ← s.books.advance path out.rows
+      return ⟨first,← FamilyOutput.namedSelection books.codes use first out,true,books⟩
     return ⟨first,← FamilyOutput.named use first out,true,s.books⟩
   | .iteration =>
     let books ← s.books.advance path out.rows

@@ -225,11 +225,21 @@ def literal (arity : Nat) : Parse (Array (Array String)) := do
   let tuple := first.text == "("
   series (row tuple arity) (separator (first.line > opening.line) (!tuple && arity == 1))
 
+/-- A declaration parameter may supply a literal list in place of a name.
+    Its items use the ordinary row reader, including tuple arity checks. -/
+def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
+    Except String (Array (Array String)) := do
+  let source := s.collection name
+  if source.front != '[' then return ← s.rows source tuple arity
+  let path := name
+  let tokens ← lexFrame path source 1
+  return (← Pass.finish (literal arity <* expect "<eof>") {path,tokens}).1
+
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then
     unless (← peek).text == "[" do
       let group ← identifier
-      match s.rows (s.collection group.text) (tuple || arity > 1) arity with
+      match s.boundRows group.text (tuple || arity > 1) arity with
       | .ok rows => return rows
       | .error msg => syntaxError group msg
   literal arity
@@ -240,7 +250,9 @@ def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array
   unless (← peek).text == ".." do return ← table scope tuple arity
   let dots ← take
   unless arity == 1 do syntaxError dots "a static range binds one name"
-  let limit ← take
+  let value ← take
+  let text := (scope.map fun s => if Identifier.valid value.text then s.collection value.text else value.text).getD value.text
+  let limit := {value with text}
   unless limit.text.front.isDigit do syntaxError limit "expected a literal static range limit"
   return indicesTo (← number limit)
 

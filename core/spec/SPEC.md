@@ -306,7 +306,7 @@ Recursive components undergo ordinary admission after linking. An inference hole
 
 #### File-authored procedures
 
-An imported [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time) carries the logical word arithmetic mode at its definition. A directive within the family changes the mode for subsequent declarations in that instance. The importing module then resumes its own mode. A statement fragment inherits the mode of its expanding procedure. These choices determine the checked or wrapping operations in the generated Core body.
+An imported [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time) carries the logical word arithmetic mode at its definition. A declaration loop in its body uses the visible collections at instantiation and records each generated member at its defining location. A directive within the family changes the mode for subsequent declarations in that instance. The importing module then resumes its own mode. A statement fragment inherits the mode of its expanding procedure. These choices determine the checked or wrapping operations in the generated Core body.
 
 A [package template](../design/packages.md#publish-source-templates)
 can accept a literal list of rows. A logical procedure can also name

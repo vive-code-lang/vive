@@ -221,6 +221,11 @@ family Pair(name, step)
   fn {name}_pair(?second, x, ?first) -> first second
     first = x
     second = x + step
+family Series(prefix, offsets, delta)
+  places: word
+  static for pos delta in offsets
+    fn {prefix}_{pos} x => x + delta
+  fn {prefix}_base x => x + delta
 """)
     (project/'ops.vive').write_text("""import family.vive
 namespace lane
@@ -230,14 +235,19 @@ static for side delta in [next 1, skip 2]
   */
   static for pos step in Offsets
     instantiate Pair({side}_{pos}, step)
+  instantiate Series(side, Offsets, delta)
+instantiate Series(fixed, [(first, 7)], 4)
 """)
     user = project/'user.vive'
     user.write_text("""import math as m
-calls m.lane_next: left_pair
+calls m.lane_next: left_pair left
 places: word
 fn score(x) -> out
   a, b = left_pair(x)?
   first, second = m.lane_skip_left_pair(18446744073709551615)?
+  guard left(x)? == b
+  guard m.lane_skip_left(18446744073709551615)? == second
+  guard m.lane_fixed_first(0)? == 7, m.lane_fixed_base(0)? == 4
   guard second == 1
   out = 10 *% a +% b
 """)

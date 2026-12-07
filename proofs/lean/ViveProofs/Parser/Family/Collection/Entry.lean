@@ -28,46 +28,49 @@ structure Entry where
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
   ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,e.locals?⟩
 
-def Forbidden (statements : Bool) (raw : List Char) :=
-  (∃ tag ∈ ["import","family","fragment","instantiate"], Directive.Starts raw tag) ∨
-    (statements = false ∧ Directive.Selection raw [])
+def Forbidden (raw : List Char) :=
+  ∃ tag ∈ ["import","family","fragment","instantiate"], Directive.Starts raw tag
 
-theorem misplaced_iff : misplaced kind line ↔ Forbidden kind line.toList := by
-  simp only [misplaced,Forbidden,List.any_eq_true,Bool.or_eq_true,Bool.and_eq_true,Bool.not_eq_true',
-    Directive.starts_row,Directive.selection_row]
+theorem misplaced_iff : misplaced line ↔ Forbidden line.toList := by
+  simp only [misplaced,Forbidden,List.any_eq_true,Directive.starts_row]
 
-def Allowed (kind : Bool) (indent : Nat) (codes : Bool) : List String → Prop
+def Allowed (indent : Nat) (codes : Bool) : List String → Prop
   | [] => True
   | s::rows =>
     let row := (s.drop indent).toSubstring
-    ¬Forbidden kind (s.toList.drop indent) ∧ (Vive.Source.siblingDirective row → codes = true) ∧
-    Allowed kind indent (Vive.Source.codeRegion codes row) rows
+    ¬Forbidden (s.toList.drop indent) ∧ (Vive.Source.siblingDirective row → codes = true) ∧
+    Allowed indent (Vive.Source.codeRegion codes row) rows
 
-def Clean (kind : Bool) (b : FamilyBody) := Allowed kind b.indent false b.rows.toList
+def Clean (b : FamilyBody) := Allowed b.indent false b.rows.toList
 
 private theorem remaining (b : FamilyBody) (j : Nat) (codes : Bool) :
-    misplacedAt? kind b j codes = none ↔ Allowed kind b.indent codes (b.rows.toList.drop j) := by
+    misplacedAt? b j codes = none ↔ Allowed b.indent codes (b.rows.toList.drop j) := by
   rw [misplacedAt?]
   by_cases live : j < b.rows.size
   · rw [dif_pos live,List.drop_eq_getElem_cons (by simpa using live),Array.getElem_toList live,Allowed]
     have cut : (b.rows[j].drop b.indent).toList = b.rows[j].toList.drop b.indent := Text.drop_eq ..
     let row := b.rows[j].drop b.indent
-    have ok := remaining (kind := kind) b (j+1) (Vive.Source.codeRegion codes row.toSubstring)
+    have ok := remaining b (j+1) (Vive.Source.codeRegion codes row.toSubstring)
     dsimp only [row] at ok
     rw [←cut,←misplaced_iff,←ok]
     dsimp only
-    cases misplaced kind (b.rows[j].drop b.indent) <;> cases codes <;>
+    cases misplaced (b.rows[j].drop b.indent) <;> cases codes <;>
       cases Vive.Source.siblingDirective (b.rows[j].drop b.indent).toSubstring <;> simp
   · rw [dif_neg live,List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt live)]
     simp [Allowed]
 termination_by b.rows.size - j
 
-theorem clean_iff {b : FamilyBody} : misplacedAt? kind b = none ↔ Clean kind b :=
+theorem clean_iff {b : FamilyBody} : misplacedAt? b = none ↔ Clean b :=
   remaining b 0 false
 
-theorem Clean.member (h : Clean kind b) (mem : row ∈ b.rows) : ¬Forbidden kind (row.toList.drop b.indent) := by
-  have go {rows codes} (ok : Allowed kind b.indent codes rows) (here : row ∈ rows) :
-      ¬Forbidden kind (row.toList.drop b.indent) := by
+theorem validate_iff : Vive.Surface.Frame.Collection.validate path b = .ok () ↔ Clean b := by
+  rw [←clean_iff]
+  unfold Vive.Surface.Frame.Collection.validate
+  cases misplacedAt? b <;> simp [Vive.Surface.failAt,pure,Except.pure]
+
+theorem Clean.member (h : Clean b) (mem : row ∈ b.rows) : ¬Forbidden (row.toList.drop b.indent) := by
+  have go {rows codes} (ok : Allowed b.indent codes rows) (here : row ∈ rows) :
+      ¬Forbidden (row.toList.drop b.indent) := by
     induction rows generalizing codes with
     | nil => simp at here
     | cons _ rest ih =>
@@ -80,7 +83,7 @@ structure Definition (path : String) (lines : Array String) (e : Entry) : Prop w
   live : e.index < lines.size
   header : Document (Declared.Definition e.statements) path lines[e.index]! (e.index+1) (e.name,e.params,e.locals?)
   body : Body lines (e.index+1) e.body
-  allowed : Clean e.statements e.body
+  allowed : Clean e.body
 
 theorem Definition.distinct (h : Definition path lines e) : (e.params.map (·.key)).toList.Nodup := by
   obtain ⟨_,_,_,⟨_,head,_⟩,_⟩ := h.header

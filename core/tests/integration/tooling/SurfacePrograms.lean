@@ -355,6 +355,10 @@ family\tF(n,v)
   fn n() -> out:word
     expand\tSet(v)
 instantiate\tF(probe,7)"
+  let declarationLoop := "family Rows(items)
+  static for name value in items
+    fn name() -> out:word = value
+instantiate Rows([(probe, 7)])"
   let selected := "static\tfor(n,v) in [ /* rows
 ] inside comment
   */
@@ -399,7 +403,7 @@ fn probe() -> out:word
   using a:Cells<u8> = through(empty()?)?
   low, high := 2, 7
   return count(empty()?, edit a, max(low, high))?"
-  for source in [family,table,call,columns,named,selected,scopedCodes,nestedProducer] do
+  for source in [family,table,call,columns,named,declarationLoop,selected,scopedCodes,nestedProducer] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace\tns # local calls

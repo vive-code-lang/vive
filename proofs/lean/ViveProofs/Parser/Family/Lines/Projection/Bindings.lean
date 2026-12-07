@@ -88,8 +88,14 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
     | unsigned w => exact operand valid ⟨name_,.unsigned w⟩ got
     | floating p => exact operand valid ⟨name_,.floating p⟩ got
 
-theorem byName (h : ByName { codes, collection } pair n s rows t) (books : Books codes) : ∀ vs ∈ rows.toList, Written vs.toList := by
-  obtain ⟨_,_,_,⟨_,⟨g,found,read⟩ | ⟨_,_,absurd,_⟩⟩ | lit⟩ := h
+theorem byName (h : ByName { codes, collection } pair n s rows t) (books : Books codes) (positive : 0 < n) :
+    ∀ vs ∈ rows.toList, Written vs.toList := by
+  obtain ⟨_,_,_,bound⟩ := h
+  dsimp only [ResolvedRows] at bound
+  split at bound
+  · obtain ⟨ts,_,scan,lit,_⟩ := bound
+    exact literal lit positive (stream (scanned_iff.mp scan))
+  obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,absurd,_⟩⟩ | lit := bound
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left
   · cases absurd

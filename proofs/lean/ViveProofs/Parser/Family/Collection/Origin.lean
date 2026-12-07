@@ -35,13 +35,13 @@ theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
 
 theorem Origin.body (h : Origin path source key d) :
     ∃ lines part, Input source lines ∧ Body lines (d.firstLine-1) part ∧ part.rows = d.body ∧ part.indent = d.indent ∧
-      Clean d.statements part := by
+      Clean part := by
   obtain ⟨lines,e,_,_,input,_,_,pub,_,rfl⟩ := h.publication
   exact ⟨lines,e.body,input,pub.body,rfl,rfl,pub.allowed⟩
 
 theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
     ∃ original, (source.splitOn "\n")[d.firstLine+j-1]? = some original ∧ d.body[j].length = original.length ∧
-      Assembly.Aligned d.body[j] d.indent ∧ ¬Forbidden d.statements (d.body[j].toList.drop d.indent) := by
+      Assembly.Aligned d.body[j] d.indent ∧ ¬Forbidden (d.body[j].toList.drop d.indent) := by
   obtain ⟨lines,part,input,region,body,depth,clean⟩ := h.body
   have at_ : j < part.rows.size := by rwa [body]
   obtain ⟨row,idx,eq⟩ := region.authored input at_

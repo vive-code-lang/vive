@@ -29,7 +29,8 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
   | project _ made => exact projected (Projection.expanded made) live src read
   | definition => simp [All]
   | lookup _ exp => exact lookup exp src read live
-  | instance_ _ call emit _ => exact named emit defs call.resolves.1 src ⟨raw,where_⟩
+  | repeated _ call _ _ emit _ => exact repeated emit defs call.resolves.1 src ⟨raw,where_⟩
+  | instance_ _ call _ emit _ => exact named emit defs call.resolves.1 src ⟨raw,where_⟩
   | selection _ region _ emit _ => exact selection emit region read src
   | instances _ region _ _ built =>
     obtain ⟨_,_,_,part⟩ := region

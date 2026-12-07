@@ -21,7 +21,7 @@ theorem Publishes.run (h : Publishes path lines statements s e) :
     publish path lines statements s = .ok (e.insert path s) := by
   have source := Declared.definition_read.mpr h.header
   have region := (Body.read_iff (path:=path)).mpr h.body
-  have clean := clean_iff.mpr h.allowed
+  have clean := (validate_iff (path:=path)).mpr h.allowed
   have unique := fresh_iff.mpr h.fresh
   simp only [publish,←h.index,←h.context,source,if_neg unique,region,clean,if_neg (h.context ▸ h.once),bind,Except.bind,pure,Except.pure]
   unfold Entry.insert Entry.family
@@ -38,17 +38,15 @@ theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .o
     · simp [seen,failAt,bind,Except.bind] at read
     simp only [if_neg seen,pure_bind] at read
     obtain ⟨part,parsed,done⟩ := Vive.Core.Result.bind_ok read
-    cases nested : misplacedAt? stmt part with
-    | some j => simp [nested,failAt,bind,Except.bind] at done
-    | none =>
-      by_cases multiple : (stmt && (part.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1) = true
-      · simp [nested,multiple,failAt,bind,Except.bind] at done
-      let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic,keys⟩
-      have ok : Definition path lines entry :=
-        ⟨live,Declared.definition_read.mp head,Body.read_iff.mp parsed,clean_iff.mp nested⟩
-      refine ⟨entry,⟨ok,rfl,rfl,rfl,fresh_iff.mp seen,multiple⟩,?_⟩
-      simp only [nested,if_neg multiple,pure_bind,pure,Except.pure] at done
-      exact Except.ok.inj done
+    obtain ⟨_,nested,done⟩ := Vive.Core.Result.bind_ok done
+    by_cases multiple : (stmt && (part.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1) = true
+    · simp [multiple,failAt,bind,Except.bind] at done
+    let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic,keys⟩
+    have ok : Definition path lines entry :=
+      ⟨live,Declared.definition_read.mp head,Body.read_iff.mp parsed,validate_iff.mp nested⟩
+    refine ⟨entry,⟨ok,rfl,rfl,rfl,fresh_iff.mp seen,multiple⟩,?_⟩
+    simp only [if_neg multiple,pure_bind,pure,Except.pure] at done
+    exact Except.ok.inj done
   · rintro ⟨e,ok,rfl⟩; exact ok.run
 
 theorem publish_checked (path lines stmt s) : Result path (publish path lines stmt s) := by
@@ -62,12 +60,16 @@ theorem publish_checked (path lines stmt s) : Result path (publish path lines st
   simp only [if_neg dup,pure_bind]
   refine (Body.checked ..).bind ?_
   intro b _
-  split
-  next j _ => exact Result.syntaxError (Site.atPosition (s.pos+1+j+1) 1) "unexpected module directive in a template"
-  next =>
+  have ok : Result path (Vive.Surface.Frame.Collection.validate path b) := by
+    unfold Vive.Surface.Frame.Collection.validate
     split
-    · exact Result.syntaxError n.toSite "a fragment can contain only one ..body"
+    · exact Result.syntaxError _ _
     · trivial
+  apply ok.bind
+  intro _ _
+  split
+  · exact Result.syntaxError n.toSite "a fragment can contain only one ..body"
+  · trivial
 
 end Collection
 

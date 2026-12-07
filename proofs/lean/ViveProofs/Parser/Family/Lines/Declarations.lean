@@ -27,7 +27,8 @@ theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Writt
     intro r m
     obtain ⟨s,pick,rfl⟩ := List.mem_map.mp m
     exact plain s pick
-  | instance_ _ call emit _ => exact named call defs emit
+  | repeated _ call _ index emit _ => exact repeated call defs (Projection.advance ok.1 ok.2 index) emit
+  | instance_ _ call _ emit _ => exact named call defs emit
   | iteration _ index family part built =>
     have books := Projection.advance ok.1 ok.2 index
     have empty : Environment {} := by intro k v eq; simp at eq
@@ -44,7 +45,7 @@ private theorem forward (h : Pass.Step path lines mask fs s e t) (input : Writte
   · rw [h.written]; exact old.1.append (step h input defs old)
   cases h with
   | project _ made => exact (Projection.file (Parser.Family.Projection.expanded made) input old.1 old.2).2
-  | iteration _ index _ _ _ | instances _ _ _ index _ => exact Projection.advance old.1 old.2 index
+  | iteration _ index _ _ _ | instances _ _ _ index _ | repeated _ _ _ index _ _ => exact Projection.advance old.1 old.2 index
   | _ => exact old.2
 
 private theorem walk (h : Pass.Walk path lines mask fs s events t) (input : Written lines.toList)

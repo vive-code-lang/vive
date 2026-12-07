@@ -23,12 +23,15 @@ private theorem same_cause (h : Step path lines mask fs s e t) (k : Step path li
     Except.ok.inj ((Declared.application_iff.mpr a).symm.trans (Declared.application_iff.mpr b))
   have select {x y} (a : Block path lines s.pos x) (b : Block path lines s.pos y) : x = y :=
     Except.ok.inj (((Block.read_iff live).mpr a).symm.trans ((Block.read_iff live).mpr b))
-  have exclusive {x y} (off : ¬ Composed.Needed (masked mask) x)
-      (on : Composed.Needed (masked mask) y)
-      (a : Block path lines s.pos x) (b : Block path lines s.pos y) : False :=
-    off ((select a b).symm ▸ on)
+  have exclusive {α : Type} (p : α → Prop) {x y : α} (off : ¬p x) (on : p y) (eq : x = y) : False :=
+    off (eq.symm ▸ on)
   cases h <;> cases k <;> try {rfl}
-  case selection.instances | instances.selection => exfalso; apply exclusive <;> assumption
+  case selection.instances | instances.selection =>
+    exfalso
+    exact exclusive (Composed.Needed (masked mask)) (by assumption) (by assumption) (select (by assumption) (by assumption))
+  case instance_.repeated | repeated.instance_ =>
+    exfalso
+    exact exclusive Composed.Loops (by assumption) (by assumption) (named (by assumption) (by assumption))
   all_goals simp_all only [reduceCtorEq] <;> congr 1
   all_goals first | apply lookup <;> assumption | apply named <;> assumption | apply select <;> assumption
 

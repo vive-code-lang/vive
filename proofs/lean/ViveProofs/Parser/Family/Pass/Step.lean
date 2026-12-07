@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Trigger
 import ViveProofs.Parser.Family.Projection.Expansion
-import ViveProofs.Parser.Family.Composed.Reader
+import ViveProofs.Parser.Family.Composed.Emission
 
 /-! A declaration pass step records the consumed physical interval
     and the exact rows it emits. The cause retains the selected
@@ -22,6 +22,7 @@ inductive Cause where
   | iteration
   | definition
   | instance_ (use : Use)
+  | repeated (use : Use)
   | selection (block : StaticBlock)
   | instances (block : StaticBlock)
   | literal
@@ -65,8 +66,14 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       Step path lines mask fs s ⟨s.pos,stop,.definition,[]⟩ ⟨stop,s.output,true,s.books⟩
   | instance_ (at_ : route mask lines s.pos = .instance_)
       (call : Declared.Document (Declared.UseSpec fs false) path lines[s.pos]! (s.pos+1) u)
+      (flat : ¬ Composed.Loops u)
       (emit : Output.Named u (s.pos+1) s.output.arithmetic rows) (state : Output.Flow s.output rows b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.instance_ u,rows⟩ ⟨s.pos+1,b,true,s.books⟩
+  | repeated (at_ : route mask lines s.pos = .instance_)
+      (call : Declared.Document (Declared.UseSpec fs false) path lines[s.pos]! (s.pos+1) u)
+      (loops : Composed.Loops u) (indexed : s.books.advance path s.output.rows = .ok books)
+      (emit : Composed.Expanded books.codes u (s.pos+1) s.output.arithmetic rows) (state : Output.Flow s.output rows b) :
+      Step path lines mask fs s ⟨s.pos,s.pos+1,.repeated u,rows⟩ ⟨s.pos+1,b,true,books⟩
   | iteration (at_ : route mask lines s.pos = .iteration)
       (indexed : s.books.advance path s.output.rows = .ok books)
       (family : Projection.Selected books.codes path (copy lines s.pos) {} f)
@@ -101,7 +108,7 @@ theorem Step.written (h : Step path lines mask fs s e t) :
     t.output.rows.toList = s.output.rows.toList ++ e.rows := by
   cases h with
   | hidden | lookup | project | iteration | definition | instances => simp [append]
-  | instance_ _ _ _ flow | selection _ _ _ _ flow | literal _ flow => exact flow.1
+  | instance_ _ _ _ _ flow | repeated _ _ _ _ _ flow | selection _ _ _ _ flow | literal _ flow => exact flow.1
 
 theorem Step.expanded (h : Step path lines mask fs s e t) : t.expanded = (s.expanded || e.cause.changed) := by
   cases h <;> simp [Cause.changed]

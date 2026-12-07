@@ -54,6 +54,17 @@ theorem select_iff : selection (directive body mask i) ↔ Select body mask i :=
   rw [eq]
   exact Directive.selection_iff h
 
+def Loops (u : Vive.Surface.Frame.DeclarationFamily.Use) :=
+  ∃ i, ∃ live : i < u.family.body.size, Directive.Selection (u.family.body[i].toList.drop u.family.indent) []
+
+theorem loops_iff : Vive.Surface.Frame.FamilyOutput.needsCollections u ↔ Loops u := by
+  have rule (row : String) (n : Nat) :
+      selection (row.toSubstring.drop n) ↔ Directive.Selection (row.toList.drop n) [] := by
+    obtain ⟨suffix,eq⟩ := offset row n
+    rw [eq]
+    exact Directive.selection_iff suffix
+  simp only [Vive.Surface.Frame.FamilyOutput.needsCollections,Loops,Array.any_eq_true,rule]
+
 def Needed (mask : Nat → Bool) (b : StaticBlock) := ∃ i, i < b.body.rows.size ∧ (Apply b.body mask i ∨ Select b.body mask i)
 
 private abbrev Flag := MProd (Option Bool) PUnit
