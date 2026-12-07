@@ -958,6 +958,10 @@ def record_templates(tmp):
     rows = api / 'rows.vive'
     (api / 'vive.toml').write_text('[package]\nname="schema"\nversion="1"\ntemplates=["rows.vive"]\n')
     rows.write_text('''record Columns<T> first last:T derive copy forget
+fn word_stride<T>(row:view<T>) -> wide:word
+  width = 8
+  if row.stride >= width return 1
+  return 0
 fragment CountColumns total order
   static for (col, position) in order
     total += position + 1
@@ -984,6 +988,7 @@ edit_rows = "vive_edit_rows"
     def read():
         return command('run', app, cache, '--entry', 'observation', '--inputs', '104')['result']
 
+    assert command('run', app, cache, '--entry', 'compare_samples', '--inputs', '1')['result'] == 1
     assert read() == 3
     rows.write_text(rows.read_text().replace('first last', 'first middle last'))
     assert read() == 6
