@@ -3,6 +3,7 @@ import ViveProofs.Parser.Family.Authorship.Composed
 import ViveProofs.Parser.Family.Authorship.Column
 import ViveProofs.Parser.Family.Authorship.Projection
 import ViveProofs.Parser.Family.Lines.Expansion
+import ViveProofs.Parser.Family.Fragment.Source
 
 /-! Each addressed expansion has an authored root in the first
     pass. Every subsequent fragment hop inherits a valid caller
@@ -53,7 +54,8 @@ private theorem successors (h : Chain path fs active first hops r) (defs : Scope
         obtain ⟨base,es,src,trail⟩ := initial
         rw [←eq]
         exact ⟨base,_,src,.argument trail _ v⟩
-      · exact (namedRow (path:=path) defs edge.use.resolved.1 row live).display
+      · obtain ⟨src,at_,origin⟩ := defs _ _ edge.use.resolved.1
+        exact (provider (path:=path) origin at_ live (row.located origin live)).display
     obtain ⟨more,done⟩ := ih child
     exact ⟨List.forall_mem_cons.mpr ⟨⟨initial,child⟩,more⟩,done⟩
 
