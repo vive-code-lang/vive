@@ -64,18 +64,20 @@ private def issued (p : CheckedProc) : Nat :=
     | .step op yes no => max 1 (Loops.Work.operation op (yes != no && op.canTakeFailure)).units
     | _ => 1) 0
 
+private def Site.literal? (s : Site) (i : Nat) : Option UInt64 :=
+  match s.caller.graph.valueAt? s.pc i with
+  | some (.literal k) => some k
+  | some (.result pc _ true) =>
+    match s.caller.code[pc]! with
+    | .step (.bin op _ (.lit a) (.lit b)) .. => some (op.eval a b)
+    | _ => s.literals.get[i]?
+  | _ => s.literals.get[i]?
+
 /-- Literal values known at this call, indexed by their callee input positions. -/
 private def formals (site : Site) (q : CheckedProc) (actuals : List Nat) : Arguments :=
   (q.decl.args.zip actuals).zipIdx.filterMap fun ((s,i),formal) => do
     guard (s.ty == .word && s.live)
-    let n ← match site.caller.graph.valueAt? site.pc i with
-      | some (.literal k) => some k
-      | some (.result pc _ true) =>
-        match site.caller.code[pc]! with
-        | .step (.bin op _ (.lit a) (.lit b)) .. => some (op.eval a b)
-        | _ => site.literals.get[i]?
-      | _ => site.literals.get[i]?
-    return (formal,n)
+    return (formal,← site.literal? i)
 
 /-- Collect candidate sites before determining their literal contexts.
     Later planning may exhaust its work allowance after the first target. -/
@@ -110,6 +112,19 @@ private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown
     if old.isNone then order := order.push args
     groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
   return order.toList.filterMap groups.get?
+
+/-- A local copy of a public worker has one body. Keep each literal that
+    agrees at every call. Once a position disagrees, stop looking it up. -/
+private def CallIndex.uniform? (index : CallIndex) (q : CheckedProc) : Option Group := do
+  let sites ← index.sites[q.decl.name]?
+  let first :: rest := sites | none
+  let mut shared := formals first q (← first.args?)
+  guard (!shared.isEmpty)
+  for site in rest do
+    let row := (← site.args?).toArray
+    shared := shared.filter fun (i,n) => row[i]?.bind site.literal? == some n
+    guard (!shared.isEmpty)
+  return ⟨shared,sites,sites.length⟩
 
 private def localIndex (g : Checked) (root : String) : CallIndex :=
   let byName := g.proceduresByName
@@ -214,10 +229,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   for member : q in g.procs do
     let name := q.decl.name
     if q.code.size > work then continue
-    -- A public helper can specialize inside this unit when every call
-    -- supplies the same tuple. Only private workers gain extra variants.
-    let entries := classes.groups q (!q.decl.isPrivate)
-    if !q.decl.isPrivate && entries.length != 1 then continue
+    let entries := if q.decl.isPrivate then classes.groups q else (classes.uniform? q).toList
     unless entries.any (!·.arguments.isEmpty) do continue
     let original := issued q
     let mut variants := #[]

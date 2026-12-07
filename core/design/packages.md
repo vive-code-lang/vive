@@ -756,12 +756,16 @@ Editing the worker can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the
 shared worker.
 
-For a local copy of a public worker, Vive also checks whether all its callers
-in the current unit supply the same set of known word inputs. If those values
-remove work, the copy can omit the unreachable branches and their helpers.
-Exporting that worker separately keeps its full input domain. Native providers,
-callbacks and resident editors still accept their own inputs. This optimization
-leaves the package's import decisions and native trust requirements unchanged.
+If a unit has its own copy of a public worker, Vive compares the callers
+one argument at a time. For example, two callers may request the same
+operation on different word widths. The local worker can drop the other
+operations and keep the width as an input. An unknown value rules out
+specialization at that position. An opaque call rules it out altogether.
+
+The [planner](../Vive/Core/Optimize/ContextCalls.lean) visits each argument
+list once and stops looking up positions that disagree. The exported worker
+accepts the full input domain. Native providers, callbacks and resident
+editors keep their own inputs and trust requirements.
 
 When many cases pass the same values to different linked workers, the
 [emitter](../Vive/Core/Native/LinkedChoice.lean) can select a function

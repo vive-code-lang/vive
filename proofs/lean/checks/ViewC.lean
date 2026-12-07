@@ -175,13 +175,15 @@ run_cmd
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
     "private fn last(frame:bytes) -> value:word = word(frame[frame.len - 1])
-fn marker(frame:bytes, tail:word) -> value:word
+fn marker(frame:bytes, tail index:word) -> value:word
   if tail return last(frame)?
-  return word(frame[0])
-fn head(frame:bytes) -> value:word = marker(frame, 0)?
+  return word(frame[index])
+fn head(frame:bytes) -> value:word
+  first := marker(frame, 0, 0)?
+  return first + marker(frame, 0, 1)?
 fn both(frame:bytes, tail:word) -> value:word
-  first := marker(frame, 0)?
-  return first + marker(frame, tail)?")
+  first := marker(frame, 0, 0)?
+  return first + marker(frame, tail, 1)?")
   for root in ["head","marker","both"] do
     let (graph,_) ← IO.ofExcept (input.prepareRoots root)
     let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := input))
