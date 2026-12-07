@@ -1,4 +1,4 @@
-import iter_steps.vive
+import sequence_ends.vive
 import ordered_bound.vive
 # Occupied slots form a ring starting at head. A nonempty backing store has
 # capacity at most 2^63. The number of occupied slots is the logical length.
@@ -104,7 +104,7 @@ namespace
 
 arithmetic checked
 
-static for (kind, value) in [(front, 1), (back, 0)]
+static for kind value _ in SequenceEnds
   fn deque_push_{kind}<T> edit deq take item ! item
     front = value
     invoke deque_push_end deq item front ?
@@ -132,7 +132,7 @@ private fn deque_pop_end<T> edit deq ?item, front -> item
   pack deq ..
   fail
 
-static for (kind, value) in [(front, 1), (back, 0)]
+static for kind value _ in SequenceEnds
   fn deque_pop_{kind}<T> edit deq -> item
     front = value
     deque_pop_end deq item front?
@@ -594,7 +594,7 @@ private fn deque_swap_remove_end<T> edit deq, index front -> item
 
 arithmetic checked
 
-static for (kind, value) in [(front, 1), (back, 0)]
+static for kind value _ in SequenceEnds
   fn deque_swap_remove_{kind}<T> edit deq, index -> item
     deque_swap_remove_end deq index value item?
 

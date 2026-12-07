@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import iter_steps.vive
+
+# Pop the front for forward iteration and the back for reverse iteration.
+static table SequenceEnds
+  front 1 first
+  back 0 last
+
+# Each iterator owns an unvisited sequence. On refusal the caller can
+# recover that sequence, including its backing and any mandatory items.
+family IntoSequence Iter Collection source
+  private record Iter<T> rest:Collection<T>
+  places iter:Iter<T>
+
+  fn into_iter<T>(take source:Collection<T>) -> iter ! source
+    pack iter source
+
+  fn into_next<T> edit iter -> item:T
+    with edit iter as source
+      invoke pop_front .. ?
+
+  fn into_next_back<T> edit iter -> item:T
+    with edit iter as source
+      invoke pop_back .. ?
+
+  fn into_len<T> edit iter -> n:word
+    with edit iter as source
+      len source n?
+
+  fn into_remaining<T> take iter -> source:Collection<T> ! source
+    unpack iter source
+
+  fn into_release_empty<T> take iter ! iter
+    with move iter as source
+      invoke release_empty source ?

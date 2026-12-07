@@ -1,3 +1,4 @@
+import map_projections.vive
 import iter_steps.vive
 import key_value.vive
 import word_ranges.vive
@@ -1307,14 +1308,6 @@ private fn tree_projection<K,V,M> edit tree -> iter:BTreeProjection<K,V,M>@tree
   btree_iter tree inner?
   pack iter inner
 
-static table BTreeProjections
-  keys BTreeKeys K key
-  values BTreeValues V value
-
-static for name Kind _ _ in BTreeProjections
-  fn btree_{name}<K,V> edit tree -> iter:BTreeProjection<K,V,Kind>@tree
-    tree_projection .. ?
-
 namespace btree
 
 fn projection_len<K,V,M> edit tree edit iter:BTreeProjection<K,V,M>@tree -> n
@@ -1335,9 +1328,12 @@ private fn tree_projection_step<K,V,M> edit tree edit iter:BTreeProjection<K,V,M
   with edit iter as ..
     tree_iter_step tree inner .. ?
 
-static for name Kind Element field in BTreeProjections
+static for field Mode Item _ _ _ in MapProjections
+  fn btree_{field}s<K,V> edit tree -> iter:BTreeProjection<K,V,BTree{Mode}>@tree
+    tree_projection .. ?
+
   static for step reverse in IterSteps
-    fn btree_{name}_{step}<K,V> edit tree edit iter:BTreeProjection<K,V,Kind>@tree -> item:ref<Element>@tree
+    fn btree_{field}s_{step}<K,V> edit tree edit iter:BTreeProjection<K,V,BTree{Mode}>@tree -> item:ref<Item>@tree
       let pair:ref<KeyValue<K,V>>
       tree_projection_step .. reverse pair ?
       item = &pair.field
@@ -1625,24 +1621,19 @@ resource BTreeIntoProjection<K,V,M> inner:BTreeIntoIter<K,V>
 
 namespace
 
-family IntoProjection(kind, Mode, Item, Other, left, right)
-  fn btree_into_{kind}<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,Mode> ! table
+static for field Mode Item Other left right in MapProjections
+  fn btree_into_{field}s<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,BTree{Mode}> ! table
     btree_into_iter table iter.inner?
 
-  private fn tree_into_{kind}_step<K,V> edit iter:BTreeIntoProjection<K,V,Mode> val reverse -> item:Item
+  private fn tree_into_{field}s_step<K,V> edit iter:BTreeIntoProjection<K,V,BTree{Mode}> val reverse -> item:Item
     let pair:KeyValue<K,V>, other:Other
     tree_into_step iter.inner .. ?
     unpack pair left right
     drop(other)
 
-  fn btree_into_{kind}_next<K,V>(edit iter:BTreeIntoProjection<K,V,Mode>) -> item:Item
-    tree_into_{kind}_step iter 0 item?
-
-  fn btree_into_{kind}_next_back<K,V>(edit iter:BTreeIntoProjection<K,V,Mode>) -> item:Item
-    tree_into_{kind}_step iter 1 item?
-
-instantiate IntoProjection(keys, BTreeKeys, K, V, item, other)
-instantiate IntoProjection(values, BTreeValues, V, K, other, item)
+  static for step direction in IterSteps
+    fn btree_into_{field}s_{step}<K,V>(edit iter:BTreeIntoProjection<K,V,BTree{Mode}>) -> item:Item
+      tree_into_{field}s_step iter direction item?
 
 namespace btree_into
 
@@ -1650,12 +1641,7 @@ fn projection_len<K,V,M>(iter:ref<BTreeIntoProjection<K,V,M>>) -> n
   pairs = &iter.inner
   len pairs n?
 
-fn projection_pairs<K,V,M>(take iter:BTreeIntoProjection<K,V,M>) -> pairs:BTreeIntoIter<K,V> ! iter
-  unpack iter pairs
-
-fn projection_release_empty<K,V,M>(take iter:BTreeIntoProjection<K,V,M>) ! iter
-  with move iter as pairs
-    invoke release_empty pairs ?
+instantiate IntoPairs BTree
 
 fn projection_drop<K,V,M>(take iter:BTreeIntoProjection<K,V,M>)
   unpack iter pairs

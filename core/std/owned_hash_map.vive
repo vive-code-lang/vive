@@ -1,3 +1,4 @@
+import map_projections.vive
 import packed_bytes.vive
 import sparse_clear.vive
 
@@ -515,10 +516,6 @@ fn map_projection_len<K,V,M> map:ref<HashMap<K,V>> edit iter -> n
 fn map_iter<K,V>(edit map:ref<HashMap<K,V>>) -> iter:HashMapIter<K,V>@map
   hm_iter .. ?
 
-static for (operation, Kind) in [(map_keys, MapOnlyKeys), (map_values, MapOnlyValues)]
-  fn operation<K,V>(edit map:ref<HashMap<K,V>>) -> iter:HashMapProjection<K,V,Kind>@map
-    hm_iter .. ?
-
 private fn hm_iter_bucket<K,V,M> edit map:ref<HashMap<K,V>> edit iter -> bucket:ref<HmBucket<K,V>>@map
   let cells:ref<slots<HmBucket<K,V>>>
   with edit iter as ..
@@ -554,8 +551,11 @@ fn map_iter_next<K,V> edit map:ref<HashMap<K,V>> edit iter:HashMapIter<K,V>@map 
   key = &bucket.key
   value = &bucket.value
 
-static for (operation, Kind, field, Element) in [(map_keys_next, MapOnlyKeys, key, K), (map_values_next, MapOnlyValues, value, V)]
-  fn operation<K,V> edit map:ref<HashMap<K,V>> edit iter:HashMapProjection<K,V,Kind>@map -> field:ref<Element>@map
+static for field Mode Item _ _ _ in MapProjections
+  fn map_{field}s<K,V>(edit map:ref<HashMap<K,V>>) -> iter:HashMapProjection<K,V,MapOnly{Mode}>@map
+    hm_iter .. ?
+
+  fn map_{field}s_next<K,V> edit map:ref<HashMap<K,V>> edit iter:HashMapProjection<K,V,MapOnly{Mode}>@map -> field:ref<Item>@map
     let bucket:ref<HmBucket<K,V>>
     hm_iter_bucket .. ?
     field = &bucket.field
@@ -592,11 +592,11 @@ fn release_empty<K,V>(take iter:HashMapIntoIter<K,V>) ! iter
 # The projection owns the pair iterator, including every unread resident.
 private record HashMapIntoProjection<K,V,M> inner:HashMapIntoIter<K,V>
 
-static for (kind, Mode, Item, Other, left, right) in [(keys, MapOnlyKeys, K, V, item, other), (values, MapOnlyValues, V, K, other, item)]
-  fn kind<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,Mode> ! table
+static for field Mode Item Other left right in MapProjections
+  fn {field}s<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,MapOnly{Mode}> ! table
     iter table iter.inner?
 
-  fn {kind}_next<K,V>(edit iter:HashMapIntoProjection<K,V,Mode>) -> item:Item
+  fn {field}s_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnly{Mode}>) -> item:Item
     let other:Other
     next iter.inner left right?
     drop(other)
@@ -604,12 +604,7 @@ static for (kind, Mode, Item, Other, left, right) in [(keys, MapOnlyKeys, K, V, 
 fn projection_len<K,V,M>(iter:ref<HashMapIntoProjection<K,V,M>>) -> n
   n = iter.inner.cells.len
 
-fn projection_pairs<K,V,M>(take iter:HashMapIntoProjection<K,V,M>) -> pairs:HashMapIntoIter<K,V> ! iter
-  unpack iter pairs
-
-fn projection_release_empty<K,V,M>(take iter:HashMapIntoProjection<K,V,M>) ! iter
-  with move iter as pairs
-    invoke release_empty pairs ?
+instantiate IntoPairs HashMap
 
 # A caller with mandatory pairs settles each remaining one explicitly. This
 # convenience form uses the pair's disposers and then releases the backing.

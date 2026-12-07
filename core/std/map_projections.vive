@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# A borrowed projection exposes one field. An owning projection yields that
+# item and disposes of the other member. The last two columns bind
+# the yielded item and its companion to the original key and value.
+static table MapProjections
+  key Keys K V item other
+  value Values V K other item
+
+# Opening returns the pair iterator with its unvisited residents. Closing
+# a nonempty iterator instead returns the projection intact.
+family IntoPairs Map
+  fn projection_pairs<K,V,M>(take iter:{Map}IntoProjection<K,V,M>) -> pairs:{Map}IntoIter<K,V> ! iter
+    unpack iter pairs
+
+  fn projection_release_empty<K,V,M>(take iter:{Map}IntoProjection<K,V,M>) ! iter
+    with move iter as pairs
+      invoke release_empty pairs ?

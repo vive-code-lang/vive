@@ -1,4 +1,4 @@
-import iter_steps.vive
+import sequence_ends.vive
 import swap.vive
 
 # Handles are one plus the element slot. Zero denotes either end. Each
@@ -115,7 +115,7 @@ namespace
 
 arithmetic checked
 
-static for (kind, value) in [(front, 1), (back, 0)]
+static for kind value _ in SequenceEnds
   fn list_push_{kind}<T> edit list take item ! item
     front = value
     invoke list_push_end list item front ?
@@ -147,7 +147,7 @@ private fn pop_end<T> edit list, front -> item
 
 namespace
 
-static for (kind, value) in [(front, 1), (back, 0)]
+static for kind value _ in SequenceEnds
   fn list_pop_{kind}<T> edit list -> item
     front = value
     list_pop_end list front item?
@@ -401,7 +401,7 @@ private fn list_read_node<T> edit list:ref<LinkedList<T>> node -> item:ref<T>@li
     if try slots.borrow(item, entries, index) return
   fail
 
-static for (kind, variant) in [(front, first), (back, last)]
+static for kind _ variant in SequenceEnds
   fn list_{kind}<T>(edit list:ref<LinkedList<T>>) -> item:ref<T>@list
     let field:ref<word>, node
     ref.field field list variant
