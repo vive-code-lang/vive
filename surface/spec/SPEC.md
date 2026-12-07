@@ -669,6 +669,14 @@ A braced or indented `with ambient` block uses the native thread’s floating-po
 
 `f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion. A visible procedure takes precedence. The source integer type determines its signedness. Converting to the same floating precision copies every bit. A decimal literal in the operand position rounds directly at the requested precision during compilation. Other operands are evaluated once at their own type. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
 
+For integers, `min(a,b)` and `max(a,b)` evaluate their operands
+once, in source order. They use the common domain of an integer
+comparison, including the peer type for a bare literal. If the
+domain admits negative values, the comparison and its result use
+that domain. Nonnegative inputs produce the ordinary word result.
+A pair of untyped literals defaults to words. A visible procedure
+with the same name takes precedence.
+
 In ambient arithmetic the two-operand `min(a,b)` and `max(a,b)` also accept a pair of the same concrete floating precision. Each operand is evaluated once in source order. The minimum selects `b` exactly when `b < a`, and the maximum selects `b` exactly when `a < b`. Equal operands (including opposite signed zeros) and unordered operands (including either quiet or signaling NaN) select the first operand's exact bits. The corresponding private ambient leaves are `f32.min_first`, `f32.max_first`, `f64.min_first` and `f64.max_first`. Their comparisons observe the caller's environment, including sticky exception flags. A visible callable of the same name wins. [Signed zeros, NaN payloads and flags](../../core/tests/integration/ambient_f32/wide.c)
 
 Append `ambient` to a file's word policy to select the same floating

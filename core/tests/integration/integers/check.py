@@ -112,6 +112,10 @@ def main():
         exercise(root, 'combine_scores', [i8, i32], i32, [(34, -10, 14), (99, 2, None), (75, 20, None)])
         exercise(root, 'advance_byte', [i8, u64], i16, [(127, 1, -128), (-1, 0, -1), (-1, 1, 0)])
         exercise(root, 'difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])
+        exercise(root, 'negative_cap', [i64, i8], i64, [
+            (-2**63, -128, -2**63), (0, -128, -16), (-1, -9, -9), (2**63 - 1, 127, -1),
+        ])
+        exercise(root, 'lower_bound_pair', [i16, u8], i32, [(-1234, 255, -1234), (256, 255, 255)])
         exercise(root, 'higher_score', [i8, i8], i8, [(-40, -1, -1), (100, -1, 100)])
         update = exercise(root, 'update', [i8, i8], i32, [(34, -40, -6), (100, 1, None)])
         result = i32(73)
@@ -175,6 +179,8 @@ def main():
                      'fn bad(val x:i64) -> out:u16 = pass(move x)?',
                      'fn bad() -> y:i8 = u8.max',
                      'fn bad(x:i16) -> y:word = x', 'fn bad(x:u8) -> y:i8 = x',
+                     'fn bad(a:i8, b:u8) -> result:i16 = min(a b)',
+                     'fn bad(a:u64, b:i64) -> result:i64 = max(a b)',
                      'fn bad(a:u8, b:i8) -> result:bool = a < b',
                      'fn bad(a:u8, b:i8) -> result:i16 = a + b',
                      'fn bad(a:u8, b:word) -> result:word = a << b',

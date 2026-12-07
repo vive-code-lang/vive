@@ -228,8 +228,7 @@ def floatIntegerLeaf (rep : Core.IntRep) :=
   let promoted := if rep.bits < 32 then {rep with width := .u32} else rep
   "from_" ++ promoted.spelling
 
-def ambientExtremum (enabled : Bool) (name : String) :=
-  enabled && (name == "min" || name == "max")
+def extremum (name : String) := name == "min" || name == "max"
 
 /-- A decimal operand defaults to f64. A binary32 peer supplies a
     narrower precision. Core checks that the materialized pair agrees. -/
@@ -269,17 +268,28 @@ private def untyped : Expr → Bool
   | .call t ⟨[e]⟩ => wordConstructor t.text && untyped e
   | _ => false
 
-def RecordShapes.binaryType (shapes : RecordShapes) (op : String) (lhs rhs : Expr)
-    (left right : String) : String := Id.run do
+def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
+    (left right : String) (widen := true) : String := Id.run do
   let known (e : Expr) (ty : String) :=
     if untyped e then none else some (if ty == "bool" then "word" else ty)
   -- Preserve the left domain when two representations have equal bounds.
-  let (b,a) ← if commonArithmetic op then
+  let (b,a) ← if widen then
       shapes.integerOperands right left (known rhs right) (known lhs left) fun _ ty _ => pure ty
     else pure (right,left)
   if shapes.fixedInteger a then return a
   if shapes.fixedInteger b then return b
   return (shapes.floatPair? a b).getD "word"
+
+/-- Preserve word promotion where both inputs already fit. A signed
+    input with negative values needs a typed comparison and result. -/
+def RecordShapes.extremum? (shapes : RecordShapes) (ambient : Bool) (a b : Expr)
+    (x y : String) : Option String := do
+  if ambient then
+    if let some ty := shapes.floatPair? x y then return ty
+  let ty := shapes.operandType a b x y
+  let d ← shapes.integerDomain? ty
+  guard (d.lo < 0)
+  return ty
 
 def residentStore (kind : String) : Bool :=
   kind == "buffer" || kind == "slots" || kind == "cell"

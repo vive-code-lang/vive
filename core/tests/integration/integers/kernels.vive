@@ -35,6 +35,11 @@ fn difference(a:i16, b:i16) -> result:i16
     return delta
   return -1
 
+fn negative_cap(n:i64, cap:i8) -> value:i64
+  return min(n, max(-16, min(cap, -1)))
+
+fn lower_bound_pair(x:i16, y:u8) -> value:i32 = min(x,y)
+
 fn higher_score(a:Score, b:ResultScore) -> best:Score
   best = a
   if b > a

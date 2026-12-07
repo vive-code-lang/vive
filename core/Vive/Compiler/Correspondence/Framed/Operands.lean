@@ -122,7 +122,7 @@ def decimals (ctx : Context) : Expr → Bool
 
 def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read String := do
   if (Surface.comparison? op.text).isSome then return "word"
-  return (← read).source.environment.shapes.binaryType op.text a b (← lhs) (← rhs)
+  return (← read).source.environment.shapes.operandType a b (← lhs) (← rhs) (Surface.Frame.commonArithmetic op.text)
 
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
@@ -170,9 +170,10 @@ def typeFor : Expr → Read String
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
-    if Surface.Frame.ambientExtremum (← get).scope.ambient target && !(← read).calls.contains target then
+    if Surface.Frame.extremum target && !(← read).calls.contains target then
       if let ⟨[a,b]⟩ := args then
-        if let some ty := (← read).source.environment.shapes.floatPair? (← typeFor a) (← typeFor b) then return ty
+        let shapes := (← read).source.environment.shapes
+        if let some ty := shapes.extremum? (← get).scope.ambient a b (← typeFor a) (← typeFor b) then return ty
     if let some ty := (← read).numericConstructor? target then return ty
     if let .ok (some call) := (← read).calls.lookup target then
       if let [out] := call.successResults then

@@ -71,7 +71,7 @@ def ambient (site : Site) (ty op : String) (args : List String) (out : String) (
   effect site "call" (worker.stem :: args ++ [tmp]) .propagate
   scalarResult site tmp dst
 
-private def integerOperands (site : Site) (a b : String) : Read (String × String) := do
+def integerOperands (site : Site) (a b : String) : Read (String × String) := do
   let shapes := (← read).source.environment.shapes
   shapes.integerOperands a b (← typeOf a) (← typeOf b) fun src ty domain => do
     let out ← temporary ty

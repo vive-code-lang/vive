@@ -996,15 +996,16 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
   | .binary op x y =>
     if (comparison? op.text).isNone then
       let operand := bindingHint (projecting || commonArithmetic op.text)
-      return (← get).shapes.binaryType op.text x y (← operand x) (← operand y)
+      return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)
   | .call t args =>
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
-    if ambientExtremum (← get).ambientArithmetic target && !(← hasCall target) then
+    if extremum target && !(← hasCall target) then
       if let #[a,b] := args then
-        if let some ty := (← get).shapes.floatPair? (← bindingType a) (← bindingType b) then return ty
+        let s ← get
+        if let some ty := s.shapes.extremum? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then return ty
     if let some ty ← numericConstructor? target then return ty
     if projecting then
       if let some call ← resolveCall? t args then
@@ -1870,19 +1871,36 @@ mutual
           return ← codeSpelling t book (← wordInput args[1]!) dest
         problem t "nameof expects a field or a code family and its numeric value"
       if (← get).logical.isSome && Callables.wordBuiltin t.text && !(← hasCall t.text) then
-        if ambientExtremum (← get).ambientArithmetic t.text then
+        if extremum t.text then
           let #[a,b] := args | problem t "min and max take two operands"
-          if let some ty := (← get).shapes.floatPair? (← bindingType a) (← bindingType b) then
-            let (x,y) ← pair a b dest
-            let p := (← floatType? x).getD ty
-            return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
-        let operands ← operands args
-        let r ← resultPlace dest
-        if ["min","max"].contains t.text then
-          let #[x,y] := operands | problem t "min and max take two words"
+          let s ← get
+          if let some ty := s.shapes.extremum? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
+            if (s.shapes.floatName? ty).isSome then
+              let (x,y) ← pair a b dest
+              let p := (← floatType? x).getD ty
+              return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
+            let resultTy := ((← dest.mapM placeType).join <|> expected).getD ty
+            let wider := s.shapes.widening? ty resultTy
+            let out ← (if wider.isSome then none else dest).elim (freshSlot ty) pure
+            let (x,y) ← pair a b (some out)
+            let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
+            let p ← integerPredicate t.toSite "lt" x y
+            let (u,v) := if t.text == "min" then (x,y) else (y,x)
+            choose t.toSite (fun yes no => emit t.toSite ["eq",p,"1","->",yes,no])
+              (assignSlot t.toSite (some out) u) (assignSlot t.toSite (some out) v)
+            if let some d := wider then
+              let result ← dest.elim (freshSlot resultTy) pure
+              integerInto t.toSite (some d) result out
+              return result
+            return out
+          let #[x,y] ← operands args | problem t "min and max take two words"
+          let r ← resultPlace dest
           let (yes,no) := if t.text == "min" then (x,y) else (y,x)
           emit t.toSite ["select.lt",r,x,y,yes,no]
-        else emit t.toSite (t.text :: r :: operands.toList)
+          return r
+        let args ← operands args
+        let r ← resultPlace dest
+        emit t.toSite (t.text :: r :: args.toList)
         return r
       if let some ty ← numericConstructor? t.text then
         let #[arg] := args | problem t "numeric conversion expects one argument"

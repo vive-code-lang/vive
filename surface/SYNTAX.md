@@ -1411,6 +1411,12 @@ use `with ambient` and indent the statements it covers. Grant native
 authority to the file that emits the operators.
 [Package example](../core/design/packages.md#use-the-callers-floating-point-rounding-mode)
 
+Use `min` and `max` on signed integers just as you would use `<`.
+For a signed `n:i64`, `min(max(n, -16), 15)` limits the result
+to the range from −16 through 15. The literals inherit the type of
+`n`. You can also give the operands different integer types when
+one contains the full range of the other. See the [nested example](../core/tests/integration/integers/kernels.vive).
+
 In an ambient scope, `max(a,b)` selects the second floating value when
 `a < b`. For `min(a,b)`, the test is `b < a`. Both preserve the first
 operand's bits on a tie or unordered comparison. For example, `min(-0.0,0.0)`

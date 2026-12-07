@@ -12,6 +12,12 @@ private def intrinsic (ctx : Context) (n : String) :=
   ctx.source.body.logical.isSome && !(ctx.calls.contains n) &&
     (["min", "max", "clz", "ctz", "sext", "sar", "mulhi"].contains n || (Core.IR.LaneOp.parse? n).isSome)
 
+private def extremumType? (target : String) (args : List Input) : Read (Option String) := do
+  unless Surface.Frame.extremum target do return none
+  let [a,b] := args | return none
+  let shapes := (← read).source.environment.shapes
+  return shapes.extremum? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true)
+
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
   match target, args with
@@ -210,12 +216,27 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return d
     return ← put token.toSite dest x
   if intrinsic ctx target then
-    if Surface.Frame.ambientExtremum (← get).scope.ambient target then
+    if let some ty ← extremumType? target args then
       let [a,b] := args | throw "expected two operands"
-      if let some ty := ctx.source.environment.shapes.floatPair? (← typeFor a.term) (← typeFor b.term) then
+      if (ctx.source.environment.shapes.floatName? ty).isSome then
         let (x,y) ← a.pair b dst
         let p := (← floatPlace? x).getD ty
         return ← ambient token.toSite p (target ++ "_first") [x,y] p dst
+      let s := token.toSite
+      let resultTy := ((← dst.mapM typeOf).join <|> expected).getD ty
+      let wider := ctx.source.environment.shapes.widening? ty resultTy
+      let out ← result (if wider.isSome then none else dst) ty
+      let (x,y) ← a.pair b (some out)
+      let (y,x) ← integerOperands s y x
+      let (op,l,r) ← operands s ⟨.lt,false,false⟩ x y
+      let (u,v) := if target == "min" then (x,y) else (y,x)
+      let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
+      alternatives s test (put s (some out) u) (put s (some out) v)
+      if let some d := wider then
+        let v ← result dst resultTy
+        integerInto s (some d) v out
+        return v
+      return out
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
   match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
@@ -269,6 +290,9 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     ordered reader evaluates its operands. Derive generic evidence
     from the same written and inferred inputs as the call reader. -/
 private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Bool) : Read String := do
+  let target := resolveTarget (← read) t.text
+  if Surface.Frame.extremum target && intrinsic (← read) target then
+    return (← extremumType? target args).getD "word"
   unless producing do return ← typeFor e
   let some callee ← callee? t (args.head?.map Input.term) | return ← typeFor e
   let mut c := callee.signature
