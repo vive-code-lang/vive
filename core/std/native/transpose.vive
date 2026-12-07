@@ -19,7 +19,9 @@ fragment TransposeLayers
     .endif
     .endm
     .macro tx_pair vec,unit,a,b,lo,hi
-    .if \unit == 2
+    .if \unit == 1
+    tx_unpack \vec,bw,\a,\b,\lo,\hi
+    .elseif \unit == 2
     tx_unpack \vec,wd,\a,\b,\lo,\hi
     .elseif \unit == 4
     tx_unpack \vec,dq,\a,\b,\lo,\hi
@@ -208,6 +210,24 @@ static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
 # Visit complete strips from left to right within each row block.
 # Slide the last block back to cover either edge. A refused strip
 # leaves the preceding strips visible to the caller.
+fragment VisitStrips(width, span, worker)
+  row = 0
+  while row < rows
+    n = min(rows - row, height)
+    blocks = n / side
+    if !blocks
+      row = rows - side
+      blocks = 1
+    n = blocks * side
+    src_bytes = (n - 1) * sp + span * width
+    dst_bytes = (span - 1) * dp + n * width
+    for strip_index in ..(1 + (columns - 1) / span)
+      col = min(span * strip_index, columns - span)
+      s = row * sp + col * width
+      d = row * width + col * dp
+      invoke worker dst[d,dst_bytes] src[s,src_bytes] dp sp n ?
+    row += n
+
 fn transpose_strips(edit dst, src dp sp rows columns size)
   static for width in [2, 4, 8]
     if size == width
@@ -216,22 +236,7 @@ fn transpose_strips(edit dst, src dp sp rows columns size)
       height = rows
       # Split long strips when many source rows map to the same cache sets.
       if !(sp & 511) && rows >= 512 / width then height = 256 / width
-      row = 0
-      while row < rows
-        n = min(rows - row, height)
-        blocks = n / side
-        if !blocks
-          row = rows - side
-          blocks = 1
-        n = blocks * side
-        src_bytes = (n - 1) * sp + 8 * width
-        dst_bytes = 7 * dp + n * width
-        for strip_index in ..(1 + (columns - 1) / 8)
-          col = min(8 * strip_index, columns - 8)
-          s = row * sp + col * width
-          d = row * width + col * dp
-          invoke copy_{width} dst[d,dst_bytes] src[s,src_bytes] dp sp n ?
-        row += n
+      expand VisitStrips(width, 8, copy_{width})
       return
   fail
 
@@ -544,6 +549,87 @@ private fn triple_columns(edit dst, src dp total columns size)
       return
   fail
 
+# Transpose a vertical strip of whole 16 by 16 byte tiles.
+private asm fn byte_strip(edit dst, src dp sp rows)
+  # Transpose eight rows in each 128-bit half. Join the two runs of
+  # eight bytes per column before storing a pair of adjacent columns.
+  target x86_64 cpu.avx2
+  clobber rax rcx rdx r8 r9 ymm[0..16]
+  instructions
+    .set .Ltx_bytes,32
+    .set .Ltx_cell,1
+    .set .Ltx_n,8
+  expand TransposeLayers
+  instructions
+    mov %[src], %rax
+    mov %[dst], %rcx
+    mov %[rows], %rdx
+    1: mov %rax, %r8
+    mov %rcx, %r9
+    .irp i,0,1,2,3,4,5,6,7
+    vmovdqu (%r8), %xmm\i
+    vinserti128 $1, (%r8,%[sp],8), %ymm\i, %ymm\i
+    add %[sp], %r8
+    .endr
+    tx_exchange ymm
+    .irp i,8,9,10,11,12,13,14,15
+    vpermq $0xd8, %ymm\i, %ymm\i
+    vmovdqu %xmm\i, (%r9)
+    vextracti128 $1, %ymm\i, (%r9,%[dp])
+    lea (%r9,%[dp],2), %r9
+    .endr
+    lea (%r8,%[sp],8), %rax
+    add $16, %rcx
+    sub $16, %rdx
+    jne 1b
+    .irp macro,tx_unpack,tx_pair,tx_exchange
+    .purgem \macro
+    .endr
+  # Each TRN exchanges a row bit with a column bit. Do the first
+  # three steps on each half, then pair columns eight places apart.
+  target aarch64 __ARM_NEON __AARCH64EL__
+  clobber x[9..14] v[0..8] v[16..32]
+  instructions
+    .macro byte_pair lane,a,b,lo,hi
+    trn1 v\lo\().\lane, v\a\().\lane, v\b\().\lane
+    trn2 v\hi\().\lane, v\a\().\lane, v\b\().\lane
+    .endm
+    .macro byte_step lane,step,from,to
+    .irp i,0,1,2,3,4,5,6,7
+    .if !(\i & \step)
+    .altmacro
+    byte_pair \lane,%(\from+\i),%(\from+\i+\step),%(\to+\i),%(\to+\i+\step)
+    .noaltmacro
+    .endif
+    .endr
+    .endm
+    mov x9, %[src]
+    mov x10, %[dst]
+    mov x11, %[rows]
+    1: mov x12, x10
+    add x13, x10, %[dp], lsl #3
+    .irp bank,16,24
+    .irp reg,v0.16b,v1.16b,v2.16b,v3.16b,v4.16b,v5.16b,v6.16b,v7.16b
+    ld1 {\reg}, [x9], %[sp]
+    .endr
+    byte_step 16b,1,0,\bank
+    byte_step 8h,2,\bank,0
+    byte_step 4s,4,0,\bank
+    .endr
+    .irp i,0,1,2,3,4,5,6,7
+    .altmacro
+    byte_pair 2d,%(16+\i),%(24+\i),0,1
+    .noaltmacro
+    st1 {v0.16b}, [x12], %[dp]
+    st1 {v1.16b}, [x13], %[dp]
+    .endr
+    add x10, x10, #16
+    subs x11, x11, #16
+    b.ne 1b
+    .purgem byte_pair
+    .purgem byte_step
+end
+
 private fn complete_matrix(edit dst, src dp sp rows columns size)
   total = rows * size
   stride = columns * size
@@ -553,6 +639,12 @@ private fn complete_matrix(edit dst, src dp sp rows columns size)
   if columns % 3 == 0 && sp == stride && total >= 16
     if try triple_columns(..) return
   if columns <= 4 return packed_columns(..)?
+  if size == 1
+    guard rows >= 16 && columns >= 16
+    side = 16
+    height = 256
+    expand VisitStrips(1, 16, byte_strip)
+    return
   transpose_strips(..)?
 
 fragment TryPackedPanel
