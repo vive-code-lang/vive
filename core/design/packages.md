@@ -3019,6 +3019,18 @@ group reduces to a smaller, call-free body, it counts each distinct
 body once against the remaining budget. A varying selector can prevent
 this optimization.
 
+A call can also supply a constant length. For example, two
+wrappers might pass different fixed slices to one public reduction.
+If that reduction has no callees and uses the input length as the
+upper bound of an unsigned loop, each wrapper can import its
+checked body. This gives the C compiler the trip count. The planner
+considers these imports after the ordinary choices. All calls to
+the helper in the unit must supply a known length for the same
+input. The charge is the greater of the regular cost and the
+largest length minus the original instruction count. This
+estimate allows for expansion of the loop. A long reduction can
+therefore stay in a separate object.
+
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
 
 Several units may import the same helper. The planner folds calls and

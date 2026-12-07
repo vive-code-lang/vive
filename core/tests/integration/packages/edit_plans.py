@@ -181,6 +181,33 @@ fn other x -> y = wrap(x)? +% scale(x)?
             assert len(plan["objects"]) == 1
 
 
+def fixed_windows(work):
+    (work / "vive.toml").write_text('[package]\nname="windows"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\ntotal="vive_total"\n')
+    source = """places: word
+fn total n, values:view<word> =>
+  sum = 0
+  for i in ..{limit}
+    sum +%= values[i]
+  sum
+fn first n =>
+  let row:word[4]
+  array.fill row n
+  if n == 1 return total(n, row[..2])?
+  return total(n, row[..{width}])?
+"""
+    edits = [("values.len", "4"), ("n", "4"), ("values.len", "n"), ("values.len", "4")]
+    for i, (limit, width) in enumerate(edits):
+        (work / "lib.vive").write_text(source.format(limit=limit, width=width))
+        plan = build(work, f"window{i}")
+        lib = ctypes.CDLL(plan["output"])
+        fixed = limit == "values.len" and width == "4"
+        assert value(lib, "first", 1) == (True, 2 if limit == "values.len" else 1)
+        assert value(lib, "first", 2) == (True, 8 if fixed else 4)
+        assert value(lib, "first", 5) == ((True, 20) if fixed else (False, 99))
+        assert bool(plan["imported_bodies"]["vive_first"]) == fixed
+
+
 def scalar_paths(work):
     (work / "vive.toml").write_text('[package]\nname="paths"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\n')
@@ -864,6 +891,8 @@ if __name__ == "__main__":
         transparent_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-scalar-") as tmp:
         scalar_expressions(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-windows-") as tmp:
+        fixed_windows(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-paths-") as tmp:
         scalar_paths(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-tests-") as tmp:

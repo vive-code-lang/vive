@@ -81,6 +81,58 @@ private def loopCalls (p : CheckedProc) : Array String := Id.run do
       if info.directOwners[pc]! < info.regions.size then hot := hot.push n
   return hot
 
+private def knownWord? (p : CheckedProc) (pc : Nat) : Arg → Option Nat
+  | .lit n => some n.toNat
+  | .reg i => do
+    let .literal n ← p.graph.valueAt? pc i | none
+    pure n.toNat
+
+private def fixedCount? (p : CheckedProc) (pc slot : Nat) : Option Nat := do
+  let .result site _ true ← p.graph.valueAt? pc slot | none
+  match p.code[site]! with
+  | .step (.object (.lend _ _ (.fixed n _) _)) .. => pure n
+  | .step (.object (.view _ _ _ count _)) ..
+  | .step (.openSlice _ _ _ count) .. | .step (.openSpan _ _ _ count) .. => knownWord? p site count
+  | .step (.openWindow w) .. => knownWord? p site w.count
+  | _ => none
+
+private abbrev Lengths := Array (Option Nat)
+
+private def suppliedLengths (site : ContextCalls.Site) : Lengths := Id.run do
+  let some args := site.args? | return #[]
+  let p := site.caller
+  let mut counts := args.toArray.map (fixedCount? p site.pc)
+  if let .step (.call _ _ _ windows) .. := p.code[site.pc]! then
+    for w in windows do
+      counts := counts.set! w.position (knownWord? p site.pc w.count)
+  return counts
+
+/-- Keep the greatest length of each descriptor bounded at every call. -/
+private def fixedLengths (sites : List ContextCalls.Site) : Lengths := Id.run do
+  let first :: rest := sites | return #[]
+  let mut counts := suppliedLengths first
+  for site in rest do
+    if !counts.any Option.isSome then return #[]
+    let next := suppliedLengths site
+    counts := counts.mapIdx fun i n => do
+      return max (← n) (← next[i]?.join)
+  return counts
+
+private def extentPrice? (q : CheckedProc) (lengths : Lengths) (price : Nat) : Option Nat := Id.run do
+  let mut span := none
+  for region in (Loops.discover q).regions do
+    let pc := region.header
+    let .step (.cmp .lt (.reg _) (.reg stop)) yes no := q.code[pc]! | continue
+    unless region.contains yes && !region.contains no do continue
+    let some (.result src _ true) := q.graph.valueAt? pc stop | continue
+    let .step (.len _ slot) .. := q.code[src]! | continue
+    let some (.input i) := q.graph.valueAt? src slot | continue
+    let some n := lengths[i]?.join | continue
+    span := some (max (span.getD 0) n)
+  -- Charge the body and account for the growth over its original size if
+  -- the host expands a counted traversal to one operation per element.
+  return span.map fun n => max price (n - q.code.size)
+
 structure ImportReads where
   prices : Std.HashSet String := {}
   bodies : Std.HashSet String := {}
@@ -177,6 +229,22 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let some estimate := ContextCalls.leafPrice? q inputs state.budget | continue
       let charge := fun target => if target == n then some estimate else price target
       if let some next ← state.include? graph deps charge boundaries n then state := next
+    -- The native compiler can specialize a small leaf when each call
+    -- supplies a fixed extent for the descriptor that bounds its loop.
+    for n in uses.order do
+      if state.budget == 0 then break
+      if state.localNames.contains n then continue
+      let lengths := fixedLengths (uses.sites.getD n [])
+      if !lengths.any Option.isSome then continue
+      modify fun r => {r with prices := r.prices.insert n}
+      let some cost := price n | continue
+      if cost > state.budget then continue
+      modify fun r => {r with bodies := r.bodies.insert n}
+      let q := graph[n]!
+      unless (deps q).isEmpty do continue
+      let some cost := extentPrice? q lengths cost | continue
+      if cost ≤ state.budget then
+        state := ⟨state.localNames.insert n, state.budget - cost⟩
   -- Preserve every budgeted choice. These additional leaves have no callees.
   let mut copies := state.localNames
   for caller in state.localNames do
