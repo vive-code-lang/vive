@@ -12,6 +12,10 @@ namespace vector
 fn init<T> ?vec:Vector<T> cap -> vec
   buffer.init vec cap ?
 
+# Initialize every cell of a fresh vector with a copy of value.
+fn filled<T>(count, value:T) -> vec:Vector<T>
+  buffer.repeat vec count value ?
+
 # Geometric growth from an empty allocation starts at four. A doubled
 # capacity outside the word range lets bulk requests try their exact total.
 private fn growth cap -> next
@@ -97,6 +101,11 @@ fn extend_to<T>(vec, stop, value:T)
   while vec.len < stop
     item := value
     buffer.put vec item ?
+
+# Reserve the exact total when needed, then initialize the suffix.
+fn grow_to<T>(vec, stop, value:T)
+  buffer.reserve vec stop ?
+  extend_to(edit vec, stop, value)?
 
 # Write count copies at an initialized position, growing the live prefix
 # within its reserved capacity. A surviving suffix stays in place.

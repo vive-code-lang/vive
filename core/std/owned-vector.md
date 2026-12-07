@@ -49,6 +49,14 @@ On success, length and capacity both equal `n`. Zero elements require no storage
 
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
 
+With [owned_vector.vive](owned_vector.vive), write
+`using rows := vector_filled(n, seed)?` for the same construction.
+When the final size is known, `rows.vector_grow_to(stop, seed)?`
+preserves the live prefix and fills any new cells with `seed`. If
+`stop` exceeds capacity, the call reserves exactly `stop` cells.
+A shorter request preserves the current length. For incremental growth,
+`vector_push` reserves geometrically.
+
 After reserving storage, call `vector_extend_to(edit rows, stop, seed)?`
 to fill the uninitialized suffix up to length `stop` with copies of
 `seed`. If the buffer is already that long, it stays unchanged. If

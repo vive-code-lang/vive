@@ -55,6 +55,12 @@ fn run val size -> answer
   guard written == 42
   buffer.reserve data 8 ?
   seed := u8(99)
+  using filled := vector_filled(2, seed)?
+  filled[0] = 42
+  filled.vector_grow_to(5, u8(50))?
+  filled.vector_grow_to(1, seed)?
+  guard filled.len == 5 && filled.capacity == 5
+  guard filled[0] == 42 && filled[1] == seed && filled[2] == 50 && filled[4] == 50
   if try vector_extend_to(data,9,seed)
     drop(data)
     fail
