@@ -96,6 +96,20 @@ end"
     let sites := Elision.selectSites p .opaque {} {} #[pc]
     check (sites.pcs.contains pc == fits) "separate length and index guards lost their full-width endpoint"
 
+/-- A failed extent proof cannot hide a guard added between loops.
+    Each store also has its own preceding read as evidence. -/
+private def repeatedBounds : IO Unit := do
+  let body := "  for i in ..count\n    pos = 4 *% i\n    data.u32le[pos] = data.u32le[pos] ^ key\n"
+  let g ← IO.ofExcept (Vive.Compiler.fromSource (
+    "fn run(edit data:mutbytes, count key:word)\n" ++ body ++ body ++ body ++
+    "  guard count <= data.len >> 2\n" ++ body))
+  let p ← IO.ofExcept (g.procedure "run")
+  let pcs := p.code.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc
+  for order in [pcs,pcs.reverse] do
+    let sites := Elision.selectSites p .opaque {} {} order
+    check ((pcs.map sites.pcs.contains).toList matches [false,true,_,true,_,true,true,true])
+      "a repeated access lost its check or ignored its guard"
+
 /-- Every assignment reads the old value twice. The saved index must
     survive a later overwrite, even after many substitutions. -/
 private def sharedOperands (p : CheckedProc) : IO Unit := do
@@ -324,6 +338,7 @@ def main : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource source)
   scalar g
   separatedBounds
+  repeatedBounds
   sharedOperands (← IO.ofExcept (g.procedure "take"))
   guarded g
   let pr ← IO.ofExcept (run g "sample")

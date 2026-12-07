@@ -160,8 +160,8 @@ reads for each field.
 
 A successful search keeps the tightest bound shared by all the
 incoming edges. Later demands on the same linear expression reuse
-that bound. Only the original question survives a failed search. If
-an edge goes back, new proofs clear those failures because a search
+that bound. The search also remembers failed questions. In a cyclic
+procedure, new proofs clear the failed root questions because a search
 around a loop can depend on a provisional assumption.
 
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
@@ -172,6 +172,15 @@ the validator must still establish every required fact on every incoming
 edge in the [checked frame](../Vive/Core/Optimize/Elision/Flow.lean).
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
 or [measure compilation](../bench/optimizer/README.md).
+
+Successive loops may ask the same question about an earlier input.
+Consider the prefix ending at instruction `i`. If every predecessor
+of every instruction in that prefix is strictly before `i`, a
+backward search at `i` cannot return to `i` or reach a later site.
+At such a boundary the planner can remember a failed search for a word,
+an extent and a relation between the two. It keeps at most one exact
+question of each kind and forgets the answers when earlier facts
+change. Only the validator can authorize removing a check.
 
 The [loop entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 first walks backward from each unresolved loop entry. It groups questions

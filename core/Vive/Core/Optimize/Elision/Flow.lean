@@ -343,19 +343,57 @@ private def carry (rows : Rows) (pc : Nat) (incoming : List (Nat × Edge)) (goal
   let local_ := rows.getD pc []
   return if local_.entails g then rows else rows.insert pc (local_.offer g)
 
+/-- After leaving a marked PC backwards, every possible predecessor
+    is strictly earlier. Include edges outside the shortest path. -/
+private def Search.prefixes (c : Search) : Array Bool := Id.run do
+  let mut cuts := #[]
+  let mut last := 0
+  for incoming in c.incoming do
+    for (src,_) in incoming do last := max last src
+    cuts := cuts.push (decide (last < cuts.size))
+  return cuts
+
+private inductive Demand where
+  | word | extent | bound
+  deriving Ord
+
+private structure Attempt where
+  seen : Misses := {}
+  cuts : Array Bool := #[]
+  saved : Std.TreeMap (Nat × Demand) Form := {}
+  /-- All rows and transient misses added by this attempt are at or above this PC. -/
+  first : Nat := 0
+
+/-- Only cache an exact demand when its predecessors have no provisional
+    facts, active headers or transient misses from this attempt. Retain
+    one index, extent and index/extent relation per cut. -/
+private def Attempt.key? (m : Attempt) (pc : Nat) (g : Form) : Option (Nat × Demand) := do
+  guard (pc ≤ m.first && m.cuts[pc]?.getD false)
+  match g.terms with
+  | [(.word _,_)] => some (pc,.word)
+  | [(.size _,_)] => some (pc,.extent)
+  | [(.word _,_),(.size _,_)] => some (pc,.bound)
+  | _ => none
+
 private partial def derive (c : Search) (active : List (Nat × List Variable)) (rows : Rows)
-    (pc : Nat) (goal : Form) : StateM Misses (Option Rows) := do
+    (pc : Nat) (goal : Form) : StateM Attempt (Option Rows) := do
   let known := rows.getD pc []
   if known.entails goal then return some rows
   if pc == c.scope.start && !c.scope.entry.entails goal then return none
   if c.refuted pc goal then return none
   let key := (pc,goal.terms)
-  if ((← get)[key]?).any (goal.offset ≤ ·) then return none
+  if ((← get).seen[key]?).any (goal.offset ≤ ·) then return none
   let mut active := active
   if c.headers.contains pc then
     let header := (pc,goal.terms.map Prod.fst)
     if active.contains header then return none
     active := header :: active
+  let save? := (← get).key? pc goal
+  if pc < (← get).first then modify fun m => {m with first := pc}
+  if let some k := save? then
+    if (← get).saved[k]? == some goal then
+      modify fun m => {m with seen := m.seen.insert key goal.offset}
+      return none
   let mut found := rows.insert pc (known.offer goal)
   for (src,edge) in c.incoming[pc]! do
     let mut result := none
@@ -368,7 +406,9 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
         result := trial
         break
     let some next := result | do
-      modify (·.insert key goal.offset)
+      modify fun m => {m with
+        seen := m.seen.insert key goal.offset
+        saved := match save? with | some k => m.saved.insert k goal | none => m.saved}
       return none
     found := next
   if pc != c.scope.start && !goal.terms.isEmpty then found := carry found pc c.incoming[pc]! goal
@@ -385,12 +425,23 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
   guard (!pcs.isEmpty)
   let c := search p inputs scope hints
   let mut rows : Rows := {}
-  -- Share only failed roots. Intermediate forms can pair every current
-  -- index with every earlier index at each preceding instruction.
-  let mut roots := {}
+  -- Share failed roots and bounded misses at closed prefixes. Other
+  -- intermediate forms can pair every current index with every earlier one.
+  let cuts := if c.headers.isEmpty || pcs.size == 1 then #[] else c.prefixes
+  let mut saved := {}
+  let mut roots : Misses := {}
   for pc in pcs do
     if let some g := p.code[pc]?.bind goal then
-      match (derive c [] rows pc g).run' roots with
+      let first := if cuts.isEmpty then 0 else pc
+      let (out,m) := (derive c [] rows pc g).run ⟨roots,cuts,saved,first⟩
+      saved := m.saved
+      -- A failure adds only this root. A success may change earlier
+      -- rows and forget earlier root misses. Keep only unchanged prefixes.
+      if let some ((last,_),_) := saved.maxEntry? then
+        let changed := if out.isNone then pc else
+          min m.first ((roots.minEntry?.map (·.1.1)).getD m.first)
+        if changed < last then saved := {}
+      match out with
       | some more =>
         rows := more
         -- Only a cycle can use a provisional fact from its own path.
