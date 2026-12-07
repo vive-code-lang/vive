@@ -20,7 +20,9 @@ Both declarations must come from the stated files. A checked promise
 that an imported function cannot refuse also applies to direct local
 calls that forward its only possible refusal. The heap and deque
 offer smaller storage modules, and explicit re-exports carry their
-provider's proof coverage. Unmodified installations of the same
+provider's proof coverage. Private helpers with several callers can
+share their object when all callers belong to the same native unit.
+Unmodified installations of the same
 released compiler can share a package cache. Native CPU flags limit
 reuse of the compiled objects to a single boot session.
 
@@ -37,8 +39,9 @@ or in a helper. Checked guards apply only to the selected branch.
 Independent floating accumulators can share one traversal without
 changing the arithmetic order within a stream. Discarding a result,
 overwriting it or normalizing its NaN payload must preserve the
-arithmetic's exception flags. Row preflight also covers whole groups
-with saved intermediates.
+arithmetic's exception flags. This also applies when the compiler
+proves a comparison on the bits of a converted unsigned integer
+has the same answer for every input.
 
 ## Draft 461 / contract 474 — Share typed traversals and complete rows
 
@@ -9383,3 +9386,5 @@ Interface review at `3b11776a71bf7367fed751a6a92a8accfaae72a4`: Review static al
 Interface review at `f1c3f8d234424c4c2ea58eb2163dc992f3e129fe`: Admit by-value products at direct C calls and evaluate pure branches within a lap
 
 Interface review at `184b6499ea1e9f287e21c6253e6437b014f12a59`: Resolve named code attributes and propagate mandatory call guarantees through local helpers
+
+Interface review at `9967653f6d9d59646ecce7dafc4bfdbf4fc020b1`: Check common ownership at native object boundaries and prove uniform lane tests from unsigned conversions

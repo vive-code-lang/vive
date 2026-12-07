@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "184b6499ea1e9f287e21c6253e6437b014f12a59",
+  "reviewed_commit": "9967653f6d9d59646ecce7dafc4bfdbf4fc020b1",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19111,5 +19111,5 @@
       "path": "proofs/lean/ViveProofs/Parser/Family/Projection/Contribution.lean"
     }
   ],
-  "review_reason": "Resolve named code attributes and propagate mandatory call guarantees through local helpers"
+  "review_reason": "Check common ownership at native object boundaries and prove uniform lane tests from unsigned conversions"
 }
