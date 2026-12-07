@@ -4,6 +4,88 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 463 / contract 476 — Share algorithms across layouts and host types
+
+### Rebuild layout-dependent providers
+
+[Repack older libraries](../../core/design/packages.md#what-a-library-publishes)
+that compare a generic size, alignment or view stride. The checker
+keeps each provisional value separate until the type is known.
+A provider built by an earlier compiler can already contain the wrong
+comparison. Its consumers keep the same names, signatures and layouts
+(VC-001, VC-012 and VC-015).
+
+A declaration loop restores the arithmetic mode in force at its
+start. If later declarations relied on a literal loop changing that
+mode, repeat the `arithmetic` directive after the loop (VC-001).
+
+### Define the choices once
+
+- [Select a subset of a catalog](../../surface/SYNTAX.md#derive-a-catalog)
+  with `static if`, `static else` and `static let`. Read named
+  codes, masks and unsigned columns. Use `nameof` to bind a member
+  spelling from its tag. Selection happens before numbering.
+- [Instantiate a family](../../surface/SYNTAX.md#share-rows-in-static-loops)
+  for just the selected rows. A declaration can supply computed
+  arguments to its nested declarations and instances. The
+  [row conversions](../../core/std/float16_rows_api.vive) generate
+  one worker per policy and call it directly when the policy is known.
+- [Test a column](../../surface/SYNTAX.md#test-several-inputs) with
+  receiver methods or a named comparison bound. `all` and `any`
+  stop at the first deciding value. Each call precedes its comparison,
+  so subsequent reads see its edits. Unvisited calls cannot refuse.
+
+The shared evaluation, outcome and translation rules apply
+(VC-002, VC-003 and VC-015). The lookup worker for a named catalog
+can select a candidate by length and bytes. It still compares the
+entire spelling before accepting it (VC-012, VC-013 and VC-019).
+
+### Use a library algorithm
+
+- [Fill a reserved range](../../core/std/owned-vector.md#append-or-overwrite-a-range).
+  A write can overwrite initialized items and extend the same vector.
+  A gap, overflow or capacity refusal leaves the vector unchanged.
+- [Order stable rows](../../core/std/linked-list.md#keep-several-orders-over-the-same-rows)
+  without allocating nodes. Each order has its own pair of links.
+- [Test or count visits to a modular interval](../../core/std/primitives.md#compute-with-words)
+  with `residue_count` or `residue_any`. The two queries share a
+  logarithmic algorithm and refuse a zero modulus.
+
+These operations use ordinary storage, checked access and traversal
+(VC-004, VC-005, VC-011 and VC-014).
+
+If you call [`PackedCells`](../../core/std/strided_range.vive) directly,
+replace `UnitStep` with the constant input width in bytes and
+`ZeroStep` with `0`. The conversion entry points are unchanged.
+
+### Choose when a field is borrowed
+
+In a typed view, [`edit rows[i].data[..]`](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)
+lends a fixed array at its original address. The projection is checked
+when its argument is evaluated. Writes through that loan are visible
+even on a fault. To keep the resident snapshot and discard its edits
+on fault, pass `edit rows[i].data` without `[..]` (VC-002, VC-003,
+VC-005, VC-006 and VC-015).
+
+For `rows[i].data[j] = value` in an inline array, the ordinary field
+update borrows the row after evaluating the coordinates and value.
+This preserves intervening edits while avoiding a row copy. The
+[example](../../core/tests/integration/objects/storage.vive) edits a
+sibling in both indices and the value.
+
+### Collect typed values and loans in C++
+
+A [C++ slice that lends a result](../../core/design/packages.md#pass-borrowed-ranges-from-c20)
+now rejects temporary owning inputs. Name the container and keep
+its storage stable until the last use of the loan. The C ABI and
+storage layout stay the same (VC-005, VC-012 and VC-013).
+
+For C++20 with `VIVE_CPP_SPANS`, call
+[`get_if<Read>(values, …)`](../../core/design/packages.md#collect-results-in-c20)
+to use C++ `float` and `double` for scalar `f32` and `f64` slots.
+The tag preserves the bits and the order of every result. Existing
+calls can keep passing unsigned words (VC-001 and VC-013).
+
 ## Draft 462 / contract 475 — Share typed algorithms and keep their effects visible
 
 Source callers can keep their existing signatures. When a vendor
@@ -9456,3 +9538,5 @@ Interface review at `62d87296982bc8ba135b59e3d7d55009057fd758`: Preserve sibling
 Interface review at `10e328fccbd6a813edb91e6d47433446401c11e7`: Distinguish typed local assignment from a field initializer that can refuse a value outside its range.
 
 Interface review at `7b801d226704c5c591de716c22a651737b5fd4c2`: Check a borrowed callback against its generated worker signature and exercise explicit saved-word transfers.
+
+Interface review at `7fef11d2cfa23af026a5158d0587a289189b4024`: Reviewed static selection and layout-dependent specialization, indexed loans and updates, numeric host calls, mixed range guards and reusable collection traversal for VC-001 through VC-006, VC-011 through VC-015 and VC-019.
