@@ -21,6 +21,9 @@ private def equal (a b : Frame) : Decidable (a = b) :=
       letI := equal l x
       letI := equal r y
       decidable_of_iff (n = m ∧ l = x ∧ r = y) (by simp)
+    | .leaf xs, .leaf ys =>
+      letI := withPtrEqDecEq xs ys fun _ => decidable_of_iff (xs == ys) beq_iff_eq
+      decidable_of_iff (xs = ys) (by simp)
     | a,b => instDecidableEqFrame a b
 
 @[csimp] private theorem shared_eq : instDecidableEqFrame = equal := Subsingleton.elim _ _
