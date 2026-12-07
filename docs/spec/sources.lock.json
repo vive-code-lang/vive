@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ad20fe0171d075e084ef04a587049550aad7dff5",
+  "reviewed_commit": "21867af33e8ab6626a0e27d0140e83eacb364873",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19031,7 +19031,10 @@
     },
     {
       "path": "core/Vive/Surface/Frame/LiteralWindow.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Family/StaticWord.lean"
     }
   ],
-  "review_reason": "Typed Python byte views expose their owner by read-only projection and transfer. Families can select declarations from nested static grids using their bound rows and the visible caller tables. Checked expansions restore the arithmetic mode and record definition and call sites separately. Reuse expansion for float and integer conversions and little-endian cell dispatch. Move vector contraction to the module that owns its storage."
+  "review_reason": "A static binding checks an unsigned word in the current expansion. The reader preserves the complete sibling suffix, selected values, independent source origins and explicit wrapping operators."
 }

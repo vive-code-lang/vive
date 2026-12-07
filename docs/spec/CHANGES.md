@@ -42,6 +42,12 @@ selects one packed layout from a byte width. Vector capacity
 operations now belong to `owned_vector`, including both shrink
 operations. Programs that import `vector_transfer` can still use them.
 
+Use [`static let`](../../surface/SYNTAX.md) inside a procedure to
+derive an unsigned word while expanding the source. A binding lasts
+to the end of its block. Both conditional arms must parse. Only the
+chosen arm is evaluated. Arithmetic stays checked unless the operator
+explicitly wraps.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9205,3 +9211,5 @@ Interface review at `f02740feaef2f0400b184790b927d879638913fb`: For packed liter
 Interface review at `56461f6e4e2b6d1d1189fad1dc18e9276dee205a`: Integer interval membership admits inclusive upper endpoints and signed operands. Check the original operand order and signed comparisons.
 
 Interface review at `ad20fe0171d075e084ef04a587049550aad7dff5`: Typed Python byte views expose their owner by read-only projection and transfer. Families can select declarations from nested static grids using their bound rows and the visible caller tables. Checked expansions restore the arithmetic mode and record definition and call sites separately. Reuse expansion for float and integer conversions and little-endian cell dispatch. Move vector contraction to the module that owns its storage.
+
+Interface review at `21867af33e8ab6626a0e27d0140e83eacb364873`: A static binding checks an unsigned word in the current expansion. The reader preserves the complete sibling suffix, selected values, independent source origins and explicit wrapping operators.
