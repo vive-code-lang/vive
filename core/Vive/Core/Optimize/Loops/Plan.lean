@@ -247,7 +247,8 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
 def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     (analysis : Analysis p) (recipes : Recipes p stored)
     (effects : EffectPlan) (storage : Thunk Storage.Prepared)
-    (descriptors : Thunk CallFrame.Plan) (proved : Nat → Bool) : Plans p stored := Id.run do
+    (descriptors : Thunk CallFrame.Plan) (proved : Nat → Bool)
+    (localWords : Region → List (Nat × UInt64) := fun _ => []) : Plans p stored := Id.run do
   let ⟨info,defs,facts,ordinary,entryBounds,words⟩ := analysis
   let work := Thunk.mk fun _ => Work.regions p info.directOwners (info.regions.map fun r => (r.header,r.parent))
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
@@ -274,7 +275,14 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views
-      match Lanes.choice? effects p r f (inputWords r) stored retained with
+      -- A caller can supply different literal selectors at different calls.
+      -- When no common input enabled a map, try the local words for this lap.
+      let choose := fun constants => Lanes.choice? effects p r f constants stored retained
+      let candidate := choose (inputWords r) <|> (do
+        let constants := localWords r
+        guard (!constants.isEmpty)
+        choose constants)
+      match candidate with
       | none => pure ()
       | some (.inl candidate) =>
         if keepOrdered candidate stored r schedule proved then continue

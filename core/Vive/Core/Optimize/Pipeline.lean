@@ -93,7 +93,7 @@ private def plan (graph : Checked) (words : WordNarrow.Summaries) (arities : Ref
     if low.all (WordDemand.narrow c.mask) then c.locals else low
   let bitDemand := demands.getD p.decl.name {}
   let wordDecisions := queried p wordInputs bitDemand (demands.contains p.decl.name || info.regions.isEmpty)
-  let analysis := Loops.analyze p info effects gaps (wordInputs.atHeader p) (fun pc => bounds[pc]!.ordinary) wordDecisions
+  let analysis := Loops.analyze p info effects gaps (fun r => wordInputs.atHeader p r) (fun pc => bounds[pc]!.ordinary) wordDecisions
   let verifier := evidence.withLoops gaps analysis.facts analysis.entryBounds
   let analysis := {analysis with entryBounds := verifier.entries.pcs}
   let claims := if analysis.entryBounds.isEmpty then bounds else bounds.mapIdx fun pc b =>
@@ -101,7 +101,8 @@ private def plan (graph : Checked) (words : WordNarrow.Summaries) (arities : Ref
   let elisions := Elision.validate verifier claims
   let bounds := elisions.data
   let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords low procedures
-  let loops := Loops.plan graph p analysis recipes effects storageProofs elisions.descriptors fun pc => bounds[pc]!.ordinary
+  let loops := Loops.plan graph p analysis recipes effects storageProofs elisions.descriptors
+    (fun pc => bounds[pc]!.ordinary) (fun r => wordInputs.atHeader p r true)
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
   return {
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,

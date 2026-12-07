@@ -48,6 +48,7 @@ private structure Call where
   reached : Extents
 
 private structure Names where
+  localOnly : Bool := false
   aliases : Thunk SSA.Substitution
   parameters : Thunk (Std.HashMap SSA.Value (List SSA.Value))
   joinWord : Nat → Nat → Option UInt64 := fun _ _ => none
@@ -229,7 +230,9 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
     (bodies[name]?).elim known fun body =>
       let closedCall := fun (c : Call) =>
         c.actuals.all (fun v => !(v.input?).any (· matches .input _)) && (wordCalls c.target).isSome
-      if !words.isEmpty || body.calls.any closedCall then known.insert name (words,body.toNames) else known
+      let localOnly := words.isEmpty && !body.calls.any closedCall
+      if localOnly && body.calls.isEmpty then known
+      else known.insert name (words,{body.toNames with localOnly})
   return ⟨workers,extents⟩
 
 /-- Scalar arguments common to every invocation in this concrete export.
@@ -239,9 +242,13 @@ def Inputs.arguments (inputs : Inputs) (name : String) : Array (Option UInt64) :
 
 /-- Read the SSA name *currently* in each demanded frame home. A formal's
     entry constant cannot justify a use of a later definition in that home. -/
-def Inputs.atHeader (inputs : Inputs) (p : CheckedProc) (region : Region) : List (Nat × UInt64) := Id.run do
+def Inputs.atHeader (inputs : Inputs) (p : CheckedProc) (region : Region)
+    (localOnly := false) : List (Nat × UInt64) := Id.run do
   let some (words,names) := inputs.workers[p.decl.name]? | return []
-  let homes := p.graph.bindingsAt region.header
+  if names.localOnly != localOnly then return []
+  if localOnly && !(region.members.any fun pc => p.code[pc]! matches .step (.call ..) ..) then return []
+  -- Unwritten formals have no known value without caller inputs.
+  let homes := if words.isEmpty then p.graph.values[region.header]! else p.graph.bindingsAt region.header
   let collect : StateM Cache (List (Nat × UInt64)) := homes.toList.filterMapM fun (home,v) => do
     return (← names.value p words v).map (home, ·)
   return collect.run' {}
