@@ -42,8 +42,6 @@ private theorem evalResult (path e) : Result path (eval path e) := by
     apply right.bind
     intro y _
     dsimp only
-    split
-    · trivial
     split <;> first | exact checkResult .. | exact Result.syntaxError _ _
   | case5 e a b c d => rw [Frame.StaticWord.eval.eq_5 _ _ a b c d]; exact Result.syntaxError _ _
 
