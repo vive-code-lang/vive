@@ -10,7 +10,7 @@ arithmetic wrapping
 # for the requested width. A minus sign negates only a representable
 # magnitude. Overflow consumes every digit and leaves n at max.
 fn ascii_unsigned src:bytes start radix max -> next value overflow
-  expand AsciiUnsignedPrefix(radix)
+  expand AsciiUnsignedPrefix radix
 
 fn ascii_unsigned_decimal src:bytes start max -> next value overflow
-  expand AsciiUnsignedPrefix(10)
+  expand AsciiUnsignedPrefix 10

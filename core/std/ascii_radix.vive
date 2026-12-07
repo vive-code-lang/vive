@@ -2,7 +2,7 @@
 
 # Parse a magnitude with separate limits for each sign. The caller
 # applies its sign and overflow policy to n once the scan finishes.
-fragment AsciiMagnitude(radix, positive, negative)
+fragment AsciiMagnitude radix positive negative
   let end10 val10 over10
   guard start <= src.len, 2 <= radix, radix <= 36
   pos, digit, neg = start, 0, 0
@@ -57,8 +57,8 @@ fragment AsciiMagnitude(radix, positive, negative)
   return start, 0, 0
   publish:
 
-fragment AsciiUnsignedPrefix(radix)
-  expand AsciiMagnitude(radix, max, max)
+fragment AsciiUnsignedPrefix radix
+  expand AsciiMagnitude radix max max
   if neg != 0 && large == 0
     n = (0 - n) & max
   return pos, n, large

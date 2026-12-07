@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 defaults word wrapping
+signature edit: dst:mutbytes
 
 # Split the 128-bit counter and 64-bit key into low-to-high 32-bit lanes.
 # Each round exchanges the two products and xors in the advancing key.
@@ -23,13 +24,13 @@ private fn philox_counter low high index -> first second
   second = if first < low then high + 1 else high
 
 # Each run keeps the high half of the counter constant across the loop.
-private fn philox_run(edit dst:mutbytes, low high key)
+private fn philox_run(dst, low high key)
   for block in ..(dst.len >> 4)
     counter_low counter_high = low + block, high
     expand Philox4x32Permutation
     write dst[16 * block] u32le(a, b, c, d)
 
-fn philox4x32_10_blocks(edit dst:mutbytes, low high key)
+fn philox4x32_10_blocks(dst, low high key)
   guard !(dst.len & 15)
   count = dst.len >> 4
   if low + count < low
@@ -41,7 +42,7 @@ fn philox4x32_10_blocks(edit dst:mutbytes, low high key)
   philox_run(..)?
 
 # An index before the start of the window wraps and fails the length test.
-private fn philox_edge(edit dst:mutbytes, low high key lane index)
+private fn philox_edge(dst, low high key lane index)
   counter_low counter_high = philox_counter(..)?
   a b c d = philox4x32_10(..)?
   start = 4 * index - lane
@@ -49,7 +50,7 @@ private fn philox_edge(edit dst:mutbytes, low high key lane index)
     if start + slot < (dst.len >> 2) then dst.u32le[4 * (start + slot)] = sample
 
 # Clip the first and last partial blocks around a single contiguous interior.
-fn philox4x32_10_words(edit dst:mutbytes, low high key lane)
+fn philox4x32_10_words(dst, low high key lane)
   guard !(dst.len & 3), lane < 4
   count = dst.len >> 2
   if !count return

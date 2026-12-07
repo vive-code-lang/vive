@@ -62,7 +62,7 @@ fragment PackedCells output unit
         return
 
 # Enclose every element, including any gaps between them.
-fn byte_layout_envelope(width, shape strides:slice<i64>) -> first span
+fn byte_layout_envelope(width, shape strides:i64[]) -> first span
   guard shape.len == strides.len
   # A zero axis makes even an overflowing prefix empty. Validate every
   # dimension with word(n), which refuses negative values.

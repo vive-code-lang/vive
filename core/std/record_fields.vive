@@ -26,13 +26,13 @@ fragment SaveFields target fields
 
 # Compare the selected fields in order. Never read a product's padding.
 family EqualFields name Row fields
-  fn name(left right:ref<Row>) -> same:word
+  fn name(left right:&Row) -> same:word
     static for {field} in fields
       if left.{field} != right.{field} return 0
     return 1
 
 # Lend the payload of one alternative stored in an indexed row.
 family BorrowCase name Store field tag T
-  fn name(entries:ref<Store>, i:word) -> result:ref<T>@entries
+  fn name(entries:&Store, i:word) -> result:&T@entries
     selected := &entries[i].field
     case(selected, tag, result)?

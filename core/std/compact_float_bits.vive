@@ -4,7 +4,7 @@ defaults word wrapping
 
 # Align a subnormal's leading one and adjust the bias by the same number
 # of bits. With a nonnegative offset, partial normalization is exact.
-fragment AlignCompactMagnitude(precision, headroom)
+fragment AlignCompactMagnitude precision headroom
   need = clz(min(mag, 1 << fraction)) + fraction - 63
   shift = min(need, headroom)
   value = ((offset - shift) << precision) + (mag << (precision + shift - fraction))
@@ -12,7 +12,7 @@ fragment AlignCompactMagnitude(precision, headroom)
 # Use one more fractional bit than the input significand. A left shift
 # places the discarded bits below a fixed rounding position for both
 # normal and subnormal results, so a single rounding suffices.
-fragment RoundCompactMagnitude(Cell, precision, normalize_subnormals, result)
+fragment RoundCompactMagnitude Cell precision normalize_subnormals result
   unit := Cell(1 << precision)
   scale := Cell(precision + 1)
   exponent := mag >> precision
@@ -35,7 +35,7 @@ fragment RoundCompactMagnitude(Cell, precision, normalize_subnormals, result)
   result := (whole << fraction) + rounded
   if shift >= scale then result = 0
 
-family FP8Conversions(Widen, Narrow)
+family FP8Conversions Widen Narrow
   fn Widen raw exponent_bits bias extend =>
     sign = (raw & 128) << 24
     mag = raw & 127
@@ -48,7 +48,7 @@ family FP8Conversions(Widen, Narrow)
     if mag >= (1 << fraction)
       packed = (offset << 23) + (mag << (23 - fraction))
       if packed >= 0x800000 && packed < f32.inf.bits return sign | packed
-    expand AlignCompactMagnitude(23, u64.max)
+    expand AlignCompactMagnitude 23 u64.max
     if value >= 0x800000 && value < f32.inf.bits return sign | value
     if value >= f32.inf.bits && !(value >> 63) return sign | f32.inf.bits
     # Round the distance below the first normal up to whole exponent steps.
@@ -69,17 +69,17 @@ family FP8Conversions(Widen, Narrow)
     overflow = sign | (special - saturate)
     if mag == f32.inf.bits return overflow
     first = 128 - bias
-    expand RoundCompactMagnitude(word, 23, true, bits)
+    expand RoundCompactMagnitude word 23 true bits
     if bits >= special return overflow
     return sign | bits
 
-instantiate FP8Conversions(fp8_bits_to_f32_bits, f32_bits_to_fp8_bits)
+instantiate FP8Conversions fp8_bits_to_f32_bits f32_bits_to_fp8_bits
 
-fragment DecodeCompactMagnitude(drop, sign_bit, limit, unordered)
+fragment DecodeCompactMagnitude drop sign_bit limit unordered
   raw = code & mask
   if raw & negative then raw = top + 2 * negative - raw
   mag = raw & (top - 1)
-  expand AlignCompactMagnitude(7, offset)
+  expand AlignCompactMagnitude 7 offset
   if !mag then value = 0
   if drop
     bias = ((1 << drop) - 1) >> 1
@@ -90,7 +90,7 @@ fragment DecodeCompactMagnitude(drop, sign_bit, limit, unordered)
   if raw >= top then value |= sign_bit
   return if mag >= nan then unordered else value
 
-family CompactFloatCodec(Decoder, Encoder, Read, Write)
+family CompactFloatCodec Decoder Encoder Read Write
   # top is the sign bit. Mask the code and fold two's-complement integers
   # before interpreting their magnitude. offset adds to the source exponent.
   struct Decoder fraction top offset infinity nan mask negative:word
@@ -100,17 +100,17 @@ family CompactFloatCodec(Decoder, Encoder, Read, Write)
   struct Encoder fraction first top overflow neg_overflow nan neg_nan:u16
 
   fn {Read}_bf16(code, ..layout:Decoder) -> bits
-    expand DecodeCompactMagnitude(0, 0x8000, 0x7f80, 0x7fc0)
+    expand DecodeCompactMagnitude 0 0x8000 0x7f80 0x7fc0
 
   fn {Read}_e4m3(code, ..layout:Decoder) -> bits
-    expand DecodeCompactMagnitude(4, 128, 127, 127)
+    expand DecodeCompactMagnitude 4 128 127 127
 
   fn {Read}_e5m2(code, ..layout:Decoder) -> bits
-    expand DecodeCompactMagnitude(5, 128, 124, 126)
+    expand DecodeCompactMagnitude 5 128 124 126
 
   fn Write(bits, ..fmt:Encoder) -> code
     mag := u16(bits & 32767)
-    expand RoundCompactMagnitude(u16, 7, false, raw)
+    expand RoundCompactMagnitude u16 7 false raw
     sign := u16((0 - (bits >> 15)) & word(top))
     limit, unordered := overflow, nan
     if bits >= 0x8000
@@ -118,4 +118,4 @@ family CompactFloatCodec(Decoder, Encoder, Read, Write)
     if raw < overflow then limit = raw | sign
     return if mag > 0x7f80 then unordered else limit
 
-instantiate CompactFloatCodec(CompactFloatDecoder, CompactFloatEncoder, decode_compact, encode_compact_bf16)
+instantiate CompactFloatCodec CompactFloatDecoder CompactFloatEncoder decode_compact encode_compact_bf16

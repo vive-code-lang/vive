@@ -54,10 +54,10 @@ private asm fn translate_blocks:ByteTable
     2:
     cmp $32, %[src_len]
     jb 3f
-  expand LookupEnds(32, ymm, 64)
+  expand LookupEnds 32 ymm 64
   | jmp 4f
   | 3:
-  expand LookupEnds(16, xmm, 32)
+  expand LookupEnds 16 xmm 32
   | 4:
   # Only the matching quarter of the table replaces the result.
   target aarch64 __ARM_NEON
@@ -97,7 +97,7 @@ fn byte_translate:ByteTable
 
 # Mask a short row. For longer rows only the first two blocks
 # can overlap, with all subsequent blocks ending on the row boundary.
-fragment LookupRows(width, move, reg)
+fragment LookupRows width move reg
   instructions
     mov %[rows], %r8
     mov %[src], %r9
@@ -134,7 +134,7 @@ private asm fn translate_bytes:TranslateRows
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
   clobber rax rcx r[8..12] zmm[0..6] k1 k3
   expand LowerBanks
-  expand LookupRows(1, kmovq, rax)
+  expand LookupRows 1 kmovq rax
     instructions
       vmovdqu8 (%r9,%rax), %zmm4{%k3}{z}
     expand ByteLookup
@@ -155,7 +155,7 @@ private asm fn translate_halfwords:TranslateRows
     vpbroadcastw %eax, %zmm12
     mov $128, %eax
     vpbroadcastw %eax, %zmm13
-  expand LookupRows(2, kmovd, eax)
+  expand LookupRows 2 kmovd eax
     instructions first second third fourth bit6 bit7:%zmm[8..14]
       vpmovzxbw (%r9,%rax), @first{%k3}{z}
       vptestmw @bit6, @first, %k1
@@ -177,7 +177,7 @@ end
 private asm fn translate_words:TranslateRows
   target x86_64 cpu.avx512f
   clobber rax rcx r[8..12] zmm0 zmm1 k1 k3
-  expand LookupRows(4, kmovw, eax)
+  expand LookupRows 4 kmovw eax
     instructions
       vpmovzxbd (%r9,%rax), %zmm0{%k3}{z}
       kmovw %k3, %k1
@@ -203,4 +203,4 @@ private translate_row_blocks src table:bytes width:word val rows count:word pitc
       return
   fail
 
-instantiate ByteLookups(true)
+instantiate ByteLookups true

@@ -4,11 +4,11 @@ places: word
 
 # Compare all initialized words in two shared views, including nested or
 # overlapping views of one buffer. Different lengths compare unequal.
-fn slice_equal_words(edit data other:slice<word>) -> same
+fn slice_equal_words(edit data other:word[]) -> same
   slice.eq_words same data other
 
-fn slice_contains<T>(edit data:slice<T>, edit needle:ref<T>) -> found
-  let item:ref<T>, same
+fn slice_contains<T>(edit data:T[], edit needle:&T) -> found
+  let item:&T, same
   len = data.len
   i = 0
   next:
@@ -22,8 +22,8 @@ fn slice_contains<T>(edit data:slice<T>, edit needle:ref<T>) -> found
     return 1
   return 0
 
-private fn slice_edge_match<T> edit data pattern:slice<T> back -> same
-  let a b:ref<T>, equal
+private fn slice_edge_match<T> edit data pattern:T[] back -> same
+  let a b:&T, equal
   n = data.len
   k = pattern.len
   guard k <= n else absent
@@ -47,10 +47,10 @@ private fn slice_edge_match<T> edit data pattern:slice<T> back -> same
   fail
 
 static for (kind, value) in [(starts, 0), (ends, 1)]
-  fn slice_{kind}_with<T>(edit data pattern:slice<T>) -> same
+  fn slice_{kind}_with<T>(edit data pattern:T[]) -> same
     slice_edge_match data pattern value same?
 
-private fn slice_strip_edge<T> edit data pattern:slice<T> back -> rest:slice<T>@data
+private fn slice_strip_edge<T> edit data pattern:T[] back -> rest:T[]@data
   slice_edge_match .. ?
   guard same == 1
   len = data.len
@@ -60,11 +60,11 @@ private fn slice_strip_edge<T> edit data pattern:slice<T> back -> rest:slice<T>@
   slice.open rest data first len ?
 
 static for (kind, value) in [(prefix, 0), (suffix, 1)]
-  fn slice_strip_{kind}<T>(edit data pattern:slice<T>) -> rest:slice<T>@data
+  fn slice_strip_{kind}<T>(edit data pattern:T[]) -> rest:T[]@data
     slice_strip_edge data pattern value rest?
 
-fn slice_is_sorted<T>(edit data:slice<T>) -> sorted
-  let previous item:ref<T>, order
+fn slice_is_sorted<T>(edit data:T[]) -> sorted
+  let previous item:&T, order
   len = data.len
   i = 1
   next:

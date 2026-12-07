@@ -13,19 +13,19 @@ places: word
 signature ReadMap edit map:&HashMap<K,V>
 signature KeyQuery edit map:&HashMap<K,V> edit query:&K
 
-instantiate HashBuckets(hm, Bucket)
+instantiate HashBuckets hm Bucket
 
 namespace
 
 fn map_init<K,V> ?map:HashMap<K,V> reserve -> map
   let cells:slots<Bucket<K,V>>
-  expand AllocateBuckets(hm_buckets)
+  expand AllocateBuckets hm_buckets
   pack map ..
 
 places map:HashMap<K,V>
 places key stored:K
 places entry:MapEntry<K,V>
-places value:V
+signature: value:V
 places query:ref<K>
 
 fn map_len<K,V> map:&HashMap<K,V> -> size = map.cells.len
@@ -137,7 +137,7 @@ fn map_insert<K,V> edit map take key value -> inserted ! key value
     return 1
 
 # A hit returns the resident value. A miss reuses the probe for insertion.
-fn map_get_or_insert<K,V> edit map take key val value:V -> selected:V ! key
+fn map_get_or_insert<K,V> edit map take key val value -> selected:V ! key
   with edit map as ..
     if try hm_probe_bucket(..)
       selected = bucket.value

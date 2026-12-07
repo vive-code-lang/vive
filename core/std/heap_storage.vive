@@ -64,7 +64,7 @@ fn is_empty:View -> empty = heap.cells.len == 0
 fn capacity_ref:View -> count = heap.cells.capacity
 
 # Iteration borrows the backing vector in heap order.
-fn as_slice:Reader -> view:slice<T>@heap = heap.cells[..]
+fn as_slice:Reader -> view:T[]@heap = heap.cells[..]
 
 fn peek:Reader -> item:&T@heap = &heap.cells[0]
 

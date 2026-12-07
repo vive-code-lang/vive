@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+signature edit: entries:slots<T>
 
 # Transfer a resident into a vacant slot, returning the item on refusal.
-fn state_put<T>(edit entries:slots<T>, index:word, take item:T) ! item
+fn state_put<T>(entries, index:word, take item:T) ! item
   slots.put entries index item ?
 
 # Keep a new item in an already reserved, vacant slot. Refusal drops
 # the incoming item and leaves the store unchanged.
-fn state_insert<T>(edit entries:slots<T>, index:word, take item:T)
+fn state_insert<T>(entries, index:word, take item:T)
   using on fail item
   slots.put entries index item ?
 
@@ -19,11 +20,11 @@ fn state_install<T>(edit handle:slots<T>, take item:T)
 
 # Construct the first resident only when the handle is empty.
 fragment EnsureState handle value
-  if !handle.len then state_install(edit handle, .., item: value)?
+  if !handle.len then state_install(edit handle, value)?
 
 # A vacant index needs no read. Grow geometrically for adjacent keys; a
 # distant key sets the required capacity. Refusal returns the incoming item.
-fn state_store<T>(edit entries:slots<T>, index:word, take item:T) ! item
+fn state_store<T>(entries, index:word, take item:T) ! item
   if try slots.put(entries, index, item) return
   cap := entries.capacity
   if index >= cap

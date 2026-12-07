@@ -9,7 +9,7 @@ struct ColumnPanelLayout item_bytes tile_side input_pitch output_pitch group_row
 
 # Copy each source column to a destination row. A short window retains
 # the complete cells of the prefix preceding the first failed access.
-family MatrixTranspose(name, Sizes, Providers)
+family MatrixTranspose name Sizes Providers
   fn name(edit dst:mutbytes, src:bytes, dp sp rows columns size:word)
     guard size in Sizes
     if !rows || !columns return
@@ -38,7 +38,7 @@ fragment CopyPanel
     for i in (base + used)..(base + output_pitch)
       dst[i] = 0
 
-family TransposedPanels(Transfer)
+family TransposedPanels Transfer
   # Load selected columns from complete groups of source rows. Each
   # destination row holds one column up to its capacity, followed by zeros.
   fn load_transposed_panel(edit dst:mutbytes, src:bytes, first:word, ..layout:&ColumnPanelLayout)

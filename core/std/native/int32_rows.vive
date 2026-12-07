@@ -119,7 +119,7 @@ static for key, _ read fp clamp in Int32Rules
   static for size lanes feature nearby lane reg store in Int32Shapes
     private asm fn int32_{key}_{size}_{nearby}_native edit dst, src delta first count total pitch
       target x86_64 cpu.{feature}
-      expand Avx512Read(lanes)
+      expand Avx512Read lanes
       expand Int32Body ..
       expand Avx512Done
     end

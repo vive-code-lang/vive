@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import byte_layouts.vive
 
-fragment LookupCells(src, table, dst, cell, n)
+fragment LookupCells src table dst cell n
   for i, key in src
     dst.cell[i * n] = table.cell[key * n]
 
-family ByteLookups(Packed)
+family ByteLookups Packed
   # Apply one row without retrying the grid provider.
   private fn lookup_row src table:bytes width:word edit dst:mutbytes
     if width == 1

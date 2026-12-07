@@ -2,21 +2,21 @@ import owned_vector.vive
 
 places: word
 
-places item:ref<T>@data
-places data:slice<T>
-places view:slice<T>@data
+places item:&T@data
+places data:T[]
+places view:T[]@data
 
 arithmetic wrapping
 
 # Both constructors borrow a half-open interval. An invalid interval leaves the
 # output vacant; an empty interval carries the same lifetime as any other.
-fn vector_slice<T> edit data:ref<Vector<T>> first end -> view
+fn vector_slice<T> edit data:&Vector<T> first end -> view
   guard first <= end
   count = end - first
   slice.open view data first count ?
 
 # Borrow the entire initialized vector, including its empty slice.
-fn vector_as_slice<T>(edit data:ref<Vector<T>>) -> view
+fn vector_as_slice<T>(edit data:&Vector<T>) -> view
   n = data.len
   slice.open view data 0 n ?
 
@@ -42,7 +42,7 @@ fn last<T> edit data -> item
   last -= 1
   slice.get item data last ?
 
-fn split_at<T> edit data, mid -> left right:slice<T>@data
+fn split_at<T> edit data, mid -> left right:T[]@data
   n = data.len
   guard mid <= n else invalid
   slice.open left data 0 mid else invalid
@@ -52,7 +52,7 @@ fn split_at<T> edit data, mid -> left right:slice<T>@data
   invalid:
   fail
 
-fn split_first<T> edit data -> first:ref<T>@data, rest:slice<T>@data
+fn split_first<T> edit data -> first:&T@data, rest:T[]@data
   if try slice.get(first, data, 0)
     n = data.len
     n -= 1
@@ -60,7 +60,7 @@ fn split_first<T> edit data -> first:ref<T>@data, rest:slice<T>@data
     drop(first)
   fail
 
-fn split_last<T> edit data -> last:ref<T>@data, rest:slice<T>@data
+fn split_last<T> edit data -> last:&T@data, rest:T[]@data
   n = data.len
   guard n != 0 else empty
   n -= 1

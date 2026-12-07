@@ -79,7 +79,7 @@ fn decimal_width value -> digits
     remaining /= 10
   until !remaining
 
-fragment AsciiDigits(radix, hex)
+fragment AsciiDigits radix hex
   repeat
     divmod remaining digit remaining radix ?
     pos -= 1
@@ -99,7 +99,7 @@ fn write_decimal dst:mutbytes at value -> end
     remaining /= 10
   until !remaining
   pos, remaining = stop, value
-  expand AsciiDigits(10, false)
+  expand AsciiDigits 10 false
   return stop
 
 # A short suffix keeps the least significant digits written before refusal.

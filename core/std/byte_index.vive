@@ -4,7 +4,7 @@ places: word
 
 # Lookup caches a digest and a stable ordinal in each occupied cell.
 private mobile record ByteSlot<K,P> hash:word key:K
-instantiate HashBuckets(byte_index, ByteSlot)
+instantiate HashBuckets byte_index ByteSlot
 
 namespace
 
@@ -29,7 +29,7 @@ private reserve_at<K,V> edit cells mask pos, hash
 
 fn init<P> reserve -> index:ByteIndex<P>
   let cells:slots<ByteSlot<word,P>>
-  expand AllocateBuckets(buckets)
+  expand AllocateBuckets buckets
   pack index ..
 
 fn get<P> edit index:&ByteIndex<P> ..ByteSearch -> selected:word

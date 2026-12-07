@@ -54,7 +54,7 @@ fragment Int32Load
   static for key, _ read _ _ in Int32Rules
     if read && policy == key then load = 1
 
-family Int32Layout(name, ambient, Kernels)
+family Int32Layout name ambient Kernels
   static for key, _ read fp clamp in Int32Rules
     private fn int32_{name}_{key} edit dst, src size count offset step direction
       signed = key & 1
@@ -133,12 +133,12 @@ fragment Int32Select want_load input_signed
       return key | (signed != 0)
   fail
 
-family Int32Rows(Providers)
+family Int32Rows Providers
   fn int32_read_map signed floating =>
-    expand Int32Select(1, 0)
+    expand Int32Select 1 0
 
   fn int32_write_map floating input_signed signed =>
-    expand Int32Select(0, input_signed)
+    expand Int32Select 0 input_signed
 
   private fn int32_convert edit dst, src rows count pitch step width policy direction inplace
     if !rows || !count return

@@ -17,7 +17,7 @@ fragment Acquire init target arg
 
 # Start with a local loan that can be replaced as input arrives.
 fragment EmptySlice name T local base
-  let name:slice<T>, base:array<T,1> = ..0
+  let name:T[], base:array<T,1> = ..0
   slice.open name base 0 0 ?
 
 # Reserve an absolute element count. A wrapped double is below the request.

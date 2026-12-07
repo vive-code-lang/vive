@@ -9,31 +9,31 @@ fn small_items<T>(owner:&SmallBuffer<T>) -> :T[]@owner
   if owner.inline return owner.single[..]
   return owner.backing[..]
 
-signature edit: owner:SmallBuffer<T>
+signature edit: ..owner:SmallBuffer<T>
 
 # Keep the initialized prefix even if allocation is refused.
 fn small_reserve<T>(owner, count:word)
   if count <= 1 return
-  buffer.reserve owner.backing count ?
-  if owner.inline
-    first := owner.single[0]
-    buffer.put owner.backing first ?
-    owner.inline = 0
+  buffer.reserve backing count ?
+  if inline
+    first := single[0]
+    buffer.put backing first ?
+    inline = 0
 
 # Reserve before clearing. A successful reset can discard the inline row in place.
 fn small_reset<T>(owner, count:word)
-  if count > 1 then buffer.reserve owner.backing count ?
-  vector_clear(edit owner.backing)?
-  owner.inline = 0
+  if count > 1 then buffer.reserve backing count ?
+  vector_clear(edit backing)?
+  inline = 0
 
 fn small_push_reserved<T>(owner, row:T)
-  if owner.backing.capacity
+  if backing.capacity
     value := row
-    buffer.put owner.backing value ?
+    buffer.put backing value ?
   else
-    guard !owner.inline
-    owner.single[0] = row
-    owner.inline = 1
+    guard !inline
+    single[0] = row
+    inline = 1
 
 # Lend just the initialized rows and restore the owner after the edit.
 fragment EditSmall cells owner local active kind part
