@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "89f5b9dd7837acb9950a86780204c6d1fd66c811",
+  "reviewed_commit": "4468134cd0b2ecb9d9bf75ba57ff49b3964deddb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19033,5 +19033,5 @@
       "path": "core/Vive/Surface/Frame/LiteralWindow.lean"
     }
   ],
-  "review_reason": "For independent output addresses the native entry checks each extent before comparing them. The lookup provider shares its short-row kernel."
+  "review_reason": "The C entry groups fixed result validations only when there are no input regions. Byte translation and transposition share row definitions."
 }

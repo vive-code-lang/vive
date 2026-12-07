@@ -9171,3 +9171,5 @@ Interface review at `e48aebb7cf0776c9f804595d282d82864092e2de`: Check both liter
 Interface review at `9f7244c68d3a078030125d687d4898a7eec46bac`: Local tuple publication preserves record types. A complete row supplies every declared code column.
 
 Interface review at `89f5b9dd7837acb9950a86780204c6d1fd66c811`: For independent output addresses the native entry checks each extent before comparing them. The lookup provider shares its short-row kernel.
+
+Interface review at `4468134cd0b2ecb9d9bf75ba57ff49b3964deddb`: The C entry groups fixed result validations only when there are no input regions. Byte translation and transposition share row definitions.
