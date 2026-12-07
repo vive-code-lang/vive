@@ -109,10 +109,10 @@ structure Config where
   possible : Nat → Op → Bool
   order : Thunk (Option (ControlFlow.Layout (code.map Instr.successors))) :=
     Thunk.mk fun _ => ControlFlow.reversePostorder? (code.map Instr.successors)
-  returnLocals : {is : List Nat // is = Check.returnLocals scope.decl} := ⟨_,rfl⟩
+  returnPlan : {plan : ReturnPlan // plan = Check.returnPlan scope.decl} := ⟨_,rfl⟩
 
-theorem Config.returnLocals_eq (c : Config) : c.returnLocals = ⟨_,rfl⟩ :=
-  Subtype.ext c.returnLocals.property
+theorem Config.returnPlan_eq (c : Config) : c.returnPlan = ⟨_,rfl⟩ :=
+  Subtype.ext c.returnPlan.property
 
 def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
     (withoutErr : Std.HashSet String) (plan : CallFrame.Plan) (materialize : Bool) : Config :=
@@ -208,7 +208,7 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
   let d := c.scope.decl
   match c.code[pc]! with
   | .ret ok =>
-    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records c.returnLocals)
+    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records c.returnPlan)
     return rest
   | .fault => return rest
   | .jump dst => return (dst,input) :: rest
@@ -218,7 +218,7 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
     if c.possible pc op then
       -- Report an illegal propagated exit at its operation.
       if d.body[pc]!.words.getLast? == some refusalLabel && (c.code[no]? matches some (.ret false)) then
-        d.atInstruction pc ((checkReturn d onNo false c.scope.program.records c.returnLocals).mapError fun e =>
+        d.atInstruction pc ((checkReturn d onNo false c.scope.program.records c.returnPlan).mapError fun e =>
           s!"{e} when '?' returns err from procedure '{d.name}'")
       return (no,child c input op onNo) :: work
     return work

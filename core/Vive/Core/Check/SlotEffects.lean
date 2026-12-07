@@ -513,13 +513,31 @@ def Check.returnLocals (d : Proc) : List Nat :=
   d.locals.zipIdx.filterMap fun (slot,j) =>
     if slot.canForget || slot.byteSource.isSome then none else some j
 
+structure Check.ReturnPlan where
+  locals : List Nat
+  yes : Thunk (List (Slot × Bool))
+  no : Thunk (List (Slot × Bool))
+
+/-- The expected state of each formal is the same at every use of
+    an exit. Only prepare an exit when the checker reaches it. -/
+def Check.returnPlan (d : Proc) : ReturnPlan :=
+  let states := fun ok => Thunk.mk fun _ => d.args.map fun a => (a,d.liveOnExit ok a)
+  ⟨returnLocals d,states true,states false⟩
+
+def Check.ReturnPlan.formals (plan : ReturnPlan) (ok : Bool) :=
+  (if ok then plan.yes else plan.no).get
+
+theorem Check.returnPlan_formals (d : Proc) (ok : Bool) :
+    (returnPlan d).formals ok = d.args.map fun a => (a,d.liveOnExit ok a) := by
+  cases ok <;> rfl
+
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) (records : List Record := [])
-    (locals : {is : List Nat // is = returnLocals d} := ⟨_,rfl⟩) : Result Unit := do
+    (plan : {p : ReturnPlan // p = returnPlan d} := ⟨_,rfl⟩) : Result Unit := do
   let mut i := 0
-  for arg in d.args do
-    requireState d s i (d.liveOnExit ok arg)
+  for (arg,want) in plan.val.formals ok do
+    requireState d s i want
     checkReturnOrigin d s ok i arg records
     i := i + 1
-  for j in locals.val do requireState d s (i+j) false
+  for j in plan.val.locals do requireState d s (i+j) false
 
 end Vive.Core

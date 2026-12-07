@@ -53,7 +53,11 @@ To study compiler cost, rerun with `--admit-only`, doubling `size`
 from 32 through 256. Use `--compare-core` to alternate two builds.
 If doubling the width consistently quadruples CPU time or peak
 memory, inspect argument forwarding and effect summaries. If only
-the checked form grows that fast, also inspect SSA at the refusal.
+the checked form grows that fast, try 512 and 1,024 inputs to isolate
+the cost of a shared refusal. The checker prepares the required state
+of each parameter once per exit and checks it at every `?`. Repeated
+searches by name here multiply the cost by the width of the frame.
+SSA also has to merge many edges at that exit.
 Compare the first build with the edits to see how much work
 persists when the other three declarations are reused.
 

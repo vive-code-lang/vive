@@ -43,6 +43,7 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
       s[d.args.length + j]!.present = some false) := by
   unfold checkReturn at accepted
   obtain ⟨base, args, rest⟩ := Result.bind_ok accepted
+  rw [returnPlan_formals,List.forIn_map] at args
   obtain ⟨finish, locals, _⟩ := Result.bind_ok rest
   have ⟨nArgs, formals⟩ := visit (duty := fun arg i =>
       s[i]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok i arg records = .ok ()) (ran := args) (by
