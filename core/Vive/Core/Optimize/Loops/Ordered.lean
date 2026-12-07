@@ -239,14 +239,16 @@ def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Pla
     return plan
   | _ => return plan
 
+def allAccesses (p : CheckedProc) (region : Region) (covered : Nat → Bool) : Bool :=
+  region.members.all fun pc => (Optimizer.Access.atInstr p.code[pc]!).isNone || covered pc
+
 /-- Does an unguarded variant hoist every unresolved indexed access? -/
 def Plan.coversAccesses (plan : Plan p) (proved : Nat → Bool) : Bool :=
   match plan with
   | .counted r variants => variants.any fun v => Id.run do
     unless v.guards.isEmpty do return false
     let sites := v.spans.foldl (fun (sites : Std.HashSet Nat) span => sites.insert span.pc) {}
-    return r.members.all fun pc =>
-      (Optimizer.Access.atInstr p.code[pc]!).isNone || sites.contains pc || proved pc
+    return allAccesses p r fun pc => sites.contains pc || proved pc
   | _ => false
 
 /-- An entry preflight can remove checks while retaining the original loop

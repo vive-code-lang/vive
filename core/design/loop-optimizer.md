@@ -275,7 +275,10 @@ cover the initial word, partial width and distinct positions.
 For a plain AND or OR of loaded fields, a single check can already
 cover the entire loop. The planner keeps that check unless adjacent
 fields can use an accumulator narrower than the 32-bit C arithmetic
-type. It uses the same partial width as the emitter. See
+type. If every access is already proved, a new loop must also save work.
+It can narrow a group of adjacent fields whose partial fits in one
+field. It keeps the original loop for full words and for fields that
+need padding or a gather. The planner and emitter use the same width. See
 [`collect_bits`](../tests/integration/typed_lanes/maps.vive).
 
 A [lane map](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can select a

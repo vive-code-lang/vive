@@ -85,29 +85,33 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}
   return ⟨r.header,.ordered plan,r.members,cost,index⟩
 
-/-- A plain word fold already exposes its loaded value to the host optimizer.
-    Subword contiguous loads profit from a partial below C's arithmetic width.
-    Otherwise keep the full preflight when it covers every access. -/
-private def retainsBitwise (plan : Lanes.Plan p) :=
-  plan.fittedReduction && plan.reductions.all fun r =>
-    match r.op, r.value with
-    | .band, .term k | .bor, .term k =>
-      match plan.body.terms[k]? with
-      | some (.read span) => !span.contiguous || r.partialBits plan true ≥ 32
-      | _ => false
-    | _, _ => false
+/-- Width gained by folding contiguous, directly loaded values. A field
+    that needs padding or gathering still costs a full word here. -/
+private def directBits? (plan : Lanes.Plan p) : Option Nat := do
+  guard plan.fittedReduction
+  let mut width := 64
+  for r in plan.reductions do
+    guard (r.op matches .band | .bor)
+    let .term k := r.value | none
+    let some (.read span) := plan.body.terms[k]? | none
+    let bits := r.partialBits plan true
+    if span.contiguous && bits ≤ 8 * span.layout.bytes then width := min width bits
+  return width
 
-/-- A full preflight gives the host compiler the entire original word loop.
-    Do not displace it just to remove an invariant presence test. The fitted
-    path can still inline a helper, pack a reduction, predicate a choice
-    or replace the loop by a bulk transfer. -/
-private def keepPreflight (plan : Lanes.Plan p) (ordered : Option (Ordered.Plan p))
-    (proved : Nat → Bool) : Bool :=
-  plan.expandedInstructions == 0 &&
-    (retainsBitwise plan ||
-      (plan.streams.fitsPresence && plan.reductions.isEmpty &&
-        plan.transfer.isNone && !plan.body.terms.any (fun t => t matches .select ..))) &&
-    ordered.any (·.coversAccesses proved)
+/-- Prefer the whole scalar loop when it has no checks left to remove
+    and grouping buys no narrower operation. A counted variant with a
+    full preflight already exposes at least C's promoted arithmetic. -/
+private def keepOrdered (plan : Lanes.Plan p) (region : Region)
+    (ordered : Option (Ordered.Plan p)) (proved : Nat → Bool) : Bool := Id.run do
+  if plan.expandedInstructions != 0 then return false
+  if let some bits := directBits? plan then
+    if bits < 32 then return false
+    if bits == 64 && Ordered.allAccesses p region proved then return true
+  else
+    -- A full preflight also subsumes a single invariant presence test.
+    unless plan.streams.fitsPresence && plan.reductions.isEmpty &&
+        plan.transfer.isNone && !plan.body.terms.any (fun t => t matches .select ..) do return false
+  return ordered.any (·.coversAccesses proved)
 
 private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored := Id.run do
   let spanCount := plan.spans.length
@@ -268,7 +272,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       match Lanes.choice? effects p r f (inputWords r) stored retained with
       | none => pure ()
       | some (.inl candidate) =>
-        if keepPreflight candidate schedule proved then continue
+        if keepOrdered candidate r schedule proved then continue
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1
