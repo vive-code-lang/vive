@@ -301,7 +301,8 @@ An ordinary call binds its operands to the callee’s named formals in declarati
 
 A direct whole-frame call may propagate refusal with `?` even when
 the callee always succeeds on ordinary return. Admission follows chains
-of such calls among fixed local implementations. The
+of such calls through fixed local implementations. A chain may end
+at an imported procedure whose checked interface excludes refusal. The
 [checker](../Vive/Core/Check/Bodies.lean) validates every inferred edge
 against the resolved callees before using it. Window checks, replaceable
 providers and recursive calls cannot establish this property. Faults

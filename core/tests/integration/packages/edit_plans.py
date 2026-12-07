@@ -512,7 +512,11 @@ fn clear_first(edit row:Row)
 
 
 def nested_outcomes(work):
+    provider = work / "arithmetic"
+    provider.mkdir()
+    (provider / "vive.toml").write_text('[package]\nname="arithmetic"\nversion="1"\n')
     (work / "vive.toml").write_text('[package]\nname="outcomes"\nversion="1"\n'
+                                    '[dependencies]\narithmetic = {path="arithmetic"}\n'
                                     '[exports]\npair="vive_pair"\n')
     (work / "lib.vive").write_text("""import step.vive
 places: word
@@ -522,16 +526,18 @@ fn pair input -> left right:Span
   left = .(0 input)
   right = .(input, advance(input)?)
 """)
-    step = work / "step.vive"
-    step.write_text("fn step(n:word) -> next:word = n +% 1\n")
+    (work / "step.vive").write_text("fn step(n:word) -> next:word = bump(n)?\n")
+    leaf = provider / "lib.vive"
+    original = "fn bump(n:word) -> next:word = n +% 1\n"
+    leaf.write_text(original)
     _, before = emit(work, "warm")
-    # A refusal now reaches both callers. The first result
+    # A refusal now reaches the pair through its local wrappers. The first result
     # already owns its storage, so the old successful plan cannot be reused.
-    step.write_text("fn step(n:word) -> next:word\n  guard n != 0\n  return n +% 1\n")
+    leaf.write_text("fn bump(n:word) -> next:word\n  guard n != 0\n  return n +% 1\n")
     trial = subprocess.run([driver, "package", "emit", work, "--cache", work / "warm", "-o", work / "out"],
                            capture_output=True)
     assert trial.returncode and b"'left' must be vacant" in trial.stderr, trial.stderr
-    step.write_text("fn step(n:word) -> next:word = n +% 1\n")
+    leaf.write_text(original)
     assert emit(work, "warm")[1] == before
 
 

@@ -94,14 +94,15 @@ private def propagations? (b : Elaboration.Body) : Option (List String) := do
       guard (row.words != ["return","err"] && !refusalRequest row)
   return names
 
-/-- Only direct calls to fixed local implementations establish a promise.
+/-- A fixed local implementation can forward a checked import.
     Unknowns and cycles leave their dependent workers unchanged. -/
-private def forwarding (methods : MethodTable) (prepared : List (Result (Proc ⊕ Elaboration.Body))) :
+private def forwarding (methods : MethodTable) (imported : Std.HashSet String)
+    (prepared : List (Result (Proc ⊕ Elaboration.Body))) :
     Std.HashSet String := Id.run do
   let methods := Std.HashSet.ofList (methods.flatMap fun (name,m) => name :: m.targets.map Prod.snd)
   let mut pending : Std.HashMap String Nat := {}
   let mut callers : Std.HashMap String (List String) := {}
-  let mut ready : List String := []
+  let mut ready := imported.toList.filter fun name => !methods.contains name
   for result in prepared do
     let .ok (.inr b) := result | continue
     let d := b.decl
@@ -113,7 +114,7 @@ private def forwarding (methods : MethodTable) (prepared : List (Result (Proc �
       pending := pending.insert d.name needs.length
       for n in needs do callers := callers.insert n (d.name :: callers.getD n [])
   let mut closed : Std.HashSet String := {}
-  for _ in prepared do
+  for _ in [:prepared.length + imported.size] do
     let callee :: rest := ready | break
     ready := rest
     for name in callers.getD callee [] do
@@ -269,7 +270,7 @@ def quietCall (quiet : Std.HashSet String) : Op → Bool
 def localCalls (p : Program) (locals : List Proc) (scope : ProcedureScope) (methods : MethodTable)
     (imports : Imports) : CallScope :=
   let prepared := locals.map (preparedBody p scope methods)
-  let closed := forwarding methods prepared
+  let closed := forwarding methods (quietNames methods imports []) prepared
   let proposed := locals.map (resolveBody p ⟨scope,closed⟩ methods)
   let quiet := quietNames methods imports proposed
   ⟨scope, if (requested closed prepared).all (quietCall quiet) then closed else {}⟩
@@ -284,7 +285,7 @@ private def batchBodies (p : Program) (locals : List Proc) (scope : ProcedureSco
     (methods : MethodTable) (imports : Imports) :=
   let permissions := TypeQuery.nominals p.records (Ty.useParams p.records .forget)
   let prepared := locals.map (preparedBody p scope methods)
-  let closed := forwarding methods prepared
+  let closed := forwarding methods (quietNames methods imports []) prepared
   let needs := requested closed prepared
   let resolved := prepared.map fun result => result >>= finishBody p ⟨scope,closed⟩ methods permissions
   let quiet := quietNames methods imports resolved
@@ -314,7 +315,7 @@ theorem propagated_quiet (here : d ∈ locals) (made : preparedBody p scope ms d
     (call : b.callAt pc = some (op,.propagate)) :
     quietCall (prepareBodies p locals scope ms imports).withoutErr op := by
   let heads := locals.map (preparedBody p scope ms)
-  let proposed := forwarding ms heads
+  let proposed := forwarding ms (quietNames ms imports []) heads
   let quiet := quietNames ms imports (locals.map (resolveBody p ⟨scope,proposed⟩ ms))
   have in_ : .ok (.inr b) ∈ heads := List.mem_map.mpr ⟨d,here,made⟩
   have scope_ : localCalls p locals scope ms imports =

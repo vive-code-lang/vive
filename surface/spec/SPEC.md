@@ -1037,8 +1037,9 @@ to a local and pass `move item`.
 ### Release owners on refusal
 
 A direct call can inherit the absence of refusal through local helpers
-that use `?`. The checker can then admit a live output across the call.
-This requires a fixed implementation and a complete set of operands.
+that use `?`, including calls to a dependency whose checked interface
+excludes refusal. The checker can then admit a live output across the
+call. This requires a fixed implementation and a complete set of operands.
 A checked window can still refuse before entry. See the
 [Core rule](../../core/spec/SPEC.md#vc-003) and [example](../../core/tests/integration/source_forms/propagate.vive).
 
