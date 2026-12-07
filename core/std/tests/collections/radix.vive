@@ -4,11 +4,11 @@ places: word
 
 # Sort the IDs without moving their keys. Each key occurs six times.
 struct Row time station:word id spare:u32
-signature Batch rows:mutview<Row> mask:word
+signature Batch rows:mutview<Row> count mask:word
 private timestamp ..Batch id:u32 => rows[id].time
 private station_id ..Batch id:u32 => rows[id].station ^ mask
 
-instantiate StableRadixSort order Batch rows.len i rows[i].id rows[i].spare [timestamp station_id]
+instantiate StableRadixSort order Batch count i rows[i].id rows[i].spare [timestamp station_id]
 
 fn main()
   let rows:Row[36] = ..0
@@ -16,22 +16,23 @@ fn main()
     rows[i].time = word.max - 2 + i % 3
     rows[i].station = ((i / 3) & 1) << 63
     rows[i].id = u32(i)
-  order(rows[..0], 0)?
-  order(rows[..], 0)?
+  order(rows, 0, 0)?
+  order(rows, 36, 0)?
   for i in ..36
     guard rows[i].id == (i / 6) + 6 * (i % 6)
     rows[i].id = u32(i)
-  order_with_mask(rows[..], word.msb_mask, 3)?
+  order_with_mask(rows, 36, word.msb_mask, 3)?
   for i in ..36
     guard rows[i].id == (i / 6 + 3) % 6 + 6 * (i % 6)
 
-  # The first pair moves before the third ID fails its checked lookup.
-  rows[0].id = 1
+  # The prefix refers to keys in the whole table. The first pair moves
+  # before the third ID fails its checked lookup.
+  rows[0].id = 7
   rows[1].id = 0
   rows[2].id = 36
-  if try order(rows[..3], 0) fail
-  guard !rows[0].id && rows[1].id == 1
+  if try order(rows, 3, 0) fail
+  guard !rows[0].id && rows[1].id == 7
 
   expand InsertionSort 1 3 pos rows[pos].id current prior
     if prior >= current break
-  guard !rows[0].id, rows[1].id == 36, rows[2].id == 1
+  guard !rows[0].id, rows[1].id == 36, rows[2].id == 7
