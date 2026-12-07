@@ -312,6 +312,17 @@ def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
   if shapes.fixedInteger b then return b
   return (shapes.floatPair? a b).getD "word"
 
+def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
+  (shapes.integerDomain? ty).any (fun d => d.lo < 0)
+
+/-- Intervals over nonnegative domains share the word representation.
+    In a signed interval, literals get the signed context and typed
+    operands keep their storage type for the two pairwise promotions. -/
+def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
+  match peer? with
+  | none => "word"
+  | some peer => if untyped e then peer else ty
+
 /-- Preserve word promotion where both inputs already fit. A signed
     input with negative values needs a typed comparison and result. -/
 def RecordShapes.extremum? (shapes : RecordShapes) (ambient : Bool) (a b : Expr)
@@ -319,8 +330,7 @@ def RecordShapes.extremum? (shapes : RecordShapes) (ambient : Bool) (a b : Expr)
   if ambient then
     if let some ty := shapes.floatPair? x y then return ty
   let ty := shapes.operandType a b x y
-  let d ← shapes.integerDomain? ty
-  guard (d.lo < 0)
+  guard (shapes.canBeNegative ty)
   return ty
 
 def residentStore (kind : String) : Bool :=

@@ -22,8 +22,8 @@ inductive Style (α β : Type) where
 inductive Pattern (α β : Type) where
   | bytes (keys : List Nat) (layout : Option (Bitmap β))
   | words (keys : List Nat) (jump : Bool)
-  | bounds (lo hi : α)
-  | constants (lo hi : Nat)
+  | bounds (lo hi : α) (inclusive : Bool)
+  | constants (lo hi : Nat) (inclusive : Bool)
 
 def literal : Expr → Option Nat
   | .literal _ v => some v
@@ -34,8 +34,8 @@ def written (e : Expr) (style : Style α β) : Option (Pattern α β) := do
   let _ :: rest := args.toList | none
   match op.text,rest,style with
   | "in []",xs,.words jump => return .words (← xs.mapM literal) jump
-  | "in ..",[_,_],.bounds lo hi => return .bounds lo hi
-  | "in ..",[a,b],.constants => return .constants (← literal a) (← literal b)
+  | kind,[_,_],.bounds lo hi => return .bounds lo hi (← Surface.inclusiveRange? kind)
+  | kind,[a,b],.constants => return .constants (← literal a) (← literal b) (← Surface.inclusiveRange? kind)
   | "in bytes",[.name t],.bytes layout =>
     let keys ← (Core.ByteLiterals.decode t.text).toOption
     return .bytes (keys.toList.map UInt8.toNat) layout
@@ -78,7 +78,7 @@ theorem written_keys {e : Expr} {style : Style α β} (got : written e style = s
         obtain ⟨_,h,eq⟩ := Option.bind_eq_some.mp got
         cases eq
         exact ⟨_,_,_,_,rfl,tag,row,fun _ => literals_mem _ h⟩
-      · cases got
+      · simp [Option.bind_eq_some] at got
       · simp [Option.bind_eq_some] at got
       · simp [Option.bind_eq_some] at got
       · contradiction
@@ -95,7 +95,7 @@ theorem written_bytes {e : Expr} {style : Style α β} (got : written e style = 
     · rename_i subject xs row
       split at got
       · simp [Option.bind_eq_some] at got
-      · cases got
+      · simp [Option.bind_eq_some] at got
       · simp [Option.bind_eq_some] at got
       · rename_i t layout tag
         cases h : Core.ByteLiterals.decode t.text with

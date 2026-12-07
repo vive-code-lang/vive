@@ -207,7 +207,7 @@ arm = pattern, "=>", ( block | return ) ;
 pattern = "_" | INT | "true" | "false" | path, [ "(", pattern-binding, { ",", pattern-binding }, ")" ] ;
 pattern-binding = IDENT | "_" ;
 scope = "scope", IDENT, block ;
-expression = prefix, { binary-op, prefix | "in", ( membership-set | prefix, "..", prefix ) } ;
+expression = prefix, { binary-op, prefix | "in", ( membership-set | prefix, ( ".." | "..=" ), prefix ) } ;
 expression-list = expression, { ",", expression } ;
 membership-set = BYTE-STRING | "[", [ INT, { ",", INT } ], "]" ;
 prefix = { prefix-op }, postfix ;
@@ -337,7 +337,7 @@ plain-set-member = INT | IDENT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
           | [ code-name ], ":", ":", "[", code-name, code-name, { code-name }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
-logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
+logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" | "?" } ;

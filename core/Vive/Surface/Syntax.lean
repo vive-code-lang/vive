@@ -53,6 +53,13 @@ mutual
     deriving Inhabited, Repr
 end
 
+def inclusiveRange? : String → Option Bool
+  | "in .." => some false
+  | "in ..=" => some true
+  | _ => none
+
+def membership (op : String) := op == "in []" || op == "in bytes" || (inclusiveRange? op).isSome
+
 /-- A synthesized integer has a location but no authored spelling. -/
 def Expr.literalAt (site : Site) (n : Nat) : Expr := .literal (site.token "") n
 
@@ -680,9 +687,10 @@ mutual
           expect ","
       return .call {op with text := "in []"} args
     let low ← expression 5
-    expect ".."
+    let inclusive ← accept "..="
+    unless inclusive do expect ".."
     let high ← expression 5
-    return .call {op with text := "in .."} #[lhs,low,high]
+    return .call {op with text := if inclusive then "in ..=" else "in .."} #[lhs,low,high]
   partial_fixpoint
 
   def block : Parse (Array Stmt) := Parser.braces statement

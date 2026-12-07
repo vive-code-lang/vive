@@ -138,7 +138,8 @@ decreasing_by have := i.next_gt s; omega
   match more.find? (·.1 == second) with
   | none => (0,one)
   | some (_,two) =>
-    if (two == "<<" || two == ">>") && third == ascii '%' then
+    if two == ".." && third == ascii '=' then (2,"..=")
+    else if (two == "<<" || two == ">>") && third == ascii '%' then
       (2,if two == "<<" then "<<%" else ">>%")
     else (1,two)
 

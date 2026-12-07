@@ -3,8 +3,8 @@ import ViveProofs.Grammar.Lexer.Position
 
 /-! The production lexer uses an indexed byte table to avoid constructing
     a fresh spelling at each occurrence. Its rows agree with the declared
-    one- and two-character punctuation. The two shifts can extend by a
-    final percent sign. -/
+    one- and two-character punctuation. The shifts can take a percent
+    sign, and the interval delimiter can take an equals sign. -/
 namespace ViveProofs.Grammar.Lexer
 open ViveProofs.Text
 open Vive.Surface.Lexer
@@ -26,6 +26,7 @@ inductive Punctuation (mixed : Bool) : Spelling
   | one (hit : c ∈ singles ∨ extra mixed c) : Punctuation mixed [c]
   | two (hit : (c,d) ∈ doubles) : Punctuation mixed [c,d]
   | three (hit : shift c) : Punctuation mixed [c,c,'%']
+  | inclusive : Punctuation mixed ['.','.','=']
 
 private def first (b : UInt8) := (singles.find? (ascii · == b)).map String.singleton |>.getD ""
 
@@ -57,6 +58,7 @@ theorem Punctuation.begins (h : Punctuation mixed (c :: cs)) : c ∈ singles ∨
   | one g => exact g
   | two g => exact .inl (pair_shape g).1
   | three g => exact .inl (pair_shape (shift_pair g)).1
+  | inclusive => exact .inl (by decide)
 
 theorem Punctuation.plain (h : Punctuation mixed ts) : Run Plain ts := by
   cases h with
@@ -71,6 +73,7 @@ theorem Punctuation.plain (h : Punctuation mixed ts) : Run Plain ts := by
   | three g =>
     have a := (pair_shape (shift_pair g)).1
     simp [Run, (single_shape a).1, show Plain '%' by decide]
+  | inclusive => simp [Run, show Plain '.' by decide, show Plain '=' by decide]
 
 private theorem first_scalar (c : Char) : first (lead c) = if c ∈ singles then String.singleton c else "" := by
   unfold first
@@ -143,6 +146,17 @@ private theorem triple_test (h : Suffix s i (c :: d :: cs)) (pair : (c,d) ∈ do
   · rintro ⟨(⟨rfl, rfl⟩ | ⟨rfl, rfl⟩), tail⟩ <;> simp_all
   · rintro ⟨(rfl | rfl), rfl, tail⟩ <;> simp_all
 
+private theorem inclusive_test (h : Suffix s i (c :: d :: cs)) (pair : (c,d) ∈ doubles) :
+    (String.mk [c,d] == ".." && byteAt s (i+2) == ascii '=') ↔
+      c = '.' ∧ d = '.' ∧ cs.head? = some '=' := by
+  have ⟨a,b⟩ := pair_shape pair
+  have after := (h.forward (single_shape a).1.1).forward (single_shape b).1.1
+  have mark := after.head_eq (c := '=') (by decide) (by decide)
+  change (byteAt s (i+2) = ascii '=' ↔ _) at mark
+  simp only [Bool.and_eq_true, beq_iff_eq, mark]
+  change (String.mk [c,d] = String.mk ['.','.'] ∧ _) ↔ _
+  simp only [String.mk.injEq, List.cons.injEq, and_true, and_assoc]
+
 private theorem single_longest (single : c ∈ singles ∨ extra mode c)
     (no : ∀ d ds, cs = d :: ds → (c,d) ∉ doubles) :
     Longest (Punctuation mode) (c :: cs) [c] cs := by
@@ -156,8 +170,12 @@ private theorem single_longest (single : c ∈ singles ∨ extra mode c)
   | three shift =>
     obtain ⟨rfl, tail⟩ := List.cons.inj eq
     exact (no _ _ tail (shift_pair shift)).elim
+  | inclusive =>
+    obtain ⟨rfl, tail⟩ := List.cons.inj eq
+    exact (no _ _ tail (by decide)).elim
 
-private theorem pair_longest (pair : (c,d) ∈ doubles) (no : ¬(shift c ∧ d = c ∧ cs.head? = some '%')) :
+private theorem pair_longest (pair : (c,d) ∈ doubles) (no : ¬(shift c ∧ d = c ∧ cs.head? = some '%'))
+    (exclusive : ¬(c = '.' ∧ d = '.' ∧ cs.head? = some '=')) :
     Longest (Punctuation mode) (c :: d :: cs) [c,d] cs := by
   refine ⟨rfl, .two pair, ?_⟩
   intro w r eq good
@@ -167,6 +185,10 @@ private theorem pair_longest (pair : (c,d) ∈ doubles) (no : ¬(shift c ∧ d =
     obtain ⟨rfl, tail⟩ := List.cons.inj eq
     obtain ⟨rfl, rfl⟩ := List.cons.inj tail
     exact (no ⟨shift, rfl, rfl⟩).elim
+  | inclusive =>
+    obtain ⟨rfl, tail⟩ := List.cons.inj eq
+    obtain ⟨rfl, rfl⟩ := List.cons.inj tail
+    exact (exclusive ⟨rfl, rfl, rfl⟩).elim
 
 private theorem triple_longest (hit : shift c) : Longest (Punctuation mode) (c :: c :: '%' :: cs) [c,c,'%'] cs :=
   ⟨rfl, .three hit, by intros; rename_i valid; cases valid <;> simp⟩
@@ -202,7 +224,18 @@ private theorem punct_longest (h : Suffix s pos (c :: cs)) (normal : ¬extra mod
   | some val =>
     obtain ⟨code,text⟩ := val
     obtain ⟨d, ds, rfl, pair, rfl⟩ := pair_of_hit h found
-    simp only [found, triple_test h pair]
+    simp only [found, inclusive_test h pair, triple_test h pair]
+    split
+    · rename_i inclusive
+      obtain ⟨rfl, rfl, front⟩ := inclusive
+      cases ds with
+      | nil => contradiction
+      | cons p ps =>
+        cases Option.some.inj front
+        have longest : Longest (Punctuation mode) ('.' :: '.' :: '=' :: ps) ['.','.','='] ps :=
+          ⟨rfl, .inclusive, by intros; rename_i valid; cases valid <;> simp⟩
+        exact .inl ⟨_, _, longest, rfl, rfl⟩
+    rename_i exclusive
     split
     · rename_i three
       obtain ⟨sh, rfl, front⟩ := three
@@ -212,12 +245,12 @@ private theorem punct_longest (h : Suffix s pos (c :: cs)) (normal : ¬extra mod
         cases Option.some.inj front
         refine .inl ⟨_, _, triple_longest sh, ?_, ?_⟩ <;> rcases sh with rfl | rfl <;> rfl
     · rename_i no
-      refine .inl ⟨_, _, pair_longest pair no, ?_, rfl⟩
+      refine .inl ⟨_, _, pair_longest pair no exclusive, ?_, rfl⟩
       have ⟨a,b⟩ := pair_shape pair
       simp [Offset.add, Offset.first, (single_shape a).1.1.size, (single_shape b).1.1.size]
 
 /-- Punctuation uses the longest applicable prefix among all single and
-    double marks and the two shifts followed by a percent sign. -/
+    double marks, the two wrapping shifts and the inclusive delimiter. -/
 theorem punctuation_longest (h : Suffix s pos (c :: cs)) (noName : ¬Lexical.Initial c) (noDigit : ¬Digit false c) :
     Tested (Punctuation mode) (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
   rw [h.getByte, word]

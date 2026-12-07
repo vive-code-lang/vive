@@ -1653,6 +1653,41 @@ def check_framed(work):
     assert proof["status"] == "proved", proof["firstUnsupported"]
 
 
+def check_interval_membership(work):
+    fn = export(work, """places: word
+private fn tick(edit n) -> old
+  old = n
+  n +%= 1
+fn caller(seed active) -> accepted last n
+  n = seed
+  accepted = active && n in n..=tick(edit n)?
+  last = tick(edit n)? in tick(edit n)?..=tick(edit n)?
+  guard seed in 18446744073709551615..=18446744073709551615 else done
+  last = if seed in 9..=2 then 0 else 1
+  done:
+""", [WORD, WORD])
+    for seed in (0, 2**64-2, 2**64-1):
+        for active in (0, 1):
+            assert observe(fn, seed, active) == (active, seed == 2**64-1, (seed+active+3) % 2**64)
+    check_framed(work)
+
+
+def check_signed_intervals(work):
+    fn = export(work, """places: word
+fn caller(x:i32, lower:i8, upper:i64) -> a b within
+  a = x in lower..upper
+  b = x in lower..=upper
+  within = 0
+  guard x in -2..=1 else done
+  within = 1
+  done:
+""", [c.c_int32, c.c_int8, c.c_int64])
+    for x in (-2**31, -3, -2, -1, 0, 1, 2, 2**31-1):
+        for lo, hi in ((-2, 1), (0, 0), (1, -2), (-128, 2**63-1)):
+            assert observe(fn, x, lo, hi) == (lo <= x < hi, lo <= x <= hi, -2 <= x <= 1)
+    check_framed(work)
+
+
 def check_word_conditions(work):
     fn = export(work, """places: word
 private fn tick(edit n) -> old
@@ -2515,7 +2550,8 @@ def main():
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_default_inputs, check_resident_windows, check_projected_capture,
-        check_initializer_scope, check_scalar_order, check_word_conditions, check_ambient_mode, check_prefix_count,
+        check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
+        check_word_conditions, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,

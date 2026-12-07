@@ -111,7 +111,7 @@ private def floatResult (site : Site) (ty : String) (dest : Option String)
 def predicateSyntax : Expr → Bool
   | .unary op _ => op.text == "!"
   | .binary op .. => op.text == "&&" || op.text == "||" || (comparison? op.text).isSome
-  | .call op _ => ["in []","in ..","in bytes"].contains op.text
+  | .call op _ => membership op.text
   | _ => false
 
 inductive PredicateForm where
@@ -1037,6 +1037,9 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
 
 def bindingType := bindingHint false
 
+private def canBeNegative (e : Expr) : Compile Bool :=
+  return (← get).shapes.canBeNegative (← bindingHint true e)
+
 private inductive Destination where
   | temporary
   | place (name : String)
@@ -1848,7 +1851,7 @@ mutual
             return result
         choose t.toSite (branch test) (value yes (some result)) (value no (some result))
         return result
-      if ["in []","in ..","in bytes"].contains t.text then
+      if membership t.text then
         return ← materialize e dest
       if (← get).logical.isSome then
         if let [receiver,method] := t.text.splitOn "." then
@@ -2200,14 +2203,20 @@ mutual
         let values ← operands args
         compareMembers t.toSite values[0]! (values.extract 1 values.size) yes
         return ← jump t.toSite no
-      if t.text == "in .." then
-        let x ← freshWord
-        discard <| word args[0]! (some x)
-        let low ← freshWord
-        discard <| word args[1]! (some low)
-        let high ← wordInput args[2]!
-        emit t.toSite ["le",low,x,"else",no]
-        return ← emit t.toSite ["lt",x,high,"->",yes,no]
+      if let some inclusive := inclusiveRange? t.text then
+        let types ← args.mapM (bindingHint true)
+        let peer? := types.find? (← get).shapes.canBeNegative
+        let capture := fun (i : Nat) => do
+          let dst ← freshSlot (intervalType peer? args[i]! types[i]!)
+          discard <| word args[i]! (some dst)
+          return dst
+        let x ← capture 0
+        let lo ← capture 1
+        let hi ← if peer?.isSome then capture 2 else wordInput args[2]!
+        let (cmp,l,r) ← predicateOperands t.toSite ⟨.le,false,false⟩ lo x
+        emit t.toSite [cmp,l,r,"else",no]
+        let (cmp,l,r) ← predicateOperands t.toSite ⟨if inclusive then .le else .lt,false,false⟩ x hi
+        return ← emit t.toSite [cmp,l,r,"->",yes,no]
     | .unary t arg =>
       if t.text == "!" then return ← branch arg no yes (route.map .negate)
     | .binary t lhs rhs =>
@@ -2652,17 +2661,15 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
     if !negated && t.text == "in bytes" then
       let #[subject,.name literal] := args | problem t "expected a byte literal"
       return ← byteSet t.toSite (← wordInput subject) literal none refusal
-    if !negated && t.text == "in .." then
-      -- Bounds can themselves call a procedure that edits a previous operand.
-      -- With literal endpoints the subject needs only one evaluation.
-      if let .literal low lo := args[1]! then
-        if let .literal high hi := args[2]! then
-          let x ← wordInput args[0]!
-          if lo > wordMax then problem (low.token "") "integer does not fit in a word"
-          if hi > wordMax then problem (high.token "") "integer does not fit in a word"
-          if hi ≤ lo then return ← emit t.toSite (["lt","0","0"] ++ refusal)
-          if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ refusal)
-          return ← emit t.toSite (["le",x,toString (hi-1)] ++ refusal)
+    if let (some inclusive, #[subject,.literal low lo,.literal high hi]) := (inclusiveRange? t.text,args) then
+      if !negated && !(← canBeNegative subject) then
+        let x ← wordInput subject
+        if lo > wordMax then problem (low.token "") "integer does not fit in a word"
+        if hi > wordMax then problem (high.token "") "integer does not fit in a word"
+        if hi < lo || (hi == lo && !inclusive) then return ← emit t.toSite (["lt","0","0"] ++ refusal)
+        if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ refusal)
+        let last := if inclusive then hi else hi-1
+        return ← emit t.toSite (["le",x,toString last] ++ refusal)
     if t.text == "in []" && args.size > 1 then
       if negated then
         if let ["else",target] := refusal then

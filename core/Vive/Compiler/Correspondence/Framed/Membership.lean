@@ -12,19 +12,23 @@ inductive Interval where
   | through (last : Nat)
   | after (before last : Nat)
 
-def interval (lo hi : Nat) : Interval :=
-  if hi ≤ lo then .empty else if lo = 0 then .through (hi-1) else .after (lo-1) (hi-1)
+abbrev below (x hi : Nat) (inclusive : Bool) := if inclusive then x ≤ hi else x < hi
+
+def interval (lo hi : Nat) (inclusive : Bool) : Interval :=
+  let last := if inclusive then hi else hi-1
+  if below lo hi inclusive then
+    if lo = 0 then .through last else .after (lo-1) last
+  else .empty
 
 def Interval.contains (x : Nat) : Interval → Prop
   | .empty => False
   | .through n => x ≤ n
   | .after a b => a < x ∧ x ≤ b
 
-theorem interval_iff (x lo hi : Nat) : (interval lo hi).contains x ↔ lo ≤ x ∧ x < hi := by
-  unfold interval
-  split
-  · simp [Interval.contains]; omega
-  · split <;> simp [Interval.contains] <;> omega
+theorem interval_iff (x lo hi : Nat) (inclusive : Bool) :
+    (interval lo hi inclusive).contains x ↔ lo ≤ x ∧ below x hi inclusive := by
+  cases inclusive <;> simp only [interval, Bool.false_eq_true, ↓reduceIte] <;>
+    split <;> (try split) <;> simp_all [Interval.contains, below] <;> omega
 
 def mask (chunk : Nat) : List Nat → Nat
   | [] => 0
@@ -46,7 +50,7 @@ theorem mask_iff (x : Nat) (values : List Nat) :
 
 inductive Members where
   | words (values : List Nat)
-  | bounds (lo hi : Input)
+  | bounds (lo hi : Input) (inclusive : Bool)
   | bytes (values : List Nat)
 
 def members? (kind : String) (args : List Input) : Option (Input × Members) := do
@@ -57,7 +61,7 @@ def members? (kind : String) (args : List Input) : Option (Input × Members) := 
       | .literal _ v => some v
       | _ => none
     return (x, .words words)
-  | "in ..", [lo, hi] => return (x, .bounds lo hi)
+  | kind, [lo, hi] => return (x, .bounds lo hi (← Surface.inclusiveRange? kind))
   | "in bytes", [lit] =>
     let .name t := lit.term | none
     let data ← (Core.ByteLiterals.decode t.text).toOption
@@ -112,6 +116,9 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
   if hit.isNone then mark site yes
   record ⟨token,x,.bytes layout,first,yes,miss⟩
 
+private def canBeNegative (x : Input) : Read Bool :=
+  return (← read).source.environment.shapes.canBeNegative (← x.typeHint true)
+
 def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
   let (yes, no) := successors ctx
   match members with
@@ -120,15 +127,21 @@ def Members.decision (token : Expr) (site : Site) (subject : Input) (members : M
     query token x (.words true) yes no
     equalAny site x ws yes
     goto site no
-  | .bounds low high =>
-    let x ← temporary
-    discard <| subject.readAs (some x)
-    let lo ← temporary
-    discard <| low.readAs (some lo)
-    let hi ← high.wordInput
-    query token x (.bounds lo hi) yes no
-    effect site "le" [lo, x] (.otherwise no)
-    effect site "lt" [x, hi] (.branch yes no)
+  | .bounds low high inclusive =>
+    let types ← [subject,low,high].mapM (·.typeHint true)
+    let peer? := types.find? (← read).source.environment.shapes.canBeNegative
+    let capture := fun (v : Input) => do
+      let dst ← temporary (Surface.Frame.intervalType peer? v.term (← v.typeHint true))
+      discard <| v.readAs (some dst)
+      return dst
+    let x ← capture subject
+    let lo ← capture low
+    let hi ← if peer?.isSome then capture high else high.wordInput
+    if peer?.isNone then query token x (.bounds lo hi) yes no
+    let (cmp,l,r) ← operands site ⟨.le,false,false⟩ lo x
+    effect site cmp [l,r] (.otherwise no)
+    let (cmp,l,r) ← operands site ⟨if inclusive then .le else .lt,false,false⟩ x hi
+    effect site cmp [l,r] (.branch yes no)
   | .bytes data => Framed.bytes token site (← subject.wordInput) data (some yes) no
 
 def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :
@@ -151,12 +164,13 @@ def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Mem
   | .bytes data =>
     Framed.bytes token site (← subject.wordInput) data none fail
     return true
-  | .bounds low high =>
+  | .bounds low high inclusive =>
     let (.literal _ lo, .literal _ hi) := (low.term, high.term) | return false
+    if ← canBeNegative subject then return false
     let x ← subject.wordInput
     let next ← label
     query token x .constants next fail
-    match interval lo hi with
+    match interval lo hi inclusive with
     | .empty => effect site "lt" ["0", "0"] (.otherwise fail)
     | .through b => effect site "le" [x, toString b] (.otherwise fail)
     | .after a b =>

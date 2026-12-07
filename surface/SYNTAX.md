@@ -854,6 +854,13 @@ uses an `order` group followed by a separate field.
 
 ### Select and combine integer codes
 
+To test an integer, write `tag in lo..hi` to exclude `hi` or
+`tag in lo..=hi` to include it. For example, `delta in -2..=1`
+matches four signed values. The inclusive form also works when
+the upper bound is the largest word. Both forms evaluate the
+subject, lower bound and upper bound once, in that order.
+An interval with reversed bounds is empty.
+
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
 to name the family once for a column of bare member names.

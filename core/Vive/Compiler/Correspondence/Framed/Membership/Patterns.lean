@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Membership.Masks
 
-/-! The ordinary equality chain, dynamic half-open interval and
+/-! The ordinary equality chain, dynamic interval and
     constant-guard form decide mathematical membership. -/
 namespace Vive.Compiler.Correspondence.Framed.Collection
 open Core Reference
@@ -28,14 +28,16 @@ theorem chain_eval (keys : List Nat) (bound : ∀ k ∈ keys, k < UInt64.size) (
     simp only [IR.Cmp.eval,head,rest,List.mem_cons]
     by_cases h : value.toNat = k <;> simp [h,Code.eval,Code.run]
 
-def between (x lo hi : Arg) (yes no : Nat) : Code :=
-  .test .le lo x (.test .lt x hi (.done yes) (.done no)) (.done no)
+def between (x lo hi : Arg) (yes no : Nat) (inclusive : Bool) : Code :=
+  .test .le lo x (.test (if inclusive then .le else .lt) x hi (.done yes) (.done no)) (.done no)
 
 theorem between_eval (arg : readArg s x = .ok value) (l : readArg s lo = .ok low) (r : readArg s hi = .ok high) :
-    (between x lo hi yes no).eval s = .ok (if low.toNat ≤ value.toNat ∧ value.toNat < high.toNat then yes else no) := by
+    (between x lo hi yes no inclusive).eval s =
+      .ok (if low.toNat ≤ value.toNat ∧ below value.toNat high.toNat inclusive then yes else no) := by
   rw [between,Code.test_eval l arg,Code.test_eval arg r]
-  simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,Code.eval,Code.run]
-  split <;> simp_all <;> split <;> first | rfl | omega
+  cases inclusive <;>
+    simp only [below,Bool.false_eq_true,↓reduceIte,IR.Cmp.eval,decide_eq_true_eq,UInt64.lt_iff_toNat_lt,
+      UInt64.le_iff_toNat_le,Code.eval,Code.run] <;> split <;> simp_all <;> split <;> first | rfl | omega
 
 def closed (x : Arg) (yes no : Nat) : Interval → Code
   | .empty => .test .lt (.lit 0) (.lit 0) (.done yes) (.done no)
@@ -70,23 +72,23 @@ namespace Pattern
 
 def decideAt (s : Slots) (x : Nat) : Pattern Arg Nat → Result Bool
   | .words keys _ | .bytes keys _ => .ok (decide (x ∈ keys))
-  | .constants lo hi => .ok (decide (lo ≤ x ∧ x < hi))
-  | .bounds lo hi => do
+  | .constants lo hi inclusive => .ok (decide (lo ≤ x ∧ below x hi inclusive))
+  | .bounds lo hi inclusive => do
     let a ← readArg s lo
     let b ← readArg s hi
-    return decide (a.toNat ≤ x ∧ x < b.toNat)
+    return decide (a.toNat ≤ x ∧ below x b.toNat inclusive)
 
 def branches (x : Arg) (yes no : Nat) : Pattern Arg Nat → Code
   | .bytes keys (some m) => m.branches keys x yes no
   | .bytes keys none => chain x yes (.test .lt (.lit 0) (.lit 0) .never (.done no)) keys
   | .words keys jmp => chain x yes (if jmp then .jump (.done no) else .done no) keys
-  | .constants lo hi => closed x yes no (interval lo hi)
-  | .bounds lo hi => between x lo hi yes no
+  | .constants lo hi inclusive => closed x yes no (interval lo hi inclusive)
+  | .bounds lo hi inclusive => between x lo hi yes no inclusive
 
 def Valid (x : Arg) : Pattern Arg Nat → Prop
   | .bytes keys (some m) => m.Valid keys x
   | .bytes keys none | .words keys _ => ∀ k ∈ keys, k < UInt64.size
-  | .constants lo hi => bounded (interval lo hi)
+  | .constants lo hi inclusive => bounded (interval lo hi inclusive)
   | .bounds .. => True
 
 instance : Decidable (Valid x t) := by unfold Valid; split <;> infer_instance
@@ -108,10 +110,10 @@ theorem Valid.answer {pat : Pattern Arg Nat} (valid : pat.Valid x)
     cases truth
     rw [branches,chain_eval keys valid arg]
     cases jmp <;> simp only [Bool.false_eq_true,↓reduceIte,Code.eval,Code.run,decide_eq_true_eq] <;> split <;> rfl
-  | constants lo hi =>
+  | constants lo hi inclusive =>
     cases truth
     simp only [branches,closed_eval valid arg,interval_iff,decide_eq_true_eq]
-  | bounds lo hi =>
+  | bounds lo hi inclusive =>
     obtain ⟨_,left,rest⟩ := Result.bind_ok truth
     obtain ⟨_,right,eq⟩ := Result.bind_ok rest
     cases eq
