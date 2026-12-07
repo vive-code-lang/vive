@@ -4,11 +4,11 @@ pub record Counter repr C derive copy forget { value:word; }
 
 pub interface Decode {
     type Value;
-    fn active(self:ref<Self>, n:word) -> ready:bool;
-    fn weight(self:ref<Self>, input:bytes) -> weight:Value;
-    fn scale(self:ref<Self>, value:Value) -> scaled:Value;
-    fn accumulate(self:ref<Self>, edit total:Counter, edit rows:mutview<Counter>) -> value:word;
-    fn fields(self:ref<Self>) -> factor:ref<Value>@self, keys:slice<u8>@self;
+    active(self:ref<Self>, n:word) -> ready:bool;
+    weight(self:ref<Self>, input:bytes) -> weight:Value;
+    scale(self:ref<Self>, value:Value) -> scaled:Value;
+    accumulate(self:ref<Self>, edit total:Counter, edit rows:mutview<Counter>) -> value:word;
+    fields(self:ref<Self>) -> factor:ref<Value>@self, keys:slice<u8>@self;
 }
 
 pub dynamic Decoder = Decode<word>;

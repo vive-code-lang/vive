@@ -735,6 +735,20 @@ with `;`. For example, [the bfloat16 module](../core/std/bfloat16.vive)
 uses `signature Row(edit dst:mutbytes, src:bytes);` for all row conversions.
 Each exported function keeps its own name and body.
 
+An open dynamic receiver can declare its method contract inline.
+The following declares the interface `Reader` and binds
+`dynamic Reader = Reader`.
+
+```vive
+dynamic Reader
+  begin(self:&Self, start:word) -> input:u8[]@self
+  finish(self:&Self)
+```
+
+Method rows in both `interface` and inline `dynamic` bodies can begin
+with `fn` or the method name. Use `fn` before a method named
+`fn` or `type`. The receiver is the first input.
+
 If many methods borrow the same receiver, write `places self:&Self`
 once above the interfaces. With `places: word`, the method
 `fn visit self slot value` then takes a shared receiver and two words.

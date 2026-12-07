@@ -4273,6 +4273,15 @@ The receiver can be a named place or a path through record fields and indexed el
 
 **Closed alternatives.** `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }` declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.
 
+**Inline receiver contract.** An open receiver can declare a method
+list under `dynamic Reader` or inside `dynamic Reader { … }`.
+This declares `interface Reader` and binds `dynamic Reader = Reader`.
+The same visibility applies to both declarations. The first input,
+its mode and any result origin belong to each method. In an
+interface or inline dynamic receiver, `fn` is optional before
+a method name other than `type` or `fn`. Use a separate named
+contract to bind associated types or enumerate alternatives.
+
 **Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
 declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
 for a contiguous range. Every scalar leaf of an editable object

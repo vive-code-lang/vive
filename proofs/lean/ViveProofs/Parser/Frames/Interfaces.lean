@@ -92,22 +92,49 @@ theorem Cases.span (h : Cases file s vals t) : Span s t := by
   · exact rows.span (fun x => x.span)
   · exact .advance
 
-def Dynamic (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
+def NamedDynamic (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   ∃ n u, Declarations.Name s n u ∧ (token u).text = "=" ∧
     ∃ ty v, Operand ["{",";"] (advance u) ty v ∧ ∃ rows, Cases file v rows t ∧
       Interface.dynamicDeclarations file vis n ty rows = ds
 
-theorem dynamic_iff : Reads (Interface.dynamic file vis) s ds t ↔ Dynamic file vis s ds t := by
-  simp [Dynamic,Interface.dynamic,←name_iff,Operands.operand_iff,cases_iff,and_assoc,exists_and_left]
+theorem namedDynamic_iff : Reads (Interface.namedDynamic file vis) s ds t ↔ NamedDynamic file vis s ds t := by
+  simp [NamedDynamic,Interface.namedDynamic,←name_iff,Operands.operand_iff,cases_iff,and_assoc,exists_and_left]
 
-theorem Dynamic.span (h : Dynamic file vis s ds t) : Span s t := by
+theorem NamedDynamic.span (h : NamedDynamic file vis s ds t) : Span s t := by
   obtain ⟨_,_,n,_,_,_,ty,_,rows,_⟩ := h
   exact ((n.span.trans .advance).trans ty.span).trans rows.span
 
-theorem Dynamic.emitted (h : Dynamic file vis s ds t) : ds.size = 1 ∨ ds.size = 2 := by
+theorem NamedDynamic.emitted (h : NamedDynamic file vis s ds t) : ds.size = 1 ∨ ds.size = 2 := by
   obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := h
   unfold Interface.dynamicDeclarations
   split <;> simp
+
+def Dynamic (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
+  if (token s 1).text = "{" then
+    ∃ ms, Protocol scope file vis s ms t ∧ ms ++ Interface.dynamicDeclarations file vis (token s) (token s).text #[] = ds
+  else NamedDynamic file vis s ds t
+
+theorem dynamic_iff : Reads (Interface.dynamic scope file vis) s ds t ↔ Dynamic scope file vis s ds t := by
+  by_cases inline_ : (token s 1).text = "{" <;>
+    simp [Dynamic,Interface.dynamic,inline_,namedDynamic_iff,protocol_iff,reads_ite,and_assoc,exists_and_left]
+
+theorem Dynamic.span (h : Dynamic scope file vis s ds t) : Span s t := by
+  unfold Dynamic at h
+  split at h
+  · obtain ⟨_,rows,_⟩ := h
+    exact rows.span
+  · exact h.span
+
+theorem Dynamic.nonempty (h : Dynamic scope file vis s ds t) : ds ≠ #[] := by
+  unfold Dynamic at h
+  split at h
+  · obtain ⟨ms,_,rfl⟩ := h
+    intro eq
+    have := congrArg Array.size eq
+    simp [Interface.dynamicDeclarations] at this
+  · have := h.emitted
+    rintro rfl
+    simp at this
 
 def marks (private_ : Bool) := if private_ then ["private"] else []
 
@@ -115,7 +142,7 @@ def Form (scope : HeaderScope) (file : Option String) (private_ : Bool) (s : Cur
   match (token s).text with
   | "interface" => Protocol scope file (marks private_) (advance s) ds t
   | "impl" => ∃ d, Implementation file (advance s) d t ∧ #[d] = ds
-  | "dynamic" => Dynamic file (marks private_) (advance s) ds t
+  | "dynamic" => Dynamic scope file (marks private_) (advance s) ds t
   | _ => False
 
 theorem parse_iff : Reads (Interface.parse file private_ scope) s ds t ↔ Form scope file private_ s ds t := by
@@ -139,9 +166,7 @@ theorem Form.nonempty (h : Form scope file private_ s ds t) : ds ≠ #[] := by
   · exact h.nonempty
   · obtain ⟨_,_,rfl⟩ := h
     simp
-  · have := h.emitted
-    rintro rfl
-    simp at this
+  · exact h.nonempty
   · contradiction
 
 end ViveProofs.Parser.Frames.Interfaces

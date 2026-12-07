@@ -78,7 +78,7 @@ def main(work):
     # A stale interface can have the same nominal name but a different
     # slot order. Including both headers must diagnose that mismatch.
     contract = VIEW.read_text().splitlines(keepends=True)
-    start = next(i for i, line in enumerate(contract) if "fn active(" in line)
+    start = next(i for i, line in enumerate(contract) if "active(" in line)
     contract[start:start+2] = reversed(contract[start:start+2])
     (work / "decoder.vive").write_text("".join(contract))
     (work / "host.vive").write_text(HOST.read_text())
@@ -104,6 +104,7 @@ fn run(port:ref<Port>)
     bad = work / "bad.vive"
     src = VIEW.read_text().split("pub fn measure")[0]
     for text, reason in [
+        ("dynamic Port\n  ready(num:word)\n", "bad.vive:2:3: S_SYNTAX: the first method input must be Self or ref<Self>"),
         (src.replace("self:ref<Self>", "edit self:Self"), "shared ref<Self>"),
         (src.replace("n:word", "edit n:word"), "'active': open edits require"),
         (src.replace("n:word) -> ready:bool", "take data:buffer<Value>) ! data"), "both exits"),

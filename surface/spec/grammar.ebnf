@@ -479,8 +479,8 @@ braced-type = [ "mobile" ], record-header,
               "{", place-case, { ",", place-case }, [ "," ], "}"
             | "type", place-name, "=", place-type, ";"
             | dynamic-header, ( ";" | "{", [ dynamic-cases, [ "," | ";" ] ], "}" ) ;
-braced-interface = "interface", CORE-NAME, "{", { interface-member }, "}" ;
-interface-member = "type", CORE-NAME, ";" | "fn", CORE-NAME, [ progress ], braced-signature, ";" ;
+braced-interface = ( "interface" | "dynamic" ), CORE-NAME, "{", { interface-member }, "}" ;
+interface-member = "type", CORE-NAME, ";" | [ "fn" ], CORE-NAME, [ progress ], braced-signature, ";" ;
 braced-impl = "impl", [ place-parameters ], place-path, "for", place-type, "{", { impl-member }, "}" ;
 impl-member = "type", CORE-NAME, "=", place-type, ";" | CORE-NAME, "=", frame-word, ";" ;
 progress = "[", "deadlock_free", "]" ;
@@ -516,8 +516,8 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | ( frame-assignment | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
-indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,
-                     { ( "type", CORE-NAME | "fn", CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
+indented-interface = ( "interface" | "dynamic" ), CORE-NAME, NEWLINE, INDENT,
+                     { ( "type", CORE-NAME | [ "fn" ], CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = "impl", [ place-parameters ], place-path, "for", place-type, NEWLINE, INDENT,
                 { ( "type", CORE-NAME, "=", place-type | CORE-NAME, "=", frame-word ), NEWLINE }, DEDENT ;
 dynamic-header = "dynamic", CORE-NAME, "=", place-type ;

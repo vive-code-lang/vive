@@ -67,52 +67,55 @@ theorem Group.span (h : Group commas r s xs t) (move : ∀ {u x v}, r u x v → 
 def inHeader (t _ : Token) := ![";","}","<eof>"].contains t.text
 
 def Method (scope : HeaderScope) (file : Option String) (s : Cursor) (d : Declaration) (t : Cursor) :=
-  (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
-    ∃ h, Headers.Tokens t.path file (#[token s] ++ tail.push ((token t).toSite.token "<eof>")) scope.signatures scope.defaults "" h ∧
+  ∃ tail : Array Token, TokenPrefix inHeader (if (token s).text = "fn" then advance s else s) tail.toList t ∧
+    ∃ h, Headers.Tokens t.path file (#[(token s).toSite.token "fn"] ++ tail.push ((token t).toSite.token "<eof>")) scope.signatures scope.defaults "" h ∧
       Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tail ∧
       h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
 
 theorem method_iff : Reads (Interface.memberHeader scope file) s d t ↔ Method scope file s d t := by
   unfold Method inHeader
-  simp [Interface.memberHeader,Headers.parseTokens_iff,takePrefix_iff,lift_iff,reads_ite,and_assoc,exists_and_left]
-  intro _
-  constructor
-  · rintro ⟨_,_,src,_,h,n,no,plain,ty,rfl,rfl⟩
-    exact ⟨_,src,_,h,n,no,plain,ty,rfl⟩
-  · rintro ⟨_,src,_,h,n,no,plain,ty,rfl⟩
-    exact ⟨_,_,src,_,h,n,no,plain,ty,rfl,rfl⟩
+  by_cases marker : (token s).text = "fn"
+  all_goals simp [Interface.memberHeader,Headers.parseTokens_iff,takePrefix_iff,lift_iff,reads_ite,reads_discard,accept_bind,marker,and_assoc,exists_and_left]
+  all_goals
+    constructor
+    · rintro ⟨_,_,src,_,h,n,no,plain,ty,rfl,rfl⟩
+      exact ⟨_,src,_,h,n,no,plain,ty,rfl⟩
+    · rintro ⟨_,src,_,h,n,no,plain,ty,rfl⟩
+      exact ⟨_,_,src,_,h,n,no,plain,ty,rfl,rfl⟩
 
 theorem Method.span (h : Method scope file s d t) : Span s t := by
-  obtain ⟨_,_,pre,_⟩ := h
-  exact Span.advance.trans pre.span
+  obtain ⟨_,pre,_⟩ := h
+  split at pre
+  · exact Span.advance.trans pre.span
+  · exact pre.span
 
 theorem Method.checked (read : Method scope file s d t) :
     ∃ q, d.procedure = some q ∧ Vive.Identifier.valid q.name ∧ d.header.file = file := by
-  obtain ⟨_,_,_,_,parsed,valid,_,_,_,rfl⟩ := read
+  obtain ⟨_,_,_,parsed,valid,_,_,_,rfl⟩ := read
   obtain ⟨_,present,location⟩ := parsed.procedure
   exact ⟨_,present,by simpa [present] using valid,location⟩
 
 inductive Member (scope : HeaderScope) (file : Option String) (s : Cursor) : Interface.Member → Cursor → Prop
   | associated (kw : (token s).text = "type") (id : Declarations.Name (advance s) n t) :
       Member scope file s (.inl n.text) t
-  | method (head : Method scope file s d t) : Member scope file s (.inr d) t
+  | method (kw : (token s).text ≠ "type") (head : Method scope file s d t) : Member scope file s (.inr d) t
 
 theorem member_iff : Reads (Interface.member scope file) s x t ↔ Member scope file s x t := by
   rw [Interface.member,accept_bind]
   simp only [Bool.false_eq_true,↓reduceIte,pure_bind,reads_bind,name_iff,method_iff,reads_pure,and_assoc]
   constructor
-  · rintro (⟨kw,_,_,id,rfl,rfl⟩ | ⟨_,_,_,m,rfl,rfl⟩)
+  · rintro (⟨kw,_,_,id,rfl,rfl⟩ | ⟨kw,_,_,m,rfl,rfl⟩)
     · exact .associated kw id
-    · exact .method m
+    · exact .method kw m
   · intro h
     cases h with
     | associated kw id => exact .inl ⟨kw,_,_,id,rfl,rfl⟩
-    | method m => exact .inr ⟨by simp [m.1],_,_,m,rfl,rfl⟩
+    | method kw m => exact .inr ⟨kw,_,_,m,rfl,rfl⟩
 
 theorem Member.span (h : Member scope file s x t) : Span s t := by
   cases h with
   | associated _ id => exact Span.advance.trans id.span
-  | method m => exact m.span
+  | method _ m => exact m.span
 
 def siblings (rows : List Interface.Member) := (Interface.methods rows).map (·.procedure.get!.name)
 

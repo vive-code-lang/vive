@@ -13,8 +13,8 @@ def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
 
 def memberHeader (scope : HeaderScope) (file : Option String) : Parse Source.Declaration := do
-  let first ← Surface.peek
-  Surface.expect "fn"
+  let first := (← Surface.peek).toSite.token "fn"
+  discard <| Surface.accept "fn"
   let tail ← takePrefix (fun t _ => ![";","}","<eof>"].contains t.text)
   let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
   let h ← liftM <| Logical.parseTokens (← get).path file tokens scope.signatures scope.defaults
@@ -103,11 +103,17 @@ def dynamicDeclarations (file : Option String) (vis : List String) (name : Token
     #[{header := declarationLine file name (vis ++ ["variant",name.text,"="] ++ List.intercalate ["|"] fields)},
       {header := declarationLine file name ["dynamic",contract,name.text],body := cases}]
 
-def dynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
+def namedDynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.identifier
   Surface.expect "="
   let contract ← parseWord ["{",";"]
   return dynamicDeclarations file vis name contract (← alternatives file)
+
+def dynamic (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
+  unless (← Surface.peekAt 1).text == "{" do return ← namedDynamic file vis
+  let name ← Surface.peek
+  let methods ← protocol scope file vis
+  return methods ++ dynamicDeclarations file vis name name.text #[]
 
 def parse (file : Option String) (isPrivate : Bool) (scope : HeaderScope := {}) : Parse (Array Source.Declaration) := do
   let t ← Surface.take
@@ -115,7 +121,7 @@ def parse (file : Option String) (isPrivate : Bool) (scope : HeaderScope := {}) 
   match t.text with
   | "interface" => protocol scope file vis
   | "impl" => return #[← implementation file]
-  | "dynamic" => dynamic file vis
+  | "dynamic" => dynamic scope file vis
   | _ => Surface.syntaxError t "expected an interface declaration"
 
 end Vive.Surface.Frame.Interface
