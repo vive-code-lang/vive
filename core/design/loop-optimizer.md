@@ -632,6 +632,15 @@ later inputs begin. It reads a group into temporary results before writing
 them back. The last incomplete group runs in source order. Expanding or
 shifted writes that can reach a later input still need an overlap check.
 
+When a condition outside the loop chooses between a separate input
+and the output itself, a full rectangle can reuse that choice.
+For the separate input, the compiler uses the loan or storage proof
+of disjointness. For the output, it checks that the pitches match
+and that each row either reads the same cells it writes or reads
+a disjoint range. If row zero matches but row one reads the previous
+store, [`selected_inputs`](../tests/integration/typed_lanes/maps.vive)
+shows why the loop has to keep the original order.
+
 When a group stages several fields, each record's fields sit together in
 the temporary buffer. On success the worker writes them in source order,
 leaving gaps untouched. On refusal it replays the group from its first

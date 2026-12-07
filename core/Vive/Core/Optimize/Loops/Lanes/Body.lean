@@ -35,12 +35,12 @@ structure ReadChoice where
   alternative : Nat
   primaryOnTrue : Bool
 
-/-- The selected descriptors in evaluation order and the other source
-    for each substituted view. A presence test relies on a fitted read. -/
+/-- The selected descriptors in evaluation order and indexed by their
+    substituted view. A presence test relies on a fitted read. -/
 structure StreamReads where
   fitsPresence : Bool := false
   choices : Array ReadChoice := #[]
-  alternatives : Std.HashMap Nat Nat := {}
+  byView : Std.HashMap Nat ReadChoice := {}
 
 /-- A lane plan enters at the source test and resumes it at the first
     unprocessed iteration. Grouped stores validate their predicates before
@@ -276,12 +276,12 @@ private def Lap.streamReads? (lap : Lap) (p : CheckedProc) (head : Nat)
   for view in present do
     let some (.whole root) := lap.views[view]?.join | none
     guard (view == root && p.occupiedAt head view && reads.contains view)
-  let mut alternatives : Std.HashMap Nat Nat := {}
+  let mut byView : Std.HashMap Nat ReadChoice := {}
   for c in choices do
     guard (p.occupiedAt head c.view && p.occupiedAt head c.alternative &&
-      reads[c.view]? == some 1 && !alternatives.contains c.view)
-    alternatives := alternatives.insert c.view c.alternative
-  return { fitsPresence := !present.isEmpty && !endpoint, choices, alternatives }
+      reads[c.view]? == some 1 && !byView.contains c.view)
+    byView := byView.insert c.view c
+  return { fitsPresence := !present.isEmpty && !endpoint, choices, byView }
 
 /-- Follow one lap and retain each checked exit in source order. -/
 private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
@@ -562,7 +562,7 @@ def Span.paired (s : Span) : Span :=
   else s
 
 def Plan.selects (plan : Plan p) (view : Nat) : Bool :=
-  !plan.streams.choices.isEmpty && plan.streams.alternatives.contains view
+  !plan.streams.choices.isEmpty && plan.streams.byView.contains view
 
 /-- Every stream uses the same cursor and covers a complete element per lap.
     The single-prefix schedule also requires a common descriptor. -/
@@ -619,14 +619,23 @@ inductive SeparationRule where
   | disjointPrefix | identicalOrDisjointPrefix | disjointGroup | identicalOrDisjointGroup
   deriving Repr
 
-/-- Separation of the whole views is independent of the access pattern. -/
-def Plan.disjoint? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option SeparationRule := do
-  guard (!plan.selects src)
+private def Plan.originsDisjoint? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option SeparationRule := do
   let x ← plan.origins[src]?
   let y ← plan.origins[dst]?
   if x.apart y then return .disjointViews
   guard (admitted && x.apartByLoan p.decl y)
   return .admittedLoans
+
+/-- Separation of the whole views is independent of the access pattern. -/
+def Plan.disjoint? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option SeparationRule := do
+  guard (!plan.selects src)
+  plan.originsDisjoint? admitted src dst
+
+/-- The two possible descriptors are an independent input and the output. -/
+def Plan.selectsOutput? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option ReadChoice := do
+  let choice ← plan.streams.byView[src]?
+  guard (choice.alternative == dst && (plan.originsDisjoint? admitted src dst).isSome)
+  return choice
 
 /-- A read and store between independent ranges may advance in opposite
     directions or retain one field of an interleaved record. -/

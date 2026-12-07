@@ -41,11 +41,18 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     let pitch := if stride == m.pitch then "pitch" else e.arg stride
     let src := place s.view
     fits := fits.push s!"vv_byte_windows_fit((uint64_t){src}.len, {first}, {bytes s}, {pitch}, rows)"
+    let relative := fun () =>
+      let same := if s.sameStride dst then s!"{first} == {output} || " else ""
+      s!"({same}{first} >= {output} + {bytes dst} || {output} >= {first} + {bytes s})"
     if s.view == dst.view then
       if stride != m.pitch then apart := apart.push s!"{pitch} == pitch"
-      if start != m.out then
-        let same := if s.sameStep dst then s!"{first} == {output} || " else ""
-        apart := apart.push s!"({same}{first} >= {output} + {bytes dst} || {output} >= {first} + {bytes s})"
+      if start != m.out then apart := apart.push (relative ())
+    else if let some choice := plan.selectsOutput? e.admittedByteLoans s.view dst.view then
+      let t := choice.test
+      let take := C.compare t.cmp (e.arg t.left) (e.arg t.right)
+      let separate := if choice.primaryOnTrue then take else s!"!({take})"
+      let shared := if stride == m.pitch then relative () else s!"({pitch} == pitch && {relative ()})"
+      apart := apart.push s!"({separate} || {shared})"
     else if (plan.disjoint? e.admittedByteLoans s.view dst.view).isNone then
       let target := place dst.view
       let all := s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {target}.data, {target}.len)"

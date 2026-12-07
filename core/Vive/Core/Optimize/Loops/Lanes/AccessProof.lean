@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Pitched
 import Vive.Core.FieldSlice
 import Vive.Core.RowWindows
+import Vive.Core.ByteRanges
 
 namespace Vive.Core.Loops.Lanes
 
@@ -362,6 +363,21 @@ theorem PitchedMap.row_before {extent source target left right pitch rows row : 
     omega
   · rw [if_neg advance] at sx sy
     omega
+
+/-- Once an input is known to select an independent bank or the destination,
+    the first arm always separates. In the other arm, cancelling the common
+    base gives the same pitch and offset conditions used for a named view. -/
+theorem PitchedMap.selected_window (primary : Bool) (src dst : ByteRanges.View)
+    (apart : ByteRanges.overlap src dst = false) (active : dst.size ≠ 0)
+    (pitch step : Prop) (x y left right : Nat) :
+    let source := if primary then src else dst
+    let compatible := fun i j : Nat => pitch ∧ ((step ∧ i = j) ∨ i + left ≤ j ∨ j + right ≤ i)
+    (ByteRanges.overlap source dst = false ∨ compatible (source.base.toNat + x) (dst.base.toNat + y)) ↔
+      (primary = true ∨ compatible x y) := by
+  have same : ByteRanges.overlap dst dst = true := by
+    simp [ByteRanges.overlap, active, UInt64.lt_iff_toNat_lt]
+    exact Nat.pos_of_ne_zero (by simpa [← UInt64.toNat_inj] using active)
+  cases primary <;> simp [apart, same, Nat.add_assoc]
 
 /-- Cutting a pair stream short at the first destination byte preserves
     every earlier bound and removes the overlap. -/
