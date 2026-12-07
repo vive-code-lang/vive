@@ -1,0 +1,24 @@
+source = "core/tests/integration/typed_lanes/maps.vive"
+procedure = "channel_dot_difference"
+description = "Read eight interleaved binary64 fields and subtract two dot products."
+evidence = "benchmarks/cases/core/optimizer/channel_dot_difference/README.md"
+cpp_standard = "c++20"
+
+[files]
+"rows.hpp" = "benchmarks/cases/core/optimizer/opt_support/rows.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-record-dot-small"
+shape = "385"
+unit = "record"
+units_per_call = 385
+probe_calls = 64
+
+[[cases]]
+name = "opt-record-dot-large"
+shape = "3065"
+unit = "record"
+units_per_call = 3065
+probe_calls = 8
