@@ -640,7 +640,7 @@ def conformance(lake=None):
                 c = Path(work) / 'example.c'
                 c.write_text(run([binaries['nativeC'], ROOT / fixture['path']]))
                 exe = Path(work) / 'example'
-                run([*cc, c, runtime, '-o', exe])
+                run([*cc, c, runtime, '-lm', '-o', exe])
                 assert run([exe]).strip() == str(fixture['expected_result']), fixture['id']
                 return Path(fixture['path']).stem
 
