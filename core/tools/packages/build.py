@@ -446,6 +446,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     images, indices, installed, body_versions, structure = admit(
         packages, compiler, compiler_id, store, work, stats, located=located, wheel=wheel)
+    if args.action == "calls":
+        entry = exported_member(root, images.header(root), args.entry) if args.entry and root.modules else args.entry
+        return images.call_graph(packages, entry), None
     if args.action == "contract":
         header = images.header(root)
         query = dict(image=header, logical=header.get("logical", {}), entry=args.entry)
@@ -1024,14 +1027,14 @@ def compile_project(args, packages, binary, compiler, outputs):
         out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
         publish(out, product)
         result.update(output=str(out), binary_bytes=len(product))
-    if args.action not in ("interface", "contract", "signature", "run", "inspect", "loops"):
+    if args.action not in ("interface", "contract", "signature", "calls", "run", "inspect", "loops"):
         result["seconds"] = time.perf_counter() - args.started
     return result
 
 
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
+    p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "calls", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--cache-key", help="share a writable package cache across checkouts")

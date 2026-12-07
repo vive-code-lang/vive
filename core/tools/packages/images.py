@@ -185,6 +185,28 @@ class Images:
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)
 
+    def call_graph(self, packages, entry):
+        """Report reachable declarations from admission, before worker specialization."""
+        graph = self.call_index(packages)
+        if entry and entry not in graph.calls:
+            raise ValueError(f"unknown procedure {entry}")
+        roots = [entry] if entry else [m["signature"]["name"] for m in self.header(packages[-1])["members"]]
+        needed = graph.reachable(roots)
+        nodes = {}
+        for pkg in packages:
+            for member in self.header(pkg)["members"]:
+                decl = member["signature"]
+                name = decl["name"]
+                if name not in needed:
+                    continue
+                inputs = {a["name"]: a["ty"] for a in decl["args"] if a["live"]}
+                aliases = {k: v for k, v in decl["sourceSlots"] if k in inputs and k != v}
+                nodes[name] = dict(sourceName=decl["sourceName"], origin=decl["origin"],
+                                   params=decl["params"], inputs=inputs, sourceSlots=aliases,
+                                   calls=list(dict.fromkeys(graph.calls[name])),
+                                   targets=list(dict.fromkeys(graph.methods.get(name, ()))))
+        return dict(package=packages[-1].identity, roots=roots, nodes=nodes)
+
     def link_inputs(self, packages, needed):
         # Name resolution is complete. Linking consults source headers only
         # to check that repeated declarations in a diamond agree.

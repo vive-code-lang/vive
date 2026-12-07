@@ -47,6 +47,7 @@ A program or test entry is a public procedure with no inputs and at most one res
 | Build native targets | `./vive build DIR` builds the declared programs and exported library. Select one with `--bin NAME`, `--kind static` or `--kind shared` before specifying `-o FILE`. |
 | Run a program | `./vive run DIR --bin NAME -- ARG…` replaces the driver process, preserving its working directory, environment and streams. Omit `--bin` for a sole program. |
 | Run tests | `./vive test DIR` builds each test in `.vive-build/tests/` and runs it in its own process. Any nonzero exit fails the command. Select one with `--test NAME`. |
+| Trace callers and inputs across packages | `./vive package calls DIR` includes private helpers. Add `--entry MODULE.MEMBER` to see only the procedures reachable from one entry. |
 | Check proposed spellings throughout a source package | [`./vive package inspect DIR --edits changes.json`](../../surface/EDITING.md#try-shorter-spellings-in-a-package) tries each edit, then checks the selected edits together. |
 | Run a procedure in Core Reference | `./vive package run DIR --entry MODULE.MEMBER --inputs …` returns the observation as JSON. The [mixed example](#mix-surface-and-core-procedures) supplies actual inputs. |
 | Troubleshoot a native build | Use `--debug` for development, `--debug-info` to keep the selected optimization level, or `--sanitize address,undefined` for instrumentation. See the [debugger guide](debugging.md). |
@@ -209,10 +210,20 @@ packet=core/tests/integration/packages/mixed
 ./vive package run "$packet" --entry packet.accept --inputs hex:01000000 0
 ./vive package run "$packet" --entry packet.accept --inputs hex:01 0
 ./vive package signature "$packet" --entry packet.valid
+./vive package calls "$packet" --entry packet.valid
 ./vive package inspect "$packet" --entry packet.valid
 ```
 
 The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
+
+`calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
+`roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
+and `origin` identify the procedure and file. `inputs` gives the checked
+type of each live frame input. `sourceSlots` maps renamed inputs back to
+source names. `params` lists generic parameters and `targets` lists
+possible method implementations before specialization. Omit `--entry`
+to start at every procedure in the root package. The query uses the
+checked package headers and skips native planning and compilation.
 
 Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/mixed_check.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
 

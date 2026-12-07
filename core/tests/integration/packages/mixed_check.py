@@ -1188,6 +1188,13 @@ packets={path="../lib"}
             out=tmp/('app-'+name+'.so')
             command('build',consumer,cache,'-o',out)
             native(out,'vive_app_test',CASES)
+            graph = command('calls', consumer, cache, '--entry', 'app.test')
+            root, = graph['roots']
+            policy, = graph['nodes'][root]['calls']
+            reader, = graph['nodes'][policy]['calls']
+            assert graph['nodes'][reader]['sourceName'] == 'packet.read'
+            assert graph['nodes'][reader]['inputs'] == {'input': 'bytes', 'index': 'word'}
+            assert len(graph['nodes']) == 3
         assert (p/'client.vive').read_bytes()==untouched
         for option in ([],['--body','*'],['--no-summaries']):
             artifact=tmp/'packets.vpkg'
