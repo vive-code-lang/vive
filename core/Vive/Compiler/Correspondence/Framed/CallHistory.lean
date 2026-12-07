@@ -263,12 +263,11 @@ theorem Valid.exchange {plan : InvocationPlan} {inv : Invocation}
     plan.Exchanged program inv current (entrySlots callee actual) returned
       (restoreArgs (moveArgs current inv.args) inv.args returned) := by
   have marked := valid.address call
-  rw [←width] at marked
   intro k e place arg origin
   obtain ⟨x,f,has,field,key⟩ := plan.arguments.atOperand arg
   obtain ⟨x',pos,slot,at_,_,held⟩ := marked.place arg origin
   cases Option.some.inj (at_.symm.trans has)
-  rw [key] at held
+  rw [key,←width] at held
   exact ⟨f,pos,slot,field,held,held.exchange callee prep⟩
 
 /-- One concrete worker history supplies the ordinary scalar snapshots

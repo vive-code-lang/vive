@@ -18,9 +18,14 @@ def byteSelector (script : Frame.Script) (path : String × List String) : Bool :
 def storagePath (script : Frame.Script) (path : String × List String) :=
   (path.1, if byteSelector script path then [] else path.2)
 
+/-- A quoted byte operand has a static descriptor but no lexical owner. -/
+def literal? : Surface.Expr → Option String
+  | .unary { text := "edit", .. } (.name t) => if t.text.startsWith "\"" then some t.text else none
+  | _ => none
+
 def direct (script : Frame.Script) (scope : PlaceScope) : Surface.Expr → Option (String × List String)
-  | .unary op arg =>
-    if op.text == "edit" || op.text == "move" then (scope.path? arg).map (storagePath script) else none
+  | e@(.unary op arg) =>
+    if (op.text == "edit" || op.text == "move") && (literal? e).isNone then (scope.path? arg).map (storagePath script) else none
   | _ => none
 
 def key (path : String × List String) := ".".intercalate (path.1 :: path.2)
@@ -63,8 +68,31 @@ theorem denotes_place {program : Frame.Order.Program} (h : denotes inv program s
     · contradiction
   · contradiction
 
+/-- A reference formal borrows the named owner at dispatch. Passing
+    an existing reference still exchanges the descriptor itself. -/
+def borrows (p : Frame.Order.Program) (sig : Source.Signature) (term : Surface.Expr) (x : NamedInput) : Bool :=
+  match term, Capture.operand p.script x.actual with
+  | .unary { text := "edit", .. } _, .ok (.reg owner) =>
+    !((Check.slotAt (ValueInputs.bodyScope p.script.frame) owner).ty matches .ref _) &&
+      sig.formals.any (fun f => f.name == x.formal && f.type.any (fun ty => parseTy [] ty matches .ok (.ref _)))
+  | _, _ => false
+
 def Direct (p : Frame.Order.Program) (plan : InvocationPlan) (i : Nat) (term : Surface.Expr) (path : String × List String) :=
-  direct p.script plan.arguments.scope term = some path ∧ (plan.arguments.inputs[i]?.bind NamedInput.grant?).isNone = true
+  direct p.script plan.arguments.scope term = some path ∧
+    plan.arguments.inputs[i]?.all (fun x => x.grant?.isNone && !borrows p plan.signature term x) = true
+
+abbrev Borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig : Source.Signature)
+    (place : String × List String) (formal : String) :=
+  ∃ pos slot, inv.Argument sig formal pos slot ∧ (∀ w ∈ inv.windows, w.position ≠ pos) ∧
+    Custody.Owned p q slot place.1 (some (.loan,place.2))
+
+def borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig : Source.Signature)
+    (place : String × List String) (formal : String) : Result (PLift (Borrowed inv p q sig place formal)) := do
+  let ⟨(pos,slot),hit⟩ ← Capture.checked (inv.argument sig formal)
+  if plain : ∀ w ∈ inv.windows, w.position ≠ pos then
+    let proof ← Custody.check p q slot place.1 (some (.loan,place.2))
+    return ⟨pos,slot,Invocation.position hit,plain,proof.down⟩
+  throw "unexpected window on a reference"
 
 def named (p : Frame.Order.Program) (place : String × List String) :=
   match Capture.operand p.script place.1 with
@@ -79,35 +107,58 @@ theorem origin (h : named p path) : ∃ owner leaf, Stored p path owner leaf := 
   split at h <;> try contradiction
   exact ⟨_,_,by assumption,by assumption⟩
 
-abbrev Valid (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (width : Nat) :=
+/-- Check the uncut literal at the argument position of the prepared call. -/
+def literalAt (inv : Invocation) (q : CheckedProc) (sig : Source.Signature) (x : NamedInput) (text : String) : Bool :=
+  match inv.argument sig x.formal, ByteLiterals.decode text with
+  | .ok (pos,slot), .ok data =>
+    x.actual == text && inv.windows.all (·.position != pos) &&
+      (q.decl.slots[slot]?.bind Slot.byteLiteral).any fun b => b.linked.isNone && b.data == data
+  | _, _ => false
+
+abbrev Valid (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs,
+    (literal? pair.1).all (literalAt inv q plan.signature pair.2) = true ∧
     (direct p.script plan.arguments.scope pair.1).all (named p) = true ∧
     (pair.2.grant?.isNone = true → (direct p.script plan.arguments.scope pair.1).all (fun place => key place == pair.2.actual &&
-      denotes inv p plan.signature width place pair.2.formal) = true)
+      (if borrows p plan.signature pair.1 pair.2 then (borrowed inv p q plan.signature place pair.2.formal).isOk
+       else denotes inv p plan.signature q.decl.slots.length place pair.2.formal)) = true)
 
-theorem Valid.stored {plan : InvocationPlan} (valid : Valid plan inv p width) {k : Nat}
+theorem Valid.stored {plan : InvocationPlan} (valid : Valid plan inv p q) {k : Nat}
     (source : plan.arguments.expanded[k]? = some term) (explicit_ : direct p.script plan.arguments.scope term = some path) :
     ∃ owner leaf, Stored p path owner leaf := by
   have bound : k < plan.arguments.inputs.length := plan.arguments.count ▸ (List.getElem?_eq_some_iff.mp source).1
   have at_ : (plan.arguments.expanded.zip plan.arguments.inputs)[k]? = some (term,plan.arguments.inputs[k]) :=
     List.getElem?_zip_eq_some.mpr ⟨source,List.getElem?_eq_getElem bound⟩
-  have known := (valid _ (List.mem_of_getElem? at_)).1
+  have known := (valid _ (List.mem_of_getElem? at_)).2.1
   exact origin (by simpa [explicit_] using known)
 
-theorem Valid.place {plan : InvocationPlan} (valid : Valid plan inv p width) {k : Nat} {term : Surface.Expr} {path : String × List String}
+theorem Valid.place {plan : InvocationPlan} (valid : Valid plan inv p q) {k : Nat} {term : Surface.Expr} {path : String × List String}
     (source : plan.arguments.expanded[k]? = some term) (explicit_ : Direct p plan k term path) :
     ∃ x pos slot, plan.arguments.inputs[k]? = some x ∧ x.actual = key path ∧
-      At inv p plan.signature width path x.formal pos slot := by
+      At inv p plan.signature q.decl.slots.length path x.formal pos slot := by
   have bound : k < plan.arguments.inputs.length := plan.arguments.count ▸ (List.getElem?_eq_some_iff.mp source).1
   have get := List.getElem?_eq_getElem bound
   have at_ : (plan.arguments.expanded.zip plan.arguments.inputs)[k]? = some (term,plan.arguments.inputs[k]) :=
     List.getElem?_zip_eq_some.mpr ⟨source,get⟩
   have plain := explicit_.2
-  rw [get] at plain
-  have known := (valid _ (List.mem_of_getElem? at_)).2 plain
-  simp [explicit_.1] at known
+  simp only [get,Option.all_some,Bool.and_eq_true,Bool.not_eq_true'] at plain
+  have known := (valid _ (List.mem_of_getElem? at_)).2.2 plain.1
+  simp [explicit_.1,plain.2] at known
   obtain ⟨pos,slot,h⟩ := denotes_place known.2
   exact ⟨_,pos,slot,get,known.1.symm,h⟩
+
+/-- The issued argument has the custody proof for the authored owner
+    and its exact projection. Ordinary edits use `Valid.place`. -/
+theorem Valid.loan {plan : InvocationPlan} {place : String × List String} (valid : Valid plan inv p q)
+    (pair : (term,x) ∈ plan.arguments.expanded.zip plan.arguments.inputs)
+    (edit : direct p.script plan.arguments.scope term = some place)
+    (plain : x.grant?.isNone) (shared : borrows p plan.signature term x) :
+    Borrowed inv p q plan.signature place x.formal := by
+  have check := (valid _ pair).2.2 plain
+  simp [edit,shared] at check
+  cases h : borrowed inv p q plan.signature place x.formal with
+  | ok loan => exact loan.down
+  | error _ => simp [h,Except.isOk,Except.toBool] at check
 
 abbrev Last (args : List Nat) (slot pos : Nat) := args[pos]? = some slot ∧ slot ∉ args.drop (pos+1)
 

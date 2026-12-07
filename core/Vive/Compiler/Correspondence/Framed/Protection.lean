@@ -43,12 +43,12 @@ private def every (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc) :
     return ⟨List.forall_mem_cons.mpr ⟨head.down,tail_.down⟩⟩
 
 def Complete (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :=
-  Valid plan inv p q.decl.slots.length ∧ (∀ e ∈ plan.arguments.expanded, Protected plan.arguments.scope p q e) ∧
+  Valid plan inv p q ∧ (∀ e ∈ plan.arguments.expanded, Protected plan.arguments.scope p q e) ∧
   Grants.All plan inv p q
 
 def check (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
     Result (PLift (Complete plan inv p q)) :=
-  if valid : Valid plan inv p q.decl.slots.length then do
+  if valid : Valid plan inv p q then do
     let ready ← every plan.arguments.scope p q plan.arguments.expanded
     let grants ← Grants.check plan inv p q
     return ⟨valid,ready.down,grants.down⟩

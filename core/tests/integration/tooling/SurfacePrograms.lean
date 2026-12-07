@@ -807,6 +807,9 @@ fn advance(edit counter:Counter, prior:word)
   counter.total = prior +% 1
 fn update(edit counter:Counter)
   advance(.., counter.total)?
+fn gap edit counter other:&Counter edit label:bytes -> out = counter.total -% other.total +% label[2]?
+fn distance edit counter spare:Counter -> out
+  return gap(.., edit spare, edit \"v.1\")?
 
 fn decimal val x:f32 -> value:f32
   value = x * (1.5 + -0.25)
@@ -846,7 +849,8 @@ fn run(n:word) -> count:word
   let catalog := fileCatalog files p
   framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
     ("bounded", "2", "3"),
-    ("decimal", "1.5", "1.25"), ("plus", "+%", "-%"), ("update", "total", "spare")]
+    ("decimal", "1.5", "1.25"), ("plus", "+%", "-%"), ("update", "total", "spare"),
+    ("distance", "spare", "counter"), ("distance", "\"v.1\"", "\"v.2\"")]
   for name in ["result","observed","tail","forward","widen","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)

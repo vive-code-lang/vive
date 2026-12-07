@@ -124,7 +124,7 @@ theorem Valid.protection {plan : InvocationPlan} (v : plan.Valid src p q) (call 
   exact addr
 
 theorem Valid.address {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
-    Address.Valid plan inv p q.decl.slots.length := (v.protection call).1
+    Address.Valid plan inv p q := (v.protection call).1
 
 def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
     Result (PLift (plan.Valid src p q)) := do

@@ -54,12 +54,14 @@ theorem PlaceScope.loan_iff {scope : PlaceScope} :
 
 theorem Address.direct_iff {scope : PlaceScope} :
     direct script scope e = some (base,fields) ↔
-      ∃ op arg keys, e = .unary op arg ∧ (op.text = "edit" ∨ op.text = "move") ∧
+      ∃ op arg keys, e = .unary op arg ∧ ((op.text = "edit" ∨ op.text = "move") ∧ literal? e = none) ∧
         scope.Spells arg base keys ∧ storagePath script (base,keys) = (base,fields) := by
   cases e with
   | unary op arg =>
+    by_cases literal : literal? (.unary op arg) = none
+    case neg => simp [direct,literal]
     by_cases h : op.text = "edit" ∨ op.text = "move" <;>
-      simp [direct,h,Option.map_eq_some',Prod.exists,storagePath,PlaceScope.path_iff,and_assoc]
+      simp [direct,h,literal,Option.map_eq_some',Prod.exists,storagePath,PlaceScope.path_iff,and_assoc]
     constructor
     · rintro ⟨_,keys,spells,rfl,selected⟩
       exact ⟨keys,spells,selected⟩
