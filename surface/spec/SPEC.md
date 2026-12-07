@@ -396,7 +396,8 @@ success. The provider must initialize each fresh output on success
 and cannot retain the address of a temporary. With `nonzero`,
 any nonzero return means success. With `zero`, only zero does.
 
-With `value`, choose the scalar type of the C return. A native
+With `value`, a scalar or public C product crosses by value. The product
+uses its generated C type in parameters and results. A native
 `float` or `double` uses `f32` or `f64`. A returned address is a word
 whose lifetime the host must honor. See the [Core rules](../../core/spec/SPEC.md#native-return-conventions)
 for the allowed input, result and refusal shapes.
@@ -404,8 +405,8 @@ for the allowed input, result and refusal shapes.
 To call a C function supplied by the host, write `*fp` in place of
 the symbol and name `fp:word` as the first input. A zero address
 refuses without invoking the function. Hints apply to the other live
-inputs. Use `value` for the scalar result type or `value(size_t)` to
-name a C type. Pointer modes require the exact pointer type, for
+inputs. Use `value` for a scalar or public C product result. `value(size_t)`
+names an explicit C scalar type. Pointer modes require the exact pointer type, for
 example `nullable(const void*)`. Status modes use C `int`.
 The [native call example](../../core/design/packages.md#call-a-c-function-supplied-at-runtime)
 explains the declaring-module grant, signature and lifetime obligations.

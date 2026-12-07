@@ -2885,7 +2885,7 @@ view as a const character pointer and length. Inputs stay in order. Each
 hint except `outptr<T>` consumes one live input. `arg` and omitted trailing
 hints preserve the usual C argument types.
 
-Live inputs are scalars, call-scoped byte views or object loans. `ptr<T>` and
+Live inputs are scalars, public C products, call-scoped byte views or object loans. `ptr<T>` and
 `cptr<T>` cast a word through `uintptr_t` to a mutable or const pointer.
 `T` is one identifier or a single C base type. For byte views the cast
 changes only the data pointer, `T` must be `char`, `uint8_t` or `void`, and `bytes`
@@ -2912,8 +2912,9 @@ not retain its address. Refusal publishes none of the results,
 even if the provider wrote through the pointers.
 
 The [return convention](../design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
-selects the exit and up to one fresh scalar from the C return. `value` publishes
-a boolean, an unrestricted integer or a floating-point scalar. A native
+selects the exit and up to one fresh result from the C return. `value` publishes
+a boolean, an unrestricted integer, a floating-point scalar or a public C
+product. A product uses its declared C type for both inputs and results. A native
 `float` or `double` crosses as the bits of `f32` or `f64` in either direction.
 The remaining modes use words for results. `nonnull` refuses on a null
 pointer, while `nullable` publishes it as zero. `zero` succeeds on integer zero
@@ -2932,7 +2933,7 @@ worker casts the address through `uintptr_t` and calls it once. There
 is no linker symbol for that name. The declaring origin still requires
 host trust.
 
-With `value<fn>`, the native result type comes from the scalar output.
+With `value<fn>`, the native result type comes from the scalar or product output.
 Use `value<fn<size_t>>` to specify a C scalar type. For `nonnull` or
 `nullable`, specify the pointer type inside `fn`, as in
 `nonnull<fn<cptr<Key>>,cptr<char>>`. The `zero`, `nonzero` and `nonnegative`

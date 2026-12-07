@@ -1278,11 +1278,23 @@ A null function address or null key refuses and leaves the caller’s
 result untouched. With `nullable(const Key*)`, a null key succeeds and
 returns zero. Both pointer modes require the exact C return type.
 
-For `value`, Vive derives the C type from the scalar result. Use an
-explicit name when the C declaration uses a different type, such as
+For `value`, Vive derives the C type from the scalar or public C product. Use an
+explicit scalar name when the C declaration uses a different scalar type, such as
 `value(size_t)` for a word result. The `zero`, `nonzero` and `nonnegative` modes call a
 function returning C `int`. The usual byte counts, floating-point
 representations and `len:T*` outputs apply.
+
+```vive
+struct Item tag:u32 stamp:word
+extern c noescape apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
+```
+
+Here the function address has type `vv_obj_Item (*)(vv_obj_Item, uint64_t *)`.
+The caller passes and receives the generated product by value. A separate
+pointer receives `extra`. When a library uses its own record, use a host
+adapter that calls the library with its exact native declaration and builds
+the generated product field by field. The trusted provider must respect
+any restrictions on the values of those fields. [Caller](../tests/integration/packages/header/client.c)
 
 Use the same origin grant as for a named provider. A custom type such
 as `Key` needs a header. Standard scalar types and `void*` do not.

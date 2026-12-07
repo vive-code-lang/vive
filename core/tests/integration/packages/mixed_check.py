@@ -279,6 +279,10 @@ def native_returns(tmp):
     command('check', project, cache, error='incompatible C pointer hint')
     lib.write_text(original.replace('*fp(', '*key_at(', 1))
     command('check', project, cache, error='first live word input')
+    lib.write_text(original.replace('out:uint64_t*) value', 'out:uint64_t*) value(size_t)'))
+    command('check', project, cache, error='product result uses its declared C type')
+    lib.write_text(original.replace('struct Item', 'private record Item'))
+    command('check', project, cache, error='needs repr C')
     lib.write_text(original.replace('end(data)', 'end(item)'))
     command('check', project, cache, error='named byte view')
 

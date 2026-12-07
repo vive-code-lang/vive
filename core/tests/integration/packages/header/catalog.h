@@ -47,3 +47,5 @@ static inline int key_step(ptrdiff_t *left, Key **cursor, Key **key, const char 
     *label = (*key)->code ? "marked" : NULL;
     return -1;
 }
+
+#define COPY_ITEM(item) (item)

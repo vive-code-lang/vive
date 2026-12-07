@@ -10,7 +10,7 @@ namespace Vive.Core.Native
 private def pointerType (base : String) (ro : Bool) :=
   (if ro then "const " else "") ++ base ++ " *"
 
-private def scalarType : Ty → String
+private def nativeValueType : Ty → String
   | .fp p => (IEEE.InputKind.fp p).cType
   | t => objectName t
 
@@ -24,7 +24,7 @@ private def inputValue (param : Foreign.Param) (hint : Foreign.CInput) (value : 
     (ptr, "((" ++ ptr ++ ")" ++ address ++ ")")
   | _ =>
     let ty := match param with
-      | .objectIn t => scalarType t
+      | .objectIn t => nativeValueType t
       | _ => (foreignArguments param).head!
     (ty,value)
 
@@ -37,13 +37,13 @@ private def objectType (ty : Foreign.CType) (native : Unit → String) : String 
 private def functionType (fn : Foreign.CType) (mode : Foreign.CResult)
     (result : Option Ty) (endType : String) (params : Array String) : String :=
   let ret := objectType fn fun _ => match mode with
-    | .value => scalarType result.get!
+    | .value => nativeValueType result.get!
     | .endAt _ => endType
     | .void => "void"
     | _ => "int"
   ret ++ " (*)(" ++ HostABI.cParameters params.toList ++ ")"
 
-private def storeScalar (ty : Ty) (dst temp expr : String) : List String :=
+private def storeValue (ty : Ty) (dst temp expr : String) : List String :=
   match ty with
   | .fp p =>
     [s!"  {(IEEE.InputKind.fp p).cType} {temp} = {expr};", s!"  memcpy(&{dst}, &{temp}, sizeof({dst}));"]
@@ -60,7 +60,7 @@ private def nativeReturn (mode : Foreign.CResult) (call status endPtr : String) 
   | .nonzero => [verdict s!"({call}) != 0"]
   | .endAt _ => [verdict s!"({call}) == (const void *){endPtr}"]
   | .value =>
-    let data := out.toList.flatMap fun (ty,dst) => storeScalar ty dst result call
+    let data := out.toList.flatMap fun (ty,dst) => storeValue ty dst result call
     data ++ [verdict "true"]
   | .nullable => assign s!"(uintptr_t)({call})" ++ [verdict "true"]
   | .nonnull =>
@@ -192,7 +192,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     if shape s matches .objectIn (.fp _) then
       let value := arg i ++ "_fp"
       let src := if e.valueInputs.contains i then "&" ++ arg i else arg i
-      (value, some s!"  {scalarType s.ty} {value}; memcpy(&{value}, {src}, sizeof({value}));")
+      (value, some s!"  {nativeValueType s.ty} {value}; memcpy(&{value}, {src}, sizeof({value}));")
     else (expr, none)
   let (call,results) : List String × List String := match e.proc.decl.cCall? with
     | none => (["  bool " ++ status ++ " = " ++ invoke callee (args.flatMap actual) ++ ";"],[])
@@ -241,7 +241,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let dst := returns.head?.map fun (s,i) => (s.ty,out i)
       -- A refusing provider may leave fresh pointers uninitialized.
       let writes := (slots.zip pointers.toList).flatMap fun ((s,i),n) =>
-        storeScalar s.ty (out i) (out i ++ "_value") n
+        storeValue s.ty (out i) (out i ++ "_value") n
       let mut target := callee
       if let some fn := abi.function? then
         let signature := functionType fn abi.result (dst.map Prod.fst) endType (operands.map Prod.fst)

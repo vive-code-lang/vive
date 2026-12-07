@@ -6,7 +6,24 @@ static char *write_key(const void *item, char *out) {
     return out + 1;
 }
 
+#ifdef __cplusplus
+extern "C"
+#endif
+vv_obj_Item revise(vv_obj_Item item, uint64_t *extra) {
+    *extra = item.field_stamp;
+    item.field_stamp += item.field_tag;
+    item.field_tag = 9;
+    return item;
+}
+
 int main(void) {
+    vv_obj_Item original = {3, UINT64_C(1) << 48}, revised = {8, 19};
+    uint64_t extra = 41;
+    assert(!vive_visit_item(0, original, &revised, &extra));
+    assert(revised.field_tag == 8 && revised.field_stamp == 19 && extra == 41);
+    assert(vive_visit_item((uintptr_t)revise, original, &revised, &extra));
+    assert(revised.field_tag == 9 && revised.field_stamp == original.field_stamp + 3);
+    assert(extra == original.field_stamp);
     uint8_t key = 1;
     uint64_t out = 91;
     assert(!vive_lookup(NULL, 0, 0, &out) && out == 91);

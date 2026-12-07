@@ -272,13 +272,17 @@ private def CType.checkCell (ty : CType) (s : Slot) : Result Unit := do
     scalarResult s
   | .native => throw "a native output pointer needs an explicit C type"
 
-def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
+private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Result Unit := do
+  -- The declaration profile has already checked the fields and representation.
+  let product : Ty → Bool
+    | .named name _ => (records.find? (·.name == name)).any Record.isCProduct
+    | _ => false
   unless (d.nativeLeaf matches some (.external _)) && d.callback.isNone && d.foreignMode != .transport do
     throw "a native return convention requires a direct C provider"
   let (inputs, outputs) := d.args.partition (·.live)
   for s in inputs do
-    unless s.ty.isScalar || s.ty.isByteView || (s.ty matches .ref _) || editsInput d s do
-      throw s!"'{s.name}': expected a scalar, a byte view or a borrowed C object"
+    unless s.ty.isScalar || s.ty.isByteView || (s.ty matches .ref _) || editsInput d s || product s.ty do
+      throw s!"'{s.name}': expected a scalar, a byte view, a C product or a borrowed C object"
   if let some fn := abi.function? then
     unless d.args.head?.any (fun s => s.live && s.ty == .word && d.foreignSymbol == some s.name) do
       throw "a C function address must name the first live word input"
@@ -317,7 +321,11 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
     unless d.isFreshSuccessResult s do throw "a native C return requires a fresh success-only result"
   let (direct, indirect) := outputs.splitAt returns
   for s in direct do
-    if abi.result == .value then scalarResult s
+    if abi.result == .value then
+      if product s.ty then
+        unless abi.function?.getD .native == .native do
+          throw "a native C product result uses its declared C type"
+      else scalarResult s
     else unless s.ty == .word do throw s!"C {abi.result.spelling} requires a word result"
   for (s,hint) in indirect.zip pointers do
     if let .cell ty _ := hint then ty.checkCell s
@@ -325,7 +333,7 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
 
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkProfile d records
-  if let some abi := d.cCall? then abi.check d
+  if let some abi := d.cCall? then abi.check d records
   if !d.foreignMode.borrowsBytes && d.args.any (editsInput d) then
     throw "foreign edit inputs require noescape"
   if let some (.indirect member) := d.nativeLeaf then

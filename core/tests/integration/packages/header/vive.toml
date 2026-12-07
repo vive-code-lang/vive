@@ -3,6 +3,7 @@ name = "catalog"
 version = "1"
 
 [exports]
+visit_item = "vive_visit_item"
 lookup = "vive_lookup"
 copy_key = "vive_copy_key"
 missing = "vive_missing"
@@ -13,6 +14,6 @@ ranked = "vive_rank"
 step_key = "vive_step"
 
 [native]
-inline = ["vive_lookup", "vive_copy_key", "vive_missing", "vive_reset", "vive_echo", "vive_unpack", "vive_rank", "vive_step"]
+inline = ["vive_visit_item", "vive_lookup", "vive_copy_key", "vive_missing", "vive_reset", "vive_echo", "vive_unpack", "vive_rank", "vive_step"]
 trust = ["catalog@1/lib.vive"]
 headers = { "catalog@1/lib.vive" = "catalog.h" }

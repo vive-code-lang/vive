@@ -47,3 +47,11 @@ fn step_key(left:i64, cursor:word) -> rest:i64, next key label:word
   count, next_cursor, entry, name := advance(..)?
   guard count < left && entry == cursor
   return count, next_cursor, entry, name
+
+struct Item tag:u32 stamp:word
+extern c noescape echo_item(item:Item) -> copy:Item = COPY_ITEM value
+extern c noescape apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
+
+fn visit_item(fp:word, item:Item) -> copy:Item extra:word
+  held := echo_item(item)?
+  invoke apply_item fp held copy extra ?
