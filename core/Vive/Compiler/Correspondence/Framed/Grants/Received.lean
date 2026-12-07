@@ -87,6 +87,8 @@ theorem Received.delivered (r : Received e i p worker.proc stop slot path)
 def openingForm (e : Surface.Expr) (i : NamedInput) (op : Op) :=
   match fullMember? e i, op with
   | some fields, .object (.project _ _ _ pr) => pr.path == fields
+  | none, .object (.view _ _ _ _ ⟨_,.toBytes⟩) =>
+    Surface.Frame.clipped (parent e) || (parent e matches .field ..)
   | none, _ => Surface.Frame.clipped (parent e)
   | _, _ => false
 

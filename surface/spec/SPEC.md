@@ -1696,7 +1696,12 @@ A visible alias of a scalar byte layout can select whole cells of an
 octet sequence. After `type Samples = bytes<u24be>`, `src.Samples[i]`
 reads the cell beginning at `3 * i`. A window `src.Samples[i,n]` counts
 cells. An alias selects the interpretation of the bytes. The receiver
-supplies the extent and the permission to edit. A field declared on a
+supplies the extent and the permission to edit. This also holds for
+contiguous `u8` storage in fixed arrays, buffers, views and record
+fields. The complete view retains any trailing bytes. Its `.len`
+counts only whole cells. Reading `.stride` still evaluates the receiver
+and checks its windows, even when the element width is constant.
+A field declared on a
 record or packet takes precedence over an alias with the same spelling.
 
 A `packed` declaration binds a layout name and one or more distinct

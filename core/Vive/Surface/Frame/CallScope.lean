@@ -295,6 +295,30 @@ def octetView (ty : Core.Ty) : Bool :=
 def byteStorage (ty : Core.Ty) : Bool :=
   octetView ty || ty.sliceElement? == some .octet
 
+def octetSequence (ty : Core.Ty) : Bool :=
+  !ty.isByteView && byteStorage ty
+
+/-- A compaction cursor and a borrowed buffer offer slices. Open the
+    byte view through that slice to keep its extent and permissions. -/
+def needsSlice (src dst : Option Core.Ty) : Bool :=
+  dst.any (fun ty => ty.isByteView && !ty.isExclusiveView) &&
+    src.any fun ty => ty.referent == .compact .octet || ty.referent == .buf .octet
+
+def projectedWindow (ty : Option Core.Ty) (op := "bytes.window") : String :=
+  if op == "bytes.window" && ty.any octetSequence then "view.open" else op
+
+/-- A packed access on a descriptor is direct. Other owners lend
+    their whole contiguous extent for the duration of this access. -/
+def directPacked (ty : Core.Ty) : Bool :=
+  ty.isByteView || ty == .slice .octet
+
+def packedCarrier (ty : Core.Ty) (editing : Bool) : String × String :=
+  if editing then ("mutbytes","bytes.write")
+  else if octetView ty then ("bytes","bytes.read")
+  else ("slice<u8>","slice.read")
+
+def lengthOp (read_ : String) := if read_ == "slice.read" then "slice.len" else "bytes.len"
+
 def layoutKey (s : Callables) (key : String) : Bool :=
   s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.getD key key))
 
@@ -389,7 +413,7 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
     return ("span.open","span")
   | t =>
     let elem ← t.sliceElement?
-    if edit || target.any Core.Ty.isTypedView then return view elem
+    if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then return view elem
     return ("slice.open",(Core.Ty.slice elem).spelling)
 
 structure ViewReads where

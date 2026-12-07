@@ -153,13 +153,18 @@ def projectWindow (site : Site) (window : Input) (ty : Core.Ty) (dst : Option St
   let src ← w.open window.term.site edit (some (← temporary raw.spelling))
   wholeBytes site (.name (site.token src)) ty (some out)
 
+private def packedWindow (window : Input) : Read (String × String) := do
+  let some ty := (← read).calls.storageType? (← window.typeHint) | throw "unknown packed window"
+  let (carrier,op) := Surface.Frame.Callables.packedCarrier ty false
+  return (← window.eval (some (← temporary carrier)),op)
+
 private def extent (site : Site) (window : Input) (ty : Core.Ty) (stride : Bool)
     (dst : Option String) : Read String := do
   let result_ ← if stride then result dst else temporary
-  let src ← window.eval (some (← temporary "bytes"))
+  let (src,op) ← packedWindow window
   let fmt := ty.packedFormat?
   let width := toString (fmt.elim 1 (·.layout.bytes))
-  if stride then effect site "set" [result_,width] else effect site "bytes.len" [result_,src]
+  if stride then effect site "set" [result_,width] else effect site (Surface.Frame.Callables.lengthOp op) [result_,src]
   effect window.term.site "drop" [src]
   if stride then return result_
   if fmt.isSome then return ← arithmetic (site.token "/") result_ width dst
@@ -168,8 +173,8 @@ private def extent (site : Site) (window : Input) (ty : Core.Ty) (stride : Bool)
 private def readWindow (site : Site) (window : Input) (fmt : Surface.Frame.PackedLayout)
     (position : Read String) (dst : Option String) : Read String :=
   packedRead site fmt.precision dst fun bits => do
-    let src ← window.eval (some (← temporary "bytes"))
-    effect site "bytes.read" [bits,src,← position,fmt.raw] .propagate
+    let (src,op) ← packedWindow window
+    effect site op [bits,src,← position,fmt.raw] .propagate
     effect window.term.site "drop" [src]
 
 private def readField (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)

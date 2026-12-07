@@ -34,6 +34,13 @@ Each width supplies a type name such as `LE{width}` and the codec
 | `data.u24be[2]` | Read three bytes starting at byte 2. |
 | `data.BE24[2,5]` | Borrow five complete cells starting at cell 2. |
 
+The same selector works on contiguous octets in a fixed array, a
+buffer, a borrowed view or a record field. For example, if
+`packet.data` has type `u8[7]`, `packet.data.BE24.len` is 2.
+Pass `packet.data.BE24` directly to a procedure that reads `BE24`.
+It borrows the original seven bytes, including the trailing byte.
+Writing a cell requires exclusive access.
+
 A loop can use the same name. `for i, x in data.LE32` visits each
 complete word with its cell index and skips any trailing bytes.
 The [row conversions](bfloat16_rows_api.vive) use this index to write

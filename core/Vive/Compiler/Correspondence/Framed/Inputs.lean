@@ -89,7 +89,7 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   let some (first,count) := grant.extent? | throw "missing window bounds"
   consumes saved.reads.toList
   let out ← result dst ty
-  effect site op [out,src,first.saved,count.saved] .propagate
+  openRange site op out src first.saved count.saved
   return out
 
 /-- Reading a computed selection places the producer at the evaluation

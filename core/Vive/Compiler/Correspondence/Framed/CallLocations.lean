@@ -50,7 +50,7 @@ def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) := Invocation
 def openedSlot? : Op → Option Nat
   | .openWindow w => some w.dst
   | .object (.project d ..) => some d
-  | .openSlice d .. | .openSpan d .. | .object (.view d _ _ _ ⟨_,.same⟩) => some d
+  | .openSlice d .. | .openSpan d .. | .object (.view d _ _ _ ⟨_,.same⟩) | .object (.view d _ _ _ ⟨_,.toBytes⟩) => some d
   | _ => none
 
 /-- A computed receiver precedes the first cut. A full projected
@@ -60,7 +60,8 @@ def NamedInput.opening? (i : NamedInput) (s : Frame.Script) : Option Nat := do
   let pos ← (Capture.lookup s (g.bounds?.elim i.ready (·.1.first))).toOption
   guard (pos > (← (Capture.lookup s i.first).toOption))
   if g.bounds?.isNone then
-    guard (s.forms[pos-1]? matches some (.effect (.object (.project ..)) _))
+    guard (s.forms[pos-1]? matches some (.effect (.object (.project ..)) _) |
+      some (.effect (.object (.view _ _ _ _ ⟨_,.toBytes⟩)) _))
   return pos-1
 
 def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List Frame.ReadUse) := do

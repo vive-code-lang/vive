@@ -68,16 +68,16 @@ private def traverse (x : PathRead) (p : Frame.Order.Program) (q : CheckedProc) 
 
 def CarrierOf (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
     (stop slot : Nat) (path : Core.PlacePath) :=
-  (scope.path? (parent e)).isNone = true → Nonempty (Received e i p q stop slot path) ∨
+  (lexicalPath? p scope e).isNone = true → Nonempty (Received e i p q stop slot path) ∨
     Nonempty (Opened e i p q stop slot path) ∨ ∃ x : PlaceRead scope e i, Nonempty (Traversal x.toPathRead p q stop slot path)
 
 def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Grant) (p : Frame.Order.Program)
     (q : CheckedProc) (stop slot : Nat) (path : Core.PlacePath) : Result (PLift (CarrierOf scope e i p q stop slot path)) := do
-  if direct : (scope.path? (parent e)).isNone then
+  if direct : (lexicalPath? p scope e).isNone then
     if (producer? (parent e)).isSome then
       let r ← received e i p q stop slot path
       return ⟨fun _ => .inl ⟨r⟩⟩
-    if (fullMember? e i).isSome || Surface.Frame.clipped (parent e) then
+    if (fullMember? e i).isSome || Surface.Frame.clipped (parent e) || (rawSequence? p scope e).isSome then
       let r ← opened e i p q stop slot path
       return ⟨fun _ => .inr (.inl ⟨r⟩)⟩
     let x ← readPath scope e i grant

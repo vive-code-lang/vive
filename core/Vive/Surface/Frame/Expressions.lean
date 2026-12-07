@@ -1500,6 +1500,12 @@ private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compi
   let (place,_) ← residentPlace e path index
   return some (String.intercalate "." (place.root :: place.fields))
 
+private def wholeOctets (src : Expr) (site : Site) (ty : Core.Ty) : Expr :=
+  let count := match ty.referent with
+    | .array count _ => .literalAt site count
+    | _ => .field src (site.token "len")
+  Expr.window src site (.literalAt site 0) count
+
 mutual
   /-- Borrow an octet sequence once for a packed access. A selected
       window must fit before the relative offset is evaluated. -/
@@ -1507,27 +1513,23 @@ mutual
       (access : String → String → Compile Unit) : Compile Unit := do
     let base := ((← byteProjection? base).map Prod.fst).getD base
     let src := wireSource base
-    let src := ((← byteProjection? src).map Prod.fst).getD src
+    let projection ← byteProjection? src
+    let src := (projection.map Prod.fst).getD src
     let site := base.site
     let some (name,fields) := placePath src | problem (site.token "[") "expected an octet sequence"
     let place := if fields.isEmpty then name else {name with text := ".".intercalate (name.text :: fields)}
     let root ← if editing then writablePlace place else resolve place.text
     let some ty := (← placeType root).bind (← get).calls.storageType?
       | problem name "unknown packed field source"
-    let bytes := Callables.octetView ty
     unless Callables.byteStorage ty do
       problem name "packed fields require a contiguous sequence of u8"
     if editing && ty.isLoan && !ty.isExclusiveView then
       problem place s!"'{place.text}' is shared. A packed write needs editable storage."
-    let op := if editing then "bytes.write" else if bytes then "bytes.read" else "slice.read"
-    if !(base matches .window ..) && (ty.isByteView || ty == .slice .octet) then
+    let (carrier,op) := Callables.packedCarrier (if projection.isSome then .bytes else ty) editing
+    if !(base matches .window ..) && Callables.directPacked ty then
       return ← access root op
-    let range := if base matches .window .. then base else
-      let count := match ty.referent with
-        | .array count _ => .literalAt site count
-        | _ => .field src (site.token "len")
-      Expr.window src site (.literalAt site 0) count
-    let window ← freshSlot (if editing then "mutbytes" else if bytes then "bytes" else "slice<u8>")
+    let range := if base matches .window .. then base else wholeOctets src site ty
+    let window ← freshSlot carrier
     discard <| value (if editing then .unary (site.token "edit") range else range) (some window)
     access window op
     emit site ["drop",window]
@@ -1690,6 +1692,8 @@ mutual
           | return ← value range (some dst)
         let tmp ← value range (some (← freshSlot raw.spelling))
         input := .name (base.site.token tmp)
+      if let some raw := (← declaredByteType? input).filter Callables.octetSequence then
+        return ← value (wholeOctets input e.site raw) (some dst)
       let count ← freshWord
       withPackedView input ty.isExclusiveView fun owner _ => do
         emit e.site ["bytes.len",count,owner]
@@ -1740,11 +1744,17 @@ mutual
       let src ← if let some path ← sharedSequence? input ty wordInput then pure path else do
         let place ← resolvePlace token input
         pure (".".intercalate (place.root :: place.fields))
+      let storage ← declaredByteType? input
+      let op := Callables.projectedWindow storage op
       let width := windowCount parent src count
       let stride := (← cellFormat? (some ty)).elim 1 (·.layout.bytes)
       let (a,n,_) ← Observe.group (windowBounds wordInput first width false {} stride)
       let dst ← dest.elim (freshSlot ty) pure
-      emit site [op,dst,src,a,n,"?"]
+      if Callables.needsSlice storage ((← placeType dst).bind (← get).calls.storageType?) then
+        let tmp ← freshSlot "slice<u8>"
+        emit site ["slice.open",tmp,src,a,n,"?"]
+        emit site [op,dst,tmp,"0",n,"?"]
+      else emit site [op,dst,src,a,n,"?"]
       return dst
     | .literal t n =>
       if n > wordMax then problem t "integer does not fit in a word"
@@ -1823,7 +1833,9 @@ mutual
       if field.text == "len" then
         if let some (input,ty) ← byteExtent? base then
           let raw ← freshWord
-          withPackedView input false fun root _ => emit field.toSite ["bytes.len",raw,root]
+          if (placePath input).isSome && (← declaredByteType? input).any Callables.octetSequence then
+            discard <| value (.field input field) (some raw)
+          else withPackedView input false fun root op => emit field.toSite [Callables.lengthOp op,raw,root]
           if let some fmt := ty.packedFormat? then
             return ← arithmetic (field.toSite.token "/") raw (toString fmt.layout.bytes) dest
           return ← assignSlot field.toSite dest raw

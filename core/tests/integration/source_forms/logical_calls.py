@@ -2851,6 +2851,48 @@ fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
     check_framed(work)
 
 
+def check_scalar_octets(work):
+    (work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
+    fn = export(work, """import byte_layouts.vive
+struct Row data:u8[7]
+places: word
+arithmetic wrapping
+
+private fn first(src:BE24) => src[0]
+private fn flip(edit dst:mutbytes<u24be>, value)
+  dst[0] = value ^ 1
+private fn next(edit cursor) -> index
+  index = cursor
+  cursor += 1
+
+fn caller(edit data:mutview<u8>, i) -> count size progress
+  let row:Row = ..0
+  flip(edit row.data.BE24, first(data.BE24)?)?
+  data.BE24[0] = first(row.data.BE24)?
+  cells := data.BE24
+  extent = cells.bytes.len
+  cursor = i
+  stride = data.BE24[next(edit cursor)?,1].stride
+  return row.data.BE24.len, extent, stride + cursor
+""", [BYTE, c.c_size_t, WORD])
+    data = (c.c_uint8 * 7).from_buffer_copy(bytes.fromhex("01 23 45 67 89 ab cd"))
+    assert observe(fn, data, 7, 1) == (2, 7, 5)
+    assert bytes(data) == bytes.fromhex("01 23 44 67 89 ab cd")
+    out = [WORD(99) for _ in range(3)]
+    assert not fn(data, 7, 2, *(c.byref(v) for v in out))
+    assert bytes(data) == bytes.fromhex("01 23 45 67 89 ab cd")
+    assert all(v.value == 99 for v in out)
+    check_framed(work)
+
+    (work / "caller.vive").write_text("""import byte_layouts.vive
+private fn head(src:BE24) -> value:word = src[0]
+fn caller(src:&buffer<u8>, i:word) -> count stride sample:word
+  raw = head(src.BE24[i,1])?
+  return src.BE24.len, src.BE24.stride, raw
+""")
+    check_framed(work)
+
+
 def check_named_packed_layout(work):
     (work / "wire_layout.vive").write_text(
         "packed Packet words:u32le Stamp:u16be[3]\npacked Stamp low:u16be[1]\n")
@@ -3126,7 +3168,7 @@ def main():
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
+        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

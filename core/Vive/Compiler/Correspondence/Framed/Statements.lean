@@ -132,12 +132,12 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
     else pure e
     let v ← (format.bind (·.precision)).elim (word rhs) (floatPayload rhs)
     consumes [held]
-    match fields with
-    | [] => effect site ((← carrier root) ++ ".store") [root, i, v] .propagate
-    | [_] =>
+    if fields.isEmpty then
+      effect site ((← carrier root) ++ ".store") [root, i, v] .propagate
+    else
       let some layout := format | throw "unknown byte layout"
-      effect site "bytes.write" [root, i, layout.raw, v] .propagate
-    | _ => throw "nested indexed write"
+      withPackedPlace base true fun view op =>
+        effect site op [view, i, layout.raw, v] .propagate
     if let some end_ := close then effect end_ "drop" [root]
   | .field .. =>
     let (root, fields) ← address target

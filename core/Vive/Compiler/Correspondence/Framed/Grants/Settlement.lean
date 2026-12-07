@@ -10,7 +10,7 @@ open Frame.Order (Actual Event Performs Continuation)
 variable {inv : Invocation} {p : Frame.Order.Program} {q : CheckedProc} {pc : Nat}
   {x : Bound plan inv p q e input} {args : List Nat} {slots initial : Slots}
 
-theorem Bound.field (x : Bound plan inv p q e input) (written : lexicalPath? p.script plan.arguments.scope e = some (base,keys)) :
+theorem Bound.field (x : Bound plan inv p q e input) (written : lexicalPath? p plan.arguments.scope e = some (base,keys)) :
     ∃ owner, Capture.operand p.script base = .ok (.reg owner) ∧ FieldLoan.locate p owner keys = .ok (x.slot,x.path) ∧
       ∀ s v, FieldLoan.Follows p s owner keys v ↔ readPlace s x.slot x.path = .ok v := by
   have spelling : (receiver p.script plan.arguments.scope e input).splitOn "." = base :: keys := by simpa [Lexical,written] using x.named

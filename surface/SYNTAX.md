@@ -1781,8 +1781,11 @@ fn read_sample data:bytes i:word -> sample:word
 ```
 
 `data.Samples[i,n]` borrows `n` complete samples starting at sample
-`i`. `data[start,size].Samples` takes a byte window first. An edit
-requires exclusive access to the underlying bytes.
+`i`. `data[start,size].Samples` takes a byte window first. You can
+also use `packet.data.Samples` on a fixed array of octets in a record
+or `src.Samples` on a borrowed `buffer<u8>`. Pass the result to
+another procedure without copying the bytes. An edit requires exclusive
+access to the underlying storage.
 
 Use `f32le`, `f32be`, `f64le` or `f64be` for encoded floating-point
 fields. For example, `dst.f32le[j] = src.f32be[i]` swaps byte order

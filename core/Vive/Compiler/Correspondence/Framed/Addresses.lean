@@ -15,8 +15,16 @@ def byteSelector (script : Frame.Script) (path : String × List String) : Bool :
   | .ok (.reg i) => (Check.slotAt (ValueInputs.bodyScope script.frame) i).ty.isByteView
   | _ => false
 
+/-- Selecting a layout on raw octet storage opens its complete range. -/
+def rawSequence? (script : Frame.Script) (path : String × List String) : Option Nat := do
+  guard !path.2.isEmpty
+  let key := ".".intercalate (path.1 :: path.2.dropLast)
+  let .reg i ← (Capture.operand script key).toOption | none
+  guard (Surface.Frame.Callables.octetSequence (Check.slotAt (ValueInputs.bodyScope script.frame) i).ty)
+  return i
+
 def storagePath (script : Frame.Script) (path : String × List String) :=
-  (path.1, if byteSelector script path then [] else path.2)
+  (path.1, if byteSelector script path then [] else if (rawSequence? script path).isSome then path.2.dropLast else path.2)
 
 /-- A quoted byte operand has a static descriptor but no lexical owner. -/
 def literal? : Surface.Expr → Option String

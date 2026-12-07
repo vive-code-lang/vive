@@ -236,22 +236,69 @@ def move (site : Site) (e : Expr) (target : Option String) : Read String := do
     return dst
   | _ => throw "nested field move"
 
+private def namedField (base : Expr) (f : Surface.Token) (target : Option String) : Read String := do
+  let site := f.toSite
+  let e := Expr.field base f
+  let (root, fields) ← address e
+  if fields.isEmpty then return ← put site target root
+  let dst ← result target (← typeFor e)
+  if fields.length > 1 && Surface.Frame.descriptorField f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
+    let view ← borrow site base none
+    effect site "read.place" [dst, view, f.text]
+    effect site "drop" [view]
+  else effect site "read.place" ([dst, root] ++ fields)
+  return dst
+
 private def byteLength (site : Site) (base : Expr) : Read (String × String) := do
   let (root, fields) ← address base
   let src := ".".intercalate (root :: fields)
   let size ← temporary
-  effect site "bytes.len" [size,src]
+  if (← declaredType? base).any Surface.Frame.Callables.octetSequence then
+    discard <| namedField base (site.token "len") (some size)
+  else effect site "bytes.len" [size,src]
   return (src,size)
+
+def openRange (site : Site) (op dst src first count : String) : Read Unit := do
+  let ty := (← nameType src).bind (← read).calls.storageType?
+  let op := Surface.Frame.Callables.projectedWindow ty op
+  if Surface.Frame.Callables.needsSlice ty ((← typeOf dst).bind (← read).calls.storageType?) then
+    let tmp ← temporary "slice<u8>"
+    effect site "slice.open" [tmp,src,first,count] .propagate
+    effect site op [dst,tmp,"0",count] .propagate
+  else effect site op [dst,src,first,count] .propagate
+
+private def wholeSize (site : Site) (src : Expr) : Read (String × String) := do
+  if let some (.array n _) := (← declaredType? src).map Core.Ty.referent then
+    let (base,fields) ← address src
+    return (".".intercalate (base :: fields),toString n)
+  byteLength site src
 
 def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String) : Read String := do
   let dst ← result target ty.spelling
-  let (owner, size) ← byteLength site src
+  let (owner,size) ← wholeSize site src
   let mut root := owner
   if let some raw := (← read).calls.rawBridge? (← nameType owner) ty then
     root ← temporary raw.spelling
     effect site "bytes.window" [root,owner,"0",size] .propagate
-  effect site "bytes.window" [dst,root,"0",size] .propagate
+  openRange site "bytes.window" dst root "0" size
   return dst
+
+def withPackedPlace (base : Expr) (editing : Bool)
+    (access : String → String → Read Unit) : Read Unit := do
+  let .field src _ := base | throw "expected a packed selector"
+  let site := src.site
+  let (name,fields) ← address src
+  let root := ".".intercalate (name :: fields)
+  let calls := (← read).calls
+  let some ty := (← nameType root).bind calls.storageType? | throw "unknown packed source"
+  let (carrier,op) := Surface.Frame.Callables.packedCarrier ty editing
+  if Surface.Frame.Callables.directPacked ty then return ← access root op
+  let window ← temporary carrier
+  let (_,size) ← wholeSize site src
+  let some (opening,_) := calls.window? ty.spelling editing (some carrier) | throw "missing packed window"
+  openRange site opening window root "0" size
+  access window op
+  effect site "drop" [window]
 
 def carrier (root : String) : Read String := do
   let some kind := (← typeOf root).bind (← read).calls.wordView?
@@ -348,13 +395,13 @@ def load (site : Site) (base : Expr) (index : Read String) (target : Option Stri
     return bits
   let fmt := Surface.Frame.PackedLayout.access? base
   packedRead site (fmt.bind (·.precision)) target fun dst => do
-    let i ← byteOffset site (← index) width
-    match fields with
-    | [] => effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
-    | [_] =>
-      let some layout := fmt | throw "unknown byte layout"
-      effect site "bytes.read" [dst, root, i, layout.raw] .propagate
-    | _ => throw "nested indexed access"
+    if fields.isEmpty then
+      let i ← byteOffset site (← index) width
+      return ← effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
+    let some layout := fmt | throw "unknown byte layout"
+    withPackedPlace base false fun view op => do
+      let i ← byteOffset site (← index) width
+      effect site op [dst, view, i, layout.raw] .propagate
 
 def projection (e : Expr) (target : Option String) : Read String := do
   let .field base f := e | throw "expected a field access"
@@ -367,7 +414,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
     if let some (_,ty) ← byteProjection? base then
       let stride := ty.packedFormat?.elim 1 (·.layout.bytes)
       let out ← result target
-      effect site "set" [out,toString stride]
+      withPackedPlace base false fun _ _ => effect site "set" [out,toString stride]
       return out
   if f.text == "len" then
     let layout ← byteProjection? base
@@ -381,15 +428,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
       if (← nameType n.text).isNone then
         if let some group := (← read).source.environment.codes.group? n.text then
           return ← put site target (toString group.members.size)
-  let (root, fields) ← address e
-  if fields.isEmpty then return ← put site target root
-  let dst ← result target (← typeFor e)
-  if fields.length > 1 && Surface.Frame.descriptorField f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
-    let view ← borrow site base none
-    effect site "read.place" [dst, view, f.text]
-    effect site "drop" [view]
-  else effect site "read.place" ([dst, root] ++ fields)
-  return dst
+  namedField base f target
 
 abbrev mayWrite := Surface.Frame.mayEdit
 

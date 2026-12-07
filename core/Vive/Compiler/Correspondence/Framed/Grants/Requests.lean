@@ -135,8 +135,26 @@ def locate (p : Frame.Order.Program) (name : String) :
       | .error e => .error e
     | _ => .error s!"missing grant place '{base}'"
 
-def lexicalPath? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) :=
-  (scope.path? (parent expr)).map (Address.storagePath script)
+structure Octets where
+  slot : Nat
+  path : Core.PlacePath
+  ty : Ty
+
+/-- A format selector on contiguous octets computes the descriptor
+    for a whole range. Locate the place beneath the selector. -/
+def rawSequence? (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) : Option Octets := do
+  let (key,fields) ← scope.path? (parent expr)
+  guard !fields.isEmpty
+  let .reg root ← (Capture.operand p.script key).toOption | none
+  let src := (Check.slotAt (ValueInputs.bodyScope p.script.frame) root).ty
+  let (_,ty) ← (FieldProjection.resolve p.graph.records p.script.frame.layoutSite src fields.dropLast).toOption
+  guard (Surface.Frame.Callables.octetSequence ty)
+  let (slot,path) ← (FieldLoan.locate p root fields.dropLast).toOption
+  return ⟨slot,path,ty⟩
+
+def lexicalPath? (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) :=
+  if (rawSequence? p scope expr).isSome then none
+  else (scope.path? (parent expr)).map (Address.storagePath p.script)
 
 def producer? (e : Surface.Expr) : Option (Surface.Token × List String) :=
   go [] e
@@ -157,14 +175,55 @@ def byteRoot? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr)
 def receiver (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
   (byteRoot? script scope expr x).getD x.actual
 
-def Lexical (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
-  (lexicalPath? script scope expr).all (fun path => (receiver script scope expr x).splitOn "." == path.1 :: path.2)
+def Lexical (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
+  (lexicalPath? p scope expr).all (fun path => (receiver p.script scope expr x).splitOn "." == path.1 :: path.2)
+
+private def prior? (p : Frame.Order.Program) (pc : Nat) : Option Op := do
+  guard (pc != 0)
+  let .step op next _ ← p.read (pc-1) | none
+  guard (next == pc)
+  return op
+
+private def Octets.place? (x : Octets) (p : Frame.Order.Program) (slot pc : Nat) : Option Nat := do
+  if slot == x.slot && x.path.fieldsRev.isEmpty then return pc
+  let .borrow v src path ← prior? p pc | none
+  guard (slot == v && src == x.slot && path == x.path)
+  return pc-1
+
+private def Octets.size? (x : Octets) (p : Frame.Order.Program) (arg : Arg) (pc : Nat) : Option Nat := do
+  if let .array n _ := x.ty.referent then
+    guard (arg == .lit (UInt64.ofNat n))
+    return pc
+  let (loan,stop) := match prior? p pc with
+    | some (.drop v) => (some v,pc-1)
+    | _ => (none,pc)
+  let .len n src ← prior? p stop | none
+  guard (arg == .reg n && loan.all (· == src))
+  x.place? p src (stop-1)
+
+/-- Verify that the issued byte descriptor comes from the original
+    place and spans its entire extent through any implicit loans. -/
+private def inferred (p : Frame.Order.Program) (x : NamedInput) (owner : Octets) (dst : Nat) : Bool := Id.run do
+  let some pos := x.opening? p.script | return false
+  let some (.object (.view out base (.lit 0) count ⟨_,.toBytes⟩)) := prior? p (pos+1) | return false
+  if out != dst then return false
+  let (src,pc) := match prior? p pos with
+    | some (.object (.lend tmp root _ .octet)) => if base == tmp then (root,pos-1) else (base,pos)
+    | _ => (base,pos)
+  let (src,pc) := match prior? p pc with
+    | some (.openSlice tmp root (.lit 0) n) => if src == tmp && n == count then (root,pc-1) else (src,pc)
+    | _ => (src,pc)
+  let some pc := owner.place? p src pc | return false
+  let some pc := owner.size? p count pc | return false
+  let .ok lo := Capture.lookup p.script x.first | return false
+  return lo ≤ pc && (List.range' lo (pc-lo)).all fun i => prior? p (i+1) matches some (.unpack ..)
 
 /-- A format projection opens the full byte extent before either cut
     is evaluated. Without cuts the descriptor itself is the argument. -/
 def projected (p : Frame.Order.Program) (q : CheckedProc) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
     (slot dst : Nat) (mode : Option Method) : Bool := Id.run do
   if (fullMember? expr x).isSome then return mode.isNone
+  if let some owner := rawSequence? p scope expr then return mode.isNone && inferred p x owner dst
   if (byteRoot? p.script scope expr x).isNone then return !(mode matches some (.window _))
   if (Check.slotAt p.script.frame dst).ty != (Check.slotAt q.decl dst).ty then return false
   let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD x.first
