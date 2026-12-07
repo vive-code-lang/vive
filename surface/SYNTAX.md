@@ -513,6 +513,13 @@ prefix and edits the suffix of the original row. Vive captures the
 index at the first selected operand and evaluates the bounds and
 remaining arguments in order. If several arguments select fields or
 windows of one item, repeat the same index name or integer literal.
+If both inputs accept windows, use `[..]` to pass one whole field
+alongside a window of its sibling. Keep dynamic cuts together so
+Vive can prove the two windows disjoint. With a logical call like
+`stamp(i, edit rows[i][step(edit i)?..])?`, the first argument
+captures the old value of `i`. With `invoke stamp`, the first
+argument names a place. Its value at dispatch includes the edit.
+Both forms select the row before evaluating the cut.
 The [storage example](../core/tests/integration/objects/storage.vive)
 shows how the caller recovers both edits even when the function refuses.
 

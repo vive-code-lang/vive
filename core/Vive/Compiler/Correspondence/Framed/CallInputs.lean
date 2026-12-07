@@ -281,7 +281,7 @@ private def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (in
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
-    (indexed : Bool) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
+    (indexed : Bool) (dispatch? : Option String) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
   match expand : c.arguments given with
   | .error reason => throw reason
   | .ok (formals,args) =>
@@ -336,6 +336,14 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           else held := {held with slots := {}}
           actual := actual.push ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
           continue
+      -- In a positional edit a plain scalar names its slot at dispatch.
+      -- Later indices and bounds can still change its value.
+      if let some at_ := dispatch? then
+        if let .name key := arg.term then
+          let place ← name key.text
+          if (← scalarType? place).isSome then
+            actual := actual.push ⟨f.name,place,some ⟨place,at_,none,none⟩,at_,at_,none⟩
+            continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let (v, next) ← parameter scope c.signature f arg hint (pending > 0) held
       if c.signature.mode f == .take && Surface.Frame.computedInput arg.term then
@@ -373,16 +381,16 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
-    (results : Read (List (Option String)) := pure []) : Read {a // c.Written given a} := do
+    (results : Read (List (Option String)) := pure []) (dispatch? : Option String := none) : Read {a // c.Written given a} := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let r ← c.evaluateIn given scope indexed results
+  let r ← c.evaluateIn given scope indexed dispatch? results
   return ⟨r.val,r.property.1⟩
 
 theorem Callee.evaluate_scope {c : Callee} {given : List Input} {args : {a // c.Written given a}}
-    (found : ((c.evaluate given indexed results).run ctx).run start = .ok (args,done)) :
+    (found : ((c.evaluate given indexed results dispatch?).run ctx).run start = .ok (args,done)) :
     args.val.scope = ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ := by
-  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed results).run ctx).run start >>=
+  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed dispatch? results).run ctx).run start >>=
     fun (r,next) => pure (⟨r.val,r.property.1⟩,next)) = .ok (args,done) at found
   obtain ⟨⟨r,_⟩,_,eq⟩ := Core.Result.bind_ok found
   cases eq

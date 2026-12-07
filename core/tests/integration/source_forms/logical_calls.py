@@ -815,13 +815,20 @@ private fn mark(prefix:bytes, edit suffix:mutbytes, mode)
   suffix[0] = prefix[0]
   guard mode != 2
 
+private fn stamp(value, edit suffix:mutbytes)
+  suffix[0] = value
+
 fn caller(index cut mode) -> result low high
   let rows:array<array<u8,4>,2> = ..0
   rows[0][0] = 11
   rows[1][0] = 22
   i = index
   on fail goto finish
-  if mode == 3
+  if mode == 4
+    invoke stamp(i, edit rows[i][step(edit i, cut)?..]) ?
+  else if mode == 5
+    stamp(i, edit rows[i][step(edit i, cut)?..])?
+  else if mode == 3
     invoke mark rows[i][..cut] rows[i][cut..] mode ?
   else
     mark(rows[i][..cut], edit rows[i][cut..], step(edit i, mode)?)?
@@ -833,6 +840,9 @@ fn caller(index cut mode) -> result low high
     assert observe(fn, 1, 2, 1) == (2, 0, 0)
     assert observe(fn, 1, 2, 2) == (2, 0, 22)
     assert observe(fn, 1, 2, 3) == (11, 0, 22)
+    # Both select row 1. Only the logical call snapshots i before the cut.
+    assert observe(fn, 1, 2, 4) == (12, 0, 2)
+    assert observe(fn, 1, 2, 5) == (12, 0, 1)
     assert observe(fn, 0, 5, 0) == (0, 0, 0)
     check_framed(work)
 

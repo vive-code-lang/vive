@@ -743,7 +743,10 @@ A call can edit one resident per store. For example, `insert(edit store[i].value
 Selected operands can include windows of the same element. In
 `mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?`
 the read and the edit refer to one row, selected before `step`.
-Each written bound is evaluated in argument order. The shared
+Each written bound is evaluated in argument order. In a logical
+call, a scalar value argument preceding an edit observes the earlier
+value. A bare scalar place in a positional `invoke` supplies its
+value at dispatch, after the bounds have been evaluated. The shared
 and edited windows MUST be disjoint. Both exits recover the row
 at its captured index. See the [indexed call tests](../../core/tests/integration/source_forms/logical_calls.py).
 

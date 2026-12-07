@@ -285,7 +285,8 @@ private def rowName (c : Callable) (stem : String) : String := Id.run do
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
-  let args := (← callee.evaluate given true (resultHints dest expected)).val
+  let dispatch? ← edge.mapM fun _ => label
+  let args := (← callee.evaluate given true (resultHints dest expected) dispatch?).val
   let paths := EditCall.paths args
   match first : paths.head? with
   | none => throw "missing indexed edit"
@@ -319,6 +320,7 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let state := (r.kept.map fun f => (ranges.lookup f.name).getD (frame.slot f)) ++
       r.cuts.operands.map Prod.snd ++ args.residentIndices.reverse
+    if let some position := dispatch? then mark site position
     let at_ ← checkpoint site
     let plan ← liftM (relayPlan site target owner slot state at_ (some ⟨r,rfl,field,path,first,rfl,rfl⟩))
     args.invoke (effect site "edit.call" plan.request (edge.getD .propagate))
