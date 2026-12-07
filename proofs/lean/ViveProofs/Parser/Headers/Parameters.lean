@@ -25,12 +25,12 @@ theorem Target.span (h : Target s target t) : Span s t := by
   · exact Span.advance.trans n.span
   · exact n.span.trans (Span.advance.trans (fields.span.trans Span.advance))
 
-private theorem openingBefore_eq (sep : String) (s : Cursor) :
+private theorem openingBefore_eq (sep : Option String) (s : Cursor) :
     openingBefore? sep s =
       if (token s).text = ".." ∨ (token s 1).text = "(" then
         match openingTarget s with
         | .ok (name, fields) t =>
-          if t.tokens[t.pos]?.any (·.text == sep) then
+          if sep.all (fun required => t.tokens[t.pos]?.any (·.text == required)) then
             .ok (some ((token s).toSite.token name, [⟨(token s).toSite.token name,name,.fields fields,[]⟩])) t
           else .ok none s
         | .error .. => .ok none s
@@ -45,7 +45,7 @@ private theorem openingBefore_eq (sep : String) (s : Cursor) :
 
 theorem openingBefore_iff : Reads (openingBefore? sep) s (some out) t ↔
     ((token s).text = ".." ∨ (token s 1).text = "(") ∧
-    ∃ target, Target s target t ∧ t.tokens[t.pos]?.any (·.text == sep) ∧
+    ∃ target, Target s target t ∧ sep.all (fun required => t.tokens[t.pos]?.any (·.text == required)) ∧
       ((token s).toSite.token target.1, [⟨(token s).toSite.token target.1,target.1,.fields target.2,[]⟩]) = out := by
   simp only [← target_iff,Reads,openingBefore_eq]
   by_cases h : (token s).text = ".." ∨ (token s 1).text = "("
@@ -55,8 +55,8 @@ theorem openingBefore_iff : Reads (openingBefore? sep) s (some out) t ↔
     | ok pair q =>
       cases pair
       by_cases eq : q = t
-      · subst q; by_cases ok : t.tokens[t.pos]?.any (·.text == sep) <;> simp [ok]
-      · by_cases ok : q.tokens[q.pos]?.any (·.text == sep) <;> simp [eq,ok]
+      · subst q; by_cases ok : sep.all (fun required => t.tokens[t.pos]?.any (·.text == required)) <;> simp [ok]
+      · by_cases ok : sep.all (fun required => q.tokens[q.pos]?.any (·.text == required)) <;> simp [eq,ok]
   · simp [h]
 
 theorem openingBefore_absent (h : Reads (openingBefore? sep) s none t) : t = s := by

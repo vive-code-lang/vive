@@ -2976,11 +2976,16 @@ private def rangeStart (site : Site) : Compile Expr := do
   if (← peek).text == ".." then return .literalAt site 0
   syntaxP valueExpression
 
-/-- An explicit range selects absolute indices. Bind only the item
-    reached by the count loop, so an early exit need not admit the tail. -/
-private def traversal? (first : Token) (second : Option Token) (input : Expr) (mode : Logical.ItemMode) :
-    Compile (Option Traversal) := do
-  let bounded ← accept "over"
+private structure Elements where
+  site : Site
+  length : Expr
+  bindItem : Bool → String → String → Compile Unit
+
+/-- Resolve a named item independently of its traversal bounds. -/
+private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
+    (input : Expr) (required : Bool) : Compile (Option Elements) := do
+  let item := binding.item
+  let mode := binding.mode
   let (loan,source) := match input with
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
     | _ => (none,input)
@@ -3002,30 +3007,23 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) (m
       pure ((PackedLayout.parse? fmt.text).map (fun l => (raw,l.bytes)))
     | _,_ => pure none
   let layout ← cellFormat? ty
-  if mode == .fresh && !bounded && second.isNone && loan.isNone && packed.isNone && layout.isNone &&
+  if mode == .fresh && !required && ordinal.isNone && loan.isNone && packed.isNone && layout.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
-  let item := second.getD first
   let some (root,path) := placePath source | problem item "expected a named collection"
-  if first.text == root.text || second.any (fun n => n.text == root.text || n.text == first.text) then
+  if item.text == root.text || ordinal.any (fun n => n.text == root.text || n.text == item.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
-  let zero := Expr.literalAt s 0
-  let (start,limit) ← if bounded then do
-    let start ← rangeStart s
-    expect ".."
-    pure (start,← syntaxP valueExpression)
-  else
-    pure (zero, match packed with
-      | none => Expr.field source (s.token "len")
-      | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literalAt s width))
+  let length := match packed with
+    | none => Expr.field source (s.token "len")
+    | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literalAt s width)
   let (elements,width) := match layout with
     | some fmt => (Expr.field source (s.token (if fmt.isPacket then "u8" else fmt.spelling)),fmt.layout.bytes)
     | none => (source,packed.elim 1 Prod.snd)
-  let bindItem := fun visible counter => do
+  let bindItem := fun bounded visible counter => do
     if mode == .place then
       if loan.isSome || packed.isSome then problem item "expected an indexed place for a place binder"
       return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter]
-    let i := Expr.name (if second.isSome then first else {first with text := visible})
+    let i := Expr.name (ordinal.getD {item with text := visible})
     let at_ := fun key =>
       let cell := Expr.index elements s key
       loan.elim cell fun op => Expr.unary op cell
@@ -3037,6 +3035,27 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) (m
       else if bounded then pure (Expr.name (s.token (← cellOffset s width visible)))
       else pure (.binary (s.token "*%") i (.literalAt s width))
     expressionTo dst (at_ key)
+  return some ⟨s,length,bindItem⟩
+
+/-- The first collection sets the extent. Its companions use the same
+    absolute index and keep their own selection checks. -/
+private def traversal? (ordinal : Option Token) (first : Logical.ItemBinder) (input : Expr)
+    (companions : Array (Logical.ItemBinder × Expr)) : Compile (Option Traversal) := do
+  let bounded ← accept "over"
+  let some head ← elements? ordinal first input (bounded || !companions.isEmpty) | return none
+  let (start,limit) ← if bounded then do
+    let start ← rangeStart head.site
+    expect ".."
+    pure (start,← syntaxP valueExpression)
+  else pure (Expr.literalAt head.site 0,head.length)
+  let mut more := #[]
+  for (item,src) in companions do
+    let some next ← elements? ordinal item (← prepareSelection src) true
+      | problem item.item "expected a named collection"
+    more := more.push next
+  let bindItem := fun visible counter => do
+    head.bindItem bounded visible counter
+    for next in more do next.bindItem true visible counter
   return some ⟨start,limit,bindItem⟩
 
 /-- Parse a structured control statement. The supplied block reader owns lexical
@@ -3101,16 +3120,21 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
       expect ","
       pure (some index)
     else pure none
-    let ⟨binder,fields,mode⟩ ← if (← get).logical.isSome then syntaxP Logical.itemBinder
-      else pure ({item := ← name} : Logical.ItemBinder)
+    let (first,rest) ← if (← get).logical.isSome then syntaxP Logical.traversalItems
+      else pure (({item := ← name} : Logical.ItemBinder),#[])
+    let binder := first.item
+    let fields := first.fields ++ rest.toList.flatMap (·.fields)
+    let mode := first.mode
     let index := ordinal.getD binder
     let item := ordinal.map fun _ => binder
     expect "in"
-    let source ← prepareSelection (← rangeStart (← peek).toSite)
+    let (source,companions) ← if rest.isEmpty then do pure (← rangeStart (← peek).toSite,#[])
+      else syntaxP (Logical.traversalSources first rest)
+    let source ← prepareSelection source
     let cut ← if clipped source then byteExtent? source else pure none
     let source ← if cut.isSome then pure (.name (source.site.token (← expressionValue source))) else pure source
     let walk ← if item.isNone && (← peek).text == ".." then pure none
-      else traversal? index item source mode
+      else traversal? ordinal first source companions
     if mode == .place && walk.isNone then problem binder "expected a collection for place binding"
     if mode == .assign && walk.isNone then problem binder "expected a collection for assignment"
     if !fields.isEmpty && walk.isNone then problem binder "expected a record collection item"

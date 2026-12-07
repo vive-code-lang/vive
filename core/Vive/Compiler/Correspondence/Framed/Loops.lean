@@ -45,11 +45,15 @@ private def table (site : Site) (key : String) (index : Expr) : Read Extent := d
   effect site "call" [offsets, stop] .propagate
   return ⟨first, stop, .table key offsets row⟩
 
-private def collection (site : Site) (binder : Token) (second : Option Token)
-    (r : CollectionRange) : Read Extent := do
-  let (loan,src) := match r.source with
-    | .unary op src => if op.text == "&" then (some op,src) else (none,r.source)
-    | _ => (none,r.source)
+private inductive Items where
+  | view (src : Expr)
+  | indexed (site : Site) (length : Expr) (select : Bool → String → String → Read Unit)
+
+private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBinder)
+    (source : Expr) (required : Bool) : Read Items := do
+  let (loan,src) := match source with
+    | .unary op src => if op.text == "&" then (some op,src) else (none,source)
+    | _ => (none,source)
   let src ← resultOperand src
   let cut ← if loan.isNone && Surface.Frame.clipped src then
     pure (((← read).calls.storageType? (← typeFor src)).any Core.Ty.isByteView)
@@ -65,38 +69,55 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
       pure ((Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (raw,fmt.bytes))
     | _,_ => pure none
   let declared ← cellFormat? src
-  if r.mode == .fresh && second.isNone && r.bounds.isNone && loan.isNone && packed.isNone && declared.isNone &&
+  if item.mode == .fresh && ordinal.isNone && !required && loan.isNone && packed.isNone && declared.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
-    return ← view site src
+    return .view src
   let s := src.site
   let len := s.token "len"
-  let (start,stop) := r.bounds.getD (.literalAt s 0, match packed with
-    | none => .field src len
-    | some (root,n) => .binary (s.token "/") (.field root len) (.literalAt s n))
-  let loop ← endpoints start stop
+  let length := match packed with
+    | none => Expr.field src len
+    | some (root,n) => .binary (s.token "/") (.field root len) (.literalAt s n)
   let base := declared.elim src fun fmt => Expr.field src (s.token (if fmt.isPacket then "u8" else fmt.spelling))
   let width := declared.elim (packed.elim 1 Prod.snd) (·.layout.bytes)
-  let selectItem := fun visible counter => do
-    if r.mode == .place then
+  let selectItem := fun independent visible counter => do
+    if item.mode == .place then
       let some (root :: fields) := components src | throw "expected a named collection"
       if loan.isSome || packed.isSome then throw "expected an indexed place for a place binder"
-      let b := Surface.Frame.PlaceBinding.element (s.token root) fields (second.getD binder)
+      let b := Surface.Frame.PlaceBinding.element (s.token root) fields item.item
       return ← bindPlaceNames b [.saved counter]
-    let i := Expr.name (if second.isSome then binder else {binder with text := visible})
+    let i := Expr.name (ordinal.getD {item.item with text := visible})
     let at_ := fun key =>
       let cell := Expr.index base s key
       loan.elim cell fun op => Expr.unary op cell
-    let key := (second.getD binder).text
+    let key := item.item.text
     let ty ← typeFor (at_ i)
-    let target ← if r.mode != .assign then introduce key ty
+    let target ← if item.mode != .assign then introduce key ty
       else if (← get).scope.fieldNames[key]?.any (·.projected) then name key
       else ensure key ty
     -- Only a full traversal proves i * width fits by testing i < byteLength / width.
     let key ← if width == 1 then pure i
-      else if r.bounds.isNone then pure (Expr.binary (s.token "*%") i (.literalAt s width))
+      else if !independent then pure (Expr.binary (s.token "*%") i (.literalAt s width))
       else pure (Expr.name (s.token (← byteOffset s visible width)))
     discard <| valueInto (at_ key) target
-  return {loop with item := .indexed second.isNone selectItem}
+  return .indexed s length selectItem
+
+private def collection (site : Site) (binder : Token) (second : Option Token)
+    (r : CollectionRange) : Read Extent := do
+  let ordinal := second.map fun _ => binder
+  let first := {item := second.getD binder, mode := r.mode : Surface.Frame.Logical.ItemBinder}
+  match ← items ordinal first r.source (r.bounds.isSome || !r.companions.isEmpty) with
+  | .view src => view site src
+  | .indexed startOf length readFirst =>
+    let (start,stop) := r.bounds.getD (.literalAt startOf 0,length)
+    let mut next := #[]
+    for (item,src) in r.companions do
+      let .indexed _ _ select ← items ordinal item src true | throw "missing companion collection"
+      next := next.push select
+    let loop ← endpoints start stop
+    let readItems := fun visible counter => do
+      readFirst r.bounds.isSome visible counter
+      for f in next do f true visible counter
+    return {loop with item := .indexed second.isNone readItems}
 
 private def Sequence.bounds (site : Site) (cursor : Token) : Sequence → Read Extent
   | .range lo hi => endpoints lo hi
@@ -152,7 +173,9 @@ def each (site : Site) (header : Phrase) (body : List Surface.Frame.PlaceBinding
       effect site "lt" [i, extent.stop] (.branch deliver exit_)
       mark site deliver
       extent.item.deliver site visible i
-      let fields := match source with | .collection _ r => r.fields | _ => []
+      let fields := match source with
+        | .collection _ r => r.fields ++ r.companions.toList.flatMap (·.1.fields)
+        | _ => []
       iteration step exit_ (body fields)
       mark site step
       effect site "add" [i, i, "1"]

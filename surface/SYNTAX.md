@@ -747,6 +747,24 @@ To update an outer `job` each time, write `for set job in jobs` or
 If you previously opened `job(start limit)`, those names follow each new
 value. An empty loop leaves `job` unchanged.
 
+To read corresponding items from several collections, give the item names
+and the collection paths in the same order. The first source sets the
+default extent. In this loop both inputs are read before the body. A zero
+sample skips the output access, even when `dst` ends before `samples`.
+
+```vive
+fn apply samples factors:word[] edit dst:mutview<word>
+  for sample factor place output in samples factors dst
+    if sample then output = sample *% factor
+```
+
+Use `for i, sample factor in samples factors` to name the absolute index.
+Each reached read or write checks its own bounds. When a later item is
+missing, previous writes survive. Use `set` to assign existing locals or
+`place` to select elements lazily. A mode applies to the items that
+follow it, so `for set x y in left right` assigns `x` then `y`.
+[Paired traversal](../core/tests/integration/source_forms/logical_calls.py)
+
 Use the borrowed form for a large record, an owner or a
 [list of callable objects](../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
 By default, the loop reads the length once. Use `over` to set the

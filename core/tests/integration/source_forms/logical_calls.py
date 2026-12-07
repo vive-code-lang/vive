@@ -2403,6 +2403,46 @@ fn caller(limit) -> count total left
     check_framed(work)
 
 
+def check_paired_traversal(work):
+    fn = export(work, """places: word
+signature Rows left right:word[] edit out:mutview<word>
+
+private update ..Rows -> count total ! count total
+  count total = ..0
+  for i, a b place target in left right out
+    if !a continue
+    i = 99
+    target = a + b
+    count += 1
+    total += target
+
+fn caller ..Rows -> count total complete
+  if try update .. then complete = 1
+  else complete = 0
+""", [OUT, c.c_size_t] * 3)
+    left = (WORD * 3)(4, 0, 9)
+    right = (WORD * 3)(2, 5, 8)
+    out = (WORD * 3)(0, 99, 0)
+    assert observe(fn, left, 3, right, 3, out, 3) == (2, 23, 1)
+    assert list(out) == [6, 99, 17]
+    out[0] = 0
+    assert observe(fn, left, 2, right, 3, out, 1) == (1, 6, 1)
+    assert out[0] == 6
+    out[0] = 0
+    assert observe(fn, left, 3, right, 1, out, 3) == (1, 6, 0)
+    assert out[0] == 6
+    check_framed(work)
+
+    bad = work / "mixed_range.vive"
+    bad.write_text("""places: word
+fn caller n b limit
+  for i unused in n b..limit
+    return
+""")
+    result = subprocess.run([CORE / ".lake/build/bin/nativeC", bad], capture_output=True, text=True)
+    assert result.returncode and "numeric range needs a single binder" in result.stderr
+
+
 def check_place_traversal(work):
     source = """places: word
 arithmetic wrapping
@@ -3404,7 +3444,7 @@ def main():
         check_default_inputs, check_default_results, check_repeated_result, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,
-        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
+        check_paired_traversal, check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,

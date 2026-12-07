@@ -435,7 +435,11 @@ logical-control = logical-inline | logical-alternate | ( fragment-call | lexical
                   [ "static", "else", NEWLINE, INDENT, logical-statements, DEDENT ]
                 | "match", logical-value, [ "as", code-name ], NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
-                  | "for", [ CORE-NAME, "," ], ( "set", CORE-NAME | [ "place" ], ( CORE-NAME | opened-place ) ), "in", logical-value, [ "over", logical-interval ] ;
+                  | "for", [ CORE-NAME, "," ], logical-item, "in", logical-value, [ "over", logical-interval ]
+                  | "for", [ CORE-NAME, "," ], logical-item, logical-item, { logical-item }, "in",
+                    collection-path, collection-path, { collection-path }, [ "over", logical-interval ] ;
+logical-item = "set", CORE-NAME | [ "place" ], ( CORE-NAME | opened-place ) ;
+collection-path = [ "&" ], CORE-NAME, { ".", CORE-NAME } ;
 logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | place-selection ;

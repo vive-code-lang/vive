@@ -112,11 +112,11 @@ def openingTarget : Parse (String × List String) := do
 
 /-- A selected name can also start a call. Read the opening only
     when its binder is followed by the requested separator. -/
-def openingBefore? (separator : String) : Parse (Option (Token × List PlaceBinding)) := do
+def openingBefore? (separator : Option String) : Parse (Option (Token × List PlaceBinding)) := do
   let marker ← Surface.peek
   unless marker.text == ".." || (← Surface.peekAt 1).text == "(" do return none
   let .ok (root,fields) cursor := openingTarget (← get) | return none
-  unless cursor.tokens[cursor.pos]?.any (·.text == separator) do return none
+  unless separator.all (fun required => cursor.tokens[cursor.pos]?.any (·.text == required)) do return none
   set cursor
   return some (marker.toSite.token root, [⟨marker.toSite.token root,root,.fields fields,[]⟩])
 
@@ -130,13 +130,50 @@ structure ItemBinder where
   mode : ItemMode := .fresh
 
 def itemBinder : Parse ItemBinder := do
-  if let some (item,fields) ← openingBefore? "in" then return {item,fields}
+  if let some (item,fields) ← openingBefore? none then return {item,fields}
   if (← Surface.peekAt 1).text != "in" then
     if ← Surface.accept "set" then return {item := ← parseName, mode := .assign}
     if ← Surface.accept "place" then
-      if let some (item,fields) ← openingBefore? "in" then return {item,fields,mode := .place}
+      if let some (item,fields) ← openingBefore? none then return {item,fields,mode := .place}
       return {item := ← parseName, mode := .place}
   return {item := ← parseName}
+
+/-- An item mode introduces a group, like a mode in a parameter list. -/
+def traversalItems : Parse (ItemBinder × Array ItemBinder) := do
+  let first ← itemBinder
+  if (← Surface.peek).text == "in" then return (first,#[])
+  let items ← manyWhile (·.text != "in") itemBinder
+  let mut mode := first.mode
+  let mut rest := #[]
+  for item in items do
+    if item.mode != .fresh then mode := item.mode
+    rest := rest.push {item with mode}
+  return (first,rest)
+
+private def collectionOperand (names : Std.HashSet String) : Parse Expr := do
+  let marker ← Surface.peek
+  let loan ← Surface.accept "&"
+  let root ← parseName
+  if names.contains root.text then
+    Surface.syntaxError root "traversal needs distinct item and collection names"
+  let source := (← directFields).foldl Expr.field (.name root)
+  return if loan then .unary marker source else source
+
+/-- A plural traversal pairs its item names with named collection paths
+    in order. Each item's name is distinct from every collection root. -/
+def traversalSources (first : ItemBinder) (rest : Array ItemBinder) :
+    Parse (Expr × Array (ItemBinder × Expr)) := do
+  let mut names := ({} : Std.HashSet String).insert first.item.text
+  for item in rest do
+    if names.contains item.item.text then Surface.syntaxError item.item "duplicate traversal item"
+    names := names.insert item.item.text
+  let source ← collectionOperand names
+  let mut more := #[]
+  for item in rest do
+    more := more.push (item,← collectionOperand names)
+  let end_ ← Surface.peek
+  if end_.text == ".." then Surface.syntaxError end_ "numeric range needs a single binder"
+  return (source,more)
 
 /-- A selection inherits the named input's type when its annotation is
     absent. Named signatures have already been spliced. -/
