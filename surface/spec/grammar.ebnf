@@ -358,6 +358,10 @@ frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
    A range keeps its source: ".. value" reads the same way as "..value".
    A bare range may end a group or precede a labelled atom. A mode
    change or compound operand still uses a comma. *)
+(* A finite operand column has at least two cells on one row,
+   with a gap before each successive head. *)
+finite-cell = INT | CORE-NAME, { ".", CORE-NAME } ;
+finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
 positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;

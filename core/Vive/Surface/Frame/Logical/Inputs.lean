@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Column
 import Vive.Surface.Frame.Family.Header
 
 /-! Positional groups in logical calls, constructors and results. Read cells after
@@ -47,8 +48,7 @@ def gaps (raw ts : Array Token) : Gaps := Id.run do
     if sites.contains (t.line,t.column-base) then out := out.insert i
   return out
 
-def reserved (word : String) :=
-  ["if","in","match","spawn","await","move","edit","take"].contains word
+abbrev reserved := Column.reserved
 
 inductive Group where
   | arguments
