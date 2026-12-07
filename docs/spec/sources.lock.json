@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "11adc198bd8bc98fefb97f4dc7d25ae2ba91ff30",
+  "reviewed_commit": "fb3c607b1dd59acd7add789dd469937409c11316",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19066,5 +19066,5 @@
       "path": "core/Vive/Core/Native/Progression.lean"
     }
   ],
-  "review_reason": "Review scalar argument and result transfers, indexed selectors, and arithmetic table reads"
+  "review_reason": "Review namespace re-exports, staged assembly and typed row conversions"
 }

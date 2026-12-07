@@ -8,142 +8,88 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 Existing callers keep their signatures and return values.
 
-A tuple assignment to existing locals can swap copyable records. Each
-value has its destination type and all reads precede publication.
-A complete positional row of a code family can override its defaults.
-Short rows keep their required cells and named overrides.
+### Write a family once
 
-An external entry checks the same address ranges before publishing
-results. CPython borrows exact byte strings and compact ASCII in
-place. The byte translation provider shares one short-row lookup
-for both block sizes.
+- Use [`static for`](../../surface/SYNTAX.md#share-rows-in-static-loops)
+  to generate declarations or statements from a table, list or range.
+  Inner names shadow outer bindings only inside the loop. Each declaration
+  keeps its defining location.
+- Use `static let` to compute a word while expanding a procedure.
+  In `static if`, both arms must parse. A nonzero word selects the
+  first arm. Only the selected arm is evaluated. Arithmetic stays checked
+  unless the operator explicitly wraps.
+- A row bound to a built-in scalar `T` can read `T.bit_width` and
+  `T.max`. Use `.bits` for signed and floating endpoints. Type aliases
+  and generic parameters resolve later.
+- In [`expand` and `instantiate`](../../surface/SYNTAX.md#forward-template-arguments),
+  `..` supplies the intervening names from the caller. Captures keep
+  their scope and are evaluated once. In a bare call, put a spaced
+  expression after `..` in parentheses.
+- A complete positional row of a code family can override its defaults.
+  Short rows keep their required cells and named overrides.
+- An [`asm fragment`](../../core/tests/integration/native_assembly/lanes.vive)
+  can select or repeat instruction rows. Unbound machine braces in an
+  ordinary instruction stay literal. A marked instruction requires its
+  placeholders to resolve. The assembly grant stays with the defining file.
 
-For a full rectangle whose source can be the destination, the
-loop planner uses any established separation of the other input.
-The shared-view path still checks the pitch and the relative
-positions of the cells. Shifted dependencies preserve source order.
+### Keep calls and values short
 
-Write `x in lo..=hi` to include the upper bound. Both interval
-forms support signed integers. They capture the subject and endpoints
-in order and compare values in the usual pairwise integer domains.
+- Write `x in lo..=hi` to include the upper bound. Both interval forms
+  accept signed integers and evaluate the subject and endpoints in order.
+- Use `.low`, `.high` and `.msb` on an indexed scalar. A record
+  member with the same name takes precedence.
+- Tuple assignment can swap copyable records. All values are read before
+  any write. A call can place matching results directly in distinct vacant
+  outputs. It still publishes repeated destinations in order.
+- An output can stay live across [a chain of direct calls](../../core/tests/integration/source_forms/propagate.vive)
+  when the checker proves the calls cannot refuse. A fault still unwinds
+  the frame.
+- Use `pub import path.vive` or `pub imports one two` to share
+  [namespace calls](../../surface/SYNTAX.md) through a module. Private
+  fields and native grants remain with the defining file.
 
-A declaration family can generate members with `static for`.
-Pass a table name, a literal list or a range limit at instantiation.
-The [worked example](../../surface/SYNTAX.md) binds each row once.
-Inner names shadow outer bindings only inside the loop.
-Generated declarations retain their defining locations.
+### Reuse library code
 
-A [Python byte view](../../core/packages/cpython/README.md)
-can transfer its held reference with `take_owner()`.
-The view is empty after the transfer.
+- [Owned vectors](../../core/std/owned-vector.md#order-live-elements),
+  borrowed slices and views share sorting and selection algorithms.
+  Import `vector_sort` for sorting alone. An equal prefix sorts before a
+  longer key. Order codes and hash streams are unchanged. Capacity and
+  both shrink operations are available through `owned_vector` and
+  `vector_transfer`.
+- Use [`LECell`](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
+  to generate operations on a packed integer of a given byte width.
+  Integer and half-precision row conversions share signed stride,
+  capacity and broadcast handling. Byte translation shares one short
+  lookup across block sizes.
+- [CPython bindings](../../core/packages/cpython/README.md) can borrow
+  exact byte strings and compact ASCII in place. `take_owner()` transfers
+  the reference and empties the view. A code family can keep a tuple of
+  names and return an owned reference by tag.
 
-The [`LECell` fragment](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
-selects one packed layout from a byte width. Vector capacity
-operations now belong to `owned_vector`, including both shrink
-operations. Programs that import `vector_transfer` can still use them.
+### Inspect generated code
 
-Use [`static let`](../../surface/SYNTAX.md) inside a procedure to
-derive an unsigned word while expanding the source. A binding lasts
-to the end of its block. `static if` uses the same expression rules
-and selects its body for any nonzero word. Both conditional arms
-must parse. Only the chosen arm is evaluated. Arithmetic stays
-checked unless the operator explicitly wraps.
-
-[Python bindings](../../core/packages/cpython/README.md#reuse-the-names-of-a-code-family)
-can retain the names of a code family as a tuple and reuse them
-by tag. Each lookup returns an owned reference.
-
-A sparse match with constant successful results can include the
-default in the same [packed table](../../core/design/loop-optimizer.md).
-The source and native readers check the gaps and out-of-range keys.
-
-Read `T.bit_width`, `T.max` and other integer-valued
-properties in a static expression when a row binds `T` to
-a built-in scalar. Use `.bits` for the word representation
-of a signed or floating-point endpoint. Type aliases and
-generic parameters resolve later.
-
-The [benchmark runner](../../benchmarks/README.md#compare-alternatives)
-accepts `--compiler-stdlib` when you prepare a fresh build. This
-compares the two toolchains with their own standard libraries.
-Omit the option for a control with identical explicit imports.
-
-The [package optimizer](../../core/design/packages.md) can import a
-short predicate that reads the length of a view into its caller.
-It uses the same cost as reading a scalar operand.
-
-VC-017 covers editing a procedure whose sole host can still own the body
-without sharing a disposer or inheriting a saved stack. An edit that
-changes whether the procedure forwards its frame need only revisit
-that host and its dependencies. The emitted code agrees with a clean build.
-
-Ordered arithmetic preserves operation order, exception state and
-the rounding mode across calls. A grouped loop can reuse its input
-capture while the floating environment is unchanged. For example,
-multiplying a signaling NaN by one can raise an exception even when
-the next access refuses.
-
-Constant-index cells of private fixed arrays can use scalar storage.
-The compiler follows both exits and loop backedges to preserve values
-needed later, including a cell's initial value. See the
-[loop optimizer](../../core/design/loop-optimizer.md#fixed-scalar-arrays).
-
-A direct call chain may carry a live output across `?` if the checker
-can establish that the called procedures cannot return refusal. A fault
-still unwinds the frame. The [example](../../core/tests/integration/source_forms/propagate.vive)
-uses an output whose construction starts before a nested call.
-
-Use `asm fragment` for static selection or repetition of instruction
-rows. The [example](../../core/tests/integration/native_assembly/lanes.vive)
-uses an immediate in the selected rows. Unbound instruction text stays
-literal. The scoped assembly grant is unchanged.
-
-A logical call may put each result in a distinct new binding or a
-matching vacant output. A repeated destination still receives values
-in order. Package planning compares the longest scalar path with the
-estimated cost of the call and its added result transfers.
-
-In `instantiate` and `expand`, `..` supplies the intervening formal
-names between the explicitly supplied arguments. Each name is resolved
-in the caller. A forwarded capture keeps the same private scope and
-is evaluated once at the marker. [Examples](../../surface/SYNTAX.md#forward-template-arguments)
-
-Scalar keys share their read operations. Owners are compared up to the
-first difference or the end of one input. An equal prefix sorts before
-a longer key. The native scalar comparison and the independent readers
-preserve the existing order codes and hash stream. Package imports now
-account for the computations across all branches as well as the
-longest path a caller can take.
-
-The [owned vector](../../core/std/owned-vector.md#order-live-elements)
-offers a fresh comparison result and a smaller sorting import. Owned
-vectors, borrowed slices and views share indexed algorithms while
-retaining their own rules for moving, borrowing and choosing pivots.
-
-A comma delimits each trailing template argument in parentheses. In
-a bare call after `..`, parentheses keep a spaced expression together.
-The reader determines how many arguments follow the marker in one pass.
-
-The arithmetic helpers capture each operand once. A loaded word and
-either of its two halves can share a captured byte-view address. Other
-integer expressions keep the dependency on the active controls.
-
-In ambient scalar code an unmasked floating exception must leave each
-earlier store visible. The compiler preserves this ordering at the
-operation, even if several writes occur inside one iteration.
-[Control modes and the trap test](../../core/design/ieee/README.md)
-
-A literal available only in the calling loop can specialize a helper
-when the loop has no grouped implementation. This uses the current SSA
-values, including the values carried across backedges.
-[Lane inputs](../../core/design/loop-optimizer.md#proving-word-arithmetic-safe)
-
-Indexed numeric values support the same `.msb`, `.low` and `.high`
-selectors as local values. Record members still take precedence.
-
-A [table of constant results](../../core/design/loop-optimizer.md) may
-use an unsigned calculation when it reproduces every row. The original
-index bounds, defaults and decoding rules still apply.
+- [Package planning](../../core/design/packages.md) accounts for the
+  longest path and total size of a scalar helper. It can import short
+  multi-result helpers and view-length predicates. Under VC-017, a
+  private worker that changes frame forwarding can keep its sole host
+  when disposal and saved-stack requirements permit. The edit rebuilds
+  that host and its dependents.
+- The [loop optimizer](../../core/design/loop-optimizer.md) can use a
+  literal from one call site, a private constant-index array cell or
+  a proven separation between views. It preserves live values on both
+  exits and backedges. Shifted dependencies preserve source order.
+- Literal results in a sparse match can include their default in the
+  same table. The emitter can replace stored rows with unsigned arithmetic
+  when it reproduces the entire table. The readers check bounds, holes,
+  defaults and decoding.
+- External calls still validate the ranges written before publication.
+  [Strict arithmetic](../../core/design/ieee/README.md) preserves rounding
+  and exception state across calls. An unmasked exception must leave
+  earlier stores visible. A group can share captured inputs while the
+  controls stay unchanged.
+- Compare each compiler with its own standard library by passing
+  [`--compiler-stdlib`](../../benchmarks/README.md#compare-alternatives)
+  to the benchmark runner. Omit it for a comparison with fixed imports.
 
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
@@ -9334,3 +9280,5 @@ Interface review at `00a537264a0c0733666ccf86d1cbb4397455fa01`: Review single-sc
 Interface review at `af3ea1dead8a3c37f5e673f97b0a2617ec16b193`: Review scalar trap publication and specialization of retained lane inputs
 
 Interface review at `11adc198bd8bc98fefb97f4dc7d25ae2ba91ff30`: Review scalar argument and result transfers, indexed selectors, and arithmetic table reads
+
+Interface review at `fb3c607b1dd59acd7add789dd469937409c11316`: Review namespace re-exports, staged assembly and typed row conversions
