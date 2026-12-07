@@ -29,6 +29,11 @@ layout, import that file where you use its selectors.
 | `data.u24be[2]` | Read three bytes starting at byte 2. |
 | `data.BE24[2,5]` | Borrow five complete cells starting at cell 2. |
 
+A loop can use the same name. `for i, x in data.LE32` visits each
+complete word with its cell index and skips any trailing bytes.
+The [row conversions](bfloat16_rows_api.vive) use this index to write
+corresponding cells in a second buffer.
+
 The cell forms check that the entire access fits. When converting an
 existing byte offset, check the width and overflow behavior of any
 arithmetic that computed it. An explicit wrapping multiplication can

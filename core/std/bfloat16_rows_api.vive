@@ -21,7 +21,7 @@ fragment SelectBfloat source Providers mode
   right = half << 4
   control = 16 - right
   expand BfloatGroup ..
-  for i, x in source.u32le
+  for i, x in source.LE32
     dst.LE32[i] = bf16_bits_to_f32_flush_bits(x >> right)?
 
 family BfloatLayouts Boxes Selectors Joins Splits
@@ -34,7 +34,7 @@ family BfloatLayouts Boxes Selectors Joins Splits
       expand kernel dst providers edit
 
   private join_row edit dst:mutbytes low high:bytes
-    for i, x in low.u32le
+    for i, x in low.LE32
       a = f32_bits_to_bf16_flush_bits(x)?
       b = f32_bits_to_bf16_flush_bits(high.LE32[i])?
       dst.LE32[i] = a | (b <<% 16)
