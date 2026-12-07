@@ -92,7 +92,7 @@ private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
   let end_ := Site.atPosition last.line (last.column + last.text.length)
   if last.text == "," || last.text == ":" then raw := raw.push (end_.token "0")
   raw := (raw.push (end_.token ")")).push (end_.token "<eof>")
-  let tokens := Frame.Logical.markedInputs raw raw
+  let tokens := Frame.Logical.markedInputs raw
   let cursor : Surface.Cursor := {path := d.path,tokens,pos := 2,logicalFrame := true}
   let read : Surface.Parse (Position × Surface.Expr) := do
     let sep := tokens[(← get).pos-1]!

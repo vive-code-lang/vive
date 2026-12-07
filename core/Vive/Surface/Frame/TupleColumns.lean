@@ -45,7 +45,7 @@ def eachOperands? (width : Nat) : Parse (Option (Array Expr)) := do
       pos := col.stop
     tokens := tokens ++ ts.extract pos (stop+1)
     -- A selected cell may be inside a whitespace-delimited indexed argument.
-    tokens := Logical.markedInputs tokens tokens
+    tokens := Logical.markedInputs tokens
     modify fun s => {s with tokens, pos := 0}
     values := values.push (← resultOperand)
     unless (← get).pos + 1 == tokens.size do

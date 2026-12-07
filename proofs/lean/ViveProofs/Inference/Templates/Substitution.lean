@@ -17,7 +17,7 @@ open Rewrite (Optional Paired bind_ok pure_ok Possible)
 open Elaboration.Templates (substitute instantiate)
 
 def Replaces (binder : String) (arg : Ty) (t u : Token) :=
-  (t.text = binder ∧ u = t.toSite.token arg.spelling) ∨ (t.text ≠ binder ∧ u = t)
+  (t.text = binder ∧ u = {t.toSite.token arg.spelling with width := t.width}) ∨ (t.text ≠ binder ∧ u = t)
 
 theorem replaces_iff (binder : String) (arg : Ty) (t u : Token) :
     Replaces binder arg t u ↔ substitute binder arg t = u := by

@@ -76,7 +76,7 @@ def entry (ts : Array Token) (i : Nat) :=
   let head := ts[i]!
   if starts ts i then
     let name := gather ts i ""
-    (name.1,{head with text := name.2})
+    (name.1,{head with text := name.2, width := head.widthThrough ts[name.1-1]!})
   else (i+1,head)
 
 theorem progress (live : i < ts.size) : i < (entry ts i).1 := by

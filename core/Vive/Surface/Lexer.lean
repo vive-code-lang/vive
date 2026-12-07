@@ -16,9 +16,14 @@ structure Token extends Site where
   text : String
   /-- Original bare spelling after call qualification or place projection. -/
   constructorName : Option String := none
+  /-- Width of the authored spelling before substitution. -/
+  width : Nat := text.length
   deriving Inhabited, Repr
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
+
+/-- One rewritten word spans its first and last authored spellings. -/
+def Token.widthThrough (t last : Token) := last.column + last.width - t.column
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
 

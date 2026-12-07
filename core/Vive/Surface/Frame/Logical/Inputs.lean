@@ -7,8 +7,6 @@ import Vive.Surface.Frame.Family.Header
 namespace Vive.Surface.Frame.Logical
 namespace Arguments
 
-abbrev Gaps := Std.HashSet Nat
-
 def resultHead (ts : Array Token) (i : Nat) :=
   match ts[i]!.text with
   | "=" | ":=" => true
@@ -23,30 +21,25 @@ private def cellPart (word : String) :=
   let c := word.front
   c.isAlphanum || c == '_' || c == '"' || c == '#' || c == ':' || c == '{' || c == '}' || c == ']' || word == ".."
 
-/-- Static directives translate the indentation of a whole physical
-    row. Locate a gap by its column relative to the row's first token. -/
-def gaps (raw ts : Array Token) : Gaps := Id.run do
-  let mut sites : Std.HashSet (Nat × Nat) := {}
-  let mut base := 0
+/-- The site moves with its physical row under static expansion and
+    keeps the width of its authored spelling. -/
+def seam (ts : Array Token) (i : Nat) :=
+  let t := ts[i]!
+  let prev := ts[i-1]!
+  (t.line != prev.line || Column.separated ts i) && cellPart t.text && cellPart prev.text
+
+/-- Ordinary bodies pass through without materializing a new stream. -/
+def active (ts : Array Token) : Bool := Id.run do
   let mut depth := 0
   let mut row := 0
-  for i in [:raw.size] do
-    let t := raw[i]!
-    let prev := raw[i-1]!
-    if i == 0 || t.line != prev.line then base := t.column
-    if depth == 0 && resultHead raw i then row := t.line
-    if t.text == "(" then depth := depth+1
-    else if t.text == ")" then depth := depth-1
-    else if (depth > 0 || (row == t.line && !resultHead raw (i-1))) && prev.text != "," && prev.text != "(" &&
-        (t.line != prev.line || prev.column+prev.text.length < t.column) && cellPart t.text && cellPart prev.text then
-      sites := sites.insert (t.line,t.column-base)
-  let mut out := {}
-  if sites.isEmpty then return out
   for i in [:ts.size] do
     let t := ts[i]!
-    if i == 0 || t.line != ts[i-1]!.line then base := t.column
-    if sites.contains (t.line,t.column-base) then out := out.insert i
-  return out
+    if t.text == "edit" || t.text == "move" then return true
+    if depth == 0 && resultHead ts i then row := t.line
+    if t.text == "(" then depth := depth+1
+    else if t.text == ")" then depth := depth-1
+    else if (depth > 0 || (row == t.line && !resultHead ts (i-1))) && seam ts i then return true
+  return false
 
 abbrev reserved := Column.reserved
 
@@ -87,11 +80,11 @@ def cell (g : Group) : Parse Nat := do
     payload
   return s.pos
 
-def more (seams : Gaps) (group : Group) : Parse Bool := do
+def more (group : Group) : Parse Bool := do
   let s ← get
-  return !group.closed s.tokens s.pos && seams.contains s.pos
+  return !group.closed s.tokens s.pos && seam s.tokens s.pos
 
-def cells (seams : Gaps) (group : Group) : Parse (Array Nat) := Family.series (cell group) (more seams group)
+def cells (group : Group) : Parse (Array Nat) := Family.series (cell group) (more group)
 
 inductive Prefix where
   | start | value | head (mode : String) | tail (mode : String)
@@ -104,11 +97,11 @@ structure Scope where
   selection : Nat := 0
   deriving Inhabited
 
-def beginning (group : Group) (ts : Array Token) (seams : Gaps) (i : Nat) : Scope :=
+def beginning (group : Group) (ts : Array Token) (i : Nat) : Scope :=
   let head := if group matches .arguments then Prefix.start else .value
   let scope := {head, group? := some group : Scope}
-  if seams.isEmpty || i+1 >= ts.size || group.closed ts (i+1) then scope else
-  match cells seams group {path := "", tokens := ts, pos := i} with
+  if i+1 >= ts.size || group.closed ts (i+1) then scope else
+  match cells group {path := "", tokens := ts, pos := i} with
   | .ok xs stop =>
     if xs.size > 1 && group.closed ts stop.pos then {scope with head := .packed (xs.toList.drop 1)}
     else scope
@@ -151,17 +144,17 @@ def step (p : Prefix) (i : Nat) (word : String) : Prefix × List String :=
     else (.value,[])
   | _ => (.value,[])
 
-def enter (ts : Array Token) (seams : Gaps) (i : Nat) (s : Scope) (outer : List Scope) :
+def enter (ts : Array Token) (i : Nat) (s : Scope) (outer : List Scope) :
     Scope × List Scope × List String :=
   let word := ts[i]!.text
   let s := current ts i s
   if word == "(" then
     let call := s.selection == 0 && called ts[i-1]!.text
-    let scope := if call then beginning .arguments ts seams (i+1) else {}
+    let scope := if call then beginning .arguments ts (i+1) else {}
     (scope, {s with head := .value}::outer, [])
   else if word == "[" then ({}, s::outer, [])
   else if word == ")" || word == "]" then (outer.headD {}, outer.drop 1, [])
-  else if let some group := start? ts i s outer.isEmpty then (beginning group ts seams (i+1), outer, [])
+  else if let some group := start? ts i s outer.isEmpty then (beginning group ts (i+1), outer, [])
   else
     let (p,m) := step s.head i word
     ({s with head := p}, outer, m)
@@ -171,20 +164,19 @@ def write (t : Token) (marks : List String) (out : Array Token) : Array Token :=
   | [] => out.push t
   | word::more => write t more (out.push (t.toSite.token word))
 
-def expand (ts : Array Token) (seams : Gaps) (rest : List Token) (i : Nat)
+def expand (ts : Array Token) (rest : List Token) (i : Nat)
     (out : Array Token) (s : Scope) (outer : List Scope) : Array Token :=
   match rest with
   | [] => out
   | t::more =>
-    let next := enter ts seams i s outer
-    expand ts seams more (i+1) (write t next.2.2 out) next.1 next.2.1
+    let next := enter ts i s outer
+    expand ts more (i+1) (write t next.2.2 out) next.1 next.2.1
 
 end Arguments
 
-def markedInputs (raw ts : Array Token) :=
-  let seams := Arguments.gaps raw ts
-  if !seams.isEmpty || ts.any (fun t => t.text == "edit" || t.text == "move") then
-    Arguments.expand ts seams ts.toList 0 (Array.mkEmpty ts.size) {} []
+def markedInputs (ts : Array Token) :=
+  if Arguments.active ts then
+    Arguments.expand ts ts.toList 0 (Array.mkEmpty ts.size) {} []
   else ts
 
 end Vive.Surface.Frame.Logical

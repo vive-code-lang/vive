@@ -11,16 +11,16 @@ open Vive.Surface.Frame (rowTemplate)
 
 inductive Entry (ts : Array Token) (i : Nat) : Nat → Token → Prop
   | plain (fit : i < ts.size) (ordinary : ¬ Starts ts i) : Entry ts i (i+1) ts[i]!
-  | name (start : Starts ts i) (rest : Joined ts i j) : Entry ts i j {ts[i]! with text := spelling ts i j}
+  | name (start : Starts ts i) (rest : Joined ts i j) : Entry ts i j {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!}
 
 theorem Entry.bounds (e : Entry ts i j t) : i < j ∧ j ≤ ts.size := by
   cases e with
   | plain live => exact ⟨by omega,live⟩
   | name _ h => exact h.bounds
 
-theorem Entry.origin (e : Entry ts i j t) : t = {ts[i]! with text := spelling ts i j} := by
+theorem Entry.origin (e : Entry ts i j t) : t = {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!} := by
   cases e with
-  | plain live => rw [single live]
+  | plain live => simp [single live,Token.widthThrough,Nat.add_sub_cancel_left]
   | name => rfl
 
 theorem Entry.position (e : Entry ts i j t) (lo : i ≤ k) (hi : k < j) :

@@ -5,7 +5,7 @@ import ViveProofs.Parser.Family.Value
 import ViveProofs.Parser.Family.Series
 
 /-! A positional group reads the same nonempty series of cells as a
-    static row. Every additional cell begins at a recorded gap. -/
+    static row. Every additional cell begins at a gap in the source. -/
 namespace ViveProofs.Parser.Layout.Inputs
 open Vive.Surface
 open Frame.Logical.Arguments
@@ -22,8 +22,8 @@ def Content (g : Group) (s t : Cursor) :=
 
 def Cell (g : Group) (s : Cursor) (i : Nat) (t : Cursor) := Content g s t ∧ s.pos = i
 
-def More (seams : Gaps) (g : Group) (s : Cursor) (b : Bool) (t : Cursor) :=
-  (!g.closed s.tokens s.pos && seams.contains s.pos) = b ∧ s = t
+def More (g : Group) (s : Cursor) (b : Bool) (t : Cursor) :=
+  (!g.closed s.tokens s.pos && seam s.tokens s.pos) = b ∧ s = t
 
 theorem payload_iff {x : Unit} : Reads payload s x t ↔ Payload s t := by
   cases x
@@ -60,12 +60,12 @@ theorem Content.span (h : Content g s t) : Span s t ∧ s.pos < t.pos := by
       exact ⟨Span.advance.trans rest,Nat.lt_of_lt_of_le (Nat.lt_succ_self _) rest.forward⟩
     · exact h.span
 
-theorem more_iff : Reads (more seams g) s b t ↔ More seams g s b t := by simp [more,More,eq_comm,and_assoc,exists_and_left,and_comm]
+theorem more_iff : Reads (more g) s b t ↔ More g s b t := by simp [more,More,eq_comm,and_assoc,exists_and_left,and_comm]
 
-theorem cells_iff : Reads (cells seams g) s xs t ↔ Family.Series (Cell g) (More seams g) s xs.toList t :=
+theorem cells_iff : Reads (cells g) s xs t ↔ Family.Series (Cell g) (More g) s xs.toList t :=
   Family.series_as cell_iff more_iff
 
-theorem span (h : Family.Series (Cell g) (More seams g) s xs t) : Span s t ∧ s.pos < t.pos := by
+theorem span (h : Family.Series (Cell g) (More g) s xs t) : Span s t ∧ s.pos < t.pos := by
   apply Family.Series.span h
   · intro a i b cell
     exact cell.1.span
@@ -73,8 +73,8 @@ theorem span (h : Family.Series (Cell g) (More seams g) s xs t) : Span s t ∧ s
     rw [sep.2]
     exact .refl
 
-theorem starts (h : Family.Series (Cell g) (More seams g) s xs t) :
-    xs.head? = some s.pos ∧ ∀ k ∈ xs.drop 1, seams.contains k := by
+theorem starts (h : Family.Series (Cell g) (More g) s xs t) :
+    xs.head? = some s.pos ∧ ∀ k ∈ xs.drop 1, seam s.tokens k := by
   induction h with
   | last item _ => simp [←item.2]
   | @next s x u v ys t item sep rest ih =>
@@ -83,10 +83,11 @@ theorem starts (h : Family.Series (Cell g) (More seams g) s xs t) :
     · cases ys with
       | nil => simp
       | cons first more =>
-        have hit : seams.contains first := by
+        have hit : seam v.tokens first := by
           have : first = v.pos := by simpa using ih.1
           rw [this,←sep.2]
           exact (Bool.and_eq_true_iff.mp sep.1).2
-        simpa using And.intro hit ih.2
+        have same : v.tokens = s.tokens := by rw [←sep.2]; exact item.1.span.1.tokens
+        simpa [same] using And.intro hit ih.2
 
 end ViveProofs.Parser.Layout.Inputs

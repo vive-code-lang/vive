@@ -151,7 +151,7 @@ def lookup (ts : Array Token) (groups : Families) (i : Nat) : Except String Spel
     | .error msg => .error (t.toSite,msg)
     | .ok .keep => spell edit ts (i+1) (out.push t)
     | .ok (.prefix name) => spell edit ts (i+1) ((out.push (t.toSite.token name)).push t)
-    | .ok (.join word extra) => spell edit ts (i+1+extra) (out.push (t.toSite.token word))
+    | .ok (.join word extra) => spell edit ts (i+1+extra) (out.push {t.toSite.token word with width := t.widthThrough ts[i+extra]!})
   else .ok (out.push ts.back!)
 termination_by ts.size-i
 

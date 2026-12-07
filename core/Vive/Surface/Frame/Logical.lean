@@ -148,7 +148,7 @@ def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
   let qualified ← CodeScope.resolve path groups expanded.tokens
-  let result ← normalizeBody path (← Layout.read path (markedInputs tokens qualified) tables.codes)
+  let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
   let keys := CodeScope.queries tables.codes groups qualified expanded.queries
   return ⟨result,⟨CodeScope.symbols groups result,keys⟩⟩
 

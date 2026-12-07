@@ -51,7 +51,10 @@ theorem row_iff : bindRow names values removed (rowTemplate ts) = out ↔ Instan
 theorem Instantiated.origin (h : Instantiated names values removed ts out) (hit : t ∈ out.toList) :
     ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧
       (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + (spelling ts i a).length) ∧
-      t = {ts[i]! with text := substitution (envAt (environment names values) (rowTemplate ts) k) (spelling ts i j),column := ts[i]!.column-removed} := by
+      t = {ts[i]! with
+        text := substitution (envAt (environment names values) (rowTemplate ts) k) (spelling ts i j)
+        column := ts[i]!.column-removed
+        width := ts[i]!.widthThrough ts[j-1]!} := by
   obtain ⟨template,trace,eq⟩ := h
   have arrived := trace.unique (source ts)
   subst template

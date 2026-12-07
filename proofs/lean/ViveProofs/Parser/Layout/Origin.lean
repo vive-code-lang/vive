@@ -70,7 +70,9 @@ private theorem emitted (edit : Nat → Except String Spelling) (ts out : Array 
     · rename_i word extra _
       apply emitted edit ts _ (i+1+extra) nonempty _ ok
       simp only [Array.push_toList]
-      exact prior.append (by simpa [Traced] using mark word)
+      exact prior.append (by
+        simp [Traced]
+        exact ⟨_,mem,rfl,rfl,Nat.le_refl _,.inr rfl⟩)
   · cases ok
     have last : ts.size-1 < ts.size := by omega
     have mem : ts[ts.size-1] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem last)
@@ -203,7 +205,7 @@ def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.Co
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
     Frame.Logical.CodeScope.resolve path bound.1 expanded = .ok resolved ∧
-    WrittenBody path (markedInputs raw resolved) codes tokens ∧
+    WrittenBody path (markedInputs resolved) codes tokens ∧
     (⟨tokens,⟨Frame.Logical.CodeScope.symbols bound.1 tokens,
        Frame.Logical.CodeScope.queries codes.codes bound.1 resolved (observed codes path placed)⟩⟩ : ScopedBody) = result
 
@@ -244,24 +246,23 @@ private theorem written (h : Traced source out.toList) (hit : t ∈ source) :
     exact h.append (by simpa [Traced] using mark word)
 
 private theorem traced (st : Traced source out.toList) (input : rest ⊆ source) :
-    Traced source (expand ts seams rest i out s outer).toList ∧
-      (expand ts seams rest i out s outer).back? = (rest.getLast? <|> out.back?) := by
+    Traced source (expand ts rest i out s outer).toList ∧
+      (expand ts rest i out s outer).back? = (rest.getLast? <|> out.back?) := by
   induction rest generalizing out i s outer with
   | nil => exact ⟨st, rfl⟩
   | cons t rest ih =>
-    let next := enter ts seams i s outer
+    let next := enter ts i s outer
     obtain ⟨more,last⟩ := written (marks := next.2.2) st (input (List.mem_cons_self ..))
     obtain ⟨all,end_⟩ := ih (i := i+1) (s := next.1) (outer := next.2.1) more (fun _ m => input (List.mem_cons_of_mem _ m))
     refine ⟨all,?_⟩
     rw [expand,end_,last]
     cases rest <;> simp [List.getLast?_cons]
 
-theorem marked (raw ts : Array Token) :
-    Traced ts.toList (markedInputs raw ts).toList ∧ (markedInputs raw ts).back? = ts.back? := by
+theorem marked (ts : Array Token) :
+    Traced ts.toList (markedInputs ts).toList ∧ (markedInputs ts).back? = ts.back? := by
   unfold markedInputs
-  dsimp only
   split
-  · simpa [Array.emptyWithCapacity_eq] using traced (ts := ts) (seams := gaps raw ts) (i := 0)
+  · simpa [Array.emptyWithCapacity_eq] using traced (ts := ts) (i := 0)
       (s := {}) (outer := []) (out := Array.emptyWithCapacity ts.size)
       (by simp [Array.emptyWithCapacity_eq,Traced]) (List.Subset.refl ts.toList)
   · exact ⟨Traced.refl, rfl⟩
@@ -278,7 +279,7 @@ theorem Prepared.sites (h : Prepared path codes names raw result) :
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
-  obtain ⟨sites,last⟩ := Arguments.marked raw words
+  obtain ⟨sites,last⟩ := Arguments.marked words
   exact ⟨_,(((origins.trans (locations body.2)).trans sel.all).trans matched).trans sites,
     (last.trans before).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 

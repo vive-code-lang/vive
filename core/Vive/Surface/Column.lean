@@ -24,7 +24,7 @@ def member (ts : Array Token) (start i : Nat) : Bool :=
 
 def separated (ts : Array Token) (i : Nat) : Bool :=
   let prev := ts[i-1]!
-  prev.column + prev.text.length < ts[i]!.column
+  prev.column + prev.width < ts[i]!.column
 
 def cut (ts : Array Token) (start i : Nat) (cells : Array (Array Token)) :=
   if start == i then cells else cells.push (ts.extract start i)
