@@ -313,7 +313,7 @@ convert_float16_rows(edit canonical, src, 1, 1, 0, 4, Float16Map::f32_bits_to_f1
 
 The [conversion certificates](../../proofs/lean/checks/Numeric.lean) cover the scalar results for every input encoding. Choose `float16_rows` to use these operations without an assembly provider.
 
-The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the kernel's instructions and memory accesses. Its x86-64 provider uses AVX-512F with floating exceptions suppressed and checks each signed step against the gather index width. Other hosts and outlying strides use the scalar conversions. [Shared operations](float16_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/check.py)
+The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the kernel's instructions and memory accesses. Its x86-64 provider uses AVX-512F with floating exceptions suppressed and checks each signed step against the gather index width. Other hosts and outlying strides use the scalar conversions. Giving a contiguous BF16 input its natural element stride lets the native compiler vectorize the bit operations. The width and NaN policy are fixed for the entire traversal. [Shared operations](float16_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/check.py)
 
 ### Convert integer and binary32 rows
 

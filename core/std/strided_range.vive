@@ -17,28 +17,18 @@ fn byte_rows_envelope width count stride -> first span
     return 0, 0
   expand AxisReach ..
 
-# Require rows and count nonzero. Each source cell occupies unit bytes.
-# From the lowest source address, row zero starts at origin and column zero
-# at offset within each row's span. A packed output row has length bytes.
-fragment PackedRectangle rows count pitch step available dst unit size
-  expand AxisReach(unit, count, step, offset, span)
-  expand AxisReach(span, rows, pitch, origin, needed)
-  length = count * size
-  guard available >= needed, dst.len >= rows * length
-
-# For a nonempty rectangle, return the total cell count and the number of
-# columns per traversal with their signed byte advance. Adjacent rows and
-# single columns form one traversal.
-fragment PackedProgression nrows n pitch step
-  total = nrows * n
-  advance = if n == 1 && nrows > 1 then pitch else step
-  columns = if n == 1 || pitch == n *% step then total else n
-
-# Plan a packed rectangle.
+# Plan a nonempty rectangle with unit-byte inputs and size-byte outputs.
+# origin and offset locate row and column zero from the lowest source byte.
+# Adjacent rows and single columns use one traversal.
 fragment PackedTraversal unit size
-  expand PackedRectangle ..
+  expand AxisReach unit count step offset span
+  expand AxisReach span rows pitch origin needed
+  total = rows * count
+  length = count *% size
+  guard available >= needed, dst.len >= total * size
   first = origin +% offset
-  expand PackedProgression rows count ..
+  advance = if count == 1 && rows > 1 then pitch else step
+  columns = if count == 1 || pitch == count *% step then total else count
 
 # Lend the active bytes to each line.
 fragment PackedLines worker

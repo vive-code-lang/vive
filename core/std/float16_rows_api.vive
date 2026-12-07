@@ -45,15 +45,28 @@ family Float16Rows Providers
     private float16_cells_{mode} edit dst, src count offset step fill
       static let read = if mode & 2 then 16 else 32
       static let write = if mode & 2 || mode == 8 then 32 else 16
-      static for source in [src dst]
-        if source.len
-          expand PackedCells u{write}le ZeroStep
-            raw = source.u{read}le[at]
-            static if mode == 8
-              low = f32_bits_to_f16_bits(raw)?
-              bits = low | fill
-            static if mode != 8
-              bits = cast(raw)?
+      # A unit step exposes contiguous BF16 bit conversions to the vectorizer.
+      unit = read / 8
+      static for bfloat, strides in [ZeroStep UnitStep]
+        static if bfloat == (mode & 1)
+          static for source in [src dst]
+            if source.len
+              expand PackedCells u{write}le strides
+                raw = source.u{read}le[at]
+                static if mode == 8
+                  low = f32_bits_to_f16_bits(raw)?
+                  bits = low | fill
+                static if mode != 8
+                  bits = cast(raw)?
+
+    private float16_rows_{mode} edit dst, src rows count pitch step
+      unit = if mode & 2 then 2 else 4
+      size = if mode & 2 || mode == Float16Map::boxed_f16 then 4 else 2
+      available = src.len
+      expand PackedTraversal ..
+      fill = 0
+      expand Float16Dispatch Providers src mode advance first ..
+        expand PackedLines float16_cells_{value}
 
   fn float16_map bfloat widen retain =>
     return (bfloat != 0) | ((widen != 0) << 1) | ((retain != 0) << 2)
@@ -62,13 +75,9 @@ family Float16Rows Providers
   # Check the full rectangle before writing to the packed destination.
   fn convert_float16_rows edit dst, src rows count pitch step policy
     if !rows || !count return
-    unit = if policy & 2 then 2 else 4
-    size = if policy & 2 || policy == Float16Map::boxed_f16 then 4 else 2
-    available = src.len
-    expand PackedTraversal ..
-    fill = 0
-    expand Float16Dispatch Providers src policy advance first ..
-      expand PackedLines float16_cells_{value}
+    static for _ value in Float16Map
+      if policy == value return float16_rows_{value}(..)?
+    fail
 
   # Widen the low halfword of every word. Narrowing packs halfwords
   # at the start of the input, preserving the bytes after that prefix.
