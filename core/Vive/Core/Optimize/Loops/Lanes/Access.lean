@@ -130,6 +130,46 @@ abbrev Span.Stream := Nat × Nat × Option Nat × Nat × Nat
 
 def Span.stream (s : Span) : Span.Stream := (s.view, s.cursor, s.base, s.scale, s.divisor)
 
+/-- Fields of a dense record advance together. Each keeps its own byte order. -/
+structure RecordStream where
+  source : Span.Stream
+  start : Nat
+  bytes : Nat
+  fields : Nat
+  deriving BEq, Hashable
+
+def Span.field? (s : Span) : Option (RecordStream × Nat) :=
+  let bytes := s.layout.bytes
+  let cols := s.scale / bytes
+  if s.divisor == 1 && s.scale == cols * bytes && [2,4,8].contains cols then
+    let col := s.offset / bytes % cols
+    some (⟨s.stream,s.offset - col*bytes,bytes,cols⟩,col)
+  else none
+
+/-- Element i of one stream has the address of its column in record i. -/
+theorem Span.field_address (s : Span) (base i : Nat) (hit : s.field? = some (record,col)) :
+    s.indexAt base i = base + record.start + (i * record.fields + col) * record.bytes := by
+  let width := s.layout.bytes
+  let fields := s.scale / width
+  let pos := s.offset / width % fields
+  have offset : pos * width ≤ s.offset :=
+    Nat.le_trans (Nat.mul_le_mul_right width (Nat.mod_le _ _)) (Nat.div_mul_le_self _ _)
+  unfold field? at hit
+  dsimp only at hit
+  split at hit
+  · rename_i ok
+    simp only [Bool.and_eq_true,beq_iff_eq] at ok
+    obtain ⟨⟨d,scale⟩,_⟩ := ok
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj hit)
+    change indexAt s base i = base + (s.offset - pos*width) + (i*fields + pos)*width
+    simp only [indexAt,d,Nat.div_one,Nat.add_mul]
+    calc
+      base + s.offset + s.scale * i = base + ((s.offset - pos*width) + pos*width) + (fields * width)*i := by
+        rw [Nat.sub_add_cancel offset, ← scale]
+      _ = _ := by ac_rfl
+  · cases hit
+
+
 /-- Columns with a common element width and affine origin differ only
     by a constant displacement, even if they occupy separate planes. -/
 def Span.contiguousPlanes (s t : Span) : Bool :=

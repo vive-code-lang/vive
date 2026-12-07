@@ -73,6 +73,12 @@ def map_frames():
         if n:
             yield Frame("paired_taps", (src[:-1],), bytes(n * 4), (n,), False, out[:-4] + bytes(4))
 
+    for n in (17, 32, 33):
+        src = b"!" + b"".join(struct.pack("<f", i) + struct.pack(">f", n - i) for i in range(n))
+        out = struct.pack(f"<{n}f", *(2*i - n for i in range(n)))
+        yield Frame("channel_difference", (src,), bytes(n * 4), (n,), True, out)
+        yield Frame("channel_difference", (src[:-1],), bytes(n * 4), (n,), False, out[:-4] + bytes(4))
+
     yield Frame("finite_words", (b"\xff" * 64,), bytes(17), (17,), False, b"\x01" * 16 + b"\x00")
 
     # The byte offset can wrap. The complete-cell offset must still fit.

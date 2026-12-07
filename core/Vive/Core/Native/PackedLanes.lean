@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.PackedTranspose
 import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
@@ -187,16 +188,28 @@ private def binary (plan : Plan p) (arg : Arg → String) (r : WordRep) (op : Bi
     return s!"(({count} & 63) < 32 ? {shifted} : (vv_ieee_lane_u32)0)"
   return "(" ++ C.binary op (atWidth r a) (atWidth r b) ++ ")"
 
-/-- A packed memory operation must cover exactly the checked stream, with
-    neither padding nor repeated samples between lanes. -/
-private def streamType? (s : Span) : Option String := do
-  guard (s.divisor == 1 && s.scale == s.layout.bytes)
-  match s.layout.bytes with
+private def cellType? : Nat → Option String
   | 1 => some "vv_ieee_lane_bytes"
   | 2 => some "vv_ieee_lane_u16"
   | 4 => some "vv_ieee_lane_u32"
   | 8 => some "vv_ieee_lane_words"
   | _ => none
+
+private def streamType? (s : Span) : Option String := do
+  guard s.contiguous
+  cellType? s.layout.bytes
+
+private def reg (first stage field : Nat) := s!"record{first}_{stage}_{field}"
+
+/-- The fitted prefix and its separation tests cover every cell. Once every
+    field is present, the same bytes form a contiguous block of records. -/
+private def loadRecords (ty ptr : String) (first cols : Nat) : Array String := Id.run do
+  let mut lines := #[]
+  for col in [:cols] do
+    let v := reg first 0 col
+    lines := lines.push s!"      {ty} {v};"
+    lines := lines.push s!"      (memcpy)(&{v}, {ptr} + {col} * sizeof {v}, sizeof {v});"
+  return lines ++ PackedTranspose.unzipFields cols (reg first) ("      " ++ ty)
 
 private def byteOrder (s : Span) (name : String) : Array String :=
   if s.layout.bytes == 1 then #[] else
@@ -306,6 +319,8 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   let checks := if direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let shared := (checks.map (sharedExponents plan.body used)).getD {}
+  let reads := Thunk.mk fun _ => plan.body.completeRecords used
+  let mut records : Std.HashMap RecordStream Nat := {}
   let mut body := initial
   if !shared.isEmpty then body := body.push "      vv_ieee_lane_u32 exponent = 0;"
   let mut fma := false
@@ -358,9 +373,19 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
         (readElement layout s!"{source view} + {offset}").toArray ++ #[s!"        {n}[j] = value;", "      }"]
       continue
     if let .read src := node then
-      let ty ← streamType? src
+      let ty ← cellType? src.layout.bytes
       let raw := s!"raw{i}"
-      body := body ++ #[s!"      {ty} {raw};", s!"      (memcpy)(&{raw}, {address src}, sizeof {raw});"]
+      if src.contiguous then
+        body := body ++ #[s!"      {ty} {raw};", s!"      (memcpy)(&{raw}, {address src}, sizeof {raw});"]
+      else
+        let (stream,col) ← src.field?
+        guard (reads.get.contains stream)
+        let first := records.getD stream i
+        if first == i then
+          records := records.insert stream i
+          let ptr := s!"{address src} - {col * stream.bytes}"
+          body := body ++ loadRecords ty ptr first stream.fields
+        body := body.push s!"      {ty} {raw} = {reg first stream.fields.log2 col};"
       body := body ++ byteOrder src raw
       body := body.push s!"      const {ctype width} {n} = {convert raw (ctype width)};"
       continue
@@ -411,6 +436,8 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     if fields.size > 1 then lines := lines.push "      }"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
   if mayReplay then lines := lines.push "      }"
+  let target := if records.isEmpty then target else
+    s!"{target} && VV_IEEE_LANES == {PackedTranspose.recordLanes} && VV_HAS_BUILTIN(__builtin_shufflevector)"
   return (target,lines)
 
 def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)

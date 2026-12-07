@@ -8,6 +8,19 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 
 namespace Vive.Core.Loops.Lanes
 
+/-- Records for which every source field reaches the resulting map. -/
+def Body.completeRecords (body : Body) (used : Array Bool) : Std.HashSet RecordStream := Id.run do
+  let mut fields : Std.HashMap RecordStream Nat := {}
+  for h : i in [:body.terms.size] do
+    unless used[i]! do continue
+    let .read src := body.terms[i] | continue
+    let some (stream,col) := src.field? | continue
+    fields := fields.insert stream (fields.getD stream 0 ||| (1 <<< col))
+  let mut full : Std.HashSet RecordStream := {}
+  for (stream,mask) in fields do
+    if mask == (1 <<< stream.fields) - 1 then full := full.insert stream
+  return full
+
 /-- A reverse transfer clips from its first wrapped address. Only the
     other spans guarantee that the mathematical address fits. -/
 def Body.fittedSpans (body : Body) : List Span :=
