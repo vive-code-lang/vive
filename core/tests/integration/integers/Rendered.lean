@@ -134,7 +134,8 @@ private def productCase : IO Unit := do
 private def resultTable : IO Unit := do
   let offsets : List (Nat × Nat × Nat) := [(0,0,0),(1,1,8),(3,2,5),(4,3,1),(5,1,4),(9,2,6)]
   let linear := (List.range 8).map (fun i => (i,i,i))
-  let cases := [(40,offsets,none),(1,offsets,some (11,48)),(2^64-10,offsets,some (5,14)),(0,linear,none)]
+  let spaced := (List.range 8).map (fun i => (7*i,i%3,i+1))
+  let cases := [(8,spaced,some (1,0)),(40,offsets,none),(1,offsets,some (11,48)),(2^64-10,offsets,some (5,14)),(0,linear,none)]
   for (base,offsets,otherwise?) in cases do
     let rows := offsets.map fun (k,x,y) => (base+k,x,y)
     let arms := rows.map fun (k,x,y) => s!"    {k} => return {x}, {y}\n"

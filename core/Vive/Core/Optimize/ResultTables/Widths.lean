@@ -20,21 +20,22 @@ private def fit? (bounds : List Nat) (total : Bool) : Option Shape := do
   let top := (bounds.zip widths).foldr (fun (x,bits) hi => (hi <<< bits) ||| x) 0
   return ⟨widths,width (UInt64.ofNat top),total⟩
 
-/-- A compact interval selects distinct results packed into one word.
-    In a sparse window, including the wildcard eliminates a second
-    membership test. Charge the extra row and any widening against
-    the original four rows per key. A dense window has one range test. -/
+/-- Price the lookup and its data against one word per comparison,
+    reserving one word for the lookup itself. Also accept compact
+    intervals with up to four rows per key, regardless of word width. -/
 def shape? (keys span : Nat) (rows : Array (List Nat)) (otherwise? : Option (List Nat)) :
     Option Shape := do
-  guard (keys >= minimumArms && span <= 4*keys)
+  guard (keys >= minimumArms && span <= 8*keys)
   let first ← rows[0]?
   guard (rows.any (· != first))
   let bounds := rows.foldl (List.zipWith max) first
   let plain ← fit? bounds false
+  let budget := max (4 * keys * plain.storage.bits) (64 * (keys - 1))
+  guard (span * plain.storage.bits <= budget)
   if keys < span then
     if let some wild := otherwise? then
       if let some shape := fit? (bounds.zipWith max wild) true then
-        if (span+1)*shape.storage.bits <= 4*keys*plain.storage.bits then return shape
+        if (span+1)*shape.storage.bits <= budget then return shape
   return plain
 
 end Vive.Core.ResultTables

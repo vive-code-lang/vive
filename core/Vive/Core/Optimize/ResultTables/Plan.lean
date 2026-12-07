@@ -176,8 +176,8 @@ def Plan.last (p : Plan) := p.data.words.size - 1
 def packed (fields : List Field) (row : Writes) : UInt64 :=
   (fields.zip row).foldl (fun value (c,_,n) => value ||| (n <<< UInt64.ofNat c.shift)) 0
 
-/-- Prefer a lookup to a long chain. Bound the table to four cells per
-    arm, packing its output words into the narrowest unsigned C type.
+/-- Prefer a lookup to a long chain. Pack the result into the
+    narrowest unsigned C type and price the window by stored bytes.
     Fill gaps with the wildcard if the row can represent it. In a
     partial lookup, zero marks a gap. Bias a payload if needed. -/
 def propose? (run : Run) : Option Plan := do
