@@ -264,7 +264,7 @@ logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
 logical-procedure = logical-introducer, frame-word, [ "cold" ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
-                      ( "=", logical-value, NEWLINE | logical-body )
+                      ( "=", logical-results, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 (* The final value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A named call or a control

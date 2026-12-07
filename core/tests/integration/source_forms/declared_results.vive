@@ -3,3 +3,6 @@ fn decode(tag:word) -> kind:word width flags:word=0
   guard tag < 8
   if tag == 1 return 6
   return 7, 32, 1
+
+fn pair(tag:word) -> kind:word, width:word = 4, tag
+fn small() -> kind:word, width:word=3 = 4
