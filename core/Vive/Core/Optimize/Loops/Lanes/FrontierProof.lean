@@ -177,18 +177,49 @@ theorem quiet_band (word m : UInt64)
     quietMask p &&& (word &&& m) = quietMask p := by
   rw [← UInt64.and_assoc, quiet, keeps]
 
-/-- The exponent and quiet bit alone give a lower bound on every masked
-    quiet NaN, so the selection forwards the original word unchanged. -/
+/-- The exponent and quiet bit give a lower bound on a masked quiet NaN. -/
+theorem quiet_mask_lower (word m : UInt64) (quiet : quietMask p &&& word = quietMask p) :
+    quietMask p &&& m ≤ word &&& m := by
+  rw [← quiet, UInt64.and_assoc]
+  exact UInt64.and_le_right
+
+/-- A threshold below the masked quiet bits forwards the old word. -/
 theorem quiet_mask_identity (word m t : UInt64)
     (quiet : quietMask p &&& word = quietMask p) (keeps : t ≤ quietMask p &&& m)
     (source : terms[j]? = some word)
     (left : terms[x]? = (Term.binary .band (.term j) (.literal m)).eval? input terms) :
     (Term.select ⟨.lt,.term x,.literal t,true⟩ yes (.term j)).eval? input terms = some word := by
-  have lower : quietMask p &&& m ≤ word &&& m := by
-    rw [← quiet, UInt64.and_assoc]
-    exact UInt64.and_le_right
+  have lower := quiet_mask_lower word m quiet
   have test : ¬word &&& m < t := Nat.not_lt.mpr (Nat.le_trans keeps lower)
   simp [Term.eval?, Value.eval?, Test.eval?, IR.Cmp.eval, IR.Bin.eval, left, source, test]
+
+/-- A strict comparison with a threshold below the masked quiet bits
+    selects the same replacement for every sign and payload. -/
+theorem quiet_mask_replace (word m t replacement : UInt64)
+    (quiet : quietMask p &&& word = quietMask p) (overwrites : t < quietMask p &&& m)
+    (source : terms[j]? = some word)
+    (right : terms[x]? = (Term.binary .band (.term j) (.literal m)).eval? input terms) :
+    (Term.select ⟨.lt,.literal t,.term x,true⟩ (.literal replacement) other).eval? input terms =
+      some replacement := by
+  have test : t < word &&& m := Nat.lt_of_lt_of_le overwrites (quiet_mask_lower word m quiet)
+  simp [Term.eval?, Value.eval?, Test.eval?, IR.Cmp.eval, IR.Bin.eval, right, source, test]
+
+def PayloadOrigins.covers : PayloadOrigins → Nat → Prop
+  | .clean, _ => False
+  | .one i, n => i = n
+  | .many, _ => True
+
+theorem PayloadOrigins.join_covers (a b : PayloadOrigins) (n : Nat)
+    (seen : a.covers n ∨ b.covers n) : (a.join b).covers n := by
+  cases a <;> cases b <;> simp [join, covers] at *
+  all_goals try assumption
+  case one.one i j => by_cases same : i = j <;> simp_all [same, covers]
+
+theorem PayloadOrigins.overwrite_covers (a b : PayloadOrigins) (n : Nat)
+    (seen : a.covers n) (other : b ≠ .one n) : (a.overwrite b).covers n := by
+  cases a <;> cases b <;> simp [overwrite, covers] at *
+  all_goals try assumption
+  case one.one i j => by_cases same : i = j <;> simp_all [same, covers]
 
 /-- The packed renderer's eligibility test covers all status-changing terms,
     including those with no observable result. -/

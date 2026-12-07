@@ -375,12 +375,42 @@ private def Body.tableExtents? (body : Body) (bounds : Thunk StoredWord.Bounds)
 def Plan.hasFloat (plan : Plan p) : Bool :=
   plan.body.terms.any fun t => (t matches .scalar _) || t.checkedConversion
 
+/-- If n is a quiet arithmetic NaN, this select overwrites its sign
+    and payload. Other possible sources remain observable. -/
+private def Body.overwritesNaN? (body : Body) (precision : IEEE.Precision) (t : Term) : Option Nat := do
+  let .select ⟨.lt,.literal k,.term m,true⟩ (.literal _) _ := t | none
+  let .binary .band (.term n) (.literal mask) ← body.terms[m]? | none
+  guard (k < (quietMask precision &&& mask) && (body.binaryInput? precision n).isSome)
+  return n
+
+/-- An arithmetic NaN can carry either operand's payload. Follow its
+    uses up to the stores and frame writebacks. In a direct binary chain
+    each new arithmetic result has its own possible quiet payload. -/
+private def Plan.normalizesPayloads (plan : Plan p) : Bool := Id.run do
+  if !plan.body.directBinary then return false
+  let precision := plan.body.binaryPrecision
+  let mut payloads : Array PayloadOrigins := #[]
+  let origins (terms : Array PayloadOrigins) : Value → PayloadOrigins
+    | .term i => terms[i]!
+    | _ => .clean
+  for t in plan.body.terms do
+    if t matches .scalar (.binary ..) then
+      payloads := payloads.push (.one payloads.size)
+    else
+      let mut inherited := t.operands.foldl (fun current v => current.join (origins payloads v)) PayloadOrigins.clean
+      if let some n := plan.body.overwritesNaN? precision t then
+        inherited := inherited.overwrite payloads[n]!
+      payloads := payloads.push inherited
+  let exact := fun v => origins payloads v == .clean
+  return plan.body.fields.all (exact ·.2) &&
+    plan.writebacks.all (fun (slot,v) => !p.occupiedAt plan.header slot || exact v)
+
 /-- A selected descriptor supplies exactly one read. Fitting and
     separation use its selected length and address together. -/
 private def Plan.validChoices (plan : Plan p) : Bool :=
   plan.streams.choices.isEmpty || (plan.fittedMap && plan.body.singleStore?.isSome &&
     plan.body.windows.isEmpty && plan.tables.isEmpty && plan.reductions.isEmpty &&
-    !plan.hasFloat && !plan.body.terms.any (fun t => t matches .extent _))
+    !plan.body.terms.any (fun t => t matches .extent _) && (!plan.hasFloat || plan.normalizesPayloads))
 
 /-- Interpret original checked operations along a complete backedge, preserving
 slot identity through copies. The lap's final transfer must make every read
@@ -431,7 +461,6 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let plan : Plan p := ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
     cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,streams,⟨cmp,left,right,yes,no,h⟩,none,
     body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl⟩
-  guard plan.validChoices
   return (plan,decision)
 
 private def compileArm? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
@@ -442,7 +471,7 @@ private def compileArm? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (m
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) :=
-  (compileArm? effects p head members unitCursors known none).map Prod.fst
+  ((compileArm? effects p head members unitCursors known none).map Prod.fst).filter Plan.validChoices
 
 structure Split (p : CheckedProc) where
   private mk ::
@@ -464,7 +493,9 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
     (retained : HeaderBounds) : Option (Plan p ⊕ Split p) := do
   let arm := fun selected => do
     let (plan,condition) ← compileArm? effects p head members unitCursors known selected
-    return (plan.fitInputs stored retained,condition)
+    let plan := plan.fitInputs stored retained
+    guard plan.validChoices
+    return (plan,condition)
   if members.any (selectsLoad p) then
     if let some (plan,_) := arm none then return .inl plan
   let (yes,condition) ← arm (some true)

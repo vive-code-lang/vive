@@ -288,6 +288,10 @@ def map_frames():
                 False, bytes((1, 0)) * 23 + bytes(22))
     yield Frame("selected_inputs", (b"", bytes(68)), bytes(70), (1, 0, 34, 2),
                 True, struct.pack("<35H", *range(35)))
+    a, b, canonical = (struct.pack("<I", word) for word in (0xff801234, 0x7fcabcde, 0x7fc00000))
+    yield Frame("selected_sum", (a * 33, b * 33), bytes(132), (0,), True, canonical * 33)
+    one, two, three = (struct.pack("<f", x) for x in (1, 2, 3))
+    yield Frame("selected_sum", (b"", two * 17), one * 33, (1,), False, three * 17 + one * 16)
     key, bits = 2**64 - 17, 0x80000075
     mapped = bytes((((((x + key) * key - key) & bits) + key) & 255) for x in range(33))
     yield Frame("nested_masks", (bytes(range(33)),), dst, (key, bits), True, mapped)

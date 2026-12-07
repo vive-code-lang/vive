@@ -357,7 +357,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     let check := e.fpEnvironment && !e.admittedFP && !plan.body.ambient
     if check then lines := lines.push "  if (lane_count && !vv_ieee_admitted()) lane_count = 0;"
     let replay := fun () => if effects.mayRefuse then #["        break;"] else
-      (group? e plan writes "VV_IEEE_LANES" (schedule := schedule)).getD #["        break;"]
+      (group? e plan writes "VV_IEEE_LANES" (place := place) (schedule := schedule)).getD #["        break;"]
     if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans (e.admittedFP || check) replay then
       -- Some casts require an explicit vector operation. On other
       -- targets fall through to the original checked loop.

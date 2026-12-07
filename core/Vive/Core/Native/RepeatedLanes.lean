@@ -69,7 +69,7 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     at the ordinary entry with every earlier store and writeback intact. -/
 def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
     (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
-  unless plan.fittedMap && plan.reductions.isEmpty && plan.body.terms.any Term.binary32 &&
+  unless plan.streams.choices.isEmpty && plan.fittedMap && plan.reductions.isEmpty && plan.body.terms.any Term.binary32 &&
       !plan.body.ambient && plan.body.directBinary &&
       !plan.body.terms.any (fun t => t matches .gather ..) do return ""
   let some (dst,_) := plan.body.singleStore? | return ""

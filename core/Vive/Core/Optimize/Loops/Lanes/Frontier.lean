@@ -113,4 +113,21 @@ where
     else true
   termination_by body.terms.size - free.size
 
+/-- Unnormalized NaN payloads that can affect one term. After two
+    distinct origins meet, keep that value conservative. -/
+inductive PayloadOrigins where
+  | clean
+  | one (origin : Nat)
+  | many
+  deriving Inhabited, DecidableEq
+
+def PayloadOrigins.join : PayloadOrigins → PayloadOrigins → PayloadOrigins
+  | .clean, rhs | rhs, .clean => rhs
+  | .one i, .one j => if i == j then .one i else .many
+  | _, _ => .many
+
+def PayloadOrigins.overwrite : PayloadOrigins → PayloadOrigins → PayloadOrigins
+  | .one i, .one j => if i == j then .clean else .one i
+  | current, _ => current
+
 end Vive.Core.Loops.Lanes

@@ -394,6 +394,16 @@ cells at every step, even across views.
 Shifting the output into a later input cell preserves the ordered path,
 where each read can see the preceding store.
 
+In [`selected_sum`](../tests/integration/typed_lanes/maps.vive), the
+chosen input feeds binary floating-point arithmetic. Its result is
+normalized before the store. The planner follows the possible source
+of each arithmetic NaN payload through the direct binary chain, and
+requires the stores and live frame values to be independent of the
+payload. A threshold below the masked quiet bits selects the same
+replacement for every NaN. The packed operation and its scalar replay
+use the same selected descriptor.
+[Quiet-mask proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean)
+
 A low-bit mask can also narrow the arithmetic leading to it. In
 `(x +% bias) & 255`, adding the low 32 bits of each operand gives
 the same output byte even if the full sum wraps. The

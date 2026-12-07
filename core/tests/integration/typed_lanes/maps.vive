@@ -138,6 +138,17 @@ fn selected_inputs(src other:bytes, edit dst:mutbytes, left right pitch offset:w
       b := if right == 2 then dst.u16le[at] else other.u16le[at]
       dst.u16le[out +% 2 *% i] = ((a ^ b) +% 1) & 65535
 
+fn selected_sum(src other:bytes, edit dst:mutbytes, held:word)
+  for i in ..(dst.len / 4)
+    at := 4 *% i
+    bits := if held then dst.u32le[at] else src.u32le[at]
+    a := f32.from_bits(bits)?
+    b := f32.from_bits(other.u32le[at])?
+    bits = (a + b).bits
+    magnitude := bits & i32.max
+    select.lt bits f32.inf.bits magnitude f32.nan.bits bits
+    dst.u32le[at] = bits
+
 fn nested_masks(src:bytes, edit dst:mutbytes, key bits:word)
   guard src.len == dst.len
   mask := bits & 0xffffffff
