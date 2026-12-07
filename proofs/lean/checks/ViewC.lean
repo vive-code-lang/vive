@@ -379,6 +379,8 @@ run_cmd
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
     unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
+  let larger := header.replace "VV_SMALL_COPY_BYTES = 64" "VV_SMALL_COPY_BYTES = 128"
+  if Vive.C.Copying.Ordered.Checked true larger then throwError "accepted a changed small copy limit"
   let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
   if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
   for (from_,to_) in [("(0 - base)","(UINTPTR_MAX - base)"),("data ? room : 0","room"),

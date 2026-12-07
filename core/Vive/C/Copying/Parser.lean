@@ -18,8 +18,15 @@ private def ends : Nat → Tokens → Option (List Anchor)
     return .last :: (← ends k rest)
   | _,_ => none
 
-private def test : String → Tokens → Option (Compare × Tokens)
-  | ">", .symbol "&&" :: .name "n" :: .symbol ">" :: .number k :: ts => some (.bothGt k,ts)
+private def smallCopyBytes (header : String) : Option Nat := do
+  let [row] := (header.splitOn "\n").filter (·.startsWith "enum { VV_SMALL_COPY_BYTES") | none
+  let .number n :: ts ← consume "enum { VV_SMALL_COPY_BYTES =" (← Scalar.Lexer.tokenize row) | none
+  complete "};" ts
+  return n
+
+private def test (small : Nat) : String → Tokens → Option (Compare × Tokens)
+  | ">", .symbol "&&" :: .name "n" :: .symbol ">" :: .name "VV_SMALL_COPY_BYTES" :: ts =>
+    some (.bothGt small,ts)
   | ">", ts => some (.gt,ts)
   | ">=", ts => some (.ge,ts)
   | "==", ts => some (.eq,ts)
@@ -31,14 +38,14 @@ private def action (ts : Tokens) : Option (Action × Tokens) := do
   let .number k :: rest ← consume "vv_copy_ends(dst,src,n," ts | none
   return (.ends k,← consume "* element);" rest)
 
-private def branches : Nat → Tokens → Option (List Branch)
+private def branches (small : Nat) : Nat → Tokens → Option (List Branch)
   | n+1, .name "if" :: .symbol "(" :: .name "count" :: .symbol cmp :: .number k :: ts => do
-    let (test,ts) ← test cmp ts
+    let (test,ts) ← test small cmp ts
     let (a,rest) ← action (← consume ")" ts)
     let r := Branch.mk test k a
     match rest with
     | [.symbol "}"] => return [r]
-    | .name "else" :: tail => return r :: (← branches n tail)
+    | .name "else" :: tail => return r :: (← branches small n tail)
     | _ => none
   | _,_ => none
 
@@ -51,7 +58,7 @@ def read (header : String) : Option Library := do
     "void *target, const void *source, size_t count, size_t element" "void"
   let ts ← consume "uint8_t *dst = (uint8_t *)target; const uint8_t *src = (const uint8_t *)source;" ts
   let ts ← consume "size_t n = count * element;" ts
-  let rules ← branches ts.length ts
+  let rules ← branches (← smallCopyBytes header) ts.length ts
   let ts ← functionTokens header "vv_copy_disjoint" bytes "void"
   let .number k :: rest ← consume "vv_copy_disjoint_elements(dst,src,n," ts | none
   complete ");}" rest
