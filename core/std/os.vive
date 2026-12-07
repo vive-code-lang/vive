@@ -86,7 +86,6 @@ fn read_full edit io edit dst -> size ! error
     os_read io tail n error ?
     if !n break
     copied +%= n
-    drop n
   size = copied
   return
   invalid:
@@ -105,7 +104,6 @@ private fn write_full fd socket src ! error
       error = 5
       fail
     copied +%= n
-    drop n
   return
   invalid:
   error = 22
@@ -221,7 +219,6 @@ private fn await fd millis accepting -> out ! error
       if accepting goto refused
       return 0
     remaining = millis -% elapsed
-    drop current
   drop reason, timeout
   goto again
   refused:

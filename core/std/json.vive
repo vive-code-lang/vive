@@ -105,7 +105,7 @@ fn unquote src at edit dst -> next size
         dst[written] = bits >> 56
         bits <<%= 8
         written +%= 1
-      drop end, bits, width
+      drop bits
       goto loop
     byte = escape(kind)?
   dst[written] = byte
