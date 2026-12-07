@@ -43,6 +43,9 @@ Existing callers keep their signatures and return values.
   `return 5` yields `5 0 0`. The integer literal must fit every named
   result in the last group. Supply the whole group to override it. Bare
   returns, refusal and explicit fills keep their existing behavior.
+- Use `.(x, y)` when the expected type is a two-element fixed array.
+  The constructor requires one expression per element. A failing
+  conversion stops at that element and leaves the destination intact.
 - Tuple assignment can swap copyable records. All values are read before
   any write. A call can place matching results directly in distinct vacant
   outputs. It still publishes repeated destinations in order.
@@ -52,6 +55,9 @@ Existing callers keep their signatures and return values.
 - Use `pub import path.vive` or `pub imports one two` to share
   [namespace calls](../../surface/SYNTAX.md) through a module. Private
   fields and native grants remain with the defining file.
+- The [source reader](../../core/Vive/Compiler/Correspondence/Framed/Addresses.lean)
+  checks implicit loans at reference parameters and byte literals
+  passed to a call. It preserves generic parameters until specialization.
 
 ### Reuse library code
 
@@ -78,6 +84,8 @@ Existing callers keep their signatures and return values.
   capacity and broadcast handling. Byte translation shares one short
   lookup across block sizes. The [native transpose](../../core/std/native/transpose.vive)
   generates register exchanges for both Arm and x86 from the same layout.
+  It can also pack byte planes into consecutive records or split short
+  records back into planes.
 - [CPython bindings](../../core/packages/cpython/README.md) can borrow
   exact byte strings and compact ASCII in place. `take_owner()` transfers
   the reference and empties the view. A code family can keep a tuple of
@@ -108,8 +116,9 @@ Existing callers keep their signatures and return values.
 - External calls still validate the ranges written before publication.
   [Strict arithmetic](../../core/design/ieee/README.md) preserves rounding
   and exception state across calls. An unmasked exception must leave
-  earlier stores visible. A group can share captured inputs while the
-  controls stay unchanged.
+  earlier stores visible. Both ordinary and ambient computations keep
+  their sticky flags when a later choice discards the value. A group can
+  share captured inputs while the controls stay unchanged.
 - Compare each compiler with its own standard library by passing
   [`--compiler-stdlib`](../../benchmarks/README.md#compare-alternatives)
   to the benchmark runner. Omit it for a comparison with fixed imports.
@@ -9311,3 +9320,5 @@ Interface review at `cbbc3a37ca5eb54bcb5ae99d34a55fc146e9e40f`: Review ByteIndex
 Interface review at `dcbb25a1a3a76d5f17e44d0ca48877c58475e32a`: Review named integer results, inline tuples, assembly selections, ordered byte keys and short transfers
 
 Interface review at `188fa84408622315f49ebf10c17b1e25eb5a6690`: Review signature boundaries, ordered comparisons, word argument costs
+
+Interface review at `59f1e8f21644bc4dc883cd79e9031295164303e2`: Review fixed-array construction, implicit loans, floating effects and matrix traversal
