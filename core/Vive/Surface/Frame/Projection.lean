@@ -102,13 +102,17 @@ partial def specializeType (bindings : List (String × String)) (ty : String) : 
   if args.isEmpty then return ty
   return name ++ "<" ++ String.intercalate "," (← args.mapM (specializeType bindings)) ++ ">"
 
+private def RecordShape.bindings (shape : RecordShape) (name : String) (args : List String) :
+    Except String (List (String × String)) := do
+  unless shape.parameters.length == args.length do throw s!"wrong number of type arguments for '{name}'"
+  return shape.parameters.zip args
+
 /-- Bind a previously declared shape at its actual generic arguments.
     Aliases preserve field names and loan origins when used for projection. -/
-private def RecordShape.bind (shape : RecordShape) (args : List String) :
+private def RecordShape.bind (shape : RecordShape) (name : String) (args : List String) :
     Except String RecordShape := do
-  unless shape.parameters.length == args.length do throw "wrong number of record type arguments"
-  if args.isEmpty then return shape
-  let bindings := shape.parameters.zip args
+  let bindings ← shape.bindings name args
+  if bindings.isEmpty then return shape
   let fields := fun (xs : List (String × String)) => xs.mapM fun (n,ty) => do
     return (n, ← specializeType bindings ty)
   let mut alternatives := {}
@@ -318,7 +322,7 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
     if let some scalar := (Core.parseTy params rhs).toOption.filter (·.isScalar) then
       return shapes.insert alias {parameters := params, scalarAlias := some scalar}
     let some shape := shapes.lookup? target | return shapes
-    let .ok resolved := shape.bind args | return shapes
+    let .ok resolved := shape.bind target args | return shapes
     return shapes.insert alias {resolved with parameters := params}
   let kind :: type :: fields := words | return shapes
   unless ["record","resource","variant","host"].contains kind do return shapes
@@ -352,8 +356,7 @@ private def RecordShapes.applied (shapes : RecordShapes) (ty : String) :
     Except String (String × RecordShape × List (String × String)) := do
   let (name,args) ← Core.typeApplication ((ty.splitOn "@").head!)
   let some shape := shapes.lookup? name | throw s!"unknown record '{name}'"
-  unless shape.parameters.length == args.length do throw s!"wrong number of type arguments for '{name}'"
-  return (name,shape,shape.parameters.zip args)
+  return (name,shape,← shape.bindings name args)
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   let (name,shape,bindings) ← shapes.applied ty
@@ -390,7 +393,8 @@ where
     if let ("array", [elem,_]) := (name,args) then return .array ty (← visit elem env parents)
     if name == "buffer" || name == "slots" then return .store ty name
     if parents.contains name then throw s!"recursive layout in ..0 for '{ty}'"
-    let (_,shape,bindings) ← shapes.applied t
+    let some shape := shapes.lookup? name | throw s!"provide an initial value for '{ty}'"
+    let bindings ← shape.bindings name args
     let next ← bindings.mapM fun (p,a) => do
       return (p, (← concrete a, Thunk.mk fun _ => visit a env parents))
     let inside := fun member => visit member next (name::parents)

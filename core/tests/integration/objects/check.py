@@ -74,12 +74,12 @@ bool through_owners(uint64_t x, uint64_t *out) {
             assert error.returncode == 1 and "'owner' has no C object representation" in error.stderr, error.stderr
         for declaration in ['record R repr C item:owner', 'record R align 3 item:u16',
                             'record R bins:array<range<1,99>,2>\nfn init() -> row:R\n  return R(..0)',
-                            'record R bins:buffer<u8>\nfn init() -> row:R\n  return ..0',
+                            'record R item:box<word>\nfn init() -> row:R\n  return ..0',
                             'fn bad() -> n:word = sizeof<view<bytes>>()',
                             'record R children:array<R,2>', 'type Bad = array<i16,0>',
                             'record Cell<T> repr C x:T\nrecord R members:slots<Cell<owner>>']:
             invalid.write_text(declaration + '\n')
-            assert subprocess.run([VIVE, 'check', invalid], capture_output=True).returncode == 1
+            assert subprocess.run([VIVE, 'check', invalid], capture_output=True).returncode == 1, declaration
     print('C layouts, typed entries, boxed values and sparse growth agree.')
 
 
