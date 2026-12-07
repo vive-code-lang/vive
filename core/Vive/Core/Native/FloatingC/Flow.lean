@@ -37,6 +37,12 @@ def branch (cmp : Cmp) (a b : Expr) (yes no : Nat) : Block :=
 
 def transfer (take : Bool) (i j : Nat) : Op := if take then .move i j else .scalar j (.copy i)
 
+/-- A bit transfer between full-width integer carriers. -/
+def bitTransfer (sign : Bool) (src dst : Nat) : Op :=
+  .scalar dst (.integer ⟨.bits,⟨!sign,.u64⟩,IntDomain.full ⟨sign,.u64⟩⟩ (.reg src) (.lit 0))
+
+def bitCast (x y : Variable) := Expr.cast y.ty (.cast x.ty (.load (.outer x.place)))
+
 abbrev Full (v : Option Variable) := ∀ x ∈ v.toList, x.ty = Vive.C.Scalar.CType.u64
 
 /-- Supported expressions whose exact word value depends only on the operands. -/
@@ -66,6 +72,9 @@ inductive Rule (proc : CheckedProc) (vars : Places) : Instr → Block → Prop w
   | drop : Rule proc vars (.step (.drop i) yes no) (.control none (C.label yes))
   | copy (take : Bool) (src : vars i = some x) (dst : vars j = some y) (carrier : y.ty = x.ty) :
       Rule proc vars (.step (transfer take i j) yes no) (assignment y (.load (.outer x.place)) yes)
+  | bits (sign : Bool) (src : vars i = some x) (dst : vars j = some y)
+      (source : x.ty = .fixed ⟨!sign,.u64⟩) (target : y.ty = .fixed ⟨sign,.u64⟩) :
+      Rule proc vars (.step (bitTransfer sign i j) yes no) (assignment y (bitCast x y) yes)
   | reflexive : Rule proc vars (.step (.cmp cmp x x) yes no) (.control none (C.label (if cmp.eval 0 0 then yes else no)))
   | test (left : (homes vars).arg x = some a) (right : (homes vars).arg y = some b) :
       Rule proc vars (.step (.cmp cmp x y) yes no) (branch cmp a b yes no)
@@ -115,6 +124,19 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
     if h : Block.control none (C.label y) = b then return ⟨h ▸ Rule.drop⟩ else none
   | .step (.move i j) y z, b => copy? vars true i j y z b
   | .step (.scalar j (.copy i)) y z, b => copy? vars false i j y z b
+  | .step (.scalar j (.integer ⟨.bits,src,dst⟩ (.reg i) (.lit z))) y n, b => do
+    let ⟨v,input⟩ ← (vars i).attach
+    let ⟨u,output⟩ ← (vars j).attach
+    let sign := dst.rep.signed
+    let from_ := IntRep.mk (!sign) .u64
+    let to_ := IntRep.mk sign .u64
+    if h : src = from_ ∧ dst = IntDomain.full to_ ∧ z = 0 ∧
+        v.ty = .fixed from_ ∧ u.ty = .fixed to_ ∧ assignment u (bitCast v u) y = b then
+      return ⟨by
+        obtain ⟨a,d,rfl,l,r,t⟩ := h
+        rw [a,d,←t]
+        exact Rule.bits sign input output l r⟩
+    none
   | .step (.cmp op x y) a z, b => do
     if h : x = y ∧ Block.control none (C.label (if op.eval 0 0 then a else z)) = b then
       return ⟨by cases h.1; cases h.2; exact .reflexive⟩

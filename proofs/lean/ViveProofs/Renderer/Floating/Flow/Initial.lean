@@ -42,13 +42,26 @@ theorem param_type (sig : Signature q w) (hit : w.params[i]? = some v) (slot : q
   have eq := congrArg (fun ts : List (Option Vive.C.Scalar.CType) => ts[i]?) sig.1
   simpa [List.getElem?_map,hit,slot] using eq
 
+theorem unsigned (eq : storage ty = some t) : t ≠ Vive.C.Scalar.CType.i64 := by
+  cases ty <;> try contradiction
+  · cases eq; decide
+  · cases ‹Vive.IEEE.Precision› <;> cases eq <;> decide
+
+private theorem unsigned_row {slots : List Slot} {vars : List Variable}
+    (eq : slots.map (storage ·.ty) = vars.map (some ·.ty)) (hit : vars[i]? = some v) :
+    v.ty ≠ Vive.C.Scalar.CType.i64 := by
+  have mem : some v.ty ∈ vars.map (some ·.ty) := List.mem_map.mpr ⟨v,List.mem_of_getElem? hit,rfl⟩
+  rw [←eq] at mem
+  obtain ⟨_,_,known⟩ := List.mem_map.mp mem
+  exact unsigned known
+
 theorem Space.parameter (o : Space (locations q w) w.address store s) (idx : Indexed w) (sig : Signature q w)
     (hit : w.params[i]? = some v) : Carries v.ty s[i]? (store i) := by
-  have at_ := o i v (FloatingC.Flow.parameter sig hit)
+  have at_ := (o i v (FloatingC.Flow.parameter sig hit)).exact_ (unsigned_row sig.1 hit)
   simpa only [Renderer.Workers.Indexed.parameter idx hit] using at_
 
 theorem Space.enter (idx : Indexed w) (sig : Signature q w) (inputs : FrameOccupancy.Composition.Inputs rs q.decl args) :
-    Space (locations q w) w.address (initial w args) (entrySlots q args) := by
+    ExactSpace (locations q w) w.address (initial w args) (entrySlots q args) := by
   intro i v hit
   obtain ⟨phys,same,_⟩ := position idx hit
   refine ⟨(args[w.address v.place]?.join.bind representation).map (·.val),by rw [initial,phys]; rfl,?_⟩
@@ -74,7 +87,9 @@ theorem Space.dense (o : Space (locations q w) w.address store s) (idx : Indexed
   refine ⟨idx.separate,fun _ _ hit => o.allocated hit,?_⟩
   intro i v n slot enc
   have hit := getElem?_pos w.vars i (width ▸ (Array.getElem?_eq_some_iff.mp slot).1)
-  obtain ⟨_,cell,spec⟩ := o _ _ hit
+  have row : q.decl.slots.map (storage ·.ty) = w.vars.map (some ·.ty) := by
+    simp [Vive.C.Scalar.Worker.vars,Proc.slots,sig.1,sig.2]
+  obtain ⟨_,cell,spec⟩ := (o _ _ hit).exact_ (unsigned_row row hit)
   obtain ⟨kind,repr⟩ := spec v n slot enc
   exact ⟨_,_,Floating.home hit,cell,kind,repr⟩
 

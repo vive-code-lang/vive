@@ -37,7 +37,9 @@ theorem amount (h : Cells q vs addr store s) (hit : (homes vs).arg x = some e)
   | reg i =>
     cases v : vs i <;> simp [ScalarC.Homes.arg,homes,v] at hit
     subst e
-    exact ⟨_,load h v got⟩
+    split
+    · exact ⟨_,eval_cast_eq (load h v got) (word_range _)⟩
+    · exact ⟨_,load h v got⟩
 
 theorem widen (h : Cells q vs addr store s) (hit : (wide q vs).arg x = some e)
     (got : readArg (project (mask q vs) s) x = .ok n) : WordVal (lookup addr store) e n := by

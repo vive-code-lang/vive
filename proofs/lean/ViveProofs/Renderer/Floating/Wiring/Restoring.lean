@@ -44,7 +44,7 @@ theorem restore_supplied (wires : w.Connected kept) (parent : Physical w s store
       rw [← actuals_slot pos (parent.inside path.from_)]
       exact same _ _ path.into pointer value ready
     · rw [path.valid.1]
-      exact child _ _ path.into
+      exact Flow.Carries.local_ (child _ _ path.into)
   · simp only [outside passed, Invocation.restore,Layout.separate wires parent.distinct var passed]
     exact parent.cells i v var
 

@@ -64,7 +64,7 @@ theorem entering (fetch : b.Source) (valid : b.Valid claims) (args : Flow.Argume
     cases Option.some.inj (var.symm.trans param)
     rw [same input, entered, if_pos input, incoming fetch path pos args before, initialSlots, arguments,
       entered_slot pos (before.inside path.from_), ← path.valid.1]
-    exact before.callSpace fetch _ _ path.from_
+    exact Wiring.ordinary path (wiringKinds b) (wired b fetch before)
   · have local_ : ¬b.callee.worker.address v.place < b.callee.worker.params.length := fun lt => input (prefix_ lt ▸ lt)
     have beyond : ¬b.callee.worker.address v.place < (arguments b s).size := by simpa [arguments, valid.2.2.1] using local_
     have fresh : entered b store (b.callee.worker.address v.place) =

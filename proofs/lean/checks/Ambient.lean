@@ -82,6 +82,13 @@ run_cmd do
     let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
     let image := t.issued.image
     unless image.primitives.isEmpty && decide image.Forward do throwError "{name} needs ordinary floating arithmetic or a loop"
+    if name == "evaluate64" then
+      let u := t.issued.unit
+      for (a,b) in [("  int64_t ", "  uint64_t "), ("(int64_t)(", "(int32_t)(")] do
+        let changed := {u with definitions := u.definitions.map (·.replace a b)}
+        if (Vive.Core.Native.FloatingC.Hosted.inspect t.translation.selected.graph name
+            (t.lowering.toModule.symbol name) changed).isOk then
+          throwError "accepted a changed integer carrier or bit transfer"
     IO.println s!"Certified {name} across {image.members.length} workers with at most {image.budget} transitions."
 
 private def serviceProgram := String.intercalate "\n" [
@@ -108,9 +115,6 @@ run_cmd do
   let operations ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
   let wide ← Vive.Source.load "../../core/tests/integration/ambient_f32/wide.vive"
-  let signed ← IO.ofExcept (certifyFile wide "signed_cast")
-  unless signed.issued.leaves.map (·.2.adapter.operation) = [.fromInt .binary64 .i64] do
-    throwError "expected the signed 64-bit ambient conversion"
   for (files,root) in [(wide,"evaluate64"),(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
     let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
     let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)

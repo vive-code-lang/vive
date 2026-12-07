@@ -69,7 +69,7 @@ theorem outer (state : Space vs addr store slots) (binding : (homes vs).arg x = 
   | reg =>
     obtain ⟨p,_,eq⟩ := Option.bind_eq_some.mp binding
     cases Option.some.inj eq
-    exact value
+    split <;> simp_all only [↓reduceIte] <;> exact value
 
 theorem saving (state : Space vs addr store slots) (apart : Separate (homes vs) addr i)
     (full : Full (vs i)) (x : UInt64) :

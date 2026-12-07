@@ -64,6 +64,12 @@ For a row of signed 32-bit integers, use `sext x raw 32` before `ambient_f32_fro
 
 An inlined helper can branch on a different condition in each lane. For eligible ambient arithmetic, the compiler selects the inputs **before** it performs the operation. In a lane that skips a division, for example, the packed operation computes `0 / 1`. It cannot raise an exception from the unused divisor. An inactive conversion receives zero. The original inputs stay live, and nested conditions must all hold for a lane to use its real operands. Without explicit vector support the original branches run.
 
+The [mixed worker verifier](../../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Transfers.lean)
+also checks transfers between signed and unsigned 64-bit C locals. It
+follows the bits through both casts, including words with the high bit
+set. The declared signedness still determines how a later numeric
+conversion reads the word.
+
 Before truncating a group, the worker checks the float encodings against [proved integer bounds](../../Vive/IEEE/TruncationBounds.lean). A signed 32-bit cast accepts −2³¹ on the fast path. An unsigned 64-bit cast uses a signed conversion below 2⁶³. Other encodings may still succeed, including a small negative fraction that truncates to zero. The worker restores floating-point status and resumes the original loop before writing any part of that group. Only iterations through the first refusal can affect the caller’s buffers and flags. [Examples](../../tests/integration/ambient_f32/wide.vive) · [Native checks](../../tests/integration/ambient_f32/wide.c)
 
 If a group needs replay, the worker restores the initial flags and `errno`, executes the group in order and resumes packed execution. The [Lean proofs](../../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean) cover the arithmetic chain, the replay predicates and two mask rules. Let `q` contain the exponent and quiet bit. A mask `m` preserves the quiet class if `(q & m) == q`. A conditional mask applied only when `(v & m) < t` leaves all quiet NaNs intact if `t ≤ (q & m)`. These rules cover clearing a sign and replacing subnormal results with signed zero. Native instructions and flags remain trusted. The [row comparison](../../bench/ieee/binary_rows.c) checks packed and scalar results, flags and `errno`.

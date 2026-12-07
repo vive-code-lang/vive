@@ -55,7 +55,7 @@ theorem tabulation_exec (host : Platform) (state : Space vs addr store slots) (p
   obtain ⟨cell,hit,kind,write⟩ := state.allocated place
   apply Performs.exec (block := block) _ hit (kind.trans word) write
   have pos : (homes vs).arg (.reg i) = some (.load (.outer var.place)) := by
-    simp [ScalarC.Homes.arg,homes,place]
+    simp [ScalarC.Homes.arg,homes,place,word]
   have key := arg state pos read_
   have test := Workers.outside_test key size
   have next : Vive.C.Floating.redirect (lookup addr store) block.branch =

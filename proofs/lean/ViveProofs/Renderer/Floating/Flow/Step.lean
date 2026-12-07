@@ -157,6 +157,11 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
     obtain ⟨_,done,obj⟩ := copied take (host := platform) cells (apart _) src dst kind got rep target
     rw [done]
     exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
+  | bits sign src dst source kind =>
+    obtain ⟨z,got,run,after⟩ := transferring c.typed here.physical fetch
+    obtain ⟨_,done,obj⟩ := transferred sign (host := platform) cells (apart _) src dst source kind got target
+    rw [done]
+    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
   | @reflexive op x ypc npc =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     cases Except.ok.inj (lread.symm.trans rread)

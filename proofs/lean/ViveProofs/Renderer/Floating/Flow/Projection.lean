@@ -39,7 +39,7 @@ def Cells (q : CheckedProc) (vs : Places) (addr : Address) (store : Store) (s : 
   ∀ i v, vs i = some v → ∃ bits, store (addr v.place) = some ⟨v.ty,bits,true⟩ ∧
     ∀ x n, s[i]? = some (some x) → encoded (mask q vs) i x = some n → v.ty = n.ty ∧ bits = some n.val
 
-theorem Space.cells (h : Space vs addr store s) : Cells q vs addr store s := by
+theorem ExactSpace.cells (h : ExactSpace vs addr store s) : Cells q vs addr store s := by
   intro i v hit
   obtain ⟨z,at_,all⟩ := h i v hit
   refine ⟨z,at_,?_⟩
@@ -89,8 +89,8 @@ structure Active (q : CheckedProc) (w : Vive.C.Floating.Worker) (pcs : List Nat)
   original : ¬Plan q w pcs → Space (locations q w) w.address store s
   low : Plan q w pcs → (∃ start, Vive.Analysis.Visit (RawStep q {}) start pc s) ∧ Cells q (locations q w) w.address store s
 
-theorem Active.start (full : Space (locations q w) w.address store s) : Active q w pcs 0 s store :=
-  ⟨fun _ => full,fun _ => ⟨⟨s,.entry⟩,full.cells⟩⟩
+theorem Active.start (full : ExactSpace (locations q w) w.address store s) : Active q w pcs 0 s store :=
+  ⟨fun _ i v hit => (full i v hit).local_,fun _ => ⟨⟨s,.entry⟩,full.cells⟩⟩
 
 theorem Active.pure (no : ¬Plan q w pcs) (full : Space (locations q w) w.address store s) : Active q w pcs pc s store :=
   ⟨fun _ => full,fun h => (no h).elim⟩

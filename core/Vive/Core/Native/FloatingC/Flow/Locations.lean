@@ -25,11 +25,15 @@ def locations (q : CheckedProc) (w : Worker) : Places :=
   else fun i => if i < q.decl.slots.length then ScalarC.Workers.binding w i else none
 
 def homes (vars : Places) : ScalarC.Homes :=
-  ⟨fun i => (vars i).map Variable.place, fun _ => false⟩
+  ⟨fun i => (vars i).map Variable.place, fun i => (vars i).any (·.ty == .i64)⟩
+
+/-- Local bit transfers may store the word in a signed C object. -/
+def localStorage (t : Ty) : Option C.Scalar.CType :=
+  if t = .integer (IntDomain.full ⟨true,.u64⟩) then some .i64 else storage t
 
 abbrev Signature (q : CheckedProc) (w : Worker) :=
   q.decl.args.map (storage ·.ty) = w.params.map (some ·.ty) ∧
-    ∀ slot ∈ q.decl.locals, (storage slot.ty).isSome = true
+    ∀ slot ∈ q.decl.locals, (localStorage slot.ty).isSome = true
 
 abbrev Named (vars : Places) (op : ScalarInstr) := ∀ i ∈ op.inputs, (vars i).isSome = true
 
