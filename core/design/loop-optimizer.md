@@ -213,6 +213,16 @@ lane first needs one. Later terms share that table.
 [`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
 shows that each term gets the same bound as scanning every fitted span.
 
+A successful read at `n - 1` before an ascending traversal of
+`0 .. n` establishes that `n` fits the view. [For example,
+`fill_prefix`](../tests/integration/objects/packets.vive) reads the last
+word before writing any others. The emitter compares the exclusive end
+with the length and refuses if the end wraps to zero. This makes the
+loop limit visible to the native compiler, even through copies. It
+[computes the set of ascending limits](../Vive/Core/Native/Emitter.lean)
+only when needed. [Both forms of the guard](../Vive/C/Objects/Loops.lean)
+take the same edge for every 64-bit index and length.
+
 The [word bounds table](../Vive/Core/StoredWord/Frame.lean)
 shares unchanged slot ranges between instructions. When a word
 changes, the solver copies the path to one small block. At a join

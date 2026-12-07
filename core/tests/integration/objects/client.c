@@ -4,6 +4,7 @@
 #include "vive_make.h"
 #include "vive_sample.h"
 #include "vive_lookup.h"
+#include "vive_fill_prefix.h"
 #include "vive_mark.h"
 #include "vive_stamp_row.h"
 extern bool vive_narrow_cell(uint64_t, uint64_t, uint64_t *);
@@ -132,6 +133,10 @@ int main(void) {
     assert(pair.field_rows.data[0].field_serial == 91);
     int16_t result = -1;
     assert(vive_sample(rows, 1, &result) && result == 42);
+    uint64_t words[] = {7, 11, 13};
+    assert(!vive_fill_prefix(words, 3, 0) && !vive_fill_prefix(words, 3, 4));
+    assert(words[0] == 7 && words[1] == 11 && words[2] == 13);
+    assert(vive_fill_prefix(words, 3, 2) && words[0] == 11 && words[2] == 13);
     assert(vive_lookup(rows, 2, 1, 2, &result) && result == 7);
     assert(!vive_lookup(rows, 2, 1, 3, &result) && result == 7);
     assert(!vive_lookup(rows, 2, 2, 0, &result) && result == 7);

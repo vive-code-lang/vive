@@ -2,6 +2,15 @@
 import Vive.C.Objects.Operands
 
 namespace Vive.C.Objects
+
+/-- Either spelling of the checked view predicate takes the same edge. -/
+theorem past_end (i n : UInt64) : (i + 1 = 0 ∨ n < i + 1) ↔ n ≤ i := by
+  rw [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, ← UInt64.toNat_inj, UInt64.toNat_add]
+  change ((i.toNat + 1) % (2^64) = 0 ∨ n.toNat < (i.toNat + 1) % (2^64)) ↔ n.toNat ≤ i.toNat
+  have hi := i.toNat_lt
+  have hn := n.toNat_lt
+  omega
+
 namespace Parser
 open Scalar (Tokens)
 open Scalar.Parser (jump)
@@ -51,9 +60,23 @@ def validation (parse : Reader α) : Reader (Option (Validation α))
     return (some ⟨checks,no⟩,ts)
   | ts => some (none,ts)
 
+private def plusOne : Tokens → Option Tokens
+  | .symbol "+" :: .name "UINT64_C" :: .symbol "(" :: .number 1 :: .symbol ")" :: ts => some ts
+  | _ => none
+
+private def outside (idx : Scalar.Expr) : Tokens → Option Tokens
+  | .symbol ">=" :: ts => some ts
+  | ts => do
+    let .symbol "==" :: .number 0 :: .symbol "||" :: ts ← plusOne ts | none
+    let (repeated,ts) ← operand ts
+    guard (repeated = idx)
+    let .symbol ">" :: ts ← plusOne ts | none
+    return ts
+
 def indexed : Reader Guard
   | .name "if" :: .symbol "(" :: ts => do
-    let (idx,.symbol ">=" :: ts) ← operand ts | none
+    let (idx,ts) ← operand ts
+    let ts ← outside idx ts
     let (view,.symbol ")" :: ts) ← field "len" ts | none
     let (no,ts) ← jump ts
     return (⟨⟨view,idx⟩,no⟩,ts)

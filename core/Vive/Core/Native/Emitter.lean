@@ -40,6 +40,16 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
   unchangedFields : Thunk (Std.HashMap Nat (Std.HashSet Nat)) := Thunk.mk fun _ =>
     RecordFields.exchanges proc
   domainRoots : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => SSA.FloatFacts.roots proc.graph
+  /-- Index the limits once if a typed access checks the last element. -/
+  traversalLimits : Thunk (Std.HashSet SSA.Value) := Thunk.mk fun _ => Id.run do
+    let mut limits := {}
+    for fact in loops.facts do
+      let some trip := fact.trip | continue
+      if trip.step > 0 then
+        let .reg limit := trip.limit | continue
+        if let some v := proc.graph.valueAt? trip.test limit then
+          limits := limits.insert v
+    return limits
   zeroConstructions : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => ZeroConstruction.sites proc
   callViews : Thunk (Std.HashSet Nat) := Native.callViews proc
   slots : Array Slot := proc.decl.slots.toArray

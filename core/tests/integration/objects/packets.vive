@@ -8,6 +8,11 @@ fn sample(p:ref<Packet>, index:word) -> value:i16 = p.values[index]
 fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
   return sample(&packets[row], index)?
 
+fn fill_prefix(edit dst:mutview<word>, n:word)
+  last := dst[n -% 1]
+  for i in 0 .. n
+    dst[i] = last
+
 private fn center(edit p:Packet, index:word)
   p.values[index] = 42
 

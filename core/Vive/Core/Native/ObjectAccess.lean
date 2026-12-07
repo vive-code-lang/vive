@@ -56,6 +56,26 @@ def zero? (e : Emitter) (pc dst yes : Nat) : Option Statement := do
   guard (dst >= e.argumentCount && !e.fieldHomes.contains dst && e.zeroConstructions.get.contains pc)
   return s!"{e.place dst} = VV_ZERO({e.layout.ctype e.slots[dst]!.ty}); " ++ go yes
 
+/-- A successful read at limit - 1 bounds an upcoming traversal by limit.
+    Follow its SSA definition, which is shared across copies and labels. -/
+private def indexesExtent (e : Emitter) (pc : Nat) (index : Arg) : Bool := Id.run do
+  if e.loops.facts.isEmpty then return false
+  let .reg slot := index | return false
+  let graph := e.proc.graph
+  let some (.result at_ _ true) := graph.valueAt? pc slot | return false
+  let .step (.bin .sub _ (.reg src) (.lit one)) .. := e.proc.code[at_]! | return false
+  if one != 1 then return false
+  let some extent := graph.valueAt? at_ src | return false
+  return e.traversalLimits.get.contains extent
+
+private def outside (e : Emitter) (pc view : Nat) (index : Arg) : String :=
+  let at_ := e.arg index
+  let limit := e.place view ++ ".len"
+  if indexesExtent e pc index then
+    let end_ := at_ ++ " + UINT64_C(1)"
+    s!"{end_} == 0 || {end_} > {limit}"
+  else s!"{at_} >= {limit}"
+
 def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Statement := do
   let r := e.place
   let a := e.arg
@@ -92,11 +112,11 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     let ty := e.layout.ctype elem
     let target := e.layout.ctype (← e.typeAt dst)
     let start := s!"{r src}.data + {a index} * sizeof({ty})"
-    return reject s!"{a index} >= {r src}.len" ++ validate (inspect e field.parent start) (reject "!valid") ++
+    return reject (outside e pc src index) ++ validate (inspect e field.parent start) (reject "!valid") ++
       r dst ++ " = VV_LITERAL(" ++ target ++ "){" ++ start ++ s!" + {field.offset}, {field.count}" ++ "}; " ++ go yes
   | .read dst src index shape =>
     let ty := e.layout.ctype (← e.typeAt dst)
-    let bounds := reject s!"{a index} >= {r src}.len"
+    let bounds := reject (outside e pc src index)
     let tests := checks shape "value" "valid = false;" (raw := true)
     -- Separate field loads let the native compiler discard unused fields.
     let byField := (shape matches .product _ (_ :: _)) && tests.isEmpty
@@ -122,6 +142,6 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     let store := if shape matches .scalar _ then
         "{ " ++ ty ++ " value = " ++ r src ++ "; " ++ transfer false shape start "value" ++ " }"
       else transfer false shape start (r src)
-    return reject s!"{a index} >= {r dst}.len" ++ store ++ " " ++ go yes
+    return reject (outside e pc dst index) ++ store ++ " " ++ go yes
 
 end Vive.Core.Native.Object
