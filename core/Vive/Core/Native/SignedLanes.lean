@@ -197,6 +197,7 @@ def bind? (ranges : Option WordRanges) (s : Syntax) (plan : Plan p) (cap : Value
   let rep := ranges.elim .word fun rs => (Value.term i).wordRep rs
   let width := if rep == .signed32 then 32 else bits
   let expr ← folded.orElse fun _ => (narrow? s plan cap rep node).orElse fun _ => s.expression? plan bounds node
-  return s!"        const uint{width}_t lv{i} = {expr};"
+  let stored := if width < bits then s!"(uint{width}_t)({expr})" else expr
+  return s!"        const uint{width}_t lv{i} = {stored};"
 
 end Vive.Core.Native.SignedLanes

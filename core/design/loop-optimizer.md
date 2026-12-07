@@ -359,6 +359,10 @@ cursor, so the store keeps its range check. The
 [omitted-test proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses the typed header frame and the program's input-retention facts.
 
+A [signed lane](../Vive/Core/Native/SignedLanes.lean) can keep the low
+32 bits of a sign-extended word. The generated C explicitly narrows
+it on assignment and restores the sign on a full-word read.
+
 To size a comparison and its selected result, the emitter carries bounds
 of fixed words through the lane expressions. In `shift_fields`, one loop reads a
 32-bit bias before entry and XORs it with each 32-bit cell. The comparison
