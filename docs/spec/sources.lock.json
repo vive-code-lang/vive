@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8b085d262a4fb03d3ef6d0d1550ff64c0d71287c",
+  "reviewed_commit": "c098887e7f3df2f5aa6796a1945feec980ae33ff",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19039,5 +19039,5 @@
       "path": "core/Vive/Core/Optimize/ResultTables/Widths.lean"
     }
   ],
-  "review_reason": "A short total expression can observe the length of an incoming view at the cost of one scalar operation. Recheck an edit between a payload read and a length query."
+  "review_reason": "A worker records whether a fresh host needs no shared disposer. Replanning may retain that host across changes to frame forwarding. VC-017 applies independently of the shape of the new body."
 }

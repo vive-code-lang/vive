@@ -72,6 +72,11 @@ The [package optimizer](../../core/design/packages.md) can import a
 short predicate that reads the length of a view into its caller.
 It uses the same cost as reading a scalar operand.
 
+VC-017 covers editing a procedure whose sole host can still own the body
+without sharing a disposer or inheriting a saved stack. An edit that
+changes whether the procedure forwards its frame need only revisit
+that host and its dependencies. The emitted code agrees with a clean build.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9245,3 +9250,5 @@ Interface review at `37ffff3f388ee6a3218f16110e1e04cc0210e13a`: Early constant e
 Interface review at `f34730ab33bd1904290c8a490ac3c32a636da39e`: Preserve the checks, slot releases and ordering of owned vectors, heaps and structural comparison. Compare each compiled interface using the libraries shipped with it.
 
 Interface review at `8b085d262a4fb03d3ef6d0d1550ff64c0d71287c`: A short total expression can observe the length of an incoming view at the cost of one scalar operation. Recheck an edit between a payload read and a length query.
+
+Interface review at `c098887e7f3df2f5aa6796a1945feec980ae33ff`: A worker records whether a fresh host needs no shared disposer. Replanning may retain that host across changes to frame forwarding. VC-017 applies independently of the shape of the new body.
