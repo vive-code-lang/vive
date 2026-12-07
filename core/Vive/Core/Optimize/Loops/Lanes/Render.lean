@@ -69,6 +69,7 @@ def Syntax.expression? (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds)
   | .truncWord p x => some (s.truncWord p (s.value plan x))
   | .scalar op => some (s.scalar (Id.run (op.traverse (pure ∘ s.value plan) (pure ∘ s.value plan))))
   | .extent v => some (s.extent v)
+  | .imageRead .. => none
   | .gather view layout index => some (s.read layout view (s.value plan index))
   | .zeros side x => some (s.zeros side (plan.wordCap x < UInt32.size) (s.value plan x))
   | .magnitude x =>

@@ -181,6 +181,55 @@ int main(int argc, char**) {
         subprocess.run([exe, *(["white"] if extra else [])], check=True)
 
 
+def lane_tables(work):
+    project = work / "ranges"
+    project.mkdir()
+    (project / "vive.toml").write_text("""[package]
+name = "ranges"
+version = "1"
+sources = ["lookup.vive"]
+[exports]
+convert = "vive_convert"
+""")
+    # Shrinking the domain makes ordinal 33 succeed through the ordinary
+    # provider, followed by refusal at 34 after exactly 31 final stores.
+    for step, extent in enumerate((37, 33, 37)):
+        (project / "lookup.vive").write_text(f"""defaults word wrapping
+private coefficient key -> :u8
+  tabulate {extent}
+  if key == {extent + 1} fail
+  return u8(240 / (key + 1))
+
+private bias key -> :u8
+  tabulate 32
+  return u8((key ^ 7) & 15)
+
+fn convert edit dst:mutbytes src:bytes
+  for i in ..dst.len
+    n = src[i]
+    static for shift in [0 1 2]
+      y = word(coefficient((n & 31) + 3)?)
+      n = word(bias((y + shift) & 31)?)
+    dst[i] = n
+""")
+        lib = work / f"ranges-{step}.so"
+        invoke(project, work / "cache", "build", "--profile", "release", "--kind", "shared", "-o", lib)
+        convert = ctypes.CDLL(str(lib)).vive_convert
+        convert.argtypes = [ctypes.c_void_p, ctypes.c_size_t] * 2
+        convert.restype = ctypes.c_bool
+        source = bytes(range(64))
+        initial = bytes([171]) * len(source)
+        dst = ctypes.create_string_buffer(initial, len(source))
+        assert convert(dst, len(source), source, len(source)) == (extent == 37)
+        written = len(source) if extent == 37 else 31
+        expected = bytearray(initial)
+        for i, n in enumerate(source[:written]):
+            for shift in range(3):
+                n = ((240 // ((n & 31) + 4) + shift) ^ 7) & 15
+            expected[i] = n
+        assert dst.raw == expected
+
+
 def typed_tables(work):
     project = work / "tiles"
     project.mkdir()
@@ -1965,6 +2014,7 @@ if __name__ == "__main__":
         linked_fp_controls(Path(directory))
         prepared_worker_calls(Path(directory))
         typed_tables(Path(directory))
+        lane_tables(Path(directory))
         table_domain(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))

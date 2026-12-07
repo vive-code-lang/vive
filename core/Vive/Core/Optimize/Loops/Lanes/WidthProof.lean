@@ -206,7 +206,7 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
       apply capped_valid bound
       refine ⟨z,?_,eq⟩
       cases z <;> simp_all [IEEE.fitsInt32,WordRange.zigzag] <;> omega
-  | read | gather | scalar | extent | zeros | truncWord | fromInt32 => exact unsigned_valid bound
+  | read | gather | imageRead | scalar | extent | zeros | truncWord | fromInt32 => exact unsigned_valid bound
   | magnitude x =>
     cases hx : x.eval? input values with
     | none => simp [Term.eval?,hx] at got
@@ -314,7 +314,7 @@ theorem Plan.invariantCap_sound (plan : Plan p) (stored : StoredWord.Plan p)
     (reach : Reachable prog policy root args initial p plan.header slots)
     (live : liveAt slots i = .ok (.word x)) (fixed : plan.cursors.contains i = false)
     (mem : Memory) (n : Nat) :
-    (⟨slots,mem,plan.cursors,n⟩ : Inputs).word i = some x ∧
+    (⟨slots,mem,plan.cursors,n,images⟩ : Inputs).word i = some x ∧
       x.toNat ≤ plan.operandCap stored (.input i) := by
   constructor
   · simp only [Inputs.word,live,fixed]; rfl

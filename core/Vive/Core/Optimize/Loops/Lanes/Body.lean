@@ -373,7 +373,7 @@ def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors :
   let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
-  return ⟨{},initial,views,unitCursors,64 + 4 * size⟩
+  return {frame := initial, views, cursors := unitCursors, mapperSteps := 64 + 4 * size}
 
 /-- Follow one lap and retain each checked exit in source order. -/
 def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
@@ -465,6 +465,9 @@ private def Body.tableExtents? (body : Body) (bounds : Thunk StoredWord.Bounds)
       guard (bytes < UInt64.size)
       tables := tables.insert view (max bytes (tables.getD view 0))
   return tables.toList
+
+def Plan.hasGather (plan : Plan p) : Bool :=
+  !plan.tables.isEmpty || plan.body.terms.any (fun t => t matches .imageRead ..)
 
 def Plan.hasFloat (plan : Plan p) : Bool :=
   plan.body.terms.any fun t => (t matches .scalar _) || t.checkedConversion
@@ -657,7 +660,7 @@ def Plan.compactionWidth? (plan : Plan p) : Option Nat := do
     the batch size. Test that batch directly and leave any tail to the
     header. Longer maps can clip the exclusive endpoint in element units. -/
 private def Plan.chooseExtent (plan : Plan p) (stored : StoredWord.Plan p) : MapExtent := Id.run do
-  unless plan.transfer.isNone && plan.tables.isEmpty && plan.streams.choices.isEmpty &&
+  unless plan.transfer.isNone && !plan.hasGather && plan.streams.choices.isEmpty &&
       plan.integerMap && plan.compactionWidth?.isNone do return .separate
   let upper := match plan.limit with
     | .lit n => n.toNat

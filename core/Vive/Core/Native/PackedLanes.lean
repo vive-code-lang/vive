@@ -231,7 +231,7 @@ private def byteOrder (s : Span) (name size : String) : Array String :=
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
-  | .read _ | .gather .. | .zeros .. | .truncWord .. | .fromInt32 .. | .truncInt32 .. => none
+  | .imageRead .. | .read _ | .gather .. | .zeros .. | .truncWord .. | .fromInt32 .. | .truncInt32 .. => none
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do

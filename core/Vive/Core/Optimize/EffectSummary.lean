@@ -90,6 +90,8 @@ def Op.writesPayloadOnly (op : Op) (i : Nat) : Bool := match op with
 structure EffectContext where
   lookup : String → Nat → CallSummary := fun _ => CallSummary.unknown
   isCallback : Array Slot → HostView.Op → Bool → Bool := fun _ _ _ => true
+  /-- Extent of a provider's precomputed rows in this compilation unit. -/
+  imageCount? : String → Option Nat := fun _ => none
 
 private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := Id.run do
   let mut e : Footprint := match op with
@@ -465,6 +467,8 @@ structure EffectPlan where
   private indices : Thunk ReturnBounds.Index
   private inputs : InputPlan
   private ctx : EffectContext
+
+def EffectPlan.imageCount? (plan : EffectPlan) := plan.ctx.imageCount?
 
 def EffectPlan.build (graph : Checked) (inputs : InputPlan)
     (ctx : EffectContext := {}) : EffectPlan :=

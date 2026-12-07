@@ -65,7 +65,7 @@ private def Plan.rowLoop? (plan : Plan p) (parent : Nat) : Option (RowLoop × La
   let slots := p.decl.slots.toArray
   let ty := fun (i : Nat) => slots[i]!.ty
   let frame := slots.mapIdx fun i _ => some (.input i)
-  let mut lap : Lap := ⟨{},frame,#[],#[row],0⟩
+  let mut lap : Lap := {frame, views := #[], cursors := #[row], mapperSteps := 0}
   let mut tests := #[]
   let mut steps := #[]
   for step in setup do

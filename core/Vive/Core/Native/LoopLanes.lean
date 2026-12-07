@@ -47,7 +47,7 @@ def grouping (plan : Plan p) : Grouping :=
   -- A table read can start independently in each lap. Expose a complete
   -- group to the native optimizer, then let the header handle the tail.
   let period := plan.samplePeriod? <|> do
-    guard (direct && !plan.tables.isEmpty && plan.reductions.isEmpty && !plan.hasFloat)
+    guard (direct && plan.hasGather && plan.reductions.isEmpty && !plan.hasFloat)
     return plan.groupWidth
   let batch := if direct then Batch.fitted "lane_count" else
     if effects.staged then .floating else .fixed (compact.getD plan.groupWidth)
@@ -58,7 +58,7 @@ def grouping (plan : Plan p) : Grouping :=
 private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
     (used : Array Bool) (folded : Array (Option String)) : Array Nat := Id.run do
   let terms := plan.body.terms
-  if !plan.tables.isEmpty then
+  if plan.hasGather then
     let mut widths := Array.replicate terms.size 8
     for term in terms do
       if let .gather _ _ (.term j) := term then widths := widths.set! j 64
@@ -91,7 +91,7 @@ private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
   let independent := schedule.direct && (plan.stridedMapCandidate || wholeRows) && !(move matches some (.descending _))
   let vectorize := "#pragma clang loop vectorize(assume_safety)"
   let mut lines := #[]
-  if independent && plan.tables.isEmpty then
+  if independent && !plan.hasGather then
     lines := #["#ifdef __clang__", vectorize]
     if wholeRows || (move matches some .paired) then
       lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
@@ -99,7 +99,7 @@ private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
   let some period := schedule.period |
     return lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
   let mut step := toString period
-  if independent && !plan.tables.isEmpty && plan.body.reads.all (·.divisor == 1) &&
+  if independent && plan.hasGather && plan.body.reads.all (·.divisor == 1) &&
       plan.body.stores.all (fun out => out.fields.all (fun f => f.1.layout.bytes == 8)) then
     step := "lane_step"
     lines := #["#ifdef __clang__", "    const uint64_t lane_step = 1;", vectorize,
@@ -187,6 +187,12 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
           terms := terms.push s!"        lane_ok &= ({offset} <= UINT32_MAX);"
       if let .truncWord p x := node then
         terms := terms.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
+      if let .imageRead name count dst x := node then
+        let some image := e.toModule.rowImage? name | return none
+        if image.count != count then return none
+        let actual := exprs.value plan x
+        terms := terms.push s!"        const {dst.ctype} lv{i} = {image.symbol name}[{actual}];"
+        continue
       let read? := match node with
         | .read span => some (span.layout, span.view, exprs.index span (some "lane"))
         | .gather view layout index => some (layout, view, exprs.value plan index)

@@ -123,12 +123,13 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") (owners : RowOwners := {})
   let options := recipe.debugDirs?.elim options fun sourceDirs =>
     options.withDebug {sourceDirs, stepping := !recipe.optimize}
   let boundary := if recipe.host then Native.CallBoundary.host else .worker (recipe.flags.testBit 1)
+  let images := Std.HashMap.ofList <| recipe.rowImages.filterMap fun (name,image) =>
+    owners[image.symbol name]?.map fun (_,internal) => (name, {image with internal})
   let l ← Native.Lowering.prepare graph root names (!recipe.freshBanks) (freshBanks := recipe.freshBanks)
     (boundary := boundary) (separate := true) (options := options)
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
-  let images := Std.HashMap.ofList <| recipe.rowImages.filterMap fun (name,image) =>
-    owners[image.symbol name]?.map fun (_,internal) => (name, {image with internal})
-  return (graph,{l with rowImage? := fun name => images[name]?})
+    (rowImage? := fun name => images[name]?)
+  return (graph,l)
 
 /-- A complete row read needs only the immutable image at run time.
     Initializer recipes retain the full source graph for valuation and edits. -/

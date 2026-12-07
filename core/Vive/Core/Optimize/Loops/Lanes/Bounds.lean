@@ -99,11 +99,29 @@ private theorem Value.boundWith_of_eval (v : Value) (bound : Bounded values boun
   | term i => exact (Value.term i).bound_of_eval bound observed
   | input i => exact known i w observed
 
+/-- The helper's finite image supplies the checked result for every
+    lane whose computed key satisfies its inferred cap. -/
+theorem Term.imageRead_of_cap (index : Value) (dst : IntRep) (bound : Bounded values bounds)
+    (key : index.eval? input values = some ordinal) (range : index.capIn bounds [] < count)
+    (entry : (input.images name)[ordinal.toNat]? = some row) (fit : row.toNat ≤ dst.upper.toNat) :
+    (Term.imageRead name count dst index).eval? input values = some row := by
+  have live : liveSpans input [] := by simp [liveSpans]
+  have small := Nat.lt_of_le_of_lt (index.capIn_of_eval live bound key) range
+  simp [Term.eval?,key,entry,small,fit]
+
 /-- Each represented input may use its own upper bound. -/
 theorem Term.boundWith_of_eval (term : Term) (bound : Bounded values bounds)
     (known : input.limits limit) (observed : term.eval? input values = some w) :
     w.toNat ≤ term.boundWith bounds limit := by
   cases term with
+  | imageRead name count dst index =>
+    simp only [Term.eval?, bind, Option.bind_eq_some] at observed
+    obtain ⟨ordinal, _, row, _, h⟩ := observed
+    split at h
+    · rename_i inRange
+      cases h
+      exact inRange.2
+    · cases h
   | gather slot layout index =>
     cases h : gatherAddress? input values slot layout index with
     | none => simp [Term.eval?,h] at observed
@@ -216,8 +234,32 @@ private theorem Body.values_bounded (body : Body) (got : body.values? input = so
 theorem Body.values_bounded_with (body : Body) (known : input.limits limit) (got : body.values? input = some values) :
     Bounded values (body.upperWith limit) := by
   rw [Body.values?,← Array.foldlM_toList] at got
-  rw [Body.upperWith,← Array.foldl_toList]
+  rw [Body.upperWith,Array.size_empty,← Array.foldl_toList]
   exact fold_bounds known body.terms.toList ⟨rfl,by simp⟩ got
+
+/-- A helper may append terms to an already bounded prefix. Resuming the
+    calculation gives the same bounds as starting at the first term. -/
+theorem Body.upperWith_append (body joined : Body) (next : Array Term) (limit : Nat → Nat)
+    (extend : joined.terms = body.terms ++ next) :
+    joined.upperWith limit (body.upperWith limit) = joined.upperWith limit := by
+  let f := fun (bs : StoredWord.Bounds) (node : Term) =>
+    bs.push (StoredWord.encode (node.boundWith bs limit))
+  have size (xs : List Term) (bs : StoredWord.Bounds) :
+      (xs.foldl f bs).size = bs.size + xs.length := by
+    induction xs generalizing bs with
+    | nil => simp
+    | cons h t ih =>
+      rw [List.foldl_cons,ih]
+      simp only [f,Array.size_push,List.length_cons]
+      omega
+  have full : (body.terms.foldl f #[]).size = body.terms.size := by
+    rw [← Array.foldl_toList, size]
+    simp
+  change joined.terms.foldl f (body.terms.foldl f #[]) (body.terms.foldl f #[]).size =
+    joined.terms.foldl f #[]
+  rw [extend, full, Array.foldl_append, Array.foldl_eq_foldlM, Array.foldlM_start_stop,
+    Array.size_append, Array.extract_append_right, ← Array.foldl_eq_foldlM]
+  simp
 
 /-- Every value supplied by a successfully prepared lane fits the cap used
     by native temporary sizing, comparison narrowing and grouped reduction. -/
@@ -377,7 +419,7 @@ open Reference in
 private theorem Plan.inputUpper_of (plan : Plan p)
     (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
     (ok : ∀ i w, readArg slots (.reg i) = .ok w → w.toNat ≤ StoredWord.Frame.upper facts (.reg i)) :
-    (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).limits (plan.inputUpper p.decl.slots.toArray facts) := by
+    (⟨slots,mem,plan.cursors,ordinal,images⟩ : Inputs).limits (plan.inputUpper p.decl.slots.toArray facts) := by
   intro i w seen
   unfold Plan.inputUpper
   split
@@ -391,7 +433,7 @@ private theorem Plan.inputUpper_of (plan : Plan p)
       | error err => simp [Inputs.word,h,Except.toOption] at seen
       | ok v =>
         obtain ⟨x,rfl⟩ := typed i v (by simpa using word) h
-        have value : (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).word i = some x := by
+        have value : (⟨slots,mem,plan.cursors,ordinal,images⟩ : Inputs).word i = some x := by
           simp only [Inputs.word,h,noncursor]; rfl
         cases Option.some.inj (value.symm.trans seen)
         simp only [readArg,h]; rfl
@@ -458,7 +500,7 @@ private theorem Plan.lapUpper_valid (plan : Plan p)
     (initial : liveAt slots plan.counter = .ok (.word first))
     (limit : readArg slots plan.limit = .ok stop)
     (active : ordinal < stop.toNat - first.toNat) :
-    (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).limits (plan.lapUpper p.decl.slots.toArray facts) := by
+    (⟨slots,mem,plan.cursors,ordinal,images⟩ : Inputs).limits (plan.lapUpper p.decl.slots.toArray facts) := by
   intro i w read
   by_cases counter : i = plan.counter
   · subst i
@@ -466,7 +508,7 @@ private theorem Plan.lapUpper_valid (plan : Plan p)
     have bound := plan.header_valid held trace hit limit
     simp only [Plan.lapUpper, beq_self_eq_true, ↓reduceIte]
     omega
-  · have known := plan.inputUpper_of (mem := mem) (ordinal := ordinal) typed
+  · have known := plan.inputUpper_of (mem := mem) (ordinal := ordinal) (images := images) typed
         (fun _ _ r => plan.header_valid held trace hit r)
     simpa [Plan.lapUpper, counter] using known i w read
 
@@ -474,7 +516,7 @@ open Reference in
 theorem Plan.operands_bounded (plan : Plan p) (stored : StoredWord.Plan p)
     (trace : Provider.History graph policy grant p start plan.header slots)
     (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
-    (got : plan.body.values? ⟨slots,mem,plan.cursors,ordinal⟩ = some values) :
+    (got : plan.body.values? ⟨slots,mem,plan.cursors,ordinal,images⟩ = some values) :
     Bounded values (plan.operandBounds p.decl.slots.toArray stored) := by
   unfold Plan.operandBounds
   cases hit : plan.storedBounds stored with
@@ -520,10 +562,10 @@ theorem Plan.fitInputs_omitted (plan : Plan p) (stored : StoredWord.Plan p)
     rename_i all
     simp only [Bool.not_eq_true',Bool.not_eq_false] at all
     have fit := Array.all_eq_true_iff_forall_mem.mp all test present
-    obtain ⟨_,mem,_,ordinal⟩ := input
+    obtain ⟨_,mem,_,ordinal,images⟩ := input
     dsimp only at frame cursors
     subst_vars
-    have known := plan.lapUpper_valid (mem := mem) held trace typed hit initial limit active
+    have known := plan.lapUpper_valid (mem := mem) (images := images) held trace typed hit initial limit active
     have bound := plan.body.values_bounded_with known computed
     exact test.upper_passes (fun _ hx => test.left.boundWith_of_eval bound known hx) fit got
   · exact plan.omitted_test member present physical computed got

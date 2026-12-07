@@ -11,9 +11,11 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
     (freshBanks := true) (boundary : CallBoundary := .bare) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (separate := false)
     (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) (viewABI : HostView.ABI := .direct none)
-    (reportBanks := false) : Result Lowering := do
+    (reportBanks := false) (rowImage? : String → Option RowImage := fun _ => none) : Result Lowering := do
   if let some binding := viewABI.cBinding? then HostView.checkInvalidation graph root binding.preserves
-  let ctx : EffectContext := {lookup := imported, isCallback := viewABI.isCallback}
+  let ctx : EffectContext := {
+    lookup := imported, isCallback := viewABI.isCallback
+    imageCount? := fun name => (rowImage? name).map (·.count) }
   let optimized ← Optimizer.run graph root freshBanks policy options ctx
   let graph := optimized.graph
   let layout ← match hostLayout with
@@ -26,6 +28,6 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
   let module := options.debugInfo.elim module module.withDebug
   let frames := Optimizer.Workers.frames graph optimized.procedures module.inputs module.frames.banked
     module.faulty module.admittedFP
-  return {toModule := module, workerFrames := frames}
+  return {toModule := {module with rowImage?}, workerFrames := frames}
 
 end Vive.Core.Native

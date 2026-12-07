@@ -29,6 +29,7 @@ structure Test where
 
 inductive Term where
   | read (span : Span)
+  | imageRead (worker : String) (count : Nat) (dst : IntRep) (index : Value)
   | gather (view : Nat) (layout : ByteLayout) (index : Value)
   | scalar (op : ScalarOp Value Value)
   | fromInt32 (p : IEEE.Precision) (signed : Bool) (arg : Value)
@@ -212,6 +213,7 @@ def Value.literal? : Value → Option UInt64
 @[inline] def Term.boundWith (bounds : StoredWord.Bounds) (t : Term) (limit : Nat → Nat) : Nat :=
   match t with
   | .read s => s.layout.maxValue.toNat
+  | .imageRead _ _ dst _ => dst.upper.toNat
   | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
   | .fromInt32 p false _ => p.integerLimit 32
@@ -237,8 +239,8 @@ def gatherExtent (bounds : StoredWord.Bounds) (layout : ByteLayout) (index : Val
 @[noinline] private def prepareLimits (spans : List Span) : Option (Thunk Limits) :=
   if spans.isEmpty then none else some (Thunk.mk fun _ => spans.foldr recordLimit {})
 
-def Body.upperWith (body : Body) (limit : Nat → Nat) : StoredWord.Bounds :=
-  body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.boundWith bounds limit))) #[]
+def Body.upperWith (body : Body) (limit : Nat → Nat) (prior : StoredWord.Bounds := #[]) : StoredWord.Bounds :=
+  body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.boundWith bounds limit))) prior prior.size
 
 def Body.upperBounds (body : Body) (spans : List Span := []) : StoredWord.Bounds :=
   let table := prepareLimits spans
@@ -268,6 +270,9 @@ structure Lap where
   views : Array (Option ViewBinding)
   cursors : Array Nat
   mapperSteps : Nat
+  /-- Limits of the term prefix already inspected by an image read.
+      Helper expansion appends terms and forwards this prefix with the body. -/
+  imageLimits : StoredWord.Bounds := #[]
 
 def Lap.read (lap : Lap) : Arg → Option Value
   | .lit n => some (.literal n)
@@ -292,7 +297,7 @@ def Term.changesFPStatus : Term → Bool
 
 def Term.operands : Term → List Value
   | .read _ | .extent _ => []
-  | .gather _ _ i => [i]
+  | .imageRead _ _ _ i | .gather _ _ i => [i]
   | .binary _ a b => [a,b]
   | .magnitude x | .zeros _ x | .truncWord _ x | .fromInt32 _ _ x | .truncInt32 _ _ x => [x]
   | .select test a b => [test.left,test.right,a,b]

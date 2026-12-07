@@ -15,6 +15,7 @@ structure Inputs where
   mem : Memory
   cursors : Array Nat
   ordinal : Nat
+  images : String → Array UInt64 := fun _ => #[]
 
 def Inputs.word (input : Inputs) (slot : Nat) : Option UInt64 := do
   let actual ← (liveAt input.slots slot).toOption
@@ -71,6 +72,10 @@ def gatherAddress? (input : Inputs) (terms : Array UInt64) (slot : Nat)
   return (view, offset)
 
 def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
+  | .imageRead name count dst index => do
+    let ordinal ← index.eval? input terms
+    let row ← (input.images name)[ordinal.toNat]?
+    if ordinal.toNat < count ∧ row.toNat ≤ dst.upper.toNat then some row else none
   | .gather slot layout index => do
     let (view, offset) ← gatherAddress? input terms slot layout index
     return view.wordAt input.mem offset.toNat layout

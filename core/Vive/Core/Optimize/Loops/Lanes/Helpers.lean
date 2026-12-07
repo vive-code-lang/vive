@@ -117,14 +117,20 @@ def ambientOperation? : NativeLeaf → Option (Option Test → Lap → Option La
 
 private structure Context where
   effects : EffectPlan
-  accepts : Ty → Bool
-  allowAmbient : Bool
+  accepts : Ty → Bool := fun ty => ty.isScalar || ty.isByteView
+  imageCount? : String → Option Nat := effects.imageCount?
+  allowAmbient : Bool := false
 
 private def Context.procedure? (c : Context) (name : String) : Option CheckedProc := do
   let p ← c.effects.procedure? name
   guard (p.decl.slots.all fun slot => c.accepts slot.ty)
   guard (c.allowAmbient || p.decl.nativeLeaf.isNone)
   return p
+
+/-- A branch or call extends the term graph and its cached bounds together.
+    Restore only the enclosing names before reconciling its outputs. -/
+private def resume (outer inner : Lap) : Lap :=
+  {inner with frame := outer.frame, views := outer.views, cursors := outer.cursors}
 
 mutual
 
@@ -160,7 +166,7 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
         let outer := if context.allowAmbient then active else none
         let (first,leftPath) := branch state outer test
         let left ← walk context stack p slots post (some leftPath) yes join first
-        let fresh := {state with mapperSteps := left.mapperSteps, body := {left.body with tests := prior}}
+        let fresh := {resume state left with body := {left.body with tests := prior}}
         let (second,rightPath) := branch fresh outer {test with takeTrue := false}
         let right ← walk context stack p slots post (some rightPath) no join second
         let joined := {right with body := {right.body with tests := prior}}
@@ -210,7 +216,21 @@ private partial def enter (context : Context) (stack : List String) (active : Op
     guard (p.code.size ≤ caller.mapperSteps)
     let parents ← ControlFlow.acyclicJoins? (p.code.map (successors p))
     return fun pc => parents[pc]!
-  if let some leaf := p.decl.nativeLeaf then
+  let count? := p.decl.tabulate.bind fun _ => context.imageCount? p.decl.name
+  if count?.isSome then
+    let limits := state.body.upperWith (fun _ => StoredWord.wordMax) state.imageLimits
+    state := {state with imageLimits := limits}
+  let table? : Option Lap := do
+    let count ← count?
+    let [x,y] := p.decl.args | none
+    let input ← x.ty.intDomain?
+    let result ← y.ty.intDomain?
+    guard (!input.rep.signed && !result.rep.signed)
+    let value ← state.read (.reg 0)
+    guard (value.capIn state.imageLimits [] < count)
+    return state.term 1 (.imageRead p.decl.name count result.rep value)
+  if let some found := table? then state := found
+  else if let some leaf := p.decl.nativeLeaf then
     -- A lifted lap uses one floating environment. Reject strict arithmetic
     -- before its first ambient leaf. Primitive rejects the reverse order.
     guard (state.body.ambient || !state.body.terms.any Term.changesFPStatus)
@@ -223,7 +243,7 @@ private partial def enter (context : Context) (stack : List String) (active : Op
     let context := if context.allowAmbient && !(context.effects.summary p.decl.name).during.fpEnvironment
       then {context with allowAmbient := false} else context
     state ← walk context stack p slots post active 0 p.code.size state
-  let mut result := {caller with body := state.body, mapperSteps := state.mapperSteps}
+  let mut result := resume caller state
   for (actual,formal) in args.zipIdx do
     if slots[formal]!.ty.isScalar then
       result := result.bind actual (if p.decl.liveOnExit true slots[formal]! then state.frame[formal]! else none)
@@ -237,7 +257,7 @@ def branchAt? (effects : EffectPlan) (p : CheckedProc) (slots : Array Slot)
     (post : Joins) (pc : Nat) (lap : Lap) : Option (Lap × Nat) := do
   let join := (← post.get) pc
   guard (join < p.code.size)
-  let context : Context := ⟨effects, fun ty => ty.isScalar || ty.isByteView, false⟩
+  let context : Context := {effects}
   let state ← walk context [p.decl.name] p slots post none pc join lap
   return (state, join)
 
@@ -245,7 +265,7 @@ def branchAt? (effects : EffectPlan) (p : CheckedProc) (slots : Array Slot)
     Scalar outputs return to their own actuals and byte views keep their root. -/
 def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat)
     (windows : List CallWindow := []) (allowAmbient := false) : Option Lap := do
-  let context : Context := ⟨effects, fun ty => ty.isScalar || ty.isByteView, allowAmbient⟩
+  let context : Context := {effects, allowAmbient}
   enter context [name] none (← context.procedure? name) caller args windows
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results
@@ -253,7 +273,9 @@ def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Na
     counts executed instructions across calls and loop iterations. -/
 def wordOutputs? (effects : EffectPlan) (name : String) :
     Option (Array (Option UInt64) → Option (Array (Option UInt64))) := do
-  let context : Context := ⟨effects, (· == .word), false⟩
+  -- Constant evaluation needs literal results. Expand the definitions even
+  -- when a runtime caller could load them from an immutable image.
+  let context : Context := {effects, accepts := (· == .word), imageCount? := fun _ => none}
   let p ← context.procedure? name
   let actuals := List.range p.decl.args.length
   return fun inputs => do
