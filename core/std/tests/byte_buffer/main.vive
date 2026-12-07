@@ -81,12 +81,16 @@ fn run val size -> answer
   vector_write_reserved(edit copy, 1, data[6,3])?
   vector_write_bytes_reserved(edit copy, 1, "Z")?
   guard copy.len == 4, copy[0] == 121, copy[1] == 90, copy[2] == 122, copy[3] == 33
+  vector_fill_reserved(edit copy, 1, 2, u8(50))?
+  guard copy.len == 4, copy[0] == 121, copy[1] == 50, copy[2] == 50, copy[3] == 33
   let rows:buffer<buffer<u8>>
   buffer.init rows 0 ?
   on fail drop(rows)
   vector_push_slice(edit rows, copy[0,2])?
   vector_assign(edit copy, data[0,2])?
   guard copy.len == 2, copy[0] == 42
+  vector_fill_reserved(edit copy, 1, 3, u8(50))?
+  guard copy.len == 4, copy[0] == 42, copy[1] == 50, copy[3] == 50
   row := vector_get(&rows, 0)?
   guard row[0] == 121
   drop(rows)

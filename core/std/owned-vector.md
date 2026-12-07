@@ -97,18 +97,19 @@ capacity, the call refuses before changing any bytes or the length.
 To overwrite a run of elements without allocating, use
 `vector_write_reserved(edit dst, at, src)?` with a `slice<T>`.
 Elements must support copying and forgetting. For a `bytes` source,
-use `vector_write_bytes_reserved(edit dst, at, src)?`.
+use `vector_write_bytes_reserved(edit dst, at, src)?`. To repeat a value,
+use `vector_fill_reserved(edit dst, at, count, value)?`.
 
 The write can start anywhere from zero through the current length.
 It keeps the existing suffix if the range ends inside the vector.
 If the range runs past the end, it extends the vector up to
-`at + src.len`. A gap or insufficient capacity leaves the vector
+`at + src.len` for a copy or `at + count` for a fill. A gap or insufficient capacity leaves the vector
 unchanged. The source must come from distinct storage.
 
 Starting with four live bytes `abcd` and capacity six,
 `vector_write_bytes_reserved(edit data, 2, "xyz")?` yields `abxyz`.
-Writing `"!"` at index one then yields `a!xyz`.
-[Run both forms](tests/byte_buffer/main.vive).
+Filling two positions at index one with `u8(33)` then yields `a!!yz`.
+[Run the copy and fill examples](tests/byte_buffer/main.vive).
 
 ## Follow one record through both exits
 
