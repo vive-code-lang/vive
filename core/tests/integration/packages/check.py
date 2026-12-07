@@ -1157,7 +1157,7 @@ def helper_objects(work):
         symbol = {n: m["abi"]["symbol"] for n, m in members.items()}
         assert set(json.loads(ar.read("package.json"))["objects"]) == {symbol["compute"], symbol["other"]}
 
-    def observe(project, stage, expected, build_cache=cache):
+    def observe(project, stage, expected, build_cache=cache, n=7):
         path = work/(stage+".so")
         stats = invoke(project, build_cache, "build", "-o", path)
         lib = ctypes.CDLL(str(path))
@@ -1165,8 +1165,9 @@ def helper_objects(work):
         for name, want in zip(("vive_compute", "vive_other"), expected):
             proc = getattr(lib, name)
             proc.argtypes, proc.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
-            out = word()
-            assert proc(7, ctypes.byref(out)) and out.value == want
+            out = word(123)
+            assert proc(n, ctypes.byref(out)) == (want is not None)
+            assert out.value == (123 if want is None else want)
         return set(stats["objects"])
 
     def wrapper_package(name, targets):
@@ -1255,7 +1256,8 @@ def helper_objects(work):
     host = manifest.read_text()
     manifest.write_text(host + 'inline=["lib.vive#bump"]\n')
     assert observe(src, "inline-bump", (15, 11)) == {"vive_compute"}
-    assert not observe(src, "inline-reuse", (15, 11))
+    # The imported and external copies both refuse without publishing an output.
+    assert not observe(src, "inline-reuse", (None, None), n=2**64-1)
 
     # Give a private caller its own local copies. An edit below that
     # boundary rebuilds the caller and helper without rebuilding either host.
