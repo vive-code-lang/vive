@@ -83,18 +83,35 @@ def splitCell (source : String) : List String :=
   else [name ++ ":", value]
 
 /-- A required column consumes its positional cell. A defaulted column
-    consumes a labeled override at that same position or supplies its
-    default. Preserve unmatched labels for diagnosis on the original row. -/
-def interleave : List (Option (String × String)) → List String → List String
+    consumes a labeled override at that position or supplies its default. -/
+structure CellInput where
+  bytes : Bool
+  fallback : Option (String × String)
+
+def CellInput.read (column : String × Option String) : CellInput :=
+  ⟨column.1.endsWith ":bytes",column.2.map fun v => (column.1.takeWhile (· != ':') ++ ":",v)⟩
+
+/-- Identifiers in byte columns are literal spellings. Substitution and
+    grouped-member expansion have already chosen the row's own name. -/
+def CellInput.literal (col : CellInput) (raw : String) :=
+  if col.bytes && Identifier.valid raw then "\"" ++ raw ++ "\"" else raw
+
+def CellInput.defaultValue (col : CellInput) (member raw : String) :=
+  if col.bytes && raw == ".." then member.takeWhile (· != '=') else raw
+
+def interleave (member : String) : List CellInput → List String → List String
   | [], cells => cells
-  | some (label, fallback) :: rest, cells =>
-    match cells with
-    | key :: value :: more =>
-      if key == label then value :: interleave rest more
-      else fallback :: interleave rest cells
-    | _ => fallback :: interleave rest cells
-  | none :: rest, x :: cells => x :: interleave rest cells
-  | none :: _, [] => []
+  | col :: rest, cells =>
+    let use := fun x tail => col.literal x :: interleave member rest tail
+    match col.fallback with
+    | some (label, raw) =>
+      let fallback := col.defaultValue member raw
+      match cells with
+      | key :: value :: more => if key == label then use value more else use fallback cells
+      | _ => use fallback cells
+    | none => match cells with
+      | x :: cells => use x cells
+      | [] => []
 
 def constants : List String → List (String × Option String)
   | [] => []
@@ -103,9 +120,6 @@ def constants : List String → List (String × Option String)
     let name := field.takeWhile (· != '=')
     let value := if name == field then none else some (field.drop (name.length + 1))
     (name,value) :: constants rest
-
-def labeledDefault (column : String × Option String) : Option (String × String) :=
-  column.2.map fun value => (column.1.takeWhile (· != ':') ++ ":", value)
 
 /-- A leading parenthesized name list shares its cells. Each member
     keeps the authored row's site for the ordinary name and cell checks. -/
@@ -127,19 +141,19 @@ def expandMembers (body : Array Line) : Array Line :=
     else body
   | _ => body
 
-/-- Restore a default at its declared position before qualifier, width,
-    and lookup checks. Header and body retain their original sites. -/
+/-- Prepare raw source cells before qualification, lookup and projection.
+    Compiled declarations already contain canonical byte encodings. -/
 def completeCells (body : Array Line) : Array Line :=
   match body[0]?.map (·.words) with
   | some ("columns" :: fields) =>
-    if fields.any (·.contains '=') && fields.any (·.contains ':') then
+    if fields.any (fun field => field.contains '=' || field.endsWith ":bytes") && fields.any (·.contains ':') then
       let parsed := constants fields
       let schema := parsed.map Prod.fst
-      let defaults := parsed.map labeledDefault
+      let inputs := parsed.map CellInput.read
       body.mapIdx fun i row =>
         if i == 0 then {row with content := .text ("columns" :: schema)}
         else match row.words with
-          | name :: cells => {row with content := .text (name :: interleave defaults (cells.flatMap splitCell))}
+          | name :: cells => {row with content := .text (name :: interleave name inputs (cells.flatMap splitCell))}
           | [] => row
     else body
   | _ => body
@@ -237,12 +251,17 @@ private def arityError (name : String) (count : Nat) (cells : List String) : Str
   | some label => s!"unexpected cell label '{label}': supply a value for a defaulted column in declaration order"
   | none => s!"'{name}' needs {count} column values"
 
+/-- An imported source header can precede elaboration of its own columns.
+    A compiled header stores exact values, including hex-encoded byte cells. -/
+def readAttributes : CodeGroup.Attributes → Except String Declaration
+  | .source raw => qualify raw.get id
+  | .compiled ready => pure ready
+
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | do
     unless arity == 2 do throw "expected a member or (member, value)"
     return group.members.map fun (name,value) => #[name,toString value]
-  -- An imported source header can precede elaboration of its own columns.
-  let d ← qualify attrs.declaration id
+  let d ← readAttributes attrs
   let fields ← columns d id
   unless arity == fields.size + 1 do
     throw s!"bind the member name and {fields.size} columns of '{d.header.words[1]!}'"

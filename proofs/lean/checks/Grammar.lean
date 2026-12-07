@@ -104,12 +104,12 @@ family Probe()
 instantiate Probe()"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
 
-  let columns := "codes Action c lookup action_id columns value:u16
+  let columns := "codes Action c lookup action_id by label columns value:u16 label:bytes=..
   Begin 40
-  End 12
+  End 12 label: done
 fn cost() -> total:word
   total = 0
-  static for (member, value) in Action
+  static for (member, value, label) in Action
     total +%= value
   return total"
   discard <| IO.ofExcept (Vive.Source.parse columns)

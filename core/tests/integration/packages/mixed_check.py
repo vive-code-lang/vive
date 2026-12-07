@@ -466,7 +466,7 @@ columns:
   add n n 1
 signature: return ok
 end
-codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = "one"
+codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = one
   First kind: Small Other
   Second Other label: "\\xffA\\07"
 table Calibration
@@ -491,8 +491,8 @@ static codes Groups =
   Dark=3
 columns: key:bytes group:u8<Groups> id:u8 label:bytes
 codes ColorLight
-  columns key
-  Yellow "bright"
+  columns key=bright
+  Yellow
 end
 static codes Index c lookup index_key by label columns group id:u16 label
   order by name
@@ -610,10 +610,9 @@ instantiate Select selected
 """ + reporting)
     assert command('run', tags, cache, '--entry', 'reported') == {'status': 'ok', 'result': 3334}
     assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 33}
-    command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\nsample="vive_sample"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\ncolor_id="vive_color"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -639,6 +638,7 @@ fn rank tag:word -> position:word
       return i
     i = i +% 1
   fail
+fn color_id name:bytes -> id:word = index_key(name)?
 fn route name:bytes -> kind:word
   id = channel(name)?
   Channel = nameof(Channel, id)
@@ -652,7 +652,6 @@ fn sample(id:word) -> gain:word, delay:word
   y = Sample_delay[id]
   return x.bits, y.bits
 """ + reporting.replace('reported', 'replay'))
-    command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
 #include <string.h>
 #define SAMPLE(name, id, a, b, note) {a, b},
@@ -663,10 +662,15 @@ static const char *const names[] = { VIVE_NAMES(KIND) };
 static const char *const dark[] = { VIVE_VALUES(COLOR_DARK) };
 #define PAIR(name, index, group, id, label) {group,id},
 static const int colors[][2] = { VIVE_CODES_INDEX(PAIR) };
+#define COLOR_LABEL(name, index, group, id, label) label,
+static const char *const labels[] = { VIVE_CODES_INDEX(COLOR_LABEL) };
 #define ROW(name, id, kind, fallback, label) {kind, fallback, label},
 static const struct { int kind, fallback; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
-int main(void) {
+int main(int argc, char **argv) {
     uint64_t n;
+    if (argc != 3 || strcmp(labels[2], argv[1])) return 1;
+    if (!vive_color((const uint8_t *)argv[1], strlen(argv[1]), &n) || n != 2) return 1;
+    if (vive_color((const uint8_t *)argv[2], strlen(argv[2]), &n)) return 1;
     const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000, 0x5a800001};
     const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000, 0xc030000000000000};
     for (unsigned i = 0; i < 4; ++i) {
@@ -711,9 +715,17 @@ int main(void) {
     return !(vive_size(Large, &n) && n == 8 && vive_size(ITEM, &n) && n == 4);
 }
 """)
-    for cc in ('cc', 'c++'):
-        subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
-        subprocess.run([tmp/'use'], check=True)
+    # The cached provider, derived labels and header-only consumer
+    # all follow a change to the imported default and its undo.
+    getter = tags/'getter.vive'
+    original = getter.read_text()
+    for default, name, absent in (('bright', 'bright', 'Yellow'), ('..', 'Yellow', 'bright'), ('bright', 'bright', 'Yellow')):
+        getter.write_text(original.replace('key=bright', 'key=' + default))
+        command('pack', tags, cache, '-o', tmp/'tags.vpkg')
+        command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
+        for cc in ('cc', 'c++'):
+            subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
+            subprocess.run([tmp/'use', name, absent], check=True)
 
     source = app/'lib.vive'
     valid = source.read_text()
@@ -744,14 +756,14 @@ int main(void) {
     original = getter.read_text()
     getter.write_text(original.replace('Light=17', 'Light=17 Extra=3'))
     command('check', tags, cache, error="duplicate value 3 in 'Groups'")
-    getter.write_text(original.replace('Yellow "bright"', 'Black "bright"'))
+    getter.write_text(original.replace('  Yellow\n', '  Black\n'))
     command('check', tags, cache, error="duplicate code 'Index::Black'")
     getter.write_text(original.replace('columns key', 'columns kind'))
     command('check', tags, cache, error="missing type for code column 'kind'")
     getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
     command('check', tags, cache, error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
-        getter.write_text(original.replace('"one"', key))
+        getter.write_text(original.replace('label = one', 'label = ' + key))
         command('check', tags, cache, error=error + " lookup key")
     for invalid in ('1e-', '0x80000000'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))

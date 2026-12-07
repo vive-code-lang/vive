@@ -961,6 +961,20 @@ through `VIVE_CODES_IO_ACTION`. To choose another macro name, write
 it after `c`. See [how to use the same rows in
 Vive and C](../core/design/packages.md#attach-attributes-to-named-codes).
 
+In a byte column, a bare identifier supplies its ASCII spelling.
+Quote text containing spaces, punctuation or escapes. Set
+`label:bytes=..` to use each member's own name as its default label.
+
+```vive
+codes Task c lookup task by label columns label:bytes=.. cost:u16
+  (Scan Poll) 4
+  Finish label: done 8
+```
+
+Here `task("Poll")` returns 1 and `task("done")` returns 2.
+Use a plain list of codes if you only need the member spellings.
+`nameof(Task i)` reads the name at index `i`.
+
 ### Use local names for related types
 
 When several types in a file share a prefix, list the suffixes once.

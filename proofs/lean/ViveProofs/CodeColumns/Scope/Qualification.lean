@@ -91,7 +91,7 @@ theorem filled_size (d : Declaration) : (filled d).body.size = (expandMembers d.
   · split <;> simp
   · rfl
 
-theorem filled_eq (schema : Schema d fields) (plain : fields.any (·.contains '=') = false)
+theorem filled_eq (schema : Schema d fields) (plain : fields.any (fun field => field.contains '=' || field.endsWith ":bytes") = false)
     (separate : expandMembers d.body = d.body) :
     filled d = {d with header := (filled d).header} := by
   obtain ⟨_,r,h,words,_⟩ := schema

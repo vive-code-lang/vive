@@ -1392,7 +1392,9 @@ code-attributes = &quot;columns&quot;, code-column, { code-column }, NEWLINE, co
                 | INDENT, code-attributes, DEDENT ;
 column-type = ( &quot;u8&quot; | &quot;u16&quot; | &quot;u32&quot; | &quot;u64&quot; ), [ &quot;&lt;&quot;, code-name, &quot;&gt;&quot; ] | &quot;f32&quot; | &quot;f64&quot; | &quot;bytes&quot; ;
 column-default = &quot;columns&quot;, &quot;:&quot;, { code-name, &quot;:&quot;, column-type }, NEWLINE ;
-code-column = code-name, [ &quot;:&quot;, column-type ], [ &quot;=&quot;, code-attribute ] ;
+(* A byte column accepts a quoted byte string or a name as literal bytes.
+   Its &quot;..&quot; default supplies the current member name. *)
+code-column = code-name, [ &quot;:&quot;, column-type ], [ &quot;=&quot;, ( code-attribute | &quot;..&quot; ) ] ;
 (* Table indices are row numbers. A column schema selects numeric types only. *)
 numeric-table = [ &quot;private&quot; ], &quot;table&quot;, code-name,
                 ( ( &quot;f32&quot; | &quot;f64&quot; ), NEWLINE | NEWLINE, &quot;columns&quot;, code-column, { code-column }, NEWLINE ),

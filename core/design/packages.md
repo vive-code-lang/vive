@@ -493,6 +493,12 @@ embedded zero. An index outside the table refuses. Use
 have the label `"begin stream"` with distinct row numbers 0 and 1.
 `action("Open")` returns 1 and `event_for("Open")` returns 32.
 
+In a byte column, a bare identifier supplies its ASCII spelling.
+With `label:bytes=..`, each grouped member supplies its own name.
+An override such as `label: done` gives the whole row the same label.
+Use quotes for spaces, punctuation and escapes.
+[See a lookup by label](../../surface/SYNTAX.md).
+
 Give required cells in column order. To override a default, put
 `name: value` in that column’s position. Here `End` overrides `event`
 before supplying `cost` and `label`. Each name in parentheses gets

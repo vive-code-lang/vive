@@ -12,7 +12,7 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Source (Line)
 namespace Projection
-open Vive.Surface.Frame.CodeColumns (constants interleave completeCells complete labeledDefault splitCell)
+open Vive.Surface.Frame.CodeColumns (constants interleave completeCells complete CellInput CellInput.read splitCell)
 
 def Raw (rows : Array Line) := ∀ x ∈ rows.toList, Written x.words
 
@@ -62,39 +62,56 @@ private theorem split_cells {cells : List String} (h : Written cells) : Written 
   obtain ⟨src,at_,has⟩ := List.mem_flatMap.mp hit
   exact split_cell (h _ at_) word has
 
-private theorem merged (h : Fields ps) (valid : Written xs) :
-    Written (interleave (ps.map labeledDefault) xs) := by
+private theorem literal (col : CellInput) (h : Single raw) : Single (col.literal raw) := by
+  unfold CellInput.literal
+  split
+  · exact ((by decide : Single "\"").append h).append (by decide)
+  · exact h
+
+private theorem fallback (col : CellInput) (m : Single member) (h : Single raw) :
+    Single (col.defaultValue member raw) := by
+  unfold CellInput.defaultValue
+  split
+  · exact left m _
+  · exact h
+
+private theorem merged (m : Single member) (h : Fields ps) (valid : Written xs) :
+    Written (interleave member (ps.map CellInput.read) xs) := by
   induction ps generalizing xs with
   | nil => exact valid
   | cons x ps ih =>
     obtain ⟨head,tail⟩ := List.forall_mem_cons.mp h
+    have put {v ys} (word : Single v) (more : Written ys) :
+        Written ((CellInput.read x).literal v :: interleave member (ps.map CellInput.read) ys) :=
+      List.forall_mem_cons.mpr ⟨literal _ word,ih tail more⟩
     rw [List.map_cons]
+    unfold interleave
     cases e : x.2 with
     | some v =>
-      have fallback : Written (v :: interleave (ps.map labeledDefault) xs) :=
-        List.forall_mem_cons.mpr ⟨head.2 _ e,ih tail valid⟩
-      simp only [labeledDefault, e, Option.map_some]
+      have plan : (CellInput.read x).fallback = some (x.1.takeWhile (· != ':') ++ ":",v) := by simp [CellInput.read,e]
+      rw [plan]
+      dsimp only
+      have fill := put (fallback (CellInput.read x) m (head.2 _ e)) valid
       cases xs with
-      | nil => exact fallback
+      | nil => exact fill
       | cons key xs =>
         cases xs with
-        | nil => exact fallback
+        | nil => exact fill
         | cons value more =>
-          change Written (if key == x.1.takeWhile (· != ':') ++ ":" then
-            value :: interleave (ps.map labeledDefault) more else
-            v :: interleave (ps.map labeledDefault) (key :: value :: more))
+          dsimp only
           split
           · obtain ⟨_,rest⟩ := List.forall_mem_cons.mp valid
             obtain ⟨chosen,tail'⟩ := List.forall_mem_cons.mp rest
-            exact List.forall_mem_cons.mpr ⟨chosen,ih tail tail'⟩
-          · exact fallback
+            exact put chosen tail'
+          · exact fill
     | none =>
-      simp only [labeledDefault, e, Option.map_none]
+      have plan : (CellInput.read x).fallback = none := by simp [CellInput.read,e]
+      rw [plan]
       cases xs with
-      | nil => simp [interleave,Written]
+      | nil => simp [Written]
       | cons y ys =>
         obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
-        exact List.forall_mem_cons.mpr ⟨first,ih tail more⟩
+        exact put first more
 
 private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
   intro x mem
@@ -122,8 +139,8 @@ private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
       next key vals eq =>
         rw [eq] at given
         obtain ⟨one,more⟩ := List.forall_mem_cons.mp given
-        change Written (key :: interleave ((constants fields).map labeledDefault) (vals.flatMap splitCell))
-        exact List.forall_mem_cons.mpr ⟨one,merged names (split_cells more)⟩
+        change Written (key :: interleave key ((constants fields).map CellInput.read) (vals.flatMap splitCell))
+        exact List.forall_mem_cons.mpr ⟨one,merged one names (split_cells more)⟩
       next => exact given
     · exact h _ mem
   next => exact h _ mem
