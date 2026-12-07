@@ -79,6 +79,11 @@ def map_frames():
         yield Frame("channel_difference", (src,), bytes(n * 4), (n,), True, out)
         yield Frame("channel_difference", (src[:-1],), bytes(n * 4), (n,), False, out[:-4] + bytes(4))
 
+    src = b"".join(struct.pack("<8d", i, 3, 5, i + 1, 7, 11, 13, i + 2) for i in range(19))
+    out = struct.pack("<19d", *(-98 - 5*i for i in range(19)))
+    yield Frame("channel_dot_difference", (src,), bytes(len(out)), (19,), True, out)
+    yield Frame("channel_dot_difference", (src[:-1],), bytes(len(out)), (19,), False, out[:-8] + bytes(8))
+
     yield Frame("finite_words", (b"\xff" * 64,), bytes(17), (17,), False, b"\x01" * 16 + b"\x00")
 
     # The byte offset can wrap. The complete-cell offset must still fit.

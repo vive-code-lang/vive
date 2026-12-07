@@ -723,6 +723,11 @@ fn channel_difference(src:bytes, edit dst:mutbytes, n:word)
     y := src.f32be[5 + 8 * i]
     dst.f32le[4 * i] = x - y
 
+fn channel_dot_difference(src:bytes, edit dst:mutbytes, n:word)
+  for i in ..n
+    a b c d e f g h := src.f64le[64 * i + each [0 8 16 24 32 40 48 56]]
+    dst.f64le[8 * i] = (a*b + c*d) - (e*f + g*h)
+
 fn paired_taps(src:bytes, edit dst:mutbytes, n:word)
   let scale:f32[2] = ..0
   scale[0] = 2.0

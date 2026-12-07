@@ -13,19 +13,20 @@
 #define VV_IEEE_LANES_FMA 1
 #endif
 
-typedef uint8_t vv_ieee_lane_bytes __attribute__((ext_vector_type(VV_IEEE_LANES)));
-typedef uint16_t vv_ieee_lane_u16 __attribute__((ext_vector_type(VV_IEEE_LANES)));
-typedef uint32_t vv_ieee_lane_u32 __attribute__((ext_vector_type(VV_IEEE_LANES)));
-typedef int32_t vv_ieee_lane_i32 __attribute__((ext_vector_type(VV_IEEE_LANES)));
-typedef int64_t vv_ieee_lane_i64 __attribute__((ext_vector_type(VV_IEEE_LANES)));
-typedef uint64_t vv_ieee_lane_words __attribute__((ext_vector_type(VV_IEEE_LANES)));
-typedef double vv_ieee_lane_doubles __attribute__((ext_vector_type(VV_IEEE_LANES)));
-typedef float vv_ieee_lane_floats __attribute__((ext_vector_type(VV_IEEE_LANES)));
+/* All vector types and offsets in a group have the same number of lanes. */
+#define VV_IEEE_PACK(n, ...) \
+  typedef uint8_t vv_ieee_lane_bytes __attribute__((ext_vector_type(n))); \
+  typedef uint16_t vv_ieee_lane_u16 __attribute__((ext_vector_type(n))); \
+  typedef uint32_t vv_ieee_lane_u32 __attribute__((ext_vector_type(n))); \
+  typedef int32_t vv_ieee_lane_i32 __attribute__((ext_vector_type(n))); \
+  typedef int64_t vv_ieee_lane_i64 __attribute__((ext_vector_type(n))); \
+  typedef uint64_t vv_ieee_lane_words __attribute__((ext_vector_type(n))); \
+  typedef double vv_ieee_lane_doubles __attribute__((ext_vector_type(n))); \
+  typedef float vv_ieee_lane_floats __attribute__((ext_vector_type(n))); \
+  static const vv_ieee_lane_words vv_ieee_lane_offsets __attribute__((unused)) = {__VA_ARGS__}
 
-/* Keep vector values inside the caller's target-specific ABI. */
-static const vv_ieee_lane_words vv_ieee_lane_offsets = {
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
-};
+VV_IEEE_PACK(VV_IEEE_LANES, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+
 /* The fitted counter cannot wrap in this group. Clip its distance to the
    uniform limit before adding the inclusive endpoint. */
 static inline uint32_t vv_ieee_lane_prefix(uint64_t first, uint64_t limit, bool inclusive) {
@@ -39,12 +40,12 @@ static inline uint32_t vv_ieee_lane_prefix(uint64_t first, uint64_t limit, bool 
 #else
 #define vv_ieee_lane_sqrt(x) __extension__ ({ \
     vv_ieee_lane_floats roots = (x); \
-    for (unsigned i = 0; i < VV_IEEE_LANES; ++i) roots[i] = sqrtf(roots[i]); \
+    for (unsigned i = 0; i < sizeof(roots) / sizeof(roots[0]); ++i) roots[i] = sqrtf(roots[i]); \
     roots; \
 })
 #define vv_ieee_lane_sqrt64(x) __extension__ ({ \
     vv_ieee_lane_doubles roots = (x); \
-    for (unsigned i = 0; i < VV_IEEE_LANES; ++i) roots[i] = sqrt(roots[i]); \
+    for (unsigned i = 0; i < sizeof(roots) / sizeof(roots[0]); ++i) roots[i] = sqrt(roots[i]); \
     roots; \
 })
 #endif

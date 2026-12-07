@@ -199,22 +199,37 @@ private def streamType? (s : Span) : Option String := do
   guard s.contiguous
   cellType? s.layout.bytes
 
+private def extent (lanes : Nat) :=
+  if lanes == PackedTranspose.recordLanes then "VV_IEEE_LANES" else toString lanes
+
+/-- A column transpose keeps all its fields live. Use the same byte budget
+    per stream as a natural batch, spread across the logical group. -/
+private def mapLanes? (plan : Plan p) : Option Nat := Id.run do
+  let full := PackedTranspose.recordLanes
+  let mut columns := 1
+  for read in plan.body.reads do
+    if !read.contiguous then
+      if let some (stream,_) := read.field? then columns := max columns stream.fields
+  if columns == 1 then return some full
+  let capacity := full * plan.naturalBatch
+  return PackedTranspose.recordWidths.find? (fun n => n * columns <= capacity)
+
 private def reg (first stage field : Nat) := s!"record{first}_{stage}_{field}"
 
 /-- The fitted prefix and its separation tests cover every cell. Once every
     field is present, the same bytes form a contiguous block of records. -/
-private def loadRecords (ty ptr : String) (first cols : Nat) : Array String := Id.run do
+private def loadRecords (ty ptr : String) (first cols lanes : Nat) : Array String := Id.run do
   let mut lines := #[]
   for col in [:cols] do
     let v := reg first 0 col
     lines := lines.push s!"      {ty} {v};"
     lines := lines.push s!"      (memcpy)(&{v}, {ptr} + {col} * sizeof {v}, sizeof {v});"
-  return lines ++ PackedTranspose.unzipFields cols (reg first) ("      " ++ ty)
+  return lines ++ PackedTranspose.unzipFields cols lanes (reg first) ("      " ++ ty)
 
-private def byteOrder (s : Span) (name : String) : Array String :=
+private def byteOrder (s : Span) (name size : String) : Array String :=
   if s.layout.bytes == 1 then #[] else
   let cell := name ++ "[i]"
-  #[s!"      for (unsigned i = 0; i < VV_IEEE_LANES; ++i) {cell} = {orderedWord s.layout cell};"]
+  #[s!"      for (unsigned i = 0; i < {size}; ++i) {cell} = {orderedWord s.layout cell};"]
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
@@ -301,8 +316,10 @@ private def validTrunc32 (p : IEEE.Precision) (signed : Bool) (x : String) : Str
 /-- The fitted prefix covers every memory access. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
 def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (replay : Unit → Array String) (share := false) : Option (String × Array String) := do
+    (replay : Unit → Array String) (share := false) (lanes := PackedTranspose.recordLanes) :
+    Option (String × Array String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
+  let size := extent lanes
   let fields := plan.body.fields
   let outputs ← fields.mapM fun (dst,_) => streamType? dst
   let ⟨initial, source, floating⟩ := inputs plan place arg "packed_env" share
@@ -365,11 +382,11 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       let value := inWidth plan arg (if narrow then .unsigned32 else .word) x
       let count := C.countZeros side narrow s!"({value})[j]"
       body := body ++ #[s!"      {ctype width} {n};",
-        s!"      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {n}[j] = {count};"]
+        s!"      for (unsigned j = 0; j < {size}; ++j) {n}[j] = {count};"]
       continue
     if let .gather view layout index := node then
       let offset := s!"({inWidth plan arg .word index})[j]"
-      body := body ++ #[s!"      {ctype width} {n};", "      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {"] ++
+      body := body ++ #[s!"      {ctype width} {n};", s!"      for (unsigned j = 0; j < {size}; ++j) " ++ "{"] ++
         (readElement layout s!"{source view} + {offset}").toArray ++ #[s!"        {n}[j] = value;", "      }"]
       continue
     if let .read src := node then
@@ -384,9 +401,10 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
         if first == i then
           records := records.insert stream i
           let ptr := s!"{address src} - {col * stream.bytes}"
-          body := body ++ loadRecords ty ptr first stream.fields
-        body := body.push s!"      {ty} {raw} = {reg first stream.fields.log2 col};"
-      body := body ++ byteOrder src raw
+          body := body ++ loadRecords ty ptr first stream.fields lanes
+        let position := PackedTranspose.fieldRegister stream.fields col
+        body := body.push s!"      {ty} {raw} = {reg first stream.fields.log2 position};"
+      body := body ++ byteOrder src raw size
       body := body.push s!"      const {ctype width} {n} = {convert raw (ctype width)};"
       continue
     let rhs ← expression plan place arg width node <|> do
@@ -424,35 +442,40 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     if fields.size > 1 then lines := lines.push "      {"
     let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
     lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
-    lines := lines ++ byteOrder dst "output"
+    lines := lines ++ byteOrder dst "output" size
     -- An aggregate store wider than a SIMD register can lower to reversed
     -- blocks. Give the driver ascending lanes for direct maps. In a replay
     -- branch the aggregate keeps its packed result live up to the store.
     if dst.layout.bytes == 8 && !mayReplay then
-      lines := lines ++ #["      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {",
+      lines := lines ++ #[s!"      for (unsigned j = 0; j < {size}; ++j) " ++ "{",
         "        const uint64_t value = output[j];",
         s!"        (memcpy)({address dst} + j * sizeof value, &value, sizeof value);", "      }"]
     else lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
     if fields.size > 1 then lines := lines.push "      }"
-  for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
+  for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[{size} - 1];"
   if mayReplay then lines := lines.push "      }"
   let target := if records.isEmpty then target else
     s!"{target} && VV_IEEE_LANES == {PackedTranspose.recordLanes} && VV_HAS_BUILTIN(__builtin_shufflevector)"
   return (target,lines)
 
 def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans admittedFP : Bool) (replay : Unit → Array String) (share := false) : Option (String × String) := do
-  let (target,body) ← group? plan writes place arg replay share
+    (admittedByteLoans admittedFP : Bool) (replay : Nat → Array String) (share := false) : Option (String × String) := do
+  let lanes ← mapLanes? plan
+  let size := extent lanes
+  let (target,body) ← group? plan writes place arg (fun () => replay lanes) share lanes
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
   -- A deterministic entry admits its controls before any source effect
   -- and restores them across foreign calls, including protected links.
   let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"]
       else if admittedFP then [] else ["vv_ieee_admitted()"]
-  let test := String.intercalate " && " ("lane_count >= VV_IEEE_LANES" :: controls ++ guards)
-  let mut lines := #[s!"  if ({test})" ++ " {", "    do {"]
-  lines := lines ++ body
-  for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"
-  return (target, String.intercalate "\n" ((lines ++ #["      lane_count -= VV_IEEE_LANES;",
-    "    } while (lane_count >= VV_IEEE_LANES);", "  }"]).toList))
+  let test := String.intercalate " && " (s!"lane_count >= {size}" :: controls ++ guards)
+  let mut lines := #[s!"  if ({test})" ++ " {"]
+  if lanes != PackedTranspose.recordLanes then
+    let offsets := String.intercalate ", " ((List.range lanes).map toString)
+    lines := lines.push s!"    VV_IEEE_PACK({size}, {offsets});"
+  lines := lines.push "    do {" ++ body
+  for i in plan.cursors do lines := lines.push s!"      {place i} += {size};"
+  return (target, String.intercalate "\n" ((lines ++ #[s!"      lane_count -= {size};",
+    "    } while (lane_count >= " ++ size ++ ");", "  }"]).toList))
 
 end Vive.Core.Native.PackedLanes

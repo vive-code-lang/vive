@@ -35,8 +35,9 @@ structure Grouping where
 
 def Grouping.direct (g : Grouping) := g.batch matches .fitted _
 
-def Grouping.replay (g : Grouping) : Grouping :=
-  { g with batch := if g.direct then .fitted "VV_IEEE_GROUP" else .floating }
+def Grouping.replay (g : Grouping) (lanes := PackedTranspose.recordLanes) : Grouping :=
+  let size := if lanes == PackedTranspose.recordLanes then Batch.floating else .fixed lanes
+  { g with batch := if g.direct then .fitted size.extent else size }
 
 def grouping (plan : Plan p) : Grouping :=
   let effects := plan.floatingEffects
@@ -372,8 +373,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     -- Unmasked traps need the original loop and its ordered stores.
     let check := e.fpEnvironment && !e.admittedFP && !plan.body.ambient
     if check then lines := lines.push "  if (lane_count && !vv_ieee_admitted()) lane_count = 0;"
-    let replay := fun () => if effects.mayRefuse then #["        break;"] else
-      (group? e plan writes schedule.replay (place := place)).getD #["        break;"]
+    let replay := fun lanes => if effects.mayRefuse then #["        break;"] else
+      (group? e plan writes (schedule.replay lanes) (place := place)).getD #["        break;"]
     if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans (e.admittedFP || check) replay share then
       -- Some casts require an explicit vector operation. On other
       -- targets fall through to the original checked loop.

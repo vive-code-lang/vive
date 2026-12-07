@@ -62,6 +62,15 @@ When ordinary floating arithmetic is reachable, the native entry checks the thre
 
 A packed group performs the same operation on several independent loop iterations. [Clang's packed path](../../Vive/Core/Native/PackedLanes.lean) can keep the results of a group, including infinities and quiet NaNs, when every lane executes the same basic arithmetic at one precision. The supported operations are addition, subtraction, multiplication and division in binary32 or binary64. The memory ranges and refusal checks must admit the whole group.
 
+Adjacent records can supply several inputs to a loop. When the result uses
+all two, four or eight fields, the compiler can read whole records and
+group their fields by column. A loop over eight doubles processes four
+records at a time. This keeps fewer values live across the shuffle.
+Each column retains its byte order, and each row retains its order of
+arithmetic. The [shuffle proof](../../Vive/Core/Native/PackedTranspose.lean)
+checks where every output lane came from. A short tail follows the
+original read and write order.
+
 Each operation rounds separately and accumulates exception flags. A multiply followed by an add keeps both rounding steps. An arithmetic NaN can differ in sign and payload from a scalar result. A later bitwise operation can even turn it into a signaling NaN, changing the exceptions from the next arithmetic step. A chain can skip replay only when every intermediate mask preserves the quiet NaN class. To produce stable serialized bits, normalize the final NaN explicitly.
 
 If a loop adds two numbers and then discards the sum, a signaling

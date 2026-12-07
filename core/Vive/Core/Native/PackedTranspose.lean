@@ -51,19 +51,35 @@ def zip (lanes : Nat) (reg : Nat → Nat → String) : Array String :=
 
 def recordLanes := 16
 
-private def splitPair (bit field lane : Nat) := lane * 2 + if field &&& bit == 0 then 0 else 1
+/-- In descending order for selecting the largest fitting group. -/
+def recordWidths := [recordLanes, 8, 4]
+
+/-- If a pack contains fewer records than columns, split each record in half
+    before unzipping pairs. This keeps neighboring fields together through
+    the first stage and lets the native compiler work on smaller blocks. -/
+private def firstBlock (cols : Nat) :=
+  if cols * cols > recordLanes then cols / 2 else 1
+
+private def splitBlock (cols bit row lane : Nat) :=
+  let step := if bit == 1 then firstBlock cols else 1
+  let half := if row &&& bit == 0 then 0 else step
+  lane + lane / step * step + half
+
+/-- The first split moves the chosen column bit to bit zero of the register. -/
+def fieldRegister (cols field : Nat) :=
+  let step := firstBlock cols
+  if step == 1 then field else field % step * 2 + field / step
 
 /-- A deinterleaved vector contains one column of the source records in order. -/
-theorem ordered_fields : [1,2,3].all (fun depth =>
+theorem ordered_fields : recordWidths.all (fun lanes => [1,2,3].all (fun depth =>
     let cols := 2^depth
-    (List.range cols).all (fun f => (List.range recordLanes).all fun i =>
-      let (r,j) := origin recordLanes splitPair depth f i
-      r*recordLanes+j == i*cols+f)) = true := by
+    (List.range cols).all (fun f => (List.range lanes).all fun i =>
+      let (r,j) := origin lanes (splitBlock cols) depth (fieldRegister cols f) i
+      r*lanes+j == i*cols+f))) = true := by
   decide
 
-/-- Split pairs into even and odd lanes. Stage b collects fields with
-    matching low b+1 bits. -/
-def unzipFields (cols : Nat) (reg : Nat → Nat → String) (ty : String) : Array String :=
-  shuffles cols recordLanes splitPair reg ty
+/-- Each stage moves one column bit out of the lane index. -/
+def unzipFields (cols lanes : Nat) (reg : Nat → Nat → String) (ty : String) : Array String :=
+  shuffles cols lanes (splitBlock cols) reg ty
 
 end Vive.Core.Native.PackedTranspose
