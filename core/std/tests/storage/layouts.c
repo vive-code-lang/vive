@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include "vive_byte_layout_envelope.h"
 
+bool vive_last_word(uint64_t, uint64_t, uint64_t *);
+bool vive_last_i64(int64_t, int64_t, int64_t *);
 bool vive_byte_rows_within(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 static uint64_t cases, refused;
 
@@ -12,7 +14,11 @@ static void check(uint64_t offset, uint64_t capacity, uint64_t width, uint64_t c
     __int128 first = offset;
     __int128 last = first + (__int128)(count - 1) * stride;
     bool expected = !count || !width || (first + width <= capacity && last >= 0 && last + width <= capacity);
-    uint64_t valid;
+    uint64_t valid, displacement;
+    int64_t signed_step;
+    assert(vive_last_word(count, (uint64_t)stride, &displacement));
+    assert(vive_last_i64((int64_t)count, stride, &signed_step));
+    assert(displacement == (uint64_t)(last - first) && (uint64_t)signed_step == displacement);
     assert(vive_byte_rows_within(offset, capacity, width, count, (uint64_t)stride, &valid));
     assert(valid == expected);
     cases++;

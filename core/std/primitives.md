@@ -131,6 +131,12 @@ The [two-result proof](../../proofs/lean/ViveProofs/Exports/Axis.lean)
 checks both C calling conventions for `byte_rows_envelope`, including
 empty axes and overflow. A rectangle has one such span per dimension.
 
+For modular index arithmetic, `wrapping_last_offset(count, stride)?`
+computes `(count - 1) * stride` modulo 2⁶⁴. Both operands have type
+`word` or both have type `i64`. Three rows with stride −8 give −16.
+A zero count gives the negated stride modulo 2⁶⁴. Use `byte_rows_envelope`
+when you need an empty range for zero rows or a checked span for allocation.
+
 For multiple axes, use [`byte_layout_envelope(width, shape, strides)`](strided_range.vive).
 It borrows two `slice<i64>` views. Each dimension counts elements and each
 signed stride is a step in bytes. The result `first, span` gives the byte
