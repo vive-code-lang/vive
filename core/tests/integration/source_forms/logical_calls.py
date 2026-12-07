@@ -1862,6 +1862,37 @@ fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
     check_framed(work)
 
 
+def check_nested_window(work):
+    source = """places: word
+packed Block samples:u24be
+private fn tick(edit visits) -> next
+  visits += 1
+  return visits
+private fn write_one(edit dst:mutbytes<u24be>, value)
+  dst[0] = value
+fn caller(edit data:mutbytes<Block>, size index) -> total steps last
+  visits := 0
+  on fail return 0, visits, 0
+  write_one(edit data[1,size].samples[index,1], tick(edit visits)?)?
+  total = 0
+  for sample in data[visits,size].samples
+    total += sample
+    visits += 1
+  return total, visits, data[1,size].samples[index,1].bytes[2]
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD, WORD])
+    data = (c.c_uint8 * 8)(*range(8))
+    # The byte clip and checked product precede tick. The call checks
+    # the final interval after evaluating its remaining operands.
+    assert observe(fn, data, 8, 8, 0) == (0, 0, 0)
+    assert observe(fn, data, 8, 7, 2**64 // 3 + 1) == (0, 0, 0)
+    assert observe(fn, data, 8, 7, 2) == (0, 1, 0)
+    assert list(data) == list(range(8))
+    assert observe(fn, data, 8, 7, 1) == (0x010204, 3, 1)
+    assert list(data) == [0, 1, 2, 3, 0, 0, 1, 7]
+    check_framed(work)
+
+
 def check_named_packed_layout(work):
     (work / "wire_layout.vive").write_text(
         "packed Packet words:u32le Stamp:u16be[3]\npacked Stamp low:u16be[1]\n")
@@ -2119,7 +2150,7 @@ def main():
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
+        check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_nested_window, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

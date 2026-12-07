@@ -1355,12 +1355,24 @@ and floating packed layouts. A field name must be distinct from
 windows and byte stride 1. The declared layout follows the view
 through calls and returns. A window uses the units of its immediate
 parent. `src[start,count].words` selects whole words from a byte window.
-`src.words[start,count]` selects a window measured in words. Passing
-a projected window as an argument holds the loan until the call,
-including while later arguments run. Each selection checks only the requested
-field, and access through one field observes earlier writes through
-overlapping fields. Indexed fields also lend their typed views in
-the usual shared or exclusive mode. A declared product member keeps
+`src.words[start,count]` selects a window measured in words.
+In `src[start,count].words[i,n]`, the first window must fit before
+either `i` or `n` is read. A call argument ending in a byte window
+saves its bounds and checks the conversion to bytes before evaluating
+later arguments. The call checks the saved interval against the held
+receiver after evaluating all arguments. A later edit to a bound does
+not change the requested interval. A word `span` can be passed by
+binding the window to a local first.
+
+A loop such as `for i, value in src[start,count].words` opens the
+byte window once, before evaluating any `over` bounds. Its indices
+are relative to that window. The default limit counts complete words.
+A final `.bytes` projection visits every byte of the selected extent.
+An early exit skips later reads but still requires the window to fit.
+
+Each selection checks only the requested field. Reads observe earlier
+writes through overlapping fields. Indexed fields also lend their typed
+views in the usual shared or exclusive mode. A declared product member keeps
 its meaning when its name matches a packed member. A module that
 imports the declaration can use the layout in its own view parameters.
 [Named layouts](../SYNTAX.md#read-or-edit-packed-fields-in-place)

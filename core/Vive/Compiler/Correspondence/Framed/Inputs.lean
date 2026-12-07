@@ -4,7 +4,7 @@ import Vive.Compiler.Correspondence.Framed.WindowBounds
 /-! Readers for a supplied operand, its expected type and its window. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token)
-open Surface.Frame (Callable)
+open Surface.Frame (Callable clipped)
 
 structure Application where
   produce : Option String → Read String
@@ -17,10 +17,19 @@ structure WindowRead where
   readStart : Read String
   count : Expr
   readCount : Read String
+  acquire : Option Surface.Site → Read String
+
+def WindowRead.prepared (x : WindowRead) (edit : Option Surface.Site) : Read WindowRead := do
+  let src ← x.acquire edit
+  return {x with parent := .name (x.parent.site.token src), receiver := pure ⟨src,[]⟩}
+
+def WindowRead.cutSource (x : WindowRead) (edit : Bool) (target : Option String := none) : Read WindowRead := do
+  unless clipped x.parent do return x
+  let writable := edit || (target.bind (← read).calls.storageType?).any Core.Ty.isExclusiveView
+  x.prepared (if writable then some x.parent.site else none)
 
 def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) (stride? : Option Nat := none) : Read (String × Grant × Windows.Saved) := do
   let root ← x.receiver
-  let saved := if mayWrite x.parent then {saved with slots := {}} else saved
   let stride ← stride?.elim (do
     let ty := (← typeOf root.name).bind (← read).calls.storageType?
     pure ((ty.bind Core.Ty.packedFormat?).elim 1 (·.layout.bytes))) pure
@@ -38,6 +47,23 @@ def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) 
   let (offset,saved) ← a.val.scale stride start saved
   let (length,saved) ← b.val.scale stride count saved
   return (root.name,{g with bytes? := some (offset,length)},saved)
+
+def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
+  let target ← dst.elim (pure none) typeOf
+  let window ← window.cutSource edit target
+  let some (op,ty) := (← read).calls.window? (← typeFor window.parent) edit target | throw "expected a contiguous sequence"
+  let w ← match ← byteProjection? window.parent with
+    | some (root,_) => do
+      let (name,fields) ← address root
+      pure {window with receiver := pure ⟨".".intercalate (name::fields),[]⟩}
+    | none => pure window
+  let stride := ((← read).calls.storageType? ty).bind Core.Ty.packedFormat? |>.elim 1 (·.layout.bytes)
+  let (src,grant,saved) ← w.evaluate false {} stride
+  let some (first,count) := grant.extent? | throw "missing window bounds"
+  consumes saved.reads.toList
+  let out ← result dst ty
+  effect site op [out,src,first.saved,count.saved] .propagate
+  return out
 
 /-- Reading a computed selection places the producer at the evaluation
     point of this operand. The remainder only needs its slot name. -/

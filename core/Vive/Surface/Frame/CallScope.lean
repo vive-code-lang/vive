@@ -82,6 +82,12 @@ def RecordShapes.indexedAliasType? (shapes : RecordShapes) (aliases : NamedPlace
   guard (!path.items.isEmpty)
   (shapes.project path.ty fields).toOption
 
+/-- A cut, possibly followed by selections, computes a new receiver. -/
+def clipped : Expr → Bool
+  | .window .. => true
+  | .field base _ => clipped base
+  | _ => false
+
 /-- A computed operand can initialize a fresh place. Borrow, edit and move
     expressions identify existing storage and retain their explicit modes. -/
 def computedInput : Expr → Bool
@@ -242,6 +248,49 @@ def namedPacket? (s : Callables) (label : String) : Option Core.PackedFormat := 
   let fmt ← (← s.storageType? name).packedFormat?
   guard fmt.isPacket
   return fmt
+
+/-- A fixed member denotes a value. A stream or layout selector
+    denotes a view and takes its entire extent from the receiver. -/
+inductive ByteSelection where
+  | member (field : Core.PackedField)
+  | layout (format : Option Core.PackedFormat)
+
+def ByteSelection.view? (edit : Bool) : ByteSelection → Option Core.Ty
+  | .member f => if f.offset.isNone then some (.packedBytes edit f.format) else none
+  | .layout fmt => some (.bytesOf edit fmt)
+
+def byteSelection? (s : Callables) (ty : Core.Ty) (name : String) : Option ByteSelection := do
+  if let some fmt := ty.packedFormat? then
+    if name == "bytes" then return .layout none
+    return .member (← s.packetField? fmt name)
+  guard ty.isByteView
+  return .layout (some (← Core.PackedFormat.scalar? name <|> s.namedPacket? name))
+
+private def byteName (s : Callables) (key : String) :=
+  key == "bytes" || s.packetKeys.contains key || (Core.PackedFormat.scalar? key).isSome ||
+    (!s.packets.isEmpty && s.knowsType (s.nominals.resolve key))
+
+/-- Selectors preserve the extent. Each cut becomes the receiver of
+    the following selector, with bounds in the preceding layout's units.
+    The client supplies lexical types. No coordinates are evaluated here. -/
+def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty)) :
+    Expr → m (Option (Expr × Core.Ty))
+  | e@(.window parent ..) => do
+    return (← s.byteReceiver? declared parent).map fun (_,ty) => (e,ty)
+  | e@(.field parent key) => do
+    if s.byteName key.text then
+      if let some (root,ty) ← s.byteReceiver? declared parent then
+        let role := s.byteSelection? ty key.text
+        return (role.bind (ByteSelection.view? false)).map (root,·)
+    return ((← declared e).filter Core.Ty.isByteView).map (e,·)
+  | e => do return ((← declared e).filter Core.Ty.isByteView).map (e,·)
+
+def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (base : Expr) (name : String) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do
+  unless s.byteName name do return none
+  let source := hint.bind s.storageType?
+  let some (root,ty) ← source.elim (s.byteReceiver? declared base) (fun ty => pure (some (base,ty))) | return none
+  return (s.byteSelection? ty name).map (root,·)
 
 /-- A bare reference names its referent. The new loan retains the
     original reference just like a projection with a nonempty path. -/

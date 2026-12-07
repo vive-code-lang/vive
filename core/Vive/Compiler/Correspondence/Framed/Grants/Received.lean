@@ -3,8 +3,8 @@ import Vive.Compiler.Correspondence.Framed.Grants.Requests
 import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Agreement
 import Vive.Compiler.Correspondence.PostedActions
 
-/-! Relate a window on a call result to the fresh result position
-    of the invocation read during this operand. -/
+/-! A window can borrow a result from a call or an earlier cut.
+    Recover its producer and the value held through invocation. -/
 namespace Vive.Compiler.Correspondence.Framed.Grants
 open Core
 
@@ -80,6 +80,47 @@ theorem Received.delivered (r : Received e i p worker.proc stop slot path)
   obtain ⟨a,issued,rest⟩ := at_.previous r.increasing op (Nat.lt_of_lt_of_le low high) (Nat.le_refl stop)
   refine ⟨a,y,n,issued,issued.accepted edge,rest.before issued,(FieldLoan.Follows.read r.selected).mpr ?_⟩
   rw [Custody.read_select,rest.retained r.kept] at got
+  rwa [Custody.read_select]
+
+/-- The immediate receiver of a nested cut comes from the successful
+    opening just before its outer coordinates are read. -/
+structure Opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
+    (stop slot : Nat) (path : Core.PlacePath) where
+  cut : Surface.Frame.clipped (parent e)
+  pc : Nat
+  at_ : i.opening? p.script = some pc
+  op : Op
+  dst : openedSlot? op = some slot
+  bare : path = {}
+  before : pc < stop
+  step : ∃ n, p.read pc = some (.step op (pc+1) n) ∧ (n ≤ pc ∨ stop < n)
+  increasing : Frame.Order.Increasing p pc stop
+  kept : (Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop).Retained p q
+
+def opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
+    (stop slot : Nat) (path : Core.PlacePath) (cut : Surface.Frame.clipped (parent e)) :
+    Result (Opened e i p q stop slot path) := do
+  let some ⟨pc,at_⟩ := (i.opening? p.script).attach | throw "missing receiver opening"
+  let some (.step op _ n) := p.read pc | throw "missing receiver opening"
+  let lifetime := Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop
+  if valid : openedSlot? op = some slot ∧ path = {} ∧ pc < stop ∧ p.read pc = some (.step op (pc+1) n) ∧
+      (n ≤ pc ∨ stop < n) ∧ Frame.Order.Increasing p pc stop ∧ lifetime.Retained p q then
+    let ⟨dst,bare,before,step,edge,order,held⟩ := valid
+    return ⟨cut,pc,at_,op,dst,bare,before,⟨n,step,edge⟩,order,held⟩
+  throw "different or unstable window receiver"
+
+def Opened.Delivered (r : Opened e i p worker.proc stop slot path) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (now : Visit σ) (raw : Reference.Value) :=
+  ∃ (a : Action σ) (n : Nat), Issued a p policy oracle worker r.pc stop r.op (r.pc+1) n ∧
+    a.ok = true ∧ Visit.Before p.graph policy oracle a.prior now ∧ readPlace a.slots slot {} = .ok raw
+
+theorem Opened.delivered (r : Opened e i p worker.proc stop slot path)
+    (at_ : now.here p policy oracle worker stop) (got : readPlace now.slots slot path = .ok raw) :
+    r.Delivered policy oracle now raw := by
+  obtain ⟨n,op,edge⟩ := r.step
+  obtain ⟨a,issued,rest⟩ := at_.previous r.increasing op r.before (Nat.le_refl stop)
+  refine ⟨a,n,issued,issued.accepted edge,rest.before issued,?_⟩
+  rw [r.bare,Custody.read_select,rest.retained r.kept] at got
   rwa [Custody.read_select]
 
 end Vive.Compiler.Correspondence.Framed.Grants

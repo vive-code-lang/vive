@@ -141,12 +141,14 @@ private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : O
 
 /-- The window still evaluates its two coordinates in its original units. -/
 def projectWindow (site : Site) (window : Input) (ty : Core.Ty) (dst : Option String) : Read String := do
-  let .window parent .. := window.term | throw "missing projected range"
+  let some w := window.window? | throw "missing projected range"
+  let edit := ty.isExclusiveView
+  let w ← w.cutSource edit
   let out ← result dst ty.spelling
-  let root := ((← byteProjection? parent).map Prod.fst).getD parent
+  let root := ((← byteProjection? w.parent).map Prod.fst).getD w.parent
   let some raw := (← read).calls.rawBridge? (some (← typeFor root)) ty
-    | return ← window.eval (some out)
-  let src ← window.eval (some (← temporary raw.spelling))
+    | return ← w.open window.term.site edit (some out)
+  let src ← w.open window.term.site edit (some (← temporary raw.spelling))
   wholeBytes site (.name (site.token src)) ty (some out)
 
 private def extent (site : Site) (window : Input) (ty : Core.Ty) (stride : Bool)

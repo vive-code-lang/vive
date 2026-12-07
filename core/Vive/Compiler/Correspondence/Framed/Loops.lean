@@ -51,6 +51,10 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
     | .unary op src => if op.text == "&" then (some op,src) else (none,r.source)
     | _ => (none,r.source)
   let src ← resultOperand src
+  let cut ← if loan.isNone && Surface.Frame.clipped src then
+    pure (((← read).calls.storageType? (← typeFor src)).any Core.Ty.isByteView)
+  else pure false
+  let src ← if cut then pure (.name (src.site.token (← word src))) else pure src
   let src ← packetCells src
   let ty ← match components src with
     | some path => nameType (".".intercalate path)

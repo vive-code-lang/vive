@@ -47,6 +47,18 @@ def Invocation.between (s : Frame.Script) (first last : String) : Result Invocat
 
 def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) := Invocation.between s plan.first plan.last
 
+def openedSlot? : Op → Option Nat
+  | .openWindow w => some w.dst
+  | .openSlice d .. | .openSpan d .. | .object (.view d _ _ _ ⟨_,.same⟩) => some d
+  | _ => none
+
+/-- A computed receiver is ready immediately before the first outer cut. -/
+def NamedInput.opening? (i : NamedInput) (s : Frame.Script) : Option Nat := do
+  let (cut,_) ← i.grant?.bind Grant.bounds?
+  let pos ← (Capture.lookup s cut.first).toOption
+  guard (pos > (← (Capture.lookup s i.first).toOption))
+  return pos-1
+
 def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List Frame.ReadUse) := do
   let mut loans := []
   for site in calls do
@@ -56,6 +68,9 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
         let produced ← Invocation.between s src.first src.last
         let last := (← site.call s).pc
         loans := ⟨slot,slot,produced.pc,last⟩ :: loans
+      if let some start := arg.opening? s then
+        if let some (.effect op _) := s.forms[start]? then
+          if let some dst := openedSlot? op then loans := ⟨dst,dst,start,(← site.call s).pc⟩ :: loans
       let some read := arg.read? | continue
       -- A computed view is held from its ready marker through the call.
       unless (read.access matches some (.loan,_)) || read.first == arg.ready do continue

@@ -478,6 +478,15 @@ private def placePath (e : Expr) : Option (Token × List String) :=
   | (.name n, fields) => some (n,fields)
   | _ => none
 
+/-- The first cut takes its permissions from this lexical place. -/
+private def wireSource (e : Expr) : Expr :=
+  go e e
+where
+  go (place : Expr) : Expr → Expr
+    | .window parent .. => go parent parent
+    | .field root _ => go place root
+    | _ => place
+
 /-- Check the argument against the resolved contract before lowering it to a slot.
     A caller may need to change both its own declaration and the call. -/
 private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
@@ -488,7 +497,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   if marker.isEmpty && mode.isEmpty then return none
   -- An indexed loan evaluates its subscripts as a regular borrow expression.
   if marker == "&" && mode == marker && ((fieldPath arg).1 matches .index ..) then return none
-  let place := placePath (match arg with | .window root .. => root | _ => arg)
+  let place := placePath (if arg matches .window .. then wireSource arg else arg)
   let reason ← match place with
     | some (n,_) =>
       if marker.isEmpty || marker == "&" then pure none
@@ -574,33 +583,15 @@ private def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat
   let some (.packedBytes _ fmt) := ty.bind (← get).calls.storageType? | return none
   return some fmt
 
-private def wireSource : Expr → Expr
-  | .window parent .. => parent
-  | e => e
-
-/-- A layout qualifier applies to raw bytes. Keep a named receiver's
-    members in their own layout until the author selects .bytes. -/
-private def rawPacket? (base : Expr) : Compile (Option Expr) := do
-  let root := wireSource base
-  if let some ty := (← fieldType? root).bind (← get).calls.storageType? then
-    return if ty matches .bytes | .mutbytes then some base else none
-  if let .field parent {text := "bytes", ..} := root then
-    if (← cellFormat? (← fieldType? (wireSource parent))).isSome then
-      return some (if base matches .window .. then base else parent)
-  return none
+private def declaredByteType? (e : Expr) : Compile (Option Core.Ty) :=
+  return (← fieldType? e).bind (← get).calls.storageType?
 
 private def packetSelection? (base : Expr) (tag : Token) (source : Option String := none) :
     Compile (Option (Expr × Core.PackedField)) := do
   let calls := (← get).calls
-  if calls.packetKeys.isEmpty || !calls.packetKeys.contains tag.text then return none
-  let source ← if source.isSome then pure source else fieldType? (wireSource base)
-  if let some format ← cellFormat? source then
-    return (calls.packetField? format tag.text).map (base,·)
-  if let .field root label := base then
-    if let some fmt := calls.namedPacket? label.text then
-      if let some src ← rawPacket? root then
-        return (calls.packetField? fmt tag.text).map (src,·)
-  return none
+  if !calls.packetKeys.contains tag.text then return none
+  let some (root,.member f) ← calls.byteField? declaredByteType? base tag.text source | return none
+  return some (root,f)
 
 /-- Offset members use the ordinary packed read or write at the declared
     byte position. The receiver stays in place until that access. -/
@@ -618,22 +609,12 @@ private def byteProjection? (e : Expr) (source : Option String := none) : Compil
     | .field base field => pure (base,field,false)
     | .unary {text := "edit",..} (.field base field) => pure (base,field,true)
     | _ => return none
-  if let some (root,member) ← packetSelection? base field source then
-    if member.offset.isSome then return none
-    return some (root,.packedBytes edit member.format)
-  if let some fmt := (← get).calls.namedPacket? field.text then
-    if let some raw ← rawPacket? base then return some (raw,.packedBytes edit fmt)
-  let wanted := Core.PackedFormat.scalar? field.text
-  if field.text != "bytes" && wanted.isNone then return none
-  let source ← if source.isSome then pure source else fieldType? (wireSource base)
-  let some ty := source.bind (← get).calls.storageType? | return none
-  if !ty.isByteView || wanted.isSome == ty.packedFormat?.isSome then return none
-  return some (base,.bytesOf edit wanted)
+  let some (root,role) ← (← get).calls.byteField? declaredByteType? base field.text source | return none
+  return (role.view? edit).map (root,·)
 
 private def byteExtent? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
-  let .window parent .. := e | return ← byteProjection? e
-  if let some (_,ty) ← byteProjection? parent then return some (e,ty)
-  return ((← fieldType? parent).bind (← get).calls.storageType?).filter Core.Ty.isByteView |>.map (e,·)
+  if e matches .window .. then return ← (← get).calls.byteReceiver? declaredByteType? e
+  byteProjection? e
 
 private def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout)) := do
   let format ← match source with
@@ -641,9 +622,8 @@ private def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout
       if let some (_,member) ← packetSelection? base tag then
         pure (if member.offset.isNone then some member.format else none)
       else cellFormat? (← fieldType? source)
-    | .window parent .. => do
-      if let some (_,ty) ← byteProjection? parent then pure ty.packedFormat?
-      else cellFormat? (← fieldType? parent)
+    | .window .. => do
+      pure ((← byteExtent? source).bind (·.2.packedFormat?))
     | _ => cellFormat? (← fieldType? source)
   let some fmt := format | return none
   return some (source.site.token (if fmt.isPacket then "u8" else fmt.spelling),PackedLayout.ofFormat fmt)
@@ -936,6 +916,7 @@ private def isProducer : Expr → Bool
 private def producer? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | .unary {text := "&", ..} arg => producer? arg
+  | .unary {text := "edit", ..} arg => if clipped arg then producer? arg else none
   | .field base _ | .index base .. | .window base .. =>
     if isProducer base then some (base,e) else producer? base
   | _ => none
@@ -946,6 +927,15 @@ private def selectFrom (slot : Expr) : Expr → Expr
   | .index base site index => .index (selectFrom slot base) site index
   | .window base site start count => .window (selectFrom slot base) site start count
   | _ => slot
+
+/-- Rebuild nested cuts inside out. Bind each intermediate descriptor
+    at its own cut, before evaluating the next pair of coordinates. -/
+private def bindCuts (bind_ : Expr → Compile Expr) : Expr → Compile Expr
+  | .field base key => return .field (← bindCuts bind_ base) key
+  | .window parent site first count => do
+    let base ← if clipped parent then bind_ (← bindCuts bind_ parent) else pure parent
+    return .window base site first count
+  | e => pure e
 
 /-- Resolve a producer's scalar context before evaluating its inputs.
     Final admission uses the actual places at the call's operand position. -/
@@ -1524,6 +1514,14 @@ mutual
   partial def prepareSelection (e : Expr) : Compile Expr :=
     (producer? e).elim (pure e) (selectProducer e)
 
+  private partial def cutSource (parent : Expr) (edit : Bool) (target : Option String := none) : Compile Expr := do
+    unless clipped parent do return parent
+    let edit := edit || (target.bind (← get).calls.storageType?).any Core.Ty.isExclusiveView
+    let bind_ := fun (p : Expr) => do
+      let src ← value (if edit then .unary (p.site.token "edit") p else p)
+      pure (Expr.name (p.site.token src))
+    bind_ (← bindCuts bind_ parent)
+
   private partial def value (e : Expr) (dest : Option String := none)
       (expected : Option String := none) (checked := false) : Compile String := do
     let e ← prepareSelection e
@@ -1544,14 +1542,17 @@ mutual
       if let some given := ((← dest.mapM placeType).join <|> expected).bind (← get).calls.storageType? then
         if given.isByteView && (given.packedFormat? != ty.packedFormat? || (given.isExclusiveView && !ty.isExclusiveView)) then
           problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
+      let base ← match base with
+        | .window parent site first n => pure (.window (← cutSource parent ty.isExclusiveView) site first n)
+        | _ => pure base
       let dst ← dest.elim (freshSlot ty.spelling) pure
       -- The written range keeps its parent's units. Its destination
       -- can carry the selected layout without a second reborrow.
       let mut input := base
       if let .window parent .. := base then
-        let root := ((← byteProjection? parent).map Prod.fst).getD parent
+        let source ← fieldType? (((← byteProjection? parent).map Prod.fst).getD parent)
         let range := if ty.isExclusiveView then Expr.unary (e.site.token "edit") base else base
-        let some raw := (← get).calls.rawBridge? (← fieldType? root) ty
+        let some raw := (← get).calls.rawBridge? source ty
           | return ← value range (some dst)
         let tmp ← value range (some (← freshSlot raw.spelling))
         input := .name (base.site.token tmp)
@@ -1596,6 +1597,7 @@ mutual
       let token := site.token "["
       unless (← get).cursor.logicalFrame do problem token "expected a window with offset and count"
       let target ← dest.elim (pure none) placeType
+      let parent ← cutSource parent (e matches .unary ..) target
       let some (op,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..) target
         | problem token "expected a contiguous sequence and compatible window access"
       let input := ((← byteProjection? parent).map Prod.fst).getD parent
@@ -1968,7 +1970,7 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let projected := (← byteProjection? root).isSome
+          let projected := (root matches .window ..) || (← byteProjection? root).isSome
           let name ← if projected then
             value (if mode == "edit" then .unary (a.site.token "edit") root else root)
           else if let some path ← sharedSequence? root (f.type.getD "") wordInput then pure path else do
@@ -2790,6 +2792,8 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
     let item := ordinal.map fun _ => binder
     expect "in"
     let source ← prepareSelection (← rangeStart (← peek).toSite)
+    let cut ← if clipped source then byteExtent? source else pure none
+    let source ← if cut.isSome then pure (.name (source.site.token (← expressionValue source))) else pure source
     let walk ← if item.isNone && (← peek).text == ".." then pure none
       else traversal? index item source assign
     if assign && walk.isNone then problem binder "expected a collection for assignment"

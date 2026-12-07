@@ -213,13 +213,11 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name where_ none first ready (some {request with producer?}),state)
   if let some w := arg.window? then
-    let w ← match ← byteProjection? w.parent with
-      | none => pure w
-      | some (owner,ty) => do
-        let edit := arg.term matches .unary {text := "edit", ..} _
-        let site := if edit then arg.term.site else w.parent.site
-        let name ← wholeBytes site owner (.bytesOf edit ty.packedFormat?) none
-        pure {w with parent := .name (w.parent.site.token name), receiver := pure ⟨name,[]⟩}
+    let edit := arg.term matches .unary {text := "edit", ..} _
+    let saved := if mayWrite w.parent then {saved with slots := {}} else saved
+    let w ← if (w.parent matches .window ..) || (← byteProjection? w.parent).isSome then
+      w.prepared (if edit then some arg.term.site else none)
+    else pure w
     let (root,grant,next) ← w.evaluate later saved
     return ← issued root grant next
   let next := if mayWrite arg.term then {saved with slots := {}} else saved

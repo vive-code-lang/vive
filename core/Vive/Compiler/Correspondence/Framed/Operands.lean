@@ -19,28 +19,12 @@ private def declaredType? (e : Expr) : Read (Option Core.Ty) := do
 def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
   return (← declaredType? e).bind Core.Ty.packedFormat?
 
-private def windowSource : Expr → Expr
-  | .window parent .. => parent
-  | e => e
-
-private def rawPacket? (parent : Expr) : Read (Option Expr) := do
-  if let some ty ← declaredType? (windowSource parent) then
-    return if ty matches .bytes | .mutbytes then some parent else none
-  if let .field root {text := "bytes", ..} := windowSource parent then
-    if (← cellFormat? (windowSource root)).isSome then
-      return some (if parent matches .window .. then parent else root)
-  return none
-
 private def packetMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) := do
   let .field base tag := e | return none
   let calls := (← read).calls
   if !calls.packetKeys.contains tag.text then return none
-  if let some fmt ← cellFormat? (windowSource base) then
-    return (calls.packetField? fmt tag.text).map (base,·)
-  let .field parent label := base | return none
-  let some fmt := calls.namedPacket? label.text | return none
-  let some root ← rawPacket? parent | return none
-  return (calls.packetField? fmt tag.text).map (root,·)
+  let some (root,.member f) ← calls.byteField? declaredType? base tag.text | return none
+  return some (root,f)
 
 def packetCells (e : Expr) : Read Expr := do
   if let some (base,field) ← packetMember? e then
@@ -54,25 +38,10 @@ def fixedLocation? (e : Expr) : Read (Option Expr) := do
   return some (.index fmt e.site (.literalAt e.site offset))
 
 /-- A projected byte view borrows the entire extent, including any tail. -/
-def projectedBytes? (base : Core.Ty) (name : String) : Option Core.Ty := do
-  if name == "bytes" then return ← base.packedFormat?.map fun _ => .bytes
-  let fmt ← Core.PackedFormat.scalar? name
-  guard (base.isByteView && base.packedFormat?.isNone)
-  return .packedBytes false fmt
-
 def byteProjection? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
   let .field base tag := e | return none
-  if tag.text == "bytes" then
-    return (← cellFormat? (windowSource base)).map fun _ => (base, .bytes)
-  if let some (owner,field) ← packetMember? e then
-    return if field.offset.isNone then some (owner,.packedBytes false field.format) else none
-  let calls := (← read).calls
-  if let some fmt := calls.namedPacket? tag.text then
-    return (← rawPacket? base).map (·,.packedBytes false fmt)
-  let some fmt := Core.PackedFormat.scalar? tag.text | return none
-  match ← declaredType? (windowSource base) with
-  | some .bytes | some .mutbytes => return some (base, .packedBytes false fmt)
-  | _ => return none
+  let some (root,role) ← (← read).calls.byteField? declaredType? base tag.text | return none
+  return (role.view? false).map (root,·)
 
 /-- A declared layout indexes whole cells. An explicit selector or raw
     byte projection takes a byte offset. -/
@@ -81,9 +50,8 @@ def byteAccess (e : Expr) : Read (Expr × Nat) := do
     if field.offset.isNone then
       return (.field src (e.site.token field.format.spelling),field.format.layout.bytes)
   let layout ← match e with
-    | .window parent .. => do
-      if let some (_,ty) ← byteProjection? parent then pure ty.packedFormat?
-      else cellFormat? parent
+    | .window .. => do
+      pure ((← (← read).calls.byteReceiver? declaredType? e).bind (·.2.packedFormat?))
     | _ => cellFormat? e
   if let some fmt := layout then
     return (.field e (e.site.token (if fmt.isPacket then "u8" else fmt.spelling)), fmt.layout.bytes)

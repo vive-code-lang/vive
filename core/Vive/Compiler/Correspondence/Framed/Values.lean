@@ -6,6 +6,7 @@ import Vive.Compiler.Correspondence.Framed.Membership
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Site Comparison)
+open Surface.Frame (clipped)
 
 private def intrinsic (ctx : Context) (n : String) :=
   ctx.source.body.logical.isSome && !(ctx.calls.contains n) &&
@@ -75,22 +76,6 @@ def Term.callInput (arg : Term) : Read Input := do
   if let .binary label@{text := ":", ..} key _ := arg.term then
     return {value with term := .binary label key value.term}
   return value
-
-private def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
-  let target ← dst.elim (pure none) typeOf
-  let some (op,ty) := (← read).calls.window? (← typeFor window.parent) edit target | throw "expected a contiguous sequence"
-  let w ← match ← byteProjection? window.parent with
-    | some (root,_) => do
-      let (name,fields) ← address root
-      pure {window with receiver := pure ⟨".".intercalate (name::fields),[]⟩}
-    | none => pure window
-  let stride := ((← read).calls.storageType? ty).bind Core.Ty.packedFormat? |>.elim 1 (·.layout.bytes)
-  let (src,grant,saved) ← w.evaluate false {} stride
-  let some (first,count) := grant.extent? | throw "missing window bounds"
-  consumes saved.reads.toList
-  let out ← result dst ty
-  effect site op [out,src,first.saved,count.saved] .propagate
-  return out
 
 private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term :=
   if t.text == Surface.Frame.Logical.Updates.checkedField then
@@ -243,13 +228,35 @@ private def named (n : Token) : Term :=
     if n.isDecimal then return ← decimal n.toSite e dst
     put n.toSite dst (← name n.text)
 
+/-- Resolve the selectors of each cut against the preceding
+    descriptor once, keeping the original sites and bound readers. -/
+private def receiveWindow (root : Term) (edit : Bool) : Read Term := do
+  let some cut := root.element? | return root
+  let some w := cut.window? | return root
+  unless clipped w.parent do return root
+  let w ← w.cutSource edit
+  let e := Expr.window w.parent cut.term.site w.start w.count
+  let view := {scalar e (w.open e.site false) with window? := some w}
+  return select view root.term
+where
+  select (view : Term) : Expr → Term
+    | .field parent key =>
+      let base := select view parent
+      selection (.field base.term key) base none
+    | _ => view
+
 private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (first count : Input) : Term :=
   let parent : Read SequencePlace := do
     if let some src ← sequencePlace base root.coordinates then return src
     let (place,keys) ← address base
     return ⟨".".intercalate (place::keys),[]⟩
-  let window : WindowRead := ⟨base,parent,i,first.wordInput,n,count.wordInput⟩
+  let acquire : Option Site → Read String := fun edit => do
+    let value ← receiveWindow root edit.isSome
+    let some at_ := edit | return ← value.eval none
+    let mark := at_.token "edit"
+    (unaryTerm (.unary mark value.term) mark value.term value).eval none
+  let window : WindowRead := ⟨base,parent,i,first.wordInput,n,count.wordInput,acquire⟩
   let resolve := bitSlice? root.toInput first n
   let selected := fun dst => do
     if let some bits ← resolve then return ← bits.eval dst
@@ -279,7 +286,9 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
   match e with
   | .field _ key =>
     if (Surface.EncodingPart.ofName? key.text).isSome && (← encodingType? ty).isSome then return "word"
-    if let some fmt := (ctx.calls.storageType? ty).bind (projectedBytes? · key.text) then return fmt.spelling
+    if let some role := (ctx.calls.storageType? ty).bind (ctx.calls.byteSelection? · key.text) then
+      if let some view := role.view? false then return view.spelling
+      if let .member f := role then return (Surface.Frame.PackedLayout.ofFormat f.format).valueType
     if let .ok member := shapes.project ty [key.text] then return member
   | .index .. =>
     if let some fmt := (ctx.calls.storageType? ty).bind Core.Ty.packedFormat? then
@@ -287,6 +296,8 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
     if let some (_,elem) := shapes.indexed? ty then return elem
   | .window .. =>
     if let some (_,target) := ctx.calls.window? ty false then return target
+  | .unary {text := "edit", ..} _ =>
+    if let some (_,target) := ctx.calls.window? ty true then return target
   | .unary .. => return "ref<" ++ (ty.splitOn "@").head! ++ ">"
   | _ => pure ()
   return "word"
@@ -409,7 +420,7 @@ def term (e : Expr) : Term :=
   | .unary t arg =>
     let parent := term arg
     let ordinary := unaryTerm e t arg parent
-    let base := if t.text == "&" then parent else ordinary
+    let base := if t.text == "&" || (t.text == "edit" && clipped arg) then parent else ordinary
     extendPath ordinary base fun value => unaryTerm (.unary t value.term) t value.term value
   | .binary t lhs rhs =>
     if t.text == ":" then {term rhs with term := e}
@@ -440,7 +451,8 @@ def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
   return (← applied? e dest).isSome
 
 def resultOperand (e : Expr) : Read Expr := do
-  unless e matches .field .. | .index .. | .window .. | .unary {text := "&", ..} _ do return e
+  unless e matches .field .. | .index .. | .window .. | .unary {text := "&", ..} _ |
+      .unary {text := "edit", ..} _ do return e
   return (← (term e).toInput.prepared).term
 
 def valueInto (e : Expr) (dst : String) : Read String :=
@@ -531,7 +543,8 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
 theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark : t.text = "edit") :
     (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.wordInput) := by
   rw [term.eq_def]
-  simp [extendPath,scalar,unaryTerm,mark,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
+  by_cases cut : clipped e = true <;>
+    simp [extendPath,scalar,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
 def PlacePath.later (path : PlacePath) (x : Expr) := (path.coordinates ++ [x]).tail.any mayWrite
 

@@ -77,6 +77,7 @@ def Sourced (x : Bound plan inv p worker.proc e input) (policy : RunPolicy) (ora
   (∃ root keys owner, lexicalPath? p.script plan.arguments.scope e = some (root,keys) ∧ Capture.operand p.script root = .ok (.reg owner) ∧
     FieldLoan.Follows p now.slots owner keys raw) ∨
   (∃ r : Received e input p worker.proc inv.pc x.slot x.path, r.Delivered policy oracle now raw) ∨
+  (∃ r : Opened e input p worker.proc inv.pc x.slot x.path, r.Delivered policy oracle now raw) ∨
   Nonempty (IndexedValue plan.arguments.scope e input p policy oracle worker now inv.pc x.slot x.path raw)
 
 theorem Bound.originates (x : Bound plan inv p worker.proc e input) (width : Indexed.Residents.Width worker)
@@ -89,9 +90,10 @@ theorem Bound.originates (x : Bound plan inv p worker.proc e input) (width : Ind
     exact .inl ⟨root,keys,owner,spell,hit,(val _ _).mpr read_⟩
   | none =>
     have unnamed : (plan.arguments.scope.path? (parent e)).isNone := by simpa [lexicalPath?] using spell
-    rcases x.indexed unnamed with ⟨⟨r⟩⟩ | ⟨source,⟨path⟩⟩
+    rcases x.indexed unnamed with ⟨⟨r⟩⟩ | ⟨⟨r⟩⟩ | ⟨source,⟨path⟩⟩
     · exact .inr (.inl ⟨r,r.delivered here read_⟩)
+    · exact .inr (.inr (.inl ⟨r,r.delivered here read_⟩))
     · obtain ⟨item,selected,same,owner,found⟩ := path.read width here read_
-      exact .inr (.inr ⟨source,path,selected,item,same,owner,found⟩)
+      exact .inr (.inr (.inr ⟨source,path,selected,item,same,owner,found⟩))
 
 end Vive.Compiler.Correspondence.Framed.Grants

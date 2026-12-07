@@ -538,7 +538,7 @@ Use `for i in ..limit` to visit indices from zero up to the exclusive
 upper bound. The loop evaluates `limit` once. With an empty interval,
 execution continues after the loop.
 
-To visit a named collection, choose what the loop body needs.
+To visit a collection, choose what the loop body needs.
 
 | Loop header | What the body receives |
 | --- | --- |
@@ -548,6 +548,7 @@ To visit a named collection, choose what the loop body needs.
 | `for i, job in &jobs` | Its index and a shared reference |
 | `for value in data.u24be` | One word per complete three-byte big-endian cell |
 | `for i, value in data.u24be` | The cell index and that word |
+| `for i, value in data[start,size].u24be` | The index and word within the selected byte range |
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
 
@@ -1269,8 +1270,18 @@ usual shared and exclusive loans apply to the backing sequence.
 The order of a window and a field matters. `src[4,12].words` opens
 12 bytes at byte 4 and interprets them as three words.
 `src.words[4,12]` opens 12 words starting at word 4.
-Both forms can be passed or returned directly. For several successive
-windows, name each intermediate view so `sourceFramed` can follow it.
+Both forms can be passed or returned directly. Continue with
+`src[4,12].words[1,2]` to select the last two words of the first window.
+
+In `inspect(src[4,12].words[i,n], tick(edit i)?)?`, the first window
+must fit before `tick` runs. Vive reads `i` and `n` and checks their
+conversion to bytes before `tick`. The call checks whether that saved
+interval fits after `tick` runs. With a word `span`, bind the range
+first and pass the local directly.
+
+Use `for i, value in src[start,size].words` to visit complete words
+from index zero. The byte window opens once, before the loop. Use
+`src[start,size].bytes` to visit every byte, including the tail.
 [Executable example](../core/tests/integration/source_forms/logical_calls.py)
 
 For a sequence of `u8`, write `data.u32le[at]` to read four bytes at
