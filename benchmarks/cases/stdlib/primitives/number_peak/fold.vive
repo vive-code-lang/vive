@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../core/std/ieee_order.vive
+instantiate FloatNumberKey rank u32 f32.inf.bits
+
+fn peak row:bytes low:word -> bits:word
+  let best:u32 = 0
+  direction := u32(if low then u32.max else 0)
+  for x in row.u32le
+    best = max(best, rank(u32(x), direction)?)
+  if !best return f32.nan.bits
+  return f32_bits_from_sort_key((best ^ direction).bits)?

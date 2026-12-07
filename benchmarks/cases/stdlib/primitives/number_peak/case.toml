@@ -1,0 +1,24 @@
+source = "benchmarks/cases/stdlib/primitives/number_peak/fold.vive"
+procedure = "peak"
+description = "Rank binary32 numbers and reduce a packed row with one unsigned maximum."
+evidence = "benchmarks/cases/stdlib/primitives/number_peak/README.md"
+cpp_standard = "c++20"
+
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "number-peak-short"
+shape = "17"
+unit = "cell"
+units_per_call = 17
+probe_calls = 1024
+
+[[cases]]
+name = "number-peak-wide"
+shape = "1021"
+unit = "cell"
+units_per_call = 1021
+probe_calls = 128
