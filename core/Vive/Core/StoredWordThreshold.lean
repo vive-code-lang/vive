@@ -11,7 +11,7 @@ namespace Vive.Core.StoredWord.Threshold
 open Reference Analysis.Reachable
 
 private def gains (i limit : Nat) (op : Op) (ok : Bool) :=
-  (learned #[] op ok).any fun (slot,cap) => i == slot && cap ≤ limit
+  (learned (.unknown 0) op ok).any fun (slot,cap) => i == slot && cap ≤ limit
 
 private def preserves (i : Nat) (op : Op) (ok : Bool) := match op with
   | .call _ _ args _ => !args.contains i
@@ -49,7 +49,7 @@ private theorem updated (old : Path q i limit pc prior) (valid : prior = true �
 
 private theorem gain (raw : runOp policy s m op = .ok out) (new_ : gains i limit op out.ok) :
     Range.word out.slots i ≤ limit := by
-  cases h : learned #[] op out.ok with
+  cases h : learned (.unknown 0) op out.ok with
   | none => simp [gains,h] at new_
   | some pair =>
     obtain ⟨k,v⟩ := pair

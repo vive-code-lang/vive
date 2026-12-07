@@ -82,11 +82,11 @@ def Plan.pendingTests (plan : Plan p) : Array Test :=
 def Plan.stableInput (plan : Plan p) (i : Nat) : Bool :=
   !plan.cursors.contains i && !plan.writebacks.any (·.1 == i) && !plan.reductions.any (·.slot == i)
 
-def Plan.inputUpper (plan : Plan p) (slots : Array Slot) (facts : StoredWord.Bounds) (i : Nat) :=
-  if slots[i]?.any (·.ty == .word) && plan.stableInput i then StoredWord.argBound facts (.reg i)
+def Plan.inputUpper (plan : Plan p) (slots : Array Slot) (facts : StoredWord.Frame) (i : Nat) :=
+  if slots[i]?.any (·.ty == .word) && plan.stableInput i then StoredWord.Frame.upper facts (.reg i)
   else StoredWord.wordMax
 
-abbrev HeaderBounds := Thunk (Option (Array (Option StoredWord.Bounds)))
+abbrev HeaderBounds := Thunk (Option (Array (Option StoredWord.Frame)))
 
 def Plan.headerBounds (plan : Plan p) (stored : StoredWord.Plan p) (retained : HeaderBounds) :=
   if plan.expandedInstructions == 0 then stored.bind fun c => c.table[plan.header]?.join

@@ -212,13 +212,13 @@ private def mapperSummary (p : CheckedProc) (spec : MapSpec) :
   let some path := WordPath.collect? p (min p.code.size 128) 0 | return unknown
   let mut values := (Array.range p.decl.slots.length).map Scalar.input
   let mut specialized := values
-  let mut ranges := (StoredWord.entry p).setIfInBounds 0 (StoredWord.encode spec.input.maxValue.toNat)
+  let mut ranges := (StoredWord.entry p).put 0 (StoredWord.encode spec.input.maxValue.toNat)
   let mut guarded := ranges
   let mut live := (Array.range p.decl.slots.length).map fun i =>
     (p.decl.args[i]?).any fun s => s.live && s.ty == .word
   if spec.capture == some .word then
     specialized := specialized.set! 1 (.literal 0)
-    guarded := guarded.set! 1 (StoredWord.encode spec.output.maxValue.toNat)
+    guarded := guarded.put 1 (StoredWord.encode spec.output.maxValue.toNat)
   for op in path.val do
     let initialized := fun (a : Arg) => match a with
       | .reg i => live[i]!
@@ -236,7 +236,7 @@ private def mapperSummary (p : CheckedProc) (spec : MapSpec) :
       live := live.set! d true
     ranges := StoredWord.transfer ranges op.op true
     guarded := StoredWord.transfer guarded op.op true
-  return (values[0]!,specialized[0]!,StoredWord.argBound ranges (.reg 0),StoredWord.argBound guarded (.reg 0))
+  return (values[0]!,specialized[0]!,StoredWord.Frame.upper ranges (.reg 0),StoredWord.Frame.upper guarded (.reg 0))
 
 private structure Endpoints where
   read : Nat

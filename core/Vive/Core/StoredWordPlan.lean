@@ -1,4 +1,4 @@
-import Vive.Analysis.FrameJoin
+import Vive.Core.StoredWord.Frame
 import Vive.Core.RangeFacts
 import Vive.Core.IR.Comparison
 
@@ -44,9 +44,13 @@ def binaryUpper (fn : Bin) (left right : Option UInt64) (x y : Nat) : Nat :=
   | .order => 2
   | _ => wordMax
 
-def binBound (facts : Bounds) (fn : Bin) (a b : Arg) : Nat :=
+def Frame.upper (row : Frame) : Arg → Nat
+  | .lit k => k.toNat
+  | .reg i => decode ((row.get? i).getD 0)
+
+def binBound (facts : Frame) (fn : Bin) (a b : Arg) : Nat :=
   let literal := fun | .lit k => some k | .reg _ => none
-  binaryUpper fn (literal a) (literal b) (argBound facts a) (argBound facts b)
+  binaryUpper fn (literal a) (literal b) (Frame.upper facts a) (Frame.upper facts b)
 
 /-- The two result arms are the operands of an unsigned minimum. Exchanging
     only those arms recognizes the corresponding maximum. -/
@@ -57,16 +61,16 @@ def selectsMin (cmp : Cmp) (x y yes no : Arg) : Bool :=
 
 /-- Compute the changed word once. Unlisted words keep their bounds exactly
     when the instruction's write summary says they survive that edge. -/
-def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
+def learned (facts : Frame) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   match op with
-  | .cmp cmp (.lit k) (.reg j) => some (j,min (argBound facts (.reg j)) ((cmp.edge ok).flip.upperBound k.toNat))
-  | .cmp cmp (.reg j) (.lit k) => some (j,min (argBound facts (.reg j)) ((cmp.edge ok).upperBound k.toNat))
-  | .set d a => some (d,argBound facts a)
+  | .cmp cmp (.lit k) (.reg j) => some (j,min (Frame.upper facts (.reg j)) ((cmp.edge ok).flip.upperBound k.toNat))
+  | .cmp cmp (.reg j) (.lit k) => some (j,min (Frame.upper facts (.reg j)) ((cmp.edge ok).upperBound k.toNat))
+  | .set d a => some (d,Frame.upper facts a)
   | .countZeros _ d _ => some (d,64)
   | .bin fn d a b => some (d,binBound facts fn a b)
   | .select cmp d x y yes no =>
-    let a := argBound facts yes
-    let b := argBound facts no
+    let a := Frame.upper facts yes
+    let b := Frame.upper facts no
     some (d, if selectsMin cmp x y yes no then min a b else max a b)
   | .scalar d (.integer op _ _) =>
     if (op.fn matches .set | .cast | .bits) && !op.src.signed && op.dst == .word
@@ -74,21 +78,21 @@ def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   | .byteLoad d _ _ layout => if ok then some (d,layout.maxValue.toNat) else none
   | _ => none
 
-def forget (facts : Bounds) : List Nat → Bounds
+def forget (facts : Frame) : List Nat → Frame
   | [] => facts
-  | i :: rest => forget (facts.setIfInBounds i 0) rest
+  | i :: rest => forget (facts.put i 0) rest
 
-def transfer (facts : Bounds) (op : Op) (ok : Bool) : Bounds :=
+def transfer (facts : Frame) (op : Op) (ok : Bool) : Frame :=
   let kept := match Range.writtenSlots ok op with
     | some slots => forget facts slots
-    | none => Array.replicate facts.size 0
+    | none => .unknown facts.size
   match learned facts op ok with
-  | some (dst,cap) => kept.setIfInBounds dst (encode cap)
+  | some (dst,cap) => kept.put dst (encode cap)
   | none => kept
 
 /-- Propagate caller-provided bounds through successful operations to the returned word. -/
-def resultBound (facts : Bounds) (ops : List Op) : Nat :=
-  argBound (ops.foldl (fun bounds op => transfer bounds op true) facts) (.reg 0)
+def resultBound (facts : Frame) (ops : List Op) : Nat :=
+  Frame.upper (ops.foldl (fun bounds op => transfer bounds op true) facts) (.reg 0)
 
 /-- Widen at backedges so an unknown counter cannot grow one unit per lap. -/
 def loopBound (cap : Nat) : Nat :=
@@ -98,32 +102,25 @@ def loopBound (cap : Nat) : Nat :=
   else if cap ≤ 0xffffffff then 0xffffffff else if cap ≤ 0xffffffffffff then 0xffffffffffff
   else wordMax
 
-def arrival (pc dst : Nat) (facts : Bounds) : Bounds :=
+def arrival (pc dst : Nat) (facts : Frame) : Frame :=
   if dst ≤ pc then facts.map (fun code => if code == 0 then 0 else encode (loopBound (code-1))) else facts
 
-def edges (p : CheckedProc) (pc : Nat) (facts : Bounds) : List (Nat × Bounds) :=
+def edges (p : CheckedProc) (pc : Nat) (facts : Frame) : List (Nat × Frame) :=
   match p.code[pc]? with
   | some (.jump dst) => [(dst,arrival pc dst facts)]
   | some (.step op yes no) => [(yes,arrival pc yes (transfer facts op true)),(no,arrival pc no (transfer facts op false))]
   | _ => []
 
-def entry (p : CheckedProc) : Bounds := Array.replicate p.decl.slots.length 0
-def join (left right : Bounds) : Bounds :=
-  Analysis.FrameJoin.zipWith (fun a b => if a == 0 || b == 0 then 0 else max a b)
-    (fun old b => if b != 0 && (old () == 0 || b < old ()) then some (old ()) else none)
-    (by
-      intro a b
-      simp only [Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.or_eq_true,decide_eq_true_eq]
-      split <;> split <;> simp only [Option.getD_some,Option.getD_none] <;> omega) left right
+def entry (p : CheckedProc) : Frame := .unknown p.decl.slots.length
 
 structure Certificate (p : CheckedProc) where
-  table : Array (Option Bounds)
-  closed : Analysis.forward p.code.size (entry p) join (edges p) = some table
+  table : Array (Option Frame)
+  closed : Analysis.forward p.code.size (entry p) Frame.join (edges p) = some table
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)
 
 def Plan.bound? (plan : Plan p) (pc slot : Nat) : Option Nat :=
-  plan.bind fun c => (c.table[pc]?).join.bind (fun facts => (facts[slot]?).map decode)
+  plan.bind fun c => (c.table[pc]?).join.bind (fun facts => (facts.get? slot).map decode)
 
 def Plan.upper? (plan : Plan p) (pc : Nat) : Arg → Option Nat
   | .lit k => some k.toNat
@@ -173,14 +170,14 @@ private def needed (p : CheckedProc) : Bool := Id.run do
 
 def analyze (p : CheckedProc) (inspectAll := false) : Plan p := do
   guard (inspectAll || needed p)
-  match closed : Analysis.forward p.code.size (entry p) join (edges p) with
+  match closed : Analysis.forward p.code.size (entry p) Frame.join (edges p) with
   | some table => return ⟨table,closed⟩
   | none => none
 
 /-- Word bounds for a pass that can use the retained positions of calls.
     All other edges, including their widening, use the ordinary analysis. -/
 def heldEdges (writes : String → List Nat → List Nat) (p : CheckedProc) (pc : Nat)
-    (facts : Bounds) : List (Nat × Bounds) :=
+    (facts : Frame) : List (Nat × Frame) :=
   match p.code[pc]? with
   | some (.step (.call name _ args _) yes no) =>
     let next := forget facts (writes name args)
@@ -188,6 +185,6 @@ def heldEdges (writes : String → List Nat → List Nat) (p : CheckedProc) (pc 
   | _ => edges p pc facts
 
 def retainedBounds (writes : String → List Nat → List Nat) (p : CheckedProc) :=
-  Analysis.forward p.code.size (entry p) join (heldEdges writes p)
+  Analysis.forward p.code.size (entry p) Frame.join (heldEdges writes p)
 
 end Vive.Core.StoredWord

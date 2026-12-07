@@ -130,7 +130,7 @@ def boundOrigins (p : CheckedProc) (cert : StoredWord.Certificate p) (pc slot ca
     let (dst,home) := key
     for src in predecessors[dst]! do
       let before := cert.table[src]!.get!
-      let carry := fun i => StoredWord.argBound before (.reg i) ≤ cap
+      let carry := fun i => StoredWord.Frame.upper before (.reg i) ≤ cap
       match p.code[src]! with
       | .step (.set target (.reg fromSlot)) .. =>
         let prev := if target == home then fromSlot else home

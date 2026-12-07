@@ -213,6 +213,13 @@ lane first needs one. Later terms share that table.
 [`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
 shows that each term gets the same bound as scanning every fitted span.
 
+The [word bounds table](../Vive/Core/StoredWord/Frame.lean)
+shares unchanged slot ranges between instructions. When a word
+changes, the solver copies the path to one small block. At a join
+it skips equal ranges. If an incoming edge has no upper bounds
+for a range of slots, the joined range has none either. Both
+normal and refusal edges follow this rule.
+
 A word that stays fixed across a lane group can retain its checked
 upper bound at the loop header. The planner applies these bounds before
 choosing a width for each branch. In `subtract_broadcast`, for example,

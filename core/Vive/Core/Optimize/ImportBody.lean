@@ -84,7 +84,7 @@ private def scalarUses (q : CheckedProc) : Std.HashSet Nat × Std.HashSet SSA.Va
       -- A truncated word can fit independently of the producer.
       let .use (.result pc _ true) := value | continue
       if let .step op .. := q.code[pc]! then
-        if (StoredWord.learned #[] op true).any (·.2 ≤ layout.maxValue.toNat) then continue
+        if (StoredWord.learned (.unknown 0) op true).any (·.2 ≤ layout.maxValue.toNat) then continue
       work := value :: work
   let mut seen : Std.HashSet Nat := {}
   let mut result := {}

@@ -401,13 +401,13 @@ private theorem Plan.inputUpper_valid (plan : Plan p)
     unfold Plan.headerBounds at hit
     split at hit
     · obtain ⟨c,rfl,row⟩ := Option.bind_eq_some.mp hit
-      cases got : facts[i]? with
-      | none => simpa [StoredWord.argBound,got,StoredWord.decode] using extent_bound w
+      cases got : facts.get? i with
+      | none => simpa [StoredWord.Frame.upper,got,StoredWord.decode] using extent_bound w
       | some code =>
         apply StoredWord.Plan.upper_on_visit (some c) trace.toRaw _ read
         change c.table[plan.header]?.join.bind _ = _
         rw [row]
-        simp [StoredWord.argBound,got]
+        simp [StoredWord.Frame.upper,got]
     · exact StoredWord.retained_bound held trace hit read
   next => exact extent_bound w
 
