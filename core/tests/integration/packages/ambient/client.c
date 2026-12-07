@@ -1,12 +1,47 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include <assert.h>
 #include <fenv.h>
+#include <string.h>
 #include "rounding.h"
 #ifdef __x86_64__
 #include <xmmintrin.h>
 #endif
 
+typedef bool (*products_fn)(uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t);
+
+static void product_rows(void) {
+    /* Partial writes, negative zero, small product, cancellation after
+       a rounded product, invalid product and NaN publication. */
+    const uint32_t start[] = {0x3f800000, 0x80000000, 0, 0xbf800000, 0, 0xffe5ffff};
+    const uint32_t x[] = {0x3f800000, 0x80003456, 0x00800000, 0x3f800001, 1, 0};
+    const uint32_t y[] = {0x3f800000, 0x3f800000, 0x3f000000, 0x3f7ffffe, 0x7f800000, 0};
+    const uint32_t nearest[] = {0x40000000, 0x80000000, 0, 0, 0x7fc00000, 0x7fc00000};
+    products_fn f[] = {vive_scalar_products, vive_flushed_products};
+    int modes[] = {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
+    for (unsigned m = 0; m < 4; ++m) {
+        for (size_t n = 0; n <= sizeof y; n += 4) {
+            uint32_t result[2][6];
+            int flags[2];
+            for (unsigned side = 0; side < 2; ++side) {
+                memcpy(result[side], start, sizeof start);
+                assert(fesetround(modes[m]) == 0);
+                assert(feclearexcept(FE_ALL_EXCEPT) == 0);
+                assert(feraiseexcept(FE_DIVBYZERO) == 0);
+                assert(f[side]((uint8_t *)result[side], sizeof start,
+                                (const uint8_t *)x, sizeof x, (const uint8_t *)y, n) == (n == sizeof y));
+                flags[side] = fetestexcept(FE_ALL_EXCEPT);
+                assert(fegetround() == modes[m]);
+            }
+            assert(flags[0] == flags[1]);
+            assert(memcmp(result[0], result[1], sizeof start) == 0);
+            if (m == 0) assert(memcmp(result[1], nearest, n) == 0);
+        }
+    }
+    assert(fesetround(FE_TONEAREST) == 0);
+}
+
 int main(void) {
+    product_rows();
     uint32_t out;
     /* 1 + 3/4 ulp rounds up to nearest but down towards zero. */
     assert(vive_double_sum(0x3f800000, 0x33c00000, &out) && out == 0x40000001);

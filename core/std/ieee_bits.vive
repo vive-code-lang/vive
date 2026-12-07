@@ -16,6 +16,12 @@ static for F I in [f32 i32, f64 i64]
     magnitude = bits & I.max
     select.lt value F.inf.bits magnitude F.nan.bits bits
 
+# Replace a subnormal with the zero of the same sign.
+fn f32_bits_flush bits -> value
+  magnitude = bits & i32.max
+  sign = bits & f32.msb_mask
+  select.lt value magnitude 0x800000 sign bits
+
 # Finite magnitudes are ordered as unsigned words. Negative encodings reverse
 # that order. Both zero encodings compare equal and neither NaN compares true.
 fn f64_bits_ge left right -> yes

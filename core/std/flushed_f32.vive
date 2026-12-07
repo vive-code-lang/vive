@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports ambient_f32 ieee_bits
+places: word
+
+private operand bits -> :f32
+  guard bits <= u32.max
+  return f32.from_bits(f32_bits_flush(bits))?
+
+# Round each operation separately in the caller's environment. Flush
+# each input and each result, and publish the canonical NaN encoding.
+fn f32_bits_mul_then_add_flush prior left right =>
+  a b := operand(each [left right])?
+  product := ambient_f32_mul(a b)?
+  next := operand(product.bits)?
+  old := operand(prior)?
+  sum := ambient_f32_add(old next)?
+  return f32_bits_canonical(f32_bits_flush(sum.bits))

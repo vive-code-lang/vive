@@ -792,6 +792,30 @@ result in the output slot because its checked operation requires rounding
 to nearest. The client checks that its rounding mode survives both calls.
 On x86-64 it also exercises flush-to-zero. A passing client exits with status 0.
 
+#### Flush subnormal operands in a separately rounded product and sum
+
+`f32_bits_flush(bits)` replaces a binary32 subnormal with the zero
+of the same sign. `f32_bits_mul_then_add_flush(prior, left, right)`
+rounds the product and the subsequent addition in the caller’s rounding
+mode. It flushes each operand, the product and the sum, and returns the
+canonical NaN bits for a NaN result. The inputs are binary32 encodings
+held in words. [Bit operations](../std/ieee_bits.vive) and [scalar arithmetic](../std/flushed_f32.vive)
+
+For a row, instantiate `FlushedProductRows(name, Kernel)`. The kernel
+fragment receives the editable destination, two readable views and an
+update operation. It uses the supplied update for its floating-point
+arithmetic and chooses the layout and iteration order. The package
+above includes the required grants and maps the typed driver to
+`ieee_inputs.h`. [Row example](../tests/integration/packages/ambient/client.vive)
+and [package configuration](../tests/integration/packages/ambient/vive.toml)
+
+On x86-64 the driver can lend denormals-are-zero to its synchronous
+worker when the mode is supported and traps are masked. It restores
+the caller’s controls while retaining accrued flags. Other calls use
+the software update from the start. If an entered worker refuses after
+a write, the operation returns that refusal and the written prefix.
+[Row capability](../std/native/flushed_f32.vive)
+
 ### Compile a host export with its callees
 
 Use `local` when calls between generated C files dominate an export's cost.

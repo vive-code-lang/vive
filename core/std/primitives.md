@@ -364,6 +364,12 @@ For a floating-point variable `x`, pass `x.bits`. Call
 `f32_view_finite(data)?` to reject a byte view containing infinity or NaN
 in any complete little-endian binary32 field. It ignores a trailing partial field.
 
+`f32_bits_flush(raw)` maps a subnormal to the zero of the same sign.
+Use [flushed binary32 arithmetic](../design/packages.md#flush-subnormal-operands-in-a-separately-rounded-product-and-sum)
+when a product and the subsequent sum must each round in the caller's
+mode and flush subnormals. The row interface shares one traversal
+between a software update and a scoped native callback.
+
 For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
 
 ## Convert numeric encodings

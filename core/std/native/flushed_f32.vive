@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../flushed_f32.vive
+
+interface F32RowWorker
+  fn visit(edit worker:Self, edit output:mutbytes, left:bytes, right:bytes)
+
+# Admission runs the worker once and returns its outcome in worked.
+pub extern c threadsafe noescape ambient flushed_input_rows<W>(edit worker:W, edit dst:mutbytes, x:bytes, y:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32RowWorker.visit<W>(worker, dst, x, y)
+
+# Kernel reads and writes the three views, using its supplied update
+# for all floating arithmetic. The software update defines both exits.
+family FlushedProductRows(name, Kernel)
+  private {name}_product prior left right =>
+    a b := f32.from_bits(each [left right])?
+    product := ambient_f32_mul(a b)?
+    old := f32.from_bits(prior)?
+    sum := ambient_f32_add(old product)?
+    # Re-enter the operand conversion to flush the final sum while
+    # retaining its sign. The sum is quiet and the scale is exact.
+    unit := f32.from_bits(0x3f800000)?
+    result := ambient_f32_mul(sum unit)?
+    return f32_bits_canonical(result.bits)
+
+  private fn {name}_native edit dst:mutbytes x y:bytes
+    expand Kernel dst x y {name}_product
+
+  fn name edit dst:mutbytes x y:bytes
+    let worker:F32RowWorker = fn
+      return {name}_native(edit output, left right)?
+    let worked
+    if try flushed_input_rows(worker, dst, x, y, worked)
+      drop(worker)
+      guard worked
+      return
+    drop(worker)
+    expand Kernel dst x y f32_bits_mul_then_add_flush

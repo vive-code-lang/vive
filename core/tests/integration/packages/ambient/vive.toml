@@ -4,10 +4,11 @@ version = "1"
 sources = ["client.vive"]
 
 [dependencies]
-std = { modules = ["ambient_f32"] }
+std = { modules = ["ambient_f32", "native/flushed_f32"] }
 
 [native]
-trust = ["std@1/ambient_f32.vive", "rounding@1/client.vive"]
+headers = { "std@1/native/flushed_f32.vive" = "ieee_inputs.h" }
+trust = ["std@1/native/flushed_f32.vive", "std@1/ambient_f32.vive", "rounding@1/client.vive"]
 
 [exports]
 ambient_sum = "vive_sum"
@@ -15,3 +16,5 @@ family_sum = "vive_family_sum"
 double_sum = "vive_double_sum"
 constants = "vive_constants"
 sum_samples = "vive_samples"
+flushed_products = "vive_flushed_products"
+scalar_products = "vive_scalar_products"

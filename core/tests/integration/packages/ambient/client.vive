@@ -29,3 +29,14 @@ fn sum_samples raw:i64 count:word -> :f32
   for i in ..count
     total += sample(raw +% i64(i))?
   return total
+
+fragment Products dst x y update
+  for i, left in x.u32le
+    at = 4 * i
+    value = update(dst.u32le[at], left, y.u32le[at])?
+    dst.u32le[at] = value & u32.max
+
+instantiate FlushedProductRows(flushed_products, Products)
+
+fn scalar_products edit dst:mutbytes x y:bytes
+  expand Products dst x y f32_bits_mul_then_add_flush
