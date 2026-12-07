@@ -20,9 +20,8 @@ private def fit? (bounds : List Nat) (total : Bool) : Option Shape := do
   let top := (bounds.zip widths).foldr (fun (x,bits) hi => (hi <<< bits) ||| x) 0
   return ⟨widths,width (UInt64.ofNat top),total⟩
 
-/-- Price the lookup and its data against one word per comparison,
-    reserving one word for the lookup itself. Also accept compact
-    intervals with up to four rows per key, regardless of word width. -/
+/-- Price a total lookup against the comparisons it replaces. A partial
+    lookup still needs a membership test and can widen to encode misses. -/
 def shape? (keys span : Nat) (rows : Array (List Nat)) (otherwise? : Option (List Nat)) :
     Option Shape := do
   guard (keys >= minimumArms && span <= 8*keys)
@@ -30,12 +29,13 @@ def shape? (keys span : Nat) (rows : Array (List Nat)) (otherwise? : Option (Lis
   guard (rows.any (· != first))
   let bounds := rows.foldl (List.zipWith max) first
   let plain ← fit? bounds false
-  let budget := max (4 * keys * plain.storage.bits) (64 * (keys - 1))
-  guard (span * plain.storage.bits <= budget)
+  let compact := 4 * keys
   if keys < span then
     if let some wild := otherwise? then
       if let some shape := fit? (bounds.zipWith max wild) true then
+        let budget := max (compact * plain.storage.bits) (64 * (keys - 1))
         if (span+1)*shape.storage.bits <= budget then return shape
+  guard (span <= compact)
   return plain
 
 end Vive.Core.ResultTables

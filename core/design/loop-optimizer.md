@@ -242,11 +242,9 @@ including a window ending at the largest word. Dynamic patterns preserve their o
 
 The lookup replaces decisions with a bound, a row read, an optional hole test and extraction of the result fields. Six arms is a conservative starting point for that fixed work. A linear chain of six tests averages 3.5 comparisons on uniform hits and takes six on a miss. A uniform payload stays a membership test. Smaller chains still use the existing literal select and ordinary C branches. The smallest fitting unsigned type stores each row.
 
-For `k` keys and a hit row of `b` bytes, the storage budget is
-`max(4 × k × b, 8 × (k − 1))` bytes. The first term admits dense
-tables up to four cells per key. The second admits wider windows
-for small results. It allows one 64-bit word per comparison removed
-and reserves one for the lookup. Zero represents a hole when needed, with an offset for a real zero payload. These are tuning choices for the producer.
+A partial table has a membership test and a fallback. The planner
+keeps the window to four rows per key. Zero marks a hole. Offsetting a
+real zero payload can widen the row.
 
 A local literal table or a packed result table can omit its array when
 every row equals `first + step * index` modulo 2⁶⁴. The
@@ -255,7 +253,18 @@ at most once. The [C reader](../../proofs/lean/ViveProofs/Renderer/Workers/Table
 accepts a stored value or the matching unsigned calculation. Both use the
 same index, bounds and decoding rules. Shared byte data keeps its named storage.
 
-For a sparse match returning literal rows on every path, a compact table also contains the wildcard. The wildcard fills gaps and one extra row at the end. Unsigned subtraction gives the index relative to the first key. Clamping that index to the final row handles both ends of the interval with one row read, including when a key below the base wraps. Surface can omit its membership test for these matches. The [column widths](../Vive/Core/Optimize/ResultTables/Widths.lean) account for the wildcard’s values. The extra row and any wider representation must fit within the same byte budget. The source checker replays the wildcard’s writes through its successful return.
+A sparse match that returns literal rows on every path can use a total
+table. The wildcard fills every gap and one extra row at the end.
+Subtracting the first key gives an unsigned index. Clamping it to the
+last row handles both ends, including a key below the base. This takes
+one lookup and removes the membership test.
+
+For `k` keys and a hit row of `b` bytes, the total table can use
+`max(4 × k × b, 8 × (k − 1))` bytes. The larger budget for small
+results allows one word per comparison removed and reserves one for
+the lookup. The [size estimate](../Vive/Core/Optimize/ResultTables/Widths.lean)
+charges for the extra row and any widening due to the wildcard.
+The source checker replays the wildcard's writes through its successful return.
 
 The [source checker](../Vive/Core/Optimize/ResultTables/Check.lean) replays each comparison and its writes once, then checks every occupied row against the set of tested keys. The resulting claim covers every input word, including gaps and values outside the window. The [worker reader](../Vive/Core/Native/ScalarC/Results.lean) checks the parsed C table, arithmetic, writes and labels. Its [execution theorem](../../proofs/lean/ViveProofs/Renderer/ResultTables/Group.lean) relates each reached C block to a positive, bounded number of typed Reference instructions, preserving the caller stack, output slots and return status. The bound also covers paired products in the same worker group. A [hosted call](../../proofs/lean/ViveProofs/Renderer/Hosted/Transitions.lean) keeps the same provider response across the intervening ordinary instructions. These theorems apply to the accepted parsed scalar workers under their storage and typing assumptions.
 

@@ -148,7 +148,7 @@ private def resultTable : IO Unit := do
     let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "decoder" mode)
     let symbol := l.toModule.symbol "decoder"
     let store := checked.chain.image.root.worker.storage
-    let keys := [0,2^64-1] ++ (List.range 12).map (fun i => (base-1+i) % 2^64)
+    let keys := [0,2^64-1] ++ (List.range (offsets.getLast!.1+3)).map (fun i => (base-1+i) % 2^64)
     for key in keys do
       let found := (rows.find? (·.1 == key)).map Prod.snd <|> otherwise?
       let (x,y) := found.getD (72,73)
