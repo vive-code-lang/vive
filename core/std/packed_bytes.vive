@@ -14,8 +14,7 @@ fragment PackedExtent size words
 # Visit the words of the canonical encoding without allocating a key.
 fragment PackedWords src consume context
   full = src.len >> 3
-  for i in ..full
-    value = src.u64be[8 * i]
+  for i, value in src.u64be over ..full
     expand consume context i value
   if src.len & 7
     expand ByteSuffix(src, src.len & 7, value)

@@ -15,9 +15,9 @@ fn byte_key_digest src:bytes =>
   key = src.u64le[n - 8] ^ n
   count = (n - 1) >> 3
   factor = Golden::Step
-  for i in ..count
+  for cell in src.u64le over ..count
     mulhi high key factor
-    key = (key *% factor) ^ high ^ src.u64le[8 * i]
+    key = (key *% factor) ^ high ^ cell
   key
 
 # Byte keys and their values keep encounter order after the index is dropped.
