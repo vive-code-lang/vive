@@ -378,7 +378,7 @@ def residentBorrow (kind : String) : String :=
   if residentStore kind then kind ++ ".borrow" else kind ++ ".get"
 
 def residentExchange (kind : String) (nested : Bool) : Bool :=
-  residentStore kind && (nested || kind != "buffer")
+  if kind == "array" || kind == "buffer" then nested else residentStore kind
 
 private def RecordShapes.dereference (shapes : RecordShapes) (app : String × List String) :
     Except String (String × List String) :=

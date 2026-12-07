@@ -2133,6 +2133,13 @@ each write to the window survives a later refusal or fault. Omit
 `[..]` in the call to edit a checked copy of the row. Vive writes
 the copy back on success or refusal and discards it on a fault.
 
+For a single field update in a nested inline array, write
+`rows[i].data[j] = value`. Vive evaluates both indices and the
+right-hand side before opening the row for the write. It edits the
+selected element in place, even when the row is a private record.
+Earlier edits to its other fields survive. See
+[`write_entry`](../core/tests/integration/objects/storage.vive).
+
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 Use `pair:&WordPair` to lend a record for reading. The type `&T` spells `ref<T>`, including when `T` has arguments such as `PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
