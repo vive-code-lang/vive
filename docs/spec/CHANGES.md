@@ -34,10 +34,15 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 - A [static table](../../surface/SYNTAX.md) shares ordered literal rows
   between declarations and procedures. The [UTF-8 library](../../core/std/utf8_search.vive)
-  uses one table for both directions of all its string splits (VC-013).
+  uses one table for both directions of all its string splits (VC-015).
 - An `else` can put one statement on the same line. As before, an
   `else` after a call selects its refusal edge. The branch and the
   call have separate continuations (VC-002).
+
+- Write `codes Status =` or `codes Status columns label:bytes`
+  and indent the members. The next unindented declaration closes
+  the list. Native values and spellings keep their order and the
+  same lookup behavior (VC-012, VC-013, VC-015).
 
 Existing application source and native callers need no changes.
 
@@ -8902,3 +8907,5 @@ Interface review at `516c83da6c9353cf1eff6e21d15917e1475fcd44`: Review shared ed
 Interface review at `000e48a8989eb35d4e0f6728bcbed4d7a249c6af`: Review half-open packed loans, folded bitwise reductions and local word arguments across calls
 
 Interface review at `36383f5ff4722d742031b2331dd20b86c70e5d1c`: Review literal tables, inline alternatives, and lifetime evidence for window endpoints
+
+Interface review at `236d2840c338491d5abf13e93ade7f3288f4d2eb`: Review code catalogs and source declarations shared through module, package and static expansion

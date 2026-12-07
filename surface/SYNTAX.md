@@ -12,6 +12,8 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | Casts at each field, argument or result | [Let the destination widen the value](#widen-a-value-and-keep-the-original-arithmetic) |
 | A separate mask or shift for each integer or float format | [Use the type’s bit layout](#compute-with-a-types-bit-layout) |
 | One operation for each field or case | [Visit the fields](#visit-and-copy-record-fields) or [generate match arms](#generate-match-arms) |
+| A list of variants at several declarations | [Name the rows](#share-rows-in-static-loops) once and select the columns each loop uses |
+| Offsets, lengths and shifts for every field in a binary format | [Name the packed layout](#read-or-edit-packed-fields-in-place) and traverse a window of its fields |
 | The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
 
 Choose `..` when names describe the relationship. Keep an explicit list when
@@ -1014,6 +1016,8 @@ For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 [SHA-2 schedule](../core/std/sha2_rounds.vive) uses this pattern
 to name a fixed set of message words.
 
+#### Share rows in static loops
+
 Put the position before a comma to number the values in a table.
 For `static for lane, field in [lo, hi]`, the first body uses `lane`
 0 with `field` set to `lo`, and the second uses 1 with `hi`.
@@ -1071,6 +1075,8 @@ replaces both spellings. Inside another static loop,
 `static for {i} in [0, {i}]` uses the outer `{i}` to choose the
 second value. Within the inner body, `{i}` refers to the selected
 value and a bare `i` keeps its outer meaning.
+
+#### Use the field visitors
 
 For the common cases, select `std = { modules = ["record_fields"] }` in
 your package dependencies or import [record_fields.vive](../core/std/record_fields.vive)

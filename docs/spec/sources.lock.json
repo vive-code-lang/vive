@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "36383f5ff4722d742031b2331dd20b86c70e5d1c",
+  "reviewed_commit": "236d2840c338491d5abf13e93ade7f3288f4d2eb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18946,5 +18946,5 @@
       "path": "proofs/lean/ViveProofs/Parser/Family/Grammar/Catalog.lean"
     }
   ],
-  "review_reason": "Review literal tables, inline alternatives, and lifetime evidence for window endpoints"
+  "review_reason": "Review code catalogs and source declarations shared through module, package and static expansion"
 }
