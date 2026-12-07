@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Fragment
+import Vive.Surface.Frame.Family.StaticWord
 import Vive.Surface.Frame.Operands
 
 namespace Vive.Surface.Frame
@@ -23,7 +24,14 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
 /-- Only nested braced binders shadow interpolation. Their table is
     selected in the outer scope, which still supplies bare names. -/
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
-  guard (ts[i]!.text == "static" && ts[i+1]?.any fun t => t.text == "for" || t.text == "expand")
+  guard (ts[i]!.text == "static")
+  let keyword ← ts[i+1]?
+  if keyword.text == "let" then
+    let (key,s) ← (Pass.finish StaticWord.binder {path := "",tokens := ts,pos := i+2}).toOption
+    let brace := "{" ++ Family.unbraced key ++ "}"
+    let inner := (outer.erase key).insert brace brace
+    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,inner⟩
+  guard (keyword.text == "for" || keyword.text == "expand")
   let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
   let names := head.names.filter (·.startsWith "{")
   guard (!names.isEmpty)

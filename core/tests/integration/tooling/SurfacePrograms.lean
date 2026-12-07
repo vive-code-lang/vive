@@ -355,6 +355,17 @@ family\tF(n,v)
   fn n() -> out:word
     expand\tSet(v)
 instantiate\tF(probe,7)"
+  let bound := "arithmetic wrapping
+fn probe() -> out:word
+  static for k in [3]
+    static let k = if k == 3 then 2 * k + 1 else 1 / 0
+    static if true
+      static let k = 0 -% 1
+      out = k
+    out = k
+  return out"
+  for bad in [bound.replace "1 / 0" "3 +",bound.replace "0 -% 1" "0 - 1"] do
+    if (Source.parse bad).isOk then throw (IO.userError "accepted invalid static initializer")
   let declarationLoop := "family Rows(items)
   static for name value in items
     fn name() -> out:word = value
@@ -403,7 +414,7 @@ fn probe() -> out:word
   using a:Cells<u8> = through(empty()?)?
   low, high := 2, 7
   return count(empty()?, edit a, max(low, high))?"
-  for source in [family,table,call,columns,named,declarationLoop,selected,scopedCodes,nestedProducer] do
+  for source in [family,table,call,columns,named,bound,declarationLoop,selected,scopedCodes,nestedProducer] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace\tns # local calls

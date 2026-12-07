@@ -34,12 +34,12 @@ private theorem checked (term : EndMarker ts) (prior : Prior codes path ts.size)
     · rw [command live at_]
       apply (checked_header term).bind
       rintro ⟨kind,first⟩ head
-      apply (checked_region _ _ _ _).bind
+      apply (checked_area _ _ _ _).bind
       intro body area
       have selected : Selected codes path ts i kind first body :=
-        ⟨live,at_,header_iff.mp head,region_iff.mp area⟩
+        ⟨live,at_,header_iff.mp head,area_iff.mp area⟩
       obtain ⟨start,more,_⟩ := selected.bounds
-      have skip := Nat.lt_trans start more
+      have skip := Nat.lt_of_lt_of_le start more
       cases kind with
       | condition b =>
         cases b

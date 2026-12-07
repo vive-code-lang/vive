@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Step
-import ViveProofs.Parser.Total.Diagnostics
+import ViveProofs.Parser.Layout.Static.BindingResult
 import ViveProofs.Parser.Family.Outcomes
 
 /-! Refusals in static expansion carry a located syntax diagnostic
@@ -36,9 +36,12 @@ private theorem family (term : EndMarker ts) :
 
 theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static.read codes path ts i) := by
   unfold Frame.Logical.Static.read
+  dsimp only
   split
-  · dsimp only
-    split
+  · exact (bindingResult path ts i).bind (by rintro ⟨_,_,_⟩ _; trivial)
+  simp only [pure_bind]
+  split
+  · split
     · trivial
     · trivial
     · split
@@ -51,6 +54,12 @@ theorem checked_region (path ts anchor first) : Result path (region path ts anch
   split
   · exact (Total.Result.syntaxError _ _).bind (by intros; trivial)
   · trivial
+
+theorem checked_area (path ts i first) : Result path (Frame.Logical.Static.area path ts i first) := by
+  unfold Frame.Logical.Static.area
+  split
+  · trivial
+  · exact checked_region ..
 
 private theorem checked_fold (f : α → β → Except String α) (each : ∀ acc row, Result path (f acc row))
     (rows : List β) (acc) : Result path (rows.foldlM f acc) := by

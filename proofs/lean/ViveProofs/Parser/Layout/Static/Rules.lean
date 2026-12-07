@@ -14,17 +14,20 @@ open Vive.Surface.Frame.Logical.Static (Level Region Directive scope)
 def HasStatic (ts : Array Token) := ∃ t ∈ ts.toList, t.text = "static"
 
 def At (ts : Array Token) (i : Nat) :=
-  ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "expand" ∨ ts[i+1]!.text = "if")
+  ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "expand" ∨ ts[i+1]!.text = "if" ∨ ts[i+1]!.text = "let")
 
 structure Selected (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (kind : Directive) (first : Nat) (body : Region) : Prop where
   live : i+1 < ts.size
   directive : At ts i
   header : Header codes path ts i kind first
-  interval : Area ts ts[i]!.column first body
+  interval : Extent ts i first body
+
+theorem Selected.indented (s : Selected codes path ts i kind first body) (block : ts[i+1]!.text ≠ "let") :
+    Area ts ts[i]!.column first body := by simpa [Extent,block] using s.interval
 
 theorem Selected.bounds (s : Selected codes path ts i kind first body) :
-    i < first ∧ first < body.stop ∧ body.stop < ts.size := ⟨s.header.progress,s.interval.bounds⟩
+    i < first ∧ first ≤ body.stop ∧ (first < body.stop → body.stop < ts.size) := ⟨s.header.progress,s.interval.bounds⟩
 
 def removed (ts : Array Token) (i : Nat) (levels : List Level) :=
   ((scope ts i levels).head?.map Level.removed).getD 0
@@ -45,7 +48,7 @@ structure Pattern where
 
 def pattern (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) : Pattern :=
   ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
-   f.names,ts[i+1]!.text == "expand"⟩
+   f.names,ts[i+1]!.text != "for"⟩
 
 def Pattern.Binds (p : Pattern) (values : Array String) (out : Array Token) :=
   Template.Instantiated p.names values p.shift p.source out
@@ -60,7 +63,8 @@ theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
   have bound := Template.Instantiated.bound bind
   change out.size ≤ (ts.extract first body.stop).size at bound
   obtain ⟨head,cell,stop⟩ := s.bounds
-  rw [Array.size_extract,Nat.min_eq_left (by omega)] at bound
+  have := s.live
+  rw [Array.size_extract] at bound
   rw [Array.size_push]
   omega
 

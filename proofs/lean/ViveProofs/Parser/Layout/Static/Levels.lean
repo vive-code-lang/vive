@@ -8,29 +8,33 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (scope)
 
-theorem Selected.inside (h : Selected codes path ts i kind first body) (start : first ≤ j) (live : j < body.stop) :
+theorem Selected.condition (h : Selected codes path ts i (.condition b) first body) : ts[i+1]!.text ≠ "let" := by
+  intro eq
+  simpa [Header,eq] using h.header
+
+theorem Selected.inside (h : Selected codes path ts i kind first body) (block : ts[i+1]!.text ≠ "let") (start : first ≤ j) (live : j < body.stop) :
     scope ts j (child ts i levels body) = child ts i levels body := by
   have begin := h.bounds.1
-  obtain ⟨_,line | deep⟩ := h.interval.2.1.2.2 j start live
+  obtain ⟨_,line | deep⟩ := (h.indented block).2.1.2.2 j start live
   · simp [scope,line,show j ≠ 0 by omega]
   · rw [scope]
     split
     · simp [child,Nat.not_le.mpr deep]
     · rfl
 
-theorem Selected.aligned (h : Selected codes path ts i kind first body) :
+theorem Selected.aligned (h : Selected codes path ts i kind first body) (block : ts[i+1]!.text ≠ "let") :
     (anchor ts first (child ts i levels body)).column = (anchor ts i levels).column := by
-  have same := h.inside (levels:=levels) (Nat.le_refl first) h.bounds.2.1
-  have deeper := h.interval.1.2.1
-  have delta := h.interval.2.2
+  have same := h.inside (levels:=levels) block (Nat.le_refl first) (h.indented block).bounds.1
+  have deeper := (h.indented block).1.2.1
+  have delta := (h.indented block).2.2
   change ts[first]!.column - removed ts first (child ts i levels body) = ts[i]!.column - removed ts i levels
   rw [removed,same]
   change ts[first]!.column - (removed ts i levels + body.shift) = ts[i]!.column - removed ts i levels
   omega
 
-theorem Selected.leaves (h : Selected codes path ts i kind first body) (live : body.stop+1 < ts.size) :
+theorem Selected.leaves (h : Selected codes path ts i kind first body) (block : ts[i+1]!.text ≠ "let") (live : body.stop+1 < ts.size) :
     scope ts body.stop (child ts i levels body) = scope ts body.stop (scope ts i levels) := by
-  have ending := h.interval.2.1.2.1
+  have ending := (h.indented block).2.1.2.1
   have line : ts[body.stop-1]!.line ≠ ts[body.stop]!.line := fun eq => ending ⟨live,.inl eq⟩
   have col : ts[body.stop]!.column ≤ ts[i]!.column := Nat.le_of_not_lt fun deep => ending ⟨live,.inr deep⟩
   simp [scope,line,child,col]

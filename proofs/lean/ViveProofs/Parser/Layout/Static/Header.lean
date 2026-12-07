@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Static
 import ViveProofs.Parser.Family.Header
-import ViveProofs.Parser.Layout.Rendering
+import ViveProofs.Parser.Layout.Static.Binding
 
 /-! The first token after a static directive follows its optional
     negation and Boolean literal, two compared words, or its family selection. -/
@@ -41,7 +41,9 @@ private theorem compared_iff : Frame.Logical.Static.compareWords? path ts i = so
     and_assoc,comparison_iff,UInt64.size,bounded]
 
 def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
-  if ts[i+1]!.text = "if" then
+  if ts[i+1]!.text = "let" then
+    ∃ key digits, Binding path ts i key digits first ∧ kind = .family ⟨#[key],#[#[digits]]⟩
+  else if ts[i+1]!.text = "if" then
     let p := FlagIndex ts i
     if ts[p]!.text = "true" then first = p+1 ∧ kind = .condition (!Negated ts i)
     else if ts[p]!.text = "false" then first = p+1 ∧ kind = .condition (Negated ts i)
@@ -51,6 +53,13 @@ def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
 
 theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes path ts i kind first := by
   unfold Frame.Logical.Static.read Header
+  by_cases bind_ : ts[i+1]!.text = "let"
+  · simp only [beq_iff_eq,bind_,↓reduceIte,bind_result,Prod.exists,binding_iff,pure,Except.pure,
+      Except.ok.injEq,Prod.mk.injEq]
+    constructor
+    · rintro ⟨key,digits,_,b,rfl,rfl⟩; exact ⟨key,digits,b,rfl⟩
+    · rintro ⟨key,digits,b,rfl⟩; exact ⟨key,digits,_,b,rfl,rfl⟩
+  simp only [if_neg (mt beq_iff_eq.mp bind_),if_neg bind_,pure_bind]
   by_cases cond : ts[i+1]!.text = "if"
   · have yes_ : (ts[i+1]!.text == "if") = true := beq_iff_eq.mpr cond
     simp only [yes_,cond,↓reduceIte]
@@ -74,15 +83,17 @@ theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes pa
 theorem Header.progress (h : Header codes path ts i kind first) : i < first := by
   unfold Header at h
   split at h
+  · obtain ⟨_,_,val,_⟩ := h; exact val.progress
+  split at h
   · dsimp only at h
     have next : i < FlagIndex ts i + 1 := by unfold FlagIndex; omega
     split at h <;> (try split at h) <;> omega
   · obtain ⟨_,t,got,_,rfl⟩ := h
     exact Nat.lt_of_lt_of_le (show i < i+5 by omega) got.span.2
 
-theorem Header.family (h : Header codes path ts i (.family f) first) :
+theorem Header.family (h : Header codes path ts i (.family f) first) (loop : ts[i+1]!.text ≠ "let") :
     ∃ t, Family.Header (some codes) {path,tokens:=ts,pos:=i} f t (ts[i+1]!.text == "expand") ∧ first = t.pos := by
-  unfold Header at h
+  rw [Header,if_neg loop] at h
   split at h
   · simp at h
   · obtain ⟨s,t,got,eq,rfl⟩ := h

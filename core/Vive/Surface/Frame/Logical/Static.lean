@@ -29,6 +29,9 @@ def compareWords? (path : String) (tokens : Array Token) (i : Nat) : Option Bool
   return (if c.swapped then c.op.eval y x else c.op.eval x y) != c.reversed
 
 def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
+  if tokens[i+1]!.text == "let" then
+    let (key,v,next) ← StaticWord.read path tokens i
+    return (.family ⟨#[key],#[#[v]]⟩,next)
   if tokens[i+1]!.text == "if" then
     let negated := tokens[i+2]!.text == "!"
     let pos := i + (if negated then 3 else 2)
@@ -59,6 +62,12 @@ def region (path : String) (tokens : Array Token) (anchor : Token) (first : Nat)
   if first+1 ≥ tokens.size || tokens[first]!.column <= anchor.column || tokens[first]!.line == tokens[first-1]!.line then
     failAt path anchor.toSite "S_SYNTAX" "expected an indented static body"
   return ⟨limit tokens anchor.column (first+1),tokens[first]!.column-anchor.column⟩
+
+/-- A local binding applies through the last sibling before the next
+    outdent. Its suffix keeps the original indentation. -/
+def area (path : String) (tokens : Array Token) (i first : Nat) : Except String Region :=
+  if tokens[i+1]!.text == "let" then .ok ⟨limit tokens (tokens[i]!.column-1) first,0⟩
+  else region path tokens tokens[i]! first
 
 structure Level where
   column : Nat
@@ -97,11 +106,11 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
   let active := scope tokens i active
   let removed := (active.head?.map Level.removed).getD 0
   let anchor := {head with column := head.column-removed}
-  if head.text != "static" || !["for","expand","if"].contains tokens[i+1]!.text then
+  if head.text != "static" || !["for","expand","if","let"].contains tokens[i+1]!.text then
     walkWithQueries tables path tokens (i+1) active (out.push anchor)
   else
     let (kind,first) ← read tables path tokens i
-    let body ← region path tokens head first
+    let body ← area path tokens i first
     match kind with
     | .condition true =>
       walkWithQueries tables path tokens first (⟨head.column,removed+body.shift⟩ :: active) out
@@ -111,11 +120,11 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
       let template := rowTemplate (tokens.extract first body.stop)
       -- The final token of a named selection is the provider, after any
       -- enclosing substitution. Lists and ranges end in ']' or a number.
-      let queries := tables.codes.observe (tokens[first-1]!.text) {}
+      let queries := if tokens[i+1]!.text == "let" then {} else tables.codes.observe (tokens[first-1]!.text) {}
       let rows ← selection.rows.foldlM (fun (acc : Expanded) row => do
         let bound := bindRow selection.names row (body.shift+removed) template
         let nested ← expandWithQueries tables path (bound.push tokens.back!)
-        let tokens := enclose acc.tokens anchor (tokens[i+1]!.text == "expand") nested.tokens
+        let tokens := enclose acc.tokens anchor (tokens[i+1]!.text != "for") nested.tokens
         return ({acc with tokens} : Expanded).merge nested.queries) {tokens := out,queries}
       if rows.queries.isEmpty then walkWithQueries tables path tokens body.stop active rows.tokens
       else

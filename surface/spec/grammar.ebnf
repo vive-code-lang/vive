@@ -390,6 +390,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "return", [ logical-results ] | "fail", [ logical-results ]
                  | "on", "fail", ( "return", [ logical-results ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | logical-cleanup
+                 | "static", "let", family-parameter, "=", logical-value
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening

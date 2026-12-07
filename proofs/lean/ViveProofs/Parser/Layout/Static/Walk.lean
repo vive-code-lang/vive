@@ -17,7 +17,7 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
     · by_cases at_ : At ts i
       · obtain ⟨kind,first,body,s,rest⟩ := (perform live at_).mp ok
         obtain ⟨start,continue_,_⟩ := s.bounds
-        have skip := Nat.lt_trans start continue_
+        have skip := Nat.lt_of_lt_of_le start continue_
         cases kind with
         | condition enabled =>
           cases enabled
@@ -48,11 +48,11 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
     | enabled s tail =>
       exact s.resume ((follow s.live s.bounds.1 _ _).mpr ⟨_,tail,eq⟩)
     | disabled s tail =>
-      have skip := Nat.lt_trans s.bounds.1 s.bounds.2.1
+      have skip := Nat.lt_of_lt_of_le s.bounds.1 s.bounds.2.1
       exact s.resume ((follow s.live skip _ _).mpr ⟨_,tail,eq⟩)
     | @family _ _ f _ _ _ chunks _ s copies tail =>
       apply s.resume
-      have skip := Nat.lt_trans s.bounds.1 s.bounds.2.1
+      have skip := Nat.lt_of_lt_of_le s.bounds.1 s.bounds.2.1
       let mid := (acc.toList ++ chunks).toArray
       exact (bind_result _ _).mpr ⟨mid,(copies_iff (s.ready prior) f.rows).mpr ⟨chunks,copies,rfl⟩,
         (follow s.live skip _ _).mpr ⟨_,tail,by simpa [mid] using eq⟩⟩

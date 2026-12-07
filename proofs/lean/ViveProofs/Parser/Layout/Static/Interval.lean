@@ -90,4 +90,33 @@ theorem Area.bounds (h : Area ts col first body) : first < body.stop ∧ body.st
   have prev := (h.2.1.2.2 (body.stop-1) (by omega) (by omega)).1
   omega
 
+/-- The suffix of a binding includes siblings and can be empty. -/
+def Extent (ts : Array Token) (i first : Nat) (body : Region) :=
+  if ts[i+1]!.text = "let" then Interval ts (ts[i]!.column-1) first body.stop ∧ body.shift = 0
+  else Area ts ts[i]!.column first body
+
+theorem area_iff : Frame.Logical.Static.area path ts i first = .ok body ↔ Extent ts i first body := by
+  unfold Frame.Logical.Static.area Extent
+  simp only [beq_iff_eq]
+  split
+  · have full := extent ts (ts[i]!.column-1) first
+    constructor
+    · intro h; cases h; exact ⟨full,rfl⟩
+    · rintro ⟨size,delta⟩
+      cases body
+      cases size.unique full
+      cases delta
+      rfl
+  · exact region_iff
+
+theorem Extent.bounds (h : Extent ts i first body) :
+    first ≤ body.stop ∧ (first < body.stop → body.stop < ts.size) := by
+  unfold Extent at h
+  split at h
+  · refine ⟨h.1.1,fun lt => ?_⟩
+    have := (h.1.2.2 (body.stop-1) (by omega) (by omega)).1
+    omega
+  · obtain ⟨a,b⟩ := h.bounds
+    exact ⟨Nat.le_of_lt a,fun _ => b⟩
+
 end ViveProofs.Parser.Layout.Static

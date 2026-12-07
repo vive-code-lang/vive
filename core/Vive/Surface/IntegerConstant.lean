@@ -22,6 +22,8 @@ def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) : Except St
   | "&" => return bits (word a &&& word b)
   | "|" => return bits (word a ||| word b)
   | "^" => return bits (word a ^^^ word b)
+  | "<<%" => return bits (word a <<< word b)
+  | ">>%" => return bits (word a >>> word b)
   | "<<" | ">>" =>
     if b < 0 || b >= 64 then failAt path t.toSite "S_CONSTANT" "constant shift count must be within 0..63"
     if t.text == "<<" then
@@ -31,6 +33,8 @@ def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) : Except St
   | "<" => return truth (a<b) | ">" => return truth (a>b)
   | "<=" => return truth (a<=b) | ">=" => return truth (a>=b)
   | "==" => return truth (a==b) | "!=" => return truth (a != b)
-  | "&&" => return truth (a != 0 && b != 0) | _ => return truth (a != 0 || b != 0)
+  | "&&" => return truth (a != 0 && b != 0)
+  | "||" => return truth (a != 0 || b != 0)
+  | _ => failAt path t.toSite "S_CONSTANT" "expected an integer operator"
 
 end Vive.Surface.IntegerConstant

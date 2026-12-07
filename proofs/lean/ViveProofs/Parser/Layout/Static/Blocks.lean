@@ -54,9 +54,23 @@ theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p r
       obtain ⟨done,names,laid,items⟩ := ih more
       exact ⟨(row,body)::done,by simp [names],by simp [laid],List.forall_mem_cons.mpr ⟨⟨_,bound,nested⟩,items⟩⟩
 
+/-- A local binding copies its suffix exactly once, with the selected
+    word and no additional indentation shift. -/
+theorem Selected.binding (s : Selected codes path ts i (.family f) first body) (local_ : ts[i+1]!.text = "let") :
+    ∃ key n, Fits n ∧ f = ⟨#[key],#[#[toString n]]⟩ ∧
+      Interval ts (ts[i]!.column-1) first body.stop ∧ body.shift = 0 := by
+  have h := s.header
+  rw [Header,if_pos local_] at h
+  obtain ⟨_,_,⟨_,_,_,_,_,value,rfl⟩,eq⟩ := h
+  refine ⟨_,_,value.fits,Frame.Logical.Static.Directive.family.inj eq,?_⟩
+  simpa [Extent,local_] using s.interval
+
 theorem Selected.width (s : Selected codes path ts i (.family f) first body) (mem : row ∈ f.rows.toList) :
     row.size = f.names.size := by
-  obtain ⟨_,h,_⟩ := s.header.family
+  by_cases local_ : ts[i+1]!.text = "let"
+  · obtain ⟨_,_,_,rfl,_⟩ := s.binding local_
+    simp_all
+  obtain ⟨_,h,_⟩ := s.header.family local_
   exact h.width mem
 
 end ViveProofs.Parser.Layout.Static

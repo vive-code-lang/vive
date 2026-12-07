@@ -1172,6 +1172,25 @@ fn read_wide(data:bytes, width:word) -> value:word
 two word literals after substitution. The ordinary `if` above selects
 the read at run time.
 
+Use `static let` to calculate a word during expansion. You can
+use the result in generated names, loop limits and expressions.
+
+```vive
+fn dot_pairs x0 x1 x2 x3:word -> :word
+  sum = 0
+  static for i in ..2
+    static let left = 2 * i
+    static let right = left + 1
+    sum += x{left} * x{right}
+  return sum
+```
+
+This computes `x0 * x1 + x2 * x3`. Both indices are known
+before the procedure runs. A binding lasts to the end of its
+indented block. Its initializer uses checked unsigned arithmetic
+even in an `arithmetic wrapping` procedure. Write `+%`, for
+example, to request wrapping addition explicitly.
+
 In a static loop, family or fragment, a parameter declared as `{field}`
 replaces only occurrences of `{field}`. A bare `field` can still refer to
 a local or to a member named `field`. A parameter declared as `field`

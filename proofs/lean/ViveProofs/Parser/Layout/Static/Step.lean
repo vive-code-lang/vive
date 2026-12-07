@@ -5,7 +5,7 @@ import ViveProofs.Parser.Layout.Static.Copies
     remainder of the walk. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Static (walk scope Directive Region Level region)
+open Vive.Surface.Frame.Logical.Static (walk scope Directive Region Level area)
 
 open Vive.Surface.Frame.Logical.Static (Expanded expand expandWithQueries walkWithQueries enclose)
 open Vive.Surface.Frame (rowTemplate bindRow)
@@ -69,7 +69,7 @@ def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
     walk codes path ts body.stop (scope ts i levels) next
 
 private def ordinary (ts : Array Token) (i : Nat) :=
-  ts[i]!.text != "static" || !["for","expand","if"].contains ts[i+1]!.text
+  ts[i]!.text != "static" || !["for","expand","if","let"].contains ts[i+1]!.text
 
 private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
   by_cases key : ts[i]!.text = "static" <;> simp [ordinary,At,key]
@@ -80,7 +80,7 @@ private theorem unpack (codes path ts i levels acc) :
       else if ordinary ts i then walk codes path ts (i+1) (scope ts i levels) (acc.push (anchor ts i levels))
       else (do
         let (kind,first) ← Frame.Logical.Static.read codes path ts i
-        let body ← region path ts ts[i]! first
+        let body ← area path ts i first
         resume codes path ts i levels acc first body kind) := by
   unfold walk ordinary
   rw [Vive.Surface.Frame.Logical.Static.walkWithQueries.eq_1]
@@ -98,7 +98,7 @@ private theorem unpack (codes path ts i levels acc) :
   | condition flag => cases flag <;> rfl
   | family f =>
     let p := pattern ts i levels f first body
-    let init : Expanded := ⟨acc,codes.codes.observe ts[first-1]!.text {}⟩
+    let init : Expanded := ⟨acc,if ts[i+1]!.text == "let" then {} else codes.codes.observe ts[first-1]!.text {}⟩
     let k := walkWithQueries codes path ts body.stop (scope ts i levels)
     change Expanded.tokens <$> (do
       let w ← f.rows.foldlM (record codes path p) init
@@ -117,7 +117,7 @@ theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
 theorem command (live : i+1 < ts.size) (at_ : At ts i) :
     walk codes path ts i levels acc = (do
       let (kind,first) ← Frame.Logical.Static.read codes path ts i
-      let body ← region path ts ts[i]! first
+      let body ← area path ts i first
       resume codes path ts i levels acc first body kind) := by
   have cmd : ¬ordinary ts i := fun yes => ordinary_iff.mp yes at_
   rw [unpack,if_neg (Nat.not_le.mpr live),if_neg cmd]
@@ -129,9 +129,9 @@ theorem perform (live : i+1 < ts.size) (at_ : At ts i) :
   constructor
   · rintro ⟨⟨kind,first⟩,head,tail⟩
     obtain ⟨body,area,more⟩ := (bind_result _ _).mp tail
-    exact ⟨_,_,_,⟨live,at_,header_iff.mp head,region_iff.mp area⟩,more⟩
+    exact ⟨_,_,_,⟨live,at_,header_iff.mp head,area_iff.mp area⟩,more⟩
   · rintro ⟨kind,first,body,s,more⟩
-    exact ⟨(kind,first),header_iff.mpr s.header,(bind_result _ _).mpr ⟨body,region_iff.mpr s.interval,more⟩⟩
+    exact ⟨(kind,first),header_iff.mpr s.header,(bind_result _ _).mpr ⟨body,area_iff.mpr s.interval,more⟩⟩
 
 theorem Selected.resume (h : Selected codes path ts i kind first body)
     (start : resume codes path ts i levels acc first body kind = .ok out) :
