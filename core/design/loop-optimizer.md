@@ -549,15 +549,17 @@ carried value into one cell and picks up its resident. The matcher proves that
 the successful path increments the cursor by one and returns to the same test
 with an independent limit. For a complete nonempty interval, the worker
 checks the range once. It exchanges the first resident with the carrier directly
-for a singleton. When the following cells fit the common 64-byte copy
-budget, it moves each displaced resident to the next cell and publishes the
-tail to the carrier once. The loop ends at the last occupied cell. Longer runs move the
-intervening cells with `memmove`. The incoming value goes at the start and the
-cursor reaches the limit. The Reference history theorem gives the final frame
-for arbitrary residents, including owners. Empty intervals exit at the comparison.
-Incomplete intervals follow the original exchanges through the first refusal. [Standalone permutations](../bench/vector-shifts/loops.vive) observe the
-carrier and cursor after the loop. [Reserved insertion](../std/owned_vector.vive)
-puts the carrier into a spare slot.
+for a singleton. Its short loop forwards each displaced resident to the
+next cell, then publishes the tail to the carrier. Each following exchange
+charges at least one address-sized register against the common 64-byte
+copy budget, or the resident's storage width if larger. Longer runs move
+the intervening cells with `memmove`. The incoming value goes at the start
+and the cursor reaches the limit. The Reference history theorem gives
+the final frame for arbitrary residents, including owners. Empty intervals
+exit at the comparison. Incomplete intervals follow the original exchanges
+through the first refusal. [Standalone permutations](../bench/vector-shifts/loops.vive)
+observe the carrier and cursor after the loop.
+[Reserved insertion](../std/owned_vector.vive) puts the carrier into a spare slot.
 
 ### Checking a whole range at loop entry
 
