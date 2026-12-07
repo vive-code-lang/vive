@@ -22,7 +22,8 @@ when only the input types vary. A [family](../core/std/sha2_rounds.vive)
 can generate related procedures with different names, tables or operations.
 Use a [fragment](../core/std/record_fields.vive) for statements that must
 work on the caller's own places. A fragment can evaluate an argument
-more than once if it uses that argument several times.
+more than once if it uses that argument several times. Mark the input
+[`:expr`](#capture-a-value-in-a-fragment) to evaluate it once.
 
 ## Read a value function
 
@@ -717,18 +718,21 @@ ends a group of names. A comma between groups is optional. Words
 such as `edit` and `take` name places in these declarations. For instance, `fn count(items) -> n:word`
 can still declare a word named `row` inside its body.
 
-To share an edited input, write `signature edit: state:Counter`.
-The bare `state` in `fn increment state` then means `edit state:Counter`.
-An opening such as `..state` also inherits that mode. Writing a type
-or a mode gives the parameter its own declaration. A caller can
-pass `edit state` explicitly or use the ordinary receiver syntax.
-
 With the same signature, `fn area(row(width height)) -> size:word`
 opens two fields of the shared row. Write `..row` to open every field.
 If `row` also names an input signature, use `row(..)` to select the record.
 Each opening keeps `row` available, so you can pass it to another
 reader. The named input supplies the type. A general default like
 `places: word` alone cannot supply it.
+
+To share an edited input, write `signature edit: state:Counter`.
+The bare `state` in `fn increment state` then means `edit state:Counter`.
+An opening such as `..state` also inherits that mode. Writing a type
+or a mode gives the parameter its own declaration. A caller can
+pass `edit state` explicitly or use the ordinary receiver syntax.
+See how [UTF-8 search](../core/std/utf8_search.vive) names a string
+and its open view together. The same names work in a shorter
+signature such as `fn utf8_str_contains text view pattern needle -> found`.
 
 If `pair` has no type-specific `advance` method, `pair.advance(n)?`
 can call a function named `advance` in scope. Use the ordinary function

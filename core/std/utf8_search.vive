@@ -2,22 +2,20 @@ import utf8_view.vive
 
 places: word
 
-places needle:Utf8Str@pattern
-places view:Utf8Str@text
-places pattern text:ref<Utf8String>
+signature edit: text pattern:ref<Utf8String> view:Utf8Str@text needle:Utf8Str@pattern
 
 arithmetic wrapping
 
 # Index into a view in search order. Reverse search uses the same factorization
 # and matcher over the reversed byte sequence, without allocating a reversal.
-private fn search_byte edit text edit view val size reverse index -> value
+private fn search_byte text view val size reverse index -> value
   at = (size - 1) - index
   select.eq at reverse 0 index at
   value = utf8_str_byte(.., at)?
 
 # Compute a maximal suffix in one lexical order. The larger of the two
 # suffix starts gives a critical factorization of the literal.
-private fn maximal_suffix edit text edit view val n reverse greater -> cut period
+private fn maximal_suffix text view val n reverse greater -> cut period
   left, right, offset, p = 0, 1, 0, 1
   next:
   at = right + offset
@@ -53,7 +51,7 @@ private fn maximal_suffix edit text edit view val n reverse greater -> cut perio
 
 # A short period lets the scan remember an already matched prefix when it
 # shifts. For a long period, the two sides determine a safe lower bound.
-private fn search_factor edit pattern edit needle val n reverse -> cut shift memory
+private fn search_factor pattern needle val n reverse -> cut shift memory
   let a ap b bp
   a, ap = maximal_suffix(edit pattern, edit needle, .., 0)?
   b, bp = maximal_suffix(edit pattern, edit needle, .., 1)?
@@ -80,7 +78,7 @@ private fn search_factor edit pattern edit needle val n reverse -> cut shift mem
 
 # The 64-bit filter may have collisions. A clear bit proves the byte is
 # absent from the entire needle, so the next possible start is one needle away.
-private fn search_byte_set edit pattern edit needle val n -> bits
+private fn search_byte_set pattern needle val n -> bits
   i = set_bits = 0
   while i < n
     value = utf8_str_byte(edit pattern, edit needle, i)?
@@ -94,7 +92,7 @@ private fn search_byte_set edit pattern edit needle val n -> bits
 # at its own offset. If the first byte is already at the edge, try a different
 # one from the far side. Its first occurrence bounds the earliest possible
 # start without assuming anything about byte frequencies.
-private fn first_possible edit text edit view edit pattern edit needle val size n reverse -> pos
+private fn first_possible text view pattern needle val size n reverse -> pos
   first = search_byte(edit pattern, edit needle, n, reverse, 0)?
   at = utf8_str_find_byte(.., first, reverse)?
   rank = size - 1 - at
@@ -117,7 +115,7 @@ private fn first_possible edit text edit view edit pattern edit needle val size 
   edge:
   pos = 0
 
-private fn critical_pair_start edit text edit view edit pattern edit needle val size n reverse cut lower -> pos
+private fn critical_pair_start text view pattern needle val size n reverse cut lower -> pos
   i = n - 2
   i = min(cut, i)
   next = i + 1
@@ -134,7 +132,7 @@ private fn critical_pair_start edit text edit view edit pattern edit needle val 
     return
   pos = lower
 
-private fn literal_search edit text edit view edit pattern edit needle val reverse -> result
+private fn literal_search text view pattern needle val reverse -> result
   let cut shift saved, trial:Utf8Str@text
   size = utf8_str_len(..)?
   n = utf8_str_len(pattern, edit needle)?
@@ -230,7 +228,7 @@ private fn literal_search edit text edit view edit pattern edit needle val rever
 # Eight-byte literals occupy the whole word and test only the nearer edge.
 namespace utf8_str
 
-fn short_edge edit text edit view val width key reverse -> index
+fn short_edge text view val width key reverse -> index
   guard 0 < width
   size = len(..)?
   guard width <= size
@@ -256,20 +254,20 @@ fn short_edge edit text edit view val width key reverse -> index
 
 namespace
 
-signature str_signature edit text edit view edit pattern edit needle -> at
+signature str_signature text view pattern needle -> at
 arithmetic checked
 
 static for (kind, value) in [(find, 0), (rfind, 1)]
   fn utf8_str_{kind}: str_signature
     at = literal_search(.., value)?
 
-fn utf8_str_contains edit text edit view edit pattern edit needle -> found
+fn utf8_str_contains text view pattern needle -> found
   utf8_str_find .. else absent
   return 1
   absent:
   found = 0
 
-private fn split_literal_once edit text edit view edit pattern edit needle val reverse -> left right:Utf8Str@text
+private fn split_literal_once text view pattern needle val reverse -> left right:Utf8Str@text
   at = literal_search(..)?
   n = utf8_str_len(pattern, edit needle)?
   size = utf8_str_len(..)?
@@ -279,7 +277,7 @@ private fn split_literal_once edit text edit view edit pattern edit needle val r
   drop(left)
   fail
 
-signature str_signatures edit text edit view edit pattern edit needle -> left right:Utf8Str@text
+signature str_signatures text view pattern needle -> left right:Utf8Str@text
 static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn utf8_str_{kind}_once: str_signatures
     split_literal_once text view pattern needle value left right?
