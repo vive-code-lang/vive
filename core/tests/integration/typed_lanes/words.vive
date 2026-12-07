@@ -54,6 +54,17 @@ fn split_mask src:bytes edit dst:mutbytes rows pitch source mask output first co
       dst.u32le[z +% 4 *% i] = last
   dst.u32le[0] = last
 
+fn converted_rows keys:bytes edit dst:mutbytes rows width pitch
+  for row in ..rows
+    key = keys.u32le[row *% 4]
+    base = row *% pitch
+    for col in ..width
+      index = base +% 4 *% col
+      raw = dst.u32le[index]
+      let value:f32
+      fp.of_word value raw
+      dst.u32le[index] = value.bits ^ key
+
 family FieldCopy(name, cell, ss, ds)
   fn {name} src:bytes edit dst:mutbytes origin target first limit
     for i in first..limit

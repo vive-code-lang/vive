@@ -409,6 +409,14 @@ cells at every step, even across views.
 Shifting the output into a later input cell preserves the ordered path,
 where each read can see the preceding store.
 
+In [`converted_rows`](../tests/integration/typed_lanes/words.vive),
+each row starts by reading a key. The planner can prove that the matrix
+fits without reading any keys. The key load stays in its original place,
+so a missing key leaves just the preceding rows committed. When the
+only floating operation converts an unsigned word of at most 32 bits to
+binary32, complete groups can use packed conversion under the usual
+floating-point controls. A partial group keeps the clipped row traversal.
+
 In [`selected_sum`](../tests/integration/typed_lanes/maps.vive), the
 chosen input feeds binary floating-point arithmetic. Its result is
 normalized before the store. The planner follows the possible source

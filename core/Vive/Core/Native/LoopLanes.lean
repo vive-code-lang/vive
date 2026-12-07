@@ -91,7 +91,7 @@ private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
     lane at a time to the vectorizer while retaining the same prefix. -/
 private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
     (move : Option FieldMove) (wholeRows : Bool) : Array String := Id.run do
-  let independent := schedule.direct && plan.stridedMapCandidate && !(move matches some (.descending _))
+  let independent := schedule.direct && (plan.stridedMapCandidate || wholeRows) && !(move matches some (.descending _))
   let vectorize := "#pragma clang loop vectorize(assume_safety)"
   let mut lines := #[]
   if independent && plan.tables.isEmpty then

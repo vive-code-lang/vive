@@ -24,13 +24,15 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     (cleanups : List (List Nat)) (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let place := LoopLanes.boundPlace e plan
-  let some group := LoopLanes.group? e plan writes "columns" (place := place) (paired := true) (wholeRows := true) | return ""
+  let scalar := fun count => LoopLanes.group? e plan writes count (place := place) (paired := true) (wholeRows := true)
+  let some group := scalar "columns" | return ""
   let row := e.place m.row
   let dst := m.pair.dst
   let bytes := fun (s : Span) => s!"columns * UINT64_C({s.scale})"
   let widest := m.pair.widest
   let output := e.arg m.out
   let mut fits := #[s!"columns <= (uint64_t){place widest.view}.len / UINT64_C({widest.scale})"]
+  if plan.hasFloat && !e.admittedFP then fits := fits.push "vv_ieee_admitted()"
   for t in m.tests do fits := fits.push (C.compare t.cmp (e.arg t.left) (e.arg t.right))
   let mut apart := #[]
   for ⟨s,h⟩ in m.pair.spans.attach do
@@ -52,13 +54,22 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
       let same := if s.sameStride dst then s!"{one} == {two} || " else ""
       let current := s!"{same}!vv_byte_ranges_overlap({one}, {bytes s}, {two}, {bytes dst})"
       apart := apart.push s!"({all} || ({pitch} == pitch && ({current})))"
+  -- Keep explicit packed conversions for complete groups. A partial
+  -- final group on those targets uses the existing clipped row loop.
+  let advance := fun (n : String) => plan.cursors.map fun i => s!"      {e.place i} += {n};"
+  let mut exact := #[]
+  let mut lines := group ++ advance "columns"
+  if plan.hasFloat then
+    let some replay := scalar "VV_IEEE_LANES" | return ""
+    let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => replay) | return ""
+    exact := #["#if " ++ target, "  if (columns % VV_IEEE_LANES == 0)", "#endif"]
+    lines := #["#if " ++ target, "      do {"] ++ packed ++ advance "VV_IEEE_LANES" ++
+      #["      } while (" ++ e.place plan.counter ++ " < columns);", "#else"] ++ lines ++ #["#endif"]
   let preamble := #[s!"if ({row} < {e.arg m.rows} && {e.arg plan.limit} >= UINT64_C({max 1 minimum})) " ++ "{",
-    s!"  const uint64_t rows = {e.arg m.rows}, columns = {e.arg plan.limit}, pitch = {e.arg m.pitch};"] ++ LoopLanes.bindChoices e plan ++ #[
+    s!"  const uint64_t rows = {e.arg m.rows}, columns = {e.arg plan.limit}, pitch = {e.arg m.pitch};"] ++ LoopLanes.bindChoices e plan ++ exact ++ #[
     "  if (" ++ String.intercalate " &&\n      " (fits ++ apart).toList ++ ") {",
     s!"    for (; {row} < rows; ++{row}) " ++ "{"]
   let setup ← steps e cleanups mode plan.header m.setup
-  let mut lines := group
-  for i in plan.cursors do lines := lines.push s!"      {e.place i} += columns;"
   return Statement.text (String.intercalate "\n" preamble.toList) ++ setup ++
     "\n" ++ Statement.text (String.intercalate "\n" lines.toList) ++
     "\n    }\n    " ++ Statement.jump (C.label m.exit) ++ "\n  }\n}\n"

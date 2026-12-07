@@ -3,10 +3,10 @@ import Vive.Core.Optimize.Loops.Lanes.Body
 
 namespace Vive.Core.Loops.Lanes
 
-/-- Follow the successful word-only path from the inner exit back to its
-    header. No descriptor, memory or FP control can change on this path.
-    Side exits keep their original targets. -/
-def Plan.returnPath? (plan : Plan p) : Option (Array (Nat × Op × Nat × Nat)) := do
+/-- Follow scalar setup from the inner exit back to its header. The row
+    planner can include checked loads, preserving their original side exits.
+    No descriptor, memory or FP control changes on this path. -/
+def Plan.returnPath? (plan : Plan p) (loads := false) : Option (Array (Nat × Op × Nat × Nat)) := do
   let .step (.cmp .lt (.reg index) stop) _ done ← p.code[plan.header]? | none
   guard (index == plan.counter && stop == plan.limit)
   let mut pc := done
@@ -19,7 +19,7 @@ def Plan.returnPath? (plan : Plan p) : Option (Array (Nat × Op × Nat × Nat)) 
     match ← p.code[pc]? with
     | .jump next => pc := next
     | .step op yes no =>
-      guard (op matches .set .. | .bin .. | .cmp ..)
+      guard ((op matches .set .. | .bin .. | .cmp ..) || (loads && (op matches .byteLoad ..)))
       steps := steps.push (pc,op,yes,no)
       pc := yes
     | _ => return ← none
@@ -57,7 +57,7 @@ private def Lap.coordinates? (lap : Lap) (row : Nat) (s : Span) : Option (Arg ×
   return (← step y, ← x.arg?)
 
 private def Plan.rowLoop? (plan : Plan p) (parent : Nat) : Option (RowLoop × Lap) := do
-  let path ← plan.returnPath?
+  let path ← plan.returnPath? true
   let (_, .bin .add row (.reg prev) (.lit 1), _, _) ← path[0]? | none
   let (header, .cmp .lt (.reg cursor) rows, _, exit) ← path[1]? | none
   guard (header == parent && prev == row && cursor == row)
@@ -71,6 +71,11 @@ private def Plan.rowLoop? (plan : Plan p) (parent : Nat) : Option (RowLoop × La
   for step in setup do
     let (_,op,yes,no) := step
     match op with
+    | .byteLoad dst .. =>
+      -- This visit supplies the word. No rectangle bound or branch
+      -- condition can assume its value at the outer entry.
+      lap := lap.bind dst none
+      steps := steps.push step
     | .cmp cmp x y =>
       if yes != no then
         let left ← (← lap.read x).arg?

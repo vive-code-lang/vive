@@ -468,6 +468,18 @@ def pitched_frames():
         ok, after = result(8, *args, src=src, dst=dst)
         yield Frame("split_mask", (src,), dst, args, ok, after)
 
+    # A scalar read can refuse between rows after full groups have committed.
+    keys = struct.pack("<III", 0, 0x80000000, 31)
+    for width, size in ((16, 12), (16, 11), (17, 12)):
+        dst = initial[:12*width]
+        data = bytearray(dst)
+        for i in range((size//4)*width):
+            key = struct.unpack_from("<I", keys, 4*(i//width))[0]
+            raw = struct.unpack_from("<I", dst, 4*i)[0]
+            bits = struct.unpack("<I", struct.pack("<f", raw))[0]
+            struct.pack_into("<I", data, 4*i, bits ^ key)
+        yield Frame("converted_rows", (keys[:size],), dst, (3, width, 4*width), size == 12, bytes(data))
+
 
 def field_frames():
     # The first two reverse addresses fit. The third checked product overflows.

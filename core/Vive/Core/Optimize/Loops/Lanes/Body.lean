@@ -571,12 +571,22 @@ structure PairedMap (plan : Plan p) (sharedView : Bool := true) where
   dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
     s.offset = 0 ∧ (sharedView = true → s.view = dst.view) ∧ s.layout = dst.layout
 
+/-- An unsigned 32-bit value converts to finite binary32. The conversion
+    may raise inexact, so the emitter still checks the floating controls. -/
+private def Plan.convertedRow (plan : Plan p) : Bool :=
+  plan.fittedMap && plan.reductions.isEmpty && !plan.body.ambient && plan.body.reads.size == 1 &&
+    plan.hasFloat && plan.body.terms.all fun
+      | .scalar (.ofWord .binary32 v) => plan.fitsInt32 false v
+      | .scalar _ => false
+      | t => !t.checkedConversion
+
 /-- A contiguous output and complete input records of matching logical
     layout. Scalar inputs require no additional byte streams. -/
 def Plan.pairedStreams? (plan : Plan p) (sharedView : Bool) : Option (PairedMap plan sharedView) := do
   let (dst,_) ← plan.body.singleStore?
   guard (dst.contiguous && plan.body.windows.isEmpty && plan.tables.isEmpty &&
-    plan.stridedMapCandidate && plan.compactionWidth?.isNone && plan.transfer.isNone)
+    (plan.stridedMapCandidate || (!sharedView && plan.convertedRow)) &&
+    plan.compactionWidth?.isNone && plan.transfer.isNone)
   if dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
       s.offset = 0 ∧ (sharedView = true → s.view = dst.view) ∧ s.layout = dst.layout then
     return ⟨dst,dense⟩
