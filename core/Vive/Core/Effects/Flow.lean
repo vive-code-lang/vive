@@ -34,9 +34,11 @@ private def provider (ordered : Bool) (q : CheckedProc) (types : List Ty) (callb
   let mut events := []
   let mut waits := #[]
   if let some (cb,count) := callback then
-    -- The provider may invoke its callback repeatedly. Only the context
-    -- comes from this caller; the other inputs originate inside the provider.
+    -- Repeated invocations share the receiver and its bound descriptors.
+    -- Remaining inputs originate inside the provider.
     let mut args := Array.replicate count ([] : Value)
+    for i in [1:d.callbackWidth] do
+      args := args.set! i input[i]!
     repeat
       args := args.set! 0 input[0]!
       let mut commonCtx := input[0]!

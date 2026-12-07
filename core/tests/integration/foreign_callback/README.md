@@ -59,6 +59,20 @@ bool visit_lines(bool (*line)(void *, const uint8_t *, size_t, uint64_t *),
 
 Core checks the target's signature, its access to the receiver and whether the receiver stays live on success and refusal. The receiver can be a nominal value or a shared reference. Callbacks cannot return a loan to C. The wrapper stages fresh outputs and publishes only the values promised on the selected exit. An ordinary refusal returns `false` to C, which may stop or continue. A fault stops later calls on that context and propagates to Vive even if C reports success.
 
+The same line scanner can carry two borrowed inputs in its opaque context.
+In `via add_weight(weights, dst)`, the callback gets the original weights
+and editable tally for each line. The driver passes its trailing `lines`
+input to C. The native runner links the declaration directly and imports
+it from a package archive. A short weights array makes the third call
+refuse after the first two have updated the tally. [Weighted scanner](loans.vive)
+
+The Reference execution relation requires each captured view to retain
+its descriptor on entry and on ordinary return. The C adapter proof
+reader recognizes one receiver and declines the generated adapter with
+several context fields. That adapter belongs to the trusted native path.
+[Execution relation](../../../Vive/Core/Reference/Provider/Callback.lean),
+[C reader](../../../Vive/C/Callback/Adapter.lean)
+
 C must pass the original `ctx`, invoke the callback synchronously on the calling thread and keep each borrowed argument valid until the callback returns. It must respect layouts, lengths and exclusive access, release all borrowed pointers by the end of the call and return without unwinding. The [native runner](check.py) uses `nativeC export-many --interface` with `--trust-foreign-module` for the declaring file. The client includes its `.providers.h` and `.abi.h`. A package records the grant under `[native].trust`.
 
 ## Lend a native object without moving it

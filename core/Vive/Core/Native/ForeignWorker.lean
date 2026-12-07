@@ -93,7 +93,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
   let status := stem ++ "status"
   let cb := (e.proc.decl.callback.map fun (name,_) =>
-    e.callbackAdapter name stem (arg 0)).getD {}
+    e.callbackAdapter name stem arg).getD {}
   let indirect := e.proc.decl.nativeLeaf matches some (.indirect _)
   let receiver := if e.valueInputs.contains 0 then arg 0 else "(*" ++ arg 0 ++ ")"
   let callee := if indirect then receiver ++ "->vtable->call_" ++ symbol else symbol
@@ -173,6 +173,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let actual := fun ((s, i) : Slot × Nat) =>
     if i == 0 && indirect then [receiver ++ "->state"]
     else if i == 0 && !cb.arguments.isEmpty then cb.arguments
+    else if i < e.proc.decl.callbackWidth && !cb.arguments.isEmpty then []
     else
       let view := arg i ++ (if e.valueInputs.contains i then "." else "->")
       let data := view ++ "data"

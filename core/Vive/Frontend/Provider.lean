@@ -42,9 +42,11 @@ def cCall (spec : String) : Result CCall := do
   let some result := CResult.ofName? name | throw s!"unknown C result mode '{name}'"
   return {inputs := ← args.mapM cInput, result}
 
-def callback (resolve : Header.Resolve) (params : List String) (spec : String) : Result (String × List Vive.Core.Ty) := do
-  let (name,args) ← Vive.Core.nameArg spec
-  return (name,← args.mapM (resolve params))
+def callback (resolve : Header.Resolve) (p : Proc) (spec : String × List String) : Result (String × List Vive.Core.Ty) := do
+  let (name,args) ← Vive.Core.nameArg spec.1
+  unless spec.2 == (p.args.take spec.2.length).map (·.name) do
+    throw "the callback captures must name an initial parameter prefix"
+  return (name,← args.mapM (resolve p.params))
 
 def operand (slots : List Slot) (name : String) : Result (Nat × Slot) :=
   find 0 slots

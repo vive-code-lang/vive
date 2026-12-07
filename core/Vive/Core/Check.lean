@@ -156,14 +156,15 @@ def Admission.checkBindings (p : Program) (rechecking : Bool)
   finiteNativeInstantiations checked
   unless specialized do
     ScalarInputs.checkUses checked unit.sources
-  let instances ← checked.methodInstances (visitOrdinary := logicalInstances)
-  CallEnvironment.checkCallbacks checked instances
+  let initial ← checked.methodInstances (visitOrdinary := logicalInstances)
+  CallEnvironment.checkCallbacks checked initial
   let (safety, instances) ← if specialized then do
-    Requirements.checkInstances checked instances
-    let (safety, visits, sources) ← AdmissionInstances.prepare checked instances unit.sources
+    Requirements.checkInstances checked initial
+    let (safety, visits, sources) ← AdmissionInstances.prepare checked initial unit.sources
     ScalarInputs.checkUses safety sources
     pure (safety, visits)
-  else pure (checked, instances)
+  else pure (checked, initial)
+  CallEnvironment.checkLoans checked safety initial instances
   let requirements ← Requirements.infer safety instances imports.requirements
   checkTables checked
   Capabilities.check checked

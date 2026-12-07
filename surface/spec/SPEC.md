@@ -6145,6 +6145,13 @@ The provider must honor layout, valid representations, writable extents, aliasin
 
 Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
 
+Use `via add_weight(weights, dst)` to bind the named leading parameters to the opaque
+context in declaration order. The first parameter may also be a borrowed byte view or
+typed slice. Each additional capture is a byte view or typed slice retained on both
+ordinary exits. Each invocation sees the same views and any edits to their storage.
+The remaining parameters on the driver and callback use the scoped C ABI.
+[Weighted line scanner](../../core/tests/integration/foreign_callback/loans.vive)
+
 Write `extern c noescape ambient` when the callback must use the rounding
 or subnormal mode selected by the provider. The declared callback and its
 callees must stay on the current thread, preserve controls and use ambient

@@ -60,11 +60,12 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
   let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
   if let some leaf := raw.nativeLeaf then
-    let callback ← raw.callback.mapM fun spec => problemAt loc (Provider.callback resolve p.params spec)
+    let callback ← raw.callback.mapM fun spec => problemAt loc (Provider.callback resolve p spec)
+    let callbackPrefix := (raw.callback.map (·.2.length)).getD 0
     let effect ← raw.effect.mapM fun (instant,spec) => problemAt loc (Provider.read p instant spec)
     let cCall? ← raw.abi.mapM fun spec => problemAt loc (Provider.cCall spec)
     let firstOwnerEdit? := Foreign.firstOwnerEdit? records leaf p.args
-    return {p with nativeLeaf := some leaf, firstOwnerEdit?, foreignMode := raw.foreignMode, callback, providerEffect := effect, cCall?}
+    return {p with nativeLeaf := some leaf, firstOwnerEdit?, foreignMode := raw.foreignMode, callback, callbackPrefix, providerEffect := effect, cCall?}
   Body.read resolve records fields loc p raw.body
 
 /-- Byte layouts describe source spelling. Checked operations and host signatures remain in the program. -/

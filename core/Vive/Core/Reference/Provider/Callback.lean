@@ -55,12 +55,19 @@ private theorem Incoming.update {now : Slots} (h : Incoming records d entry now)
     · rw [there zero]
       exact h.loans i a decl bound
 
+/-- The source and the stack frame name the same views on entry and
+    after either ordinary return. Stores affect the borrowed storage. -/
+def CapturedLoans (d : Proc) (original current : Slots) : Prop :=
+  ∀ {i slot}, i < d.callbackPrefix → d.args[i]? = some slot →
+    slot.ty.isLoanDescriptor = true → current[i]! = original[i]!
+
 /-- The ordinary ABI checks for a concrete callback. A handle must
     either retain its original borrowed receiver or return the edited
     nominal receiver. -/
 theorem Incoming.callback {target : Proc} {now : Slots} (h : Incoming records d entry now)
     (checked : Foreign.checkCallback d target [] records = .ok ())
     (unanchored : target.args[0]!.origins = none)
+    (kept : CapturedLoans d now slots)
     (done : Outputs records target (callbackArgs now tail) ok slots) :
     Incoming records d entry (now.set! 0 slots[0]!) := by
   obtain ⟨self,ctx,recv,slot,ty,kind,held,retained⟩ := Foreign.callback_context checked
@@ -72,10 +79,14 @@ theorem Incoming.callback {target : Proc} {now : Slots} (h : Incoming records d 
   · rw [ty]
     exact done.stored recv (retained.onExit ok)
   · intro borrowed
-    cases kind' : self.ty <;> simp [ty,kind'] at kind
-    all_goals simp [loan,ty,kind',Ty.isByteView] at borrowed
-    simp only [occupied,kind',Slot.exactRoot?,root,Option.bind_none,retained.1,if_true] at value
-    simpa [callbackArgs,Array.getElem?_append,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using value.1
+    simp only [Proc.acceptsReceiver, Bool.or_eq_true, Bool.and_eq_true] at kind
+    rcases kind with nominal | ⟨captured, view⟩
+    · cases kind' : self.ty <;> simp [ty,kind'] at nominal
+      all_goals simp [loan,ty,kind',Ty.isByteView] at borrowed
+      simp only [occupied,kind',Slot.exactRoot?,root,Option.bind_none,retained.1,if_true] at value
+      simpa [callbackArgs,Array.getElem?_append,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using value.1
+    · have explicit : d.callbackPrefix ≠ 0 := by simpa [Proc.callbackLoans] using captured
+      exact kept (Nat.pos_of_ne_zero explicit) slot view
 
 /-- A callback supplies only the outputs selected by its actual status.
     Its first argument is a retained context, never a staged output. -/
@@ -110,6 +121,7 @@ inductive Invocations (p : Checked) (policy : RunPolicy) (oracle : Oracle σ)
   | finish (edits : Edits d args m n) :
       Invocations p policy oracle d handler args m driverState [] args n final
   | call (edits : Edits d args m start)
+      (loans : CapturedLoans d args (callbackArgs args tail) ∧ CapturedLoans d args slots)
       (supplied : Inputs p.records handler.decl (callbackArgs args tail))
       (ran : Execution p policy oracle (Machine.frame handler (callbackArgs args tail)) []
         start host (.returned ok slots) after next)
@@ -127,8 +139,8 @@ theorem Invocations.typed (calls : Invocations p policy oracle d handler args m 
     (initial : Incoming p.records d entry args) : Incoming p.records d entry last := by
   induction calls with
   | finish => exact initial
-  | call _ supplied ran _ ih =>
-    exact ih (initial.callback abi.checked abi.plain (valid _ _ _ _ _ _ _ supplied ran))
+  | call _ loans supplied ran _ ih =>
+    exact ih (initial.callback abi.checked abi.plain loans.2 (valid _ _ _ _ _ _ _ supplied ran))
 
 /-- Callback edits propagate even when the driver ultimately refuses.
     Its hidden output staging cannot change any other argument. -/

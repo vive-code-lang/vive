@@ -50,8 +50,10 @@ def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findPro
 
 /-- An abstract readonly parameter can become scalar at a concrete instance. -/
 def Checked.needsLogicalInstances (p : Checked) : Bool :=
-  p.procs.any fun q => q.decl.requiredReadOnly.any fun i =>
-    (q.decl.args[i]?).any fun s => s.ty matches .var _
+  let captured := p.procs.any (·.decl.callbackLoans)
+  p.procs.any fun q =>
+    (captured && !q.decl.params.isEmpty) ||
+      q.decl.requiredReadOnly.any fun i => (q.decl.args[i]?).any fun s => s.ty matches .var _
 
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
     caller must have implementations for its reachable concrete instances. Logical

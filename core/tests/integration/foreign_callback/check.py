@@ -13,8 +13,10 @@ BIN = CORE / ".lake/build/bin"
 def main(work):
     lines = HERE / "lines.vive"
     rounding = HERE / "rounding.vive"
+    loans = HERE / "loans.vive"
     typed = ["weighted", "distance", "high_bits"]
-    for file, roots in [(lines, ["score", "cancel"]), (HERE / "typed.vive", typed), (rounding, ["round_pair"])]:
+    for file, roots in [(lines, ["score", "cancel"]), (HERE / "typed.vive", typed),
+                        (rounding, ["round_pair"]), (loans, ["score_weights"])]:
         request = [BIN / "nativeC", "export-many", "--interface", work / "api.json", file, work]
         for root in roots:
             request += [root, "vive_" + root]
@@ -28,32 +30,47 @@ def main(work):
                         HERE / "client.c", *(work / f"vive_{name}.c" for name in typed), *workers, "-lm", "-o", binary], check=True)
         subprocess.run([binary], check=True)
 
-    exercise(work / "vive_score.c", work / "vive_cancel.c", work / "vive_round_pair.c")
+    exercise(work / "vive_score.c", work / "vive_cancel.c", work / "vive_round_pair.c", work / "vive_score_weights.c")
 
     # Use the same C client after the package linker has renamed the callbacks.
-    (work / "lines.vive").write_text(lines.read_text())
-    (work / rounding.name).write_text(rounding.read_text())
+    library = work / "weights"
+    library.mkdir()
+    (library / loans.name).write_text(loans.read_text())
+    (library / "vive.toml").write_text("""[package]
+name = "weights"
+version = "1"
+sources = ["loans.vive"]
+[native]
+trust = ["weights@1/loans.vive"]
+""")
+    package = [sys.executable, "-S", CORE.parent / "vive", "package"]
+    subprocess.run([*package, "pack", library, "-o", work / "weights.vpkg"], check=True, stdout=subprocess.DEVNULL)
+    for source in [lines, rounding]:
+        (work / source.name).write_text(source.read_text())
     lens = (HERE / "lens.vive").read_text()
     (work / "lens.vive").write_text(lens)
     (work / "vive.toml").write_text("""[package]
 name = "lines"
 version = "1"
 sources = ["lens.vive", "rounding.vive"]
+[dependencies]
+weights = { artifact = "weights.vpkg" }
 [[module]]
 name = "lines"
 surface = ["lines.vive"]
 [exports]
 round_pair = "vive_round_pair"
+score_weights = "vive_score_weights"
 at = "vive_at"
 accumulate = "vive_accumulate"
 "lines.score" = "vive_score"
 "lines.cancel" = "vive_cancel"
 [native]
-trust = ["lines@1/lines.vive", "lines@1/lens.vive", "lines@1/rounding.vive"]
+trust = ["lines@1/lines.vive", "lines@1/lens.vive", "lines@1/rounding.vive", "weights@1/loans.vive"]
 inline = ["vive_at", "vive_accumulate"]
 """)
     archive = work / "lines.a"
-    subprocess.run([sys.executable, "-S", CORE.parent / "vive", "package", "build", work,
+    subprocess.run([*package, "build", work,
                     "--cache", work / "cache", "--kind", "static", "--header", work / "lines.h", "-o", archive],
                    stdout=subprocess.DEVNULL, check=True)
     exercise(archive)
@@ -77,6 +94,30 @@ inline = ["vive_at", "vive_accumulate"]
         ("weight:word", "weight:bytes@part", "remain live on both exits"),
     ]:
         reject(lines.read_text().replace(old, new), reason)
+    captured = loans.read_text()
+    reject(captured.replace("via add_weight(weights, dst)", "via add_weight(dst, weights)"),
+           "must name an initial parameter prefix")
+    reject(captured.replace("walk_weights(weights:bytes, edit dst", "walk_weights(weights:bytes, dst")
+                   .replace("walk_weights(weights, edit dst", "walk_weights(weights, dst"),
+           "callback loan dst requires edit access")
+    # The concrete driver reaches the bank write through a generic method call.
+    reject("""
+record Cell key:word derive copy forget
+interface Touch
+  fn step(edit s:Self, edit dst:mutbytes)
+
+fn remember(edit s:Cell, edit dst:mutbytes)
+  save dst 71
+
+impl Touch for Cell
+  step = remember
+
+fn apply<C>(edit s:C, edit dst:mutbytes)
+  Touch.step(edit s, edit dst)?
+
+extern c noescape drive(edit s:Cell, edit dst:mutbytes) = apply_cell via apply(s, dst)
+
+""", "must preserve its captured loan descriptor at argument 2")
     reject("extern c noescape ambient orphan(n:word) = visit", "must bind a scoped callback")
     # Even a strict operation behind a 'false' guard in the selected method
     # requires default controls. Check the source before eliminating branches.

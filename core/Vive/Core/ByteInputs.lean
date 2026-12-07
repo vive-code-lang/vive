@@ -11,7 +11,7 @@ def contains (plan : Plan) (name : String) (i : Nat) : Bool :=
   (plan.lookup name).any (·.contains i)
 
 def input (s : Slot) :=
-  s.live && s.origins.isNone && (s.ty.isByteView || (s.ty matches .slice _))
+  s.live && s.origins.isNone && s.ty.isLoanDescriptor
 
 def noWrite (i : Nat) (ok : Bool) (op : Op) :=
   (Range.writtenSlots ok op).any fun changed => !changed.contains i
@@ -146,6 +146,6 @@ theorem excludes_word {p : Checked} (found : p.procs.find? (·.decl.name == name
   simp only [prune, prepare, List.map_map, Function.comp_def, lookup_procs, found,
     Option.map_some, Option.getD_some] at hit
   simp [accepted, rules, List.mem_filterMap, Prod.exists, List.mk_mem_zipIdx_iff_getElem?,
-    arg, inputAt, input, word, Ty.isByteView] at hit
+    arg, inputAt, input, word, Ty.isLoanDescriptor, Ty.isByteView] at hit
 
 end Vive.Core.ByteInputs

@@ -1388,7 +1388,7 @@ assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
 assembly-target = "x86_64", { X86-FEATURE } | "aarch64", { ARM-FEATURE } | TARGET-MACRO, { ASM-NAME } ;
 assembly-member = "clobber", { ASM-CLOBBER } | "operand", "rm", ASM-NAME, { ASM-NAME } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
-                  foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature
+                  foreign-target, [ "via", GENERIC-NAME, [ "bind", NAME, { ",", NAME } ] ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature
                 | [ "private" ], "foreign", "trusted", "nounwind", "noescape", "proc", GENERIC-NAME,
                   "region", NAME, NAME, storage-signature ;
 foreign-target = "c", C-SYMBOL | "vtable", NAME ;
@@ -3081,6 +3081,13 @@ A reachable joined procedure currently requires the scalar or borrowed native en
 #### Synchronous callbacks
 
 A `via` clause on a scoped foreign declaration binds a checked target. Its first argument is the receiver, a nominal value or shared reference retained on both ordinary exits. The driver must grant any editing authority the callback needs. The C ABI substitutes a typed boolean callback pointer and opaque context pointer for that first argument. The callback receives the same context first. Other arguments obey the scoped C ABI. Returning borrowed slots or transferring owned buffers through the callback is refused.
+
+A driver can bind the leading inputs to the opaque context with `via TARGET bind a,b`.
+The names must form a nonempty prefix of the driver’s parameters in declaration order.
+The first input may also be a borrowed byte view or typed slice. Each additional input
+must be a byte view or typed slice of the corresponding callback parameter type.
+The callback retains their descriptors on both ordinary exits. An edit requires the
+driver’s permission. C supplies the callback parameters that follow the prefix.
 
 The provider can invoke a callback zero or more times synchronously on the calling thread. It must respect exclusive access and borrowed lifetimes and release the callback and context before returning. A fault prevents further calls on that context and propagates through the driver. The callback edge contributes method selections, provider grants and worker effects. There is no asynchronous lifetime or Reference model of the C provider. [Callback clients](../tests/integration/foreign_callback/README.md)
 

@@ -130,6 +130,7 @@ theorem checked_graph (done : checkBindings p mode finish imports memo excludes 
     refine ⟨⟨xs,s,v,src,growth,methods,callbacks,fun _ => bounds,
       by simpa only [specializes,route,if_true] using here,uses⟩,?_⟩
   all_goals
+    obtain ⟨_,_,run⟩ := bind_ok run
     obtain ⟨table,inferred,run⟩ := bind_ok run
     obtain ⟨_,_,run⟩ := bind_ok run
     obtain ⟨_,grant,last⟩ := bind_ok run

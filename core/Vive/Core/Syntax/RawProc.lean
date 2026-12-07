@@ -28,7 +28,7 @@ structure RawProc where
   tableWidth : Option WordWidth := none
   nativeLeaf : Option NativeLeaf := none
   foreignMode : ForeignMode := .localCall
-  callback : Option String := none
+  callback : Option (String × List String) := none
   effect : Option (Bool × String) := none
   isMethod : Bool := false
   abi : Option String := none

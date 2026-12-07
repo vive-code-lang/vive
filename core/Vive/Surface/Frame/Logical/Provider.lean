@@ -77,8 +77,16 @@ def cABI (address : Bool) : Parse (List String) := do
   return ["abi",mode.text ++ hints]
 
 def callback : Parse (List String) := do
-  if ← Surface.accept "via" then return ["via",← parseWord ["effect","nowait","<eof>"]]
-  return []
+  unless ← Surface.accept "via" do return []
+  let target ← parseWord ["(","effect","nowait","<eof>"]
+  let start ← Surface.peek
+  if start.text != "(" then return ["via",target]
+  let names ← Parser.parens do
+    let input ← Surface.take
+    unless Identifier.valid input.text do Surface.syntaxError input "expected a captured parameter name"
+    return input.text
+  if names.isEmpty then Surface.syntaxError start "expected a nonempty callback prefix"
+  return ["via",target,"bind",String.intercalate "," names.toList]
 
 def effect : Parse (List String) := do
   let mark ← Surface.peek

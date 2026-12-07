@@ -25,7 +25,7 @@ theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
   simp only [Array.map_map] at same
   exact same
 
-def cABI (d : Proc) := (d.foreignMode,d.cCall?,d.firstOwnerEdit?)
+def cABI (d : Proc) := (d.foreignMode,d.cCall?,d.firstOwnerEdit?,d.callbackPrefix)
 
 /-- Native identities include the linked worker's positional restrictions,
     effects and outcome contract. A callback keeps its concrete arguments. -/

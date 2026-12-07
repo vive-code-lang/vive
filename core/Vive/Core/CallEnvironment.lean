@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteInputs
 import Vive.Core.Instantiation
 import Vive.Core.Parallel.Site
 import Vive.Core.Check.BankEffects
@@ -55,5 +56,27 @@ def checkCallbacks (p : Checked) (instances : List ProcInstance) : Result Unit :
       -- Deterministic arithmetic, a parallel region or an opaque provider.
       if flags.testBit 1 || flags.testBit 2 || flags.testBit 4 then
         throw s!"{q.decl.location}: callback body {q.decl.name} requires independent floating-point controls"
+
+/-- Check each loan on the selected callback's concrete descriptor plan.
+    A generic captured context requests logical instances even without methods. -/
+def checkLoans (source safety : Checked) (initial concrete : List ProcInstance) : Result Unit := do
+  unless source.procs.any (·.decl.callbackLoans) do return
+  let index := source.proceduresByName
+  let instances := if !initial.isEmpty then initial else source.procs.filterMap fun q =>
+    if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
+  let names := Std.HashMap.ofList (initial.zip (concrete.map (·.name)))
+  let kept := ByteInputs.index (ByteInputs.build safety)
+  for driver in instances do
+    let d := index[driver.name]!.decl
+    unless d.callbackLoans do continue
+    let (name,types) := d.callback.get!
+    let bindings := d.params.zip driver.types
+    let receiver := d.args.head!.ty.subst bindings
+    let start := if receiver.isLoanDescriptor then 0 else 1
+    let callback ← source.selectMethod (ProcInstance.ofCall name types bindings)
+    let positions := Std.HashSet.ofList (kept.getD (names.getD callback callback.name) [])
+    for i in [start:d.callbackPrefix] do
+      unless positions.contains i do
+        throw s!"callback {callback.name} must preserve its captured loan descriptor at argument {i+1}"
 
 end Vive.Core.CallEnvironment

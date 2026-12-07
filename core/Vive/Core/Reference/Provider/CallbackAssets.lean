@@ -119,7 +119,7 @@ theorem Invocations.balance (calls : Invocations p policy inner d handler args m
     Balance (fun a => a.frame args) m (fun a => a.frame last) mem := by
   induction calls with
   | finish edits => exact edits_balance edits
-  | call edits supplied ran more ih =>
+  | call edits _ supplied ran more ih =>
     have before := edits_balance edits
     have transfer := callback_stop cert found eligible nested supplied inside (before.funded funded) ran
     exact (before.trans transfer).trans (ih (by simpa using inside) (transfer.funded (before.funded funded)))

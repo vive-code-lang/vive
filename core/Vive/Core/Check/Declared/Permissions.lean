@@ -161,7 +161,8 @@ theorem Typing.Signature.logical (types : ∀ q ∈ p.procs, Signature (env p q.
     (mono : ∀ q ∈ p.procs, q.decl.params = []) : p.needsLogicalInstances = false := by
   simp only [Checked.needsLogicalInstances,List.any_eq_false]
   intro q mem
-  simp only [Bool.not_eq_true,List.any_eq_false]
+  simp only [mono q mem,List.isEmpty_nil,Bool.not_true,Bool.and_false,Bool.false_or,
+    Bool.not_eq_true,List.any_eq_false]
   intro i _
   cases found : q.decl.args[i]? with
   | none => simp

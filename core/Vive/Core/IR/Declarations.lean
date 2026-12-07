@@ -426,8 +426,10 @@ structure Proc where
   cCall? : Option Foreign.CCall := none
   providerEffect : Option Effects.Provider := none
   deadlockFree : Bool := false
-  /-- Noescape providers may synchronously invoke this checked target. Slot zero is its context. -/
+  /-- The synchronous target of a noescape provider. Its first slot receives the context. -/
   callback : Option (String × List Ty) := none
+  /-- Number of explicitly named arguments bound to the synchronous C context. -/
+  callbackPrefix : Nat := 0
   /-- Its sole type parameter ranges over the two IEEE precisions. -/
   floatFamily : Bool := false
   /-- A source signature whose implementation is selected by concrete type arguments. -/
@@ -454,6 +456,13 @@ def Proc.foreignSymbol (p : Proc) : Option String :=
 def Proc.isRegion (p : Proc) : Bool := p.nativeLeaf matches some (.region ..)
 
 def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) | some (.indirect _) | some (.ambient _) | some (.region ..)
+
+def Proc.callbackLoans (d : Proc) := d.callbackPrefix != 0
+
+def Proc.callbackWidth (d : Proc) := max 1 d.callbackPrefix
+
+def Proc.acceptsReceiver (d : Proc) (ty : Ty) :=
+  (ty matches .var _ | .named .. | .ref _) || (d.callbackLoans && ty.isLoanDescriptor)
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .noescape true _ | .transport
 

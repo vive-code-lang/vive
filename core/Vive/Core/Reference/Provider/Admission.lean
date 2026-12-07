@@ -47,7 +47,7 @@ theorem callback_context (checked : checkCallback d target types records = .ok (
     ∃ receiver context,
       target.args[0]? = some receiver ∧ d.args[0]? = some context ∧
       context.ty = receiver.ty.subst (target.params.zip types) ∧
-      (context.ty matches .var _ | .named .. | .ref _) = true ∧
+      d.acceptsReceiver context.ty = true ∧
       Retained d context ∧ Retained target receiver := by
   have length : (target.params.length == types.length) = true := by
     by_cases h : (target.params.length == types.length) = true
@@ -69,8 +69,10 @@ theorem callback_context (checked : checkCallback d target types records = .ok (
         by_cases h : (ctx.ty == self.ty.subst (target.params.zip types)) = true
         · exact h
         · simp [h] at checked
-      have kind : (ctx.ty matches .var _ | .named .. | .ref _) = true := by
-        cases ty : ctx.ty <;> first | rfl | simp [ty] at checked
+      have kind : d.acceptsReceiver ctx.ty = true := by
+        by_cases h : d.acceptsReceiver ctx.ty = true
+        · exact h
+        · simp [h] at checked
       have held : Retained d ctx ∧ Retained target self := by
         by_cases h : Retained d ctx ∧ Retained target self
         · exact h

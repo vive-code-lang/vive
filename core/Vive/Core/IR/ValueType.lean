@@ -176,6 +176,8 @@ def Ty.isByteView : Ty → Bool
 /-- Public input views have a fixed-width element representation at the C boundary. -/
 def Ty.isMemoryView (t : Ty) : Bool := t == .span || t.isByteView
 
+def Ty.isLoanDescriptor (t : Ty) := t.isByteView || (t matches .slice _)
+
 def Ty.isTypedView (t : Ty) := t matches .view ..
 
 def Ty.isWindow (t : Ty) := t.isByteView || t.isTypedView

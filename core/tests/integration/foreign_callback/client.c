@@ -1,6 +1,8 @@
 #include "vive_round_pair.abi.h"
 #include "vive_round_pair.providers.h"
 #include <fenv.h>
+#include "vive_score_weights.abi.h"
+#include "vive_score_weights.providers.h"
 #include "vive_score.abi.h"
 #include "vive_score.providers.h"
 #include "vive_cancel.abi.h"
@@ -72,6 +74,12 @@ int main(void) {
     assert(!vive_score(data, 8, 2, &result) && result == 99);
     assert(vive_score(data, 8, 3, &result) && result == 17);
     assert(vive_score(data, 0, 0, &result) && result == 0);
+    uint8_t tally[4] = {1};
+    const uint8_t weights[12] = {[0] = 2, [4] = 4, [8] = 8};
+    assert(vive_score_weights(tally, 4, weights, 12, data, 8, &result) && result == 25);
+    assert(tally[0] == 15);
+    assert(!vive_score_weights(tally, 4, weights, 8, data, 8, &result) && result == 25);
+    assert(tally[0] == 21);
     assert(vive_weighted(21, &result) && result == 42);
     assert(vive_distance(21, &result) && result == 1);
     const uint8_t bytes[] = {7, 0, 0, 0, 0, 0, 0, 128};

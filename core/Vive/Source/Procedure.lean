@@ -8,7 +8,7 @@ structure ForeignBinding where
   procedure : Procedure
   target : Core.NativeLeaf
   mode : Core.ForeignMode
-  callback : Option String
+  callback : Option (String × List String)
   effect : Option (Bool × String)
   abi : Option String := none
 
@@ -31,8 +31,9 @@ def readTarget (site : Line) (abi symbol : String) : Except String Core.NativeLe
   | "vtable" => pure (.indirect symbol)
   | _ => site.problem "expected c SYMBOL, vtable MEMBER or region ADDRESS EXTENT"
 
-def readCallback : List String → Option String × List String
-  | "via" :: target :: rest => (some target,rest)
+def readCallback : List String → Option (String × List String) × List String
+  | "via" :: target :: "bind" :: names :: rest => (some (target,names.splitOn ","),rest)
+  | "via" :: target :: rest => (some (target,[]),rest)
   | rest => (none,rest)
 
 def readEffect : List String → Option (Bool × String) × List String

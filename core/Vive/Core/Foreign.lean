@@ -103,11 +103,11 @@ def checkProfile (d : Proc) (records : List Record) : Result Unit := do
     unless declaration && (d.params.isEmpty || d.callback.isSome) do
       throw "noescape leaves must be non-generic declarations without a body"
     -- Assembly passes every formal as an operand. A C driver can
-    -- reserve the first formal for an indirect receiver or callback context.
+    -- reserve a leading receiver or capture prefix for its opaque context.
     let args := match d.nativeLeaf with
       | some (.assembly _) => d.args
       | some (.indirect _) => d.args.drop 1
-      | _ => if d.callback.isSome then d.args.drop 1 else d.args
+      | _ => if d.callback.isSome then d.args.drop d.callbackWidth else d.args
     args.forM (checkScopedParam d records)
   else unless declaration && d.params.isEmpty && d.args.all (fun s =>
       s.ty.isScalar || s.ty == .buf .word || (recordOutput? records d s).isSome ||
@@ -195,9 +195,14 @@ def checkCallbackArity (target : Proc) (types : List Ty) : Result Unit := do
   unless target.params.length == types.length do
     throw s!"callback '{target.name}' expects {target.params.length} type arguments"
 
-/-- C receives only an opaque context. Each synchronous invocation must
-    return it intact on both ordinary exits. All other arguments must have
-    the regular scoped C ABI, so a callback cannot publish a borrowed slot. -/
+private def retainedLoans (p : Proc) : Slot → Bool :=
+  let yes := Std.HashSet.ofList p.yes
+  let no := Std.HashSet.ofList p.no
+  fun s => s.live && yes.contains s.name && no.contains s.name
+
+/-- C receives the capture prefix as one opaque context. Each synchronous
+    invocation retains those inputs on both ordinary exits. Remaining
+    arguments must have the regular scoped C ABI. -/
 def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : Result Unit := do
   checkCallbackArity target types
   if target.capabilities.used then throw "a C callback cannot receive protocol grants"
@@ -205,16 +210,28 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
   let bind := target.params.zip types
   let receiver :: args := target.args.map (fun s => {s with ty := s.ty.subst bind}) |
     throw "missing callback receiver"
-  unless context.ty == receiver.ty && (context.ty matches .var _ | .named .. | .ref _) do
-    throw "the callback receiver must match the driver's nominal or shared context"
+  unless context.ty == receiver.ty && d.acceptsReceiver context.ty do
+    throw "the callback receiver must match the driver's context"
   let retained := fun (p : Proc) (s : Slot) =>
     s.live && p.liveOnExit true s && p.liveOnExit false s
   unless retained d context && retained target receiver do
     throw "a scoped callback must retain its context on both exits"
   if d.requiredReadOnly.contains 0 && !target.requiredReadOnly.contains 0 && !(context.ty matches .ref _) then
     throw "the callback requires an edit context"
+  if d.callbackLoans then
+    let loans := d.callbackWidth - 1
+    unless d.callbackPrefix <= d.args.length && loans <= args.length do throw "missing callback loan"
+    let supplied := retainedLoans d
+    let kept := retainedLoans target
+    let readOnly := Std.HashSet.ofList d.requiredReadOnly
+    let required := Std.HashSet.ofList target.requiredReadOnly
+    for ((source,formal),i) in (((d.args.drop 1).take loans).zip args).zipIdx 1 do
+      if readOnly.contains i && !required.contains i then
+        throw s!"callback loan {formal.name} requires edit access"
+      unless source.ty.isLoanDescriptor && source.ty == formal.ty && supplied source && kept formal do
+        throw s!"callback loan {formal.name} must match and retain {source.name} on both exits"
   let receiverFrame := {target with foreignMode := d.foreignMode}
-  for s in args do
+  for s in args.drop (d.callbackWidth - 1) do
     if s.ty matches .buf _ then throw "a scoped callback cannot transfer owned buffers"
     if s.methodMode == .edit then
       unless retained target s do throw "callback edits must remain live on both exits"

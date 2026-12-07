@@ -21,7 +21,7 @@ theorem callbacks (calls : Invocations p policy oracle d q args m host trace las
     (answers : Replies p oracle) (init : (store m).Packed) : Restored m n := by
   induction calls with
   | finish edits => exact written edits init
-  | call edits typed ran _ ih =>
+  | call edits _ typed ran _ ih =>
     have sent := written edits init
     have returned := (plan.provider cert found typed (sent.packed init) answers ran).2
     have before := sent.trans returned
@@ -31,6 +31,6 @@ theorem others (calls : Invocations p policy oracle d q args m host trace last n
     (i : Nat) (ne : i ≠ 0) : last[i]? = args[i]? := by
   induction calls with
   | finish => rfl
-  | call _ _ _ _ ih => simpa [Ne.symm ne] using ih
+  | call _ _ _ _ _ ih => simpa [Ne.symm ne] using ih
 
 end Vive.Core.Reference.OctetLifetime

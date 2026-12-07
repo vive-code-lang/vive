@@ -1,0 +1,10 @@
+private fn add_weight(weights:bytes, edit dst:mutbytes, part:bytes) -> value:word
+  weight := weights.u32le[4 * (part.len - 1)]
+  total := dst.u32le[0] + weight
+  dst.u32le[0] = total & u32.max
+  return total
+
+extern c noescape walk_weights(weights:bytes, edit dst:mutbytes, lines:bytes) -> sum:word = visit_lines via add_weight(weights, dst)
+
+fn score_weights(edit dst:mutbytes, weights:bytes, lines:bytes) -> sum:word
+  return walk_weights(weights, edit dst, lines)?
