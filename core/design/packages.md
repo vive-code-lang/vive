@@ -313,10 +313,11 @@ can use the same two loops to build an index or call the generated
 functions. The [package example](../tests/integration/packages/mixed_check.py)
 reorders an imported table and exercises the rebuilt index.
 
-Use `static table Name =` to derive rows for several consumers.
-The [byte-pixel example](../examples/byte_pixels.vive) specifies each
-color channel's shift and bit count once. Its encoder and decoder
-use the same masks.
+For a few fixed fields, writing out the operations can be shorter.
+When several procedures need the same calculation for each field,
+derive it once with `static table Name =`. In the
+[byte-pixel example](../examples/byte_pixels.vive), changing a channel's
+width updates both the encoder's guard and the decoder's mask.
 
 ```vive
 static table Fields
@@ -332,9 +333,10 @@ struct Pixel ..Fields:u8
 
 `Masks` has three rows with masks 7, 7 and 3. `Pixel` takes its
 field names from the first column of `Fields`, so changing the order
-also changes the native record layout. The schema takes no runtime
-storage. Run `vive run core/examples/byte_pixels.vive demo` from the
-repository root to decode and re-encode 213.
+also changes the native record layout. Neither `Fields` nor `Masks`
+uses runtime storage. The decoder uses `tabulate 256` to store the
+result for each input byte. Run `vive run core/examples/byte_pixels.vive demo`
+from the repository root to decode and re-encode 213.
 
 ### Tabulate an indexed value
 

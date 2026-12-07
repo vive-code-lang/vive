@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.468 / contract 481.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8626f5173bbab8e0aa41ee1b356f56a84ea59e3e`.
+> **Paired edition 0.1-draft.469 / contract 482.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ef8dcd9f73d68845e9a8475ee7c0704e2b4ac2e7`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2080,11 +2080,15 @@ code-number = INT | code-value | relative-code ;
 code-set = [ code-name ], ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
-column-type = ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ] | "f32" | "f64" | "bytes" ;
+column-width = "u8" | "u16" | "u32" | "u64" ;
+column-family = column-width, "<", code-name, [ ".", "mask" ] ;
+column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" ;
 column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
    Its ".." default supplies the current member name. *)
-code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) ] ;
+(* A type close immediately followed by a default lexes as one token. *)
+code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) ]
+            | code-name, ":", column-family, ">=", ( code-attribute | ".." ) ;
 (* Table indices are row numbers. A column schema selects numeric types only. *)
 numeric-table = [ "private" ], "table", code-name,
                 ( ( "f32" | "f64" ), NEWLINE | NEWLINE, "columns", code-column, { code-column }, NEWLINE ),

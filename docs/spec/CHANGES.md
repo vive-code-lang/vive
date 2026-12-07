@@ -4,6 +4,44 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 469 / contract 482 — Derive record layouts and lookups from a shared schema
+
+Write `struct Pixel ..Fields:u8` to take field names in order from
+a codes group or the first column of a static table. With
+`static table Masks =`, you can compute a second table from those same
+rows. The [pixel example](../../core/examples/byte_pixels.vive) uses
+one schema for both directions of a codec. Reordering the rows also
+changes the field order in C and C++ (VC-007 and VC-012).
+
+A typed column such as `flags:u16<Event.mask>=0` treats a member
+name as a bit position and zero as the empty mask. The ordinary
+member and storage-width checks still apply (VC-001).
+
+A library can re-export declaration families and fragments with
+`pub imports`. Local and direct definitions take precedence. If public
+imports expose different definitions with the same name, import the
+intended provider directly. The [Philox block](../../core/std/philox_block.vive)
+is available alone and through the full library (VC-011 and VC-012).
+
+Shared native workers and inline C++ calls can use one immutable table.
+Outside the table, a call follows the checked body. The compiler can
+omit that body when it proves each missing input refuses without
+effects. Regenerate inline headers and link them with their companion
+library (VC-003 and VC-013).
+
+A positional call can widen a named, read-only integer input to a
+parameter that admits its entire range. It reads the name after the
+computed inputs finish. Arithmetic still runs at its original width.
+An integer byte store also accepts a completed value that can widen
+to a word. It still refuses values too wide for the layout
+(VC-001, VC-002 and VC-015).
+
+Loop planning can share scaled indices, take a complete small group
+in one step, use bounded table lookups and run independent ordered
+sums together. Each sum can occupy a local array cell and read a
+separate part of one view. The original observation and failure order applies
+(VC-014 and VC-016).
+
 ## Draft 468 / contract 481 — Compare records and filter visits to borrowed storage
 
 In a framed procedure, `a == b` and `a != b` can compare complete
@@ -9962,3 +10000,5 @@ Interface review at `9df5a82887787fbddb909a1f6682f4663a2ce14c`: Review the input
 Interface review at `3c277cb59e106a10f43cc26d914f4ddcc1ddcb32`: Review filtered traversals, structural record comparisons, nested assembly templates and the borrowed bitmap and slice APIs. The new rules lower to existing Core operations. Shared workers, loop bounds, table storage and interleaved loads preserve checked refusal and arithmetic effects.
 
 Interface review at `8626f5173bbab8e0aa41ee1b356f56a84ea59e3e`: Review the complete framed traversal, bitmap and slice sources. Check the shared declaration proofs and exercise a nonzero substitution in the nested assembly example.
+
+Interface review at `ef8dcd9f73d68845e9a8475ee7c0704e2b4ac2e7`: Review grouped record fields, static table projections, named bits, public templates, widening, immutable native rows and their reuse, and ordered stream schedules.
