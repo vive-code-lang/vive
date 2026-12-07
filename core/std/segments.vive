@@ -8,3 +8,20 @@ fragment Segments i items source counts local start length size
     size := word(length)
     items := source[start, size]
     start += size
+
+# Visit consecutive chunks, giving the body the first index and active count.
+fragment Chunks length:word width:word first count local cursor size
+  cursor = 0
+  while cursor < length
+    size = min(width, length -% cursor)
+    guard size
+    first count = cursor size
+    cursor +%= size
+    ..body
+
+fragment IndexedChunks length:word width:word ordinal first count local next
+  next = 0
+  expand Chunks length width first count
+    ordinal = next
+    next +%= 1
+    ..body

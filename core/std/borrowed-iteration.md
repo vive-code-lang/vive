@@ -42,6 +42,32 @@ not shift the next row. If a length exceeds the remaining input,
 opening that row fails. Unused trailing elements are allowed.
 [Run the example with editable lengths](../tests/integration/packages/record-client.vive)
 
+## Compare aligned chunks
+
+Select `std = { modules = ["segments"] }` under `[dependencies]`.
+`Chunks` gives you a start and a count for each block of up to `width`
+items. Use those coordinates to visit the same positions in two views.
+
+```vive
+fn changed_blocks(left right:bytes, width:word) -> result:word
+  guard left.len == right.len
+  changed := 0
+  expand Chunks left.len width first count
+    if left[first,count] != right[first,count] then changed += 1
+  return changed
+```
+
+For ten bytes and width four, the pairs are `(0, 4)`, `(4, 4)` and
+`(8, 2)`. The loop captures the length and width once. An empty range
+visits zero chunks, including when the width is zero. Width zero causes
+refusal before the first visit to a nonempty range.
+
+Use `expand IndexedChunks length width i first count` to get the
+zero-based chunk index too. The largest index is
+`(length - 1) / width`, so `i * width` is at most `length - 1`.
+Adding the active count takes you at most to `length`. These bounds
+hold even at `word.max`. [Boundary example](../tests/integration/packages/record-client.vive)
+
 ## Choose a traversal
 
 | Collection | Open with | What each step reads |

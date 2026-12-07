@@ -7,6 +7,11 @@ fn boundary(first stop key) -> found
     before = pos < key
   return pos
 
+fn partial_start(length width) -> start
+  expand Chunks(length, width, first, count)
+    if count < width return first
+  return length
+
 record Batch<T> start:word rows:array<T,4> count:word derive copy forget
 
 record Samples kind:u8 values:array<i64,5> flags:array<u8,3> derive copy forget

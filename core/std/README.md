@@ -25,6 +25,8 @@ compiler checks that the pattern fits and substitutes the constant.
 
 Use [`Segments`](borrowed-iteration.md#walk-packed-rows) to traverse
 a flat sequence as rows of different lengths without copying them.
+For fixed widths, visit corresponding positions in two views with
+[`Chunks`](borrowed-iteration.md#compare-aligned-chunks).
 
 See [in-flight work and pool reservations](in_flight.md) to keep an owner alive across retries and return unused items after completion.
 

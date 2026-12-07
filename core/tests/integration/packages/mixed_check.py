@@ -980,6 +980,7 @@ selected = "vive_selected"
 pending_from = "vive_pending_from"
 compare_samples = "vive_compare_samples"
 row_peaks = "vive_row_peaks"
+partial_start = "vive_partial_start"
 read_digits = "vive_digits"
 edit_rows = "vive_edit_rows"
 ''')
@@ -1022,6 +1023,9 @@ edit_rows = "vive_edit_rows"
     assert selected(mask, 2, ctypes.byref(result)) and result.value == 127
     assert not selected(mask, 1, ctypes.byref(result)) and result.value == 127
     assert selected(0, 0, ctypes.byref(result)) and result.value == 0
+    partial = ctypes.CDLL(str(library)).vive_partial_start
+    partial.argtypes, partial.restype = selected.argtypes, selected.restype
+    assert partial(end, 1 << 63, ctypes.byref(result)) and result.value == 1 << 63
     pending = ctypes.CDLL(str(library)).vive_pending_from
     pending.argtypes, pending.restype = selected.argtypes, selected.restype
     for first in (0, 2, 64):
