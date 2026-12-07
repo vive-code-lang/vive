@@ -7,22 +7,29 @@ fn word_identity(element)
 places src:bytes
 places dst:mutbytes
 
-# Read up to eight bytes as a left-aligned big-endian word. Inside the
-# final word, skip earlier bytes by shifting a read that ends at size.
+# Left-align the last count bytes in a word, for 0 < count < 8.
+# Two overlapping loads cover a view shorter than eight bytes.
+fragment ByteSuffix src count:expr lane
+  if src.len >= 8
+    lane = src.u64be[src.len - 8]
+  else
+    lane = src[0]
+    static for width format in [2 u16be, 4 u32be]
+      if src.len >= width
+        last = src.len - width
+        high = src.format[0]
+        lane = (high <<% (8 * last)) | src.format[last]
+  lane <<%= (8 -% count) *% 8
+
+# Read up to eight bytes as a left-aligned big-endian word.
 fn byte_prefix_word src index =>
   size = src.len
   guard index < size
   if size >= 8
     last = size - 8
     if index <= last return src.u64be[index]
-    return src.u64be[last] <<% (8 * (index - last))
-  static for width format in [4 u32be, 2 u16be]
-    if size >= width
-      high = src.format[0]
-      low = src.format[size - width]
-      lane = (high <<% (8 * (8 - width))) | (low <<% (8 * (8 - size)))
-      return lane <<% (8 * index)
-  return src[0] <<% 56
+  expand ByteSuffix(src, size -% index, lane)
+  return lane
 
 fn read_le16 src offset -> value = src.u16le[offset]?
 
