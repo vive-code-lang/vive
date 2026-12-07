@@ -11,6 +11,7 @@ headers = { "cpython@1/objects.vive" = "packages/cpython/objects.h" }
 
 [exports]
 lookup = "vive_lookup"
+echo = "vive_echo"
 assemble = "vive_assemble"
 collect = "vive_collect"
 replace = "vive_replace"

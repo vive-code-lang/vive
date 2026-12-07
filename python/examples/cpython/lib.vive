@@ -5,6 +5,11 @@ fn lookup source key callback =>
   using result := py_call(callback item.handle)?
   return py_detach(move item)?
 
+fn echo raw callback
+  expand Adopt item raw
+  expand Hold reply py_call(callback item)?
+  guard reply == item
+
 fn assemble tuple count attempts callback arg =>
   using row := py_begin(count tuple)?
   for index in ..attempts

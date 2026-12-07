@@ -10,6 +10,15 @@ fn py_retain raw -> :PyRef = .(retain(raw)?)
 fn py_detach take ref:PyRef -> raw
   unpack ref raw
 
+# Keep the owner through the current scope and name its raw handle.
+fragment Hold item owner:expr
+  using owner
+  item := owner.handle
+
+# The expression must supply a new reference.
+fragment Adopt item raw:expr
+  expand Hold item py_adopt(raw)
+
 extern c noescape text data:bytes -> raw = PyUnicode_FromStringAndSize(const char*) nonnull
 fn py_text data:bytes -> :PyRef = .(text(data)?)
 

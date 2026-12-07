@@ -25,12 +25,14 @@ def build(work):
                     "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
                    check=True)
     lib = c.PyDLL(str(product))
-    for name, arity in (("lookup", 3), ("assemble", 5), ("collect", 1), ("replace", 4), ("inspect", 4), ("recover", 1), ("names", 1), ("choose", 3)):
+    for name, inputs, outputs in (
+        ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
+        ("collect", 1, 1), ("replace", 4, 0), ("inspect", 4, 3),
+        ("recover", 1, 1), ("names", 1, 1), ("choose", 3, 1),
+    ):
         fn = getattr(lib, "vive_" + name)
         fn.restype = c.c_bool
-        fn.argtypes = [c.c_uint64] * arity
-        if name != "replace":
-            fn.argtypes += [c.POINTER(c.c_uint64)] * (3 if name == "inspect" else 1)
+        fn.argtypes = [c.c_uint64] * inputs + [c.POINTER(c.c_uint64)] * outputs
     return lib
 
 
@@ -99,6 +101,16 @@ def exercise(lib):
     else:
         raise AssertionError("invalid index")
     assert target.pop().index == 3 and released[-2:] == [4, 3]
+
+    def discard(item):
+        remove(item)
+
+    for index, callback in enumerate((remove, discard), 5):
+        source.append(Item(index))
+        raw = id(source[0])
+        c.pythonapi.Py_IncRef(c.c_void_p(raw))
+        assert lib.vive_echo(raw, id(callback)) == (callback is remove)
+        assert not source and released[-1] == index
 
     def assemble(kind, count, attempts, fail=None):
         released.clear()

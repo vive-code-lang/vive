@@ -58,6 +58,32 @@ operation that can remove its last reference. A property lookup, item lookup,
 function call or finalizer can run Python. Keep an owner in a named scope
 while using its handle.
 
+### Use a handle for one block
+
+`expand Hold name expression` evaluates an expression returning a
+`PyRef` once. It keeps the owner alive until the current block exits
+and binds `name` to its handle. Use `expand Adopt` when the expression
+itself supplies a new raw reference. For a borrowed pointer, use
+`expand Hold name py_retain(pointer)?`.
+
+In this example the host transfers one reference to `raw`. The
+callback must return the same object. Both references are released
+whether the identity check succeeds or refuses. If the callback
+raises, the input is still released.
+
+```vive
+places: word
+
+fn echo raw callback
+  expand Adopt item raw
+  expand Hold reply py_call(callback item)?
+  guard reply == item
+```
+
+These handles are words. Keep them within the owner's lifetime.
+When a caller needs to keep the result, use a named `PyRef` and
+transfer it with `py_detach` as in [lookup](#keep-an-object-through-a-callback).
+
 ## Read a byte range across callbacks
 
 ```vive
