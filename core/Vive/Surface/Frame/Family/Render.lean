@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Named
 import Vive.Surface.Frame.Family.Block
+import Vive.Surface.Frame.Family.Directive
 
 /-! Render a template row with its authored column map. Raw assembly
     begins with '|'. The explicit '|>' form substitutes only complete
@@ -57,10 +58,11 @@ decreasing_by
   · exact Nat.sub_lt_sub_left _live (source.lt_next pos)
 
 /-- Literal lines do not substitute bare register, opcode or operand names.
-    The declaration margin and an explicitly bound `instructions` still use
-    ordinary template substitution. -/
+    A fragment call inside an instruction block receives the enclosing
+    bindings, as does the declaration margin or a bound `instructions`. -/
 def bindings (raw : Source.AssemblyText.Literals rows) (indent i : Nat) (env : Bindings) : Bindings :=
   if raw.val.contains i && !env.contains "instructions" &&
+      !FamilyDirective.invokes rows[i]!.toSubstring &&
       ((rows[i]!.drop indent).front.isWhitespace ||
        (rows[i]!.drop indent).toList.takeWhile (fun c => c.isAlphanum || c == '_') == "instructions".toList)
   then {} else env

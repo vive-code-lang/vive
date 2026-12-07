@@ -272,6 +272,12 @@ bound parameter, loop variable or local constant. Register roles, named
 operands and unbound machine decorations such as `{z}` keep their assembly
 spelling. Diagnostics refer to the original row and column in the fragment.
 
+You can call another fragment inside the block. In the
+[lane example](../tests/integration/native_assembly/lanes.vive),
+`expand IncludeBits width` passes the value of the parameter `width`.
+The instruction `orq ${bits}, %[width]` uses that value as an immediate.
+`%[width]` still names the output operand.
+
 To vary the clobber list, pass a fragment name as a family argument.
 The [lane example](../tests/integration/native_assembly/lanes.vive) uses
 `expand registers()` after the target. A fragment containing `clobber`
