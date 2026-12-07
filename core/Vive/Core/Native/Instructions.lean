@@ -291,6 +291,16 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
 @[inline] def Emitter.narrowBinary (e : Emitter) (pc dst : Nat) (op : Bin) (x y : Arg) : Bool :=
   (LowWord.modular op && e.lowWords.contains dst) || LowWord.bitwise32 (e.fits32 pc) op x y
 
+/-- A narrow trailing count isolates the lowest bit. Keep that arithmetic
+    with a narrow producer so it can vectorize. For a word carried around
+    a loop, leave the count as a single operation on the whole word. -/
+private def Emitter.narrowCount (e : Emitter) (pc slot : Nat) (side : BitEnd) : Bool := Id.run do
+  unless (e.storedWords.bound? pc slot).any (· < UInt32.size) do return false
+  if side == .high then return true
+  let some (.result producer _ true) := e.proc.graph.valueAt? pc slot | return false
+  let .step (.bin op dst x y) .. := e.proc.code[producer]! | return false
+  return e.narrowBinary producer dst op x y
+
 /-- A select that returns the lesser or greater of its two unsigned operands. -/
 def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String :=
   if StoredWord.selectsMin cmp x y yes no then some "vv_word_min"
@@ -417,8 +427,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .countZeros side i x =>
     let expr := match x with
       | .lit v => a (.lit (side.count v))
-      | .reg slot =>
-        C.countZeros side ((e.storedWords.bound? pc slot).any (· < UInt32.size)) (a x)
+      | .reg slot => C.countZeros side (e.narrowCount pc slot side) (a x)
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
     if highZero && f matches .mulHi then return success (r i ++ " = " ++ a (.lit 0) ++ ";")
