@@ -48,37 +48,38 @@ theorem factors_literal (r : Rule) (n : Int) :
 
 end Rule
 
-private theorem Edge.sound (step : Edge.applies e s t) (hit : needs ∈ e.alternatives goal hints)
-    (all : Row.Holds needs s) : 0 ≤ goal.eval (values t) := by
+theorem Edge.alternative {e : Edge} (hit : needs ∈ e.alternatives goal hints) :
+    ∃ slots, e.writes = some slots ∧
+      (goal.untouched slots ∧ needs = [goal] ∨
+       ∃ r ∈ e.rules, ∃ k ∈ r.factors goal hints, r.reduce goal slots k = some needs) := by
   unfold alternatives at hit
   cases source : e.writes with
   | none => simp [source] at hit
   | some slots =>
+    refine ⟨slots,rfl,?_⟩
     simp only [source] at hit
-    let results := e.rules.flatMap fun r => (r.factors goal hints).filterMap (r.reduce goal slots)
-    have reductions (selected : needs ∈ results) : 0 ≤ goal.eval (values t) := by
-      obtain ⟨r,member,mapped⟩ := List.mem_flatMap.mp selected
-      obtain ⟨_,_,done⟩ := List.mem_filterMap.mp mapped
-      exact r.reduce_sound (step.1 slots source) (bounded s) (step.2 _ member) done all
-    split at hit
-    · rename_i unchanged
-      rcases List.mem_append.mp hit with reduced|kept
-      · exact reductions reduced
-      · cases List.mem_singleton.mp kept
-        rw [Form.frame (step.1 slots source) unchanged]
-        exact all _ (by simp)
-    · exact reductions hit
+    split at hit <;>
+      simp only [List.mem_append,List.mem_singleton,List.mem_flatMap,List.mem_filterMap] at hit
+    · exact hit.elim Or.inr (fun kept => .inl ⟨by assumption,kept⟩)
+    · exact .inr hit
+
+private theorem Edge.sound (step : Edge.applies e s t) (hit : needs ∈ e.alternatives goal hints)
+    (all : Row.Holds needs s) : 0 ≤ goal.eval (values t) := by
+  obtain ⟨slots,source,⟨unchanged,rfl⟩|⟨r,member,_,_,done⟩⟩ := alternative hit
+  · rw [Form.frame (step.1 slots source) unchanged]
+    exact all _ (by simp)
+  · exact r.reduce_sound (step.1 slots source) (bounded s) (step.2 _ member) done all
 
 theorem Certificate.enter (c : Certificate p inputs scope) (entered : scope.entry.Holds s) :
     (c.rows.getD scope.start []).Holds s := by
   obtain ⟨_,valid⟩ := c.checked
   exact fun _ h => Row.consequence entered (List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).1 _ h)
 
-theorem Certificate.next (c : Certificate p inputs scope) (prior : (c.rows.getD pc []).Holds s)
+theorem closed_next (valid : closed p inputs scope hints rows)
     (src : scope.member pc) (target : scope.member dst) (code : p.code[pc]? = some op)
-    (edge : (dst,e) ∈ edges p.decl.slots.length inputs op) (actual : Edge.applies e s t) :
-    (c.rows.getD dst []).Holds t := by
-  obtain ⟨hints,valid⟩ := c.checked
+    (edge : (dst,e) ∈ edges p.decl.slots.length inputs op) :
+    ∀ g ∈ rows.getD dst [], ∃ needs ∈ e.alternatives g (hints.getD pc []),
+      ∀ f ∈ needs, (rows.getD pc []).entails f := by
   obtain ⟨inside,hit⟩ := Array.getElem?_eq_some_iff.mp code
   have here := List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).2 pc (List.mem_range.mpr inside)
   simp only [src,Bool.not_true,Bool.false_or,getElem!_pos p.code pc inside,hit] at here
@@ -86,7 +87,16 @@ theorem Certificate.next (c : Certificate p inputs scope) (prior : (c.rows.getD 
   simp only [target,Bool.not_true,Bool.false_or] at there
   intro g member
   obtain ⟨needs,chosen,proved⟩ := List.any_eq_true.mp (List.all_eq_true.mp there g member)
-  exact Edge.sound actual chosen (fun _ n => Row.consequence prior (List.all_eq_true.mp proved _ n))
+  exact ⟨needs,chosen,List.all_eq_true.mp proved⟩
+
+theorem Certificate.next (c : Certificate p inputs scope) (prior : (c.rows.getD pc []).Holds s)
+    (src : scope.member pc) (target : scope.member dst) (code : p.code[pc]? = some op)
+    (edge : (dst,e) ∈ edges p.decl.slots.length inputs op) (actual : Edge.applies e s t) :
+    (c.rows.getD dst []).Holds t := by
+  obtain ⟨hints,valid⟩ := c.checked
+  intro g member
+  obtain ⟨needs,chosen,proved⟩ := closed_next valid src target code edge g member
+  exact Edge.sound actual chosen (fun f h => Row.consequence prior (proved f h))
 
 private theorem at_step {b : Bool} :
     (if b then yes else no, Edge.ofOp n inputs op b) ∈ edges n inputs (.step op yes no) := by

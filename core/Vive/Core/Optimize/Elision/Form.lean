@@ -82,6 +82,34 @@ theorem size_add_words (ys : Terms) (scale : Int) (xs : Terms)
     | size j => exact (words j c (by simp)).elim
     | word j => simp at words; rw [add,ih _ words,size_insert_word]
 
+@[inline] def negativeSize : Variable × Int → Bool
+  | (.size _,k) => k < 0
+  | _ => false
+
+private theorem insert_sizes (xs : Terms) (weight : ∀ i, x = .size i → k ≤ 0)
+    (out : (insert x k xs).any negativeSize = false) : xs.any negativeSize = false := by
+  induction xs with
+  | nil => rfl
+  | cons pair tail ih =>
+    obtain ⟨y,c⟩ := pair
+    simp only [insert] at out
+    split at out
+    · subst y
+      split at out <;> cases x <;> simp_all [negativeSize] <;> omega
+    · split at out <;> simp_all
+
+/-- Subtracting an instruction inequality cannot remove a negative
+    extent term, even if the input list has duplicate variables. -/
+theorem add_sizes (ys xs : Terms) (unit : ∀ i k, (.size i,k) ∈ xs → k = 1) (neg : scale ≤ 0)
+    (out : (add ys scale xs).any negativeSize = false) : ys.any negativeSize = false := by
+  induction xs generalizing ys with
+  | nil => exact out
+  | cons pair xs ih =>
+    obtain ⟨v,c⟩ := pair
+    apply insert_sizes ys (x := v) (k := scale*c)
+    · intro i e; rw [unit i c (by simp [e]),Int.mul_one]; exact neg
+    · exact ih _ (fun i k member => unit i k (.tail _ member)) out
+
 end Terms
 
 structure Form where

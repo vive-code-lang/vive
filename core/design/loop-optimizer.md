@@ -144,9 +144,10 @@ that bound. Only the original question survives a failed search. If
 an edge goes back, new proofs clear those failures because a search
 around a loop can depend on a provisional assumption.
 
-The [rules](../Vive/Core/Optimize/Elision/Walk.lean) prove the
-restrictions on constants and extent coefficients. Input trials
-can turn down an optimization. To remove a check,
+[The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
+shows that neither shortcut rules out a bound the verifier could justify
+at a reachable instruction. That result covers the two structural tests
+above. Sampling and search order can still miss a proof. To remove a check,
 the validator must still establish every required fact on every incoming
 edge in the [checked frame](../Vive/Core/Optimize/Elision/Flow.lean).
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)

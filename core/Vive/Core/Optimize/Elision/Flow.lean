@@ -286,16 +286,17 @@ private def Sample.low (s : Sample) (k : Int) :=
   let v := if s.right ≤ s.left then s.nearby else s.right
   min (k*s.left.toNat) (k*v.toNat)
 
+/-- With no terms to cancel or hinted factors, a constant travels
+    unchanged to entry. Subtracting descriptor lower bounds cannot
+    cancel a negative extent coefficient. -/
+@[inline] def Scope.excludes (scope : Scope) (hints : Hints) (g : Form) :=
+  scope.entry.isEmpty && (if g.terms.isEmpty then hints.isEmpty && g.offset < 0
+    else g.terms.any Terms.negativeSize)
+
 /-- Impossible residuals and trial values can only decline a search. Every proposed omission
     still needs independently checked predecessor rows. -/
 private def Search.refuted (c : Search) (pc : Nat) (g : Form) : Bool := Id.run do
-  if c.scope.entry.isEmpty then
-    -- With no terms to cancel or hinted factors, a constant travels
-    -- unchanged to entry. Descriptor rules supply only lower bounds.
-    -- Subtracting them cannot cancel a negative extent coefficient.
-    -- See Rule.factors_literal and Rule.instruction_sizes.
-    if g.terms.isEmpty then return c.hints.isEmpty && g.offset < 0
-    if g.terms.any (fun (v,k) => (v matches .size _) && k < 0) then return true
+  if c.scope.excludes c.hints g then return true
   let (.word i,k) :: rest := g.terms | return false
   let trials := c.trials.get
   let some x := trials.word? pc i | return false
