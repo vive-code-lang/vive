@@ -354,7 +354,7 @@ typedef signed char vv_signed_bytes __attribute__((vector_size(16)));
 #endif
 
 #ifdef VV_ADD_PAIRS
-/* For masks of 16, 32 or 64 bits, weight each flag within its octet and sum
+/* For masks of 32 or 64 bits, weight each flag within its octet and sum
    adjacent pairs three times. Only the first bits/8 bytes are live. */
 typedef uint8_t vv_mask_bytes __attribute__((vector_size(16)));
 static inline uint64_t vv_pack_blocks(const uint8_t *src, unsigned bits) {
@@ -365,7 +365,7 @@ static inline uint64_t vv_pack_blocks(const uint8_t *src, unsigned bits) {
         (memcpy)(&x, src + 16 * i, sizeof(x));
         v[i] = -x & weights;
     }
-    vv_mask_bytes lo = VV_ADD_PAIRS(v[0], bits == 16 ? v[0] : v[1]);
+    vv_mask_bytes lo = VV_ADD_PAIRS(v[0], v[1]);
     vv_mask_bytes hi = bits == 64 ? VV_ADD_PAIRS(v[2], v[3]) : lo;
     lo = VV_ADD_PAIRS(lo, hi);
     lo = VV_ADD_PAIRS(lo, lo);
@@ -375,7 +375,7 @@ static inline uint64_t vv_pack_blocks(const uint8_t *src, unsigned bits) {
 }
 #undef VV_ADD_PAIRS
 #define VV_PACK_FLAGS(bits, src, dst) do { \
-    if ((bits) == 8) VV_NATIVE_PACK_FLAGS(bits, src, dst); \
+    if ((bits) <= 16) VV_NATIVE_PACK_FLAGS(bits, src, dst); \
     else (dst) = (uint##bits##_t)vv_pack_blocks(src, bits); \
 } while (0)
 #else

@@ -484,11 +484,12 @@ planner caps its batch estimate at the mask width. The worker packs
 only a complete mask starting at bit zero. If the loop starts later
 or the input ends early, the ordered loop handles those bits.
 
-For a complete mask of 16, 32 or 64 flags, the
+For a complete mask spanning two or four 16-byte vectors, the
 [native runtime](../runtime/vive_core.h) can sum adjacent pairs of
 weighted bytes when the C compiler exposes that vector operation.
-Three rounds leave one byte per eight flags. The result uses the
-same bit order as the scalar loop. Define `VV_LANES_PORTABLE` for a
+Three rounds leave one byte per eight flags. Smaller masks use the
+compiler's Boolean vector conversion or pack eight flags at a time.
+Both preserve the bit order of the scalar loop. Define `VV_LANES_PORTABLE` for a
 [comparison without vector extensions](../tests/integration/typed_lanes/check.py).
 
 [The mixed reduction](../tests/integration/typed_lanes/maps.vive)
