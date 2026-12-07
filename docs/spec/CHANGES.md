@@ -97,7 +97,9 @@ Existing callers keep their signatures and return values.
 - [Package planning](../../core/design/packages.md) accounts for the
   longest path and total size of a scalar helper, including the cost
   of passing word inputs by address. It can import short
-  multi-result helpers and view-length predicates. Under VC-017, a
+  multi-result helpers and view-length predicates. Editing a shared
+  specialization rebuilds each unit that imported its body.
+  Under VC-017, a
   private worker that changes frame forwarding can keep its sole host
   when disposal and saved-stack requirements permit. The edit rebuilds
   that host and its dependents.
@@ -9327,3 +9329,5 @@ Interface review at `188fa84408622315f49ebf10c17b1e25eb5a6690`: Review signature
 Interface review at `59f1e8f21644bc4dc883cd79e9031295164303e2`: Review fixed-array construction, implicit loans, floating effects and matrix traversal
 
 Interface review at `1b6e989a833a58646563c4844846520a46d9d0f9`: Review the floating group and remainder, deterministic F16 and BF16 traversal
+
+Interface review at `14d772df9b663ebd8655868c5c00a72744f6c662`: Review the package test for edited generic imports and the native example linker
