@@ -2660,6 +2660,12 @@ It returns a single public reference as a nullable pointer, another
 single result as an optional, and several results as an optional tuple
 in declaration order. The caller still supplies every live input.
 Refusal leaves the result empty and preserves the worker’s edits.
+Pass `vive::borrowed::values` as the first argument to collect the
+complete result with native floating scalars. Each `f32` input takes
+a `float` and each `f64` input takes a `double`. The conversion
+preserves the bits in both directions. Loans, record fields and
+integer slots keep their ABI representations. Without the tag, the
+floating scalars use unsigned words.
 The inline form owns the destination slots. It validates the inputs,
 including their mutual disjointness where required. The C entry
 additionally validates disjointness with caller-supplied result slots.

@@ -6,6 +6,7 @@
 #include "vive_callbacks.h"
 #include "vive_shared.h"
 #include <array>
+#include <bit>
 #include <concepts>
 #include <memory>
 #include <optional>
@@ -537,6 +538,72 @@ template<auto Get, class... Args>
       return result;
     }
   }
+}
+
+namespace detail {
+struct native_values {};
+template<class P, size_t I>
+constexpr unsigned float_width() {
+  if constexpr (requires { P::floats; })
+    if (I < std::size(P::floats)) return P::floats[I];
+  return 0;
+}
+
+template<unsigned Width, class T> using float_value =
+    std::conditional_t<Width == 64, double, std::conditional_t<Width == 32, float, T>>;
+
+template<unsigned Width, class T>
+  requires (Width ? std::same_as<std::remove_cvref_t<T>, float_value<Width, void>>
+                  : !std::is_floating_point_v<std::remove_cvref_t<T>>)
+constexpr decltype(auto) numeric_input(T&& value) noexcept {
+  if constexpr (Width == 0) return std::forward<T>(value);
+  else return std::bit_cast<std::conditional_t<Width == 64, uint64_t, uint32_t>>(value);
+}
+
+template<unsigned Width, class T>
+constexpr decltype(auto) numeric_output(T&& value) noexcept {
+  if constexpr (Width == 0) return std::forward<T>(value);
+  else return std::bit_cast<float_value<Width, void>>(value);
+}
+
+template<class P, size_t First, class Raw, size_t... I>
+VV_BORROWED_INLINE auto numeric_results(Raw&& raw, std::index_sequence<I...>) {
+  if constexpr (((P::floats[First + I] == 0) && ...)) return std::move(raw);
+  else if constexpr (sizeof...(I) == 1)
+    return raw ? std::optional{numeric_output<P::floats[First]>(*raw)} : std::nullopt;
+  else {
+    using Source = typename Raw::value_type;
+    using Values = std::tuple<float_value<P::floats[First + I], std::tuple_element_t<I,Source>>...>;
+    return raw ? std::optional<Values>(std::in_place,
+        numeric_output<P::floats[First + I]>(std::get<I>(*std::move(raw)))...) : std::nullopt;
+  }
+}
+
+template<class P, size_t... I, class... Args>
+  requires requires(Args&&... xs) { P::get(numeric_input<float_width<P, I>()>(std::forward<Args>(xs))...); }
+VV_BORROWED_INLINE auto numeric_get(std::index_sequence<I...>, Args&&... args) {
+  auto raw = P::get(numeric_input<float_width<P, I>()>(std::forward<Args>(args))...);
+  if constexpr (!requires { P::floats; }) return raw;
+  else return numeric_results<P, sizeof...(I)>(std::move(raw),
+      std::make_index_sequence<std::size(P::floats) - sizeof...(I)>{});
+}
+} // namespace detail
+
+inline constexpr detail::native_values values{};
+// A mismatch must never select the raw ABI overload.
+template<auto Get, class... Args>
+void get_if(detail::native_values, Args&&...) = delete;
+
+// Collect every fresh result with native scalar f32 and f64 values. The
+// signature determines their positions. Ranges, records and loans stay typed.
+template<auto Get, class... Args>
+  requires requires(Args&&... xs) {
+    detail::numeric_get<detail::projection<::vive::entry<Get>>>(
+        std::index_sequence_for<Args...>{}, std::forward<Args>(xs)...);
+  }
+[[nodiscard]] static auto get_if(detail::native_values, Args&&... args) {
+  return detail::numeric_get<detail::projection<::vive::entry<Get>>>(
+      std::index_sequence_for<Args...>{}, std::forward<Args>(args)...);
 }
 
 // A temporary reader can lend both addresses by value.

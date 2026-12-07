@@ -2058,6 +2058,24 @@ range checks. A linked entry uses the ordinary checked C wrapper.
 On refusal the optional is empty. Edits the worker made to inputs
 still take effect. For an owning result, supply an explicit destination.
 
+To pass and receive native floating-point scalars, put `v::values` first.
+The [queue example](../tests/integration/packages/queue/lib.vive)
+returns a word, an `f32`, an `f64` and a slice.
+
+```cpp
+std::array<uint8_t, 4> row{4, 5, 6, 7};
+auto result = v::get_if<v::vive_stamped_row>(v::values, row, 0.5f, 2, 1.0);
+if (!result) return false;
+auto [item, gain, time, suffix] = *result;
+```
+
+With this tag, an `f32` input takes a C++ `float` and an `f64` input takes a
+`double`. Each result has the corresponding type. The adapter copies the
+bits, including signed zero and NaN payloads. Integer slots keep their ABI
+types. This applies to individual values in the public signature, excluding
+record fields, references and range elements. The tag always collects the
+whole result. Without it, floating scalars remain unsigned ABI words.
+
 To supply the earlier outputs yourself, write
 `v::get_if<v::vive_print_parts>(job, whole)`. This returns only the
 optional ticket. To supply every output, call `v::vive_print_parts`.

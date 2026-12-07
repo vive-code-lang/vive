@@ -83,6 +83,11 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
 
+private def floatWidth : Ty → Nat
+  | .fp .binary32 => 32
+  | .fp .binary64 => 64
+  | _ => 0
+
 private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Std.HashSet Nat) : Input → Parameter
   | .boolean i => .single "bool " s!"x{i}"
   | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
@@ -506,7 +511,11 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let localRun := if embedded then
       some (run "" (guardHostRanges layout owned views [] false module.fixedReads minimum failure))
       else none
+    let widths := inputs.map fun arg => match arg with
+      | .object _ ty => floatWidth ty
+      | _ => 0
     adapter ++ projection symbol parameters destinations localRun
+      (widths ++ publication.pointers.map fun lane => floatWidth lane.carrier)
     else adapter
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)

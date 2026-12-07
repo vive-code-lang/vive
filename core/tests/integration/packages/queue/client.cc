@@ -1,11 +1,18 @@
 #define VIVE_CPP_SPANS
 #include "queue.h"
 #include <array>
+#include <bit>
 #include <cassert>
 #include <initializer_list>
 #include <utility>
 #include <string_view>
 #include <type_traits>
+
+template<class... Args>
+concept StampedRow = requires(Args&&... args) {
+    vive::borrowed::get_if<vive::borrowed::vive_stamped_row>(
+        vive::borrowed::values, std::forward<Args>(args)...);
+};
 
 bool length_elsewhere(vv_slot_state *queue, uint64_t *value);
 
@@ -778,6 +785,21 @@ int main(int argc, char **) {
         static_assert(!std::is_invocable_v<decltype(&v::vive_suffix),
                       std::array<uint8_t, 4>, uint64_t, v::slice<uint8_t>&>);
         std::array<uint8_t, 4> row{4, 5, 6, 7};
+        using Row = decltype(row);
+        static_assert(!StampedRow<Row, float, int, double>);
+        static_assert(!StampedRow<Row&, double, int, double>);
+        static_assert(!StampedRow<Row&, float, double, double>);
+        static_assert(!StampedRow<Row&, float, int, uint64_t>);
+        auto gain = std::bit_cast<float>(uint32_t{0x7f800123});
+        auto result = v::get_if<v::vive_stamped_row>(v::values, row, gain, 2, -0.0);
+        assert(result);
+        auto [item, scale, time, rest] = *result;
+        assert(item == 6 && rest.data() == row.data() + 2 && rest.size() == 2);
+        assert(std::bit_cast<uint32_t>(scale) == 0x7f800123);
+        assert(std::bit_cast<uint64_t>(time) == (uint64_t{1} << 63));
+        assert(!v::get_if<v::vive_stamped_row>(v::values, row, gain, 4, 0.0));
+        assert(v::get_if<v::vive_selected_byte>(v::values, row, 2, gain) == row.data() + 2);
+        assert(!v::get_if<v::vive_selected_byte>(v::values, row, 2, 0.f));
         auto suffix = v::get_if<v::vive_suffix>(row, 2);
         assert(suffix && suffix->data() == row.data() + 2 && suffix->size() == 2);
         vv_obj_Key index{};

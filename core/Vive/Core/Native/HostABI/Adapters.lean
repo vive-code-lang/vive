@@ -108,8 +108,12 @@ private def Parameter.resultType? : Parameter → Option String
 
 /-- Linked readers call the ordinary ABI. An inline reader owns the result
     slots and supplies the same worker body with input-only range checks. -/
-def projection (symbol : String) (inputs outputs : List Parameter) (body : Option String) : String := Id.run do
+def projection (symbol : String) (inputs outputs : List Parameter) (body : Option String)
+    (widths : List Nat) : String := Id.run do
   let some types := outputs.mapM Parameter.resultType? | return ""
+  let floats := if widths.any (· != 0) then
+      "  static constexpr unsigned char floats[] = {" ++ String.intercalate "," (widths.map toString) ++ "};\n"
+    else ""
   let key := if body.isSome then s!"VIVE_INLINE_FN({symbol})" else symbol
   let unique := (if body.isSome then "VV_INLINE_GET_" else "VV_GET_") ++ symbol
   let call := match body with
@@ -119,7 +123,7 @@ def projection (symbol : String) (inputs outputs : List Parameter) (body : Optio
     cppSpans ++ " && !defined(" ++ unique ++ ")", "#define " ++ unique,
     "extern \"C++\" {", "#include \"vive_borrowed.h\"", "namespace vive::borrowed {",
     "template<> struct detail::projection<&" ++ key ++ "> {",
-    "  using Values = detail::fresh_values<" ++ String.intercalate ", " types ++ ">;",
+    floats ++ "  using Values = detail::fresh_values<" ++ String.intercalate ", " types ++ ">;",
     "  template<std::same_as<Values> R = Values>",
     "  VV_BORROWED_INLINE auto get(" ++ cParameters (inputs.map fun p => p.cpp) ++ ") {",
     "    return R::collect(" ++ String.intercalate ", " (call :: inputs.flatMap Parameter.args) ++ ");",

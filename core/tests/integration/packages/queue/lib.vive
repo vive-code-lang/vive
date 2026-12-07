@@ -158,3 +158,12 @@ fn copy_byte(edit dst:mutbytes, src:bytes, key:ref<Key>) -> out:word
 
 fn suffix(src:u8[], first:word) -> part:u8[]@src
   part = src[first..]
+
+fn stamped_row(src:u8[], gain:f32, i:word, stamp:f64) -> item:word, scale:f32, time:f64, rest:u8[]@src
+  value = word(src[i])
+  rest = src[i..]
+  item scale time = value gain stamp
+
+fn selected_byte(src:u8[], i:word, score:f32) -> at:ref<u8>@src
+  guard score.bits
+  slice.get at src i ?
