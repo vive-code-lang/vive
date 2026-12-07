@@ -32,7 +32,7 @@ def Path.placed (s : Path o) : Admission.Body := ⟨s.placement.1,s.placement.2,
 def Path.candidate (s : Path o) := o.candidate s.placed
 
 theorem Path.read (s : Path o) : Admission.resolveBody o.source o.scope o.raw.methods s.input = .ok s.placed := by
-  simp only [Admission.resolveBody,s.interpreted,Bool.false_eq_true,if_false,s.dispatch,s.match_,s.prepare,s.resolved,
+  simp only [Admission.resolveBody,Admission.withOperands,Admission.finishFrame,s.interpreted,Bool.false_eq_true,if_false,s.dispatch,s.match_,s.prepare,s.resolved,
     bind,Except.bind,pure,Except.pure]
   rfl
 

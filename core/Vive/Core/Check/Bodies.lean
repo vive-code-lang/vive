@@ -65,16 +65,17 @@ def Resolution.instruction (r : Resolution) (pc : Nat) (line : Line) : Result In
 def Resolution.code (r : Resolution) : Result (Array Instr) :=
   Elaboration.foldLines r.decl.body #[] fun code pc line => return code.push (← r.instruction pc line)
 
-def preparedBody (p : Program) (bodyCalls : ProcedureScope) (methods : MethodTable) (d : Proc) : Result (Proc ⊕ Elaboration.Body) := do
-  if d.nativeLeaf.isSome || d.isMethod then
-    if let some (n,ts) := d.callback then
-      if let some target := methods.target? n ts then
-        let d := {d with callback := some (target,[])}
-        return .inl d
-    return .inl d
+abbrev withOperands (p : Program) (bodyCalls : ProcedureScope) (methods : MethodTable) (d : Proc)
+    (finish : Elaboration.Body → Result α) : Result α := do
   let d ← Check.dispatch bodyCalls d
   let (d, matchResults) ← matchCalls p.records bodyCalls d
-  return .inr (← Elaboration.prepare p bodyCalls methods d matchResults)
+  let prepared ← Elaboration.prepare p bodyCalls methods d matchResults
+  finish prepared
+
+def preparedBody (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) :
+    Result (Proc ⊕ Elaboration.Body) :=
+  if d.nativeLeaf.isSome || d.isMethod then pure (.inl d)
+  else withOperands p scope methods d fun b => pure (.inr b)
 
 /-- Only propagated failures of direct, whole-frame calls can be
     discharged. This scan runs after argument preparation, so it sees
@@ -189,6 +190,13 @@ theorem CallScope.lineAt (s : CallScope) (b : Elaboration.Body) (pc : Nat) :
       b.decl.body[pc]?.map (if s.closed.contains b.decl.name then routedLine pc else id) := by
   by_cases fixed : s.closed.contains b.decl.name <;> simp [CallScope.apply, fixed, Array.getElem?_mapIdx]
 
+abbrev finishFrame (p : Program) (bodyCalls : CallScope) (forget : ForgetQuery p.records)
+    (prepared : Elaboration.Body) : Result Body := do
+  let r := resolution p bodyCalls (bodyCalls.apply prepared) forget
+  let code ← r.code
+  let (placed,graph) := PlaceOperands.lower prepared.places bodyCalls r.decl code
+  return ⟨placed,graph,r.input,[]⟩
+
 def resolveBody (p : Program) (bodyCalls : CallScope) (methods : MethodTable) (d : Proc)
     (forget : ForgetQuery p.records := ⟨_,rfl⟩) : Result Body := do
   if d.nativeLeaf.isSome || d.isMethod then
@@ -197,31 +205,21 @@ def resolveBody (p : Program) (bodyCalls : CallScope) (methods : MethodTable) (d
         let d := {d with callback := some (target,[])}
         return ⟨d,#[],d,[]⟩
     return ⟨d,#[],d,[]⟩
-  let d ← Check.dispatch bodyCalls d
-  let (d, matchResults) ← matchCalls p.records bodyCalls d
-  let prepared ← Elaboration.prepare p bodyCalls methods d matchResults
-  let r := resolution p bodyCalls (bodyCalls.apply prepared) forget
-  let code ← r.code
-  let (placed,graph) := PlaceOperands.lower prepared.places bodyCalls r.decl code
-  return ⟨placed,graph,r.input,[]⟩
+  withOperands p bodyCalls methods d (finishFrame p bodyCalls forget)
 
-private def finishBody (p : Program) (bodyCalls : CallScope) (forget : ForgetQuery p.records)
-    (head : Proc ⊕ Elaboration.Body) : Result Body := do
-  match head with
-  | .inl d => return ⟨d,#[],d,[]⟩
-  | .inr prepared =>
-    let r := resolution p bodyCalls (bodyCalls.apply prepared) forget
-    let code ← r.code
-    let (placed,graph) := PlaceOperands.lower prepared.places bodyCalls r.decl code
-    return ⟨placed,graph,r.input,[]⟩
+private def finishBody (p : Program) (scope : CallScope) (methods : MethodTable) (forget : ForgetQuery p.records) :
+    Proc ⊕ Elaboration.Body → Result Body
+  | .inl d => resolveBody p scope methods d forget
+  | .inr b => finishFrame p scope forget b
 
 private theorem prepared_eq (p : Program) (s : CallScope) (m : MethodTable) (d : Proc)
     (f : ForgetQuery p.records) :
-    (preparedBody p s m d >>= finishBody p s f) = resolveBody p s m d f := by
-  unfold preparedBody resolveBody
+    (preparedBody p s m d >>= finishBody p s m f) = resolveBody p s m d f := by
+  unfold preparedBody
   split
-  · repeat' first | split | rfl
-  · simp only [pure_bind,bind_assoc, finishBody]
+  · rfl
+  · rename_i h
+    simp only [resolveBody,h,Bool.false_eq_true,↓reduceIte,pure_bind,bind_assoc,withOperands,finishBody]
 
 def Body.elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (b : Body) : Body :=
   let (decl,code) := if b.decl.nativeLeaf.isSome || b.decl.isMethod then (b.decl,b.code) else
@@ -288,7 +286,7 @@ private def batchBodies (p : Program) (locals : List Proc) (scope : ProcedureSco
   let prepared := locals.map (preparedBody p scope methods)
   let closed := forwarding methods prepared
   let needs := requested closed prepared
-  let resolved := prepared.map fun result => result >>= finishBody p ⟨scope,closed⟩ permissions
+  let resolved := prepared.map fun result => result >>= finishBody p ⟨scope,closed⟩ methods permissions
   let quiet := quietNames methods imports resolved
   if needs.all (quietCall quiet) then (quiet,resolved) else
     let original := locals.map fun d => resolveBody p ⟨scope,{}⟩ methods d permissions

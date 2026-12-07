@@ -29,7 +29,7 @@ inductive Failure (p : Program) (scope : CallScope) (methods : MethodTable) (d :
 theorem resolve_error_iff (d : Proc) :
     resolveBody p scope methods d = .error msg ↔
       (d.nativeLeaf.isSome || d.isMethod) = false ∧ ∃ phase, Failure p scope methods d phase msg := by
-  unfold resolveBody
+  unfold resolveBody withOperands finishFrame
   cases d.nativeLeaf.isSome || d.isMethod with
   | true =>
     simp only [if_true,reduceCtorEq,false_and,iff_false]

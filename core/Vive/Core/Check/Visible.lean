@@ -51,7 +51,7 @@ private theorem bodyScope_schema (d : Proc) :
 private theorem resolve_schema (hit : resolveBody p scope methods d = .ok b)
     (impl : b.decl.nativeLeaf.isNone && !b.decl.isMethod) :
     schema (ValueInputs.bodyScope b.decl) = schema b.scope := by
-  unfold resolveBody at hit
+  unfold resolveBody withOperands finishFrame at hit
   by_cases leaf : d.nativeLeaf.isSome || d.isMethod
   · simp only [if_pos leaf] at hit
     repeat' split at hit

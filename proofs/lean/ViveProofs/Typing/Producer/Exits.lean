@@ -4,6 +4,7 @@ import Vive.Core.Check.MethodNames
 import Vive.Core.Check.LoanLiveness.Exit
 import ViveProofs.Typing.Allocation
 import ViveProofs.Typing.Calls
+import ViveProofs.Diagnostics.Sites.Path
 
 /-! The first source batch computes the names of calls with no
     ordinary refusal before inserting lifetime ends. The emitted
@@ -83,6 +84,24 @@ theorem quiet_eq {o : Origin} (h : o.Produces p concrete excluded q) : o.batch.w
   have methods : q.methods = o.raw.methods := by rw [h.image,Methods.inherit_methods,ByteLiterals.intern_methods]
   change quietNames o.raw.methods {} (input o) = _
   rw [initial,final,methods,collected h]
+
+/-- A direct call routed to one continuation during resolution has
+    no ordinary refusal in the published program either. -/
+theorem forwarded {o : Origin} (h : o.Produces p concrete excluded q)
+    (s : Diagnostics.Sites.Path o)
+    (chosen : o.scope.closed.contains s.prepared.decl.name)
+    (call : s.prepared.callAt pc = some (op,.propagate)) :
+    s.input.mayRefuse q.withoutErr.contains pc op = false := by
+  have issued : preparedBody o.source o.calls o.raw.methods s.input = .ok (.inr s.prepared) := by
+    change preparedBody o.source o.scope o.raw.methods s.input = _
+    simp only [preparedBody,withOperands,s.interpreted,Bool.false_eq_true,if_false,s.dispatch,s.match_,
+      s.prepare,bind,Except.bind,pure,Except.pure]
+  have ok := propagated_quiet s.member issued chosen call
+  change quietCall o.batch.withoutErr op at ok
+  rw [quiet_eq h] at ok
+  unfold quietCall at ok
+  split at ok <;> try contradiction
+  simp [Proc.mayRefuse,ok]
 
 theorem quiet_names {o : Origin} (h : o.Produces p concrete excluded q) (names : (q.procs.map (·.decl.name)).Nodup)
     (methods : q.methods.Unique) : o.batch.withoutErr.contains = (Vive.Core.Typing.env q d plan).withoutErr := by
