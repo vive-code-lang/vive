@@ -25,10 +25,10 @@ from admission import admit, public_contracts, source_request
 from cache import CacheRace, Store, file_stamps, publish, stamp
 from native_build_inputs import publish_if_changed, read_dependencies
 from compiler import execute, package_compiler, write
-from manifest import encode, exported_member, lock, manifest_path, resolve
+from manifest import SDK_ROOT, STDLIB, encode, exported_member, lock, manifest_path, resolve
 from regions import Regions
 
-CORE = Path(__file__).resolve().parents[2]
+CORE = SDK_ROOT
 GENERATED_INPUT = ("-x", "c", "-")
 
 
@@ -107,7 +107,8 @@ def code_macros(headers):
             yield (" \\\n".join(lines) + "\n").encode()
 
 
-SPLIT_HEADER = b"/* Generated package header by Vive. */\n#pragma once\n"
+GENERATED_HEADER = b"/* Generated package header by Vive. */\n"
+SPLIT_HEADER = GENERATED_HEADER + b"#pragma once\n"
 
 
 def inline_path(origin, root):
@@ -375,7 +376,7 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
     return dict(units=units, sources=sources)
 
 
-def native_toolchain(args):
+def native_toolchain(args, sdk_headers):
     cc = shutil.which(args.cc)
     if not cc:
         raise ValueError(f"C compiler {args.cc!r} was not found")
@@ -384,6 +385,8 @@ def native_toolchain(args):
         flags.append("-flto=thin")
     if args.target:
         flags.append("--target=" + args.target)
+    if sdk_headers:
+        flags.extend(["-iquote", str(CORE)])
     flags.extend(args.cflag)
     native_config = [cc, stamp(cc), flags, platform.system(), platform.machine(),
                      os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
@@ -521,7 +524,9 @@ def build(args, packages, store, work, compiler, compiler_id):
         sources["program"] = (["-DVV_STATUS"] if formals else []) + (["-DVV_OS"] if "os" in sources else [])
     runtime = CORE / "runtime"
     emit_only = args.action == "emit"
-    cc, flags, native_config = (None, [], None) if emit_only or args.action == "loops" else native_toolchain(args)
+    sdk_headers = [path for pkg in packages if pkg.sdk and pkg.path != STDLIB
+                   for path in pkg.path.parent.rglob("*.h")]
+    cc, flags, native_config = (None, [], None) if emit_only or args.action == "loops" else native_toolchain(args, sdk_headers)
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     if root.reborrow and not installed and args.action != "pack" and args.profile == "release":
@@ -774,6 +779,7 @@ def build(args, packages, store, work, compiler, compiler_id):
 
     if emit_only:
         inputs = images.files | {str(p.path) for p in packages}
+        inputs.update(str(p) for p in sdk_headers)
         for p in packages:
             if p.contract:
                 inputs.add(str(p.path.parent / p.contract))
@@ -811,6 +817,8 @@ def build(args, packages, store, work, compiler, compiler_id):
                 origins[filename] = origin_of(r["symbol"])
         stats.update(sources=sorted(inputs), units=sorted(units, key=order.__getitem__), origins=origins,
                      unit_exports=unit_exports, runtime=[name + ".c" for name in sources])
+        for path in sdk_headers:
+            units["runtime/" + path.relative_to(CORE).as_posix()] = GENERATED_HEADER + path.read_bytes()
         if root.split_headers:
             return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity, data.header())}
         return stats, {**units, "package.h": public_header()}
@@ -976,11 +984,12 @@ def compile_project(args, packages, binary, compiler, outputs):
     if args.action == "emit":
         result["wait_seconds"] = waited
         result["check_seconds"] -= waited
-        # Retire our old inline definitions when exports disappear.
-        for path in [args.output / "package-decls.h", *(args.output / "inline").rglob("*.h")]:
+        # Remove headers for exports and SDK dependencies no longer selected.
+        for path in [args.output / "package-decls.h", *(args.output / "inline").rglob("*.h"),
+                     *(args.output / "runtime/packages").rglob("*.h")]:
             if path.relative_to(args.output).as_posix() not in product and path.is_file():
                 with path.open("rb") as f:
-                    generated = f.read(len(SPLIT_HEADER)) == SPLIT_HEADER
+                    generated = f.read(len(GENERATED_HEADER)) == GENERATED_HEADER
                 if generated:
                     path.unlink()
         for name, data in product.items():

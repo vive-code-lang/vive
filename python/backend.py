@@ -84,7 +84,9 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         # The compiler resolves std/ three levels above the executable directory.
         w.write(HERE / "vive/Vive.cmake", "vive/Vive.cmake")
         w.write(binary, "vive/libexec/vive/bin/compiler")
+        w.writestr("vive/revision", revision + "\n")
         for pattern in ("runtime/*.[ch]", "std/*.vive", "std/native/*.vive", "std/vive.toml",
+                        "packages/*/vive.toml", "packages/*/**/*.vive", "packages/*/**/*.h",
                         "tools/packages/*.py", "tools/native_build_inputs.py"):
             for path in sorted(CORE.glob(pattern)):
                 w.write(path, "vive/" + str(path.relative_to(CORE)))

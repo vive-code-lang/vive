@@ -72,8 +72,16 @@ guarded_read = "vive_guarded_read"
 
 - **Sources.** File imports resolve relative to their defining file. Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
 - **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). Packages can request different modules. The driver admits their union and imports once, then Core code calls the public names directly.
+- **SDK packages.** A dependency such as `adjust = { sdk = true }` resolves `packages/adjust/vive.toml` in the installed toolchain. The package uses the ordinary source, feature and provider selection. The lock records `std` and standalone SDK packages by identity and toolchain revision, so the same wheel can move between virtual environments. Refresh an older lock containing the physical `std` path with `vive lock DIR`. The [installed toolchain example](../../python/smoke.py) creates a small package, moves the SDK, edits the provider and builds the client again.
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
+
+A bundled package can ship a C provider header beside its sources. Select it
+in the host's `native.headers` by its path from the SDK root, for example
+`"adjust@1/adjust.vive" = "packages/adjust/offset.h"`. The host still grants
+that provider in `native.trust`. Package emission copies each selected SDK
+package's headers beneath `runtime/packages/` and reports them as source inputs.
+The same include works in the relocated C bundle with its runtime include path.
 
 ### Read function signatures from a library
 

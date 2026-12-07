@@ -18,7 +18,78 @@ CC = os.environ.get("CC", "clang")
 Word = C.c_uint64
 
 
+def sdk_package(work):
+    sdk = shutil.copytree(vive.runtime.parent, work / "sdk")
+    provider = Path("packages/adjust")
+    lib = sdk / provider
+    lib.mkdir(parents=True)
+    (lib / "vive.toml").write_text('[package]\nname = "adjust"\nversion = "1"\nsources = ["adjust.vive"]\n')
+    source = ("extern c noescape offset x:word -> y:word = offset_value value\n"
+              "fn adjust x:word -> y:word = offset(x)? + 1\n")
+    header = "static inline uint64_t offset_value(uint64_t x) { return x + 2; }\n"
+    (lib / "adjust.vive").write_text(source)
+    (lib / "offset.h").write_text(header)
+    client = work / "adjusted"
+    client.mkdir()
+    (client / "client.vive").write_text("fn number() -> y:word = adjust(3)?\n")
+    (client / "vive.toml").write_text('''[package]
+name = "adjusted"
+version = "1"
+sources = ["client.vive"]
+
+[dependencies]
+adjust = { sdk = true }
+std = { modules = [] }
+
+[native]
+trust = ["adjust@1/adjust.vive"]
+headers = { "adjust@1/adjust.vive" = "packages/adjust/offset.h" }
+
+[exports]
+number = "vive_sample"
+''')
+
+    standard = work / "standard"
+    standard.mkdir()
+    revision = (sdk / "revision").read_text().strip()
+    (standard / "vive.toml").write_text('[package]\nname = "standard"\nversion = "1"\nsources = []\n'
+                                       f'[dependencies]\nstd = {{ modules = ["ascii"], revision = "{revision}" }}\n')
+
+    def run(action, *args, project=client):
+        command = [sys.executable, "-I", sdk / "tools/packages/build.py", action, project, *args]
+        compiler = sdk / vive.compiler.relative_to(vive.runtime.parent)
+        return subprocess.check_output(command, env=dict(os.environ, VIVE_PACKAGE_CORE=str(compiler)))
+
+    def sample(expected):
+        result = client / f"result{expected}.so"
+        run("build", "--kind", "shared", "--locked", "--cc", CC, "-o", result)
+        value = Word()
+        assert C.CDLL(str(result)).vive_sample(C.byref(value)) and value.value == expected
+
+    run("lock")
+    run("lock", project=standard)
+    sdk = sdk.rename(work / "installed")
+    run("check", "--locked", project=standard)
+    lib = sdk / provider
+    sample(6)
+    (lib / "adjust.vive").write_text(source.replace("+ 1", "+ 4"))
+    sample(9)
+    (lib / "offset.h").write_text(header.replace("+ 2", "+ 5"))
+    sample(12)
+    staged = work / "adjusted-c"
+    report = json.loads(run("emit", "--locked", "-o", staged))
+    assert {str(lib / "adjust.vive"), str(lib / "offset.h")} <= set(report["sources"])
+    # A consumer can compile the emitted provider after the SDK has moved on.
+    shutil.rmtree(lib)
+    result = client / "offline.so"
+    subprocess.run([CC, "-shared", "-fPIC", "-I", staged / "runtime", "-I", vive.runtime,
+                    *(staged / unit for unit in report["units"]), "-o", result], check=True)
+    value = Word()
+    assert C.CDLL(str(result)).vive_sample(C.byref(value)) and value.value == 12
+
+
 def exercise(work):
+    sdk_package(work)
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
     # The C++ caller embeds the same export that ctypes uses by address.

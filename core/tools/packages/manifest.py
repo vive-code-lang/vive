@@ -10,7 +10,8 @@ from pathlib import Path
 import subprocess
 import tomllib
 
-STDLIB = Path(__file__).resolve().parents[2] / "std" / "vive.toml"
+SDK_ROOT = Path(__file__).resolve().parents[2]
+STDLIB = SDK_ROOT / "std" / "vive.toml"
 
 
 def encode(value):
@@ -141,6 +142,10 @@ class Package:
     signatures: str | None = None
 
     @property
+    def sdk(self):
+        return self.path == STDLIB or self.path.is_relative_to(SDK_ROOT / "packages")
+
+    @property
     def data_symbols(self):
         return sorted([n, row["size"]] for p in (self, *self.dependencies) for n, row in p.data.items())
 
@@ -214,10 +219,18 @@ def resolve(root, requested):
         if child is not None:
             name, item = child
             item = {"path": item} if isinstance(item, str) else item
-            if name == "std" and "modules" in item:
+            if "sdk" in item:
+                if item["sdk"] is not True or {"modules", "path", "artifact"} & item.keys():
+                    raise ValueError(f"{name}: sdk = true selects the dependency location")
+                if Path(name).name != name or name in ("", ".", ".."):
+                    raise ValueError(f"expected an SDK package name, found {name!r}")
+                path = SDK_ROOT / "packages" / name
+            elif name == "std" and "modules" in item:
                 standard_modules.update(item["modules"])
-                item = {**item, "path": STDLIB}
-            dep, more = load(pkg.path.parent / (item.get("artifact") or item["path"]), item.get("features", []))
+                path = STDLIB
+            else:
+                path = pkg.path.parent / (item.get("artifact") or item["path"])
+            dep, more = load(path, item.get("features", []))
             stack.append((dep, more, (name, item)))
             continue
         stack.pop()
@@ -273,6 +286,9 @@ def closure(pkg):
 def revision(pkg):
     if pkg.binary:
         return distribution.metadata(pkg.path)["revision"]
+    installed_revision = SDK_ROOT / "revision"
+    if pkg.sdk and installed_revision.is_file():
+        return installed_revision.read_text().strip()
     result = subprocess.run(["git", "-C", str(pkg.path.parent), "rev-parse", "--verify", "HEAD"],
                             text=True, capture_output=True)
     return result.stdout.strip() if result.returncode == 0 else None
@@ -282,7 +298,8 @@ def lock(packages):
     root = packages[-1].path.parent
     rows = []
     for pkg in packages:
-        rows.append(dict(package=pkg.identity, path=os.path.relpath(pkg.path, root),
+        location = {"sdk": True} if pkg.sdk else {"path": os.path.relpath(pkg.path, root)}
+        rows.append(dict(package=pkg.identity, **location,
                          revision=revision(pkg),
                          features=pkg.features, providers=pkg.providers,
                          dependencies=[d.identity for d in pkg.dependencies]))
