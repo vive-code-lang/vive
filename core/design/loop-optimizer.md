@@ -711,6 +711,13 @@ base plus a contiguous stride when it can account for all indexed
 accesses. If a range fails to fit, the original loop preserves
 wrapping byte offsets, checked cell offsets and any earlier writes.
 
+When a unit-step loop indexes its view by its counter, the access on
+lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
+cells uses `stop <= len(view) / 4` even when the first cell seeds a
+reduction and the loop starts at cell one. A view of exactly `stop`
+cells then reaches the fitted loop. The bound also covers a field
+offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Loops/Ordered.lean)
+
 If a fixed input selects a loop that calls a helper on varying data,
 the planner leaves the checks inside the loop when the new streams
 would introduce its first extent guard. The guard keeps two copies

@@ -1,5 +1,6 @@
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Elision
+import Vive.Core.Optimize.Loops.Ordered
 
 open Vive.Core Vive.Core.Loops
 
@@ -10,6 +11,25 @@ private def frame (owner : Bool) : Proc :=
     ({name := toString i,ty := if i == 0 then (if owner then .owner else .mutbytes) else .word,
       live := true} : Slot)
   {(default : Proc) with name := "window",args,yes := args.map (·.name)}
+
+-- Starting at cell one still reaches the end of a 64-cell view.
+#guard Id.run do
+  let slots := frame false
+  let code := #[
+    step 0 (.set 6 (.lit 1)), .step (.cmp .lt (.reg 6) (.reg 2)) 2 7,
+    step 2 (.bin .mul 7 (.reg 6) (.lit 2)), .step (.byteLoad 8 0 (.reg 7) .u16le) 4 8,
+    step 4 (.bin .add 1 (.reg 1) (.reg 8)), step 5 (.bin .add 6 (.reg 6) (.lit 1)),
+    .jump 1, .ret true, .ret false]
+  let p := CheckedProc.ofCode slots code (occupied := Array.replicate code.size (2^slots.args.length-1))
+  let r := (discover p).regions[0]!
+  let defs := Definitions.build p
+  let f := defs.facts r
+  let plan := Ordered.select {records := [],procs := [p]} p r f defs (.pure f) (fun _ => false)
+    (.pure (SSA.WordFacts.contextOf p #[])) (.pure {})
+  let some (.counted _ variants) := plan.offer | return false
+  let some c := variants[0]? | return false
+  let some w := c.fit.windows[0]? | return false
+  return w.fixed + w.rate * 64 == 128
 
 -- The two preheaders check different initial offsets. Each overwrites its
 -- length word with the exact subtraction before initializing the loop phi.
