@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 462 / contract 475 — Preserve floating effects and choose native operand locations
+
+A trusted assembly template may declare `operand rm` for word inputs
+whose instructions accept either registers or memory. Each input is
+a value sampled before the assembly runs, even if an instruction
+changes the bytes it came from. Targets choose their own inputs.
+
+For floating arithmetic, a caller may consume every numeric result,
+normalize NaNs, overwrite a result, or discard the whole destination.
+All four preserve the required exception flags. Row preflight also
+covers whole groups that save intermediate results. The inner loop
+handles any partial group.
+
 ## Draft 461 / contract 474 — Share typed traversals and complete rows
 
 Existing callers keep their signatures and return values.
@@ -9333,3 +9346,5 @@ Interface review at `1b6e989a833a58646563c4844846520a46d9d0f9`: Review the float
 Interface review at `14d772df9b663ebd8655868c5c00a72744f6c662`: Review the package test for edited generic imports and the native example linker
 
 Interface review at `6441d7b4ca10a8052ae4bc98f806b57e75bcc237`: Review the shared worker after the automatic import of total scalar bodies
+
+Interface review at `5abcab43629eaab4245dec059f145b0ea02324af`: Preserve floating effects and choose native operand locations

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6441d7b4ca10a8052ae4bc98f806b57e75bcc237",
+  "reviewed_commit": "5abcab43629eaab4245dec059f145b0ea02324af",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19082,7 +19082,10 @@
     },
     {
       "path": "core/tests/integration/objects/ordered_fields.vive"
+    },
+    {
+      "path": "core/tests/integration/native_assembly/memory_inputs.vive"
     }
   ],
-  "review_reason": "Review the shared worker after the automatic import of total scalar bodies"
+  "review_reason": "Preserve floating effects and choose native operand locations"
 }
