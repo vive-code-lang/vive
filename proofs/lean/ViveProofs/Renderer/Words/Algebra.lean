@@ -104,22 +104,24 @@ theorem gt (a b : UInt64) :
   simp [word_cast]
 
 theorem order (hx : WordVal get x a) (hy : WordVal get y b) :
-    Eval get (ScalarC.Workers.wordBinary .order x y) .int ((IR.Bin.order.eval a b).toNat) := by
-  have e := cmp .eq hx hy
+    WordVal get (ScalarC.Workers.wordBinary .order x y) (IR.Bin.order.eval a b) := by
   have l := cmp .lt hx hy
-  unfold Test ScalarC.Workers.compare at e l
-  have other : Expr.eval get (.cond (.binary .lt x y) (.literal .int 0) (.literal .int 2)) =
-      some ⟨.int, if a < b then 0 else 2⟩ := by
+  unfold Test ScalarC.Workers.compare at l
+  have g := (eval_binary .gt hx hy).trans (gt a b)
+  have u : WordVal get (.cond (.binary .lt x y) (.literal .u64 0) (.literal .u64 1)) (if a < b then 0 else 1) := by
+    unfold WordVal Eval
     rw [Expr.eval, l]
-    by_cases hl : a < b <;> simp only [IR.Cmp.eval,hl,decide_true,decide_false,↓reduceIte] <;> rfl
-  unfold Eval
-  rw [ScalarC.Workers.wordBinary, Expr.eval, e, other]
-  by_cases he : a = b
-  · subst b
-    simp [IR.Bin.eval,IR.Cmp.eval,truth,Expr.type,Expr.eval,converted]
-    rfl
-  have ne : (a == b) = false := beq_eq_false_iff_ne.mpr he
-  by_cases hl : a < b <;> simp only [IR.Cmp.eval,IR.Bin.eval,ne,hl,↓reduceIte] <;> rfl
+    by_cases h : a < b <;> simp only [IR.Cmp.eval,h,decide_true,decide_false,↓reduceIte] <;> rfl
+  have v : WordVal get (.cond (.binary .gt x y) (.literal .u64 1) (.literal .u64 0)) (if b < a then 1 else 0) := by
+    unfold WordVal Eval
+    rw [Expr.eval, g]
+    by_cases h : b < a <;> simp only [← UInt64.lt_iff_toNat_lt,h,decide_true,decide_false,↓reduceIte] <;> rfl
+  have sum := (eval_binary .add u v).trans (add _ _)
+  have rank : IR.Bin.order.eval a b = (if a < b then 0 else 1) + (if b < a then 1 else 0) := by
+    simp only [IR.Bin.eval,beq_iff_eq,← UInt64.toNat_inj, UInt64.lt_iff_toNat_lt]
+    split <;> split <;> (try split) <;> first | rfl | omega
+  rw [rank]
+  exact sum
 
 theorem eval_masked (hy : WordVal get y b) :
     WordVal get (ScalarC.Workers.masked y) (b % 64) :=
@@ -128,7 +130,7 @@ theorem eval_masked (hy : WordVal get y b) :
 theorem binary_exact (f : Bin) (hx : WordVal get x a) (hy : WordVal get y b) :
     ∃ t, Eval get (ScalarC.Workers.wordBinary f x y) t (f.eval a b).toNat := by
   cases f <;> simp only [ScalarC.Workers.wordBinary]
-  case order => exact ⟨.int,order hx hy⟩
+  case order => exact ⟨.u64,order hx hy⟩
   case mulHi => exact ⟨.u64,Product.high (Product.full hx hy)⟩
   case ashr w => exact ⟨.u64,Shift.word w hx hy⟩
   case lanes op w =>

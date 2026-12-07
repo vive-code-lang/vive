@@ -23,7 +23,9 @@ def wordBinary (f : Bin) (x y : Expr) : Expr :=
   | .xor => .binary .xor x y
   | .shl => .binary .shl x (masked y)
   | .shr => .binary .shr x (masked y)
-  | .order => .cond (.binary .eq x y) (.literal .int 1) (.cond (.binary .lt x y) (.literal .int 0) (.literal .int 2))
+  | .order => .binary .add
+      (.cond (.binary .lt x y) (.literal .u64 0) (.literal .u64 1))
+      (.cond (.binary .gt x y) (.literal .u64 1) (.literal .u64 0))
   | .ashr w => SignedShift.word w x y
   | .lanes op w => .wordLanes op w x y
 
