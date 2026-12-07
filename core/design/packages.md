@@ -361,6 +361,8 @@ and must supply a checked body.
 An inline export can read the same table as the compiled worker. The
 package defines the array once. Include the generated header and link
 its matching library, even when every call is inlined.
+When all readers and the definition belong to one C translation unit,
+the data can stay private to that unit.
 
 For example, a procedure can take a byte and return a record for each
 possible input.

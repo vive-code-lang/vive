@@ -657,7 +657,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         members = unit.get("members", [name])
         protect = [n for n in members if n in protected]
         frames = sorted({item for n in members if n in layouts for item in layouts[n].items()})
-        rows = sorted({item for n in members if n in row_owners for item in row_owners[n].items()})
+        rows = sorted(row_owners.get(name, {}).items())
         # Inlining an existing definition cannot change placement. Only its
         # consumers need a new rendering, even in a multi-entry object.
         requested = local_definitions(members, link, inline_workers, inline_in)
