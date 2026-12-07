@@ -611,10 +611,19 @@ def Plan.checkConversion (plan : Plan p) : Term → Bool
 def Plan.spans (plan : Plan p) : List Span :=
   plan.body.requiredSpans.eraseDups
 
+/-- Wide cells can split into separate columns of one result. Byte-only
+    packing stays on the ordered path. -/
+def Plan.splitsWords (plan : Plan p) : Bool := Id.run do
+  if plan.body.stores.size < 2 || plan.hasFloat then return false
+  let some first := plan.body.stores[0]? | return false
+  let view := first.window.first.view
+  return plan.body.reads.any (·.layout.bytes > 1) &&
+    plan.body.stores.all (·.window.first.view == view)
+
 /-- Independent integer lanes can write a strided field only when successive
     destinations are disjoint. Source/destination overlap is checked separately. -/
 def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
-  plan.fittedMap && plan.reductions.isEmpty && !plan.hasFloat &&
+  plan.body.stores.size == 1 && plan.fittedMap && plan.reductions.isEmpty && !plan.hasFloat &&
     plan.body.stores.all (·.window.independentWrites) &&
     (plan.body.stores.any (fun out => !out.window.first.unitByte) ||
      plan.body.reads.any (fun src => !src.unitByte))
@@ -698,6 +707,7 @@ inductive FieldMove where
 /-- A dependency between a read stream and the record written each lap. -/
 inductive SeparationRule where
   | disjointViews | admittedLoans | sameLane | forwardOnly
+  | disjointPlanes (capacity : Nat) | planePrefix (capacity : Nat)
   | disjointPrefix | identicalOrDisjointPrefix | disjointGroup | identicalOrDisjointGroup
   deriving Repr
 
@@ -765,7 +775,7 @@ def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
     maps can avoid a runtime envelope test when custody proves separation. -/
 def Plan.needsBacking (plan : Plan p) : Bool :=
   plan.transfer.isNone && !plan.body.stores.isEmpty &&
-    (!plan.fittedMap || plan.hasFloat || plan.extremumPrefix.isSome || plan.stridedMapCandidate)
+    (!plan.fittedMap || plan.hasFloat || plan.extremumPrefix.isSome || plan.stridedMapCandidate || plan.splitsWords)
 
 /-- An arbitrary table index can depend on a store from any earlier lap.
     An ordered or same-lane stream rule does not prove separation here. -/
@@ -796,6 +806,13 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
     if let some proof := plan.disjoint? admitted src.view dst.view then return proof
     if compact && dst.compacts src then return .forwardOnly
     if !plan.body.readsAfterStore && stores.window.containsInStride src then return .sameLane
+    if pointwise && src.contiguousPlanes dst then
+      let gap := max src.offset dst.offset - min src.offset dst.offset
+      if gap == 0 then return .sameLane
+      let capacity := gap / dst.scale
+      if let .lit stop := plan.limit then
+        if stop.toNat ≤ capacity then return .disjointPlanes capacity
+      return .planePrefix capacity
     if pointwise && dst.sameStep src then return .identicalOrDisjointPrefix
     if !unitGroup || !src.unitByte then return .disjointPrefix
     if plan.body.readsAfterStore then return .disjointGroup
@@ -804,6 +821,13 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
   return (plan.sources output).map fun s =>
     let src := if paired then s.paired else s
     (src, rule src)
+
+/-- Grant the vectorizer independence only when the entire fitted prefix
+    separates each output from every read and earlier output. -/
+def Plan.independentPlanes (plan : Plan p) (admitted : Bool) : Bool :=
+  plan.splitsWords && (List.range plan.body.stores.size).all fun i =>
+    (plan.separationRules admitted i).all fun (_,rule) =>
+      rule matches .disjointViews | .admittedLoans | .sameLane | .disjointPlanes _
 
 /-- Request and retain the same origins. A sequential map may still
     need separation for its tables even if its other reads stay ordered. -/

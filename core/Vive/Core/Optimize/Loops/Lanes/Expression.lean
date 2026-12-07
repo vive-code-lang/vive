@@ -86,7 +86,7 @@ private def Stores.single (s : Span) (v : Value) : Stores :=
   ⟨⟨s,s,rfl⟩, #[(s,v)], by simp [RecordWindow.contains], by simp⟩
 
 /-- Extend the last record or start a new stream, retaining publication order. -/
-def Stores.add? (stores : Array Stores) (s : Span) (v : Value) : Option (Array Stores) := do
+def Stores.add (stores : Array Stores) (s : Span) (v : Value) : Array Stores := Id.run do
   let some out := stores.back? | return #[Stores.single s v]
   if hs : out.window.first.stream = s.stream then
     let window := out.window.extend s hs
@@ -98,8 +98,7 @@ def Stores.add? (stores : Array Stores) (s : Span) (v : Value) : Option (Array S
         · exact .inl (out.covered f existing)
         · exact .inr rfl, fun _ => hi⟩
       return stores.set! (stores.size - 1) next
-    none
-  else return stores.push (Stores.single s v)
+  return stores.push (Stores.single s v)
 
 inductive FloatMode where
   | ordinary | ambient | predicated

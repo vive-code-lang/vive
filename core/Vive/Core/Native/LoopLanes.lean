@@ -318,9 +318,9 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   if let some m := paired then
     lines := lines ++ m.cPrefix place arg
   else
-    for span in plan.spans do
-      let storage := if packed then span.paired else span
-      lines := lines.push (storage.cClipPrefix arg (extent span.view) (reverse := reversed))
+    let spans := if packed then plan.spans.map Span.paired else plan.spans
+    for s in Span.endpoints spans do
+      lines := lines.push (s.cClipPrefix arg (extent s.view) (reverse := reversed))
   if let some scan := plan.extremumPrefix then
     let some body := PrefixLanes.render? e plan scan arg place | return "{}"
     return block (lines ++ body)
@@ -361,7 +361,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let writes := if peel then #[] else if wide?.isNone then writes else
     writes.filter fun w => e.proc.occupiedAt plan.header w.1
   let body? := group? e plan writes schedule mask place (paired := paired.isSome || packed)
-    (move := move) (captureOver? := if peel then none else wide?) (share := share)
+    (move := move) (wholeRows := plan.independentPlanes e.admittedByteLoans)
+    (captureOver? := if peel then none else wide?) (share := share)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
   -- must instead resume at the original header after an exceptional group.

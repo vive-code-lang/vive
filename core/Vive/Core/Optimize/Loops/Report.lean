@@ -131,13 +131,17 @@ private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
 private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=
   let w := o.stores.window
   let stage := o.compactionWidth.toList.map fun n => ("stagedLanes", encode n)
+  let ruleFields (r : Lanes.SeparationRule) := match r with
+    | .disjointPlanes n => [("rule",encode "disjointPlanes"), ("maxIterations",encode n)]
+    | .planePrefix n => [("rule",encode "planePrefix"), ("maxIterations",encode n)]
+    | _ => [("rule",encode (name r))]
   object (streamFields slot w.first ++ stage ++
     [("width",encode w.width), ("independentWrites",encode w.independentWrites),
      ("samplePeriod",encode o.samplePeriod),
      ("fields",encode (o.stores.fields.map fun (s,_) =>
        object [("offset",encode s.offset), ("layout",encode s.layout.spelling)])),
      ("separation",encode (o.rules.map fun (s,rule) =>
-       object (streamFields slot s ++ [("layout",encode s.layout.spelling), ("rule",encode (name rule))])))])
+       object (streamFields slot s ++ [("layout",encode s.layout.spelling)] ++ ruleFields rule)))])
 
 private def laneWindow (slot : Nat → String) (s : Lanes.Span) (width : Nat) :=
   s!"{slot s.view}[{s.indexExpr (argName slot) (some "lane")}, {width} byte(s)]"
@@ -150,7 +154,8 @@ def LaneOutput.guards (o : LaneOutput) (slot : Nat → String) : List String :=
       | .identicalOrDisjointPrefix => some "identical or disjoint windows across the fitted prefix"
       | .disjointGroup => some "disjoint byte envelopes per group"
       | .identicalOrDisjointGroup => some "identical or disjoint windows per group"
-      | .disjointViews | .admittedLoans | .sameLane | .forwardOnly => none
+      | .planePrefix cap => some s!"at most {cap} iterations across the fitted prefix"
+      | .disjointViews | .admittedLoans | .sameLane | .forwardOnly | .disjointPlanes _ => none
     return s!"parallel execution requires {requirement} for {laneWindow slot src src.layout.bytes} and {laneWindow slot w.first w.width}"
 
 private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List String := Id.run do
@@ -167,7 +172,8 @@ private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List 
       | .admittedLoans => some "disjoint by admitted byte loans"
       | .sameLane => some "share a record isolated from neighboring iterations"
       | .forwardOnly => some "compact forward with staged writes"
-      | .disjointPrefix | .identicalOrDisjointPrefix | .disjointGroup | .identicalOrDisjointGroup => none
+      | .disjointPlanes cap => some s!"stay disjoint for up to {cap} iterations"
+      | .disjointPrefix | .identicalOrDisjointPrefix | .disjointGroup | .identicalOrDisjointGroup | .planePrefix _ => none
     return s!"    {slot src.view} and {slot w.first.view} {evidence}"
   return lines ++ proofs
 

@@ -10,7 +10,7 @@ private def accept (plan : Plan p) : Option Unit := do
   -- A fitted prefix commits every lane whose arithmetic is executed.
   guard (!plan.hasFloat || plan.fittedMap || plan.fittedReduction)
   if plan.body.stores.size > 1 then
-    guard (plan.hasFloat && plan.fittedMap && plan.reductions.isEmpty &&
+    guard ((plan.hasFloat || plan.splitsWords) && plan.fittedMap && plan.reductions.isEmpty &&
       plan.body.stores.all fun out => out.fields.size == 1 && out.window.first.contiguous)
   if plan.body.ambient then
     -- The caller's controls apply to each binary operation, including

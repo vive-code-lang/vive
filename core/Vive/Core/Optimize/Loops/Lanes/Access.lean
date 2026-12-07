@@ -126,7 +126,45 @@ theorem Span.envelope_covers (s : Span) {origin first count lane : Nat} (active 
   simp only [indexAt] at *
   omega
 
-def Span.stream (s : Span) := (s.view, s.cursor, s.base, s.scale, s.divisor)
+abbrev Span.Stream := Nat × Nat × Option Nat × Nat × Nat
+
+def Span.stream (s : Span) : Span.Stream := (s.view, s.cursor, s.base, s.scale, s.divisor)
+
+/-- Columns with a common element width and affine origin differ only
+    by a constant displacement, even if they occupy separate planes. -/
+def Span.contiguousPlanes (s t : Span) : Bool :=
+  s.stream == t.stream && s.contiguous && t.contiguous
+
+/-- A complete element in the later plane covers the earlier endpoint. -/
+theorem Span.plane_end_le (s t : Span) (planes : s.contiguousPlanes t)
+    (offset : s.offset ≤ t.offset) :
+    s.indexAt origin i + s.layout.bytes ≤ t.indexAt origin i + t.layout.bytes := by
+  simp only [contiguousPlanes, Bool.and_eq_true, beq_iff_eq, stream, Prod.mk.injEq,
+    contiguous] at planes
+  obtain ⟨⟨⟨_, _, _, scale, divisor⟩, _, ws⟩, _, wt⟩ := planes
+  simp only [indexAt, scale, divisor]
+  omega
+
+/-- Within the clipped non-wrapping range, dividing the displacement by
+    the element width gives the maximal disjoint prefix. -/
+theorem Span.plane_separation (s t : Span) (planes : s.contiguousPlanes t)
+    (offset : s.offset ≤ t.offset) :
+    n ≤ (t.offset - s.offset) / s.scale ↔ s.indexAt origin i + n * s.scale ≤ t.indexAt origin i := by
+  simp only [contiguousPlanes, Bool.and_eq_true, beq_iff_eq, stream, Prod.mk.injEq] at planes
+  obtain ⟨⟨⟨_, _, _, scale, divisor⟩, _⟩, _⟩ := planes
+  rw [Nat.le_div_iff_mul_le s.scaleFits.1]
+  simp only [indexAt, scale, divisor]
+  omega
+
+/-- The farthest contiguous field bounds the other accesses sharing its
+    view, cursor, invariant base and stride. Keep independent cursors. -/
+def Span.endpoints (spans : List Span) : List Span := Id.run do
+  unless spans.any (fun s => s.offset > 0 && s.contiguous) do return spans
+  let mut last : Std.HashMap Stream Nat := {}
+  for s in spans do
+    if s.contiguous && s.offset > last.getD s.stream 0 then
+      last := last.insert s.stream s.offset
+  return spans.filter fun s => !s.contiguous || s.offset == last.getD s.stream 0
 
 def Span.endOffset (s : Span) := s.offset + s.layout.bytes
 

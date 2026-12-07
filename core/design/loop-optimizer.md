@@ -540,6 +540,19 @@ cells at every step, even across views.
 Shifting the output into a later input cell preserves the ordered path,
 where each read can see the preceding store.
 
+When a loop writes separate columns in one view, the planner compares
+their offsets. In [`square_planes`](../tests/integration/typed_lanes/maps.vive),
+each cell occupies four bytes and the second column starts 128 bytes
+after the first. Up to 32 consecutive cells fit without overlap. The
+planner can use a known loop bound or test the length of the fitted
+prefix. It clips both columns at the farther endpoint because they
+share a cursor and stride. On a longer run an earlier write can supply
+a later read, so the loop keeps the original order.
+[`Span.plane_separation`](../Vive/Core/Optimize/Loops/Lanes/Access.lean)
+covers this distance rule. For integer maps that split wide cells, the
+planner gives the vectorizer an independence hint only after proving
+all the input and output pairs independent across iterations.
+
 [An affine loop reading a borrowed owner](../tests/integration/loop_affine/kernels.vive)
 uses the same descriptor for its extent check and its reads.
 If an input or destination is shorter than requested, the ordinary

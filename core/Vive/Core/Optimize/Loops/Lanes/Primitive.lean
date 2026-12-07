@@ -27,7 +27,7 @@ def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
     let s ← lap.span view layout index
     let v ← lap.read val
     let body := {lap.body with
-      stores := ← Stores.add? lap.body.stores s v
+      stores := Stores.add lap.body.stores s v
       tests := lap.body.tests.push ⟨.le,v,.literal layout.maxValue,true⟩}
     return {lap with body}
   | .divmod q r dividend divisor => do

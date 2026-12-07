@@ -46,6 +46,20 @@ fn mark_cells(edit dst:mutbytes, first limit:word) -> :word
     dst.Pixel[i] = value | 1
   return sum
 
+fn split_halves(src:bytes, edit dst:mutbytes, offset count:word)
+  for i in ..count
+    value := src.u32le[4 *% i]
+    dst.u16le[2 *% i] = value & 65535
+    dst.u16le[offset +% 2 *% i] = value >> 16
+
+fn square_planes(edit dst:mutbytes, start limit:word)
+  for i in start..limit
+    x := dst.f32le[4 *% i]
+    y := x * x
+    z := x + y
+    dst.f32le[4 *% i] = y
+    dst.f32le[128 +% 4 *% i] = z
+
 fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     pos = 4 *% i

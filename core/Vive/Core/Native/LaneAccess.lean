@@ -89,7 +89,8 @@ def Plan.cSeparationTests (plan : Plan p) (count : String) (place : Nat → Stri
       s!"!vv_byte_ranges_overlap({address src}, {src.envelopeExpr arg n}, {address dst.first}, {dst.envelopeExpr arg n})"
     let width := toString plan.groupWidth
     (plan.separationRules admitted i).filterMap fun (src, rule) => match rule with
-      | .disjointViews | .admittedLoans | .sameLane | .forwardOnly => none
+      | .disjointViews | .admittedLoans | .sameLane | .forwardOnly | .disjointPlanes _ => none
+      | .planePrefix cap => some s!"{count} <= UINT64_C({cap})"
       | .disjointPrefix => some (apart src count)
       | .identicalOrDisjointPrefix =>
         if src.view != dst.first.view then

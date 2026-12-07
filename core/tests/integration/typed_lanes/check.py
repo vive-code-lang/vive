@@ -365,6 +365,25 @@ def map_frames():
     # The shared input matches row zero, then trails the output by one cell.
     yield Frame("selected_inputs", (bytes(68), b""), bytes(68), (0, 2, 32, 0),
                 True, bytes((1, 0)) * 17 + struct.pack("<17H", *range(2, 19)))
+    source = struct.pack("<17I", *(i | (i+17) << 16 for i in range(17)))
+    halves = struct.pack("<34H", *range(34))
+    yield Frame("split_halves", (source,), bytes(68), (34, 17), True, halves)
+    yield Frame("split_halves", (source,), bytes(67), (34, 17), False, halves[:66] + bytes(1))
+    # A later lap can read the other plane. A short second write
+    # retains the first write of that same lap.
+    for start, count, size in ((0, 32, 256), (0, 40, 320), (0, 32, 198),
+                               (1 << 62, 16, 192), (0, 1 << 63, 256)):
+        before = (struct.pack("<f", 2) * 80)[:size]
+        after = bytearray(before)
+        ok = True
+        for j in range(count):
+            x, = struct.unpack_from("<f", after, 4*j)
+            struct.pack_into("<f", after, 4*j, x*x)
+            if 128 + 4*(j+1) > size:
+                ok = False
+                break
+            struct.pack_into("<f", after, 128 + 4*j, x + x*x)
+        yield Frame("square_planes", (), before, (start, start + count), ok, bytes(after))
     a, b, canonical = (struct.pack("<I", word) for word in (0xff801234, 0x7fcabcde, 0x7fc00000))
     yield Frame("selected_sum", (a * 33, b * 33), bytes(132), (0,), True, canonical * 33)
     one, two, three = (struct.pack("<f", x) for x in (1, 2, 3))
