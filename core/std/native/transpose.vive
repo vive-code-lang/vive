@@ -1,14 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../transpose_api.vive
 places: word
-places dst:mutbytes, src:bytes
+signature: src:bytes
+signature edit: dst:mutbytes
+signature Matrix dst src dp sp rows columns size
+signature Columns dst src dp total columns
 
 # Each layer exchanges a column bit for a row bit. Interleaves fit in
 # a 128-bit lane until the unit grows to two 64-bit words.
 fragment TransposeLayers
   instructions
-    .macro tx_unpack vec,kind,a,b,lo,hi
-    .if .Ltx_bytes == 16
+    .macro tx_pair vec,unit,a,b,lo,hi
+    .if \unit < 16
+    .set .Lsize,1
+    .irp kind,bw,wd,dq,qdq
+    .if \unit == .Lsize
+    .if .Lbytes == 16
     movdqa %xmm\a, %xmm\lo
     movdqa %xmm\a, %xmm\hi
     punpckl\kind %xmm\b, %xmm\lo
@@ -17,17 +24,10 @@ fragment TransposeLayers
     vpunpckl\kind %\vec\b, %\vec\a, %\vec\lo
     vpunpckh\kind %\vec\b, %\vec\a, %\vec\hi
     .endif
-    .endm
-    .macro tx_pair vec,unit,a,b,lo,hi
-    .if \unit == 1
-    tx_unpack \vec,bw,\a,\b,\lo,\hi
-    .elseif \unit == 2
-    tx_unpack \vec,wd,\a,\b,\lo,\hi
-    .elseif \unit == 4
-    tx_unpack \vec,dq,\a,\b,\lo,\hi
-    .elseif \unit == 8
-    tx_unpack \vec,qdq,\a,\b,\lo,\hi
-    .elseif .Ltx_bytes == 64
+    .endif
+    .set .Lsize,2*.Lsize
+    .endr
+    .elseif .Lbytes == 64
     vshufi64x2 $0x88, %\vec\b, %\vec\a, %\vec\lo
     vshufi64x2 $0xdd, %\vec\b, %\vec\a, %\vec\hi
     .else
@@ -40,18 +40,18 @@ fragment TransposeLayers
     .macro tx_exchange vec
     .set .Lfrom,0
     .irp step,1,2,4
-    .if \step < .Ltx_n
+    .if \step < .Lrows
     .set .Lto,8-.Lfrom
     .irp i,0,1,2,3,4,5,6,7
-    .if \i < .Ltx_n && !(\i & \step)
+    .if \i < .Lrows && !(\i & \step)
     .set .Llo,\i
     .set .Lhi,\i+\step
-    .if .Ltx_cell*\step < 16
+    .if .Lcell*\step < 16
     .set .Llo,\i+(\i & (\step-1))
     .set .Lhi,.Llo+1
     .endif
     .altmacro
-    tx_pair \vec,\step*.Ltx_cell,%(.Lfrom+\i),%(.Lfrom+\i+\step),%(.Lto+.Llo),%(.Lto+.Lhi)
+    tx_pair \vec,\step*.Lcell,%(.Lfrom+\i),%(.Lfrom+\i+\step),%(.Lto+.Llo),%(.Lto+.Lhi)
     .noaltmacro
     .endif
     .endr
@@ -60,15 +60,15 @@ fragment TransposeLayers
     .endr
     .endm
 
-fragment MatrixPanel(width, item, inner, fill)
-  |> .set .Ltx_bytes, {width}
-  |> .set .Ltx_item, {item}
-  |> .set .Ltx_inner, {inner}
-  |> .set .Ltx_fill, {fill}
+fragment MatrixPanel width item inner fill
+  |> .set .Lbytes, {width}
+  |> .set .Litem, {item}
+  |> .set .Linner, {inner}
+  |> .set .Lfill, {fill}
   expand TransposeLayers
   instructions
-    .set .Ltx_cell,.Ltx_item*.Ltx_inner*.Ltx_inner
-    .set .Ltx_n,.Ltx_bytes/.Ltx_cell
+    .set .Lcell,.Litem*.Linner*.Linner
+    .set .Lrows,.Lbytes/.Lcell
     .macro tx_out vec,mov,reg,k
     .if (\k)&1
     \mov %\vec\reg, (%r9,%[dp])
@@ -82,20 +82,20 @@ fragment MatrixPanel(width, item, inner, fill)
     .macro tx_tile vec,mov,left
     mov %rax, %r8
     .irp i,0,1,2,3,4,5,6,7
-    .if \i < .Ltx_n
-    .if .Ltx_n == 16 && .Ltx_cell == 4
+    .if \i < .Lrows
+    .if .Lrows == 16 && .Lcell == 4
     .if \i == 4
     lea (%rax,%[stride]), %r8
     .endif
     vmovdqu (%r8), %ymm\i
     vinserti64x4 $1, (%r8,%[sp],4), %zmm\i, %zmm\i
-    .elseif .Ltx_n == 16
+    .elseif .Lrows == 16
     vmovdqu (%r8), %xmm\i
     vinserti128 $1, (%r8,%[stride]), %ymm\i, %ymm\i
     .else
-    \mov (\left*.Ltx_cell)(%r8), %\vec\i
+    \mov (\left*.Lcell)(%r8), %\vec\i
     .endif
-    .if .Ltx_inner > 1
+    .if .Linner > 1
     vpshufb %\vec\()15, %\vec\i, %\vec\i
     .endif
     add %[sp], %r8
@@ -103,7 +103,7 @@ fragment MatrixPanel(width, item, inner, fill)
     .endr
     tx_exchange \vec
     .irp i,0,1,2,3,4,5,6,7
-    .if \i < .Ltx_n
+    .if \i < .Lrows
     .altmacro
     tx_out \vec,\mov,%(.Lfrom+\i),\i
     .noaltmacro
@@ -115,8 +115,8 @@ fragment MatrixPanel(width, item, inner, fill)
     mov %[src], %rax
     mov %[rows], %rdx
     1:
-    .if .Ltx_inner > 1
-    .if .Ltx_bytes == 64
+    .if .Linner > 1
+    .if .Lbytes == 64
     vbroadcasti32x4 2f(%rip), %zmm15
     .else
     vbroadcasti128 2f(%rip), %ymm15
@@ -124,22 +124,22 @@ fragment MatrixPanel(width, item, inner, fill)
     .endif
     mov %rcx, %r9
     .irp left,0,2,4,6
-    .if (\left & (.Ltx_n-1)) == 0
+    .if (\left & (.Lrows-1)) == 0
     tx_tile \vec,\mov,\left
     .endif
     .endr
-    .if .Ltx_n == 16
+    .if .Lrows == 16
     lea (%rax,%[stride],2), %rax
-    .elseif .Ltx_n == 8
+    .elseif .Lrows == 8
     add %[stride], %rax
     .else
     mov %r8, %rax
     .endif
-    add $.Ltx_bytes, %rcx
-    sub $.Ltx_n, %rdx
+    add $.Lbytes, %rcx
+    sub $.Lrows, %rdx
     jne 1b
     # Zero the inactive tail across all eight output rows.
-    .if .Ltx_fill
+    .if .Lfill
     lea (%[dst],%[dp]), %rax
     cmp %rax, %rcx
     jae 3f
@@ -149,56 +149,59 @@ fragment MatrixPanel(width, item, inner, fill)
     .irp i,0,1,2,3,4,5,6,7
     tx_out \vec,\mov,0,\i
     .endr
-    add $.Ltx_bytes, %rcx
+    add $.Lbytes, %rcx
     cmp %rax, %rcx
     jb 4b
     .endif
-    .if .Ltx_inner > 1
+    .if .Linner > 1
     jmp 3f
     # Within each 128-bit lane, send byte (x,y) to byte (y,x)
     # of its own square. The byte position inside the item stays fixed.
     2:
-    .set .Ltx_i,0
+    .set .Li,0
     .rept 16
-    .set .Ltx_x,(.Ltx_i/.Ltx_item)%.Ltx_inner
-    .set .Ltx_y,(.Ltx_i/(.Ltx_item*.Ltx_inner))%.Ltx_inner
-    .byte .Ltx_i+(.Ltx_x-.Ltx_y)*(.Ltx_inner-1)*.Ltx_item
-    .set .Ltx_i,.Ltx_i+1
+    .set .Lx,(.Li/.Litem)%.Linner
+    .set .Ly,(.Li/(.Litem*.Linner))%.Linner
+    .byte .Li+(.Lx-.Ly)*(.Linner-1)*.Litem
+    .set .Li,.Li+1
     .endr
     .endif
     3:
     .endm
-    .if .Ltx_bytes == 64
+    .if .Lbytes == 64
     tx_run zmm,vmovdqu64
-    .elseif .Ltx_bytes == 32
+    .elseif .Lbytes == 32
     tx_run ymm,vmovdqu
     .else
     tx_run xmm,movdqu
     .endif
-    .irp macro,tx_unpack,tx_pair,tx_exchange,tx_out,tx_tile,tx_run
+    .irp macro,tx_pair,tx_exchange,tx_out,tx_tile,tx_run
     .purgem \macro
     .endr
 
-family TransposeKernel(name, width, isa, vec, item, side, zero)
-  private asm fn name(edit dst, src dp sp rows stride)
+family TransposeKernel name width isa vec item side zero
+  private asm fn name dst src dp sp rows stride
     target x86_64 cpu.{isa}
     clobber rax rcx rdx r8 r9 {vec}[0..16]
-    expand MatrixPanel(width, item, side, zero)
+    expand MatrixPanel width item side zero
   end
 
 static for width in [2, 4, 8]
-  instantiate TransposeKernel(xmm_{width}, 16, sse2, xmm, width, 1, 0)
-  instantiate TransposeKernel(ymm_{width}, 32, avx2, ymm, width, 1, 0)
+  instantiate TransposeKernel xmm_{width} 16 sse2 xmm width 1 0
+  instantiate TransposeKernel ymm_{width} 32 avx2 ymm width 1 0
 
 static for width in [4, 8]
-  instantiate TransposeKernel(zmm_{width}, 64, avx512f, zmm, width, 1, 0)
+  instantiate TransposeKernel zmm_{width} 64 avx512f zmm width 1 0
 
-static for item side isa in [4 1 avx512f, 2 2 avx512bw, 1 4 avx512bw, 4 2 avx512bw, 1 2 avx512bw, 8 1 avx512f]
-  instantiate TransposeKernel(panel_wide_{item}_{side}, 64, isa, zmm, item, side, 1)
-  instantiate TransposeKernel(panel_small_{item}_{side}, 32, avx2, ymm, item, side, 1)
+static table PanelShapes
+  4 1 avx512f, 2 2 avx512bw, 1 4 avx512bw, 4 2 avx512bw, 1 2 avx512bw, 8 1 avx512f
+
+static for item side isa in PanelShapes
+  instantiate TransposeKernel panel_wide_{item}_{side} 64 isa zmm item side 1
+  instantiate TransposeKernel panel_small_{item}_{side} 32 avx2 ymm item side 1
 
 static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
-  private fn copy_{width}(edit dst, src dp sp rows)
+  private copy_{width} dst src dp sp rows
     stride = 8 * sp
     if dp >= rows * width
       if !(rows & (height - 1))
@@ -210,7 +213,7 @@ static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
 # Visit complete strips from left to right within each row block.
 # Slide the last block back to cover either edge. A refused strip
 # leaves the preceding strips visible to the caller.
-fragment VisitStrips(width, span, worker)
+fragment VisitStrips width span worker
   row = 0
   while row < rows
     n = min(rows - row, height)
@@ -228,7 +231,7 @@ fragment VisitStrips(width, span, worker)
       invoke worker dst[d,dst_bytes] src[s,src_bytes] dp sp n ?
     row += n
 
-fn transpose_strips(edit dst, src dp sp rows columns size)
+fn transpose_strips:Matrix
   static for width in [2, 4, 8]
     if size == width
       side = 16 / width
@@ -236,14 +239,14 @@ fn transpose_strips(edit dst, src dp sp rows columns size)
       height = rows
       # Split long strips when many source rows map to the same cache sets.
       if !(sp & 511) && rows >= 512 / width then height = 256 / width
-      expand VisitStrips(width, 8, copy_{width})
+      expand VisitStrips width 8 copy_{width}
       return
   fail
 
 # Each source row has two or four adjacent fields. Gather a set of
 # complete columns from two registers, preserving each field's bytes.
-family PackedRowKernel(name, width, parts, permute, table, feature)
-  private asm fn name(edit dst, src dp total columns)
+family PackedRowKernel name width parts permute table feature
+  private asm fn name:Columns
     target x86_64 cpu.{feature}
     clobber rax rcx rdx r8 zmm[0..5]
     instructions
@@ -299,10 +302,10 @@ static for size op isa entry in [
   1 vpermt2b avx512vbmi byte, 2 vpermt2w avx512bw short,
   4 vpermt2d avx512f long, 8 vpermt2q avx512f quad
 ]
-  instantiate PackedRowKernel(unzip_{size}_2, size, 2, op, entry, isa)
-  instantiate PackedRowKernel(unzip_{size}_4, size, 4, op, entry, isa)
+  static for parts in [2, 4]
+    instantiate PackedRowKernel unzip_{size}_{parts} size parts op entry isa
 
-private fn packed_columns(edit dst, src dp sp rows columns size)
+private packed_columns:Matrix
   total = rows * size
   if sp == size && columns == 1
     for i in ..total
@@ -320,7 +323,7 @@ private fn packed_columns(edit dst, src dp sp rows columns size)
 
 # A result contains one third of the columns. The first step leaves
 # whole blocks, so a short step repeats cells inside the fitted planes.
-fragment PlaneBlocks(parts, item, stripe, masks, block)
+fragment PlaneBlocks parts item stripe masks block
   |> .set .Lcols, {parts}
   |> .set .Lcell, {item}
   |> .set .Lbytes, {stripe}
@@ -442,78 +445,79 @@ fragment PermutePlanes
 
 # AVX2 joins two 16-byte stripes when each register holds several
 # planes. With four planes, VBMI writes full 16-byte runs to each.
-fragment LanePlanes(parts, item)
+fragment LanePlanes parts item
   target x86_64 cpu.avx2
   clobber rax rcx rdx r8 r9 r10 r11 ymm[0..15]
   instructions
     .irp i,6,7,8,9,10,11,12,13,14
     vbroadcasti128 2f+(\i-6)*16(%rip), %ymm\i
     .endr
-  expand PlaneBlocks(parts, item, 16, 3, ShufflePlanes)
+  expand PlaneBlocks parts item 16 3 ShufflePlanes
 
-fragment WidePlanes(parts, item)
+fragment WidePlanes parts item
   target x86_64 cpu.avx512vbmi
   clobber rax rcx rdx r8 r9 r10 r11 zmm[0..10]
   instructions
     .irp i,4,5,6,7,8,9
     vmovdqu64 2f+(\i-4)*64(%rip), %zmm\i
     .endr
-  expand PlaneBlocks(parts, item, 64, 2, PermutePlanes)
-  expand LanePlanes(parts, item)
+  expand PlaneBlocks parts item 64 2 PermutePlanes
+  expand LanePlanes parts item
 
 # Separate alternating cells in two successive vectors.
-fragment SplitPair(first, second, cells, cell)
-  |> uzp1 v4.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
-  |> uzp2 v5.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
+fragment Unzip first second low high cells cell
+  |> uzp1 v{low}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
+  |> uzp2 v{high}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
+
+fragment SplitPair first second cells cell
+  expand Unzip first second 4 5 cells cell
   | st1 {v4.16b}, [x13], %[dp]
   | st1 {v5.16b}, [x13], %[dp]
 
-fragment SplitFour(first, second, third, fourth, cells, cell)
+fragment SplitFour first second third fourth cells cell
   # Split the low and high halves before extracting each byte.
-  |> uzp1 v0.8h, v{first}.8h, v{second}.8h
-  |> uzp2 v1.8h, v{first}.8h, v{second}.8h
-  |> uzp1 v2.8h, v{third}.8h, v{fourth}.8h
-  |> uzp2 v3.8h, v{third}.8h, v{fourth}.8h
-  expand SplitPair(0, 2, cells, cell)
-  expand SplitPair(1, 3, cells, cell)
+  expand Unzip first second 0 1 8 h
+  expand Unzip third fourth 2 3 8 h
+  expand SplitPair 0 2 cells cell
+  expand SplitPair 1 3 cells cell
 
 # Each field already fills an output register. Issue independent stores.
-fragment TripleStep_3(lanes, field, cells, cell)
+fragment TripleStep_3 lanes field cells cell
   instructions
     lsl x13, %[dp], #1
-    |> 1: ld3 {v16.{lanes}{field}, v17.{lanes}{field}, v18.{lanes}{field}}, [x9]
+    |> 1: ld3 {v16.{lanes}{field}-v18.{lanes}{field}}, [x9]
     str q16, [x10]
     str q17, [x10, %[dp]]
     str q18, [x10, x13]
 
-fragment ReadTwoTriples(lanes, field)
+fragment ReadTwoTriples lanes field
   instructions
     1: mov x13, x9
-    |> ld3 {v16.{lanes}{field}, v17.{lanes}{field}, v18.{lanes}{field}}, [x13], #48
-    |> ld3 {v19.{lanes}{field}, v20.{lanes}{field}, v21.{lanes}{field}}, [x13], #48
+    |> ld3 {v16.{lanes}{field}-v18.{lanes}{field}}, [x13], #48
+    |> ld3 {v19.{lanes}{field}-v21.{lanes}{field}}, [x13], #48
 
-fragment TripleStep_6(lanes, field, cells, cell)
-  expand ReadTwoTriples(lanes, field)
+fragment TripleStep_6 lanes field cells cell
+  expand ReadTwoTriples lanes field
   | mov x13, x10
-  expand SplitPair(16, 19, cells, cell)
-  expand SplitPair(17, 20, cells, cell)
-  expand SplitPair(18, 21, cells, cell)
+  expand SplitPair 16 19 cells cell
+  expand SplitPair 17 20 cells cell
+  expand SplitPair 18 21 cells cell
 
-fragment TripleStep_12(lanes, field, cells, cell)
-  expand ReadTwoTriples(lanes, field)
+fragment TripleStep_12 lanes field cells cell
+  expand ReadTwoTriples lanes field
   instructions
-    ld3 {v22.4s, v23.4s, v24.4s}, [x13], #48
-    ld3 {v25.4s, v26.4s, v27.4s}, [x13], #48
+    ld3 {v22.4s-v24.4s}, [x13], #48
+    ld3 {v25.4s-v27.4s}, [x13], #48
     mov x13, x10
-  expand SplitFour(16, 19, 22, 25, cells, cell)
-  expand SplitFour(17, 20, 23, 26, cells, cell)
-  expand SplitFour(18, 21, 24, 27, cells, cell)
+  expand SplitFour 16 19 22 25 cells cell
+  expand SplitFour 17 20 23 26 cells cell
+  expand SplitFour 18 21 24 27 cells cell
 
 # LD3 separates three fields per record. Split each wider field into
 # adjacent planes until every destination lane holds one complete cell.
-family TripleKernel(parts, item, lanes, field, cells, cell, kernel)
-  private asm fn planes_{parts}_{item}(edit dst, src dp total columns)
-    expand kernel(parts, item)
+family TripleKernel parts item lanes field cells cell kernel
+  private asm fn planes_{parts}_{item}:Columns
+    expand kernel parts item
     target aarch64 __ARM_NEON __AARCH64EL__
     clobber x[9..14] v[0..6] v[16..28]
     # The first step leaves a multiple of 16 bytes per plane. A short
@@ -525,7 +529,7 @@ family TripleKernel(parts, item, lanes, field, cells, cell, kernel)
       sub x12, x11, #1
       and x12, x12, #15
       add x12, x12, #1
-    expand TripleStep_{parts}(lanes, field, cells, cell)
+    expand TripleStep_{parts} lanes field cells cell
     instructions
       madd x9, x12, %[columns], x9
       add x10, x10, x12
@@ -535,15 +539,16 @@ family TripleKernel(parts, item, lanes, field, cells, cell, kernel)
   end
 
 # Column count, cell width, LD3 and UZP lane shapes, and x86 kernel.
-static for parts item lanes field cells cell kernel in [
+static table PlaneShapes
   3 1 16 b 16 b LanePlanes, 3 2 8 h 8 h LanePlanes,
   3 4 4 s 4 s LanePlanes, 6 1 8 h 16 b LanePlanes,
   6 2 4 s 8 h LanePlanes, 12 1 4 s 16 b WidePlanes
-]
-  instantiate TripleKernel(parts, item, lanes, field, cells, cell, kernel)
 
-private fn triple_columns(edit dst, src dp total columns size)
-  static for parts item in [3 1, 3 2, 3 4, 6 1, 6 2, 12 1]
+static for parts item lanes field cells cell kernel in PlaneShapes
+  instantiate TripleKernel parts item lanes field cells cell kernel
+
+private triple_columns dst src dp total columns size
+  static for parts item _ _ _ _ _ in PlaneShapes
     if columns == parts && size == item
       invoke planes_{parts}_{item} .. ?
       return
@@ -551,15 +556,15 @@ private fn triple_columns(edit dst, src dp total columns size)
 
 # The tile holds 16 rows. Only its fitted columns are read or stored.
 static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
-  private asm fn byte_strip_{span}(edit dst, src dp sp rows)
+  private asm fn byte_strip_{span} dst src dp sp rows
     # Transpose eight rows in each 128-bit half. Join the two runs of
     # eight bytes per column before storing a pair of adjacent columns.
     target x86_64 cpu.avx2
     clobber rax rcx rdx r8 r9 ymm[0..16]
     instructions
-      .set .Ltx_bytes,32
-      .set .Ltx_cell,1
-      .set .Ltx_n,8
+      .set .Lbytes,32
+      .set .Lcell,1
+      .set .Lrows,8
     expand TransposeLayers
     instructions
       mov %[src], %rax
@@ -590,7 +595,7 @@ static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
       add $16, %rcx
       sub $16, %rdx
       jne 1b
-      .irp macro,tx_unpack,tx_pair,tx_exchange
+      .irp macro,tx_pair,tx_exchange
       .purgem \macro
       .endr
     # TRN exchanges a row bit with a column bit. A narrow tile holds
@@ -665,7 +670,7 @@ static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
       .purgem byte_step
   end
 
-private fn complete_matrix(edit dst, src dp sp rows columns size)
+private complete_matrix:Matrix
   total = rows * size
   stride = columns * size
   guard dp >= total
@@ -681,7 +686,7 @@ private fn complete_matrix(edit dst, src dp sp rows columns size)
     height = 256
     static for span in [16, 8, 4]
       if columns >= span
-        expand VisitStrips(1, span, byte_strip_{span})
+        expand VisitStrips 1 span byte_strip_{span}
         return
     fail
   transpose_strips(..)?
@@ -692,13 +697,12 @@ fragment TryPackedPanel
     start = first * cell
     remain = src.len - start
     stride = if group_rows == 8 then group_pitch else min(rows, 8) * input_pitch
-    static for item side in [4 1, 2 2, 1 4, 4 2, 1 2, 8 1]
+    static for item side _ in PanelShapes
       if item == item_bytes && side == tile_side
-        if ((output_pitch | used) & 63) == 0
-          if try panel_wide_{item}_{side}(dst, src[start,remain], output_pitch, input_pitch, rows, stride) return
-        if ((output_pitch | used) & 31) == 0
-          if try panel_small_{item}_{side}(dst, src[start,remain], output_pitch, input_pitch, rows, stride) return
+        static for variant mask in [wide 63, small 31]
+          if !((output_pitch | used) & mask)
+            if try panel_{variant}_{item}_{side}(dst, src[start,remain], output_pitch input_pitch rows stride) return
   expand CopyPanel
 
 instantiate MatrixTranspose(transpose_matrix, [1, 2, 4, 8], [complete_matrix])
-instantiate TransposedPanels(TryPackedPanel)
+instantiate TransposedPanels TryPackedPanel
