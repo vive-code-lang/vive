@@ -2838,6 +2838,8 @@ prepared frame. Restoring an enabled state can deliver a pending
 cancellation. On systems that unwind the C++ stack to deliver it, the
 caller's frames must allow unwinding. The generated call-site and
 bound call operators omit `noexcept` for these protected entries.
+When a callback invokes a protected entry, keep cancellation disabled
+across the outer call so it cannot unwind the callback.
 See the [scoped callback test](../tests/integration/packages/masked.cc).
 
 Call `reset()` before releasing or resizing the storage and bind again
