@@ -58,7 +58,7 @@ def scalarExpression (p : CheckedProc) : Bool := Id.run do
   if count == 0 then return false
   let extra := count - 1
   let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra}
-  let mut space := Loops.Work.units {calls := 1, loads := args.size - count, stores := count}
+  let mut space := budget + Loops.Work.units {loads := args.size - count, stores := 1}
   -- Zero denotes an unreachable instruction. Other entries hold cost + 1.
   let mut costs := (Array.replicate p.code.size 0).set! 0 1
   for h : pc in [:p.code.size] do

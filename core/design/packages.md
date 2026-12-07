@@ -848,10 +848,10 @@ calculation or comparison. Returning a register adds no calculation.
 The estimate allows for a call and return, plus an address, store and
 read for each additional result. A function with many short branches
 can still be large. The planner counts each reachable calculation and
-comparison once across the whole body. It compares that total with the
-cost of a call, reading each input and writing each result. The native
-compiler decides whether to inline. Editing a helper can rebuild callers
-that imported it.
+comparison once across the whole body. For this estimate it adds
+one read per input and a store for the first result to the same call
+cost. The native compiler decides whether to inline. Editing a helper
+can rebuild callers that imported it.
 Use `separate` to keep a shared worker in its own object.
 
 When a comparison or narrow store uses the result, Vive can bring
