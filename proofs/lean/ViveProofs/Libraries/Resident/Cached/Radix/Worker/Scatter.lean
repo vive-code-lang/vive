@@ -47,8 +47,8 @@ include g after
     each destination computed from the corresponding bin exactly once. -/
 theorem scatter (i : Nat) (le : i ≤ r.n) (t : Indices) (hold : r.holds t)
     (bins : r.cursors t i) (out : r.outputs t i) (s : Bank) :
-    PC p pol q 52 m (r.iterate t i s) P := by
-  refine At.lt (g.body.site 52) (r.fit le) (r.fit (Nat.le_refl _)) rfl rfl ?_ ?_
+    PC p pol q 50 m (r.iterate t i s) P := by
+  refine At.lt (g.body.site 50) (r.fit le) (r.fit (Nat.le_refl _)) rfl rfl ?_ ?_
   · intro lt
     let j := r.src i
     let k := r.d j
@@ -59,21 +59,21 @@ theorem scatter (i : Nat) (le : i ≤ r.n) (t : Indices) (hold : r.holds t)
     have bucket : r.bins+k < t.size := hold.room known
     have right := hold.right (r.permutes.bound i lt)
     let val := words r.v j
-    refine At.compute (g.body.site 53) 20 (add r.a i) rfl ?_
-    refine load (g.body.site 54) t rfl rfl left (hold.fit r.width left) (hold.source _ lt) ?_
-    refine g.keyAt.call r.key (g.body.site 55) (init := s 2) valid rfl rfl ?_
-    refine At.compute (g.body.site 56) 15 (shifting val r.shift) rfl ?_
-    refine At.drop (g.body.site 57) val rfl rfl ?_
-    refine At.compute (g.body.site 58) 15 (byte_reg r.shift val) rfl ?_
-    refine At.compute (g.body.site 59) 17 (add r.bins k) rfl ?_
-    refine load (g.body.site 60) t rfl rfl bucket (hold.fit r.width bucket) (bins _ known) ?_
-    refine At.compute (g.body.site 61) 20 (add r.b h) rfl ?_
-    refine Indices.store (g.body.site 62) t (j:=j) rfl rfl rfl right (hold.fit r.width right) ?_
-    refine At.compute (g.body.site 63) 19 (inc h) rfl ?_
+    refine At.compute (g.body.site 51) 19 (add r.a i) rfl ?_
+    refine load (g.body.site 52) t rfl rfl left (hold.fit r.width left) (hold.source _ lt) ?_
+    refine g.keyAt.call r.key (g.body.site 53) (init := s 2) valid rfl rfl ?_
+    refine At.compute (g.body.site 54) 14 (shifting val r.shift) rfl ?_
+    refine At.drop (g.body.site 55) val rfl rfl ?_
+    refine At.compute (g.body.site 56) 14 (byte_reg r.shift val) rfl ?_
+    refine At.compute (g.body.site 57) 16 (add r.bins k) rfl ?_
+    refine load (g.body.site 58) t rfl rfl bucket (hold.fit r.width bucket) (bins _ known) ?_
+    refine At.compute (g.body.site 59) 19 (add r.b h) rfl ?_
+    refine Indices.store (g.body.site 60) t (j:=j) rfl rfl rfl right (hold.fit r.width right) ?_
+    refine At.compute (g.body.site 61) 18 (inc h) rfl ?_
     let dst := t.write (r.b+h) j
-    refine Indices.store (g.body.site 64) dst (j:=h+1) rfl rfl rfl (show r.bins+k < dst.size by simpa [dst] using bucket)
+    refine Indices.store (g.body.site 62) dst (j:=h+1) rfl rfl rfl (show r.bins+k < dst.size by simpa [dst] using bucket)
       (hold.fit r.width bucket) ?_
-    refine At.compute (g.body.site 65) 9 (inc i) rfl (At.jump (g.body.site 66) ?_)
+    refine At.compute (g.body.site 63) 8 (inc i) rfl (At.jump (g.body.site 64) ?_)
     obtain ⟨arena,cursors,done⟩ := r.emitted lt hold bins out
     exact At.rebase (scatter (i+1) lt (r.emit t i) arena cursors done) rfl
   · intro no

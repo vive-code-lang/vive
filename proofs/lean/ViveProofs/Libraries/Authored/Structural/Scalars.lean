@@ -3,7 +3,7 @@ import ViveProofs.Libraries.Authored.Structural.Model
 import Vive.Core.Reference.Library.Collection.Reader
 
 /-! A shared model for the word and octet workers. The selected
-    octet helpers widen each input before invoking the word kernel. -/
+    octet helpers widen each input before folding or comparing the words. -/
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
 

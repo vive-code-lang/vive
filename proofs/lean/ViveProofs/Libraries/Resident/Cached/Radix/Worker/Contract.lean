@@ -23,7 +23,7 @@ inductive Result (v : Rows) (pol : RunPolicy) (m : Memory) : Option Indices → 
 def answer (v : Rows) (pol : RunPolicy) (m : Memory) : Post := fun ok slots after =>
   ∃ out, ok = out.isSome ∧ slots = args v out ∧ Result v pol m out after
 
-private theorem inputs (v : Rows) : args v none ++ Array.replicate 20 none = packed 22 (Bank.empty.set 0 v.slot) := by
+private theorem inputs (v : Rows) : args v none ++ Array.replicate 19 none = packed 21 (Bank.empty.set 0 v.slot) := by
   apply Array.ext
   · simp [args]
   intro i hi hj
@@ -38,25 +38,23 @@ theorem worker {v : Rows} (g : Layout p q) (key : IsWord v) (nonempty : 0 < v.n)
     ∃ fuel out after, Returns p pol fuel (Machine.frame q (args v none)) m out.isSome (args v out) after ∧
       Result v pol m out after := by
   have proof : Produces p pol (Machine.frame q (args v none)) m (answer v pol m) := by
-    refine Produces.start g.body (n:=22) (s:=Bank.empty.set 0 v.slot) ?_ (inputs v)
-    refine At.write (g.body.site 0) 21 0 rfl ?_
+    refine Produces.start g.body (n:=21) (s:=Bank.empty.set 0 v.slot) ?_ (inputs v)
+    refine At.write (g.body.site 0) 20 0 rfl ?_
     refine At.write (g.body.site 1) 4 v.n.toUInt64 rfl ?_
     refine testLE (g.body.site 2) v.limit (show 9223372036854775679 < UInt64.size by decide) rfl rfl ?_ ?_
     · intro fits
       refine At.compute (g.body.site 3) 5 (add v.n v.n) rfl ?_
       refine At.compute (g.body.site 4) 6 (add (v.n+v.n) 256) rfl ?_
       refine g.keyAt.call key (g.body.site 5) (init:=none) nonempty rfl rfl ?_
-      refine At.write (g.body.site 6) 7 (words v 0) rfl ?_
-      refine At.clear (g.body.site 7) 8 rfl ?_
-      refine allocate (g.body.site 8) rfl (show 0 < space v.n by unfold space; omega) (space_fits.1 fits) ?_ ?_
+      refine allocate (g.body.site 6) rfl (show 0 < space v.n by unfold space; omega) (space_fits.1 fits) ?_ ?_
       · intro granted
         have accept : Accepts v (fresh m (space v.n)) (grant m (space v.n)) (answer v pol m) :=
           fun t same order => ⟨some t,rfl,rfl,.plan fits granted same order⟩
         exact At.rebase (setup g key fits accept size_fresh) rfl
       · intro refused
-        exact At.finish (g.body.site 82) (args v none) rfl ⟨none,rfl,rfl,.unavailable fits refused⟩
+        exact At.finish (g.body.site 80) (args v none) rfl ⟨none,rfl,rfl,.unavailable fits refused⟩
     · intro big
-      exact At.finish (g.body.site 82) (args v none) rfl ⟨none,rfl,rfl,.oversize (Nat.not_le.mpr big)⟩
+      exact At.finish (g.body.site 80) (args v none) rfl ⟨none,rfl,rfl,.oversize (Nat.not_le.mpr big)⟩
   obtain ⟨fuel,_,_,after,run_,out,rfl,rfl,post⟩ := proof
   exact ⟨fuel,out,after,run_,post⟩
 

@@ -63,9 +63,8 @@ def keysCode (key : String) : List Instr :=
    .step (.pack 2 [3]) 3 3,
    .ret true]
 def orderCode (keys : String) : List Instr :=
-  [.step (.call keys [] [1, 2, 3] []) 1 2,
-   .ret true,
-   .ret false]
+  [.step (.call keys [] [1, 2, 3] []) 1 1,
+   .ret true]
 def decodeCode : List Instr :=
   [.step (.unpack 0 [1]) 1 1,
    .ret true]
