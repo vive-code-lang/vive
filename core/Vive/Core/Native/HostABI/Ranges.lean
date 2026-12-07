@@ -189,10 +189,13 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
   let separate := if indexed then spanSizes ++ indexedChecks regions results [] reject
     else
       let extents := results.map wordRange
-      let valid := extents.map fun r => reject (invalidBytes r)
-      let disjoint := (ByteRanges.guardRows (fun _ => true) extents).flatMap fun (r, rest) =>
-        rest.map fun other => reject (overlaps r other)
-      valid ++ disjoint ++ viewGuards extents
+      let checks := (ByteRanges.guardRows (fun _ => true) extents).map fun (r, rest) =>
+        (reject (invalidBytes r), rest.map fun other => reject (overlaps r other))
+      -- With only results, the native compiler can combine the fixed-width
+      -- validity tests. In a view wrapper, keep each region with its peers
+      -- so the fallback does not lengthen the path for contiguous results.
+      if views.isEmpty then checks.map Prod.fst ++ checks.flatMap Prod.snd
+      else checks.flatMap (fun (valid, peers) => valid :: peers) ++ viewGuards extents
   unless slices.isEmpty do
     let writes := results.map wordRange ++ (regions.filter Region.writable).map Region.extent
     return separate ++ slices.flatMap fun (_,i) =>
