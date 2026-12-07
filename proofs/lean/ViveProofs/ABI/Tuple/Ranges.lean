@@ -26,20 +26,39 @@ private theorem apart_iff (a : Lives dst i) (b : Lives dst j) :
   rw [overlapOffset_eq (lives_iff.mpr a) (lives_iff.mpr b), no_overlap_iff]
   simp [View.loan,Vive.Memory.Span.disjoint,resultAt,Apart]
 
-theorem checks_iff (is : List Nat) :
-    (checks is).all (·.passes dst) ↔ (∀ i ∈ is, Lives dst i) ∧ is.Pairwise (Apart dst) := by
+open Vive.Compiler.ValueABI.Rendered (separations)
+
+private theorem pairs_iff (is : List Nat) (test : RangeTest → Bool)
+    (apart : ∀ i j, Lives dst i → Lives dst j → (test (.apart i j) ↔ Apart dst i j))
+    (live : ∀ i ∈ is, Lives dst i) :
+    (separations is).all test ↔ is.Pairwise (Apart dst) := by
   induction is with
-  | nil => simp [checks]
+  | nil => simp [separations]
   | cons i tail ih =>
-    simp only [checks,List.all_append,List.all_cons,List.all_map, Bool.and_eq_true,ih,
-      List.forall_mem_cons,List.pairwise_cons]
-    simp only [List.all_eq_true,Function.comp_apply]
-    constructor
-    · rintro ⟨⟨a,pairs⟩,bs,other⟩
-      have live := lives_iff.mp a
-      exact ⟨⟨live,bs⟩,fun j hj => (apart_iff live (bs j hj)).mp (pairs j hj),other⟩
-    · rintro ⟨⟨a,bs⟩,pairs,other⟩
-      exact ⟨⟨lives_iff.mpr a,fun j hj => (apart_iff a (bs j hj)).mpr (pairs j hj)⟩,bs,other⟩
+    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp live
+    simp only [separations,List.all_append,List.all_map,Bool.and_eq_true,ih rest,List.pairwise_cons,
+      List.all_eq_true,Function.comp_apply]
+    exact and_congr_left fun _ => forall₂_congr fun j hj => apart i j first (rest j hj)
+
+/-- Overlap need only agree on valid extents. A failed validity test
+    rejects the frame regardless of the comparison's value. -/
+theorem linked_checks (is : List Nat) (test : RangeTest → Bool)
+    (one : ∀ i, test (.valid i) = valid (resultAt (dst i)))
+    (two : ∀ i j, valid (resultAt (dst i)) → valid (resultAt (dst j)) →
+      test (.apart i j) = (RangeTest.apart i j).passes dst) :
+    (checks is).all test ↔ (∀ i ∈ is, Lives dst i) ∧ is.Pairwise (Apart dst) := by
+  rw [checks,List.all_append,Bool.and_eq_true,List.all_map,List.all_eq_true]
+  simp only [Function.comp_apply,one,lives_iff]
+  apply and_congr_right
+  intro live
+  refine pairs_iff is test ?_ live
+  intro i j a b
+  rw [two i j (lives_iff.mpr a) (lives_iff.mpr b)]
+  exact apart_iff a b
+
+theorem checks_iff (is : List Nat) :
+    (checks is).all (·.passes dst) ↔ (∀ i ∈ is, Lives dst i) ∧ is.Pairwise (Apart dst) :=
+  linked_checks is _ (fun _ => rfl) (fun _ _ _ _ => rfl)
 
 def DestinationsOK (a : TupleAdapter) (dst : Destinations) :=
   ¬a.byValue → a.count ≠ 1 → (∀ i < a.count, Lives dst i) ∧

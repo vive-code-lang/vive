@@ -6,9 +6,12 @@ expected input tests and the footprints of all destinations. -/
 namespace Vive.Compiler.ValueABI.Rendered
 open Vive.C.Scalar
 
-def checks : List Nat → List RangeTest
+def separations : List Nat → List RangeTest
   | [] => []
-  | i::tail => .valid i :: tail.map (.apart i) ++ checks tail
+  | i::tail => tail.map (.apart i) ++ separations tail
+
+/-- A word tuple wrapper validates all result extents before testing any pair. -/
+def checks (is : List Nat) := is.map RangeTest.valid ++ separations is
 
 def required (a : TupleAdapter) :=
   if a.byValue ∨ a.count = 1 then [] else checks (List.range a.count)

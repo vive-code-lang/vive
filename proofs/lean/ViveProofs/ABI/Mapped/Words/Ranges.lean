@@ -23,47 +23,13 @@ open Vive.Compiler.ValueABI.Rendered (checks required)
 open Vive.Core.ByteRanges (resultAt valid)
 variable {xs : List Nat} {h : Helpers} {dst : Destinations}
 
-private theorem includes (seen : i ∈ xs) : RangeTest.valid i ∈ checks xs := by
-  induction xs with
-  | nil => contradiction
-  | cons x xs ih =>
-    rcases List.mem_cons.mp seen with rfl | other
-    · simp [checks]
-    · simp [checks,ih other]
-
-private theorem mentioned (seen : RangeTest.apart i j ∈ checks xs) : i ∈ xs ∧ j ∈ xs := by
-  induction xs with
-  | nil => contradiction
-  | cons x xs ih =>
-    simp only [checks,List.mem_append,List.mem_cons] at seen
-    rcases seen with (bad|here)|there
-    · cases bad
-    · obtain ⟨k,has,eq⟩ := List.mem_map.mp here
-      cases eq
-      exact ⟨.head _,.tail _ has⟩
-    · exact ⟨.tail _ (ih there).1,.tail _ (ih there).2⟩
-
-private theorem single (l : Helpers.Linked h) (ok : ∀ i ∈ xs, valid (resultAt (dst i))) (has : c ∈ checks xs) :
-    passes h dst c = passes .specified dst c := by
-  cases c with
-  | valid i => exact l.valid _
-  | apart i j =>
-    obtain ⟨a,b⟩ := mentioned has
-    exact congrArg Bool.not (l.overlap _ _ (ok i a) (ok j b))
-
 private theorem all_checks (l : Helpers.Linked h) :
     (checks xs).all (passes h dst) = (checks xs).all (passes .specified dst) := by
   apply Bool.eq_iff_iff.mpr
-  simp only [List.all_eq_true]
-  constructor
-  · intro all r hr
-    have ok : ∀ i ∈ xs, valid (resultAt (dst i)) := fun i hi => (l.valid _).symm.trans (all (.valid i) (includes hi))
-    rw [←single l ok hr]
-    exact all r hr
-  · intro all r hr
-    have ok : ∀ i ∈ xs, valid (resultAt (dst i)) := fun i hi => all (.valid i) (includes hi)
-    rw [single l ok hr]
-    exact all r hr
+  apply Iff.trans (Tuple.linked_checks (dst := dst) xs _ (fun _ => l.valid _) ?_)
+  · exact (Tuple.linked_checks xs _ (fun _ => rfl) (fun _ _ _ _ => rfl)).symm
+  · intro i j a b
+    exact congrArg Bool.not (l.overlap _ _ a b)
 
 theorem ranges_if (l : Helpers.Linked h) (shape : Vive.Compiler.ValueABI.Rendered.Shape a name style n k []) :
     Vive.C.Mapped.Words.admit a words_ dst h = Vive.C.Mapped.Words.admit a words_ dst := by
