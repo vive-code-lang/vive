@@ -1,15 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Index
+import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Frame.Logical.Inputs
+import Vive.Surface.Frame.Operations
 import Vive.Surface.Driver.ScalarSignature
 
 namespace Vive.Editor
 
+open Lean (Json toJson)
 open Lean.Lsp (Position Range SymbolKind)
 open Surface (Decl Token UnitSource)
 
 private def argumentLabels (s : Surface.Driver.SignatureInfo) : List String :=
-  if let some frame := s.frame then frame.entry else s.parameters.map fun (n,ty,mode) =>
-    (if mode == "val" then "" else mode ++ " ") ++ n ++ ": " ++ ty
+  if let some frame := s.frame then frame.entry else
+    let implicit := if s.kind == "logical" then "read" else "val"
+    s.parameters.map fun (n,ty,mode) =>
+      (if mode == implicit then "" else mode ++ " ") ++ n ++ ": " ++ ty
 
 def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
   let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," s.typeParams ++ ">"
@@ -19,10 +25,107 @@ def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
     return s!"{name}({names frame.entry}) ok({names frame.ok}) err({names frame.err})"
   let args := argumentLabels s
   let effects := if s.effects.isEmpty then "" else " uses " ++ names s.effects
-  return name ++ "(" ++ names args ++ ") -> " ++ names (s.success.map Prod.snd) ++ effects
+  let outcome := fun arrow (slots : List (String × String)) =>
+    if slots.isEmpty then "" else arrow ++ names (slots.map fun (n,ty) =>
+      if s.kind == "logical" && !n.isEmpty then n ++ ": " ++ ty else ty)
+  return name ++ "(" ++ names args ++ ")" ++ outcome " -> " s.success ++ outcome " ! " s.failure ++ effects
 
 def Symbol.signature (s : Symbol) (sig : Surface.Driver.SignatureInfo) : Symbol :=
-  {s with detail := signatureText sig, parameters := (argumentLabels sig).toArray}
+  let shown := if sig.kind == "logical" then {sig with frame := none} else sig
+  {s with detail := signatureText shown, parameters := (argumentLabels shown).toArray}
+
+private structure OpenCall where
+  name : String
+  paren : Token
+  argument : Nat
+  explicit : Bool
+
+/-- Find the innermost open call, skipping balanced argument expressions
+    and optional concrete type arguments. -/
+private def Index.openCall (i : Index) (p : Position) : Option OpenCall := do
+  let mut nesting := 0
+  let mut argument := 0
+  let mut target := none
+  for line in [:p.line+1] do
+    for t in (i.doc.row (p.line+1-line)).reverse do
+      if i.doc.start t ≥ p then continue
+      if let some paren := target then
+        if t.text == ">" || t.text == ">>" then nesting := nesting + t.text.length
+        else if nesting > 0 then
+          if t.text == "<" then nesting := nesting - 1
+        else
+          guard (Identifier.valid t.text)
+          let name := (i.doc.before (i.doc.stop t)).1
+          let start := t.column + t.text.length - name.length
+          let prior := (i.doc.row t.line).findRev? (·.column < start)
+          -- A closing bracket can end a permit list before the callee.
+          let explicit := prior.any fun w => ["invoke","try","isolated","]"].contains w.text
+          return ⟨name,paren,argument,explicit⟩
+      else
+        match t.text with
+        | ")" | "]" => nesting := nesting + 1
+        | "(" => if nesting == 0 then target := some t else nesting := nesting-1
+        | "[" => nesting := nesting-1
+        | "," => if nesting == 0 then argument := argument+1
+        | ";" | "{" | "}" => failure
+        | _ => pure ()
+  failure
+
+open Surface in
+/-- Preserve source positions through the same group and range expansion as a
+    call. A forwarded operand can cover several formals. Highlight the first. -/
+private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
+    (fields : List Source.Formal) : Option Nat := do
+  let head := (site.name.splitOn ".").getLast!
+  let mut raw := #[site.paren.toSite.token head, site.paren]
+  let mut depth := 0
+  for l in [site.paren.line:p.line+2] do
+    for t in d.row l do
+      if l == site.paren.line && t.column ≤ site.paren.column then continue
+      if t.text == ")" then
+        if depth == 0 then break
+        depth := depth - 1
+      if t.text == "(" then depth := depth + 1
+      raw := raw.push t
+  -- Incomplete calls still have an active argument after a comma or label.
+  let last := raw.back!
+  let end_ := Site.atPosition last.line (last.column + last.text.length)
+  if last.text == "," || last.text == ":" then raw := raw.push (end_.token "0")
+  raw := (raw.push (end_.token ")")).push (end_.token "<eof>")
+  let tokens := Frame.Logical.markedInputs raw raw
+  let cursor : Surface.Cursor := {path := d.path,tokens,pos := 2,logicalFrame := true}
+  let read : Surface.Parse (Position × Surface.Expr) := do
+    let sep := tokens[(← get).pos-1]!
+    let t ← Surface.peek
+    let start := if sep.toSite.key == t.toSite.key then d.start t else d.stop sep
+    return (start,← Surface.Parser.argument true)
+  let (args,_) ← ((Surface.Parser.arguments read).finish cursor).toOption
+  let (point,_) ← args.findRev? fun pair => pair.1 ≤ p
+  let named := fun (arg : Position × Surface.Expr) => (Frame.namedArgument? arg.2).map fun (t,_) => (t,arg)
+  let expand := Frame.namedRange site.paren args.toList fields (fun arg => Frame.rangeArgument arg.2) named
+    fun gap omitted labels => Frame.placeOverrides omitted labels (·.name) (fun _ => pure gap)
+  let (mapped,_) ← (expand.finish {cursor,signature := default,file := none}).toOption
+  mapped.findIdx? (·.1 == point)
+
+def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
+  let site ← i.openCall p
+  let mut s ← i.globals[site.name]? <|> previous.bind (·.globals[site.name]?)
+  guard (s.kind == .function)
+  let mut active := site.argument
+  let calls := if i.error.isSome then (previous.getD i).calls else i.calls
+  if let some c := calls.find? site.name then
+    if site.explicit then
+      let frame := Surface.Frame.TypeNames.signature i.typeNames c.frame
+      let info := Surface.Driver.frameSignatureInfo calls site.name {c with frame}
+      s := s.signature {info with kind := "physical"}
+      if c.frame.formals.length == c.frame.entry.length then
+        active := (i.doc.parameter? p site c.frame.formals).getD active
+    else if c.logical then
+      active := (i.doc.parameter? p site c.inputs).getD active
+  let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
+  let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]
+  return Json.mkObj [("signatures",toJson #[sig]),("activeSignature",toJson 0),
+    ("activeParameter",toJson (min active (params.size-1)))]
 
 def Index.noteBody (idx : Index) (raw : Decl) : Index :=
   if raw.value matches .function {body := .statements ..,..} | .implements .. then

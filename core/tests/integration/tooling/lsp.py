@@ -127,6 +127,15 @@ def session(work):
     index = "  return page[0]."
     change("read", 5, header + check + index)
     ask(26, "completion", "read", 3, len(index))
+    counter = ("fn count(edit acc:word, step limit:word) -> n:word\n"
+               "  acc += step\n  n = acc +% limit\n"
+               "fn probe(edit acc:word, step x:word) -> n:word\n"
+               "  y := count(.. limit: x)?\n  z := count(edit acc, step y)?\n  invoke count(.. limit: z)?\n")
+    open_file("counter", counter)
+    ask(27, "signatureHelp", "counter", 4, len("  y := count(.. limit: "))
+    ask(28, "signatureHelp", "counter", 5, len("  z := count(edit acc, step "))
+    ask(29, "signatureHelp", "counter", 6, len("  invoke count(.. limit: "))
+    ask(30, "hover", "counter", 0, 3)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -160,6 +169,12 @@ def session(work):
     assert sample["textEdit"] == dict(range=dict(start=at(3, len(select) - 1), end=at(3, len(select))),
                                       newText=".samples")
     assert not values[26], values[26]
+    for id in (27, 28):
+        assert values[id]["activeParameter"] == 2, values[id]
+        inputs = values[id]["signatures"][0]["parameters"]
+        assert len(inputs) == 3 and inputs[0]["label"].startswith("edit acc"), inputs
+    assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
+    assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
     middle_reports = [r for r in reports if r["uri"] == doc("middle")["uri"]]
     assert any(r["version"] == 2 and r["diagnostics"][0]["range"]["start"] == at(3, col - 2)

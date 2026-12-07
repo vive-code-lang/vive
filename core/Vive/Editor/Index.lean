@@ -228,41 +228,6 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
     Json.mkObj [("label",toJson name),("detail",toJson s.detail),("kind",toJson (completionKind s.kind)),
       ("textEdit",toJson ({range := r,newText := name} : Lean.Lsp.TextEdit))]
 
-/-- Find the innermost open call, skipping balanced argument expressions
-    and optional concrete type arguments. -/
-private def Index.openCall (i : Index) (p : Position) : Option (String × Nat) := do
-  let mut nesting := 0
-  let mut argument := 0
-  let mut target := false
-  for line in [:p.line+1] do
-    for t in (i.doc.row (p.line+1-line)).reverse do
-      if i.doc.start t ≥ p then continue
-      if target then
-        if t.text == ">" || t.text == ">>" then nesting := nesting + t.text.length
-        else if nesting > 0 then
-          if t.text == "<" then nesting := nesting - 1
-        else
-          guard (Identifier.valid t.text)
-          return ((i.doc.before (i.doc.stop t)).1,argument)
-      else
-        match t.text with
-        | ")" | "]" => nesting := nesting + 1
-        | "(" => if nesting == 0 then target := true else nesting := nesting-1
-        | "[" => nesting := nesting-1
-        | "," => if nesting == 0 then argument := argument+1
-        | ";" | "{" | "}" => failure
-        | _ => pure ()
-  failure
-
-def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
-  let (name,active) ← i.openCall p
-  let s ← i.globals[name]? <|> previous.bind (·.globals[name]?)
-  guard (s.kind == .function)
-  let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
-  let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]
-  return Json.mkObj [("signatures",toJson #[sig]),("activeSignature",toJson 0),
-    ("activeParameter",toJson (min active (params.size-1)))]
-
 def Index.outline (i : Index) : Json :=
   let own := i.globals.toList.filterMap fun (name,s) =>
     if s.name == name && s.location.any (·.uri == i.doc.uri) then some s else none
