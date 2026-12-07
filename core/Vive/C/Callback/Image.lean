@@ -38,8 +38,8 @@ structure Aligned (a : Adapter) (s : Signature) (foreign : String) (wrapper hand
   outer : wrapper.fits a.worker
   inner : handler.fits s
   received : a.callback.raw = handler.raw
-  state : a.callback.receiver = wrapper.receiver.stored
-  receiver : wrapper.receiver = handler.receiver
+  state : a.callback.context.map Formal.ty = wrapper.context.map FormalType.stored
+  receiver : wrapper.context = handler.context
   field : a.callback.flag = s.exceptional
   status : a.worker.exceptional = s.exceptional
   contract : Contract a s.exceptional wrapper.inputs handler.inputs

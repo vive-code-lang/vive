@@ -57,7 +57,7 @@ def Publish.result : Publish := ⟨true,false⟩
 
 structure Trampoline where
   name : String
-  receiver : FormalType
+  context : List Formal
   flag : Bool
   guardFault : Bool
   raw : List FormalType
@@ -105,14 +105,14 @@ def takes : List Input → Nat → List Use
 
 structure Profile where
   worker : String
-  receiver : FormalType
+  context : List FormalType
   inputs : List Input
   deriving Repr, DecidableEq
 
 def Profile.raw (p : Profile) := p.inputs.flatMap Input.params
 
 def Profile.fits (p : Profile) (s : Signature) :=
-  s.name = p.worker ∧ s.receiver.ty = p.receiver ∧ s.params.map Formal.ty = p.inputs.map Input.native
+  s.name = p.worker ∧ s.receiver.ty :: s.params.map Formal.ty = p.context ++ p.inputs.map Input.native
 
 instance : Decidable (Profile.fits p s) := by unfold Profile.fits; infer_instance
 

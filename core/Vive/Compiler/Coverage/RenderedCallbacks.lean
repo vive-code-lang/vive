@@ -19,11 +19,12 @@ private def adapters (graph : Checked) (rows : List CheckedProc) (m : Native.Mod
         ("callback",encode b.target.decl.name),("worker",encode b.image.signature.name),
         ("exceptional",encode b.image.signature.exceptional)] :: entries
   let names := if external_ then ["ViveProofs.Protocols.Callbacks.Issued.dialogue","ViveProofs.Protocols.Callbacks.Issued.first_fault"] else []
-  let claim := conditional (names ++ ["Vive.C.Callback.Image.invoke","Vive.C.Callback.Image.first_fault","Vive.C.Callback.Adapter.silenced"])
+  let claim := conditional (names ++ ["Vive.Compiler.Rendered.Callbacks.Binding.captured","Vive.C.Callback.Image.invoke","Vive.C.Callback.Image.first_fault","Vive.C.Callback.Adapter.silenced"])
     ["The actual provider prototype, stack context, trampoline, enclosing adapter and callback worker signature agree with the selected source declarations",
      "Every finite synchronous dialogue preserves the order and values of submitted arguments, including each pointer and extent. Callback invocations see the current receiver, including edits retained on refusal",
+     "The adapter binds the context fields in declaration order. Given the original captured views at handler entry, a Reference execution retains those descriptors on either ordinary return",
      "Both the trampoline and the adapter publish the staged word on success. Ordinary refusal preserves the previous output. A fault suppresses further calls of the worker and propagates past the provider even if it reports success"]
-    ["At each reached call the worker supplies its status, edited receiver and initialized successful result. The host uses the declared argument shapes",
+    ["At each reached call the worker supplies its status, current context and initialized successful result. The host uses the declared argument shapes",
      "The host returns synchronously with an initialized successful result and keeps the context private and within its lifetime. The worker and host have separate valid writable results",
      "C layout, headers, calling convention and compilation preserve the modeled parameter objects and pointer/length descriptors"]
   let report := withField claim "stage" (encode (if external_ then "export" else "lowering"))

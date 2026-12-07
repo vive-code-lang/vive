@@ -66,12 +66,16 @@ input to C. The native runner links the declaration directly and imports
 it from a package archive. A short weights array makes the third call
 refuse after the first two have updated the tally. [Weighted scanner](loans.vive)
 
-The Reference execution relation requires each captured view to retain
-its descriptor on entry and on ordinary return. The C adapter proof
-reader recognizes one receiver and declines the generated adapter with
-several context fields. That adapter belongs to the trusted native path.
-[Execution relation](../../../Vive/Core/Reference/Provider/Callback.lean),
-[C reader](../../../Vive/C/Callback/Adapter.lean)
+For this scanner, `renderedCallbacks` checks the [C adapter](../../../Vive/C/Callback/Adapter.lean),
+including the types and order of context fields, their initializers and their
+use at the worker call. It checks word publication on success and refusal.
+The [Reference relation](../../../Vive/Core/Reference/Provider/Callback.lean)
+requires the original views at both entry and return. A separate
+[retention proof](../../../Vive/Compiler/Rendered/Callbacks/Captures.lean)
+derives the return condition from typed entry with those views and the
+checked handler graph. It gives no credit for forwarding a protected
+descriptor to a native callee. The C dialogue still assumes the worker
+supplies its reported result and the host respects the loan.
 
 C must pass the original `ctx`, invoke the callback synchronously on the calling thread and keep each borrowed argument valid until the callback returns. It must respect layouts, lengths and exclusive access, release all borrowed pointers by the end of the call and return without unwinding. The [native runner](check.py) uses `nativeC export-many --interface` with `--trust-foreign-module` for the declaring file. The client includes its `.providers.h` and `.abi.h`. A package records the grant under `[native].trust`.
 

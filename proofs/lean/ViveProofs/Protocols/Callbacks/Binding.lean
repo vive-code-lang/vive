@@ -25,8 +25,8 @@ def certify (files : Source.Files) (req : Request) (root provider : String) : Co
 
 variable (s : Issued files req root provider)
 
-def Issued.outer := profile s.product.module_ s.binding.provider.decl
-def Issued.target := profile s.product.module_ s.binding.target.decl
+def Issued.outer := profile s.product.module_ s.binding.provider.decl s.binding.provider.decl.callbackWidth
+def Issued.target := profile s.product.module_ s.binding.target.decl s.binding.provider.decl.callbackWidth
 
 theorem Issued.dialogue (script : Script (Data α)) (host : Host α) (m : Machine α σ)
     (fit : Fits s.outer.inputs args)

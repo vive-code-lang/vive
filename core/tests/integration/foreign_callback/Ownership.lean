@@ -252,7 +252,21 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) (second : UInt
   let staged := Array.replicate inputs.size (some (.word total))
   return (.returned success (commit driver current staged success),mem,count)
 
+private def capturedViews : IO Unit := do
+  let path ← IO.FS.realPath "tests/integration/foreign_callback/loans.vive"
+  let request : Compiler.Rendered.Request := {symbol := "vive_score", options := {trusted := [path.toString]}}
+  let built ← IO.ofExcept (Compiler.Rendered.Callbacks.produce request (← Compiler.load path) "score_weights")
+  let some q := built.program.procs.find? (·.decl.callback.isSome) | throw <| IO.userError "missing callback"
+  discard (IO.ofExcept (built.bind q.decl.name))
+  let unit := built.output.unit
+  for (old,new) in [(".state = a0",".state = a2"), ("ctx->state, ctx->state1","ctx->state1, ctx->state"),
+                    ("if (status) *a3","if (!status) *a3")] do
+    let changed := {unit with definitions := unit.definitions.map (·.replace old new)}
+    if (Compiler.Rendered.Callbacks.bind built.program built.module_ changed q.decl.name).isOk then
+      throw <| IO.userError ("accepted changed callback: " ++ new)
+
 private def callbacks : IO Unit := do
+  capturedViews
   let data := "a\nbb\nccc\n\nz\n".toUTF8
   let m : Memory := {regions := #[data]}
   let host ← IO.FS.readFile "tests/integration/foreign_callback/client.c"

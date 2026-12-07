@@ -19,11 +19,16 @@ private def operand (params : List Formal) (out : String) : Read (Option Project
   guard (deref == formal.ty.pointer)
   return some (.value i)
 
-private def setup (tag : String) (self : Formal) : Read (String × String) := do
+private def setup (tag : String) (fields params : List Formal) : Read (String × String) := do
   let out ← stage
   expect ("struct " ++ tag)
   let ctx ← name
-  expect ("= { .state = " ++ self.name ++ " };")
+  guard (fields.length ≤ params.length)
+  expect "= {"
+  for ((field,param),i) in (fields.zip params).zipIdx do
+    if i > 0 then expect ","
+    expect ("." ++ field.name ++ " = " ++ param.name)
+  expect "};"
   return (out,ctx)
 
 private def driver (cb ctx : String) : Read (String × String) := do
@@ -34,9 +39,9 @@ private def driver (cb ctx : String) : Read (String × String) := do
   expect ("(" ++ cb ++ ", &" ++ ctx ++ ",")
   return (status,symbol)
 
-private def externalCall (cb ctx out : String) (sig : Signature) : Read (String × String × List Projection) := do
+private def externalCall (cb ctx out : String) (sig : Signature) (sent : List Formal) : Read (String × String × List Projection) := do
   let (status,symbol) ← driver cb ctx
-  let args ← list (operand sig.params out)
+  let args ← list (operand sent out)
   guard (args.getLast? == some none)
   let inputs ← liftM (args.dropLast.mapM id : Option (List Projection))
   expect ";"
@@ -51,8 +56,9 @@ private def copies (status result out : String) : Read Publish := fun ts => do
 def adapter : Read Adapter := do
   let (callback,tag) ← trampoline
   let worker ← signature true
-  let (out,ctx) ← setup tag worker.receiver
-  let (status,symbol,inputs) ← externalCall callback.name ctx out worker
+  let args := worker.receiver :: worker.params
+  let (out,ctx) ← setup tag callback.context args
+  let (status,symbol,inputs) ← externalCall callback.name ctx out worker (args.drop callback.context.length)
   let raiseFault ← accept ("if (" ++ ctx ++ ".fault) return -1;")
   guard (!raiseFault || callback.flag)
   let publish ← copies status worker.output out

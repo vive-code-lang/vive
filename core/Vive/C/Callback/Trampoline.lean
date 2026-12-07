@@ -22,12 +22,12 @@ private def packing (raw : List Formal) : Read Packing
     return (⟨id,.descriptor ty data count⟩,rest)
   | _ => none
 
-private def descriptors (raw : List Formal) : Nat → Read (List Packing)
+private def series (item : Read α) : Nat → Read (List α)
   | 0 => pure []
-  | n+1 => fun ts => match (packing raw).run ts with
+  | n+1 => fun ts => match item.run ts with
     | none => some ([],ts)
     | some (head,ts) => do
-      let (packed,rest) ← (descriptors raw n).run ts
+      let (packed,rest) ← (series item n).run ts
       return (head::packed,rest)
 
 private def actual : Read (String × Bool) := do
@@ -53,15 +53,21 @@ private def publication (status output stage_ : String) : Read Publish := do
   let copy ← accept write
   return ⟨copy,copy⟩
 
-private def contextDecl : Read (String × FormalType × Bool) := do
+private def contextField : Read Formal := do
+  let field ← formal false
+  guard (field.name != "fault")
+  expect ";"
+  return field
+
+private def contextDecl : Read (String × List Formal × Bool) := do
   expect "struct"
   let tag ← name
   expect "{"
-  let receiver ← typeName
-  expect "state;"
+  let fields ← series contextField (←get).length
+  guard (!fields.isEmpty && (fields.map Formal.name).Nodup)
   let flag ← accept "bool fault;"
   expect "};"
-  return (tag,receiver,flag)
+  return (tag,fields,flag)
 
 private def entry (tag : String) (cb : Signature) : Read (String × Bool) := do
   expect ("struct " ++ tag ++ " *")
@@ -70,20 +76,21 @@ private def entry (tag : String) (cb : Signature) : Read (String × Bool) := do
   let guardFault ← accept ("if (" ++ ctx ++ "->fault) return false;")
   return (ctx,guardFault)
 
-private def call (ctx : String) : Read (String × String × List (String × Bool)) := do
+private def call (ctx : String) (fields : List Formal) : Read (String × String × List (String × Bool)) := do
   expect "int"
   let status ← name
   expect "="
   let target ← name
-  expect ("(" ++ ctx ++ "->state,")
+  expect "("
+  for field in fields do expect (ctx ++ "->" ++ field.name ++ ",")
   let args ← list actual
   expect ";"
   return (status,target,args)
 
-private def invocation (cb : Signature) (ctx : String) : Read (String × String × String × List Use) := do
-  let packs ← descriptors cb.params (←get).length
+private def invocation (cb : Signature) (ctx : String) (fields : List Formal) : Read (String × String × String × List Use) := do
+  let packs ← series (packing cb.params) (←get).length
   let out ← stage
-  let (status,target,args) ← call ctx
+  let (status,target,args) ← call ctx fields
   guard (args.getLast? == some (out,true))
   let inputs ← liftM (args.dropLast.mapM (use cb.params packs))
   guard (cb.name :: ctx :: out :: status :: target :: names cb ++ packs.map Packing.local_).Nodup
@@ -91,15 +98,15 @@ private def invocation (cb : Signature) (ctx : String) : Read (String × String 
   return (out,status,target,inputs)
 
 def trampoline : Read (Trampoline × String) := do
-  let (tag,receiver,flag) ← contextDecl
+  let (tag,fields,flag) ← contextDecl
   let cb ← signature false
   let (ctx,guardFault) ← entry tag cb
-  let (out,status,target,inputs) ← invocation cb ctx
+  let (out,status,target,inputs) ← invocation cb ctx fields
   let catchFault ← accept ("if (" ++ status ++ " < 0) { " ++ ctx ++ "->fault = true; return false; }")
   guard (flag || (!guardFault && !catchFault))
   let publish ← publication status cb.output out
   expect ("return " ++ status ++ "; }")
-  return (⟨cb.name,receiver,flag,guardFault,cb.params.map Formal.ty,target,inputs,catchFault,publish⟩,tag)
+  return (⟨cb.name,fields,flag,guardFault,cb.params.map Formal.ty,target,inputs,catchFault,publish⟩,tag)
 
 end Parser
 

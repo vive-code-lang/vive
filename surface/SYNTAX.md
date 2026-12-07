@@ -1905,6 +1905,13 @@ selected for each generic call. A strict caller gets its own controls
 back when the provider returns, even if the callback refuses.
 [Callback and rounding example](../core/tests/integration/foreign_callback/rounding.vive)
 
+A scoped C driver can carry several views in one opaque context.
+For example, `via add_weight(weights, dst)` binds the first two
+driver inputs in declaration order. C supplies the remaining callback
+arguments. To update the tally in `dst`, both declarations must
+grant edit access. The [weighted scanner](../core/tests/integration/foreign_callback/loans.vive)
+shows the two signatures and their caller.
+
 Use `min` and `max` on signed integers just as you would use `<`.
 For a signed `n:i64`, `min(max(n, -16), 15)` limits the result
 to the range from −16 through 15. The literals inherit the type of
