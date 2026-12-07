@@ -105,7 +105,8 @@ theorem scopedBody_closes (s t : State) (body : Compile Unit)
       · rw [b.stopped eq]
         simp [eq,closeActions]
       · simp [eq,closeTo_unwinds t b]
-  simp only [scopedBody, withScope, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get,
+  simp only [scopedBody, withScope, Functor.map, EStateM.map, bind, EStateM.bind,
+    get, getThe, MonadStateOf.get, EStateM.get,
     modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet, ran, ends,
     show State.mark {s with scope := {},nested := true} = s.mark from rfl]
   rw [act]
