@@ -356,19 +356,23 @@ template<class T> auto result_address(T& x) noexcept {
 // Each export specifies its fresh result types. Instantiate tuple construction
 // only when a caller collects the results of that export.
 template<class T, class... More> struct fresh_values {
+  // Default-initialize all fresh places. Constructing a tuple
+  // before the call would zero scalars that the worker overwrites on success.
+  template<class U> struct output { U value; output() {} };
+
   template<class Read, class... Args>
-  VV_BORROWED_INLINE auto collect(Read read, Args... args) {
-    auto call = [&](auto&... out) { return read(args..., result_address(out)...); };
-    if constexpr (sizeof...(More) != 0) {
-      std::tuple<T, More...> row;
-      return std::apply(call, row) ? std::optional{row} : std::nullopt;
-    } else {
-      T value;
-      if constexpr (std::is_pointer_v<T>)
-        return call(value) ? value : nullptr;
+  VV_BORROWED_INLINE auto collect(Read read, Args&&... args) {
+    auto receive = [&](T&& first, More&&... rest) {
+      bool ok = read(std::forward<Args>(args)..., result_address(first), result_address(rest)...);
+      if constexpr (sizeof...(More) != 0) {
+        using Result = std::optional<std::tuple<T, More...>>;
+        return ok ? Result(std::in_place, first, rest...) : std::nullopt;
+      } else if constexpr (std::is_pointer_v<T>)
+        return ok ? first : nullptr;
       else
-        return call(value) ? std::optional{value} : std::nullopt;
-    }
+        return ok ? std::optional{first} : std::nullopt;
+    };
+    return receive(output<T>{}.value, output<More>{}.value...);
   }
 };
 
