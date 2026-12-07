@@ -212,14 +212,16 @@ fn drop<T>(take vec)
   drop vec
 
 # Compare live elements without opening a hole or releasing either owner.
+fragment CompareVectorAt
+  buffer.borrow left vec a ?
+  buffer.borrow right vec b ?
+  ref.cmp order left right
+
+fn compare_at<T>(vec, a b) -> order
+  expand CompareVectorAt
+
 fn order_at<T> vec, a b edit order
-  if try buffer.borrow(left, vec, a)
-    if try buffer.borrow(right, vec, b)
-      ref.cmp order left right
-      drop right, left
-      return
-    drop left
-  fail
+  expand CompareVectorAt
 
 # A successful element loan keeps the caller's vector view alive.
 fn get<T> edit vec:&Vector<T> index -> item:&T@vec

@@ -1,52 +1,39 @@
-# Keep the pivot at the end and grow the equal band only after the first tie.
-fragment Partition store compare swap first lo hi stateful
+# The pivot occupies last. Before the first tie, [base,left) is smaller
+# and [left,i) larger. A tie opens an equal band [left,equal) and leaves
+# [equal,i) larger, so a smaller resident crosses both boundaries.
+fragment Partition store compare swap
   last = end - 1
   swap store pivot last ?
-  static if stateful
-    i = lo = first
-  static if !stateful
-    lo, i, order = first, first, 0
+  i = left = base
   distinct:
   guard i < last else no_ties
-  static if stateful
-    compare .. i last order ?
-  static if !stateful
-    invoke compare store i last order ?
+  compare .. i last order ?
   if order != 1
-    swap store lo i ?
+    swap store left i ?
     step = order == 0
-    static if stateful
-      drop(order)
-    lo += step
+    drop(order)
+    left += step
     i += 1
     goto distinct
-  static if stateful
-    drop(order)
-  swap store lo i ?
-  hi = lo + 1
+  drop(order)
+  swap store left i ?
+  equal = left + 1
   i += 1
   scan:
   guard i < last else finish
-  static if stateful
-    compare .. i last order ?
-  static if !stateful
-    invoke compare store i last order ?
+  compare .. i last order ?
   if order != 2
-    swap store hi i ?
+    swap store equal i ?
     if order != 1
-      swap store lo hi ?
-      lo += 1
-    hi += 1
-  static if stateful
-    drop(order)
+      swap store left equal ?
+      left += 1
+    equal += 1
+  drop(order)
   i += 1
   goto scan
   no_ties:
-  hi = lo
+  equal = left
   finish:
-  swap store hi last ?
-  static if !stateful
-    hi += 1
-  static if stateful
-    low = lo
-    high = hi + 1
+  swap store equal last ?
+  low = left
+  high = equal + 1

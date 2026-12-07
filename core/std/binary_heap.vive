@@ -1,4 +1,4 @@
-imports owned_vector vector_into_iter vector_iter swap
+imports indexed_heap owned_vector vector_into_iter vector_iter swap
 places: word
 places heap:BinaryHeap<T> cells:buffer<T> vec:Vector<T> item:T
 places scan:HeapRetain<T> guard:HeapPeekMut<T> edit:HeapRootEdit<T>
@@ -140,32 +140,14 @@ fn pop<T> edit heap -> item
     empty:
     fail
 
-# Sift the root of a relative max-heap, whose absolute base is first.
-private sift_range<T> edit vec, first size start
-  root = start
-  parents = size >> 1
-  order = 0
-  while root < parents
-    child = root + root + 1
-    right = child + 1
-    if right < size
-      a = first + child
-      b = first + right
-      invoke vector_order_at vec a b order ?
-      select.eq child order 0 right child
-    a = first + root
-    b = first + child
-    invoke vector_order_at vec a b order ?
-    guard order == 0 else done
-    buffer.swap vec a b ?
-    root = child
-  done:
+private sift<T> edit vec, base start stop
+  expand IndexedSift vec vector_compare_at buffer.swap
 
 private build_range<T> edit vec, first size
   parent = size >> 1
   while parent
     parent -= 1
-    sift_range .. parent ?
+    invoke sift vec first parent size ?
 
 # The prefix [0,left) is unvisited. Removing its last item can move
 # a survivor from the visited suffix into that position.
@@ -213,7 +195,7 @@ private drain_range<T> edit vec first size
     size -= 1
     at = first + size
     buffer.swap vec first at ?
-    sift_range .. root ?
+    invoke sift vec first root size ?
 
 namespace
 
@@ -313,7 +295,7 @@ private close_root<T> take cursor:compact<T> -> heap ! cursor
   compact.close cells cursor ?
   size = cells.len
   repair:
-  invoke sift_range cells 0 size 0 else repair
+  invoke sift cells 0 0 size else repair
   pack heap cells
 
 fn edit_close<T> take edit take item -> heap ! edit item

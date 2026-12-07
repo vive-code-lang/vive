@@ -1,0 +1,54 @@
+imports three_way_partition order_policy indexed_sort rearrange binary_heap
+
+places: word
+signature edit: vec:Vector<T>
+
+arithmetic wrapping
+
+# The two providers bind the same range operations to private workers.
+family VectorPartition
+  private fn insertion<T>(vec, base end probing) -> complete
+    expand IndexedInsertion vec vector_compare_at buffer.swap
+
+  # Sort the three sampled positions before partitioning around the midpoint.
+  private fn partition<T>(vec, base end) -> low high
+    last = end - 1
+    pivot = base + ((end - base) >> 1)
+    if vector_compare_at(edit vec, base, pivot)? == 2
+      buffer.swap vec base pivot ?
+    if vector_compare_at(edit vec, pivot, last)? == 2
+      buffer.swap vec pivot last ?
+      if vector_compare_at(edit vec, base, pivot)? == 2
+        buffer.swap vec base pivot ?
+    partition_at .. ?
+
+  private fn partition_at<T>(vec, base end pivot) -> low high
+    expand Partition vec vector_compare_at buffer.swap
+
+namespace order
+
+instantiate VectorPartition
+
+private fn quick<T>(vec, base end limit)
+  expand IndexedQuick vector_heap_sort_range
+
+# Finish a monotone vector, reversing a descending run in place.
+private fn single_run<T>(vec, n) -> handled
+  expand IndexedEqualPrefix vector_compare_at
+  opposite = 2 - order
+  expand IndexedRun vector_compare_at scan opposite complete
+  complete:
+  if opposite != 2
+    invoke vector_reverse vec 0 n ?
+  ordered:
+  return 1
+  mixed:
+  return 0
+
+namespace vector
+
+fn sort_unstable<T>(vec)
+  n = vec.len
+  if order_single_run(edit vec, n)? return
+  expand IndexedDepth
+  invoke order_quick vec 0 n limit ?

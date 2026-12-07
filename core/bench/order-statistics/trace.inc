@@ -35,7 +35,7 @@ heapsort:
   call vector_heap_sort_range<T> vec first end -> done refused
 deterministic:
   lt nth end else refused
-  call order_deterministic<T> vec first end nth -> done refused
+  call rank_select_range<T> vec first end nth 0 -> done refused
 done:
   return ok
 refused:

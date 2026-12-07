@@ -180,6 +180,21 @@ reenter the same collection, return it and end the edit before
 disposal. Read the slot again afterward because the destructor may
 have replaced it. Use `vector_swap` for two indices of the same vector.
 
+## Order live elements
+
+`order = vector_compare_at(edit vec, a, b)?` borrows the two
+elements and returns 0 for less, 1 for equal or 2 for greater. Both
+indices must be live. The elements stay in place, even if they own
+other values. Use `vector_order_at` to update an existing order
+only when the comparison succeeds.
+
+Import [vector_sort](vector_sort.vive) for `vector_sort_unstable(edit vec)?`.
+The sort works in place and may reorder equal elements. Import
+[order_statistics](order_statistics.vive) if you also need
+`vector_select_nth(edit vec, n)?`. Selection places the element of
+zero-based rank `n` at that index. Elements on either side need not
+be sorted. Both imports use the same vector type and ordering.
+
 ## Borrowed elements
 
 `vector_get` takes a `ref<Vector<T>>` and an index. It returns a `ref<T>` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. `vector_read_word` copies a word. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)

@@ -1,7 +1,4 @@
-import three_way_partition.vive
-import order_policy.vive
-import indexed_sort.vive
-import slice_child_order.vive
+imports indexed_heap indexed_select three_way_partition order_policy indexed_sort slice_child_order
 
 places: word
 
@@ -11,7 +8,7 @@ places policy:ref<P>
 namespace child
 
 private fn sift<P,T> edit child edit policy val base start stop
-  expand IndexedSift slice_order_code_at slice.swap
+  expand IndexedSift child slice_order_code_at slice.swap
 
 private fn heap<P,T> edit child edit policy val base end
   expand IndexedHeap slice.swap
@@ -21,7 +18,7 @@ arithmetic wrapping
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
 private fn insertion<P,T> edit child edit policy val base end probing -> complete
-  expand IndexedInsertion slice_order_code_at slice.swap
+  expand IndexedInsertion child slice_order_code_at slice.swap
 
 private fn pivot<P,T> edit child edit policy val first mid last -> pivot
   expand IndexedPivot slice_order_code_at
@@ -29,7 +26,7 @@ private fn pivot<P,T> edit child edit policy val first mid last -> pivot
 # Keep the chosen pivot in the last slot. Neither remaining range contains
 # a member of the equal band.
 private fn partition_at<P,T> edit child edit policy val base end pivot -> low high
-  expand Partition child slice_order_code_at slice.swap base left equal true
+  expand Partition child slice_order_code_at slice.swap
 
 arithmetic checked
 
@@ -44,7 +41,7 @@ private fn partition<P,T> edit child edit policy val base end -> low high
 arithmetic wrapping
 
 private fn quick<P,T> edit child edit policy val base end limit
-  expand IndexedQuick
+  expand IndexedQuick heap
 
 private fn direction<P,T> edit data:slice<T> edit policy val n -> direction
   expand IndexedDirection slice_view_order_code_at
@@ -98,57 +95,13 @@ fn slice_sort_unstable_by<P,T> edit child edit policy
   drop(data)
   fail
 
-# Gather one median from each group of five at the front of this range.
-# Every exchange stays within the original child.
 namespace child
 
 private fn group_medians<P,T> edit child edit policy val base end -> prefix_end
-  let complete
-  prefix = pos = base
-  while pos < end
-    width = end -% pos
-    width = min(width, 5)
-    stop = pos +% width
-    insertion .. pos stop 0 complete ?
-    drop(complete)
-    middle = pos +% (width >> 1)
-    slice.swap child prefix middle ?
-    prefix +%= 1
-    pos = stop
-  prefix_end = prefix
+  expand IndexedGroupMedians child slice.swap
 
-# Charge each cheap partition against a linear budget. After exhausting it,
-# select the median of the group medians, including during recursive pivot selection.
 private fn select_range<P,T> edit child edit policy val base end rank credit
-  let left right prefix complete
-  lo, hi, budget, zero = base, end, credit, 0
-  next:
-  width = hi -% lo
-  order_small_partition width -> small, choose
-  choose:
-  if width <= budget
-    budget -%= width
-    partition .. lo hi left right ?
-    goto narrow
-  budget = 0
-  group_medians .. lo hi prefix ?
-  middle = (prefix -% lo >> 1) +% lo
-  select_range .. lo prefix middle zero ?
-  partition_at .. lo hi middle left right ?
-  drop(prefix)
-  narrow:
-  if rank >= left
-    guard rank < right -> done, after
-  hi = left
-  goto advance
-  after:
-  lo = right
-  advance:
-  drop left, right
-  goto next
-  small:
-  insertion .. lo hi 0 complete ?
-  done:
+  expand IndexedSelect
 
 # Selecting an endpoint needs one read-only scan and at most one swap.
 private fn extreme<P,T> edit data:slice<T> edit policy val n wanted -> position

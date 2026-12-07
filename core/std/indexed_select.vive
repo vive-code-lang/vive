@@ -1,0 +1,49 @@
+# Gather one median from each group of five at the front of this range.
+# Every exchange stays within the original range.
+fragment IndexedGroupMedians store swap
+  let complete
+  prefix = pos = base
+  while pos < end
+    width = end -% pos
+    width = min(width, 5)
+    stop = pos +% width
+    insertion .. pos stop 0 complete ?
+    drop(complete)
+    middle = pos +% (width >> 1)
+    swap store prefix middle ?
+    prefix +%= 1
+    pos = stop
+  prefix_end = prefix
+
+# Charge each cheap partition against a linear budget. After exhausting it,
+# select the median of the group medians, including during recursive pivot selection.
+fragment IndexedSelect
+  let left right prefix complete
+  lo, hi, budget, zero = base, end, credit, 0
+  next:
+  width = hi -% lo
+  order_small_partition width -> small, choose
+  choose:
+  if width <= budget
+    budget -%= width
+    partition .. lo hi left right ?
+    goto narrow
+  budget = 0
+  group_medians .. lo hi prefix ?
+  middle = (prefix -% lo >> 1) +% lo
+  select_range .. lo prefix middle zero ?
+  partition_at .. lo hi middle left right ?
+  drop(prefix)
+  narrow:
+  if rank >= left
+    guard rank < right -> done, after
+  hi = left
+  goto advance
+  after:
+  lo = right
+  advance:
+  drop left, right
+  goto next
+  small:
+  insertion .. lo hi 0 complete ?
+  done:

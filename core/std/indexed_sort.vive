@@ -1,46 +1,4 @@
-# Shared in-place range operations. The comparison forwards any ordering policy.
-# A swap preserves every element on both exits.
-fragment IndexedSift compare swap
-  let order
-  at = start
-  parents = stop >> 1
-  next:
-  guard at < parents else done
-  best = at <<% 1
-  best +%= 1
-  other = best +% 1
-  if other < stop
-    chosen_pos = base +% best
-    other_pos = base +% other
-    compare .. chosen_pos other_pos order ?
-    if order == 0
-      best = other
-    drop(order)
-  parent_pos = base +% at
-  chosen_pos = base +% best
-  compare .. parent_pos chosen_pos order ?
-  guard order == 0 else done
-  drop(order)
-  swap child parent_pos chosen_pos ?
-  at = best
-  goto next
-  done:
-
-fragment IndexedHeap swap
-  n = end -% base
-  i = n >> 1
-  zero = 0
-  while i
-    i -%= 1
-    sift .. i n ?
-  stop = n
-  while stop > 1
-    stop -%= 1
-    last = base +% stop
-    swap child base last ?
-    sift .. zero stop ?
-
-fragment IndexedInsertion compare swap
+fragment IndexedInsertion child compare swap
   i, moved = base, 0
   next:
   i += 1
@@ -85,7 +43,7 @@ fragment IndexedPivot compare
 
 # Recurse only on the shorter partition. After two levels per bit of the
 # original length, heapsort bounds the work on the remaining range.
-fragment IndexedQuick
+fragment IndexedQuick heap
   let left right complete
   lo, hi, depth = base, end, limit
   next:
@@ -115,7 +73,7 @@ fragment IndexedQuick
 
 # Equal neighbors leave the direction undecided. Once a pair differs,
 # only the opposite ordering can end the run.
-fragment IndexedDirection compare
+fragment IndexedEqualPrefix compare
   i = 1
   prefix:
   guard i < n else ordered
@@ -125,21 +83,21 @@ fragment IndexedDirection compare
   if order == 1
     drop(order)
     goto prefix
+
+fragment IndexedRun compare again opposite finish
+  again:
+  drop(order)
+  guard i < n else finish
+  prior = i - 1
+  compare .. prior i order ?
+  i += 1
+  guard order == opposite -> mixed, again
+
+fragment IndexedDirection compare
+  expand IndexedEqualPrefix compare
   guard order == 0 else down
-  up:
-  drop(order)
-  guard i < n else ordered
-  prior = i - 1
-  compare .. prior i order ?
-  i += 1
-  guard order == 2 -> mixed, up
-  down:
-  drop(order)
-  guard i < n else reversed
-  prior = i - 1
-  compare .. prior i order ?
-  i += 1
-  guard order == 0 -> mixed, down
+  expand IndexedRun compare up 2 ordered
+  expand IndexedRun compare down 0 reversed
   ordered:
   return 0
   reversed:
@@ -147,11 +105,14 @@ fragment IndexedDirection compare
   mixed:
   direction = 2
 
-fragment IndexedFinish insert_range sort_range
-  insert_range .. zero n 1 complete ?
-  guard complete != 1 else done
+fragment IndexedDepth
   width, limit = n, 0
   while width > 1
     width >>= 1
     limit +%= 2
+
+fragment IndexedFinish insert_range sort_range
+  insert_range .. zero n 1 complete ?
+  guard complete != 1 else done
+  expand IndexedDepth
   sort_range .. zero n limit ?
