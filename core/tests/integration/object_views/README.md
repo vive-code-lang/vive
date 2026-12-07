@@ -118,11 +118,12 @@ siblings prevent that write. Earlier effects of the operands remain.
 On a read, each enclosing element is read before the next index. If an
 inner index calls a procedure that can change the row, the expression
 selects from the earlier copy. Otherwise, the compiler can borrow the
-selected field directly. Even `rows[i].entries[word(j) + 1].stamp`
-can read just the stamp. The compiler looks through arithmetic and
-built-in numeric conversions. If a name resolves to a procedure
-or an operand moves an owner, it keeps the earlier value.
-Either way, it checks the complete row.
+selected field directly, including when a helper advances a separate
+scalar cursor. Both forms check the complete row.
+
+In [`nested_edit`](access.vive), `rewrite(rows, inner)?` keeps the
+view descriptor but writes through its `mutview<Batch>`. The guard
+reads the earlier stamp, 42. A subsequent read sees 17.
 
 In Core, `view.project entries rows i entries ?` borrows the inline
 array of a single `Batch` as a view of `Entry` elements. To borrow just

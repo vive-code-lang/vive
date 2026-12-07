@@ -946,8 +946,10 @@ original storage, including a noncopyable resident. In
 `rows[pos][step(edit pos)?]`, the first lookup selects a row before
 `step` can change `pos`. If that lookup refuses, `step` does not run.
 If the second lookup refuses, the edit to `pos` remains. The same
-rule covers a packed read from an array of octets. When a later edit
-may replace the selected value, a snapshot requires copy permission.
+rule covers a packed read from an array of octets. An exclusive view
+allows writes to the storage it borrows, even when the procedure keeps
+the view itself unchanged. When a later operand could change the
+selected value, a snapshot requires copy permission.
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 

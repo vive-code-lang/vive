@@ -985,7 +985,8 @@ private def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) :
     problem t s!"{t.text} expects {inputs.length} inputs"
   return args
 
-private def editedOperands (t : Token) (args : Array Expr) : Compile (List (Option String)) := do
+private def editedOperands (backing? : Option InputEdits.Backing)
+    (t : Token) (args : Array Expr) : Compile (List (Option String)) := do
   let some call ← resolveCall? t args
     | return InputEdits.unresolved (← get).shapes t args
   -- An intrinsic can use the spelling of a worker with a different
@@ -993,7 +994,7 @@ private def editedOperands (t : Token) (args : Array Expr) : Compile (List (Opti
   let s ← get
   let .ok inputs _ := call.operands s | return [none]
   let captures := (s.localCalls[call.target.text]?.map (·.actuals)).getD []
-  return InputEdits.targets s.path call.callee inputs.toList captures
+  return InputEdits.targets backing? s.path call.callee inputs.toList captures
 
 private def isProducer : Expr → Bool
   | .propagate _ (.call ..) => true
@@ -1394,8 +1395,9 @@ private def editsInput (e : Expr) : Compile Bool := do
 private def editsStorage (src index : Expr) : Compile Bool := do
   unless ← editsInput index do return false
   let s ← get
-  let scalar := fun name => (s.shapes.placeType? s.types name).any s.isScalar
-  InputEdits.affects s.path scalar editedOperands src index
+  let backing : InputEdits.Backing := ⟨s.calls, s.shapes.placeType? s.types⟩
+  let scalar := fun name => (backing.placeType? name).any s.isScalar
+  InputEdits.affects s.path scalar (editedOperands (some backing)) src index
 
 /-- An operand before the last possible edit must be read early.
     Index zero has no predecessor, so it also represents no later edits. -/
@@ -2225,7 +2227,7 @@ mutual
         let mut snap? := none
         if mode.isEmpty && i < last && !(← get).calls.parameters.isEmpty then
           if let some ty := (← placeType v).filter (← get).calls.abstractInput then
-            let edits ← changes.elim (InputEdits.collect (← get).path editedOperands args) pure
+            let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
             changes := some edits
             if i < edits.getD (some v) 0 then snap? := some ty
         let value ← if needed || snap?.isSome then Observe.read v do

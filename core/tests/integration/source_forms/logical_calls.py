@@ -1235,6 +1235,25 @@ fn caller start col -> ok pos value
     check_framed(work)
 
 
+def check_captured_window(work):
+    fn = export(work, """record Row repr C values:word[2] derive copy forget
+type Writable<T> = mutview<T>
+private fn change rows:Writable<Row>, i:word -> :word
+  rows[0].values[1] = 17
+  return i
+
+fn caller data:mutbytes i:word -> old now:word
+  let rows:Writable<Row>
+  view.open rows data 0 1 ?
+  let select = fn() -> value:word
+    return change(rows, i)?
+  return rows[0].values[select()?], rows[0].values[1]
+""", [BYTE, c.c_size_t, WORD])
+    row = (WORD * 2)(0, 42)
+    assert observe(fn, c.cast(row, BYTE), c.sizeof(row), 1)[:2] == (42, 17)
+    check_framed(work)
+
+
 def check_indexed_header(work):
     fn = export(work, """places: word
 struct Cell low high:word
@@ -3325,7 +3344,7 @@ def main():
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_indexed_header,
-        check_indexed_octets, check_nested_cursor, check_slot_header,
+        check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_default_results, check_repeated_result, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,

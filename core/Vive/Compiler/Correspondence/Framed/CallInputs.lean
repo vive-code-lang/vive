@@ -145,19 +145,21 @@ theorem Callee.arguments_iff (c : Callee) {formals : List Input} :
     rw [forwarded_iff.mpr h]
     rfl
 
-private def editedOperands (t : Token) (args : Array Expr) : Read (List (Option String)) := do
+private def editedOperands (backing? : Option InputEdits.Backing)
+    (t : Token) (args : Array Expr) : Read (List (Option String)) := do
   let some c ← callee? t args[0]?
     | return InputEdits.unresolved (← read).source.environment.shapes t args
   let .ok (_,inputs) := c.arguments (args.toList.map (Input.fromPlace · "")) | return [none]
   let captures := ((← read).localCalls[c.target.text]?.map (·.actuals)).getD []
-  return InputEdits.targets (← get).scope.names.place c.signature (inputs.map Input.term) captures
+  return InputEdits.targets backing? (← get).scope.names.place c.signature (inputs.map Input.term) captures
 
 /-- An unresolved edit may alias the receiver. Resolve the names without
     advancing the reader past the point where the parent is selected. -/
 def Context.editsStorage (ctx : Context) (s : Environment) (src index : Expr) : Bool :=
   if !ctx.editsInput index then false else
-  let scalar := fun name => (ctx.source.environment.shapes.placeType? s.types name).any ctx.isScalar
-  let edits := InputEdits.affects s.scope.names.place scalar editedOperands src index
+  let backing : InputEdits.Backing := ⟨ctx.calls, ctx.source.environment.shapes.placeType? s.types⟩
+  let scalar := fun name => (backing.placeType? name).any ctx.isScalar
+  let edits := InputEdits.affects s.scope.names.place scalar (editedOperands (some backing)) src index
   ((edits.run ctx).run' s).toOption.getD true
 
 abbrev selection := selectionWith Context.editsStorage
@@ -326,7 +328,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let original := args.map Input.term
     let st ← get
     let changes : Thunk (Core.Result InputEdits) := if ctx.calls.parameters.isEmpty then ⟨fun _ => .ok {}⟩ else ⟨fun _ =>
-      ((InputEdits.collect scope.names.place editedOperands original.toArray).run ctx).run' st⟩
+      ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
     let mut pending := args.countP edits
     let mut held : Windows.Saved := {}
     let mut actual := #[]

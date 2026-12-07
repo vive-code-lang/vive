@@ -26,17 +26,30 @@ private def place? (path : String → String) (e : Expr) : Option String :=
   | (.name t,fields) => some (path (".".intercalate (t.text :: fields)))
   | (base,_) => (owner? base).map fun t => path t.text
 
-def targets (path : String → String) (c : Callable) (args : List Expr)
+/-- A read input keeps its descriptor on both exits. An exclusive
+    window still grants write access to its backing storage. -/
+structure Backing where
+  calls : Callables
+  placeType? : String → Option String
+
+private def Backing.writable (b : Backing) (params : List String) (decl? : Option String) : Bool :=
+  match decl?.bind b.calls.storageType? with
+  | none | some (.var _) => true
+  | some (.named n _) => params.contains n
+  | some ty => ty.isExclusiveView
+
+def targets (backing? : Option Backing) (path : String → String) (c : Callable) (args : List Expr)
     (captures : List (String × CallMode)) : List (Option String) := Id.run do
   let mut out := []
   for (f,arg) in c.inputs.zip args do
-    if c.mode f matches .edit | .take | .frame then
+    if (c.mode f matches .edit | .take | .frame) || backing?.any (·.writable c.typeParams f.type) then
       let place := match arg with
         | .unary t e => if t.text == "edit" || t.text == "move" then e else arg
         | _ => arg
       out := place? path place :: out
   for (n,mode) in captures do
-    if mode matches .edit | .take | .frame then out := some n :: out
+    if (mode matches .edit | .take | .frame) || backing?.any (fun b => b.writable [] (b.placeType? n)) then
+      out := some n :: out
   return out
 
 /-- After local, receiver and declared calls have been ruled out, a
