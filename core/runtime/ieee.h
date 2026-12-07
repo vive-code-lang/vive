@@ -98,18 +98,22 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 
 /* A C compiler may fold exact cancellation of literal inputs to positive
    zero even under downward rounding. Keep constants opaque in a strict
-   expression. The arithmetic still uses the selected target's operators. */
+   expression. Testing the saved value avoids evaluating a nested strict
+   operation twice. Keep operands in floating registers where available. */
 #if defined(__GNUC__)
 #if defined(__x86_64__)
-#define VV_IEEE_REGISTER "gx"
+#define VV_IEEE_FLOAT_REGISTER "v"
 #elif defined(__aarch64__)
-#define VV_IEEE_REGISTER "gw"
+#define VV_IEEE_FLOAT_REGISTER "w"
+#endif
+#ifdef VV_IEEE_FLOAT_REGISTER
+#define VV_IEEE_REGISTER VV_IEEE_FLOAT_REGISTER
 #else
 #define VV_IEEE_REGISTER "g"
 #endif
 #define VV_IEEE_CONSTANT(value) __extension__ ({ \
     __typeof__(+(value)) vv_operand = (value); \
-    if (__builtin_constant_p(value)) __asm__("" : "+" VV_IEEE_REGISTER (vv_operand)); \
+    if (__builtin_constant_p(vv_operand)) __asm__("" : "+" VV_IEEE_REGISTER (vv_operand)); \
     vv_operand; \
 })
 #else
@@ -156,11 +160,6 @@ static inline uint64_t vv_ieee_group(void) {
 })
 #define VV_IEEE_CAPTURE(group, value) VV_IEEE_HOLD("r", group, value)
 #define VV_IEEE_MIX(group, value) ((value) ^ (__typeof__(value))(group))
-#if defined(__x86_64__)
-#define VV_IEEE_FLOAT_REGISTER "v"
-#elif defined(__aarch64__)
-#define VV_IEEE_FLOAT_REGISTER "w"
-#endif
 #else
 #define VV_IEEE_CAPTURE(group, value) (value)
 #define VV_IEEE_MIX(group, value) (value)
