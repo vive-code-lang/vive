@@ -106,9 +106,7 @@ theorem admitted (ok : Foreign.checkRegion d records address extent = .ok ()) :
   split at ok <;> try contradiction
   rename_i h
   simp only [Bool.and_eq_true,beq_iff_eq,and_assoc,Option.isNone_iff_eq_none] at h
-  obtain ⟨cb,abi,mode,loan,yes,no,fresh,root⟩ := h
-  have noEscape : d.foreignMode = .noescape := by
-    cases t : d.foreignMode <;> rw [t] at mode <;> first | rfl | contradiction
+  obtain ⟨cb,abi,noEscape,loan,yes,no,fresh,root⟩ := h
   have permitted := profile loan
   have live : owner.live := by
     cases l : owner.live

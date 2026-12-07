@@ -12,9 +12,9 @@ open Vive.Core (ForeignMode NativeLeaf)
 
 def providerMode : ForeignMode → List String
   | .localCall => ["nounwind"]
-  | .noescape => ["nounwind","noescape"]
   | .threadSafe => ["threadsafe","nounwind"]
-  | .threadSafeNoescape => ["threadsafe","nounwind","noescape"]
+  | .noescape threadSafe ambient =>
+    (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape"] ++ (if ambient then ["ambient"] else [])
   | .transport => ["transfer","nounwind"]
 
 inductive ForeignHead (mode : ForeignMode) (name : String) (tail : List String) :
@@ -73,12 +73,14 @@ private theorem ForeignHead.read (h : ForeignHead mode name tail d.words target)
     refine ⟨"c",symbol,?_,rfl⟩
     unfold readMode
     rw [src]
-    cases mode <;> rfl
+    cases mode <;> try rfl
+    case noescape t a => cases t <;> cases a <;> rfl
   | @indirect member =>
     refine ⟨"vtable",member,?_,rfl⟩
     unfold readMode
     rw [src]
-    cases mode <;> rfl
+    cases mode <;> try rfl
+    case noescape t a => cases t <;> cases a <;> rfl
 
 private theorem callback_split (ws : List String) :
     callbackWords (readCallback ws).1 ++ (readCallback ws).2 = ws := by
@@ -109,7 +111,7 @@ private theorem from_binding (raw : d.procedure = none) (read : Declaration.fore
       simp only [pure_bind] at rest
       split at rest <;> try contradiction
       rename_i extent body
-      have contract : mode = .noescape := by cases mode <;> first | rfl | contradiction
+      have contract : mode = .noescape := beq_iff_eq.mp (by assumption)
       subst mode
       have kind_ : kind = "region" := beq_iff_eq.mp tag
       subst kind

@@ -1,5 +1,6 @@
 import Vive.Core.Check.Bodies
 import Vive.Core.Check.Capabilities
+import Vive.Core.CallEnvironment
 import Vive.Core.ByteMap
 import Vive.Core.ExclusiveSlices
 import Vive.Core.ScalarInputs
@@ -156,6 +157,7 @@ def Admission.checkBindings (p : Program) (rechecking : Bool)
   unless specialized do
     ScalarInputs.checkUses checked unit.sources
   let instances ← checked.methodInstances (visitOrdinary := logicalInstances)
+  CallEnvironment.checkCallbacks checked instances
   let (safety, instances) ← if specialized then do
     Requirements.checkInstances checked instances
     let (safety, visits, sources) ← AdmissionInstances.prepare checked instances unit.sources

@@ -46,7 +46,7 @@ def Emitter.callbackAdapter (e : Emitter) (target stem context : String) : Callb
     let rows := "ctx->row" :: (List.range n).map fun i => s!"&rows[{i}]"
     setup := setup.push ("  struct vive_row *banks[] = {" ++ String.intercalate ", " rows ++ "};")
     args := #["banks"] ++ args
-  if e.fpEnvironment then
+  if e.fpEnvironment && !e.proc.decl.foreignMode.lendsControls then
     fields := fields ++ ["vv_ieee_control env;"]
     init := init ++ [".env = " ++ stem ++ "env"]
     setup := setup ++ #["  vv_ieee_control saved = vv_ieee_save();", "  vv_ieee_restore(ctx->env);"]

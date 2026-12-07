@@ -12,7 +12,7 @@ open Vive.Core (tableWidth)
 local infixr:60 " ⋅ " => Rule.seq
 
 def modeRule :=
-  Rule.alt (Rule.optional (literal "threadsafe") ⋅ literal "nounwind" ⋅ Rule.optional (literal "noescape"))
+  Rule.alt (Rule.optional (literal "threadsafe") ⋅ literal "nounwind" ⋅ Rule.optional (literal "noescape" ⋅ Rule.optional (literal "ambient")))
     (literal "transfer" ⋅ literal "nounwind")
 
 def widthRule := Rule.alt (literal "u8") (Rule.alt (literal "u16") (Rule.alt (literal "u32") (literal "u64")))
@@ -31,18 +31,24 @@ theorem provider_mode_iff (linked : Storage g) :
   simp only [keyword,optional,literal_iff]
   constructor
   · rintro (⟨_,_,rfl,mode,_,rfl,no⟩ | ⟨_,rfl,rfl⟩)
-    · rcases mode with rfl | rfl <;> rcases no with rfl | rfl
+    · rcases mode with rfl | rfl <;> rcases no with rfl | ⟨_,rfl,rfl | rfl⟩
       · exact ⟨.localCall,rfl⟩
       · exact ⟨.noescape,rfl⟩
+      · exact ⟨.noescape false true,rfl⟩
       · exact ⟨.threadSafe,rfl⟩
-      · exact ⟨.threadSafeNoescape,rfl⟩
+      · exact ⟨.noescape true,rfl⟩
+      · exact ⟨.noescape true true,rfl⟩
     · exact ⟨.transport,rfl⟩
   · rintro ⟨m,rfl⟩
     cases m with
     | localCall => exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inl rfl⟩
-    | noescape => exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inr rfl⟩
     | threadSafe => exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inl rfl⟩
-    | threadSafeNoescape => exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inr rfl⟩
+    | noescape threadsafe ambient =>
+      cases threadsafe <;> cases ambient
+      · exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inr ⟨_,rfl,.inl rfl⟩⟩
+      · exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inr ⟨_,rfl,.inr rfl⟩⟩
+      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inr ⟨_,rfl,.inl rfl⟩⟩
+      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inr ⟨_,rfl,.inr rfl⟩⟩
     | transport => exact .inr ⟨_,rfl,rfl⟩
 
 theorem table_width_iff (linked : Storage g) :

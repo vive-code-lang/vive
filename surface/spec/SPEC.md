@@ -2431,7 +2431,7 @@ effect-path = place-path, effect-target ;
 effect-target = "@", ( CORE-NAME | INT ), { ".", CORE-NAME } ;
 call-policy = "invoke" | "isolated" | "permit", "[", [ effect-path, { ",", effect-path } ], "]" ;
 provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
-provider-mode = "noescape" | "threadsafe", [ "noescape" ] | "transfer" ;
+provider-mode = "noescape", [ "ambient" ] | "threadsafe", [ "noescape", [ "ambient" ] ] | "transfer" ;
 provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-word ]
                 | "*", CORE-NAME, [ c-arguments ], c-function-result ;
 provider-abi = [ c-arguments ], ( "value" | "zero" | "nonzero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
@@ -6106,6 +6106,14 @@ A granted C provider can receive fixed scalars, inline arrays and public C produ
 The provider must honor layout, valid representations, writable extents, aliasing, retention and the non-unwinding contract. For a `noescape` provider, an initialized `ref<T>` with a C object representation crosses as a const pointer. A `slice<T>` also supplies the element count. Byte descriptors supply the byte count. Borrowed inputs remain live on both exits. Concurrent calls additionally require `threadsafe`. In a logical declaration, `extern c threadsafe noescape` lets a worker lend initialized bytes for the call. One immutable Core `bytes` input can supply two joined workers or two read parameters of a single worker. Each read has its own logical capture. Writable views and owners require exclusive access. [Worker example](../../core/spec/examples/worker-shared-bytes.vive)
 
 Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
+
+Write `extern c noescape ambient` when the callback must use the rounding
+or subnormal mode selected by the provider. The declared callback and its
+callees must stay on the current thread, preserve controls and use ambient
+arithmetic. Both `noescape ambient` and `threadsafe noescape ambient`
+require `via`. The driver receives the ordinary typed callback and its
+borrowed context. [Core rule](../../core/spec/SPEC.md#synchronous-callbacks)
+and [rounding example](../../core/tests/integration/foreign_callback/rounding.vive)
 
 After the callback context, `edit x:T` receives a writable pointer to a
 live scalar, fixed array or ordinary `repr C` product. `edit xs:mutview<T>`

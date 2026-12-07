@@ -1384,7 +1384,7 @@ storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GEN
 foreign-target = "c", C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
-foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape" ] | "transfer", "nounwind" ;
+foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape", [ "ambient" ] ] | "transfer", "nounwind" ;
 storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", table-width, NAT, NL
@@ -3070,6 +3070,17 @@ A `via` clause on a scoped foreign declaration binds a checked target. Its first
 The provider can invoke a callback zero or more times synchronously on the calling thread. It must respect exclusive access and borrowed lifetimes and release the callback and context before returning. A fault prevents further calls on that context and propagates through the driver. The callback edge contributes method selections, provider grants and worker effects. There is no asynchronous lifetime or Reference model of the C provider. [Callback clients](../tests/integration/foreign_callback/README.md)
 
 The callback target follows `c SYMBOL via TARGET` before `in`. `threadsafe nounwind noescape` combines concurrent use with call-scoped borrows. These promises do not extend assembly or host authority.
+
+A driver marked `nounwind noescape ambient` must bind a callback. Each
+invocation of that callback uses the provider’s current floating-point
+controls. A `threadsafe` driver can also lend those controls. The selected
+callback graph can read and write its views and perform ambient arithmetic.
+A reachable operation requiring deterministic controls, a provider that
+can change the controls, or parallel work prevents lending. Declaration
+checking uses the same requirements for source and archived callees and
+checks the selected bodies before optimization. The surrounding strict
+invocation recovers its controls on success, refusal and fault, retaining
+accrued flags. [Example with upward rounding](../tests/integration/foreign_callback/rounding.vive)
 
 After the callback context, `edit x:T` receives a writable pointer to a
 live scalar, fixed array or ordinary `repr C` product. `edit xs:mutview<T>`

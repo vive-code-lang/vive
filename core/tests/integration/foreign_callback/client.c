@@ -1,3 +1,6 @@
+#include "vive_round_pair.abi.h"
+#include "vive_round_pair.providers.h"
+#include <fenv.h>
 #include "vive_score.abi.h"
 #include "vive_score.providers.h"
 #include "vive_cancel.abi.h"
@@ -37,7 +40,32 @@ bool visit_row(bool (*visit)(void *, uint64_t, uint64_t *), void *ctx, uint64_t 
     return visit(ctx, 1, result);
 }
 
+bool visit_upward(bool (*round)(void *, uint8_t *, size_t, uint64_t),
+                  void *ctx, uint8_t *dst, size_t len, uint64_t stop) {
+    assert(fesetround(FE_UPWARD) == 0);
+    bool ok = round(ctx, dst, len, stop);
+    assert(fegetround() == FE_UPWARD);
+    if (stop == 2) {
+        assert(!round(ctx, dst, len, 0));
+        return true;
+    }
+    return ok;
+}
+
+static void rounding(void) {
+    for (unsigned stop = 0; stop != 3; ++stop) {
+        uint8_t bytes[] = {0,0,0x80,0x3f, 0,0,0x80,0x3f};
+        assert(feclearexcept(FE_ALL_EXCEPT) == 0);
+        assert(feraiseexcept(FE_DIVBYZERO) == 0);
+        assert(vive_round_pair(bytes, sizeof bytes, stop) == (stop == 0));
+        assert(bytes[0] == 1 && bytes[4] == 0);
+        assert(fegetround() == FE_TONEAREST);
+        assert(fetestexcept(FE_ALL_EXCEPT) == (FE_DIVBYZERO | FE_INEXACT));
+    }
+}
+
 int main(void) {
+    rounding();
     const uint8_t data[] = "a\nbb\nccc";
     uint64_t result = 99;
     assert(!vive_cancel(data, 8, &result) && result == 99);

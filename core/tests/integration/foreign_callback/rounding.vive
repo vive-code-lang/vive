@@ -1,0 +1,26 @@
+private record Position at:word derive copy forget
+
+interface Writer
+  fn write(p:Self, edit dst:mutbytes, stop:word)
+
+private fn rounded(p:Position, edit dst:mutbytes, stop:word)
+  # Half the gap between 1.0 and the next f32.
+  half := f32.from_bits(0x33800000)?
+  with ambient
+    dst.f32le[p.at] += half
+  if stop == 1 then fail
+  if stop == 2 then fault()
+
+impl Writer for Position
+  write = rounded
+
+private fn apply<T>(p:T, edit dst:mutbytes, stop:word)
+  Writer.write(p, edit dst, stop)?
+
+extern c noescape ambient upward(p:Position, edit dst:mutbytes, stop:word) = visit_upward via apply
+
+fn round_pair(edit dst:mutbytes, stop:word)
+  p := Position(0)
+  upward(p, edit dst, stop)?
+  half := f32.from_bits(0x33800000)?
+  dst.f32le[4] += half

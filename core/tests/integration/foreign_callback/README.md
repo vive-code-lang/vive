@@ -2,6 +2,17 @@
 
 [`score`](lines.vive) passes a Vive closure to the [C line scanner](client.c). C finds each line and lends its bytes back to the closure, which counts rows and returns the line length multiplied by the row number. C sums the weights. When C returns, `score` adds the final row count from the closure's edited state.
 
+In [rounding.vive](rounding.vive), the provider sets upward rounding.
+The generic callback selects `rounded` through `Writer` and rounds the
+first number up. The caller resumes with nearest-even rounding for the
+second number. A callback refusal or fault preserves the first write and
+the exception flags raised so far.
+
+The [admission proof](../../../../proofs/lean/ViveProofs/Packages/Environment.lean)
+covers every concrete call path from the selected callback. The C
+provider and the native code that saves and restores controls remain
+trusted. The client checks their behavior at runtime.
+
 ## Run the native client
 
 From the repository root, use the [Core toolchain](../../../README.md#try-it), Python 3.11+, C11 and C++20 compilers (`CC` and `CXX`) and `ar`.

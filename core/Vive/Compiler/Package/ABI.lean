@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEnvironment
 import Vive.Core.TypeLabel
 import Vive.Core.ScalarInputs
-import Vive.Core.Instantiation
-import Vive.Core.Parallel.Site
 import Vive.Core.StorageProvider
 import Vive.Identifier
 import Vive.Compiler.Package.Dependencies
@@ -69,30 +68,7 @@ def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := []
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 
-/-- Per-instruction ABI requirements, before propagation to callers. -/
-@[inline] def instructionFlag (arity : Nat) : Instr → Nat
-  | .step op .. => if BankEffects.needsBank arity true true op then 1 else match op with
-    | .bank _ | .choice | .protocol _ => 8
-    -- Bit 1 requires a deterministic FP environment. Ambient leaves
-    -- observe the caller's controls and retain their own origin grants.
-    | .scalar _ scalar => if scalar.arithmetic then 2 else 0
-    | _ => 0
-  | _ => 0
-
-@[inline] def providerFlags : Option NativeLeaf → Nat
-  | none => 0
-  | some leaf =>
-    let clobbersFP := if leaf.clobbersFP then 16 else 0
-    match leaf with
-    | .linked w => (if w.banks then 1 else 0) ||| (if w.fp then 2 else 0) ||| (if w.parallel then 4 else 0) ||| clobbersFP
-    | _ => clobbersFP
-
-def localFlags (q : CheckedProc) : Nat :=
-  let parallel := if Parallel.hasGate q || q.decl.threadSafeForeign then 4 else 0
-  let arity := q.decl.args.length
-  q.code.foldl (fun mask ins =>
-    let flag := instructionFlag arity ins
-    if flag == 0 then mask else mask ||| flag) (parallel ||| providerFlags q.decl.nativeLeaf)
+export Core.CallEnvironment (instructionFlag providerFlags localFlags)
 
 /-- A calling convention includes requirements of all nested calls. -/
 def environment (p : Checked) : Std.HashMap String Nat :=

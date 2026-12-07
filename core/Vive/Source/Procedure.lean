@@ -16,7 +16,9 @@ namespace ForeignBinding
 
 def readMode (d : Declaration) : Except String (Core.ForeignMode × List String) :=
   match d.words with
-  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: "noescape" :: ws => pure (Core.ForeignMode.threadSafeNoescape, ws)
+  | "foreign" :: "trusted" :: "nounwind" :: "noescape" :: "ambient" :: ws => pure (.noescape false true, ws)
+  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: "noescape" :: "ambient" :: ws => pure (.noescape true true, ws)
+  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: "noescape" :: ws => pure (Core.ForeignMode.noescape true, ws)
   | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: ws => pure (.threadSafe, ws)
   | "foreign" :: "trusted" :: "transfer" :: "nounwind" :: ws => pure (.transport, ws)
   | "foreign" :: "trusted" :: "nounwind" :: "noescape" :: ws => pure (.noescape, ws)

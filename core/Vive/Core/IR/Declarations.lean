@@ -262,8 +262,10 @@ def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
 
 /-- A descriptor transport is parametric in its buffer element. The trusted provider moves
     whole descriptors without observing or disposing their elements and may cross threads. -/
-inductive ForeignMode where | localCall | threadSafe | transport | noescape | threadSafeNoescape
-  deriving Repr, Inhabited, BEq
+inductive ForeignMode where
+  | localCall | threadSafe | transport
+  | noescape (threadSafe : Bool := false) (providerControls : Bool := false)
+  deriving Repr, Inhabited, DecidableEq
 
 /-- Private bounds slots for a child of the backing in slot zero. Only
     exclusive-slice lowering installs these on a bounded worker. -/
@@ -453,10 +455,14 @@ def Proc.isRegion (p : Proc) : Bool := p.nativeLeaf matches some (.region ..)
 
 def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) | some (.indirect _) | some (.ambient _) | some (.region ..)
 
-def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .threadSafeNoescape | .transport
+def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .noescape true _ | .transport
+
+/-- The scoped callback executes with controls selected by its provider. -/
+def ForeignMode.lendsControls (mode : ForeignMode) : Bool :=
+  mode matches .noescape _ true
 
 def ForeignMode.borrowsBytes : ForeignMode → Bool
-  | .noescape | .threadSafeNoescape => true
+  | .noescape .. => true
   | _ => false
 
 def Proc.slots (p : Proc) := p.args ++ p.locals

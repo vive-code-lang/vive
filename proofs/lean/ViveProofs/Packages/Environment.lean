@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Dependencies
 import Vive.Compiler.Package.ABI
+import Vive.Core.Check.Declared
 import Vive.Core.Instantiation.ReachProof
+import Vive.Core.Requirements.Closure
 
 /-! A native worker's calling convention includes its local requirements
     and those of transitive callees, including callbacks of foreign drivers. -/
@@ -83,6 +85,58 @@ theorem local_iff (q : CheckedProc) (i : Nat) : (localFlags q).testBit i ↔ Dir
   rw [←Array.foldl_toList,collect]
   simp only [Nat.testBit_or,Bool.or_eq_true,provider,or_assoc]
   split <;> simp_all [Direct]
+
+open Vive.Analysis.Reachable (Reach)
+
+private theorem names_of_visits (xs : List ProcInstance) (acc : Std.HashSet String) (i : ProcInstance)
+    (init : acc.contains i.name ∨ i ∈ xs) :
+    (xs.foldl (fun (s : Std.HashSet String) j => s.insert j.name) acc).contains i.name := by
+  induction xs generalizing acc with
+  | nil => simpa using init
+  | cons j xs ih =>
+    rw [List.foldl_cons]
+    apply ih
+    simp only [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,List.mem_cons] at *
+    rcases init with prior | rfl | later
+    · exact .inl (.inr prior)
+    · exact .inl (.inl rfl)
+    · exact .inr later
+
+/-- Every concrete path from a lending driver avoids deterministic arithmetic,
+    parallel work and providers that can change the controls. -/
+theorem lent_controls (checked : CallEnvironment.checkCallbacks p instances = .ok ())
+    (driver : d ∈ CallEnvironment.lenders p instances)
+    (edge : p.indexedCallees p.proceduresByName d = .ok targets)
+    (path : Reach targets (p.indexedCallees p.proceduresByName) i)
+    (member : q ∈ p.procs) (name : q.decl.name = i.name) :
+    ¬Direct q 1 ∧ ¬Direct q 2 ∧ ¬Direct q 4 := by
+  unfold CallEnvironment.checkCallbacks at checked
+  dsimp only at checked
+  split at checked
+  · rename_i empty
+    rw [List.isEmpty_iff.mp empty] at driver
+    contradiction
+  simp only [pure_bind] at checked
+  obtain ⟨all,read,done⟩ := Result.bind_ok checked
+  obtain ⟨_,listed,same⟩ := Requirements.mapM_member read driver
+  cases Except.ok.inj (same.symm.trans edge)
+  obtain ⟨visits,ran,rest⟩ := Result.bind_ok done
+  obtain ⟨order,found,_,names⟩ := Vive.Analysis.Reachable.foldFromRoots_order ran
+  have reached : Reach all.flatten (p.indexedCallees p.proceduresByName) i := by
+    clear name
+    induction path with
+    | root h => exact .root (List.mem_flatten.mpr ⟨_,listed,h⟩)
+    | step _ next hit ih => exact .step ih next hit
+  have wanted := ((Vive.Analysis.Reachable.reachableFromRoots_exact found).2.1 i).mpr reached
+  have seen : visits.value.contains q.decl.name := by
+    rw [name,names,List.map_id]
+    exact names_of_visits order {} i (.inr wanted)
+  have valid := Check.forM_ok rest member
+  simp only [seen,↓reduceIte,Bool.or_eq_true] at valid
+  split at valid
+  · contradiction
+  rename_i excluded
+  simpa only [not_or,and_assoc,local_iff] using excluded
 
 /-- Initial flags are read from the last declaration at the symbol. -/
 def Requires (p : Checked) (n : String) (i : Nat) :=

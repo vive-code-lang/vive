@@ -109,6 +109,8 @@ def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
       Requirements.checkArguments p.records target (target.params.zip types)
       Foreign.checkCallback d target types p.records
     else Foreign.checkCallbackArity target types
+  else if d.foreignMode.lendsControls then
+    throw "an ambient driver must bind a scoped callback"
 
 def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params

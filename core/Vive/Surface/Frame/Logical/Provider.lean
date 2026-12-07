@@ -95,13 +95,18 @@ def providerTarget : Parse (List String) := do
   let abi ← cABI address
   return ["c", name.text] ++ (← callback) ++ (← effect) ++ abi
 
+def scopedMode (tokens : Array Token) (n : Nat) (words : List String) : Nat × List String :=
+  if tokens[n]?.any (·.text == "ambient") && tokens[n+1]?.any (fun t => Identifier.valid t.text) then
+    (n+1, words ++ ["ambient"])
+  else (n, words)
+
 def providerMode (tokens : Array Token) : Nat × List String :=
   let mode := if tokens[3]?.any (fun t => Identifier.valid t.text) then tokens[2]!.text else ""
   match mode with
-  | "noescape" => (3,["nounwind",mode])
+  | "noescape" => scopedMode tokens 3 ["nounwind",mode]
   | "threadsafe" =>
     if tokens[3]!.text == "noescape" && tokens[4]?.any (fun t => Identifier.valid t.text) then
-      (4,[mode,"nounwind","noescape"])
+      scopedMode tokens 4 [mode,"nounwind","noescape"]
     else (3,[mode,"nounwind"])
   | "transfer" => (3,[mode,"nounwind"])
   | _ => (2,["nounwind"])

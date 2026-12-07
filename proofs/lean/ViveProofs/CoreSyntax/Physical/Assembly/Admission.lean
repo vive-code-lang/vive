@@ -39,9 +39,6 @@ def Admitted (d : Proc) (records : List Record) (vs : List Variant) :=
 
 theorem Admitted.frame (h : Admitted d rs vs) : Interface d vs := ⟨h.1,h.2.1,h.2.2.2.2⟩
 
-private theorem mode (m : ForeignMode) : (m == .noescape) = true ↔ m = .noescape := by
-  cases m <;> constructor <;> intro h <;> first | rfl | contradiction
-
 theorem unit_bind (a : Except String Unit) (f : Unit → Except String α) :
     (a >>= f) = .ok x ↔ a = .ok () ∧ f () = .ok x := by
   cases a with
@@ -65,7 +62,7 @@ theorem memory_inputs_iff : Vive.Core.Foreign.checkMemoryInputs args v = .ok () 
 theorem admitted_iff (selected : (d : Proc).nativeLeaf = some (.assembly vs)) :
     checkInstruction d records = .ok () ↔ Admitted d records vs := by
   by_cases p : ∃ v ∈ vs, v.instructions = #[] <;>
-    simp [p,Admitted,ReadOnly,read_only_iff,Conditions,checkInstruction,selected,unit_bind,branch,mode,all_iff,Probe,Names,Live,pure,Except.pure,throw,
+    simp [p,Admitted,ReadOnly,read_only_iff,Conditions,checkInstruction,selected,unit_bind,branch,all_iff,Probe,Names,Live,pure,Except.pure,throw,
     operands_iff,memory_inputs_iff,Grammar.Lexical.name_iff,Vive.allDistinct_iff,and_assoc]
 
 theorem Interface.output (ok : Interface d vs) (target : v ∈ vs) (arg : s ∈ d.args) (fresh : s.live = false) :

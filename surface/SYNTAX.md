@@ -1869,6 +1869,13 @@ use `with ambient` and indent the statements it covers. Grant native
 authority to the file that emits the operators.
 [Package example](../core/design/packages.md#use-the-callers-floating-point-rounding-mode)
 
+When a C provider sets the rounding mode for a synchronous callback,
+declare it with `extern c noescape ambient … via handler`. The callback
+and its callees must preserve that mode. Vive checks the implementation
+selected for each generic call. A strict caller gets its own controls
+back when the provider returns, even if the callback refuses.
+[Callback and rounding example](../core/tests/integration/foreign_callback/rounding.vive)
+
 Use `min` and `max` on signed integers just as you would use `<`.
 For a signed `n:i64`, `min(max(n, -16), 15)` limits the result
 to the range from −16 through 15. The literals inherit the type of
