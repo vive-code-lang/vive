@@ -9331,3 +9331,5 @@ Interface review at `59f1e8f21644bc4dc883cd79e9031295164303e2`: Review fixed-arr
 Interface review at `1b6e989a833a58646563c4844846520a46d9d0f9`: Review the floating group and remainder, deterministic F16 and BF16 traversal
 
 Interface review at `14d772df9b663ebd8655868c5c00a72744f6c662`: Review the package test for edited generic imports and the native example linker
+
+Interface review at `6441d7b4ca10a8052ae4bc98f806b57e75bcc237`: Review the shared worker after the automatic import of total scalar bodies
