@@ -2778,6 +2778,13 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
+The interface omits optional slot fields when they have no value.
+If you read it directly, use a lookup with a default, such as
+`slot.get("loanFrom")` in Python. The same applies to `secondView`,
+`byteSource`, `derivedForget`, `placeHome`, `binding` and `brand`.
+A borrowed slot still carries its origins. `contract` and `signature`
+show the logical interface.
+
 | Archive content | What it allows |
 | --- | --- |
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |

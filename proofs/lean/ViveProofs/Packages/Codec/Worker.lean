@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Widths
 import ViveProofs.Packages.Codec.Variants
+import ViveProofs.Packages.Codec.Normalize
 
 namespace ViveProofs.Packages.Codec
 open Lean (fromJson? toJson Json)
@@ -21,7 +22,8 @@ theorem slot_roundtrip (x : Slot) : fromJson? (toJson x) = .ok x := by
     unpack_fields
     arg 1
     unpack_fields
-  simp [field,Roundtrip.restored,read_optional,List.lookup_cons,Except.mapError,Except.bind,bind,pure,Except.pure]
+  simp [field, Roundtrip.restored, read_optional, List.lookup_cons, List.lookup_append,
+    lookup_optional, optional_default, Except.mapError, Except.bind, bind, pure, Except.pure]
   obtain ⟨slot,binding,brand,live,origins,source,duties,home⟩ := x
   cases origins
   · rfl
