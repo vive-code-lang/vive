@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.460 / contract 473.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0f0f841dcb085ab1540710507c2e31c4878add0a`.
+> **Paired edition 0.1-draft.460 / contract 473.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `7298c6361f088045c56d48d919c7a9e9284d5233`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1880,7 +1880,9 @@ provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
 logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
                     | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
                     | logical-exits ;
-procedure-inputs = "(", [ named-input, { ",", named-input } ], ")"
+input-defaults = default-group, { ",", default-group } ;
+default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", signed-integer ;
+procedure-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-defaults ] ] | input-defaults ), ")"
                  | named-input, { [ "," ], named-input } ;
 grouped-signature = procedure-inputs, [ logical-exits ] ;
 logical-exits = "->", ( ":", frame-word | logical-output, { [ "," ], logical-output } ), [ logical-refusal ]

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0f0f841dcb085ab1540710507c2e31c4878add0a",
+  "reviewed_commit": "7298c6361f088045c56d48d919c7a9e9284d5233",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19000,5 +19000,5 @@
       "path": "proofs/lean/ViveProofs/Libraries/Authored/ByteFields/Prefix/Digits.lean"
     }
   ],
-  "review_reason": "Review static collection scope and the independent nested selection derivation. Check byte loans from retained Python objects."
+  "review_reason": "Review the defaulted positional suffix on both source readers and the fixed-width byte transpose across complete and partial cells."
 }

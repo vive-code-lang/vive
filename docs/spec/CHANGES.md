@@ -86,6 +86,16 @@ The optional [CPython library](../../core/packages/cpython/README.md)
 can retain immutable Python storage and lend its bytes for the
 lifetime of the view. A mutable byte array is copied on request.
 
+In parenthesized signatures, an ordinary or `val` integer can have
+a literal default. A caller can omit any suffix of defaulted inputs.
+The [call guide](../../surface/SYNTAX.md) covers grouped names,
+explicit forwarding and physical calls. Defaults are preserved
+in compiled package interfaces (VC-005, VC-012).
+
+The [native transpose](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
+can group wide, single-byte rows into tiles. Short or overlapping
+windows keep the original ordered traversal.
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9067,3 +9077,5 @@ Interface review at `b668ee374536cd8ca65104e55bbb839f3edfc1a3`: Review word cond
 Interface review at `b6a4db4398b5b6b2d08907f2e09403ca9946edd2`: Review typed view folds and both foreign-adapter exits against the independent routing theorem.
 
 Interface review at `0f0f841dcb085ab1540710507c2e31c4878add0a`: Review static collection scope and the independent nested selection derivation. Check byte loans from retained Python objects.
+
+Interface review at `7298c6361f088045c56d48d919c7a9e9284d5233`: Review the defaulted positional suffix on both source readers and the fixed-width byte transpose across complete and partial cells.
