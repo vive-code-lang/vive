@@ -19,7 +19,7 @@ private theorem table (run : WordTable.procedure name file loc hidden width rows
   exact .inl rfl
 
 theorem procedure_shape (run : Linked.read v f raw = .ok p) : Bare p := by
-  unfold Linked.read Vive.Frontend.procedure at run
+  unfold Linked.read Vive.Frontend.procedure Vive.Frontend.Vocabulary.scoped at run
   cases m : raw.byteMap <;> simp only [m,pure_bind] at run
   case some spec => cases run; right; simp [MapSpec.declaration,MapSpec.procedure,Id.run]
   cases t : raw.tableWidth <;> simp only [t,pure_bind,bind_pure] at run
