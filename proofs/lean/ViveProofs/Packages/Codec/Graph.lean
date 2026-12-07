@@ -31,8 +31,9 @@ theorem open_member (m : Member) (sigs : SSA.Signatures) : Loaded.opened sigs (m
   unfold Loaded.opened
   cases h : m.body
   · simp only [member,h,Option.map,Option.elim]
-    unfold Loaded.opaqueWorker CheckedProc.ofCode CheckedProc.ofFrame worker
-    rfl
+    let d := (Loaded.opaqueWorker m sigs).decl
+    change CheckedProc.ofCode (procedure d) #[] #[] #[] sigs = worker (CheckedProc.ofCode d #[] #[] #[] sigs)
+    simp only [worker,CheckedProc.ofCode,CheckedProc.ofFrame,build_same]
   · simp [member,h,open_body]
 
 theorem signatures (m : Image) : Loaded.signatures (image m) = Loaded.signatures m := by
