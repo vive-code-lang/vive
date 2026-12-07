@@ -110,7 +110,17 @@ owned value only after learning that a key is absent.
 
 ### Edit one binding or several
 
-Use `invoke map_edit table key state args found ?` when a handler can finish the edit in one call. In the module that defines the argument type `A`, bind `map_edit_value<A,S,V>` to a procedure that edits the stored value (`V`), caller state (`S`) and arguments (`A`), in that order. For example, `bind map_edit_value<Change,word,Entry> update_cell` selects the handler for a `Change` request. A missing key succeeds with `found = 0` and skips the handler. On a hit, success sets `found = 1`. If the handler refuses, the call takes the refusal exit with no `found` result. Edits to the stored value, state and arguments are visible on either handler exit.
+Write `found = table.map_edit(edit key state args)?` to update one value
+in place. In the module defining your argument type `A`, bind
+`map_edit_value<A,S,V>` to a handler. Its three editable inputs are the
+stored value (`V`), caller state (`S`) and arguments (`A`), in that order.
+For example, `bind map_edit_value<Change,word,Entry> update_cell` selects
+the handler for a `Change` request.
+
+A miss succeeds with `found = 0` and skips the handler. A successful edit
+sets `found = 1`. If the handler refuses, no `found` result is returned.
+Writes to the value, state and arguments survive either exit.
+The physical call is `invoke map_edit table key state args found ?`.
 
 Try the [cell exchange](../tests/integration/objects/storage.vive) from the repository root after `./dev build`. It first looks up key 7 in an empty map, then inserts an entry whose cells are all zero. The handler exchanges cell 63 with the caller’s word. It checks the old value **after** writing.
 
