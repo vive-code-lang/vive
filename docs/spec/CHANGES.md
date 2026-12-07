@@ -8833,3 +8833,5 @@ Interface review at `f025804980149017799ad3b7bbe087c7d80b8aca`: Preserve externa
 Interface review at `0cfc3026694114099e5761df85055ce6a752bac9`: Review open entry membership and high-bit observations at the host boundary
 
 Interface review at `1d9890b8cc10ede7f8aad01015acde336b44c98b`: Review matching strides across views and use of folded masks
+
+Interface review at `831a13d8c04441fa1fa821f596133f866f4a84fa`: Review decoded byte prefixes and the signed ambient conversion proof

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1d9890b8cc10ede7f8aad01015acde336b44c98b",
+  "reviewed_commit": "831a13d8c04441fa1fa821f596133f866f4a84fa",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18931,5 +18931,5 @@
       "path": "core/Vive/Core/Optimize/Entries.lean"
     }
   ],
-  "review_reason": "Review matching strides across views and use of folded masks"
+  "review_reason": "Review decoded byte prefixes and the signed ambient conversion proof"
 }
