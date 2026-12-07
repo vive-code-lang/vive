@@ -80,7 +80,24 @@ def update_fields(n, work):
     return ["export", source, "update", "vive_update"]
 
 
+def loop_maps(n, work):
+    """Adjacent in-place loops share the same count and have separate joins."""
+    source = work / "maps.vive"
+    source.write_text("fn sweep(edit data:mutbytes, count key:word)\n" + n * """\
+  for i in ..count
+    pos = 4 *% i
+    value = data.u32le[pos]
+    if value < key
+      value ^= key
+    else value &= 31
+    data.u32le[pos] = value
+""")
+    return ["export", source, "sweep", "vive_sweep"]
+
+
 def generate(kind, n, work):
+    if kind == "loop-maps":
+        return loop_maps(n, work)
     if kind == "update-fields":
         return update_fields(n, work)
     if kind in INDEPENDENT:
@@ -132,7 +149,7 @@ def measure(cmd):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", action="append", type=Path, help="nativeC binary; repeat to compare")
-    parser.add_argument("--cases", nargs="+", choices=[*GENERATED, *ORDINARY], default=[*GENERATED, *ORDINARY])
+    parser.add_argument("--cases", nargs="+", choices=[*GENERATED, "loop-maps", *ORDINARY], default=[*GENERATED, *ORDINARY])
     parser.add_argument("--sizes", nargs="+", type=int, default=[128, 256, 512, 1024])
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--cpu", type=int, help="pin all compiler runs to this logical CPU")

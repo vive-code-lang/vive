@@ -58,6 +58,18 @@ reads the length and rules out one value for each index. Each guard
 still admits inputs past the end. Use these cases to measure how
 much work the solver does before it leaves an access checked.
 
+To measure the cost of planning many loops in one procedure, run
+
+```sh
+python3 bench/optimizer/scaling/run.py --cases loop-maps --sizes 8 32 128
+```
+
+Each loop reads a four-byte field, chooses between two word operations
+and writes the same field. All loops use the same count. Increasing
+the number of loops tests whether later accesses repeat the earlier
+searches for bounds, joins and effects. Compare CPU growth and peak
+memory for the full C export. The case is opt-in.
+
 For a mix of required and redundant checks on two independent views, run
 
 ```sh
