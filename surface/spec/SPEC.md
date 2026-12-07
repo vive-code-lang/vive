@@ -463,13 +463,14 @@ destinations in that order. A generic call infers temporary storage
 types by matching the formals to known argument and destination
 types. A concrete type argument supplies missing type information.
 
-For a nested call, constructor or integer literal, the enclosing generic call can
-specialize an input type from the declared types of sibling places
-and known success destinations. This includes places later in the
-argument list. A literal must fit the inferred integer domain. Reading a
-type does not evaluate an index, acquire a
-loan or transfer a value. Inputs still evaluate in source order. The
-checker verifies the complete call with the actual types and modes.
+An enclosing generic call can specialize the input type of a nested
+call, constructor, integer literal or integer conditional expression.
+It uses the declared types of sibling places, including later arguments,
+and known success destinations. An integer literal must fit the receiving
+domain, even in the unselected arm of a conditional. Only the selected
+arm evaluates. Reading a type does not evaluate an index, acquire a loan
+or transfer a value. Inputs still evaluate in source order. The checker
+verifies the complete call with the actual types and modes.
 
 A consuming input can take a computed value. For example, `xs[i]`
 reads a copy under the ordinary indexed access rules and transfers

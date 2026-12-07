@@ -252,6 +252,21 @@ fn caller(flag:word) -> result current changed:word
     check_framed(work)
 
 
+def check_integer_choices(work):
+    fn = export(work, """private fn first<T>(value cue:T) -> r:T = value
+fn caller(flag:word) -> wide small ok:word
+  let mask:u32 = if flag then u32.max else 0
+  let zero:u8 = 0
+  x := first(if flag then 255 else 7, zero)?
+  on fail return mask.bits, x.bits, 0
+  let y:u8 = if flag then x else x / zero
+  return mask.bits, y.bits, 1
+""", [WORD])
+    assert observe(fn, 1) == (0xffffffff, 255, 1)
+    assert observe(fn, 0) == (0, 7, 0)
+    check_framed(work)
+
+
 def check_generic_order(work):
     fn = export(work, """private fn first<A,T>(owner:A, n y:T) -> value:T = n
 private fn keep<A,T>(owner:A, edit n:T, next:T) -> saved:T
@@ -3436,6 +3451,7 @@ def main():
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_alias_order, check_generic_order,
+        check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,

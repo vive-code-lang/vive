@@ -315,6 +315,10 @@ caller’s vacant outputs. In [`observe`](../core/tests/integration/source_forms
 declaration from its initializer or using a type alias preserves this
 choice. Return, move or drop each owner on every exit that holds it.
 
+Write `let mask:u32 = if enabled then u32.max else 0` to choose between
+two literals in a known integer type. A generic call can infer that type
+from another argument or the result. Both literals must fit.
+
 A call inside a loop can introduce a scalar local in its result position.
 Here each visit to `read_small` starts with a fresh `part`, and the
 successful call makes `part` available to the sum.

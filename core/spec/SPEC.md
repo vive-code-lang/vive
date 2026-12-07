@@ -285,6 +285,10 @@ a suitable value. The same distinction applies to [word literals imported
 as octets or binary32 encodings](#floating-point-in-typed-storage).
 [Feasible edges](../Vive/Core/IR/Operation.lean) · [Reference outcome proof](../Vive/Core/Reference/Refusal.lean)
 
+When a conditional expression assigns literals to a fixed-width integer,
+each branch uses an assignment in the destination's domain. A word
+destination may use `select.eq` or `select.lt` for two literal arms.
+
 In an indented logical procedure, `if test then rows[i] = value` lowers
 to an ordinary conditional block. The test runs once. Only the selected
 block computes the index and value and attempts the store. A following

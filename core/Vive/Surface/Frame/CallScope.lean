@@ -127,7 +127,8 @@ def integerAtom : Expr → Bool
   | _ => false
 
 def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal) (hint : Option String) : String :=
-  ((if integerAtom e then hint.filter shapes.fixedInteger else none) <|> f.type).getD "word"
+  let contextual := integerAtom e || (e matches .call {text := "if word", ..} _)
+  ((if contextual then hint.filter shapes.fixedInteger else none) <|> f.type).getD "word"
 
 def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool
   | .call .. | .unary {text := "..", ..} (.literal _ 0) => true

@@ -1951,8 +1951,8 @@ mutual
       if t.text == "if word" then
         let #[test,yes,no] := args | problem t "expected two conditional values"
         let result ← resultPlace dest
-        if let .literal _ first := yes then
-          if let .literal _ second := no then
+        if let (.literal _ first, .literal _ second) := (yes, no) then
+          if (← placeType result).any (← get).shapes.isWord then
             let truth := fun _ => do
               let x ← wordInput test
               Observe.choice "!=" x "0" result first second
@@ -2103,7 +2103,7 @@ mutual
     let some target ← placeType dst | return ← value e (some dst)
     unless (← get).shapes.checkedPayload target e do return ← value e (some dst)
     if let .call {text := "if word", ..} #[test, yes, no] := e then
-      if target == "word" && ((yes,no) matches (.literal .., .literal ..)) then return ← value e (some dst)
+      if (← get).shapes.isWord target && ((yes,no) matches (.literal .., .literal ..)) then return ← value e (some dst)
       choose e.site (branch test) (payload yes dst true) (payload no dst true)
       return dst
     if e matches .name .. | .field .. | .index .. then
