@@ -7,6 +7,7 @@ Choose the clock that covers the part of the build you changed. A completed shar
 | How do address checks scale with the number of borrowed inputs? | [Host binding costs](#host-binding-costs) measure emitted C, native text, compiler CPU and CPU per bind. |
 | Does admission repeat work across imports? | [Package graphs](package_graphs.py) count checked units and compiler requests after manifest resolution. |
 | How far does a private edit propagate? | [Native package graphs](#independent-packages) count replanned exports and rebuilt objects from a cold build through successive helper edits. |
+| Does passing many fields to a generic helper make checking expensive? | [Wide calls](#wide-calls) compare a chain of updates with a shared failure exit to one where each update always succeeds. |
 | Does moving a helper between Surface and Core change its callers? | [Mixed packages](#place-a-procedure-across-a-package-boundary) measure build time, linked text and calls under several dependency arrangements. |
 | How much does a cross-package read cost? | [Library builds](#follow-an-edit-through-compilation-and-linking) and [translation-unit controls](#attribute-runtime-to-a-translation-unit) measure calls to the linked worker. |
 | Did the planner change the cost of emitting one C export? | [Loop-planning clocks](../range_planning/README.md#compare-two-compiler-checkouts) separate fresh process time from loading and emission. |
@@ -31,6 +32,30 @@ stops before C generation, native compilation or execution.
 ```sh
 python3 benchmarks/studies/core/compiler_exports/package_graphs.py native fanout 256 --admit-only --edits 2
 ```
+
+## Wide calls
+
+These shapes keep the public entry small and forward `size` values
+through two private generic functions. The second function also takes
+one result for every update of a counter. The [wrapping and checked
+forms](package_graphs.py) differ only in the addition inside that
+update. A checked update can jump to a shared refusal from any call.
+An edit changes the increment. The next edit restores it.
+
+```sh
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py native checked 16 --edits 2
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py native wrapping 16 --edits 2
+```
+
+By default the study builds a library, then calls it outside the
+timer at ordinary inputs and on both sides of the overflow boundary.
+To study compiler cost, rerun with `--admit-only`, doubling `size`
+from 32 through 256. Use `--compare-core` to alternate two builds.
+If doubling the width consistently quadruples CPU time or peak
+memory, inspect argument forwarding and effect summaries. If only
+the checked form grows that fast, also inspect SSA at the refusal.
+Compare the first build with the edits to see how much work
+persists when the other three declarations are reused.
 
 ## Host binding costs
 

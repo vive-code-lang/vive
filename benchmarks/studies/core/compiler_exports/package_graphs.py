@@ -1,4 +1,4 @@
-"""Measure cold package admission or native edits across many exports."""
+"""Measure package admission and edits as a graph or a private signature grows."""
 import argparse
 import ctypes
 import json
@@ -109,10 +109,28 @@ def measure(command, env):
                                     peak_bytes=rss_bytes(usage.ru_maxrss))
 
 
-def edits(work, shape, size, count, tools, *, admit_only=False):
+def forwarded(width, checked):
+    inputs = " ".join(f"x{i}" for i in range(width))
+    readings = " ".join(f"w{i}" for i in range(width))
+    steps = ", ".join(["tick(edit count)?"] * width)
+    args = ", ".join(["n"] * width)
+    return f"""private fn tick(edit count:word) -> next:word
+  count {'+=' if checked else '+%='} 7
+  return count
+private fn first<T>({inputs}:T, {readings}:word) -> result:T = x0
+private fn advance<T>({inputs}:T, edit count:word) -> result:T
+  return first(.., {steps})?
+fn entry0(n:word) -> result:word
+  count := n
+  saved := advance<word>({args}, edit count)?
+  return saved +% count
+"""
+
+
+def native_source(shape, size):
+    if shape in ('wrapping', 'checked'):
+        return ['entry0'], forwarded(size, shape == 'checked')
     entries = [f'entry{i}' for i in range(size)]
-    (work / 'vive.toml').write_text('[package]\nname="measure"\nversion="1"\n[exports]\n' +
-                                    ''.join(f'{n}="vive_{n}"\n' for n in entries))
     frame = ' in n:word out?:word ok = out err =\n'
     fanout = shape == 'fanout'
     src = ('private proc bump<T> in value:T copy?:T out?:word ok = copy out err =\n'
@@ -122,6 +140,23 @@ def edits(work, shape, size, count, tools, *, admit_only=False):
         target = entries[i-1] if i else 'bump'
         call = 'locals copied:word\n  call bump<word> n copied out ?' if fanout else f'call {target} n out ?'
         src += f'proc {name}{frame}  {call}\n  return ok\nend\n'
+    return entries, src
+
+
+def probes(shape, size, delta):
+    if shape in ('wrapping', 'checked'):
+        boundary = 2**64 - size * delta
+        for n in (2, boundary - 1, boundary):
+            refuses = shape == 'checked' and n == boundary
+            yield n, None if refuses else (2 * n + size * delta) % 2**64
+    else:
+        yield 2, delta if shape == 'fanout' else delta + 2
+
+
+def edits(work, shape, size, count, tools, *, admit_only=False):
+    entries, src = native_source(shape, size)
+    (work / 'vive.toml').write_text('[package]\nname="measure"\nversion="1"\n[exports]\n' +
+                                    ''.join(f'{n}="vive_{n}"\n' for n in entries))
     rows = []
     word = ctypes.c_uint64
     for i in range(count + 1):
@@ -145,16 +180,19 @@ def edits(work, shape, size, count, tools, *, admit_only=False):
             for name in entries:
                 call = getattr(lib, 'vive_' + name)
                 call.argtypes, call.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
-                value = word()
-                assert call(2, value) and value.value == (delta if fanout else delta + 2), (arm, i, name)
-    return dict(exports=size, samples=rows)
+                for n, expected in probes(shape, size, delta):
+                    value = word(19)
+                    ok = call(n, value)
+                    want = (False, 19) if expected is None else (True, expected)
+                    assert (ok, value.value) == want, (arm, i, name, n)
+    return dict(size=size, exports=len(entries), samples=rows)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('family', choices=['word', 'logical', 'policy', 'native'])
-    parser.add_argument('shape', choices=['chain', 'diamond', 'fanout'])
-    parser.add_argument('size', type=int, help='package count (3k+1 for k diamonds) or native export count')
+    parser.add_argument('shape', choices=['chain', 'diamond', 'fanout', 'wrapping', 'checked'])
+    parser.add_argument('size', type=int, help='packages (3k+1 for k diamonds), exports or forwarded inputs')
     parser.add_argument('--core', type=Path, default=ROOT / 'core', help='matching driver and built packageCore')
     parser.add_argument('--compare-core', type=Path, help='interleave native edits with another built Core checkout')
     parser.add_argument('--edits', type=int, default=12, help='private body edits after the cold native build')
@@ -164,12 +202,12 @@ if __name__ == '__main__':
         work = Path(tmp)
         if args.family == 'native':
             if args.shape == 'diamond':
-                parser.error('native edits use chain or fanout')
+                parser.error('native edits use chain, fanout, wrapping or checked')
             tools = {'before': args.compare_core.resolve()} if args.compare_core else {}
             tools['current'] = args.core.resolve()
             row = edits(work, args.shape, args.size, args.edits, tools, admit_only=args.admit_only)
         else:
-            if args.shape == 'fanout':
+            if args.shape not in ('chain', 'diamond'):
                 parser.error('cold admission uses chain or diamond')
             app = graph(work, args.family, args.size, args.shape == 'diamond')
             expected = 2 * args.size + 2 if args.family == 'policy' else args.size
