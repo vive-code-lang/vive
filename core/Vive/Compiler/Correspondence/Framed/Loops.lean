@@ -81,10 +81,11 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
   let width := declared.elim (packed.elim 1 Prod.snd) (·.layout.bytes)
   let selectItem := fun independent visible counter => do
     if item.mode == .place then
-      let some (root :: fields) := components src | throw "expected a named collection"
-      if loan.isSome || packed.isSome then throw "expected an indexed place for a place binder"
+      if loan.isSome then throw "expected an indexed place for a place binder"
+      let cells ← if packed.isSome then (← read).calls.cellPlace? declaredType? src else pure none
+      let some (root :: fields) := components (cells.elim src Prod.fst) | throw "expected a named collection"
       let b := Surface.Frame.PlaceBinding.element (s.token root) fields item.item
-      return ← bindPlaceNames b [.saved counter]
+      return ← bindPlaceNames b [.saved counter] (cells.map Prod.snd)
     let i := Expr.name (ordinal.getD {item.item with text := visible})
     let at_ := fun key =>
       let cell := Expr.index base s key

@@ -775,6 +775,13 @@ missing, previous writes survive. Use `set` to assign existing locals or
 follow it, so `for set x y in left right` assigns `x` then `y`.
 [Paired traversal](../core/tests/integration/source_forms/logical_calls.py)
 
+With byte storage, choose a layout for each collection. For example,
+`for delta place balance in changes.u16le totals.u32be` reads each
+two-byte change. A body of `if delta then balance += delta` reads and
+writes the corresponding four-byte total only for nonzero changes.
+The [product loop](../core/tests/integration/packages/ambient/client.vive)
+uses this form with three layouts.
+
 Use the borrowed form for a large record, an owner or a
 [list of callable objects](../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
 By default, the loop reads the length once. Use `over` to set the

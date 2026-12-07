@@ -322,9 +322,12 @@ def packedCarrier (ty : Core.Ty) (editing : Bool) : String × String :=
 def lengthOp (read_ : String) := if read_ == "slice.read" then "slice.len" else "bytes.len"
 
 def layoutKey (s : Callables) (key : String) : Bool :=
-  s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.getD key key))
+  key.startsWith "bytes<" || s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.getD key key))
 
 def byteSelection? (s : Callables) (ty : Core.Ty) (name : String) : Option ByteSelection := do
+  -- The resolved member on a selected cell carries its canonical view type.
+  if name.startsWith "bytes<" && byteStorage ty then
+    return .member ⟨← (← s.storageType? name).packedFormat?,none⟩
   if let some fmt := ty.packedFormat? then
     if name == "bytes" then return .layout none
     if fmt.isPacket then return .member (← s.packetField? fmt name)
@@ -354,6 +357,15 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
         return (role.bind (ByteSelection.view? false)).map (root,·)
     return ((← declared e).filter byteStorage).map (e,·)
   | e => do return ((← declared e).filter byteStorage).map (e,·)
+
+/-- Resolve a packed traversal to the underlying byte storage and its
+    selected cell type. This only describes a place, without reading it. -/
+def cellPlace? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (src : Expr) : m (Option (Expr × Core.PackedFormat)) := do
+  let .field base key := src | return none
+  let some fmt := Core.PackedFormat.scalar? key.text | return none
+  let some (root,_) ← s.byteReceiver? declared base | return none
+  return some (root,fmt)
 
 def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (base : Expr) (name : String) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do

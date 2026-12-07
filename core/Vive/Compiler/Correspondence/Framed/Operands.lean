@@ -456,12 +456,12 @@ def publishValue (site : Site) (src dst : String) : Read Unit := do
     discard <| put site (some dst) src
   else effect site "move" [src, dst]
 
-def bindPlaceNames (b : Surface.Frame.PlaceBinding) (indices : List Surface.PlaceIndex) : Read Unit := do
+def bindPlaceNames (b : Surface.Frame.PlaceBinding) (indices : List Surface.PlaceIndex) (cells : Option Core.PackedFormat := none) : Read Unit := do
   let ctx ← read
   let s ← get
   let cursor := Phrase.cursor (← syntaxContext) []
   let base := s.scope.names.place (Surface.Frame.selectedPath cursor.values? b.path)
-  let names ← liftM (b.resolve ctx.calls ctx.source.environment.shapes s.types s.scope.fieldNames base indices)
+  let names ← liftM (b.resolve ctx.calls ctx.source.environment.shapes s.types s.scope.fieldNames base indices cells)
   for (alias,path) in names do
     modify fun st => {st with scope := st.scope.bindPlace alias.text path}
 

@@ -662,6 +662,13 @@ including for method lookup. A byte view supplies a `word` for raw octets
 and unsigned cells, or the declared precision for floating cells. A typed
 collection such as `buffer<u8>` keeps its element type.
 
+A packed layout on the traversal also determines the place's cell type.
+For example, `for place x place y in dst.u24be src.LE16` selects
+three bytes in `dst` and two in `src` at each common cell index.
+Each place checks its own index multiplication and extent when read
+or written, including under wrapping arithmetic. A skipped item performs
+neither calculation. The first layout sets the default extent in complete cells.
+
 The item forms `for set item in rows` and `for i, set item in rows` start each
 iteration with `item = rows[i]`. Existing aliases of the item or its fields see
 the assigned value. The assignment follows the usual scope, type and edit rules.

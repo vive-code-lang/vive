@@ -404,7 +404,7 @@ private def PlaceBinding.spelling (b : PlaceBinding) : String :=
     a selected item inherit its fixed selectors, including in a closure. -/
 def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : RecordShapes)
     (types : Std.HashMap String String) (aliases : NamedPlaces) (base : String)
-    (indices : List PlaceIndex) : Except String (List (Token × NamedPlace)) := do
+    (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Except String (List (Token × NamedPlace)) := do
   let mut path ← if let some prior := aliases[b.target.text]?.filter (!·.items.isEmpty) then do
       let (ty,fs) ← fieldsAt shapes prior.ty (b.path.splitOn ".").tail!
       pure (prior.append fs ty)
@@ -413,6 +413,9 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
       let some ty := types[root]? | throw s!"unknown place '{b.target.text}'"
       let .ok ty := shapes.project ty fields | throw s!"unknown field '{b.path}'"
       pure (⟨ty,root,fields,[]⟩ : NamedPlace)
+  if let some fmt := cells then
+    let ty := (Core.Ty.packedBytes false fmt).spelling
+    path := path.append [ty] ty
   for idx in indices, (_,fields) in b.items do
     let elem ← match shapes.indexed? path.ty with
       | some (_,elem) => pure elem

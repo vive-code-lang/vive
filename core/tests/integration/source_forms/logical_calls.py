@@ -2449,6 +2449,35 @@ fn caller ..Rows -> count total complete
     assert out[0] == 6
     check_framed(work)
 
+    cells = work / "cells"
+    cells.mkdir()
+    fn = export(cells, """defaults word wrapping
+type LE32 = bytes<u32le>
+signature Rows edit dst:mutbytes src:bytes first limit skip
+
+private update ..Rows -> count total ! count total
+  count total = ..0
+  for i, place x y in dst.u16be src.LE32 over first..limit
+    if i == skip continue
+    i = 0
+    x += y
+    count += 1
+    total += x
+
+fn caller ..Rows -> count total complete
+  if try update .. then complete = 1
+  else complete = 0
+""", [BYTE, c.c_size_t] * 2 + [WORD] * 3)
+    check_framed(cells)
+    dst = (c.c_uint8 * 5)(0, 1, 1, 2, 99)
+    src = (c.c_uint8 * 8)(4, 0, 0, 0, 6, 0, 0, 0)
+    assert observe(fn, dst, 5, src, 8, 0, 3, 2) == (2, 269, 1)
+    assert observe(fn, dst, 5, src, 7, 0, 2, 2) == (1, 9, 0)
+    assert bytes(dst) == bytes([0, 9, 1, 8, 99])
+    large = 1 << 63
+    assert observe(fn, dst, 5, src, 8, large, large + 1, large) == (0, 0, 1)
+    assert observe(fn, dst, 5, src, 8, large, large + 1, 0) == (0, 0, 0)
+
     bad = work / "mixed_range.vive"
     bad.write_text("""places: word
 fn caller n b limit

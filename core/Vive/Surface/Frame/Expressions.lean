@@ -2956,11 +2956,11 @@ private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit 
 def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : PlaceBinding :=
   {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(item,[])]}
 
-def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit := do
+def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Compile Unit := do
   let s ← get
   let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.procedureNames
   let base := s.path (selectedPath symbols b.path)
-  let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices with
+  let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices cells with
     | .ok names => pure names
     | .error why => problem b.target why
   for (alias,path) in names do
@@ -3009,7 +3009,9 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
   let layout ← cellFormat? ty
   if mode == .fresh && !required && ordinal.isNone && loan.isNone && packed.isNone && layout.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
-  let some (root,path) := placePath source | problem item "expected a named collection"
+  let cells ← if mode == .place && packed.isSome then
+    (← get).calls.cellPlace? declaredByteType? source else pure none
+  let some (root,path) := placePath (cells.elim source Prod.fst) | problem item "expected a named collection"
   if item.text == root.text || ordinal.any (fun n => n.text == root.text || n.text == item.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
@@ -3021,8 +3023,8 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
     | none => (source,packed.elim 1 Prod.snd)
   let bindItem := fun bounded visible counter => do
     if mode == .place then
-      if loan.isSome || packed.isSome then problem item "expected an indexed place for a place binder"
-      return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter]
+      if loan.isSome then problem item "expected an indexed place for a place binder"
+      return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter] (cells.map Prod.snd)
     let i := Expr.name (ordinal.getD {item with text := visible})
     let at_ := fun key =>
       let cell := Expr.index elements s key

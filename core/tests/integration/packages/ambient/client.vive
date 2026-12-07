@@ -31,10 +31,8 @@ fn sum_samples raw:i64 count:word -> :f32
   return total
 
 fragment Products dst x y update
-  for i, left in x.u32le
-    at = 4 * i
-    value = update(dst.u32le[at], left, y.u32le[at])?
-    dst.u32le[at] = value & u32.max
+  for left place acc right in x.u32le dst.u32le y.u32le
+    acc = update(acc, left, right)? & u32.max
 
 instantiate FlushedProductRows(flushed_products, Products)
 
