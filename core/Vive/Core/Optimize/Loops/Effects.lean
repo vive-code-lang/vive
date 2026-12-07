@@ -79,8 +79,9 @@ private def collect (plan : EffectPlan) (p : CheckedProc) (info : Info p) : Arra
       table := table.modify ancestor (·.join child)
   return table
 
-def RegionEffects.analyze (plan : EffectPlan) (p : CheckedProc) (info : Info p) : Nat → RegionEffects :=
-  let table := Thunk.mk fun _ => collect plan p info
-  fun header => table.get[info.directOwners[header]!]!
+/-- Hold the traversal apart from lookup. Otherwise arity expansion can
+    reconstruct the entire table for every loop that uses it. -/
+def RegionEffects.analyze (plan : EffectPlan) (p : CheckedProc) (info : Info p) :
+    Thunk (Array RegionEffects) := Thunk.mk fun _ => collect plan p info
 
 end Vive.Core.Loops

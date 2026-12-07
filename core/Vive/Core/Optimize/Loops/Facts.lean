@@ -25,7 +25,10 @@ def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
   unless accessPCs.isEmpty do
     let ranks := info.ranks
     sites := (accessPCs.map fun pc => (ranks[pc]!,pc)).qsort (fun a b => a.1 < b.1)
-  let mut d : Definitions p := {decisions, accessSites := sites, effects := RegionEffects.analyze effects p info}
+  let table := RegionEffects.analyze effects p info
+  let owners := info.directOwners
+  let mut d : Definitions p :=
+    {decisions, accessSites := sites, effects := fun head => table.get[owners[head]!]!}
   for param in p.graph.parameters do
     let .param pc _ := param.value | continue
     d := {d with joins := d.joins.insert param.value param
