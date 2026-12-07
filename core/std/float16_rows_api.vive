@@ -12,26 +12,11 @@ codes Float16Map =
   f16_bits_to_f32_bits bf16_bits_to_f32_bits
   boxed_f16 f16_bits_to_quiet_f32_bits=10
 
-fragment Float16Cells mode cast input first delta fill
-  for i in ..count
-    at = first +% i *% delta
-    raw = if mode & 2 then input.u16le[at] else input.u32le[at]
-    static if mode == 8
-      low = f32_bits_to_f16_bits(raw)?
-      bits = low | fill
-    static if mode != 8
-      bits = cast(raw)?
-    if mode & 2 || mode == 8
-      dst.u32le[i <<% 2] = bits
-    else
-      dst.u16le[i <<% 1] = bits
-
-fragment Float16Dispatch Providers input mode rows step pitch start fill
+fragment Float16Dispatch Providers input mode advance start columns total pitch fill
   if !count return
   static for cast value in Float16Map
     if mode == value
       static for provider in Providers
-        expand PackedProgression rows count ..
         if i64_magnitude(advance)? <= i32.max / 15 && available >= 4
           delta = advance <<% 4
           if try {provider}_{value}_native(edit dst, input, delta, start, columns, total, pitch, fill) return
@@ -40,14 +25,13 @@ fragment Float16Dispatch Providers input mode rows step pitch start fill
   fail
 
 fragment Float16Line Providers input mode step fill
-  expand Float16Dispatch .. 1 step 0 0 fill
+  expand Float16Dispatch .. step 0 count count 0 fill
     float16_cells_{value}(edit dst, input, count, 0, step, fill)?
 
 fragment Float16InPlace Providers mode fill
   guard !(dst.len & 3)
   available count = dst.len, dst.len >> 2
-  expand Float16Dispatch Providers "" mode 1 4 0 0 fill
-    expand Float16Cells value cast dst 0 4 fill
+  expand Float16Line Providers "" mode 4 fill
 
 fragment Float16Widen Providers mode
   guard !(dst.len & 3)
@@ -59,10 +43,17 @@ fragment Float16Widen Providers mode
 family Float16Rows Providers
   static for cast mode in Float16Map
     private float16_cells_{mode} edit dst, src count offset step fill
-      static for key unit convert in [1 4 f32_to_bf16_row, 3 2 bf16_to_canonical_f32_row, 7 2 bf16_to_f32_row]
-        static if mode == key
-          if step == unit return convert(..)?
-      expand Float16Cells .. src offset step fill
+      static let read = if mode & 2 then 16 else 32
+      static let write = if mode & 2 || mode == 8 then 32 else 16
+      static for source in [src dst]
+        if source.len
+          expand PackedCells u{write}le ZeroStep
+            raw = source.u{read}le[at]
+            static if mode == 8
+              low = f32_bits_to_f16_bits(raw)?
+              bits = low | fill
+            static if mode != 8
+              bits = cast(raw)?
 
   fn float16_map bfloat widen retain =>
     return (bfloat != 0) | ((widen != 0) << 1) | ((retain != 0) << 2)
@@ -74,13 +65,10 @@ family Float16Rows Providers
     unit = if policy & 2 then 2 else 4
     size = if policy & 2 || policy == Float16Map::boxed_f16 then 4 else 2
     available = src.len
-    expand PackedRectangle ..
-    first = origin +% offset
-    expand Float16Dispatch Providers src policy .. first 0
-      for row in ..rows
-        at = origin +% row *% pitch
-        out = row *% length
-        invoke float16_cells_{value} dst[out,length] src[at,span] count offset step 0 ?
+    expand PackedTraversal ..
+    fill = 0
+    expand Float16Dispatch Providers src policy advance first ..
+      expand PackedLines float16_cells_{value}
 
   # Widen the low halfword of every word. Narrowing packs halfwords
   # at the start of the input, preserving the bytes after that prefix.

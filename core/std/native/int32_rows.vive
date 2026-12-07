@@ -32,88 +32,65 @@ private fn int32_masked mask =>
   return 0
 
 static table Int32Shapes
-  1 16 avx512f, 2 16 avx512f, 4 16 avx512f, 8 8 avx512dq
+  1 16 avx512f 0 d zmm vpmovdb
+  2 16 avx512f 0 d zmm vpmovdw
+  4 16 avx512f 0 d zmm vmovdqu32
+  8 8 avx512dq 0 q ymm vmovdqu64
+  8 8 avx512dq 1 q ymm vmovdqu64
 
-# Wider upper bounds round to powers of two. Comparing before conversion
-# also raises the same invalid/denormal flags as widening binary32.
-# For the promoted path integral rounding needs no extra significand bits.
-static for key, _ read fp clamp in Int32Rules
-  static for size lanes feature in Int32Shapes
-    private asm fn int32_{key}_{size}_native edit dst, src delta first count total pitch
-      target x86_64 cpu.{feature}
-      expand Avx512Read(lanes)
-      |> .set .Lread, {read}
-      |> .set .Lfp, {fp}
-      |> .set .Lclamp, {clamp}
-      |> .set .Lsigned, {key} & 1
-      |> .set .Lwidth, {size}
+# The lowered bounds use dword or qword cells. Wide floating upper bounds
+# round to a power of two. The promoted path compares before rounding
+# to preserve the flags of its scalar binary32 widening. A direct strided
+# qword store rounds first, like its scalar nearbyintf.
+asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
+  static let bits = 8 * size
+  static for signed shift to_float from_float in [0 vpsrld vcvtu vcvtps2u, 1 vpsrad vcvt vcvtps2]
+    static if signed == key % 2
+      static let lower = bits - 1 + 64 * (1 - signed)
+      static let upper = 512 / lanes - bits + signed
       instructions x:%zmm0 max lo hi:%zmm[2..5] y:%zmm6
-        .set .Lbits, 8*.Lwidth
-        .macro limits unit,bits,from,lower,upper
+        .if !{read}
         vpternlogd $255, @max, @max, @max
-        vpsll\unit $(.Lbits-1+64*(1-.Lsigned)), @max, @lo
-        vpsrl\unit $(\bits-.Lbits+.Lsigned), @max, @hi
-        .if .Lfp
+        vpsll{lane} ${lower}, @max, @lo
+        vpsrl{lane} ${upper}, @max, @hi
+        .if {fp}
         vmovdqa32 @hi, @max
-        vcvt\from\()2ps @lo, \lower
-        vcvtu\from\()2ps {rn-sae}, @hi, \upper
-        .endif
-        .endm
-        .if !.Lread
-        .if .Lwidth < 8
-        limits d,32,dq,@lo,@hi
-        .else
-        limits q,64,qq,%ymm3,%ymm4
+        vcvt{lane}q2ps @lo, %{reg}3
+        vcvtu{lane}q2ps {rn-sae}, @hi, %{reg}4
         .endif
         .endif
-        .purgem limits
 
-        .macro floating kind,output,input
-        .if .Lread
-        .if .Lsigned
-        vcvt\kind\()2ps @x, \output
-        .else
-        vcvtu\kind\()2ps @x, \output
+        .macro group unit,size,step,full,mask,read
+        read_cell \unit,\step,\full,\read,{signed}
+        .if \unit != \step && \unit < 4
+        vpslld $(32-{bits}), @x, @x
+        {shift} $(32-{bits}), @x, @x
         .endif
+        .if {fp}
+        .if {read}
+        {to_float}{lane}q2ps @x, %{reg}0
         .else
+        .if {nearby}
+        vrndscaleps $12, @x, @x
+        .endif
         vcmpps $17, @hi, @x, %k2
-        .if .Lfp == 64
+        .if {fp} == 64 || {nearby}
         vmaxps @lo, @x, @y{%k2}{z}
-        vrndscaleps $12, @y, @y
         .else
         vmaxps @lo, @x, @y
         .endif
+        .if {fp} == 64
+        vrndscaleps $12, @y, @y
+        .endif
         vmovdqa32 @max, @x
-        .if .Lsigned
-        vcvtps2\kind \input, @x{%k2}
-        .else
-        vcvtps2u\kind \input, @x{%k2}
+        {from_float}{lane}q %{reg}6, @x{%k2}
         .endif
-        .endif
-        .endm
-
-        .macro group unit,size,step,full,mask,read
-        read_cell \unit,\step,\full,\read,.Lsigned
-        .if \unit != \step && \unit < 4
-        vpslld $(32-.Lbits), @x, @x
-        .if .Lsigned
-        vpsrad $(32-.Lbits), @x, @x
-        .else
-        vpsrld $(32-.Lbits), @x, @x
-        .endif
-        .endif
-        .if .Lfp
-        .if .Lwidth == 8
-        floating qq,%ymm0,%ymm6
-        .else
-        floating dq,@x,@y
-        .endif
-        .elseif .Lread
+        .elseif {read}
         .if \unit == 8
         vpmovqd @x, %ymm0
         .endif
-        .elseif .Lclamp
-        .if \size < 8 || !.Lsigned
+        .elseif {clamp}
+        .if \size < 8 || !{signed}
         vpmaxsd @lo, @x, @x
         .endif
         .if \size < 4
@@ -126,22 +103,24 @@ static for key, _ read fp clamp in Int32Rules
         .else
         vpminud @hi, @x, @x
         .endif
-        .if \size == 1
-        vpmovdb @x, (%[dst],%rax)\mask
-        .elseif \size == 2
-        vpmovdw @x, (%[dst],%rax,2)\mask
-        .elseif \size == 4
+        .if {read}
         vmovdqu32 @x, (%[dst],%rax,4)\mask
         .else
-        vmovdqu64 @x, (%[dst],%rax,8)\mask
+        {store} @x, (%[dst],%rax,{size})\mask
         .endif
         .endm
-        .if .Lread
-        transfer .Lwidth,4
+        .if {read}
+        transfer {size},4
         .else
-        transfer 4,.Lwidth
+        transfer 4,{size}
         .endif
-        .purgem floating
+
+static for key, _ read fp clamp in Int32Rules
+  static for size lanes feature nearby lane reg store in Int32Shapes
+    private asm fn int32_{key}_{size}_{nearby}_native edit dst, src delta first count total pitch
+      target x86_64 cpu.{feature}
+      expand Avx512Read(lanes)
+      expand Int32Body ..
       expand Avx512Done
     end
 
