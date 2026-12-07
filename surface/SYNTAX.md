@@ -1539,7 +1539,7 @@ reverse order. Transfer them at the end of the scope so they remain
 available to those handlers.
 
 Use `EachBit` to visit set bits from lowest to highest. The fragment
-starts with a private copy of the supplied value. An input like
+starts with a private word, even if the mask is a byte. An input like
 `expand EachBit i mask & enabled` evaluates the intersection once.
 A zero mask skips the body. See the
 [complete selection example](../core/tests/integration/packages/record-client.vive).
@@ -1932,6 +1932,22 @@ Several marked parameters initialize in argument order before the
 first body statement. If an initializer refuses, the caller takes
 its refusal path immediately.
 
+Give the parameter a type when it determines how the body should
+compute. For example, `value:word` widens a byte into a private
+word. A type parameter lets the caller choose the width.
+
+```vive
+fragment Twice T dst value:T
+  dst = value + value
+
+fn twice_byte(x:u8) -> n:word
+  expand Twice(word, n, x)
+```
+
+For `x = 255`, this returns 510. With `expand Twice(word, n, x + 1)`,
+the addition in the argument uses bytes and refuses at 255. Write
+`word(x) + 1` to widen before adding.
+
 ### Share an update between a record and a borrowed row
 
 Use a [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)
@@ -2288,8 +2304,8 @@ can use just the template name, as in `instantiate ByteBuffers`. Use
 the parenthesized argument list when passing a table of rows.
 
 When writing a fragment, add `local {at}` after its parameter list
-to give each expansion a private name. For example, `UpdateSlot` binds
-the index with `using {at} := index`. A caller’s own `at` remains
+to give each expansion a private name. For example, declare
+`let {at}:word` for a loop cursor. A caller’s own `at` remains
 visible inside its block. You can list more names with
 `local {hi}, {mid}` and pass a private name to a nested fragment
 by writing it in braces. A loop such as `static for {hi} in limits`

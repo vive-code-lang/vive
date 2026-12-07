@@ -32,8 +32,19 @@ theorem more_iff : Reads Frame.DeclarationFamily.moreParameters s flag t ↔ Mor
   · rintro ⟨_,⟨rfl,e⟩,eq⟩; exact ⟨eq,e⟩
   · rintro ⟨eq,e⟩; exact ⟨_,⟨rfl,e⟩,eq⟩
 
+def Input (marked : Bool) (s : Cursor) (v : Frame.TemplateInput) (t : Cursor) :=
+  if marked then ∃ h : validName (token s).text,
+    v = .capture (if (token s).text == "expr" then none else some ⟨(token s).text,h⟩) ∧ advance s = t
+  else v = .text ∧ s = t
+
+private theorem input_iff : Reads (Frame.DeclarationFamily.input marked) s v t ↔ Input marked s v t := by
+  cases marked
+  · simp [Frame.DeclarationFamily.input,Input,eq_comm]
+  by_cases h : validName (token s).text <;>
+    simp [Frame.DeclarationFamily.input,Frame.TemplateInput.annotated?,Input,h,and_assoc,exists_and_left,eq_comm (a:=v)]
+
 def Formal (kind : Bool) (s : Cursor) (f : Frame.TemplateFormal) (t : Cursor) :=
-  ∃ u v, Binder false s f.key u ∧ Probe kind ":" u f.value v ∧ Required f.value "expr" v t
+  ∃ u v b, Binder false s f.key u ∧ Probe kind ":" u b v ∧ Input b v f.input t
 
 private theorem annotation_iff : Reads (Frame.DeclarationFamily.annotation kind) s b t ↔ Probe kind ":" s b t :=
   probe_iff
@@ -42,14 +53,18 @@ theorem formal_iff : Reads (Frame.DeclarationFamily.formal kind) s f t ↔ Forma
   cases f
   unfold Frame.DeclarationFamily.formal Formal
   rw [reads_bind]
-  simp only [binder_iff,reads_bind,annotation_iff,require_then,reads_pure,Frame.TemplateFormal.mk.injEq]
+  simp only [binder_iff,reads_bind,annotation_iff,input_iff,reads_pure,Frame.TemplateFormal.mk.injEq]
   constructor
-  · rintro ⟨_,u,h,_,v,p,w,q,⟨rfl,rfl⟩,rfl⟩; exact ⟨u,v,h,p,q⟩
-  · rintro ⟨u,v,h,p,q⟩; exact ⟨_,u,h,_,v,p,t,q,⟨rfl,rfl⟩,rfl⟩
+  · rintro ⟨_,u,h,b,v,p,_,w,q,⟨rfl,rfl⟩,rfl⟩; exact ⟨u,v,b,h,p,q⟩
+  · rintro ⟨u,v,b,h,p,q⟩; exact ⟨_,u,h,b,v,p,_,t,q,⟨rfl,rfl⟩,rfl⟩
 
 theorem Formal.span (h : Formal k s f t) : Span s t ∧ s.pos < t.pos := by
-  obtain ⟨_,_,key,mark,tag⟩ := h
-  have rest := mark.span.trans tag.span
+  obtain ⟨_,v,b,key,mark,tag⟩ := h
+  have stop : Span v t := by
+    cases b
+    · rw [←tag.2]; exact .refl
+    · obtain ⟨_,_,rfl⟩ := tag; exact .advance
+  have rest := mark.span.trans stop
   exact ⟨key.span.1.trans rest, Nat.lt_of_lt_of_le key.span.2 rest.forward⟩
 
 def Continue (paren : Bool) := if paren then Probe true "," else More

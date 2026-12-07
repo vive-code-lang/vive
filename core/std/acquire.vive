@@ -26,15 +26,15 @@ fragment ReserveCapacity kind rows count local {room}
     {room} := max(count, 2 *% rows.capacity)
     kind.reserve rows {room} ?
 
-fragment ReserveTo vec count:expr
+fragment ReserveTo vec count:word
   expand ReserveCapacity buffer vec count
 
-fragment ReserveSlots table count:expr
+fragment ReserveSlots table count:word
   expand ReserveCapacity slots table count
 
 # Put the item back at the original index. A propagated refusal after
 # the take releases the removed item and keeps other edits.
-fragment UpdateSlot table index:expr item
+fragment UpdateSlot table index:word item
   using index
     slots.take table index item ?
     using on fail item

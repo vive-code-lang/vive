@@ -9,9 +9,12 @@ The [collection example](../../surface/SYNTAX.md#build-a-record-that-owns-severa
 uses `Acquire` for one owner and `AcquireAll` for a list of owners or
 the fields of a record. `AcquireEmpty` starts buffers and slot stores
 of different types at zero capacity. If a later acquisition fails, earlier owners
-are released in reverse order. `EachBit` visits the set bits of a value
-in ascending order. `DrainBits` and `ScanBits` consume the supplied place. Use `ScanBits` when the body needs to inspect
-the current bit in the pending mask or stop before consuming it.
+are released in reverse order.
+
+[`EachBit`](bit_indices.vive) visits the set bits of an unsigned mask
+in ascending order. It reads the mask once into a word, so the body
+can change the original. `DrainBits` and `ScanBits` consume a word in
+place. Use `ScanBits` to inspect the current bit or stop before clearing it.
 
 To repeat a bit pattern across a word, import
 [`word_byte_lanes.vive`](word_byte_lanes.vive). For example,

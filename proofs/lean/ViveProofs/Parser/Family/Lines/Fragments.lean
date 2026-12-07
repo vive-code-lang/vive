@@ -42,23 +42,38 @@ private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bi
   exact stem.append (number i)
 
 open Vive.Surface.Frame.FamilyFragment in
-private theorem captured_text (r : ExpandedRow) (name : String) (v : DeclarationFamily.Capture) :
-    (captured r name v).text = ((indentation {r with text:=r.text.take v.start} ++ (name ++ " := ")) ++
+private theorem captured_text (r : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture) :
+    (captured r env v).text = ((indentation {r with text:=r.text.take v.start} ++ bindingHead (env.bindings.getD v.formal "") env v) ++
         (v.supplied?.map Prod.fst).getD ((r.text.drop v.start).take (v.stop-v.start))) ++ "" := by
   unfold captured
   dsimp only [ExpandedRow.replace]
   cases v.supplied? <;> rfl
+
+private theorem binding (env : Environment e) (fallback : Single d) : Single (e.getD key d) := by
+  rw [Std.HashMap.getD_eq_getD_getElem?]
+  cases pick : e[key]? with
+  | none => exact fallback
+  | some w => exact env _ _ pick
+
+open Vive.Surface.Frame.FamilyFragment in
+private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single nm) : Single (bindingHead nm e v) := by
+  unfold bindingHead
+  cases v.type? with
+  | none => exact n.append (by decide)
+  | some ty =>
+    have valid : Vive.Identifier.valid ty.val := (Bool.and_eq_true_iff.mp ty.property).1
+    have written := name ((Grammar.Lexical.name_iff ty.val).mp valid)
+    apply Single.append _ (by decide : Single " = ")
+    apply Single.append (((by decide : Single "let ").append n).append (by decide : Single ":"))
+    split
+    · exact binding env written
+    · exact written
 
 open Vive.Surface.Frame.FamilyFragment in
 private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindings) (values : Saved u) (h : Single r.text) :
     OutputRows (initializers u r) := by
   intro row hit
   obtain ⟨v,mem,rfl⟩ := List.mem_map.mp hit
-  have name_ : Single (u.bindings.getD v.formal "") := by
-    rw [Std.HashMap.getD_eq_getD_getElem?]
-    cases pick : u.bindings[v.formal]? with
-    | none => exact (by decide : Single "")
-    | some w => exact env _ _ pick
   have body : Single ((r.text.drop v.start).take (v.stop-v.start)) := by
     unfold Single
     rw [take_eq,show (r.text.drop v.start).toList = r.text.toList.drop v.start from Text.drop_eq ..]
@@ -66,14 +81,14 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
   have cut : Single (r.text.take v.start) := by
     unfold Single
     rw [take_eq]; exact fun m => h (List.mem_of_mem_take m)
-  have begin_ := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
-    (name_.append (by decide : Single " := "))
+  have begin_ (xs : Thunk (Std.HashSet String)) := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
+    (binder (v:=v) (e:=⟨u.bindings,xs⟩) env (binding (key:=v.formal) env (by decide : Single "")))
   rw [captured_text]
   cases eq : v.supplied? with
-  | none => exact (begin_.append body).append (by decide : Single "")
+  | none => exact ((begin_ _).append body).append (by decide : Single "")
   | some pair =>
     obtain ⟨text,roles⟩ := pair
-    exact (begin_.append (values v mem text roles eq)).append (by decide : Single "")
+    exact ((begin_ _).append (values v mem text roles eq)).append (by decide : Single "")
 
 theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) (line : Single r.text) :
     OutputRows kids := by

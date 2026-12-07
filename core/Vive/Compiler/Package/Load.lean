@@ -13,14 +13,18 @@ private instance : ToJson (Source.AssemblyText.Literals body) := ⟨fun _ => .nu
 private instance : FromJson (Source.AssemblyText.Literals body) := ⟨fun _ => .ok ⟨_,rfl⟩⟩
 
 private instance : ToJson Surface.Frame.TemplateFormal where
-  toJson f := .str (if f.value then f.key ++ ":expr" else f.key)
+  toJson f := .str <| match f.input with
+    | .text => f.key
+    | .capture ty => f.key ++ ":" ++ ty.elim "expr" Subtype.val
 
 private instance : FromJson Surface.Frame.TemplateFormal where
   fromJson? json := do
-    let key ← json.getStr?
-    let tag := ":expr"
-    if key.endsWith tag then return ⟨key.dropRight tag.length,true⟩
-    return ⟨key,false⟩
+    match (← json.getStr?).splitOn ":" with
+    | [key] => return ⟨key,.text⟩
+    | [key,ty] =>
+      let some input := Surface.Frame.TemplateInput.annotated? ty | throw "invalid fragment input type"
+      return ⟨key,input⟩
+    | _ => throw "invalid template parameter"
 
 deriving instance ToJson, FromJson for Surface.Frame.DeclarationFamily
 

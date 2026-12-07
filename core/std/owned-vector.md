@@ -69,6 +69,10 @@ For `slots<T>`, use `expand ReserveSlots rows stop` with the same
 growth policy. The capacity covers indices below `stop`. Every existing
 item stays at its index, and empty slots remain vacant.
 
+Both operations read the requested length once, before resizing. For
+example, `expand ReserveTo(rows, rows[1].stamp + 2)` checks the sum
+at the width of `stamp` and widens the result to `word`.
+
 ## Copy a typed slice
 
 Use [owned_vector.vive](owned_vector.vive) when the elements permit

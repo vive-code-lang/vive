@@ -78,7 +78,7 @@ fn edit_rows(count) -> result
   for i in 0..3
     initial := Cell(2)
     buffer.put rows initial ?
-  expand ReserveTo(rows, 4)
+  expand ReserveTo(rows, rows[1].stamp + 2)
   guard rows.capacity == 6
   ok := 0
   if try stamp(edit rows[1,count])
@@ -127,8 +127,8 @@ fn selected(mask limit) -> order
   selection := select_rows<u8>(mask, limit)?
   on fail drop(selection)
   for i in selection.indices
-    expand ReserveSlots(selection.rows, i + 1)
     byte := u8(i)
+    expand ReserveSlots(selection.rows, byte + 1)
     slots.put selection.rows i byte ?
   acc := 0
   for index in selection.indices

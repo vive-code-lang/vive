@@ -49,14 +49,14 @@ open Vive.Surface.Frame renaming Expansion → Image
 open Vive.Surface.Frame.FamilyFragment.Body (align)
 open Vive.Surface.Frame.FamilyBody (padding)
 
-open Vive.Surface.Frame.FamilyFragment (captured indentation)
+open Vive.Surface.Frame.FamilyFragment (captured indentation bindingHead)
 
 /-- An initializer inherits the source of its caller. Record the initializer’s
     new edits before the existing row's map, in replay order. -/
 inductive Printed (base : ExpandedRow) : ExpandedRow → List Replacement → Prop
   | same : Printed base base []
-  | argument (prev : Printed base r edits) (name) (v) :
-      Printed base (captured r name v) ((captured r name v).origin.changes.take (if v.supplied?.isSome then 3 else 2) ++ edits)
+  | argument (prev : Printed base r edits) (env) (v) :
+      Printed base (captured r env v) ((captured r env v).origin.changes.take (if v.supplied?.isSome then 3 else 2) ++ edits)
 
 theorem Printed.locations (h : Printed r s edits) :
     s.origin.file = r.origin.file ∧ s.origin.number = r.origin.number ∧ s.origin.changes = edits ++ r.origin.changes := by
@@ -91,8 +91,8 @@ private theorem expandedOffsets (width left pad inserted n count k : Nat) (fit :
   rw [after_ (pad+inserted+count),after_ (pad+inserted),after_ pad]
   all_goals omega
 
-private theorem capturedEnd (r : ExpandedRow) name v (k : Nat) :
-    let s := captured r name v
+private theorem capturedEnd (r : ExpandedRow) env v (k : Nat) :
+    let s := captured r env v
     s.origin.column (s.text.length+k+1) = r.origin.column (r.text.length+k+1) := by
   let before := r.text.take v.start
   let pad := indentation {r with text:=before}
@@ -106,13 +106,13 @@ private theorem capturedEnd (r : ExpandedRow) name v (k : Nat) :
   dsimp only [captured]
   cases v.supplied? with
   | none =>
-    have pos := offsets r.text.length before.length pad.length (name.length + " := ".length) rhs.length k fit live
+    have pos := offsets r.text.length before.length pad.length (bindingHead (env.bindings.getD v.formal "") env v).length rhs.length k fit live
     dsimp only [ExpandedRow.replace,RowOrigin.column,List.foldl_cons]
     simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]
     rw [pos]
   | some pair =>
     obtain ⟨text,roles⟩ := pair
-    have pos := expandedOffsets r.text.length before.length pad.length (name.length + " := ".length)
+    have pos := expandedOffsets r.text.length before.length pad.length (bindingHead (env.bindings.getD v.formal "") env v).length
       rhs.length text.length k fit live
     dsimp only [ExpandedRow.replace,RowOrigin.column,List.foldl_cons]
     simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]

@@ -13,7 +13,7 @@ namespace Declared
 
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
   ∃ text, Document (Argument false) gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
-    x = {gap with key:=f.key, text, captured:=f.value, supplied?:=some (binding origin f.key).2}
+    x = {gap with key:=f.key, text, input:=f.input, supplied?:=some (binding origin f.key).2}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by
   unfold supply Inserted

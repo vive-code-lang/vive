@@ -44,9 +44,24 @@ def prepend (use : Use) (pad : String) (active : Active) : Nat → List Pending 
     let row ← use.family.expandRow k use.bindings pad use.keys
     prepend use pad active k ((row,active)::stack)
 
+/-- A type parameter is textual. Captures and private places may shadow
+    a type's spelling without changing the type of an initializer. -/
+structure Inputs where
+  bindings : Substitution.Bindings
+  textual : Thunk (Std.HashSet String)
+
+def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String :=
+  match v.type? with
+  | none => name ++ " := "
+  | some ty =>
+    let arg := env.bindings.getD ty.val ty.val
+    let typeName := if arg != ty.val && env.textual.get.contains ty.val then arg else ty.val
+    "let " ++ name ++ ":" ++ typeName ++ " = "
+
 /-- Replace the invocation prefix with a private binding. The expression
     keeps its caller column and any marks from an enclosing expansion. -/
-def captured (site : ExpandedRow) (name : String) (v : DeclarationFamily.Capture) : ExpandedRow :=
+def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture) : ExpandedRow :=
+  let name := env.bindings.getD v.formal ""
   let before := site.text.take v.start
   let pad := indentation {site with text := before}
   let removed := before.length - pad.length
@@ -55,9 +70,10 @@ def captured (site : ExpandedRow) (name : String) (v : DeclarationFamily.Capture
   let keys := match v.supplied? with
     | none => scope.keys
     | some (_,roles) => ("..",roles) :: scope.keys
-  let marked := {scope with keys := (key,[(0,name.length)]) :: keys}
+  let start := if v.type?.isSome then "let ".length else 0
+  let marked := {scope with keys := (key,[(start,name.length)]) :: keys}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
-  let row := p.replace removed (name ++ " := ")
+  let row := p.replace removed (bindingHead name env v)
   let expr := (site.text.drop v.start).take (v.stop-v.start)
   let row := match v.supplied? with
     | none => {row with text := row.text ++ expr}
@@ -65,7 +81,9 @@ def captured (site : ExpandedRow) (name : String) (v : DeclarationFamily.Capture
   row.replace (site.text.length-before.length-expr.length) ""
 
 def initializers (u : Use) (site : ExpandedRow) :=
-  u.values.toList.map fun v => captured site (u.bindings.getD v.formal "") v
+  let textual : Thunk (Std.HashSet String) := Thunk.mk fun _ =>
+    u.family.parameters.foldl (fun ns f => if f.input.captured then ns else ns.insert f.key) {}
+  u.values.toList.map (captured site ⟨u.bindings,textual⟩)
 
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do

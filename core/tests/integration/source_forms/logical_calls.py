@@ -296,10 +296,12 @@ fn caller edit data:mutbytes, take_first inner -> outer value seen
 
 
 def check_fragment_inputs(work):
-    source = """places: word
-fragment Pair(score, saved:expr, left:expr, right:expr)
+    (work / "pair.vive").write_text("""fragment Pair(T, score, saved:T, left:expr, word:word)
   ..body
-  score = saved * 100 + left * 10 + right + left
+  score = saved * 100 + left * 10 + word + left
+""")
+    source = """import pair.vive
+places: word
 private fn step edit n -> value
   n += 1
   guard n != 3
@@ -307,7 +309,7 @@ private fn step edit n -> value
 
 fn caller val n -> state result good
   on fail goto failed
-  expand Pair(sum, n, step(edit n)?, step(edit n)?)
+  expand Pair(word, sum, u8(n), step(edit n)?, step(edit n)?)
     n += 1
   return n, sum, 1
   failed:
@@ -317,12 +319,13 @@ fn caller val n -> state result good
     assert observe(fn, 3) == (6, 349, 1)
     assert observe(fn, 1) == (3, 0, 0)
     assert observe(fn, 2) == (3, 0, 0)
+    assert observe(fn, 256) == (256, 0, 0)
     check_framed(work)
 
 
 def check_template_forwarding(work):
     source = """places: word
-fragment Combine(score, scale, saved:expr, left:expr, right:expr)
+fragment Combine(score, scale, saved:word, left:expr, right:expr)
   ..body
   score = saved * scale + left * 10 + right + left
 fragment Apply(worker, score, scale, saved:expr, left:expr, n)

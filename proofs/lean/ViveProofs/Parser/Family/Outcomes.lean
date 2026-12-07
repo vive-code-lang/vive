@@ -83,8 +83,14 @@ theorem formals_end (kind) : Ends (Frame.DeclarationFamily.formals kind) := by
   have formal : Ends (Frame.DeclarationFamily.formal kind) := by
     intro base h
     have key := name false h
+    have arg (marked : Bool) : After base (Frame.DeclarationFamily.input marked) := by
+      cases marked
+      · exact Total.After.pure _
+      refine Total.After.bind take _ Total.After.take ?_
+      intro t
+      split <;> resolve key
     unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.annotation
-    resolve key
+    resolve key, arg
   have look := mark term
   have fields (paren) : After base (Frame.DeclarationFamily.listFormals kind paren) := by
     have rest : Ends (Frame.Family.series (Frame.DeclarationFamily.formal kind) (Frame.DeclarationFamily.moreFormals paren)) := by

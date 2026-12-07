@@ -52,7 +52,7 @@ theorem formals (valid : Schema g) (plain : PlainNames s) (h : Series (Binder fa
 
 private theorem marked (valid : Schema g) (plain : PlainNames s) (h : Declared.Formal kind s f t) :
     Syntax g formal s t := by
-  obtain ⟨u,v,n,mark,tag⟩ := h
+  obtain ⟨u,v,b,n,mark,tag⟩ := h
   have start_ := first valid plain n
   have suffix_ : Syntax g (optional annotation) u t := by
     unfold Probe at mark
@@ -60,12 +60,12 @@ private theorem marked (valid : Schema g) (plain : PlainNames s) (h : Declared.F
     · rename_i field
       rcases mark with ⟨yes,rfl⟩
       rw [yes] at tag
-      obtain ⟨word_,rfl⟩ := tag
+      obtain ⟨id,_,rfl⟩ := tag
       simp only [Bool.and_eq_true,beq_iff_eq] at field
-      exact ((Syntax.literal field.2).seq (Syntax.literal word_)).present
+      exact ((Syntax.literal field.2).seq (Syntax.ident id)).present
     · obtain ⟨no,rfl⟩ := mark
       rw [no] at tag
-      cases tag
+      cases tag.2
       exact .absent
   exact (start_.seq suffix_).grant (valid.forms _ _ (by simp [named]))
 

@@ -1407,7 +1407,7 @@ in parentheses. A range inside an expression belongs to that operand.
 Each supplied name has the same meaning as writing its spelling
 at the invocation. This applies to ordinary and braced parameters,
 nested expansions, generated declarations and captured inputs.
-A supplied `:expr` is evaluated in order with the other captured
+A supplied value is evaluated in order with the other captured
 inputs, before the fragment’s statements and its `..body` splice.
 [Template examples](../SYNTAX.md#forward-template-arguments)
 
@@ -1476,8 +1476,12 @@ in the enclosing scope. Within its indented body, a braced parameter
 shadows only the braced spelling of an outer parameter with the same
 name. Dedenting past the inner loop restores the enclosing scope.
 
-A fragment parameter marked `:expr` receives one value. Expand the
-caller’s argument as an ordinary `:=` initializer of a private place.
+A fragment parameter with an annotation receives one value in a private place.
+Use `:expr` for an inferred `:=` initializer. For `:T`, an unmarked
+parameter named `T` supplies the type. Otherwise `T` names a type in
+scope, even if a captured value has that name. Bind the value as
+an ordinary `let name:T = argument`. A named alias can denote a compound
+type. An unmarked parameter substitutes its argument at each use.
 Initialize all marked parameters in argument order before the first
 statement or `..body`. Each use of the parameter in the fragment
 refers to that place. A refusal during initialization takes the
@@ -1931,14 +1935,15 @@ fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-loca
 fragment-local = "{", IDENT, "}" ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
-template-parameter = family-parameter, [ ":", "expr" ] ;
+template-parameter = family-parameter, [ ":", IDENT ] ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"
                   | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
-(* Only a fragment formal marked ":expr" selects fragment-input. FRAGMENT-TOKEN
+(* Only a fragment formal with an annotation selects fragment-input.
+   The name "expr" infers the type. Other names specify it. FRAGMENT-TOKEN
    is a located mixed token except a bracket, ";" or end of input. The selected run
    must form one value expression in the caller's scope after substitution. *)
 fragment-input = fragment-part, { fragment-part } ;

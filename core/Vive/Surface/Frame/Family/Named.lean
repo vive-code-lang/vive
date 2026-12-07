@@ -15,9 +15,20 @@ namespace Vive.Surface.Frame
 def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.Scope :=
   {codes, collection := fun k => env.getD k k}
 
+inductive TemplateInput where
+  | text
+  | capture (type? : Option {s : String // validName s})
+  deriving Inhabited
+
+def TemplateInput.annotated? (name : String) : Option TemplateInput :=
+  if h : validName name then some (.capture (if name == "expr" then none else some ⟨name,h⟩))
+  else none
+
+def TemplateInput.captured (input : TemplateInput) := input matches .capture _
+
 structure TemplateFormal where
   key : String
-  value : Bool
+  input : TemplateInput
   deriving Inhabited
 
 structure DeclarationFamily where
@@ -52,12 +63,17 @@ def moreParameters : Parse Bool := do
 def annotation (statements : Bool) : Parse Bool :=
   if statements then accept ":" else pure false
 
+def input (marked : Bool) : Parse TemplateInput := do
+  if !marked then return .text
+  let t ← take
+  let some item := TemplateInput.annotated? t.text | syntaxError t "expected expr or a type name"
+  return item
+
 /-- Only statement fragments can receive a runtime value. -/
 def formal (statements : Bool) : Parse TemplateFormal := do
   let key ← Family.parameter false
-  let value ← annotation statements
-  if value then expect "expr"
-  return ⟨key,value⟩
+  let kind ← input (← annotation statements)
+  return ⟨key,kind⟩
 
 def moreFormals (paren : Bool) : Parse Bool :=
   if paren then accept "," else moreParameters
@@ -101,6 +117,7 @@ structure Capture where
   start : Nat
   stop : Nat
   supplied? : Option (String × LocalMarks) := none
+  type? : Option {s : String // validName s} := none
 
 abbrev BookSource := Thunk (Except String Codes)
 
@@ -226,15 +243,15 @@ structure Operand where
   text : String
   begin_ : Cursor
   last : Cursor
-  captured : Bool
+  input : TemplateInput
   supplied? : Option LocalMarks := none
 
 def Operand.capture? (x : Operand) : Option Capture :=
-  if x.captured then
+  if let .capture ty := x.input then
     let ts := x.begin_.tokens
     let last := ts[x.last.pos-1]!
     some ⟨x.key,ts[x.begin_.pos]!.column-1,last.endColumn - 1,
-      x.supplied?.map (x.text,·)⟩
+      x.supplied?.map (x.text,·),ty⟩
   else none
 
 def spelling (capture bare : Bool) : Parse String :=
@@ -245,8 +262,8 @@ def spelling (capture bare : Bool) : Parse String :=
 
 def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
-  let text ← spelling f.value bare
-  return ⟨f.key,text,start,← get,f.value,none⟩
+  let text ← spelling f.input.captured bare
+  return ⟨f.key,text,start,← get,f.input,none⟩
 
 def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
   | [] => pure []
@@ -301,10 +318,10 @@ def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
 def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
   let (raw,roles) := binding origin f.key
   let text ← (readLine argument gap.begin_.path raw gap.site.line).toOption
-  return {gap with key := f.key, text, captured := f.value, supplied? := some roles}
+  return {gap with key := f.key, text, input := f.input, supplied? := some roles}
 
 def provided (fields : List TemplateFormal) (i n : Nat) :=
-  fields.take i ++ [⟨"..",true⟩] ++ fields.drop (i+n)
+  fields.take i ++ [⟨"..",.capture none⟩] ++ fields.drop (i+n)
 
 def fill (origin : Option RowOrigin) (args : List Operand) (i : Nat) (omitted : List TemplateFormal) : Option (List Operand) := do
   let gap ← args[i]?
@@ -337,7 +354,7 @@ def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none)
 
 def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
   if let some row := origin.filter (·.fragment.isSome) then values.filterMap fun x =>
-    if x.captured then none else
+    if x.input.captured then none else
     let roles := x.supplied?.getD (marks row x.begin_ x.last x.text)
     if roles.isEmpty then none else some (x.key,roles)
   else []
