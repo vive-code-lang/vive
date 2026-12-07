@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "000e48a8989eb35d4e0f6728bcbed4d7a249c6af",
+  "reviewed_commit": "36383f5ff4722d742031b2331dd20b86c70e5d1c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18938,7 +18938,13 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Parser/Layout/Terminal.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Family/LiteralTable.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Grammar/Catalog.lean"
     }
   ],
-  "review_reason": "Review half-open packed loans, folded bitwise reductions and local word arguments across calls"
+  "review_reason": "Review literal tables, inline alternatives, and lifetime evidence for window endpoints"
 }

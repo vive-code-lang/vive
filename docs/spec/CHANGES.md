@@ -32,6 +32,13 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   Loops can combine bitwise AND and OR at the width of the loaded
   fields. Empty loops keep the full starting word (VC-001).
 
+- A [static table](../../surface/SYNTAX.md) shares ordered literal rows
+  between declarations and procedures. The [UTF-8 library](../../core/std/utf8_search.vive)
+  uses one table for both directions of all its string splits (VC-013).
+- An `else` can put one statement on the same line. As before, an
+  `else` after a call selects its refusal edge. The branch and the
+  call have separate continuations (VC-002).
+
 Existing application source and native callers need no changes.
 
 - Write `count(.. limit: n)?` to supply all the other inputs by name.
@@ -8893,3 +8900,5 @@ Interface review at `eb4e4b4deeba5dc484beec2df3ee19f7f1ff3a46`: Review terminal 
 Interface review at `516c83da6c9353cf1eff6e21d15917e1475fcd44`: Review shared editable inputs and the call boundary used to lower public and linked workers
 
 Interface review at `000e48a8989eb35d4e0f6728bcbed4d7a249c6af`: Review half-open packed loans, folded bitwise reductions and local word arguments across calls
+
+Interface review at `36383f5ff4722d742031b2331dd20b86c70e5d1c`: Review literal tables, inline alternatives, and lifetime evidence for window endpoints
