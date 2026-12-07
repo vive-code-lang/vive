@@ -2669,7 +2669,7 @@ floating scalars use unsigned words.
 The inline form owns the destination slots. It validates the inputs,
 including their mutual disjointness where required. The C entry
 additionally validates disjointness with caller-supplied result slots.
-[Reading and forwarding loans](../design/packages.md#read-a-field-without-creating-another-owner)
+[Collecting public results](../design/packages.md#collect-results-in-c20)
 
 The status entry checks the descriptor and the type's package disposer.
 An open method's caller checks both before publishing any result.

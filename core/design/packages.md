@@ -2040,10 +2040,26 @@ auto [whole, ticket] = *parts;
 return v::vive_print_number(whole, &number);
 ```
 
-For a status export, `get_if` collects fresh public values and loans.
-Call it with the same inputs, including any objects to edit.
+Copying a reader copies two pointers. Keep the parent alive, unmoved
+and unmodified until the last use of every copy, including in callbacks
+and bound calls. An empty reader or a different package's disposer
+fails admission. The checks cannot detect a stale field address after
+the parent moves.
+
+In C, the shared input is a `vv_read_Ticket` by value. Supply
+`vv_borrow_Ticket(&ticket)` for a whole owner. A projected result or
+an explicit callback output takes a `vv_read_Ticket *`. Use a matching
+generated header and library. Rebuild native consumers that used the
+older pointer-to-owner form.
+
+### Collect results in C++20
+
+With [`VIVE_CPP_SPANS`](#pass-borrowed-ranges-from-c20), `get_if` collects
+the fresh public values and loans of a status export. Pass all of the
+inputs, including any objects to edit.
 
 ```cpp
+namespace v = vive::borrowed;
 auto page = v::get_if<v::vive_print_number>(job);
 if (!page) return false;
 number = *page;
@@ -2081,18 +2097,6 @@ To supply the earlier outputs yourself, write
 optional ticket. To supply every output, call `v::vive_print_parts`.
 To read a standalone ticket, supply a live `vv_val_Ticket` lvalue.
 An edit or a transfer needs the actual owner.
-
-Copying a reader copies two pointers. It does not keep the backing
-storage alive. Keep the parent alive, unmoved and unmodified until the
-last use of every copy, including in callbacks and bound calls. An
-empty reader or a different package's disposer fails admission.
-The checks cannot detect a stale field address after the parent moves.
-
-In C, the shared input is a `vv_read_Ticket` by value. Supply
-`vv_borrow_Ticket(&ticket)` for a whole owner. A projected result or
-an explicit callback output takes a `vv_read_Ticket *`. Use a matching
-generated header and library. Rebuild native consumers that used the
-older pointer-to-owner form.
 
 ### Keep a version alive across a callback
 
@@ -2627,7 +2631,8 @@ auto suffix = v::get_if<v::vive_suffix>(row, 2);
 
 The suffix begins at `row[2]`. Passing a temporary owning array
 here is a compile error. Keep `row` alive and at the same address
-until the last use of the suffix.
+until the last use of the suffix. You can also
+[collect several results, including native floating-point values](#collect-results-in-c20).
 
 ### Reuse range checks across C++ calls
 
