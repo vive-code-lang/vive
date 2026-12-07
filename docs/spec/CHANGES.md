@@ -58,7 +58,8 @@ Existing callers keep their signatures and return values.
 - [Owned vectors](../../core/std/owned-vector.md#order-live-elements),
   borrowed slices and views share sorting and selection algorithms.
   Import `vector_sort` for sorting alone. An equal prefix sorts before a
-  longer key. Order codes and hash streams are unchanged. Capacity and
+  longer key. Comparisons compute their three-way result with two
+  word-sized predicates. Order codes and hash streams are unchanged. Capacity and
   both shrink operations are available through `owned_vector` and
   `vector_transfer`.
 - Use [`owned_map_core`](../../core/std/owned_map_core.vive) for ordinary
@@ -85,7 +86,8 @@ Existing callers keep their signatures and return values.
 ### Inspect generated code
 
 - [Package planning](../../core/design/packages.md) accounts for the
-  longest path and total size of a scalar helper. It can import short
+  longest path and total size of a scalar helper, including the cost
+  of passing word inputs by address. It can import short
   multi-result helpers and view-length predicates. Under VC-017, a
   private worker that changes frame forwarding can keep its sole host
   when disposal and saved-stack requirements permit. The edit rebuilds
@@ -9307,3 +9309,5 @@ Interface review at `fb3c607b1dd59acd7add789dd469937409c11316`: Review namespace
 Interface review at `cbbc3a37ca5eb54bcb5ae99d34a55fc146e9e40f`: Review ByteIndex ownership, cell borrow effects, carried exchanges
 
 Interface review at `dcbb25a1a3a76d5f17e44d0ca48877c58475e32a`: Review named integer results, inline tuples, assembly selections, ordered byte keys and short transfers
+
+Interface review at `188fa84408622315f49ebf10c17b1e25eb5a6690`: Review signature boundaries, ordered comparisons, word argument costs

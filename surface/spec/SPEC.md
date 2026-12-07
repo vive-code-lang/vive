@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.461 / contract 474.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `dcbb25a1a3a76d5f17e44d0ca48877c58475e32a`.
+> **Paired edition 0.1-draft.461 / contract 474.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `188fa84408622315f49ebf10c17b1e25eb5a6690`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1946,7 +1946,7 @@ logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
 logical-procedure = logical-introducer, frame-word, [ "cold" ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
-                      ( "=", logical-results, NEWLINE | logical-body )
+                      ( "=", logical-body-results, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 (* The final value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A named call or a control
@@ -2019,6 +2019,7 @@ logical-values = logical-value, { ",", logical-value } ;
    one positional group between commas or up to the end of the statement. *)
 logical-result = logical-value | "..", ( field-literal | place-path ) | result-group ;
 logical-results = logical-result, { ",", logical-result } ;
+logical-body-results = logical-results | "if", logical-condition, "then", logical-results, "else", logical-results ;
 (* A bare identifier here must resolve to an opened code member. *)
 logical-set-member = code-number | IDENT ;
 (* A flat list uses a gap between each pair of cells on the same row. *)
@@ -2087,7 +2088,7 @@ logical-control = logical-inline | logical-alternate | ( fragment-call | lexical
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
                     | "static", "if", logical-value ),
                   NEWLINE, INDENT, logical-statements, DEDENT
-                | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+                | "match", logical-value, [ "as", code-name ], NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( [ "set" ], CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;
@@ -2104,7 +2105,7 @@ logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
 logical-label = code-number | CORE-NAME ;
 place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
-              ( logical-line | logical-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+              ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", logical-value ] ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;

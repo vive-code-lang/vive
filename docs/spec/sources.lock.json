@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "dcbb25a1a3a76d5f17e44d0ca48877c58475e32a",
+  "reviewed_commit": "188fa84408622315f49ebf10c17b1e25eb5a6690",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19084,5 +19084,5 @@
       "path": "core/tests/integration/objects/ordered_fields.vive"
     }
   ],
-  "review_reason": "Review named integer results, inline tuples, assembly selections, ordered byte keys and short transfers"
+  "review_reason": "Review signature boundaries, ordered comparisons, word argument costs"
 }
