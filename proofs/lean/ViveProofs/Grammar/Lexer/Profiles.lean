@@ -41,6 +41,7 @@ private theorem Lexeme.enable (h : Lexeme false w) : Lexeme true w := by
       · contradiction
     | two h => exact .two h
     | three h => exact .three h
+    | inclusive => exact .inclusive
 
 private theorem restricted (h : Lexeme true (c :: cs)) (plain : ¬special c) : Lexeme false (c :: cs) := by
   cases h with
@@ -56,6 +57,7 @@ private theorem restricted (h : Lexeme true (c :: cs)) (plain : ¬special c) : L
       · exact (plain (.inr (.inr m))).elim
     | two h => exact .two h
     | three h => exact .three h
+    | inclusive => exact .inclusive
 
 private theorem plain_initial (best : Longest ((select false c cs).form false c) (c :: cs) w rest) :
     ¬special c := by

@@ -75,6 +75,7 @@ private theorem on_punctuation (h : Punctuation mode xs) :
     have h₂ : ∀ p ∈ doubles, power (String.mk [p.1,p.2]) = priority (String.mk [p.1,p.2]) := by decide +kernel
     exact h₂ _ inside
   | three inside => rcases inside with rfl | rfl <;> decide
+  | inclusive => decide
 
 /-- The fast production dispatch and the explicit precedence table agree
     on every lexeme in either profile. -/

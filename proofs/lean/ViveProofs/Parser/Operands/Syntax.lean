@@ -41,6 +41,7 @@ private theorem mark_of (ok : Punctuation true xs) (alphabet : Run WordChar xs) 
     have all : ∀ p ∈ Grammar.Lexer.doubles, WordChar p.1 → WordChar p.2 → String.mk [p.1,p.2] ∈ marks := by decide
     exact all (c,d) hit (alphabet c (by simp)) (alphabet d (by simp))
   | three => exact ((by decide : ¬WordChar '%') (alphabet _ (by simp))).elim
+  | inclusive => exact ((by decide : ¬WordChar '=') (alphabet _ (by simp))).elim
 
 private theorem part_of {t : Token} (ok : Lexeme true t.text.toList) (alphabet : Run WordChar t.text.toList) : Part t := by
   have physical := ok.physical
