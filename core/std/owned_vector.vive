@@ -10,10 +10,7 @@ places: word
 namespace vector
 
 fn init<T> ?vec:Vector<T> cap -> vec
-  buffer.init vec cap else refused
-  return
-  refused:
-  fail
+  buffer.init vec cap ?
 
 # Geometric growth from an empty allocation starts at four. A doubled
 # capacity outside the word range lets bulk requests try their exact total.
@@ -22,9 +19,9 @@ private fn growth cap -> next
   return cap + cap
 
 places item:T
-places vec:Vector<T>
+signature edit: vec:Vector<T>
 
-private fn room<T>(edit vec)
+private fn room<T>(vec)
   let next
   len = vec.len
   cap = vec.capacity
@@ -33,7 +30,7 @@ private fn room<T>(edit vec)
     buffer.reserve vec next ?
 
 # Reserve room for additional elements without changing the live prefix.
-fn reserve<T>(edit vec, additional)
+fn reserve<T>(vec, additional)
   len = vec.len
   required = len +% additional
   guard len <= required
@@ -46,21 +43,18 @@ fn reserve<T>(edit vec, additional)
     reserve:
     buffer.reserve vec next ?
 
-fn reserve_exact<T>(edit vec, additional)
-  len = vec.len
-  required = len +% additional
-  guard len <= required
+fn reserve_exact<T>(vec, additional)
+  required = vec.len + additional
   buffer.reserve vec required ?
 
 # A refused contraction preserves the original backing and every live owner.
-fn shrink_to<T> edit vec edit minimum:word
+fn shrink_to<T> vec edit minimum:word
   buffer.shrink_to vec minimum ?
 
-fn shrink_to_fit<T>(edit vec)
-  zero = 0
-  invoke shrink_to vec zero ?
+fn shrink_to_fit<T>(vec)
+  invoke shrink_to vec 0 ?
 
-fn extend<T>(edit vec, src:slice<T>)
+fn extend<T>(vec, src:T[])
   reserve(edit vec, src.len)?
   buffer.extend_from_slice vec src ?
 
@@ -77,14 +71,14 @@ static for (append, grow) in [(extend_bytes, true), (extend_bytes_reserved, fals
 
 # The live suffix can be discarded only when the incoming values replace
 # it completely. Establish capacity before moving the initialized boundary.
-private fn prepare_write<T>(edit vec, at count) -> append
+private fn prepare_write<T>(vec, at count) -> append
   guard at <= vec.len
   if count <= vec.len -% at return 0
   guard count <= vec.capacity -% at
-  invoke vector_truncate vec at ?
+  invoke truncate vec at ?
   return 1
 
-fn write_reserved<T>(edit vec, at, src:slice<T>)
+fn write_reserved<T>(vec, at, src:T[])
   if prepare_write(edit vec, at, src.len)?
     buffer.extend_from_slice vec src ?
   else
@@ -98,22 +92,22 @@ fn write_bytes_reserved(edit vec:Vector<u8>, at, src:bytes)
     byte_copy_into(src, edit vec[at,src.len])?
 
 # Initialize the reserved tail up to stop. Never shrink or reallocate.
-fn extend_to<T>(edit vec, stop, value:T)
+fn extend_to<T>(vec, stop, value:T)
   guard stop <= vec.capacity
   while vec.len < stop
     item := value
     buffer.put vec item ?
 
-fn push<T> edit vec take item ! item
+fn push<T> vec take item ! item
   invoke room vec ?
   buffer.put vec item ?
 
-fn push_reserved<T> edit vec take item ! item
+fn push_reserved<T> vec take item ! item
   buffer.put vec item ?
 
 # Insert without growing. Each exchange carries the next resident in item;
 # the final put moves the last resident into the already reserved end slot.
-fn insert_reserved<T> edit vec, index take item ! item
+fn insert_reserved<T> vec, index take item ! item
   len = vec.len
   cap = vec.capacity
   guard index <= len, len < cap
@@ -123,17 +117,17 @@ fn insert_reserved<T> edit vec, index take item ! item
     pos +%= 1
   buffer.put vec item ?
 
-fn insert<T> edit vec, index take item ! item
+fn insert<T> vec, index take item ! item
   guard index <= vec.len
   invoke room vec ?
   insert_reserved .. ?
 
 # Open one vacancy at the requested element, then carry each unread owner
 # directly into that vacancy through the ordinary compaction library.
-fn remove<T> edit vec edit index -> item
+fn remove<T> vec edit index -> item
   let cur:compact<T>
-  guard index < vec.len else absent
-  compact.open cur vec index else absent
+  guard index < vec.len
+  compact.open cur vec index ?
   compact.next cur item else restore
   compact_finish .. either
   return
@@ -142,46 +136,38 @@ fn remove<T> edit vec edit index -> item
   absent:
   fail
 
-fn swap_remove<T> edit vec edit index -> item
+fn swap_remove<T> vec edit index -> item
   len = vec.len
   guard index < len
   last = len -% 1
   buffer.swap vec index last ?
   buffer.take vec item ?
 
-fn pop<T> edit vec -> item
-  buffer.take vec item else empty
-  return
-  empty:
-  fail
+fn pop<T> vec -> item
+  buffer.take vec item ?
 
-fn is_empty<T>(data:ref<Vector<T>>) -> empty
-  empty = data.len == 0
+fn is_empty<T>(data:&Vector<T>) -> empty = data.len == 0
 
-fn len<T>(vec:ref<Vector<T>>) -> size = vec.len
+fn len<T>(vec:&Vector<T>) -> size = vec.len
 
-fn capacity<T>(vec:ref<Vector<T>>) -> size = vec.capacity
+fn capacity<T>(vec:&Vector<T>) -> size = vec.capacity
 
 # Keep the prefix in its original allocation and dispose of the suffix in order.
 # A position beyond the initialized prefix leaves the vector unchanged.
-namespace
-
-fn vector_truncate<T> edit vec edit length
+fn truncate<T> vec edit length
   let cur:compact<T>, item
   compact.open cur vec length else done
   next:
-  compact.next cur item else close
-  drop(item)
-  goto next
-  close:
+  while try compact.next(cur item)
+    drop item
   compact.close vec cur -> done, next
   done:
 
-fn vector_clear<T>(edit vec)
+fn clear<T>(vec)
   zero = 0
-  vector_truncate vec zero either
+  truncate vec zero either
 
-fn vector_from_slice<T>(src:slice<T>) -> vec
+fn from_slice<T>(src:T[]) -> vec
   n = src.len
   buffer.init vec n ?
   using on fail vec
@@ -189,63 +175,55 @@ fn vector_from_slice<T>(src:slice<T>) -> vec
 
 # Retain a borrowed row beyond the source's lifetime. A failed push
 # returns the fresh row for cleanup and leaves earlier rows intact.
-fn vector_push_slice<T>(edit rows:Vector<Vector<T>>, src:slice<T>)
-  vector_push(edit rows, vector_from_slice(src)?)?
+fn push_slice<T>(edit rows:Vector<Vector<T>>, src:T[])
+  push(edit rows, from_slice(src)?)?
 
 # Establish capacity before replacing any live items.
-fn vector_assign<T>(edit vec, src:slice<T>)
+fn assign<T>(vec, src:T[])
   n = src.len
   if n == vec.len
     buffer.copy_from_slice vec 0 n src ?
     return
   buffer.reserve vec n ?
-  vector_clear(edit vec)?
+  clear(edit vec)?
   buffer.extend_from_slice vec src ?
 
 # Exchange one initialized element with the caller's live item. On refusal
 # the caller still holds its original item and the vector is unchanged.
-fn vector_exchange<T> edit vec edit i edit item
+fn exchange<T> vec edit i edit item
   buffer.exchange vec i item ?
 
 # Return a displaced word through a fresh output, never a live input slot.
-fn vector_replace_word(edit vec:Vector<word>, val index:word, val item:word) -> old:word
-  let at carried:word
-  at = index
+fn replace_word(edit vec:Vector<word>, val index, val item:word) -> old
   carried = item
-  buffer.exchange vec at carried ?
+  buffer.exchange vec index carried ?
   old = carried
 
-fn vector_swap<T> edit vec edit i j
+fn swap<T> vec edit i j
   buffer.swap vec i j ?
 
-fn vector_release_empty<T> take vec ! vec
-  buffer.release_empty vec else occupied
-  return
-  occupied:
-  fail
+fn release_empty<T> take vec ! vec
+  buffer.release_empty vec ?
 
-fn vector_drop<T>(take vec)
+fn drop<T>(take vec)
   let item
   while try buffer.take(vec, item)
-    drop(item)
-  drop(vec)
+    drop item
+  drop vec
 
 # Compare live elements without opening a hole or releasing either owner.
-fn vector_order_at<T> edit vec, a b edit order
+fn order_at<T> vec, a b edit order
   if try buffer.borrow(left, vec, a)
     if try buffer.borrow(right, vec, b)
       ref.cmp order left right
       drop right, left
       return
-    drop(left)
+    drop left
   fail
 
 # A successful element loan keeps the caller's vector view alive.
-fn vector_get<T> edit vec:ref<Vector<T>> index -> item:ref<T>@vec
+fn get<T> edit vec:&Vector<T> index -> item:&T@vec
   buffer.borrow item vec index ?
 
 # Copy one word while keeping every element and the vector in place.
-fn vector_read_word(vec:ref<Vector<word>>, index:word) -> value:word
-  buffer.borrow cell vec index ?
-  ref.word value cell
-  drop(cell)
+fn read_word(vec:&Vector<word>, index) -> value = vec[index]
