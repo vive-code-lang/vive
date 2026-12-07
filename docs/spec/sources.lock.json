@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9bd161e2387a24e424e057ecb4feed569dc9f26e",
+  "reviewed_commit": "3f22c9ff0f30e8bb1cc39d58ab1b669c8e024d2e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19025,7 +19025,10 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Renderer/ResultTables/Source.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ExchangeRuns.lean"
     }
   ],
-  "review_reason": "An independent reader validates packed literal results, continuations and empty keys. A method with an inline receiver ends at its contract boundary."
+  "review_reason": "Use one code table for scalar and packed conversions. Bound dense matches, preserve scalar reads between rows and record the full Reference frame for carried exchanges."
 }

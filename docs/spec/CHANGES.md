@@ -125,6 +125,20 @@ Shared tails stay in the original control flow. The source and
 C readers check every result and every gap, including a real
 zero among missing keys (VC-001, VC-014, VC-019).
 
+A literal match with consecutive keys rejects an out-of-range key
+with one unsigned comparison. The integer conversion library uses
+one table of policies for both its portable and native routines.
+The library can convert an input shared by every cell just once.
+The checked floating modes, order of partial writes and public
+policy numbers stay the same (VC-012, VC-019).
+
+The [loop planner](../../core/design/loop-optimizer.md) keeps scalar
+loads between rows at their original positions. A failed load
+preserves the preceding rows. It can also rotate a value through
+a complete interval of a buffer or fixed array. An incomplete
+interval retains the original exchanges through the first failing
+index (VC-005, VC-014, VC-019).
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9118,3 +9132,5 @@ Interface review at `e10ef8951c6ee06eca5253c0280fbf407c8c7e07`: Use the resolved
 Interface review at `e722760484bc12e62a36d06f6a3881e107f75865`: Share dynamic interface declarations, index checked headers and reuse feasible word and ordered mask facts.
 
 Interface review at `9bd161e2387a24e424e057ecb4feed569dc9f26e`: An independent reader validates packed literal results, continuations and empty keys. A method with an inline receiver ends at its contract boundary.
+
+Interface review at `3f22c9ff0f30e8bb1cc39d58ab1b669c8e024d2e`: Use one code table for scalar and packed conversions. Bound dense matches, preserve scalar reads between rows and record the full Reference frame for carried exchanges.
