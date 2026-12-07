@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.459 / contract 472<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/236d2840c338491d5abf13e93ade7f3288f4d2eb">236d284</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.459 / contract 472<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/6d2523bfc1207155962ec3a3a46e6e3eaa53219c">6d2523b</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -985,6 +985,14 @@ decimal ordinals 0 through 3 in ascending order. The exclusive upper
 bound must be a nonnegative integer literal after enclosing parameters
 are substituted. A bound of zero produces no instances. The same range
 works in declaration loops and in a procedure's <code>static expand</code>.</p>
+<p>In a logical procedure body, <code>{(</code> begins a computed word. After static
+substitution the expression through the closing <code>}</code> must contain only
+integer literals, parentheses, <code>Family.len</code> for a selected code family
+and binary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> or <code>%</code>. As for array dimensions, arithmetic
+is exact and division truncates toward zero. A zero divisor or a final
+result outside 0 through 2⁶⁴ − 1 is an error. The decimal digits form
+a literal such as <code>{(4 * i)}</code> or a suffix of an adjacent name such as
+<code>w{(i - 1 + 4) % 4}</code>. An excluded branch contributes no expression. <a href="../../proofs/lean/ViveProofs/Parser/Layout/StaticWord.lean">Expression and suffix proof</a></p>
 <p>In an unparenthesized selection, a comma after the first binder assigns
 it the zero-based position of each row. For <code>static for i, field factor
 in [hi 2, lo 4]</code>, the first expansion binds <code>i</code> to 0, <code>field</code> to <code>hi</code>
@@ -1039,10 +1047,11 @@ two operations. Recursion from the fragment definition remains an error.</p>
 block opened by the fragment. The <a href="../SYNTAX.md#build-a-record-that-owns-several-collections">set-bit traversal</a>
 uses this to keep the loop body at the call site.</p>
 <p>A family or fragment argument can be an ordered table on one line.
-Use the same rows as in a static loop. In <code>expand VisitLabels(emit, row, ["begin" first, "end" last])</code>,
+Use the same rows as in a static loop. In <code>expand VisitLabels emit row ["begin" first, "end" last]</code>,
 a space separates the label and field, and a comma separates the two
 rows. With one column, <code>[first last]</code> supplies two rows. <code>[]</code> supplies
-zero rows. The first row determines whether every row uses
+zero rows. Between bare arguments a space before <code>[</code> introduces a table.
+An attached <code>[</code> indexes the preceding place. The first row determines whether every row uses
 parentheses. The consuming loop checks each row against its binders. A <a href="../../core/design/packages.md#publish-source-templates">package</a>
 can expose named templates from selected files to consumers, including
 through a compiled archive. <a href="../SYNTAX.md#visit-and-copy-record-fields">Field operations</a></p>
@@ -1406,8 +1415,7 @@ fragment-call = &quot;expand&quot;, ( IDENT | family-name ), template-arguments 
 fragment-input = fragment-part, { fragment-part } ;
 fragment-part = FRAGMENT-TOKEN | &quot;(&quot;, { fragment-part }, &quot;)&quot; | &quot;[&quot;, { fragment-part }, &quot;]&quot;
               | &quot;{&quot;, { fragment-part }, &quot;}&quot; ;
-template-scalar = family-constant | fragment-input ;
-template-arguments = &quot;(&quot;, [ template-argument, { &quot;,&quot;, template-argument } ], &quot;)&quot; | { template-scalar } ;
+template-arguments = &quot;(&quot;, [ template-argument, { &quot;,&quot;, template-argument } ], &quot;)&quot; | { template-argument } ;
 template-argument = family-constant | fragment-input | &quot;[&quot;, [ static-family-row, { &quot;,&quot;, static-family-row } ], &quot;]&quot; ;
 (* Within a literal table, breaks after &quot;[&quot; and before &quot;]&quot; contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
@@ -1538,7 +1546,7 @@ policy-arguments = &quot;(&quot;, [ policy-actual, { &quot;,&quot;, policy-actua
 policy-actual = frame-argument | frame-word, &quot;,&quot;, &quot;=&gt;&quot;, &quot;,&quot;, CORE-NAME ;
 frame-call = frame-word, frame-arguments | call-policy, frame-word, policy-arguments ;
 frame-word = frame-part, { frame-part } ;
-frame-part = CORE-NAME | family-name | INT | BYTE-STRING | FLOAT | &quot;:&quot; | &quot;.&quot; | &quot;?&quot; | &quot;=&quot; | &quot;@&quot; | &quot;%&quot; | &quot;|&quot; | &quot;-&quot;
+frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT | &quot;:&quot; | &quot;.&quot; | &quot;?&quot; | &quot;=&quot; | &quot;@&quot; | &quot;%&quot; | &quot;|&quot; | &quot;-&quot;
            | &quot;-&gt;&quot; | &quot;+&quot; | &quot;*&quot; | &quot;/&quot; | &quot;&lt;&lt;&quot; | &quot;&gt;&gt;&quot; | &quot;..&quot; | &quot;&amp;&quot;
            | frame-type-arguments
            | &quot;[&quot;, &quot;]&quot; | &quot;[&quot;, frame-word, { &quot;,&quot;, frame-word }, &quot;]&quot; | &quot;[&quot;, frame-window, &quot;]&quot; ;
@@ -1609,7 +1617,10 @@ logical-update = frame-place, numeric-op, &quot;=&quot;, logical-value ;
 member-writes = &quot;set&quot;, frame-place, &quot;(&quot;, member-write, { &quot;,&quot;, member-write }, &quot;)&quot;, [ &quot;?&quot; ] ;
 member-write = CORE-NAME, [ &quot;:&quot;, logical-value ] ;
 frame-window = [ logical-value ], &quot;..&quot;, [ logical-value ] | logical-value, &quot;,&quot;, logical-value ;
-frame-place = ( CORE-NAME | family-name ), { &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( frame-window | logical-value ), &quot;]&quot; } ;
+(* In logical bodies, the braces start with an adjacent opening parenthesis.
+   Use integer arithmetic and the lengths of selected code families. *)
+computed-word = [ IDENT ], &quot;{&quot;, &quot;(&quot;, logical-value, &quot;)&quot;, { binary-op, frame-prefix }, &quot;}&quot; ;
+frame-place = ( CORE-NAME | family-name | computed-word ), { &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( frame-window | logical-value ), &quot;]&quot; } ;
 logical-values = logical-value, { &quot;,&quot;, logical-value } ;
 (* An indented assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
@@ -1642,7 +1653,7 @@ frame-value-argument = [ CORE-NAME, &quot;:&quot; ], logical-value | argument-ra
                      | argument-group ;
 argument-range = &quot;..&quot;, [ field-literal | place-path, [ &quot;..&quot; ] ] ;
 field-literal = [ &quot;-&quot; ], ( INT | FLOAT ) | &quot;true&quot; | &quot;false&quot; ;
-frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
+frame-primary = family-name | [ [ code-name ], &quot;:&quot;, &quot;:&quot; ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
               | &quot;.&quot;, &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot;
               | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, [ logical-values ], &quot;]&quot; ;
 logical-field-offset = &quot;edit&quot;, CORE-NAME | logical-value ;
@@ -7054,5 +7065,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 236d2840c338491d5abf13e93ade7f3288f4d2eb -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 6d2523bfc1207155962ec3a3a46e6e3eaa53219c -->
 </body></html>

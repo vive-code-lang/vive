@@ -44,6 +44,17 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   the list. Native values and spellings keep their order and the
   same lookup behavior (VC-012, VC-013, VC-015).
 
+- In a static loop, use `w{(i + 9) % 16}` to name a neighboring
+  word. The [SHA-2 rounds](../../core/std/sha2_rounds.vive) use this
+  form. A [family or fragment](../../surface/SYNTAX.md) can take a
+  bracketed list after a space, as in `expand CopyFields dst src [x y]`.
+  Attach a subscript directly to its operand (VC-015).
+- A positional call can prove a loan of a field and its selected
+  window from the same origin and layout as a logical call (VC-005).
+  The [bounds solver](../../core/design/loop-optimizer.md) carries
+  the strongest direct evidence shared by incoming edges. The same
+  verifier checks each access proposed for removal (VC-019).
+
 Existing application source and native callers need no changes.
 
 - Write `count(.. limit: n)?` to supply all the other inputs by name.
@@ -8909,3 +8920,5 @@ Interface review at `000e48a8989eb35d4e0f6728bcbed4d7a249c6af`: Review half-open
 Interface review at `36383f5ff4722d742031b2331dd20b86c70e5d1c`: Review literal tables, inline alternatives, and lifetime evidence for window endpoints
 
 Interface review at `236d2840c338491d5abf13e93ade7f3288f4d2eb`: Review code catalogs and source declarations shared through module, package and static expansion
+
+Interface review at `6d2523bfc1207155962ec3a3a46e6e3eaa53219c`: Review computed names and typed window origins, with shared inequality evidence

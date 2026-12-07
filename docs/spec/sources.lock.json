@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "236d2840c338491d5abf13e93ade7f3288f4d2eb",
+  "reviewed_commit": "6d2523bfc1207155962ec3a3a46e6e3eaa53219c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18944,7 +18944,10 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Parser/Family/Grammar/Catalog.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/StaticWord.lean"
     }
   ],
-  "review_reason": "Review code catalogs and source declarations shared through module, package and static expansion"
+  "review_reason": "Review computed names and typed window origins, with shared inequality evidence"
 }
