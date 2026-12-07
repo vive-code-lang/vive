@@ -78,6 +78,12 @@ rules (VC-001, VC-002, VC-003 and VC-015).
 - Unmodified installations of the same released compiler can share a
   package cache. Native CPU flags limit object reuse to one boot session.
 
+The [borrowed callback certificate](../../core/tests/integration/foreign_callback/README.md)
+checks the slice descriptor passed by value inside the trampoline. The
+[saved-result example](../../core/tests/integration/linked_calls/saved-result.vive)
+uses an explicit move to exchange saved words. Direct construction
+leaves the destination's stack in place.
+
 Host admission and package boundaries still follow VC-013 and VC-017.
 
 ### Optimize loops and preserve arithmetic effects
@@ -9448,3 +9454,5 @@ Interface review at `cf343b14adba9bce4dc3d6363669ecf5f157427f`: Share private op
 Interface review at `62d87296982bc8ba135b59e3d7d55009057fd758`: Preserve sibling call sites in the source reader, retain authored token extents, and infer typed integer extrema.
 
 Interface review at `10e328fccbd6a813edb91e6d47433446401c11e7`: Distinguish typed local assignment from a field initializer that can refuse a value outside its range.
+
+Interface review at `7b801d226704c5c591de716c22a651737b5fd4c2`: Check a borrowed callback against its generated worker signature and exercise explicit saved-word transfers.

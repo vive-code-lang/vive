@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "10e328fccbd6a813edb91e6d47433446401c11e7",
+  "reviewed_commit": "7b801d226704c5c591de716c22a651737b5fd4c2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19135,5 +19135,5 @@
       "path": "core/std/owned_map_storage.vive"
     }
   ],
-  "review_reason": "Distinguish typed local assignment from a field initializer that can refuse a value outside its range."
+  "review_reason": "Check a borrowed callback against its generated worker signature and exercise explicit saved-word transfers."
 }
