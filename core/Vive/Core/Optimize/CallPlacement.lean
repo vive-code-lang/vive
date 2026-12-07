@@ -23,9 +23,7 @@ def forwardTarget? (p : CheckedProc) (resident := false) : Option String := Id.r
 def forwardsFrame (p : CheckedProc) : Bool :=
   (forwardTarget? p).isSome && p.decl.slots.all (fun s => s.ty.isScalar || s.ty.isLoan)
 
-/-- Can the common success path finish without successful growth of this
-    backing? Walk checked successors. A reserve refusal keeps its own edge. -/
-private def bypasses (p : CheckedProc) (store : Nat) : Bool := Id.run do
+def reachesSuccess (p : CheckedProc) (edges : Instr → List Nat) : Bool := Id.run do
   let mut seen : Std.HashSet Nat := {}
   let mut pending := [0]
   while true do
@@ -33,12 +31,17 @@ private def bypasses (p : CheckedProc) (store : Nat) : Bool := Id.run do
     pending := rest
     if seen.contains pc then continue
     seen := seen.insert pc
-    match p.code[pc]! with
-    | .ret true => return true
-    | .step (.reserve i _) _ no =>
-      pending := if i == store then no :: pending else p.code[pc]!.successors ++ pending
-    | ins => pending := ins.successors ++ pending
+    let ins := p.code[pc]!
+    if ins matches .ret true then return true
+    pending := edges ins ++ pending
   return false
+
+/-- Can the common success path finish without successful growth of this
+    backing? A reserve refusal keeps its own edge. -/
+private def bypasses (p : CheckedProc) (store : Nat) : Bool :=
+  reachesSuccess p fun ins => match ins with
+    | .step (.reserve i _) _ no => if i == store then [no] else ins.successors
+    | _ => ins.successors
 
 /-- A successful relocation-only worker can stay behind a cold call while
     its caller's frequent capacity test stays visible. A wrapper which itself

@@ -36,6 +36,13 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. Setup, savings and growth are estimates. |
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 
+A retained typed slice keeps its extent and backing facts during optimization.
+[Descriptor placement](../Vive/Core/Native/DescriptorPlacement.lean) lets a
+private worker that lends one cell behind an optional branch receive the
+slice at its existing address. Pure forwarders can do the same when every
+caller supplies an address. Explicitly cold helpers and callers with both
+fields already available can keep passing the value.
+
 ### Fixed scalar arrays
 
 A row can keep its coefficients and intermediate products in ordinary local

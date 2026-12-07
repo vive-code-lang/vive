@@ -1,3 +1,4 @@
+import Vive.Core.Native.DescriptorPlacement
 import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.Optimize.Loops.Lanes.Helpers
 
@@ -88,3 +89,33 @@ private def quotientAndRemainder (divisor : Option UInt64) : Option UInt64 := do
   .step (.drop 2) 3 5,
   .step (.byteLoad 4 0 (.reg 3) .u8) 4 5,
   .ret true, .ret false] []).isSome
+
+-- A receiver can leave its typed slice unread when the field is absent.
+-- Its forwarder can share a retained descriptor address along that path.
+private inductive Receiver where
+  | optional | eager | outlined | cycle
+  deriving BEq
+
+private def passing (receiver : Receiver) (value := false) : Bool × Bool := Id.run do
+  let slice : Slot := {name := "items",ty := .slice .word,live := true}
+  let frame : Proc := {(default : Proc) with
+    args := [slice,word "present"], yes := ["items","present"], no := ["items","present"]}
+  let calls := SSA.signatures [{frame with name := "relay"},{frame with name := "leaf"}]
+  let relay := fun (name target : String) => CheckedProc.ofCode {frame with name} #[
+    .step (.call target [] [0,1] []) 1 2, .ret true, .ret false] (calls := calls)
+  let item : Slot := {name := "item",ty := .ref .word,live := false}
+  let leaf := if receiver == .cycle then relay "leaf" "relay" else
+    CheckedProc.ofCode {frame with name := "leaf", locals := [item], cold := receiver == .outlined} #[
+      if receiver == .eager then .jump 1 else .step (.cmp .eq (.reg 1) (.lit 0)) 3 1,
+      .step (.borrowCell 2 0 (.lit 0)) 2 4, .step (.drop 2) 3 3, .ret true, .ret false]
+  let graph : Checked := {records := [], procs := [relay "root" "relay", relay "relay" "leaf",leaf]}
+  let retained := InputPlan.analyze graph
+  let inputs := if value then retained else retained.insert "root" [1]
+  let placement := Native.DescriptorPlacement.place graph inputs
+  return ((placement.getD "leaf" []).contains 0, (placement.getD "relay" []).contains 0)
+
+#guard passing .optional == (false, false)
+#guard passing .optional true == (true, true)
+#guard passing .eager == (true, true)
+#guard passing .outlined == (true, true)
+#guard passing .cycle == (true, true)

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Emitter
+import Vive.Core.Native.DescriptorPlacement
 import Vive.Core.Optimize.Inputs
 import Vive.Core.CLayout
 import Vive.HostView.Invalidation
@@ -20,7 +21,8 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
     | none => Layout.make graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
   let viewABI := if layout.types.any (fun t => t matches .host _) then viewABI else .direct none
   if let some binding := viewABI.cBinding? then binding.validate layout.hostViews
-  let module ← Module.lower optimized root {layout with namePrefix, separate, viewABI} (inputs.getD optimized.inputs) observe freshBanks boundary reportBanks
+  let passing := inputs.getD (DescriptorPlacement.place graph optimized.inputs)
+  let module ← Module.lower optimized root {layout with namePrefix, separate, viewABI} passing observe freshBanks boundary reportBanks
   let module := options.debugInfo.elim module module.withDebug
   let frames := Optimizer.Workers.frames graph optimized.procedures module.inputs module.frames.banked
     module.faulty module.admittedFP
