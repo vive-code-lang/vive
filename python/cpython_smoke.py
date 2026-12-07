@@ -25,12 +25,12 @@ def build(work):
                     "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
                    check=True)
     lib = c.PyDLL(str(product))
-    for name, arity in (("lookup", 3), ("assemble", 5), ("collect", 1), ("replace", 4)):
+    for name, arity in (("lookup", 3), ("assemble", 5), ("collect", 1), ("replace", 4), ("inspect", 4)):
         fn = getattr(lib, "vive_" + name)
         fn.restype = c.c_bool
         fn.argtypes = [c.c_uint64] * arity
         if name != "replace":
-            fn.argtypes += [c.POINTER(c.c_uint64)]
+            fn.argtypes += [c.POINTER(c.c_uint64)] * (3 if name == "inspect" else 1)
     return lib
 
 
@@ -122,6 +122,72 @@ def exercise(lib):
         assemble(kind, 2, 3)
 
 
+def exercise_views(lib):
+    released = []
+
+    class Text(str):
+        def __del__(self):
+            released.append("text")
+
+    class Binary(bytes):
+        def __del__(self):
+            released.append("bytes")
+
+    def read(kind, source, change):
+        raw, address, size = c.c_uint64(), c.c_uint64(), c.c_uint64()
+        assert lib.vive_inspect(kind, source, id(change), id(None),
+                                c.byref(raw), c.byref(address), c.byref(size))
+        try:
+            return raw.value, c.string_at(address.value, size.value)
+        finally:
+            c.pythonapi.Py_DecRef(c.c_void_p(raw.value))
+
+    for kind, factory in enumerate((Text, Binary, bytearray, Binary)):
+        released.clear()
+        data = "é\0x".encode()
+        values = [factory(data.decode() if kind == 0 else data)]
+        original = id(values[0])
+
+        def change(_):
+            if kind == 2:
+                values[0][:] = b"changed"
+            values.clear()
+            assert released == (["bytes"] if kind == 3 else [])
+
+        owner, payload = read(kind, original, change)
+        assert payload == data
+        assert (owner == original) == (kind < 2)
+        assert released == (["text"], ["bytes"], [], ["bytes"])[kind]
+
+    def unexpected(_):
+        raise AssertionError("callback after a failed conversion")
+
+    for kind, source, error in ((0, "\udfff", UnicodeEncodeError), (1, 3, TypeError)):
+        try:
+            read(kind, id(source), unexpected)
+        except error:
+            pass
+        else:
+            raise AssertionError("conversion")
+
+    released.clear()
+    values = [Text("held")]
+
+    def fail(_):
+        values.clear()
+        assert not released
+        raise LookupError("callback")
+
+    try:
+        read(0, id(values[0]), fail)
+    except LookupError as error:
+        assert error.args == ("callback",) and released == ["text"]
+    else:
+        raise AssertionError("callback")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        exercise(build(Path(tmp)))
+        library = build(Path(tmp))
+        exercise(library)
+        exercise_views(library)

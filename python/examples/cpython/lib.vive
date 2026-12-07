@@ -20,3 +20,21 @@ fn collect source =>
 
 fn replace list index callback arg
   py_replace(list index, py_call(callback arg)?)?
+
+private fn acquire kind source -> :PyBytesView
+  if kind == 0 return py_view_utf8(source)?
+  if kind == 1 return py_view_bytes(source)?
+  if kind == 2 return py_copy_bytearray(source)?
+  using original := py_view_bytes(source)?
+  return py_copy_bytes(original.bytes()?)?
+
+private fn check_view held:&PyBytesView callback arg
+  bytes := held.bytes()?
+  first = if bytes.len then bytes[0] else 0
+  using changed := py_call(callback arg)?
+  if bytes.len then guard bytes[0] == first
+
+fn inspect kind source callback arg -> raw start count
+  using on fail held := acquire(kind source)?
+  check_view(&held, callback arg)?
+  return py_detach_view(move held)?

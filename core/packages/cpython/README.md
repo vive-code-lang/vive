@@ -57,6 +57,36 @@ operation that can remove its last reference. A property lookup, item lookup,
 function call or finalizer can run Python. Keep an owner in a named scope
 while using its handle.
 
+## Read a byte range across callbacks
+
+```vive
+fn count source callback arg =>
+  using held := py_view_utf8(source)?
+  data := held.bytes()?
+  using result := py_call(callback arg)?
+  return data.len
+```
+
+`PyBytesView` owns an immutable Python object. Its `bytes()` method
+lends a read-only slice for the lifetime of the view. Add
+`"region:cpython@1/objects.vive"` to the existing native `trust`
+list when a procedure uses that method. Lengths include embedded NUL
+bytes and exclude the terminator.
+
+| Operation | Storage |
+| --- | --- |
+| `py_view_utf8(source)?` | Retains a Unicode object and reads its UTF-8 representation. |
+| `py_view_bytes(source)?` | Retains a bytes object and reads its payload. |
+| `py_adopt_bytes(raw)?` | Takes a new reference, releasing it on conversion failure. `0` creates an empty view. |
+| `py_copy_bytearray(source)?` | Snapshots the current payload into immutable bytes before the caller can resize the array. |
+| `py_copy_bytes(data)?` | Copies a native byte slice, including a slice borrowed from another view, into an immutable Python bytes object. |
+| `py_detach_view(move held)?` | Transfers the object pointer, payload address and size to a native host. Keep the object alive through the last read, then release the reference under the GIL. |
+
+The two retaining operations accept subclasses and preserve CPython's
+conversion errors. To let a subclass finalize at the end of a conversion,
+copy the slice before returning and let the view go out of scope.
+Hold the GIL during acquisition, copying and disposal.
+
 ## Publish a complete sequence
 
 ```vive

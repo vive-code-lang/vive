@@ -21,6 +21,40 @@ fn py_field object, name:bytes -> :PyRef
   using key := py_text(name)?
   return py_attr(object key.handle)?
 
+# A range borrows its storage from the immutable object held by the view.
+private mobile record PyBytesView owner:PyRef address size:word
+pub extern region PyBytesView_bytes(view:&PyBytesView) -> data:u8[]@view = address size
+
+extern c noescape utf8 source -> address size = PyUnicode_AsUTF8AndSize(PyObject*, out:Py_ssize_t*) nonnull
+extern c noescape binary source -> address size = PyBytes_AsStringAndSize(PyObject*, out:char**, out:Py_ssize_t*) zero
+extern c noescape duplicate data:bytes -> raw = PyBytes_FromStringAndSize(const char*) nonnull
+extern c noescape copy_range address size -> raw = PyBytes_FromStringAndSize(const char*) nonnull
+extern c noescape mutable_data source -> address = PyByteArray_AsString(PyObject*) nonnull
+extern c noescape mutable_size source -> size = PyByteArray_GET_SIZE(PyObject*) value
+
+fn py_view_utf8 source -> :PyBytesView
+  using on fail owner := py_retain(source)?
+  address size = utf8(source)?
+  return .(move owner, ..)
+
+fn py_adopt_bytes raw -> :PyBytesView
+  using on fail owner := py_adopt(raw)
+  if !raw return .(move owner, ..0)
+  address size = binary(raw)?
+  return .(move owner, ..)
+
+fn py_view_bytes source -> :PyBytesView = py_adopt_bytes(retain(source)?)?
+
+fn py_copy_bytes data:bytes -> :PyBytesView = py_adopt_bytes(duplicate(data)?)?
+
+fn py_copy_bytearray source -> :PyBytesView
+  address = mutable_data(source)?
+  return py_adopt_bytes(copy_range(address, mutable_size(source)?)?)?
+
+fn py_detach_view take view:PyBytesView -> owner address size
+  unpack view pin address size
+  unpack pin owner
+
 # PyList_SetItem steals the new reference even when it raises.
 extern c noescape replace list index value = PyList_SetItem(PyObject*, _, PyObject*) zero
 fn py_replace list index take value:PyRef
