@@ -177,14 +177,19 @@ def Plan.headerBounds (plan : Plan p) (stored : StoredWord.Plan p) (retained : H
   if plan.expandedInstructions == 0 then plan.storedBounds stored
   else retained.get.bind fun table => table[plan.header]?.join
 
+/-- The clipped prefix excludes the trip limit. Its advancing counter
+    and the stable inputs can contribute bounds to the same expression. -/
+def Plan.lapUpper (plan : Plan p) (slots : Array Slot) (facts : StoredWord.Frame) (i : Nat) :=
+  if i == plan.counter then facts.upper plan.limit - 1 else plan.inputUpper slots facts i
+
 /-- Try header bounds only when a constant upper limit could discharge every
     remaining test. Keep the existing widths and original plan on failure. -/
 def Plan.fitInputs (plan : Plan p) (stored : StoredWord.Plan p) (retained : HeaderBounds) : Plan p := Id.run do
-  if plan.fittedMap || plan.body.stores.isEmpty || plan.body.readsAfterStore then return plan
+  if plan.fittedMap || plan.body.tests.isEmpty || plan.body.readsAfterStore then return plan
   let pending := plan.pendingTests
   if !pending.all (·.acceptsUpper 0) then return plan
   let some cap := plan.headerBounds stored retained | return plan
-  let upper := plan.inputUpper p.decl.slots.toArray cap
+  let upper := plan.lapUpper p.decl.slots.toArray cap
   let bounds := plan.body.upperWith upper
   if !pending.all (fun t => t.acceptsUpper (t.left.boundWith bounds upper)) then return plan
   let body := { plan.body with tests := #[] }

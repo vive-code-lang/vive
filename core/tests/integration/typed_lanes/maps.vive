@@ -1,5 +1,14 @@
 import ../../fixtures/media/planar.vive
 
+# The advancing counter fits a nibble throughout the strict prefix.
+# An inclusive final lap at 16 still refuses the byte store.
+fn tint_through(src:bytes, edit dst:mutbytes, first count:word)
+  stop = (count & 15) + 1
+  i = first
+  while i <= stop
+    dst[i] = src[i] ^ (i << 4)
+    i += 1
+
 fn converted_rows(keys:bytes, edit dst:mutbytes, rows width pitch:word)
   for row in ..rows
     key = keys.u32le[row *% 4]

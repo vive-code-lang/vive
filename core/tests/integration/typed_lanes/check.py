@@ -56,6 +56,11 @@ def sobel_frames():
 
 
 def map_frames():
+    for first, count in ((0, 14), (0, 15), (13, 15), (17, 15)):
+        after = bytes(i << 4 if first <= i < 16 else 0 for i in range(17))
+        ok = count == 14 or first > 16
+        yield Frame("tint_through", (bytes(17),), bytes(17), (first, count), ok, after)
+
     lanes = [(0x80000000, 0, 0), (0x40000000, 0x3f800000, 129), (0x3f000000, 0x3f800000, 127)] * 16
     lanes[17] = (0x7f800001, 0, 255)
     lanes[34] = (0, 0xff7fffff, 255)

@@ -414,18 +414,61 @@ private theorem Plan.stored_valid (plan : Plan p)
     simp [StoredWord.Frame.upper,got]
 
 open Reference in
-private theorem Plan.inputUpper_valid (plan : Plan p)
+private theorem Inputs.word_of_active (input : Inputs) (first stop w : UInt64)
+    (start : liveAt input.slots i = .ok (.word first))
+    (active : input.ordinal < stop.toNat - first.toNat)
+    (read : input.word i = some w) : w.toNat < stop.toNat := by
+  have lt : first.toNat + input.ordinal < stop.toNat := by omega
+  have fits : first.toNat + input.ordinal < UInt64.size := Nat.lt_trans lt stop.toNat_lt
+  by_cases inc : i ∈ input.cursors
+  · have point : input.word i = some (first.toNat + input.ordinal).toUInt64 := by
+      simp [Inputs.word, Except.toOption, start, inc, fits, guard]
+    rw [read] at point
+    cases Option.some.inj point
+    rw [UInt64.toNat_ofNat_of_lt' fits]
+    exact lt
+  · have point : input.word i = some first := by
+      simp [Inputs.word, Except.toOption, start, inc]
+    rw [read] at point
+    cases Option.some.inj point
+    omega
+
+open Reference in
+private theorem Plan.header_valid (plan : Plan p)
+    (held : InputPlan.Held graph inputs grant)
+    (trace : Provider.History graph policy grant p start plan.header slots)
+    (hit : plan.headerBounds stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p) = some facts)
+    (read : readArg slots arg = .ok w) : w.toNat ≤ StoredWord.Frame.upper facts arg := by
+  cases arg with
+  | lit n =>
+    cases Except.ok.inj read
+    exact Nat.le_refl _
+  | reg i =>
+    unfold Plan.headerBounds at hit
+    split at hit
+    · exact plan.stored_valid trace hit i w read
+    · exact StoredWord.retained_bound held trace hit read
+
+open Reference in
+private theorem Plan.lapUpper_valid (plan : Plan p)
     (held : InputPlan.Held graph inputs grant)
     (trace : Provider.History graph policy grant p start plan.header slots)
     (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
-    (hit : plan.headerBounds stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p) = some facts) :
-    (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).limits (plan.inputUpper p.decl.slots.toArray facts) := by
-  apply plan.inputUpper_of typed
+    (hit : plan.headerBounds stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p) = some facts)
+    (initial : liveAt slots plan.counter = .ok (.word first))
+    (limit : readArg slots plan.limit = .ok stop)
+    (active : ordinal < stop.toNat - first.toNat) :
+    (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).limits (plan.lapUpper p.decl.slots.toArray facts) := by
   intro i w read
-  unfold Plan.headerBounds at hit
-  split at hit
-  · exact plan.stored_valid trace hit i w read
-  · exact StoredWord.retained_bound held trace hit read
+  by_cases counter : i = plan.counter
+  · subst i
+    have next := Inputs.word_of_active _ first stop w initial active read
+    have bound := plan.header_valid held trace hit limit
+    simp only [Plan.lapUpper, beq_self_eq_true, ↓reduceIte]
+    omega
+  · have known := plan.inputUpper_of (mem := mem) (ordinal := ordinal) typed
+        (fun _ _ r => plan.header_valid held trace hit r)
+    simpa [Plan.lapUpper, counter] using known i w read
 
 open Reference in
 theorem Plan.operands_bounded (plan : Plan p) (stored : StoredWord.Plan p)
@@ -459,6 +502,9 @@ theorem Plan.fitInputs_omitted (plan : Plan p) (stored : StoredWord.Plan p)
     (trace : Provider.History graph policy grant p start plan.header slots)
     (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
     (input : Inputs) (frame : input.slots = slots) (cursors : input.cursors = plan.cursors)
+    (initial : liveAt slots plan.counter = .ok (.word first))
+    (limit : readArg slots plan.limit = .ok stop)
+    (active : input.ordinal < stop.toNat - first.toNat)
     (member : test ∈ plan.body.tests) (physical : liveSpans input plan.body.fittedSpans)
     (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer)
     (omitted : test ∉ (plan.fitInputs stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p)).pendingTests) :
@@ -477,7 +523,7 @@ theorem Plan.fitInputs_omitted (plan : Plan p) (stored : StoredWord.Plan p)
     obtain ⟨_,mem,_,ordinal⟩ := input
     dsimp only at frame cursors
     subst_vars
-    have known := plan.inputUpper_valid (mem := mem) (ordinal := ordinal) held trace typed hit
+    have known := plan.lapUpper_valid (mem := mem) held trace typed hit initial limit active
     have bound := plan.body.values_bounded_with known computed
     exact test.upper_passes (fun _ hx => test.left.boundWith_of_eval bound known hx) fit got
   · exact plan.omitted_test member present physical computed got

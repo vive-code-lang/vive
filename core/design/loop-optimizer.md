@@ -461,6 +461,13 @@ loop resumes and writes only the values before the failing addition.
 [`Plan.omitted_test`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 proves that each omitted predicate holds inside the fitted ranges.
 
+The [active counter](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+is strictly below the trip limit throughout that prefix. In
+`tint_through`, the limit is at most 16, so `i << 4` fits in a
+byte at every position in the prefix. The source also visits the
+limit itself. If the limit is 16, that last store refuses and
+the preceding edits remain visible.
+
 The [packed map emitter](../Vive/Core/Native/PackedLanes.lean) writes
 64-bit results in ascending address order when every packed group completes
 directly. The C compiler combines adjacent stores at its preferred width.
