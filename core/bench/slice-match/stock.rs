@@ -40,6 +40,7 @@ fn run([n,k,offset,shape,mode,op]: [u64;6]) -> Option<u64> {
         6 => pat.first().map_or(u64::MAX, |item| item[0]),
         7 => pat.last().map_or(u64::MAX, |item| item[0]),
         8 => pat.is_empty() as u64,
+        9 => 13 + (data == pat) as u64,
         _ => unreachable!(),
     })
 }

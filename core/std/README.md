@@ -267,6 +267,36 @@ column bit. This is a worked example of `asm fragment` and `static for`.
 
 Choose by the result you need. A binary heap transfers the highest-priority element on pop. Sorted search gives a position relative to the supplied span. Range operations move residents within their original allocation. Stable sorting preserves encounter order among equal keys. [Compare the algorithms and their failure paths](COVERAGE.md#search-and-reorder-a-range)
 
+### Compare borrowed collections
+
+Use [`slice_compare`](slice_compare.vive) to compare two sequences or
+check their order. The windows can overlap and the elements stay in place.
+
+```vive
+fn same_windows<T> rows:T[] first second count =>
+  return slice_equal(rows[first,count], rows[second,count])?
+```
+
+The call infers that `T` supports key equality. Lengths must match and
+the first differing pair ends the comparison. Two empty slices are equal.
+`slice_is_sorted(edit rows[..])?` needs borrowed ordering, which can
+use just the fields marked `order`. Marking a field for ordering does
+not grant key equality. For prefix, suffix and containment tests, import
+[`slice_match`](slice_match.vive), which also exports both queries.
+
+The [complete example](../examples/compare_windows.vive) compares overlapping
+windows of two-field keys. The first pair differs. The last two keys match.
+
+<!-- vive:run -->
+```sh
+cd core
+lake exe vive run examples/compare_windows.vive demo
+```
+
+```json
+{"status":"ok","result":1}
+```
+
 ### Sort rows or indices by one or more keys
 
 Select [`radix_sort`](radix_sort.vive) when each key is an unsigned

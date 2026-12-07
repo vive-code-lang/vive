@@ -118,6 +118,11 @@ boolean:
   add h flag 13
   return ok
 extra:
+  eq op 9 -> equal endpoints
+equal:
+  call slice_equal<owner> data pat flag else bad
+  jump boolean
+endpoints:
   eq op 6 -> first after_first
 first:
   call slice_first<owner> pat needle else absent

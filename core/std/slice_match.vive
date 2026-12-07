@@ -1,4 +1,5 @@
 import slice.vive
+pub imports slice_compare
 
 places: word
 
@@ -8,43 +9,17 @@ fn slice_equal_words(edit data other:word[]) -> same
   slice.eq_words same data other
 
 fn slice_contains<T>(edit data:T[], edit needle:&T) -> found
-  let item:&T, same
-  len = data.len
-  i = 0
-  next:
-  if i < len
-    slice.get item data i ?
+  let same
+  for item in &data
     ref.eq same item needle
-    drop(item)
-    if same != 1
-      i +%= 1
-      goto next
-    return 1
+    if same == 1 return 1
   return 0
 
 private fn slice_edge_match<T> edit data pattern:T[] back -> same
-  let a b:&T, equal
-  n = data.len
-  k = pattern.len
-  guard k <= n else absent
-  first = n -% k
-  select.eq first back 0 0 first
-  i = 0
-  while i < k
-    at = first +% i
-    slice.get a data at else invalid
-    slice.get b pattern i else release
-    ref.eq equal a b
-    drop a, b
-    guard equal != 0 else absent
-    i +%= 1
-  return 1
-  absent:
-  return 0
-  release:
-  drop(a)
-  invalid:
-  fail
+  size = pattern.len
+  if size > data.len return 0
+  first = if back then data.len -% size else 0
+  return slice_equal_from(data pattern first)?
 
 static for (kind, value) in [(starts, 0), (ends, 1)]
   fn slice_{kind}_with<T>(edit data pattern:T[]) -> same
@@ -62,25 +37,3 @@ private fn slice_strip_edge<T> edit data pattern:T[] back -> rest:T[]@data
 static for (kind, value) in [(prefix, 0), (suffix, 1)]
   fn slice_strip_{kind}<T>(edit data pattern:T[]) -> rest:T[]@data
     slice_strip_edge data pattern value rest?
-
-fn slice_is_sorted<T>(edit data:T[]) -> sorted
-  let previous item:&T, order
-  len = data.len
-  i = 1
-  next:
-  guard i < len else ordered
-  j = i -% 1
-  slice.get previous data j else invalid
-  slice.get item data i else release
-  ref.cmp order previous item
-  drop previous, item
-  if order != 2
-    i +%= 1
-    goto next
-    ordered:
-    return 1
-  return 0
-  release:
-  drop(previous)
-  invalid:
-  fail

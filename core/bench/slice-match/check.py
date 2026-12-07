@@ -54,7 +54,7 @@ def sample_cases():
     for n in (0, 1, 3, 7, 13):
         for k, offset in product(sorted({0, 1, 2, n//2, n, n+1}),
                                  sorted({0, 1, n//2, n, n+1, MAX})):
-            yield from ((n, k, offset, shape, mode, op) for shape, mode, op in product(range(4), range(4), range(9)))
+            yield from ((n, k, offset, shape, mode, op) for shape, mode, op in product(range(4), range(4), range(10)))
 
 
 def refusals(tmp):

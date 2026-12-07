@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+places: word
+
+# Callers establish the extent before borrowing the first pair.
+private slice_equal_from<T> open in slice_match.vive data other:T[] first:word =>
+  let equal
+  for i in ..other.len
+    a := &data[first +% i]
+    b := &other[i]
+    ref.eq equal a b
+    if !equal return 0
+  return 1
+
+# Compare entire views by the declared equality of their residents.
+fn slice_equal<T> data other:T[] => data.len == other.len && slice_equal_from(.., 0)?
+
+fn slice_is_sorted<T>(edit data:T[]) -> sorted
+  let order
+  for i in 1..data.len
+    a := &data[i -% 1]
+    b := &data[i]
+    ref.cmp order a b
+    if order == 2 return 0
+  return 1
