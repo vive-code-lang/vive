@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4178f8fe5a05bd18bd93033b6bbe67ba5cc8bcd3",
+  "reviewed_commit": "b668ee374536cd8ca65104e55bbb839f3edfc1a3",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19000,5 +19000,5 @@
       "path": "proofs/lean/ViveProofs/Libraries/Authored/ByteFields/Prefix/Digits.lean"
     }
   ],
-  "review_reason": "Review the scope proof, native cursor results, nested word widths, promoted rows and optional slot data"
+  "review_reason": "Review word condition lifetimes and foreign return publication"
 }

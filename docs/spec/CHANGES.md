@@ -63,6 +63,12 @@ integer. The explicit directions have exact bit semantics. Ambient
 rounding observes the host’s floating-point environment, including
 the effect of promotion on subnormals and signaling NaNs.
 
+A branch that tests a word can reuse the same temporary as a
+sibling branch. Both readers evaluate the operands first and use
+this slot only for the final test. Named values and cleanup order
+stay the same. In the native bridge, a refusing provider handles
+failure before publishing any success results.
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9038,3 +9044,5 @@ Interface review at `cf492360ad3eead3f5c3dc1aab1f78c09c64d270`: Review widths fo
 Interface review at `b3f8aa460396de4e7364724be214636c6e890310`: Review header outputs, code defaults, shared inputs, word bounds and byte reductions
 
 Interface review at `4178f8fe5a05bd18bd93033b6bbe67ba5cc8bcd3`: Review the scope proof, native cursor results, nested word widths, promoted rows and optional slot data
+
+Interface review at `b668ee374536cd8ca65104e55bbb839f3edfc1a3`: Review word condition lifetimes and foreign return publication
