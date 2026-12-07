@@ -1005,7 +1005,21 @@ payload selection. The schedule
 requires masked exceptions and the ordinary floating-point controls.
 [Matcher and lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
 [scheduled updates](../Vive/Core/Native/StreamFold.lean),
-[three-stream example](../tests/integration/typed_lanes/maps.vive)
+[five-stream example](../tests/integration/typed_lanes/maps.vive)
+
+Each stream may start at its own constant byte offset, including
+overlapping windows of one input. The largest offset in each view and
+the exclusive stop must fit before the schedule reads any samples.
+A fixed element of a procedure-local floating-point array can carry
+one sum when the reads come from parameters. In [`row_sums`](../tests/integration/ambient_f32/rows.vive),
+each addition first converts subnormal operands to signed zeros. The
+planner recognizes a shared threshold and bit mask on either operand
+when all exponent bits being set makes the filter preserve the input.
+A NaN thus propagates to the final check even across filtered updates.
+For ambient arithmetic the GNU and Clang schedules use the caller’s
+rounding mode and require masked exceptions. If a view is short, the
+original ordered loop includes exactly the operations before the refused
+read, with their floating-point effects.
 
 ## What additional loop structure buys
 

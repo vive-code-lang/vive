@@ -46,6 +46,26 @@ fn row_chain(a:bytes, b:bytes, edit out:mutbytes, val count:word)
     select.lt bits 0x7f800000 mag 0x7fc00000 bits
     out.u32le[offset] = bits
 
+static for kind threshold in [flush 0x800000, erase 0x7fffffff]
+  private fold_{kind}(x:f32) -> value:f32
+    raw = x.bits
+    mag = raw & 0x7fffffff
+    sign = raw & 0x80000000
+    select.lt bits mag threshold sign raw
+    return f32.from_bits(bits)?
+
+static for name nested in [sums 0, nested_sums 1]
+  fn row_{name}(edit data:mutbytes, count:word)
+    let totals:f32[2] = ..0
+    for i in ..count
+      static for lane in ..2
+        sample := data.f32le[4 + 12 * lane +% 4 *% i]
+        static if nested
+          sample = fold_erase(sample)?
+        totals[lane] = ambient_f32_add(fold_flush(totals[lane])?, fold_flush(sample)?)?
+    static for lane in ..2
+      data.f32le[4 + 4 * lane] = totals[lane]
+
 fn row_shift(edit data:mutbytes, start count:word)
   let x one:f32
   one = 1.0

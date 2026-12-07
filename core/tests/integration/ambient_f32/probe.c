@@ -33,6 +33,35 @@ bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *,
 bool vive_repeated_invalid(uint8_t *, size_t);
 bool vive_exact_cancellation(uint8_t *, size_t);
 
+bool vive_row_sums(uint8_t *, size_t, uint64_t);
+bool vive_row_nested_sums(uint8_t *, size_t, uint64_t);
+
+static void folded_rows(void) {
+    /* The two windows overlap. The first cancellation leaves a subnormal
+       that the next lap clears along with its own subnormal input. */
+    uint32_t data[] = {0, 0x00800001, 0x80800000, 1, 0x00800000, 1, 0x00800000, 0x80000001, 0x00800000};
+    uint8_t *ptr = (uint8_t *)data;
+    assert(vive_row_sums(ptr, sizeof(data), 5));
+    assert(data[1] == 0x00800000 && data[2] == 0x01400000);
+
+    /* The first row adds opposite infinities just before the final read
+       in the other row refuses. Neither total has been published. */
+    const uint32_t opposites[] = {0, 0x7f800000, 0, 0, 0, 0xff800000, 0, 0, 0};
+    memcpy(data, opposites, sizeof(data));
+    feclearexcept(FE_ALL_EXCEPT);
+    assert(!vive_row_sums(ptr, sizeof(data) - 1, 5));
+    assert(fetestexcept(FE_INVALID) && !memcmp(data, opposites, sizeof(data)));
+
+    data[1] = 0x7f812345;
+    feclearexcept(FE_ALL_EXCEPT);
+    assert(vive_row_sums(ptr, sizeof(data), 5));
+    assert(fetestexcept(FE_INVALID) && data[1] == 0x7fc12345 && data[2] == 0xff800000);
+    data[1] = 0x7f812345;
+    feclearexcept(FE_ALL_EXCEPT);
+    assert(vive_row_nested_sums(ptr, sizeof(data), 5));
+    assert(!fetestexcept(FE_INVALID) && !(data[1] & 0x7fffffff) && !(data[2] & 0x7fffffff));
+}
+
 static int prior_invalid;
 
 bool set_downward(uint64_t *next) {
@@ -94,6 +123,7 @@ int main(void) {
     for (size_t m = 0; m < 4; ++m) {
         assert(fesetround(modes[m]) == 0);
         binary_rows();
+        folded_rows();
         check_cost();
 #if defined(__x86_64__)
         unsigned saved = _mm_getcsr();

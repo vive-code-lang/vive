@@ -7,7 +7,13 @@ import Vive.Core.Optimize.Loops.StreamFold
 namespace Vive.Core.Native.StreamFold
 open Loops.StreamFold (Plan Stream)
 
-private def ptr (e : Emitter) (s : Stream) := e.place s.span.view ++ ".data + pos * sizeof(cell)"
+private def place (e : Emitter) (s : Stream) := match s.cell with
+  | some (array,index) => s!"({e.place array}).data[{index}]"
+  | none => e.place s.state
+
+private def ptr (e : Emitter) (s : Stream) :=
+  let off := if s.span.offset == 0 then "" else s!" + UINT64_C({s.span.offset})"
+  e.place s.span.view ++ ".data" ++ off ++ " + pos * sizeof(cell)"
 
 private def packed (lanes : List String) :=
   "VV_LITERAL(pack){" ++ String.intercalate ", " lanes ++ "}"
@@ -19,18 +25,28 @@ private structure Group where
   tail : List String
   finish : String
 
+private def applyInputMask (var : String) : Option Loops.StreamFold.InputMask → String
+  | none => ""
+  | some f =>
+    let test := s!"(({var} & (cell)UINT64_C({f.mask})) >= (cell)UINT64_C({f.limit}))"
+    s!"{var} &= (pack){test} | (cell)UINT64_C({f.keep}); "
+
 private def group (e : Emitter) (op : IEEE.Binary) (ss : List Stream) (width chunk : Nat) : Group :=
   -- Duplicate a live lane to fill the pack. Its result and sticky flags
   -- agree with the original lane, including on exceptional inputs.
   let full := (ss ++ List.replicate (width-ss.length) ss.head!).zipIdx
-  let keys := full.map (fun (s,_) => e.place s.state)
+  let keys := full.map (fun (s,_) => place e s)
   let reg := fun (stage row : Nat) => s!"tile_{stage}_{row}"
   let read := fun (dest : Nat → String) (ty : String) => full.map fun (s,i) =>
     s!"{ty} {dest i}; (memcpy)(&{dest i}, {ptr e s}, sizeof({ty}));"
   let suffix := if chunk == 0 then "" else toString chunk
   let key := "keys" ++ suffix
   let acc := "acc" ++ suffix
-  let update := fun (v : String) => s!"{acc} = {acc} {op.symbol} (vec){v};"
+  let left := applyInputMask "prev" ss.head!.left
+  let right := applyInputMask "next" ss.head!.right
+  let update := fun (v : String) =>
+    if left.isEmpty && right.isEmpty then s!"{acc} = {acc} {op.symbol} (vec){v};"
+    else "{" ++ s!"pack prev = (pack){acc}, next = (pack){v}; {left}{right}{acc} = (vec)prev {op.symbol} (vec)next;" ++ "}"
   let tile := (List.range width).map (fun i => update (reg width.log2 (PackedTranspose.column width.log2 i)))
   let scalar := fun (i : Nat) => s!"t{i}"
   let tail := packed ((List.range width).map scalar)
@@ -64,10 +80,16 @@ def render (e : Emitter) (p : Plan e.effects e.proc region) : Vive.C.Statement :
   let real := if bits == 32 then "float" else "double"
   let width := 128/bits
   let index := e.place p.index
-  let fits := (Std.HashSet.ofList (p.streams.map (·.span.view)).toList).toList.map
-    fun v => s!"stop <= {e.place v}.len / sizeof(cell)"
+  let mut offsets : Std.HashMap Nat Nat := {}
+  for s in p.streams do
+    let v := s.span.view
+    offsets := offsets.insert v (max (offsets.getD v 0) s.span.offset)
+  let fits := offsets.toList.map fun (v,limit) =>
+    let size := e.place v ++ ".len"
+    if limit == 0 then s!"stop <= {size} / sizeof(cell)" else
+    s!"({size} >= UINT64_C({limit}) && stop <= ({size} - UINT64_C({limit})) / sizeof(cell))"
   let checks := ["initial < stop",s!"stop - initial >= {width}"] ++ fits ++
-    if e.admittedFP then [] else ["vv_ieee_admitted()"]
+    if p.ambient then ["vv_ieee_ambient_lanes()"] else if e.admittedFP then [] else ["vv_ieee_admitted()"]
   let mut groups := #[]
   let mut masks := #[]
   let magnitude := if bits == 32 then "0x7fffffffu" else "0x7fffffffffffffffull"
@@ -79,11 +101,12 @@ def render (e : Emitter) (p : Plan e.effects e.proc region) : Vive.C.Statement :
   -- All binary operators propagate NaNs. If the final state is a NaN,
   -- let the ordered loop resolve its sign and payload before any commit.
   let stores := p.streams.toList.zipIdx.map fun (s,i) =>
-    s!"{e.place s.state} = result{i/width}[{i%width}];"
-  -- GNU's per-operation environment markers prevent its scalar loop
-  -- from combining the updates. Clang uses constrained operations.
+    s!"{place e s} = result{i/width}[{i%width}];"
+  -- For default arithmetic Clang can vectorize the scalar updates.
+  -- Volatile ambient operators need the grouped path on both compilers.
+  let compiler := if p.ambient then "" else " && !defined(__clang__)"
   let code := String.intercalate "\n" ([
-    "#if " ++ Target.speed ++ " && !defined(__clang__) && defined(VV_IEEE_FLOAT_REGISTER) && VV_HAS_BUILTIN(__builtin_shufflevector) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__",
+    "#if " ++ Target.speed ++ compiler ++ " && defined(VV_IEEE_FLOAT_REGISTER) && VV_HAS_BUILTIN(__builtin_shufflevector) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__",
     "{", s!"typedef uint{bits}_t cell;",
     "typedef cell pack __attribute__((vector_size(16)));",
     s!"typedef {real} vec __attribute__((vector_size(16)));",

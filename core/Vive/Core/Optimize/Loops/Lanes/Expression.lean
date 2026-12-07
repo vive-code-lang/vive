@@ -316,16 +316,30 @@ private def Body.negates (body : Body) (value base : Value) : Bool :=
     | _ => false
   | _ => false
 
+/-- The selection preserves its source unless the masked field is below
+    a threshold, in which case it retains the designated bits. -/
+structure LowerMask where
+  field : Nat
+  raw : Value
+  mask : UInt64
+  limit : UInt64
+  keep : Value
+
+def Body.lowerMask? (body : Body) (i : Nat) : Option LowerMask := do
+  let .select ⟨.lt,.term field,.literal low,true⟩ (.term clear) raw ← body.terms[i]? | none
+  let .binary .band original (.literal mask) ← body.terms[field]? | none
+  let .binary .band source keep ← body.terms[clear]? | none
+  guard (original == raw && source == raw)
+  return ⟨field,raw,mask,low,keep⟩
+
 /-- Clearing bits only below a lower threshold preserves an upper
     comparison on the same masked source. Reuse its original mask. -/
 private def Body.beforeLowerMask? (body : Body) (test : Test) : Option Test := do
   let ⟨.lt,.literal high,.term after,_⟩ := test | none
   let .binary .band (.term filtered) (.literal mask) ← body.terms[after]? | none
-  let .select ⟨.lt,.term before,.literal low,true⟩ (.term clear) raw ← body.terms[filtered]? | none
-  let .binary .band original (.literal firstMask) ← body.terms[before]? | none
-  let .binary .band source _ ← body.terms[clear]? | none
-  guard (original == raw && source == raw && firstMask == mask && low ≤ high)
-  return {test with right := .term before}
+  let lower ← body.lowerMask? filtered
+  guard (lower.mask == mask && lower.limit ≤ high)
+  return {test with right := .term lower.field}
 
 /-- A branch on the result of a comparison can directly select its
     operands. Interpret the two literal results in the outer test. -/

@@ -380,7 +380,7 @@ def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors :
 /-- Follow one lap and retain each checked exit in source order. -/
 def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (slots : Array Slot) (inside : Nat → Bool) (count head first : Nat)
-    (arm : Option Bool) : Option (Lap × Option Condition × StreamReads) := do
+    (arm : Option Bool) (onCell : Option (Lap → Op → Option Lap) := none) : Option (Lap × Option Condition × StreamReads) := do
   let ty := fun (i : Nat) => slots[i]!.ty
   let post := Thunk.mk fun _ => Helpers.lapJoins? p inside head first
   let mut endpoint := false
@@ -434,7 +434,7 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       lap ← Helpers.expand effects name lap actuals windows (allowAmbient := true)
       pc := next
     | .step op next _ =>
-      lap ← lap.primitive ty op
+      lap ← (onCell.bind fun f => f lap op) <|> lap.primitive ty op
       pc := next
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
