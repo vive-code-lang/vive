@@ -33,14 +33,14 @@ private def reverse (ts : Tokens) : Option (Body × Tokens) := do
 private def transfer (ts : Tokens) : Option (Body × Tokens) :=
   reverse ts <|> (parts ts).map (fun (ops,rest) => (.single ops,rest))
 
-def statement (ts : Tokens) : Option (Block × Tokens) := do
+def statement (ts : Tokens) (types : Resources.Types := []) : Option (Block × Tokens) := do
   let (checked,no,ts) ← guard_ ts
-  let (ops,ts) ← transfer ts
+  let (ops,ts) ← product types ts <|> transfer ts
   let (yes,tail) ← jump ts
   return (⟨checked,ops,yes,no⟩,tail)
 
-def packet (tokens : Tokens) : Option Block := do
-  let (op,[]) ← statement tokens | none
+def packet (types : Resources.Types) (tokens : Tokens) : Option Block := do
+  let (op,[]) ← statement tokens types | none
   return op
 
 end Vive.C.Exchange.Parser

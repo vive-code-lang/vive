@@ -71,6 +71,18 @@ def Instructions.wordIndex (offset : Arg) (spelling : String) :=
 def Instructions.defaultIndex (n : Nat) :=
   wordIndex (.lit n.toUInt64) s!"UINT64_C({n})"
 
+/-- A typed snapshot lets the C optimizer transfer a small numeric product
+    in one lane. Its bytes all belong to initialized, unrestricted leaves.
+    The final typed assignment also establishes the type of fresh storage. -/
+private def snapshotWrite? (e : Emitter) (ty : Ty) (dst src : String) (exchange : Bool) : Option String := do
+  guard (ty matches .named ..)
+  let shape ← (ObjectShape.ofType e.graph.records ty).toOption
+  guard ([1,2,4,8].contains shape.layout.size && shape.bytePlain)
+  let t := e.layout.ctype ty
+  let save := if exchange then s!"{t} old = {dst}; " else ""
+  let restore := if exchange then s!" {src} = old;" else ""
+  return "{ " ++ save ++ s!"{t} item; (memcpy)(&item, &({src}), sizeof(item)); {dst} = item;" ++ restore ++ " }"
+
 private def restoreCell (e : Emitter) (fact : SlotRestore.Vacancy) (t : Ty) (cell : String) (elem : Nat) :
     Result String := do
   let src := e.place elem
@@ -684,8 +696,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return success (r dst ++ " = " ++ (← slotFn i "mask") ++ "(&" ++ (← e.contents i) ++ ", " ++ a start ++ ");")
   | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".cap;")
   | .put i elem =>
-    let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
-    return guarded (r i ++ ".len < " ++ r i ++ ".cap") (e.layout.transfer (← elemType e i) place (r elem))
+    let t ← elemType e i
+    let place := e.layout.typedCell t (r i) (r i ++ ".len++")
+    let store := (snapshotWrite? e t place (r elem) false).getD (e.layout.transfer t place (r elem))
+    return guarded (r i ++ ".len < " ++ r i ++ ".cap") store
   | .take i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
     return guarded (r i ++ ".len != 0") (e.layout.transfer (← elemType e i) (r elem) place)
@@ -694,8 +708,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let cell := e.layout.typedCell t (r i) (a idx)
     let length := match ← e.typeAt i with | .array n _ => toString n | _ => r i ++ ".len"
     let unchanged := if t matches .named .. then e.unchangedFields.get.getD pc {} else {}
-    return guarded (a idx ++ " < " ++ length)
-      (← e.layout.exchange e.graph t cell (r elem) unchanged)
+    let condition := a idx ++ " < " ++ length
+    if unchanged.isEmpty then
+      if let some value := snapshotWrite? e t cell (r elem) true then return guarded condition value
+    return guarded condition (← e.layout.exchange e.graph t cell (r elem) unchanged)
   | .swap i left right =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)

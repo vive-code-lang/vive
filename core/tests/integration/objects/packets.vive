@@ -4,6 +4,20 @@ import ../../../std/swap.vive
 type Samples = array<i16,3>
 record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
 
+struct PacketKey id:u16 tag:i16
+
+fn exchange_key a b:PacketKey index:word -> prior current:PacketKey
+  let rows:buffer<PacketKey>
+  buffer.init rows 1 ?
+  using on fail rows
+  first := a
+  buffer.put rows first ?
+  next := b
+  buffer.exchange rows index next ?
+  value := rows[0]
+  drop rows
+  return next value
+
 fn sample(p:ref<Packet>, index:word) -> value:i16 = p.values[index]
 fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
   return sample(&packets[row], index)?

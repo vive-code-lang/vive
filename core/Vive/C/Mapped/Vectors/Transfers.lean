@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Vectors.Syntax
 import Vive.C.Mapped.Worker.Parser.Expressions
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Storage.Parser.Block
 
 /-! A vector transfer compares the length of the same descriptor used
 for the access. Its guarded branch precedes the increment, decrement
@@ -44,12 +44,21 @@ def cells (vs : Vars) (ts : Tokens) (item : String := "uint64_t") : Option (Nat 
   let (i,ts) ← part vs "data" ts
   return (i,← consume ")[" ts)
 
-private def put (item : String) (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
+private def tailCell (item : String) (vs : Vars) (ts : Tokens) : Option (Nat × Tokens) := do
   let (i,ts) ← cells vs ts item
   let (j,ts) ← part vs "len" ts
-  let ts ← consume "++] =" ts
-  let (p,.symbol ";" :: ts) ← place ts | none
   guard (i = j)
+  return (i,← consume "++]" ts)
+
+private def put (item : String) (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
+  let ((i,p),ts) ← match ts with
+    | .symbol "{" :: ts => do
+      let (values,ts) ← C.Storage.Parser.snapshot item (tailCell item vs) place ts
+      pure (values,← consume "}" ts)
+    | ts => do
+      let (i,ts) ← tailCell item vs ts
+      let (p,ts) ← place (← consume "=" ts)
+      pure ((i,p),← consume ";" ts)
   let (y,ts) ← jump ts
   return (.put i (← vs.id? p) y (← h.branch .available i),ts)
 

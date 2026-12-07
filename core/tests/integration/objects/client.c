@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <string.h>
 #include "vive_core.h"
+#include "vive_exchange_key.h"
 #include "vive_make.h"
 #include "vive_sample.h"
 #include "vive_lookup.h"
@@ -59,6 +60,13 @@ extern bool through_owners(uint64_t, uint64_t *);
 extern bool vive_reserve(int16_t, uint64_t, int16_t *);
 
 int main(void) {
+    vv_obj_PacketKey old_key = {.field_id = UINT16_MAX, .field_tag = -17};
+    vv_obj_PacketKey new_key = {.field_id = 41, .field_tag = INT16_MIN};
+    vv_obj_PacketKey prior_key, current_key;
+    assert(vive_exchange_key(old_key, new_key, 0, &prior_key, &current_key));
+    assert(prior_key.field_id == old_key.field_id && prior_key.field_tag == old_key.field_tag);
+    assert(current_key.field_id == new_key.field_id && current_key.field_tag == new_key.field_tag);
+
     uint64_t value;
     uint64_t size, alignment;
     assert(vive_packet_page(&size, &alignment));

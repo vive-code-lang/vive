@@ -16,7 +16,7 @@ def helper (header : String) : C.Exchange.Condition → Bool
 
 def runAt (unit : C.TranslationUnit) (header : String) (profile : C.Service.Profile) (signature label : String)
     (s : WordStore) (live_ : Presence) (h : Heap β) := do
-  let b ← C.Exchange.readAt unit.definitions profile signature label
+  let b ← C.Exchange.readAt unit profile signature label
   guard (helper header b.guard_)
   b.run s live_ h
 
@@ -37,7 +37,7 @@ theorem origin (d : Linked out f pc site profile) :
       ops.Complete (declarations out) ∧
       ∃ text ∈ out.unit.definitions, ∃ labels tokens,
         C.WorkerSource.functionAt profile text (signature e) = some labels ∧
-        labels.lookup (C.label pc) = some tokens ∧ C.Exchange.Parser.statement tokens = some (d.block,[]) :=
+        labels.lookup (C.label pc) = some tokens ∧ C.Exchange.Parser.statement tokens (declarations out) = some (d.block,[]) :=
   ⟨out.issued,selection d.checked.source,d.checked.types.layout,d.checked.body.layout,C.Exchange.origin d.decoded⟩
 
 /-- An admitted unit supplies this linked certificate for every

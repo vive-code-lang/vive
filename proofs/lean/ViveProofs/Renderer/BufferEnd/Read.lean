@@ -52,6 +52,13 @@ def parse (ts : Tokens) : Option Packet := do
   let (.field b "len",ts) ← place (← consume "if (!(" ts) | none
   let (put,ts) ← gate b ts
   let (no,ts) ← jump (← consume "))" ts)
+  if put then
+    if let .symbol "{" :: tail := ts then
+      let .name ty :: _ := tail | none
+      let ((elem,v),tail) ← C.Storage.Parser.snapshot ty (cell b true) place tail
+      guard (ty == elem)
+      let (yes,[]) ← jump (← consume "}" tail) | none
+      return ⟨true,b,v,ty,false,yes,no⟩
   let ready := consume "memcpy(&(" ts
   let (ty,v,ts) ← operands b put ready.isSome (ready.getD ts)
   let ts ← consume (if ready.isSome then "), sizeof(" ++ ty ++ "));" else ";") ts

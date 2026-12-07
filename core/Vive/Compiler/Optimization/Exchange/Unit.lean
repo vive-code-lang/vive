@@ -21,13 +21,13 @@ def Local (ts : C.Resources.Types) (e : Emitter) (row : Row) (b : Option C.Excha
   ∃ op, b = some op ∧ Nonempty (CheckedSite ts e row.1 row.2 op)
 
 def Matches (ts : C.Resources.Types) (e : Emitter) (rows : List Row) (ls : Option Labels) :=
-  ∀ row ∈ rows, Local ts e row (ls.bind (C.WorkerSource.fromLabels C.Exchange.Parser.packet · (C.label row.1)))
+  ∀ row ∈ rows, Local ts e row (ls.bind (C.WorkerSource.fromLabels (C.Exchange.Parser.packet ts) · (C.label row.1)))
 
 def inspectLabels (ts : C.Resources.Types) (e : Emitter) (rows : List Row) (profile : Profile)
     (ls : Option Labels) : Check (PLift (Matches ts e rows ls)) :=
-  visit (P := fun row => Local ts e row (ls.bind (C.WorkerSource.fromLabels C.Exchange.Parser.packet · (C.label row.1)))) (fun row =>
+  visit (P := fun row => Local ts e row (ls.bind (C.WorkerSource.fromLabels (C.Exchange.Parser.packet ts) · (C.label row.1)))) (fun row =>
     let issue := fun why => Reference.FrameOccupancy.Composition.Failure.mk e.proc.decl.name row.1 (why ++ " in " ++ profile.name)
-    match parsed : ls.bind (C.WorkerSource.fromLabels C.Exchange.Parser.packet · (C.label row.1)) with
+    match parsed : ls.bind (C.WorkerSource.fromLabels (C.Exchange.Parser.packet ts) · (C.label row.1)) with
     | some b =>
       match row.2.check ts e row.1 b with
       | some cert => .ok ⟨⟨b,parsed,⟨cert⟩⟩⟩
@@ -79,7 +79,7 @@ def verify (l : Lowering) (root : String) (product := Rendered.Emitted.read l) :
 
 structure Linked {l : Lowering} (out : Rendered.Emitted l) (f : Frame) (pc : Nat) (site : Site) (p : Profile) where
   block : C.Exchange.Block
-  decoded : C.Exchange.readAt out.unit.definitions p (signature (l.emitter f)) (C.label pc) = some block
+  decoded : C.Exchange.readAt out.unit p (signature (l.emitter f)) (C.label pc) = some block
   checked : CheckedSite (declarations out) (l.emitter f) pc site block
 
 theorem Verified.selected {l : Lowering} {f : Frame} {site : Site} (v : Verified l) (chosen : f ∈ l.workerFrames)

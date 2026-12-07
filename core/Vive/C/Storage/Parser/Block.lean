@@ -1,12 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Storage.Parser.Expression
+import Vive.C.Scalar.Header.Tokens
 import Vive.C.Scalar.Parser
 
 namespace Vive.C.Storage.Parser
 open Scalar (Tokens)
 open Scalar.Parser (jump)
 
+/-- A complete copy into a local of the same declared type. The read
+    precedes evaluation of the target, including its post-increment. -/
+def snapshot (ty : String) (target : Read α) (source : Read β) : Read (α × β) := fun ts => do
+  let (value,ts) ← source (← Scalar.Header.consume (ty ++ " item; (memcpy)(&item, &(") ts)
+  let (dst,ts) ← target (← Scalar.Header.consume "), sizeof(item));" ts)
+  return ((dst,value),← Scalar.Header.consume "= item;" ts)
+
 def action : Read Action
+  | .symbol "{" :: tail => do
+    let .name name :: _ := tail | none
+    let ((dst,src),.symbol "}" :: ts) ← snapshot name expression expression tail | none
+    let .index (.cast (.ptr ty false) _) (.bump _ true true) := dst | none
+    guard (ty == Ty.named name)
+    return (.assign dst src,ts)
   | .name "if" :: .symbol "(" :: ts => do
     let (x,.symbol ")" :: ts) ← expression ts | none
     let (next,ts) ← jump ts

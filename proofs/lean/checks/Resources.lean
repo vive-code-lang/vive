@@ -3,6 +3,7 @@ import Lean
 import ViveProofs.ABI.Resources.Threaded.Public
 import Vive.C.Compaction.Header.Reader
 import Vive.C.Exchange.Locator
+import ViveProofs.Renderer.BufferEnd.Read
 import ViveProofs.ABI.Resources.Aligned.Public
 import ViveProofs.ABI.Resources.Sites.Public
 
@@ -74,3 +75,20 @@ run_cmd
     let ds := unit.definitions.map (·.replace before after_)
     if (Compiler.Rendered.Releases.validate l { unit with definitions := ds }).isOk then
       throwError "accepted an altered destructor call or successor"
+
+run_cmd
+  let source ← Compiler.load "../../core/tests/integration/objects/packets.vive"
+  let root := "exchange_key"
+  let (src,_) ← IO.ofExcept (source.prepareRoots root)
+  let req : Compiler.Rendered.Request := {symbol := "vive_exchange_key"}
+  let l := (← IO.ofExcept (req.prepare src root)).lowering
+  let .ok v := Compiler.Optimization.Exchange.verify l root | throwError "missing product exchange"
+  let unit := v.product.unit
+  let short := {unit with definitions := unit.definitions.map (·.replace "sizeof(item)" "1")}
+  if (Compiler.Optimization.Exchange.validate l short).isOk then throwError "accepted a partial product exchange"
+  for f in l.workerFrames do
+    for (instruction,pc) in f.proc.code.toList.zipIdx do
+      if (ViveProofs.Renderer.BufferEnd.request instruction).isSome then
+        if (ViveProofs.Renderer.BufferEnd.inspect v.product f {} pc).isNone then throwError "missing product insertion"
+        if (ViveProofs.Renderer.BufferEnd.packet short (l.emitter f) {} pc).isSome then
+          throwError "accepted a partial product insertion"

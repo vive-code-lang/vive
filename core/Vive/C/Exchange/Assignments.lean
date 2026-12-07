@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Storage.Parser.Block
 import Vive.C.Exchange.Syntax
 import Vive.C.Compaction.Parser
 
@@ -59,6 +60,22 @@ def part (ts : Tokens) : Option (Assignment × Tokens) := do
   let (left,ts) ← saved ts
   let (right,ts) ← placed ts
   return (⟨ty,ptr,left,right⟩,ts)
+
+/-- The snapshot and displaced value have the cell's product type.
+    A whole assignment transfers every declared leaf. Use the declarations
+    of this unit to recover the paths for the usual exchange model. -/
+def product (types : Resources.Types) (ts : Tokens) : Option (Body × Tokens) := do
+  let (ty,false,ts) ← temp ts | none
+  let (old,ts) ← home ts
+  let .cell elem .. := old.root | none
+  guard (ty == elem && old.path.isEmpty)
+  let ((dst,src),ts) ← C.Storage.Parser.snapshot ty home home (← consume ";" ts)
+  let (other,ts) ← home ts
+  guard (old == dst && other == src)
+  let ts ← consume "= old; }" ts
+  let .product _ ← types.lookup ty | none
+  let fields ← Compaction.Rearrange.fields types (types.length+1) ty []
+  return (.single (fields.map (assignment dst src)),ts)
 
 private def body : Nat → Tokens → Option (List Assignment × Tokens)
   | 0,ts => if ts.isEmpty then some ([],[]) else none
