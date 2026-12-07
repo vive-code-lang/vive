@@ -98,12 +98,25 @@ private def directBits? (plan : Lanes.Plan p) : Option Nat := do
     if span.contiguous && bits ≤ 8 * span.layout.bytes then width := min width bits
   return width
 
+/-- Preserve a preflighted scalar loop when capturing a scaled coordinate
+    would only regroup its accesses or clip a resident view against itself. -/
+private def retainStream (p : Lanes.Plan proc) (ordered : Option (Ordered.Plan proc))
+    (proved : Nat → Bool) : Bool := Id.run do
+  let spans := p.body.requiredSpans
+  unless spans.any (fun s => s.base.any (fun b => b.scale != 1 || b.divisor != 1)) do return false
+  if ordered.any (·.coversAccesses proved) then return true
+  if ordered.isSome && spans.any (·.descending) then return true
+  let destinations := p.body.stores.foldl (fun (ds : Std.HashSet Nat) store =>
+    ds.insert store.window.first.view) {}
+  return p.body.reads.any fun r => destinations.contains r.view
+
 /-- Prefer the whole scalar loop when it has no checks left to remove
     and grouping buys no narrower operation. A counted variant with a
     full preflight already exposes at least C's promoted arithmetic. -/
 private def keepOrdered (plan : Lanes.Plan p) (stored : StoredWord.Plan p) (region : Region)
     (ordered : Option (Ordered.Plan p)) (proved : Nat → Bool) : Bool := Id.run do
   if plan.expandedInstructions != 0 then return false
+  if retainStream plan ordered proved then return true
   if let #[r] := plan.reductions then
     if plan.fittedReduction && (r.op matches .least | .greatest) then
       let scalarBits := if (stored.bound? region.header r.slot).any (· < UInt32.size) then 32 else 64

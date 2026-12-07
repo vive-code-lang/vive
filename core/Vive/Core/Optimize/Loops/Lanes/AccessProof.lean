@@ -28,8 +28,14 @@ structure Preflight where
   word : Nat → UInt64
   extent : Nat → UInt64
 
+/-- Compute the clipped origin with the same low word as the source expression. -/
+theorem Capture.apply_value (b : Capture) (w : UInt64) (scale : b.scale < UInt64.size)
+    (divisor : b.divisor < UInt64.size) :
+    (b.apply w).toNat = (w.toNat / b.divisor * b.scale) % UInt64.size := by
+  simp [Capture.apply,UInt64.toNat_mul,UInt64.toNat_div,Nat.mod_eq_of_lt scale,Nat.mod_eq_of_lt divisor]
+
 def Span.first (s : Span) (f : Preflight) : Nat := (f.word s.cursor).toNat
-def Span.origin (s : Span) (f : Preflight) : Nat := ((s.base.map f.word).getD 0).toNat
+def Span.origin (s : Span) (f : Preflight) : Nat := ((s.base.map (fun t => Capture.read t f.word)).getD 0).toNat
 def Span.length (s : Span) (f : Preflight) : Nat := (f.extent s.view).toNat
 
 /-- Scalar arithmetic of `cClipPrefix`. Its multiply is reached only if
@@ -524,7 +530,7 @@ theorem Span.Fit.unsigned {s : Span} {f : Preflight} {done lane : Nat}
     (ok : s.Fit f (done + lane)) :
     let cursor := f.word s.cursor + done.toUInt64 + lane.toUInt64
     let term := cursor / s.divisor.toUInt64 * s.scale.toUInt64
-    let index := (s.base.map f.word).getD 0 + term + s.offset.toUInt64
+    let index := (s.base.map (fun t => Capture.read t f.word)).getD 0 + term + s.offset.toUInt64
     index.toNat = s.address f (done+lane) ∧ index.toNat + s.layout.bytes ≤ s.length f := by
   obtain ⟨progress,space⟩ := ok
   have size : s.length f < 2^64 := (f.extent s.view).toNat_lt
@@ -537,7 +543,7 @@ theorem Span.Fit.unsigned {s : Span} {f : Preflight} {done lane : Nat}
     simp only [UInt64.toNat_add,UInt64.toNat_ofNat']
     omega
   let term := cursor/s.divisor*s.scale
-  have covered : s.address f (done + lane) = ((s.base.map f.word).getD 0).toNat + term + s.offset := by
+  have covered : s.address f (done + lane) = ((s.base.map (fun t => Capture.read t f.word)).getD 0).toNat + term + s.offset := by
     simp only [address,indexAt,origin,cursor,term,Nat.mul_comm s.scale]
     omega
   simp only [UInt64.toNat_add,UInt64.toNat_mul,UInt64.toNat_div,reached,

@@ -5,23 +5,24 @@ namespace Vive.Core.Loops.Lanes
 
 /-- Represent an origin minus the cursor's byte displacement using
     the wrapping scale already used by descending spans. -/
-private def displacement? (op : Bin) (a b : Affine.Index) : Option Affine.Index := do
+private def displacement? (cursors : Array Nat) (op : Bin) (a b : Affine.Index) : Option Affine.Index := do
   if let some i := a.binary? op b then return i
   guard (op matches .sub)
   let [t] := b.terms | none
-  guard (a.terms.isEmpty && b.base.isNone && b.offset == 0 && t.scale < UInt64.size && t.divisor == 1)
-  return {a with terms := [{t with scale := UInt64.size - t.scale}]}
+  guard (cursors.contains t.axis && !a.terms.any (fun u => cursors.contains u.axis))
+  guard (b.offset == 0 && t.scale < UInt64.size && t.divisor == 1)
+  a.add? {terms := [{t with scale := UInt64.size - t.scale}]}
 
 /-- Follow only definitions that feed this access. A captured input becomes
     the row origin, while an advancing input supplies the lane coordinate.
     The completed lap verifies that each captured origin stays invariant. -/
 def Body.address? (body : Body) (cursors : Array Nat) (view : Nat)
     (layout : ByteLayout) (index : Value) : Option Span := do
-  Span.project? view layout (← (project body.terms.size index).run' {})
+  Span.project? view layout (← (project body.terms.size index).run' {}) cursors
 where
   project : Nat → Value → StateM (Std.HashMap Nat (Option Affine.Index)) (Option Affine.Index)
     | _, .literal n => pure (some {offset := n.toNat})
-    | _, .input i => pure (some (if cursors.contains i then .coordinate i else {base := some i}))
+    | _, .input i => pure (some (.coordinate i))
     | 0, .term _ => pure none
     | fuel+1, .term k => do
       if let some saved := (← get)[k]? then return saved
@@ -29,7 +30,7 @@ where
         | some (.binary op x y) => do
           let a ← project fuel x
           let b ← project fuel y
-          pure (do displacement? op (← a) (← b))
+          pure (do displacement? cursors op (← a) (← b))
         | _ => pure none
       modify (·.insert k result)
       return result

@@ -623,6 +623,11 @@ def word_frames():
     import random
     rng = random.Random(17)
     full = 2**64 - 1
+    # The large row wraps both byte origins. The short input publishes 40 bytes
+    # into the same destination interval before refusing the final read.
+    out = bytes(6) + bytes(n for n in range(4, 24) for _ in range(2)) + bytes(4)
+    for row, count in [(3, 40), ((1 << 63) + 3, 41)]:
+        yield Frame("double_row", (bytes(range(24)),), bytes(50), (row, count), count == 40, out)
     # A new peak at a group boundary, then a group whose peak never changes.
     raw = [3] * 16 + [91, 4] * 17 + [100]
     flipped = 1 << 31

@@ -1,5 +1,9 @@
 places: word
 
+fn double_row src:bytes edit dst:mutbytes row count
+  for i in ..count
+    dst[row *% 2 +% i] = src[(row >> 1) *% 4 +% (i >> 1)]
+
 fn running_peak src:bytes edit dst:mutbytes count seed flip =>
   best = seed
   for i in ..count

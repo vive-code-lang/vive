@@ -31,7 +31,7 @@ def Inputs.word (input : Inputs) (slot : Nat) : Option UInt64 := do
 
 def Span.address? (span : Span) (input : Inputs) : Option (ByteView × UInt64) := do
   let view ← (readByteView input.slots span.view).toOption
-  let origin ← span.base.elim (some 0) input.word
+  let origin ← span.base.elim (some 0) (fun t => Capture.read? t input.word)
   let index := span.indexAt origin.toNat (← input.word span.cursor).toNat
   guard (index < UInt64.size && index + span.layout.bytes ≤ view.length)
   return (view, index.toUInt64)

@@ -13,7 +13,7 @@ def Test.cExtremum? (t : Test) (yes no : Value) (ty : String) (operand : Value �
 /-- Exclusive coordinate bound for a contiguous stream. -/
 def Span.cCapacity (s : Span) (word : Arg → String) (extent : String) : String :=
   let literal := fun (n : Nat) => word (.lit n.toUInt64)
-  let origin := s.base.elim (literal 0) fun i => word (.reg i)
+  let origin := s.base.elim (literal 0) (·.expr word)
   let offset := literal s.offset
   let bytes := if s.base.isNone && s.offset == 0 then extent else
     s!"({origin} < {extent} && {offset} < {extent} - {origin} ? {extent} - {origin} - {offset} : 0)"
@@ -33,7 +33,7 @@ def Span.cClipPrefix (s : Span) (word : Arg → String) (extent : String)
       s!"    if ({count} > available) {count} = available;", "  }"]
   let cursor := word (.reg s.cursor)
   let literal := fun (n : Nat) => word (.lit n.toUInt64)
-  let origin := s.base.elim (literal 0) fun i => word (.reg i)
+  let origin := s.base.elim (literal 0) (·.expr word)
   let divide := fun (x : String) (divisor : Nat) =>
     if divisor == 1 then x else s!"({x} / {literal divisor})"
   if s.contiguous then
@@ -65,7 +65,7 @@ def PairedMap.cPrefix (m : PairedMap plan) (place : Nat → String) (arg : Arg �
   let idx := arg (.reg plan.counter)
   let dst := m.dst
   let extent := s!"(uint64_t){place dst.view}.len"
-  let base := fun (s : Span) => s.base.elim (literal 0) fun i => arg (.reg i)
+  let base := fun (s : Span) => s.base.elim (literal 0) (·.expr arg)
   let mut lines := #[s!"  uint64_t lane_end = {arg plan.limit};"]
   for s in m.spans do
     let cap := s!"{base s} <= {extent} ? ({extent} - {base s}) / {literal s.scale} : 0"

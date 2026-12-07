@@ -61,7 +61,7 @@ private theorem Span.cursorCap_fits (s : Span) (live : (s.address? input).isSome
     cases view : (Reference.readByteView input.slots s.view).toOption with
     | none => simp [view] at live
     | some v =>
-      cases base : s.base.elim (some 0) input.word with
+      cases base : s.base.elim (some 0) (fun t => Capture.read? t input.word) with
       | none => simp [view,base] at live
       | some origin =>
         by_cases inside : s.indexAt origin.toNat w.toNat < UInt64.size

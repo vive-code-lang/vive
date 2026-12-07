@@ -9,7 +9,7 @@ structure Term where
   axis : Nat
   scale : Nat
   divisor : Nat := 1
-  deriving BEq, Repr, Inhabited
+  deriving DecidableEq, Hashable, Repr, Inhabited
 
 structure Index where
   terms : List Term := []

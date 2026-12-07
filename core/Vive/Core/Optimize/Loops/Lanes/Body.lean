@@ -549,7 +549,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (cursors.contains counter)
   let spans := lap.body.requiredSpans
   guard (spans.all fun s => cursors.contains s.cursor &&
-    s.base.all fun b => lap.frame[b]! == initial[b]! && !cursors.contains b)
+    s.base.all fun c => lap.frame[c.axis]! == initial[c.axis]! && !cursors.contains c.axis)
   let fixed := fun (i : Nat) => lap.frame[i]! == initial[i]! || cursors.contains i
   if let .reg i := limit then guard (lap.frame[i]! == initial[i]!)
   let terms := independent lap.body fixed

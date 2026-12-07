@@ -23,7 +23,7 @@ structure Transfer where
     cursor. Constant offsets can also use the space through the end of the field. -/
 private def Span.fitsAddend (s : Span) (cursor addend : Value) : Bool :=
   cursor == .input s.cursor && (match addend with
-    | .input home => s.base == some home
+    | .input home => s.base == some ⟨home,1,1⟩
     | .literal n => n.toNat ≤ s.offset + s.layout.bytes
     | _ => false)
 

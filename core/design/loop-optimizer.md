@@ -744,6 +744,17 @@ base plus a contiguous stride when it can account for all indexed
 accesses. If a range fails to fit, the original loop preserves
 wrapping byte offsets, checked cell offsets and any earlier writes.
 
+Two streams can have different starting positions. For example,
+[`double_row`](../tests/integration/typed_lanes/words.vive)
+writes at `row *% 2 +% i` and reads at
+`(row >> 1) *% 4 +% (i >> 1)`. The first term in each address
+stays fixed. The planner records its divisor and scale alongside
+the advancing term. [`Capture.apply_value`](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
+shows why the invariant product keeps its low word. Tests for
+checked multiplication still apply. The plan keeps the original
+loop where another preflight already covers it, or a scaled read
+and write would test the same view against itself.
+
 When a unit-step loop indexes its view by its counter, the access on
 lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
 cells uses `stop <= len(view) / 4` even when the first cell seeds a

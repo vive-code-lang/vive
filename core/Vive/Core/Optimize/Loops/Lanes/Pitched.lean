@@ -49,7 +49,9 @@ private def Lap.coordinates? (lap : Lap) (row : Nat) (s : Span) : Option (Arg ×
     let .term k := v | none
     let .binary .mul x y ← lap.body.terms[k]? | none
     if x == .input row then y.arg? else if y == .input row then x.arg? else none
-  let v ← lap.read (.reg (← s.base))
+  let base ← s.base
+  guard (base.scale == 1 && base.divisor == 1)
+  let v ← lap.read (.reg base.axis)
   if let some pitch := step v then return (pitch,.lit 0)
   let .term k := v | none
   let .binary .add x y ← lap.body.terms[k]? | none

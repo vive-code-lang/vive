@@ -3,13 +3,21 @@ import Vive.Core.Optimize.Loops.Affine.Domain
 
 namespace Vive.Core.Loops.Lanes
 
+abbrev Capture := Affine.Term
+
+/-- The invariant coordinate of a lane stream is evaluated at entry. -/
+def Capture.apply (c : Capture) (x : UInt64) := (x / c.divisor.toUInt64) * c.scale.toUInt64
+
+def Capture.read (c : Capture) (f : Nat → UInt64) := c.apply (f c.axis)
+def Capture.read? (c : Capture) (f : Nat → Option UInt64) := (f c.axis).map c.apply
+
 /-- A checked byte access indexed by one advancing cursor and an optional
     invariant frame word. Floor division represents repeated samples. -/
 structure Span where
   view : Nat
   cursor : Nat
   offset : Nat := 0
-  base : Option Nat := none
+  base : Option Capture := none
   scale : Nat := 1
   divisor : Nat := 1
   layout : ByteLayout := .u8
@@ -21,12 +29,23 @@ structure Span where
 instance : Inhabited Span := ⟨{view := 0, cursor := 0, scaleFits := by decide,
                                 divisorFits := by decide, tailFits := by decide}⟩
 
-def Span.project? (view : Nat) (layout : ByteLayout) (index : Affine.Index) : Option Span := do
-  let [t] := index.terms | none
+private def Span.fromTerm? (view : Nat) (layout : ByteLayout) (offset : Nat)
+    (t : Affine.Term) (base : Option Capture) : Option Span :=
   if fit : (0 < t.scale ∧ t.scale < UInt64.size) ∧ (0 < t.divisor ∧ t.divisor < UInt64.size) ∧
-      index.offset + layout.bytes < UInt64.size then
-    return ⟨view,t.axis,index.offset,index.base,t.scale,t.divisor,layout,fit.1,fit.2.1,fit.2.2⟩
-  none
+      offset + layout.bytes < UInt64.size then
+    some ⟨view,t.axis,offset,base,t.scale,t.divisor,layout,fit.1,fit.2.1,fit.2.2⟩
+  else none
+
+/-- Project a single advancing term with one optional invariant term. -/
+def Span.project? (view : Nat) (layout : ByteLayout) (index : Affine.Index) (cursors : Array Nat) : Option Span :=
+  let make := Span.fromTerm? view layout index.offset
+  let capture := fun (t : Affine.Term) (b : Capture) =>
+    if cursors.contains t.axis && !cursors.contains b.axis && b.scale < UInt64.size &&
+        0 < b.divisor && b.divisor < UInt64.size then make t (some b) else none
+  match index.base,index.terms with
+  | none,[t] => if cursors.contains t.axis then make t none else none
+  | none,[x,y] => if cursors.contains x.axis then capture x y else capture y x
+  | _,_ => none
 
 def Span.unitByte (s : Span) : Bool :=
   s.base.isNone && s.scale == 1 && s.divisor == 1 && s.layout == .u8
@@ -81,21 +100,20 @@ theorem exact_add_order (x y : UInt64) (fit : x.toNat + y.toNat < UInt64.size) :
   simp only [UInt64.le_iff_toNat_le,UInt64.toNat_add,Nat.mod_eq_of_lt fit]
   omega
 
-/-- One-axis specialization preserves the original affine byte index. -/
-theorem Span.project_index {view layout index s} (hit : project? view layout index = some s)
-    (coordinates origins : Nat → Nat) :
-    s.indexAt ((s.base.map origins).getD 0) (coordinates s.cursor) = index.eval coordinates origins := by
-  cases terms : index.terms with
-  | nil => simp [project?,terms] at hit
-  | cons t tail =>
-    cases tail with
-    | cons u us => simp [project?,terms] at hit
-    | nil =>
-      simp only [project?,terms] at hit
-      split at hit
-      · cases Option.some.inj hit
-        simp [indexAt,Affine.Index.eval,terms]
-      · contradiction
+/-- Projection evaluates the same affine terms with the invariant one first. -/
+theorem Span.project_index {view layout index cursors s} (hit : project? view layout index cursors = some s)
+    (coord : Nat → Nat) :
+    s.indexAt ((s.base.map (fun b => b.scale * (coord b.axis / b.divisor))).getD 0)
+      (coord s.cursor) = index.eval coord coord := by
+  unfold project? at hit
+  dsimp only at hit
+  split at hit <;> try contradiction
+  all_goals
+    unfold fromTerm? at hit
+    repeat' first | split at hit | contradiction
+  all_goals
+    cases Option.some.inj hit
+    simp_all [indexAt,Affine.Index.eval] <;> omega
 
 /-- The last lane bounds every earlier lane, including every byte of a
     packed element. A duplicated chroma sample has the same address. -/
@@ -126,7 +144,7 @@ theorem Span.envelope_covers (s : Span) {origin first count lane : Nat} (active 
   simp only [indexAt] at *
   omega
 
-abbrev Span.Stream := Nat × Nat × Option Nat × Nat × Nat
+abbrev Span.Stream := Nat × Nat × Option Capture × Nat × Nat
 
 def Span.stream (s : Span) : Span.Stream := (s.view, s.cursor, s.base, s.scale, s.divisor)
 
@@ -269,15 +287,20 @@ theorem RecordWindow.writes_disjoint (w : RecordWindow) (origin : Nat) {i j : Na
   simp [Span.indexAt, ← same.2.2.2.1, ← same.2.2.2.2, independent.1]
   omega
 
-private def scaled (s : Span) (word : Arg → String) (coordinate : String) : String :=
-  let q := if s.divisor == 1 then coordinate else s!"({coordinate} / {word (.lit s.divisor.toUInt64)})"
-  if s.scale == 1 then q else s!"({q} * {word (.lit s.scale.toUInt64)})"
+private def scaledTerm (scale divisor : Nat) (word : Arg → String) (coordinate : String) : String :=
+  let q := if divisor == 1 then coordinate else s!"({coordinate} / {word (.lit divisor.toUInt64)})"
+  if scale == 1 then q else s!"({q} * {word (.lit scale.toUInt64)})"
+
+private def scaled (s : Span) := scaledTerm s.scale s.divisor
+
+def Capture.expr (c : Capture) (word : Arg → String) :=
+  scaledTerm c.scale c.divisor word (word (.reg c.axis))
 
 /-- A preflighted index in target word arithmetic. -/
 def Span.indexExpr (s : Span) (word : Arg → String) (lane : Option String := none) : String :=
   let cursor := word (.reg s.cursor)
   let term := scaled s word (lane.elim cursor fun n => s!"({cursor} + {n})")
-  let start := s.base.elim term fun i => s!"({word (.reg i)} + {term})"
+  let start := s.base.elim term fun t => s!"({t.expr word} + {term})"
   if s.offset == 0 then start else s!"({start} + {word (.lit s.offset.toUInt64)})"
 
 /-- Byte length of the envelope for a nonempty fitted group, from its
