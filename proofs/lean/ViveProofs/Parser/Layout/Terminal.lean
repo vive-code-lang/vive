@@ -38,7 +38,7 @@ theorem Selected.before (s : Selected h ts i) : i+1 < ts.size := by
 
 /-- A rule has one outer-column condition before an unparenthesized
     delimiter and a nonempty value on its right. -/
-def Chosen (ts : Array Token) (a : Arm stop) :=
+def Chosen (ts : Array Token) (a : Frame.Logical.Terminal.Arm stop) :=
   rowStart ts (stop-1) = a.start ∧ ts[a.start]!.column = ts[0]!.column ∧
     delimiter? ts a.start stop = some a.arrow ∧ (a.start == a.arrow || value ts a.start a.arrow true) = true
 
@@ -47,13 +47,13 @@ theorem preceding_iff : preceding? ts stop = some a ↔ Chosen ts a := by
   simp [preceding?,Chosen,guard,Option.bind_eq_some,Alternative.failure]
   grind
 
-def emitRule (ts : Array Token) (a : Arm stop) :=
+def emitRule (ts : Array Token) (a : Frame.Logical.Terminal.Arm stop) :=
   ts[a.start]!.toSite.token "if" :: (ts.extract a.start a.arrow).toList ++
     ts[a.arrow]!.toSite.token "return" :: (ts.extract (a.arrow+1) stop).toList
 
 inductive Clauses (ts : Array Token) : Nat → List Token → Prop
-  | prior (h : ∀ a : Arm stop, ¬Chosen ts a) : Clauses ts stop (ts.extract 0 stop).toList
-  | ordered {a : Arm stop} (h : Chosen ts a) (complete : a.missing? = none) (r : Clauses ts a.start xs) : Clauses ts stop (xs ++ emitRule ts a)
+  | prior (h : ∀ a : Frame.Logical.Terminal.Arm stop, ¬Chosen ts a) : Clauses ts stop (ts.extract 0 stop).toList
+  | ordered {a : Frame.Logical.Terminal.Arm stop} (h : Chosen ts a) (complete : a.missing? = none) (r : Clauses ts a.start xs) : Clauses ts stop (xs ++ emitRule ts a)
 
 theorem ordered (ts : Array Token) (stop : Nat) (ok : rules path ts stop = .ok out) : Clauses ts stop out.toList := by
   rw [rules] at ok
@@ -89,7 +89,7 @@ private theorem entire {ts : Array Token} : Static.Traced ts.toList (ts.extract 
   rw [Array.getElem_extract]
   exact ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
 
-private theorem synthetic {ts : Array Token} (live : i < ts.size) :
+private theorem synthetic {keyword : String} {ts : Array Token} (live : i < ts.size) :
     Static.Origin ts.toList (ts[i]!.toSite.token keyword) := by
   refine ⟨ts[i]!,?_,rfl,rfl,Nat.le_refl _,.inr rfl⟩
   rw [Array.mem_toList_iff,getElem!_pos ts i live]

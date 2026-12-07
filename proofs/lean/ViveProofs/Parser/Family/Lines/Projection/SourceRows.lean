@@ -9,11 +9,10 @@ namespace ViveProofs.Parser.Family.Lines.Projection
 open Vive.Source (lineTokens)
 open Vive.Source.Headers (codeBody)
 open CoreSyntax (LineBoundary Tokens Token)
-open Text (Suffix)
 
-private theorem extract_empty (miss : ¬∃ cs, Suffix s i cs) (j : Nat) :
+private theorem extract_empty (miss : ¬∃ cs, Text.Suffix s i cs) (j : Nat) :
     s.extract ⟨i⟩ ⟨j⟩ = "" := by
-  have empty {cs k} (at_ : Suffix s k cs) : String.extract.go₁ cs ⟨k⟩ ⟨i⟩ ⟨j⟩ = [] := by
+  have empty {cs k} (at_ : Text.Suffix s k cs) : String.extract.go₁ cs ⟨k⟩ ⟨i⟩ ⟨j⟩ = [] := by
     induction cs generalizing k with
     | nil => rfl
     | cons x xs ih =>
@@ -25,7 +24,7 @@ private theorem extract_empty (miss : ¬∃ cs, Suffix s i cs) (j : Nat) :
     rw [String.extract]
     split
     · rfl
-    · exact congrArg String.mk (empty (Suffix.start _))
+    · exact congrArg String.mk (empty (Text.Suffix.start _))
 
 private theorem line_words (h : Tokens s stop i ts) (line : LineBoundary s i stop) :
     Written (ts.map (Token.text s)) := by
@@ -37,7 +36,7 @@ private theorem line_words (h : Tokens s stop i ts) (line : LineBoundary s i sto
   | openParen inside _ _ ih | closeParen inside _ _ ih =>
     exact List.forall_mem_cons.mpr ⟨by simp [Token.text,Single],ih (later line (by omega) inside)⟩
   | @word i j tail extent positive rest ih =>
-    by_cases start : ∃ cs, Suffix s i cs
+    by_cases start : ∃ cs, Text.Suffix s i cs
     · obtain ⟨cs,begin_⟩ := start
       have read := (CoreSyntax.physicalLine_iff (Nat.le_trans line.ordered line.valid)).mpr
         ⟨line,_,.word extent positive rest,rfl⟩

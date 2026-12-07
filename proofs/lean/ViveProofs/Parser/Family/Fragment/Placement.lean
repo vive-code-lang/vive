@@ -5,7 +5,7 @@ import ViveProofs.Parser.Family.Fragment.Blocks
     removing the template's hole. A nested request cannot copy or
     discard any piece of the block it receives. -/
 namespace ViveProofs.Parser.Family.Fragment
-open Vive.Surface.Frame.FamilyFragment.Body (arrange Piece Placement Item nest depth)
+open Vive.Surface.Frame.FamilyFragment.Body (arrange Piece Placement nest depth)
 open Vive.Surface.Frame.FamilyBody (padding)
 open Lean.Order
 open scoped Vive.Analysis.ResultOrder
@@ -36,7 +36,7 @@ private theorem span (p : α → Bool) (xs acc : List α) :
 
 def positions (xs : Array (Placement n)) := xs.toList.map (fun p => p.index.val)
 
-private def indexes (xs : List Item) := ordinals (xs.map Prod.fst)
+private def indexes (xs : List Vive.Surface.Frame.FamilyFragment.Body.Item) := ordinals (xs.map Prod.fst)
 
 private theorem push (pre body post rest : List Nat) :
     (pre++body++post++rest).Perm (pre++post++body++rest) := by
@@ -69,7 +69,7 @@ private theorem arranged (path : String) (n : Nat) :
         simpa [indexes,nest,Function.comp_def,append,ordinals] using k
       | some args =>
         obtain ⟨col,post⟩ := args
-        let live := fun (x : Item) => !x.1.content || depth x > padding site.text + d
+        let live := fun (x : Vive.Surface.Frame.FamilyFragment.Body.Item) => !x.1.content || depth x > padding site.text + d
         dsimp only at hit
         generalize found : tail.span live = cut at hit
         obtain ⟨body,rest⟩ := cut
