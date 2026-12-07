@@ -2924,7 +2924,8 @@ publishes the result only on success.
 An integer read, arithmetic result or conversion can fill a known
 integer destination when the destination admits the entire source
 interval. This includes value arguments, constructor fields, results,
-word indices and truth tests. Arithmetic and any explicit conversion
+word indices, integer byte stores and truth tests. Each byte store
+still checks whether the value fits its layout. Arithmetic and any explicit conversion
 finish in their own domains before the value widens. For a byte `i`,
 `row[i + 1]` therefore refuses at 255 even if the row has 257 elements.
 `row[i +% 1]` reads element zero instead. A fresh inferred variable keeps

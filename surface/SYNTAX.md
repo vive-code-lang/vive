@@ -1884,6 +1884,9 @@ For a sequence of `u8`, write `data.u32le[at]` to read four bytes at
 byte offset `at` as one little-endian word. Use it on an array, a
 buffer, a borrowed slice or a view. An editable array, buffer or view
 also accepts `data.u32le[at] = value`. No copy of the sequence is needed.
+If `value` is a `u32`, write it directly. The store can also use a
+fresh result such as `data[at] = encode(pixel)?`. Arithmetic keeps its
+original width, and a value too large for the field still refuses.
 
 If your index counts whole cells, import
 [byte_layouts.vive](../core/std/byte_layouts.vive) and use `data.LE32[i]`.

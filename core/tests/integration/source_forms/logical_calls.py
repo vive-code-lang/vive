@@ -1404,7 +1404,7 @@ fn caller offset -> success value visits
   let row:Row = ..0
   let init:Initial[1] = ..0
   init[0].LE16[0] = 0x04030201
-  row.data.u32le[0] = word(init[0].LE16[0])
+  row.data.u32le[0] = init[0].LE16[0]
   let box:Holder
   cell.new box row ?
   using box

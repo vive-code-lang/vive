@@ -2873,7 +2873,7 @@ def store (field : Bool) : Compile Unit := do
         let prior := fmt.map (Expr.field src) |>.getD src
         let position := idx.toNat?.elim (.name (index.site.token idx)) (Expr.literalAt index.site)
         expr := .binary o (.index prior site position) rhs
-      let v ← (layout.bind (·.2.precision)).elim (word expr) (floatPayload expr)
+      let v ← (layout.bind (·.2.precision)).elim (wordInput expr) (floatPayload expr)
       return (endian,idx,v)
     return fun (write : FieldWriter) => do
       match layout with
