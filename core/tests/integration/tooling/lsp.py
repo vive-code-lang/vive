@@ -137,6 +137,10 @@ def session(work):
     ask(28, "signatureHelp", "counter", 6, len("  z := count(edit acc, step "))
     ask(29, "signatureHelp", "counter", 7, len("  invoke count(.. limit: "))
     ask(30, "hover", "counter", 1, 3)
+    open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
+    for n, file in [(31, "sibling"), (32, "reader")]:
+        open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
+        ask(n, "completion", file, 2, len("  return item."))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -144,6 +148,8 @@ def session(work):
     errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
+    assert {v["label"] for v in values[31]} == {"item.count", "item.held"}, values[31]
+    assert [v["label"] for v in values[32]] == ["item.count"], values[32]
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]
     assert values[18]["documentChanges"][0]["edits"][0]["newText"] == comment + "\n"
     proposal, = values[13]["documentChanges"]
