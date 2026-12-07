@@ -9,6 +9,7 @@ import Vive.Source.AssemblyText
 namespace ViveProofs.CoreSyntax.Composition
 open Grammar (Closed Rules Sentence)
 open Ebnf (Accepts)
+open Vive.Surface.Frame.Collection (bodyMarker)
 
 def FrameRows (cg : Rules) (n : String) (fs : List String) (xs : List String) :=
   Accepts cg (.ref "frame") (Ebnf.FrameRules.text n fs (xs.map (words false)))
@@ -57,7 +58,7 @@ def command (raw physical : String) : Command :=
     | "static"::"if"::_ => .predicate (((text.drop "static".length).trimLeft.drop "if".length).trimLeft)
     | "static"::"let"::_ => .local_ text
     | "expand"::_ => .call text
-    | _ => if text.startsWith "..body" then .local_ text else .member text
+    | _ => if bodyMarker text then .local_ text else .member text
 
 def Syntax (sg cg : Rules) (path : String) : Command → Prop
   | .instructions => True
@@ -109,9 +110,9 @@ def payload (c : Closed sg) (cg : Rules) (path src lines) : Decidable (Payload s
 end Staged
 
 def Fragment (sg cg : Rules) (path hd : String) (src xs : List String) :=
-  Sentence sg "fragment-header" path hd .mixed ∧
+  Sentence sg "fragment-header" path hd .mixed ∧ (src.filter bodyMarker).length ≤ 1 ∧
     if (words false hd).head? == some "asm" then Staged.Payload sg cg path src xs
-    else Indented (active true xs) ∧ active true xs ≠ [] ∧ ∀ v ∈ active true xs, Item sg cg path v
+    else Indented (active true xs) ∧ active true xs ≠ [] ∧ ∀ v ∈ active true xs, Item sg cg path v ∨ bodyMarker v
 
 def fragment (c : Closed sg) (cg : Rules) (path hd src xs) : Decidable (Fragment sg cg path hd src xs) := by
   letI := sentence c "fragment-header" path hd .mixed

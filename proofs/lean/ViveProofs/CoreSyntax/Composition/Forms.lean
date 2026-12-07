@@ -43,21 +43,22 @@ def assemblyRows (rows : List String) : List String := Id.run do
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
   | .original =>
     let rows := assemblyRows rest
-    MixedAssembly sg cg path hd rows ∨ Fragment sg cg path hd rest rows ∨
-      Static sg cg path hd rest ∨ NamedAssembly.Family sg path (MixedAssembly sg cg path) hd rows
-  | .prepared => InstructionBlock sg cg path (CoreSections cg) hd (assemblyRows rest)
+    Fragment sg cg path hd rest rows ∨ Static sg cg path hd rest ∨
+      NamedAssembly.Scoped sg cg path true #[] (hd :: active true rows)
+  | .prepared => NamedAssembly.resolved #[] hd ∧ InstructionBlock sg cg path (CoreSections cg) hd (assemblyRows rest)
 
 def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
     Decidable (Body sg r.rules path hd rest stage) :=
   let rows := assemblyRows rest
   match stage with
-  | .prepared => instructionBlock c r path _ hd rows
+  | .prepared =>
+    letI := instructionBlock c r path (CoreSections r.rules) hd rows
+    inferInstanceAs (Decidable (_ ∧ _))
   | .original =>
-    letI := mixedAssembly c r path hd rows
     letI := fragment c r.rules path hd rest rows
     letI := static_ c r.rules path hd rest
-    letI := NamedAssembly.family c path (mixedAssembly c r path) hd rows
-    inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _))
+    letI := NamedAssembly.scoped_ c r path true #[] (hd :: active true rows)
+    inferInstanceAs (Decidable (_ ∨ _ ∨ _))
 
 def Physical (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=
   hd.trimLeft = hd ∧ ((rest = [] ∧ OneLine cg ctx.types path hd) ∨ FrameBlock cg (hd::rest) ∨

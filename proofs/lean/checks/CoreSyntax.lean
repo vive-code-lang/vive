@@ -53,6 +53,21 @@ end"
   discard <| IO.ofExcept (pair.read siblings worker)
   if (pair.read siblings (worker.replace "slice.view view left ?" "slice.view 0 left ?")).isOk then
     throwError "accepted a numeric destination for slice.view"
+  let banks := "static table Banks
+  xmm sse2
+static for bank isa in Banks
+  static for i in ..2
+    private asm fn clear_{i} -> value:word
+      target x86_64 cpu.{isa}
+      clobber {bank}[0..2]
+      |> pxor %%{bank}{i}, %%{bank}{i}
+      |> movq %%{bank}{i}, %[value]
+    end"
+  discard <| IO.ofExcept (pair.read "banks" banks)
+  discard <| IO.ofExcept (pair.prepare "banks" banks)
+  for wrong in [banks.replace "clear_{i}" "clear_{other}", banks.replace "[0..2]" "[2..0]"] do
+    if (pair.read "banks" wrong).isOk || (pair.prepare "banks" wrong).isOk then
+      throwError "accepted an unbound worker name or invalid clobber range"
   let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
   discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
   let tables ← source tableFile
@@ -72,8 +87,9 @@ end"
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
     throwError "the second substitution produces a table entry outside the Core grammar"
-  let nativeInt := "../../core/std/native/float_to_int.vive"
-  discard <| IO.ofExcept (pair.read nativeInt (← IO.FS.readFile nativeInt))
+  for name in ["float_to_int", "byte_translate"] do
+    let path := s!"../../core/std/native/{name}.vive"
+    discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
   for name in ["binary16_rows", "float16_rows_api", "float16_rows"] do
     let files ← Vive.Source.load s!"../../core/std/{name}.vive"
     let (path,source) := files.texts.head!
