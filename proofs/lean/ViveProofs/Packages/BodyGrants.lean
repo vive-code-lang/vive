@@ -79,20 +79,9 @@ theorem worker (unit : WorkerRecipe.Certificate l o root r u order) :
 theorem host (unit : HostRecipe.Certificate l o entry r u) :
     ∀ b ∈ r.bodies ++ r.inlineBodies, Admitted trusted b := by
   intro b mem
-  rcases List.mem_append.mp mem with stored|mem
-  · have contents := unit.contents
-    split at contents
-    · obtain ⟨w,order,cert,bodies,_⟩ := contents
-      rw [bodies] at stored
-      exact worker h cert b (List.mem_append_left _ stored)
-    · rw [contents.bodies] at stored
-      cases List.mem_singleton.mp stored
-      unfold HostRecipe.wrapper
-      dsimp only
-      split
-      · exact boundary h _
-      · exact packed (approved h _)
-  · by_cases asks : entry.headerInline
+  have incl : b ∈ r.inlineBodies → Admitted trusted b := by
+    intro mem
+    by_cases asks : entry.headerInline
     · obtain ⟨n,_,rfl⟩ := ((unit.header.inlined asks).2 _).mp mem
       unfold HostRecipe.included Placement.headerSource
       split
@@ -100,6 +89,22 @@ theorem host (unit : HostRecipe.Certificate l o entry r u) :
       · exact packed (approved h _)
     · have empty : r.inlineBodies = [] := by simpa [HostRecipe.Header,asks] using unit.header
       simp [empty] at mem
+  rcases List.mem_append.mp mem with stored|mem
+  · have contents := unit.contents
+    split at contents
+    · obtain ⟨w,order,cert,bodies,_⟩ := contents
+      rw [bodies] at stored
+      exact worker h cert b (List.mem_append_left _ stored)
+    · rw [contents.bodies] at stored
+      split at stored
+      · exact incl stored
+      cases List.mem_singleton.mp stored
+      unfold HostRecipe.wrapper
+      dsimp only
+      split
+      · exact boundary h _
+      · exact packed (approved h _)
+  · exact incl mem
 
 omit h in
 /-- The granted origins of every external, indirect, ambient, assembly

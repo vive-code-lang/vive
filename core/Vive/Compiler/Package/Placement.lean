@@ -121,16 +121,49 @@ def dependencies (residents : Std.HashMap String ResidentCall) (q : CheckedProc)
 
 def plainValue (g : Checked) (ty : Ty) := (ObjectShape.ofType g.records ty).isOk
 
-/-- Shared disposer identity need not force a second call for an entry
-    with only values and loans. Co-locate leaves and single-call
-    adapters. A header can own a leaf without a linked dependency. -/
+structure WorkerFacts (α : Type) where
+  read : String → α
+
+/-- Share each inspection across every recipe that references this worker. -/
+def WorkerFacts.build (g : Checked) (read : String → α) : WorkerFacts α :=
+  let facts := g.procs.foldl (init := ({} : Std.HashMap String (Thunk α))) fun facts q =>
+    facts.insert q.decl.name (Thunk.mk fun _ => read q.decl.name)
+  ⟨fun n => (facts.getD n (Thunk.mk fun _ => read n)).get⟩
+
+/-- A header can own a plain worker whose only callees qualify as
+    scalar expressions. Ordinary adapters can forward a frame. -/
 def directEntry (g : Checked) (deps : CheckedProc → List String) (q : CheckedProc)
-    (header := false) : Bool :=
+    (header : Bool := false) (scalar : String → Bool := fun _ => false) : Bool :=
   let localBody := !q.decl.cold && q.decl.nativeLeaf.isNone
-  match deps q with
-  | [] => q.decl.slots.all fun s => (localBody && s.ty.isLoan) || plainValue g s.ty
-  | [_] => !header && localBody && CallPlacement.forwardsFrame q
-  | _ => false
+  let callees := deps q
+  if callees.isEmpty || (header && callees.all scalar) then
+    q.decl.slots.all fun s => (localBody && s.ty.isLoan) || plainValue g s.ty
+  else !header && localBody && (callees matches [_]) && CallPlacement.forwardsFrame q
+
+/-- A worker boundary applies within a file too. File boundaries alone
+    still allow imports between members of that file. -/
+def externalWorker (separate : Std.HashSet String) (origin : String) (callee : CheckedProc) :=
+  !separate.isEmpty && (separate.contains callee.decl.name ||
+    (callee.decl.origin != origin && separate.contains callee.decl.origin))
+
+structure HeaderEntries where
+  scalar : String → Bool
+  direct : Std.HashMap String Bool
+
+/-- Observe the same header decision in full placement and in a slice.
+    A forwarding call can fit an ordinary entry even after its callee
+    stops qualifying for direct use in a header. -/
+def Workers.headerEntries (w : Workers) (deps : CheckedProc → List String) (es : List Export)
+    (separate : Std.HashSet String) : HeaderEntries :=
+  let names := es.filterMap fun e => if e.headerInline then w.index.concrete[e.name]? else none
+  let read := fun n => Optimizer.ImportBody.scalarExpression w.byName[n]!
+  if names.isEmpty then ⟨read,{}⟩ else
+    let scalar := (WorkerFacts.build w.graph read).read
+    let direct := names.map fun n =>
+      let q := w.byName[n]!
+      let eligible := fun k => scalar k && !externalWorker separate q.decl.origin w.byName[k]!
+      (n,directEntry w.graph deps q true eligible)
+    ⟨scalar, .ofList direct⟩
 
 /-- Count a store type once per host, even if several formals use it. -/
 def storeTypes (d : Proc) : List Ty :=
@@ -171,7 +204,7 @@ def Body.linksStore (b : Body) (selected : Bool) (editors : Std.HashMap String R
       | _ => false))
 
 def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (flags : Std.HashMap String Nat)
-    (closed hostOnly : Bool) (q : CheckedProc) : Node :=
+    (closed hostOnly : Bool) (q : CheckedProc) (entries : HeaderEntries) : Node :=
   let n := q.decl.name
   let inst := workers.index.instances[n]?
   let deps := dependencies editors
@@ -182,7 +215,7 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
     privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf workers.graph.records q.decl).isNone
     stateTypes := storeTypes q.decl ++ handles
     changesStore := (Body.pack q).linksStore false editors
-    directEntry := directEntry workers.graph deps q, price := importPrice q
+    directEntry := entries.direct[n]?.getD (directEntry workers.graph deps q), price := importPrice q
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
 
 /-- Local workers introduce no external callers. Archive entries can receive
@@ -212,6 +245,7 @@ structure Convention where
   hostOnly : Bool
   bankRoots : List String
   observed : Std.HashSet String
+  headers : HeaderEntries
 
 def Convention.fresh (c : Convention) (n : String) := c.hostOnly && !c.observed.contains n
 
@@ -221,12 +255,12 @@ def Convention.runtime (c : Convention) (n : String) := c.banked n || (c.flags.g
 
 def Convention.prepare (w : Workers) (flags : Std.HashMap String Nat) (hostOnly : Bool)
     (nodes : List (String × Node)) (objects : Std.HashMap String (List String))
-    (selection : Option Selection) : Result Convention := do
+    (selection : Option Selection) (headers : HeaderEntries) : Result Convention := do
   let bankRoots ← match selection with
     | some s => pure s.bankRoots
     | none => if !hostOnly then pure [] else
         bankComponents nodes (nativeReferences w.byName (.ofList w.index.definitions) objects)
-  return ⟨flags,hostOnly,bankRoots,Std.HashSet.ofList bankRoots⟩
+  return ⟨flags,hostOnly,bankRoots,Std.HashSet.ofList bankRoots,headers⟩
 
 /-- A sole fresh host may own its worker. Keep shared stores in one host
     group for destructor identity and leave header closures independent. -/
@@ -237,7 +271,7 @@ def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Co
   let counts := hostCounts (workers.index.handles ++ states)
   exports.partition fun e =>
     let n := workers.exportRoot e
-    e.host && (directEntry workers.graph deps workers.byName[n]! e.headerInline ||
+    e.host && ((if e.headerInline then c.headers.direct.getD n false else directEntry workers.graph deps workers.byName[n]!) ||
       (!e.headerInline && c.fresh n && (state n).all (counts.getD · 0 == 1)))
 
 /-- A slice can omit unrelated hosts. Follow all available inline entries
@@ -292,20 +326,11 @@ def literalWorker? (p : CheckedProc) : Option WordTable := do
   let .ret false := p.code[2]! | none
   return words
 
-def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) : Boundary :=
+def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) (scalar : Bool) : Boundary :=
   let wrapper := if (suppliedLeaf records q.decl).isSome then q else opaqueBody q (worker ())
   {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code,
    literal? := (literalWorker? q).map Native.TableShape.ofTable,
-   scalarExpression := Optimizer.ImportBody.scalarExpression q}
-
-structure BoundaryCache where
-  read : String → Boundary
-
-/-- Share each inspection across every recipe that references this boundary. -/
-def BoundaryCache.build (g : Checked) (read : String → Boundary) : BoundaryCache :=
-  let facts := g.procs.foldl (init := ({} : Std.HashMap String (Thunk Boundary))) fun facts q =>
-    facts.insert q.decl.name (Thunk.mk fun _ => read q.decl.name)
-  ⟨fun n => (facts.getD n (Thunk.mk fun _ => read n)).get⟩
+   scalarExpression := scalar}
 
 structure Placement where
   localRoots : Std.HashSet String
@@ -323,7 +348,7 @@ structure Placement where
   nodes : List (String × Node)
   prices : Std.HashMap String (Option Nat)
   importSources : Optimizer.ImportBody.Sources := .build workers.graph workers.byName
-  facts : BoundaryCache
+  facts : WorkerFacts Boundary
   types : TypeQuery (Native.typeDependencies workers.graph) := .nominals workers.graph.records _
 
 def Placement.dependencies (l : Placement) := Package.dependencies l.editors
@@ -348,7 +373,8 @@ def Placement.framesFor (l : Placement) (n : String) : List BoundEntry :=
 
 def Placement.prepare (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary) (objects : Std.HashMap String (List String))
-    (archive : Std.HashSet String) (closed : Bool) (selection : Option Selection) : Result Placement := do
+    (archive : Std.HashSet String) (closed : Bool) (selection : Option Selection)
+    (separate : Std.HashSet String) : Result Placement := do
   let workers ← Workers.prepare program (rootsFor selection exports) trusted archive
   let mask := Selection.mask selection
   workers.checkHosts exports mask
@@ -366,8 +392,9 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let isolation ← g.callRestrictions [] .isolated
   let standalone := hostOnly closed exports archive
   let residents := Std.HashMap.ofList g.residentEdits
-  let nodes := g.procs.map fun q => (q.decl.name,describe workers residents env closed standalone q)
-  let convention ← Convention.prepare workers env standalone nodes objects selection
+  let head := workers.headerEntries (Package.dependencies residents) exports separate
+  let nodes := g.procs.map fun q => (q.decl.name,describe workers residents env closed standalone q head)
+  let convention ← Convention.prepare workers env standalone nodes objects selection head
   let bankWrites ← BankEffects.byteBankWrites g byName convention.banked
   let abi := fun n =>
     let flags := env.getD n 0
@@ -375,8 +402,8 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
     (⟨n, retained, scalarPermissions g byName[n]! retained ctx, faulty.contains n,
       convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 4, flags.testBit 2,
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, orderedGrants (grants.getD n [])⟩ : LinkedWorker)
-  let facts := BoundaryCache.build g fun n =>
-    boundary g.records byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
+  let facts := WorkerFacts.build g fun n =>
+    boundary g.records byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n) (head.scalar n)
   let headers := workers.headerWorkers residents exports
   let entries := candidates workers convention (Package.dependencies residents) exports objects closed selection headers
   -- An incremental request can name hosts outside the selected graph.

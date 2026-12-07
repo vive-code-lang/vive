@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Placement
 import ViveProofs.Packages.WorkerRecipe
+import Vive.Analysis.Postorder.Closure
 
 /-! VC-013/017. A host wrapper preserves the requested external name and
     entry bounds. An inline C header contains eligible definitions and explicit
@@ -174,7 +175,7 @@ def wrapper (l : Placement) (entry : Export) :=
 def owner (l : Placement) (entry : Export) := (procedure l (root l entry)).decl.args.head?.any (·.ty == .owner)
 
 structure Wrapper (l : Placement) (e : Export) (r : Recipe) (uses : UnitReads) : Prop where
-  bodies : r.bodies = [wrapper l e]
+  bodies : r.bodies = if !l.boundaries.contains (root l e) && e.headerInline then r.inlineBodies else [wrapper l e]
   residents : r.residents = headerResidents l.workers.graph.residentEdits (r.inlineBodies.map (·.decl.name))
   imports : r.imports = []
   effects : r.effects = if (wrapper l e).decl.nativeLeaf.isSome then [(root l e,(l.facts.read (root l e)).effects)] else []
@@ -207,6 +208,39 @@ structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Reci
         r.bodies = w.bodies ∧ r.residents = w.residents ∧ r.imports = w.imports ∧ r.effects = w.effects
     else Wrapper l e r uses
 
+open Vive.Analysis.Postorder in
+private theorem appendVisited (v : Visit next path roots done c out d) (seen : extra ⊆ out) :
+    Visit next path (roots ++ extra) done c out d := by
+  induction v with
+  | finish =>
+    induction extra with
+    | nil => exact .finish
+    | cons x xs ih => exact .reuse (seen (.head _)) (ih (fun _ m => seen (.tail _ m)))
+  | reuse known _ ih => exact .reuse known (ih seen)
+  | cycle fresh pending _ ih => exact .cycle fresh pending (ih seen)
+  | expand fresh pending read subtree _ _ ih => exact .expand fresh pending read subtree (ih seen)
+
+/-- Repeating the header closure cannot add a type or change its order. -/
+private theorem repeated (ran : recordsFor g types = .ok rs) :
+    recordsFor g (types ++ types) = .ok rs := by
+  obtain ⟨ts,reachable,result⟩ := Result.bind_ok ran
+  obtain ⟨⟨out,d⟩,walk,rest⟩ := Result.bind_ok reachable
+  have v := Vive.Analysis.Postorder.ofRoots_visit walk
+  have all : types ⊆ out := fun _ h => (v.covers h).resolve_right (by simp)
+  have both := Vive.Analysis.Postorder.ofRoots_iff.mpr (appendVisited v all)
+  unfold recordsFor Native.reachableTypes
+  rw [both]
+  cases rest
+  exact result
+
+private theorem wrapperTypes {inside : Bool}
+    (ran : recordsFor g (WorkerRecipe.types (if inside then bs else wrapper_ :: bs)) = .ok rs) :
+    recordsFor g (WorkerRecipe.types ((if inside then bs else [wrapper_]) ++ bs)) = .ok rs := by
+  cases inside
+  · exact ran
+  · simp only [if_true,WorkerRecipe.types,List.flatMap_append]
+    exact repeated ran
+
 theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry r uses := by
   unfold buildHost hostFrom at ran
   cases h : l.hostDefinition entry <;> simp only [h,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte] at ran
@@ -215,7 +249,7 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     obtain ⟨bs,header,more⟩ := Result.bind_ok ok
     obtain ⟨records,have_,done⟩ := Result.bind_ok more
     cases done
-    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,rfl,rfl,?_,header_iff.mp header,have_,?_⟩
+    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,rfl,rfl,?_,header_iff.mp header,wrapperTypes have_,?_⟩
     · simp only [h,Bool.false_eq_true,↓reduceIte,wrapper,root,body,procedure]
       cases l.boundaries.contains (l.workers.exportRoot entry) <;> rfl
     · simp only [h,Bool.false_eq_true,↓reduceIte]

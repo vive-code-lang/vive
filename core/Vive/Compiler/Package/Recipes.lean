@@ -81,11 +81,7 @@ structure RecipeOptions where
   debugDirs? : Option (List (String × String))
   separate : Std.HashSet String := {}
 
-/-- A worker boundary applies within a file too. File boundaries alone
-    still allow imports between members of that file. -/
-def RecipeOptions.external (o : RecipeOptions) (origin : String) (callee : CheckedProc) :=
-  !o.separate.isEmpty && (o.separate.contains callee.decl.name ||
-    (callee.decl.origin != origin && o.separate.contains callee.decl.origin))
+abbrev RecipeOptions.external (o : RecipeOptions) := externalWorker o.separate
 
 def RecipeOptions.inlineCalls (options : RecipeOptions) := options.optimize && options.debugDirs?.isNone
 
@@ -151,10 +147,10 @@ private theorem external_eq (o : RecipeOptions) (a b : String)
   · rfl
   funext q
   by_cases e : q.decl.origin = a
-  · simp [RecipeOptions.external,e,ha]
+  · simp [RecipeOptions.external,externalWorker,e,ha]
   by_cases f : q.decl.origin = b
-  · simp [RecipeOptions.external,f,hb]
-  simp [RecipeOptions.external,bne_iff_ne.mpr e,bne_iff_ne.mpr f]
+  · simp [RecipeOptions.external,externalWorker,f,hb]
+  simp [RecipeOptions.external,externalWorker,bne_iff_ne.mpr e,bne_iff_ne.mpr f]
 
 /-- At most one lazy definition per worker. Different policies read the
     original source directly. They never share across an import boundary. -/
@@ -369,13 +365,16 @@ def headerStores (records : List Record) (root : Proc) (bodies : List Body) : Li
 def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
   let root := layout.workers.exportRoot entry
   let q := layout.workers.byName[root]!
-  -- A sole host of a plain value leaf owns its definition. Sliced replans
+  -- A sole host can use the same definitions as its inline header. Sliced replans
   -- retain the global boundaries, even when other callers are out of view.
   let direct := !layout.boundaries.contains root
   let wrapper := if direct then Body.pack q else (layout.facts.read root).body
   let inlineBodies ← layout.inlineBodies entry
   let names := inlineBodies.map (·.decl.name)
-  let types := (wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty)
+  let inHeader := direct && entry.headerInline
+  let bodies := if inHeader then inlineBodies else [wrapper]
+  let included := if inHeader then inlineBodies else wrapper :: inlineBodies
+  let types := included.flatMap fun b => b.decl.slots.map (·.ty)
   let records ← layout.unitRecords types
   let recipe := {
     symbol := entry.symbol, root, host := true, freshBanks := true
@@ -385,7 +384,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
     stateTypes := headerStores records wrapper.decl inlineBodies
-    bodies := [wrapper], records, inlineBodies
+    bodies, records, inlineBodies
     literalReads := if direct then [] else layout.literalReads options [root]
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}
@@ -457,7 +456,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {})
     (debugDirs? : Option (List (String × String)) := none) (closed := false)
     (selection : Option Selection := none) (separate : Std.HashSet String := {}) : Result LinkPlan := do
-  let layout ← Placement.prepare program exports trusted summaries objects archiveWorkers closed selection
+  let layout ← Placement.prepare program exports trusted summaries objects archiveWorkers closed selection separate
   layout.link exports ⟨summaries,optimize,debugDirs?,separate⟩
 
 structure LinkRequest where

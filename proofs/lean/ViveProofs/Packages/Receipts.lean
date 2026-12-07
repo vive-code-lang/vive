@@ -46,7 +46,7 @@ theorem assembled (old : Plans.Certificate p es trust o obj pub closed none out 
 def before (request : LinkRequest) (units : List Vive.Compiler.Package.Unit) : Result Placement := do
   let p ← Vive.Compiler.Package.link units
   Placement.prepare p request.exports request.trusted (request.options units).summaries (.ofList request.objectCalls)
-    (.ofList request.archiveWorkers) request.closed request.selection
+    (.ofList request.archiveWorkers) request.closed request.selection (request.options units).separate
 
 theorem run (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) :
     req.compile units = (before req units >>= fun l => l.link req.exports (req.options units)) := by

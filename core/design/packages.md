@@ -868,6 +868,14 @@ cost. The native compiler decides whether to inline. Editing a helper
 can rebuild callers that imported it.
 Use `separate` to keep a shared worker in its own object.
 
+For an `inline = true` export, both the header and the addressable
+function can use the same checked definitions. This works when the
+entry is the worker’s only caller, all its places hold plain values
+or loans, and every callee is a small scalar expression that cannot
+refuse. An archive or another unit that uses the worker still gets
+a linkable symbol. If a callee changes or matches `native.separate`,
+Vive reconsiders placement even if the entry itself is unchanged.
+
 When a comparison or narrow store uses the result, Vive can bring
 the expression into the caller’s checked body. The compiler tracks
 the value through copies. A helper that always succeeds can also

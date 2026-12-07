@@ -19,7 +19,7 @@ def Independent (w : Workers) (es : List Export) (n : String) :=
 
 def Fits (w : Workers) (c : Convention) (es : List Export) (e : Export) :=
   let n := w.exportRoot e
-  e.host ∧ (directEntry w.graph (Layout.deps w) w.byName[n]! e.headerInline ∨
+  e.host ∧ ((if e.headerInline then c.headers.direct.getD n false else directEntry w.graph (Layout.deps w) w.byName[n]!) ∨
     (e.headerInline = false ∧ c.fresh n ∧ Independent w es n))
 
 def Sole (w : Workers) (es : List Export) (objects : Layout.Links) (n : String) :=
@@ -28,7 +28,7 @@ def Sole (w : Workers) (es : List Export) (objects : Layout.Links) (n : String) 
 
 private def fits (w : Workers) (c : Convention) (es : List Export) (e : Export) :=
   let n := w.exportRoot e
-  e.host && (directEntry w.graph (Layout.deps w) w.byName[n]! e.headerInline ||
+  e.host && ((if e.headerInline then c.headers.direct.getD n false else directEntry w.graph (Layout.deps w) w.byName[n]!) ||
     (!e.headerInline && c.fresh n && (state w n).all ((hostCounts (states w es)).getD · 0 == 1)))
 
 private theorem eligible : fits w c es e ↔ Fits w c es e := by

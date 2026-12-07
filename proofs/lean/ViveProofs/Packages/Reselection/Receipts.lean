@@ -57,7 +57,7 @@ variable (old : Plans.Certificate p es trust o obj pub mode none out l ws hs)
 include old plain mono ask
 
 theorem requested_placement :
-    ∃ r, Placement.prepare p es trust o.summaries obj pub mode (some s) = .ok r ∧ Subgraph l r ∧ Receipts.Available r s := by
+    ∃ r, Placement.prepare p es trust o.summaries obj pub mode (some s) o.separate = .ok r ∧ Subgraph l r ∧ Receipts.Available r s := by
   have sub : rootsFor (some s) es ⊆ l.workers.reads := old.units.sources ▸ ask.anchors
   obtain ⟨r,run⟩ := preflight old.layout plain mono sub ask.hosts (externals := o.summaries) (connections := obj)
     (archive := pub) (standalone := mode)
@@ -66,7 +66,7 @@ theorem requested_placement :
 
 include raw off
 
-theorem retains (prep : Placement.prepare p es trust o.summaries obj pub mode (some s) = .ok r)
+theorem retains (prep : Placement.prepare p es trust o.summaries obj pub mode (some s) o.separate = .ok r)
     (same : Contacts l r es out s.selected) : Receipts.Retained l r es out s.selected := by
   obtain ⟨_,ready,small,cov⟩ := requested_placement old plain mono ask
   cases Except.ok.inj (ready.symm.trans prep)

@@ -127,8 +127,8 @@ structure Describes (c : Convention) (flags : Std.HashMap String Nat) (hostOnly 
   required : ∀ n, n ∈ c.bankRoots ↔ Required nodes external hostOnly selection n
 
 theorem prepare (w : Workers) (flags : Std.HashMap String Nat) (hostOnly : Bool)
-    (nodes : Nodes) (objects : Std.HashMap String (List String)) (selection : Option Selection) :
-    ∃ c, Convention.prepare w flags hostOnly nodes objects selection = .ok c ∧
+    (nodes : Nodes) (objects : Std.HashMap String (List String)) (selection : Option Selection) (headers : HeaderEntries) :
+    ∃ c, Convention.prepare w flags hostOnly nodes objects selection headers = .ok c ∧
       Describes c flags hostOnly nodes (sources w objects) selection := by
   cases selection with
   | some s => exact ⟨_,rfl,rfl,rfl,rfl,fun _ => Iff.rfl⟩
@@ -138,13 +138,24 @@ theorem prepare (w : Workers) (flags : Std.HashMap String Nat) (hostOnly : Bool)
     | true =>
       obtain ⟨found,ok,picked⟩ := components nodes (sources w objects)
       unfold sources at ok
-      refine ⟨⟨flags,true,found,.ofList found⟩,?_,rfl,rfl,rfl,?_⟩
+      refine ⟨⟨flags,true,found,.ofList found,headers⟩,?_,rfl,rfl,rfl,?_⟩
       · simp [Convention.prepare,ok]; rfl
       · simpa [Required] using picked
 
-theorem prepared {hostOnly : Bool} (ran : Convention.prepare w flags hostOnly nodes objects selection = .ok c) :
+theorem headers_eq (ran : Convention.prepare w flags only nodes objects selection headers = .ok c) :
+    c.headers = headers := by
+  unfold Convention.prepare at ran
+  split at ran
+  · cases ran; rfl
+  dsimp only at ran
+  split at ran
+  · cases ran; rfl
+  obtain ⟨_,_,done⟩ := Result.bind_ok ran
+  cases done; rfl
+
+theorem prepared {hostOnly : Bool} (ran : Convention.prepare w flags hostOnly nodes objects selection headers = .ok c) :
     Describes c flags hostOnly nodes (sources w objects) selection := by
-  obtain ⟨_,ok,h⟩ := prepare w flags hostOnly nodes objects selection
+  obtain ⟨_,ok,h⟩ := prepare w flags hostOnly nodes objects selection headers
   exact Except.ok.inj (ok.symm.trans ran) ▸ h
 
 namespace Describes

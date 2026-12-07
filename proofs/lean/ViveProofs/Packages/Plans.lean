@@ -43,7 +43,7 @@ theorem compiled {request : LinkRequest} {units : List Vive.Compiler.Package.Uni
   exact ⟨program,placement,workers,hosts,linked,cert⟩
 
 theorem accepts : (∃ out, plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) ↔
-    ∃ l ws hs, Placement.prepare p exports trusted summaries objects archive closed selection = .ok l ∧
+    ∃ l ws hs, Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l ∧
       Products.Produced l exports ⟨summaries,optimize,debugDirs?,separate⟩ ws hs := by
   constructor
   · rintro ⟨_,hit⟩

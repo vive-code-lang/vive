@@ -49,9 +49,9 @@ theorem prepared (left : p.prepareRoots root = .ok (g,named)) (same : Revision p
   rw [Surface.RootSelection.cached_eq,←Surface.RootSelection.singleton_iff] at left ⊢
   exact same.specialized left within
 
-theorem layout (initial : Placement.prepare p es trust x objects archive closed selection = .ok l)
+theorem layout (initial : Placement.prepare p es trust x objects archive closed selection separate = .ok l)
     (rev : Revision p q l.workers.reads) (effects : EffectsAgree x y) :
-    Placement.prepare q es trust y objects archive closed selection = .ok l := by
+    Placement.prepare q es trust y objects archive closed selection separate = .ok l := by
   have workers := (Layout.derived initial).prepared
   have next := rev.workers workers (by simp)
   rw [←initial]

@@ -47,23 +47,24 @@ theorem Materialized.policy (h : Materialized g) (x : CallPolicy) : ∃ r, g.cal
 
 theorem place (prep : Workers.prepare p (rootsFor selection exports) trusted archive = .ok w)
     (usable : Materialized w.graph) (hosts : w.checkHosts exports (Selection.mask selection) = .ok ()) :
-    ∃ l, Placement.prepare p exports trusted summaries objects archive closed selection = .ok l ∧ l.workers = w := by
+    ∃ l, Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l ∧ l.workers = w := by
   obtain ⟨_,_,b⟩ := NativeWorkers.basis prep
   obtain ⟨_,fault⟩ := usable.policy .noFault
   obtain ⟨_,safe⟩ := usable.policy .concurrent
   obtain ⟨_,iso⟩ := usable.policy .isolated
   obtain ⟨_,grants,_⟩ := Grants.authorized b.grants
   let single := hostOnly closed exports archive
-  obtain ⟨c,conv,_⟩ := BankRoots.prepare w (Layout.flags w) single (Layout.describeNodes w closed single) objects selection
+  let head := Layout.head w exports separate
+  obtain ⟨c,conv,_⟩ := BankRoots.prepare w (Layout.flags w) single (Layout.describeNodes w closed single head) objects selection head
   have named : BankWrites.Concrete w.byName := b.lookup.symm ▸ usable.procedures
   obtain ⟨_,writes⟩ := named.finishes w.graph c.banked
-  unfold Layout.describeNodes Layout.flags Layout.editors single at conv
+  unfold Layout.describeNodes head Layout.head Layout.deps Layout.flags Layout.editors single at conv
   simp only [Placement.prepare,prep,hosts,fault,safe,iso,grants,conv,writes,bind,Except.bind]
   exact ⟨_,rfl,rfl⟩
 
 theorem place_iff (prep : Workers.prepare p (rootsFor selection exports) trusted archive = .ok w)
     (plain : w.named = []) :
-    (∃ l, Placement.prepare p exports trusted summaries objects archive closed selection = .ok l) ↔
+    (∃ l, Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l) ↔
       w.checkHosts exports (Selection.mask selection) = .ok () := by
   constructor
   · rintro ⟨l,run⟩

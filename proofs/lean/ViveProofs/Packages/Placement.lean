@@ -15,10 +15,10 @@ abbrev Summaries := Std.HashMap String CallSummary
 variable {l : Placement} {p : Checked} {exports : List Export} {trusted : List String}
   {summaries : Summaries} {objects : Links} {archive : Names} {closed : Bool} {selection : Option Selection}
 
-theorem cached (g : Checked) (read : String → Boundary) (n : String) :
-    (BoundaryCache.build g read).read n = read n := by
+theorem cached (g : Checked) (read : String → α) (n : String) :
+    (WorkerFacts.build g read).read n = read n := by
   let value := fun k => Thunk.mk fun _ => read k
-  let add := fun (t : Std.HashMap String (Thunk Boundary)) (q : CheckedProc) => t.insert q.decl.name (value q.decl.name)
+  let add := fun (t : Std.HashMap String (Thunk α)) (q : CheckedProc) => t.insert q.decl.name (value q.decl.name)
   have eq (xs : List CheckedProc) : (xs.foldl add {}).getD n (value n) = value n := by
     induction xs using fromLast with
     | nil => simp
@@ -33,8 +33,18 @@ def deps (w : Workers) := dependencies (Std.HashMap.ofList w.graph.residentEdits
 
 def flags (w : Workers) := environment w.graph
 
-def describeNodes (w : Workers) (closed standalone : Bool) :=
-  w.graph.procs.map fun q => (q.decl.name,describe w (editors w) (flags w) closed standalone q)
+def head (w : Workers) (es : List Export) (separate : Names) := w.headerEntries (deps w) es separate
+
+theorem scalar (w : Workers) (es : List Export) (n : String) :
+    (head w es separate).scalar n = Optimizer.ImportBody.scalarExpression w.byName[n]! := by
+  unfold head Workers.headerEntries
+  dsimp only
+  split
+  · rfl
+  · exact cached w.graph (fun k => Optimizer.ImportBody.scalarExpression w.byName[k]!) n
+
+def describeNodes (w : Workers) (closed standalone : Bool) (head : HeaderEntries) :=
+  w.graph.procs.map fun q => (q.decl.name,describe w (editors w) (flags w) closed standalone q head)
 
 def effects (g : Checked) (summaries : Summaries) :=
   EffectPlan.build g (InputPlan.analyze g) {
@@ -59,6 +69,7 @@ structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String)
 
 structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : Links)
     (name : String) (fact : Boundary) : Prop where
+  scalar : fact.scalarExpression = Optimizer.ImportBody.scalarExpression w.byName[name]!
   summary : fact.effects = (effects w.graph summaries).published name name
   flags : fact.flags = (Layout.flags w).getD name 0
   outcome : fact.neverRefuses = w.byName[name]!.decl.withoutRefusal w.byName[name]!.code
@@ -67,8 +78,9 @@ structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : 
     ∃ abi, Linked w c grants name abi ∧ fact.body = Body.pack (opaqueBody w.byName[name]! abi)
 
 private theorem made (abi : _root_.Unit → LinkedWorker) (h : Linked w c grants n (abi ())) :
-    Fact w c summaries grants n (boundary w.graph.records w.byName[n]! abi ((flags w).getD n 0) ((effects w.graph summaries).published n n)) :=
-  ⟨rfl,rfl,rfl,fun present => by simp [boundary,present],
+    Fact w c summaries grants n (boundary w.graph.records w.byName[n]! abi ((flags w).getD n 0) ((effects w.graph summaries).published n n)
+      ((head w exports separate).scalar n)) :=
+  ⟨scalar w exports n,rfl,rfl,rfl,fun present => by simp [boundary,present],
     fun absent => ⟨abi (),h,by simp [boundary,absent]⟩⟩
 
 def headers (w : Workers) (es : List Export) := w.headerWorkers (editors w) es
@@ -83,7 +95,7 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   editors : l.editors = Layout.editors l.workers
   deps : l.dependencies = Layout.deps l.workers
   policy : l.closed = closed
-  nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive)
+  nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive) l.convention.headers
   convention : BankRoots.Describes l.convention (flags l.workers) (hostOnly closed exports archive)
     l.nodes (BankRoots.sources l.workers objects) selection
   boundEntries : l.boundEntries = exports.foldl l.workers.addBoundEntry {}
@@ -98,8 +110,9 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   facts : ∃ table, originGrants l.workers.graph = .ok table ∧
     ∀ n, Fact l.workers l.convention summaries table n (l.facts.read n)
 
-theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection = .ok l) :
-    Derived l p exports trusted summaries objects archive closed selection := by
+private theorem configured (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l) :
+    Derived l p exports trusted summaries objects archive closed selection ∧
+      l.convention.headers = head l.workers exports separate := by
   obtain ⟨w,prepared,more⟩ := Result.bind_ok ran
   obtain ⟨_,hosts,more⟩ := Result.bind_ok more
   obtain ⟨faulty,failures,more⟩ := Result.bind_ok more
@@ -109,12 +122,55 @@ theorem derived (ran : Placement.prepare p exports trusted summaries objects arc
   obtain ⟨c,banks,more⟩ := Result.bind_ok more
   obtain ⟨writes,saved,done⟩ := Result.bind_ok more
   cases done
-  refine ⟨prepared,hosts,rfl,rfl,rfl,rfl,BankRoots.prepared banks,rfl,rfl,rfl,rfl,rfl,rfl,rfl,permits,grants,fun n => ?_⟩
+  have header := BankRoots.headers_eq banks
+  refine ⟨?_,header⟩
+  refine ⟨prepared,hosts,rfl,rfl,rfl,?_,BankRoots.prepared banks,rfl,rfl,rfl,rfl,rfl,rfl,rfl,permits,grants,fun n => ?_⟩
+  · dsimp only [describeNodes]
+    rw [header]
+    rfl
   dsimp only
   rw [cached]
   apply made
   exact ⟨rfl,rfl,rfl,⟨faulty,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨unsafe_,workers,rfl⟩,
     ⟨isolated,isolation,rfl⟩,rfl⟩
+
+theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l) :
+    Derived l p exports trusted summaries objects archive closed selection := (configured ran).1
+
+private theorem named (f : String → Bool) (names : List String) (m : n ∈ names) :
+    (Std.HashMap.ofList (names.map fun k => (k,f k)))[n]? = some (f n) := by
+  have lookup (xs : List String) (table : Std.HashMap String Bool) :
+      (table.insertMany (xs.map fun k => (k,f k)))[n]? = if n ∈ xs then some (f n) else table[n]? := by
+    induction xs generalizing table with
+    | nil => simp
+    | cons x xs ih =>
+      rw [List.map_cons,Std.HashMap.insertMany_cons,ih]
+      by_cases same : x = n
+      · simp [same]
+      · simp [same, Ne.symm same, Std.HashMap.getElem?_insert]
+  cases names with
+  | nil => simp at m
+  | cons name tail =>
+    simp only [List.map_cons,Std.HashMap.ofList_cons,lookup]
+    rcases List.mem_cons.mp m with rfl | later <;> simp_all
+
+/-- Full and sliced requests observe the same scalar and native exclusion
+    tests on every resolved header entry, even with repeated exports. -/
+theorem header_choice (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l)
+    (entry : e ∈ exports) (asked : e.headerInline) (found : l.workers.index.concrete[e.name]? = some n) :
+    let w := l.workers
+    let q := w.byName[n]!
+    l.convention.headers.direct[n]? = some (directEntry w.graph (deps w) q true fun k =>
+      Optimizer.ImportBody.scalarExpression w.byName[k]! && !externalWorker separate q.decl.origin w.byName[k]!) := by
+  let w := l.workers
+  let names := exports.filterMap fun e => if e.headerInline then w.index.concrete[e.name]? else none
+  have hit : n ∈ names := List.mem_filterMap.mpr ⟨e,entry,by simp [asked,w,found]⟩
+  have live : ¬names.isEmpty := by simp only [List.isEmpty_iff]; exact List.ne_nil_of_mem hit
+  rw [(configured ran).2]
+  dsimp only [head, Workers.headerEntries]
+  change ¬ (exports.filterMap fun e => if e.headerInline then l.workers.index.concrete[e.name]? else none).isEmpty at live
+  simp only [if_neg live, cached]
+  exact named _ names hit
 
 def Requested : Option Selection → String → Prop
   | none, _ => True
@@ -226,7 +282,7 @@ theorem installed (m : n ∈ l.entries) : ∃ q, l.workers.graph.findProc? n = s
   exact ⟨q,by simpa [w.lookup,Typing.Contracts.indexed] using found⟩
 
 theorem node {info : Node} : (n,info) ∈ l.nodes ↔ ∃ q ∈ l.workers.graph.procs, q.decl.name = n ∧
-    describe l.workers (Layout.editors l.workers) (flags l.workers) closed (hostOnly closed exports archive) q = info := by
+    describe l.workers (Layout.editors l.workers) (flags l.workers) closed (hostOnly closed exports archive) q l.convention.headers = info := by
   simp [h.nodes,describeNodes]
 
 theorem required : n ∈ l.convention.bankRoots ↔ BankRoots.Required l.nodes

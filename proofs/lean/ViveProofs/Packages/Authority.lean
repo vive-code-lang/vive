@@ -111,8 +111,8 @@ private theorem continues {u : Result α} {f : α → Result β}
     exact ran
 
 theorem placement (ready : Workers.prepare p (rootsFor selection es) trusted archive = .ok w)
-    (ran : Placement.prepare p es trusted sums objs archive closed selection = .ok l) :
-    Placement.prepare p es trust sums objs archive closed selection = .ok k ↔
+    (ran : Placement.prepare p es trusted sums objs archive closed selection separate = .ok l) :
+    Placement.prepare p es trust sums objs archive closed selection separate = .ok k ↔
       k = l ∧ ∀ n, Necessary w.graph n → n ∈ trust := by
   unfold Placement.prepare at ran ⊢
   rw [ready] at ran

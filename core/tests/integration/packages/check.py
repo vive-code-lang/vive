@@ -1558,6 +1558,11 @@ int main(void) {
 
 
 def inline_exports(work):
+    sums = work / "sums"
+    sums.mkdir()
+    (sums / "vive.toml").write_text('[package]\nname="sums"\nversion="1"\n')
+    inc = sums / "lib.vive"
+    inc.write_text("fn increment(n:word) -> next:word = n +% 1\n")
     app = work / "inline"
     app.mkdir()
     shutil.copy(HERE.parent / "native_assembly/lanes.vive", app)
@@ -1565,8 +1570,10 @@ def inline_exports(work):
 name = "ratios"
 version = "1"
 sources = ["lib.vive", "lanes.vive"]
+[dependencies]
+sums = "../sums"
 [[exports]]
-procedures = ["ratio", "typed", "mix", "lookup", "segment", "first_byte"]
+procedures = ["ratio", "typed", "mix", "lookup", "segment", "first_byte", "advance"]
 inline = true
 [exports.aliases]
 main = "vive_lanes"
@@ -1589,6 +1596,7 @@ fn segment(parts:slice<bytes>, index) -> value
   let row:bytes
   slice.get row parts index ?
   value = row.u32le[0]
+fn advance(x) -> y = increment(x)?
 fn first_byte(edit dst:mutbytes, parts:slice<bytes>)
   let row:bytes
   slice.get row parts 0 ?
@@ -1696,9 +1704,13 @@ int main(void) {
     if (vive_add_at(&bank, 2, &b) || bank.field_rows.data[0].f0 != 0) return 19;
     uint8_t dst = 4, src[] = {0, 5};
     if (vive_mix(src, 1, src, 2) || !vive_mix(&dst, 1, src, 2) || dst != 1) return 10;
+    uint64_t next = 9;
+    if (vive_advance(UINT64_MAX, &next) != WRAP || next != (WRAP ? 0 : 9)) return 26;
     if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;
     if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
 #ifdef EXTERNAL
+    next = 9;
+    if ((&vive_advance)(UINT64_MAX, &next) != WRAP || next != (WRAP ? 0 : 9)) return 27;
     if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
     if (scaled<VIVE_INLINE_FN(vive_math_scale)>(5) != 2 * EXPECT + 1) return 11;
 #endif
@@ -1715,9 +1727,15 @@ int main(void) {
     for factor in (3, 5):
         if factor == 5:
             src.write_text(src.read_text().replace("*% 3", "*% 5"))
+            inc.write_text(inc.read_text().replace("+%", "+"))
         archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
+        # A newly refusing dependency needs a separate worker for the unchanged forwarding entry.
+        if factor == 3:
+            joined = set(archive["imported_bodies"])
+        else:
+            assert len(set(archive["imported_bodies"]) - joined) == 1
         for cc, options in (("cc", ["-DVIVE_DISABLE_ASM"]), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
-            subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}",
+            subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}", f"-DWRAP={int(factor == 3)}",
                             client, *options, "-lm", "-o", app/"client"], check=True)
             subprocess.run([app/"client"], check=True)
 

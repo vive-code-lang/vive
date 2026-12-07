@@ -79,9 +79,26 @@ private theorem base : (if !l.boundaries.contains (l.workers.exportRoot e)
   dsimp only
   cases l.boundaries.contains (l.workers.exportRoot e) <;> rfl
 
+private theorem bodies (ran : l.inlineBodies e = .ok bs) :
+    ∀ b, b ∈ (if !l.boundaries.contains (HostRecipe.root l e) && e.headerInline then bs
+              else HostRecipe.wrapper l e :: bs) ↔ Wrapped l e b := by
+  intro b
+  by_cases owns : (!l.boundaries.contains (HostRecipe.root l e) && e.headerInline) = true
+  · have nh : l.boundaries.contains (HostRecipe.root l e) = false ∧ e.headerInline = true := by simpa using owns
+    have member : HostRecipe.wrapper l e ∈ bs := by
+      apply (((HostRecipe.header_iff.mp ran).inlined nh.2).2 _).mpr
+      refine ⟨HostRecipe.root l e, .root (by simp), ?_⟩
+      simp [HostRecipe.wrapper, HostRecipe.included, Placement.headerSource, Placement.headerLink, nh.1,
+        HostRecipe.body, HostRecipe.procedure]
+    rw [if_pos owns, ← wrapped ran b]
+    simp only [List.mem_append, List.mem_cons, or_self]
+    exact ⟨Or.inr, fun h => h.elim (fun eq => eq.symm ▸ member) id⟩
+  · rw [if_neg owns]
+    exact wrapped ran b
+
 private theorem ready (ran : l.inlineBodies e = .ok bs) :
     (∃ row, buildWrapper l o e = .ok row) ↔ Storage l.workers.graph (Wrapped l e) := by
-  have cond := storage (g := l.workers.graph) (wrapped ran)
+  have cond := storage (g := l.workers.graph) (bodies ran)
   unfold buildWrapper
   rw [after ran,made,base]
   exact cond

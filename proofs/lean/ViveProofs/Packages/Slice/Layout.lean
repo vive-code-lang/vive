@@ -20,11 +20,11 @@ private theorem full_entries (h : Layout.Derived l p es trusted summaries object
   apply List.filter_eq_self.mpr
   exact fun _ _ => rfl
 
-private theorem convention (base : Convention.prepare w flags standalone nodes objects none = .ok c)
-    (banks : s.bankRoots = c.bankRoots) : Convention.prepare w flags standalone nodes objects (some s) = .ok c := by
+private theorem convention (base : Convention.prepare w flags standalone nodes objects none headers = .ok c)
+    (banks : s.bankRoots = c.bankRoots) : Convention.prepare w flags standalone nodes objects (some s) headers = .ok c := by
   have h := BankRoots.prepared base
-  change Except.ok (Convention.mk flags standalone s.bankRoots (.ofList s.bankRoots)) = _
-  rw [banks,←h.flags,←h.host,←h.table]
+  change Except.ok (Convention.mk flags standalone s.bankRoots (.ofList s.bankRoots) headers) = _
+  rw [banks,←h.flags,←h.host,←h.table,←BankRoots.headers_eq base]
 
 theorem boundaries (h : Layout.Derived l p es trusted summaries objects archive closed none) :
     l.entries.filter l.workers.byName.contains = l.entries := by
@@ -49,9 +49,9 @@ theorem active (h : Layout.Derived l p es trusted summaries objects archive clos
   have all := List.filter_eq_self.mp (boundaries h)
   exact List.filter_eq_self.mpr fun n hit => all _ ((order _).mp hit)
 
-theorem place (base : Placement.prepare p es trusted summaries objects archive closed none = .ok l)
+theorem place (base : Placement.prepare p es trusted summaries objects archive closed none separate = .ok l)
     (roots : s.roots = es.map (·.name)) (banks : s.bankRoots = l.convention.bankRoots) :
-    Placement.prepare p es trusted summaries objects archive closed (some s) = .ok (remask l s) := by
+    Placement.prepare p es trusted summaries objects archive closed (some s) separate = .ok (remask l s) := by
   obtain ⟨w,original,more⟩ := Result.bind_ok base
   obtain ⟨_,ok,more⟩ := Result.bind_ok more
   obtain ⟨_,faults,more⟩ := Result.bind_ok more
@@ -70,10 +70,10 @@ theorem place (base : Placement.prepare p es trusted summaries objects archive c
   simp only [first,bind,Except.bind,hosts,faults,grants,concurrent,isolated,same,writes]
   rfl
 
-theorem prepare (base : Placement.prepare p es trusted summaries objects archive closed none = .ok l)
+theorem prepare (base : Placement.prepare p es trusted summaries objects archive closed none separate = .ok l)
     (roots : s.roots = es.map (·.name)) (banks : s.bankRoots = l.convention.bankRoots)
     (order : s.boundaries = l.entries) :
-    Placement.prepare p es trusted summaries objects archive closed (some s) = .ok (trim l s.selected) := by
+    Placement.prepare p es trusted summaries objects archive closed (some s) separate = .ok (trim l s.selected) := by
   have h := Layout.derived base
   have sep : l.boundaries = .ofList l.entries := by rw [full_entries h]; exact h.boundaries
   have local_ : copySet l l.boundaries = l.localCopies := Thunk.ext h.localCopies.symm

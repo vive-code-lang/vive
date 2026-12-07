@@ -68,7 +68,7 @@ private theorem defined (h : Environment.Requires g n bit) : ∃ q ∈ g.procs, 
 
 variable {w : Workers} {closed : Bool} {n k : String}
 
-theorem saves_iff : BankRoots.Saves (Layout.describeNodes w closed true) n ↔ Saves w.graph closed n := by
+theorem saves_iff : BankRoots.Saves (Layout.describeNodes w closed true headers) n ↔ Saves w.graph closed n := by
   unfold BankRoots.Saves Saves Layout.describeNodes
   constructor
   · rintro ⟨node,m,save⟩
@@ -78,7 +78,7 @@ theorem saves_iff : BankRoots.Saves (Layout.describeNodes w closed true) n ↔ S
   · rintro ⟨q,hit,rfl,save⟩
     exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(supplies _ _).mpr save⟩
 
-theorem calls_iff : BankRoots.Calls (Layout.describeNodes w closed only) n k ↔ Calls w.graph n k := by
+theorem calls_iff : BankRoots.Calls (Layout.describeNodes w closed only headers) n k ↔ Calls w.graph n k := by
   constructor
   · rintro ⟨node,m,site⟩
     obtain ⟨q,hit,eq⟩ := List.mem_map.mp m
@@ -87,7 +87,7 @@ theorem calls_iff : BankRoots.Calls (Layout.describeNodes w closed only) n k ↔
   · rintro ⟨q,hit,rfl,site⟩
     exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(dependency _ _ _).mpr site⟩
 
-theorem carries_iff : BankRoots.Carries (Layout.describeNodes w closed only) n ↔ Environment.Requires w.graph n 0 := by
+theorem carries_iff : BankRoots.Carries (Layout.describeNodes w closed only headers) n ↔ Environment.Requires w.graph n 0 := by
   constructor
   · rintro ⟨node,m,carry⟩
     obtain ⟨q,hit,eq⟩ := List.mem_map.mp m
@@ -97,7 +97,7 @@ theorem carries_iff : BankRoots.Carries (Layout.describeNodes w closed only) n �
     obtain ⟨q,hit,rfl⟩ := defined requires
     exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(Environment.environment_iff _ _ _).mpr requires⟩
 
-theorem component : BankRoots.Observed (Layout.describeNodes w closed true) (BankRoots.sources w objects) n ↔
+theorem component : BankRoots.Observed (Layout.describeNodes w closed true headers) (BankRoots.sources w objects) n ↔
     Observes w objects closed n :=
   BankRoots.Component.congr (fun _ => saves_iff) (fun _ => carries_iff)
     (fun _ => Objects.nativeReferences_exact) (fun _ _ => calls_iff)
