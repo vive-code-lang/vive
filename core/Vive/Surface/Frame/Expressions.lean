@@ -1518,6 +1518,11 @@ private def wholeOctets (src : Expr) (site : Site) (ty : Core.Ty) : Expr :=
     | _ => .field src (site.token "len")
   Expr.window src site (.literalAt site 0) count
 
+private def inputOperand (a : Expr) : Expr × String :=
+  match a with
+  | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
+  | _ => (a,"")
+
 mutual
   /-- Borrow an octet sequence once for a packed access. A selected
       window must fit before the relative offset is evaluated. -/
@@ -2123,6 +2128,21 @@ mutual
         return ← value e (some (← freshSlot t))
     value e none expected
 
+  /-- Expression calls and explicit frames acquire the same loan at the
+      operand's position, before any subsequent operand runs. -/
+  private partial def callInput (t : Token) (callee : Callable) (f : Source.Formal)
+      (a arg : Expr) (mode : String) (hint : Option String) : Compile String := do
+    if let some (parent,_) ← byteProjection? a then
+      discard <| callInputPlace? t callee f a.site parent mode
+      return ← value a none hint
+    if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then
+      if mode == "&" then
+        let refType := f.type.filter (·.startsWith "ref<")
+        let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
+        return ← (← resolvePlace n arg).borrow n expected
+      return ← resolve (".".intercalate (n.text :: fields))
+    input a (some ((← get).shapes.inputType a f hint)) hint
+
   private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination))
       (expected : Option String := none) : Compile (Array String) := do
     let ⟨t,_,callee⟩ := call
@@ -2159,9 +2179,7 @@ mutual
           -- The temporary denotes the result. Calling the producer may have
           -- changed a cut captured by an earlier window argument.
           saved := {}
-        let (arg,mode) := match a with
-          | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
-          | _ => (a,"")
+        let (arg,mode) := inputOperand a
         let bits := (← bitField? bindingType a).isSome
         let range := if bits then none else some arg
         let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
@@ -2207,18 +2225,7 @@ mutual
             some <$> value arg (some (← freshSlot ty))
         else pure none
         let v ← if let some n := temporary then pure n
-        else if let some (parent,_) ← byteProjection? a then
-          discard <| callInputPlace? t callee f a.site parent mode
-          value a none hint
-        else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
-          -- Acquire the projected loan before any later argument runs.
-          if mode == "&" then
-            let refType := f.type.filter (·.startsWith "ref<")
-            let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
-            (← resolvePlace n arg).borrow n expected
-          else
-            resolve (".".intercalate (n.text :: fields))
-        else input a (some ((← get).shapes.inputType a f hint)) hint
+          else callInput t callee f a arg mode hint
         let needed ← if callee.logical || f.byValue || !mode.isEmpty then pure false
           else match f.type with
             | some ty => pure (ty == "word")
@@ -2462,7 +2469,15 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
     | .resident e =>
       let c := callee?.get!
       let f := formals[actuals.size]!
-      let marker := (c.mode f).argument
+      let mode := c.mode f
+      let (operand,mark) := inputOperand e
+      if mark == "&" || ((mode == .read || mode == .value) && (← get).isScalar (f.type.getD "word")) then
+        let v ← callInput target c f e operand mark (c.inputHint f)
+        let v ← if mark.isEmpty then hold e v (edits > 0) else pure v
+        actuals := actuals.push v
+        if mayEdit e then saved := {}
+        continue
+      let marker := mode.argument
       if let some view ← windowOperand? target c f marker e wordInput then
         actuals := actuals.push view
         if mayEdit e then saved := {}

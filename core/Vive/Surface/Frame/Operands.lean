@@ -218,7 +218,7 @@ inductive CallOperand where
   | resident (arg : Expr)
   deriving Inhabited
 
-def parseCallOperand (operand : List String → Parse String := parseWord) : Parse CallOperand := do
+def parsePlaceOperand (operand : List String → Parse String) : Parse CallOperand := do
   let start ← Surface.peek
   let root ← operand ["[",",",")"]
   unless ← Surface.accept "[" do return .place root
@@ -242,6 +242,22 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
   let count ← Surface.expression
   Surface.expect "]"
   return .window root offset count
+
+def compoundOperand (e : Expr) :=
+  !((fieldPath e).1 matches .name .. | .literal .. | .index .. | .window ..)
+
+/-- Recognize a complete expression between operand separators. Names
+    and their existing selectors use the place grammar. -/
+def computedOperand? : Parse (Option Expr) := do
+  unless (← get).logicalFrame && ![",",")"].contains (← Surface.peekAt 1).text do return none
+  let e ← Surface.expression
+  if [",",")"].contains (← Surface.peek).text && compoundOperand e then return some e
+  return none
+
+def parseCallOperand (operand : List String → Parse String := parseWord) : Parse CallOperand := fun cursor =>
+  match computedOperand? cursor with
+  | .ok (some e) next => .ok (.resident e) next
+  | _ => parsePlaceOperand operand cursor
 
 /-- A whole frame can omit its modes. Keep an explicit mode separate
     from the operand until the receiving signature is known. -/

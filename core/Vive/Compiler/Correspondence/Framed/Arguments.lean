@@ -24,13 +24,13 @@ def SampleAt (plan : InvocationPlan) (script : Frame.Script) (i : Nat) (place : 
     Capture.lookup script read_.first = .ok pc
 
 def reads (plan : InvocationPlan) :=
-  plan.arguments.inputs.filterMap (fun x => x.read?.map (x,·))
+  plan.arguments.evaluationOrder.filterMap (fun x => x.read?.map (x,·))
 
 private theorem member {plan : InvocationPlan} (h : pair ∈ plan.reads) :
     pair.1 ∈ plan.arguments.inputs ∧ pair.1.read? = some pair.2 := by
   obtain ⟨x,mem,hit⟩ := List.mem_filterMap.mp h
   obtain ⟨r,found,rfl⟩ := Option.map_eq_some'.mp hit
-  exact ⟨mem,found⟩
+  exact ⟨Arguments.mem_evaluationOrder.mp mem,found⟩
 
 def position (s : Frame.Script) (r : InputRead) := (Capture.lookup s r.first).toOption.getD 0
 
@@ -50,8 +50,8 @@ theorem InSequence.ordered {plan : InvocationPlan} (h : plan.InSequence p inv) :
   intro a b hx hy le x left y right
   obtain ⟨r,first,rfl⟩ := Option.map_eq_some'.mp left
   obtain ⟨t,last_,rfl⟩ := Option.map_eq_some'.mp right
-  have prev := (h.1 a hx).located.2.2 r first
-  have next := (h.1 b hy).located.2.2 t last_
+  have prev := (h.1 a (Arguments.mem_evaluationOrder.mp hx)).located.2.2 r first
+  have next := (h.1 b (Arguments.mem_evaluationOrder.mp hy)).located.2.2 t last_
   exact Nat.le_trans prev.2 (Nat.le_trans le next.1)
 
 def Invocation.actuals (i : Invocation) :=

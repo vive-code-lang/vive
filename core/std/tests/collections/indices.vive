@@ -6,8 +6,7 @@ fn main()
   using values := vector_filled(8, 3)?
   i = 1
   item = 12
-  outside = i + 7
-  if try vector_swap values i outside fail
+  if try vector_swap(edit values, i, i + 7) fail
   vector_exchange(edit values, i + 1, edit item)?
   values.vector_swap(0, i + 1)?
   moved = vector_remove(edit values, i + 1)?

@@ -307,6 +307,11 @@ as in `if try adjust count item value then invoke add total value ?`.
 On the next line, write `else` followed by one statement, such as
 `else data[pos] = value`. Each arm can also have its own indented block.
 Use parentheses and commas when an operand needs its own spaces.
+For example, `if try quote(&prices[i], edit i, cents)` borrows the
+selected price before the call can change `i`. With matching names
+you can write `if try quote &prices[i] ..`. A missing price takes the
+enclosing failure path before the call. A refusal by `quote` takes
+the `else` branch.
 The operation runs once. Each branch has exactly the places and
 permissions on its declared exit, including any returned owners.
 [Example with an owner and a diagnostic](../core/tests/integration/source_forms/logical_calls.py)

@@ -423,7 +423,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have selected := (c.arguments_iff).mp expand
       have forwarded : Forward argumentName written inferred original := selected.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.1
-      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail⟩,⟨rfl,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail,dispatch?⟩,⟨rfl,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)

@@ -64,6 +64,54 @@ fn caller n -> sum accepted refused
         assert result.returncode and reason in result.stderr, result.stderr
 
 
+def check_computed_frame(work):
+    fn = export(work, """places: word
+private fn next(edit n) -> old
+  old = n
+  n +%= 1
+private fn collect(edit hits, before, live, after, item:u8, flag:bool) -> value ! bad
+  hits +%= 1
+  if !flag fail 7
+  return before +% live +% after +% word(item)
+fn caller seed delta -> hits count result
+  hits = 0
+  count = seed
+  on fail return hits count 99
+  if try collect(edit hits, count +% 0, count, next(edit count)? + delta, u8(3), seed != 0, value, bad)
+    return hits count value
+  return hits count bad
+""", [WORD, WORD])
+    # A named place observes the later edit at dispatch. The computed
+    # first operand captures the incoming value. Operand overflow occurs
+    # after next edits count and before collect can increment hits.
+    assert observe(fn, 3, 2) == (1, 4, 15)
+    assert observe(fn, 0, 2) == (1, 1, 7)
+    assert observe(fn, 2**64 - 1, 1) == (0, 0, 99)
+    check_framed(work)
+    loan = work / "loan"
+    loan.mkdir()
+    fn = export(loan, """places: word
+struct Row code amount:word
+
+private fn quote(row:&Row, edit i) -> price
+  i +%= 1
+  guard row.code
+  return row.amount
+
+fn caller n -> price i branch
+  let prices:Row[2] = .(Row(1 41), Row(0 17))
+  i = n
+  on fail return 0 i 2
+  if try quote &prices[i] ..
+    return price i 1
+  return 0 i 0
+""", [WORD])
+    assert observe(fn, 0) == (41, 1, 1)
+    assert observe(fn, 1) == (0, 2, 0)
+    assert observe(fn, 2) == (0, 2, 2)
+    check_framed(loan)
+
+
 def check_result_index(work):
     fn = export(work, """places: word
 private fn head window:bytes => window[0]
@@ -3487,7 +3535,7 @@ def main():
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
-        check_default_inputs, check_default_results, check_repeated_result, check_result_index, check_resident_windows, check_projected_capture,
+        check_default_inputs, check_default_results, check_repeated_result, check_computed_frame, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,

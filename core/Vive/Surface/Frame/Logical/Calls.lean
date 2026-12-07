@@ -87,7 +87,8 @@ def symbol (ts : Array Token) (i : Nat) := placeName ts[i]!.text || Template.hol
 
 def atom (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
-  symbol ts i || word.front.isDigit || word == ".." || word == "::" || word.startsWith "\""
+  symbol ts i || word.front.isDigit || word == ".." || word == "::" || word.startsWith "\"" ||
+    (word == "&" && i+1 < ts.size && adjacent ts (i+1) && symbol ts (i+1))
 
 def suffix (word : String) := ["?","else","->","either","or"].contains word
 

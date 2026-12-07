@@ -154,6 +154,23 @@ structure Arguments where
   observations : Observes scope expanded inputs
   onRefusal : Option (List Surface.Frame.Close)
   residentIndices : List String := []
+  dispatch? : Option String := none
+
+/-- A logical invocation samples each value in source order. A complete
+    frame computes its expressions and bounds in source order, then reads
+    bare slots at dispatch. Its physical row keeps declaration order. -/
+def Arguments.evaluationOrder (a : Arguments) : List NamedInput :=
+  match a.dispatch? with
+  | none => a.inputs
+  | some at_ => a.inputs.filter (·.first != at_) ++ a.inputs.filter (·.first == at_)
+
+@[simp] theorem Arguments.mem_evaluationOrder {a : Arguments} :
+    x ∈ a.evaluationOrder ↔ x ∈ a.inputs := by
+  unfold evaluationOrder
+  cases a.dispatch? with
+  | none => rfl
+  | some at_ => by_cases h : x.first = at_ <;> simp [h]
+
 
 theorem Arguments.observed {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
     (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,fields)) :

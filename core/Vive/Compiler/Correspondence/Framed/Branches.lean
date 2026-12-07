@@ -5,22 +5,6 @@ import Vive.Compiler.Correspondence.Framed.Values
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr)
 
-private def issue (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
-    (outputs : Bindings := []) : Read Unit := do
-  let args ← callee.evaluate given
-  let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
-  let frame := CallFrame.mk callee.signature row outputs none
-  if !outputs.isEmpty then freshResults site callee.signature frame.row
-  let outputs ← outputs.mapM fun (key,place) => do return (key,← name place)
-  let first ← checkpoint site
-  effect site "call" (callee.target.text :: {frame with vacant:=outputs}.row) edge
-  let last ← checkpoint site
-  let direct := callee.signature.successResults.filterMap fun f =>
-    (outputs.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
-  let results := CallOutputs.mk direct last last
-  let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) callee.signature.frame args.val results none first last
-  modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
-
 private def localWindow (calls : Surface.Frame.Callables) (formal : Source.Formal) :=
   calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..)
 
@@ -61,7 +45,7 @@ private def positionalWindow (site : Surface.Site) (op : Operation) (args : List
     else
       let .place key := x | throw "expected a result place"
       outputs := outputs.push (f.name,key)
-  issue c site inputs.toList edge outputs.toList
+  issueFrame c site inputs.toList edge outputs.toList
   return true
 
 /-- A clipped slice or typed view gives the worker a locally opened
@@ -84,7 +68,7 @@ def localWindowCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (e
   let inputs ← callee.writtenInputs (terms.toList.map term)
   let (_,expanded) ← liftM (callee.arguments inputs)
   unless (formals.zip expanded).any (fun (f,x) => x.window?.isSome && localWindow calls f) do return false
-  issue callee site inputs edge
+  issueFrame callee site inputs edge
   return true
 
 def condition (tokens : Phrase) (yes no : String) : Read Unit := do

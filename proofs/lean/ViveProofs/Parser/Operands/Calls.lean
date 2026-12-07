@@ -62,31 +62,39 @@ def residentBase (scope : Cursor) (site : Site) (root : String) (i : Expr) : Exp
 
 /-- A resident continues through logical postfix selectors. A window
     ends after its offset and count. -/
-inductive Call (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
-  | place (root : name s n u) (plain : (token u).text ≠ "[") : Call name expr s (.place n) u
+inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
+  | place (root : name s n u) (plain : (token u).text ≠ "[") : Place name expr s (.place n) u
   | whole (root : name s n u) (left : (token u).text = "[") (dots : whole true (advance u)) :
-      Call name expr s (.window n (.literal (token (advance u)) 0)
+      Place name expr s (.window n (.literal (token (advance u)) 0)
         (.name (token (advance u))))
         (advance (advance (advance u)))
   | counted (root : name s n u) (left : (token u).text = "[") (dots : leadingDots true (advance u))
       (written : (token (advance (advance u))).text ≠ "]")
       (count : expr 1 (advance (advance u)) len v) (right : (token v).text = "]") :
-      Call name expr s (.window n (.literal (token (advance u)) 0) len) (advance v)
+      Place name expr s (.window n (.literal (token (advance u)) 0) len) (advance v)
   | tail (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
       (offset : expr 1 (advance u) i v) (dots : whole true v) :
-      Call name expr s (.window n i (.windowEnd (token v) (.name (token v)))) (advance (advance v))
+      Place name expr s (.window n i (.windowEnd (token v) (.name (token v)))) (advance (advance v))
   | interval (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
       (offset : expr 1 (advance u) i v) (dots : leadingDots true v) (written : (token (advance v)).text ≠ "]")
       (stop : expr 1 (advance v) hi w) (right : (token w).text = "]") :
-      Call name expr s (.window n i (.windowEnd (token v) hi)) (advance w)
+      Place name expr s (.window n i (.windowEnd (token v) hi)) (advance w)
   | resident (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
       (index : expr 1 (advance u) i v) (right : (token v).text = "]")
       (suffix : Suffix true expr (residentBase (advance v) (token s).toSite n i) (advance v) arg t) :
-      Call name expr s (.resident arg) t
+      Place name expr s (.resident arg) t
   | window (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
       (offset : expr 1 (advance u) i v) (comma : (token v).text = ",")
       (count : expr 1 (advance v) len w) (right : (token w).text = "]") :
-      Call name expr s (.window n i len) (advance w)
+      Place name expr s (.window n i len) (advance w)
+
+def Computed (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
+  s.logicalFrame ∧ (token s 1).text ∉ [",",")"] ∧ expr 1 s e t ∧
+  (token t).text ∈ [",",")"] ∧ Frame.compoundOperand e
+
+def Call (name : Relation String) (expr : ExprRule) (s : Cursor) (x : Frame.CallOperand) (t : Cursor) :=
+  (∃ e, Computed expr s e t ∧ x = .resident e) ∨
+  (¬(∃ e u, Computed expr s e u) ∧ Place name expr s x t)
 
 abbrev CallRule := Call (Operand ["[",",",")"]) ReadExpr
 
@@ -95,10 +103,10 @@ variable {read : List String → Parse String} {rule : Relation String}
 def ReadsRoot (read : List String → Parse String) (rule : Relation String) :=
   ∀ {s n t}, Reads (read ["[",",",")"]) s n t ↔ rule s n t
 
-theorem call_using (root : ReadsRoot read rule) :
-    Reads (Frame.parseCallOperand read) s x t ↔ Call rule ReadExpr s x t := by
+private theorem place_using (root : ReadsRoot read rule) :
+    Reads (Frame.parsePlaceOperand read) s x t ↔ Place rule ReadExpr s x t := by
   unfold ReadsRoot at root
-  unfold Frame.parseCallOperand
+  unfold Frame.parsePlaceOperand
   simp only [reads_bind, accept_bind, ↓prefix_bind, reads_get, reads_peek, reads_expect, reads_pure, reads_take, reads_ite]
   simp [root,and_assoc, exists_and_left]
   constructor
@@ -134,6 +142,18 @@ theorem call_using (root : ReadsRoot read rule) :
     | window name left form offset comma count right =>
       exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,offset,.inl ⟨by simp [comma],
         .inr ⟨by simp [leadingDots,comma],comma,_,_,count,right,rfl,rfl⟩⟩⟩⟩⟩
+
+private theorem computed_iff :
+    Reads Frame.computedOperand? s (some e) t ↔ Computed ReadExpr s e t := by
+  simp [Frame.computedOperand?,Computed,reads_ite,and_assoc,ReadExpr]; grind
+
+theorem call_using (root : ReadsRoot read rule) :
+    Reads (Frame.parseCallOperand read) s x t ↔ Call rule ReadExpr s x t := by
+  simp only [Call,← computed_iff,← place_using root]
+  unfold Reads Frame.parseCallOperand
+  cases Frame.computedOperand? s with
+  | error _ _ => simp
+  | ok opt next => cases opt <;> simp <;> grind
 
 theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t :=
   call_using operand_iff

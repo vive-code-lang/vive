@@ -31,7 +31,7 @@ theorem NamedInput.Scoped.located {x : NamedInput} (h : x.Scoped s) :
 namespace InvocationPlan
 
 def stages (plan : InvocationPlan) (s : Frame.Script) (call : Nat) : Phases :=
-  ⟨plan.arguments.inputs.map (·.phase s),call⟩
+  ⟨plan.arguments.evaluationOrder.map (·.phase s),call⟩
 
 abbrev Located (plan : InvocationPlan) (s : Frame.Script) := ∀ x ∈ plan.arguments.inputs, x.Scoped s
 
@@ -45,7 +45,7 @@ abbrev Staged (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc
   plan.Located p.script ∧ (plan.stages p.script inv.pc).Samples p q policy start out log seen
 
 theorem Staged.order {plan : InvocationPlan} (h : plan.Staged p q inv policy start out log seen) :
-    plan.arguments.inputs.Pairwise (fun a b => (seen (a.phase p.script).ready).events <+: (seen (b.phase p.script).first).events) := by
+    plan.arguments.evaluationOrder.Pairwise (fun a b => (seen (a.phase p.script).ready).events <+: (seen (b.phase p.script).first).events) := by
   have indices := List.pairwise_map.mp h.2.ordered.2.2
   apply List.Pairwise.imp_of_mem _ indices
   intro x y hx hy le
@@ -81,7 +81,7 @@ theorem Staged.visits {plan : InvocationPlan} (h : plan.Staged p q inv policy st
     exact ⟨site,actual,before,at_,path.count at_⟩
   refine ⟨t,path,?_⟩
   intro x member
-  have at_ : x.phase p.script ∈ phases.list := List.mem_map_of_mem member
+  have at_ : x.phase p.script ∈ phases.list := List.mem_map_of_mem (Arguments.mem_evaluationOrder.mpr member)
   obtain ⟨a,b,_⟩ := (h.1 _ member).located
   have first := Phases.Marker.first at_
   have ready := Phases.Marker.ready at_
@@ -103,7 +103,7 @@ theorem InSequence.prefix {plan : InvocationPlan} (ordered : plan.InSequence p i
   refine ⟨trail,path,?_⟩
   dsimp only
   intro x mem
-  have part : x.phase p.script ∈ (plan.stages p.script inv.pc).list := List.mem_map_of_mem mem
+  have part : x.phase p.script ∈ (plan.stages p.script inv.pc).list := List.mem_map_of_mem (Arguments.mem_evaluationOrder.mpr mem)
   exact ⟨counts _ (Phases.Marker.first part),counts _ (Phases.Marker.ready part)⟩
 
 end InvocationPlan

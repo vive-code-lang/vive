@@ -995,6 +995,15 @@ pages may participate in the same call. Each selection must obey the
 rules for editing its container. The callee cannot receive overlapping
 edits to a parent and its child.
 
+In a logical procedure, a complete frame accepts an expression for
+a read-only scalar input or an explicit shared loan such as `&rows[i]`.
+For example, `if try vector_swap(edit values,
+i, i + 7)` computes the second index before invoking the swap. Expressions
+and bounds evaluate in their written order. A bare name supplies its place
+at dispatch. If an operand refuses, the enclosing failure handler runs.
+Once the call starts, `if try` selects the branch for its exit.
+[Computed inputs](../../core/tests/integration/source_forms/logical_calls.py)
+
 In an ordinary whole-frame call inside a logical procedure, a subscript
 with one coordinate selects a resident for an `edit` input. It can name
 a field of that resident. For example, `if try insert(store[i].values,
@@ -2197,10 +2206,10 @@ frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
-frame-argument = [ CORE-NAME, ":" ], frame-operand | logical-value | ".." | "group", frame-arguments ;
+frame-argument = [ CORE-NAME, ":" ], ( frame-operand | logical-value ) | ".." | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
-              | [ "edit" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
+              | [ "edit" | "&" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
 (* The three physical operands src, =>, dst form a single actual.
    The success edge writes the staged word to dst. *)
 policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;
@@ -2283,9 +2292,9 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values
    usual meaning. A comma after it introduces the explicit tuple form. *)
 destination-names = CORE-NAME, { CORE-NAME } ;
 (* A space-delimited call starts with a named operation. Its operands
-   begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
+   begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
-logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
+logical-operand = ( [ "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
