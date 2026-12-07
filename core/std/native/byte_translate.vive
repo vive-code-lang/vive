@@ -77,12 +77,10 @@ private asm fn translate_blocks:ByteTable
     movi @quarter, #64
     1: ld1 {v1.16b}, [x9], @step
     tbl @value, {v16.16b-v19.16b}, @key
+    .irp bank, v20.16b-v23.16b, v24.16b-v27.16b, v28.16b-v31.16b
     sub @key, @key, @quarter
-    tbx @value, {v20.16b-v23.16b}, @key
-    sub @key, @key, @quarter
-    tbx @value, {v24.16b-v27.16b}, @key
-    sub @key, @key, @quarter
-    tbx @value, {v28.16b-v31.16b}, @key
+    tbx @value, {\bank}, @key
+    .endr
     st1 {v2.16b}, [x10], @step
     subs @remaining, @remaining, @step
     mov @step, #16
@@ -99,7 +97,7 @@ fn byte_translate:ByteTable
 
 # Mask a short row. For longer rows only the first two blocks
 # can overlap, with all subsequent blocks ending on the row boundary.
-fragment BeginRows(mask, move, reg)
+fragment LookupRows(width, move, reg)
   instructions
     mov %[rows], %r8
     mov %[src], %r9
@@ -113,16 +111,15 @@ fragment BeginRows(mask, move, reg)
     3:
     |> {move} %%{reg}, %%k3
     lea -1(%[count]), %r11
-    |> and ${mask}, %%r11d
+    |> and $(64/{width} - 1), %%r11d
     inc %r11d
     2: xor %eax, %eax
     mov %r11, %rcx
     1:
-
-fragment EndRows(width, step)
+  ..body
   instructions
     add %rcx, %rax
-    |> mov ${step}, %%ecx
+    |> mov $(64/{width}), %%ecx
     cmp %[count], %rax
     jb 1b
     add %[pitch], %r9
@@ -135,21 +132,20 @@ signature TranslateRows ..ByteTable rows count pitch:word
 # The high bit selects between two pairs of 64-byte registers.
 private asm fn translate_bytes:TranslateRows
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
-  clobber rax rcx r8 r9 r10 r11 zmm[0..6] k1 k3
+  clobber rax rcx r[8..12] zmm[0..6] k1 k3
   expand LowerBanks
-  expand BeginRows(63, kmovq, rax)
-  instructions
-    vmovdqu8 (%r9,%rax), %zmm4{%k3}{z}
-  expand ByteLookup
-  instructions
-    vmovdqu8 %zmm4, (%r10,%rax){%k3}
-  expand EndRows(1, 64)
+  expand LookupRows(1, kmovq, rax)
+    instructions
+      vmovdqu8 (%r9,%rax), %zmm4{%k3}{z}
+    expand ByteLookup
+    instructions
+      vmovdqu8 %zmm4, (%r10,%rax){%k3}
 end
 
 # The high two bits select a bank of 64 halfwords.
 private asm fn translate_halfwords:TranslateRows
   target x86_64 cpu.avx512f cpu.avx512bw
-  clobber rax rcx r8 r9 r10 r11 zmm[0..14] k[1..4]
+  clobber rax rcx r[8..12] zmm[0..14] k[1..4]
   expand LowerBanks
   instructions
     .irp bank,4,5,6,7
@@ -159,36 +155,34 @@ private asm fn translate_halfwords:TranslateRows
     vpbroadcastw %eax, %zmm12
     mov $128, %eax
     vpbroadcastw %eax, %zmm13
-  expand BeginRows(31, kmovd, eax)
-  instructions first second third fourth bit6 bit7:%zmm[8..14]
-    vpmovzxbw (%r9,%rax), @first{%k3}{z}
-    vptestmw @bit6, @first, %k1
-    vptestmw @bit7, @first, %k2
-    vmovdqa64 @first, @second
-    vmovdqa64 @first, @third
-    vmovdqa64 @first, @fourth
-    vpermi2w %zmm1, %zmm0, @first
-    vpermi2w %zmm3, %zmm2, @second
-    vpermi2w %zmm5, %zmm4, @third
-    vpermi2w %zmm7, %zmm6, @fourth
-    vpblendmw @second, @first, @first{%k1}
-    vpblendmw @fourth, @third, @third{%k1}
-    vpblendmw @third, @first, @first{%k2}
-    vmovdqu16 @first, (%r10,%rax,2){%k3}
-  expand EndRows(2, 32)
+  expand LookupRows(2, kmovd, eax)
+    instructions first second third fourth bit6 bit7:%zmm[8..14]
+      vpmovzxbw (%r9,%rax), @first{%k3}{z}
+      vptestmw @bit6, @first, %k1
+      vptestmw @bit7, @first, %k2
+      vmovdqa64 @first, @second
+      vmovdqa64 @first, @third
+      vmovdqa64 @first, @fourth
+      vpermi2w %zmm1, %zmm0, @first
+      vpermi2w %zmm3, %zmm2, @second
+      vpermi2w %zmm5, %zmm4, @third
+      vpermi2w %zmm7, %zmm6, @fourth
+      vpblendmw @second, @first, @first{%k1}
+      vpblendmw @fourth, @third, @third{%k1}
+      vpblendmw @third, @first, @first{%k2}
+      vmovdqu16 @first, (%r10,%rax,2){%k3}
 end
 
 # Gather one word for each active key.
 private asm fn translate_words:TranslateRows
   target x86_64 cpu.avx512f
-  clobber rax rcx r8 r9 r10 r11 zmm0 zmm1 k1 k3
-  expand BeginRows(15, kmovw, eax)
-  instructions
-    vpmovzxbd (%r9,%rax), %zmm0{%k3}{z}
-    kmovw %k3, %k1
-    vpgatherdd (%[table],%zmm0,4), %zmm1{%k1}
-    vmovdqu32 %zmm1, (%r10,%rax,4){%k3}
-  expand EndRows(4, 16)
+  clobber rax rcx r[8..12] zmm0 zmm1 k1 k3
+  expand LookupRows(4, kmovw, eax)
+    instructions
+      vpmovzxbd (%r9,%rax), %zmm0{%k3}{z}
+      kmovw %k3, %k1
+      vpgatherdd (%[table],%zmm0,4), %zmm1{%k1}
+      vmovdqu32 %zmm1, (%r10,%rax,4){%k3}
 end
 
 # Check every source row, output row and table cell before the assembly
