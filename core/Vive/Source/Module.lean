@@ -731,10 +731,10 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let mut imported := {}
   for (file,paths) in scopes do
     let deps := files.dependencies.getD file []
-    let reachable := if seed.own.isEmpty then some paths else none
     let available := publicCalls.forPeer file files.dependencies
-    let calls := {available with directImports := (Std.HashSet.ofList deps).insert file,
-                                    fileScope := some ⟨reachable,deps,publicImports⟩}
+    let calls := {available with
+      directImports := (Std.HashSet.ofList deps).insert file,
+      fileScope := some ⟨paths,deps,publicImports,!seed.own.isEmpty,seed.typeOrigins⟩}
     let calls := (files.names[file]?).elim calls (·.calls calls)
     let calls := {calls with nominals := calls.nominals.insertMany (dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers codeGroups paths

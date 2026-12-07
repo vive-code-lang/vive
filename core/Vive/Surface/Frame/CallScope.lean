@@ -33,9 +33,11 @@ structure PackageResolver where
 /-- Exact names can use the import closure. Namespace shorthand follows
     only public edges after the first import. -/
 structure FileScope where
-  reachable : Option (Thunk (Std.HashSet String))
+  reachable : Thunk (Std.HashSet String)
   imports : List String
   publicImports : Thunk Source.PublicImports
+  packageCalls : Bool
+  packageTypes : Std.HashMap String (List String)
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -178,10 +180,12 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
   return {s with aliases,typeOrigins}
 
-private def reachable (s : Callables) := s.fileScope.bind (·.reachable)
-
 def knowsType (s : Callables) (name : String) : Bool :=
-  (s.typeOrigins.getD name []).any fun path => s.reachable.all (·.get.contains path)
+  match s.fileScope with
+  | none => s.typeOrigins.contains name
+  | some scope =>
+    scope.packageTypes.contains name ||
+      (s.typeOrigins.getD name []).any fun path => scope.reachable.get.contains path
 
 /-- All callers share this scope. An ordinary structural match needs no
     alias table and keeps the author's spelling in the inferred place. -/
@@ -265,7 +269,7 @@ def rawBridge? (s : Callables) (parent : Option String) (dst : Core.Ty) : Option
 
 def namedLayout? (s : Callables) (label : String) : Option Core.PackedFormat := do
   if s.aliases.isEmpty then none else
-  let name := s.nominals.resolve label
+  let name := s.nominals.getD label label
   guard (s.knowsType name)
   (← s.storageType? name).packedFormat?
 
@@ -286,7 +290,7 @@ def byteStorage (ty : Core.Ty) : Bool :=
   octetView ty || ty.sliceElement? == some .octet
 
 def layoutKey (s : Callables) (key : String) : Bool :=
-  s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.resolve key))
+  s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.getD key key))
 
 def byteSelection? (s : Callables) (ty : Core.Ty) (name : String) : Option ByteSelection := do
   if let some fmt := ty.packedFormat? then
@@ -432,8 +436,8 @@ private def namespaceImport (s : Callables) (path : String) : Bool :=
     !scope.imports.isEmpty && scope.publicImports.get.reexports scope.imports path
 
 private def visible (s : Callables) (c : Callable) : Bool :=
-  match s.reachable, c.modulePath with
-  | some paths, some path => s.namespaceImport path || paths.get.contains path
+  match s.fileScope, c.modulePath with
+  | some scope, some path => scope.packageCalls || s.namespaceImport path || scope.reachable.get.contains path
   | _, _ => true
 
 def missingImport? (s : Callables) (name : String) : Option String := do

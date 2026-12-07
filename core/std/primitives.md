@@ -19,7 +19,9 @@
 
 Import [byte_layouts.vive](byte_layouts.vive) for the little-endian
 names `LE16`, `LE24`, `LE32`, `LE48` and `LE64`. Use the same widths
-with `BE` for big-endian data.
+with `BE` for big-endian data. In a package, add `"byte_layouts"` to
+the `std` dependency's module list. If a sibling file declares the
+layout, import that file where you use its selectors.
 
 | Expression | Interpretation |
 | --- | --- |

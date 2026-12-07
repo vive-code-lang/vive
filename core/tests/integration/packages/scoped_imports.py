@@ -70,6 +70,22 @@ end
     invoke(pkg, error="file imports must be written outside templates")
 
 
+def layout_imports(work):
+    layout = "type Cell = bytes<u16be>\n"
+    provider = package(work, "formats", layout)
+    app = package(work, "reading", "imports reader sibling\n", provider.name)
+    (app / "sibling.vive").write_text("")
+    read = "fn first(data:bytes) -> value:word = data.Cell[0]\n"
+    (app / "reader.vive").write_text(read)
+    invoke(app)
+    # A dependency procedure cannot expose an unimported sibling's layout.
+    (provider / "lib.vive").write_text("fn other() -> n:word = 1\n")
+    (app / "sibling.vive").write_text(layout)
+    invoke(app, error="unknown byte layout")
+    (app / "reader.vive").write_text("imports sibling\n" + read)
+    invoke(app)
+
+
 def layout_peer(work):
     name = "edit-row.vive"
     header = f"private record Row open in {name} value:word\n"
@@ -533,6 +549,7 @@ end
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
         sibling_files(Path(d))
+        layout_imports(Path(d))
         layout_peer(Path(d))
         callable_peer(Path(d))
         layout_origins(Path(d))

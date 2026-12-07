@@ -93,7 +93,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let name := Source.Targets.name n
       let visible := idx.typeNames.getD name name
       let sourceName := (visible.splitOn ".").getLast!
-      let layout := if kind == "type" && visible == sourceName && idx.calls.nominals.resolve visible == name
+      let layout := if kind == "type" && visible == sourceName && idx.calls.nominals.getD visible visible == name
         then idx.calls.byteSelection? .bytes visible else none
       if let some (.member f) := layout then
         let some ts := aliasSite? doc d.header | continue
