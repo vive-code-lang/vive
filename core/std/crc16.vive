@@ -1,11 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import crc_msb.vive
 
-fragment Crc16AnsiLane(tableOffset, lane)
-  read src[edit p] u8(lane)
-  lane +%= tableOffset
-  slice(edit lane)?
-
 places: word
 arithmetic checked
 
@@ -45,11 +40,10 @@ fn update src:bytes start stop seed -> out
     read src[edit p] u8(octet)
     lane6 = (acc & 255 ^ octet) +% 0x600
     slice(edit lane6)?
-    expand Crc16AnsiLane(0x500, lane5)
-    expand Crc16AnsiLane(0x400, lane4)
-    expand Crc16AnsiLane(0x300, lane3)
-    expand Crc16AnsiLane(0x200, lane2)
-    expand Crc16AnsiLane(0x100, lane1)
+    static expand i in [5 4 3 2 1]
+      read src[edit p] u8(lane{i})
+      lane{i} +%= {(i * 256)}
+      slice(edit lane{i})?
     read src[edit p] u8(lane0)
     slice(edit lane0)?
     acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0

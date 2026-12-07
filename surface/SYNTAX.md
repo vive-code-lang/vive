@@ -1012,9 +1012,18 @@ for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
 
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
-3. Write `w{i}` to select `w0` through `w3` in order. The
-[SHA-2 schedule](../core/std/sha2_rounds.vive) uses this pattern
-to name a fixed set of message words.
+3. Write `w{i}` to select `w0` through `w3` in order. For the next
+word in a ring, use `w{(i + 1) % 4}`. Without a name, `{(4 * i)}`
+supplies a constant byte offset. Start the calculation with `{(` and
+use literals, static bindings or a selected code family’s length.
+The [SHA-2 schedule](../core/std/sha2_rounds.vive)
+uses this pattern to name the earlier words for each round.
+Use a parenthesized argument list for calls that contain a computation,
+as in `read_word(src, {(4 * i)})?`.
+
+To step back in a ring, write `w{(i - 1 + 4) % 4}`. The temporary
+value of `i - 1` may be negative. A final negative value such as
+`{(0 - 1)}` is an error.
 
 #### Share rows in static loops
 

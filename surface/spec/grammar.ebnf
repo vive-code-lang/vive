@@ -244,7 +244,7 @@ policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;
 policy-actual = frame-argument | frame-word, ",", "=>", ",", CORE-NAME ;
 frame-call = frame-word, frame-arguments | call-policy, frame-word, policy-arguments ;
 frame-word = frame-part, { frame-part } ;
-frame-part = CORE-NAME | family-name | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
+frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | "<<" | ">>" | ".." | "&"
            | frame-type-arguments
            | "[", "]" | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
@@ -315,7 +315,10 @@ logical-update = frame-place, numeric-op, "=", logical-value ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value ;
-frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" } ;
+(* In logical bodies, the braces start with an adjacent opening parenthesis.
+   Use integer arithmetic and the lengths of selected code families. *)
+computed-word = [ IDENT ], "{", "(", logical-value, ")", { binary-op, frame-prefix }, "}" ;
+frame-place = ( CORE-NAME | family-name | computed-word ), { ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 (* An indented assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
@@ -348,7 +351,7 @@ frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
                      | argument-group ;
 argument-range = "..", [ field-literal | place-path, [ ".." ] ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
-frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
+frame-primary = family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;

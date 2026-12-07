@@ -47,7 +47,7 @@ family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rota
     h = (t1 +% s0 +% majority) & mask
 
   fn {prefix}_compress_words(edit state ring:mutbytes)
-    static for index field in [0 a, 1 b, 2 c, 3 d, 4 e, 5 f, 6 g, 7 h]
+    static for index, field in [a b c d e f g h]
       offset = index <<% shift
       field = {prefix}_get(state, offset)?
     # Expand one complete rotation of the schedule. The next sixteen
@@ -59,13 +59,8 @@ family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rota
     while i < rounds
       if i >= 16
         # Recurrence uses lags 16, 15, 7 and 2.
-        static for current early middle late in [
-          w0 w1 w9 w14, w1 w2 w10 w15, w2 w3 w11 w0, w3 w4 w12 w1,
-          w4 w5 w13 w2, w5 w6 w14 w3, w6 w7 w15 w4, w7 w8 w0 w5,
-          w8 w9 w1 w6, w9 w10 w2 w7, w10 w11 w3 w8, w11 w12 w4 w9,
-          w12 w13 w5 w10, w13 w14 w6 w11, w14 w15 w7 w12, w15 w0 w8 w13
-        ]
-          current = {prefix}_schedule(current, early, middle, late)?
+        static for j in ..16
+          w{j} = {prefix}_schedule(w{j}, w{(j + 1) % 16}, w{(j + 9) % 16}, w{(j + 14) % 16})?
       static for index in ..16
         k = constants[i]
         kw = w{index} +% k
@@ -75,7 +70,7 @@ family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rota
     static for index in ..16
       offset = index <<% shift
       invoke {prefix}_put ring offset w{index} ?
-    static for index field in [0 a, 1 b, 2 c, 3 d, 4 e, 5 f, 6 g, 7 h]
+    static for index, field in [a b c d e f g h]
       offset = index <<% shift
       old = {prefix}_get(state, offset)?
       result = (old +% field) & mask

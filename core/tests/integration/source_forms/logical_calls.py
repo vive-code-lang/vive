@@ -2411,18 +2411,24 @@ fn caller(x) -> lo hi sum
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """static for i in ..3
   fn add_{i}(x:word) -> y:word = x +% i
+codes Cycle = First Second Third
 places: word
 fn caller(x) -> sum last input
+  codes: Cycle
   total = 0
   static expand i in ..3
-    value = add_{i}(x)?
+    value = add_{(i - 1 + Cycle.len) % Cycle.len}(x)?
     total +%= value
   static expand i in ..0
-    total = 0
+    total = {(1 / 0)}
   return total, value, x
 """, [WORD])
         for x in (0, 5, 2**64-1):
-            assert observe(fn, x) == ((3*x+3) % 2**64, (x+2) % 2**64, x)
+            assert observe(fn, x) == ((3*x+3) % 2**64, (x+1) % 2**64, x)
+        bad = Path(directory) / "negative.vive"
+        bad.write_text("fn negative() -> n:word = {(0 - 1)}\n")
+        check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
+        assert check.returncode == 1 and b"unsigned word" in check.stderr
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 fn caller(val x) -> first second total

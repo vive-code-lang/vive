@@ -1,0 +1,75 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical.CodeScope
+import ViveProofs.Parser.Infix
+
+namespace ViveProofs.Parser.Layout.CodeScope
+open Vive
+open Surface
+open Frame.Logical.CodeScope
+
+/-- Only literals, supplied lengths and exact arithmetic contribute digits.
+    Neither a procedure nor a runtime place can supply a value. -/
+inductive Constant (length? : String → Option Nat) : Expr → Int → Prop
+  | literal : Constant length? (.literal t n) n
+  | length (field : f.text = "len") (assigned : length? t.text = some n) :
+      Constant length? (.field (.name t) f) n
+  | binary (op : t.text ∈ ["+", "-", "*", "/", "%"]) (left : Constant length? a x)
+      (right : Constant length? b y) (result : IntegerConstant.evaluate "" t x y false = .ok z) :
+      Constant length? (.binary t a b) z
+
+theorem computed_iff : Frame.Dimension.fold length? e = some w ↔ Constant length? e w := by
+  constructor
+  · intro hit
+    induction e using Frame.Dimension.fold.induct generalizing w with
+    | case1 t n =>
+      cases Option.some.inj hit
+      exact .literal
+    | case2 n f =>
+      simp [Frame.Dimension.fold,guard,bind,Option.bind_eq_some] at hit
+      obtain ⟨sel,k,len,rfl⟩ := hit
+      exact .length sel len
+    | case3 op x y ih jh =>
+      by_cases supported : op.text ∈ ["+", "-", "*", "/", "%"]
+      · simp [Frame.Dimension.fold,guard,supported,bind,Option.bind_eq_some] at hit
+        obtain ⟨l,h,r,k,ok⟩ := hit
+        cases value : IntegerConstant.evaluate "" op l r false <;> simp [value,Except.toOption] at ok
+        subst w
+        exact .binary supported (ih h) (jh k) value
+      · simp [Frame.Dimension.fold,guard,supported] at hit
+        cases hit
+    | case4 t h k l => rw [Frame.Dimension.fold.eq_4 _ _ h k l] at hit; contradiction
+  · intro w
+    induction w with
+    | literal => rfl
+    | length key len => simp [Frame.Dimension.fold,key,len,guard]
+    | binary op _ _ result left right => simp [Frame.Dimension.fold,op,left,right,result,guard,Except.toOption]
+
+theorem computed_name (hit : Formula.splice groups ts i = .ok (.join name width)) :
+    ∃ stem start e p t w, Formula.head? ts i = some (stem,start) ∧
+      Infix.Form Infix.Operand {path:="",tokens:=ts,pos:=start} p e t ∧
+      (token t).text = "}" ∧ Constant (Formula.length? groups) e w ∧
+      0 ≤ w ∧ w < UInt64.size ∧ name = stem ++ toString w ∧ width = (advance t).pos - (i+1) := by
+  unfold Formula.splice at hit
+  split at hit
+  · rename_i stem start hs
+    dsimp only at hit
+    split at hit
+    · rename_i e done read
+      split at hit
+      · rename_i n eval
+        split at hit
+        · rename_i fit
+          cases hit
+          rw [finish_iff] at read
+          change Reads (expression 1 >>= fun x => expect "}" >>= fun _ => pure x) _ _ _ at read
+          simp [and_assoc,exists_and_left] at read
+          obtain ⟨_,u,parsed,close,rfl,rfl⟩ := read
+          obtain ⟨p,h,_,_⟩ := (Infix.expression_iff rfl (by decide) (by decide)).mp parsed
+          simp only [Bool.and_eq_true,decide_eq_true_eq] at fit
+          exact ⟨_,_,_,p,u,n,hs,h,close,computed_iff.mp eval,fit.1,fit.2,rfl,rfl⟩
+        · contradiction
+      · contradiction
+    · contradiction
+  · cases hit
+
+end ViveProofs.Parser.Layout.CodeScope

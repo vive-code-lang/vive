@@ -30,14 +30,14 @@ def families (ts : Array Token) (names : Std.HashSet String) : Std.HashSet Strin
     else if ts[i+1]?.any (·.text == ".") then names := names.insert name
   return names
 
-private def fold (codes : Codes) : Expr → Option Int
+def fold (length? : String → Option Nat) : Expr → Option Int
   | .literal _ n => some n
   | .field (.name n) f => do
     guard (f.text == "len")
-    return (← codes.group? n.text).members.size
+    return ← length? n.text
   | .binary op lhs rhs => do
     guard (["+", "-", "*", "/", "%"].contains op.text)
-    (IntegerConstant.evaluate "" op (← fold codes lhs) (← fold codes rhs) false).toOption
+    (IntegerConstant.evaluate "" op (← fold length? lhs) (← fold length? rhs) false).toOption
   | _ => none
 
 /-- Keep the source spelling and its qualified-member expansion. Headers
@@ -48,7 +48,7 @@ def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := I
   let .ok expanded := codes.resolve "" ts | return types
   let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
   let .ok (e,_) := Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}} | return types
-  let some n := fold codes e | return types
+  let some n := fold (fun name => (codes.group? name).map (·.members.size)) e | return types
   let literal := toString n
   return (types.insert name literal).insert (key expanded) literal
 end Vive.Surface.Frame.Dimension

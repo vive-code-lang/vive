@@ -1222,6 +1222,15 @@ bound must be a nonnegative integer literal after enclosing parameters
 are substituted. A bound of zero produces no instances. The same range
 works in declaration loops and in a procedure's `static expand`.
 
+In a logical procedure body, `{(` begins a computed word. After static
+substitution the expression through the closing `}` must contain only
+integer literals, parentheses, `Family.len` for a selected code family
+and binary `+`, `-`, `*`, `/` or `%`. As for array dimensions, arithmetic
+is exact and division truncates toward zero. A zero divisor or a final
+result outside 0 through 2⁶⁴ − 1 is an error. The decimal digits form
+a literal such as `{(4 * i)}` or a suffix of an adjacent name such as
+`w{(i - 1 + 4) % 4}`. An excluded branch contributes no expression. [Expression and suffix proof](../../proofs/lean/ViveProofs/Parser/Layout/StaticWord.lean)
+
 In an unparenthesized selection, a comma after the first binder assigns
 it the zero-based position of each row. For `static for i, field factor
 in [hi 2, lo 4]`, the first expansion binds `i` to 0, `field` to `hi`

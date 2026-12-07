@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.SetList
-import Vive.Surface.Frame.TypeNames
 
 /-! Resolve relative members in the vocabulary named by the author.
     Explicit names retain their spelling through static expansion. -/
@@ -129,20 +128,20 @@ def relative (ts : Array Token) (i : Nat) : Bool :=
 inductive Spelling where
   | keep
   | prefix (name : String)
-  | join (word : String)
+  | join (word : String) (extra : Nat)
 
 /-- Bind a single qualifier immediately. When resolution depends on a
     member, keep the relative operator as one token through expansion. -/
 def bindName (ts : Array Token) (groups : Families) (i : Nat) : Except String Spelling :=
   if !relative ts i then .ok .keep
   else if let [one] := groups then .ok (.prefix one.name)
-  else .ok (.join "::")
+  else .ok (.join "::" 1)
 
 def lookup (ts : Array Token) (groups : Families) (i : Nat) : Except String Spelling := do
   if ts[i]!.text != "::" then return .keep
   let member := ts[i+1]!.text
   let name ← family groups member
-  return .join s!"{name}::{member}"
+  return .join s!"{name}::{member}" 1
 
 @[specialize] def spell (edit : Nat → Except String Spelling)
     (ts : Array Token) (i : Nat) (out : Array Token) : Except Issue (Array Token) :=
@@ -152,7 +151,7 @@ def lookup (ts : Array Token) (groups : Families) (i : Nat) : Except String Spel
     | .error msg => .error (t.toSite,msg)
     | .ok .keep => spell edit ts (i+1) (out.push t)
     | .ok (.prefix name) => spell edit ts (i+1) ((out.push (t.toSite.token name)).push t)
-    | .ok (.join word) => spell edit ts (i+2) (out.push (t.toSite.token word))
+    | .ok (.join word extra) => spell edit ts (i+1+extra) (out.push (t.toSite.token word))
   else .ok (out.push ts.back!)
 termination_by ts.size-i
 
@@ -178,7 +177,42 @@ def read (path : String) (ts : Array Token) (codes : Codes) (inherited : List Co
   let body ← prepare path ts start groups
   return (groups,body)
 
-def resolve (path : String) (groups : Families) (ts : Array Token) : Except String (Array Token) :=
+namespace Formula
+
+/-- Use only the families selected by this body. Its dependency record
+    already includes these names even when a formula becomes a literal. -/
+def length? (groups : Families) (name : String) : Option Nat :=
+  (groups.find? (·.name == name)).map (·.group.members.size)
+
+def opener (ts : Array Token) (i : Nat) :=
+  ts[i]?.any (·.text == "{") && ts[i+1]?.any (·.text == "(") && Template.adjacent ts i
+
+def present (ts : Array Token) : Bool := Id.run do
+  for i in [:ts.size] do
+    if opener ts i then return true
+  return false
+
+def head? (ts : Array Token) (i : Nat) : Option (String × Nat) :=
+  if opener ts i then some ("",i+1)
+  else if opener ts (i+1) && Template.adjacent ts i && Identifier.valid ts[i]!.text then
+    some (ts[i]!.text,i+2)
+  else none
+
+/-- Translate an arithmetic placeholder after static substitution. A name
+    immediately before its opening brace receives the decimal suffix. -/
+def splice (groups : Families) (ts : Array Token) (i : Nat) : Except String Spelling := do
+  let some (name,start) := head? ts i | return .keep
+  let read := expression <* expect "}"
+  let .ok (e,s) := read.finish {path := "",tokens := ts,pos := start} |
+    throw "expected a word expression and a closing '}'"
+  let some w := Dimension.fold (length? groups) e | throw "expected constant arithmetic in a computed name"
+  unless 0 ≤ w && w < UInt64.size do throw "computed name needs an unsigned word"
+  return .join (name ++ toString w) (s.pos-(i+1))
+
+end Formula
+
+def resolve (path : String) (groups : Families) (ts : Array Token) : Except String (Array Token) := do
+  let ts ← apply path ts 0 (Formula.present ts) (Formula.splice groups ts)
   apply path ts 0 (!groups.tail.isEmpty) (lookup ts groups)
 
 end Vive.Surface.Frame.Logical.CodeScope

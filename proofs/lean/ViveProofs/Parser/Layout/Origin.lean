@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.Terminal
+import ViveProofs.Parser.Layout.StaticWord
 import ViveProofs.Parser.Layout.Transform
 import ViveProofs.Parser.Layout.Marks
 import ViveProofs.Parser.Layout.Calls.Preservation
@@ -65,8 +66,8 @@ private theorem emitted (edit : Nat → Except String Spelling) (ts out : Array 
       apply emitted edit ts _ (i+1) nonempty _ ok
       simp only [Array.push_toList]
       exact (prior.append (by simpa [Traced] using mark name)).append (by simpa [Traced] using keep)
-    · rename_i word _
-      apply emitted edit ts _ (i+2) nonempty _ ok
+    · rename_i word extra _
+      apply emitted edit ts _ (i+1+extra) nonempty _ ok
       simp only [Array.push_toList]
       exact prior.append (by simpa [Traced] using mark word)
   · cases ok
@@ -102,7 +103,11 @@ theorem sites (ok : Frame.Logical.CodeScope.read path raw codes names = .ok resu
     simp [Frame.Logical.CodeScope.prepare,empty] at pass <;> exact applied pass
 
 theorem resolved (ok : Frame.Logical.CodeScope.resolve path groups ts = .ok result) :
-    Traced ts.toList result.toList ∧ result.back? = ts.back? := applied ok
+    Traced ts.toList result.toList ∧ result.back? = ts.back? := by
+  obtain ⟨mid,computed,matched⟩ := (bind_result ..).mp ok
+  obtain ⟨digits,first⟩ := applied computed
+  obtain ⟨names,last⟩ := applied matched
+  exact ⟨digits.trans names,last.trans first⟩
 
 private theorem diagnostic (fail : atPath path (r : Except Issue α) = .error msg) :
     Total.Diagnostic path msg := by
@@ -118,6 +123,17 @@ theorem invalid (fail : Frame.Logical.CodeScope.apply path raw pos active edit =
   split at fail
   · contradiction
   · exact diagnostic fail
+
+theorem rejected (fail : Frame.Logical.CodeScope.resolve path groups ts = .error msg) :
+    Total.Diagnostic path msg := by
+  unfold Frame.Logical.CodeScope.resolve at fail
+  cases h : Frame.Logical.CodeScope.apply path ts 0 (Formula.present ts) (Formula.splice groups ts) with
+  | error e =>
+    have : e = msg := by simpa [h,bind,Except.bind] using fail
+    exact this ▸ invalid h
+  | ok mid =>
+    simp [h,bind,Except.bind] at fail
+    exact invalid fail
 
 theorem error (fail : Frame.Logical.CodeScope.read path raw codes names = .error msg) :
     Total.Diagnostic path msg := by
@@ -158,7 +174,7 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     · refine .inl ⟨ts,exp,?_⟩
       cases r : Frame.Logical.CodeScope.resolve path bound.1 ts with
       | ok body => exact .inl ⟨body,rfl⟩
-      | error msg => exact .inr ⟨msg,rfl,CodeScope.invalid r⟩
+      | error msg => exact .inr ⟨msg,rfl,CodeScope.rejected r⟩
     · exact .inr err
 
 def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scope) (result : Array Token) :=
