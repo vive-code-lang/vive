@@ -270,6 +270,16 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+When a call takes a range of an owned array or buffer, `sourceFramed` follows
+the full element loan and the view passed to the callee. In the slot pool,
+`order_rows(edit rows[1..], first second)?` lends all of `rows` and opens
+a view of its last `rows.len - 1` elements. The reader checks that the call
+receives the view starting at row one. On both success and refusal, the
+caller restores the buffer from the full loan, including edits the callee
+already made. [Collection example](../std/tests/collections/orders.vive),
+[grant check](../Vive/Compiler/Correspondence/Framed/Grants/Check.lean),
+[restoration proof](../Vive/Compiler/Correspondence/Framed/Grants/Settlement.lean).
+
 The schedule check follows each reachable pair of instructions through calls,
 forks and all four join outcomes. It compares the grant cuts, bank layout,
 retained slots and launch conditions. At the same ticks with the same inputs

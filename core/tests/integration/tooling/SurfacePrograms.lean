@@ -971,7 +971,29 @@ fn edit_pair(edit pairs:Pair[2], offset:word)
     return
   throw (IO.userError "missing octet editor")
 
+/-- The pool passes a subrange. Both returning paths still owe the
+    original buffer the contents of the full element loan. -/
+private def poolRange : IO Unit := do
+  let (files,p) ← unit (← IO.FS.readFile "std/tests/collections/orders.vive")
+  let (g,names) ← IO.ofExcept (p.prepareRoots "check_pool")
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "check_pool")
+  let catalog := fileCatalog files p
+  discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
+  let q ← IO.ofExcept (g.procedure "check_pool")
+  let .ok (some (.framed src)) := catalog "check_pool" | throw (IO.userError "missing pool")
+  let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify src v.context g q)
+  let plan ← IO.ofExcept (Framed.readProgram src q.decl.origin)
+  let some site := plan.calls.find? (·.target.text == "order_rows") | throw (IO.userError "missing range")
+  let inv ← IO.ofExcept (site.call b.script)
+  let wrong := q.withCode (q.code.map fun ins => match ins with
+    | .step (.object (.restore ..)) next _ => .jump next
+    | _ => ins)
+  let args := site.arguments.expanded.zip site.arguments.inputs
+  if (Framed.Grants.inputs site inv (Frame.Expansion.source b) wrong args).isOk then
+    throw (IO.userError "lost restoration of the full pool loan")
+
 def main : IO Unit := do
+  poolRange
   octetEditor
   framedCalls
   returnOrder

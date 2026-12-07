@@ -10,19 +10,23 @@ open Frame.Order.Serial (Entry Joint Stack Visit)
 namespace Grants
 variable {p : Frame.Order.Program} {worker : Entry σ} {policy : RunPolicy} {oracle : Provider.Oracle σ} {at_ : Visit σ}
 
-def Acquired (r : Bound plan inv p worker.proc e input) (policy : RunPolicy) (oracle : Provider.Oracle σ) (at_ : Visit σ) : Prop :=
-  match r.method with
-  | none => ∀ v, liveAt at_.slots r.descriptor = .ok v → Sourced r policy oracle at_ v
+def Loaned (r : Bound plan inv p worker.proc e input) (policy : RunPolicy) (oracle : Provider.Oracle σ) (at_ : Visit σ) : Prop :=
+  match r.supply.method with
+  | none => ∀ v, liveAt at_.slots r.supply.full = .ok v → Sourced r policy oracle at_ v
   | some method => ∃ v raw item m effect, Sourced r policy oracle at_ v ∧ (raw = v ∨ raw = .reference v) ∧
       Image at_.slots raw m method item effect.mem ∧ Frame.Order.Event.primitive m effect ∈ at_.events ∧
-      liveAt at_.slots r.descriptor = .ok item
+      liveAt at_.slots r.supply.full = .ok item
+
+def Acquired (r : Bound plan inv p worker.proc e input) (policy : RunPolicy) (oracle : Provider.Oracle σ) (at_ : Visit σ) :=
+  Loaned r policy oracle at_ ∧ Contains at_.slots at_.events r.supply.full {} r.descriptor r.supply.projection
 
 theorem Presented.acquired {r : Bound plan inv p worker.proc e input}
     (got : Presented r policy start at_.slots at_.events seen) (width : Indexed.Residents.Width worker)
     (now : at_.here p policy oracle worker inv.pc) : Acquired r policy oracle at_ := by
   have find_ := got.image
-  unfold Acquired Contains at *
-  cases h : r.method with
+  refine ⟨?_,got.projection⟩
+  unfold Loaned Contains at *
+  cases h : r.supply.method with
   | none =>
     rw [h] at find_
     exact fun _ v => r.originates width now (find_.trans v)

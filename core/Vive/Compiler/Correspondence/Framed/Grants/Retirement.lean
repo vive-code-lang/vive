@@ -28,9 +28,10 @@ structure Release where
   holder : Nat
   method : Encoding
   edit : Bool
+  operand : Nat
 
-def Route.closing (r : Route) (q : CheckedProc) (m : Encoding) : Release :=
-  ⟨r.target,r.holder,m,(Check.slotAt q.decl r.target).ty.isExclusiveView⟩
+def Route.closing (r : Route) (q : CheckedProc) (m : Encoding) (operand := r.target) : Release :=
+  ⟨r.target,r.holder,m,(Check.slotAt q.decl r.target).ty.isExclusiveView,operand⟩
 
 namespace Release
 variable {h : Release} {q : CheckedProc} {pc : Nat}
@@ -40,7 +41,7 @@ def op (h : Release) := h.method.restore h.slot h.holder h.edit
 def needs (d : Nat) : Op → Bool | .call _ _ args _ => args.contains d | _ => false
 
 def flow (h : Release) : Consumer Bool :=
-  ⟨h.slot,false,fun action _ pending => needs h.slot action || (pending && decide (action ≠ h.op)),not⟩
+  ⟨h.operand,false,fun action _ pending => needs h.operand action || (pending && decide (action ≠ h.op)),not⟩
 
 def final (q : CheckedProc) (pc : Nat) := (q.code[pc]? : Option Instr) matches some (.ret _)
 
@@ -106,7 +107,7 @@ private theorem reaches (tail_ : Continuation g q policy first s log j t last) (
         · exact .inl (by simpa [flow,e] using hold.act fetch ran)
       · exact .inr (got.append (List.prefix_append ..))
 
-theorem Released.occurs (h : Release) (ok : h.Released g q) (use_ : h.slot ∈ args)
+theorem Released.occurs (h : Release) (ok : h.Released g q) (use_ : h.operand ∈ args)
     (run : Actual g q policy init pc slots log) (site : q.code[pc]? = some (.step (.call name_ ts args ws) yes no))
     (done : Performs g q.decl policy slots (.call name_ ts args ws) e tag t)
     (suffix : Continuation g q policy (if tag then yes else no) t (log++[e]) last out events)
@@ -122,16 +123,16 @@ theorem Released.occurs (h : Release) (ok : h.Released g q) (use_ : h.slot ∈ a
 
 end Release
 
-def Sealed (r : Route) (g : Checked) (q : CheckedProc) :=
+def Sealed (r : Route) (g : Checked) (q : CheckedProc) (arg := r.target) :=
   ∀ m, r.method.encoding? = some m →
-    let h := r.closing q m
+    let h := r.closing q m arg
     h.Released g q ∧ (h.edit → r.toPlace.bare)
 
-def Route.seal (r : Route) (g : Checked) (q : CheckedProc) : Option (PLift (Sealed r g q)) :=
+def Route.seal (r : Route) (g : Checked) (q : CheckedProc) (arg := r.target) : Option (PLift (Sealed r g q arg)) :=
   match h : r.method.encoding? with
   | none => some ⟨by simp [Sealed,h]⟩
   | some m => do
-    let release := r.closing q m
+    let release := r.closing q m arg
     let ok ← release.check g q
     if bare : release.edit → r.toPlace.bare then
       return ⟨by

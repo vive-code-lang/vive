@@ -9,12 +9,12 @@ open Core
 
 def windowRoute (src dst size : Nat) : Route := ⟨⟨src,{},src⟩,dst,.window size⟩
 
-inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) : Option Method → Prop where
-  | bridge (size raw : Nat) (bare : path = {}) (first : (windowRoute slot raw size).Valid g q dst)
-      (last : (windowRoute raw dst size).Valid g q) : Carrier g q slot path dst (some (.window size))
-  | same (held : slot = dst) (root : path = {}) : Carrier g q slot path dst none
+inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst operand : Nat) : Option Method → Prop where
+  | bridge (size raw : Nat) (bare : path = {}) (first : (windowRoute slot raw size).Valid g q operand)
+      (last : (windowRoute raw dst size).Valid g q operand) : Carrier g q slot path dst operand (some (.window size))
+  | same (held : slot = dst) (root : path = {}) : Carrier g q slot path dst operand none
   | issued (r : Route) (held : r.slot = slot) (root : r.path = path) (borrowed : r.target = dst)
-      (flow : r.Valid g q) (closed : Sealed r g q) : Carrier g q slot path dst (some r.method)
+      (flow : r.Valid g q operand) (closed : Sealed r g q operand) : Carrier g q slot path dst operand (some r.method)
 
 private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.elements n t) else none
@@ -24,22 +24,62 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.openWindow ⟨i,h,.lit 0,.reg n,none⟩) .. => if i = dst then some (h,.window n) else none
   | _ => none
 
-private def carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) :
-    Option {m // Carrier g q slot path dst m} :=
-  if same : slot = dst ∧ path = {} then some ⟨none,.same same.1 same.2⟩
-  else q.code.toList.findSome? fun ins => do
-    let (src,kind) ← source? dst ins
-    if let .window n := kind then
-      if src != slot then
-        if bare : path = {} then
-          let first ← (windowRoute slot src n).check g q dst
-          let last ← (windowRoute src dst n).check g q
-          return ⟨some (.window n),.bridge n src bare first.down last.down⟩
-        else none
-    let r : Route := ⟨⟨slot,path,src⟩,dst,kind⟩
-    let ok ← r.check g q
-    let ends ← r.seal g q
-    return ⟨some kind,.issued r rfl rfl rfl ok.down ends.down⟩
+private def candidate (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath)
+    (dst operand holder : Nat) (method : Method) : Option (PLift (Carrier g q slot path dst operand (some method))) :=
+  let issue (m : Method) : Option (PLift (Carrier g q slot path dst operand (some m))) := do
+    let r : Route := ⟨⟨slot,path,holder⟩,dst,m⟩
+    let ok ← r.check g q operand
+    let ends ← r.seal g q operand
+    return ⟨.issued r rfl rfl rfl ok.down ends.down⟩
+  match method with
+  | .window n =>
+    if holder == slot then issue (.window n)
+    else if bare : path = {} then do
+      let first ← (windowRoute slot holder n).check g q operand
+      let last ← (windowRoute holder dst n).check g q operand
+      return ⟨.bridge n holder bare first.down last.down⟩
+    else none
+  | m => issue m
+
+/-- A subrange of inline elements has two descriptors. The full loan
+    remains available until the call returns, while its clipped child
+    is the actual operand. A direct grant uses the same slot for both. -/
+def typedProjection (g : Checked) (q : CheckedProc) (owner full : Nat) (method view : Option Method) : Bool :=
+  match view,method with
+  | none,_ => true
+  | some (.view ..),some (.elements n t) =>
+    decide ((Check.slotAt q.decl owner).ty.elementLoan? (Check.slotAt q.decl full).ty g.records = some (n,t))
+  | _,_ => false
+
+structure Supply (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) where
+  full : Nat
+  method : Option Method
+  projection : Option Method
+  owner : Carrier g q slot path full dst method
+  cut : Carrier g q full {} dst dst projection
+  shape : typedProjection g q slot full method projection
+
+def Supply.access (x : Supply g q slot path dst) := x.projection <|> x.method
+def Supply.receiver (x : Supply g q slot path dst) := if x.projection.isSome then x.full else slot
+
+private def Supply.direct {m : Option Method} (h : Carrier g q slot path dst dst m) : Supply g q slot path dst :=
+  ⟨dst,m,none,h,.same rfl rfl,rfl⟩
+
+private def supply (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) :
+    Option (Supply g q slot path dst) :=
+  if same : slot = dst ∧ path = {} then some (Supply.direct (.same same.1 same.2))
+  else q.code.findSome? fun ins => do
+    let (full,method) ← source? dst ins
+    if let some proof := candidate g q slot path dst dst full method then
+      return Supply.direct proof.down
+    unless method matches .view .. do none
+    let cut ← candidate g q full {} dst dst full method
+    q.code.findSome? fun loan => do
+      let (holder,initial) ← source? full loan
+      if shape : typedProjection g q slot full (some initial) (some method) then
+        let owner ← candidate g q slot path full dst holder initial
+        return ⟨full,some initial,some method,owner.down,cut.down,shape⟩
+      none
 
 /-- A view must open the requested interval in its declared layout.
     A slice lent as a view supplies its whole visible interval. -/
@@ -57,23 +97,28 @@ def scopedLoan (g : Checked) (q : CheckedProc) (inv : Invocation) (pos slot dst 
           callee.decl.args.all fun arg => !arg.roots.contains formal.name
   | _ => true
 
+def Supply.scoped (x : Supply g q slot path dst) (inv : Invocation) (pos : Nat) (want : Option Bounds) :=
+  scopedLoan g q inv pos x.receiver dst x.access want &&
+    (x.projection.isNone || scopedLoan g q inv pos slot x.full x.method none)
+
 structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) (x : NamedInput) where
   slot : Nat
   path : Core.PlacePath
-  method : Option Method
   pos : Nat
   descriptor : Nat
+  supply : Supply p.graph q slot path descriptor
   window : Option Bounds
   indexed : CarrierOf plan.arguments.scope e x p q inv.pc slot path
   suitable : Suitable inv
   named : Lexical p plan.arguments.scope e x
   origin : Addressed p (receiver p.script plan.arguments.scope e x) slot path
-  opened : projected p q plan.arguments.scope e x slot descriptor method
+  opened : projected p q plan.arguments.scope e x slot descriptor supply.access
   actual : inv.Argument plan.signature x.formal pos descriptor
-  route : Carrier p.graph q slot path descriptor method
-  request : Extent p q inv.pc (cutStride q slot descriptor method) (interval? e x) window
-  scope : scopedLoan p.graph q inv pos slot descriptor method window
-  form : accepts method window pos inv
+  request : Extent p q inv.pc (cutStride q slot descriptor supply.access) (interval? e x) window
+  scope : supply.scoped inv pos window
+  form : accepts supply.access window pos inv
+
+abbrev Bound.method (x : Bound plan inv p q e input) := x.supply.access
 
 /-- A slice or view opening may use the original operand when the copy
     is redundant. Check that operand's lifetime through the call too. -/
@@ -94,11 +139,12 @@ def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
   | .ok (pos,dst) =>
-    let some ⟨method,issued⟩ := carrier p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
+    let some issued := supply p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
+    let method := issued.access
     let ⟨window,req⟩ ← extent p q inv.pc (cutStride q slot dst method) (interval? e x) (delivered p.script method request)
-    if scope : scopedLoan p.graph q inv pos slot dst method window ∧ projected p q plan.arguments.scope e x slot dst method then
+    if scope : issued.scoped inv pos window ∧ projected p q plan.arguments.scope e x slot dst method then
       if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧ accepts method window pos inv then
-        return ⟨slot,path,method,pos,dst,window,nested.down,form.1,form.2.1,source,scope.2,Invocation.position h,issued,req,scope.1,form.2.2⟩
+        return ⟨slot,path,pos,dst,issued,window,nested.down,form.1,form.2.1,source,scope.2,Invocation.position h,req,scope.1,form.2.2⟩
     throw s!"different grant to '{x.formal}'"
 
 abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true

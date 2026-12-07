@@ -44,9 +44,9 @@ private theorem repeated {slot raw dst size : Nat} (a : Published (.window size)
       · rw [hy] at other
         contradiction
 
-theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q slot path dst method) (size : start.size = q.decl.slots.length)
+theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q slot path dst operand method) (size : start.size = q.decl.slots.length)
     (path_ : Actual g q policy start pc s log) (call : q.code[pc]? = some (.step (.call name_ ts args ws) a b))
-    (use_ : dst ∈ args) : Contains s log slot path dst method := by
+    (use_ : operand ∈ args) : Contains s log slot path dst method := by
   cases h with
   | same e route =>
     simp only [Contains,e,route,Custody.read_select]
@@ -71,7 +71,8 @@ theorem Requested.read {b : Bounds} (ok : Requested p q pc terms (some b)) (size
 
 structure Presented (x : Bound plan inv p q e input) (policy : RunPolicy) (start s : Slots) (log : List Event)
     (seen : Nat → Visit) : Prop where
-  image : Contains s log x.slot x.path x.descriptor x.method
+  image : Contains s log x.slot x.path x.supply.full x.supply.method
+  projection : Contains s log x.supply.full {} x.descriptor x.supply.projection
   bounds : ∀ b, x.window = some b → Samples p q policy start s log seen b
 
 theorem Bound.presented (x : Bound plan inv p q e input) (applied : inv.Applied ctx s name_ ts args ws)
@@ -82,7 +83,7 @@ theorem Bound.presented (x : Bound plan inv p q e input) (applied : inv.Applied 
     obtain ⟨_,_,_,_,use_⟩ := x.actual
     rw [←applied.2.2.1]
     exact List.mem_of_getElem? use_
-  refine ⟨x.route.image size visit call here,?_⟩
+  refine ⟨x.supply.owner.image size visit call here,x.supply.cut.image size visit call here,?_⟩
   intro bounds eq
   have ok := x.request
   rw [eq] at ok
