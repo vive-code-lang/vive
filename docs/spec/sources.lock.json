@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "56461f6e4e2b6d1d1189fad1dc18e9276dee205a",
+  "reviewed_commit": "ad20fe0171d075e084ef04a587049550aad7dff5",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19033,5 +19033,5 @@
       "path": "core/Vive/Surface/Frame/LiteralWindow.lean"
     }
   ],
-  "review_reason": "Integer interval membership admits inclusive upper endpoints and signed operands. Check the original operand order and signed comparisons."
+  "review_reason": "Typed Python byte views expose their owner by read-only projection and transfer. Families can select declarations from nested static grids using their bound rows and the visible caller tables. Checked expansions restore the arithmetic mode and record definition and call sites separately. Reuse expansion for float and integer conversions and little-endian cell dispatch. Move vector contraction to the module that owns its storage."
 }

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.461 / contract 474.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `56461f6e4e2b6d1d1189fad1dc18e9276dee205a`.
+> **Paired edition 0.1-draft.461 / contract 474.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ad20fe0171d075e084ef04a587049550aad7dff5`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1704,7 +1704,8 @@ code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
-family-declaration = family-member | logical-type-decl | ambient-declaration ;
+family-declaration = family-member | logical-type-decl | ambient-declaration
+                   | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ;
 arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
 family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
@@ -1739,7 +1740,7 @@ template-argument = family-constant | fragment-input | "[", [ static-family-row,
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line.
    With one bare binder, every unparenthesized cell is a separate row. *)
-family-rows = "..", INT | "[", [ family-lines ], "]"
+family-rows = "..", INT | "..", IDENT | "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
 family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;

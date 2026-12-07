@@ -27,6 +27,21 @@ Write `x in lo..=hi` to include the upper bound. Both interval
 forms support signed integers. They capture the subject and endpoints
 in order and compare values in the usual pairwise integer domains.
 
+A declaration family can generate members with `static for`.
+Pass a table name, a literal list or a range limit at instantiation.
+The [worked example](../../surface/SYNTAX.md) binds each row once.
+Inner names shadow outer bindings only inside the loop.
+Generated declarations retain their defining locations.
+
+A [Python byte view](../../core/packages/cpython/README.md)
+can transfer its held reference with `take_owner()`.
+The view is empty after the transfer.
+
+The [`LECell` fragment](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
+selects one packed layout from a byte width. Vector capacity
+operations now belong to `owned_vector`, including both shrink
+operations. Programs that import `vector_transfer` can still use them.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9188,3 +9203,5 @@ Interface review at `cec75c5999b429e34d59bad109f4ace37f35905a`: A full row map c
 Interface review at `f02740feaef2f0400b184790b927d879638913fb`: For packed literal lookups the emitter keeps all reachable source arms. Matching returns may share a checked C exit.
 
 Interface review at `56461f6e4e2b6d1d1189fad1dc18e9276dee205a`: Integer interval membership admits inclusive upper endpoints and signed operands. Check the original operand order and signed comparisons.
+
+Interface review at `ad20fe0171d075e084ef04a587049550aad7dff5`: Typed Python byte views expose their owner by read-only projection and transfer. Families can select declarations from nested static grids using their bound rows and the visible caller tables. Checked expansions restore the arithmetic mode and record definition and call sites separately. Reuse expansion for float and integer conversions and little-endian cell dispatch. Move vector contraction to the module that owns its storage.
