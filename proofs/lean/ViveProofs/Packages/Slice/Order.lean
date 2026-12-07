@@ -80,7 +80,7 @@ theorem worker : buildWorker r o = buildWorker l o := by
   have uses : r.frameUses = l.frameUses := by
     unfold Placement.frameUses Placement.frameTarget? Placement.frameCaller?
     rw [h.facts,h.workers,h.retained,h.editors]
-  rw [uses,h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention,links,h.reads]
+  rw [uses,h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention,links,h.reads,h.boundaries n]
 
 theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by

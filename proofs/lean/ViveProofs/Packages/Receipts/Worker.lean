@@ -134,7 +134,7 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
   rw [←original]
   unfold buildWorker workerFrom
   dsimp only
-  simp only [hit,next,prices,links,frames,lookup,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl]
+  simp only [hit,next,prices,links,frames,lookup,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl,inputs.shared root (.inl (root_read original))]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/
