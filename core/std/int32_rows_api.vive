@@ -62,8 +62,7 @@ family Int32Layout(name, ambient, Kernels)
         if size == n
           width = 8 * n
           static if read
-            unit = n
-            expand PackedCells u32le UnitStep
+            expand PackedCells u32le n
               raw = src.cell[at]
               if signed then raw = word_sign_extend(raw, width)?
               static if fp
@@ -74,8 +73,7 @@ family Int32Layout(name, ambient, Kernels)
                   else raw = (wide_unsigned(raw)?).bits
               bits = raw.low
           static else
-            unit = 4
-            expand PackedCells cell UnitStep
+            expand PackedCells cell 4
               raw = if src.len then src.u32le[at] else dst.u32le[at]
               static if fp
                 static if !ambient

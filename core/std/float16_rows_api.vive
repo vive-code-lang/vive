@@ -36,18 +36,16 @@ family Float16Rows Providers
     static let write = if mode & 2 || boxed then 32 else 16
     private float16_cells_{mode} edit dst, src count offset step fill
       # A unit step exposes contiguous BF16 bit conversions to the vectorizer.
-      unit = read / 8
-      static for bfloat, strides in [ZeroStep UnitStep]
-        static if bfloat == (mode & 1)
-          static for source in [src dst]
-            if source.len
-              expand PackedCells u{write}le strides
-                raw = source.u{read}le[at]
-                static if boxed
-                  low = f32_bits_to_f16_bits(raw)?
-                  bits = low | fill
-                static else
-                  bits = cast(raw)?
+      static let unit = if mode & 1 then read / 8 else 0
+      static for source in [src dst]
+        if source.len
+          expand PackedCells u{write}le unit
+            raw = source.u{read}le[at]
+            static if boxed
+              low = f32_bits_to_f16_bits(raw)?
+              bits = low | fill
+            static else
+              bits = cast(raw)?
 
     private float16_rows_{mode} edit dst, src rows count pitch step
       unit = read / 8

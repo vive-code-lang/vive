@@ -44,26 +44,22 @@ fragment PackedLines worker
     for row in ..rows
       worker(edit dst[row *% length,length], src[origin +% row *% pitch,span], ..)?
 
-static table ZeroStep
-  0 0, offset step
-static table UnitStep
-  0 unit, 0 0, offset step
-
-# On an active line a reversed step begins at the high end.
-# Convert raw to bits. Only a separate source permits a broadcast fill.
-fragment PackedCells output strides
+# A nonzero unit specializes contiguous inputs. The explicit zero step
+# lets a separate source convert once and fill the destination.
+fragment PackedCells output unit
   stride = dst.output.stride
-  static for first delta in strides
-    if step == delta
-      for i in ..count
-        at = first +% i *% delta
-        ..body
-        if !delta && src.len
-          for j in ..count
-            dst.output[stride *% j] = bits
-          return
-        dst.output[stride *% i] = bits
-      return
+  static for enabled first delta in [unit 0 unit, true 0 0, true offset step]
+    static if enabled
+      if step == delta
+        for i in ..count
+          at = first +% i *% delta
+          ..body
+          if !delta && src.len
+            for j in ..count
+              dst.output[stride *% j] = bits
+            return
+          dst.output[stride *% i] = bits
+        return
 
 # Enclose every element, including any gaps between them.
 fn byte_layout_envelope(width, shape strides:slice<i64>) -> first span

@@ -333,6 +333,14 @@ In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It u
 
 Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status.
 
+The [integer](int32_rows_api.vive) and [half](float16_rows_api.vive)
+conversions share the [`PackedCells` fragment](strided_range.vive).
+For another conversion, supply an output format and a constant
+input width in bytes, as in `expand PackedCells u32le 2`. The body
+reads the cell at `at` and sets `bits`. Use width zero to omit a
+separate loop for contiguous input. A zero input stride still
+broadcasts a single conversion when the source is separate.
+
 Pass the bits of a signed stride in a word. For a typed `i64`
 argument, use `step.bits`. For a backward step of two bytes, use
 `i64(-2).bits`. A bare `-2` in a word argument would refuse under
