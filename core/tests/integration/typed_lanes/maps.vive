@@ -197,6 +197,12 @@ fn present_payload(src extra:bytes, edit dst:mutbytes, start key:word)
       value = (value +% extra[i]) ^ key
     dst[i] = value & 255
 
+fn endpoint_payload(src:bytes, edit dst:mutbytes, start:word)
+  for i in ..(dst.len / 2)
+    at := start +% 2 *% i
+    value := if at == src.len then 0 else src.u16le[at]
+    dst.u16le[2 *% i] = value
+
 proc conditional_map in src:bytes dst:mutbytes reject:word ok = err =
   locals pos:word stop:word byte:word value?:word
   bytes.len stop dst

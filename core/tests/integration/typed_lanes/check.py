@@ -298,6 +298,11 @@ def map_frames():
         mapped = bytes([0xd9]) * n + dst[n:] if n else src
         yield Frame("present_payload", (b"!" + src, bytes([128]) * n), dst,
                     (1, 0x800000000000005a), n != 17, mapped)
+    words = bytes(range(1, 35))
+    fill = b"!" * 38
+    yield Frame("endpoint_payload", (b"!" + words,), fill[:36], (1,), True, words + bytes(2))
+    yield Frame("endpoint_payload", (b"!" + words,), fill, (1,), False, words + bytes(2) + b"!!")
+    yield Frame("endpoint_payload", (b"!" + words[:-1],), fill, (1,), False, words[:32] + fill[32:])
     folded = bytes([252]) * 17 + bytes([3]) * 16
     yield Frame("conditional_map", (folded,), dst, (252,), True, bytes([3]) * 33)
     yield Frame("conditional_map", (folded,), dst, (3,), False, bytes([3]) * 17 + dst[17:])

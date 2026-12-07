@@ -59,11 +59,20 @@ def Span.address (s : Span) (f : Preflight) (k : Nat) := s.indexAt (s.origin f) 
 def Span.Fit (s : Span) (f : Preflight) (k : Nat) : Prop :=
   s.first f + k < UInt64.size ∧ s.address f k + s.layout.bytes ≤ s.length f
 
-/-- A fitted payload read discharges the matching nonempty-view branch. -/
-theorem Span.fit_nonempty (s : Span) (fits : s.Fit f k) : (f.extent s.view == 0) = false := by
+/-- The address of a fitted payload, interpreted at native word width,
+    is below the length used by the original comparison. -/
+theorem Span.fit_before (s : Span) (fits : s.Fit f k) :
+    (UInt64.ofNat (s.address f k)).toNat < (f.extent s.view).toNat := by
   have width : 0 < s.layout.bytes := by cases s.layout <;> decide
   have enough := fits.2
   unfold Span.length at enough
+  have capacity := (f.extent s.view).toNat_lt
+  rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- A fitted payload read discharges the matching nonempty-view branch. -/
+theorem Span.fit_nonempty (s : Span) (fits : s.Fit f k) : (f.extent s.view == 0) = false := by
+  have enough := s.fit_before fits
   have nz : f.extent s.view ≠ 0 := by
     intro hz
     rw [hz,UInt64.toNat_zero] at enough

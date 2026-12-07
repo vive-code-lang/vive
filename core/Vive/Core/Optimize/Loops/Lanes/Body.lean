@@ -203,15 +203,29 @@ private def Lap.defaultLane? (lap : Lap) (p : CheckedProc) (test : Test) (pc nex
   let (lap,value) := lap.value (.select test (.literal arm.value) old)
   return lap.bind arm.dst value
 
-/-- A payload load from the whole input proves it had nonzero length.
-    Follow that arm, subject to its span appearing in the lap preflight. -/
-private def Test.emptyView? (t : Test) (body : Body) : Option Nat := do
+/-- Identify the extent tested against a known word on an equality edge. -/
+private def Test.equalExtent? (t : Test) (body : Body) (word : Value) : Option Nat := do
   guard (t.cmp == .eq)
-  let value ← if t.left == .literal 0 then some t.right
-    else if t.right == .literal 0 then some t.left else none
+  let value ← if t.left == word then some t.right
+    else if t.right == word then some t.left else none
   let .term i := value | none
   let .extent view ← body.terms[i]? | none
   return view
+
+/-- A checked read cannot start at the end of its own view. Consume the
+    load on the unequal edge only when it uses the exact tested address
+    and contributes a span to the fitted prefix (Span.fit_before). -/
+private def Lap.endRead? (lap : Lap) (t : Test) (ty : Nat → Ty) (op : Instr) :
+    Option (Lap × Nat × Nat) := do
+  let .step (.byteLoad dst view index layout) next _ := op | none
+  let address ← lap.read index
+  guard (address != .literal 0 && t.equalExtent? lap.body address == some view)
+  let .whole root ← lap.views[view]?.join | none
+  guard (view == root)
+  let lap ← lap.primitive ty (.byteLoad dst view index layout)
+  let .term i ← lap.read (.reg dst) | none
+  let .read _ ← lap.body.terms[i]? | none
+  return (lap,next,view)
 
 /-- Both loads write the same slot and reach the same next operation.
     Represent their shared index and layout by a read from the immutable
@@ -234,8 +248,14 @@ private def Lap.chooseRead? (lap : Lap) (p : CheckedProc) (ty : Nat → Ty)
 /-- Count reads once. Only a sole read of a view can substitute its
     descriptor without changing the address of an independent read. -/
 private def Lap.streamReads? (lap : Lap) (p : CheckedProc) (head : Nat)
-    (present : Array Nat) (choices : Array ReadChoice) : Option StreamReads := do
+    (present : Array Nat) (choices : Array ReadChoice) (endpoint : Bool) : Option StreamReads := do
   if present.isEmpty && choices.isEmpty then return {}
+  -- A shifted read from the destination would send overlapping streams
+  -- back to scalar execution. Keep their original ordered schedule.
+  if endpoint then
+    let dst := lap.body.singleStore?
+    guard (dst.isSome || lap.body.stores.isEmpty)
+    guard (dst.all fun (out,_) => lap.body.reads.all fun src => src.view != out.view || src == out)
   let mut reads : Std.HashMap Nat Nat := {}
   for src in lap.body.reads do reads := reads.insert src.view (reads.getD src.view 0 + 1)
   for view in present do
@@ -246,12 +266,13 @@ private def Lap.streamReads? (lap : Lap) (p : CheckedProc) (head : Nat)
     guard (p.occupiedAt head c.view && p.occupiedAt head c.alternative &&
       reads[c.view]? == some 1 && !alternatives.contains c.view)
     alternatives := alternatives.insert c.view c.alternative
-  return { fitsPresence := !present.isEmpty, choices, alternatives }
+  return { fitsPresence := !present.isEmpty && !endpoint, choices, alternatives }
 
 /-- Follow one lap and retain each checked exit in source order. -/
 private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat)
     (arm : Option Bool) : Option (Lap × Option Condition × StreamReads) := do
+  let mut endpoint := false
   let mut present := #[]
   let mut choices := #[]
   let mut decision := none
@@ -283,6 +304,12 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
           lap := result
           choices := choices.push choice
           pc := join
+      else if let some (result,finish,view) := lap.endRead? t ty p.code[other]! then
+        guard (inside next && inside other)
+        lap := result
+        pc := finish
+        present := present.push view
+        endpoint := true
       else
         guard (inside next && inside other)
         branched := true
@@ -293,7 +320,7 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
           lap := result
           pc := next
         else
-          present := present.push (← t.emptyView? lap.body)
+          present := present.push (← t.equalExtent? lap.body (.literal 0))
           pc := other
     | .step (.call name _ actuals windows) next _ =>
       lap ← Helpers.expand effects name lap actuals windows (allowAmbient := true)
@@ -304,7 +331,7 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
   guard (!branched || !lap.body.terms.any Term.changesFPStatus)
-  return (lap,decision,← lap.streamReads? p head present choices)
+  return (lap,decision,← lap.streamReads? p head present choices endpoint)
 
 private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
     Array Nat × Array Reduction × Array (Nat × Value) := Id.run do
