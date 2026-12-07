@@ -50,7 +50,7 @@ def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body)
   let exits ← h.exits s.arithmetic s.qualifier
   let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens (some exits) s.blocks.shapes ctx.calls
     (groups h s.blocks.framePlaces) s.defaults ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
-  return (s.append ds,row.after.extent (indented row).2)
+  return (s.appendFrame ds,row.after.extent (indented row).2)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path {codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h, fields? := s.blocks.shapes.product?} row h body)
     (sites : ctx.sites = capturedText.sites) (selected : CoreSyntax.Logical.headerAt ctx row = h) :
@@ -83,7 +83,7 @@ theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt captur
     ctx.step row s = (do
       let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens body.logical s.blocks.shapes ctx.calls
         (groups h s.blocks.framePlaces) s.defaults ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
-      return (s.append ds,row.after.extent (indented row).2)) := by
+      return (s.appendFrame ds,row.after.extent (indented row).2)) := by
   obtain ⟨e,read,ok⟩ := source.ambientExits
   rw [source.step headers sites chosen,run,mode,ns,read,ok]
   rfl
