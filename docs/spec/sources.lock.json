@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e94465a6b097d4e55dce95a6b4c987fdc1f88f1c",
+  "reviewed_commit": "77452c5688608d4a5bff120c5079d756737577f8",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18950,7 +18950,10 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Optimization/Elision.lean"
+    },
+    {
+      "path": "core/Vive/Core/StoredWord/Frame.lean"
     }
   ],
-  "review_reason": "Review opaque field projections, positional calls and the fitted read prefix"
+  "review_reason": "Review persistent word bounds and explicit construction of fields without zero defaults"
 }

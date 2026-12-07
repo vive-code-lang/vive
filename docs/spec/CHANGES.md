@@ -62,6 +62,11 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   over all complete fields. The original branch handles the first
   field outside that prefix (VC-014).
 
+- Word bounds share unchanged slots between instructions. A join keeps
+  a value's upper bound only when each incoming edge supplies one.
+  This changes compile-time storage without changing the meaning
+  of an input or a checked operation (VC-019).
+
 Existing application source and native callers need no changes.
 
 - Write `count(.. limit: n)?` to supply all the other inputs by name.
@@ -8931,3 +8936,5 @@ Interface review at `236d2840c338491d5abf13e93ade7f3288f4d2eb`: Review code cata
 Interface review at `6d2523bfc1207155962ec3a3a46e6e3eaa53219c`: Review computed names and typed window origins, with shared inequality evidence
 
 Interface review at `e94465a6b097d4e55dce95a6b4c987fdc1f88f1c`: Review opaque field projections, positional calls and the fitted read prefix
+
+Interface review at `77452c5688608d4a5bff120c5079d756737577f8`: Review persistent word bounds and explicit construction of fields without zero defaults
