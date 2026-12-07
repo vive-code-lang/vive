@@ -53,7 +53,19 @@ private theorem schema {row : ExpandedRow} (input : Written lines.toList)
     exact words (original r (.tail _ (List.takeWhile_subset _ in_))) word token
   · rwa [fields.1]
 
-theorem file (h : Parser.Family.Projection.Expansion path lines pos previous books index stop ys)
+private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment env)
+    (entry : r ∈ (Vive.Surface.Frame.CodeProjection.members
+      (Vive.Surface.Frame.Substitution.instantiate {number:=i} text k env "  ")).toList) : Single r.text := by
+  have one : Single (Vive.Surface.Frame.Substitution.instantiate {number:=i} text k env "  ").text := by
+    unfold Single
+    simp only [String.toList,output]
+    exact ordinary raw (by decide : Single "  ") valid
+  rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,sub,rfl⟩
+  · exact one
+  · have kept : Written cells := fun _ m => words one _ (sub m)
+    exact Single.append (by decide) (kept.join (by decide))
+
+theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs books index stop ys)
     (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes) :
     OutputRows ys ∧ Books index.codes := by
   have scope : Books index.codes := by
@@ -61,18 +73,18 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous boo
     exact advance input known ok
   refine ⟨?_,scope⟩
   intro x m
-  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,rfl⟩|⟨_,_,s⟩|⟨j,hj,env,k,valid,entry⟩
+  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,rfl⟩|⟨_,_,s⟩|⟨j,hj,env,k,valid,old,entry,piece⟩
   · exact title rows hd
   · exact (by decide : Single "end")
   · exact schema rows s
-  · have one : Single (Vive.Surface.Frame.Substitution.instantiate {number:=j+1} lines[j] k env "  ").text := by
-      unfold Single
-      simp only [String.toList,output]
-      exact ordinary (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) (by decide : Single "  ") valid
-    rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,sub,rfl⟩
-    · exact one
-    · have kept : Written cells := fun _ m => words one _ (sub m)
-      exact Single.append (by decide) (kept.join (by decide))
+  · rcases piece with rfl | ⟨src,ys,plan,y,hit,rfl⟩
+    · exact leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
+    · obtain ⟨r,mem,env,env_,entry⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
+      obtain ⟨i,live,rfl⟩ := Parser.Family.Projection.physical_member mem
+      have text : Written (Parser.Family.Projection.physical src).toList := by
+        simpa [Parser.Family.Projection.physical,Written,Single] using ((Text.splitOn_iff src '\n').mp rfl).clean
+      change Single y.text
+      exact leaf (text _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))) env_ entry
 
 end Projection
 

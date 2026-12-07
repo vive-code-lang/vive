@@ -221,6 +221,8 @@ static table Hidden
   expand left 1
 """)
     (work / 'metric.vive').write_text("""imports rows
+fragment Member key
+  key
 fragment AddMeasures score collection
   static for _ value scale in collection
     score +%= value *% scale
@@ -231,18 +233,19 @@ family Metric name collection
 """)
     source = """imports metric
 places: word
-static codes Sample
+static codes Sample lookup sample_id
   static for i, _ _ _ in Measures
-    slot_{i}
+    expand Member slot_{i}
 end
 instantiate Metric measure Measures
 fn caller val n -> forward reverse last
+  chosen = sample_id("slot_2")?
   forward = measure(n 3)?
   left right = 3 n
   reverse = 0
   static expand _ item weight in Measures
     reverse +%= item *% weight
-  return forward reverse Sample::slot_2
+  return forward reverse chosen
 """
     fn = export(work, source, [WORD])
     assert observe(fn, 5) == (19, 21, 2)

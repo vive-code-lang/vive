@@ -48,7 +48,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     let generated ← CodeLookup.expand path lines s.pos (Thunk.mk fun _ => ColumnTypes.preceding lines s.pos sites)
     return ⟨first,{out with rows:=out.rows ++ generated.map (original first)},true,s.books⟩
   | .project =>
-    let group ← CodeProjection.expand path lines s.pos out.rows s.books
+    let group ← CodeProjection.expand path lines s.pos out.rows s.books families
     return ⟨group.next,{out with rows := out.rows ++ group.rows},true,group.books⟩
   | .definition => return ⟨FamilyBody.limit lines first,out,true,s.books⟩
   | .instance_ =>
@@ -77,13 +77,6 @@ def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (famil
     (s : State := {}) (sites := ColumnTypes.index lines) : Except String State := do
   if s.pos < lines.size then run path lines hidden families (← visit path lines hidden families s sites) sites else return s
 partial_fixpoint
-
-structure Prepared where
-  families : DeclarationFamilies
-  hidden : Std.HashSet Nat
-  expanded : Bool
-  rows : Array ExpandedRow
-  books : DeclarationFamily.BookSource
 
 /-- Statement fragments see the expanded module's imported and local
     tables. Finish its prefix on the first named assembly selection. -/

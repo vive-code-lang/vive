@@ -1,0 +1,89 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Projection.Rows
+
+/-! Each contribution stays at its original position until lexical sorting.
+    An invocation contributes the projection of its expanded physical lines. -/
+namespace ViveProofs.Parser.Family.Projection
+open Vive.Surface.Frame Vive.Surface.Frame.CodeProjection
+open Vive.Core.Result (bind_ok)
+
+def physical (text : String) := (text.splitOn "\n").toArray
+
+theorem physical_member (h : row ∈ bodyRows lines 1) :
+    ∃ i, ∃ hi : i < lines.size, row = {text:=lines[i],origin:={number:=i+1}} := by
+  obtain ⟨⟨s,n⟩,hit,eq⟩ := List.mem_filterMap.mp h
+  dsimp only at eq
+  split at eq <;> try contradiction
+  obtain ⟨j,idx⟩ := List.mem_iff_getElem?.mp hit
+  rw [List.getElem?_zipIdx] at idx
+  obtain ⟨_,source,rfl_⟩ := Option.map_eq_some.mp idx
+  cases rfl_
+  obtain ⟨live,rfl⟩ := List.getElem?_eq_some_iff.mp source
+  have bound : j < lines.size := by simpa using live
+  refine ⟨_,bound,?_⟩
+  cases eq
+  simp [Nat.add_comm]
+
+def Piece (path : String) (codes : Codes) (parent r : ExpandedRow) :=
+  r = parent ∨ ∃ src : String, ∃ ys : List ExpandedRow,
+    Rows codes path (physical src) {} 2 (bodyRows (physical src) 1) ys ∧
+    ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
+
+private theorem mapped {e : Except String α} (h : e.mapError f = .ok x) : e = .ok x := by
+  cases e <;> simp [Except.mapError] at h ⊢
+  exact h
+
+theorem piece (h : contribution path fs codes parent = .ok rs) (mem : r ∈ rs.toList) :
+    Piece path codes parent r := by
+  unfold contribution at h
+  split at h
+  · simp only [pure_bind] at h
+    obtain ⟨read,_,h⟩ := bind_ok h
+    cases read with
+    | none => cases h; exact .inl (by simpa using mem)
+    | some src =>
+      obtain ⟨raw,done,h⟩ := bind_ok h
+      cases h
+      obtain ⟨ys,rows,eq⟩ := emitted (mapped done) (by
+        intro r hit
+        obtain ⟨i,hi,rfl⟩ := physical_member hit
+        simpa using hi)
+      have eq' : raw.toList = ys := eq
+      rw [Array.toList_map,eq'] at mem
+      obtain ⟨y,hit,rfl⟩ := List.mem_map.mp mem
+      exact .inr ⟨src.source,ys,rows,y,hit,rfl⟩
+  · cases h
+    exact .inl (by simpa using mem)
+
+private def append (path : String) (fs : DeclarationFamilies) (codes : Codes)
+    (acc : Array ExpandedRow) (r : ExpandedRow) : Except String (Array ExpandedRow) := do
+  return acc ++ (← contribution path fs codes r)
+
+private theorem places {rs : List ExpandedRow} (h : rs.foldlM (append path fs codes) acc = .ok out)
+    (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, Piece path codes item r := by
+  induction rs generalizing acc with
+  | nil => cases h; exact .inl mem
+  | cons x tail ih =>
+    rw [List.foldlM_cons] at h
+    obtain ⟨next,add,rest⟩ := bind_ok h
+    obtain ⟨inserted,ok,hadd⟩ := bind_ok add
+    cases hadd
+    rcases ih rest with first|⟨y,hm,linked⟩
+    · rw [Array.toList_append] at first
+      rcases List.mem_append.mp first with old|new
+      · exact .inl old
+      · exact .inr ⟨x,.head _,piece ok new⟩
+    · exact .inr ⟨y,.tail _ hm,linked⟩
+
+theorem materialized (h : materialize path fs codes rs = .ok out) (mem : r ∈ out.toList) :
+    ∃ item ∈ rs.toList, Piece path codes item r := by
+  unfold materialize at h
+  split at h
+  · simp only [pure_bind] at h
+    change rs.foldlM (append path fs codes) #[] = .ok out at h
+    rw [←Array.foldlM_toList] at h
+    exact (places h mem).resolve_left (by simp)
+  · cases h
+    exact ⟨r,mem,Or.inl rfl⟩
+
+end ViveProofs.Parser.Family.Projection

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Lookup
+import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
 
 namespace Vive.Surface.Frame.CodeProjection
@@ -85,6 +86,27 @@ def emit (codes : Codes) (path : String) (lines : Array String) (env : Substitut
     emit codes path lines env margin tail (out ++ members bound)
 partial_fixpoint
 
+def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=
+  (lines.toList.zipIdx first).filterMap fun (text,number) =>
+    if !FamilyBody.content text then none else some {text,origin:={number}}
+
+/-- Resolve one contribution after substituting its enclosing loop. Project
+    the fragment's own loops over its physical rows, reporting a malformed
+    body at its authored site. Generated members identify their invocation. -/
+def contribution (path : String) (families : DeclarationFamilies) (codes : Codes)
+    (row : ExpandedRow) : Except String (Array ExpandedRow) := do
+  unless FamilyFragment.invokes row do return #[row]
+  let prepared : FamilyPass.Prepared := ⟨families,{},false,#[row],Thunk.pure (.ok codes)⟩
+  let some source ← FamilyFragment.finish path prepared | return #[row]
+  let lines := (source.source.splitOn "\n").toArray
+  let members_ ← (emit codes path lines {} 2 (bodyRows lines 1) #[]).mapError (source.locateError (some path))
+  return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
+
+def materialize (path : String) (families : DeclarationFamilies) (codes : Codes)
+    (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
+  unless rows.any FamilyFragment.invokes do return rows
+  rows.foldlM (fun out row => return out ++ (← contribution path families codes row)) #[]
+
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
 
 def byName (rows : Array ExpandedRow) :=
@@ -111,7 +133,7 @@ structure Result (pos size : Nat) where
 def rawHeader (lines : Array String) (pos : Nat) := (Source.tokens (lines[pos]?.getD "")).drop 1
 
 def expand (path : String) (lines : Array String) (pos : Nat)
-    (previous : Array ExpandedRow) (p : Prefix) : Except String (Result pos lines.size) := do
+    (previous : Array ExpandedRow) (p : Prefix) (families : DeclarationFamilies) : Except String (Result pos lines.size) := do
   let site := Site.atPosition (pos+1) 1
   let raw := rawHeader lines pos
   let layout := (Source.catalog raw).schema?
@@ -120,9 +142,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
   let next := if layout.isSome then stop else stop+1
   if h : next ≤ lines.size then
     let header : ExpandedRow := ⟨String.intercalate " " raw,{number:=pos+1}⟩
-    let body := (lines.extract (pos+1) stop).toList.zipIdx (pos+2)
-    let rows := body.filterMap fun (text,number) =>
-      if !FamilyBody.content text then none else some ({text,origin:={number}} : ExpandedRow)
+    let rows := bodyRows (lines.extract (pos+1) stop) (pos+2)
     let schema :: rest := collectColumns rows | failAt path site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous
     let fields := index.types.words (layout.getD (Source.tokens schema.text))
@@ -132,6 +152,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let body := if attributes && layout.isNone then rest else rows
     let sorted := body.head?.any fun row => Source.tokens row.text == ["order","by","name"]
     let expanded ← emit index.codes path lines {} (indent schema) (if sorted then body.drop 1 else body) #[]
+    let expanded ← materialize path families index.codes expanded
     let entries := if sorted then byName expanded else expanded
     let columns := if attributes then #[schema] else #[]
     let data := if layout.isSome then entries else (columns ++ entries).push ⟨"end",{number:=stop+1}⟩

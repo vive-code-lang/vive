@@ -25,8 +25,8 @@ def Mapped (raw : String) (r : ExpandedRow) :=
 def Generated (path src : String) (r : ExpandedRow) :=
   (∃ mode, r = marker r.origin.number mode) ∨ (∃ lines rows, Input src lines ∧
     Lookup.Expansion (Lookup.block path lines (r.origin.number-1)) rows ∧ r.text ∈ rows ∧ r.origin.file = none ∧ r.origin.changes = []) ∨
-    (r.origin.changes = [] ∧ ∃ lines start prev books index stop ys, Input src lines ∧
-      Projection.Expansion path lines start prev books index stop ys ∧ r ∈ ys)
+    (r.origin.changes = [] ∧ ∃ lines start prev fs books index stop ys, Input src lines ∧
+      Projection.Expansion path lines start prev fs books index stop ys ∧ r ∈ ys)
 
 def Original (texts : Texts) (file : String) (r : ExpandedRow) :=
   ∃ src raw, (r.origin.file.getD file,src) ∈ texts ∧ Field src r.origin.number raw ∧ (Mapped raw r ∨ Generated file src r)

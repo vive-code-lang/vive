@@ -10,20 +10,24 @@ namespace Authorship
 open Diagnostics.Substitution
 open Vive.Surface.Frame.Substitution (instantiate)
 
-theorem projected (plan : Projection.Expansion path lines pos prev books index stop ys) (live : pos < lines.size)
+theorem projected (plan : Projection.Expansion path lines pos prev fs books index stop ys) (live : pos < lines.size)
     (src : (path,text) ∈ texts) (read : CoreSyntax.Comments.Input text lines) : All texts path ys := by
   intro r mem
   have synthetic {i} (hi : i < lines.size) (at_ : r.origin = {number:=i+1}) : Original texts path r := by
     obtain ⟨raw,hit,_⟩ := authored read hi
     exact ⟨text,raw,by rw [at_]; exact src,by rw [at_]; exact hit,
-      .inr (.inr (.inr ⟨by rw [at_],lines,pos,prev,books,index,stop,ys,read,plan,mem⟩))⟩
+      .inr (.inr (.inr ⟨by rw [at_],lines,pos,prev,fs,books,index,stop,ys,read,plan,mem⟩))⟩
   have ok : Projection.Binds (fun _ => True) index.codes path := fun _ _ _ _ _ _ _ => True.intro
-  rcases Projection.row_origin plan ok True.intro mem with hd | ⟨i,hi,eq⟩ | ⟨_,_,schema⟩ | ⟨i,hi,env,k,_,entry⟩
+  rcases Projection.row_origin plan ok True.intro mem with hd | ⟨i,hi,eq⟩ | ⟨_,_,schema⟩ | ⟨i,hi,env,k,_,old,entry,derived⟩
   · exact synthetic live (Projection.intro_site hd)
   · exact synthetic hi (by rw [eq]; rfl)
   · obtain ⟨i,hi,eq⟩ := schema.site
     exact synthetic hi eq
-  · rcases (Projection.spelling entry).symm with ⟨cells,_,row⟩ | rfl
+  · rcases derived.symm with ⟨_,_,_,_,_,rfl⟩ | rfl
+    · apply synthetic hi
+      rcases Projection.spelling entry with rfl | ⟨_,_,rfl⟩ <;>
+        simp only [(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
+    rcases (Projection.spelling entry).symm with ⟨cells,_,row⟩ | rfl
     · apply synthetic hi
       rw [row]
       simp only [(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]

@@ -59,12 +59,12 @@ def endRow (n : Nat) := original (n+1) "end"
 def intro (file : String) (lines : Array String) (pos : Nat) (row : ExpandedRow) :=
   ∃ types data out, Intro file ((Vive.Source.tokens lines[pos]!).drop 1) (pos+1) types data out ∧ row ∈ out.toList
 
-theorem row_origin (plan : Expansion path lines pos previous books index stop ys) (ok : Binds P index.codes path)
+theorem row_origin (plan : Expansion path lines pos previous fs books index stop ys) (ok : Binds P index.codes path)
     (valid : P {}) (m : x ∈ ys) :
     intro path lines pos x ∨ (∃ n, n < lines.size ∧ x = endRow n) ∨
       (∃ n rest, Schema (content lines pos n) x rest) ∨
       (∃ j, ∃ hj : j < lines.size, ∃ env margin, P env ∧
-        x ∈ (members (instantiate {number:=j+1} lines[j] margin env "  ")).toList) := by
+        ∃ original ∈ (members (instantiate {number:=j+1} lines[j] margin env "  ")).toList, Piece path index.codes original x) := by
   obtain ⟨n,schema,rest,expanded,entries,head,_,live,_,slice,_,_,_,rows,order,title,rfl⟩ := plan
   rw [List.mem_append] at m
   rcases m with pre|data
@@ -90,9 +90,11 @@ theorem row_origin (plan : Expansion path lines pos previous books index stop ys
       split at order
       · exact order.1.mem_iff.mp entry
       · rwa [order] at entry
-    obtain ⟨r,found,env,scope,eq⟩ := origin rows ok valid here
+    obtain ⟨raw,prepared,rows,spliced,rfl⟩ := rows
+    obtain ⟨old,before,derived⟩ := materialized spliced here
+    obtain ⟨r,found,env,scope,eq⟩ := origin rows ok valid before
     obtain ⟨i,hi,rfl⟩ := member (slice.candidate found)
-    exact .inr (.inr (.inr ⟨i,hi,env,_,scope,eq⟩))
+    exact .inr (.inr (.inr ⟨i,hi,env,_,scope,old,eq,derived⟩))
   · exact .inr (.inl ⟨n,bound,end_⟩)
 
 theorem intro_site (h : intro path lines pos row) : row.origin = {number:=pos+1} := by

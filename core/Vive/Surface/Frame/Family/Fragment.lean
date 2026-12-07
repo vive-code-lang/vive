@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Pass
+import Vive.Surface.Frame.Family.Prepared
+import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Assembly
 
 /-! Expand nested statement fragments while keeping the input's

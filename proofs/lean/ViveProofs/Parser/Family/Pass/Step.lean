@@ -59,7 +59,7 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       Step path lines mask fs s ⟨s.pos,s.pos+1,.lookup rows,rows.map (original (s.pos+1))⟩
         ⟨s.pos+1,append s.output (rows.map (original (s.pos+1))),true,s.books⟩
   | project (at_ : route mask lines s.pos = .project)
-      (made : Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output.rows s.books = .ok group) :
+      (made : Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output.rows s.books fs = .ok group) :
       Step path lines mask fs s ⟨s.pos,group.next,.project,group.rows.toList⟩
         ⟨group.next,{s.output with rows := s.output.rows ++ group.rows},true,group.books⟩
   | definition (at_ : route mask lines s.pos = .definition) (extent : Body.Extent lines (s.pos+1) stop) :
@@ -97,7 +97,7 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
 
 /-- A projection event carries a derivation of its rows and any requested lookup. -/
 theorem Step.projected (step : Step path lines mask fs s e t) (cause : e.cause = .project) :
-    Projection.Expansion path lines s.pos s.output.rows s.books t.books e.stop e.rows := by
+    Projection.Expansion path lines s.pos s.output.rows fs s.books t.books e.stop e.rows := by
   cases step <;> try contradiction
   exact Projection.expanded (by assumption)
 

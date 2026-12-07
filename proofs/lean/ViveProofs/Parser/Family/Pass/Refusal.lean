@@ -29,7 +29,7 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : D
   let row := lines[s.pos]!
   match route mask lines s.pos with
   | .lookup => expand path lines s.pos = .error msg
-  | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output.rows s.books = .error msg
+  | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output.rows s.books fs = .error msg
   | .iteration =>
       s.books.advance path s.output.rows = .error msg ∨ ∃ books, s.books.advance path s.output.rows = .ok books ∧
         let read := Vive.Surface.Frame.CodeProjection.select books.codes path (original n row) {}
