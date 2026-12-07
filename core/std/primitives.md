@@ -34,6 +34,23 @@ checking that both bytes fit. The [lookup](byte_translate.vive) and
 [transpose](transpose_api.vive) algorithms use the same rows. They
 bind `cell width _` to skip the mask.
 
+When the size comes from the input, use `LECell` to select the
+layout once. Give the width a name even if your code uses only the
+layout and mask. You can omit the mask with `_`.
+
+```vive
+import byte_layouts.vive
+fn store(edit dst:mutbytes, offset size value:word)
+  expand LECell size cell width mask
+    dst.cell[offset] = value & mask
+    return
+  fail
+```
+
+The fragment evaluates `size` once. For sizes other than 1, 2, 4
+and 8 it skips the body, so this procedure refuses. An out-of-bounds
+store also refuses.
+
 ## Parse a packet
 
 [`byte_prefix_word(src index)?`](byte_io.vive) reads up to eight

@@ -11,3 +11,9 @@ codes LECells columns width:u8 mask:u64
   u16le 2 65535
   u32le 4 0xffffffff
   u64le 8 0xffffffffffffffff
+
+# Select one packed layout by its width in bytes. Other widths skip the body.
+fragment LECell size:expr cell width mask
+  static for cell width mask in LECells
+    if size == width
+      ..body
