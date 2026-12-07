@@ -58,6 +58,7 @@ structure Context where
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
 structure State where
+  helpers : Surface.GeneratedHelpers := {}
   blocks : Blocks.State
   embedded : Embedded := {}
   arithmetic : ArithmeticMode := .checked
@@ -66,6 +67,10 @@ structure State where
 
 def State.append (s : State) (group : Array Declaration) : State :=
   {s with blocks.result.declarations := s.blocks.result.declarations ++ group}
+
+def State.appendFrame (s : State) (group : Array Declaration) : State :=
+  let (helpers,group) := s.helpers.collect group
+  {s.append group with helpers}
 
 inductive Directive where
   | surface (owner : Declaration)
@@ -144,7 +149,7 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
     ctx.requirePlain row.number last.number
     let entry := (state.blocks.result.declarations.size,dest,row.number,body)
     embedded := {embedded with values := embedded.values.push entry}
-  return ({state.append group with blocks.current := none,embedded},row.after.extent last.after)
+  return ({state.appendFrame group with blocks.current := none,embedded},row.after.extent last.after)
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   let header := ctx.headers[row.number]!
@@ -157,7 +162,7 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := d
   let (body,stop) := Rows.indented row
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (row.number + 1)
     state.blocks.shapes ctx.calls state.blocks.framePlaces state.defaults state.arithmetic ctx.tables state.qualifier ctx.codes ctx.sites
-  return (state.append group,row.after.extent stop)
+  return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
   let shapes := state.blocks.shapes.add d.words

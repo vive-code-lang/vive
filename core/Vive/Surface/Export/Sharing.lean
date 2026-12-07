@@ -8,8 +8,13 @@ abbrev GeneratedHelpers := Std.HashMap (String × String) Source.Declaration
 def GeneratedHelpers.add (scope : String) (state : GeneratedHelpers × Array Source.Declaration)
     (d : Source.Declaration) : GeneratedHelpers × Array Source.Declaration := Id.run do
   let (seen,result) := state
-  if let some proc := d.procedure then
-    let key := (scope,proc.name)
+  let name? := match d.procedure with
+    | some proc => some proc.name
+    | none => match d.header.words with
+      | ["private","ambient",name,_] => some name
+      | _ => none
+  if let some name := name? then
+    let key := (scope,name)
     if let some first := seen[key]? then
       if first.header.words == d.header.words && first.body.map (·.words) == d.body.map (·.words) then
         return state

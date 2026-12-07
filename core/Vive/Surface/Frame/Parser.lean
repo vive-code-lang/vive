@@ -112,6 +112,16 @@ def editorKey (row : String) (fields : List (List String)) (packed : Option Stri
   let key := "_".intercalate ((row :: fields.map (".".intercalate ·)).map Identifier.component)
   packed.elim key fun fmt => "octets_" ++ fmt ++ "_" ++ key
 
+/-- A concrete callee fixes its unprojected formals. The selected row type
+    and arguments identify an editor using just one resident and no window. -/
+def callEditorKey? (calls : Callables) (target row : String) (args : List String) (whole : Bool) : Option String := do
+  guard whole
+  let proc ← calls.find? target
+  guard proc.typeParams.isEmpty
+  let selected := (proc.frame.formals.zip args).filterMap fun (f,actual) =>
+    if f.name == actual then none else some [f.name,actual]
+  return "call_" ++ editorKey target ([row] :: selected) none
+
 structure WorkerName where
   stem : String
   declaration : String
@@ -180,22 +190,32 @@ def workerPrefix (kind : WorkerKind) (base : String) := "_" ++ kind.label ++ "_"
 
 /-- Lift a worker in its caller's type scope. The declaration retains the
     bounds on parameters and the call supplies just their names. -/
-def State.workerName (s : State) (kind : WorkerKind) (suffix : String) : WorkerName := Id.run do
+def State.workerName (s : State) (kind : WorkerKind) (suffix : String) (moduleKey? : Option String := none) : WorkerName := Id.run do
   let name := s.procedure.takeWhile (· != '<')
-  let mut stem := workerPrefix kind name ++ suffix
+  let shared? := if kind == .ambient then some suffix
+    else if s.calls.parameters.isEmpty then moduleKey? else none
+  let mut stem := match shared? with
+    | some key => "_" ++ kind.label ++ "_module_" ++ key
+    | none => workerPrefix kind name ++ suffix
   while s.calls.contains stem do stem := stem ++ "_"
   let args := s.calls.parameters
   let target := if args.isEmpty then stem else stem ++ "<" ++ String.intercalate "," args ++ ">"
   return ⟨stem, stem ++ s.procedure.drop name.length, target⟩
 
-/-- Repeated uses of a lowered operation share one private declaration. -/
+/-- Repeated uses share a private declaration. A module key covers only
+    workers independent of the enclosing type parameters. Retain the
+    lexical name so source replay can recover the first parent. -/
 def internWorker (kind : WorkerKind) (suffix : String)
-    (make : WorkerName → State → Except String Source.Declaration) (identity := suffix) : Compile WorkerName := do
+    (make : WorkerName → State → Except String Source.Declaration) (identity := suffix)
+    (moduleKey? : Option String := none) : Compile WorkerName := do
   let s ← get
   let key := (kind,identity)
   if let some worker := s.generated[key]? then return worker
-  let worker := s.workerName kind suffix
+  let worker := s.workerName kind suffix moduleKey?
   let decl ← liftM <| make worker s
+  let decl := if moduleKey?.isSome && s.calls.parameters.isEmpty then
+      {decl with sourceName? := some (s.workerName kind suffix).stem}
+    else decl
   modify fun st => {st with helpers := st.helpers.push decl, generated := st.generated.insert key worker}
   return worker
 

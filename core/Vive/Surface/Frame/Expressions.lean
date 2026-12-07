@@ -1290,7 +1290,9 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
       | some target => .text (["edit.call",target] ++ args ++ ["?"])
     let identity := String.intercalate "\n" (action.words ++ slots.map (fun f => f.type.getD "word"))
     let suffix := "call_" ++ toString (← get).helpers.size
-    let worker ← internWorker .exchange suffix (identity := identity) fun name parent => do
+    let whole := leaves.length == 1 && inner?.isNone && cuts.suffixes.isEmpty
+    let moduleKey? := callEditorKey? (← get).calls t.text r.elem args whole
+    let worker ← internWorker .exchange suffix (identity := identity) (moduleKey? := moduleKey?) fun name parent => do
       let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
       let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
       return Source.Declaration.worker site name.declaration sig body
@@ -2667,7 +2669,7 @@ private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
       else pure none
     | [] => pure none
   let suffix := editorKey first.elem ((first :: tail).map (·.fields)) packed?
-  internWorker .exchange suffix fun name parent => do
+  internWorker .exchange suffix (moduleKey? := some suffix) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let slot := fun name ty => Source.Field.slot {name, type := some ty, live := true}
     let names := (List.range tail.length).map fun i => "index" ++ toString i

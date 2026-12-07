@@ -871,6 +871,15 @@ A direct C call also counts as one expression. If the provider supplies a
 header, the C compiler can inline its definition in the worker.
 Use `separate` when you need an independent unit.
 
+Two procedures in one source module can share a checked helper for
+the same floating-point operation or indexed edit. For example,
+`advance(edit rows[i].left.total, amount)?` can use the same helper
+at different indices. Editing `right.total` selects a different path.
+Each call still checks its index and follows its own refusal edge.
+The [two-counter example](../tests/integration/source_forms/live_fields.vive)
+uses both paths. The native planner can import a shared helper into
+each hot caller.
+
 A call such as `convert(1, x)?` may need just one branch of a
 shared worker. A word operation on two literals, such as `16 >> 3`,
 also supplies a known input on its successful exit. After planning

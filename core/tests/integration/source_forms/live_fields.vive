@@ -66,3 +66,21 @@ fn count_set(set) -> result
   write:
   set row(total: row.total + row.step)
   return row.total
+
+record Counters left right:Counter<word> derive copy forget
+
+private fn start_row(edit rows:slots<Counters>, input)
+  rows[0].left.total = input
+  advance(edit rows[0].left.total, 1)?
+
+fn positions(input) -> result
+  using rows:slots<Counters> = ..0
+  slots.reserve rows 2 ?
+  for i in ..2
+    row := Counters(..0)
+    slots.put rows i row ?
+  start_row(edit rows, input)?
+  rows[1].left.total = 5
+  if try advance(edit rows[1].left.total, 6) fail
+  advance(edit rows[0].right.total, 3)?
+  return rows[0].left.total * 100 + rows[0].right.total * 10 + rows[1].left.total

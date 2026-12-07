@@ -125,8 +125,10 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
     Except String Module := do
   let env := imports.includeProvider (← FrameInterface.ofModule p.unit)
   let mut declarations := #[]
+  let mut helpers : Surface.GeneratedHelpers := {}
   for d in p.unit.declarations do
-    let group ← match p.bodies[(d.header.number,d.header.column)]? with
+    let body? := p.bodies[(d.header.number,d.header.column)]?
+    let group ← match body? with
       | none =>
         if d.words.head? == some "codes" then do
           let d ← Surface.Frame.CodeColumns.qualify d id
@@ -136,6 +138,8 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
       | some body =>
         Surface.Frame.lower path p.unit.file d body.tokens body.logical (members := body.members)
           (shapes := env.shapes) (calls := env.calls) (tables := env.tables)
+    let (seen,group) := if body?.isSome then helpers.collect group else (helpers,group)
+    helpers := seen
     declarations := declarations ++ group
   return {p.unit with declarations}
 
