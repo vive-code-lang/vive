@@ -62,6 +62,8 @@ theorem result (held : Present c pc s (inputs pc site op)) (got : Calculates (Re
   unfold Calculates at *
   split at got <;> try exact got
   · exact read_ _ (.head _) _ got
+  · obtain ⟨x,a,eq⟩ := got
+    exact ⟨x,read_ _ (.head _) _ a,eq⟩
   · obtain ⟨x,y,a,b,rest⟩ := got
     exact ⟨x,y,read_ _ (.tail _ (.head _)) _ a,read_ _ (.head _) _ b,rest⟩
   · obtain ⟨x,y,a,b,rest⟩ := got

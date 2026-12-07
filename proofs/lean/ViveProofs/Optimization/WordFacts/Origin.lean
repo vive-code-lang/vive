@@ -22,6 +22,7 @@ def Picked (read : Words) (a b v : Word) (x y z : UInt64) :=
 def Calculates (read : Words) (dst : Nat) (op : WordOp) (z : UInt64) : Prop :=
   match op with
   | .set _ w => read w z
+  | .countZeros side _ a => ∃ x, read a x ∧ z = side.count x
   | .scalar _ (.wordOfOctet _) => z ≤ 255
   | .divmod q _ a b => ∃ x y, read a x ∧ read b y ∧ 0 < y ∧ z = if dst == q.home then x/y else x%y
   | .bin f _ a b => ∃ x y, read a x ∧ read b y ∧ z = f.eval x y
@@ -46,6 +47,8 @@ theorem calculates_mono {a b : Words} (h : ∀ w x, a w x → b w x)
     (calc_ : Calculates a i op z) : Calculates b i op z := by
   unfold Calculates at *
   split at calc_ <;> first | exact calc_ | exact h _ _ calc_ | skip
+  · obtain ⟨x,src,eq⟩ := calc_
+    exact ⟨x,h _ _ src,eq⟩
   all_goals
     obtain ⟨x,y,l,r,res⟩ := calc_
     exact ⟨x,y,h _ _ l,h _ _ r,by first | exact res | exact ⟨h _ _ res.1,res.2⟩⟩

@@ -13,7 +13,7 @@ def exitOf (ok : Bool) : Exit := if ok then .success else .refusal
 @[simp] theorem entered (ok : Bool) : (exitOf ok == .preflight) = false := by cases ok <;> rfl
 
 def relevant : Operation α β → Bool
-  | .set .. | .scalar _ (.wordOfOctet _) | .bin .. | .divmod .. | .select ..
+  | .set .. | .countZeros .. | .scalar _ (.wordOfOctet _) | .bin .. | .divmod .. | .select ..
   | .byteLoad .. | .octetLoad .. | .cmp .. | .move .. | .scalar _ (.copy _) => true
   | _ => false
 

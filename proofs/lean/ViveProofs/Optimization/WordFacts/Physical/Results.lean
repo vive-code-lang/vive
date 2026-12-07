@@ -6,7 +6,7 @@ open Vive.Core SSA SSA.WordFacts
 
 open Reference
 def writes (slot : Nat) : WordOp → Bool
-  | .set d _ | .scalar d (.wordOfOctet _) | .bin _ d .. | .select _ d ..
+  | .set d _ | .countZeros _ d _ | .scalar d (.wordOfOctet _) | .bin _ d .. | .select _ d ..
   | .byteLoad d .. | .octetLoad d .. => slot == d.home
   | .divmod q r .. => (slot == q.home || slot == r.home) && q.home != r.home
   | _ => true
@@ -57,6 +57,9 @@ theorem calculates (raw : runOp policy s m (lowers site op) = .ok out)
     cases done
     rw [written hit]
     exact read_
+  · obtain ⟨x,read_,done⟩ := Result.bind_ok raw
+    cases done
+    exact ⟨x,read_,written hit⟩
   · exact promoted raw hit
   · exact divided dest.2 dest.1 raw ok hit
   · obtain ⟨x,left,more⟩ := Result.bind_ok raw

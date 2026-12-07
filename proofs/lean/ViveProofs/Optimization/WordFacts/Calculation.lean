@@ -52,6 +52,11 @@ theorem operation_sound {op : WordOp} {read : (w : Word) → w ∈ Memo.operands
   unfold Memo.operation
   split
   · exact h _ _
+  · apply (h _ _).then_
+    intro f af
+    apply Ensures.pure_
+    rintro _ ⟨x,src,rfl⟩
+    exact counted _ (af x src)
   · exact Ensures.pure_ narrow
   · apply (h _ _).then_
     intro f af
