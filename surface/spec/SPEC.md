@@ -673,24 +673,32 @@ columns pair their cells by position. The ordinary tuple rules govern
 evaluation, refusal and publication.
 
 `all [a b c]` and `any [a b c]` test cells of a column from left
-to right. A space separates the keyword from the column. An optional
-field path and comparison to an integer literal or a qualified code
-apply to every cell. For instance, `all [a b c].state == Link::Ready`
-tests whether all three links are ready. Without a comparison, the
-cell or field supplies the condition.
+to right. A space separates the keyword from the column. A shared
+field path and comparison apply to every cell. For instance,
+`all [a b c].state == Link::Ready` tests whether all three links are ready.
+The path can end with a receiver call taking no explicit arguments,
+as in `any [first second].advance()? == first`. Each call uses ordinary
+method resolution and the written propagation marker. A comparison
+takes a signed integer literal, a code member or a name with optional
+field selectors. Names resolve in the enclosing scope. A cell, field
+or method result can supply the condition directly.
 
 The first false condition decides `all`. The first true condition
-decides `any`. A failing operand takes the ordinary refusal exit.
-If a later name refers to an indexed place, the procedure reads it
+decides `any`. Each visited subject is evaluated before its bound.
+An edit during a method call is visible to that comparison and to
+subsequent calls and comparisons. A refusal propagates when its
+operand is reached. A later indexed place or method is evaluated
 only if the preceding tests leave the answer open.
 
 The result is zero or one. Negation applies to the whole test.
 `!any [x y] == 7` means both values differ from 7.
+The test ends before a comma separating arguments or a result rule’s `=>`.
 A following `&&` or `||` belongs to the surrounding expression.
 For other operators, enclose the complete test in parentheses,
 as in `1 + (any [a b c])`. Places named `all` and `any` retain their
 usual index and window syntax, such as `all[i]` and `any[start, count]`.
 [Example](../../core/tests/integration/source_forms/column_predicates.vive) ·
+[Method and bound](../../core/tests/integration/source_forms/column_methods.vive) ·
 [Expansion proof](../../proofs/lean/ViveProofs/Parser/Layout/ColumnTest.lean)
 
 A known-width result list may use one `..literal` or `..source` between its explicit prefix and suffix. This applies to tuple assignments and bindings, value returns on either continuation, and match arms returning values. The omitted width is the destination count minus the number of explicit values. A record place supplies the field named by each omitted destination. For example, `first, second, old = ..pair, first` stages `pair.first`, `pair.second` and the prior value of `first` before publishing the tuple. Each field expression has its usual copy requirements. A scalar literal supplies every omitted position, with the same typing and rounding as in a record constructor. `..0` initializes a typed zero. In a list that already has the declared width, multiple `..0` initializers each occupy one position. Expansion precedes ordinary operand evaluation, including refusal and snapshot handling.
@@ -2151,10 +2159,11 @@ frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
    change or compound operand still uses a comma. *)
 (* A finite operand column has at least two cells on one row,
    with a gap before each successive head. *)
-finite-cell = INT | CORE-NAME, { ".", CORE-NAME } ;
+finite-name = CORE-NAME, { ".", CORE-NAME } ;
+finite-cell = INT | finite-name ;
 finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
-column-test = ( "all" | "any" ), finite-column, { ".", CORE-NAME },
-              [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer ) ] ;
+column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")", [ "?" ] ] ],
+              [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer | finite-name ) ] ;
 positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;

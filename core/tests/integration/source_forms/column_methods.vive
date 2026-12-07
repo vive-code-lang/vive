@@ -1,0 +1,20 @@
+places: word
+struct Bound threshold
+private step(edit value) -> prior
+  old = value
+  value += 1
+  if !old return value
+  return old
+private present n => n != 0
+private keep flag other =>
+  any [flag other].present()
+private probe(edit left right, bound:Bound) =>
+  hit = keep(any [left right].step()? == left, 0)?
+  all [left right] >= bound.threshold && hit => 7
+  any [left right] == bound.threshold => 2
+  hit
+fn caller(x y n) -> selected first second
+  a b = x y
+  bound := Bound(n)
+  if try probe(edit a b, bound, choice) return choice, a, b
+  return 99, a, b

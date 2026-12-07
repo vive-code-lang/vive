@@ -573,10 +573,21 @@ def check_column_predicates(work):
     assert observe(fn, data, 1, 3, 0, 0, 1) == (0, 1, 1)
     assert observe(fn, data, 1, 3, 9, 9, 1) == (0, 0, 0)
     assert observe(fn, data, 1, 0, 9, 9, 1) == (1, 1, 0)
+
+
+def check_column_methods(work):
+    source = Path(__file__).with_name("column_methods.vive").read_text()
+    fn = export(work, source, [WORD, WORD, WORD])
+    check_framed(work)
+    largest = 2**64 - 1
+    assert observe(fn, 4, 5, 4) == (7, 5, 6)
+    assert observe(fn, 4, 3, 4) == (2, 5, 4)
+    assert observe(fn, 0, largest, 1) == (7, 1, largest)
+    assert observe(fn, 4, largest, 5) == (99, 5, largest)
     invalid = work / "bad.vive"
-    invalid.write_text("fn bad(x:word, y:word) -> :word\n  all [x y] == x\n")
+    invalid.write_text("fn bad(x:word, y:word) -> :word\n  all [x y] == x + 1\n")
     bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", invalid], capture_output=True)
-    assert bad.returncode == 1 and b":2:16: S_SYNTAX: expected an integer literal or qualified code" in bad.stderr
+    assert bad.returncode == 1 and b":2:18: S_SYNTAX: parenthesize a complete predicate list" in bad.stderr
 
 
 def check_terminal_results(work):
@@ -2846,7 +2857,7 @@ def main():
         check_named_literal_rows, check_fragment_inputs, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
-        check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_trailing_dimensions, check_opened_members,
+        check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,

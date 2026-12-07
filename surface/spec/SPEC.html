@@ -560,22 +560,30 @@ cells. Each column has as many cells as there are destinations. Multiple
 columns pair their cells by position. The ordinary tuple rules govern
 evaluation, refusal and publication.</p>
 <p><code>all [a b c]</code> and <code>any [a b c]</code> test cells of a column from left
-to right. A space separates the keyword from the column. An optional
-field path and comparison to an integer literal or a qualified code
-apply to every cell. For instance, <code>all [a b c].state == Link::Ready</code>
-tests whether all three links are ready. Without a comparison, the
-cell or field supplies the condition.</p>
+to right. A space separates the keyword from the column. A shared
+field path and comparison apply to every cell. For instance,
+<code>all [a b c].state == Link::Ready</code> tests whether all three links are ready.
+The path can end with a receiver call taking no explicit arguments,
+as in <code>any [first second].advance()? == first</code>. Each call uses ordinary
+method resolution and the written propagation marker. A comparison
+takes a signed integer literal, a code member or a name with optional
+field selectors. Names resolve in the enclosing scope. A cell, field
+or method result can supply the condition directly.</p>
 <p>The first false condition decides <code>all</code>. The first true condition
-decides <code>any</code>. A failing operand takes the ordinary refusal exit.
-If a later name refers to an indexed place, the procedure reads it
+decides <code>any</code>. Each visited subject is evaluated before its bound.
+An edit during a method call is visible to that comparison and to
+subsequent calls and comparisons. A refusal propagates when its
+operand is reached. A later indexed place or method is evaluated
 only if the preceding tests leave the answer open.</p>
 <p>The result is zero or one. Negation applies to the whole test.
 <code>!any [x y] == 7</code> means both values differ from 7.
+The test ends before a comma separating arguments or a result rule’s <code>=&gt;</code>.
 A following <code>&amp;&amp;</code> or <code>||</code> belongs to the surrounding expression.
 For other operators, enclose the complete test in parentheses,
 as in <code>1 + (any [a b c])</code>. Places named <code>all</code> and <code>any</code> retain their
 usual index and window syntax, such as <code>all[i]</code> and <code>any[start, count]</code>.
 <a href="../../core/tests/integration/source_forms/column_predicates.vive">Example</a> ·
+<a href="../../core/tests/integration/source_forms/column_methods.vive">Method and bound</a> ·
 <a href="../../proofs/lean/ViveProofs/Parser/Layout/ColumnTest.lean">Expansion proof</a></p>
 <p>A known-width result list may use one <code>..literal</code> or <code>..source</code> between its explicit prefix and suffix. This applies to tuple assignments and bindings, value returns on either continuation, and match arms returning values. The omitted width is the destination count minus the number of explicit values. A record place supplies the field named by each omitted destination. For example, <code>first, second, old = ..pair, first</code> stages <code>pair.first</code>, <code>pair.second</code> and the prior value of <code>first</code> before publishing the tuple. Each field expression has its usual copy requirements. A scalar literal supplies every omitted position, with the same typing and rounding as in a record constructor. <code>..0</code> initializes a typed zero. In a list that already has the declared width, multiple <code>..0</code> initializers each occupy one position. Expansion precedes ordinary operand evaluation, including refusal and snapshot handling.</p>
 <p>The final group of named success results can have a signed integer literal as its initializer. The literal must fit each integer type in that group. At least one preceding group supplies the required prefix. An explicit success exit supplying exactly that prefix uses the initializer once for each name in the final group. A full tuple supplies every value directly. A scalar call can supply a single required value. A tuple call forwards its whole result. A bare <code>return</code> publishes the assigned places and a refusal follows the declared failure exit. The initializer belongs to the procedure body. Its callers bind the complete result list.</p>
@@ -1853,10 +1861,11 @@ frame-value-arguments = frame-value-argument, { &quot;,&quot;, frame-value-argum
    change or compound operand still uses a comma. *)
 (* A finite operand column has at least two cells on one row,
    with a gap before each successive head. *)
-finite-cell = INT | CORE-NAME, { &quot;.&quot;, CORE-NAME } ;
+finite-name = CORE-NAME, { &quot;.&quot;, CORE-NAME } ;
+finite-cell = INT | finite-name ;
 finite-column = &quot;[&quot;, finite-cell, finite-cell, { finite-cell }, &quot;]&quot; ;
-column-test = ( &quot;all&quot; | &quot;any&quot; ), finite-column, { &quot;.&quot;, CORE-NAME },
-              [ ( &quot;==&quot; | &quot;!=&quot; | &quot;&lt;&quot; | &quot;&lt;=&quot; | &quot;&gt;&quot; | &quot;&gt;=&quot; ), ( code-number | signed-integer ) ] ;
+column-test = ( &quot;all&quot; | &quot;any&quot; ), finite-column, [ &quot;.&quot;, finite-name, [ &quot;(&quot;, &quot;)&quot;, [ &quot;?&quot; ] ] ],
+              [ ( &quot;==&quot; | &quot;!=&quot; | &quot;&lt;&quot; | &quot;&lt;=&quot; | &quot;&gt;&quot; | &quot;&gt;=&quot; ), ( code-number | signed-integer | finite-name ) ] ;
 positional-cell = family-constant, { &quot;.&quot;, ( IDENT | family-name ) } ;
 result-cell = positional-cell | &quot;..&quot;, ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;

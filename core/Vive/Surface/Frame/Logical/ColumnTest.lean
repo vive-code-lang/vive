@@ -2,19 +2,22 @@
 import Vive.Surface.Column
 import Vive.Surface.Syntax
 
-/-! One common projection and literal test, selected lazily for each
+/-! One common projection and predicate, selected lazily for each
     written operand. The reduction is one parenthesized expression. -/
 namespace Vive.Surface.Frame.Logical.ColumnTest
 
 def suffix : Parse Nat := do
-  discard (referenceFields "")
+  let path ← referenceFields ""
+  if !path.isEmpty && (← accept "(") then
+    expect ")"
+    discard (accept "?")
   let op ← peek
   if ["==","!=","<","<=",">",">="].contains op.text then
     discard take
-    discard (accept "-")
-    let t ← take
-    unless t.text.front.isDigit do syntaxError t "expected an integer literal or qualified code member"
-    discard (number t)
+    if Identifier.valid (← peek).text then discard reference
+    else
+      discard (accept "-")
+      discard (number (← take))
   let after ← peek
   if Parser.power after.text > 2 || ["in","[","(",".","?"].contains after.text then
     syntaxError after "parenthesize a complete predicate list before another operator"

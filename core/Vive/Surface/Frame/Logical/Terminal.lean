@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax
 import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.Logical.ColumnTest
 
 /-! The sole anonymous output may be supplied by the last value at
     the procedure's indentation. Statement calls keep their meaning. -/
@@ -40,7 +41,8 @@ def value (ts : Array Token) (i stop : Nat) (clause := false) : Bool := Id.run d
   let op := ts[j]!.text
   if op == "in" || op == "::" then return true
   if op == ":" then return ts[j+1]!.text == ":"
-  if op == "(" || (op == "<" && (Parser.angleEnd ts (j+1) 1).isSome) then return clause
+  if op == "(" then return clause || (ColumnTest.start? ts i).isSome
+  if op == "<" && (Parser.angleEnd ts (j+1) 1).isSome then return clause
   return Parser.power op > 0 && (op != "-" || !Calls.adjacent ts j)
 
 /-- Arrows in arguments belong to the call itself. -/

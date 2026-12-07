@@ -332,6 +332,9 @@ private def framedSyntax : IO Unit := do
   let predicates ← IO.FS.readFile "tests/integration/source_forms/column_predicates.vive"
   let (file,p) ← unit predicates
   framedEdits (fileCatalog file p) p [("choose","9","2"),("empty","&&","||")]
+  let methods ← IO.FS.readFile "tests/integration/source_forms/column_methods.vive"
+  let (file,p) ← unit methods
+  framedEdits (fileCatalog file p) p [("probe","left","right"),("probe","||","&&")]
   let ordered ← IO.FS.readFile "tests/integration/source_forms/ordered_value.vive"
   let (file,p) ← unit ordered
   framedEdits (fileCatalog file p) p [("choose","x","y"),("choose","22","23"),("choose","11","10")]

@@ -985,11 +985,25 @@ fn ready(a b c:Peer) -> :word
 The test runs from left to right and stops once the answer is known.
 For example, `guard all [rows width] else empty` branches to `empty`
 as soon as either [row dimension](../core/std/strided_disjoint.vive) is zero.
-Write at least two cells on one line. The cells can be names, fields
-or unsigned integer literals. An optional field after the brackets
-applies to every cell. Test the value directly or compare it with
-an integer literal or a qualified code. For example,
-`all [x y z] < 256` tests three upper bounds.
+Write at least two cells on one line. Each cell is a name, a field
+or an unsigned integer literal. A field path after the brackets applies
+to each cell. A final `()` calls a method on each receiver, with `?`
+to propagate refusal. Compare the result with an integer literal,
+a code, a named place or a field.
+
+```vive
+struct Run start:word stop:word
+fn Run_size(r:Run) -> :word = r.stop - r.start
+fn fits(a b:Run, needed:word) -> :word
+  all [a b].size()? >= needed
+```
+
+Each comparison reads its bound after the method returns. When a method
+edits a place used as the bound, the next test sees the edited value.
+A comma starts the next call argument. A following `&&` or `||` joins
+the completed test to the next condition. In a result rule, `=>` begins
+the selected value.
+[Checked example](../core/tests/integration/source_forms/column_methods.vive)
 An indexed read such as `all[i]` keeps its ordinary meaning.
 
 ### Select and combine integer codes
