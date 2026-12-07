@@ -96,6 +96,27 @@ The [native transpose](../../core/std/README.md#transpose-strided-matrices-and-p
 can group wide, single-byte rows into tiles. Short or overlapping
 windows keep the original ordered traversal.
 
+A nonempty integer or byte statement match may omit its final
+default arm. An unmatched input continues after the match with
+its places unchanged. Reads still require initialization on every
+path. Variant and expression matches remain exhaustive.
+
+Selected streams may supply a same-precision arithmetic chain when
+the result's NaN payload cannot affect any store or live frame value.
+The matcher follows single and mixed origins through the expression.
+A literal overwrite can clear only the matching single origin. This
+changes which checked loops can run in a group. It leaves the
+ordered fallback, visible floating-point status and language rules
+unchanged. Equal shared leaf arrays can now avoid an element-by-element
+comparison during word-range analysis.
+
+List and deque iterators share the ownership and refusal paths for
+taking a sequence by value. Map projections bind keys and values
+from one table, including the opposite member that a consuming
+projection disposes of. Use `MapProjections` for these roles.
+It replaces the `BTreeProjections` and `IntoProjection` template
+tables. Collection method names, callers and frames stay the same.
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9079,3 +9100,5 @@ Interface review at `b6a4db4398b5b6b2d08907f2e09403ca9946edd2`: Review typed vie
 Interface review at `0f0f841dcb085ab1540710507c2e31c4878add0a`: Review static collection scope and the independent nested selection derivation. Check byte loans from retained Python objects.
 
 Interface review at `7298c6361f088045c56d48d919c7a9e9284d5233`: Review the defaulted positional suffix on both source readers and the fixed-width byte transpose across complete and partial cells.
+
+Interface review at `9fdf33aaea87758864af854aca3590c651ecf871`: Unify iterator ownership, allow partial open-domain statements, trace quiet payloads of selected streams and compare shared word bounds.

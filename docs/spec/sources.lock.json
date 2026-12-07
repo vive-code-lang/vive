@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7298c6361f088045c56d48d919c7a9e9284d5233",
+  "reviewed_commit": "9fdf33aaea87758864af854aca3590c651ecf871",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18998,7 +18998,13 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Libraries/Authored/ByteFields/Prefix/Digits.lean"
+    },
+    {
+      "path": "core/std/map_projections.vive"
+    },
+    {
+      "path": "core/std/sequence_ends.vive"
     }
   ],
-  "review_reason": "Review the defaulted positional suffix on both source readers and the fixed-width byte transpose across complete and partial cells."
+  "review_reason": "Unify iterator ownership, allow partial open-domain statements, trace quiet payloads of selected streams and compare shared word bounds."
 }
