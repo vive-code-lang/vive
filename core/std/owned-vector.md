@@ -181,6 +181,13 @@ The [reference runner](../Vive/Core/Reference/WordEntry.lean) counts nonempty al
 
 ## Choose an edit
 
+`vector_shrink_to`, `vector_truncate`, `vector_remove`, `vector_swap_remove`,
+`vector_exchange` and `vector_swap` take lengths and indices by value.
+When updating existing calls, remove `edit` from those numeric arguments.
+Keep it on the vector and the exchanged item in procedural calls such as
+`vector_exchange(edit values, i + 1, edit item)?`. A member call can use
+`values.vector_truncate(n + 1)?`.
+
 A vector holds an initialized prefix of length `len` in a buffer of at least that capacity. Insertion accepts an index through `len`, inclusive. Reading, removing or replacing a resident requires an index below `len`. An insertion takes a live input item. A removal writes to a vacant output.
 
 | Operation | Success | Refusal |

@@ -282,7 +282,7 @@ def main():
         assert check(root, 'group-churn', group_churn(root)) == 1
         assert check(root, 'full-probe-cycle', full_probe_cycle(root)) == 1
         assert check(root, 'bit-counts', bit_counts(root)) == 0
-        for name in ('orders', 'radix'):
+        for name in ('orders', 'radix', 'indices'):
             check(root, name, Path(__file__).with_name(name + '.vive').read_text())
         check_rejected(root)
         for lib, name in [('vector', 'vec'), ('sequence', 'seq'), ('hash_map', 'map'), ('hash_set', 'set')]:

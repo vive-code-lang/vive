@@ -52,7 +52,7 @@ fn reserve_exact<T>(vec, additional)
   buffer.reserve vec required ?
 
 # A refused contraction preserves the original backing and every live owner.
-fn shrink_to<T> vec edit minimum:word
+fn shrink_to<T> vec, minimum
   buffer.shrink_to vec minimum ?
 
 fn shrink_to_fit<T>(vec)
@@ -162,7 +162,7 @@ fn insert<T> vec, index take item ! item
 
 # Open one vacancy at the requested element, then carry each unread owner
 # directly into that vacancy through the ordinary compaction library.
-fn remove<T> vec edit index -> item
+fn remove<T> vec, index -> item
   let cur:compact<T>
   guard index < vec.len
   compact.open cur vec index ?
@@ -174,7 +174,7 @@ fn remove<T> vec edit index -> item
   absent:
   fail
 
-fn swap_remove<T> vec edit index -> item
+fn swap_remove<T> vec, index -> item
   len = vec.len
   guard index < len
   last = len -% 1
@@ -192,7 +192,7 @@ fn capacity<T>(vec:&Vector<T>) -> size = vec.capacity
 
 # Keep the prefix in its original allocation and dispose of the suffix in order.
 # A position beyond the initialized prefix leaves the vector unchanged.
-fn truncate<T> vec edit length
+fn truncate<T> vec, length
   let cur:compact<T>, item
   compact.open cur vec length else done
   next:
@@ -202,8 +202,7 @@ fn truncate<T> vec edit length
   done:
 
 fn clear<T>(vec)
-  zero = 0
-  truncate vec zero either
+  truncate(edit vec, 0)?
 
 fn from_slice<T>(src:T[]) -> vec
   n = src.len
@@ -228,7 +227,7 @@ fn assign<T>(vec, src:T[])
 
 # Exchange one initialized element with the caller's live item. On refusal
 # the caller still holds its original item and the vector is unchanged.
-fn exchange<T> vec edit i edit item
+fn exchange<T> vec, i, edit item
   buffer.exchange vec i item ?
 
 # Return a displaced word through a fresh output, never a live input slot.
@@ -237,7 +236,7 @@ fn replace_word(edit vec:Vector<word>, val index, val item:word) -> old
   buffer.exchange vec index carried ?
   old = carried
 
-fn swap<T> vec edit i j
+fn swap<T> vec, i j
   buffer.swap vec i j ?
 
 fn release_empty<T> take vec ! vec
