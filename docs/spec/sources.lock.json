@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ac2d5dd51bad1986ddebc320bf045fa707bc5659",
+  "reviewed_commit": "507c409e94b668c09f6b0eaff2b60b768d7205f6",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19040,7 +19040,10 @@
     },
     {
       "path": "core/Vive/Core/Optimize/FixedScalars.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Family/Assembly.lean"
     }
   ],
-  "review_reason": "Nested whole-frame calls to fixed local implementations use a shared admission pass. The propagated_quiet lemma connects every discharged edge to the resolved call predicate."
+  "review_reason": "Ordered literal instruction expansion retains exact column origins. Checked calls can initialize matching fresh outputs directly. The package planner costs multiple scalar returns along their longest path."
 }

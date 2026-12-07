@@ -93,6 +93,16 @@ can establish that the called procedures cannot return refusal. A fault
 still unwinds the frame. The [example](../../core/tests/integration/source_forms/propagate.vive)
 uses an output whose construction starts before a nested call.
 
+Use `asm fragment` for static selection or repetition of instruction
+rows. The [example](../../core/tests/integration/native_assembly/lanes.vive)
+uses an immediate in the selected rows. Unbound instruction text stays
+literal. The scoped assembly grant is unchanged.
+
+A logical call may put each result in a distinct new binding or a
+matching vacant output. A repeated destination still receives values
+in order. Package planning compares the longest scalar path with the
+estimated cost of the call and its added result transfers.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9272,3 +9282,5 @@ Interface review at `c098887e7f3df2f5aa6796a1945feec980ae33ff`: A worker records
 Interface review at `ebb557548ed229a02e941dc39e5e89f591b8c092`: Ordered floating operations observe the call-site environment in scalar and grouped code. Scalar replacement tracks local fixed array cells through both exits and backedges. Occupancy and source PC accounting use the same rewrite.
 
 Interface review at `ac2d5dd51bad1986ddebc320bf045fa707bc5659`: Nested whole-frame calls to fixed local implementations use a shared admission pass. The propagated_quiet lemma connects every discharged edge to the resolved call predicate.
+
+Interface review at `507c409e94b668c09f6b0eaff2b60b768d7205f6`: Ordered literal instruction expansion retains exact column origins. Checked calls can initialize matching fresh outputs directly. The package planner costs multiple scalar returns along their longest path.
