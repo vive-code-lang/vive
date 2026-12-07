@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "85c98c1404c78209ed0c65bb24358574e4d4eab3",
+  "reviewed_commit": "8254923138ebbd4f04b33ec63c947fa27fd1f643",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19189,5 +19189,5 @@
       "path": "core/tests/integration/foreign_callback/rounding.vive"
     }
   ],
-  "review_reason": "Review argument order, named field loans, nested storage, provider controls and scalar worker placement"
+  "review_reason": "Expose resident map edits through the storage module and reuse checked instance bounds in package proofs"
 }

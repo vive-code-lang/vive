@@ -86,6 +86,13 @@ evaluated edits survive and unrelated storage stays intact. See
 [proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
 (VC-003, VC-005, VC-007 and VC-015).
 
+### Update a single map entry
+
+[Import `owned_map_storage`](../../core/std/owned-collections.md#use-a-hash-map)
+to edit a value in its bucket with `map_edit`. The smaller import
+selects the same handler on a hit and preserves writes if the
+handler refuses. `owned_map_core` still includes this interface.
+
 ### Reserve a batch of stable IDs
 
 Use `rows.slot_extent(count)?` to compute how much capacity a
@@ -9796,3 +9803,5 @@ Interface review at `453855a4cdeeefcdc1e1eafa8f588788e173260b`: Review the new t
 Interface review at `ce2828137862bf0d4087028db0eb1dd4e5e499e9`: Check each declared byte order after family expansion and each map transition after the scalar capacity call.
 
 Interface review at `85c98c1404c78209ed0c65bb24358574e4d4eab3`: Review argument order, named field loans, nested storage, provider controls and scalar worker placement
+
+Interface review at `8254923138ebbd4f04b33ec63c947fa27fd1f643`: Expose resident map edits through the storage module and reuse checked instance bounds in package proofs
