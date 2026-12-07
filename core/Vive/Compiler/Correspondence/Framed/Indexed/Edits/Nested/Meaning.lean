@@ -16,7 +16,7 @@ def choices (values : List UInt64) (names : List (List String)) :=
   (values.zip names).flatMap fun (i,fs) => Choice.cell i :: fs.map Choice.field
 
 def element? : Ty → Option Ty
-  | .array _ t | .buf t | .slots t => some t
+  | .array _ t | .buf t | .slots t | .cell t => some t
   | _ => none
 
 inductive Named (rs : List Record) (origin : String) : Ty → List Choice → List Nat → Ty → Prop
@@ -52,7 +52,7 @@ private theorem names (h : Workers.Spells rs origin ty ks path leaf) :
   induction h with
   | done => exact .end_
   | field field _ _ _ ih => exact .field field ih
-  | array _ ih | buffer _ ih | slots _ ih => exact .cell rfl ih
+  | array _ ih | buffer _ ih | single _ ih | slots _ ih => exact .cell rfl ih
 
 private def values (xs : List Index) (u : Workers.Numbers) := xs.map fun r => u.value r.value.saved
 
@@ -95,7 +95,7 @@ theorem Performed.named_result {plan : Plan} (ran : Performed p policy oracle wo
     (decl : Declared w p worker.proc a plan) (ready : Prepared w p worker.proc a)
     (read : a.indices.mapM (Index.at_ out.points) = .ok ns)
     (route_ : Named p.graph.records worker.proc.decl.origin plan.ty (choices ns w.path.selectors) ords ty)
-    (fit : plan.buffered = true → out.input.cells.size < UInt64.size) :
+    (fit : plan.representable out.input) :
     Workers.Resulting out.input.storage out.input.item ords out.result.ok out.result.next out.result.old := by
   obtain ⟨_,seen,_,path⟩ := ran.authored decl ready
   cases Except.ok.inj (seen.symm.trans read)

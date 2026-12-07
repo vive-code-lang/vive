@@ -28,16 +28,19 @@ inductive Spells (rs : List Record) (file : String) : Ty → List Label → Path
   | array (tail_ : Spells rs file child labels_ path leaf_) :
       Spells rs file (.array n child) (.index arg::labels_) (.cell arg::path) leaf_
   | buffer (tail_ : Spells rs file child labels_ path leaf_) :
-      Spells rs file (.buf child) (.index arg::labels_) (.cell arg::path) leaf_
+      Spells rs file (.buf child) (.index arg::labels_) (.cell arg (if labels_.isEmpty then .dense else .cursor)::path) leaf_
+  | single (tail_ : Spells rs file child labels_ path leaf_) :
+      Spells rs file (.cell child) (.index arg::labels_) (.cell arg .single::path) leaf_
   | slots (tail_ : Spells rs file child labels_ path leaf_) :
-      Spells rs file (.slots child) (.index arg::labels_) (.cell arg true::path) leaf_
+      Spells rs file (.slots child) (.index arg::labels_) (.cell arg .sparse::path) leaf_
 
 theorem Spells.shape (h : Spells rs file ty labels_ path leaf_) : Shape rs ty path leaf_ := by
   induction h with
   | done => exact .leaf
   | field _ prod pick _ ih => exact .field prod pick ih
   | array _ ih => exact .array ih
-  | buffer _ ih => exact .buffer ih
+  | buffer _ ih => split <;> first | exact .buffer ih | exact .cursor ih
+  | single _ ih => exact .single ih
   | slots _ ih => exact .slots ih
 
 def parse (rs : List Record) (file : String) (ty leaf : Ty) :
@@ -58,10 +61,13 @@ def parse (rs : List Record) (file : String) (ty leaf : Ty) :
       return ⟨.cell pos::ps.val,.array ps.property⟩
     | .buf t => do
       let ps ← parse rs file t leaf rest
-      return ⟨.cell pos::ps.val,.buffer ps.property⟩
+      return ⟨.cell pos (if rest.isEmpty then .dense else .cursor)::ps.val,.buffer ps.property⟩
+    | .cell t => do
+      let ps ← parse rs file t leaf rest
+      return ⟨.cell pos .single::ps.val,.single ps.property⟩
     | .slots t => do
       let ps ← parse rs file t leaf rest
-      return ⟨.cell pos true::ps.val,.slots ps.property⟩
+      return ⟨.cell pos .sparse::ps.val,.slots ps.property⟩
     | _ => .error "missing mutable resident storage"
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers

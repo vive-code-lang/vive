@@ -10,7 +10,7 @@ open Workers (Shape Hop)
 
 def renameHop (f : Arg → Arg) : Hop → Hop
   | .field n i => .field n i
-  | .cell k sparse => .cell (f k) sparse
+  | .cell k mode => .cell (f k) mode
 
 def Plan.normal (a : Plan) (facts : Frame.Homes.Facts) :=
   let f := Frame.Homes.original facts
@@ -21,6 +21,8 @@ theorem rename (shape : Shape rs ty path leaf) : Shape rs ty (path.map (renameHo
   | leaf => exact .leaf
   | array _ ih => exact .array ih
   | buffer _ ih => exact .buffer ih
+  | cursor _ ih => exact .cursor ih
+  | single _ ih => exact .single ih
   | slots _ ih => exact .slots ih
   | field prod pick _ ih => exact .field prod pick ih
 
@@ -40,12 +42,22 @@ theorem Initial.ordinals (h : Initial a g policy s m x) (known : Frame.Homes.Hol
   change ((a.path.map (renameHop (Frame.Homes.original facts))).map _) = a.path.map _
   rw [List.map_map,same]
 
-theorem Initial.permits (h : Initial a g policy s m x) (known : Frame.Homes.Holds facts s) :
-    (a.normal facts).permits x = a.permits x := by
-  simp [Plan.permits,Plan.buffered,Workers.Input.within,Plan.normal,h.origin known]
+theorem Initial.admits (h : Initial a g policy s m x) (known : Frame.Homes.Holds facts s) :
+    (a.normal facts).admits x = a.admits x := by
+  change Workers.admitted x.numbers x.storage (a.path.map (renameHop (Frame.Homes.original facts))) =
+    Workers.admitted x.numbers x.storage a.path
+  generalize a.path = ks
+  generalize x.storage = v
+  induction ks generalizing v with
+  | nil => rfl
+  | cons key rest ih => cases key <;> simp [Workers.admitted,Hop.mode,Hop.position,renameHop,h.origin known,ih]
 
 theorem Initial.normal (h : Initial a g policy s m x) (known : Frame.Homes.Holds facts s) :
     Outcome (a.normal facts) x ok next old = Outcome a x ok next old := by
-  simp only [Outcome,h.ordinals known,h.permits known]
+  have coords := h.ordinals known
+  have guard_ := h.admits known
+  unfold Plan.ordinals at coords
+  unfold Plan.admits at guard_
+  simp only [Outcome,Workers.Guarded,coords,guard_]
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested

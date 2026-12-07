@@ -28,7 +28,7 @@ private def verify (sites : Sites p q) (a : Plan) (pc : Nat) :
   | [] => .ok ⟨by simp⟩
   | t::ts => do
     let some proof := travel? (t.reader p.graph) q (test sites a t) pc (a.frame (Frame.Homes.known q pc) q.decl.slots.length)
-      | throw s!"different nested replacement at {pc} on branch {t.path.failed}"
+      | throw s!"different nested replacement at {pc} on branch {t.failed}"
     let rest ← verify sites a pc ts
     return ⟨List.forall_mem_cons.mpr ⟨⟨proof⟩,rest.down⟩⟩
 

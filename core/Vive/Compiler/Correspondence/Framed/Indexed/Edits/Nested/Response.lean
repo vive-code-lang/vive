@@ -64,8 +64,8 @@ theorem Performed.travel (read : Performed p policy oracle worker ks v a plan ru
   exact ⟨_,pre.append rest⟩
 
 theorem Performed.exact (read : Performed p policy oracle worker ks v a plan run)
-    (fit : plan.buffered = true → run.input.cells.size < UInt64.size) :
+    (fit : plan.representable run.input) :
     Workers.Resulting run.input.storage run.input.item (plan.ordinals run.input) run.result.ok run.result.next run.result.old :=
-  read.changed.reply.exact fun h => ⟨plan.holder read.ready.shape h,fit h⟩
+  read.changed.reply.exact fit
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested

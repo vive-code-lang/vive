@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers.Names
+import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Direct
 import Vive.Compiler.Correspondence.Framed.Indexed.Prepare
 import Vive.Compiler.Correspondence.Framed.Indexed.Code
 
@@ -10,7 +11,7 @@ namespace Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested
 open Core
 open Workers (Path Hop Label Spells)
 
-abbrev Composite (w : Store) := w.kind ≠ "view" ∧ w.path.selectors ≠ [[]]
+abbrev Composite (w : Store) := w.kind ≠ "view" ∧ ¬Simple w
 def arguments (a : Assignment) := a.indices.map (·.value.saved)
 def route (a : Assignment) := Workers.labels (a.indices.map fun x => (x.value.saved,x.fields))
 
@@ -19,16 +20,15 @@ structure Plan where
   item : Nat
   indices : List Arg
   key : Arg
-  sparse : Bool
+  mode : Workers.Mode
   tail : Path
   ty : Ty
   leaf : Ty
   yes : Nat
   no : Nat
 
-def Plan.path (x : Plan) := Hop.cell x.key x.sparse :: x.tail
+def Plan.path (x : Plan) := Hop.cell x.key x.mode :: x.tail
 def Plan.target (x : Plan) (ok : Bool) := if ok then x.yes else x.no
-def Plan.buffered (x : Plan) := x.ty matches .buf _
 
 structure Declared (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignment) (x : Plan) : Prop where
   receiver : Capture.operand p.script w.receiver = .ok (.reg x.root)
@@ -49,9 +49,9 @@ def resolve (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignm
     let leaf := Views.kind q a.item
     let path ← Workers.parse p.graph.records q.decl.origin store leaf (route a)
     match parts : path.val with
-    | .cell head sparse :: tail =>
-      return ⟨⟨src,a.item,arguments a,head,sparse,tail,store,leaf,y,n⟩,root,rfl,rfl,rfl,rfl,by
-        change Spells _ _ _ _ (.cell head sparse :: tail) _
+    | .cell head mode :: tail =>
+      return ⟨⟨src,a.item,arguments a,head,mode,tail,store,leaf,y,n⟩,root,rfl,rfl,rfl,rfl,by
+        change Spells _ _ _ _ (.cell head mode :: tail) _
         exact parts ▸ path.property,yes,no⟩
     | _ => throw "expected a leading subscript"
   | _,_,_ => throw "missing nested assignment boundary or receiver"

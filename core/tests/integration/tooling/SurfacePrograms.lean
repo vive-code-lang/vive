@@ -576,6 +576,8 @@ fn choose(edit rows:array<array<Grid,2>,2>, i j:word)
 struct Row values:array<word,2>
 fn assign(edit rows[i](values):slots<Row>, i j item:word)
   values[j] = item
+fn assign_cell(edit row:cell<cell<Row>>, i j item:word)
+  row[i][i].values[j] = item
 fn get(xs:view<word>, n:u8) -> x:word = xs[word(n)]
 fn bump(edit rows:Rows, i:word, j:u8) -> k:u8
   rows[i][word(j)][word(j)] +%= 1
@@ -584,7 +586,7 @@ fn inspect(edit rows:Rows, i:word, j:u8) -> old middle fresh:word
   prior := get(rows[i][word(j)], bump(edit rows,i,j)?)?
   current := rows[i][word(bump(edit rows,i,j)?)][word(j)]
   return prior, current, rows[i][word(u32(j))][word(j)]"
-  framedEdits (fileCatalog rows r) r [("assign","j","i"),("bump","1","2"),("inspect","i","0")]
+  framedEdits (fileCatalog rows r) r [("assign","j","i"),("assign_cell","j","i"),("bump","1","2"),("inspect","i","0")]
   let (editor, r) ← unit "module resident;
 record Cell { stamp:word; }
 pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
@@ -596,7 +598,7 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
   let input ← Source.load "tests/integration/objects/storage.vive"
   let buffers ← IO.ofExcept (Compiler.fromFiles input)
   let catalog := fileCatalog input buffers
-  framedEdits catalog buffers [("set_item", "17", "18"), ("edit_buffer", "9", "8"), ("write_at", "index", "value")]
+  framedEdits catalog buffers [("mark_sheet", "3", "4"), ("set_item", "17", "18"), ("edit_buffer", "9", "8"), ("write_at", "index", "value")]
   -- The outer cell must recover the edited slot table even when its handler refuses.
   let (graph,names) ← IO.ofExcept (buffers.prepareRoots "edit_child")
   let some box := graph.procs.find? (fun p => p.decl.args.head?.any (fun a => a.ty matches .cell _))

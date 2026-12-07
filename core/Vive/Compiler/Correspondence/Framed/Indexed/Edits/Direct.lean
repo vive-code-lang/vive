@@ -6,7 +6,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Operations.Code
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Edits
 open Core
 
-abbrev Simple (w : Store) := w.kind ≠ "view" ∧ w.path.selectors = [[]]
+abbrev Simple (w : Store) := (w.kind = "array" ∨ w.kind = "buffer") ∧ w.path.selectors = [[]]
 
 structure Dest where
   root : Nat

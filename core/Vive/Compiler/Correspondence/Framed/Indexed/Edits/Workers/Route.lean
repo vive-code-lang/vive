@@ -13,9 +13,34 @@ abbrev Numbers := Nat → UInt64
 
 def Numbers.value (u : Numbers) : Arg → UInt64 | .lit n => n | .reg i => u i
 
+inductive Mode where
+  | dense
+  | sparse
+  | cursor
+  | single
+  deriving DecidableEq
+
+def buffer (v : Reference.Value) := match v with
+  | .buffer cap xs => (cap,xs)
+  | _ => (0,#[])
+
+/-- Compaction first compares the index to the machine-word length. -/
+def Mode.read? (mode : Mode) (v : Reference.Value) (i : Nat) :=
+  if mode = .cursor then
+    match v with
+    | .buffer _ xs => if i < xs.size.toUInt64.toNat then xs[i]? else none
+    | _ => cell? v i
+  else cell? v i
+
+theorem Mode.resident (got : Mode.read? mode v i = some item) : cell? v i = some item := by
+  unfold read? at got
+  split at got <;> try exact got
+  split at got <;> try exact got
+  split at got <;> first | contradiction | exact got
+
 inductive Hop where
   | field (size index : Nat)
-  | cell (arg : Arg) (sparse : Bool := false)
+  | cell (arg : Arg) (mode : Mode := .dense)
   deriving DecidableEq
 
 def Hop.position (u : Numbers) : Hop → Nat
@@ -25,26 +50,23 @@ def Hop.position (u : Numbers) : Hop → Nat
 abbrev Path := List Hop
 def ords (u : Numbers) (path : Path) := path.map (Hop.position u)
 
-def branches : Path → List (Option Nat)
-  | [] => [none]
-  | .field .. :: rest => branches rest
-  | .cell .. :: rest => some rest.length :: branches rest
-
 /-- A sparse take needs a positive count on a hit so putting
     the resident back restores the original count. -/
-inductive Storage : Bool → Reference.Value → Prop
-  | array : Storage false (.record xs)
-  | buffer : Storage false (.buffer cap xs)
-  | slots {xs : Array (Option Reference.Value)} (count : ∀ i : Nat, xs[i]?.join.isSome → 0 < n) : Storage true (.indexed n xs)
+inductive Storage : Mode → Reference.Value → Prop
+  | array : Storage .dense (.record xs)
+  | buffer : Storage .dense (.buffer cap xs)
+  | single : Storage .single (.buffer 1 #[item])
+  | cursor : Storage .cursor (.buffer cap xs)
+  | slots {xs : Array (Option Reference.Value)} (count : ∀ i : Nat, xs[i]?.join.isSome → 0 < n) : Storage .sparse (.indexed n xs)
 
 inductive Fits (u : Numbers) (miss : Option Nat) : Path → Reference.Value → Prop
   | leaf (ok : miss = none) : Fits u miss [] v
   | field (pos : fields[i]? = some x) (tail_ : Fits u miss path x) :
       Fits u miss (.field fields.length i :: path) (.record fields)
-  | hit (table : Storage sparse v) (pos : cell? v (u.value arg).toNat = some x) (tail_ : Fits u miss path x) :
-      Fits u miss (.cell arg sparse :: path) v
-  | absent (table : Storage sparse v) (pos : cell? v (u.value arg).toNat = none) (failure : miss = some path.length) :
-      Fits u miss (.cell arg sparse :: path) v
+  | hit (table : Storage mode v) (pos : Mode.read? mode v (u.value arg).toNat = some x) (tail_ : Fits u miss path x) :
+      Fits u miss (.cell arg mode :: path) v
+  | absent (table : Storage mode v) (pos : Mode.read? mode v (u.value arg).toNat = none) (failure : miss = some path.length) :
+      Fits u miss (.cell arg mode :: path) v
 
 inductive Shape (rs : List Record) : Ty → Path → Ty → Prop
   | leaf : Shape rs t [] t
@@ -52,14 +74,9 @@ inductive Shape (rs : List Record) : Ty → Path → Ty → Prop
       Shape rs ty (.field ts.length i :: path) leaf_
   | array (rest : Shape rs t path leaf_) : Shape rs (.array n t) (.cell arg :: path) leaf_
   | buffer (rest : Shape rs t path leaf_) : Shape rs (.buf t) (.cell arg :: path) leaf_
-  | slots (rest : Shape rs t path leaf_) : Shape rs (.slots t) (.cell arg true :: path) leaf_
-
-theorem Fits.branch {path : Path} (ok : Fits u miss path v) : miss ∈ branches path := by
-  induction ok with
-  | leaf done => simp [branches,done]
-  | field _ _ ih => exact ih
-  | hit _ _ _ ih => exact .tail _ ih
-  | absent _ _ fail => simp [branches,fail]
+  | single (rest : Shape rs t path leaf_) : Shape rs (.cell t) (.cell arg .single :: path) leaf_
+  | cursor (rest : Shape rs t path leaf_) : Shape rs (.buf t) (.cell arg .cursor :: path) leaf_
+  | slots (rest : Shape rs t path leaf_) : Shape rs (.slots t) (.cell arg .sparse :: path) leaf_
 
 theorem Fits.shorter {path : Path} (ok : Fits u miss path v) : ∀ i, miss = some i → i < path.length := by
   induction ok with
@@ -102,11 +119,29 @@ theorem Shape.classify [Resources] {u : Numbers} (h : Shape rs ty path leaf_) (t
       | some x =>
         obtain ⟨_,found⟩ := ih (each _ (Array.mem_of_getElem? pos))
         exact ⟨_,.hit .buffer pos found⟩
+  | @single elem rest t arg _ ih =>
+    change Shaped rs (.cell elem) v at type_
+    cases type_ with
+    | @cell _ value item =>
+      cases pos : (u.value arg).toNat with
+      | zero =>
+        obtain ⟨_,found⟩ := ih item
+        exact ⟨_,.hit .single (by rw [pos]; rfl) found⟩
+      | succ _ => exact ⟨_,.absent .single (by simp [Mode.read?,cell?,pos]) rfl⟩
+  | @cursor elem rest t arg _ ih =>
+    change Shaped rs (.buffer elem) v at type_
+    cases type_ with
+    | @buffer cells _ cap each =>
+      cases pos : Mode.cursor.read? (.buffer cap cells) (u.value arg).toNat with
+      | none => exact ⟨_,.absent .cursor pos rfl⟩
+      | some x =>
+        obtain ⟨_,found⟩ := ih (each _ (Array.mem_of_getElem? (Mode.resident pos)))
+        exact ⟨_,.hit .cursor pos found⟩
   | @slots elem rest t arg _ ih =>
     change Shaped rs (.indexed elem) v at type_
     cases type_ with
     | @indexed cells _ n each count =>
-      have table : Storage true (.indexed n cells) := .slots fun i hit => by
+      have table : Storage .sparse (.indexed n cells) := .slots fun i hit => by
         obtain ⟨_,get⟩ := Option.isSome_iff_exists.mp hit
         have := occupiedCells.removed get
         omega

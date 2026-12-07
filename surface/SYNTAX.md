@@ -747,9 +747,17 @@ For `rows[i].values[j] = item` with `rows:slots<Row>` and an inline
 array `values`, `sourceFramed` checks that the editor returns the
 removed row to slot `i` on both exits. Success preserves the other
 cells and the occupied count. A missing row or invalid `j` leaves the
-storage and replacement as they were after evaluation. The reader
-doesn't yet prove all deeper paths, including the sheet's inner buffer
-and boxed cells.
+storage and replacement as they were after evaluation.
+
+The same check follows longer paths through `cell<T>`, `slots<T>`,
+arrays and buffers. A `cell<T>` admits only index zero. Each inner
+buffer checks its own length. The sheet editor must restore both outer
+slots even when the last array index is out of range. After building
+the Core tools, inspect the proof from the checkout root.
+
+```sh
+core/.lake/build/bin/vive coverage core/tests/integration/objects/storage.vive mark_sheet
+```
 
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
 adapter. For a call such as `change_color(edit store[0].pixels[i], color)?`,

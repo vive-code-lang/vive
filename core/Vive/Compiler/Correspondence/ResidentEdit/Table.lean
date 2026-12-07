@@ -11,7 +11,7 @@ open Framed.Indexed.Edits.Workers (Storage vacate)
 variable {b : Case}
 
 private theorem array (u : Given b) (h : b.kind = .array) :
-    Storage false u.x.owner.value ∧ cell? u.x.owner.value u.x.index.toNat = u.x.read ∧
+    Storage .dense u.x.owner.value ∧ cell? u.x.owner.value u.x.index.toNat = u.x.read ∧
       set u.x.owner.value u.x.index.toNat u.y.item = u.y.owner u.x := by
   have eq := u.kind.trans h
   unfold Input.read Answer.owner
@@ -35,7 +35,7 @@ theorem swap (u : Given b) (k : b.kind = .array) (active : b.present = true) (sl
   rfl
 
 private theorem sparse (u : Given b) (k : b.kind = .sparse) :
-    Storage true u.x.owner.value ∧ cell? u.x.owner.value u.x.index.toNat = u.x.read ∧
+    Storage .sparse u.x.owner.value ∧ cell? u.x.owner.value u.x.index.toNat = u.x.read ∧
       vacate u.x.owner.value u.x.index.toNat = u.x.vacant ∧
       set u.x.owner.value u.x.index.toNat u.y.item = u.y.owner u.x := by
   have eq := u.kind.trans k

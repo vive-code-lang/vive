@@ -23,13 +23,14 @@ theorem arguments_eq {row value : Operand} (x : Input) :
 def Input.args (x : Input) (n : Nat) := publicSlots n x.numbers x.storage x.item
 
 def Input.Runs (x : Input) (p : Checked) (q : CheckedProc) (path : Path) (n : Nat) :=
-  ∃ ok row val fuel, Resulting x.storage x.item (ords x.numbers path) ok row val ∧
+  ∃ ok row val fuel, Guarded x.numbers x.storage x.item path ok row val ∧
     Returns p x.policy fuel (Machine.frame q (x.args n)) x.mem ok (publicSlots n x.numbers row val) x.mem
 
 theorem Input.Runs.success {x : Input} (h : x.Runs p q path n)
-    (hit : replace x.storage x.item (ords x.numbers path) = some (row,old)) :
+    (fit : Representable x.numbers x.storage path) (hit : replace x.storage x.item (ords x.numbers path) = some (row,old)) :
     ∃ fuel, Returns p x.policy fuel (Machine.frame q (x.args n)) x.mem true (publicSlots n x.numbers row old) x.mem := by
   obtain ⟨ok,_,_,fuel,got,ran⟩ := h
+  have got := got.exact fit
   cases ok with
   | false => have empty := got.1; rw [(replaced hit).1] at empty; cases empty
   | true => cases Option.some.inj (hit.symm.trans got); exact ⟨fuel,ran⟩
@@ -38,8 +39,8 @@ theorem Input.Runs.refusal {x : Input} (h : x.Runs p q path n) (absent : select 
     ∃ fuel, Returns p x.policy fuel (Machine.frame q (x.args n)) x.mem false (x.args n) x.mem := by
   obtain ⟨ok,_,_,fuel,got,ran⟩ := h
   cases ok with
-  | false => obtain ⟨_,rfl,rfl⟩ := got; exact ⟨fuel,ran⟩
-  | true => rw [(replaced got).1] at absent; cases absent
+  | false => obtain ⟨rfl,rfl⟩ := got.2; exact ⟨fuel,ran⟩
+  | true => rw [(replaced got.2).1] at absent; cases absent
 
 def Case.args (b : Case) (n : Nat) := arguments n b.spec.before incoming
 def Case.result (b : Case) (n : Nat) := arguments n b.spec.after b.spec.displaced

@@ -59,7 +59,7 @@ theorem Editor.runs {x : Input} (h : Editor s p q row item route)
 /-- Every oracle observes the same completed result at the original
     argument prefix. Local slots beyond that prefix are private. -/
 theorem Input.Runs.unique {x : Input} (h : x.Runs p q path n) :
-    ∃ ok row val returned, Resulting x.storage x.item (ords x.numbers path) ok row val ∧
+    ∃ ok row val returned, Guarded x.numbers x.storage x.item path ok row val ∧
       Prefix (publicSlots n x.numbers row val) returned ∧
       ∀ σ (oracle : Provider.Oracle σ) host out after final,
         Provider.Execution p x.policy oracle (Machine.frame q (x.args n)) [] x.mem host out after final ↔
