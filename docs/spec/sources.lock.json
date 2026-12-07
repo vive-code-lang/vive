@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f34730ab33bd1904290c8a490ac3c32a636da39e",
+  "reviewed_commit": "8b085d262a4fb03d3ef6d0d1550ff64c0d71287c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19039,5 +19039,5 @@
       "path": "core/Vive/Core/Optimize/ResultTables/Widths.lean"
     }
   ],
-  "review_reason": "Preserve the checks, slot releases and ordering of owned vectors, heaps and structural comparison. Compare each compiled interface using the libraries shipped with it."
+  "review_reason": "A short total expression can observe the length of an incoming view at the cost of one scalar operation. Recheck an edit between a payload read and a length query."
 }
