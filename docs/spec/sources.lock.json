@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0296c0cfbbff2e01c7a664b2eaf6fb073c6a91c8",
+  "reviewed_commit": "dbcd82388a528468ec5245c8ffcc4fc3a9e61fda",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18974,7 +18974,22 @@
     },
     {
       "path": "core/std/iter_steps.vive"
+    },
+    {
+      "path": "core/packages/cpython/objects.vive"
+    },
+    {
+      "path": "core/packages/cpython/objects.h"
+    },
+    {
+      "path": "core/packages/cpython/vive.toml"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Exports/Axis.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Arithmetic/Axis.lean"
     }
   ],
-  "review_reason": "Review composition of imported row tables and all directional iterator declarations"
+  "review_reason": "Review optional SDK packages, signed strides and complete local call contexts"
 }

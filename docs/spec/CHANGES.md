@@ -91,6 +91,25 @@ one [table](../../core/std/iter_steps.vive) names the forward and
 backward operations. The B-tree uses both for keys and for values.
 The generated names and calling conventions stay the same (VC-015).
 
+### Use optional packages
+
+A package can select a bundled library with `cpython = { sdk = true }`.
+See [CPython object ownership](../../core/packages/cpython/README.md)
+for reference transfer, callback cleanup, and private tuple and list
+builders. The host supplies the Python headers, holds the interpreter
+lock and grants the foreign operations. Other packages need no Python
+headers. A [package lock](../../core/design/packages.md) identifies
+bundled libraries by SDK revision so it can move with the wheel.
+Refresh any lock that names the old installation path with
+`vive lock DIR` (VC-004, VC-012, VC-016).
+
+When calls have different literal inputs, a local public worker can
+use a separate body per group if all call sites are covered and
+together the bodies fit the cost of the original (VC-019).
+The new [row proof](../../proofs/lean/ViveProofs/Exports/Axis.lean)
+checks both exports of `byte_rows_envelope`, including the two
+results and refusal on overflow (VC-001, VC-005).
+
 ## Draft 458 / contract 471 — Grouped calls, byte layouts and numeric operations
 
 Existing callers need no changes. On a program with several errors,
@@ -8948,3 +8967,5 @@ Interface review at `189c3aeb7c996ead6786f12f84a18342196cb4b0`: Review imported 
 Interface review at `95ce17c952756a2d24f5abe730eda2cdb9b24040`: Review signed numeric rows, zero-valued word results, and read time for positional places
 
 Interface review at `0296c0cfbbff2e01c7a664b2eaf6fb073c6a91c8`: Review composition of imported row tables and all directional iterator declarations
+
+Interface review at `dbcd82388a528468ec5245c8ffcc4fc3a9e61fda`: Review optional SDK packages, signed strides and complete local call contexts
