@@ -38,3 +38,13 @@ instantiate FlushedProductRows(flushed_products, Products)
 
 fn scalar_products edit dst:mutbytes x y:bytes
   expand Products dst x y f32_bits_mul_then_add_flush
+
+fragment PairSums step dst src add
+  for i in ..(dst.len >> 2)
+    x y := src.f32le[step * i + each [0 4]]
+    dst.f32le[4 * i] = add(x y)?
+
+instantiate FlushedAddRows(pair_sums, PairSums, 8)
+
+fn scalar_sums edit dst:mutbytes src:bytes
+  expand PairSums 8 dst src f32_add_flushed_inputs

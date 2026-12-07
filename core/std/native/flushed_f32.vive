@@ -7,6 +7,15 @@ interface F32RowWorker
 # Admission runs the worker once and returns its outcome in worked.
 pub extern c noescape ambient flushed_input_rows<W>(edit worker:W, edit dst:mutbytes, x:bytes, y:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32RowWorker.visit<W>(worker, dst, x, y)
 
+# Resume in software only when the provider declines to enter the worker.
+fragment TryFlushed driver
+  let worked
+  if try driver(..)
+    drop(worker)
+    guard worked
+    return
+  drop(worker)
+
 # Kernel reads and writes the three views, using its supplied update
 # for all floating arithmetic. The software update defines both exits.
 family FlushedProductRows(name, Kernel)
@@ -27,10 +36,22 @@ family FlushedProductRows(name, Kernel)
   fn name edit dst:mutbytes x y:bytes
     let worker:F32RowWorker = fn
       return {name}_native(edit output, left right)?
-    let worked
-    if try flushed_input_rows(worker, dst, x, y, worked)
-      drop(worker)
-      guard worked
-      return
-    drop(worker)
+    expand TryFlushed flushed_input_rows
     expand Kernel dst x y f32_bits_mul_then_add_flush
+
+interface F32InputWorker
+  fn visit(edit worker:Self, edit output:mutbytes, input:bytes)
+
+pub extern c noescape ambient flushed_input_row<W>(edit worker:W, edit dst:mutbytes, src:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32InputWorker.visit<W>(worker, dst, src)
+
+# Kernel takes the shape, an editable result, a source view and a typed
+# addition. Each addition flushes subnormal operands before rounding.
+family FlushedAddRows(name, Kernel, Shape)
+  private fn {name}_native edit dst:mutbytes src:bytes
+    expand Kernel Shape dst src ambient_f32_add
+
+  fn name edit dst:mutbytes src:bytes
+    let worker:F32InputWorker = fn
+      return {name}_native(edit output, input)?
+    expand TryFlushed flushed_input_row
+    expand Kernel Shape dst src f32_add_flushed_inputs

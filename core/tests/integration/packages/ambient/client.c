@@ -40,7 +40,18 @@ static void product_rows(void) {
     assert(fesetround(FE_TONEAREST) == 0);
 }
 
+static void pair_sums(void) {
+    /* Subnormal input, cancellation into a subnormal, and a signalling NaN. */
+    const uint32_t src[] = {1, 0x80000000, 0x00800000, 0x80800001, 0x7f800001, 0};
+    uint32_t want[3], got[3];
+    const uint8_t *input = (const uint8_t *)src;
+    assert(vive_scalar_sums((uint8_t *)want, sizeof want, input, sizeof src));
+    assert(vive_pair_sums((uint8_t *)got, sizeof got, input, sizeof src));
+    assert(memcmp(got, want, sizeof want) == 0);
+}
+
 int main(void) {
+    pair_sums();
     product_rows();
     uint32_t out;
     /* 1 + 3/4 ulp rounds up to nearest but down towards zero. */

@@ -835,6 +835,15 @@ above includes the required grants and maps the typed driver to
 `ieee_inputs.h`. [Row example](../tests/integration/packages/ambient/client.vive)
 and [package configuration](../tests/integration/packages/ambient/vive.toml)
 
+For sums, `f32_add_flushed_inputs(x, y)` replaces subnormal operands
+with signed zeros before rounding the addition in the caller’s mode.
+An exact subnormal result can survive when the caller selects gradual
+underflow. The product helper flushes the separately rounded product
+and sum. Use `FlushedAddRows(name, Kernel, Shape)` on one source view.
+The kernel receives its shape, an editable destination, the source and
+the typed addition. It determines leaf order, grouping and stores.
+[Pair sums](../tests/integration/packages/ambient/client.vive)
+
 On x86-64 the driver can lend denormals-are-zero to its synchronous
 worker when the mode is supported and traps are masked. It restores
 the caller’s controls while retaining accrued flags. Other calls use
