@@ -41,9 +41,11 @@ fn cover mask count step
       words[i] |= part
     span += next
 
-# Move the interval end to 256 and examine its nearest predecessor.
 fn intersects &mask begin length =>
-  if length == 1 return contains(mask, begin)?
+  skip = begin & 63
+  if length < 64 - skip
+    return (words[begin.bits[6,2]] & (((1 << length) - 1) << skip)) != 0
+  # Move the interval end to 256 and examine its nearest predecessor.
   row = translate(mask, -begin - length)?
   for i in ..4
     word = row.words[3 - i]

@@ -90,7 +90,7 @@ def byte_sets(root):
             assert cover(moved, n, d) and members(moved) == expected
             for first in [0, 63, 64, 128, 255, maximum]:
                 assert contains(moved, first, value) and value.value == (first % 256 in expected)
-                for length in [0, 1, 3, 63, 129, 255, maximum]:
+                for length in [0, 1, 3, 63, 64, 129, 255, maximum]:
                     hit = any((x - first) % 256 < length for x in expected)
                     assert intersects(moved, first, length, value) and value.value == hit
 
