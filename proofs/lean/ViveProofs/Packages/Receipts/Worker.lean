@@ -150,13 +150,28 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
     · rfl
   have bodies : rows.value.bodies.toList = v.bodies :=
     congrArg (fun row => row.1.bodies) (Except.ok.inj assigned)
+  have images : l.rowImages rows.value.bodies.toList = r.rowImages rows.value.bodies.toList := by
+    rw [bodies]
+    apply inputs.rowImages
+    intro b mem
+    obtain ⟨n,site,choice⟩ := cert.body.mp mem
+    rcases needed cert site with ⟨cut,read⟩ | ⟨cut,read⟩
+    · rcases choice with ⟨_,eq⟩ | ⟨no,_⟩
+      · exact .inr ⟨n,read,by rw [eq]⟩
+      · contradiction
+    · rcases choice with ⟨no,_⟩ | ⟨_,rfl⟩
+      · contradiction
+      left
+      change (Contents.localBody l o root n).decl.name ∈ keys l u
+      rw [(BodyGrants.localBody _ _ _ _).name]
+      exact keys_body read
   have frames := frameReads cert inputs op
   dsimp only at frames
   rw [←used,←bodies,links] at frames
   rw [←original]
   unfold buildWorker workerFrom
   dsimp only
-  simp only [hit,next,scan,nextScan,initializer,prices,links,frames,lookup,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl,inputs.shared root (.inl (root_read original))]
+  simp only [hit,next,scan,nextScan,initializer,prices,links,frames,lookup,images,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl,inputs.shared root (.inl (root_read original))]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/

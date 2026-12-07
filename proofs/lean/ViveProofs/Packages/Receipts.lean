@@ -46,7 +46,7 @@ theorem assembled (old : Plans.Certificate p es trust o obj pub closed none out 
 def before (request : LinkRequest) (units : List Vive.Compiler.Package.Unit) : Result Placement := do
   let p ← Vive.Compiler.Package.link units
   Placement.prepare p request.exports request.trusted (request.options units).summaries (.ofList request.objectCalls)
-    (.ofList request.archiveWorkers) request.closed request.selection (request.options units).separate
+    (.ofList request.archiveWorkers) request.closed request.selection (request.options units).separate (request.options units).inlineCalls
 
 theorem run (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) :
     req.compile units = (before req units >>= fun l => l.link req.exports (req.options units)) := by
@@ -62,7 +62,7 @@ theorem initial {req : LinkRequest} (orig : req.compile units = .ok out) :
   obtain ⟨l,read,made⟩ := Result.bind_ok orig
   obtain ⟨p,_,init⟩ := Result.bind_ok read
   obtain ⟨ws,hs,payloads⟩ := Products.linked made
-  exact ⟨p,l,ws,hs,read,Layout.derived init,payloads⟩
+  exact ⟨p,l,ws,hs,read,init,payloads⟩
 
 theorem for_keys {req : LinkRequest} (full : req.compile units = .ok out) (all : req.selection = none)
     (prior : before req units = .ok l) (next : before (pick req s) images = .ok r)

@@ -32,6 +32,7 @@ theorem plan_selected (full : plan p es trusted summaries optimize objects archi
   have order : out.facts.map Prod.fst = l.entries := by simp [prod.boundaries,List.map_map,Function.comp_def]
   have slice := prepare run (s := selection es out names) rfl prod.banks order
   unfold plan
+  dsimp only
   rw [slice]
   exact linked hit (Layout.derived run).mask
 
@@ -101,12 +102,13 @@ theorem plan_restored (full : plan p es trusted summaries optimize objects archi
   obtain ⟨ws,hs,built⟩ := Products.linked hit
   let s := restored es out names order
   have filtered := linked (names := names) hit (Layout.derived prepare).mask
-  have cert : Plans.Certificate p es trusted ⟨summaries,optimize,dirs,separate⟩ objects archive closed none out l ws hs := ⟨Layout.derived prepare,built⟩
+  have cert : Plans.Certificate p es trusted ⟨summaries,optimize,dirs,separate⟩ objects archive closed none out l ws hs := ⟨prepare,built⟩
   have keys : Equivalent s.boundaries l.entries := fun n => (same n).trans (objectNames_iff.trans cert.worker_request)
   have relist := place prepare (s := s) rfl built.banks
   obtain ⟨next,run,agree⟩ := (reorder cert.layout keys).assemble filtered
   refine ⟨next,?_,agree⟩
   unfold plan
+  dsimp only
   rw [relist]
   exact run
 

@@ -16,7 +16,7 @@ open ViveProofs.Packages.Products (Included)
 structure Certificate (p : Checked) (exports : List Export) (trusted : List String) (o : RecipeOptions)
     (objects : Links) (archive : Names) (closed : Bool) (selection : Option Selection) (out : LinkPlan)
     (l : Placement) (workers hosts : List Row) : Prop where
-  layout : Layout.Derived l p exports trusted o.summaries objects archive closed selection
+  prepared : Placement.prepare p exports trusted o.summaries objects archive closed selection o.separate o.inlineCalls = .ok l
   units : Products.Assembled l exports o out workers hosts
 
 variable {p : Checked} {exports : List Export} {trusted : List String} {summaries : Summaries}
@@ -24,11 +24,14 @@ variable {p : Checked} {exports : List Export} {trusted : List String} {summarie
   {closed : Bool} {selection : Option Selection} {out : LinkPlan} {l : Placement} {o : RecipeOptions}
   {ws hs : List Row} {n : String} {r : Recipe}
 
+theorem Certificate.layout (h : Certificate p exports trusted o objects archive closed selection out l ws hs) :
+    Layout.Derived l p exports trusted o.summaries objects archive closed selection := Layout.derived h.prepared
+
 theorem planned (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) :
     ∃ l ws hs, Certificate p exports trusted ⟨summaries,optimize,debugDirs?,separate⟩ objects archive closed selection out l ws hs := by
   obtain ⟨layout,prepared,issued⟩ := Result.bind_ok ran
   obtain ⟨ws,hs,units⟩ := Products.linked issued
-  exact ⟨layout,ws,hs,Layout.derived prepared,units⟩
+  exact ⟨layout,ws,hs,prepared,units⟩
 
 /-- The pure operation invoked by packageCore after reading the
     request and its typed archive images. -/

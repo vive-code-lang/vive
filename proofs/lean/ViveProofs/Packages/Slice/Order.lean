@@ -29,6 +29,7 @@ structure Reordered (l r : Placement) : Prop where
   nodes : r.nodes = l.nodes
   importSources : r.importSources = l.importSources
   facts : r.facts = l.facts
+  images : r.images = l.images
 
 theorem reorder (h : Layout.Derived l p es trust summaries objects archive closed none) (order : Equivalent s.boundaries l.entries) :
     Reordered (trim l s.selected) (remask l s) := by
@@ -39,7 +40,7 @@ theorem reorder (h : Layout.Derived l p es trust summaries objects archive close
     simp only [remask,valid,Std.HashSet.contains_ofList,List.contains_iff_mem,order n,←Std.HashSet.mem_iff_contains]
     rw [h.selected,h.boundary]
     simp [Layout.Requested]
-  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl,rfl⟩
+  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl,rfl,rfl⟩
   · change ((copySet l (remask l s).boundaries).get).contains n = l.localCopies.get.contains n
     rw [h.localCopies]
     exact ((Std.HashSet.Equiv.of_forall_contains_eq keys).filter _).contains_eq
@@ -70,6 +71,10 @@ private theorem reads : @Placement.literalReads r = @Placement.literalReads l :=
   unfold Placement.literalReads
   rw [h.convention,h.workers,h.facts]
 
+private theorem rowImages : r.rowImages = l.rowImages := by
+  unfold Placement.rowImages
+  rw [h.images]
+
 theorem worker : buildWorker r o = buildWorker l o := by
   funext n
   unfold buildWorker workerFrom gatherParts Placement.unitRecords Placement.initializers? Placement.catalog Placement.initializerNames
@@ -80,7 +85,7 @@ theorem worker : buildWorker r o = buildWorker l o := by
   have uses : r.frameUses = l.frameUses := by
     unfold Placement.frameUses Placement.frameTarget? Placement.frameCaller?
     rw [h.facts,h.workers,h.retained,h.editors]
-  rw [uses,h.part,(h.importSet _ n).2,h.frames,h.dependencies,h.workers,h.convention,links,h.reads,h.boundaries n]
+  rw [uses,h.part,(h.importSet _ n).2,h.frames,h.dependencies,h.workers,h.convention,links,h.reads,h.rowImages,h.boundaries n]
 
 theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by
@@ -91,7 +96,7 @@ theorem wrapper : buildWrapper r o = buildWrapper l o := by
       show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
   funext e
   unfold buildWrapper Placement.unitRecords
-  simp only [inline,h.reads,h.frames,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
+  simp only [inline,h.reads,h.rowImages,h.frames,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
 
 theorem host : buildHost r o = buildHost l o := by
   funext e

@@ -263,7 +263,7 @@ def Placement.literalReads (layout : Placement) (options : RecipeOptions) (conta
   let some table := literalWorker? layout.workers.byName[owner]! | return reads
   return (owner,Native.TableShape.ofTable table) :: reads
 
-private def Placement.rowImages (layout : Placement) (bodies : List Body) :=
+def Placement.rowImages (layout : Placement) (bodies : List Body) :=
   if layout.images.isEmpty then [] else
     bodies.filterMap fun b => layout.images[b.decl.name]?.map (b.decl.name,·)
 
@@ -424,7 +424,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
     stateTypes := headerStores records wrapper.decl inlineBodies
     bodies, records, inlineBodies
-    rowImages := layout.rowImages (if entry.headerInline then inlineBodies else bodies)
+    rowImages := layout.rowImages (if entry.headerInline then inlineBodies else [wrapper])
     literalReads := if direct then [] else layout.literalReads options [root]
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}

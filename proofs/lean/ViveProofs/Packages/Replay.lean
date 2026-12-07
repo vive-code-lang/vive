@@ -49,9 +49,9 @@ theorem prepared (left : p.prepareRoots root = .ok (g,named)) (same : Revision p
   rw [Surface.RootSelection.cached_eq,←Surface.RootSelection.singleton_iff] at left ⊢
   exact same.specialized left within
 
-theorem layout (initial : Placement.prepare p es trust x objects archive closed selection separate = .ok l)
+theorem layout (initial : Placement.prepare p es trust x objects archive closed selection separate shareRows = .ok l)
     (rev : Revision p q l.workers.reads) (effects : EffectsAgree x y) :
-    Placement.prepare q es trust y objects archive closed selection separate = .ok l := by
+    Placement.prepare q es trust y objects archive closed selection separate shareRows = .ok l := by
   have workers := (Layout.derived initial).prepared
   have next := rev.workers workers (by simp)
   rw [←initial]
@@ -69,6 +69,7 @@ theorem under_edits (initial : plan p es trust x optimize objects archive dirs c
   rw [use.sources] at revision
   have next := layout prepared revision effects
   unfold plan
+  simp only [RecipeOptions.inlineCalls] at next ⊢
   rw [next]
   change l.link es ⟨y,optimize,dirs,separate⟩ = _
   rw [←effects.link]

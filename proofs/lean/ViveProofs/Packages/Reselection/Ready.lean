@@ -47,7 +47,7 @@ theorem Materialized.policy (h : Materialized g) (x : CallPolicy) : ∃ r, g.cal
 
 theorem place (prep : Workers.prepare p (rootsFor selection exports) trusted archive = .ok w)
     (usable : Materialized w.graph) (hosts : w.checkHosts exports (Selection.mask selection) = .ok ()) :
-    ∃ l, Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l ∧ l.workers = w := by
+    ∃ l, Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l ∧ l.workers = w := by
   obtain ⟨_,_,b⟩ := NativeWorkers.basis prep
   obtain ⟨_,fault⟩ := usable.policy .noFault
   obtain ⟨_,safe⟩ := usable.policy .concurrent
@@ -64,7 +64,7 @@ theorem place (prep : Workers.prepare p (rootsFor selection exports) trusted arc
 
 theorem place_iff (prep : Workers.prepare p (rootsFor selection exports) trusted archive = .ok w)
     (plain : w.named = []) :
-    (∃ l, Placement.prepare p exports trusted summaries objects archive closed selection separate = .ok l) ↔
+    (∃ l, Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) ↔
       w.checkHosts exports (Selection.mask selection) = .ok () := by
   constructor
   · rintro ⟨l,run⟩

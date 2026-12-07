@@ -25,11 +25,33 @@ structure Context (l r : Placement) : Prop where
   next : Quoted r
   records : l.workers.graph.records = r.workers.graph.records
 
+/-- Recipe metadata is indexed by the names in retained declarations.
+    The inputs may use either a name directly or a name in an opaque body. -/
+def ImageKey (l : Placement) (u : UnitReads) (name : String) :=
+  name ∈ keys l u ∨ ∃ n ∈ u.boundaries, (l.facts.read n).body.decl.name = name
+
 structure Inputs (l r : Placement) (u : UnitReads) : Prop where
   residents : kept l (keys l u) = kept r (keys l u)
   shared : ∀ n, n ∈ u.bodies ∨ n ∈ u.boundaries → l.boundaries.contains n = r.boundaries.contains n
   bodies : ∀ n ∈ u.bodies, packed l n = packed r n
   contacts : ∀ n ∈ u.boundaries, contact l n = contact r n
+  images : ∀ n, ImageKey l u n → l.images[n]? = r.images[n]?
+
+private theorem rowImages (l : Placement) (bodies : List Body) :
+    l.rowImages bodies = bodies.filterMap (fun b => l.images[b.decl.name]?.map (b.decl.name,·)) := by
+  unfold Placement.rowImages
+  split
+  · rename_i empty
+    simp [Std.HashMap.getElem?_of_isEmpty empty]
+  · rfl
+
+theorem Inputs.rowImages {bodies : List Body} (s : Inputs l r u) (names : ∀ b ∈ bodies, ImageKey l u b.decl.name) :
+    l.rowImages bodies = r.rowImages bodies := by
+  rw [Receipts.rowImages,Receipts.rowImages]
+  induction bodies with
+  | nil => rfl
+  | cons b tail ih =>
+    simp only [List.filterMap_cons,s.images _ (names b (by simp)),ih (fun _ mem => names _ (by simp [mem]))]
 
 /-- Wide direct calls consult the original checked procedure, retained
     positions and resident edit for each participating caller. -/

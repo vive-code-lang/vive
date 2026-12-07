@@ -145,6 +145,14 @@ private theorem configured (ran : Placement.prepare p exports trusted summaries 
 theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) :
     Derived l p exports trusted summaries objects archive closed selection := (configured ran).1
 
+theorem images_disabled
+    (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate false = .ok l) :
+    l.images = {} := by
+  unfold Placement.prepare at ran
+  repeat' obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  cases Except.ok.inj ran
+  simp
+
 private theorem named (f : String → Bool) (names : List String) (m : n ∈ names) :
     (Std.HashMap.ofList (names.map fun k => (k,f k)))[n]? = some (f n) := by
   have lookup (xs : List String) (table : Std.HashMap String Bool) :

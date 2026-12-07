@@ -98,6 +98,35 @@ private theorem Seen.wrapper (h : Seen l r (root l e)) (ctx : Context l r) (site
         simp [active]
       simp [active,tables.reads inputs used (member := none) (by simp)]
     · simp [active]
+  let included := if e.headerInline then v.inlineBodies else [observation l n]
+  have images : l.rowImages included = r.rowImages included := by
+    apply inputs.rowImages
+    intro b mem
+    unfold included at mem
+    by_cases requested : e.headerInline
+    · rw [if_pos requested] at mem
+      left
+      apply keys_read (.inl ?_)
+      rw [info.reads,if_pos requested]
+      exact List.mem_map.mpr ⟨b,mem,rfl⟩
+    · rw [if_neg requested] at mem
+      have eq := List.mem_singleton.mp mem
+      subst b
+      by_cases boundary : l.boundaries.contains n
+      · right
+        refine ⟨n,?_,by simp [observation,boundary]⟩
+        rw [info.boundaries]
+        change n ∈ (if l.boundaries.contains n then [n] else []) ++ _
+        simp [boundary]
+      · left
+        rw [show observation l n = packed l n by simp [observation,boundary]]
+        apply keys_body
+        rw [info.reads,if_neg requested]
+        change n ∈ (if l.boundaries.contains n then [] else [n])
+        simp [boundary]
+  unfold included at images
+  rw [body] at images
+  unfold observation packed source at images
   unfold provided at effects
   unfold observation packed source at effects body
   unfold buildWrapper
@@ -106,7 +135,7 @@ private theorem Seen.wrapper (h : Seen l r (root l e)) (ctx : Context l r) (site
   unfold n at *
   simp only [effects]
   simp only [body,lookup]
-  simp only [HostRecipe.header_iff.mpr old,header,bind,Except.bind,ctx.includes,owned,use,cut,editors,frames,flags]
+  simp only [HostRecipe.header_iff.mpr old,header,bind,Except.bind,ctx.includes,owned,use,cut,editors,frames,flags,images]
 
 private theorem host' (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (inputs : Inputs l r u)
     (site : Host l r e u) (direct : l.hostDefinition e)

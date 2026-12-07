@@ -51,7 +51,7 @@ structure Generated (g : Checked) (l : Lowering) : Prop where
   inputs : slots l.graph ⊆ slots g
   layout : ∃ base, Native.Layout.make l.graph (slots l.graph) = .ok base ∧ decorate base l.layout = l.layout
 
-theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh boundary none plan_ policy opts separate imports abi report = .ok l) :
+theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh boundary none plan_ policy opts separate imports abi report images = .ok l) :
     Generated g l ∧ l.layout.namePrefix = naming ∧ l.layout.separate = separate := by
   unfold Lowering.prepare at ran
   cases hit : abi.cBinding? <;> rw [hit] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
@@ -76,7 +76,7 @@ theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh bounda
       · cases opts.debugInfo <;> exact prefix_
       · cases opts.debugInfo <;> exact distinct
 
-theorem lowered (ran : Lowering.prepare g entry naming watch fresh boundary none plan_ policy opts separate imports abi report = .ok l) :
+theorem lowered (ran : Lowering.prepare g entry naming watch fresh boundary none plan_ policy opts separate imports abi report images = .ok l) :
     Generated g l := (lowered_layout ran).1
 
 theorem prepared {r : Recipe} (ok : r.prepare naming = .ok (g,l)) :

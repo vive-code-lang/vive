@@ -58,7 +58,7 @@ private theorem masks {req : LinkRequest} (ran : req.compile units = .ok out)
     rcases keys with plain|lib
     · exact worker_names b (by simpa [info.specialized] using plain)
     · exact b.distinct lib
-  exact ⟨p,l,read,by rw [Receipts.before,read]; exact ready,d,emits ⟨layout,info⟩ d⟩
+  exact ⟨p,l,read,by rw [Receipts.before,read]; exact ready,d,emits ⟨ready,info⟩ d⟩
 
 theorem compiled {req : LinkRequest} (ran : req.compile units = .ok out) (plain : out.specialized = false) :
     Complete req units out := masks ran (.inl plain)
