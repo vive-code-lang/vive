@@ -1,3 +1,5 @@
+import binary_heap.vive
+
 # Included only in the isolated conformance build so both fallbacks can be
 # forced even when the normal sample chooses a good pivot.
 private proc run_order<T:key> in vec:Vector<T> op:word nth:word status:word ok = err =
