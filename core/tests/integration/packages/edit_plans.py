@@ -470,7 +470,10 @@ def spelling_edits(work):
                                     'probe="vive_probe"\n')
     (work / "lib.vive").write_text('imports words\nfn probe name:bytes -> tag:word = find(name)?\n')
     prefix = b"prefix_with_a_shared_center_and_tail_"
-    tail = b"x" * 251
+    # One moving window distinguishes the pair. A third name differing
+    # at byte 24 requires the indexed search to compare two distant bytes.
+    pair = [b"aaaaaaaa" + c + b"x" * 251 for c in (b"A", b"B")]
+    third = pair[0][:24] + b"y" + pair[0][25:]
     # The missing length and the changed middle byte select the final
     # member's slot. Its length and full spelling must both agree.
     spaced = [b"start" + b"x" * n + b"stop" for n in (0, 1, 3, 4, 5)]
@@ -478,7 +481,7 @@ def spelling_edits(work):
     # Edit spellings at the same width before changing the input shape.
     groups = ([b"x", b"y"], [b"z", prefix+b"one", prefix+b"two", prefix+b"\xff\0"],
               [b"z", prefix+b"two", prefix+b"one", prefix+b"\0\xff"],
-              [b"aaaaaaaaA"+tail, b"aaaaaaaaB"+tail], spaced, [b"x", b"y"])
+              pair, [*pair, third], spaced, [b"x", b"y"])
     missing = {b"", b"?", prefix, b"startxxstop", b"startxXxxxstop"}
     word = ctypes.c_uint64
     for i, keys in enumerate(groups):

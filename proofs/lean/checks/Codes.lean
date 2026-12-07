@@ -38,8 +38,9 @@ codes Field c lookup field = Empty Full=0xffffffffffffffff"
   if (ViveProofs.Codes.CHeader.certify files "status.vive" "VIVE_CODES_IO_CHANNEL2_FLAGS" corrupt).isOk then
     throwError "accepted altered hexadecimal coefficient"
 
-/-! Exercise all three window widths with the checked graph. In the
-    last pair the only distinguishing byte lies between samples. -/
+/-! Exercise all three window widths with the checked graph. The last
+    three keys differ at indices 8 and 24. Both lie between the fixed
+    samples, and no single moving window can read both. -/
 run_cmd
   let stem := "prefix_with_a_shared_center_and_tail"
   let check (text : String) := do
@@ -51,6 +52,9 @@ run_cmd
   for key in ["x", "xx", "xxxx"] do
     let width ← check s!"{key} {stem}_one {stem}_two {stem}_three"
     unless width == some key.length do throwError "missing certified single-candidate spelling worker"
-  let tail := String.mk (List.replicate 251 'x')
-  if (← check s!"aaaaaaaaA{tail} aaaaaaaaB{tail}").isSome then
+  let gap := String.mk (List.replicate 15 'x')
+  let tail := String.mk (List.replicate 235 'x')
+  let pair := s!"aaaaaaaaA{gap}x{tail} aaaaaaaaB{gap}x{tail}"
+  unless (← check pair).isSome do throwError "missing length-indexed spelling worker"
+  if (← check s!"{pair} aaaaaaaaA{gap}y{tail}").isSome then
     throwError "attempted single-candidate search with indistinguishable windows"
