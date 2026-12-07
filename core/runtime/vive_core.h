@@ -327,8 +327,9 @@ static inline uint64_t vv_pack_flags(const unsigned char *used, uint64_t n) {
 /* Dense boolean vectors let the compiler keep predicates in mask registers.
    The caller supplies a width of 8, 16, 32 or 64 and its matching integer. */
 #if defined(__clang__) && __clang_major__ >= 16 && !defined(VV_LANES_PORTABLE) && \
+    (!defined(__ARM_ARCH) || defined(__ARM_NEON)) && \
     defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-#define VV_PACK_FLAGS(bits, src, dst) do { \
+#define VV_NATIVE_PACK_FLAGS(bits, src, dst) do { \
     typedef uint8_t vv_flags __attribute__((ext_vector_type(bits))); \
     typedef bool vv_mask __attribute__((ext_vector_type(bits))); \
     vv_flags lanes; \
@@ -337,7 +338,48 @@ static inline uint64_t vv_pack_flags(const unsigned char *used, uint64_t n) {
     (memcpy)(&(dst), &packed, sizeof(dst)); \
 } while (0)
 #else
-#define VV_PACK_FLAGS(bits, src, dst) ((dst) = vv_pack_flags(src, bits))
+#define VV_NATIVE_PACK_FLAGS(bits, src, dst) ((dst) = vv_pack_flags(src, bits))
+#endif
+
+#if defined(__ARM_ARCH_ISA_A64) && defined(__ARM_NEON) && !defined(VV_LANES_PORTABLE) && \
+    defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#if VV_HAS_BUILTIN(__builtin_aarch64_addpv16qi_uuu)
+#define VV_ADD_PAIRS(a, b) ((vv_mask_bytes)__builtin_aarch64_addpv16qi_uuu((a), (b)))
+#elif VV_HAS_BUILTIN(__builtin_neon_vpaddq_v)
+/* Clang's NEON type code 48 denotes a vector of 16 unsigned bytes. */
+typedef signed char vv_signed_bytes __attribute__((vector_size(16)));
+#define VV_ADD_PAIRS(a, b) \
+    ((vv_mask_bytes)__builtin_neon_vpaddq_v((vv_signed_bytes)(a), (vv_signed_bytes)(b), 48))
+#endif
+#endif
+
+#ifdef VV_ADD_PAIRS
+/* For masks of 16, 32 or 64 bits, weight each flag within its octet and sum
+   adjacent pairs three times. Only the first bits/8 bytes are live. */
+typedef uint8_t vv_mask_bytes __attribute__((vector_size(16)));
+static inline uint64_t vv_pack_blocks(const uint8_t *src, unsigned bits) {
+    const vv_mask_bytes weights = {1,2,4,8,16,32,64,128, 1,2,4,8,16,32,64,128};
+    vv_mask_bytes v[4];
+    for (unsigned i = 0; i < bits / 16; ++i) {
+        vv_mask_bytes x;
+        (memcpy)(&x, src + 16 * i, sizeof(x));
+        v[i] = -x & weights;
+    }
+    vv_mask_bytes lo = VV_ADD_PAIRS(v[0], bits == 16 ? v[0] : v[1]);
+    vv_mask_bytes hi = bits == 64 ? VV_ADD_PAIRS(v[2], v[3]) : lo;
+    lo = VV_ADD_PAIRS(lo, hi);
+    lo = VV_ADD_PAIRS(lo, lo);
+    uint64_t low;
+    (memcpy)(&low, &lo, sizeof(low));
+    return low & (UINT64_MAX >> (64 - bits));
+}
+#undef VV_ADD_PAIRS
+#define VV_PACK_FLAGS(bits, src, dst) do { \
+    if ((bits) == 8) VV_NATIVE_PACK_FLAGS(bits, src, dst); \
+    else (dst) = (uint##bits##_t)vv_pack_blocks(src, bits); \
+} while (0)
+#else
+#define VV_PACK_FLAGS VV_NATIVE_PACK_FLAGS
 #endif
 
 typedef struct { uint64_t hi, lo; } vv_product_words;
