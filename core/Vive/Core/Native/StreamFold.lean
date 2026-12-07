@@ -35,7 +35,7 @@ def render (e : Emitter) (p : Plan e.effects e.proc region) : Vive.C.Statement :
   let real := if bits == 32 then "float" else "double"
   let width := 128/bits
   let index := e.place p.index
-  let fits := (p.streams.map (·.span.view)).toList.eraseDups.map
+  let fits := (Std.HashSet.ofList (p.streams.map (·.span.view)).toList).toList.map
     fun v => s!"stop <= {e.place v}.len / sizeof(cell)"
   let checks := ["initial < stop",s!"stop - initial >= {width}"] ++ fits ++
     if e.admittedFP then [] else ["vv_ieee_admitted()"]

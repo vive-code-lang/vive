@@ -726,6 +726,12 @@ exceptional value need not slow the rest of the row.
 [Independent binary32 arithmetic](ieee/README.md#independent-packed-arithmetic)
 can commit the whole group even when a result is infinite or NaN.
 
+At the loop header the checked frame says which scalars can carry
+values from one iteration to the next. The lane planner retains those
+scalars, the formals and any addressable places. It omits writebacks
+of temporary values that are dead there. Refusal conditions, stores
+and floating-point effects remain observable.
+
 A counted loop can carry several independent floating-point accumulators.
 For example, `ordered_sums` reads three streams and adds each sample to
 its own sum. The GNU C schedule checks the entire input range, transposes

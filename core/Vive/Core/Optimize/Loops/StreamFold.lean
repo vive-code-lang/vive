@@ -66,7 +66,7 @@ private def trace? (effects : EffectPlan) (proc : CheckedProc) (region : Region)
     (first index : Nat) (limit : Arg) : Option (Lap × Lap) := do
   let header := region.header
   let slots := proc.decl.slots.toArray
-  let start := Lap.enter slots #[index] [] region.size
+  let start := Lap.enter proc header slots #[index] [] region.size
   let (lap,decision,choices) ← start.run? effects proc (fun i => slots[i]!.ty)
     region.contains region.size header first none
   guard (decision.isNone && choices.choices.isEmpty && !choices.fitsPresence)
@@ -94,22 +94,29 @@ structure Plan (effects : EffectPlan) (proc : CheckedProc) (region : Region) whe
   source : ∃ start lap, trace? effects proc region first index limit = some (start,lap) ∧
     ∀ s ∈ streams, s.follows lap precision op
 
-private def collects? (proc : CheckedProc) (header index : Nat) (start lap : Lap)
+private def collects? (proc : CheckedProc) (index : Nat) (start lap : Lap)
     (p : IEEE.Precision) (op : IEEE.Binary) :
     Option {ss : Array Stream // ∀ s ∈ ss, s.follows lap p op} := do
   let slots := proc.decl.slots.toArray
   let body := lap.body
   let mut bindings := #[]
   for slot in [:slots.size] do
-    if !proc.occupiedAt header slot || slot == index || start.frame[slot]! == lap.frame[slot]! then continue
+    if start.frame[slot]!.isNone || slot == index || start.frame[slot]! == lap.frame[slot]! then continue
     guard (slots[slot]!.ty == .fp p)
     bindings := bindings.push (← stream? lap p op slot)
   let found := bindings
   let streams := found.map Subtype.val
   guard (streams.size >= 2)
-  guard (body.reads.all fun r => streams.any (·.span == r))
+  -- Each stream reads whole cells at the shared index. Index them
+  -- once to account for every checked read and arithmetic effect.
+  let mut sources : Std.HashMap Nat Lanes.Span := {}
+  let mut results : Std.HashSet Nat := {}
+  for s in streams do
+    sources := sources.insert s.span.view s.span
+    results := results.insert s.result
+  guard (body.reads.all fun r => sources[r.view]? == some r)
   for i in [:body.terms.size] do
-    if body.terms[i]!.changesFPStatus then guard (streams.any (·.result == i))
+    if body.terms[i]!.changesFPStatus then guard (results.contains i)
   return ⟨streams,by
     intro s member
     obtain ⟨v,_,rfl⟩ := Array.mem_map.mp member
@@ -133,7 +140,7 @@ def select? (effects : EffectPlan) (proc : CheckedProc) (region : Region) : Opti
       let (precision,op) ← lap.body.terms.findSome? fun
         | .scalar (.binary p fn ..) => some (p,fn)
         | _ => none
-      let found ← collects? proc header index start lap precision op
+      let found ← collects? proc index start lap precision op
       return ⟨index,limit,first,finish,atHead,precision,op,found.val,⟨start,lap,traced,found.property⟩⟩
   | _ => none
 

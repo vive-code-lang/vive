@@ -283,9 +283,14 @@ private def Lap.streamReads? (lap : Lap) (p : CheckedProc) (head : Nat)
     byView := byView.insert c.view c
   return { fitsPresence := !present.isEmpty && !endpoint, choices, byView }
 
-def Lap.enter (slots : Array Slot) (unitCursors : Array Nat) (known : List (Nat × UInt64))
+def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors : Array Nat) (known : List (Nat × UInt64))
     (size : Nat) : Lap := Id.run do
-  let mut initial : Array (Option Value) := slots.mapIdx fun i s => if s.ty.isScalar then some (Value.input i) else none
+  -- Resume each batch with the scalar homes live at the header.
+  -- A formal or addressable place can also be observable by the caller.
+  let arity := p.decl.args.length
+  let mut initial : Array (Option Value) := slots.mapIdx fun i s =>
+    if s.ty.isScalar && (i < arity || s.placeHome.isSome || p.occupiedAt head i)
+    then some (Value.input i) else none
   for (i,n) in known do
     if initial[i]? matches some (some (Value.input _)) then initial := initial.set! i (some (.literal n))
   let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
@@ -364,7 +369,7 @@ private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
   let mut reductions := #[]
   let mut writes := #[]
   for i in [:initial.size] do
-    if lap.frame[i]! == initial[i]! then continue
+    if initial[i]!.isNone || lap.frame[i]! == initial[i]! then continue
     let some v := lap.frame[i]! | continue
     if increment lap.body i v then cursors := cursors.push i
     else if let some r := reduction? lap.body i v then reductions := reductions.push r
@@ -450,7 +455,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     prefixCursor? unitCursors relation.flip right left
   let slots := p.decl.slots.toArray
   let ty := fun (i : Nat) => slots[i]!.ty
-  let start := Lap.enter slots unitCursors known members.size
+  let start := Lap.enter p head slots unitCursors known members.size
   let initial := start.frame
   let (lap,decision,streams) ← start.run? effects p ty inside members.size head first arm
   for t in decision.toList ++ (streams.choices.map ReadChoice.test).toList do
