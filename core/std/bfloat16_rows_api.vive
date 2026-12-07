@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import bfloat16_bits.vive
+imports bfloat16_bits byte_layouts
 
 # A word provider consumes a positive multiple of its group size in
 # bytes. Both entry points take a prepared fill or shift in 'control'.
@@ -13,8 +13,8 @@ fragment BoxBfloat source Providers mode
   control = upper << 16
   expand BfloatGroup ..
   for i in ..(dst.len >> 2)
-    bits = f32_bits_to_bf16_flush_bits(source.u32le[4 *% i])?
-    dst.u32le[4 *% i] = (bits | control) & u32.max
+    bits = f32_bits_to_bf16_flush_bits(source.LE32[i])?
+    dst.LE32[i] = (bits | control) & u32.max
 
 fragment SelectBfloat source Providers mode
   guard !(dst.len & 3), half <= 1
@@ -22,7 +22,7 @@ fragment SelectBfloat source Providers mode
   control = 16 - right
   expand BfloatGroup ..
   for i, x in source.u32le
-    dst.u32le[4 *% i] = bf16_bits_to_f32_flush_bits(x >> right)?
+    dst.LE32[i] = bf16_bits_to_f32_flush_bits(x >> right)?
 
 family BfloatLayouts Boxes Selectors Joins Splits
   static for op arg kernel providers in [f32_to_bf16_flush_words upper BoxBfloat Boxes, bf16_to_f32_flush_words half SelectBfloat Selectors]
@@ -36,8 +36,8 @@ family BfloatLayouts Boxes Selectors Joins Splits
   private join_row edit dst:mutbytes low high:bytes
     for i, x in low.u32le
       a = f32_bits_to_bf16_flush_bits(x)?
-      b = f32_bits_to_bf16_flush_bits(high.u32le[4 *% i])?
-      dst.u32le[4 *% i] = a | (b <<% 16)
+      b = f32_bits_to_bf16_flush_bits(high.LE32[i])?
+      dst.LE32[i] = a | (b <<% 16)
 
   # Each packed row reads 'columns' inputs from each of two planes.
   # Their row starts advance by 'pitch' bytes, including overlapping rows.
