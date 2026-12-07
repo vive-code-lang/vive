@@ -77,6 +77,24 @@ def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
   if c.typeParams.isEmpty then f.type
   else f.type.filter fun ty => !needsTypeArgument c.typeParams (ty.splitOn "@").head!
 
+/-- A positional call reads named inputs once computed operands have
+    finished. A wider slot can receive every value of the input type.
+    Edits, transfers and both exits keep their original places. -/
+@[inline] def Callable.widenInput {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
+    (f : Source.Formal) (x : String) (typeOf : String → m (Option String))
+    (promote : String → String → Core.IntDomain → m String) : m String := do
+  unless c.mode f == .read || c.mode f == .value do return x
+  let some ty := c.inputHint f | return x
+  let .wider domain := shapes.integerFit (← typeOf x) (some ty) | return x
+  promote x ty domain
+
+def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
+    (args : List String) (typeOf : String → m (Option String))
+    (promote : String → String → Core.IntDomain → m String) : m (List String) := do
+  let fs := c.frame.formals
+  if fs.length != args.length || c.frame.entry.length != fs.length then return args
+  (fs.zip args).mapM fun (f,x) => c.widenInput shapes f x typeOf promote
+
 /-- Types are keyed by physical place. Resolve a source name just once,
     before projecting fields of its declared record. -/
 def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)

@@ -321,6 +321,11 @@ def Input.resident? (x : Input) (others : List Expr := []) : Read (Option EditCa
     if (← w.array?).isSome then return none
   return some path
 
+def promoteInteger (site : Surface.Site) (src ty : String) (domain : Core.IntDomain) : Read String := do
+  let dst ← temporary ty
+  integerInto site (some domain) dst src
+  return dst
+
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
@@ -415,6 +420,11 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           if restored.contains f then keepUntilTaken site place
       onRefusal := some (← get).scope.rescue.closing
       closing outer
+    if let some at_ := dispatch? then
+      for f in fields, arg in actual, i in [:actual.size] do
+        if arg.first == at_ then
+          let value ← c.signature.widenInput scope.shapes f arg.actual typeOf (promoteInteger c.target.toSite)
+          actual := actual.set! i {arg with actual := value, read? := some ⟨value,at_,none,none⟩}
     let inputs := actual.toList
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
         Observes scope original inputs then

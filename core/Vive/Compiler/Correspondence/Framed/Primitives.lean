@@ -78,7 +78,11 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   let formals := signature.elim [] (·.frame.formals)
   let (args,windows) ← supplied op c.source.body.logical.isSome (formals.map (·.name))
   if c.source.body.logical.isSome then
-    if let some callee := signature then freshResults site callee args
+    if let some callee := signature then
+      let values ← callee.widenInputs c.source.environment.shapes args nameType fun x ty d => do
+        promoteInteger site (← name x) ty d
+      freshResults site callee args
+      return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
@@ -332,7 +336,8 @@ private theorem actuals_window {op : Operation} {row : Actuals op}
   cases sig with
   | none => cases after_; exact ⟨v,rfl⟩
   | some _ =>
-    obtain ⟨_,_,eq⟩ := Core.Result.bind_ok after_
+    obtain ⟨_,_,last⟩ := Core.Result.bind_ok after_
+    obtain ⟨_,_,eq⟩ := Core.Result.bind_ok last
     cases eq
     exact ⟨v,rfl⟩
 

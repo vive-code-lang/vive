@@ -2095,6 +2095,11 @@ fn receipt(q:Quote) -> amount
 The sum is still checked at 16 bits. On success it widens to a
 `word`. On overflow, `amount` still holds the fallback.
 
+In `if try total(q.base, q.fee, due)`, the fee also widens to `u16`.
+A frame call reads a named input after evaluating its computed operands.
+If one of them edits `q.fee`, `total` receives the updated fee. The
+output `due` uses the declared type `u16`.
+
 When `enabled(x)` returns a boolean on success, write
 `let count:word = enabled(x)?` to receive zero or one. Aliases of
 either type work the same way.

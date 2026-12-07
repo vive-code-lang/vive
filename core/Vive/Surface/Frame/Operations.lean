@@ -477,6 +477,19 @@ def resolveOperands (words : List String) : Compile (List String) :=
   words.zipIdx.mapM fun (w, i) =>
     if i == 0 || targets.contains i || Source.selector op i then pure w else resolveArgument w
 
+def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst src : String) : Compile Unit := do
+  if promotion.any (·.unrestricted) then emit site ["int.bits",dst,src]
+  else emit site ["int.cast",dst,src,"?"]
+
+def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : Compile String := do
+  let out ← freshSlot ty
+  integerInto site (some domain) out src
+  return out
+
+def widenFrameInputs (site : Site) (c : Callable) (args : List String) : Compile (List String) := do
+  c.widenInputs (← get).shapes args nameType fun x ty d => do
+    promoteInteger site (← resolve x) ty d
+
 /-- Use the instantiated layout for a named result on either edge. -/
 def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.Formal)
     (actuals : List String) : Compile Unit := do
@@ -509,8 +522,10 @@ private def callPlaces (start : Token) (target : String) (args : List String)
   if named && !expanded then problem start "forward named places from an expanded frame"
   let actuals ← if named then forwardActuals start args (formals.map fun f => (f.name,f.live)) id id else pure args
   if expanded && logical then
-    let c ← inferOutputStorage c formals actuals store
-    declareCallOutputs start c (c.frame.formals.drop skip) actuals
+    let layout ← inferOutputStorage c formals actuals store
+    let values ← if store.isNone then widenFrameInputs start.toSite c actuals else pure actuals
+    declareCallOutputs start layout (layout.frame.formals.drop skip) actuals
+    return values
   return actuals
 
 inductive CallArguments where

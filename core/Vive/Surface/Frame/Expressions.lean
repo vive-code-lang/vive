@@ -204,15 +204,6 @@ private def compareSequence (site : Site) (op src : String) (ty : Core.Ty) : Com
   emit site ["slice.open",view,src,"0",toString n,"?"]
   return view
 
-private def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst src : String) : Compile Unit := do
-  if promotion.any (·.unrestricted) then emit site ["int.bits",dst,src]
-  else emit site ["int.cast",dst,src,"?"]
-
-private def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : Compile String := do
-  let out ← freshSlot ty
-  integerInto site (some domain) out src
-  return out
-
 private def castInto (site : Site) (dst src : String) : Compile Unit := do
   let fit := (← get).shapes.integerFit (← placeType src) (← placeType dst)
   if fit matches .identity then discard <| assignSlot site (some dst) src
@@ -2540,9 +2531,10 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
   let paths := actuals.toList.map (← get).path
   let names := Std.HashMap.ofList ((c.frame.formals.map (·.name)).zip paths)
   let outputs := c.successResults.map fun f => Destination.place (names.get! f.name)
+  let places ← widenFrameInputs target.toSite c actuals.toList
   let c ← inferResultStorage residents target c names (some outputs.toArray) none
   declareCallOutputs target c c.frame.formals actuals.toList
-  let bound ← actuals.toList.mapM resolveArgument
+  let bound ← places.mapM resolveArgument
   return .editor (← residents.operation target c bound)
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
