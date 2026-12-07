@@ -717,6 +717,22 @@ Use `for ..job in jobs` to name all the fields of a copy.
 These names refer to the current item for the duration of the body.
 An outer name becomes visible again when the loop ends.
 
+To update the element in a collection, use `for place job in jobs`.
+The indexed form below works like a count loop with `place job = jobs[i]`
+at the start of its body. The place captures the index for that iteration.
+Each access uses the collection’s usual permissions and bounds check.
+
+```vive
+struct Job ticks:word
+fn charge edit jobs:mutview<Job>, start:word
+  for i, place job in jobs over start..jobs.len
+    job.ticks += i
+```
+
+An iteration that skips the access can keep going, even when the given
+range runs past the end of the collection. To access fields by name,
+write `for place job(ticks) in jobs` or `for place ..job in jobs`.
+
 To update an outer `job` each time, write `for set job in jobs` or
 `for i, set job in jobs`. This assigns `job = jobs[i]` before the body.
 If you previously opened `job(start limit)`, those names follow each new

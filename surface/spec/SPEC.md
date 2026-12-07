@@ -649,6 +649,15 @@ Write `for i in ..limit` to count from zero up to the exclusive upper bound `lim
 
 In a logical procedure, `for i, item in rows` captures the length of a named collection or field and visits each index from zero in order. With a typed collection, `for item in rows` leaves the index private. Both forms bind `item := rows[i]` at the start of the iteration. In `for i, item(width pitch) in rows`, the two selected names enter the loop body as aliases of `item.width` and `item.pitch`. Use `for ..item in &rows` to open every direct field of each borrowed item. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.
 
+The binder `for place item in rows` introduces a lexical indexed place, with
+`for i, place item in rows` also naming the index. A named collection or field
+supplies the extent, and `over start..end` can select a range. The place
+captures the iteration index, even when the body later assigns to `i`.
+It resolves like `place item = rows[i]` at each read or write, with the same
+bounds, projection and permission rules. Empty ranges and skipped accesses
+perform no item read. Select fields with `place item(field ...)` or open all
+fields with `place ..item`.
+
 The item forms `for set item in rows` and `for i, set item in rows` start each
 iteration with `item = rows[i]`. Existing aliases of the item or its fields see
 the assigned value. The assignment follows the usual scope, type and edit rules.

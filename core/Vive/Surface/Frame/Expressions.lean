@@ -2944,10 +2944,26 @@ private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit 
   block
   modify fun s => {s with loopTargets := outer}
 
+/-- Collection traversal has a stable counter even if the body edits
+    its named ordinal. Use that counter as the captured place index. -/
+def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : PlaceBinding :=
+  {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(item,[])]}
+
+def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit := do
+  let s ← get
+  let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.procedureNames
+  let base := s.path (selectedPath symbols b.path)
+  let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices with
+    | .ok names => pure names
+    | .error why => problem b.target why
+  for (alias,path) in names do
+    if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
+    modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
+
 private structure Traversal where
   start : Expr
   limit : Expr
-  bindItem : String → Compile Unit
+  bindItem : String → String → Compile Unit
 
 private def rangeStart (site : Site) : Compile Expr := do
   if (← peek).text == ".." then return .literalAt site 0
@@ -2955,7 +2971,7 @@ private def rangeStart (site : Site) : Compile Expr := do
 
 /-- An explicit range selects absolute indices. Bind only the item
     reached by the count loop, so an early exit need not admit the tail. -/
-private def traversal? (first : Token) (second : Option Token) (input : Expr) (assign : Bool) :
+private def traversal? (first : Token) (second : Option Token) (input : Expr) (mode : Logical.ItemMode) :
     Compile (Option Traversal) := do
   let bounded ← accept "over"
   let (loan,source) := match input with
@@ -2979,10 +2995,10 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) (a
       pure ((PackedLayout.parse? fmt.text).map (fun l => (raw,l.bytes)))
     | _,_ => pure none
   let layout ← cellFormat? ty
-  if !assign && !bounded && second.isNone && loan.isNone && packed.isNone && layout.isNone &&
+  if mode == .fresh && !bounded && second.isNone && loan.isNone && packed.isNone && layout.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
   let item := second.getD first
-  let some (root,_) := placePath source | problem item "expected a named collection"
+  let some (root,path) := placePath source | problem item "expected a named collection"
   if first.text == root.text || second.any (fun n => n.text == root.text || n.text == first.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
@@ -2998,12 +3014,15 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) (a
   let (elements,width) := match layout with
     | some fmt => (Expr.field source (s.token (if fmt.isPacket then "u8" else fmt.spelling)),fmt.layout.bytes)
     | none => (source,packed.elim 1 Prod.snd)
-  let bindItem := fun visible => do
+  let bindItem := fun visible counter => do
+    if mode == .place then
+      if loan.isSome || packed.isSome then problem item "expected an indexed place for a place binder"
+      return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter]
     let i := Expr.name (if second.isSome then first else {first with text := visible})
     let at_ := fun key =>
       let cell := Expr.index elements s key
       loan.elim cell fun op => Expr.unary op cell
-    let dst ← if assign then bindLocal item (← bindingType (at_ i))
+    let dst ← if mode == .assign then bindLocal item (← bindingType (at_ i))
       else declare item (← bindingType (at_ i))
     -- A full traversal supplies i < byteLength / width. This makes its
     -- product exact. An independent range needs a checked conversion.
@@ -3075,7 +3094,7 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
       expect ","
       pure (some index)
     else pure none
-    let ⟨binder,fields,assign⟩ ← if (← get).logical.isSome then syntaxP Logical.itemBinder
+    let ⟨binder,fields,mode⟩ ← if (← get).logical.isSome then syntaxP Logical.itemBinder
       else pure ({item := ← name} : Logical.ItemBinder)
     let index := ordinal.getD binder
     let item := ordinal.map fun _ => binder
@@ -3084,8 +3103,9 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
     let cut ← if clipped source then byteExtent? source else pure none
     let source ← if cut.isSome then pure (.name (source.site.token (← expressionValue source))) else pure source
     let walk ← if item.isNone && (← peek).text == ".." then pure none
-      else traversal? index item source assign
-    if assign && walk.isNone then problem binder "expected a collection for assignment"
+      else traversal? index item source mode
+    if mode == .place && walk.isNone then problem binder "expected a collection for place binding"
+    if mode == .assign && walk.isNone then problem binder "expected a collection for assignment"
     if !fields.isEmpty && walk.isNone then problem binder "expected a record collection item"
     let hidden := item.isNone && walk.isSome
     if let some (table,rowIndex) := (match source with
@@ -3147,7 +3167,7 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
       mark s body
       if let some (kind,src) := view then emit s [kind ++ ".load",visible,src,i,"?"]
       else emit s ["set",visible,i]
-      if let some w := walk then w.bindItem visible
+      if let some w := walk then w.bindItem visible i
       loopBody stop advance (enter fields)
       mark s advance; emit s ["add",i,i,"1"]; jump s test
       mark s stop

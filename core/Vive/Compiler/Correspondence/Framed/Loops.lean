@@ -11,7 +11,7 @@ open Surface (Expr Site Token Parse)
 inductive Item where
   | index
   | view (op base : String)
-  | indexed (hidden : Bool) (selectItem : String → Read Unit)
+  | indexed (hidden : Bool) (selectItem : String → String → Read Unit)
   | table (name offsets row : String)
 
 structure Extent where
@@ -65,7 +65,7 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
       pure ((Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (raw,fmt.bytes))
     | _,_ => pure none
   let declared ← cellFormat? src
-  if !r.assign && second.isNone && r.bounds.isNone && loan.isNone && packed.isNone && declared.isNone &&
+  if r.mode == .fresh && second.isNone && r.bounds.isNone && loan.isNone && packed.isNone && declared.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
     return ← view site src
   let s := src.site
@@ -76,14 +76,19 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
   let loop ← endpoints start stop
   let base := declared.elim src fun fmt => Expr.field src (s.token (if fmt.isPacket then "u8" else fmt.spelling))
   let width := declared.elim (packed.elim 1 Prod.snd) (·.layout.bytes)
-  let selectItem := fun visible => do
+  let selectItem := fun visible counter => do
+    if r.mode == .place then
+      let some (root :: fields) := components src | throw "expected a named collection"
+      if loan.isSome || packed.isSome then throw "expected an indexed place for a place binder"
+      let b := Surface.Frame.PlaceBinding.element (s.token root) fields (second.getD binder)
+      return ← bindPlaceNames b [.saved counter]
     let i := Expr.name (if second.isSome then binder else {binder with text := visible})
     let at_ := fun key =>
       let cell := Expr.index base s key
       loan.elim cell fun op => Expr.unary op cell
     let key := (second.getD binder).text
     let ty ← typeFor (at_ i)
-    let target ← if !r.assign then introduce key ty
+    let target ← if r.mode != .assign then introduce key ty
       else if (← get).scope.fieldNames[key]?.any (·.projected) then name key
       else ensure key ty
     -- Only a full traversal proves i * width fits by testing i < byteLength / width.
@@ -103,7 +108,7 @@ private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read
   | .index => effect site "set" [dst, index]
   | .indexed _ selectItem =>
     effect site "set" [dst, index]
-    selectItem dst
+    selectItem dst index
   | .view op base => effect site (op ++ ".load") [dst, base, index] .propagate
   | .table key _ _ =>
     effect site "set" [dst, index]

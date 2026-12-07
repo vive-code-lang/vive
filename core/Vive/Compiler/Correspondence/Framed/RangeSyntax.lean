@@ -11,7 +11,7 @@ structure CollectionRange where
   source : Expr
   bounds : Option (Expr × Expr)
   fields : List Surface.Frame.PlaceBinding := []
-  assign : Bool := false
+  mode : Surface.Frame.Logical.ItemMode := .fresh
 
 inductive Sequence where
   | range (first stop : Expr)
@@ -43,9 +43,9 @@ def Sequence.parse : Parse Sequence := do
 def binderToken (p : Part) : Token := {p.val with text := Surface.Frame.symbolText p.val}
 
 def CollectionRange.binding : Parse (Token × CollectionRange) := do
-  let ⟨row,fields,assign⟩ ← Surface.Frame.Logical.itemBinder
+  let ⟨row,fields,mode⟩ ← Surface.Frame.Logical.itemBinder
   Surface.expect "in"
-  return (row,{(← CollectionRange.parse) with fields,assign})
+  return (row,{(← CollectionRange.parse) with fields,mode})
 
 def rangeHead (ctx : SyntaxContext) (header : Phrase) : Core.Result (Token × Sequence) := do
   let key :: marker :: tail := header | throw "expected a traversal header"

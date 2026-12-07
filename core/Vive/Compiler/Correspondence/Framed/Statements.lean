@@ -84,7 +84,6 @@ private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.
   let ctx ← read
   let s ← get
   let cursor := Phrase.cursor (← syntaxContext) []
-  let base := s.scope.names.place (Surface.Frame.selectedPath cursor.values? b.path)
   let (indices,seen) ← b.capture seen s.scope.names.place fun t => do
     if let some n := t.text.toNat? then return Surface.PlaceIndex.literal n
     let value ← wordInput (cursor.placeExpr t)
@@ -92,9 +91,7 @@ private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.
     let saved ← temporary
     effect t.toSite "set" [saved,value]
     return Surface.PlaceIndex.saved saved
-  let names ← liftM (b.resolve ctx.calls ctx.source.environment.shapes s.types s.scope.fieldNames base indices)
-  for (alias,path) in names do
-    modify fun st => {st with scope := st.scope.bindPlace alias.text path}
+  bindPlaceNames b indices
   return seen
 
 def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do discard <| declareAlias {} b

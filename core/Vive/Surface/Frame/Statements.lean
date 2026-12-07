@@ -58,15 +58,8 @@ private def operation : Compile Unit := do
 
 private def declareAlias (seen : PlaceIndices) (b : PlaceBinding) : Compile PlaceIndices := do
   let s ← get
-  let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.procedureNames
-  let base := s.path (selectedPath symbols b.path)
   let (indices,seen) ← b.capture seen s.path savePlaceIndex
-  let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices with
-    | .ok names => pure names
-    | .error why => problem b.target why
-  for (alias,path) in names do
-    if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
-    modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
+  bindPlaceNames b indices
   return seen
 
 private def namePlace (b : PlaceBinding) : Compile Unit := do discard <| declareAlias {} b

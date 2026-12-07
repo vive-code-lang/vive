@@ -141,7 +141,7 @@ def assignments (ctx : SyntaxContext) : List Flow → List String
       | .each _ header body =>
         let inside := assignments ctx body
         match rangeHead ctx header with
-        | .ok (binder,.collection item src) => if src.assign then (item.getD binder).text :: inside else inside
+        | .ok (binder,.collection item src) => if src.mode == .assign then (item.getD binder).text :: inside else inside
         | _ => inside
       | .scope body | .ambient body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
       | .repeatBody _ _ body | .loop _ _ body | .retry _ body

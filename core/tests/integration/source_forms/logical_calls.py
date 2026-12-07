@@ -2267,6 +2267,47 @@ fn caller(limit) -> count total left
     check_framed(work)
 
 
+def check_place_traversal(work):
+    source = """places: word
+arithmetic wrapping
+struct Entry values:word[2]
+fn caller edit rows:mutview<Entry> first limit skip stop -> sum visits last
+  total count value = ..0
+  for i, place row in rows over first..limit
+    if i >= skip continue
+    guard i != stop
+    value = i + 1
+    i = 0
+    row.values[1] += value
+    total += row.values[1]
+    count += 1
+  return total count value
+"""
+    explicit = source.replace("for i, place row in rows over first..limit", "for i in first..limit\n    place row = rows[i]")
+    opened = source.replace("place row in", "place row(values) in").replace("row.values", "values")
+    lanes = (2, 10, 5, 20, 8, 30)
+    partial = (2, 11, 5, 20, 8, 30)
+    updated = (2, 11, 5, 22, 8, 33)
+    kept = (999,) * 3
+    for name, text in [("explicit", explicit), ("item", source), ("fields", opened)]:
+        path = work / name
+        path.mkdir()
+        fn = export(path, text, [OUT, WORD, WORD, WORD, WORD, WORD])
+        check_framed(path)
+        for first, limit, skip, stop, ok, out, expected in [
+            (0, 3, 9, 9, True, (66, 3, 3), updated),
+            (0, 5, 3, 9, True, (66, 3, 3), updated),
+            (1, 1, 9, 9, True, (0, 0, 0), lanes),
+            (0, 5, 9, 1, False, kept, partial),
+            (0, 5, 9, 9, False, kept, updated),
+        ]:
+            rows = (WORD * len(lanes))(*lanes)
+            result = [WORD(v) for v in kept]
+            assert fn(rows, 3, first, limit, skip, stop, *(c.byref(v) for v in result)) == ok
+            assert tuple(v.value for v in result) == out
+            assert tuple(rows) == expected
+
+
 def check_traversal(work):
     fn = export(work, """places: word
 arithmetic wrapping
@@ -3204,7 +3245,7 @@ def main():
         check_default_inputs, check_default_results, check_repeated_result, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_ambient_mode, check_prefix_count,
-        check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
+        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
