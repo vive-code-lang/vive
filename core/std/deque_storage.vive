@@ -1,0 +1,239 @@
+imports iter_steps
+
+family DequeScope
+  places: word
+  signature edit: deq:Deque<T>
+  places cells:slots<T> item:T
+
+  signature Reader edit deq:&Deque<T>
+  signature View deq:&Deque<T>
+
+  # A base plus one logical offset lies in [0, 2*capacity). Capacities are
+  # bounded by 2^63, so the largest possible sum fits in one word.
+  private deque_wrap edit pos, cap
+    if pos < cap
+      pos = pos
+      return
+    pos -%= cap
+
+instantiate DequeScope
+arithmetic wrapping
+
+# Occupied slots form a ring starting at head. A nonempty backing store has
+# capacity at most 2^63. The number of occupied slots is the logical length.
+private mobile record Deque<T> open in owned_deque.vive cells:slots<T> head:word
+private record DequeEntry<T> deq:Deque<T> bucket:word
+
+namespace deque
+
+fn init<T> ?deq, cap -> deq
+  let cells
+  size = head = 0
+  if cap
+    size = 1
+    while !(cap <= size)
+      guard size <= i64.max
+      size += size
+  slots.init cells size ?
+  pack deq ..
+
+fragment RingAdvance pos
+  pos += 1
+  select.eq pos pos cap 0 pos
+
+fragment RingPrevious pos head
+  select.eq pos head 0 cap head
+  pos -= 1
+
+fragment RingPosition pos base offset
+  pos = base + offset
+  deque_wrap pos cap either
+
+private next_capacity edit cap
+  if !cap
+    cap = 4
+    return
+  guard cap < 9223372036854775808
+  if cap <= 4611686018427387904
+    cap += cap
+    return
+  cap = 9223372036854775808
+
+# The low run moves into empty extension slots. The high run can overlap
+# itself when the extension is small; both runs consist of occupied slots.
+private reallocate<T> edit cells head cap next, exact
+  slots.reserve cells next ?
+  len = cells.len
+  suffix = cap - head
+  guard len > suffix else done
+  prefix = len - suffix
+  extra = next - cap
+  if prefix >= suffix
+    guard prefix == suffix, exact == 0 else tail
+  guard prefix <= extra else tail
+  slots.move_within cells 0 prefix cap -> done, done
+  tail:
+  dest = head + extra
+  slots.move_within cells head cap dest either
+  head = dest
+  done:
+  cap = next
+
+private grow<T> edit cells head cap
+  next, exact = cap, 0
+  next_capacity(edit next)?
+  reallocate .. ?
+
+private push_end<T> deq take item, front ! item
+  with edit deq as ..
+    len = cells.len
+    cap = cells.capacity
+    if len >= cap then grow .. ?
+    if front
+      expand RingPrevious pos head
+      slots.put cells pos item ?
+      head = pos
+    else
+      expand RingPosition pos head len
+      slots.put cells pos item ?
+
+private pop_end<T> deq ?item, front -> item
+  unpack deq ..
+  len = cells.len
+  guard !len -> empty, position
+  position:
+  cap = cells.capacity
+  if front
+    slots.take cells head item else empty
+    expand RingAdvance head
+    goto done
+  len -= 1
+  expand RingPosition pos head len
+  slots.take cells pos item else empty
+  done:
+  pack deq ..
+  return
+  empty:
+  pack deq ..
+  fail
+
+static for kind value _ in SequenceEnds
+  fn push_{kind}<T> deq take item ! item
+    push_end .. value ?
+
+  fn pop_{kind}<T> deq -> item
+    pop_end .. value ?
+
+# Relative growth reserves before any resident moves, so failure returns
+# the same ring. Exact requests use the required capacity directly.
+private reserve_policy<T> deq, additional exact
+  with edit deq as ..
+    len = cells.len
+    required = len + additional
+    guard len <= required
+    cap = cells.capacity
+    if required > cap
+      guard required <= 9223372036854775808
+      if !exact
+        next = cap
+        round:
+        guard required > next else allocate
+        invoke next_capacity next ?
+        goto round
+      next = required
+      allocate:
+      reallocate .. ?
+
+static for operation value in [reserve 0, reserve_exact 1]
+  fn operation<T> deq, additional
+    reserve_policy .. value ?
+
+fn len<T> ..View -> size = deq.cells.len
+
+# Move out an indexed item, keeping the sole deque in a ticket until the
+# slot is filled again. Dropping the ticket destroys the remaining items.
+fn open<T> take deq, index -> entry:DequeEntry<T>, item ! deq
+  unpack deq ..
+  guard index < cells.len else missing
+  cap = cells.capacity
+  expand RingPosition bucket head index
+  slots.take cells bucket item else missing
+  pack deq ..
+  pack entry ..
+  return
+  missing:
+  pack deq ..
+  fail
+
+fn close<T> take entry:DequeEntry<T> take item -> deq ! entry item
+  let cells head
+  with move entry as ..
+    unpack deq ..
+    if try slots.put(cells, bucket, item)
+      pack deq ..
+      return
+    pack deq ..
+    fail
+
+fn drop<T> take deq
+  drop deq
+
+fn release_empty<T> take deq ! deq
+  with move deq as ..
+    slots.release_empty cells ?
+
+fn len_ref<T> ..View -> len = len(..)?
+
+fn is_empty<T> ..View -> empty = len_ref(..)? == 0
+
+fn capacity_ref<T> ..View -> cap = deq.cells.capacity
+
+fn get<T> ..Reader index -> item:&T@deq
+  cells = &deq.cells
+  guard index < cells.len
+  cap = cells.capacity
+  bucket = deq.head
+  bucket += index
+  wrap bucket cap either
+  slots.borrow item cells bucket ?
+
+# Walk a vacancy through an occupied run and return its final position in hole.
+private shift_hole<T> edit cells hole, step edit count, cap
+  while count
+    expand RingPosition source hole step
+    slots.move cells source cells hole either
+    hole = source
+    count -= 1
+
+# The hole walks toward the nearer endpoint, preserving the other residents'
+# logical order. Moving the prefix advances the head past its last vacancy.
+fn remove<T> deq, index -> item
+  with edit deq as ..
+    len = cells.len
+    guard index < len
+    cap = cells.capacity
+    expand RingPosition hole head index
+    slots.take cells hole item ?
+    left = len - index - 1
+    if left < index then step = 1
+    else
+      left = index
+      step = cap - 1
+      expand RingAdvance head
+    shift_hole .. left cap either
+
+# Refuse an index beyond the end before growing or moving any resident.
+fn insert<T> ..deq, index take item ! item
+  len = cells.len
+  guard index <= len
+  cap = cells.capacity
+  if len >= cap then grow .. ?
+  count = len - index
+  if count < index
+    expand RingPosition hole head len
+    step = cap - 1
+  else
+    expand RingPrevious head head
+    hole, count, step = head, index, 1
+  shift_hole .. either
+  slots.put cells hole item ?

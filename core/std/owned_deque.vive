@@ -1,159 +1,14 @@
-imports iter_steps ordered_bound
+pub imports deque_storage
+imports ordered_bound
 
-places: word
-signature edit: deq:Deque<T>
-places cells:slots<T> item:T
-places drain:DequeDrain<T> scan:DequeFilter<T> visit:DequeFilterVisit<T>
-places iter:DequeIter<T>@deq pending:DequeSearchProbe<T>@data data:&Deque<T>
-
-signature Reader edit deq:&Deque<T>
-signature View deq:&Deque<T>
-
-# Occupied slots form a ring starting at head. A nonempty backing store has
-# capacity at most 2^63. The number of occupied slots is the logical length.
-private mobile record Deque<T> cells:slots<T> head:word
-private record DequeEntry<T> deq:Deque<T> bucket:word
-
+instantiate DequeScope
 arithmetic wrapping
-
+places drain:DequeDrain<T> scan:DequeFilter<T> visit:DequeFilterVisit<T>
+places iter:DequeIter<T>@deq run:DequeRun<T>@deq pending:DequeSearchProbe<T>@data data:&Deque<T>
 namespace deque
-
-fn init<T> ?deq, cap -> deq
-  let cells
-  size = head = 0
-  if cap
-    size = 1
-    while !(cap <= size)
-      guard size <= i64.max
-      size += size
-  slots.init cells size ?
-  pack deq ..
-
-# A base plus one logical offset lies in [0, 2*capacity). Capacities are
-# bounded by 2^63, so the largest possible sum fits in one word.
-private wrap edit pos, cap
-  if pos < cap
-    pos = pos
-    return
-  pos -= cap
-
-fragment RingAdvance pos
-  pos += 1
-  select.eq pos pos cap 0 pos
-
-fragment RingPrevious pos head
-  select.eq pos head 0 cap head
-  pos -= 1
-
-fragment RingPosition pos base offset
-  pos = base + offset
-  deque_wrap pos cap either
-
-private next_capacity edit cap
-  if !cap
-    cap = 4
-    return
-  guard cap < 9223372036854775808
-  if cap <= 4611686018427387904
-    cap += cap
-    return
-  cap = 9223372036854775808
-
-# The low run moves into empty extension slots. The high run can overlap
-# itself when the extension is small; both runs consist of occupied slots.
-private reallocate<T> edit cells head cap next, exact
-  slots.reserve cells next ?
-  len = cells.len
-  suffix = cap - head
-  guard len > suffix else done
-  prefix = len - suffix
-  extra = next - cap
-  if prefix >= suffix
-    guard prefix == suffix, exact == 0 else tail
-  guard prefix <= extra else tail
-  slots.move_within cells 0 prefix cap -> done, done
-  tail:
-  dest = head + extra
-  slots.move_within cells head cap dest either
-  head = dest
-  done:
-  cap = next
-
-private grow<T> edit cells head cap
-  next, exact = cap, 0
-  next_capacity(edit next)?
-  reallocate .. ?
-
-private push_end<T> deq take item, front ! item
-  with edit deq as ..
-    len = cells.len
-    cap = cells.capacity
-    if len >= cap then grow .. ?
-    if front
-      expand RingPrevious pos head
-      slots.put cells pos item ?
-      head = pos
-    else
-      expand RingPosition pos head len
-      slots.put cells pos item ?
-
-static for kind value _ in SequenceEnds
-  fn push_{kind}<T> deq take item ! item
-    front = value
-    push_end .. ?
-
-private pop_end<T> deq ?item, front -> item
-  unpack deq ..
-  len = cells.len
-  guard !len -> empty, position
-  position:
-  cap = cells.capacity
-  if front
-    slots.take cells head item else empty
-    expand RingAdvance head
-    goto done
-  len -= 1
-  expand RingPosition pos head len
-  slots.take cells pos item else empty
-  done:
-  pack deq ..
-  return
-  empty:
-  pack deq ..
-  fail
-
-static for kind value _ in SequenceEnds
-  fn pop_{kind}<T> deq -> item
-    front = value
-    pop_end .. ?
-
-# Relative growth reserves before any resident moves, so failure returns
-# the same ring. Exact requests use the required capacity directly.
-private reserve_policy<T> deq, additional exact
-  with edit deq as ..
-    len = cells.len
-    required = len + additional
-    guard len <= required
-    cap = cells.capacity
-    if required > cap
-      guard required <= 9223372036854775808
-      if !exact
-        next = cap
-        round:
-        guard required > next else allocate
-        invoke next_capacity next ?
-        goto round
-      next = required
-      allocate:
-      reallocate .. ?
-
-static for operation value in [reserve 0, reserve_exact 1]
-  fn operation<T> deq, additional
-    reserve_policy .. value ?
 
 # Move count consecutive occupied slots into a reserved vacant run. The two
 # rings have independent capacities, so either run can straddle its physical end.
-
 private transfer_run<T> edit src:slots<T> pos edit dst:slots<T> dest count
   scap = src.capacity
   dcap = dst.capacity
@@ -181,59 +36,6 @@ fn split_off<T> deq, at -> suffix:Deque<T>
     with edit suffix as dst dh
       pos = sh + at
       transfer_run .. dh count either
-
-fn len<T> ..View -> size = deq.cells.len
-
-# Move out an indexed item, keeping the sole deque in a ticket until the
-# slot is filled again. Dropping the ticket destroys the remaining items.
-fn open<T> take deq, index -> entry:DequeEntry<T>, item ! deq
-  unpack deq ..
-  guard index < cells.len else missing
-  cap = cells.capacity
-  expand RingPosition bucket head index
-  slots.take cells bucket item else missing
-  pack deq ..
-  pack entry ..
-  return
-  missing:
-  pack deq ..
-  fail
-
-fn close<T> take entry:DequeEntry<T> take item -> deq ! entry item
-  let cells head
-  with move entry as ..
-    unpack deq ..
-    if try slots.put(cells, bucket, item)
-      pack deq ..
-      return
-    pack deq ..
-    fail
-
-namespace
-
-fn deque_drop<T> take deq
-  drop deq
-
-namespace deque
-
-fn release_empty<T> take deq ! deq
-  with move deq as ..
-    slots.release_empty cells ?
-
-fn len_ref<T> ..View -> len = len(..)?
-
-fn is_empty<T> ..View -> empty = len_ref(..)? == 0
-
-fn capacity_ref<T> ..View -> cap = deq.cells.capacity
-
-fn get<T> ..Reader index -> item:&T@deq
-  cells = &deq.cells
-  guard index < cells.len
-  cap = cells.capacity
-  bucket = deq.head
-  bucket += index
-  wrap bucket cap either
-  slots.borrow item cells bucket ?
 
 fn front<T> ..Reader -> item:&T@deq
   get deq 0 item ?
@@ -327,9 +129,9 @@ fn runs<T> ..Reader -> first second:DequeRun<T>@deq
   a = min(len, cap - start)
   return .(start a), .(0, len - a)
 
-fn run_len<T> ..View edit run:DequeRun<T>@deq -> n = run.length
+fn run_len<T> ..View edit run -> n = run.length
 
-fn run_get<T> ..Reader edit run:DequeRun<T>@deq index -> item:&T@deq
+fn run_get<T> ..Reader edit run index -> item:&T@deq
   with edit run as start len
     guard index < len
     pos = start + index
@@ -340,7 +142,8 @@ namespace
 
 # Select a physical run once. The binary-search loop holds a shared view of
 # the indexed storage and probes physical indices directly.
-instantiate OrderedBound deque_bound true slots.borrow cells
+private fn deque_bound<T> edit data edit key:&T limit -> pos
+  expand OrderedScan true slots.borrow cells
 
 static for kind value in [lower 1, upper 2]
   fn deque_{kind}_bound<T> edit data edit key:&T -> pos
@@ -362,10 +165,9 @@ fn iter<T> ..Reader -> iter
 # A checked half-open logical range uses the same borrowed position as the
 # complete deque. Crossing the physical wrap does not split the iterator.
 fn range<T> ..Reader start stop -> iter
-  let all:DequeIter<T>@deq
   guard start <= stop
-  iter deq all?
-  unpack all ..
+  iter deq iter ?
+  unpack iter ..
   guard stop <= left
   front += start
   wrap front cap either
@@ -413,8 +215,10 @@ fn deque_contains<T> ..Reader, edit needle:&T -> found
   if seen == 1 return 1
   deque_contains_run .. start count found ?
 
+namespace deque
+
 # Drop the suffix in logical order without moving the retained prefix.
-fn deque_truncate<T> deq, length
+fn truncate<T> deq, length
   let item
   with edit deq as ..
     len = cells.len
@@ -433,12 +237,12 @@ fn deque_truncate<T> deq, length
 
 # A repeated word can be written directly into the reserved tail. The head
 # still determines both physical runs if the tail crosses the allocation end.
-fn deque_resize_words edit deq:Deque<word>, target value
+fn resize_words edit deq:Deque<word>, target value
   let cells:slots<word>, head
-  deque_len deq len else refused
+  len deq len else refused
   if len < target
     need = target - len
-    deque_reserve deq need else refused
+    reserve deq need else refused
     unpack deq ..
     cap = cells.capacity
     expand RingPosition pos head len
@@ -453,7 +257,7 @@ fn deque_resize_words edit deq:Deque<word>, target value
     pack deq ..
     return
   if len != target
-    deque_truncate deq target else refused
+    truncate deq target else refused
   return
   no_slot:
   drop item
@@ -461,23 +265,23 @@ fn deque_resize_words edit deq:Deque<word>, target value
   refused:
   fail
 
-fn deque_clear<T> deq
-  invoke deque_truncate deq 0 ?
+fn clear<T> deq
+  invoke truncate deq 0 ?
   deq.head = 0
 
 # Replace the requested resident with an endpoint and return the original item.
-private deque_swap_remove_end<T> ..deq, index front -> item
+private swap_remove_end<T> ..deq, index front -> item
   len = cells.len
   guard index < len
   cap = cells.capacity
   expand RingPosition target head index
   if front
     edge = head
-    next_head = head + 1
-    select.eq next_head next_head cap 0 next_head
+    next_head = head
+    expand RingAdvance next_head
   else
     edge = head + (len - 1)
-    deque_wrap edge cap either
+    wrap edge cap either
     next_head = head
   slots.has cells edge ?
   slots.take cells target item ?
@@ -487,73 +291,26 @@ private deque_swap_remove_end<T> ..deq, index front -> item
   head = next_head
 
 static for kind value _ in SequenceEnds
-  fn deque_swap_remove_{kind}<T> deq, index -> item
-    deque_swap_remove_end deq index value item?
-
-# Walk a vacancy through an occupied run and return its final position in hole.
-namespace deque
-
-private shift_hole<T> edit cells hole, step edit count, cap
-  while count
-    expand RingPosition source hole step
-    slots.move cells source cells hole either
-    hole = source
-    count -= 1
-
-# The hole walks toward the nearer endpoint, preserving the other residents'
-# logical order. Moving the prefix advances the head past its last vacancy.
-fn remove<T> deq, index -> item
-  with edit deq as ..
-    len = cells.len
-    guard index < len
-    cap = cells.capacity
-    expand RingPosition hole head index
-    slots.take cells hole item ?
-    left = len - index - 1
-    if left < index then step = 1
-    else
-      left = index
-      step = cap - 1
-      expand RingAdvance head
-    shift_hole .. left cap either
-
-# Refuse an index beyond the end before growing or moving any resident.
-fn insert<T> ..deq, index take item ! item
-  len = cells.len
-  guard index <= len
-  cap = cells.capacity
-  if len >= cap then grow .. ?
-  count = len - index
-  if count < index
-    expand RingPosition hole head len
-    step = cap - 1
-  else
-    expand RingPrevious head head
-    hole, count, step = head, index, 1
-  shift_hole .. either
-  slots.put cells hole item ?
+  fn swap_remove_{kind}<T> deq, index -> item
+    swap_remove_end deq index value item?
 
 # Exchange two logical residents without moving the ring head or allocating.
-
-fn swap<T> deq, left right
+fn swap<T> ..deq, left right
   let held:T
-  with edit deq as ..
-    len = cells.len
-    guard left < len, right < len else missing
-    guard left != right else done
-    cap = cells.capacity
-    expand RingPosition first head left
-    expand RingPosition second head right
-    slots.take cells first held else missing
-    slots.move cells second cells first -> refill, restore
-    refill:
-    slots.put cells second held -> done, refill
-    restore:
-    slots.put cells first held -> missing, restore
-    done:
-    return
-    missing:
-    fail
+  len = cells.len
+  guard left < len, right < len
+  if left == right return
+  cap = cells.capacity
+  expand RingPosition first head left
+  expand RingPosition second head right
+  slots.take cells first held ?
+  slots.move cells second cells first else restore
+  refill:
+  slots.put cells second held else refill
+  return
+  restore:
+  slots.put cells first held else restore
+  fail
 
 # In logical ring order, kept originals precede a gap and the unvisited suffix.
 # Only the filter can access the backing while a gap exists.
@@ -701,16 +458,11 @@ private record DequeSearchProbe<T> anchored Deque<T> base middle remaining back 
 namespace deque
 
 fn binary_search_by<T> edit data -> scan:DequeSearch<T>@data
-  let start
   cells = &data.cells
   len = cells.len
-  cap = cells.capacity
   start = data.head
-  size = cap - start
-  size = min(len, size)
-  back = len - size
-  offset, found, base = 0, 0, start
-  pack scan ..
+  size = min(len, cells.capacity - start)
+  return .(start size, len - size, 0 start 0)
 
 fn search_probe<T> edit data take scan:DequeSearch<T>@data -> pending, item:&T@data ! scan
   with move scan as ..

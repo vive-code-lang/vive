@@ -28,11 +28,13 @@ Follow the `else` labels in `queue_edit` for the refusal paths. If the push fail
 
 ## Use a deque
 
+For construction, length, capacity, reserve, push, pop, get, open, close, insert and remove, import [`deque_storage.vive`](deque_storage.vive). [`owned_deque.vive`](owned_deque.vive) exports those same operations and adds iteration, search and bulk edits. Both files use the same `Deque<T>` and entry tickets.
+
 A `Deque<T>` is mobile when `T` is mobile. It can move between workers
 or live in a [host owner](../design/packages.md#own-a-private-record-in-the-caller)
 without exposing its ring. End all element loans before moving it.
 
-`deque_init` reserves a ring for `Deque<T>`. Index 0 always denotes the logical front, including when the ring wraps in storage. `deque_len` and `deque_len_ref` read the number of live elements. `deque_capacity_ref` reads the number of slots. [Ring implementation](owned_deque.vive)
+`deque_init` reserves a ring for `Deque<T>`. Index 0 always denotes the logical front, including when the ring wraps in storage. `deque_len` and `deque_len_ref` read the number of live elements. `deque_capacity_ref` reads the number of slots. [Ring implementation](deque_storage.vive)
 
 | Task | Operations | Contract |
 | --- | --- | --- |
