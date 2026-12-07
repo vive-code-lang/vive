@@ -52,6 +52,12 @@ theorem Preserves.accesses (ran : simplifyAccesses q inputs eff = .ok out) : Pre
     split <;> first | exact .self | exact .built _ _ _
   · exact .pruned ran
 
+theorem Preserves.cells (q : CheckedProc) (inputs : InputPlan) :
+    Preserves q (FixedScalars.lower q (inputs.getD · [])) := by
+  unfold FixedScalars.lower
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  repeat' first | exact .self | exact ⟨rfl,.built _ _ _ _⟩ | split
+
 theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : Preserves q out := by
   let b := if opts.borrows then Borrows.lower q inputs (fun name => (eff.summary name).readOnly) else q
   have hb : Preserves q b := by unfold b; split <;> first | exact .borrowed _ _ | exact .self
@@ -59,7 +65,7 @@ theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok ou
   have hc : Preserves q c := by unfold c; split <;> first | exact hb.trans (.propagated _ _) | exact hb
   change (if stage == .input then pure q else if stage == .borrows then pure b else
     if stage == .constants then pure c else
-    if opts.accesses then simplifyAccesses (lowerAccesses c inputs eff) inputs eff else prune c) = _ at ran
+    if opts.accesses then simplifyAccesses (lowerAccesses (FixedScalars.lower c (inputs.getD · [])) inputs eff) inputs eff else prune c) = _ at ran
   split at ran
   · cases ran; exact .self
   split at ran
@@ -67,7 +73,7 @@ theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok ou
   split at ran
   · rw [← Except.ok.inj ran]; exact hc
   split at ran
-  · exact (hc.trans (.lowered _ _ _)).trans (.accesses ran)
+  · exact ((hc.trans (.cells _ _)).trans (.lowered _ _ _)).trans (.accesses ran)
   · exact hc.trans (.pruned ran)
 
 theorem propagated (q : CheckedProc) (inputs : InputPlan) :

@@ -56,6 +56,15 @@ def sobel_frames():
 
 
 def map_frames():
+    for n in (0, 1, 17, 32, 33):
+        values = list(range(1, n + 1))
+        yield Frame("previous_cell", (bytes(values),), bytes(n), (n,), True, bytes(range(n)), n)
+        src = struct.pack(f"<{n + 1}f", *range(n + 1))
+        out = struct.pack(f"<{n}f", *(2.5*i + 0.5 for i in range(n)))
+        yield Frame("paired_taps", (src,), bytes(n * 4), (n,), True, out)
+        if n:
+            yield Frame("paired_taps", (src[:-1],), bytes(n * 4), (n,), False, out[:-4] + bytes(4))
+
     # A scalar read can refuse between rows after full groups have committed.
     keys = struct.pack("<III", 0, 0x80000000, 31)
     for width, size in ((16, 12), (16, 11), (17, 12)):
@@ -599,6 +608,8 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         assert not call(a, 35, b, 35, c, 35, ct.byref(a, 1), 33, 0, 1, 2, 0, 0)
         assert a.raw == before
     if "sample_map" in names:
+        image.refused_tap_sets_overflow.restype = ct.c_bool
+        assert image.refused_tap_sets_overflow(), "first tap lost overflow before a short second read"
         image.refusal_preserves_fp_state.restype = ct.c_bool
         image.converted_row_flags.restype = ct.c_bool
         assert image.converted_row_flags(), "inexact flags differ on completed and refused rows"

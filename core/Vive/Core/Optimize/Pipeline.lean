@@ -6,6 +6,7 @@ import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.Calls
 import Vive.Core.Optimize.Initialization
 import Vive.Core.Optimize.Borrows
+import Vive.Core.Optimize.FixedScalars
 import Vive.Core.Optimize.Variants
 import Vive.Core.Optimize.BitDemand.Calls
 import Vive.Core.Optimize.Loops.Plan
@@ -154,7 +155,10 @@ def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan)
   if stage == .borrows then return q
   let q := if o.constants then constants q inputs else q
   if stage == .constants then return q
-  if o.accesses then simplifyAccesses (lowerAccesses q inputs effects) inputs effects else prune q
+  if o.accesses then
+    let q := FixedScalars.lower q (inputs.getD · [])
+    simplifyAccesses (lowerAccesses q inputs effects) inputs effects
+  else prune q
 
 structure CallStage where
   called : CallPlan

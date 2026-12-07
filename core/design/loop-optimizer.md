@@ -36,6 +36,26 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. Setup, savings and growth are estimates. |
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 
+### Fixed scalar arrays
+
+A row can keep its coefficients and intermediate products in ordinary local
+arrays. Before loop planning, [scalar replacement](../Vive/Core/Optimize/FixedScalars.lean)
+indexes the uses of every private fixed array in one walk of the procedure.
+For a constant, in-bounds index it can keep the cell in a scalar slot already
+reserved for one of its reads. The former value of that slot must be dead
+at each update. Each projected read and its loan close must have a unique
+predecessor. Forwarded arrays, escaping references, dynamic indices and swaps
+that return the previous cell keep their storage.
+
+[Backward liveness](../Vive/Core/SlotUse.lean) follows both exits of a call
+and the loop backedge. A local fill may disappear if every observed cell
+is written first, or initialize one scalar if a single default is used.
+The frame retains each live cell through the last read, including reads
+after the loop. The rewritten instructions keep their original source
+positions. The [two-tap map](../tests/integration/typed_lanes/maps.vive)
+exercises invariant coefficients and two products per output, and
+`previous_cell` observes the initial value and the last update.
+
 ### Search for the first field satisfying a masked comparison
 
 A full traversal supplies the bound for its byte offset. For example,

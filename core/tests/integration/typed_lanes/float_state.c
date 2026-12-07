@@ -138,3 +138,16 @@ bool wide_root_flags(void) {
     errno = saved_errno;
     return matches;
 }
+
+extern bool vive_test_paired_taps(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+
+bool refused_tap_sets_overflow(void) {
+    const uint8_t largest[] = {0xff, 0xff, 0x7f, 0x7f};
+    uint8_t dst[4] = {0};
+    fenv_t saved;
+    feholdexcept(&saved);
+    bool ok = vive_test_paired_taps(largest, 4, dst, 4, 1);
+    bool raised = !ok && fetestexcept(FE_OVERFLOW);
+    fesetenv(&saved);
+    return raised;
+}

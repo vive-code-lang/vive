@@ -90,6 +90,29 @@ theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : SourcePC q.co
     exact (installed q _ _ kept).trans (pruned done)
   · exact pruned ran
 
+private theorem cellInstall (code : Array Instr) (plans : List FixedScalars.Plan) :
+    SourcePC code (FixedScalars.install code plans) := by
+  unfold FixedScalars.install
+  apply SourcePC.map
+  intro i old h
+  cases old <;> try rfl
+  exfalso
+  split at h <;> cases h
+
+private theorem cellApplied (q : CheckedProc) (plans : List FixedScalars.Plan) (inputs : String → List Nat) (occupancy : Array Occupancy) :
+    SourcePC q.code ({q.withCode (FixedScalars.install q.code plans) inputs with occupancy} : CheckedProc).code :=
+  (cellInstall q.code plans).trans (SourcePC.allocated q _ inputs)
+
+theorem cells (q : CheckedProc) (inputs : InputPlan) :
+    SourcePC q.code (FixedScalars.lower q (inputs.getD · [])).code := by
+  unfold FixedScalars.lower
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  split
+  · exact .refl _
+  split
+  · exact .refl _
+  · exact cellApplied ..
+
 theorem rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : SourcePC q.code out.code := by
   let b := if opts.borrows then Borrows.lower q inputs (fun name => (eff.summary name).readOnly) else q
   have hb : SourcePC q.code b.code := by unfold b; split <;> first | exact borrowed .. | exact .refl _
@@ -97,7 +120,7 @@ theorem rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : Sourc
   have hc : SourcePC q.code c.code := by unfold c; split <;> first | exact hb.trans (propagated ..) | exact hb
   change (if stage == .input then pure q else if stage == .borrows then pure b else
     if stage == .constants then pure c else
-    if opts.accesses then simplifyAccesses (lowerAccesses c inputs eff) inputs eff else prune c) = _ at ran
+    if opts.accesses then simplifyAccesses (lowerAccesses (FixedScalars.lower c (inputs.getD · [])) inputs eff) inputs eff else prune c) = _ at ran
   split at ran
   · cases ran; exact .refl _
   split at ran
@@ -105,7 +128,7 @@ theorem rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : Sourc
   split at ran
   · rw [←Except.ok.inj ran]; exact hc
   split at ran
-  · exact (hc.trans (lowered ..)).trans (accesses ran)
+  · exact ((hc.trans (cells ..)).trans (lowered ..)).trans (accesses ran)
   · exact hc.trans (pruned ran)
 end Edits
 

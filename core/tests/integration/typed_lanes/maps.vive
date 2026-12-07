@@ -631,3 +631,21 @@ fn xor_bytes(src:bytes, edit dst:mutbytes, seed:word)
 fn xor_indexes(src:bytes, edit dst:mutbytes)
   for i, x in src.u8
     dst.u8[i] = xor_key(x i)
+
+fn paired_taps(src:bytes, edit dst:mutbytes, n:word)
+  let scale:f32[2] = ..0
+  scale[0] = 2.0
+  scale[1] = 0.5
+  for i in ..n
+    let samples:f32[2] = ..0
+    samples[0] = scale[0] * src.f32le[4 * i]
+    samples[1] = scale[1] * src.f32le[4 * i + 4]
+    dst.f32le[4 * i] = samples[0] + samples[1]
+
+fn previous_cell(src:bytes, edit dst:mutbytes, n:word) -> :word
+  let cell:word[1] = ..0
+  for i in ..n
+    old = cell[0]
+    cell[0] = src[i]
+    dst[i] = old
+  return cell[0]
