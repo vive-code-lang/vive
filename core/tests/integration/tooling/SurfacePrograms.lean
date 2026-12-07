@@ -356,19 +356,22 @@ family\tF(n,v)
     expand\tSet(v)
 instantiate\tF(probe,7)"
   let bound := "arithmetic wrapping
+static table Bytes
+  i32 3
 fn probe() -> out:word
-  static for k in [3]
-    static let small = k <= 4
+  static for T k in Bytes
+    static let small = k < T.bit_width / 8
     static if !small
       missing()
     static let k = if small then 2 * k + 1 else 1 / 0
     static if small
       static let k = 0 -% 1
       out = k
-    static if k & 6
+    static if k & 6 && T.min.bits > T.bit_mask
       out = k
   return out"
-  for bad in [bound.replace "1 / 0" "3 +",bound.replace "0 -% 1" "0 - 1"] do
+  for bad in [bound.replace "1 / 0" "3 +",bound.replace "0 -% 1" "0 - 1",
+      bound.replace "T.bit_width" "i64.min"] do
     if (Source.parse bad).isOk then throw (IO.userError "accepted invalid static initializer")
   let declarationLoop := "family Rows(items)
   static for name value in items

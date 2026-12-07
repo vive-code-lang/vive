@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Projection
 import Vive.Surface.Frame.Logical.Conditional
 import Vive.Surface.IntegerConstant
 
@@ -10,6 +12,15 @@ namespace Vive.Surface.Frame.StaticWord
 def checked (path : String) (site : Site) (v : Int) : Except String Int :=
   if 0 ≤ v && v < UInt64.size then .ok v
   else failAt path site "S_SYNTAX" "static value is outside word"
+
+/-- At expansion time a type can come from an enclosing row. Only
+    built-in scalar names are available before declaration resolution. -/
+def endpoint? (e : Expr) : Option Int := do
+  let .field owner key := e | none
+  let (.name root,fields) := fieldPath owner | none
+  let ty := ".".intercalate (root.text :: fields)
+  let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty (← NumericMember.named? key.text) | none
+  return n
 
 def eval (path : String) : Expr → Except String Int
   | .literal t n => checked path t.toSite n
@@ -27,7 +38,9 @@ def eval (path : String) : Expr → Except String Int
     let .ok n := IntegerConstant.evaluate path op x y false
       | failAt path op.toSite "S_SYNTAX" s!"invalid static word operation: {x} {op.text} {y}"
     checked path op.toSite n
-  | e => failAt path e.site "S_SYNTAX" "expected a constant word expression"
+  | e => match endpoint? e with
+    | some n => checked path e.site n
+    | none => failAt path e.site "S_SYNTAX" "expected a constant word expression"
 termination_by e => sizeOf e
 
 /-- Parse every arm, evaluating only the selected path. -/

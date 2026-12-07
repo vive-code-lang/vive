@@ -43,7 +43,12 @@ private theorem evalResult (path e) : Result path (eval path e) := by
     intro y _
     dsimp only
     split <;> first | exact checkResult .. | exact Result.syntaxError _ _
-  | case5 e a b c d => rw [Frame.StaticWord.eval.eq_5 _ _ a b c d]; exact Result.syntaxError _ _
+  | case5 e a b c d _ hit =>
+    rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,hit]
+    exact checkResult ..
+  | case6 e a b c d hit =>
+    rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,hit]
+    exact Result.syntaxError _ _
 
 private def Plain (ts : Array Token) := ∀ i, (h : i < ts.size) → ts[i].text ≠ "<eof>"
 

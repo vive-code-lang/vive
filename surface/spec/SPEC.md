@@ -1435,6 +1435,13 @@ Inside a logical procedure, `static let name = expression` binds one unsigned wo
 
 The initializer admits integer and Boolean literals, word operators and `if … then … else …`. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
 
+An initializer can read the [numeric properties](#fixed-integers-and-ranges)
+of a built-in type after substitution of enclosing static bindings.
+For example, if a row binds `T` to `u16`, `T.bit_width` is 16. The
+result must fit a word. Use `i64.min.bits` or `f32.nan.bits` to read
+the encoding of a negative integer or a floating endpoint. Runtime
+places, type aliases and unbound generic parameters are outside this scope.
+
 Inside a procedure, `static if expression` uses the same constant word rules as `static let`. Zero omits the body before type checking. Any other value selects the body, preserving the scope and order of its statements. Boolean literals and comparisons yield zero or one.
 
 At module scope a static family accepts symbol, word or quoted byte-string rows, substitutes whole parameters and explicit `{parameter}` fragments, and exposes the resulting ordinary declarations.

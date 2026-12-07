@@ -175,6 +175,38 @@ def encodingWidth? : Core.Ty → Option Nat
   | .fp p => some p.width
   | ty => ty.intDomain?.map (·.rep.bits)
 
+/-- A raw endpoint selects its type before asking the current scope to resolve it. -/
+def scalarMember? (resolve : String → Option Core.Ty)
+    (ty : String) (member : NumericMember) : Option ScalarEndpoint := do
+  let raw := member matches .bits
+  let (ty,member) ← if !raw then some (ty,member) else do
+    let key := (ty.splitOn ".").getLast!
+    let selected ← NumericMember.named? key
+    guard (selected matches .infinity | .nan | .lower | .upper)
+    pure (ty.dropRight (key.length + 1), selected)
+  let scalar ← resolve ty
+  match member with
+  | .width => return .integer (← encodingWidth? scalar)
+  | .bitMask => return .integer (2 ^ (← encodingWidth? scalar) - 1)
+  | .msbMask => return .integer (2 ^ ((← encodingWidth? scalar) - 1))
+  | _ => pure ()
+  if let .fp p := scalar then
+    match member with
+    | .fractionBits => return .integer p.fractionBits
+    | .exponentBits => return .integer p.exponentBits
+    | .bias => return .integer p.bias
+    | .infinity | .nan =>
+      let bits := (if member matches .nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
+      return if raw then .integer bits else .floating p bits
+    | _ => none
+  let d ← scalar.intDomain?
+  match member with
+  | .lower | .upper =>
+    let n := if member matches .lower then d.lo else d.hi
+    return .integer (if raw then n % (UInt64.size : Int) else n)
+  | .signed => return .integer (if d.rep.signed then 1 else 0)
+  | _ => none
+
 /-- Offsets are relative to the stored representation, before sign extension
     to a word. A selection ending at bit 64 needs no mask. -/
 def encodingWindow? (part : EncodingPart) (ty : Core.Ty) : Option (Nat × Nat) := do

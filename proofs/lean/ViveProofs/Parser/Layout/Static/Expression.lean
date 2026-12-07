@@ -15,6 +15,31 @@ private theorem checked_iff : checked path site n = .ok v ↔ Fits n ∧ n = v :
   simp only [checked,Fits,Bool.and_eq_true,decide_eq_true_eq]
   split <;> simp_all only [Except.ok.injEq,failAt,reduceCtorEq,true_and,false_and]
 
+/-- A dotted path may refer only to a built-in type and a numeric
+    member whose resolved endpoint is an integer. -/
+def Member (e : Expr) (value : Int) :=
+  ∃ owner key root fields kind, e = .field owner key ∧ Frame.fieldPath owner = (.name root,fields) ∧
+    NumericMember.named? key.text = some kind ∧
+    Frame.scalarMember? Vive.Core.TypeExpr.builtinAtom (".".intercalate (root.text :: fields)) kind = some (.integer value)
+
+private theorem member_iff : Frame.StaticWord.endpoint? e = some v ↔ Member e v := by
+  constructor
+  · intro hit
+    unfold Frame.StaticWord.endpoint? at hit
+    split at hit
+    next owner key =>
+      split at hit
+      next root fields names =>
+        simp only [bind,Option.bind_eq_some] at hit
+        obtain ⟨k,kind,m,made,ok⟩ := hit
+        cases m with
+        | integer n => cases Option.some.inj ok; exact ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
+        | floating => contradiction
+      next => contradiction
+    next => contradiction
+  · rintro ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
+    simp [Frame.StaticWord.endpoint?,names,kind,made]
+
 def Evaluates (path : String) : Expr → Int → Prop
   | .literal _ n,v => Fits n ∧ (n:Int) = v
   | .boolean _ b,v => (if b then 1 else 0) = v
@@ -25,7 +50,7 @@ def Evaluates (path : String) : Expr → Int → Prop
       if op.text = "&&" ∧ x = 0 then 0 = v
       else if op.text = "||" ∧ x ≠ 0 then 1 = v
       else ∃ y, Evaluates path rhs y ∧ IntegerConstant.evaluate path op x y false = .ok v ∧ Fits v
-  | _,_ => False
+  | e,v => Member e v ∧ Fits v
 termination_by e _ => sizeOf e
 
 theorem eval_iff : eval path e = .ok v ↔ Evaluates path e v := by
@@ -52,7 +77,12 @@ theorem eval_iff : eval path e = .ok v ↔ Evaluates path e v := by
     cases IntegerConstant.evaluate path op x y false <;>
       simp only [checked_iff,failAt,reduceCtorEq,Except.ok.injEq,false_and]
     constructor <;> rintro ⟨a,b⟩ <;> subst v <;> simp_all
-  | case5 e a b c d => rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,Evaluates.eq_5 _ _ _ a b c d]; simp [failAt]
+  | case5 e a b c d n hit =>
+    rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,Evaluates.eq_5 _ _ _ a b c d,←member_iff,hit]
+    by_cases same : n = v <;> simp [checked_iff,same]
+  | case6 e a b c d hit =>
+    rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,Evaluates.eq_5 _ _ _ a b c d,←member_iff,hit]
+    simp [failAt]
 
 theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
   have zero : Fits 0 := by unfold Fits; decide
@@ -71,6 +101,6 @@ theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
     split at h
     · exact h ▸ one
     exact h.choose_spec.2.2
-  · contradiction
+  · exact h.2
 
 end ViveProofs.Parser.Layout.Static

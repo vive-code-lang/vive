@@ -1191,6 +1191,14 @@ indented block. Its initializer uses checked unsigned arithmetic
 even in an `arithmetic wrapping` procedure. Write `+%`, for
 example, to request wrapping addition explicitly.
 
+Both `static let` and `static if` can use the integer-valued properties
+of built-in numeric types. Inside `static for F in [f32, f64]`,
+`static let integral = F.exponent_bias + F.fraction_bits` computes the
+first biased exponent for which all finite values are integral. Use
+`i64.min.bits` for the word encoding of a negative limit and
+`f32.inf.bits` for a floating encoding. This stage runs before type
+aliases and generic parameters are resolved.
+
 In a static loop, family or fragment, a parameter declared as `{field}`
 replaces only occurrences of `{field}`. A bare `field` can still refer to
 a local or to a member named `field`. A parameter declared as `field`

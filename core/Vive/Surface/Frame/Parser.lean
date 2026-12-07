@@ -495,37 +495,9 @@ def readOperand (cursor : Cursor) (hidden : String → Bool) (stops : List Strin
 def State.operand (st : State) :=
   readOperand st.cursor fun root => st.types.contains root || st.bindings.contains root
 
-def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
-    (ty : String) (member : NumericMember) : Option ScalarEndpoint := do
-  let raw := member matches .bits
-  let (ty,member) ← if !raw then some (ty,member) else do
-    let key := (ty.splitOn ".").getLast!
-    let selected ← NumericMember.named? key
-    guard (selected matches .infinity | .nan | .lower | .upper)
-    pure (ty.dropRight (key.length + 1), selected)
-  guard (!calls.parameters.contains ty)
-  let scalar ← shapes.scalar? (calls.nominals.resolve ty)
-  match member with
-  | .width => return .integer (← encodingWidth? scalar)
-  | .bitMask => return .integer (2 ^ (← encodingWidth? scalar) - 1)
-  | .msbMask => return .integer (2 ^ ((← encodingWidth? scalar) - 1))
-  | _ => pure ()
-  if let .fp p := scalar then
-    match member with
-    | .fractionBits => return .integer p.fractionBits
-    | .exponentBits => return .integer p.exponentBits
-    | .bias => return .integer p.bias
-    | .infinity | .nan =>
-      let bits := (if member matches .nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
-      return if raw then .integer bits else .floating p bits
-    | _ => none
-  let d ← scalar.intDomain?
-  match member with
-  | .lower | .upper =>
-    let n := if member matches .lower then d.lo else d.hi
-    return .integer (if raw then n % (UInt64.size : Int) else n)
-  | .signed => return .integer (if d.rep.signed then 1 else 0)
-  | _ => none
+def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables) :=
+  scalarMember? fun ty =>
+    if calls.parameters.contains ty then none else shapes.scalar? (calls.nominals.resolve ty)
 
 /-- Resolve the written type through the same file scope as an annotation.
     Keep its lexical name available for value receiver lookup. -/
