@@ -30,7 +30,7 @@ theorem local_parallel (q : CheckedProc) : Mask.concurrent q ↔ (Vive.Compiler.
 theorem packaged {r : Recipe} (host : r.host)
     (prepared : r.prepareUnit = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r headers = .ok product) :
-    ∃ q, graph.procedure r.roots.head!.1 = .ok q ∧ Enclosed (l.toModule.symbol q.decl.name) product.code := by
+    ∃ q, graph.procedure r.root = .ok q ∧ Enclosed (l.toModule.symbol q.decl.name) product.code := by
   obtain ⟨_,_,q,_,h⟩ := ABI.Packages.assembled r host emitted
   cases Except.ok.inj (h.prepared.symm.trans prepared)
   have built := h.wrapper
@@ -41,7 +41,7 @@ theorem packaged {r : Recipe} (host : r.host)
 theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,reborrow) ∈ r.companions)
     (prepared : r.prepareUnit = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r headers = .ok product) :
-    ∃ q code, graph.procedure r.roots.head!.1 = .ok q ∧
+    ∃ q code, graph.procedure r.root = .ok q ∧
       code ∈ product.unit.definitions ∧ Enclosed (l.toModule.symbol q.decl.name) code := by
   obtain ⟨_,_,q,_,h⟩ := ABI.Packages.assembled r host emitted
   cases Except.ok.inj (h.prepared.symm.trans prepared)

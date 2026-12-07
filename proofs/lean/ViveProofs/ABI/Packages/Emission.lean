@@ -14,15 +14,15 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
     (g : Checked) (l : Native.Lowering) (q : CheckedProc) (w : Native.HostABI.Wrapper)
     (policy : RenderPolicy) : Prop where
   prepared : r.prepareUnit = .ok (g,l)
-  selected : g.procedure r.roots.head!.1 = .ok q
-  wrapper : Native.HostABI.exportWrapper l.toModule q r.roots.head!.2 (Native.Mask.required g)
+  selected : g.procedure r.root = .ok q
+  wrapper : Native.HostABI.exportWrapper l.toModule q r.symbol (Native.Mask.required g)
     false false (invalidInputs := r.entryRanges.map WordContract.invalidInput)
     (reborrow := r.reborrow) (sharedFrame := r.sharedFrame) = .ok w
   code : product.host?.map (·.code) = some w.code
   included : w.code ∈ product.unit.definitions
   embedded : r.inlineHost? headers (policy.inlineWorkers.getD r.symbol {}) = .ok product.inline?
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
-    Native.HostABI.companion form l.toModule q r.roots.head!.2 (Native.Mask.required g)
+    Native.HostABI.companion form l.toModule q r.symbol (Native.Mask.required g)
         (r.entryRanges.map WordContract.invalidInput) reborrow r.sharedFrame = .ok (code,header) ∧
       code ∈ product.unit.definitions
 
@@ -56,7 +56,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     wrapper of the selected procedure with the requested loan indices. -/
 theorem execute_included (r : Recipe) (worker : r.host = false)
     (request : frame ∈ r.splitFrames) (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
-    ∃ g l q w, r.prepareUnit = .ok (g,l) ∧ g.procedure r.roots.head!.1 = .ok q ∧
+    ∃ g l q w, r.prepareUnit = .ok (g,l) ∧ g.procedure r.root = .ok q ∧
       Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g) false false
         (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
       w.code ∈ product.unit.definitions := by
@@ -98,7 +98,7 @@ theorem wrapper_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.P
 the complete wrapper constructed for the selected symbol. -/
 theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers policy = .ok product)
     (header : product.inline? = some embedded) :
-    embedded.symbol = r.roots.head!.2 ∧ embedded.wrapper.code ∈ embedded.unit.definitions := by
+    embedded.symbol = r.symbol ∧ embedded.wrapper.code ∈ embedded.unit.definitions := by
   obtain ⟨_,_,_,_,h⟩ := assembled r host emitted
   have found := h.embedded
   rw [header] at found

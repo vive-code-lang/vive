@@ -16,7 +16,7 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
   -- Both the compiled and inline layouts can select providers from this inventory.
   let storage := (r.records.filter StorageProvider.has).map Record.origin
   return Json.mkObj [
-    ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
+    ("symbol",toJson r.symbol), ("root",toJson r.root), ("host",toJson r.host),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
     ("strict",toJson (r.flags.testBit 1)), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),

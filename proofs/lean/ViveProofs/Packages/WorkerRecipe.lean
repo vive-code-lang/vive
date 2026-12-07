@@ -21,7 +21,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
     (order : List String) : Prop where
   closure : Contents.Closure l o (copies l o member) member order
   symbol : r.symbol = member
-  roots : r.roots = [(member,member)]
+  entry : r.root = member
   internal : r.host = false
   fresh : r.freshBanks = l.convention.fresh member
   flags : r.flags = l.convention.flags.getD member 0

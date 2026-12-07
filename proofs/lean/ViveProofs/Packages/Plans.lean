@@ -109,14 +109,12 @@ theorem features (member : (n,b) ∈ out.facts) : b.flags.testBit bit ↔ Enviro
 /-- Each translation unit inherits the features of its complete root,
     including callees represented only by an object boundary. -/
 theorem recipe_features (mem : r ∈ out.units) :
-    r.flags.testBit bit ↔ Environment.Requires l.workers.graph r.roots.head!.1 bit := by
+    r.flags.testBit bit ↔ Environment.Requires l.workers.graph r.root bit := by
   cases host : r.host
   · obtain ⟨_,_,_,_,cert⟩ := h.units.internal mem host
-    rw [cert.roots,cert.flags,h.layout.convention.flags,Layout.flags,Environment.environment_iff]
-    rfl
+    rw [cert.entry,cert.flags,h.layout.convention.flags,Layout.flags,Environment.environment_iff]
   · obtain ⟨_,_,_,_,cert⟩ := h.units.publicEntry mem host
-    rw [cert.roots,cert.flags,h.layout.convention.flags,Layout.flags,Environment.environment_iff]
-    rfl
+    rw [cert.entry,cert.flags,h.layout.convention.flags,Layout.flags,Environment.environment_iff]
 
 theorem grants (member : (n,b) ∈ out.facts) (defined : suppliedLeaf l.workers.graph.records l.workers.byName[n]!.decl = none) :
     ∃ abi, b.body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧ abi.symbol = n ∧
@@ -180,14 +178,14 @@ theorem host_binding (picked : Selected exports selection e) :
 
 theorem selected_entry (picked : Selected exports selection e) :
     ∃ source r u, p.findProc? e.name = some source ∧ Included out r u ∧ HostRecipe.Certificate l o e r u ∧
-      r.roots = [(workerSymbol p.records source (Instances.concrete e.name),e.symbol)] := by
+      r.root = workerSymbol p.records source (Instances.concrete e.name) := by
   obtain ⟨_,src,_,find,symbol,_⟩ := h.host_binding picked
   obtain ⟨r,u,pair,cert⟩ := h.units.host (h.host_request.mpr picked)
-  exact ⟨src,r,u,find,pair,cert,by rw [cert.roots,HostRecipe.root,Workers.exportRoot,symbol]⟩
+  exact ⟨src,r,u,find,pair,cert,by rw [cert.entry,HostRecipe.root,Workers.exportRoot,symbol]⟩
 
 theorem public_entry (selected : Selected exports selection e) (_bound : e.name ∈ rootsFor selection exports) :
     ∃ source r u, p.findProc? e.name = some source ∧ Included out r u ∧ HostRecipe.Certificate l o e r u ∧
-      r.roots = [(workerSymbol p.records source (Instances.concrete e.name),e.symbol)] :=
+      r.root = workerSymbol p.records source (Instances.concrete e.name) :=
   h.selected_entry selected
 
 theorem stateless (entry : Selected exports selection e) (inline : e.headerInline) :
@@ -208,7 +206,7 @@ theorem compiled_host {req : LinkRequest} (ran : req.compile us = .ok out) :
     ∃ p, link us = .ok p ∧ ∀ e, Selected req.exports req.selection e →
       ∃ src r, e.name ∈ out.reads ∧ p.findProc? e.name = some src ∧ r ∈ out.units ∧ r.host ∧
         r.symbol = e.symbol ∧ r.entryRanges = e.entryRanges ∧
-          r.roots = [(workerSymbol p.records src (Instances.concrete e.name),e.symbol)] := by
+          r.root = workerSymbol p.records src (Instances.concrete e.name) := by
   obtain ⟨p,_,_,_,loaded,cert⟩ := compiled ran
   refine ⟨p,loaded,fun e picked => ?_⟩
   obtain ⟨src,r,_,find,mem,form,roots⟩ := cert.selected_entry picked
@@ -219,7 +217,7 @@ theorem compiled_host {req : LinkRequest} (ran : req.compile us = .ok out) :
 theorem host_origin (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed none separate = .ok out)
     (entry : e ∈ exports) (host : e.host) :
     ∃ source r, p.findProc? e.name = some source ∧ r ∈ out.units ∧ r.host ∧ r.symbol = e.symbol ∧
-      r.entryRanges = e.entryRanges ∧ r.roots = [(workerSymbol p.records source (Instances.concrete e.name),e.symbol)] := by
+      r.entryRanges = e.entryRanges ∧ r.root = workerSymbol p.records source (Instances.concrete e.name) := by
   obtain ⟨_,_,_,h⟩ := planned ran
   obtain ⟨src,r,_,read,mem,cert,roots⟩ := h.public_entry ⟨entry,host,True.intro⟩ (List.mem_map.mpr ⟨e,entry,rfl⟩)
   exact ⟨src,r,read,mem.1,cert.host,cert.symbol,cert.ranges,roots⟩

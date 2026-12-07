@@ -11,7 +11,7 @@ open Core Lean
     use their declared worker ABI. -/
 structure Recipe where
   symbol : String
-  roots : List (String × String)
+  root : String
   host : Bool
   freshBanks : Bool
   /-- Transitive ABI flags of the concrete root, before selecting local bodies. -/
@@ -264,7 +264,7 @@ def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
   let contacts := content.contacts.toList
   let direct := if options.optimize then layout.sourceLinks options.separate member contacts else (none,[])
   let recipe := {
-    symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
+    symbol := member, root := member, host := false, freshBanks := layout.convention.fresh member
     flags := layout.convention.flags.getD member 0
     stateTypes := (bodies.flatMap (fun q => Foreign.hostOwners records q.decl)).eraseDups
     boundEntries := layout.framesFor member
@@ -373,7 +373,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
   let types := (wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty)
   let records ← layout.unitRecords types
   let recipe := {
-    symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
+    symbol := entry.symbol, root, host := true, freshBanks := true
     flags := layout.convention.flags.getD root 0
     callSite := entry.callSite, boundCall := entry.boundCall
     boundEntries := if direct || (layout.framesFor root).isEmpty then [] else entry.boundEntry?.toList
@@ -401,7 +401,7 @@ def hostFrom (layout : Placement) (options : RecipeOptions) (build : Produce Str
   let q := layout.workers.byName[root]!
   let (worker,uses) ← build root
   return ({worker with
-    symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
+    symbol := entry.symbol, root, host := true, freshBanks := true
     callSite := entry.callSite, boundCall := entry.boundCall, boundEntries := []
     entryRanges := entry.entryRanges, stateTypes := (hostStateTypes worker.records q.decl ++ worker.stateTypes).eraseDups
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)

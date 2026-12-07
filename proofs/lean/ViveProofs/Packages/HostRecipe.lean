@@ -185,7 +185,7 @@ structure Wrapper (l : Placement) (e : Export) (r : Recipe) (uses : UnitReads) :
 
 structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Recipe) (uses : UnitReads) : Prop where
   symbol : r.symbol = e.symbol
-  roots : r.roots = [(root l e,e.symbol)]
+  entry : r.root = root l e
   host : r.host = true
   ranges : r.entryRanges = e.entryRanges
   callSite : r.callSite = e.callSite

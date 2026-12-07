@@ -104,7 +104,7 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
   let graph := ByteLiterals.intern {
     records := recipe.records, procs := recipe.bodies.map (·.open sigs),
     residentEdits := if recipe.inlineBodies.isEmpty then recipe.residents else []}
-  let root := recipe.roots.head!.1
+  let root := recipe.root
   let effects := Std.HashMap.ofList recipe.effects
   let options : Optimizer.Options := if recipe.optimize then {} else
     {contexts := false, variants := false, differenceBounds := false, loopLowering := false, accesses := false}
@@ -125,7 +125,8 @@ structure RenderPolicy where
 def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
     (inlineWorkers : Std.HashSet String := {}) : Result (Option InlineHost) := do
   if recipe.inlineBodies.isEmpty then return none
-  let (root,symbol) := recipe.roots.head!
+  let root := recipe.root
+  let symbol := recipe.symbol
   let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
   let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
   let q ← graph.procedure root
@@ -161,7 +162,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
     run in the group that owns that address, even when the body is separate. -/
 def Recipe.splitFrames (r : Recipe) : List BoundEntry := Id.run do
   if r.boundEntries.isEmpty then return []
-  let some body := r.bodies.find? (·.decl.name == r.roots.head!.1) | return []
+  let some body := r.bodies.find? (·.decl.name == r.root) | return []
   let entry := body.decl
   let owners := Native.HostABI.Snapshot.ownerTypes r.records entry
   if entry.args.any (fun s => !s.live && owners.contains s.ty.referent) then return []
@@ -183,10 +184,11 @@ def Recipe.companions (recipe : Recipe) : List (Native.HostABI.Form × List Nat)
 
 /-- Export the same frame through the ordinary and, when needed, protected symbol. -/
 private def workerExports (recipe : Recipe) (l : Native.Lowering) (guarded := false) : Result (List String) := do
-  let raw := if recipe.sharedFrame then [] else recipe.roots
-  let workers ← raw.mapM fun (n,s) => publicWorker l n (if guarded then Native.protectedSymbol s else s)
+  let symbol := if guarded then Native.protectedSymbol recipe.symbol else recipe.symbol
+  let workers ← if recipe.sharedFrame then pure [] else do
+    pure [← publicWorker l recipe.root symbol]
   let some w := recipe.directEntry? | return workers
-  let root := recipe.roots.head!.1
+  let root := recipe.root
   let q ← l.graph.procedure root
   let link := Native.directWorker (Native.workerLink w guarded) l.layout q.decl.args (l.inputs.getD root []) false
   let call := l.toModule.symbol root ++ "(" ++ String.intercalate ", " link.operands ++ ")"
@@ -222,7 +224,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) (seen : UnitDeclarations := {}) : Result NativeProduct := do
   let inlineWorkers := options.inlineWorkers.getD recipe.symbol {}
   let protect := options.protect.contains recipe.symbol
-  let (root, symbol) := recipe.roots.head!
+  let root := recipe.root
+  let symbol := recipe.symbol
   let guarded := if protect then some (inheritControls l) else none
   let mut decls := [Native.exportHeader l.fpEnvironment]
   if protect then decls := decls ++ ["#include \"ieee_control.h\""]
@@ -253,12 +256,10 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       return w.code
     pure (workers ++ extra ++ frames, none, none)
   let tableReads := Std.HashMap.ofList recipe.literalReads
-  let mut definitions := []
-  unless recipe.host do
-    for (n,_) in recipe.roots do
-      if tableReads.contains n then
-        if let some table := literalWorker? (← graph.procedure n) then
-          definitions := Native.tableDefinition n table :: definitions
+  let definitions ← (if recipe.host then pure [] else
+    if tableReads.contains root then (graph.procedure root).map fun q =>
+      (literalWorker? q).toList.map (Native.tableDefinition root)
+    else pure [])
   let direct := Std.HashSet.ofList recipe.directCalls
   -- A linked host needs no raw worker bridge when every path calls vv_exec.
   let bodies := if recipe.host && recipe.sharedFrame then {l with workerFrames := []} else l

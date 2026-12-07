@@ -159,7 +159,7 @@ omit b plain in
 theorem public_host (cert : Plans.Certificate p es trust opts objs archive closed sel out l ws hs)
     (plain : out.specialized = false) (mono : Resolution.Concrete p)
     (m : r ∈ out.units) (host : r.host) :
-    ∃ e key q, Plans.Selected es sel e ∧ r.roots = [(key,e.symbol)] ∧ Binding p out key e.name q ∧
+    ∃ e key q, Plans.Selected es sel e ∧ (r.root,r.symbol) = (key,e.symbol) ∧ Binding p out key e.name q ∧
         (r.runtime ↔ Runtime p out (hostOnly closed es archive) e.name key ∨ Owner q) := by
   obtain ⟨e,picked,runs,_,_,spec⟩ := cert.external m host
   obtain ⟨_,_,proof⟩ := cert.layout.sources
@@ -175,7 +175,7 @@ theorem public_host (cert : Plans.Certificate p es trust opts objs archive close
     rw [name] at stored
     unfold HostRecipe.owner HostRecipe.procedure HostRecipe.root Workers.exportRoot
     rw [stored]; rfl
-  refine ⟨e,l.workers.root e.name,q,picked,spec.roots,⟨present,find,assign⟩,?_⟩
+  refine ⟨e,l.workers.root e.name,q,picked,by rw [spec.entry,spec.symbol]; rfl,⟨present,find,assign⟩,?_⟩
   simp only [runs,Plans.Runtime,HostRecipe.root,Workers.exportRoot,owner_,Runtime,Banked,feature proof simple mono mem]
 
 omit b plain in
@@ -187,7 +187,7 @@ theorem deployed {req : LinkRequest} (base : Resolution.Grounded inputs units)
     ∃ p, link units = .ok p ∧ Visible p req.exports req.selection ∧
       Callable p (active (rootsFor req.selection req.exports) out.reads req.exports) ∧
       ∀ r ∈ out.units, r.host → ∃ e key q, Plans.Selected req.exports req.selection e ∧
-        r.roots = [(key,e.symbol)] ∧ Binding p out key e.name q ∧
+        (r.root,r.symbol) = (key,e.symbol) ∧ Binding p out key e.name q ∧
         (r.runtime ↔ Runtime p out (hostOnly req.closed req.exports (.ofList req.archiveWorkers)) e.name key ∨ Owner q) := by
   obtain ⟨p,l,_,_,linked,cert⟩ := Plans.compiled ran
   have normal := base.concrete linked
