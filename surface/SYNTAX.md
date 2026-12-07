@@ -195,8 +195,10 @@ owner or an opened field. An existing reference passes through unchanged.
 
 `count(..packet ..)?` looks for each input among the fields of `packet`.
 The trailing `..` supplies a caller's place when the field is missing.
-If `packet` has both `data` and `limit`, the call uses `packet.limit`.
-Write `count(..packet .., limit: n)?` to choose `n` explicitly.
+A stored `packet.limit` takes precedence over a local `limit`. If
+`packet.limit` [names a nested field](#declare-a-record-layout) and
+a local `limit` names a different place, the compiler asks you to
+choose. Write `count(..packet .., limit: limit)?` to keep the local.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for
