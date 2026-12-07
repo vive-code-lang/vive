@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Fold in view order, returning the seed for an empty view.
+family ViewFold name Item State combine
+  private fn name values:view<Item>, val seed:State -> :State
+    for value in values
+      seed = combine(seed value)?
+    return seed

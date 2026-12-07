@@ -230,6 +230,27 @@ input groups are skipped. The destination and source must be disjoint.
 
 Choose by the result you need. A binary heap transfers the highest-priority element on pop. Sorted search gives a position relative to the supplied span. Range operations move residents within their original allocation. Stable sorting preserves encounter order among equal keys. [Compare the algorithms and their failure paths](COVERAGE.md#search-and-reorder-a-range)
 
+### Reduce a view to one value
+
+Select [`view_fold`](view_fold.vive) in your standard library modules.
+Give `ViewFold` a name, an item type, a state type and an operation.
+For example, the following function finds the highest reading or keeps
+the previous peak if none is higher.
+
+```vive
+instantiate ViewFold highest i16 i16 max
+
+fn update(values:view<i16>, peak:i16) -> :i16
+  return highest(values, peak)?
+```
+
+The generated private function starts with the supplied state.
+It visits each item in order, updating the state with `combine(state, item)?`.
+An empty view returns the starting state. The first refusal stops the fold.
+You can pass a checked function of your own and use a different type
+for the state, as in [this record example](../tests/integration/packages/record-client.vive).
+The compiler knows the operation at each call site.
+
 ### Find the first index that fails a test
 
 Select `partition_point` when you can test an index without building

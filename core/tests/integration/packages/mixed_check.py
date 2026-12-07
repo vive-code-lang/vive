@@ -894,7 +894,7 @@ fragment CountColumns total order
 name = "counter"
 version = "1"
 [dependencies]
-std = { modules = ["record_fields", "acquire", "bit_indices", "segments", "partition_point"] }
+std = { modules = ["record_fields", "acquire", "bit_indices", "segments", "partition_point", "view_fold"] }
 schema = { path = "../schema" }
 [exports]
 observation = "vive_observe"
@@ -903,6 +903,7 @@ selected = "vive_selected"
 pending_from = "vive_pending_from"
 compare_samples = "vive_compare_samples"
 row_peaks = "vive_row_peaks"
+read_digits = "vive_digits"
 edit_rows = "vive_edit_rows"
 ''')
     shutil.copyfile(Path(__file__).with_name('record-client.vive'), app / 'lib.vive')
@@ -958,6 +959,11 @@ edit_rows = "vive_edit_rows"
     assert peaks(0, ctypes.byref(result)) and result.value == 10
     assert not peaks(1, ctypes.byref(result)) and result.value == 10
     assert command('run', app, cache, '--entry', 'row_peaks', '--inputs', '0')['result'] == 10
+    digits = ctypes.CDLL(str(library)).vive_digits
+    digits.argtypes, digits.restype = peaks.argtypes, peaks.restype
+    assert digits(0, ctypes.byref(result)) and result.value == 2
+    assert digits(2, ctypes.byref(result)) and result.value == 248
+    assert not digits(3, ctypes.byref(result)) and result.value == 248
     edit = ctypes.CDLL(str(library)).vive_edit_rows
     edit.argtypes, edit.restype = observe.argtypes, ctypes.c_bool
     # Failed range opens leave the source intact. A failed call keeps its edits.

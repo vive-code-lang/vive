@@ -28,6 +28,8 @@ fn compare_samples(i) -> same
   drop(middle)
   return same_samples(&a, &b)?
 
+instantiate ViewFold highest i16 i16 max
+
 # A packed matrix with three rows. Keep the highest item in each row.
 fn row_peaks(extra) -> result
   let shape:array<u32,3> = ..0
@@ -40,15 +42,25 @@ fn row_peaks(extra) -> result
   total := 0
   expand Segments(i, row, data, shape)
     if row.len == 0 continue
-    high := row[0]
-    for item in row
-      if high < item
-        high = item
+    high := highest(row, row[0])?
     shape[i] = u32(high)
     total += word(shape[i])
   return total
 
 record Cell repr C stamp:u32 derive copy forget
+
+private fn append_digit(prefix, row:Cell) -> value
+  guard row.stamp < 10
+  return prefix * 10 + word(row.stamp)
+
+instantiate ViewFold digits Cell word append_digit
+
+fn read_digits(count) -> value
+  let rows:array<Cell,3> = ..0
+  rows[0] = Cell(4)
+  rows[1] = Cell(8)
+  rows[2] = Cell(17)
+  return digits(rows[0,count], 2)?
 
 private fn fill<T>(edit rows:mutview<T>, value:T)
   for i in 0..rows.len
