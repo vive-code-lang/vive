@@ -1289,6 +1289,13 @@ indented block. Its initializer uses checked unsigned arithmetic
 even in an `arithmetic wrapping` procedure. Write `+%`, for
 example, to request wrapping addition explicitly.
 
+When two branches expand the same long body with different constants,
+choose the input first. The [row conversions](../core/std/float16_rows_api.vive)
+use `static let read = if mode & 2 then 16 else 32`. The compiler
+expands and checks one body at the selected width. An ordinary
+`if` requires both bodies to be well-typed even if the optimizer
+can later remove one.
+
 Both `static let` and `static if` can use the integer-valued properties
 of built-in numeric types. Inside `static for F in [f32, f64]`,
 `static let integral = F.exponent_bias + F.fraction_bits` computes the
