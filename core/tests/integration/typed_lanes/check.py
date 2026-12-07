@@ -56,6 +56,20 @@ def sobel_frames():
 
 
 def map_frames():
+    seed = 0x11223344556680F3
+    values = [0xF003, 0xC0A7, 0xB112] * 11
+    packed = struct.pack(">33H", *values)
+    for size, count in ((66, 0), (1, 33), (2, 1), (35, 33), (66, 33)):
+        common = seen = seed
+        total = 0
+        for value in values[:min(count, size // 2)]:
+            common &= value
+            seen |= value
+            total += value
+        yield Frame("collect_bits", (packed[:size],), bytes(24), (count, seed), True,
+                    struct.pack("<3Q", common, seen, total))
+    yield Frame("intersect_flags", (bytes([1]) * 32,), b"!" * 8, (), True, bytes(8))
+
     src = bytes(range(256)) + b"!"
     mapped = bytes(x ^ 254 for x in src)
     yield Frame("xor_bytes", (src,), b"!" * 257, (510,), True, mapped)

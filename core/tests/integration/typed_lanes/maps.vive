@@ -149,6 +149,25 @@ fn nested_masks(src:bytes, edit dst:mutbytes, key bits:word)
     value = value +% key
     dst[i] = value & 255
 
+fn collect_bits(src:bytes, edit dst:mutbytes, count seed:word)
+  common seen sum = seed seed 0
+  on fail goto done
+  for i in ..count
+    value = src.u16be[2 *% i]
+    common = value & common
+    seen |= value
+    sum +%= value
+  done:
+  dst.u64le[0] = common
+  dst.u64le[8] = seen
+  dst.u64le[16] = sum
+
+fn intersect_flags(src:bytes, edit dst:mutbytes)
+  mask = word.max
+  for i in ..32
+    mask &= (src[i] & 1) << i
+  dst.u64le[0] = mask
+
 fn retain_full(src:bytes, edit dst:mutbytes, bias:word) -> result:word
   last = 0
   on fail return last

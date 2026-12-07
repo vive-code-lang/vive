@@ -264,6 +264,20 @@ If an existing entry check covers every access, the
 [planner](../Vive/Core/Optimize/Loops/Plan.lean) keeps the original loop
 unless grouping also exposes a selection, reduction, helper or bulk transfer.
 
+For a loop that repeatedly combines bits with AND or OR, Core can
+compute a partial result as narrow as its inputs. It combines the
+partial with the full initial word after a nonempty group. An empty
+loop keeps that word. If each iteration sets at most one bit at a
+distinct position, OR packs the flags and AND gives zero after two
+iterations. The [fold proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+cover the initial word, partial width and distinct positions.
+
+For a plain AND or OR of loaded fields, a single check can already
+cover the entire loop. The planner keeps that check unless adjacent
+fields can use an accumulator narrower than the 32-bit C arithmetic
+type. It uses the same partial width as the emitter. See
+[`collect_bits`](../tests/integration/typed_lanes/maps.vive).
+
 A [lane map](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can select a
 different input stream according to a condition that is fixed for the
 whole loop. For example, in a byte map with `if mode < 7 then value ^=

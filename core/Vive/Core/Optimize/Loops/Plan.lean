@@ -85,14 +85,28 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}
   return ⟨r.header,.ordered plan,r.members,cost,index⟩
 
+/-- A plain word fold already exposes its loaded value to the host optimizer.
+    Subword contiguous loads profit from a partial below C's arithmetic width.
+    Otherwise keep the full preflight when it covers every access. -/
+private def retainsBitwise (plan : Lanes.Plan p) :=
+  plan.fittedReduction && plan.reductions.all fun r =>
+    match r.op, r.value with
+    | .band, .term k | .bor, .term k =>
+      match plan.body.terms[k]? with
+      | some (.read span) => !span.contiguous || r.partialBits plan true ≥ 32
+      | _ => false
+    | _, _ => false
+
 /-- A full preflight gives the host compiler the entire original word loop.
     Do not displace it just to remove an invariant presence test. The fitted
     path can still inline a helper, pack a reduction, predicate a choice
     or replace the loop by a bulk transfer. -/
 private def keepPreflight (plan : Lanes.Plan p) (ordered : Option (Ordered.Plan p))
     (proved : Nat → Bool) : Bool :=
-  plan.streams.fitsPresence && plan.expandedInstructions == 0 && plan.reductions.isEmpty &&
-    plan.transfer.isNone && !plan.body.terms.any (fun t => t matches .select ..) &&
+  plan.expandedInstructions == 0 &&
+    (retainsBitwise plan ||
+      (plan.streams.fitsPresence && plan.reductions.isEmpty &&
+        plan.transfer.isNone && !plan.body.terms.any (fun t => t matches .select ..))) &&
     ordered.any (·.coversAccesses proved)
 
 private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored := Id.run do

@@ -10,18 +10,14 @@ namespace Vive.Core.Native.LoopLanes
 
 open Loops.Lanes
 
-private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
-  let cap := r.upper plan
-  match r.op with
-  | .xor => storageBits cap
-  | .add =>
-    let bits := storageBits (cap * plan.groupWidth)
-    if fitted then max 32 bits else bits
+inductive FlagFold where
+  | pack (value : Value)
+  | zero
 
-/-- A full prefix equal to the literal limit starts at zero. Shifting each
-    one-bit contribution by its cursor gives disjoint bits, so ADD and XOR
-    share the packed partial (Combine.disjoint_pack). -/
-def maskReduction? (plan : Plan p) : Option (Nat × Value) := do
+/-- A full prefix equal to the literal limit starts at zero. Distinct
+    one-bit positions give the same packed partial for ADD, XOR and OR.
+    Their intersection is zero after the first two contributions. -/
+def maskReduction? (plan : Plan p) : Option (Nat × FlagFold) := do
   guard plan.fittedReduction
   let .lit width := plan.limit | none
   guard ([8,16,32,64].contains width.toNat)
@@ -29,7 +25,7 @@ def maskReduction? (plan : Plan p) : Option (Nat × Value) := do
   let .term k := r.value | none
   let .binary .shl flag (.input cursor) ← plan.body.terms[k]? | none
   guard (cursor == plan.counter && plan.wordCap flag ≤ 1)
-  return (width.toNat, flag)
+  return (width.toNat, if r.op.packsFlags then .pack flag else .zero)
 
 /-- The driver and each group's commit must agree on its width and when
     stores become visible. -/
@@ -112,7 +108,7 @@ private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
 def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
-    (count : String) (mask : Option (Nat × Value) := none)
+    (count : String) (mask : Option (Nat × FlagFold) := none)
     (place : Nat → String := e.place) (schedule : Grouping := grouping plan)
     (paired : Bool := false) (move : Option FieldMove := none)
     (wholeRows := false) (captureOver? : Option Nat := none) : Option (Array String) := Id.run do
@@ -157,9 +153,13 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if validating || casts then lines := lines.push s!"      uint{minBits}_t lane_ok = 1;"
   for (i,_) in writes do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
   for r in plan.reductions do
-    if let some (bits,_) := mask then
+    if let some (bits,.pack _) := mask then
       lines := lines.push s!"      uint8_t flags[{bits}];"
-    else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
+    else if mask.isNone then
+      let bits := r.partialBits plan fitted
+      let value := r.op.identity.toNat % 2^bits
+      let init := if value == 0 then "0" else s!"UINT64_C({value})"
+      lines := lines.push s!"      uint{bits}_t part{r.slot} = {init};"
   let cap := plan.operandCap e.storedWords
   let bounds := plan.wordBounds.get
   let bindings? (used : Array Bool) (ws : Array (Nat × Value)) : Option (Array String) := Id.run do
@@ -231,9 +231,10 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
         lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
       if fields.size > 1 then lines := lines.push "        }"
   for r in plan.reductions do
-    if let some (_,flag) := mask then
+    if let some (_,.pack flag) := mask then
       lines := lines.push s!"        flags[lane] = {exprs.value plan flag};"
-    else lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
+    else if mask.isNone then
+      lines := lines.push s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"
   lines := lines ++ final regular
   lines := lines ++ #["      }"]
   unless effects.observe.isEmpty do
@@ -255,6 +256,9 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines.push "      }"
   for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
   for r in plan.reductions do
+    if let some (_,.zero) := mask then
+      lines := lines.push s!"      {place r.slot} = 0;"
+      continue
     if let some (bits,_) := mask then
       lines := lines ++ #[s!"      uint{bits}_t part{r.slot};",
         s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
@@ -317,7 +321,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let ⟨groupWidth,fitted,_,effects,period?⟩ := schedule
   let mask := maskReduction? plan
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
-      r.lapLimit? plan (partialBits plan r true)).min? else none
+      r.lapLimit? plan (r.partialBits plan true)).min? else none
   let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
   -- A wide final value need not widen the arithmetic of every store.
   let wide? : Option Nat := do

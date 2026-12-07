@@ -132,7 +132,18 @@ def Plan.fittedReduction (plan : Plan p) : Bool :=
 def Reduction.upper (r : Reduction) (plan : Plan p) : Nat :=
   StoredWord.argBound plan.wordBounds.get (Value.boundArg plan.wordBounds.get r.value)
 
-/-- A modular XOR retains the operand width at every length. A narrow sum
+def storageBits (cap : Nat) :=
+  if cap < 2^8 then 8 else if cap < 2^16 then 16 else if cap < 2^32 then 32 else 64
+
+def Reduction.partialBits (r : Reduction) (plan : Plan p) (fitted : Bool) :=
+  let cap := r.upper plan
+  match r.op with
+  | .xor | .bor | .band => storageBits cap
+  | .add =>
+    let bits := storageBits (cap * plan.groupWidth)
+    if fitted then max 32 bits else bits
+
+/-- A bitwise partial retains the operand width at every positive length. A narrow sum
 needs enough headroom for all contributions before flushing to the word. -/
 def Reduction.lapLimit? (r : Reduction) (plan : Plan p) (bits : Nat) : Option Nat :=
   let cap := r.upper plan
@@ -142,7 +153,8 @@ private def reduction? (body : Body) (slot : Nat) : Value → Option Reduction
   | .term k => do
     let .binary op left right ← body.terms[k]? | none
     let operation ← match op with
-      | .add => some Combine.add | .xor => some .xor | _ => none
+      | .add => some Combine.add | .xor => some .xor
+      | .bor => some .bor | .band => some .band | _ => none
     if left == .input slot then return ⟨slot,operation,right⟩
     if right == .input slot then return ⟨slot,operation,left⟩
     none

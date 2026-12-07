@@ -41,11 +41,19 @@ inductive Term where
   deriving Inhabited, Repr
 
 inductive Combine where
-  | add | xor
+  | add | xor | bor | band
   deriving BEq, Repr
 
 def Combine.binary : Combine → Bin
-  | .add => .add | .xor => .xor
+  | .add => .add | .xor => .xor | .bor => .bor | .band => .band
+
+def Combine.identity : Combine → UInt64
+  | .band => ~~~0
+  | _ => 0
+
+def Combine.packsFlags : Combine → Bool
+  | .add | .xor | .bor => true
+  | .band => false
 
 structure Reduction where
   slot : Nat

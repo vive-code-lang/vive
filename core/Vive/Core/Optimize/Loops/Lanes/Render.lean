@@ -20,9 +20,6 @@ structure Syntax where
   /-- A full Core word reconstructed from the storage chosen for a DAG node. -/
   term : Nat → String := fun i => s!"lv{i}"
 
-def storageBits (cap : Nat) :=
-  if cap < 2^8 then 8 else if cap < 2^16 then 16 else if cap < 2^32 then 32 else 64
-
 def Syntax.index (s : Syntax) (span : Span) (lane : Option String) : String :=
   span.indexExpr s.word lane
 
