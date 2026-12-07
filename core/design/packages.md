@@ -847,10 +847,11 @@ The planner prices the longest forward path once, counting each
 calculation or comparison. Returning a register adds no calculation.
 The estimate allows for a call and return, plus an address, store and
 read for each additional result. A function with many short branches
-can still be large. The planner also counts all reachable operations,
-including result copies in alternative arms, against the cost of a
-call and a load and store per parameter. The native compiler decides whether
-to inline. Editing the function can rebuild callers that imported it.
+can still be large. The planner counts each reachable calculation and
+comparison once across the whole body. It compares that total with the
+cost of a call, reading each input and writing each result. The native
+compiler decides whether to inline. Editing a helper can rebuild callers
+that imported it.
 Use `separate` to keep a shared worker in its own object.
 
 When a comparison or narrow store uses the result, Vive can bring

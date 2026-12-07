@@ -58,29 +58,29 @@ def scalarExpression (p : CheckedProc) : Bool := Id.run do
   if count == 0 then return false
   let extra := count - 1
   let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra}
-  let mut space := Loops.Work.units {calls := 1, loads := args.size, stores := args.size}
+  let mut space := Loops.Work.units {calls := 1, loads := args.size - count, stores := count}
   -- Zero denotes an unreachable instruction. Other entries hold cost + 1.
   let mut costs := (Array.replicate p.code.size 0).set! 0 1
   for h : pc in [:p.code.size] do
     let spent := costs[pc]!
     if spent == 0 then continue
-    let mut next := spent
+    let mut cost := 0
     let mut targets := []
     match p.code[pc] with
     | .ret true => continue
     | .jump target => targets := [target]
     | .step op yes no =>
-      if space == 0 then return false
-      space := space - 1
       if op matches .cmp .. | .boolEq .. then
-        next := spent + 1
+        cost := 1
         targets := [yes,no]
       else
         let some charge := scalarCost? args op | return false
-        next := spent + charge
+        cost := charge
         targets := [yes]
     | _ => return false
-    if next > budget + 1 then return false
+    let next := spent + cost
+    if next > budget + 1 || cost > space then return false
+    space := space - cost
     for target in targets do
       if target ≤ pc then return false
       costs := costs.modify target (max next)

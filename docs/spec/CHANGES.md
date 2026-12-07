@@ -112,8 +112,8 @@ Scalar keys share their read operations. Owners are compared up to the
 first difference or the end of one input. An equal prefix sorts before
 a longer key. The native scalar comparison and the independent readers
 preserve the existing order codes and hash stream. Package imports now
-account for copies on alternative paths as well as work on the longest
-path.
+account for the computations across all branches as well as the
+longest path a caller can take.
 
 The [owned vector](../../core/std/owned-vector.md#order-live-elements)
 offers a fresh comparison result and a smaller sorting import. Owned
