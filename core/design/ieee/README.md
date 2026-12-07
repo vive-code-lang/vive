@@ -75,7 +75,9 @@ The compiler can use the whole result of each such operation as a
 register input at the end of a group. This avoids forcing a temporary
 array to the stack. For a total map, each remaining iteration fits
 inside the validated range. Its arithmetic can preserve status directly
-before storing the selected value.
+before storing the selected value. A staged row uses the same fixed
+extent for loads, saved results and publication. Only a directly
+published row can take a dynamic number of columns.
 
 A deterministic packed loop can reuse the admission at a direct C entry. In a package, each call to a worker requiring default controls propagates that requirement to its caller. The public wrapper checks it on each invocation, including each run of a prepared frame. Within a call, arithmetic changes status flags and preserves controls. A worker thread inherits its parent's controls at creation. Assembly and foreign calls restore controls before returning. A callback runs with its invocation's saved controls and restores the provider's controls afterwards. The storage allocator and disposer contracts also require preserving the floating environment. These rules carry the entry condition to each deterministic loop. [Package calls](../packages.md#use-the-callers-floating-point-rounding-mode) · [Callback adapter](../../Vive/Core/Native/Callback.lean) · [Storage provider contracts](../../spec/SPEC.md#object-layout-and-allocation)
 

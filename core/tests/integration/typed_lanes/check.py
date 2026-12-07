@@ -67,7 +67,7 @@ def map_frames():
 
     # A scalar read can refuse between rows after full groups have committed.
     keys = struct.pack("<III", 0, 0x80000000, 31)
-    for width, size in ((16, 12), (16, 11), (17, 12)):
+    for width, size in ((3, 12), (16, 12), (16, 11), (17, 12), (47, 12)):
         dst = (struct.pack("<IIII", 0, 31, 0x1000001, 0xffffffff) * width)[:12*width]
         data = bytearray(dst)
         for i in range((size//4)*width):

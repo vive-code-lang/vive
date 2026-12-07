@@ -24,8 +24,11 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     (cleanups : List (List Nat)) (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let place := LoopLanes.boundPlace e plan
-  let scalar := fun count => LoopLanes.group? e plan writes count (place := place) (paired := true) (wholeRows := true)
-  let some group := scalar "columns" | return ""
+  let schedule := LoopLanes.grouping plan
+  -- A staged row must use the inner loop's complete groups and remainder.
+  unless schedule.direct do return ""
+  let scalar := fun batch => LoopLanes.group? e plan writes batch (place := place) (paired := true) (wholeRows := true)
+  let some group := scalar {schedule with batch := .fitted "columns"} | return ""
   let row := e.place m.row
   let dst := m.pair.dst
   let bytes := fun (s : Span) => s!"columns * UINT64_C({s.scale})"
@@ -67,7 +70,7 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
   let mut exact := #[]
   let mut lines := group ++ advance "columns"
   if plan.hasFloat then
-    let some replay := scalar "VV_IEEE_LANES" | return ""
+    let some replay := scalar schedule.replay | return ""
     let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => replay) | return ""
     exact := #["#if " ++ target, "  if (columns % VV_IEEE_LANES == 0)", "#endif"]
     lines := #["#if " ++ target, "      do {"] ++ packed ++ advance "VV_IEEE_LANES" ++
@@ -99,7 +102,7 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
   let dest := e.place dst.view
   let place := fun i => if i == dst.view then "tile" else e.place i
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let some scalar := LoopLanes.group? e plan writes "VV_IEEE_GROUP" none place | return ""
+  let some scalar := LoopLanes.group? e plan writes (LoopLanes.grouping plan).replay none place | return ""
   let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => scalar) | return ""
   let whole := s!"{e.arg (.reg plan.counter)} == 0 && {e.arg plan.limit} == VV_IEEE_GROUP"
   let bytes := s!"VV_IEEE_GROUP * {dst.layout.bytes}"
