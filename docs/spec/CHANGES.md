@@ -4,6 +4,30 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 459 / contract 472 — Compose typed views and share library calls
+
+Existing application source and native callers need no changes.
+
+- Write `count(.. limit: n)?` to supply all the other inputs by name.
+  Keep a comma between a bare `..` and a positional argument.
+  [Grouped calls](../../surface/SYNTAX.md) accept simple ranges and
+  named values. Mixed result lists preserve each operand across later
+  edits without copying values that stay stable (VC-003–005).
+- Pass, return or traverse `src[start,n].words[i,m]`. The first
+  window counts bytes and the second counts words. The compiler evaluates
+  each bound once. [Named layouts](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)
+  retain their type in the [editor](../../editors/vive/README.md)
+  after a window or a call with one concrete result (VC-005, VC-014).
+- One [package worker](../../core/design/packages.md) has one entry point.
+  A local copy of a public helper can specialize for constants shared
+  by all its callers. A separate export keeps its full input domain.
+  A C++ caller that requests a tuple constructs it after the call
+  succeeds (VC-005, VC-016).
+- When only the final loop iteration needs a full-width result, the
+  [optimizer](../../core/design/loop-optimizer.md) can use narrower
+  values in the other iterations. [Frame joins](../../core/Vive/Analysis/FrameJoin.lean)
+  copy only the entries that change (VC-019).
+
 ## Draft 458 / contract 471 — Grouped calls, byte layouts and numeric operations
 
 Existing callers need no changes. On a program with several errors,
@@ -8835,3 +8859,5 @@ Interface review at `0cfc3026694114099e5761df85055ce6a752bac9`: Review open entr
 Interface review at `1d9890b8cc10ede7f8aad01015acde336b44c98b`: Review matching strides across views and use of folded masks
 
 Interface review at `831a13d8c04441fa1fa821f596133f866f4a84fa`: Review decoded byte prefixes and the signed ambient conversion proof
+
+Interface review at `34dc384c7452cdd0c24b0f519e9987f840dfb9ed`: Review grouped input ranges, nested views and local call assumptions

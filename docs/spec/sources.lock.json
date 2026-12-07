@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "831a13d8c04441fa1fa821f596133f866f4a84fa",
+  "reviewed_commit": "34dc384c7452cdd0c24b0f519e9987f840dfb9ed",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18929,7 +18929,10 @@
     },
     {
       "path": "core/Vive/Core/Optimize/Entries.lean"
+    },
+    {
+      "path": "core/Vive/Analysis/FrameJoin.lean"
     }
   ],
-  "review_reason": "Review decoded byte prefixes and the signed ambient conversion proof"
+  "review_reason": "Review grouped input ranges, nested views and local call assumptions"
 }
