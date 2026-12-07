@@ -193,7 +193,7 @@ def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : 
   if optimize && layout.localImports member then (layout.localCopies.get, {})
   else if optimize then
     (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none)
-      (fun n => (layout.facts.read n).scalarExpression) layout.boundaries member).run {}
+      (fun n => (layout.facts.read n).scalarWorker) layout.boundaries member).run {}
   else ({}, {})
 
 def gatherParts (parts : Parts) (copies : Std.HashSet String)

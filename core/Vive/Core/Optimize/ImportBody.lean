@@ -56,25 +56,33 @@ private def scalarCost? (args : Array Slot) (op : Op) : Option Nat := do
     scalar path with this cost. Including the callee's input loads and
     first result store gives a budget for all copied work across arms.
     Forward edges let us count each reachable step once at a join. -/
-def scalarExpression (p : CheckedProc) : Bool := Id.run do
+private def scalarBody (p : CheckedProc) (allowRefusal : Bool) : Bool := Id.run do
   if p.decl.cold || p.decl.nativeLeaf.isSome || p.code.isEmpty then return false
   let args := p.decl.args.toArray
   let count := args.countP (!·.live)
-  if count == 0 then return false
+  if count == 0 && !allowRefusal then return false
   let extra := count - 1
   let recordInput := fun (s : Slot) => s.live && (s.ty.referent matches .named ..)
   let inputs := args.countP (fun s => (s.live && s.ty == .word) || recordInput s)
   let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra + inputs}
-  let mut space := budget + Loops.Work.units {loads := args.size - count, stores := 1}
+  let mut space := budget + Loops.Work.units {loads := args.size - count, stores := min 1 count}
   -- Zero denotes an unreachable instruction. Other entries hold cost + 1.
   let mut costs := (Array.replicate p.code.size 0).set! 0 1
+  let mut succeeds := false
+  let mut refuses := false
   for h : pc in [:p.code.size] do
     let spent := costs[pc]!
     if spent == 0 then continue
     let mut cost := 0
     let mut targets := []
     match p.code[pc] with
-    | .ret true => continue
+    | .ret true =>
+      succeeds := true
+      continue
+    | .ret false =>
+      if !allowRefusal then return false
+      refuses := true
+      continue
     | .jump target => targets := [target]
     | .step op yes no =>
       if op matches .cmp .. | .boolEq .. then
@@ -91,10 +99,24 @@ def scalarExpression (p : CheckedProc) : Bool := Id.run do
     for target in targets do
       if target ≤ pc then return false
       costs := costs.modify target (max next)
+  if !succeeds || (count == 0 && !refuses) then return false
   let retained := Thunk.mk fun _ => Std.HashSet.ofList p.decl.yes
+  if refuses || !allowRefusal then
+    let returned := retained.get
+    unless args.all (fun s => returned.contains s.name) do return false
+  if refuses then
+    let restored := Std.HashSet.ofList p.decl.no
+    unless args.all (fun s => restored.contains s.name == s.live) do return false
   return p.decl.slots.all fun s =>
     s.ty.isScalar || (s.live && (s.ty.isWindow || s.ty matches .slice _)) ||
       (recordInput s && retained.get.contains s.name)
+
+private def scalarExpression (p : CheckedProc) : Bool := scalarBody p false
+
+/-- In a shared native unit the caller can also use the success or refusal
+    of a small calculation. Its inputs survive both outcomes and its fresh
+    results are available on success. No operand or call edge is rewritten. -/
+def scalarWorker (p : CheckedProc) : Bool := scalarBody p true
 
 /-- Follow the inputs of narrow stores and collect words tested directly.
     The usual analyses must still prove any check on the composed graph. -/
@@ -230,7 +252,7 @@ private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc
     -- only a small total expression used by a check or comparison is eligible.
     if queries.isEmpty then
       unless !caller.decl.cold && q.code.size ≤ ({} : Loops.Prices).call + 1 &&
-        scalarExpression q && q.decl.args.all (q.decl.liveOnExit true) do continue
+        scalarExpression q do continue
       let (stores,tests) := uses.get
       unless stores.contains pc do
         -- A fresh result can join vacancy at a common exit block.

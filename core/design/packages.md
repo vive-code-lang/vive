@@ -873,10 +873,12 @@ a captured frame, carries protocol state or can fault. A specialized call
 or a caller with local slots also retains its original path. Debug builds
 preserve the source steps.
 
-The planner can also import a small integer function such as
-`min(x, y)` outside a loop. It must leave its inputs untouched,
-produce one or more fresh scalars and succeed on every path.
-For example, one helper can return both endpoints of a span.
+The planner can put a small integer helper in the caller's C file
+even outside a loop. For example, a guard can refuse an invalid
+span, or a helper can return both its endpoints. A helper that can
+refuse must preserve all its inputs on both outcomes and publish
+any fresh results only on success. A guard needs no other result.
+
 The planner prices the longest forward path once, counting each
 calculation or comparison. A scalar field of a record argument can
 supply an operand, as in `span.first + (span.count - 1) * span.step`.
@@ -897,15 +899,16 @@ Use `separate` to keep a shared worker in its own object.
 For an `inline = true` export, both the header and the addressable
 function can use the same checked definitions. This works when the
 entry is the worker’s only caller, all its places hold plain values
-or loans, and every callee is a small scalar expression that cannot
-refuse. An archive or another unit that uses the worker still gets
+or loans, and every callee is a small scalar helper of the kind above.
+An archive or another unit that uses the worker still gets
 a linkable symbol. If a callee changes or matches `native.separate`,
 Vive reconsiders placement even if the entry itself is unchanged.
 
-When a comparison or narrow store uses the result, Vive can bring
-the expression into the caller’s checked body. The compiler tracks
-the value through copies. A helper that always succeeds can also
-return to a block shared by the call’s success and failure edges.
+When a comparison or narrow store uses a fresh result, Vive can also
+substitute the expression in the caller's checked instructions. This
+step requires that every path succeed and preserve the inputs. The
+compiler follows the result through copies, even when both call exits
+lead to the same block.
 
 For example, a small predicate can take `bytes` and return whether
 the length is four. A caller can use it with `mutbytes`. When the
@@ -3074,7 +3077,7 @@ through copies, wraps or projections. Such transfers cost zero. Outside
 a loop, an insertion that consumes just the item and returns every input
 on refusal is also free. When the combined frame passes checking, the
 insertion replaces the call and takes its two original exits. The planner
-considers [total integer expressions](#compile-a-host-export-with-its-callees)
+considers [small scalar helpers](#compile-a-host-export-with-its-callees)
 after the budgeted choices. An edit that moves an input copy across
 a branch can change a whole group's placement, even if the body stays
 the same size. [Native edit tests](../tests/integration/packages/edit_plans.py)

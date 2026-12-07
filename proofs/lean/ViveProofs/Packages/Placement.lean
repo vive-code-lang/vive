@@ -36,12 +36,12 @@ def flags (w : Workers) := environment w.graph
 def head (w : Workers) (es : List Export) (separate : Names) := w.headerEntries (deps w) es separate
 
 theorem scalar (w : Workers) (es : List Export) (n : String) :
-    (head w es separate).scalar n = Optimizer.ImportBody.scalarExpression w.byName[n]! := by
+    (head w es separate).scalar n = Optimizer.ImportBody.scalarWorker w.byName[n]! := by
   unfold head Workers.headerEntries
   dsimp only
   split
   · rfl
-  · exact cached w.graph (fun k => Optimizer.ImportBody.scalarExpression w.byName[k]!) n
+  · exact cached w.graph (fun k => Optimizer.ImportBody.scalarWorker w.byName[k]!) n
 
 def describeNodes (w : Workers) (closed standalone : Bool) (head : HeaderEntries) :=
   w.graph.procs.map fun q => (q.decl.name,describe w (editors w) (flags w) closed standalone q head)
@@ -69,7 +69,7 @@ structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String)
 
 structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : Links)
     (name : String) (fact : Boundary) : Prop where
-  scalar : fact.scalarExpression = Optimizer.ImportBody.scalarExpression w.byName[name]!
+  scalar : fact.scalarWorker = Optimizer.ImportBody.scalarWorker w.byName[name]!
   summary : fact.effects = (effects w.graph summaries).published name name
   flags : fact.flags = (Layout.flags w).getD name 0
   outcome : fact.neverRefuses = w.byName[name]!.decl.withoutRefusal w.byName[name]!.code
@@ -161,7 +161,7 @@ theorem header_choice (ran : Placement.prepare p exports trusted summaries objec
     let w := l.workers
     let q := w.byName[n]!
     l.convention.headers.direct[n]? = some (directEntry w.graph (deps w) q true fun k =>
-      Optimizer.ImportBody.scalarExpression w.byName[k]! && !externalWorker separate q.decl.origin w.byName[k]!) := by
+      Optimizer.ImportBody.scalarWorker w.byName[k]! && !externalWorker separate q.decl.origin w.byName[k]!) := by
   let w := l.workers
   let names := exports.filterMap fun e => if e.headerInline then w.index.concrete[e.name]? else none
   have hit : n ∈ names := List.mem_filterMap.mpr ⟨e,entry,by simp [asked,w,found]⟩

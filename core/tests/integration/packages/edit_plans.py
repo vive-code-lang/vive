@@ -249,23 +249,29 @@ def tuple_results(work):
     (work / "vive.toml").write_text('[package]\nname="tuple"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     body = """places: word
+fn valid n
+  guard n <= {limit}
 fn split n -> lo hi
   {guard}
   if n < 128 return n, 0
   return n & 127, n >> 7
 fn first n -> x
+  valid(n)?
   x x = split(n)?
 fn other n -> x
+  valid(n)?
   lo hi = split(n)?
   return lo ^ hi
 """
     # Distinct destinations can receive the results in place. A repeated
     # destination must publish in order, even after an import changes.
-    for i, guard in enumerate(("", "guard n != 0", "")):
-        (work / "lib.vive").write_text(body.format(guard=guard))
+    for i, (guard, limit) in enumerate((("", 300), ("guard n != 0", 300),
+                                        ("guard n != 0", 400), ("", 300))):
+        (work / "lib.vive").write_text(body.format(guard=guard, limit=limit))
         plan = build(work, i)
         lib = ctypes.CDLL(plan["output"])
-        assert bool(plan["imported_bodies"]["vive_first"]) == (not guard)
+        assert len(plan["imported_bodies"]["vive_first"]) == 2
+        assert value(lib, "first", 384) == ((False, 99) if limit == 300 else (True, 3))
         assert value(lib, "first", 257) == (True, 2)
         assert value(lib, "other", 257) == (True, 3)
         assert value(lib, "first", 0) == ((False, 99) if guard else (True, 0))
@@ -290,7 +296,7 @@ fn other val n -> out = choose(edit n)?
     (work / "out" / user_file).write_bytes(b"int host;")
     for i, (arm, expected, inline) in enumerate([
         ("result = 4", (True, 11), True),
-        ("fail", (False, 99), False),
+        ("fail", (False, 99), True),
         ("n = 2\n    result = 4", (True, 6), False),
         ("result = 8", (True, 15), True),
     ]):
@@ -305,7 +311,7 @@ fn other val n -> out = choose(edit n)?
         assert files[user_file] == b"int host;"
         if i == 0:
             local = set(files)
-        # Only the editing or refusing arm needs the shared worker.
+        # Only the editing arm needs the shared worker.
         assert len(files.keys() - local) == int(not inline)
 
 

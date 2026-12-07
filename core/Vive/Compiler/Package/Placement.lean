@@ -72,7 +72,7 @@ structure Boundary where
   flags : Nat
   neverRefuses : Bool
   literal? : Option Native.TableShape := none
-  scalarExpression : Bool := false
+  scalarWorker : Bool := false
   deriving ToJson
 
 def rootsFor (selection : Option Selection) (exports : List Export) :=
@@ -130,8 +130,8 @@ def WorkerFacts.build (g : Checked) (read : String → α) : WorkerFacts α :=
     facts.insert q.decl.name (Thunk.mk fun _ => read q.decl.name)
   ⟨fun n => (facts.getD n (Thunk.mk fun _ => read n)).get⟩
 
-/-- A header can own a plain worker whose only callees qualify as
-    scalar expressions. Ordinary adapters can forward a frame. -/
+/-- A header can own a plain worker whose only callees are
+    small scalar workers. Ordinary adapters can forward a frame. -/
 def directEntry (g : Checked) (deps : CheckedProc → List String) (q : CheckedProc)
     (header : Bool := false) (scalar : String → Bool := fun _ => false) : Bool :=
   let localBody := !q.decl.cold && q.decl.nativeLeaf.isNone
@@ -156,7 +156,7 @@ structure HeaderEntries where
 def Workers.headerEntries (w : Workers) (deps : CheckedProc → List String) (es : List Export)
     (separate : Std.HashSet String) : HeaderEntries :=
   let names := es.filterMap fun e => if e.headerInline then w.index.concrete[e.name]? else none
-  let read := fun n => Optimizer.ImportBody.scalarExpression w.byName[n]!
+  let read := fun n => Optimizer.ImportBody.scalarWorker w.byName[n]!
   if names.isEmpty then ⟨read,{}⟩ else
     let scalar := (WorkerFacts.build w.graph read).read
     let direct := names.map fun n =>
@@ -330,7 +330,7 @@ def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit →
   let wrapper := if (suppliedLeaf records q.decl).isSome then q else opaqueBody q (worker ())
   {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code,
    literal? := (literalWorker? q).map Native.TableShape.ofTable,
-   scalarExpression := scalar}
+   scalarWorker := scalar}
 
 structure Placement where
   localRoots : Std.HashSet String
