@@ -1574,6 +1574,45 @@ fn caller n -> first last marker
         assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
 
 
+def check_borrowed_role(work):
+    fn = export(work, """places: word
+struct Meter value:word
+signature edit: meter(value):Meter other:Meter
+
+private increment meter amount
+  value += amount
+
+private sample threshold &meter other -> result
+  other.value += value
+  guard value >= threshold
+  return value
+
+private inspect(&meter, offset:word) => value + offset
+
+fn caller amount threshold -> observed side current
+  meter := Meter(1)
+  other := Meter(0)
+  increment(..)?
+  view := &meter
+  if try sample threshold view other result
+    return result, other.value, meter.value
+  after = inspect(&meter, 100)?
+  return after, other.value, meter.value
+
+""", [WORD, WORD])
+    assert observe(fn, 2, 3) == (3, 3, 3)
+    assert observe(fn, 2, 4) == (103, 3, 3)
+    check_framed(work)
+    bad = work / "bad.vive"
+    for declaration, body, diagnostic in [
+        ("signature edit: meter(value):Meter", "value = 0", "is read-only"),
+        ("places: word", "return", "missing named type for borrowed input 'meter'"),
+    ]:
+        bad.write_text(f"struct Meter value:word\n{declaration}\nfn wrong &meter\n  {body}\n")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
+        assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
+
+
 def check_selected_inputs(work):
     source = """places: word
 struct Range<T,U> low high:T bias:U
@@ -3065,7 +3104,7 @@ def main():
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
-        check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
+        check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
         check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):

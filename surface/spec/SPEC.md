@@ -244,6 +244,15 @@ uses its own body scope. The exported signature records each
 effective mode. An invocation supplies the same permission as
 if the header had spelled out `edit`. [Default declarations](../../proofs/lean/ViveProofs/Parser/Headers/Defaults.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
 
+In an input list, `&name` borrows the value type declared for `name`
+by a named `places` or `signature` declaration. The parameter has
+type `ref<T>` for the declared type `T`, and inherits its field
+selection. It lends those fields for reading. The marker consumes
+one name, so in `&left right` the input `right` follows its own
+declaration. A missing named type is diagnosed at `name`. The
+[parser relation](../../proofs/lean/ViveProofs/Parser/Headers/Parameters.lean)
+records the type, selection and permission.
+
 A live input may select a nested or indexed [place](#forward-named-places-and-select-continuations).
 For example, `edit records[i].count:Rows` binds `count` and
 `edit records[i](count kind):Rows` binds two fields. The argument
@@ -2166,7 +2175,7 @@ required-output = logical-output, "," | output-names, ":", plain-frame-word ;
 logical-output = output-names, [ ":", plain-frame-word ] ;
 output-names = [ "?" ], CORE-NAME, { CORE-NAME } ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
-logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
+logical-input = logical-group | "&", CORE-NAME | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = place-selection, [ ":", frame-word ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;

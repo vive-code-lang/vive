@@ -167,7 +167,17 @@ def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) 
   let ty ← annotation stop
   readDefault part (← names.mapM (parameter part defaults mode ty))
 
+/-- A loan names one typed input role. Its selection stays with the
+    owner, and the ordinary reference type supplies read permission. -/
+def borrowedParameter (defaults : PlaceTypes) : Parse Parameter := do
+  Surface.expect "&"
+  let atName ← Surface.peek
+  let n ← symbol
+  let some ty := defaults.named[n]? | Surface.syntaxError atName s!"missing named type for borrowed input '{n}'"
+  return {name := n, ty := "ref<" ++ ty ++ ">", opening? := defaults.inputOpenings[n]?}
+
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
+  if (part matches .inputs) && (← Surface.peek).text == "&" then return [← borrowedParameter defaults]
   let mode ← parameterMode part
   if (part matches .inputs | .roles) && opensInput (← Surface.peek) (← Surface.peekAt 1) then
     return [← openedParameter stop part mode defaults]

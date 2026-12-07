@@ -5,7 +5,7 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes PlaceBinding)
 open Vive.Surface.Frame.Logical (Parameter HeaderPart inputMode openingTarget openingBefore? openedParameter
-  parameterGroup namesGroup opensInput startsSelector readDefault resultInitializer)
+  borrowedParameter parameterGroup namesGroup opensInput startsSelector readDefault resultInitializer)
 open Grammar.Lexical (Name)
 
 def Target (s : Cursor) (target : String × List String) (t : Cursor) :=
@@ -134,16 +134,46 @@ theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ Name
   · rintro ⟨ns,v,names,ty,w,xs,ann,typed,last⟩
     exact ⟨ns,v,names_iff.mpr names,ty,w,annotation_iff.mpr ann,xs,w,typed_iff.mpr ⟨typed,rfl⟩,default_iff.mpr last⟩
 
+/-- A reader borrows one named type, retaining the role's field
+    selection without its edit permission or an ambient type. -/
+def Borrowed (d : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
+  (token s).text = "&" ∧ ∃ n, Symbol (advance s) n t ∧ ∃ ty, d.named[n]? = some ty ∧
+    {name := n, ty := "ref<" ++ ty ++ ">", opening? := d.inputOpenings[n]?} = p
+
+theorem borrowed_iff : Reads (borrowedParameter d) s p t ↔ Borrowed d s p t := by
+  simp [borrowedParameter,Borrowed,symbol_iff,and_assoc,exists_and_left]
+  intro _
+  constructor
+  · rintro ⟨n,u,name,read⟩
+    cases e:d.named[n]? with
+    | none => simp [e] at read
+    | some ty =>
+      simp [e] at read
+      obtain ⟨rfl,rfl⟩ := read
+      exact ⟨n,name,ty,e,rfl⟩
+  · rintro ⟨n,name,ty,known,rfl⟩
+    exact ⟨n,t,name,by simp [known]⟩
+
+theorem Borrowed.role (h : Borrowed d s p t) :
+    ∃ ty, d.named[p.name]? = some ty ∧ p.ty = "ref<" ++ ty ++ ">" ∧
+      p.mode = "" ∧ p.opening? = d.inputOpenings[p.name]? := by
+  obtain ⟨_,_,_,ty,known,rfl⟩ := h
+  exact ⟨ty,known,rfl,rfl,rfl⟩
+
 def Group (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  ∃ m u, mode part s m u ∧
+  let loan := part = .inputs ∧ (token s).text = "&"
+  (loan ∧ ∃ p, Borrowed defaults s p t ∧ [p] = ps) ∨ (¬loan ∧ ∃ m u, mode part s m u ∧
     let marked := (part = .inputs ∨ part = .roles) ∧ ((token u).text = ".." ∨ (token u 1).text ∈ ["(", "[", "."])
     (marked ∧ ∃ p, Opened stop part m defaults u p t ∧ [p] = ps) ∨
-    (¬marked ∧ NamedGroup stop part defaults m u ps t)
+    (¬marked ∧ NamedGroup stop part defaults m u ps t))
 
 theorem group_iff : Reads (parameterGroup stop part defaults) s ps t ↔ Group stop part defaults s ps t := by
-  cases part <;> simp [parameterGroup,Group,opensInput,startsSelector,mode_iff,opened_iff,namedGroup_iff,reads_ite,and_assoc,exists_and_left]
+  unfold parameterGroup
+  cases part <;> simp [Group,borrowed_iff,opensInput,startsSelector,mode_iff,opened_iff,namedGroup_iff,reads_ite,and_assoc,exists_and_left]
 
 theorem Group.span (h : Group stop part defaults s ps t) : Span s t := by
+  rcases h with ⟨_,_,⟨_,_,name,_⟩,_⟩ | ⟨_,h⟩
+  · exact Span.advance.trans name.span
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
   · obtain ⟨_,⟨_,_,_,_,n,_,ty,_⟩,_⟩ := group
     exact m.span.trans (n.span.trans ty.span)

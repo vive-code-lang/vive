@@ -111,6 +111,8 @@ private theorem permitting (h : permitted part m) :
 
 theorem Group.valid (h : Group stop part defaults s ps t) :
     ∀ x ∈ ps, Grammar.Lexical.Name x.name true ∧ permitted part x.mode := by
+  rcases h with ⟨⟨rfl,_⟩,_,⟨_,_,name,_,_,rfl⟩,rfl⟩ | ⟨_,h⟩
+  · exact List.forall_mem_singleton.mpr ⟨name.2.1,by simp [permitted]⟩
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
   · obtain ⟨_,⟨_,_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
     exact List.forall_mem_singleton.mpr ⟨n.valid,permitting m.allowed⟩

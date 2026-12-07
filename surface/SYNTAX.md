@@ -900,6 +900,12 @@ See how [UTF-8 search](../core/std/utf8_search.vive) names a string
 and its open view together. The same names work in a shorter
 signature such as `fn utf8_str_contains text view pattern needle -> found`.
 
+Borrow a declared role by writing `&` before its name. With
+`signature edit: meter(value):Meter`, `fn read &meter => value`
+reads the `value` field through `meter(value):&Meter`. A caller
+passes `&meter`. In `fn compare &meter other` only `meter` gets
+the loan. The name needs its own type declaration.
+
 Use a [place selection](#name-a-place-and-choose-its-lifetime) in a
 header when the procedure works with one row of a larger collection.
 If several procedures need the same selection, put it in the role.
