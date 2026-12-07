@@ -231,6 +231,8 @@ return on refusal. On success, execution continues on the next line.
 For simple operands you can write `if !try invoke advance .. return 0`.
 Use `then` to separate a test from another operation on the same line,
 as in `if try adjust count item value then invoke add total value ?`.
+On the next line, write `else` followed by one statement, such as
+`else data[pos] = value`. Each arm can also have its own indented block.
 Use parentheses and commas when an operand needs its own spaces.
 The operation runs once. Each branch has exactly the places and
 permissions on its declared exit, including any returned owners.

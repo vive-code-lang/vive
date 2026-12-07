@@ -182,6 +182,35 @@ fn caller val n -> forward reverse last
         assert bad.returncode and error in bad.stderr, bad.stderr
 
 
+def check_inline_alternate(work):
+    source = """places: word
+private fn publish edit data:mutbytes, index
+  data[index] = 26
+
+fn caller edit data:mutbytes, take_first inner -> outer value seen
+  tag level = 11 4
+  if take_first
+    if inner then tag := 19
+    else level += 3
+  else if inner then level = 5
+  else invoke publish data 1 else short
+  if level > 4 then data[0] = level
+  else
+    level = 8
+    data[0] = tag
+  return tag level 1
+  short:
+  return tag level 0
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD, WORD])
+    data = (c.c_uint8 * 2)(3, 5)
+    assert observe(fn, data, 1, 1, 1) == (11, 8, 1) and data[0] == 11
+    assert observe(fn, data, 1, 1, 0) == (11, 7, 1) and data[0] == 7
+    assert observe(fn, data, 1, 0, 1) == (11, 5, 1) and data[0] == 5
+    assert observe(fn, data, 1, 0, 0) == (11, 4, 0) and list(data) == [5, 5]
+    assert observe(fn, data, 2, 0, 0) == (11, 8, 1) and list(data) == [11, 26]
+
+
 def check_fragment_inputs(work):
     source = """places: word
 fragment Pair(score, saved:expr, left:expr, right:expr)
@@ -2322,7 +2351,7 @@ def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
         check_named_literal_rows, check_fragment_inputs, check_fragment_owners,
-        check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
+        check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,

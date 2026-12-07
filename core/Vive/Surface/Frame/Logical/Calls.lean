@@ -187,7 +187,7 @@ def segmentStart? (ts : Array Token) (i : Nat) :=
     retain their authored spacing and sites. -/
 def inlineStart (ts : Array Token) (i limit : Nat) : Nat :=
   if ts[i]!.text == "if" || ts[i]!.text == "else" then
-    match Layout.thenStatement? (ts.extract i limit) false with
+    match Layout.inlineStatement? (ts.extract i limit) false with
     | some pos => i+pos+1
     | none => i
   else i

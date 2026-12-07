@@ -48,6 +48,10 @@ run_cmd
 
   unless decide (Parser.Layout.Emission.Inline.Declared grammar) do
     throwError "the inline branch must contain an ordinary condition and a complete line"
+  unless decide (Parser.Layout.Emission.Alternate.Declared grammar) do
+    throwError "the inline alternative must introduce one logical line"
+  for source in ["else xs[i].count +%= 1", "else invoke write(x) else refused"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-alternate" "alternate" source .logical)
   for source in ["if p then xs[i].count +%= 1", "else if p then xs[i] = f(x)?",
       "if p then set xs[i](start: f(x)?, count)",
       "if p then y = if q then a else b", "if p then invoke write(x) else refused",

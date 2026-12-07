@@ -182,16 +182,24 @@ def thenStatement? (line : Array Token) (indented : Bool) : Option Nat := do
   guard (pos+1 < line.size)
   return pos
 
+/-- The marker immediately precedes the statement. An 'else if'
+    continues the conditional and uses its own 'then' marker. -/
+def inlineStatement? (line : Array Token) (indented : Bool) :=
+  if !indented && Line.word line 0 "else" && line[1]?.any (fun t => t.text != "if" && Identifier.valid t.text) then
+    some 0
+  else thenStatement? line indented
+
 def encloseStatement (path : String) (line : Array Token) (pos : Nat) (child : Emission) : Except String Emission :=
   match child.ending with
-  | .block t | .binding t => failAt path t.toSite "S_SYNTAX" "expected a complete statement after then"
+  | .block t | .binding t => failAt path t.toSite "S_SYNTAX" s!"expected a complete statement after {line[pos]!.text}"
   | _ =>
     let site := line[0]!.toSite
-    let body := child.write ((line.extract 0 pos).push (site.token "{"))
+    -- Keep the leading 'else' in the header. A later 'then' is a separator.
+    let body := child.write ((line.extract 0 (max pos 1)).push (site.token "{"))
     .ok ⟨body.push (site.token "}"),.complete⟩
 
 def emit (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=
-  match thenStatement? line indented with
+  match inlineStatement? line indented with
   | none => Line.read path line indented
   | some i => do
     let child ← Line.read path (line.extract (i+1) line.size) false

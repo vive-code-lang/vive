@@ -60,7 +60,7 @@ theorem writes (e : Emission) (out : Array Token) :
 
 /-- The selected child writes exactly as it would on a row of its own. -/
 theorem Emission.Enclosed.writes (b : Emission.Enclosed line pos child e) :
-    spelling e = (line.extract 0 pos).toList ++ [opened line[0]!] ++
+    spelling e = (line.extract 0 (max pos 1)).toList ++ [opened line[0]!] ++
       spelling child ++ [line[0]!.toSite.token "}"] := by
   obtain ⟨done,tail,last,tokens⟩ := b
   cases h : child.ending <;> simp only [h,Emission.Closed] at last

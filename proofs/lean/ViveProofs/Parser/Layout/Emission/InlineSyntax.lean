@@ -61,3 +61,28 @@ theorem logical_control (h : Inline ts deep pos) (grammar : Declared g)
   simpa only [shape,List.append_assoc] using all
 
 end ViveProofs.Parser.Layout.Emission.Inline
+
+namespace ViveProofs.Parser.Layout.Emission.Alternate
+open Grammar (Rule Rules Derives)
+open Grammar.Layout (vocabulary)
+open Grammar.Rule (ref literal)
+
+def shape := Rule.seq (literal "else") (ref "logical-line")
+
+def Declared (g : Rules) :=
+  g.lookup "logical-alternate" = some shape ∧ Grammar.grants g "logical-control" (ref "logical-alternate")
+
+instance : Decidable (Declared g) := by unfold Declared; infer_instance
+
+theorem logical_control (h : Alternate ts deep) (grammar : Declared g)
+    (body : Derives g vocabulary (ref "logical-line") ((ts.extract 1 ts.size).toList ++ [nl])) :
+    Derives g vocabulary (ref "logical-control") (ts.toList ++ [nl]) := by
+  have first := h.2.1
+  apply Grammar.grants_sound grammar.2
+  apply Derives.ref grammar.1
+  have head := Inline.cut ts (Nat.le_refl 0) first.index
+  rw [Array.extract_size] at head
+  rw [head]
+  simpa [shape] using (Inline.lit first (.inl rfl)).seq body
+
+end ViveProofs.Parser.Layout.Emission.Alternate

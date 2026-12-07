@@ -8,7 +8,7 @@ import ViveProofs.Parser.Layout.Emission.Inline
     as the left operand and group the entire authored right operand. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Layout (Emission Ending emit thenStatement?)
+open Vive.Surface.Frame.Logical.Layout (Emission Ending emit inlineStatement?)
 open Vive.Surface.Frame.Logical.Layout.Line
 
 def recoveryTokens (ts : Array Token) (i : Nat) :=
@@ -84,13 +84,13 @@ private theorem read_iff : read path ts deep = .ok e ↔ Simple ts deep e := by
   simp only [Frame.Logical.Layout.Line.read,Simple,←classify_iff,exists_eq_left',spell_iff]
 
 def Emitted (ts : Array Token) (deep : Bool) (e : Emission) :=
-  ((∀ i, ¬Inline ts deep i) ∧ Simple ts deep e) ∨
-    ∃ i child, Inline ts deep i ∧ Simple (ts.extract (i+1) ts.size) false child ∧ Enclosed ts i child e
+  ((∀ i, ¬Child ts deep i) ∧ Simple ts deep e) ∨
+    ∃ i child, Child ts deep i ∧ Simple (ts.extract (i+1) ts.size) false child ∧ Enclosed ts i child e
 
 theorem emit_iff : emit path ts deep = .ok e ↔ Emitted ts deep e := by
   unfold emit Emitted
-  simp only [←inline_iff,←read_iff (path:=path),←enclose_iff (path:=path)]
-  cases thenStatement? ts deep with
+  simp only [←child_iff,←read_iff (path:=path),←enclose_iff (path:=path)]
+  cases inlineStatement? ts deep with
   | none => simp
   | some i =>
     cases h : read path (ts.extract (i+1) ts.size) false <;> simp [h,bind,Except.bind]

@@ -7,17 +7,17 @@ import ViveProofs.Parser.Layout.Emission.Inline
 namespace ViveProofs.Parser.Layout.Calls
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Calls (statement inlineStart segmentStart?)
-open Vive.Surface.Frame.Logical.Layout (thenStatement?)
+open Vive.Surface.Frame.Logical.Layout (inlineStatement?)
 
 def Child (ts : Array Token) (i limit k : Nat) :=
-  (ts[i]!.text = "if" ∨ ts[i]!.text = "else") ∧ Emission.Inline (ts.extract i limit) false k
+  (ts[i]!.text = "if" ∨ ts[i]!.text = "else") ∧ Emission.Child (ts.extract i limit) false k
 
 def InlineStart (ts : Array Token) (limit i j : Nat) :=
   ((∀ k, ¬ Child ts i limit k) ∧ i = j) ∨ ∃ k, Child ts i limit k ∧ i+k+1 = j
 
 theorem inlineStart_iff : inlineStart ts i limit = j ↔ InlineStart ts limit i j := by
-  simp only [inlineStart,InlineStart,Child,Bool.or_eq_true,beq_iff_eq,←Emission.inline_iff]
-  split <;> cases thenStatement? (ts.extract i limit) false <;> simp_all
+  simp only [inlineStart,InlineStart,Child,Bool.or_eq_true,beq_iff_eq,←Emission.child_iff]
+  split <;> cases inlineStatement? (ts.extract i limit) false <;> simp_all
 
 theorem InlineStart.bounds (h : InlineStart ts limit i j) : i ≤ j ∧ j ≤ max i limit := by
   rcases h with ⟨_,rfl⟩ | ⟨k,⟨_,hit⟩,rfl⟩

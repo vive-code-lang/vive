@@ -13,7 +13,9 @@ fn store(edit dst:mutbytes, index value enabled)
   if enabled then dst[index] = value
 ```
 
-An `else` block can follow on the next line. The expression
+An `else` on the next line can also take one statement or an indented
+block. In `else invoke load index result else missing`, the second `else`
+selects the invocation's refusal edge. The expression
 `if test then a else b` selects a value. An explicit invocation such as
 `if active then invoke load index result else missing` takes its own
 refusal edge.

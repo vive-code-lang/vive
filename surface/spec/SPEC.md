@@ -642,6 +642,8 @@ evaluation order and refusal behavior as a one-statement indented block.
 A following `else` or `else if` starts at the same indentation as `if`.
 An `else` on the same line belongs to a value expression or to a
 refusal edge, as in `if ready then invoke save(x) else refused`.
+On the next line, write `else` followed by one statement, such as
+`else data[pos] = value`. Each arm can also have its own indented block.
 Use an indented body if the child needs its own block.
 [Statement grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/InlineSyntax.lean)
 

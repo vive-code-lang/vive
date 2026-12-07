@@ -59,17 +59,40 @@ theorem Inline.nonempty (i : Inline ts deep pos) : 0 < (ts.extract (pos+1) ts.si
   simp only [Array.size_extract,Nat.min_self]
   omega
 
+def Alternate (ts : Array Token) (deep : Bool) :=
+  deep = false ∧ Has ts 0 "else" ∧ ∃ t, ts[1]? = some t ∧ t.text ≠ "if" ∧ Grammar.Lexical.Name t.text false
+
+def Child (ts : Array Token) (deep : Bool) (pos : Nat) :=
+  (Alternate ts deep ∧ pos = 0) ∨ (¬Alternate ts deep ∧ Inline ts deep pos)
+
+theorem child_iff : Frame.Logical.Layout.inlineStatement? ts deep = some pos ↔ Child ts deep pos := by
+  have test : (!deep && word ts 0 "else" && ts[1]?.any (fun t => t.text != "if" && Vive.Identifier.valid t.text)) = true ↔
+      Alternate ts deep := by
+    cases h : ts[1]? <;> simp [Alternate,h,word_iff,Grammar.Lexical.name_iff,and_assoc]
+  by_cases h : Alternate ts deep
+  · simp only [Frame.Logical.Layout.inlineStatement?,test,h,if_true,Option.some.injEq,Child,true_and,not_true_eq_false,
+      false_and,or_false]
+    exact eq_comm
+  · simp [Frame.Logical.Layout.inlineStatement?,test,h,Child,inline_iff]
+
+theorem Child.nonempty (h : Child ts deep pos) : 0 < (ts.extract (pos+1) ts.size).size := by
+  rcases h with ⟨⟨_,_,t,at_,_⟩,rfl⟩|⟨_,branch⟩
+  · obtain ⟨inside,_⟩ := Array.getElem?_eq_some_iff.mp at_
+    simp only [Array.size_extract,Nat.min_self]
+    omega
+  · exact branch.nonempty
+
 def Closed : Ending → List Token → Prop
   | .complete, tail => tail = []
   | .semi at_, tail => tail = [at_.token ";"]
   | _, _ => False
 
-/-- The child terminates before the closing brace. Both braces carry the
-    first token's site, and the condition up to 'then' stays in place. -/
+/-- The header includes a leading 'else' or the condition up to its
+    'then'. The child terminates before the closing brace. -/
 def Enclosed (ts : Array Token) (pos : Nat) (child e : Emission) :=
   let site := ts[0]!.toSite
   e.ending = .complete ∧ ∃ tail, Closed child.ending tail ∧
-    e.tokens.toList = (ts.extract 0 pos).toList ++ [site.token "{"] ++ child.tokens.toList ++ tail ++ [site.token "}"]
+    e.tokens.toList = (ts.extract 0 (max pos 1)).toList ++ [site.token "{"] ++ child.tokens.toList ++ tail ++ [site.token "}"]
 
 theorem enclose_iff : encloseStatement path ts pos child = .ok e ↔ Enclosed ts pos child e := by
   unfold encloseStatement Enclosed
