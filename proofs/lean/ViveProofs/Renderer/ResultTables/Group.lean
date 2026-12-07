@@ -24,11 +24,16 @@ theorem lookup {initial : Slots} {img : ScalarC.Group.Image p root symbol u note
   | lookup claim size input word outputs =>
     have cells := active.objects.full choice
     obtain ⟨key,read,_⟩ := cells.word input word (reads claim typed active.source (cells.bound input))
-    obtain ⟨n,last,pos,limit,⟨atPC,same⟩,steps,ready,hist⟩ :=
+    obtain ⟨n,last,pos,limit,ends,steps,ready,hist⟩ :=
       source_steps (m:=m) (stack:=parents) claim typed active.source active.history read
     obtain ⟨_,run,held⟩ := c_step (defs:=u.definitions) (stack:=saved_) tgt size input word outputs read cells (indexedMember f).distinct
     rw [run]
-    exact ⟨n,_,pos,limit,steps,.next ⟨active.member,atPC,ready,Cells.start held,hist⟩ stack _ same⟩
+    refine ⟨n,_,pos,limit,steps,?_⟩
+    cases ends with
+    | block atPC same => exact .next ⟨active.member,atPC,ready,Cells.start held,hist⟩ stack _ same
+    | ret seen site dest done =>
+      obtain ⟨_,step_,rel⟩ := returningFrom (m:=m) typed ready (Cells.start held) hist (returns_at _ seen dest) stack site
+      exact .one step_ (by simpa only [Program.step,done] using rel)
 
 theorem simulates (img : Image size p root symbol u notes) (typed : Typing.WellTyped p root notes) :
     Simulates img policy m (max 2 size) := by

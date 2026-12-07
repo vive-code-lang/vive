@@ -56,11 +56,17 @@ private theorem agree (pos : 0 < width) (matches_ : Simulates img policy m width
     refine ⟨0,by omega,by omega,?_⟩
     cases current with
     | next _ _ _ _ => rfl
+    | one _ _ => rfl
     | done live supplied => exact ⟨_,rfl,live,supplied⟩
   | succ fuel ih =>
     cases current with
     | done live supplied =>
       exact ⟨fuel+1,by omega,Nat.le_mul_of_pos_right _ pos,_,rfl,live,supplied⟩
+    | one first rest =>
+      obtain ⟨n,lower,upper,ran⟩ := ih rest
+      refine ⟨n+1,by omega,by rw [Nat.succ_mul]; omega,?_⟩
+      rw [continues first,Program.run]
+      exact ran
     | next active stack loc same =>
       obtain ⟨k,_,progress,limit,steps,rel⟩ := matches_ active stack
       obtain ⟨n,lower,upper,ran⟩ := ih rel

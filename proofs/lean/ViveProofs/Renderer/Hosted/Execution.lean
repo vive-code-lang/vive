@@ -31,9 +31,10 @@ private theorem realizedFrom (typed : Typing.WellTyped p root n) (sup : Supplies
   | stop last =>
     cases rel with
     | ready cur =>
-      cases cur with
-      | next active parents loc same =>
-        obtain ⟨_,hit,paired⟩ := (transitions_at typed sup active parents same).forward last
+      have linked := transitions_related typed sup cur
+      cases target <;> try contradiction
+      case running =>
+        obtain ⟨_,hit,paired⟩ := (linked _).forward last
         cases paired with
         | ready pair =>
           cases pair with
@@ -48,9 +49,10 @@ private theorem realizedFrom (typed : Typing.WellTyped p root n) (sup : Supplies
   | next first _ ih =>
     cases rel with
     | ready cur =>
-      cases cur with
-      | next active parents loc same =>
-        obtain ⟨_,hit,paired⟩ := (transitions_at typed sup active parents same).forward first
+      have linked := transitions_related typed sup cur
+      cases target <;> try contradiction
+      case running =>
+        obtain ⟨_,hit,paired⟩ := (linked _).forward first
         obtain ⟨ok,s,out,same,mem,body,goal⟩ := ih paired
         exact ⟨ok,s,out,same,mem,.step hit body,goal⟩
     | pending finish pair =>
@@ -98,9 +100,10 @@ theorem reflected (typed : Typing.WellTyped p root n) (sup : Supplies registry s
     cases rel with
     | done objects gives => exact ⟨_,⟨rfl,rfl,rfl⟩,objects,gives⟩
   | step first _ ih =>
-    cases rel with
-    | next active parents loc same =>
-      obtain ⟨_,ran,paired⟩ := (transitions_at typed sup active parents same).reverse first
+    have linked := transitions_related typed sup rel
+    cases src <;> try contradiction
+    case next =>
+      obtain ⟨_,ran,paired⟩ := (linked _).reverse first
       obtain ⟨slots,body,out⟩ := recover paired ih
       exact ⟨slots,before ran body,out⟩
 
@@ -118,9 +121,10 @@ theorem prefix_safe (typed : Typing.WellTyped p root n) (sup : Supplies registry
   induction path generalizing src with
   | empty => exact valid_state rel
   | step first _ ih =>
-    cases rel with
-    | next active parents loc same =>
-      obtain ⟨_,_,paired⟩ := (transitions_at typed sup active parents same).reverse first
+    have linked := transitions_related typed sup rel
+    cases src <;> try contradiction
+    case next =>
+      obtain ⟨_,_,paired⟩ := (linked _).reverse first
       obtain ⟨_,rel⟩ := paired.reached
       exact ih rel
 

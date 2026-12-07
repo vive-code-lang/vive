@@ -45,6 +45,11 @@ inductive Related (img : Image p root symbol u notes extra) (policy : RunPolicy)
       (stack : Stack img policy f start rawStack targets) (location : String := Vive.C.label pc)
       (same : f.worker.fetch location = f.worker.fetch (Vive.C.label pc) := by rfl) :
       Related img policy mem (.next ⟨f.proc,pc,s⟩ rawStack mem) (.running f.worker ⟨location,store⟩ targets)
+  /-- A matched step such as a shared return can resume the same
+      caller even when the source and C labels differ. -/
+  | one (source : advance p policy frame_ parents mem = .ok next)
+      (rest : Related img policy mem next (Program.step u.definitions w cur saved_)) :
+      Related img policy mem (.next frame_ parents mem) (.running w cur saved_)
   | done (same : Stored img.root store s) (published : SuppliedExit img.root.proc ok s) :
       Related img policy mem (.stop (.returned ok s) mem) (.returned ok store)
 
@@ -92,24 +97,31 @@ theorem calling (typed : Typing.WellTyped p root notes) (known : b.callee ∈ im
   exact .next ⟨known,b.callee.entry.2.2.2.2.2,ready_call typed valid site active.source parent,
     Cells.start (aligned valid parent active.source.supplied),.entry⟩ (.call b stack active site valid)
 
-theorem returning (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
+theorem returningFrom (typed : Typing.WellTyped p root notes) (source : Ready p root notes f.proc pc s)
+    (objects : Cells (root,symbol) f store s) (history : History img.retains policy f.proc initial pc s)
+    (seen : returns f flag)
     (stack : Stack img policy f initial rawStack saved_) (site : f.proc.code[pc]? = some (.ret flag)) :
     ∃ next, advance p policy ⟨f.proc,pc,s⟩ rawStack m = .ok next ∧
       Related img policy m next (Program.finish flag store saved_) := by
-  have required := active.source.exit_of typed f.entry.2.1 active.objects.bound site
+  have required := source.exit_of typed f.entry.2.1 objects.bound site
   cases stack with
   | empty =>
-    have exact_ := active.objects.full (exact_root img.root img.requested)
+    have exact_ := objects.full (exact_root img.root img.requested)
     exact ⟨.stop (.returned flag s) m,by simp [advance,site,pure,Except.pure],.done exact_ required⟩
-  | @call start parents resumes slots objects ts b earlier before callAt valid =>
-    have seen := returns_at pc active.atPC site
+  | @call start parents resumes slots callerObjects ts b earlier before callAt valid =>
     have end_ := (atExit valid flag) seen
     refine ⟨.next ⟨b.caller.proc,b.resumes flag,restored slots b.args s⟩ parents m,?_,?_⟩
     · simp [advance,site,pure,Except.pure,parked,restored,Bridge.resumes,after,restoreParents]
     simp only [Program.finish,saved,end_.1]
     apply Related.next _ earlier
     refine ⟨before.member,end_.2.1,ready_resume before.source callAt valid seen required,
-      Cells.start (aligned_resume valid (before.objects.at_call callAt) active.objects active.history),?_⟩
-    exact .call before.history callAt prepare (found_member b.callee) active.history site
+      Cells.start (aligned_resume valid (before.objects.at_call callAt) objects history),?_⟩
+    exact .call before.history callAt prepare (found_member b.callee) history site
+
+theorem returning (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
+    (stack : Stack img policy f initial rawStack saved_) (site : f.proc.code[pc]? = some (.ret flag)) :
+    ∃ next, advance p policy ⟨f.proc,pc,s⟩ rawStack m = .ok next ∧
+      Related img policy m next (Program.finish flag store saved_) :=
+  returningFrom typed active.source active.objects active.history (returns_at pc active.atPC site) stack site
 
 end ViveProofs.Renderer.Groups

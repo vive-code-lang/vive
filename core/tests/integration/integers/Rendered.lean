@@ -150,9 +150,10 @@ private def resultTable : IO Unit := do
       | throw (IO.userError s!"missing packed result for {key}")
     unless ok == found.isSome && (dest 1).bind Cell.contents == some (Int.ofNat x) && (dest 2).bind Cell.contents == some (Int.ofNat y) do
       throw (IO.userError s!"incorrect result for {key}")
-  let wrong := checked.unit.definitions.map (·.replace "row = row - UINT64_C(1)" "row = row + UINT64_C(1)")
-  if (Vive.Compiler.Rendered.Groups.compose g l.graph "decoder" symbol {checked.unit with definitions := wrong} mode).isOk then
-    throw (IO.userError "a changed decoder payload received a certificate")
+  for (from_,to_) in [("row = row - UINT64_C(1)", "row = row + UINT64_C(1)"), ("return true;", "return false;")] do
+    let wrong := checked.unit.definitions.map (·.replace from_ to_)
+    if (Vive.Compiler.Rendered.Groups.compose g l.graph "decoder" symbol {checked.unit with definitions := wrong} mode).isOk then
+      throw (IO.userError "a changed decoder received a certificate")
 
 private def sharedResultTail : IO Unit := do
   for privateWrites in [false,true] do
@@ -170,11 +171,16 @@ private def sharedResultTail : IO Unit := do
       throw (IO.userError "the shared assignments must stay in the continuation")
   let tests := (List.range 6).map fun i =>
     s!"test{i}:\n  eq key {i} -> arm{i % 2} test{i+1}\n"
-  let text := "proc grouped in key:word x?:word ok = x err =\n" ++ String.join tests ++
+  let text := "proc grouped in key:word bypass:word x?:word ok = x err =\n  eq bypass 1 -> arm1 test0\n" ++ String.join tests ++
     "test6:\n  return err\narm0:\n  set x 7\n  return ok\narm1:\n  set x 2\n  return ok\nend\n"
   let g ← IO.ofExcept (Vive.Compiler.fromSource text)
-  let some q := g.findProc? "grouped" | throw (IO.userError "missing grouped decoder")
-  if (ResultTables.plan q).isEmpty then throw (IO.userError "expected distinct grouped terminal results")
+  let l ← IO.ofExcept (Lowering.prepare g "grouped" "" false)
+  let some mode := Vive.Compiler.Rendered.Groups.Mode.fused? l.graph | throw (IO.userError "expected grouped results")
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "grouped" mode)
+  let store := checked.chain.image.root.worker.storage [0,1,73]
+  let .returned true dest := Shared.call checked.unit.definitions (l.toModule.symbol "grouped") 3 store
+    | throw (IO.userError "missing independently reached arm")
+  unless (dest 2).bind Cell.contents == some 2 do throw (IO.userError "lost the shared assignment")
 
 private def pairedCase : IO Unit := do
   let name := "from_full_product"

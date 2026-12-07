@@ -3,7 +3,7 @@ import Vive.Core.Native.ScalarC.Product
 import Vive.Core.Optimize.ResultTables.Check
 
 /-! Match a packed result lookup in the parsed function. Replay the
-    original route to a live C label with the same next block. -/
+    original route to a live C block or a shared return. -/
 namespace Vive.Core.Native.ScalarC.Results
 open Vive.C.Scalar ResultTables
 open Workers (binding outside wordBinary)
@@ -36,14 +36,29 @@ def fragment (p : Plan) (src : Variable) (body : List Action) : Fragment :=
     .branch (outside row p.data.words.size) (C.label p.miss) ::
     .assign (.temp 0) (.index (Workers.table p.data) row) :: payload p body,C.label p.hit⟩
 
-abbrev Arrives (w : Worker) (pcs : List Nat) (pc dest : Nat) :=
-  pc ∈ pcs ∧ w.fetch (C.label dest) = w.fetch (C.label pc)
+/-- The selected destination is a checked label. Several source returns
+    can finish at the same C return when they publish the same exit. -/
+inductive Arrives (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc dest : Nat) : Prop where
+  | block (seen : pc ∈ pcs) (same : w.fetch (C.label dest) = w.fetch (C.label pc))
+  | ret (seen : dest ∈ pcs) (site : q.code[pc]? = some (.ret ok))
+      (last : q.code[dest]? = some (.ret ok)) (done : w.fetch (C.label dest) = some (.ret ok))
 
-def arrive? (w : Worker) (pcs : List Nat) : Find (Arrives w pcs) :=
-  fun pc dest => if h : Arrives w pcs pc dest then some ⟨h⟩ else none
+def arrive? (q : CheckedProc) (w : Worker) (pcs : List Nat) : Find (Arrives q w pcs) := fun pc dest => do
+  if h : pc ∈ pcs ∧ w.fetch (C.label dest) = w.fetch (C.label pc) then return ⟨.block h.1 h.2⟩
+  let stop ← stop? q pc dest
+  match last : q.code[dest]? with
+  | some (.ret ok) =>
+    if h : dest ∈ pcs ∧ w.fetch (C.label dest) = some (.ret ok) then
+      have site : q.code[pc]? = some (.ret ok) := by
+        cases stop.down with
+        | same => exact last
+        | ret a b => exact a.trans (b.symm.trans last)
+      return ⟨.ret h.1 site last h.2⟩
+    else none
+  | _ => none
 
 inductive Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) : Block → Prop where
-  | lookup (exact : Claim q pc p (Arrives w pcs)) (size : p.data.words.size < 2^64)
+  | lookup (exact : Claim q pc p (Arrives q w pcs)) (size : p.data.words.size < 2^64)
       (input : binding w p.slot = some src) (word : src.ty = .u64)
       (outputs : writes w p.fields = some body) : Point q w pcs pc (.transfer (fragment p src body))
 
@@ -54,7 +69,7 @@ def check (plans : Index q) (w : Worker) (pcs : List Nat) (pc : Nat) (b : Block)
   match src : binding w p.slot, dst : writes w p.fields with
   | some key, some body =>
     if h : p.data.words.size < 2^64 ∧ key.ty = .u64 ∧ .transfer (fragment p key body) = b then
-      let claimed ← inspect? q (arrive? w pcs) pc p
+      let claimed ← inspect? q (arrive? q w pcs) pc p
       return ⟨h.2.2 ▸ Point.lookup claimed.down h.1 src h.2.1 dst⟩
     else none
   | _,_ => none

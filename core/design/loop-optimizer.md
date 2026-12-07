@@ -195,6 +195,13 @@ The lookup replaces decisions with a bound, a load, an optional hole test and ex
 
 The [source checker](../Vive/Core/Optimize/ResultTables/Check.lean) replays each comparison and its writes once, then checks every occupied row against the set of tested keys. The resulting claim covers every input word, including gaps and values outside the window. The [worker reader](../Vive/Core/Native/ScalarC/Results.lean) checks the parsed C table, arithmetic, writes and labels. Its [execution theorem](../../proofs/lean/ViveProofs/Renderer/ResultTables/Group.lean) relates each reached C block to a positive, bounded number of typed Reference instructions, preserving the caller stack, output slots and return status. The bound also covers paired products in the same worker group. A [hosted call](../../proofs/lean/ViveProofs/Renderer/Hosted/Transitions.lean) keeps the same provider response across the intervening ordinary instructions. These theorems apply to the accepted parsed scalar workers under their storage and typing assumptions.
 
+In a worker without loops, parallel entries or debugging, the emitter
+follows the successors of the selected lookup. It omits original arms
+that no other path reaches. If two arms share an exit, the
+[C reader](../Vive/Core/Native/ScalarC/Results.lean) checks that the
+surviving return publishes the same success or failure. A branch
+that enters either arm directly keeps its writes.
+
 In an integer lane map, a branch such as `if !n then n = 65536` replaces the value just tested. The lane planner checks the assignment with the same literal-arm reader. Its destination must hold one of the comparison operands, and the assignment must rejoin the skipped edge. Each lane selects its new value before any following store. The existing [assignment replay](../Vive/Core/LiteralBranchBounds.lean) covers the optional jump, and the [typed lane fixture](../tests/integration/typed_lanes/maps.vive) expands a zero dimension field while preserving the prefix written before a short destination.
 
 For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/Arithmetic.lean) bounds each required expression by `a*x + b` in mathematical integers. It takes the largest initial value and covers every backedge. Folding a byte into `r*x + byte` needs the bound `r*x + 255`. A proof covering all trips applies to the original loop. If the proof covers only a limited number of trips, an ordered version tests that limit on entry. Longer inputs run the checked loop, where leading zeros can still produce a valid result. Inspect the number of proved tests and the trip limit in the report.

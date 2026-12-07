@@ -102,4 +102,16 @@ theorem transitions_at (typed : Typing.WellTyped p root n) (sup : Supplies regis
   simpa only [CStep,Vive.C.Scalar.Foreign.effect,Program.step,Vive.C.Scalar.Foreign.offer,same] using
     transitions (st:=st) typed sup active stack
 
+theorem transitions_related (typed : Typing.WellTyped p root n) (sup : Supplies registry service)
+    (rel : Related img policy m src target) :
+    match src, target with
+    | .next frame_ ks mem, .running w cur ss =>
+        ∀ st, Matched (Src p policy registry service frame_ ks mem st) (CStep u service w cur ss st) (Aligned img policy m)
+    | .stop .., .returned .. => True
+    | _,_ => False := by
+  cases rel with
+  | next active parents _ same => exact fun _ => transitions_at typed sup active parents same
+  | one run rel => exact fun _ => ordinary run (.ready rel)
+  | done => trivial
+
 end ViveProofs.Renderer.Hosted

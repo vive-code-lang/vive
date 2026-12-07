@@ -129,6 +129,11 @@ def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) (na
   return header ++ "[] = {\n" ++
     String.intercalate ",\n" rows.toList ++ "\n  };"
 
+def Emitter.resultTable? (e : Emitter) (pc : Nat) : Option ResultTables.Plan := do
+  let picked ← e.resultTables.get.get? pc
+  guard (picked.table.fields.all fun c => !e.discardedDivResults.contains c.slot)
+  return picked.table
+
 def Instructions.resultTable (e : Emitter) (t : ResultTables.Plan) : Statement := Id.run do
   let key := e.arg (.reg t.slot)
   let ix := if t.base == 0 then key else key ++ " - " ++ e.arg (.lit t.base)
@@ -445,10 +450,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let test := C.compare f (a x) (a y)
     if e.debugInfo.any (·.stepping) then return cond test yes no
     if f == .eq then
-      if let some picked := e.resultTables.get.get? pc then
-        let table := picked.table
-        if table.fields.all (fun c => !e.discardedDivResults.contains c.slot) then
-          return resultTable e table
+      if let some table := e.resultTable? pc then return resultTable e table
     if let some choice := LiteralBranches.find? e.proc yes no then
       unless e.discardedDivResults.contains choice.onTrue.dst do
         let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value

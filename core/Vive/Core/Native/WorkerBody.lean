@@ -356,10 +356,28 @@ where
         if info.directOwners[pc]! < info.regions.size then ids := ids.insert d
     return ids
 
+/-- A table bypasses the tested keys and literal writes. Keep any arm
+    reached by another edge. Parallel and loop bodies can enter through
+    additional gates, so they retain their original instruction streams. -/
+private def Emitter.dispatchCode (e : Emitter) (code : List (Instr × Nat)) : List (Instr × Nat) := Id.run do
+  if e.resultTables.get.isEmpty then return code
+  let successors := fun pc => Id.run do
+    let ins := e.proc.code[pc]!
+    if let .step (.cmp .eq x y) _ _ := ins then
+      if let some table := e.resultTable? pc then
+        if (e.toProcedure.wordDecision? pc .eq x y).isNone then
+          return [table.hit,table.miss]
+    return ins.successors
+  let roots := 0 :: (e.bytePrefix.map (·.failure)).toList
+  let .ok live := ControlFlow.visit successors (Array.replicate e.proc.code.size false) roots | return code
+  return code.filter fun (_,pc) => live[pc]!
+
 def Emitter.mergedCode (e : Emitter) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords)
     (storage := e.wordStorage) : Result WorkerCode := do
   let (_,base) :: alternatives := frame.targets | unreachable!
+  let code := if e.debugInfo.isSome || !sites.isEmpty || !e.loops.info.regions.isEmpty then code
+    else e.dispatchCode code
   let lower := ({e with lowWords := storage} : Emitter).bodyCode code sites plans frame.variant.mode
   let blocks ← lower base
   let mut body := blocks

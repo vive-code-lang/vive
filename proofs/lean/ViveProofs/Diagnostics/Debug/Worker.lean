@@ -53,7 +53,7 @@ theorem merged (enabled : e.debugInfo = some info)
   | nil => rw [targets] at out; cases out
   | cons t ts =>
     obtain ⟨goal,selected⟩ := t
-    simp only [targets,pure_bind] at out
+    simp only [targets,pure_bind,enabled,Option.isSome_some,Bool.true_or,ite_true] at out
     obtain ⟨start,ready,out⟩ := Result.bind_ok out
     obtain ⟨final,merge,out⟩ := Result.bind_ok out
     cases Except.ok.inj out
