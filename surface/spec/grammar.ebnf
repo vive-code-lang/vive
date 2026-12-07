@@ -78,11 +78,15 @@ code-number = INT | code-value | relative-code ;
 code-set = [ code-name ], ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
-column-type = ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, [ ".", "mask" ], ">" ] | "f32" | "f64" | "bytes" ;
+column-width = "u8" | "u16" | "u32" | "u64" ;
+column-family = column-width, "<", code-name, [ ".", "mask" ] ;
+column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" ;
 column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
    Its ".." default supplies the current member name. *)
-code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) ] ;
+(* A type close immediately followed by a default lexes as one token. *)
+code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) ]
+            | code-name, ":", column-family, ">=", ( code-attribute | ".." ) ;
 (* Table indices are row numbers. A column schema selects numeric types only. *)
 numeric-table = [ "private" ], "table", code-name,
                 ( ( "f32" | "f64" ), NEWLINE | NEWLINE, "columns", code-column, { code-column }, NEWLINE ),
