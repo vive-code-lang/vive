@@ -73,10 +73,11 @@ names the SDK installation path, refresh it with `vive lock DIR`.
 - The [loop optimizer](../../core/design/loop-optimizer.md) can
   group complete fields, use a successful last-element check to
   bound a traversal and combine bitwise AND or OR at the input
-  width. A proven bound on a loop input can narrow the intermediate
-  arithmetic that consumes it. The loop retains the full result when
-  needed, including the seed of an empty fold. Strict floating-point operations recheck the
-  controls after a host accessor (VC-001, VC-003, VC-014).
+  width. A proven bound on a loop input can narrow a comparison
+  and the value it selects. Other operations keep their usual
+  width. An empty fold retains the entire seed. Strict floating-point
+  operations recheck the controls after a host accessor
+  (VC-001, VC-003, VC-014).
 - Bounds analysis shares unchanged slot ranges across branches.
   It keeps the strongest evidence common to the incoming edges.
   The verifier checks each proposed removal (VC-019).
@@ -8972,3 +8973,5 @@ Interface review at `dbcd82388a528468ec5245c8ffcc4fc3a9e61fda`: Review optional 
 Interface review at `b98181181ebcf1f78d7c02260bf04b7c0dd55918`: Review signed comparison domains and propagated operand widths at loop entry
 
 Interface review at `df0eaa65cfb565da27e5980e371622462d338907`: Review specialization of distinct groups after a shared trial and conversion of signed selections
+
+Interface review at `cf492360ad3eead3f5c3dc1aab1f78c09c64d270`: Review widths for comparison operands and the selected value

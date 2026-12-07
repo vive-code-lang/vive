@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "df0eaa65cfb565da27e5980e371622462d338907",
+  "reviewed_commit": "cf492360ad3eead3f5c3dc1aab1f78c09c64d270",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18991,5 +18991,5 @@
       "path": "proofs/lean/ViveProofs/Arithmetic/Axis.lean"
     }
   ],
-  "review_reason": "Review specialization of distinct groups after a shared trial and conversion of signed selections"
+  "review_reason": "Review widths for comparison operands and the selected value"
 }
