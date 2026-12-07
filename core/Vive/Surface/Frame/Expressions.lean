@@ -982,6 +982,15 @@ private def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) :
     problem t s!"{t.text} expects {inputs.length} inputs"
   return args
 
+private def editedOperands (t : Token) (args : Array Expr) : Compile (List String) := do
+  let some call ← resolveCall? t args | return []
+  -- An intrinsic can use the spelling of a worker with a different
+  -- signature. Only a valid application can edit its named inputs.
+  let s ← get
+  let .ok inputs _ := call.operands s | return []
+  let captures := (s.localCalls[call.target.text]?.map (·.actuals)).getD []
+  return InputEdits.targets s.path call.callee inputs.toList captures
+
 private def isProducer : Expr → Bool
   | .propagate _ (.call ..) => true
   | .propagate _ arg => isProducer arg
@@ -2103,6 +2112,7 @@ mutual
       let mut saved : WindowCaptures := {}
       let mut i := 0
       let last ← lastInputEdit args id
+      let mut changes : Option InputEdits := none
       for f in inputs do
         let mut a := args[i]!
         if let some producer := producer? a then
@@ -2174,9 +2184,15 @@ mutual
           else match f.type with
             | some ty => pure (ty == "word")
             | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
-        let value ← if needed then Observe.read v do
-          let tmp ← freshWord
-          emit arg.site ["set",tmp,v]
+        let mut snap? := none
+        if mode.isEmpty && i < last && !(← get).calls.parameters.isEmpty then
+          if let some ty := (← placeType v).filter (← get).calls.abstractInput then
+            let edits ← changes.elim (InputEdits.collect (← get).path editedOperands args) pure
+            changes := some edits
+            if i < edits.getD v 0 then snap? := some ty
+        let value ← if needed || snap?.isSome then Observe.read v do
+          let tmp ← freshSlot (snap?.getD "word")
+          emit arg.site [if needed then "set" else "dup",tmp,v]
           pure tmp
           else if mode.isEmpty then hold arg v (i < last) else pure v
         if mode.isEmpty then

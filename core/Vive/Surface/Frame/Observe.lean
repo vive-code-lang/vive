@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Bounds
 
 /-! Capture lexical operands and destinations for a separate proof query.
@@ -24,7 +25,8 @@ namespace Vive.Surface.Frame.Observe
   let start := (← get).lines.size
   let saved ← save
   let some ty ← placeType place | return saved
-  if (← get).isScalar ty then
+  let s ← get
+  if s.isScalar ty || s.calls.abstractInput ty then
     modify fun st =>
       let held : ScalarRead := {place,saved,start}
       {st with observed := st.observed.map fun o => {o with pending := o.pending.push held}}

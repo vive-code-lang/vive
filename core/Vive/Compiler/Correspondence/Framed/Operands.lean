@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CodeNames
 import Vive.Compiler.Correspondence.Framed.Selections
+import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Frame.PackedLayout
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -452,8 +453,9 @@ def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.Scala
 
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
   let stop := (← get).program.commands.size
+  let ctx ← read
   for x in xs do
-    if x.start < stop && (← scalarType? x.place).isSome then
+    if x.start < stop && (← typeOf x.place).any (fun ty => ctx.isScalar ty || ctx.calls.abstractInput ty) then
       modify fun s => {s with program := {s.program with reads := s.program.reads.push {x with stop}}}
 
 def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp := "view.len") : Read String := do

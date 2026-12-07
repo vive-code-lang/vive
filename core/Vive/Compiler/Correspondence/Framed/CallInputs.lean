@@ -6,7 +6,7 @@ import Vive.Compiler.Correspondence.Framed.Storage
     scalar expression denotes its value when that operand is reached. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token)
-open Surface.Frame (Callable)
+open Surface.Frame (Callable InputEdits)
 
 structure Callee where
   written : Token
@@ -145,6 +145,12 @@ theorem Callee.arguments_iff (c : Callee) {formals : List Input} :
     rw [forwarded_iff.mpr h]
     rfl
 
+private def editedOperands (t : Token) (args : Array Expr) : Read (List String) := do
+  let some c ← callee? t args[0]? | return []
+  let .ok (_,inputs) := c.arguments (args.toList.map (Input.fromPlace · "")) | return []
+  let captures := ((← read).localCalls[c.target.text]?.map (·.actuals)).getD []
+  return InputEdits.targets (← get).scope.names.place c.signature (inputs.map Input.term) captures
+
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.readAs none expected
   if ty == "word" then return ← boolWord term.term.site (← produce)
@@ -164,7 +170,7 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
   arg.readAs (some (← temporary ty))
 
 private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
-    (arg : Input) (hint : Option String) (later : Bool) :
+    (arg : Input) (hint : Option String) (later : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
     let ready ← checkpoint arg.term.site
@@ -185,21 +191,26 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
     else pass arg (scope.shapes.inputType arg.term f hint) hint
-  let ty := f.type <|> (← typeOf value)
+  let actual ← typeOf value
+  let generic := actual.any (← read).calls.abstractInput
+  let ty := f.type <|> actual
   let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
-    else if copy || (← scalarType? value).isSome then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
+    else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
     else pure none
-  if copy then
+  let capture ← if generic && later then
+    pure (decide (i < (← liftM changes.get).getD value 0))
+    else pure false
+  if copy || capture then
     let start := (← get).program.commands.size
-    let dst ← temporary
-    effect arg.term.site "set" [dst, value]
+    let dst ← temporary (if copy then "word" else actual.getD "")
+    effect arg.term.site (if copy then "set" else "dup") [dst, value]
     return ← finish dst trace (some {place := value, saved := dst, start})
   let held ← hold arg.term value later
   finish held.saved trace (some held)
 
 private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later : Bool)
-    (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
+    (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
   let bound ← arg.prepare?
   let latest ← if bound.isSome then do pure (← get).program.calls.back? else pure none
@@ -238,7 +249,7 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
       if let some src ← read_ then return ← issued src.name {indices := src.indices} next
-  let (v,seen) ← argument first scope c f arg hint later
+  let (v,seen) ← argument first scope c f arg hint later changes i
   return (v,{next with reads := seen.elim next.reads next.reads.push})
 
 abbrev Bindings := List (String × String)
@@ -302,6 +313,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term
     let original := args.map Input.term
+    let st ← get
+    let changes : Thunk (Core.Result InputEdits) := if ctx.calls.parameters.isEmpty then ⟨fun _ => .ok {}⟩ else ⟨fun _ =>
+      ((InputEdits.collect scope.names.place editedOperands original.toArray).run ctx).run' st⟩
     let mut pending := args.countP edits
     let mut held : Windows.Saved := {}
     let mut actual := #[]
@@ -349,11 +363,11 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       if let some at_ := dispatch? then
         if let .name key := arg.term then
           let place ← name key.text
-          if (← scalarType? place).isSome then
+          if (← typeOf place).any (fun ty => ctx.isScalar ty || ctx.calls.abstractInput ty) then
             actual := actual.push ⟨f.name,place,some ⟨place,at_,none,none⟩,at_,at_,none⟩
             continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
-      let (v, next) ← parameter scope c.signature f arg hint (pending > 0) held
+      let (v, next) ← parameter scope c.signature f arg hint (pending > 0) changes actual.size held
       if c.signature.mode f == .take && Surface.Frame.computedInput arg.term then
         let ty := (← typeOf v.actual).bind (← read).calls.storageType?
         unless ty.any scope.shapes.forgettable do

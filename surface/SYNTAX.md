@@ -224,8 +224,13 @@ transfers control before the selected read.
 Arguments evaluate from left to right. In
 `digits(clock, advance(edit clock)?.value, clock)?`, the first and
 last inputs see the clock before and after the edit. This also applies
-if you name its type with `type Tick = word` or change a slice boundary
-in a later argument. A borrowed result still
+if you name its type with `type Tick = word`, pass it through a generic
+procedure, or change a slice boundary in a later argument.
+When an edit requires saving a generic value, Vive infers that its type
+must support copying. If it owns storage and you want to pass its
+updated contents, finish the edit first. Other inputs can still borrow
+their owners.
+A borrowed result still
 borrows its original storage. If you need to move or dispose of an
 owner after the read, give the result a name.
 [Worked examples](../core/tests/integration/source_forms/logical_calls.py)

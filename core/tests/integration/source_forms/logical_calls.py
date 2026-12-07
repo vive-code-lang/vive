@@ -252,6 +252,24 @@ fn caller(flag:word) -> result current changed:word
     check_framed(work)
 
 
+def check_generic_order(work):
+    fn = export(work, """private fn first<A,T>(owner:A, n y:T) -> value:T = n
+private fn keep<A,T>(owner:A, edit n:T, next:T) -> saved:T
+  let change = fn() -> value:T
+    n = next
+    return n
+  return first(.., change()?)?
+fn caller(seed:word) -> before after count:word
+  let data:buffer<word> = ..0
+  using data
+  let n:word = seed
+  before = keep(data, edit n, 8)?
+  return before n data.len
+""", [WORD])
+    assert observe(fn, 1) == (1, 8, 0)
+    check_framed(work)
+
+
 def check_inline_statement(work):
     source = """places: word
 private fn accept(pos)
@@ -3094,7 +3112,7 @@ def main():
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
-        check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_alias_order,
+        check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_alias_order, check_generic_order,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
