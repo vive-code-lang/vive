@@ -113,13 +113,14 @@ private def rejoinedCalls : Bool := Id.run do
 #guard rejoinedCalls
 
 -- Refusal can enter from any call. The middle two edges see the
--- first call's success value. The later two see the intervening write.
+-- first call's success value. The later two and the final success see the intervening write.
 private def refusedCalls : Bool := Id.run do
   let callee : Proc := {(default : Proc) with name := "replace", args := [slot "x"], yes := ["x"], no := ["x"]}
-  let d : Proc := {(default : Proc) with args := [slot "a",slot "b"], no := ["a","b"]}
+  let d : Proc := {(default : Proc) with args := [slot "a",slot "b"], yes := ["a","b"], no := ["a","b"]}
   let call := fun pc i => (.step (.call callee.name [] [i] []) (pc+1) 7 : Instr)
   let code := #[call 0 0,call 1 1,call 2 1,step 3 (.set 0 (.lit 29)),call 4 1,call 5 1,.ret true,.ret false]
   let g := SSA.build d code (SSA.signatures [callee])
+  if g.valueAt? 6 0 != some (.literal 29) || g.valueAt? 6 1 != some (.result 5 1 true) then return false
   let some arg := g.sites[7]!.returns.find? (·.home == 0) | return false
   let env : SSA.Environment := ({} : SSA.Environment).insert (.result 0 0 true) 17 |>.insert (.result 0 0 false) 23
   return ([(0,23),(1,17),(2,17),(4,29),(5,29)] : List (Nat × UInt64)).all fun (i,x) =>

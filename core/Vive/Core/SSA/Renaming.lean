@@ -3,16 +3,21 @@ import Vive.Core.SSA.Saved
 
 namespace Vive.Core.SSA.Builder
 
-/-- If all incoming edges are the exits of one instruction and the slot
-    survives both, the join cannot change its incoming name. -/
-private theorem Named.forward {cfg : CFG}
-    (order : cfg.predecessors[pc]! = [.from prev x,.from prev y])
+private def Follows (cfg : CFG) (pc prev : Nat) :=
+  (∃ via, cfg.predecessors[pc]! = [.from prev via]) ∨
+    (∃ x y, cfg.predecessors[pc]! = [.from prev x,.from prev y])
+
+/-- When all incoming edges leave one instruction and the slot survives
+    both exits, the continuation inherits its name. -/
+private theorem Named.forward {cfg : CFG} (order : Follows cfg pc prev)
     (yes : cfg.effects[prev]!.success.lookup i = none)
     (no : cfg.effects[prev]!.refusal.lookup i = none)
     (source : Named cfg prev i v) : Named cfg pc i v := by
   have reached (e : Exit) : Incoming cfg (.from prev e) i v := by
     refine .kept ?_ source
     cases e <;> first | exact yes | exact no | rfl
+  rcases order with ⟨via,one⟩ | ⟨x,y,order⟩
+  · exact .sole one (reached via)
   by_cases self : v = .param pc i
   · rw [self]; exact .parameter
   refine .common [(.from prev y,v),(.from prev x,v)] (by simp [order]) ?_ ?_
@@ -50,7 +55,7 @@ private def beginChain (cfg : CFG) (pc : Nat) : Chain cfg pc :=
   ⟨pc,{},by simp⟩
 
 private def Chain.extend (prior : Chain cfg prev) (pc : Nat)
-    (order : ∃ x y, cfg.predecessors[pc]! = [.from prev x,.from prev y]) : Chain cfg pc :=
+    (order : Follows cfg pc prev) : Chain cfg pc :=
   let effect := cfg.effects[prev]!
   let ws := mark pc effect.refusal (mark pc effect.success prior.writes)
   ⟨prior.start,ws,by
@@ -59,17 +64,24 @@ private def Chain.extend (prior : Chain cfg prev) (pc : Nat)
     · simpa only [hit,Option.getD_some] using src
     obtain ⟨tail,no⟩ := skipped hit
     obtain ⟨earlier,yes⟩ := skipped (tail ▸ hit)
-    obtain ⟨_,_,order⟩ := order
     exact Named.forward order yes no (prior.back i v (by simpa only [ws,tail,earlier] using src))⟩
 
 private abbrev Chains (cfg : CFG) := Std.DHashMap Nat (Chain cfg)
 
-private def parent? (cfg : CFG) (pc : Nat) :
-    Option {prev // ∃ x y, cfg.predecessors[pc]! = [.from prev x,.from prev y]} :=
-  match cfg.predecessors[pc]! with
+private def parent? (cfg : CFG) (pc : Nat) : Option {prev // Follows cfg pc prev} :=
+  match h : cfg.predecessors[pc]! with
+  | [.from a x] =>
+    -- Calls can define new names on both exits. Straight-line writes already have an index.
+    if a < pc && !cfg.effects[a]!.refusal.isEmpty then some ⟨a,.inl ⟨x,h⟩⟩ else none
   | [.from a x,.from b y] =>
-    if same : a = b ∧ a < pc then some ⟨a,x,y,by rw [same.1]⟩ else none
+    if same : a = b ∧ a < pc then some ⟨a,.inr ⟨x,y,by simpa only [same.1] using h⟩⟩ else none
   | _ => none
+
+/-- Only joins need a parameter plan. -/
+private def incomingOrder (es : List Edge) : List Edge × Nat :=
+  match es with
+  | _::_::_ => (es.reverse,es.length)
+  | _ => default
 
 private structure Renaming (s : Type) where
   cfg : CFG
@@ -77,15 +89,19 @@ private structure Renaming (s : Type) where
   values : ST.Ref s (Stored cfg)
   parameters : ST.Ref s (Parameters cfg)
   edges : Array (List Edge × Nat)
-  order : edges = cfg.predecessors.map (fun es => (es.reverse,es.length))
+  order : edges = cfg.predecessors.map incomingOrder
 
 private theorem Renaming.plan (r : Renaming s) (pc : Nat) (rows : List (Edge × Value))
+    (order : r.cfg.predecessors[pc]! = a::b::rest)
     (read : rows.map Prod.fst = r.cfg.predecessors[pc]!.reverse) :
     r.edges[pc]! = (rows.map Prod.fst,rows.length) := by
   have length : r.cfg.predecessors[pc]!.length = rows.length := by simpa using (congrArg List.length read).symm
-  rw [read,←length,r.order]
-  simp only [getElem!_def,Array.getElem?_map]
-  cases r.cfg.predecessors[pc]? <;> rfl
+  have plan : r.edges[pc]! = incomingOrder r.cfg.predecessors[pc]! := by
+    rw [r.order]
+    simp only [getElem!_def,Array.getElem?_map]
+    cases r.cfg.predecessors[pc]? <;> rfl
+  rw [plan,read,←length,order]
+  rfl
 
 private abbrev Link (cfg : CFG) (first : Edge) (slot : Nat) :=
   {e : Edge // ∀ v, Incoming cfg e slot v → Incoming cfg first slot v}
@@ -93,21 +109,44 @@ private abbrev Link (cfg : CFG) (first : Edge) (slot : Nat) :=
 private theorem Link.back (link : Link cfg first slot) (h : link.val = e) (proof : Incoming cfg e slot v) :
     Incoming cfg first slot v := link.property v (h.symm ▸ proof)
 
-/-- Operand demands arrive in instruction order. Keep the last write
-    per slot at the newest join in a sequence. The terminal join keeps
-    its index for later uses, even across a jump. -/
-private def Renaming.advance (r : Renaming s) (pc : Nat) : ST s Unit := do
-  let some p := parent? r.cfg pc | return
-  unless (parent? r.cfg p.val).isSome do return
+private abbrev Current (cfg : CFG) := Option (Sigma (Chain cfg))
+
+@[inline] private def Current.at? (c : Current cfg) (pc : Nat) : Option (Chain cfg pc) := do
+  let ⟨k,chain⟩ ← c
+  if h : k = pc then some (h ▸ chain) else none
+
+/-- Move a single-edge index along the current path. A join can be
+    revisited after a jump, so its terminal index stays in the memo. -/
+private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : ST s (Current r.cfg) := do
+  let some p := parent? r.cfg pc | return c
+  unless (parent? r.cfg p.val).isSome do return c
+  let arity := r.cfg.predecessors[pc]!.length
+  if r.cfg.predecessors[p.val]!.length != arity then return c
+  if arity == 1 then
+    let prior := (c.at? p.val).getD (beginChain r.cfg p.val)
+    return some ⟨pc,prior.extend pc p.property⟩
   let prior ← r.chains.modifyGet fun seen =>
     (seen.getD p.val (beginChain r.cfg p.val),seen.erase p.val)
   r.chains.modify (·.insert pc (prior.extend pc p.property))
+  return c
 
 private def Chain.earlier? (chain : Chain cfg pc) (i : Nat) :
     Option {prev // ∀ v, Named cfg prev i v → Named cfg pc i v} := do
   let start := chain.writes[i]?.getD chain.start
   guard (start != pc)
   return ⟨start,chain.back i⟩
+
+/-- Use the incoming edge at the last change without storing an extra
+    binding at an intermediate block where the operand is never read. -/
+@[inline] private def Current.origin (c : Current cfg) (pc i : Nat)
+    (one : cfg.predecessors[pc]! = [e]) : {edge // ∀ v, Incoming cfg edge i v → Named cfg pc i v} :=
+  let fallback := ⟨cfg.sharedIncoming[pc]!,fun _ src => Named.earlier one src⟩
+  match (c.at? pc).bind (·.earlier? i) with
+  | none => fallback
+  | some prior =>
+    match order : cfg.predecessors[prior.val]! with
+    | [edge] => ⟨edge,fun v h => prior.property v (.sole order h)⟩
+    | _ => fallback
 
 /-- Consecutive exits can carry the same untouched operand to a common
     continuation. Only one predecessor needs a recursive lookup. -/
@@ -184,7 +223,7 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
 
 /-- Memoize demanded bindings in place. Install a join's provisional name
     before following its backedges. Single predecessors forward directly. -/
-private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s (Name r.cfg pc slot) := do
+private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc slot : Nat) : ST s (Name r.cfg pc slot) := do
   if hold : r.cfg.fixedInputs[slot]! then return ⟨.input slot,.fixed hold⟩
   if let some v := (← r.values.get).find pc slot then return v
   let head := r.cfg.heads[pc]!
@@ -198,7 +237,7 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s (Name 
         match h : r.cfg.effects[prev]!.definition exit slot with
         | some (.value v) => return ⟨v,route.back current (.write h)⟩
         | some (.copy src) =>
-          let v ← Renaming.read r prev src
+          let v ← Renaming.read r chain prev src
           return ⟨v.val,route.back current (.copied h v.property)⟩
         | none =>
           -- An incoming operand can cross many unchanged edges. Only joins
@@ -207,43 +246,45 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s (Name 
           match hit : r.cfg.previous prev slot with
           | some (_, .value v) => return ⟨v,route.back current (.kept h (.write hit))⟩
           | some (atPC, .copy src) =>
-            let v ← Renaming.read r atPC src
+            let v ← Renaming.read r chain atPC src
             return ⟨v.val,route.back current (.kept h (.copied hit v.property))⟩
           | none =>
             let head := r.cfg.heads[prev]!
             match one : r.cfg.predecessors[head]! with
             | [_] =>
-              link := ⟨r.cfg.sharedIncoming[head]!,fun _ src => route.back current (.kept h (.head hit (.earlier one src)))⟩
+              let origin := chain.origin head slot one
+              link := ⟨origin.val,fun _ src => route.back current (.kept h (.head hit (origin.property _ src)))⟩
             | _ =>
-              let v ← Renaming.read r head slot
+              let v ← Renaming.read r chain head slot
               return ⟨v.val,route.back current (.kept h (.head hit v.property))⟩
     return default
   let v : Name r.cfg pc slot ← match hit : r.cfg.previous pc slot with
     | some (_, .value v) => pure ⟨v,.write hit⟩
     | some (atPC, .copy src) => do
-      let v ← Renaming.read r atPC src
+      let v ← Renaming.read r chain atPC src
       pure ⟨v.val,.copied hit v.property⟩
     | none =>
       if head != pc then do
-        let v ← Renaming.read r head slot
+        let v ← Renaming.read r chain head slot
         pure ⟨v.val,.head hit v.property⟩
       else match order : r.cfg.predecessors[pc]! with
         | [] => pure ⟨.vacant,.orphan order⟩
-        | [edge] => do
-          let v ← fromEdge edge
-          pure ⟨v.val,.sole order v.property⟩
-        | edges => do
+        | [_] => do
+          let origin := chain.origin pc slot order
+          let v ← fromEdge origin.val
+          pure ⟨v.val,origin.property _ v.property⟩
+        | a::b::rest => do
           if let some prior := ((← r.chains.get).get? pc).bind (·.earlier? slot) then
-            let v ← Renaming.read r prior.val slot
+            let v ← Renaming.read r chain prior.val slot
             pure ⟨v.val,prior.property _ v.property⟩
           else
             let key := Value.param pc slot
             r.values.modify (·.record pc slot ⟨key,.parameter⟩)
-            let incoming ← rows fromEdge edges
+            let incoming ← rows fromEdge (a::b::rest)
             have next : incoming.1.map Prod.fst = r.cfg.predecessors[pc]!.reverse := by rw [order]; exact incoming.2.1
             let plan := r.edges[pc]!
             have packed : Supplied r.cfg (Parameter.pack key plan.1 plan.2 incoming.val) := by
-              rw [show plan = _ from r.plan pc _ next]
+              rw [show plan = _ from r.plan pc _ order next]
               exact .pack _ _ _ next incoming.2.2
             r.parameters.modify (·.push key plan incoming.val packed)
             match common : key.commonIncoming? (incoming.val.map Prod.snd) with
@@ -255,14 +296,16 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s (Name 
 def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runST fun s => do
   let effects := cfg.effects
   let names : Renaming s := ⟨cfg, ← ST.mkRef {}, ← ST.mkRef (Stored.empty size), ← ST.mkRef Parameters.empty,
-    cfg.predecessors.map (fun es => (es.reverse, es.length)),rfl⟩
+    cfg.predecessors.map incomingOrder,rfl⟩
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]
+  let mut chain : Current cfg := none
   for h : pc in [:effects.size] do
-    names.advance pc
+    if cfg.heads[pc]! == pc then chain ← names.advance pc chain
     for i in effects[pc].reads do
-      let v := (← names.read pc i).val
+      if cfg.fixedInputs[i]! then continue
+      let v := (← names.read chain pc i).val
       if (v matches .param ..) || v.home?.any (· != i) then
         homeUses := homeUses.push (pc,i,v)
   let parameters ← names.parameters.get
@@ -270,7 +313,7 @@ def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runS
   for (pc,i,v) in homeUses do
     let value := if first.isEmpty then v else first.resolve v
     if let some other := value.home? then
-      if i != other then discard <| names.read pc other
+      if i != other then discard <| names.read chain pc other
   let allParams ← names.parameters.get
   let a := if allParams.val.size == parameters.val.size then first else aliases allParams.val
   have generated : ∃ p : Parameters cfg, aliases p.1 = a := by
