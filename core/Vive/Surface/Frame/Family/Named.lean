@@ -31,6 +31,9 @@ structure TemplateFormal where
   input : TemplateInput
   deriving Inhabited
 
+/-- A local keeps its authored key, including braces for explicit interpolation. -/
+def FragmentLocal := String
+
 structure DeclarationFamily where
   parameters : Array TemplateFormal
   body : Array String
@@ -40,7 +43,7 @@ structure DeclarationFamily where
   statements : Bool
   arithmetic : Source.ArithmeticMode
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
-  locals? : Option (Array String) := none
+  locals? : Option (Array FragmentLocal) := none
   assembly : Bool := false
 
 def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
@@ -97,18 +100,17 @@ def header (statements : Bool) : Parse (Token × Array TemplateFormal) := do
   expect (if statements then "fragment" else "family")
   return (← identifier,← formals statements)
 
-def localName : Parse String := do
-  expect "{"
-  let key ← identifier
-  expect "}"
-  return key.text
+def moreLocals : Parse Bool := do
+  if (← peek).text == "<eof>" then return false
+  discard (accept ",")
+  return true
 
 def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
   let (name,args) ← header statements
   if !statements then return (name,args,none)
   unless ← accept "local" do return (name,args,none)
-  let keys ← Family.series localName (accept ",")
-  unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList) do
+  let keys ← Family.series (Family.parameter false) moreLocals
+  unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList.map Family.unbraced) do
     syntaxError name "duplicate fragment name"
   return (name,args,some keys)
 
@@ -384,7 +386,7 @@ structure Active where
   parents : List (String × Nat) := []
 
 def Use.privateKeys (u : Use) :=
-  let locals := (u.family.locals?.getD #[]).map fun label => "{" ++ label ++ "}"
+  let locals : Array String := u.family.locals?.getD #[]
   locals ++ u.values.map (·.formal)
 
 def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=

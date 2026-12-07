@@ -1218,17 +1218,17 @@ arguments outside nested groups and generic calls. In the bare form
 argument if it contains spaces outside a group. The final marked
 argument may extend to the end of the line. The caller’s lexical
 scope supplies the names in each expression after static substitution.</p>
-<p>A statement fragment may add <code>local {key}</code> or a comma-separated
-list of braced names after its parameter list. All parameter and local
-names must be distinct. In the fragment’s own lines, <code>{key}</code> as a
-complete symbol denotes a name private to this invocation. Bind it
-as a place with <code>let</code>, <code>:=</code> or <code>using</code>, or as a compile-time name
-with <code>static for</code>, <code>static expand</code> or <code>static let</code>. A bare <code>key</code>
-retains its ordinary meaning. A nested expansion can receive
-the private name as an explicit argument, including in an indexed
-place. The caller’s block and similarly spelled arguments keep their
-own bindings. Private locals require an <code>fn</code> or embedded
-<code>surface frame</code> body, with its ordinary scope, loan and cleanup rules.</p>
+<p>After its parameters, a statement fragment may list private names
+separated by spaces or commas. Each expansion gets fresh names. A
+<code>local key</code> declaration replaces <code>key</code> and <code>{key}</code> in the fragment's
+own lines. With <code>local {key}</code>, bare <code>key</code> retains its ordinary meaning.
+All parameters and locals must be distinct after removing braces.</p>
+<p>Bind a private place with <code>let</code>, <code>:=</code> or <code>using</code>. A <code>static for</code>,
+<code>static expand</code> or <code>static let</code> can bind a private compile-time name.
+A nested expansion can receive a private name, including in an indexed
+place. The caller's arguments and block keep their own bindings.
+Private locals require an <code>fn</code> or embedded <code>surface frame</code> body, with
+its ordinary scope, loan and cleanup rules.</p>
 <p>Write <code>..body</code> on a line of its own inside a statement fragment to
 put an indented caller block there. The fragment may contain one such
 line. Each invocation must then supply a nonempty block. Names inside
@@ -1631,8 +1631,8 @@ family-header = &quot;family&quot;, template-head ;
 literal-table = &quot;static&quot;, &quot;table&quot;, IDENT, NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT ;
 literal-table-line = family-lines, [ &quot;,&quot; ], NEWLINE ;
 static-header = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( family-rows | code-name ) ;
-fragment-header = [ &quot;asm&quot; ], &quot;fragment&quot;, template-head, [ &quot;local&quot;, fragment-local, { &quot;,&quot;, fragment-local } ] ;
-fragment-local = &quot;{&quot;, IDENT, &quot;}&quot; ;
+fragment-header = [ &quot;asm&quot; ], &quot;fragment&quot;, template-head, [ &quot;local&quot;, fragment-local, { [ &quot;,&quot; ], fragment-local } ] ;
+fragment-local = family-parameter ;
 template-head = IDENT, &quot;(&quot;, [ template-names ], &quot;)&quot; | IDENT, { template-parameter } ;
 template-names = template-parameter, { &quot;,&quot;, template-parameter } ;
 template-parameter = family-parameter, [ &quot;:&quot;, IDENT ] ;

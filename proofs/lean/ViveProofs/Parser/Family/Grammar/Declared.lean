@@ -37,12 +37,6 @@ theorem signature (valid : Schema g) (plain : PlainNames s) (h : Signature kind 
     · exact Syntax.absent.seq (tag.seq (hd.seq Syntax.absent))
   exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
 
-private theorem localName (valid : Schema g) (src : Input s) (h : Declared.LocalName s k t) :
-    Syntax g (ref "fragment-local") s t := by
-  obtain ⟨left,id,_,right,rfl⟩ := h
-  have key := Syntax.ident (g:=g) (src.plain.advance _ id)
-  exact ((Syntax.literal left).seq (key.seq (Syntax.literal right))).grant (valid.forms _ braced (by simp [named]))
-
 theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind assembly s pair t)
     (allowed : assembly → kind) : Syntax g (ref (definitionName kind)) s t := by
   obtain ⟨start,flag,u,first,suffix⟩ := h
@@ -62,7 +56,7 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
       split at suffix
       · rename_i present
         obtain ⟨_,_,keys,_⟩ := suffix
-        obtain ⟨_,name_,tail⟩ := series (localName valid) Declared.LocalName.span (from_.span first.span).advance keys
+        obtain ⟨_,name_,tail⟩ := local_names valid (from_.span first.span).advance.plain keys
         exact ((Syntax.literal (beq_iff_eq.mp (Bool.and_eq_true_iff.mp present).2)).seq (name_.seq tail)).present
       · rw [←suffix.2]; exact Syntax.absent
     have shape : Syntax g (definition true) s t :=

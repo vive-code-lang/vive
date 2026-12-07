@@ -2303,14 +2303,25 @@ spaces, as in `expand Match Op::lt compare_lt`. A call without operands
 can use just the template name, as in `instantiate ByteBuffers`. Use
 the parenthesized argument list when passing a table of rows.
 
-When writing a fragment, add `local {at}` after its parameter list
-to give each expansion a private name. For example, declare
-`let {at}:word` for a loop cursor. A caller’s own `at` remains
-visible inside its block. You can list more names with
-`local {hi}, {mid}` and pass a private name to a nested fragment
-by writing it in braces. A loop such as `static for {hi} in limits`
-can bind the private name itself. A bare `hi` in the caller's block
-still refers to the caller's variable.
+Give a fragment its own scratch names with `local`. Each expansion
+gets fresh names, even inside another expansion.
+
+```vive
+fragment Swap a b local saved
+  saved := a
+  a = b
+  b = saved
+```
+
+`expand Swap(row.saved, old)` exchanges two values. The name
+`saved` in the caller's argument still denotes the field. Names in
+a caller's `..body` block also keep their original meaning.
+
+Use spaces or commas to separate names, as in `local hi mid`.
+If the fragment's **own** lines must also spell a field `.saved`,
+declare `local {saved}` and write `{saved}` for the temporary.
+For more examples, see the [binary search](../core/std/partition_point.vive)
+and a [private loop over buffer fields](../core/std/small_buffer.vive).
 
 A `static expand` copies the expanded
 statements into one scope, where a repeated `:=` is a duplicate

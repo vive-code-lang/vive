@@ -1495,17 +1495,18 @@ argument if it contains spaces outside a group. The final marked
 argument may extend to the end of the line. The caller’s lexical
 scope supplies the names in each expression after static substitution.
 
-A statement fragment may add `local {key}` or a comma-separated
-list of braced names after its parameter list. All parameter and local
-names must be distinct. In the fragment’s own lines, `{key}` as a
-complete symbol denotes a name private to this invocation. Bind it
-as a place with `let`, `:=` or `using`, or as a compile-time name
-with `static for`, `static expand` or `static let`. A bare `key`
-retains its ordinary meaning. A nested expansion can receive
-the private name as an explicit argument, including in an indexed
-place. The caller’s block and similarly spelled arguments keep their
-own bindings. Private locals require an `fn` or embedded
-`surface frame` body, with its ordinary scope, loan and cleanup rules.
+After its parameters, a statement fragment may list private names
+separated by spaces or commas. Each expansion gets fresh names. A
+`local key` declaration replaces `key` and `{key}` in the fragment's
+own lines. With `local {key}`, bare `key` retains its ordinary meaning.
+All parameters and locals must be distinct after removing braces.
+
+Bind a private place with `let`, `:=` or `using`. A `static for`,
+`static expand` or `static let` can bind a private compile-time name.
+A nested expansion can receive a private name, including in an indexed
+place. The caller's arguments and block keep their own bindings.
+Private locals require an `fn` or embedded `surface frame` body, with
+its ordinary scope, loan and cleanup rules.
 
 Write `..body` on a line of its own inside a statement fragment to
 put an indented caller block there. The fragment may contain one such
@@ -1931,8 +1932,8 @@ family-header = "family", template-head ;
 literal-table = "static", "table", IDENT, NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
-fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-local, { ",", fragment-local } ] ;
-fragment-local = "{", IDENT, "}" ;
+fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-local, { [ "," ], fragment-local } ] ;
+fragment-local = family-parameter ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
 template-parameter = family-parameter, [ ":", IDENT ] ;

@@ -51,10 +51,10 @@ fragment Read_word value key
   let value
   dup value key
 
-fragment Read_u8 value key local {byte}
-  let {byte}:u8, value
-  dup {byte} key
-  u8.to_word value {byte}
+fragment Read_u8 value key local byte
+  let byte:u8, value
+  dup byte key
+  u8.to_word value byte
 
 static for T in [word u8]
   fn fold_ref_{T}(edit key:&T, edit state)

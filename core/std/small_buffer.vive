@@ -36,9 +36,9 @@ fn small_push_reserved<T>(owner, row:T)
     owner.inline = 1
 
 # Lend just the initialized rows and restore the owner after the edit.
-fragment EditSmall cells owner local {inline}, {kind}, {part}
-  {inline} := owner.inline
-  static for {kind} {part} in [1 single, 0 backing]
-    if {inline} == {kind}
-      using cells := edit owner.{part}[..]
+fragment EditSmall cells owner local active kind part
+  active := owner.inline
+  static for kind part in [1 single, 0 backing]
+    if active == kind
+      using cells := edit owner.part[..]
       ..body

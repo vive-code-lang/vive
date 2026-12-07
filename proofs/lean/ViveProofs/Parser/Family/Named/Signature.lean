@@ -149,40 +149,31 @@ theorem Signature.span (h : Signature statements s pair t) : Span s t :=
 
 theorem Signature.distinct (h : Signature statements s pair t) : (pair.2.map (·.key)).toList.Nodup := h.2.2.distinct
 
-def start (s : Cursor) := advance (advance (advance s))
+def MoreLocals (s : Cursor) (more : Bool) (t : Cursor) :=
+  if more then (token s).text ≠ "<eof>" ∧ ∃ comma, Probe true "," s comma t
+  else (token s).text = "<eof>" ∧ s = t
 
-theorem start_span : Span s (start s) := (Span.advance.trans .advance).trans .advance
+theorem moreLocals_iff : Reads Frame.DeclarationFamily.moreLocals s b t ↔ MoreLocals s b t := by
+  by_cases stop : (token s).text = "<eof>" <;> cases b <;>
+    simp [Frame.DeclarationFamily.moreLocals,MoreLocals,stop,Probe,and_assoc,exists_and_left]
 
-def LocalName (s : Cursor) (key : String) (t : Cursor) :=
-  (token s).text = "{" ∧ Named (advance s) (name s).text ∧ (name s).text = key ∧
-  (token (advance (advance s))).text = "}" ∧ start s = t
-
-theorem LocalName.span (h : LocalName s key t) : Span s t ∧ s.pos < t.pos := by
-  rw [←h.2.2.2.2]
-  exact ⟨start_span,by simp only [start,advance]; omega⟩
-
-theorem local_iff : Reads Frame.DeclarationFamily.localName s key t ↔ LocalName s key t := by
-  simp [Frame.DeclarationFamily.localName,LocalName,name,start,and_assoc,exists_and_left]
-  simp [and_comm,and_left_comm,and_assoc]
-
-abbrev LocalNames := Series LocalName (Probe true ",")
+abbrev LocalNames := Series (Binder false) MoreLocals
 
 def Suffix (stmts : Bool) (args : Array Frame.TemplateFormal) (s : Cursor) (locals : Option (Array String)) (t : Cursor) :=
   if stmts && (token s).text == "local" then
     ∃ keys, locals = some keys ∧ LocalNames (advance s) keys.toList t ∧
-     (args.toList.map (fun x => Frame.Family.unbraced x.key) ++ keys.toList).Nodup
+     (args.toList.map (fun x => Frame.Family.unbraced x.key) ++ keys.toList.map Frame.Family.unbraced).Nodup
   else locals = none ∧ s = t
 
 def Description (stmts : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
   ∃ u, Signature stmts s (out.1,out.2.1) u ∧ Suffix stmts out.2.1 u out.2.2 t
 
 private theorem description_iff : Reads (Frame.DeclarationFamily.definition stmts) s out t ↔ Description stmts s out t := by
-  have comma : ∀ {s w t}, Reads (accept ",") s w t ↔ Probe true "," s w t := probe_iff (enabled:=true)
   rcases out with ⟨nm,args,locals⟩
   unfold Frame.DeclarationFamily.definition Description
   rw [reads_bind]
   simp only [signature_iff,Prod.exists]
-  cases stmts <;> simp [Suffix,LocalNames,series_as local_iff comma,reads_ite,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
+  cases stmts <;> simp [Suffix,LocalNames,series_as (binder_iff (joined:=false)) moreLocals_iff,reads_ite,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
 
   · constructor
     · rintro ⟨_,_,_,h,rfl,rfl,rfl,rfl⟩; exact ⟨h,rfl⟩

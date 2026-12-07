@@ -432,11 +432,11 @@ fn caller(source:&Box) -> ref:&Box@source
 
 
 def check_fragment_bodies(work):
-    (work / "mutate.vive").write_text("""fragment Update(xs, index, item) local {key}
-  {key} := index
-  slots.take xs {key} item ?
+    (work / "mutate.vive").write_text("""fragment Update(xs, index, item) local x
+  x := index
+  slots.take xs x item ?
   ..body
-  slots.put xs {key} item ?
+  slots.put xs x item ?
 fragment EditPair(xs, low, high) local {key}
   expand Seed [1 {key}]
   expand Update(xs, 0, low)
@@ -446,9 +446,9 @@ fragment CopyRaw(dst) local {held}
   locals {held}:word
   set {held} 1
   set dst {held}
-fragment Seed(pairs) local {value}, {slot}
-  static expand ({value}, {slot}) in pairs
-    {slot} := {value}
+fragment Seed(pairs) local value, {slot}
+  static expand (value, {slot}) in pairs
+    {slot} := value
 """)
     source = """import mutate.vive
 places: word

@@ -9,13 +9,13 @@ struct SlotLinkOf<Id> prior next:Id
 struct SlotOrderOf<Id> first last:Id
 
 # Check both identifiers before changing either link.
-fragment JoinSlots rows member chain left:expr right:expr local {ends}
-  {ends} := chain
-  {ends} = .(left, right)?
-  if left then rows[left - 1].member.next = {ends}.last
-  else chain.first = {ends}.last
-  if right then rows[right - 1].member.prior = {ends}.first
-  else chain.last = {ends}.first
+fragment JoinSlots rows member chain left:expr right:expr local ends
+  ends := chain
+  ends = .(left, right)?
+  if left then rows[left - 1].member.next = ends.last
+  else chain.first = ends.last
+  if right then rows[right - 1].member.prior = ends.first
+  else chain.last = ends.first
 
 # Append a detached slot.
 fragment AppendSlot rows member chain slot:expr
@@ -24,7 +24,7 @@ fragment AppendSlot rows member chain slot:expr
   expand JoinSlots rows member chain slot 0
 
 # Remove a member. Its own link remains available to the caller.
-fragment UnlinkSlot rows member chain slot:expr local {link}
+fragment UnlinkSlot rows member chain slot:expr local link
   guard slot
-  {link} := rows[slot - 1].member
-  expand JoinSlots rows member chain {link}.prior {link}.next
+  link := rows[slot - 1].member
+  expand JoinSlots rows member chain link.prior link.next

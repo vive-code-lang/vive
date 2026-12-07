@@ -59,11 +59,7 @@ private theorem head_end (kind) : Ends (Frame.DeclarationFamily.header kind) := 
 private theorem definition_end (kind) : Ends (Frame.DeclarationFamily.definition kind) := by
   intro base term
   have head := head_end kind term
-  have item : Ends Frame.DeclarationFamily.localName := by
-    intro base _
-    unfold Frame.DeclarationFamily.localName
-    resolve Total.After.expect
-  have locals := comma_end item term
+  have locals := locals_end term
   unfold Frame.DeclarationFamily.definition
   apply Total.After.bind _ _ head
   rintro ⟨nm,args⟩

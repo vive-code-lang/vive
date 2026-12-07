@@ -2,10 +2,10 @@
 places: word
 
 # The negative half runs in reverse. The positive half starts at +0.
-fragment RankEncoding dst bits:expr sign below above local {flip}
-  let {flip}:word
-  select.lt {flip} bits sign below above
-  dst = bits ^ {flip}
+fragment RankEncoding dst bits:expr sign below above local flip
+  let flip:word
+  select.lt flip bits sign below above
+  dst = bits ^ flip
 
 fragment FloatSortKey key raw F
   expand RankEncoding key (raw & F.bit_mask) F.msb_mask F.msb_mask F.bit_mask

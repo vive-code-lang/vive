@@ -65,6 +65,13 @@ private theorem binderSeries (joined) (mark : Ends more)
   rw [span.tokens] at available ⊢
   omega
 
+theorem locals_end : Ends (Frame.Family.series (Frame.Family.parameter false) Frame.DeclarationFamily.moreLocals) := by
+  apply binderSeries false
+  · intro base _; unfold Frame.DeclarationFamily.moreLocals; resolve Total.After.expect
+  · intro u t h
+    obtain ⟨live,_,mark⟩ := Declared.moreLocals_iff.mp h
+    exact ⟨mark.span,live⟩
+
 theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.parameters tuple joined selection) := by
   intro base term
   have mark : Ends (Frame.Family.moreNames tuple selection) := by

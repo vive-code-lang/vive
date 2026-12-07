@@ -45,6 +45,24 @@ private theorem list {P : Reading α}
       exact ⟨_,render plain one,((Syntax.literal mark).seq name_).more tail⟩
     next => cases more.1
 
+theorem local_names (valid : Schema g) (plain : PlainNames s) (h : Declared.LocalNames s ns t) :
+    ∃ u, Syntax g localName s u ∧ Syntax g (many (seq (optional (literal ",")) localName)) u t := by
+  have item {a b k} (names : PlainNames a) (one : Binder false a k b) : Syntax g localName a b :=
+    (first valid names one).grant (valid.forms _ _ (by simp [named]))
+  induction h with
+  | last one stop =>
+    rw [←stop.2]
+    exact ⟨_,item plain one,.none⟩
+  | next one more _ ih =>
+    obtain ⟨_,_,p⟩ := more
+    obtain ⟨_,next,tail⟩ := ih ((plain.span one.span.1).span p.span)
+    refine ⟨_,item plain one,(Syntax.seq ?_ next).more tail⟩
+    unfold Probe at p
+    split at p <;> rw [←p.2]
+    · rename_i comma
+      exact (Syntax.literal (beq_iff_eq.mp (Bool.and_eq_true_iff.mp comma).2)).present
+    · exact .absent
+
 theorem formals (valid : Schema g) (plain : PlainNames s) (h : Series (Binder false) (Probe true ",") s ns t) :
     Syntax g (ref "family-names") s t := by
   obtain ⟨_,start_,tail⟩ := list (first valid) Binder.span plain h
