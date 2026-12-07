@@ -29,7 +29,8 @@ fn example()
 ```
 
 Keep the rows at stable indices. Append a detached slot and unlink
-only a member of the chosen order. Unlinking repairs its neighbors
+only a member of the chosen order. Both operations refuse slot zero,
+even in wrapping arithmetic. Unlinking repairs its neighbors
 and leaves its own fields available to the caller. They do not prove
 membership. The [complete example](tests/collections/orders.vive)
 also removes an interior slot, empties the queue and reuses a slot.
