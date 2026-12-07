@@ -17,6 +17,12 @@ All four preserve the required exception flags. Row preflight also
 covers whole groups that save intermediate results. The inner loop
 handles any partial group.
 
+A generic call can infer the type of an integer literal from another
+operand or the result. The enclosing integer domain still checks the
+literal's range. Two installations of the same released compiler can
+reuse package checks and native builds. Debug locations, external
+headers and the native toolchain keep their own cache identities.
+
 ## Draft 461 / contract 474 — Share typed traversals and complete rows
 
 Existing callers keep their signatures and return values.
@@ -9348,3 +9354,5 @@ Interface review at `14d772df9b663ebd8655868c5c00a72744f6c662`: Review the packa
 Interface review at `6441d7b4ca10a8052ae4bc98f806b57e75bcc237`: Review the shared worker after the automatic import of total scalar bodies
 
 Interface review at `5abcab43629eaab4245dec059f145b0ea02324af`: Preserve floating effects and choose native operand locations
+
+Interface review at `f014b3630bc713e192a00f4a48597ce0293620d1`: Resolve literal domains and preserve effects during lowering

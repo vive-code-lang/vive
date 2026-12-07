@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5abcab43629eaab4245dec059f145b0ea02324af",
+  "reviewed_commit": "f014b3630bc713e192a00f4a48597ce0293620d1",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19087,5 +19087,5 @@
       "path": "core/tests/integration/native_assembly/memory_inputs.vive"
     }
   ],
-  "review_reason": "Preserve floating effects and choose native operand locations"
+  "review_reason": "Resolve literal domains and preserve effects during lowering"
 }
