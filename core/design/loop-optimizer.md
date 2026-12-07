@@ -576,6 +576,14 @@ separate range proof because it can move high bits into the result.
 [Word identities](../Vive/Core/LowWordBounds.lean) justify truncating
 modular arithmetic. Overflow tests still observe the original words.
 
+For a typed `u32` counter, `i +%= 1` already defines which bits
+survive. The [C emitter](../Vive/Core/Native/Integer.lean) evaluates
+wrapping sums, differences and products in an unsigned type at least
+as wide as the result and as C's `int`. This lets the native compiler
+vectorize a counter that crosses zero and keeps a `u16` product from
+overflowing a signed `int`. [The proof](../../proofs/lean/ViveProofs/Renderer/Plain/Operations.lean)
+covers conversion back to a signed or unsigned result.
+
 Some maps store a narrow field and keep the last full value. For
 example, [`retain_full`](../tests/integration/typed_lanes/maps.vive)
 writes the low byte but returns the whole sum. A direct integer map can

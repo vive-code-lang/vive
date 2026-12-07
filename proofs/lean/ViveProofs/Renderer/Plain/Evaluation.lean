@@ -29,9 +29,9 @@ theorem evaluates (sel : expression? op x y = some rhs) (shape : Compatible op)
   all_goals simp only [meaning,Option.some.injEq,exists_eq_left']
   all_goals try rw [dest rfl]
   case set | bits => exact copy hx d.rep
-  case wrapAdd => exact wrapping .add (· + ·) (fun _ _ => rfl) Int.add_emod hx hy d.rep
-  case wrapSub => exact wrapping .sub (· - ·) (fun _ _ => rfl) Int.sub_emod hx hy d.rep
-  case wrapMul => exact wrapping .mul (· * ·) (fun _ _ => rfl) Int.mul_emod hx hy d.rep
+  case wrapAdd => exact wrapping .add (· + ·) (by intro t x y; unfold Native.Integer.wrapRep; split <;> rfl) Int.add_emod hx hy d.rep
+  case wrapSub => exact wrapping .sub (· - ·) (by intro t x y; unfold Native.Integer.wrapRep; split <;> rfl) Int.sub_emod hx hy d.rep
+  case wrapMul => exact wrapping .mul (· * ·) (by intro t x y; unfold Native.Integer.wrapRep; split <;> rfl) Int.mul_emod hx hy d.rep
   case shl => exact shift_left hx hy d.rep
   case shr => exact shift_right hx hy d.rep
   case eq => simpa using compare .eq (· == ·) (fun _ _ _ => rfl) hx hy ha hb t

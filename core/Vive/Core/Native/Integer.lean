@@ -30,13 +30,19 @@ def shiftCount (mask : Nat) (b : String) := s!"((uint64_t){b} & {mask})"
 
 def shiftRight (mask : Nat) (a b : String) := s!"({a} >> {shiftCount mask b})"
 
-/-- Wrapping arithmetic uses unsigned operands before C integer promotions.
-    The destination conversion selects the low bits. -/
+/-- Work modulo a power of two at least as wide as the result, using
+    an unsigned type that C will not promote to signed int. -/
+def wrapRep (d : IntRep) : IntRep :=
+  if d.bits ≤ 32 then ⟨false,.u32⟩ else ⟨false,.u64⟩
+
 def expression (op : IntOp) (x y : String) : String :=
   let a := cast op.src x
   let b := cast op.src y
-  let u := "(uint64_t)" ++ a
-  let v := "(uint64_t)" ++ b
+  let unsigned := match op.fn with
+    | .wrapAdd | .wrapSub | .wrapMul => "(" ++ (wrapRep op.dst.rep).ctype ++ ")"
+    | _ => "(uint64_t)"
+  let u := unsigned ++ a
+  let v := unsigned ++ b
   let mask := op.src.bits - 1
   match op.fn with
   | .set | .cast | .bits => cast op.dst.rep a

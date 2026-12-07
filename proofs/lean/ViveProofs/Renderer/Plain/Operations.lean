@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.Integer
 import ViveProofs.Renderer.Plain.Residues
 
 /-! Value semantics of unguarded C integer expressions,
@@ -34,17 +35,31 @@ private theorem finish (h : Eval get x .u64 (CType.u64.convert a)) (d : IntRep) 
     Stores get (.cast (.fixed d) x) (.fixed d) (represent d a) := by
   simpa only [via_word] using (Stores.convert h (.fixed d)).cast
 
-/-- Modular operations are evaluated in uint64_t and reduced to
-    the destination width after the unsigned operation. -/
+open Native.Integer (wrapRep)
+
+private theorem wrapped (d : IntRep) (a : Int) :
+    (CType.fixed (wrapRep d)).convert a = a % 2^(wrapRep d).bits := by
+  unfold wrapRep
+  split <;> rfl
+
+/-- Reducing an unsigned sum, difference or product to the destination
+    width preserves the corresponding mathematical residue. -/
 theorem wrapping (op : Binary) (f : Int → Int → Int)
-    (rule : ∀ j k, binary op ⟨.u64,j⟩ ⟨.u64,k⟩ = some (converted .u64 (f (CType.u64.convert j) (CType.u64.convert k))))
+    (rule : ∀ d j k, let t := CType.fixed (wrapRep d)
+      binary op ⟨t,j⟩ ⟨t,k⟩ = some (converted t (f (t.convert j) (t.convert k))))
     (law : ∀ j k m, f j k % m = f (j % m) (k % m) % m)
     (hx : Eval get x t₁ a) (hy : Eval get y t₂ b) (d : IntRep) :
-    Stores get (.cast (.fixed d) (.binary op (.cast .u64 x) (.cast .u64 y))) (.fixed d) (represent d (f a b)) := by
-  apply finish
-  unfold Eval
-  rw [eval_binary op (eval_cast hx .u64) (eval_cast hy .u64),rule,convert_id (convert_range .u64 a),convert_id (convert_range .u64 b)]
-  simp only [converted,u64mod,←law]
+    let t := CType.fixed (wrapRep d)
+    Stores get (.cast (.fixed d) (.binary op (.cast t x) (.cast t y))) (.fixed d) (represent d (f a b)) := by
+  let t := CType.fixed (wrapRep d)
+  have len : d.bits ≤ (wrapRep d).bits := by
+    unfold wrapRep
+    split <;> first | assumption | exact (bits_bound d).1
+  have result : Eval get (.binary op (.cast t x) (.cast t y)) t (t.convert (f a b)) := by
+    unfold Eval
+    rw [eval_binary op (eval_cast hx t) (eval_cast hy t),rule d,convert_id (convert_range t a),convert_id (convert_range t b)]
+    simp only [t,converted,wrapped,←law]
+  simpa only [t,representation,narrow _ _ _ len] using (Stores.convert result (.fixed d)).cast
 
 theorem shift_left (hx : Eval get x (.fixed r) a) (hy : Eval get y (.fixed r) b) (d : IntRep) :
     Stores get (.cast (.fixed d) (.binary .shl (.cast .u64 x) (count (r.bits-1) y))) (.fixed d)

@@ -423,7 +423,7 @@ def main : IO Unit := do
         worker v.image 0 1 (some 1)
       if q.decl.name == "wrapping" then
         worker v.image 65535 65535 (some 1)
-        let wrong := v.image.definition.text.replace "(uint64_t)" ""
+        let wrong := v.image.definition.text.replace "(uint32_t)" ""
         let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing narrow multiply")
         if (ScalarC.Workers.certify v.image.proc parsed).isOk then
           throw (IO.userError "validated a wrapping multiply with signed integer promotions")

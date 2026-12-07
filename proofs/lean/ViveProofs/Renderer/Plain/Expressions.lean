@@ -33,8 +33,9 @@ theorem expression (x_ : Simple sx x ctx) (y_ : Simple sy y ctx) (sel : expressi
   obtain ⟨fn,r,d⟩ := op
   have a := casted r x_
   have b := casted r y_
-  have u := promoted a
-  have v := promoted b
+  let rep := Integer.wrapRep d.rep
+  have u := a.convert (type_name rep) (type_checked rep)
+  have v := b.convert (type_name rep) (type_checked rep)
   have bound : r.bits - 1 < 2^31 := by have := (bits_bound r).1; omega
   cases fn <;> simp only [expression?,Option.some.injEq] at sel <;> first | subst rhs | contradiction
   all_goals simp only [Integer.expression,text_string,String.append_empty]
@@ -42,7 +43,7 @@ theorem expression (x_ : Simple sx x ctx) (y_ : Simple sy y ctx) (sel : expressi
   case wrapAdd => exact converted d.rep (u.binary v "+" 10 (.binary .add)) (by decide)
   case wrapSub => exact converted d.rep (u.binary v "-" 10 (.binary .sub)) (by decide)
   case wrapMul => exact converted d.rep (u.binary v "*" 11 (.binary .mul)) (by decide)
-  case shl => exact converted d.rep (u.binary (count b _ bound) "<<" 9 (.binary .shl)) (by decide)
+  case shl => exact converted d.rep ((promoted a).binary (count b _ bound) "<<" 9 (.binary .shl)) (by decide)
   case shr => exact right a b _ bound
   case band => simpa only [String.append_assoc] using (a.binary b "&" 6 (.binary .band)).group (by decide)
   case bor => simpa only [String.append_assoc] using (a.binary b "|" 4 (.binary .bor)).group (by decide)
