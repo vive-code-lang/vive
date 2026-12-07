@@ -1,3 +1,5 @@
+import iter_steps.vive
+
 # The policy receives just the yielded range. It retains its state on either exit.
 method visit_mut_chunk<P,T> in child:mutslice<T> state:P ok = err =
 
@@ -89,8 +91,8 @@ private fn visit_next_chunk<P,T> edit iter:SliceChunksMut<T> back edit state
     next_chunk .. ?
     slice_visit_mut_range .. ?
 
-static for (operation, reverse) in [(slice_chunks_mut_next, 0), (slice_chunks_mut_next_back, 1)]
-  fn operation<P,T>(edit iter:SliceChunksMut<T>, edit state)
+static for step reverse in IterSteps
+  fn slice_chunks_mut_{step}<P,T>(edit iter:SliceChunksMut<T>, edit state)
     invoke visit_next_chunk iter reverse state ?
 
 fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length
@@ -102,8 +104,8 @@ private fn visit_next_exact<P,T> edit iter, back edit state
   with edit iter as chunks start size
     visit_next_chunk chunks .. ?
 
-static for (operation, reverse) in [(slice_chunks_exact_mut_next, 0), (slice_chunks_exact_mut_next_back, 1)]
-  fn operation<P,T> edit iter edit state
+static for step reverse in IterSteps
+  fn slice_chunks_exact_mut_{step}<P,T> edit iter edit state
     invoke visit_next_exact iter reverse state ?
 
 namespace slice_chunks

@@ -55,8 +55,8 @@ private fn mut_step<T> take iter val reverse -> held, item ! iter
 
 namespace
 
-static for (operation, reverse) in [(deque_iter_mut_next, 0), (deque_iter_mut_next_back, 1)]
-  fn operation<T> take iter -> held, item ! iter
+static for step reverse in IterSteps
+  fn deque_iter_mut_{step}<T> take iter -> held, item ! iter
     deque_mut_step iter reverse .. ?
 
 namespace deque_iter_mut

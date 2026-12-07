@@ -1,3 +1,4 @@
+import iter_steps.vive
 import owned_vector.vive
 import compaction.vive
 import rearrange.vive
@@ -20,13 +21,10 @@ fn iter<T> take vec -> iter ! vec
   compact.open cursor vec
   pack iter cursor
 
-fn next<T> edit iter -> item
-  with edit iter as ..
-    compact.next cursor item ?
-
-fn next_back<T> edit iter -> item
-  with edit iter as ..
-    compact.next_back cursor item ?
+static for step _ in IterSteps
+  fn step<T> edit iter -> item
+    with edit iter as ..
+      compact.{step} cursor item ?
 
 fn len<T> edit iter -> n
   with edit iter as ..
@@ -85,10 +83,10 @@ fn drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
 
 namespace
 
-static for (operation, worker) in [(vector_drain_next, vector_into_next), (vector_drain_next_back, vector_into_next_back)]
-  fn operation<T> edit drain -> item
+static for step _ in IterSteps
+  fn vector_drain_{step}<T> edit drain -> item
     with edit drain as ..
-      invoke worker inner item ?
+      invoke vector_into_{step} inner item ?
 
 namespace vector_drain
 

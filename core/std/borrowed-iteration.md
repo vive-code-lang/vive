@@ -55,6 +55,22 @@ opening that row fails. Unused trailing elements are allowed.
 | [Bounded map or set](btree.md#shared-set-ranges) | `btree_range` or `btree_set_range` | Choose inclusivity for each endpoint. Use the `_from`, `_to` or `_all` forms to omit bounds. The two ends stay exhausted after meeting. |
 | [Directional map scan](btree.md#shared-iteration) | `btree_read_start`, `btree_read_from` | `btree_read_next` walks one search path forward or backward. For a single result, call `btree_bound` or `btree_set_bound`. |
 
+## Define both steps together
+
+The [iter_steps](iter_steps.vive) module exports the static table
+`IterSteps`. Its rows pair `next` with `0` and `next_back` with `1`.
+The [vector iterator](vector_iter.vive) uses the name for its public
+procedure and passes the flag to its private worker.
+
+```vive
+static for step reverse in IterSteps
+  fn vector_iter_{step}<T> edit vec edit iter -> item
+    vector_iter_step .. reverse item ?
+```
+
+A wrapper can skip the flag with `static for step _ in IterSteps`
+and call the matching step of its inner iterator.
+
 ## Diagnose a loan error
 
 A scoped type such as `VectorIter<T>@vec` names a particular view, including when a procedure returns the position on its error exit. Advancing the position with another view of the same type violates that contract. Check that the constructor and the step use the same view. Before mutating the owner, end the position, every outstanding item loan and the view itself. [Scope rejection checks](../bench/scoped-records/check.py) · [Rejected root substitution](../bench/btree-iteration/incompatible-owner.vive) · [Vector client retaining an item across steps](../bench/scoped-records/walk.vive)

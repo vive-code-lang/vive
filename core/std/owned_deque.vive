@@ -1,3 +1,4 @@
+import iter_steps.vive
 import ordered_bound.vive
 # Occupied slots form a ring starting at head. A nonempty backing store has
 # capacity at most 2^63. The number of occupied slots is the logical length.
@@ -462,8 +463,8 @@ private fn iter_step<T> edit deq:ref<Deque<T>> edit iter, reverse -> item:ref<T>
 
 namespace
 
-static for (operation, reverse) in [(deque_iter_next, 0), (deque_iter_next_back, 1)]
-  fn operation<T> edit deq:ref<Deque<T>> edit iter -> item:ref<T>@deq
+static for step reverse in IterSteps
+  fn deque_iter_{step}<T> edit deq:ref<Deque<T>> edit iter -> item:ref<T>@deq
     deque_iter_step .. reverse item ?
 
 arithmetic wrapping
@@ -812,8 +813,8 @@ private fn drain_end<T> edit drain ?item, reverse -> item
 
 namespace
 
-static for (operation, reverse) in [(deque_drain_next, 0), (deque_drain_next_back, 1)]
-  fn operation<T> edit drain -> item
+static for step reverse in IterSteps
+  fn deque_drain_{step}<T> edit drain -> item
     deque_drain_end .. reverse ?
 
 # Move the shorter surviving side into the range's vacancies. Prefix moves

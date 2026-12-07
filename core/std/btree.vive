@@ -1,3 +1,4 @@
+import iter_steps.vive
 import key_value.vive
 import word_ranges.vive
 
@@ -1264,8 +1265,8 @@ private fn range_step<K,V> edit tree edit range, reverse -> pair
 
 namespace
 
-static for (operation, reverse) in [(btree_range_next, 0), (btree_range_next_back, 1)]
-  fn operation<K,V> edit tree edit range -> pair
+static for step reverse in IterSteps
+  fn btree_range_{step}<K,V> edit tree edit range -> pair
     tree_range_step .. reverse pair ?
 
 # A full traversal knows its exact length without walking an arbitrary range.
@@ -1293,8 +1294,8 @@ private fn tree_iter_step<K,V> edit tree edit iter:BTreeIter<K,V>@tree val rever
   tree_range_step tree iter.range reverse pair?
   sub iter.left iter.left 1
 
-static for (operation, reverse) in [(btree_iter_next, 0), (btree_iter_next_back, 1)]
-  fn operation<K,V> edit tree edit iter:BTreeIter<K,V>@tree -> pair
+static for step reverse in IterSteps
+  fn btree_iter_{step}<K,V> edit tree edit iter:BTreeIter<K,V>@tree -> pair
     tree_iter_step .. reverse pair ?
 
 # Shared projections keep the same map loan as the underlying iterator.
@@ -1306,8 +1307,12 @@ private fn tree_projection<K,V,M> edit tree -> iter:BTreeProjection<K,V,M>@tree
   btree_iter tree inner?
   pack iter inner
 
-static for (operation, Kind) in [(btree_keys, BTreeKeys), (btree_values, BTreeValues)]
-  fn operation<K,V> edit tree -> iter:BTreeProjection<K,V,Kind>@tree
+static table BTreeProjections
+  keys BTreeKeys K key
+  values BTreeValues V value
+
+static for name Kind _ _ in BTreeProjections
+  fn btree_{name}<K,V> edit tree -> iter:BTreeProjection<K,V,Kind>@tree
     tree_projection .. ?
 
 namespace btree
@@ -1330,12 +1335,13 @@ private fn tree_projection_step<K,V,M> edit tree edit iter:BTreeProjection<K,V,M
   with edit iter as ..
     tree_iter_step tree inner .. ?
 
-static for (operation, Kind, Element, reverse, field) in [(btree_keys_next, BTreeKeys, K, 0, key), (btree_keys_next_back, BTreeKeys, K, 1, key), (btree_values_next, BTreeValues, V, 0, value), (btree_values_next_back, BTreeValues, V, 1, value)]
-  fn operation<K,V> edit tree edit iter:BTreeProjection<K,V,Kind>@tree -> item:ref<Element>@tree
-    let pair:ref<KeyValue<K,V>>
-    tree_projection_step .. reverse pair ?
-    item = &pair.field
-    drop(pair)
+static for name Kind Element field in BTreeProjections
+  static for step reverse in IterSteps
+    fn btree_{name}_{step}<K,V> edit tree edit iter:BTreeProjection<K,V,Kind>@tree -> item:ref<Element>@tree
+      let pair:ref<KeyValue<K,V>>
+      tree_projection_step .. reverse pair ?
+      item = &pair.field
+      drop(pair)
 
 # The iterator owns the map. An outstanding entry keeps both the cursor and
 # original key until a value has been put back into its original slot.
@@ -1437,8 +1443,8 @@ private fn tree_mut_step<K,V,M,S> take iter:BTreeIterMut<K,V,M,S> reverse -> ent
   pack iter ..
   fail
 
-static for (operation, reverse) in [(btree_iter_mut_next, 0), (btree_iter_mut_next_back, 1)]
-  fn operation<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> entry, value ! iter
+static for step reverse in IterSteps
+  fn btree_iter_mut_{step}<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> entry, value ! iter
     tree_mut_step iter reverse .. ?
 
 namespace btree_iter_mut
@@ -1549,8 +1555,8 @@ private fn into_step<K,V> edit iter, reverse -> pair:KeyValue<K,V>
 
 namespace
 
-static for (operation, reverse) in [(btree_into_next, 0), (btree_into_next_back, 1)]
-  fn operation<K,V> edit iter -> pair:KeyValue<K,V>
+static for step reverse in IterSteps
+  fn btree_into_{step}<K,V> edit iter -> pair:KeyValue<K,V>
     tree_into_step iter reverse pair?
 
 fn btree_into_release_empty<K,V> take iter ! iter

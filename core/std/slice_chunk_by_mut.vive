@@ -89,8 +89,8 @@ private fn chunk_mut_visit<P,T,V> edit iter, back edit visitor
     pack bounds ..
     fail
 
-static for (operation, reverse) in [(slice_chunk_by_mut_next, 0), (slice_chunk_by_mut_next_back, 1)]
-  fn operation<P,T,V> edit iter edit visitor
+static for step reverse in IterSteps
+  fn slice_chunk_by_mut_{step}<P,T,V> edit iter edit visitor
     invoke chunk_mut_visit iter reverse visitor ?
 
 fn slice_chunk_by_mut_close<P,T> take iter -> data:buffer<T>, policy ! iter

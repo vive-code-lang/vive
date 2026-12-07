@@ -1,3 +1,4 @@
+import iter_steps.vive
 import slice.vive
 
 # Front and end bound the unread window starts in this exact source descriptor.
@@ -38,6 +39,6 @@ private fn slice_windows_step<T> edit data edit iter, reverse -> view
     end = index
     done:
 
-static for (operation, reverse) in [(slice_windows_next, 0), (slice_windows_next_back, 1)]
-  fn operation<T> edit data edit iter -> view
+static for step reverse in IterSteps
+  fn slice_windows_{step}<T> edit data edit iter -> view
     slice_windows_step .. reverse view ?

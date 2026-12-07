@@ -97,8 +97,8 @@ private fn iter_step<T> edit heap:ref<BinaryHeap<T>> edit iter val reverse -> it
 
 namespace
 
-static for (operation, reverse) in [(heap_iter_next, 0), (heap_iter_next_back, 1)]
-  fn operation<T> edit heap:ref<BinaryHeap<T>> edit iter -> item:ref<T>@heap
+static for step reverse in IterSteps
+  fn heap_iter_{step}<T> edit heap:ref<BinaryHeap<T>> edit iter -> item:ref<T>@heap
     heap_iter_step .. reverse item ?
 
 static for (operation, worker) in [(heap_reserve, vector_reserve), (heap_reserve_exact, vector_reserve_exact)]
@@ -140,10 +140,10 @@ fn heap_drain_len<T>(drain:ref<HeapDrain<T>>) -> count
   if try vector_drain_len(inner, count) return
   fail
 
-static for (operation, worker) in [(heap_drain_next, vector_drain_next), (heap_drain_next_back, vector_drain_next_back)]
-  fn operation<T> edit drain -> item
+static for step _ in IterSteps
+  fn heap_drain_{step}<T> edit drain -> item
     with edit drain as ..
-      invoke worker inner item ?
+      invoke vector_drain_{step} inner item ?
 
 # Mandatory resources may be transferred out individually. Finishing early
 # returns the still-live drain, including every remaining element.

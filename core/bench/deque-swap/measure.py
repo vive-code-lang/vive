@@ -47,7 +47,10 @@ if __name__ == "__main__":
         workload = staging / "bench/deque-swap"
         library.mkdir(parents=True)
         workload.mkdir(parents=True)
-        source = (HERE.parents[1] / "std/owned_deque.vive").read_text()
+        std = HERE.parents[1] / "std"
+        for name in ("iter_steps.vive", "ordered_bound.vive"):
+            shutil.copyfile(std / name, library / name)
+        source = (std / "owned_deque.vive").read_text()
         control = (HERE / "full-swap-control.vive.inc").read_text()
         (library / "owned_deque.vive").write_text(source + "\n" + control)
         for name in ("workload.vive", "clock.rs"):

@@ -66,10 +66,10 @@ namespace
 
 places splice:VectorSplice<T>
 
-static for (operation, worker) in [(vector_splice_next, vector_drain_next), (vector_splice_next_back, vector_drain_next_back)]
-  fn operation<T> edit splice -> item:T
+static for step _ in IterSteps
+  fn vector_splice_{step}<T> edit splice -> item:T
     with edit splice as drain .. mode
-      worker .. ?
+      vector_drain_{step} .. ?
 
 namespace vector
 

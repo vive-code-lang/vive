@@ -1,3 +1,4 @@
+import iter_steps.vive
 import utf8.vive
 import utf16_unit.vive
 
@@ -346,12 +347,9 @@ fn char_indices_next_back: char_indices_next_signature
     index = pos - start
     back = pos
 
-signature chars_next_signature edit text edit chars -> scalar
-fn chars_next: chars_next_signature
-  char_indices_next .. ?
-
-fn chars_next_back: chars_next_signature
-  char_indices_next_back .. ?
+static for step _ in IterSteps
+  fn chars_{step} edit text edit chars -> scalar
+    char_indices_{step} .. ?
 
 # The byte interval remains tied to this exact string. Zero denotes no pending
 # low surrogate. The UTF-8 character cursor supplies checked scalar decoding.
@@ -433,9 +431,8 @@ private fn byte_step edit text edit iter:Utf8ByteIter@text reverse -> value
 
 namespace
 
-signature bytes_next_signature edit text edit iter:Utf8ByteIter@text -> value
-static for (operation, reverse) in [(utf8_bytes_next, 0), (utf8_bytes_next_back, 1)]
-  fn operation: bytes_next_signature
+static for step reverse in IterSteps
+  fn utf8_bytes_{step} edit text edit iter:Utf8ByteIter@text -> value
     utf8_byte_step .. reverse value ?
 
 # The iterator supplies the scalar and the last character boundary before
@@ -635,9 +632,8 @@ private fn ascii_words_step edit text edit iter:Utf8AsciiWords@text val reverse 
     held:
     fail
 
-signature ascii_words_next_signature edit text edit iter:Utf8AsciiWords@text -> item
-static for (operation, reverse) in [(utf8_ascii_words_next, 0), (utf8_ascii_words_next_back, 1)]
-  fn operation: ascii_words_next_signature
+static for step reverse in IterSteps
+  fn utf8_ascii_words_{step} edit text edit iter:Utf8AsciiWords@text -> item
     ascii_words_step .. reverse item ?
 
 namespace utf8
@@ -745,14 +741,11 @@ private fn step edit text edit iter val reverse -> item
   pack iter ..
   fail
 
-signature lines_next_signature edit text edit iter -> item
 namespace utf8_lines
 
-fn next: lines_next_signature
-  line_step .. 0 item ?
-
-fn next_back: lines_next_signature
-  line_step .. 1 item ?
+static for step reverse in IterSteps
+  fn step edit text edit iter -> item
+    line_step .. reverse item ?
 
 # Scan complete scalars from the selected end. A mismatch leaves that
 # scalar in the range. Both edges are absolute boundaries of this owner.
@@ -901,12 +894,9 @@ private fn unicode_word edit text edit iter:Utf8Whitespace@text val reverse -> i
       select.eq source reverse 0 target value
     pack item ..
 
-signature whitespace_next_signature edit text edit iter:Utf8Whitespace@text -> item
-fn utf8_whitespace_next: whitespace_next_signature
-  unicode_word .. 0 item ?
-
-fn utf8_whitespace_next_back: whitespace_next_signature
-  unicode_word .. 1 item ?
+static for step reverse in IterSteps
+  fn utf8_whitespace_{step} edit text edit iter:Utf8Whitespace@text -> item
+    unicode_word .. reverse item ?
 
 private fn ascii_copy edit text edit view val upper -> copy:Utf8String
   let editable:Utf8StrMut

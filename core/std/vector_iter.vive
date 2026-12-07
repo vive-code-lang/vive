@@ -1,3 +1,4 @@
+import iter_steps.vive
 import owned_vector.vive
 
 # The half-open interval belongs to this particular shared vector view.
@@ -33,6 +34,6 @@ private fn vector_iter_step<T> edit vec edit iter, reverse:word -> item
     end = index
     done:
 
-static for (operation, reverse) in [(vector_iter_next, 0), (vector_iter_next_back, 1)]
-  fn operation<T> edit vec edit iter -> item
+static for step reverse in IterSteps
+  fn vector_iter_{step}<T> edit vec edit iter -> item
     vector_iter_step .. reverse item ?

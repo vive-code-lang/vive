@@ -156,12 +156,12 @@ fn btree_set_range<K> edit set edit lower:ref<K> lower_strict edit upper:ref<K> 
   btree_range map .. inner ?
   pack range inner
 
-static for (operation, worker) in [(btree_set_range_next, btree_range_next), (btree_set_range_next_back, btree_range_next_back)]
-  fn operation<K> edit set edit range -> key
+static for step _ in IterSteps
+  fn btree_set_range_{step}<K> edit set edit range -> key
     let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
     map = &set.map
     with edit range as ..
-      invoke worker map inner pair ?
+      invoke btree_range_{step} map inner pair ?
       key = &pair.key
 
 namespace btree
@@ -211,8 +211,8 @@ private fn set_iter_step<K> edit set edit iter val reverse -> key
   pack iter inner
   fail
 
-static for (operation, reverse) in [(btree_set_iter_next, 0), (btree_set_iter_next_back, 1)]
-  fn operation<K> edit set edit iter -> key
+static for step reverse in IterSteps
+  fn btree_set_iter_{step}<K> edit set edit iter -> key
     set_iter_step .. reverse key ?
 
 namespace set
@@ -381,11 +381,11 @@ fn set_into_len<K>(iter:ref<BTreeSetIntoIter<K>>) -> n
 
 namespace
 
-static for (operation, worker) in [(btree_set_into_next, btree_into_next), (btree_set_into_next_back, btree_into_next_back)]
-  fn operation<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
+static for step _ in IterSteps
+  fn btree_set_into_{step}<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
     let pair:KeyValue<K,word>, unit
     with edit iter as ..
-      invoke worker inner pair ?
+      invoke btree_into_{step} inner pair ?
       unpack pair key unit
 
 namespace btree

@@ -1,3 +1,4 @@
+import iter_steps.vive
 import slice.vive
 
 # Inexact chunks have a short chunk at the original back of iteration.
@@ -70,8 +71,8 @@ private fn chunks_step<T> edit data edit iter:SliceChunks<T>@data back -> view
     empty:
     fail
 
-static for (operation, reverse) in [(slice_chunks_next, 0), (slice_chunks_next_back, 1)]
-  fn operation<T> edit data edit iter:SliceChunks<T>@data -> view
+static for step reverse in IterSteps
+  fn slice_chunks_{step}<T> edit data edit iter:SliceChunks<T>@data -> view
     chunks_step .. reverse view ?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
@@ -90,6 +91,6 @@ private fn chunks_exact_step<T> edit data edit iter, back -> view
     empty:
     fail
 
-static for (operation, reverse) in [(slice_chunks_exact_next, 0), (slice_chunks_exact_next_back, 1)]
-  fn operation<T> edit data edit iter -> view
+static for step reverse in IterSteps
+  fn slice_chunks_exact_{step}<T> edit data edit iter -> view
     chunks_exact_step .. reverse view ?

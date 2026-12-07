@@ -1,3 +1,4 @@
+import iter_steps.vive
 import swap.vive
 
 # Handles are one plus the element slot. Zero denotes either end. Each
@@ -455,8 +456,8 @@ private fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list 
 
 namespace
 
-static for (operation, reverse) in [(list_iter_next, 0), (list_iter_next_back, 1)]
-  fn operation<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list -> item:ref<T>@list
+static for step reverse in IterSteps
+  fn list_iter_{step}<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list -> item:ref<T>@list
     list_iter_step .. reverse item ?
 
 # The two ends share a remaining count. Each visit holds the list until the
@@ -496,8 +497,8 @@ private fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter
       pack list ..
     fail
 
-static for (operation, reverse) in [(list_iter_mut_next, 0), (list_iter_mut_next_back, 1)]
-  fn operation<T> take iter -> held, item ! iter
+static for step reverse in IterSteps
+  fn list_iter_mut_{step}<T> take iter -> held, item ! iter
     list_iter_mut_step iter reverse .. ?
 
 namespace list_iter_mut
