@@ -109,6 +109,7 @@ structure State where
   file : Option String
   lines : Array Source.Line := #[]
   locals : Array String := #[]
+  conditionSlot : Option String := none
   bindings : Std.HashMap String String := {}
   labelPlaces : List (String × List (String × String)) := []
   types : Std.HashMap String String := {}
@@ -283,6 +284,15 @@ def freshSlot (ty : String) : Compile String := do
   return n
 
 def freshWord := freshSlot "word"
+
+/-- A nonzero test consumes this word before either continuation runs.
+    The final operator runs after both operands finish. No loan or cleanup
+    names this word, and concurrent workers have their own frames. -/
+def conditionWord : Compile String := do
+  if let some dst := (← get).conditionSlot then return dst
+  let dst ← freshWord
+  modify fun s => {s with conditionSlot := some dst}
+  return dst
 
 /-- Introduce a lexical name after its backing slot has been selected. -/
 def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := do

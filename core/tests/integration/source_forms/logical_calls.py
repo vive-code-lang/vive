@@ -1617,6 +1617,25 @@ def check_framed(work):
     assert proof["status"] == "proved", proof["firstUnsupported"]
 
 
+def check_word_conditions(work):
+    fn = export(work, """places: word
+private fn tick(edit n) -> old
+  old = n
+  n +%= 1
+fn caller(seed) -> low next changed
+  n = seed
+  saved = n & 7
+  while n & 1
+    n +%= 1
+  if n ^ (if n & 2 then tick(edit n)? else seed)
+    return saved, n, 1
+  return saved, n, 0
+""", [WORD])
+    assert observe(fn, 1) == (1, 3, 0)
+    assert observe(fn, 3) == (3, 4, 1)
+    check_framed(work)
+
+
 def check_ambient_mode(work):
     for prefix in ("arithmetic checked ambient\nfn caller", "fn caller [wrapping ambient]"):
         (work / "caller.vive").write_text(f"{prefix} x y:f64 -> :f64 = x + y\n")
@@ -2401,7 +2420,7 @@ def main():
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_resident_windows, check_projected_capture,
-        check_initializer_scope, check_scalar_order, check_ambient_mode, check_prefix_count,
+        check_initializer_scope, check_scalar_order, check_word_conditions, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,

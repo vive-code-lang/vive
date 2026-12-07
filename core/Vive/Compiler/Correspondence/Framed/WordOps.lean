@@ -35,13 +35,19 @@ private def binaryName : Core.IR.Bin → Read String
 def testName : Core.IR.Cmp → String
   | .eq => "eq" | .lt => "lt" | .le => "le"
 
-/-- Name the physical result of each arithmetic action. The output is
-    a fresh place when the action precedes a remaining check. -/
+private def conditionWord : Read String := do
+  if let some dst := (← get).conditionSlot then return dst
+  let dst ← temporary
+  modify fun s => {s with conditionSlot := some dst}
+  return dst
+
+/-- Name the physical result of each arithmetic action. While a check
+    remains, use private storage before publishing an authored destination. -/
 private def realize (site : Surface.Site) (meaning : Meaning) (a b : String)
-    (target : Option String) : Read String := do
+    (target : Option String) (test : Bool) : Read String := do
   let .value row slot := meaning.result | throw "expected an arithmetic result"
   let held := row < meaning.actions.length
-  let final ← result (if held then none else target)
+  let final ← if test then conditionWord else result (if held then none else target)
   let slotAt := fun i j => result (if (i, j) = (row, slot) then some final else none)
   let mut env := #[#[a, b]]
   for action in meaning.actions do
@@ -66,11 +72,11 @@ private def realize (site : Surface.Site) (meaning : Meaning) (a b : String)
       return dst
   return final
 
-def arithmetic (op : Surface.Token) (a b : String) (target : Option String) : Read String := do
+def arithmetic (op : Surface.Token) (a b : String) (target : Option String) (test := false) : Read String := do
   let wrap := (← read).source.body.logical.any (·.arithmetic == .wrapping)
   let meaning ← liftM (Expression.operationMeaning op.text wrap (symbol a 0) (symbol b 1))
   let start := (← get).program.commands.size
-  let dst ← realize op.toSite meaning a b target
+  let dst ← realize op.toSite meaning a b target test
   let s ← get
   let refusal := s.refusal?
   let use := Surface.Frame.Calculation.mk op.text wrap a b dst start s.program.commands.size refusal true

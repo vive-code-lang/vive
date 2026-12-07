@@ -321,7 +321,7 @@ private def checkProduct (s : Site) (x y : String) : Compile Unit := do
   emit s ["eq",high,"0","?"]
 
 private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
-    (wordOnly := false) : Compile String := do
+    (wordOnly := false) (test := false) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
     unless (← get).ambientArithmetic && (comparison? t.text).isSome do
@@ -348,7 +348,7 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
       emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
       return dst
   -- Checked addition observes the sum before it can publish the assignment.
-  let out ← resultPlace (if op == "+" then none else dest)
+  let out ← if test then conditionWord else resultPlace (if op == "+" then none else dest)
   if let some cmp := comparison? op then
     let (op,l,r) ← predicateOperands t.toSite cmp x y
     Observe.choice t.text x y out 1 0
@@ -1565,7 +1565,7 @@ mutual
     bind_ (← bindCuts bind_ parent)
 
   private partial def value (e : Expr) (dest : Option String := none)
-      (expected : Option String := none) (checked := false) : Compile String := do
+      (expected : Option String := none) (checked := false) (test := false) : Compile String := do
     let e ← prepareSelection e
     if let some selected ← fixedPacket? e then return ← value selected dest expected checked
     if let some (site,payload,start,width) ← bitField? bindingType e then
@@ -1704,7 +1704,7 @@ mutual
       let (y,x) ← if mixed then
           (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
         else pure (y,x)
-      arithmetic op x y dest
+      Observe.calculate op x y (emitArithmetic op x y dest (test := test))
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
       if let some part := EncodingPart.ofName? field.text then
@@ -2216,7 +2216,7 @@ mutual
         emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
         return
     | _ => pure ()
-    let x ← wordInput e
+    let x ← if e matches .binary .. then value e (test := true) else wordInput e
     let (l,r) ← zeroOperands e.site x
     Observe.condition "!=" x "0" route
     emit e.site ["eq",l,r,"->",no,yes]

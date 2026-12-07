@@ -26,9 +26,9 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   | _, _ => effect site target (out :: args)
   return out
 
-private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) : Read String := do
+private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) (test := false) : Read String := do
   let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome (Surface.Frame.commonArithmetic t.text)
-  calculate t x y dst
+  calculate t x y dst test
 
 /-- The mask names select codes, independently of any live places. Read
     each tagged condition with the ordinary literal selection and word OR. -/
@@ -387,14 +387,17 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
   else if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp lhs.toInput rhs.toInput
-  else scalar e fun dst => do
-    if (← dst.mapM typeOf).join == some "bool" && t.text == "^" then
-      let a ← holdBefore lhs.term (← lhs.eval none) rhs.term
-      let b ← rhs.eval none
-      consumes [a]
-      effect t.toSite "bool-xor" [dst.get!, a.saved, b]
-      return dst.get!
-    calculateTerms t lhs rhs dst
+  else
+    let value := scalar e fun dst => do
+      if (← dst.mapM typeOf).join == some "bool" && t.text == "^" then
+        let a ← holdBefore lhs.term (← lhs.eval none) rhs.term
+        let b ← rhs.eval none
+        consumes [a]
+        effect t.toSite "bool-xor" [dst.get!, a.saved, b]
+        return dst.get!
+      calculateTerms t lhs rhs dst
+    let test := scalar e fun dst => calculateTerms t lhs rhs dst true
+    {value with inspect := test.inspect}
 
 private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
     (dst : Option String) : Read String := do

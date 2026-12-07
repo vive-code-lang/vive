@@ -109,6 +109,7 @@ structure Environment where
   pastLabel : Bool := false
   implicitPlaces : Std.HashSet String := {}
   types : Std.HashMap String String := {}
+  conditionSlot : Option String := none
   labelCount : Nat := 0
   propagated : Bool := false
   lastClose : Nat := 0
