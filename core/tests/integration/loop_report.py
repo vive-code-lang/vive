@@ -68,6 +68,25 @@ def main():
     assert any(o["disposition"] == "selected" and o.get("tiling", {}).get("shuffleTile")
                for profile in image["profiles"] for o in profile["plan"]["offers"])
 
+    # Clipping each row buys nothing once both whole-image checks dominate it.
+    with TemporaryDirectory() as tmp:
+        rows = Path(tmp) / "rows.vive"
+        for guard in ("", "  guard src.len == 288, dst.len == 144"):
+            rows.write_text(f"""defaults word wrapping
+fn combine src:bytes edit dst:mutbytes
+{guard}
+  for row in ..3
+    for i in ..12
+      from = row * 96 + 4 * i
+      to = row * 48 + 4 * i
+      dst.u32le[to] = src.u32le[from] ^ src.u32le[from + 48]
+""")
+            status, data = report(binary, rows, "combine", "combine", "c")
+            assert status == 0
+            clipped = any(o["disposition"] == "selected" and o["kind"] == "lanes"
+                          for p in data["profiles"] for o in p["plan"]["offers"])
+            assert clipped == (guard == "")
+
     source = CORE / "tests/integration/typed_lanes/maps.vive"
     for path, entry, proc, recipe in [
         (TRANSFERS, "append_runs", "append_runs", "bulk buffer append"),

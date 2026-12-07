@@ -100,11 +100,11 @@ private def directBits? (plan : Lanes.Plan p) : Option Nat := do
 
 /-- Preserve a preflighted scalar loop when capturing a scaled coordinate
     would only regroup its accesses or clip a resident view against itself. -/
-private def retainStream (p : Lanes.Plan proc) (ordered : Option (Ordered.Plan proc))
-    (proved : Nat → Bool) : Bool := Id.run do
+private def retainStream (p : Lanes.Plan proc) (region : Region)
+    (ordered : Option (Ordered.Plan proc)) (proved : Nat → Bool) : Bool := Id.run do
   let spans := p.body.requiredSpans
   unless spans.any (fun s => s.base.any (fun b => b.scale != 1 || b.divisor != 1)) do return false
-  if ordered.any (·.coversAccesses proved) then return true
+  if Ordered.allAccesses proc region proved || ordered.any (·.coversAccesses proved) then return true
   if ordered.isSome && spans.any (·.descending) then return true
   let destinations := p.body.stores.foldl (fun (ds : Std.HashSet Nat) store =>
     ds.insert store.window.first.view) {}
@@ -116,7 +116,7 @@ private def retainStream (p : Lanes.Plan proc) (ordered : Option (Ordered.Plan p
 private def keepOrdered (plan : Lanes.Plan p) (stored : StoredWord.Plan p) (region : Region)
     (ordered : Option (Ordered.Plan p)) (proved : Nat → Bool) : Bool := Id.run do
   if plan.expandedInstructions != 0 then return false
-  if retainStream plan ordered proved then return true
+  if retainStream plan region ordered proved then return true
   if let #[r] := plan.reductions then
     if plan.fittedReduction && (r.op matches .least | .greatest) then
       let scalarBits := if (stored.bound? region.header r.slot).any (· < UInt32.size) then 32 else 64

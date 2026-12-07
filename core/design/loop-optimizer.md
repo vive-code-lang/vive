@@ -751,9 +751,10 @@ writes at `row *% 2 +% i` and reads at
 stays fixed. The planner records its divisor and scale alongside
 the advancing term. [`Capture.apply_value`](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
 shows why the invariant product keeps its low word. Tests for
-checked multiplication still apply. The plan keeps the original
-loop where another preflight already covers it, or a scaled read
-and write would test the same view against itself.
+checked multiplication still apply. If the caller's bounds or a
+preflight cover each access, the original loop needs no extra work
+to find the end of each row. The planner also keeps that loop when
+a scaled read and write would test the same view against itself.
 
 When a unit-step loop indexes its view by its counter, the access on
 lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
