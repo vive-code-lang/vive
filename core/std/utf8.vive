@@ -1,4 +1,4 @@
-imports word_byte_search byte_vector utf8_scalar
+imports word_byte_lanes word_byte_search byte_vector utf8_scalar
 
 places: word
 
@@ -28,13 +28,16 @@ private fn utf8_complete_window(val window)
   x |= longest & 0x808080
   guard x == 0
   # Leads C0, C1 and F5..FF cannot encode a Unicode scalar.
-  word_byte_at_least_lanes window 0xc2c2c2c2c2c2c2c2 allowed?
+  expand WordSplat min_lead u8 0xc2
+  word_byte_at_least_lanes window min_lead allowed?
   guard allowed & lead == lead
   guard wide != 0 else accept
-  word_byte_at_least_lanes window 0xf5f5f5f5f5f5f5f5 exceptional?
+  expand WordSplat invalid_lead u8 0xf5
+  word_byte_at_least_lanes window invalid_lead exceptional?
   guard exceptional == 0
-  static for (offset, source) in [(0xe0e0e0e0e0e0e0e0, at_e0), (0xedededededededed, at_ed), (0xf0f0f0f0f0f0f0f0, at_f0), (0xf4f4f4f4f4f4f4f4, at_f4)]
-    invoke word_byte_equal_lanes window offset source ?
+  static for byte field in [0xe0 at_e0, 0xed at_ed, 0xf0 at_f0, 0xf4 at_f4]
+    expand WordSplat repeated u8 byte
+    invoke word_byte_equal_lanes window repeated field ?
   static for field in [at_e0, at_ed, at_f0, at_f4]
     field >>= 8
   bad = at_e0 & five ^ at_e0 | (at_ed & five)
@@ -76,10 +79,16 @@ private fn utf8_window val window room -> used ! used, error:word
     width = 2
     # Eight bytes can contain four complete two-byte scalars.
     guard left == 8 else continuation
-    guard window & 0xe0c0e0c0e0c0e0c0 == 0xc080c080c080c080 else continuation
-    mask = window & 0x1e001e001e001e00
-    mask -%= 0x0100010001000100
-    mask &= 0x8000800080008000
+    expand WordSplat tag u16 0xe0c0
+    expand WordSplat pair u16 0xc080
+    guard window & tag == pair else continuation
+    # For C0 or C1 the selected bits are zero, so subtracting one sets a high bit.
+    expand WordSplat payload u16 0x1e00
+    expand WordSplat one u16 0x0100
+    expand WordSplat borrow u16 u16.msb_mask
+    mask = window & payload
+    mask -%= one
+    mask &= borrow
     guard mask == 0 else continuation
     used = 8
     return

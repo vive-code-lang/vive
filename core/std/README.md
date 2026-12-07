@@ -13,6 +13,13 @@ are released in reverse order. `EachBit` visits the set bits of a value
 in ascending order. `DrainBits` and `ScanBits` consume the supplied place. Use `ScanBits` when the body needs to inspect
 the current bit in the pending mask or stop before consuming it.
 
+To repeat a bit pattern across a word, import
+[`word_byte_lanes.vive`](word_byte_lanes.vive). For example,
+`expand WordSplat signs i16 i16.msb_mask` binds `signs` to
+`0x8000800080008000`. The lane width comes from the type. The
+compiler checks that the pattern fits and substitutes the constant.
+[UTF-8 validation](utf8.vive) uses both byte and two-byte patterns.
+
 Use [`Segments`](borrowed-iteration.md#walk-packed-rows) to traverse
 a flat sequence as rows of different lengths without copying them.
 

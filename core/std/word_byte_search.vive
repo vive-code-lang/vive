@@ -7,11 +7,9 @@ places: word
 namespace word
 
 fn ascii_space_lanes val value -> mask
-  tab = byte_equal_lanes(value, 0x0909090909090909)?
-  lf = byte_equal_lanes(value, 0x0a0a0a0a0a0a0a0a)?
-  ff = byte_equal_lanes(value, 0x0c0c0c0c0c0c0c0c)?
-  cr = byte_equal_lanes(value, 0x0d0d0d0d0d0d0d0d)?
-  space = byte_equal_lanes(value, 0x2020202020202020)?
+  static expand lane code in [tab 9, lf 10, ff 12, cr 13, space 32]
+    expand WordSplat repeated u8 code
+    lane = byte_equal_lanes(value, repeated)?
   tab |= lf
   ff |= cr
   tab |= ff
@@ -73,7 +71,8 @@ private fn group_find_byte edit group:slice<word> val repeated reverse -> at
 
 private fn find_words edit words val wanted reverse -> at
   let group:slice<word>, any
-  repeated = wanted * 0x0101010101010101
+  expand WordSplat ones u8 1
+  repeated = wanted * ones
   size = words.len
   used = 0
   blocks:
@@ -168,8 +167,9 @@ fn window_find_pair edit words edit view val first second reverse -> at
   rank -%= 1
   used = max(used, rank)
   masks:
-  left = first *% 0x0101010101010101
-  right = second *% 0x0101010101010101
+  expand WordSplat ones u8 1
+  left = first *% ones
+  right = second *% ones
   group:
   remaining = positions -% used
   guard remaining != 0
@@ -194,6 +194,8 @@ fn window_find_pair edit words edit view val first second reverse -> at
 # Unsigned per-octet comparison. Setting each minuend's high bit prevents
 # borrow between lanes when comparing the low seven bits.
 fn at_least_lanes val left right -> mask
-  order = (left | 0x8080808080808080) -% (right & 0x7f7f7f7f7f7f7f7f)
+  expand WordSplat high u8 u8.msb_mask
+  expand WordSplat low u8 i8.max
+  order = (left | high) -% (right & low)
   unlike = left ^ right
-  return ((order & (unlike ^ 0xffffffffffffffff)) | (left & unlike)) & 0x8080808080808080
+  return ((order & (unlike ^ word.max)) | (left & unlike)) & high
