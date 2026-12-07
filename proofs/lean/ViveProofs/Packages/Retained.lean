@@ -49,16 +49,13 @@ open ViveProofs.Typing.Producer.Templates (Library)
     positions of each concrete worker in its materialized graph. -/
 private theorem masks {req : LinkRequest} (ran : req.compile units = .ok out)
     (keys : out.specialized = false ∨ Library) : Complete req units out := by
-  obtain ⟨p,read,more⟩ := Result.bind_ok ran
-  obtain ⟨l,ready,plan⟩ := Result.bind_ok more
-  obtain ⟨_,_,info⟩ := Products.linked plan
-  have layout := Layout.derived ready
-  obtain ⟨_,_,b⟩ := layout.sources
+  obtain ⟨p,l,_,_,read,h⟩ := Plans.compiled ran
   have d : Distinct l.workers.graph := by
     rcases keys with plain|lib
-    · exact worker_names b (by simpa [info.specialized] using plain)
-    · exact b.distinct lib
-  exact ⟨p,l,read,by rw [Receipts.before,read]; exact ready,d,emits ⟨ready,info⟩ d⟩
+    · exact plain_names h plain
+    · obtain ⟨_,_,b⟩ := h.layout.sources
+      exact b.distinct lib
+  exact ⟨p,l,read,by rw [Receipts.before,read]; exact h.prepared,d,emits h d⟩
 
 theorem compiled {req : LinkRequest} (ran : req.compile units = .ok out) (plain : out.specialized = false) :
     Complete req units out := masks ran (.inl plain)

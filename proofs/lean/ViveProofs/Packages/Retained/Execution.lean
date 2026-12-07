@@ -65,12 +65,8 @@ theorem issued (h : Plans.Certificate p es trust opts obj pub mode sel out l ws 
 
 theorem promised {req : LinkRequest} (run : req.compile units = .ok out) (plain : out.specialized = false) :
     ∃ p l, link units = .ok p ∧ Receipts.before req units = .ok l ∧ Distinct l.workers.graph ∧ Issues l out := by
-  obtain ⟨p,read,more⟩ := Result.bind_ok run
-  obtain ⟨l,prepared,prod⟩ := Result.bind_ok more
-  obtain ⟨_,_,a⟩ := Products.linked prod
-  have layout := Layout.derived prepared
-  obtain ⟨_,_,b⟩ := layout.sources
-  have d := worker_names b (by simpa [a.specialized] using plain)
-  exact ⟨p,l,read,by rw [Receipts.before,read]; exact prepared,d,issued ⟨layout,a⟩ d⟩
+  obtain ⟨p,l,_,_,read,h⟩ := Plans.compiled run
+  have d := plain_names h plain
+  exact ⟨p,l,read,by rw [Receipts.before,read]; exact h.prepared,d,issued h d⟩
 
 end ViveProofs.Packages.Retained
