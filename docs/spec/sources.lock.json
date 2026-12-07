@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4468134cd0b2ecb9d9bf75ba57ff49b3964deddb",
+  "reviewed_commit": "cec75c5999b429e34d59bad109f4ace37f35905a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19033,5 +19033,5 @@
       "path": "core/Vive/Surface/Frame/LiteralWindow.lean"
     }
   ],
-  "review_reason": "The C entry groups fixed result validations only when there are no input regions. Byte translation and transposition share row definitions."
+  "review_reason": "A full row map can carry the choice between an independent input and the destination into its dependence check."
 }

@@ -18,6 +18,11 @@ results. CPython borrows exact byte strings and compact ASCII in
 place. The byte translation provider shares one short-row lookup
 for both block sizes.
 
+For a full rectangle whose source can be the destination, the
+loop planner uses any established separation of the other input.
+The shared-view path still checks the pitch and the relative
+positions of the cells. Shifted dependencies preserve source order.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9173,3 +9178,5 @@ Interface review at `9f7244c68d3a078030125d687d4898a7eec46bac`: Local tuple publ
 Interface review at `89f5b9dd7837acb9950a86780204c6d1fd66c811`: For independent output addresses the native entry checks each extent before comparing them. The lookup provider shares its short-row kernel.
 
 Interface review at `4468134cd0b2ecb9d9bf75ba57ff49b3964deddb`: The C entry groups fixed result validations only when there are no input regions. Byte translation and transposition share row definitions.
+
+Interface review at `cec75c5999b429e34d59bad109f4ace37f35905a`: A full row map can carry the choice between an independent input and the destination into its dependence check.
