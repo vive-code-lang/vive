@@ -73,6 +73,11 @@ scalar entry reports its answer in `result`.
 | [owned-records.vive](owned-records.vive) | Moving a record through a [vector](../std/owned-vector.md) preserves its owned payload. The result is 42. |
 | [owned-collections.vive](owned-collections.vive) | The program edits a packet in a deque, moves it into a map and retrieves it. The result is 42. See the [collection APIs](../std/owned-collections.md). |
 
+To see how a single field list defines a record, a lookup table and
+its inverse, run `lake exe vive run examples/byte_pixels.vive demo`.
+The [program](byte_pixels.vive) decodes and re-encodes the RGB332
+color 213.
+
 ## Call a library procedure
 
 Use `check` to validate a library's declarations and `check-exe` to validate

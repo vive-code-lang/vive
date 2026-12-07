@@ -71,6 +71,12 @@ This example requests maps, formatting, OS operations, and synchronization. The 
 
 ## Translate bytes with a lookup table
 
+If a function of one byte is known at compile time, write it as a
+procedure with `tabulate 256`. Call it directly, even inside a loop.
+The [pixel decoder](../examples/byte_pixels.vive) returns a record this way.
+
+For a table supplied at runtime, use the following byte-view operations.
+
 Call `byte_translate(src, table, edit dst)?` with two `bytes` inputs and
 a `mutbytes` destination. For each source byte `b`, the result is
 `table[b]`. A table with 256 entries covers every byte. A shorter table
