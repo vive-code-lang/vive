@@ -38,3 +38,11 @@ fn inspect kind source callback arg -> raw start count
   using on fail held := acquire(kind source)?
   check_view(&held, callback arg)?
   return py_detach_view(move held)?
+
+fn recover source =>
+  using held := py_view_bytes(source)?
+  guard held.owner.handle == source
+  using on fail owner := held.take_owner()?
+  data := held.bytes()?
+  guard !data.len && !held.owner.handle
+  return py_detach(move owner)?

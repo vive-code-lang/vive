@@ -83,6 +83,8 @@ provides the UTF-8 bytes and reports any encoding error.
 | `py_adopt_bytes(raw)?` | Takes a new reference, releasing it on conversion failure. `0` creates an empty view. |
 | `py_copy_bytearray(source)?` | Snapshots the current payload into immutable bytes before the caller can resize the array. |
 | `py_copy_bytes(data)?` | Copies a native byte slice, including a slice borrowed from another view, into an immutable Python bytes object. |
+| `held.owner.handle` | Borrows the object pointer. Compare it with the input handle to tell whether a view kept the source itself. |
+| `held.take_owner()?` | Transfers the object to a `PyRef` and empties the view, ending its byte range. |
 | `py_detach_view(move held)?` | Transfers the object pointer, payload address and size to a native host. Keep the object alive through the last read, then release the reference under the GIL. |
 
 The two retaining operations accept subclasses and preserve CPython's

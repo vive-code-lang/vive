@@ -25,7 +25,7 @@ def build(work):
                     "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
                    check=True)
     lib = c.PyDLL(str(product))
-    for name, arity in (("lookup", 3), ("assemble", 5), ("collect", 1), ("replace", 4), ("inspect", 4)):
+    for name, arity in (("lookup", 3), ("assemble", 5), ("collect", 1), ("replace", 4), ("inspect", 4), ("recover", 1)):
         fn = getattr(lib, "vive_" + name)
         fn.restype = c.c_bool
         fn.argtypes = [c.c_uint64] * arity
@@ -144,6 +144,8 @@ def exercise_views(lib):
 
     for value in ("plain\0ascii", "café", b"\xff\0bytes"):
         binary = isinstance(value, bytes)
+        if binary:
+            assert result(lib.vive_recover, id(value)) is value
         owner, data = read(int(binary), id(value), lambda _: None)
         assert owner == id(value) and data == (value if binary else value.encode())
 
