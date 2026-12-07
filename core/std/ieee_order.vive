@@ -45,7 +45,7 @@ family BinaryOrder fp sign mask
 
   private fn {fp}_number_key bits unordered -> key
     magnitude = bits & (sign -% 1)
-    expand RankEncoding ordered bits sign sign mask
+    expand RankEncoding ordered .. sign mask
     select.lt key fp.inf.bits magnitude unordered ordered
 
   fn {fp}_bits_min_number left right -> bits
@@ -68,7 +68,7 @@ static for F in [f32, f64]
   instantiate BinaryOrder F F.msb_mask F.bit_mask
 
   fn {F}_bits_sort_key raw -> key
-    expand FloatSortKey key raw F
+    expand FloatSortKey ..
 
   fn {F}_bits_from_sort_key key -> raw
-    expand FloatSortBits raw key F
+    expand FloatSortBits ..

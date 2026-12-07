@@ -17,7 +17,7 @@ private fn translate_row_blocks src table:bytes width rows count pitch:word edit
       expand ByteWindows rows row
         bytes lane src 0 count pitch,
         mutbytes out dst 0 size size
-      expand LookupCells(lane, table, out, cell, n)
+      expand LookupCells(lane, table, out, ..)
     return
   fail
 

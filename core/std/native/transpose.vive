@@ -183,7 +183,7 @@ family TransposeKernel name width isa vec item side zero
   private asm fn name dst src dp sp rows stride
     target x86_64 cpu.{isa}
     clobber rax rcx rdx r8 r9 {vec}[0..16]
-    expand MatrixPanel width item side zero
+    expand MatrixPanel .. side zero
   end
 
 static for width in [2, 4, 8]
@@ -197,8 +197,8 @@ static table PanelShapes
   4 1 avx512f, 2 2 avx512bw, 1 4 avx512bw, 4 2 avx512bw, 1 2 avx512bw, 8 1 avx512f
 
 static for item side isa in PanelShapes
-  instantiate TransposeKernel panel_wide_{item}_{side} 64 isa zmm item side 1
-  instantiate TransposeKernel panel_small_{item}_{side} 32 avx2 ymm item side 1
+  instantiate TransposeKernel panel_wide_{item}_{side} 64 isa zmm .. 1
+  instantiate TransposeKernel panel_small_{item}_{side} 32 avx2 ymm .. 1
 
 static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
   private copy_{width} dst src dp sp rows
@@ -462,7 +462,7 @@ fragment WidePlanes parts item
     vmovdqu64 2f+(\i-4)*64(%rip), %zmm\i
     .endr
   expand PlaneBlocks parts item 64 2 PermutePlanes
-  expand LanePlanes parts item
+  expand LanePlanes ..
 
 # Separate alternating cells in two successive vectors.
 fragment Unzip first second low high cells cell
@@ -470,16 +470,16 @@ fragment Unzip first second low high cells cell
   |> uzp2 v{high}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
 
 fragment SplitPair first second cells cell
-  expand Unzip first second 4 5 cells cell
+  expand Unzip .. 4 5 cells cell
   | st1 {v4.16b}, [x13], %[dp]
   | st1 {v5.16b}, [x13], %[dp]
 
 fragment SplitFour first second third fourth cells cell
   # Split the low and high halves before extracting each byte.
-  expand Unzip first second 0 1 8 h
+  expand Unzip .. 0 1 8 h
   expand Unzip third fourth 2 3 8 h
-  expand SplitPair 0 2 cells cell
-  expand SplitPair 1 3 cells cell
+  expand SplitPair 0 2 ..
+  expand SplitPair 1 3 ..
 
 # Each field already fills an output register. Issue independent stores.
 fragment TripleStep_3 lanes field cells cell
@@ -497,21 +497,21 @@ fragment ReadTwoTriples lanes field
     |> ld3 {v19.{lanes}{field}-v21.{lanes}{field}}, [x13], #48
 
 fragment TripleStep_6 lanes field cells cell
-  expand ReadTwoTriples lanes field
+  expand ReadTwoTriples ..
   | mov x13, x10
-  expand SplitPair 16 19 cells cell
-  expand SplitPair 17 20 cells cell
-  expand SplitPair 18 21 cells cell
+  expand SplitPair 16 19 ..
+  expand SplitPair 17 20 ..
+  expand SplitPair 18 21 ..
 
 fragment TripleStep_12 lanes field cells cell
-  expand ReadTwoTriples lanes field
+  expand ReadTwoTriples ..
   instructions
     ld3 {v22.4s-v24.4s}, [x13], #48
     ld3 {v25.4s-v27.4s}, [x13], #48
     mov x13, x10
-  expand SplitFour 16 19 22 25 cells cell
-  expand SplitFour 17 20 23 26 cells cell
-  expand SplitFour 18 21 24 27 cells cell
+  expand SplitFour 16 19 22 25 ..
+  expand SplitFour 17 20 23 26 ..
+  expand SplitFour 18 21 24 27 ..
 
 # LD3 separates three fields per record. Split each wider field into
 # adjacent planes until every destination lane holds one complete cell.
@@ -545,7 +545,7 @@ static table PlaneShapes
   6 2 4 s 8 h LanePlanes, 12 1 4 s 16 b WidePlanes
 
 static for parts item lanes field cells cell kernel in PlaneShapes
-  instantiate TripleKernel parts item lanes field cells cell kernel
+  instantiate TripleKernel ..
 
 private triple_columns dst src dp total columns size
   static for parts item _ _ _ _ _ in PlaneShapes

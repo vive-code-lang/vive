@@ -8,7 +8,7 @@ fragment DrainBits index pending
 
 # Visit indices from a snapshot. The body may edit the original mask.
 fragment EachBit index pending:expr
-  expand DrainBits index pending
+  expand DrainBits ..
     ..body
 
 # The current bit stays set throughout the body. Advancing consumes it.

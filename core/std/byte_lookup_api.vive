@@ -14,7 +14,7 @@ family ByteLookups(Packed)
     static for cell n _ in LECells
       static if n > 1
         if width == n
-          expand LookupCells(src, table, dst, cell, n)
+          expand LookupCells ..
           return
     fail
 

@@ -27,7 +27,7 @@ fragment RoundBfloat bits rounded
 # Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
 fn f32_bits_to_bf16_bits bits -> narrow
   magnitude = bits & i32.max
-  expand RoundBfloat bits rounded
+  expand RoundBfloat ..
   select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
   narrow = canonical >> 16
 
@@ -75,6 +75,6 @@ fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
   for i, bits in src.u32le
     magnitude := i32(bits & i32.max)
     if magnitude > largest then largest = magnitude
-    expand RoundBfloat bits rounded
+    expand RoundBfloat ..
     dst.u16le[i << 1] = rounded >> 16
   guard largest < 0x7f7f8000

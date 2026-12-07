@@ -65,18 +65,18 @@ fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncati
 
 family SaturatingInteger convert format carrier flush_subnormals nan_to_max
   fn convert(bits width signed direction:word) -> value:word
-    expand SaturateIntegerBits format carrier flush_subnormals nan_to_max 0
+    expand SaturateIntegerBits .. 0
 
 family SaturatingField convert format carrier count is_signed flush_subnormals nan_to_max
   fn convert(bits direction:word) -> value:word
     width, signed = count, is_signed
-    expand SaturateIntegerBits format carrier flush_subnormals nan_to_max 0
+    expand SaturateIntegerBits .. 0
 
 family RoundedInteger convert format carrier round nan_to_max
   fn convert(raw width signed:word) -> value:word
     bits = round(raw)?
     direction = IntegerRounding::TowardZero
-    expand SaturateIntegerBits format carrier false nan_to_max 1
+    expand SaturateIntegerBits .. false nan_to_max 1
 
 # A typed scalar conversion preserves subnormals and maps NaN to zero.
 family SaturatingCast convert F I

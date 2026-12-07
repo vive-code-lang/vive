@@ -12,4 +12,4 @@ fragment SplitMix64 input mixed shifted
 
 # Apply the SplitMix64 finalizer to an already advanced state word.
 fn splitmix64_mix(input:word) -> mixed:word
-  expand SplitMix64 input mixed shifted
+  expand SplitMix64 ..

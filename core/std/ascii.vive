@@ -107,5 +107,5 @@ arithmetic checked
 static for (name, radix, hex) in [(decimal_suffix,10,false),(hex_suffix,16,true)]
   fn name dst:mutbytes value -> first
     pos, remaining = dst.len, value
-    expand AsciiDigits(radix, hex)
+    expand AsciiDigits ..
     return pos

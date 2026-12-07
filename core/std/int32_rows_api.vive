@@ -106,9 +106,9 @@ family Int32Layout(name, ambient, Kernels)
     unit = if load then size else 4
     output = if load then 4 else size
     available = if inplace then dst.len else src.len
-    expand PackedRectangle(rows, count, pitch, step, available, dst, unit, output)
+    expand PackedRectangle(.., output)
     first = offset +% origin
-    expand PackedProgression(rows, count, pitch, step)
+    expand PackedProgression(rows, count, ..)
     static for key, _ read fp _ in Int32Rules
       if policy == key
         static for provider in Kernels

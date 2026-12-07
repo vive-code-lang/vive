@@ -15,7 +15,7 @@ fragment AxisReach width count stride first span
 fn byte_rows_envelope width count stride -> first span
   if count == 0 || width == 0
     return 0, 0
-  expand AxisReach(width, count, stride, first, span)
+  expand AxisReach ..
 
 # Require rows and count nonzero. Each source cell occupies unit bytes.
 # From the lowest source address, row zero starts at origin and column zero

@@ -143,7 +143,7 @@ fragment WidenControls
 # Replacing a zero-exponent result with its sign also handles signed zero.
 fragment WidenBfloat input output
   |> vptestnmd %%zmm6, %%zmm{input}, %%k1
-  expand BfloatNaN input output
+  expand BfloatNaN ..
   |> vpandd %%zmm7, %%zmm{input}, %%zmm{output}%{%%k1%}
 
 fragment WidenWords source group
