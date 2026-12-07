@@ -803,6 +803,40 @@ fn caller(start:word) -> left right end:word
     check_framed(work)
 
 
+def check_resident_windows(work):
+    fn = export(work, """places: word
+
+private fn step(edit i, mode) =>
+  i += 1
+  guard mode != 1
+  return mode
+
+private fn mark(prefix:bytes, edit suffix:mutbytes, mode)
+  suffix[0] = prefix[0]
+  guard mode != 2
+
+fn caller(index cut mode) -> result low high
+  let rows:array<array<u8,4>,2> = ..0
+  rows[0][0] = 11
+  rows[1][0] = 22
+  i = index
+  on fail goto finish
+  if mode == 3
+    invoke mark rows[i][..cut] rows[i][cut..] mode ?
+  else
+    mark(rows[i][..cut], edit rows[i][cut..], step(edit i, mode)?)?
+  i += 10
+  finish:
+  return i, word(rows[0][2]), word(rows[1][2])
+""", [WORD, WORD, WORD])
+    assert observe(fn, 0, 2, 0) == (11, 11, 0)
+    assert observe(fn, 1, 2, 1) == (2, 0, 0)
+    assert observe(fn, 1, 2, 2) == (2, 0, 22)
+    assert observe(fn, 1, 2, 3) == (11, 0, 22)
+    assert observe(fn, 0, 5, 0) == (0, 0, 0)
+    check_framed(work)
+
+
 def check_indexed_places(work):
     fn = export(work, """struct Cell low high extra:word
 private fn advance(edit low high:word, amount:word)
@@ -2356,7 +2390,7 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
-        check_indexed_methods, check_indexed_places, check_projected_capture,
+        check_indexed_methods, check_indexed_places, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

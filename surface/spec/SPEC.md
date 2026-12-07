@@ -740,6 +740,13 @@ A logical buffer element supports the same field paths through a checked callbac
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
+Selected operands can include windows of the same element. In
+`mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?`
+the read and the edit refer to one row, selected before `step`.
+Each written bound is evaluated in argument order. The shared
+and edited windows MUST be disjoint. Both exits recover the row
+at its captured index. See the [indexed call tests](../../core/tests/integration/source_forms/logical_calls.py).
+
 A path may select several residents, as in `swap(edit books[i].pages[j].image next)?`.
 Vive captures the coordinates from the outside in. Arguments sharing
 `books[i]` select that book once. Disjoint fields of the book and its

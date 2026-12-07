@@ -1063,6 +1063,10 @@ private structure Resident where
   paths : List (String × List String) := []
   deriving Inhabited
 
+private structure Residents where
+  rows : Array Resident := #[]
+  windows : ResidentWindows := {}
+
 /-- Split at each subscript. Fields before the first index belong to the
     root. Subsequent fields are relative to the selected element. -/
 private partial def Resident.path (arg : Expr) (steps : List (Expr × List String) := []) :
@@ -1072,9 +1076,9 @@ private partial def Resident.path (arg : Expr) (steps : List (Expr × List Strin
   | _ => (arg,steps)
 
 private def Resident.select (previous : Array Resident) (eval : Expr → Compile String)
-    (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) : Compile (Array Resident) := do
+    (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String) : Compile (Array Resident × Nat) := do
   let (base,steps) := Resident.path arg
-  discard <| callInputPlace? t c f arg.site base "edit"
+  discard <| callInputPlace? t c f arg.site base mode
   let place ← resolvePlace t base
   captureUse place.root .edit
   let mut rs := previous
@@ -1103,13 +1107,17 @@ private def Resident.select (previous : Array Resident) (eval : Expr → Compile
       parent? := some (rs.size - 1)
     path := fields
   let some i := parent? | problem t "expected an indexed place"
-  return rs.modify i fun r => {r with paths := (f.name,path) :: r.paths}
+  return (rs.modify i (fun r => {r with paths := (f.name,path) :: r.paths}),i)
+
+private partial def Resident.coordinates (rs : Array Resident) (r : Resident) : List String :=
+  r.index :: r.parent?.elim [] (fun i => Resident.coordinates rs rs[i]!)
 
 /-- Build the innermost call first. A leaf supplies its whole resident.
     An enclosing editor projects its child stores and any sibling fields
     together, so no worker receives both a parent and part of that parent. -/
-private def Resident.operation (rs : Array Resident) (t : Token) (callee : Callable)
+private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
+  let ⟨rs,cuts⟩ := inputs
   let formals := callee.frame.formals
   if !callee.retainsOnRefusal || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure that retains all inputs and adds no outputs on refusal"
@@ -1124,11 +1132,12 @@ private def Resident.operation (rs : Array Resident) (t : Token) (callee : Calla
     row := row ++ "_"
   let leaves := rows.filter fun (i,_,_) => children[i]!.isEmpty
   let projection := fun (f : Source.Formal) => leaves.findSome? fun (_,n,r) =>
-    (r.paths.lookup f.name).map fun path => String.intercalate "." (n :: path)
+    (r.paths.lookup f.name).map fun path => cuts.address f.name (String.intercalate "." (n :: path))
   let kept := (formals.zip actuals).filter fun (f,_) => (projection f).isNone
   let live := fun name ty => ({name,type := some ty,live := true} : Source.Formal)
   let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,n)) ++
-    kept.map fun (f,a) => ({f with type := f.type <|> callee.frame.resultType f.name},a)
+    (kept.map fun (f,a) => ({f with type := f.type <|> callee.frame.resultType f.name},a)) ++
+    cuts.operands.map fun (name,v) => (live name "word",v)
   let mut args := formals.map fun f => (projection f).getD f.name
   let mut inner? := none
   for (i,n,r) in rows do
@@ -1138,8 +1147,8 @@ private def Resident.operation (rs : Array Resident) (t : Token) (callee : Calla
       rest := inputs.filter fun (f,_) => (members.lookup f.name).isNone
       args := args.map fun name => match members.lookup name with
         | none => name
-        | some "" => n
-        | some path => n ++ "." ++ path
+        | some "" => cuts.address name n
+        | some path => cuts.address name (n ++ "." ++ path)
     let slots := live n r.elem :: rest.map Prod.fst
     let sig : Source.Signature :=
       {entry := slots.map Source.Field.slot, ok := callee.editorExit slots, err := ⟨true,[]⟩}
@@ -1160,14 +1169,14 @@ private def Resident.operation (rs : Array Resident) (t : Token) (callee : Calla
     inner? := some worker.target
   problem t "expected a selected resident"
 
-private def inferResultStorage (residents : Array Resident) (t : Token) (c : Callable) (args : Std.HashMap String String)
+private def inferResultStorage (residents : Residents) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
   if c.typeParams.isEmpty then return c
   let mut evidence := #[]
   for f in c.inputs do
-    if let some (elem,fields) := residents.findSome? (fun r => (r.paths.lookup f.name).map (r.elem,·)) then
+    if let some (elem,fields) := residents.rows.findSome? (fun r => (r.paths.lookup f.name).map (r.elem,·)) then
       let ty ← liftM <| (← get).shapes.project elem fields
-      evidence := evidence.push (f,ty)
+      evidence := evidence.push (f,residents.windows.input (← get).calls f.name ty (c.mode f == .edit))
       continue
     let name := args.get! f.name
     if let some ty ← placeType name then evidence := evidence.push (f,ty)
@@ -1307,10 +1316,10 @@ private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String 
 
 /-- A named parent retains its lexical aliases. An indexed parent already
     has a resident loan, so its indices must not be evaluated again. -/
-private def windowCount (parent : Expr) (resident : String) (count : Expr) : Expr :=
+private def windowCount (parent : Expr) (resident : String) (count : Expr) (captured := false) : Expr :=
   let end_ := count.windowEnd?
   if end_.getD count matches .name {text := "..", ..} then
-    let base := if (placePath parent).isSome then parent else .name (count.site.token resident)
+    let base := if captured || (placePath parent).isSome then parent else .name (count.site.token resident)
     let len := Expr.field base (count.site.token "len")
     if end_.isSome then .windowEnd (count.site.token "..") len else len
   else count
@@ -1367,6 +1376,19 @@ private def windowActual (eval : Expr → Compile String) (root : String) (first
   let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
   let (a,n,next) ← windowBounds eval first count later saved stride
   return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
+
+private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
+    (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String)
+    (later : Bool) (saved : WindowCaptures) : Compile (Residents × WindowCaptures) := do
+  let root := residentRoot arg
+  let (rows,i) ← Resident.select inputs.rows eval t c f root mode
+  let saved := if mayEdit root then {} else saved
+  let .window _ _ first count := arg | return ({inputs with rows},saved)
+  let parent := capturedParent root (Resident.coordinates rows rows[i]!)
+  let width := windowCount parent "" count true
+  let stride := (← cellFormat? (← fieldType? root)).elim 1 (·.layout.bytes)
+  let (from_,n,next) ← windowBounds eval first width later saved stride
+  return (⟨rows,inputs.windows.add c f.name from_ n⟩,next)
 
 private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
   unless (e matches .field .. | .index ..) &&
@@ -1966,7 +1988,7 @@ mutual
     let enclosing := (← get).closing
     let (names,windows,residents,owners) ← Observe.group do
       let mut owners := #[]
-      let mut residents := #[]
+      let mut residents : Residents := {}
       let mut names : Std.HashMap String String := {}
       let mut windows : Std.HashMap String String := {}
       let mut views : Callables.ViewReads := {}
@@ -1985,6 +2007,15 @@ mutual
           | _ => (a,"")
         let bits := (← bitField? bindingType a).isSome
         let range := if bits then none else some arg
+        let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
+        let sibling := indexed && mode.isEmpty && (range matches some (.window ..)) && args.any (editsWindow arg)
+        if (indexed && mode == "edit") || sibling then
+          let (next,bounds) ← residents.add wordInput t callee f arg mode (i < last) saved
+          residents := next
+          saved := bounds
+          names := names.insert f.name f.name
+          i := i+1
+          continue
         if let some (.window root site first count) := range then
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
@@ -2006,12 +2037,6 @@ mutual
           i := i+1
           continue
         if mayEdit a then saved := {}
-        if mode == "edit" then
-          if (fieldPath arg).1 matches .index .. then
-            residents ← Resident.select residents wordInput t callee f arg
-            names := names.insert f.name f.name
-            i := i+1
-            continue
         let hint := callee.inputHint f <|> hints[f.name]?
         let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
           if let some v ← application? arg hint none then pure (some v)
@@ -2100,8 +2125,8 @@ mutual
         if failure.contains key then closeOnExit site ["drop",place] false
     let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
-    if !residents.isEmpty then
-      emit t.toSite ((← Resident.operation residents t callee actuals.toList) ++ ["?"])
+    if !residents.rows.isEmpty then
+      emit t.toSite ((← residents.operation t callee actuals.toList) ++ ["?"])
     else if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
     else
       let ok ← freshLabel
@@ -2239,7 +2264,7 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
   let mut edits := args.foldl (fun n a => n + a.value.edits) 0
   let mut saved : WindowCaptures := {}
   let mut actuals := #[]
-  let mut residents := #[]
+  let mut residents : Residents := {}
   for ⟨mode,arg,_⟩ in args do
     if let some mark := mode then
       let f := formals[actuals.size]!
@@ -2265,11 +2290,18 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
     | .resident e =>
       let c := callee?.get!
       let f := formals[actuals.size]!
-      unless c.mode f == .edit do problem target s!"{f.name} must be an edit input to select a resident"
-      if mayEdit e then saved := {}
-      residents ← Resident.select residents wordInput target c f e
+      let marker := (c.mode f).argument
+      let sibling := (e matches .window ..) && marker.isEmpty &&
+        (formals.toList.zip args).any fun (other,input) => c.mode other == .edit && match input.value with
+          | .resident row => siblingWindows e row
+          | _ => false
+      unless marker == "edit" || sibling do
+        problem target s!"{f.name} must be an edit input to select a resident"
+      let (next,bounds) ← residents.add wordInput target c f e marker (edits > 0) saved
+      residents := next
+      saved := bounds
       actuals := actuals.push f.name
-  if residents.isEmpty then return .places actuals.toList
+  if residents.rows.isEmpty then return .places actuals.toList
   let c := callee?.get!
   let paths := actuals.toList.map (← get).path
   let names := Std.HashMap.ofList ((c.frame.formals.map (·.name)).zip paths)
@@ -2277,7 +2309,7 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
   let c ← inferResultStorage residents target c names (some outputs.toArray) none
   declareCallOutputs target c c.frame.formals actuals.toList
   let bound ← actuals.toList.mapM resolveArgument
-  return .editor (← Resident.operation residents target c bound)
+  return .editor (← residents.operation target c bound)
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   if let .unary marker rhs := e then

@@ -642,4 +642,42 @@ def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=
           hidden := s.hidden.map fun _ line => locate line}
 
 end Callables
+
+/-- A resident worker forms the window when it receives the selected
+    element. Its bounds were evaluated in the caller's argument order. -/
+structure ResidentWindows where
+  suffixes : List (String × String) := []
+  operands : List (String × String) := []
+
+private def ResidentWindows.bound (w : ResidentWindows) (c : Callable) (v : String) : String × ResidentWindows := Id.run do
+  if v.toNat?.isSome then return (v,w)
+  if let some (key,_) := w.operands.find? (·.2 == v) then return (key,w)
+  let mut key := "bound" ++ toString w.operands.length
+  for _ in c.frame.formals do
+    unless c.frame.formals.any (·.name == key) do break
+    key := key ++ "_"
+  return (key,{w with operands := w.operands ++ [(key,v)]})
+
+def ResidentWindows.add (w : ResidentWindows) (c : Callable) (field first count : String) : ResidentWindows :=
+  let (a,w) := w.bound c first
+  let (n,w) := w.bound c count
+  {w with suffixes := (field,"[" ++ a ++ "," ++ n ++ "]") :: w.suffixes}
+
+def ResidentWindows.address (w : ResidentWindows) (field parent : String) :=
+  parent ++ (w.suffixes.lookup field).getD ""
+
+def ResidentWindows.input (w : ResidentWindows) (calls : Callables) (name ty : String) (edit : Bool) :=
+  if (w.suffixes.lookup name).isSome then ((calls.window? ty edit).map Prod.snd).getD ty else ty
+
+/-- The bounds may need the parent's extent. Its subscripts are already
+    captured in leaf-to-root order, even if reading one had an effect. -/
+def capturedParent (e : Expr) (slots : List String) : Expr :=
+  match e with
+  | .field base k => .field (capturedParent base slots) k
+  | .index base site i =>
+    match slots with
+    | [] => e
+    | name :: outer => .index (capturedParent base outer) site (.name (i.site.token name))
+  | _ => e
+
 end Vive.Surface.Frame

@@ -257,7 +257,8 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     let some at_ := edit | return ← value.eval none
     let mark := at_.token "edit"
     (unaryTerm (.unary mark value.term) mark value.term value).eval none
-  let window : WindowRead := ⟨base,parent,i,first.wordInput,n,count.wordInput,acquire⟩
+  let window : WindowRead := ⟨base,parent,i,first.wordInput,n,count.wordInput,acquire,
+    root.coordinates.map Input.wordInput⟩
   let resolve := bitSlice? root.toInput first n
   let selected := fun dst => do
     if let some bits ← resolve then return ← bits.eval dst

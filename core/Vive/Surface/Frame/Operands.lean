@@ -105,6 +105,28 @@ where
     | .field base field, fields => collect base (field.text :: fields)
     | base, fields => (base,fields)
 
+def residentRoot : Expr → Expr
+  | .window root .. => root
+  | arg => arg
+
+private def sameSelector : Expr → Expr → Bool
+  | .name x, .name y => x.text == y.text
+  | .literal _ x, .literal _ y => x == y
+  | .field a x, .field b y => x.text == y.text && sameSelector a b
+  | .index a _ x, .index b _ y =>
+    (x matches .name .. | .literal ..) && sameSelector x y && sameSelector a b
+  | _, _ => false
+
+/-- Only windows at the same named or literal subscripts can share
+    the resident selected by an edited window. -/
+def siblingWindows : Expr → Expr → Bool
+  | .window root .., .window other .. => sameSelector (fieldPath root).1 (fieldPath other).1
+  | _, _ => false
+
+def editsWindow (arg : Expr) : Expr → Bool
+  | .unary op e => op.text == "edit" && siblingWindows arg e
+  | _ => false
+
 /-- Insert the declaring child only at explicit field reads. Constructor
     slots, ranges, reflection lists and whole record openings stay physical. -/
 def selectedField (symbols : ValueNames) (base : Expr) (field : Token) : Expr :=

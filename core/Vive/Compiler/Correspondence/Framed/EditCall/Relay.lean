@@ -1,26 +1,41 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
 
-/-! Indexed logical edits forward fields of a single resident row.
-    Derive both parameter lists from the original argument positions. -/
+/-! Indexed logical edits forward fields and windows of one resident.
+    Derive the worker's parameters from the original argument positions. -/
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 open Surface (Expr Token)
 
-def path? : Expr → Option PlacePath
-  | .unary op e => if op.text == "edit" then
-      (PlacePath.parse e).filter (fun p => p matches .index ..)
-    else none
+structure Path where
+  written : Expr
+  parent : PlacePath
+  located : PlacePath.parse (Surface.Frame.residentRoot written) = some parent
+
+private def selected? (e : Expr) : Option Path :=
+  match hit : PlacePath.parse (Surface.Frame.residentRoot e) with
+  | some (.index ..) => some ⟨e,_,hit⟩
   | _ => none
 
+def path? : Expr → Option Path
+  | .unary op e => if op.text == "edit" then selected? e else none
+  | _ => none
+
+def operand? (args : List Expr) (arg : Expr) : Option Path :=
+  if (arg matches .window ..) && args.any (Surface.Frame.editsWindow arg) then selected? arg
+  else path? arg
+
 theorem path_written (hit : path? e = some p) :
-    ∃ op, op.text = "edit" ∧ e = .unary op p.rebuild := by
+    ∃ op, op.text = "edit" ∧ e = .unary op p.written := by
   unfold path? at hit
   split at hit
   · rename_i op x
     split at hit
     · rename_i flag
-      simp at hit
-      exact ⟨op,eq_of_beq flag,by rw [PlacePath.exact hit.1]⟩
+      unfold selected? at hit
+      split at hit
+      · cases hit
+        exact ⟨op,eq_of_beq flag,rfl⟩
+      · contradiction
     · contradiction
   · contradiction
 
@@ -47,27 +62,42 @@ structure Relay where
 /-- The first indexed input fixes the receiver and saved coordinate for this call. -/
 def Relay.at (r : Relay) (root pos : String) : Prop :=
   ∃ field path, (paths r.inputs).head? = some (field,path) ∧
-    root = r.inputs.scope.names.place path.receiver ∧ pos = (r.inputs.row.lookup field).get!
+    root = r.inputs.scope.names.place path.parent.receiver ∧ pos = (r.inputs.row.lookup field).get!
 
 theorem paths_written (member : (name,p) ∈ paths args) :
     ∃ slot op, slot.formal = name ∧ op.text = "edit" ∧
-      (slot,Expr.unary op p.rebuild) ∈ args.inputs.zip args.expanded := by
+      (slot,Expr.unary op p.written) ∈ args.inputs.zip args.expanded := by
   obtain ⟨⟨slot,e⟩,at_,h⟩ := List.mem_filterMap.mp member
   obtain ⟨q,found,eq⟩ := Option.map_eq_some'.mp h
   obtain ⟨named,rfl⟩ := Prod.mk.inj eq
   obtain ⟨op,ok,rfl⟩ := path_written found
   exact ⟨slot,op,named,ok,at_⟩
 
+def selections (args : Arguments) :=
+  (args.inputs.zip args.expanded).filterMap fun (slot,e) =>
+    (operand? args.expanded e).map (slot.formal,·)
+
 def Relay.kept (r : Relay) :=
-  let chosen := paths r.inputs
+  let chosen := selections r.inputs
   r.callee.frame.formals.filter fun f => (chosen.lookup f.name).isNone
 
+def windows (args : Arguments) (c : Surface.Frame.Callable) : Surface.Frame.ResidentWindows :=
+  let chosen := selections args
+  args.inputs.foldl (fun w x =>
+    if (chosen.lookup x.formal).isNone then w
+    else match x.grant?.bind Grant.extent? with
+      | some (a,n) => w.add c x.formal a.saved n.saved
+      | none => w) {}
+
+def Relay.cuts (r : Relay) := windows r.inputs r.callee
+
 def Relay.arguments (r : Relay) :=
-  let chosen := paths r.inputs
+  let cuts := r.cuts
+  let chosen := selections r.inputs
   r.callee.frame.formals.map fun f =>
     match chosen.lookup f.name with
     | none => f.name
-    | some path => ".".intercalate (r.row :: path.selectors.getLast!)
+    | some path => cuts.address f.name (".".intercalate (r.row :: path.parent.selectors.getLast!))
 
 /-- At each enclosing row the index of its child follows the
     arguments already forwarded by that child. -/
@@ -76,7 +106,7 @@ def Relay.indices (r : Relay) := r.children.reverse.map Child.index
 def Relay.signature (r : Relay) : Source.Signature :=
   let keep := r.kept.map fun f => {f with type := f.type <|> r.callee.frame.resultType f.name}
   let inputs := EditorSource.formal (r.row,r.element) :: keep ++
-    r.indices.map fun n => EditorSource.formal (n,"word")
+    ((r.cuts.operands.map Prod.fst) ++ r.indices).map fun n => EditorSource.formal (n,"word")
   {entry := inputs.map Source.Field.slot, ok := r.callee.editorExit inputs, err := ⟨true,[]⟩}
 
 end Vive.Compiler.Correspondence.Framed.EditCall

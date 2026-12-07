@@ -263,6 +263,21 @@ def Arguments.invoke (args : Arguments) (op : Read α) : Read α := do
   closing outer
   return result
 
+private def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (indices : Array String)
+    (later : Bool) (saved : Windows.Saved) : Read (Grant × Windows.Saved) := do
+  let saved := if mayWrite w.parent then {saved with slots := {}} else saved
+  let ty := (← read).calls.storageType? (← typeFor w.parent)
+  let stride := (ty.bind Core.Ty.packedFormat?).elim 1 (·.layout.bytes)
+  let w := {w with receiver := pure ⟨owner,[]⟩}
+  let mut extent := none
+  if w.count.windowEnd?.getD w.count matches .name {text := "..", ..} then
+    let slots := indices.toList.reverse.map fun key => Expr.name (w.parent.site.token key)
+    let some root := p.atIndices slots | throw "missing resident coordinate"
+    let width := Expr.field root.val.rebuild (w.count.site.token "len")
+    extent := some (placeTerm width).toInput.wordInput
+  let (_,grant,next) ← w.evaluate later saved stride extent
+  return (grant,next)
+
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
@@ -278,6 +293,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     else pure {}
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term
+    let original := args.map Input.term
     let mut pending := args.countP edits
     let mut held : Windows.Saved := {}
     let mut actual := #[]
@@ -289,7 +305,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     for (f, arg) in fields.zip args do
       if edits arg then pending := pending - 1
       if indexed then
-        if let some path := EditCall.path? arg.term then
+        if let some selection := EditCall.operand? original arg.term then
+          let path := selection.parent
           let owner ← name path.receiver
           let selectors := path.coordinates.map fun pos => match pos with
             | .name key => some (scope.names.place key.text)
@@ -301,8 +318,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
             unless previous == row && selectors.all Option.isSome do throw "different resident selections"
           else
             request owner .edit
-            unless arg.indexReads.size == path.coordinates.length do throw "missing resident coordinate"
-            for pos in path.coordinates, action in arg.indexReads do
+            let reads := arg.window?.elim arg.indexReads (·.indexReads)
+            unless reads.size == path.coordinates.length do throw "missing resident coordinate"
+            for pos in path.coordinates, action in reads do
               let index ← action
               let saved ← temporary
               let start := (← get).program.commands.size
@@ -310,8 +328,13 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
               held := {held with reads := held.reads.push {place := index,saved,start}}
               indices := indices.push saved
             resident := some row
-          held := {held with slots := {}}
-          actual := actual.push ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,none⟩
+          let mut grant? := none
+          if let some w := arg.window? then
+            let (grant,next) ← residentBounds w path owner indices (pending > 0) held
+            held := next
+            grant? := some grant
+          else held := {held with slots := {}}
+          actual := actual.push ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let (v, next) ← parameter scope c.signature f arg hint (pending > 0) held
@@ -339,7 +362,6 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       onRefusal := some (← get).scope.rescue.closing
       closing outer
     let inputs := actual.toList
-    let original := args.map Input.term
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
         Observes scope original inputs then
       let written := (c.supplied given).map Input.term

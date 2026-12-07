@@ -263,7 +263,7 @@ private def EditCall.Relay.worker (r : EditCall.Relay) : Read String := do
       let inner := {r with row := next.row,element := next.element,children := rest}
       let target ← inner.worker
       let owner := ".".intercalate (r.row :: next.fields)
-      let state := (r.kept.map (·.name)) ++ inner.indices
+      let state := (r.kept.map (·.name)) ++ r.cuts.operands.map Prod.fst ++ inner.indices
       some <$> liftM (relayPlan r.written.toSite target owner next.index state "(child edit)")
   let words := (r.command child .propagate).instruction.words
   let identity := "\n".intercalate (words ++ r.signature.formals.map (fun f => f.type.getD "word"))
@@ -291,20 +291,22 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
   | none => throw "missing indexed edit"
   | some (field,path) =>
     let ctx ← read
-    let owner := args.scope.names.place path.receiver
+    let owner := args.scope.names.place path.parent.receiver
     let some element := (← typeOf owner).bind ctx.calls.residentType? | throw "missing resident type"
     let root := rowName callee.signature "resident"
     let mut key := root
     let mut item := element
     let mut children := #[]
-    for fields in path.selectors.dropLast do
+    for fields in path.parent.selectors.dropLast do
       let ty ← liftM (args.scope.shapes.project item fields)
       let some next := ctx.calls.residentType? ty | throw "missing resident type"
       key := rowName callee.signature (key ++ "_")
       item := next
       children := children.push (EditCall.Child.mk fields key item)
-    let hints ← paths.mapM fun (key,p) => do
-      return (key,← liftM (args.scope.shapes.project item p.selectors.getLast!))
+    let cuts := EditCall.windows args callee.signature
+    let hints ← (EditCall.selections args).mapM fun (key,p) => do
+      let ty ← liftM (args.scope.shapes.project item p.parent.selectors.getLast!)
+      return (key,cuts.input ctx.calls key ty ((paths.lookup key).isSome))
     let frame ← prepare callee.signature args.row dest expected declared hints edge.isSome
     let c := frame.signature
     unless c.retainsOnRefusal &&
@@ -315,7 +317,8 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let site := callee.written.toSite
     let slot := (args.row.lookup field).get!
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
-    let state := (r.kept.map fun f => (ranges.lookup f.name).getD (frame.slot f)) ++ args.residentIndices.reverse
+    let state := (r.kept.map fun f => (ranges.lookup f.name).getD (frame.slot f)) ++
+      r.cuts.operands.map Prod.snd ++ args.residentIndices.reverse
     let at_ ← checkpoint site
     let plan ← liftM (relayPlan site target owner slot state at_ (some ⟨r,rfl,field,path,first,rfl,rfl⟩))
     args.invoke (effect site "edit.call" plan.request (edge.getD .propagate))

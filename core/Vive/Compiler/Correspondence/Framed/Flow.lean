@@ -271,7 +271,7 @@ theorem readProgram_relay (made : readProgram s origin = .ok p)
       scopeAt flow p.scopePath = some scope ∧
       (sites scope).mentions call.written.toSite ∧
       slot.formal = field ∧ marker.text = "edit" ∧
-      (slot,Surface.Expr.unary marker path.rebuild) ∈ call.inputs.inputs.zip call.inputs.expanded := by
+      (slot,Surface.Expr.unary marker path.written) ∈ call.inputs.inputs.zip call.inputs.expanded := by
   obtain ⟨outer,body,prog,complete⟩ := readProgram_lexical made
   obtain ⟨scope,loc,_⟩ := complete.atScope
   have member := complete.2

@@ -507,8 +507,12 @@ To call a function on fields of one resident, pass the fields directly.
 For example, `insert(edit store[i].values store[i].edits, value)?`
 edits two fields of the same item. As in a signature, a comma ends
 the group. `Image(move left right)` transfers both fields. Use `edit store[i]` for the whole item.
-Vive evaluates the index once, at the first indexed edit. If several
-arguments select fields, repeat the same index name or integer literal.
+Pass a window of the item in the same way. For example,
+`mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?` reads the
+prefix and edits the suffix of the original row. Vive captures the
+index at the first selected operand and evaluates the bounds and
+remaining arguments in order. If several arguments select fields or
+windows of one item, repeat the same index name or integer literal.
 The [storage example](../core/tests/integration/objects/storage.vive)
 shows how the caller recovers both edits even when the function refuses.
 

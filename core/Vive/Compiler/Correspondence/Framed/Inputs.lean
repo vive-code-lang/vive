@@ -18,6 +18,7 @@ structure WindowRead where
   count : Expr
   readCount : Read String
   acquire : Option Surface.Site → Read String
+  indexReads : Array (Read String) := #[]
 
 def WindowRead.prepared (x : WindowRead) (edit : Option Surface.Site) : Read WindowRead := do
   let src ← x.acquire edit
@@ -35,12 +36,13 @@ def Windows.limit (parent : Expr) (resident : String) (count : Expr) (readCount 
     projection (.field base (site.token "len")) none
   else readCount
 
-def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) (stride? : Option Nat := none) : Read (String × Grant × Windows.Saved) := do
+def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) (stride? : Option Nat := none)
+    (extent? : Option (Read String) := none) : Read (String × Grant × Windows.Saved) := do
   let root ← x.receiver
   let stride ← stride?.elim (do
     let ty := (← typeOf root.name).bind (← read).calls.storageType?
     pure ((ty.bind Core.Ty.packedFormat?).elim 1 (·.layout.bytes))) pure
-  let width := Windows.limit x.parent root.name x.count x.readCount
+  let width := extent?.getD (Windows.limit x.parent root.name x.count x.readCount)
   let (cut,saved) ← Windows.readCut ⟨x.start,later || mayWrite x.count⟩ ⟨x.count,later⟩ x.readStart width stride saved
   return (root.name,cut.val.grant root.indices,saved)
 
