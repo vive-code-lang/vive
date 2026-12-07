@@ -241,7 +241,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let dst := returns.head?.map fun (s,i) => (s.ty,out i)
       -- A refusing provider may leave fresh pointers uninitialized.
       let writes := (slots.zip pointers.toList).flatMap fun ((s,i),n) =>
-        (storeScalar s.ty (out i) (out i ++ "_value") n).map ("  " ++ ·)
+        storeScalar s.ty (out i) (out i ++ "_value") n
       let mut target := callee
       if let some fn := abi.function? then
         let signature := functionType fn abi.result (dst.map Prod.fst) endType (operands.map Prod.fst)
@@ -265,27 +265,33 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     let x := carrier s.ty i
     let retired := if Foreign.isStore s.ty then x ++ ".failed || " else ""
     retired ++ s!"{x}.drop != {e.layout.dropName s.ty}"
-  let admit := if fresh.isEmpty then badLoans.map fun invalid => s!"    if ({invalid}) return false;" else []
+  let admit := if fresh.isEmpty then badLoans.map fun invalid => s!"  if ({invalid}) return false;" else []
   let accept := if fresh.isEmpty then [] else
     let invalid := String.intercalate " || " (badOwners ++ badLoans)
     [s!"  if ({status} && ({invalid})) {status} = false;"]
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).flatMap fun (s, i) =>
     match shape s with
-    | .objectOut (.slice _) => [s!"    {arg i}->data = {out i}; {arg i}->len = {out i}_len;"]
-    | .ownerOut t => [s!"    *{arg i} = {value t i};"]
+    | .objectOut (.slice _) => [s!"  {arg i}->data = {out i}; {arg i}->len = {out i}_len;"]
+    | .ownerOut t => [s!"  *{arg i} = {value t i};"]
     | .objectOut (.ref t) =>
       let address := if Foreign.isStore t then HostABI.storageAddress t (out i)
         else if owned.contains t then out i ++ ".value" else out i
-      [s!"    *{arg i} = {address};"]
+      [s!"  *{arg i} = {address};"]
     | .recordOut fields => fields.zipIdx.map fun (name,n) =>
-      s!"    {arg i}->f{n} = {out i}.{foreignField name n};"
-    | _ => ["    *" ++ arg i ++ " = " ++ out i ++ ";"]
+      s!"  {arg i}->f{n} = {out i}.{foreignField name n};"
+    | _ => ["  *" ++ arg i ++ " = " ++ out i ++ ";"]
+  let success := admit ++ results ++ copies true
+  let refusal := discardOwners ++ (copies false).map ("  " ++ ·)
+  let finish :=
+    if success.isEmpty && refusal.isEmpty then [s!"  return {status};"] else
+    let guard_ := if refusal.isEmpty then [s!"  if (!{status}) return false;"] else
+      ["  if (!" ++ status ++ ") {"] ++ refusal ++ ["    return false;", "  }"]
+    guard_ ++ success ++ ["  return true;"]
   return declarations ++ cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
      cb.setup ++ loans ++ borrows ++ transfers ++ call ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
-     cb.fault ++ fault ++ accept ++ ["  if (" ++ status ++ ") {"] ++ admit ++ results ++ copies true ++ ["  } else {"] ++
-     discardOwners ++ copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
+     cb.fault ++ fault ++ accept ++ finish ++ ["}"])
 
 end Vive.Core.Native
