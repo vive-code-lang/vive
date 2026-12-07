@@ -90,7 +90,7 @@ def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
     return .proc (ordinary path d p)
   if nominalHead ln.words then return .record ln
   match ln.words with
-  | "frame" :: _ | "codes" :: _ :: _ => return .skip
+  | "frame" :: _ | "codes" :: _ :: _ | ["static","table",_] => return .skip
   | ["import", dep] => importItem loc dep
   | "type" :: _ => return .alias ln
   | "layouts" :: _ => return .layout ln

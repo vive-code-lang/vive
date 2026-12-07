@@ -18,12 +18,21 @@ open Collection (Mask)
 
 def examined (source : String) (p : Prepared) := if p.expanded then joined p.rows.toList else source
 
-theorem mask (h : Pass.Record path src imports p codes) : Mask (hidden p) (Masked (examined src p)) := by
+theorem comment_mask (h : Pass.Record path src imports p codes) : Mask (commentMask p) (Masked (examined src p)) := by
   obtain ⟨_,_,_,doc⟩ := h
-  unfold hidden examined
+  unfold commentMask examined
   split
   · rw [pack_eq]; exact fun _ => CoreSyntax.Comments.hidden_iff _
   · rw [doc.hidden]; exact fun _ => CoreSyntax.Comments.hidden_rows
+
+def Protected (src : String) (p : Prepared) (i : Nat) :=
+  Masked (examined src p) i ∨ (tableMask p (commentMask p)).contains i
+
+theorem mask (h : Pass.Record path src imports p codes) : Mask (hidden p) (Protected src p) := by
+  intro i
+  unfold hidden Protected
+  rw [←comment_mask h i]
+  simp only [Std.HashSet.contains_insertMany_list,Bool.or_eq_true]
 
 private theorem copies (ok : ∀ r ∈ rs, ¬Invokes r) :
     Series path fs m n rs (rs.map Tree.leaf) := by
@@ -58,10 +67,10 @@ theorem execute_eq (path : String) (p : Prepared) :
     simp [extend,initial,output,unchanged]
 
 def Roots (file src : String) (p : Prepared) :=
-  Series file p.families (Masked (examined src p)) 1 p.rows.toList
+  Series file p.families (Protected src p) 1 p.rows.toList
 
 def Interrupted (file src : String) (p : Prepared) :=
-  Failure file p.families (Masked (examined src p)) 1 p.rows.toList
+  Failure file p.families (Protected src p) 1 p.rows.toList
 
 theorem execute_iff (h : Pass.Record path source imports p codes) :
     execute path p = .ok out ↔ ∃ ts, Roots path source p ts ∧ out = extend (initial p) ts := by

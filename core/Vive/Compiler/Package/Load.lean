@@ -122,11 +122,11 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let mut frameImports := files.frameImports
   let visibleShapes := fun (outer inner : Surface.Frame.RecordShapes) =>
     { outer.includeDirect inner with indirect := inner.indirect }
-  if !codes.direct.isEmpty || !imported.direct.isEmpty || !tables.isEmpty then
+  if !codes.staticTables.isEmpty || !codes.direct.isEmpty || !imported.direct.isEmpty || !tables.isEmpty then
     frameImports := frameImports.map fun path env =>
       {env with
-        codes := if codes.direct.isEmpty then env.codes else
-          {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}
+        codes := if codes.direct.isEmpty then env.codes.includeTables codes else
+          {env.codes.includeTables codes with direct := codes.direct.insertMany env.codes.direct.toList}
         shapes := if imported.direct.isEmpty || logical.contains path then env.shapes else
           visibleShapes imported env.shapes
         tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}

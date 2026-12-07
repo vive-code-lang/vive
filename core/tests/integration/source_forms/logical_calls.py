@@ -130,6 +130,58 @@ fn caller(edit dst:mutbytes, enabled pos) -> value count status
     assert list(data) == [1, 1, 1]
 
 
+def check_named_literal_rows(work):
+    rows = work / 'rows.vive'
+    rows.write_text("""static table Measures
+  expand left 1, (expand, right, 3)
+  /* ignore
+static table Hidden
+  */
+  expand left 1
+""")
+    (work / 'metric.vive').write_text("""imports rows
+fragment AddMeasures score collection
+  static for _ value scale in collection
+    score +%= value *% scale
+family Metric name collection
+  private fn name left right:word -> score:word
+    score = 0
+    expand AddMeasures score collection
+""")
+    source = """imports metric
+places: word
+static codes Sample
+  static for i, _ _ _ in Measures
+    slot_{i}
+end
+instantiate Metric measure Measures
+fn caller val n -> forward reverse last
+  forward = measure(n 3)?
+  left right = 3 n
+  reverse = 0
+  static expand _ item weight in Measures
+    reverse +%= item *% weight
+  return forward reverse Sample::slot_2
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 5) == (19, 21, 2)
+    check_framed(work)
+
+    (work / 'other.vive').write_text('static table Measures\n  right right 4\n')
+    cases = [
+        (source.replace('imports metric', 'imports metric other'), "ambiguous collection 'Measures'"),
+        ('codes Measures = a b\n' + source, "ambiguous collection 'Measures'"),
+        (source.replace('_ item weight in', 'item weight in'), "has 3 columns, found 2 binders"),
+        ('static table Broken\n  left 1, right\n' + source, 'expected 2 columns in static table row, found 1'),
+    ]
+    for text, error in cases:
+        file = work / 'caller.vive'
+        file.write_text(text)
+        bad = subprocess.run([CORE / '.lake/build/bin/nativeC', 'export', file, 'caller', 'vive_caller'],
+                             capture_output=True, text=True)
+        assert bad.returncode and error in bad.stderr, bad.stderr
+
+
 def check_fragment_inputs(work):
     source = """places: word
 fragment Pair(score, saved:expr, left:expr, right:expr)
@@ -2269,7 +2321,7 @@ fn caller(x) -> value a b
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
-        check_fragment_inputs, check_fragment_owners,
+        check_named_literal_rows, check_fragment_inputs, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,

@@ -21,7 +21,7 @@ structure Scope where
 def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
   fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]
 
-def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
+def Scope.memberRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
     Except String (Array (Array String)) :=
   match s.codes.group? name with
   | some group =>
@@ -32,6 +32,16 @@ def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
     | some fields =>
       if tuple && arity != 2 then .error "expected a field name or (field, index)"
       else .ok (fieldRows fields tuple)
+
+def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
+    Except String (Array (Array String)) :=
+  match s.codes.namedRows? name with
+  | none => s.memberRows name tuple arity
+  | some (.invalid error) => .error error
+  | some (.table t) =>
+    if (s.codes.group? name).isSome || (s.fields? name).isSome then .error s!"ambiguous collection '{name}'"
+    else if t.width != arity then .error s!"static table '{name}' has {t.width} columns, found {arity} binders"
+    else .ok t.rows
 
 def indexSymbol (word : String) := placeName word || (Codes.qualified? word).isSome
 
@@ -82,6 +92,33 @@ def series (item : Parse α) (more : Parse Bool) : Parse (Array α) := do
     out := out.push (← item)
     unless ← more do break
   return out
+
+/-- The first row establishes the width of a named table. Commas
+    delimit rows, or cells inside a parenthesized row. -/
+def moreTableCells : Parse Bool := do
+  let t ← peek
+  return t.text != "," && t.text != "<eof>"
+
+def tableRow : Parse (Array String) := do
+  if ← accept "(" then
+    let fields ← series value (accept ",")
+    expect ")"
+    return fields
+  series value moreTableCells
+
+def moreTableRows : Parse Bool := do
+  unless ← accept "," do return false
+  return (← peek).text != "<eof>"
+
+def locatedRow : Parse (Nat × Array String) := do
+  return ((← peek).column,← tableRow)
+
+def tableLine : Parse (Array (Nat × Array String)) := series locatedRow moreTableRows
+
+def tableName : Parse Token := do
+  expect "static"
+  expect "table"
+  identifier
 
 def unbraced (key : String) :=
   if key.front == '{' then (key.drop 1).dropRight 1 else key

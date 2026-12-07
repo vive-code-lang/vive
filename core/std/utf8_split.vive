@@ -29,18 +29,18 @@ private fn open_split text view pat needle val backward policy limit -> iter
 # A string has at most 2^63 - 1 bytes, so even splitting on an empty
 # separator has fewer results than the maximum word limit.
 signature str_signature text view pat needle -> iter
-static for (kind, value) in [(split, 0), (rsplit, 1)]
+static for kind backward in Utf8Splits
   fn utf8_str_{kind}: str_signature
-    open_split text view pat needle value 0 18446744073709551615 iter?
+    open_split text view pat needle backward 0 18446744073709551615 iter?
 
 signature str_signatures text view pat needle val limit -> iter
-static for (kind, value) in [(splitn, 0), (rsplitn, 1)]
-  fn utf8_str_{kind}: str_signatures
-    open_split text view pat needle value 0 limit iter?
+static for kind backward in Utf8Splits
+  fn utf8_str_{kind}n: str_signatures
+    open_split text view pat needle backward 0 limit iter?
 
-static for (kind, value) in [(split, 0), (rsplit, 1)]
+static for kind backward in Utf8Splits
   fn utf8_str_{kind}_terminator: str_signature
-    open_split text view pat needle value 1 18446744073709551615 iter?
+    open_split text view pat needle backward 1 18446744073709551615 iter?
 
 fn utf8_str_split_inclusive: str_signature
   open_split .. 0 2 18446744073709551615 iter ?

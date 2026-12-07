@@ -1022,6 +1022,21 @@ supplies two rows with two values each. For one column, write
 `[first last]`. The loop that consumes the table checks each row’s
 width. See the [complete call](../core/tests/integration/packages/record-client.vive).
 
+If several loops use the same rows, declare a `static table` once.
+For example, the [string library](../core/std/utf8_search.vive) uses
+the same two directions for a single split and for split iterators.
+
+```vive
+static table Utf8Splits
+  split 0, rsplit 1
+```
+
+In `static for name backward in Utf8Splits`, the first copy binds
+`name` to `split` and `backward` to `0`. The next binds them to
+`rsplit` and `1`. The table can come from an imported module.
+The names in its cells resolve where the loop uses them. Put each
+row on its own line or separate rows with commas.
+
 Use `_` to skip a column in a static loop. For example,
 `static for (_, tag) in Color` visits the numeric codes without
 binding their names. You can skip several columns in one row and

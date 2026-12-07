@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Literal
+import ViveProofs.Text.Cursor
 import ViveProofs.CoreSyntax.Layouts.Order
 
 /-! A named table in the current code scope binds the members of the
@@ -57,7 +58,7 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
     simp [idx]
     rw [Array.getElem?_append_left (by simp)]; simp
 
-def Contents (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat)
+def Members (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat)
     (rows : Array (Array String)) :=
   (∃ group, scope.codes.group? name = some group ∧
     if tuple then Frame.CodeColumns.bindings scope.codes group n = .ok rows
@@ -65,15 +66,42 @@ def Contents (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Na
   (scope.codes.group? name = none ∧ ∃ fs, scope.fields? name = some fs ∧
     (tuple = true → n = 2) ∧ rows = Frame.Family.fieldRows fs tuple)
 
-theorem contents_iff : Frame.Family.Scope.rows scope name tuple n = .ok rows ↔
-    Contents scope name tuple n rows := by
-  unfold Frame.Family.Scope.rows Contents
+theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok rows ↔
+    Members scope name tuple n rows := by
+  unfold Frame.Family.Scope.memberRows Members
   cases scope.codes.group? name with
   | some group => cases tuple <;> simp [eq_comm]
   | none =>
     cases scope.fields? name with
     | none => simp
     | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
+
+def NamedTable (scope : Frame.Family.Scope) (key : String) (width : Nat) (rows : Array (Array String)) :=
+  ∃ t, scope.codes.namedRows? key = some (.table t) ∧ scope.codes.group? key = none ∧
+    scope.fields? key = none ∧ t.width = width ∧ t.rows = rows
+
+def Contents (scope : Frame.Family.Scope) (key : String) (pair : Bool) (width : Nat) (rows : Array (Array String)) :=
+  (scope.codes.namedRows? key = none ∧ Members scope key pair width rows) ∨ NamedTable scope key width rows
+
+theorem contents_iff : Frame.Family.Scope.rows scope name tuple n = .ok rows ↔
+    Contents scope name tuple n rows := by
+  unfold Frame.Family.Scope.rows Contents NamedTable
+  cases scope.codes.namedRows? name with
+  | none => simp [members_iff]
+  | some found =>
+    cases found with
+    | invalid _ => simp
+    | table t =>
+      cases scope.codes.group? name <;> cases scope.fields? name <;> by_cases w : t.width = n <;> simp [w]
+
+theorem NamedTable.checked (h : NamedTable scope key n rows) (mem : xs ∈ rows.toList) :
+    xs.size = n ∧ ∀ x ∈ xs.toList, '\n' ∉ x.toList := by
+  obtain ⟨t,_,_,_,rfl,rfl⟩ := h
+  have valid := t.valid
+  simp only [←Array.all_toList,List.all_eq_true,Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true',
+    Bool.eq_false_iff,ViveProofs.Text.contains_iff] at valid
+  obtain ⟨width,clean⟩ := valid xs mem
+  exact ⟨width,fun x at_ bad => clean x at_ ((ViveProofs.Text.contains_iff ..).mpr bad)⟩
 
 /-- Row i names field i. An indexed selection also supplies its ordinal. -/
 theorem fieldRow_at (fs : List (String × String)) (indexed : Bool) (i : Nat) :
@@ -108,7 +136,8 @@ theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span 
 
 private theorem Contents.width (h : Contents scope name tuple n rows) (single : tuple = false → n = 1)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with ⟨_,_,shape⟩ | ⟨_,fs,_,arity,rfl⟩
+  rcases h with ⟨_,⟨_,_,shape⟩ | ⟨_,fs,_,arity,rfl⟩⟩ | table
+  case inr => exact (table.checked present).1
   · cases tuple
     · simp only [Bool.false_eq_true,↓reduceIte] at shape
       subst rows

@@ -9,6 +9,8 @@ import Vive.Source.AssemblyText
     is invisible to these passes, even at column zero. -/
 namespace Vive.Source
 
+def staticTable (row : Substring) := RowHead.begins row ["static","table"]
+
 def staticCodes (row : Substring) := RowHead.begins row ["static","codes"]
 
 /-- At the left margin, a physical instruction label can use any
@@ -39,7 +41,7 @@ private def bindsInstructions (row : Rows.Row) : Bool :=
 def enter (row : Rows.Row) : Region :=
   if FamilyDirective.selection row.slice then .family true
   else if FamilyDirective.defines row.slice then .family false (some row)
-  else if staticCodes row.slice || FamilyDirective.starts row.slice "instantiate" then .family false
+  else if staticCodes row.slice || staticTable row.slice || FamilyDirective.starts row.slice "instantiate" then .family false
   else if Bodies.logicalHead row.slice || Surface.Frame.Interface.starts row.slice then .logical
   else if Braced.starts row.slice then
     match Braced.ending row "" true with

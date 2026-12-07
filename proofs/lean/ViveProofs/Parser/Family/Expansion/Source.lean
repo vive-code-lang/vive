@@ -48,7 +48,7 @@ theorem site_iff (file_ : File file src deps rows codes) (accepted : expandFrame
   rw [file_.unique prepared,Fragment.site_iff]
 
 theorem Trace.remaining (h : Trace path src deps p ts codes) (mem : r ∈ leaves ts) (trigger : Fragment.Invokes r) :
-    ∃ i, CoreSyntax.Comments.Masked (Fragment.examined src p) (i+1) ∧ p.rows[i]? = some r := by
+    ∃ i, Fragment.Protected src p (i+1) ∧ p.rows[i]? = some r := by
   obtain ⟨i,yes,eq⟩ := Fragment.Series.remaining h.fragments mem trigger
   exact ⟨i,by simpa [Nat.add_comm] using yes,by simpa using eq⟩
 

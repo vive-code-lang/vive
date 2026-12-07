@@ -143,6 +143,8 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   dsimp only [Id.run]
   split
   · split <;> exact inv
+  split
+  · split <;> exact inv
   split <;> try exact inv
   split <;> try exact inv
   split

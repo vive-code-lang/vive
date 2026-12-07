@@ -117,6 +117,9 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   · obtain ⟨_,_,step⟩ := bind_ok step
     cases step; exact inv
   split at step
+  · obtain ⟨_,_,step⟩ := bind_ok step
+    cases step; exact inv
+  split at step
   · cases step; exact inv.variant _
   split at step <;> try {cases step; exact inv}
   obtain ⟨_,qual,step⟩ := bind_ok step

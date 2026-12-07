@@ -48,6 +48,17 @@ def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterf
 
 abbrev Origins (α : Type) := Std.HashMap String (String × α)
 abbrev CodeOrigins := Origins Surface.Frame.CodeGroup
+abbrev RowOrigins := Std.HashMap String (List (String × Surface.Frame.NamedRows))
+
+def RowOrigins.addProvider (index : RowOrigins) (file : String) (provider : FrameInterface) : RowOrigins :=
+  provider.codes.staticTables.fold (fun acc name rows => acc.insert name ((file,rows)::acc.getD name [])) index
+
+/-- A diamond reaches one authored table. Distinct visible providers
+    sharing a collection name are diagnosed by the selection. -/
+def RowOrigins.lookup? (index : RowOrigins) (paths : Thunk Reachable.Paths) (name : String) :
+    Option Surface.Frame.NamedRows :=
+  (index.getD name []).foldl (fun found (file,t) =>
+    if paths.get.contains file then Surface.Frame.NamedRows.merge? found (some t) else found) none
 
 private def Origins.lookup? (origins : Origins α) (paths : Thunk Reachable.Paths)
     (name : String) : Option α := do
@@ -103,7 +114,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
       shapes ← FrameInterface.importShape shapes d
       if d.isPrivate then continue
     else shapes := shapes.add d.words
-    codes := codes.includeVariant d.header
+    codes := (codes.includeTable d).includeVariant d.header
     for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
     if NumericTables.starts d.words then
       tables ← NumericTables.declare tables d
@@ -453,6 +464,10 @@ def codeHeaders (file : String) (rows : Array Rows.Row) (needed : String → Boo
   let initial : Surface.Frame.Codes × Surface.Frame.ColumnTypes := ({},{})
   let index := rows.foldl (init := initial) fun state r => Id.run do
     let words := lineTokens r.slice
+    if staticTable r.slice && !hidden.get.contains r.number then
+      let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
+      let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
+      return (state.1.includeTable (expansion.elim d (locateDeclaration · d)),state.2)
     if Surface.Frame.ColumnTypes.starts r.slice && !hidden.get.contains r.number then
       let .ok types := Surface.Frame.ColumnTypes.read ⟨r.number,words,file,1⟩ | return state
       return (state.1,types)
@@ -479,10 +494,12 @@ def Files.earlyProvider (files : Files) (file : String) (rows : Array Rows.Row)
 structure DeclarationIndex where
   headers : Std.HashMap String FrameInterface := {}
   origins : CodeOrigins := {}
+  rows : RowOrigins := {}
 
 def DeclarationIndex.add (index : DeclarationIndex) (file : String) (provider : FrameInterface) :=
-  if provider.codes.direct.isEmpty then index
-  else {headers := index.headers.insert file provider, origins := index.origins.addProvider file provider}
+  if provider.codes.direct.isEmpty && provider.codes.staticTables.isEmpty then index
+  else {headers := index.headers.insert file provider, origins := index.origins.addProvider file provider,
+        rows := index.rows.addProvider file provider}
 
 /-- The first phase indexes literal rows. Generated families are shared
     thunks ordered by imports and are forced only by a declaration that
@@ -505,7 +522,8 @@ def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : S
   let paths := Thunk.mk fun _ => (reachableFiles files.dependencies file).erase file
   let scope := literal.map fun providers =>
     (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths).codes
-  {indirect := some (DeclarationIndex.lookup? scope external earlier paths)}
+  {indirect := some (DeclarationIndex.lookup? scope external earlier paths)
+   inheritedRows? := fun n => Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths n) (external.namedRows? n)}
 
 def Files.projectedCodes (files : Files) (file src : String) (available : FamilyMap)
     (templates : Surface.Frame.DeclarationFamilies) (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
@@ -692,6 +710,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     if let some shape := expanded.direct[name]? then
       shapes := shapes.insert name (file,shape)
   let selectedNames := shapes.fold (fun keys _ pair => pair.2.indexSelectors keys) {}
+  let rowOrigins := headers.fold RowOrigins.addProvider {}
   let mut imported := {}
   for (file,paths) in scopes do
     let deps := files.dependencies.getD file []
@@ -702,7 +721,8 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let env := FrameInterface.importProviders calls deps headers codeGroups paths
     let env := if shapes.isEmpty || deps.isEmpty then env else
       {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths), selectedNames}}
-    imported := imported.insert file env
+    let visibleRows := if rowOrigins.isEmpty then env.codes.inheritedRows? else rowOrigins.lookup? paths
+    imported := imported.insert file {env with codes := {env.codes with inheritedRows? := visibleRows}}
   let readerTypes? := if retainReaderTypes then some nominalTypes else none
   return {files with frameImports := imported, preparedFrames, publicCalls, readerTypes?}
 

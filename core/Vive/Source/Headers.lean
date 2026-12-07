@@ -112,7 +112,7 @@ def productHead (row : Substring) : Bool := Id.run do
     r.slice.front.isWhitespace && !(lineTokens r.slice).head?.any declarationWord
 
 def indentedHead (row : Substring) :=
-  Frame.Interface.starts row || productHead row
+  staticTable row || Frame.Interface.starts row || productHead row
 
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
@@ -163,6 +163,12 @@ def Context.variant (ctx : Context) (s : Scope) (row : Line) : Scope := Id.run d
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
   let row := (({} : Cursor).row text).slice
+  if staticTable row then
+    let d ← Frame.LiteralTable.read ctx.file text first
+    let name := d.header.words[2]!
+    if s.codes.staticTables.contains name then
+      failAt ctx.path (Site.atPosition first 1) "S_SYNTAX" s!"duplicate static table '{name}'"
+    return ({s with codes := s.codes.includeTable d},#[d])
   let ds ← if Frame.Interface.starts row then
       Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩
     else pure #[← indentedProduct ctx.file text first s.defaults.defaultType]
@@ -214,7 +220,7 @@ private def scan (src : String) (requests : Bool)
     let inside := procedureRow body r.slice
     if inside != body && !hidden.get.contains r.number then body := inside
     if !r.slice.front.isWhitespace then
-      if !body && (RowHead.begins r.slice ["codes"] || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
+      if !body && (RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
         info := {info with groups := info.groups.push r}
       if Frame.variantHead r.slice then
         if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}

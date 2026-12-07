@@ -142,6 +142,7 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
   let all ← Frontend.Layouts.resolve (modules ++ imports)
   let own := all.take modules.length
   let vocabulary := fun (d : Vive.Source.Declaration) =>
+    d.words.take 2 == ["static","table"] ||
     ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains (d.words.headD "")
   let imported := (all.drop modules.length).map fun m =>
     {m with declarations := m.declarations.filter vocabulary}

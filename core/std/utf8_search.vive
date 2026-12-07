@@ -277,7 +277,10 @@ private fn split_literal_once text view pattern needle val reverse -> left right
   drop(left)
   fail
 
+static table Utf8Splits
+  split 0, rsplit 1
+
 signature str_signatures text view pattern needle -> left right:Utf8Str@text
-static for (kind, value) in [(split, 0), (rsplit, 1)]
+static for kind backward in Utf8Splits
   fn utf8_str_{kind}_once: str_signatures
-    split_literal_once text view pattern needle value left right?
+    split_literal_once text view pattern needle backward left right?

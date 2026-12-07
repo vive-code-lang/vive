@@ -97,8 +97,24 @@ termination_by src.size-pos
 /-- Declaration expansion can change physical line numbers. In
     that case the next pass masks the emitted text and uses each
     row's origin for error reporting. -/
-def hidden (p : FamilyPass.Prepared) :=
+def commentMask (p : FamilyPass.Prepared) :=
   if p.expanded then Source.Comments.hidden (Expansion.pack p.rows).source else p.hidden
+
+/-- Symbols inside a literal table can spell fragment keywords. -/
+def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
+  let mut inside := false
+  let mut rows := []
+  for h : i in [:p.rows.size] do
+    if comments.contains (i+1) then continue
+    let r := p.rows[i]
+    if Source.staticTable r.text.toSubstring then inside := true
+    else if inside && Source.Rows.topLevel r.text.toSubstring then inside := false
+    else if inside && invokes r then rows := (i+1)::rows
+  return rows
+
+def hidden (p : FamilyPass.Prepared) :=
+  let comments := commentMask p
+  comments.insertMany (tableMask p comments)
 
 def execute (path : String) (p : FamilyPass.Prepared) : Except String Batch :=
   if p.rows.any invokes then walk path p.families p.rows (hidden p) 0 ⟨p.expanded,#[]⟩

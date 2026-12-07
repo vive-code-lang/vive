@@ -93,7 +93,37 @@ def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Decla
       i := stop
     return {d with body}
 
+/-- A literal row source retains the spelling of every cell until a
+    selection binds it. Two visible definitions cannot select a single provider. -/
+structure LiteralRows where
+  site : Source.Line
+  width : Nat
+  rows : Array (Array String)
+  valid : rows.all fun row => row.size == width && row.all (!·.contains '\n')
+
+inductive NamedRows where
+  | table (contents : LiteralRows)
+  | invalid (issue : String)
+
+/-- The same constructor covers parsed source and archived metadata. -/
+def NamedRows.ofDeclaration (d : Source.Declaration) : NamedRows :=
+  let rows := d.body.map (·.words.toArray)
+  let width := rows[0]!.size
+  if h : rows.all (fun row => row.size == width && row.all (!·.contains '\n')) then
+    .table ⟨d.header,width,rows,h⟩
+  else .invalid s!"invalid literal rows in static table '{d.header.words[2]!}'"
+
+def NamedRows.merge (a b : NamedRows) : NamedRows :=
+  match a,b with
+  | .table x,.table y =>
+    if x.site.file == y.site.file && x.site.number == y.site.number then b
+    else .invalid s!"ambiguous collection '{x.site.words[2]!}'"
+  | .invalid _,_ => a
+  | _,.invalid _ => b
+
 structure Codes where
+  staticTables : Std.HashMap String NamedRows := {}
+  inheritedRows? : String → Option NamedRows := fun _ => none
   direct : Std.HashMap String CodeGroup := {}
   indirect : Option (String → Option CodeGroup) := none
   observe? : Option (String → Std.HashSet String → Std.HashSet String) := none
@@ -104,7 +134,11 @@ def Codes.observe (codes : Codes) (name : String) (seen : Std.HashSet String) :=
 
 /-- Remap expanded source rows only when a consumer binds their columns. -/
 def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Declaration) : Codes :=
-  {codes with direct := codes.direct.map fun _ group =>
+  let staticTables := codes.staticTables.map fun _ rows =>
+    match rows with
+    | .table t => NamedRows.table {t with site := (locate {header := t.site}).header}
+    | .invalid e => .invalid e
+  {codes with staticTables, direct := codes.direct.map fun _ group =>
     match group.attributes with
     | some (.source d) => {group with attributes := some (.source (d.map locate))}
     | _ => group}
@@ -112,8 +146,29 @@ def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Dec
 def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
   codes.direct[name]? <|> codes.indirect.bind (· name)
 
+def NamedRows.merge? (a b : Option NamedRows) : Option NamedRows :=
+  match a,b with
+  | some x,some y => some (x.merge y)
+  | _,_ => a <|> b
+
+def Codes.namedRows? (s : Codes) (name : String) : Option NamedRows :=
+  NamedRows.merge? (s.staticTables[name]?) (s.inheritedRows? name)
+
+def Codes.includeTable (codes : Codes) (d : Source.Declaration) : Codes :=
+  let staticTables := match d.header.words with
+    | ["static","table",name] =>
+      let v := NamedRows.ofDeclaration d
+      codes.staticTables.insert name ((codes.staticTables[name]?).elim v (·.merge v))
+    | _ => codes.staticTables
+  {codes with staticTables}
+
+def Codes.includeTables (scope provider : Codes) : Codes :=
+  let tables := if provider.staticTables.isEmpty then scope.staticTables else
+    provider.staticTables.fold (fun m k v => m.insert k ((m[k]?).elim v (·.merge v))) scope.staticTables
+  {scope with staticTables := tables}
+
 def Codes.includeDirect (scope provider : Codes) : Codes :=
-  {scope with direct := scope.direct.insertMany provider.direct.toList}
+  {scope.includeTables provider with direct := scope.direct.insertMany provider.direct.toList}
 
 /-- Split before capitals at word boundaries, including the end of an acronym. -/
 def Codes.macroName (name : String) : String := Id.run do
@@ -159,7 +214,7 @@ def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeG
 
 def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := do
   if d.header.words.head? == some "codes" then return (← codes.declare d).1
-  return codes
+  return codes.includeTable d
 
 def Codes.qualified? (name : String) : Option (String × String) := do
   guard (name.contains ':')

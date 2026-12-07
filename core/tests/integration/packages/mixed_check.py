@@ -827,6 +827,43 @@ static for name scalar in [tiny u8, big word]
     assert report['selected'] == [1, 4, 5, 9] and report['joint'], report
 
 
+def literal_row_templates(tmp):
+    api, app, cache = (tmp / name for name in ('rules', 'score', 'scores-cache'))
+    api.mkdir()
+    app.mkdir()
+    table = api / 'rules.vive'
+    (api / 'vive.toml').write_text('[package]\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n')
+    table.write_text('''static table Factors
+  left 2, left 3, right 5
+family Scorer name collection
+  fn name val left:word -> result:word
+    right := left +% 1
+    result = 0
+    static for value factor in collection
+      result +%= value *% factor
+''')
+    manifest = app / 'vive.toml'
+    manifest.write_text('''[package]
+name="score"
+version="1"
+[dependencies]
+rules={path="../rules"}
+[exports]
+score="vive_score"
+''')
+    (app / 'lib.vive').write_text('instantiate Scorer score Factors\n')
+
+    def score():
+        return command('run', app, cache, '--entry', 'score', '--inputs', '4')['result']
+
+    assert score() == 45
+    table.write_text(table.read_text().replace('left 3', 'right 3'))
+    assert score() == 48
+    command('pack', api, cache, '-o', tmp / 'rules.vpkg')
+    manifest.write_text(manifest.read_text().replace('path="../rules"', 'artifact="../rules.vpkg"'))
+    assert score() == 48
+
+
 def record_templates(tmp):
     # The field list is a dependency even when no Columns value survives lowering.
     api, app, cache = (tmp / name for name in ('schema', 'counter', 'record-cache'))
@@ -1005,6 +1042,7 @@ def main():
         package_codes(tmp)
         replacements(tmp)
         record_templates(tmp)
+        literal_row_templates(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
         p=tmp/'lib'

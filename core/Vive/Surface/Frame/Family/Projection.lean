@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Lookup
 import Vive.Surface.Frame.VariantCodes
 
@@ -25,6 +26,10 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
     let inside := Source.procedureRow next.physicalBody row.toSubstring
     if next.physicalBody || inside then
       next := {next with physicalBody := inside}
+      continue
+    if Source.staticTable row.toSubstring then
+      let d ← (LiteralTable.capture path lines i).mapError (expanded.locateError (some path))
+      next := {next with codes := next.codes.includeTable {d with header := expanded.locate d.header}}
       continue
     if ColumnTypes.starts row.toSubstring then
       next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}

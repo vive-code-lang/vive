@@ -27,6 +27,7 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
                     | family-member
+                    | literal-table
                     | family-header, NEWLINE,
                       INDENT, family-declaration, { family-declaration }, DEDENT
                     | family-instance, NEWLINE
@@ -86,6 +87,8 @@ signature-declaration = "signature", ( [ "edit" ], ":", typed-groups | place-nam
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
+literal-table = "static", "table", IDENT, NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT ;
+literal-table-line = family-lines, [ "," ], NEWLINE ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = "fragment", template-head, [ "local", fragment-local, { ",", fragment-local } ] ;
 fragment-local = "{", IDENT, "}" ;
