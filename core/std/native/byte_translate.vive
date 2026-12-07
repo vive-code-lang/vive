@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../byte_lookup_api.vive
 
-fragment LowerBanks()
+signature ByteTable src table:bytes edit dst:mutbytes
+
+fragment LowerBanks
   instructions
-    vmovdqu8   0(%[table]), %zmm0
-    vmovdqu8  64(%[table]), %zmm1
-    vmovdqu8 128(%[table]), %zmm2
-    vmovdqu8 192(%[table]), %zmm3
+    .irp bank,0,1,2,3
+    vmovdqu8 64*\bank(%[table]), %zmm\bank
+    .endr
 
 # The four registers hold the complete byte table. The low seven
 # bits select within each pair, and the top bit selects the pair.
-fragment ByteLookup()
+fragment ByteLookup
   instructions low high:%zmm[4..6]
     vpmovb2m @low, %k1
     vmovdqa64 @low, @high
@@ -18,13 +19,21 @@ fragment ByteLookup()
     vpermi2b %zmm3, %zmm2, @high
     vpblendmb @high, @low, @low{%k1}
 
+# Look up both ends of a short row in one register.
+fragment LookupEnds size lane width
+  |> vmovdqu (%[src]), %%{lane}4
+  |> vinserti{width}x4 $1, -{size}(%[src],%[src_len]), %%zmm4, %%zmm4
+  expand ByteLookup
+  |> vmovdqu %%{lane}4, (%[dst])
+  |> vextracti{width}x4 $1, %%zmm4, -{size}(%[dst],%[src_len])
+
 # The first step leaves a multiple of the block width. Every block
 # fits, including both ends of a short row. Repeated writes agree
 # because src and table stay unchanged.
-private asm fn translate_blocks src table:bytes edit dst:mutbytes
+private asm fn translate_blocks:ByteTable
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
   clobber rax rcx zmm[0..6] k1
-  expand LowerBanks()
+  expand LowerBanks
   instructions
     cmp $64, %[src_len]
     jb 2f
@@ -34,7 +43,7 @@ private asm fn translate_blocks src table:bytes edit dst:mutbytes
     xor %eax, %eax
     1:
     vmovdqu8 (%[src],%rax), %zmm4
-  expand ByteLookup()
+  expand ByteLookup
   instructions
     vmovdqu8 %zmm4, (%[dst],%rax)
     add %rcx, %rax
@@ -45,30 +54,20 @@ private asm fn translate_blocks src table:bytes edit dst:mutbytes
     2:
     cmp $32, %[src_len]
     jb 3f
-    vmovdqu (%[src]), %ymm4
-    vinserti64x4 $1, -32(%[src],%[src_len]), %zmm4, %zmm4
-  expand ByteLookup()
-  instructions
-    vmovdqu %ymm4, (%[dst])
-    vextracti64x4 $1, %zmm4, -32(%[dst],%[src_len])
-    jmp 4f
-    3:
-    vmovdqu (%[src]), %xmm4
-    vinserti32x4 $1, -16(%[src],%[src_len]), %zmm4, %zmm4
-  expand ByteLookup()
-  instructions
-    vmovdqu %xmm4, (%[dst])
-    vextracti32x4 $1, %zmm4, -16(%[dst],%[src_len])
-    4:
+  expand LookupEnds(32, ymm, 64)
+  | jmp 4f
+  | 3:
+  expand LookupEnds(16, xmm, 32)
+  | 4:
   # Only the matching quarter of the table replaces the result.
   target aarch64 __ARM_NEON
   clobber x[9..13] v[0..3] v[16..32]
-  instructions remaining step:x[11..13] quarter:v0.16b
+  instructions remaining step:x[11..13] quarter:v0.16b key:v1.16b value:v2.16b
     mov x9, %[table]
-    ld1 {v16.16b,v17.16b,v18.16b,v19.16b}, [x9], #64
-    ld1 {v20.16b,v21.16b,v22.16b,v23.16b}, [x9], #64
-    ld1 {v24.16b,v25.16b,v26.16b,v27.16b}, [x9], #64
-    ld1 {v28.16b,v29.16b,v30.16b,v31.16b}, [x9]
+    ld1 {v16.16b-v19.16b}, [x9], #64
+    ld1 {v20.16b-v23.16b}, [x9], #64
+    ld1 {v24.16b-v27.16b}, [x9], #64
+    ld1 {v28.16b-v31.16b}, [x9]
     mov x9, %[src]
     mov x10, %[dst]
     mov @remaining, %[src_len]
@@ -77,13 +76,13 @@ private asm fn translate_blocks src table:bytes edit dst:mutbytes
     add @step, @step, #1
     movi @quarter, #64
     1: ld1 {v1.16b}, [x9], @step
-    tbl v2.16b, {v16.16b,v17.16b,v18.16b,v19.16b}, v1.16b
-    sub v1.16b, v1.16b, @quarter
-    tbx v2.16b, {v20.16b,v21.16b,v22.16b,v23.16b}, v1.16b
-    sub v1.16b, v1.16b, @quarter
-    tbx v2.16b, {v24.16b,v25.16b,v26.16b,v27.16b}, v1.16b
-    sub v1.16b, v1.16b, @quarter
-    tbx v2.16b, {v28.16b,v29.16b,v30.16b,v31.16b}, v1.16b
+    tbl @value, {v16.16b-v19.16b}, @key
+    sub @key, @key, @quarter
+    tbx @value, {v20.16b-v23.16b}, @key
+    sub @key, @key, @quarter
+    tbx @value, {v24.16b-v27.16b}, @key
+    sub @key, @key, @quarter
+    tbx @value, {v28.16b-v31.16b}, @key
     st1 {v2.16b}, [x10], @step
     subs @remaining, @remaining, @step
     mov @step, #16
@@ -92,7 +91,7 @@ end
 
 # Map the source into the destination prefix. If a table entry or a
 # destination byte is missing, retain the writes before that index.
-fn byte_translate src table:bytes edit dst:mutbytes
+fn byte_translate:ByteTable
   if src.len >= 16 && dst.len >= src.len && table.len >= 256
     if try translate_blocks(..) return
   for i in ..src.len
@@ -112,36 +111,36 @@ fragment BeginRows(mask, move, reg)
     shl %cl, %rax
     not %rax
     3:
-  |> {move} %%{reg}, %%k3
-  |> lea -1(%[count]), %%r11
-  |> and ${mask}, %%r11d
-  instructions
+    |> {move} %%{reg}, %%k3
+    lea -1(%[count]), %r11
+    |> and ${mask}, %%r11d
     inc %r11d
     2: xor %eax, %eax
     mov %r11, %rcx
     1:
 
 fragment EndRows(width, step)
-  |> add %%rcx, %%rax
-  |> mov ${step}, %%ecx
-  |> cmp %[count], %%rax
-  |> jb 1b
-  |> add %[pitch], %%r9
-  |> lea (%%r10,%[count],{width}), %%r10
-  |> dec %%r8
-  |> jne 2b
+  instructions
+    add %rcx, %rax
+    |> mov ${step}, %%ecx
+    cmp %[count], %rax
+    jb 1b
+    add %[pitch], %r9
+    |> lea (%%r10,%[count],{width}), %%r10
+    dec %r8
+    jne 2b
 
-signature TranslateRows(src table:bytes, edit dst:mutbytes, rows count pitch:word)
+signature TranslateRows ..ByteTable rows count pitch:word
 
 # The high bit selects between two pairs of 64-byte registers.
 private asm fn translate_bytes:TranslateRows
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
   clobber rax rcx r8 r9 r10 r11 zmm[0..6] k1 k3
-  expand LowerBanks()
+  expand LowerBanks
   expand BeginRows(63, kmovq, rax)
   instructions
     vmovdqu8 (%r9,%rax), %zmm4{%k3}{z}
-  expand ByteLookup()
+  expand ByteLookup
   instructions
     vmovdqu8 %zmm4, (%r10,%rax){%k3}
   expand EndRows(1, 64)
@@ -151,12 +150,11 @@ end
 private asm fn translate_halfwords:TranslateRows
   target x86_64 cpu.avx512f cpu.avx512bw
   clobber rax rcx r8 r9 r10 r11 zmm[0..14] k[1..4]
-  expand LowerBanks()
+  expand LowerBanks
   instructions
-    vmovdqu16 256(%[table]), %zmm4
-    vmovdqu16 320(%[table]), %zmm5
-    vmovdqu16 384(%[table]), %zmm6
-    vmovdqu16 448(%[table]), %zmm7
+    .irp bank,4,5,6,7
+    vmovdqu16 64*\bank(%[table]), %zmm\bank
+    .endr
     mov $64, %eax
     vpbroadcastw %eax, %zmm12
     mov $128, %eax
@@ -195,7 +193,7 @@ end
 
 # Check every source row, output row and table cell before the assembly
 # entry. Empty rows and partial prefixes use the checked indexed loop.
-private fn translate_row_blocks src table:bytes width:word val rows count:word pitch:word edit dst:mutbytes
+private translate_row_blocks src table:bytes width:word val rows count:word pitch:word edit dst:mutbytes
   guard rows && count && !pitch.msb
   guard (rows - 1) * pitch + count <= src.len
   cells = rows * count
@@ -205,9 +203,9 @@ private fn translate_row_blocks src table:bytes width:word val rows count:word p
     if width == 1 && cells >= 16
       if try translate_blocks(src[0,cells], ..) return
     rows count = 1, cells
-  static for (kernel, n) in [(translate_bytes,1), (translate_halfwords,2), (translate_words,4)]
+  static for kind n in [bytes 1, halfwords 2, words 4]
     if width == n
-      kernel(..)?
+      translate_{kind}(..)?
       return
   fail
 
