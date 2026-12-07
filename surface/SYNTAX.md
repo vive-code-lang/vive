@@ -717,6 +717,12 @@ ends a group of names. A comma between groups is optional. Words
 such as `edit` and `take` name places in these declarations. For instance, `fn count(items) -> n:word`
 can still declare a word named `row` inside its body.
 
+To share an edited input, write `signature edit: state:Counter`.
+The bare `state` in `fn increment state` then means `edit state:Counter`.
+An opening such as `..state` also inherits that mode. Writing a type
+or a mode gives the parameter its own declaration. A caller can
+pass `edit state` explicitly or use the ordinary receiver syntax.
+
 With the same signature, `fn area(row(width height)) -> size:word`
 opens two fields of the shared row. Write `..row` to open every field.
 If `row` also names an input signature, use `row(..)` to select the record.

@@ -127,15 +127,16 @@ def session(work):
     index = "  return page[0]."
     change("read", 5, header + check + index)
     ask(26, "completion", "read", 3, len(index))
-    counter = ("fn count(edit acc:word, step limit:word) -> n:word\n"
+    counter = ("signature edit: acc:word\n"
+               "fn count(acc, step limit:word) -> n:word\n"
                "  acc += step\n  n = acc +% limit\n"
                "fn probe(edit acc:word, step x:word) -> n:word\n"
                "  y := count(.. limit: x)?\n  z := count(edit acc, step y)?\n  invoke count(.. limit: z)?\n")
     open_file("counter", counter)
-    ask(27, "signatureHelp", "counter", 4, len("  y := count(.. limit: "))
-    ask(28, "signatureHelp", "counter", 5, len("  z := count(edit acc, step "))
-    ask(29, "signatureHelp", "counter", 6, len("  invoke count(.. limit: "))
-    ask(30, "hover", "counter", 0, 3)
+    ask(27, "signatureHelp", "counter", 5, len("  y := count(.. limit: "))
+    ask(28, "signatureHelp", "counter", 6, len("  z := count(edit acc, step "))
+    ask(29, "signatureHelp", "counter", 7, len("  invoke count(.. limit: "))
+    ask(30, "hover", "counter", 1, 3)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)

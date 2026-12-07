@@ -54,9 +54,14 @@ def annotation (stop : List String) : Parse (Option String) := do
   if ← Surface.accept ":" then return some (← typeWord ("," :: stop))
   return none
 
-def parameter (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) : Parse Parameter := do
+/-- A role carries its input mode when both its type and mode come
+    from the declaration. A written type supplies a fresh role. -/
+def inputMode (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) :=
+  if (part matches .inputs) && mode.isEmpty && ty.isNone && defaults.editInputs.contains n then "edit" else mode
+
+def parameter (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) : Parse Parameter := do
   let some t := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
-  return {name := n, ty := t, mode}
+  return {name := n, ty := t, mode := inputMode part defaults mode ty n}
 
 def openingFields : Parse (List String) := do
   if ← Surface.accept ".." then return []
@@ -130,7 +135,7 @@ def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes)
   let marker ← Surface.peek
   if mode == "out" then Surface.syntaxError marker "cannot open a vacant parameter"
   let (n, fields) ← openingTarget
-  let p ← parameter {named := defaults.named} mode (← annotation stop) n
+  let p ← parameter .inputs {defaults with defaultType := none} mode (← annotation stop) n
   return {p with opening? := some ⟨marker.toSite, fields⟩}
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
@@ -139,7 +144,7 @@ def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTyp
     return [← openedParameter stop mode defaults]
   let names ← parameterNames stop
   let ty ← annotation stop
-  names.mapM (parameter defaults mode ty)
+  names.mapM (parameter part defaults mode ty)
 
 open scoped Pass.Recursion in
 def parameters (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
@@ -153,15 +158,21 @@ def remember (types : Std.HashMap String String) (x : Parameter) : Parse (Std.Ha
   if types.contains x.name then Surface.syntaxError (← Surface.peek) s!"duplicate place type for '{x.name}'"
   return types.insert x.name x.ty
 
-def namedDefaults (known : PlaceTypes) : Parse PlaceTypes := do
+def addDefaults (known : PlaceTypes) (xs : List Parameter) (named : Std.HashMap String String) (edit : Bool) : PlaceTypes :=
+  if edit then
+    {known with named, editInputs := xs.foldl (fun s p => s.insert p.name) known.editInputs}
+  else {known with named}
+
+def namedDefaults (known : PlaceTypes) (edit := false) : Parse PlaceTypes := do
   modify declarationGroups
   let xs ← parameters ["<eof>"] .places {}
-  return {known with named := ← xs.foldlM remember known.named}
+  return addDefaults known xs (← xs.foldlM remember known.named) edit
 
 def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "signature"
+  let edit ← Surface.accept "edit"
   Surface.expect ":"
-  namedDefaults known
+  namedDefaults known edit
 
 def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "places"

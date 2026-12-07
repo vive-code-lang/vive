@@ -10,7 +10,7 @@ import ViveProofs.Parser.Declarations.Collect
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart symbol parameterMode parameterNames typeWord annotation parameter openingFields openingTarget openingBefore? InputOpening openedParameter parameterGroup)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart inputMode symbol parameterMode parameterNames typeWord annotation parameter openingFields openingTarget openingBefore? InputOpening openedParameter parameterGroup)
 open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)
 open Grammar.Lexical (Name name_iff)
@@ -108,17 +108,17 @@ theorem Annotation.span (h : Annotation stop s ty t) : Span s t := by
 
 def lookup (defaults : PlaceTypes) (supplied : Option String) (n : String) := supplied <|> (defaults.named[n]? <|> defaults.defaultType)
 
-inductive Typed (defaults : PlaceTypes) (m : String) (supplied : Option String) : List String → List Parameter → Prop
-  | nil : Typed defaults m supplied [] []
-  | field (found : lookup defaults supplied n = some ty) (rest : Typed defaults m supplied ns xs) :
-      Typed defaults m supplied (n :: ns) (⟨n,ty,m,none⟩ :: xs)
+inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (m : String) (supplied : Option String) : List String → List Parameter → Prop
+  | nil : Typed part defaults m supplied [] []
+  | field (found : lookup defaults supplied n = some ty) (rest : Typed part defaults m supplied ns xs) :
+      Typed part defaults m supplied (n :: ns) (⟨n,ty,inputMode part defaults m supplied n,none⟩ :: xs)
 
-private theorem parameter_iff : Reads (parameter defaults m ann n) s p t ↔
-    ∃ ty, lookup defaults ann n = some ty ∧ p = ⟨n,ty,m,none⟩ ∧ s = t := by
+private theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
+    ∃ ty, lookup defaults ann n = some ty ∧ p = ⟨n,ty,inputMode part defaults m ann n,none⟩ ∧ s = t := by
   unfold parameter lookup PlaceTypes.lookup
   cases ann <|> (defaults.named[n]? <|> defaults.defaultType) <;> simp [eq_comm]
 
-theorem typed_iff {ns : List String} : Reads (ns.mapM (parameter defaults m ann)) s ps t ↔ Typed defaults m ann ns ps ∧ s = t := by
+theorem typed_iff {ns : List String} : Reads (ns.mapM (parameter part defaults m ann)) s ps t ↔ Typed part defaults m ann ns ps ∧ s = t := by
   induction ns generalizing s ps with
   | nil => simp; intro _; exact ⟨fun e => by cases e; exact .nil, fun h => by cases h; rfl⟩
   | cons x xs ih =>
@@ -129,11 +129,11 @@ theorem typed_iff {ns : List String} : Reads (ns.mapM (parameter defaults m ann)
     · rintro ⟨h,rfl⟩
       cases h with | field known tail => exact ⟨_,_,⟨_,known,rfl,rfl⟩,_,tail,rfl,rfl⟩
 
-theorem Typed.names (h : Typed defaults m ann ns ps) : ps.map Parameter.name = ns := by
+theorem Typed.names (h : Typed part defaults m ann ns ps) : ps.map Parameter.name = ns := by
   induction h <;> simp_all
 
-theorem Typed.fields (h : Typed defaults m ann ns ps) (x : Parameter) (mem : x ∈ ps) :
-    x.mode = m ∧ lookup defaults ann x.name = some x.ty := by
+theorem Typed.fields (h : Typed part defaults m ann ns ps) (x : Parameter) (mem : x ∈ ps) :
+    x.mode = inputMode part defaults m ann x.name ∧ lookup defaults ann x.name = some x.ty := by
   induction h with
   | nil => simp at mem
   | field ty _ ih =>
@@ -215,8 +215,8 @@ theorem openingBefore_absent (h : Reads (openingBefore? sep) s none t) : t = s :
 
 def Opened (stop : List String) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   m ≠ "out" ∧ ∃ target v, Target s target v ∧ ∃ ann, Annotation stop v ann t ∧
-    ∃ ty, lookup {named := defaults.named} ann target.1 = some ty ∧
-      ⟨target.1,ty,m,some ⟨(token s).toSite,target.2⟩⟩ = p
+    ∃ ty, lookup {defaults with defaultType := none} ann target.1 = some ty ∧
+      ⟨target.1,ty,inputMode .inputs {defaults with defaultType := none} m ann target.1,some ⟨(token s).toSite,target.2⟩⟩ = p
 
 theorem opened_iff : Reads (openedParameter stop m defaults) s p t ↔ Opened stop m defaults s p t := by
   simp [openedParameter,Opened,reads_ite,target_iff,parameter_iff,annotation_iff,and_assoc,exists_and_left]
@@ -231,7 +231,7 @@ def Group (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : 
   ∃ m u, mode part s m u ∧
     let marked := part = .inputs ∧ ((token u).text = ".." ∨ (token u 1).text = "(")
     (marked ∧ ∃ p, Opened stop m defaults u p t ∧ [p] = ps) ∨
-    (¬marked ∧ ∃ names v, Names stop u names v ∧ ∃ ty, Annotation stop v ty t ∧ Typed defaults m ty names ps)
+    (¬marked ∧ ∃ names v, Names stop u names v ∧ ∃ ty, Annotation stop v ty t ∧ Typed part defaults m ty names ps)
 
 theorem group_iff : Reads (parameterGroup stop part defaults) s ps t ↔ Group stop part defaults s ps t := by
   cases part <;> simp [parameterGroup,Group,mode_iff,opened_iff,names_iff,annotation_iff,typed_iff,reads_ite,and_assoc,exists_and_left]

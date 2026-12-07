@@ -249,6 +249,50 @@ fn caller(index) -> first second used
         assert bad.returncode == 1 and diagnostic in bad.stderr
 
 
+def check_edit_defaults(work):
+    source = """places: word
+struct Counter count
+signature edit: state:Counter step:word
+signature Seed(value:word) -> step
+signature: edit other:u32
+
+private fn initial: Seed = value
+private fn byte(edit) -> :word = word(edit)
+
+fn advance ..state step
+  count += step
+  step += 1
+private fn read_count state:Counter => state.count
+private fn advance_from val step => step
+private fn consume take state =>
+  using state
+  return state.count
+
+fn caller n -> a b c
+  state := Counter(n)
+  step = initial(byte(3)?)?
+  advance(edit state, edit step)?
+  current = read_count(state)?
+  last = advance_from(step)?
+  return consume(move state)?, current, last
+"""
+    fn = export(work, source, [WORD])
+    check_framed(work)
+    assert observe(fn, 14) == (17, 17, 4)
+    tool = CORE / ".lake/build/bin/surfaceCompiler"
+    info = json.loads(subprocess.check_output([tool, "signature", work / "caller.vive", "--entry", "advance"]))
+    signature = info["signatures"][0]
+    assert signature["public"] and signature["calls"][0]["text"] == "advance(edit state, edit step)"
+    for old, new, diagnostic in (
+        ("advance(edit state", "advance(state", b"declares 'edit state:Counter'"),
+        ("advance ..state step", "advance ..state step:word", b"requires an edit parameter"),
+    ):
+        file = work / "bad.vive"
+        file.write_text(source.replace(old, new))
+        bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", file], capture_output=True)
+        assert bad.returncode == 1 and diagnostic in bad.stderr, bad.stderr
+
+
 def check_anonymous_results(work):
     source = """places: u32
 signature Input result
@@ -2197,7 +2241,7 @@ def main():
         check_fragment_inputs, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
-        check_anonymous_results, check_terminal_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
+        check_edit_defaults, check_anonymous_results, check_terminal_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,

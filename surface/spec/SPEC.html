@@ -174,6 +174,15 @@ Physical instruction labels such as <code>signature:</code> and <code>columns:</
 <code>proc</code> leave these file settings unchanged. An explicit annotation
 wins. Each name may be declared only once
 across <code>signature:</code> and named <code>places</code> declarations.</p>
+<p><code>signature edit:</code> declares named types with an input mode.
+For example, after <code>signature edit: dst scratch:mutbytes</code>,
+a bare <code>dst</code> or <code>scratch</code> in a later input list means an editable
+mutable byte view. Each opened role follows the same rule.
+An explicit mode or type supplies the parameter's own mode.
+Output names follow the ordinary named type rules, and a local
+uses its own body scope. The exported signature records each
+effective mode. An invocation supplies the same permission as
+if the header had spelled out <code>edit</code>. <a href="../../proofs/lean/ViveProofs/Parser/Headers/Defaults.lean">Default declarations</a> · <a href="../../core/tests/integration/source_forms/logical_calls.py">Executable cases</a></p>
 <p>A module can declare common parameter and result types with <code>places src:bytes, at count:word</code>. A later signature can use <code>src</code>, <code>at</code>, or <code>count</code> with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.</p>
 <p>For a generic call with one success result used as an argument, a known parameter type of the enclosing call can fill in missing type arguments. For example, if <code>visit</code> expects a <code>view&lt;Row&gt;</code>, <code>visit(byte_view(data)?)?</code> infers <code>Row</code>. An unbound parameter of the enclosing call supplies no type. If the result type remains undetermined, give the inner call an explicit type argument or bind it to a typed place.</p>
 <p>A result such as <code>rows:view&lt;T&gt;@data</code> ties the returned view to the actual input. An expression call can bind it directly, even when a type alias names the view. A caller that returns the view must still declare a compatible origin. <a href="../../core/tests/integration/object_views/README.md">Typed view example</a></p>
@@ -1353,7 +1362,7 @@ arithmetic-mode = ( &quot;checked&quot; | &quot;wrapping&quot; ), [ &quot;ambien
 family-member = logical-procedure | logical-provider | &quot;arithmetic&quot;, arithmetic-mode, NEWLINE
                     | &quot;places&quot;, ( &quot;:&quot;, frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
-signature-declaration = &quot;signature&quot;, ( &quot;:&quot;, typed-groups | place-name, ( logical-signature | grouped-signature ) ) ;
+signature-declaration = &quot;signature&quot;, ( [ &quot;edit&quot; ], &quot;:&quot;, typed-groups | place-name, ( logical-signature | grouped-signature ) ) ;
 typed-groups = typed-names, { [ &quot;,&quot; ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, &quot;:&quot;, frame-word ;
 family-header = &quot;family&quot;, template-head ;

@@ -200,6 +200,16 @@ Physical instruction labels such as `signature:` and `columns:` inside a
 wins. Each name may be declared only once
 across `signature:` and named `places` declarations.
 
+`signature edit:` declares named types with an input mode.
+For example, after `signature edit: dst scratch:mutbytes`,
+a bare `dst` or `scratch` in a later input list means an editable
+mutable byte view. Each opened role follows the same rule.
+An explicit mode or type supplies the parameter's own mode.
+Output names follow the ordinary named type rules, and a local
+uses its own body scope. The exported signature records each
+effective mode. An invocation supplies the same permission as
+if the header had spelled out `edit`. [Default declarations](../../proofs/lean/ViveProofs/Parser/Headers/Defaults.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
+
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.
 
 For a generic call with one success result used as an argument, a known parameter type of the enclosing call can fill in missing type arguments. For example, if `visit` expects a `view<Row>`, `visit(byte_view(data)?)?` infers `Row`. An unbound parameter of the enclosing call supplies no type. If the result type remains undetermined, give the inner call an explicit type argument or bind it to a typed place.

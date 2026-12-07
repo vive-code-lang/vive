@@ -72,7 +72,7 @@ def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (
 
 def signatureScope (s : HeaderScope) (path : String) (ts : Array Token) :
     Except String HeaderScope := do
-  if ts[1]?.any (·.text == ":") then
+  if ts[1]?.any (·.text == ":") || ts[1]?.any (·.text == "edit") && ts[2]?.any (·.text == ":") then
     let (defaults,_) ← Pass.finish (signatureDefaults s.defaults) {path,tokens := ts}
     return {s with defaults}
   let (n,sig) ← signatureTokens path ts s.defaults s.signatures

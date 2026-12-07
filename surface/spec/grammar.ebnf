@@ -82,7 +82,7 @@ arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
 family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
-signature-declaration = "signature", ( ":", typed-groups | place-name, ( logical-signature | grouped-signature ) ) ;
+signature-declaration = "signature", ( [ "edit" ], ":", typed-groups | place-name, ( logical-signature | grouped-signature ) ) ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;

@@ -169,6 +169,7 @@ namespace Frame
 structure PlaceTypes where
   named : Std.HashMap String String := {}
   defaultType : Option String := none
+  editInputs : Std.HashSet String := {}
   deriving Inhabited
 
 abbrev Logical.Signatures := Std.HashMap String (Array Token)

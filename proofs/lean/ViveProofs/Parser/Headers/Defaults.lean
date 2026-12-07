@@ -9,7 +9,7 @@ import Std.Data.HashMap.Lemmas
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter remember declarationGroups namedDefaults signatureDefaults placeDefaults placeTypes)
+open Vive.Surface.Frame.Logical (Parameter remember addDefaults declarationGroups namedDefaults signatureDefaults placeDefaults placeTypes)
 open Operands (Operand operand_iff)
 open Declarations (except_bind_ok)
 open Std (HashMap)
@@ -72,17 +72,26 @@ private theorem modified : Reads (modify declarationGroups) s u t ↔ declaratio
   cases u
   exact reads_modify _
 
-theorem signature_defaults_iff : Reads (signatureDefaults known) s vals t ↔
-    (token s).text = "signature" ∧ (token (advance s)).text = ":" ∧
-    ∃ xs table, Groups ["<eof>"] .places {} (declarationGroups (advance (advance s))) xs t ∧
-      Extension known.named xs table ∧ {known with named := table} = vals := by
-  simp [signatureDefaults,namedDefaults,modified,parameters_iff,extension_iff,and_assoc,exists_and_left]
-  intro _ _
+def AddedDefaults (d : PlaceTypes) (edit : Bool) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
+  ∃ xs table, Groups ["<eof>"] .places {} (declarationGroups s) xs t ∧
+    Extension d.named xs table ∧ addDefaults d xs table edit = out
+
+theorem named_defaults_iff : Reads (namedDefaults d edit) s out t ↔ AddedDefaults d edit s out t := by
+  simp [namedDefaults,AddedDefaults,modified,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨xs,_,groups,table,add,rfl,eq⟩
-    exact ⟨xs,groups,table,add,eq⟩
-  · rintro ⟨xs,groups,table,add,eq⟩
-    exact ⟨xs,t,groups,table,add,rfl,eq⟩
+  · rintro ⟨xs,_,groups,table,add,rfl,eq⟩; exact ⟨xs,groups,table,add,eq⟩
+  · rintro ⟨xs,groups,table,add,eq⟩; exact ⟨xs,t,groups,table,add,rfl,eq⟩
+
+def SignatureDefaults (d : PlaceTypes) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
+  let edit := (token (advance s)).text == "edit"
+  let sep := if edit then advance (advance s) else advance s
+  (token s).text = "signature" ∧ (token sep).text = ":" ∧ AddedDefaults d edit (advance sep) out t
+
+theorem signature_defaults_iff : Reads (signatureDefaults d) s out t ↔ SignatureDefaults d s out t := by
+  by_cases ed : (token (advance s)).text = "edit" <;>
+    simp [signatureDefaults,SignatureDefaults,accept_bind,ed,named_defaults_iff,and_assoc,exists_and_left]
+  intro _ colon
+  simp [colon]
 
 inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
   | fallback (kw : (token s).text = "places") (colon : (token (advance s)).text = ":")
@@ -93,7 +102,7 @@ inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → P
       Places known s {known with named := table} t
 
 theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
-  simp [placeDefaults,namedDefaults,modified,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  simp [placeDefaults,namedDefaults,addDefaults,modified,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨kw,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,_,ty,rfl⟩)⟩
     · exact .named kw no fields add
