@@ -142,6 +142,11 @@ def exercise_views(lib):
         finally:
             c.pythonapi.Py_DecRef(c.c_void_p(raw.value))
 
+    for value in ("plain\0ascii", "café", b"\xff\0bytes"):
+        binary = isinstance(value, bytes)
+        owner, data = read(int(binary), id(value), lambda _: None)
+        assert owner == id(value) and data == (value if binary else value.encode())
+
     for kind, factory in enumerate((Text, Binary, bytearray, Binary)):
         released.clear()
         data = "é\0x".encode()
@@ -162,7 +167,7 @@ def exercise_views(lib):
     def unexpected(_):
         raise AssertionError("callback after a failed conversion")
 
-    for kind, source, error in ((0, "\udfff", UnicodeEncodeError), (1, 3, TypeError)):
+    for kind, source, error in ((0, "\udfff", UnicodeEncodeError), (0, 3, TypeError), (1, 3, TypeError)):
         try:
             read(kind, id(source), unexpected)
         except error:

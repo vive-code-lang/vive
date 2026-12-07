@@ -25,12 +25,28 @@ fn py_field object, name:bytes -> :PyRef
 private mobile record PyBytesView owner:PyRef address size:word
 pub extern region PyBytesView_bytes(view:&PyBytesView) -> data:u8[]@view = address size
 
-extern c noescape utf8 source -> address size = PyUnicode_AsUTF8AndSize(PyObject*, out:Py_ssize_t*) nonnull
-extern c noescape binary source -> address size = PyBytes_AsStringAndSize(PyObject*, out:char**, out:Py_ssize_t*) zero
+extern c noescape acquired_utf8 source -> address size = PyUnicode_AsUTF8AndSize(PyObject*, out:Py_ssize_t*) nonnull
+extern c noescape acquired_binary source -> address size = PyBytes_AsStringAndSize(PyObject*, out:char**, out:Py_ssize_t*) zero
 extern c noescape duplicate data:bytes -> raw = PyBytes_FromStringAndSize(const char*) nonnull
 extern c noescape copy_range address size -> raw = PyBytes_FromStringAndSize(const char*) nonnull
 extern c noescape mutable_data source -> address = PyByteArray_AsString(PyObject*) nonnull
 extern c noescape mutable_size source -> size = PyByteArray_GET_SIZE(PyObject*) value
+
+# CPython stores compact ASCII in place, followed by its terminator.
+extern c noescape exact_text source -> yes = PyUnicode_CheckExact(PyObject*) value
+extern c noescape compact_ascii source -> yes = PyUnicode_IS_COMPACT_ASCII(PyObject*) value
+private fn inline_text source => exact_text(source)? && compact_ascii(source)?
+extern c noescape inline_binary source -> yes = PyBytes_CheckExact(PyObject*) value
+
+static for read valid data length in [
+  utf8 inline_text PyUnicode_DATA PyUnicode_GET_LENGTH,
+  binary inline_binary PyBytes_AS_STRING PyBytes_GET_SIZE
+]
+  extern c noescape {read}_data source -> address = data(PyObject*) nonnull
+  extern c noescape {read}_size source -> size = length(PyObject*) value
+  private fn read source -> address size
+    if valid(source)? return {read}_data(source)?, {read}_size(source)?
+    return acquired_{read}(source)?
 
 fn py_view_utf8 source -> :PyBytesView
   using on fail owner := py_retain(source)?

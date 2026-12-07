@@ -72,7 +72,9 @@ fn count source callback arg =>
 lends a read-only slice for the lifetime of the view. Add
 `"region:cpython@1/objects.vive"` to the existing native `trust`
 list when a procedure uses that method. Lengths include embedded NUL
-bytes and exclude the terminator.
+bytes and exclude the terminator. Exact `bytes` objects and compact ASCII
+strings lend their existing storage directly. For other strings CPython
+provides the UTF-8 bytes and reports any encoding error.
 
 | Operation | Storage |
 | --- | --- |
