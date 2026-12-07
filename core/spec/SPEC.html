@@ -2419,6 +2419,9 @@ the caller. <code>state_insert</code> disposes of a refused item.</p>
 under its public name in <code>vive::borrowed</code>. When no parameter needs an
 adapter, that name denotes the C function itself. Choosing a local inline
 entry with <code>vive::entry</code> works with either spelling.
+An input window or slice that backs a returned loan rejects temporary
+owning containers. Its backing storage must remain live and stable through
+the last use of the result.
 <a href="../design/packages.md#pass-borrowed-ranges-from-c20">Calling an export</a></p>
 <p>Both typed and opaque buffer owners report <code>empty()</code> when their initialized
 length is zero. On a typed lvalue, <code>buffer[i]</code> borrows the element with

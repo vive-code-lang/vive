@@ -2702,6 +2702,9 @@ With `VIVE_CPP_SPANS` in C++20, an ordinary flat export is available
 under its public name in `vive::borrowed`. When no parameter needs an
 adapter, that name denotes the C function itself. Choosing a local inline
 entry with `vive::entry` works with either spelling.
+An input window or slice that backs a returned loan rejects temporary
+owning containers. Its backing storage must remain live and stable through
+the last use of the result.
 [Calling an export](../design/packages.md#pass-borrowed-ranges-from-c20)
 
 Both typed and opaque buffer owners report `empty()` when their initialized

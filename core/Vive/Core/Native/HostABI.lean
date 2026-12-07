@@ -40,7 +40,8 @@ private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
       if s.ty.isWindow then
         if parent.ty.isWindow then windows := windows.insert i
         else unless Object.edited parent && owned.contains parent.ty && (parent.ty matches .named ..) do throw missing
-      else unless parent.ty matches .ref _ | .slice _ | .slots _ | .buf _ do throw missing
+      else if parent.ty matches .slice _ then windows := windows.insert i
+      else unless parent.ty matches .ref _ | .slots _ | .buf _ do throw missing
   return windows
 
 /-- A by-value parameter cannot publish writes to the caller's place. -/
@@ -92,7 +93,7 @@ private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (w
     if !layout.isPublicObject e then Snapshot.parameter e (owned.contains e) (!w) s!"x{i}"
     else .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
   | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i false (windows.contains i)
-  | .object i (.slice e) => .range ("const " ++ layout.ctype e) i
+  | .object i (.slice e) => .range ("const " ++ layout.ctype e) i false (windows.contains i)
   | .object i ty =>
     if isState ty then stateParameter hidden ty i
     else if owned.contains ty then

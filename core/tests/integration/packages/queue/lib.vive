@@ -155,3 +155,6 @@ fn copy_byte(edit dst:mutbytes, src:bytes, key:ref<Key>) -> out:word
   if i == 4
     fault()
   return value
+
+fn suffix(src:u8[], first:word) -> part:u8[]@src
+  part = src[first..]

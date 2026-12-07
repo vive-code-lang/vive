@@ -775,6 +775,11 @@ int main(int argc, char **) {
         namespace v = vive::borrowed;
         static_assert(!std::is_invocable_v<decltype(&v::vive_copy_byte),
                       std::string_view, std::string_view, vv_obj_Key*, uint64_t*>);
+        static_assert(!std::is_invocable_v<decltype(&v::vive_suffix),
+                      std::array<uint8_t, 4>, uint64_t, v::slice<uint8_t>&>);
+        std::array<uint8_t, 4> row{4, 5, 6, 7};
+        auto suffix = v::get_if<v::vive_suffix>(row, 2);
+        assert(suffix && suffix->data() == row.data() + 2 && suffix->size() == 2);
         vv_obj_Key index{};
         uint8_t bytes[] = {99};
         uint64_t value = 99;

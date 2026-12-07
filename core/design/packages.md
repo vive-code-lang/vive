@@ -2597,6 +2597,20 @@ The same checks, writes and refusal rules apply. Qualified calls follow
 the header's inline selection. The C functions and call sites keep
 their existing signatures.
 
+If a result borrows from a range, pass a named owner or a view of
+storage that outlives the result. For example, the
+[queue client](../tests/integration/packages/queue/client.cc)
+passes an array to a function returning `part:u8[]@src`.
+
+```cpp
+std::array<uint8_t, 4> row{4, 5, 6, 7};
+auto suffix = v::get_if<v::vive_suffix>(row, 2);
+```
+
+The suffix begins at `row[2]`. Passing a temporary owning array
+here is a compile error. Keep `row` alive and at the same address
+until the last use of the suffix.
+
 ### Reuse range checks across C++ calls
 
 For repeated calls over the same storage, list the status exports in
