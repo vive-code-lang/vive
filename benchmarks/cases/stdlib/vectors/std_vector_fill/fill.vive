@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../core/std/owned_vector.vive
+record Pair repr C left right:u32 derive copy forget
+record Span repr C start pick:word value:Pair derive copy forget
+
+fn paint(count fresh:word, spans:Span[], edit seen:mutview<Pair>)
+  cap = count * 2
+  let row:Vector<Pair>
+  vector_init row cap ?
+  using row
+  vector_extend_to(edit row, cap, Pair(0, 0))?
+  for i, span in spans
+    at = span.start
+    if fresh
+      vector_truncate(edit row, edit at)?
+    vector_fill_reserved(edit row, at count, span.value)?
+    seen[i] = row[span.pick]

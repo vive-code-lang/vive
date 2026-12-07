@@ -1,0 +1,48 @@
+source = "benchmarks/cases/stdlib/vectors/std_vector_fill/fill.vive"
+procedure = "paint"
+description = "Fill overlapping spans of two-field samples in a reserved vector."
+evidence = "benchmarks/cases/stdlib/vectors/std_vector_fill/README.md"
+[files]
+"pair.hpp" = "benchmarks/cases/stdlib/vectors/std_vector_fill/pair.hpp"
+
+[[cases]]
+name = "vector-fill-fresh-63"
+shape = "fresh-63"
+unit = "pair"
+units_per_call = 4032
+probe_calls = 128
+
+[[cases]]
+name = "vector-fill-replace-63"
+shape = "replace-63"
+unit = "pair"
+units_per_call = 4032
+probe_calls = 128
+
+[[cases]]
+name = "vector-fill-fresh-1009"
+shape = "fresh-1009"
+unit = "pair"
+units_per_call = 64576
+probe_calls = 8
+
+[[cases]]
+name = "vector-fill-replace-1009"
+shape = "replace-1009"
+unit = "pair"
+units_per_call = 64576
+probe_calls = 8
+
+[[cases]]
+name = "vector-fill-fresh-8179"
+shape = "fresh-8179"
+unit = "pair"
+units_per_call = 523456
+probe_calls = 2
+
+[[cases]]
+name = "vector-fill-replace-8179"
+shape = "replace-8179"
+unit = "pair"
+units_per_call = 523456
+probe_calls = 2
