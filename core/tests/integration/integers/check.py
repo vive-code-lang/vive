@@ -34,6 +34,23 @@ def exercise(root, name, inputs, output, cases, input_source=SOURCE):
     return fn
 
 
+def residue_windows(root):
+    source = CORE / 'std' / 'residue_window.vive'
+    words = [c.c_uint64] * 5
+    samples = [(8, 4, 8, 11, 7), (38, 22, 18, 15, 4), (7, 6, 31, 12, 1),
+               (13, 0, 17, 11, 3), (1, 2, 0, 9, 11), (5, 3, 10, 6, 0)]
+    cases = []
+    for b, d, n, m, w in samples:
+        hits = sum((b + i * d) % m < w for i in range(n))
+        cases.append((b, d, n, m, w, hits))
+    # A step of -2 permutes the odd modulus. Every residue is visited once.
+    m = (1 << 64) - 1
+    cases.extend([(m - 1, m - 2, m, m, 23, 23), (0, 1, 2, 0, 3, None)])
+    exercise(root, 'residue_count', words, c.c_uint64, cases, source)
+    probes = [(*args, None if hits is None else int(hits > 0)) for *args, hits in cases]
+    exercise(root, 'residue_any', words, c.c_uint64, probes, source)
+
+
 def limb_remainders(root):
     source = CORE / 'std' / 'word_product.vive'
     u32 = c.c_uint32
@@ -89,6 +106,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         byte_lanes(root)
+        residue_windows(root)
         limb_remainders(root)
         exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
         exercise(root, 'upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])

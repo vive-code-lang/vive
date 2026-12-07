@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import word_product.vive
+
+places: word
+arithmetic wrapping
+
+# Visit (first + i*step) % modulus for 0 <= i < count.
+static for operation probe in [residue_count 0, residue_any 1]
+  fn operation first step count modulus width =>
+    b = if first < modulus then first else first % modulus
+    if count < 2 return count && b < width
+    if width >= modulus return if probe then 1 else count
+    d = if step < modulus then step else step % modulus
+    n m w = count modulus width
+    hits = 0
+    while n > 1 && d && w
+      if b < w
+        if probe return 1
+        hits += min(n, 1 + (w - 1 - b) / d)
+
+      # Both b and d are below m, so the high word is below m.
+      hi lo = product(n - 1, d)
+      last = lo + b
+      hi += last < lo
+      if !hi && last < m return hits
+      if probe && w >= d return 1
+      q r = wide_divmod(hi last m)?
+
+      # Each wrap begins a run with w/d whole hits. Trim visits
+      # past the endpoint from the last run.
+      if w >= d
+        hits += q * (w / d)
+        if r < w then hits -= (w - 1 - r) / d
+        w %= d
+      # A run has one extra hit when its minimum is below w%d.
+      # In reverse order the q minima advance from r by m modulo d.
+      b d m n = r % d, m % d, d, q
+    if b < w then hits += n
+    return if probe then hits != 0 else hits
