@@ -41,6 +41,11 @@ Pass `packet.data.BE24` directly to a procedure that reads `BE24`.
 It borrows the original seven bytes, including the trailing byte.
 Writing a cell requires exclusive access.
 
+For an array of records, write `rows[i].data.BE24[j] = value`.
+This updates one cell of the selected record. A fixed array in a
+cell or a sparse slot works the same way. If the record itself
+has a field named `BE24`, a projection on that record uses the field.
+
 A loop can use the same name. `for i, x in data.LE32` visits each
 complete word with its cell index and skips any trailing bytes.
 The [row conversions](bfloat16_rows_api.vive) use this index to write

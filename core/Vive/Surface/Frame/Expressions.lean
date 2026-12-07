@@ -610,12 +610,39 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   nameType (String.intercalate "." (base.text :: fields))
 
+private structure IndexedStep where
+  index : Expr
+  kind : String
+  elem : String
+  fields : List String
+
+private structure IndexedPath where
+  base : Expr
+  steps : Array IndexedStep
+  ty : String
+
+private partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
+  let (item,fields) := fieldPath e
+  let .index base _ index := item | return none
+  let path ← if let some ty ← fieldType? base then pure {base,steps := #[],ty : IndexedPath}
+    else do
+      let some path ← indexedPath? base | return none
+      pure path
+  let shapes := (← get).shapes
+  let some (kind,elem) := shapes.indexed? path.ty | return none
+  unless path.steps.isEmpty || kind == "array" || residentStore kind do return none
+  let some ty ← liftM (shapes.residentField? elem fields (← get).calls.byteProperty) | return none
+  return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}
+
 private def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat) := do
   let some (.packedBytes _ fmt) := ty.bind (← get).calls.storageType? | return none
   return some fmt
 
-private def declaredByteType? (e : Expr) : Compile (Option Core.Ty) :=
-  return (← fieldType? e).bind (← get).calls.storageType?
+private def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
+  let calls := (← get).calls
+  if let some ty ← fieldType? e then return calls.storageType? ty
+  let some path ← indexedPath? e | return none
+  return calls.storageType? path.ty
 
 private def packedMember? (base : Expr) (tag : Token) (source : Option String := none) :
     Compile (Option (Expr × Core.PackedField)) := do
@@ -700,30 +727,6 @@ private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
   let some ty := s.types[(s.binding? root.text).getD root.text]? | problem root "unknown record place"
   if let .error why := s.shapes.project ty fields then problem last why
   return last.text
-
-private structure IndexedStep where
-  index : Expr
-  kind : String
-  elem : String
-  fields : List String
-
-private structure IndexedPath where
-  base : Expr
-  steps : Array IndexedStep
-  ty : String
-
-private partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
-  let (item,fields) := fieldPath e
-  let .index base _ index := item | return none
-  let path ← if let some ty ← fieldType? base then pure {base,steps := #[],ty : IndexedPath}
-    else do
-      let some path ← indexedPath? base | return none
-      pure path
-  let shapes := (← get).shapes
-  let some (kind,elem) := shapes.indexed? path.ty | return none
-  unless path.steps.isEmpty || kind == "array" || residentStore kind do return none
-  let some ty ← liftM (shapes.residentField? elem fields) | return none
-  return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}
 
 /-- A full window on a fixed array selected from an object view lends
     the original field. Bare indexed edits use a resident snapshot. -/
@@ -1502,7 +1505,7 @@ private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compi
 
 private def wholeOctets (src : Expr) (site : Site) (ty : Core.Ty) : Expr :=
   let count := match ty.referent with
-    | .array count _ => .literalAt site count
+    | .array count _ => if (placePath src).isNone then .name (site.token "..") else .literalAt site count
     | _ => .field src (site.token "len")
   Expr.window src site (.literalAt site 0) count
 
@@ -1516,23 +1519,38 @@ mutual
     let projection ← byteProjection? src
     let src := (projection.map Prod.fst).getD src
     let site := base.site
-    let some (name,fields) := placePath src | problem (site.token "[") "expected an octet sequence"
-    let place := if fields.isEmpty then name else {name with text := ".".intercalate (name.text :: fields)}
-    let root ← if editing then writablePlace place else resolve place.text
-    let some ty := (← placeType root).bind (← get).calls.storageType?
-      | problem name "unknown packed field source"
+    let name := site.token "["
+    let root? ← (placePath src).mapM fun (n,fields) => do
+      let place := {n with text := ".".intercalate (n.text :: fields)}
+      if editing then writablePlace place else resolve place.text
+    let some ty ← declaredByteType? src | problem name "unknown packed field source"
+    unless root?.isSome || (ty matches .array _ .octet) do
+      problem name "packed fields require an array of u8"
     unless Callables.byteStorage ty do
       problem name "packed fields require a contiguous sequence of u8"
     if editing && ty.isLoan && !ty.isExclusiveView then
-      problem place s!"'{place.text}' is shared. A packed write needs editable storage."
-    let (carrier,op) := Callables.packedCarrier (if projection.isSome then .bytes else ty) editing
+      problem name s!"'{root?.getD name.text}' is shared. A packed write needs editable storage."
+    let (carrier,op) := Callables.packedCarrier (if projection.isSome || root?.isNone then .bytes else ty) editing
     if !(base matches .window ..) && Callables.directPacked ty then
-      return ← access root op
+      if let some root := root? then return ← access root op
     let range := if base matches .window .. then base else wholeOctets src site ty
     let window ← freshSlot carrier
     discard <| value (if editing then .unary (site.token "edit") range else range) (some window)
     access window op
     emit site ["drop",window]
+
+  /-- A fixed array is a value. As with nested element reads, retain that
+      value when evaluating the subscript can replace the selected row. -/
+  private partial def withPackedRead (base index : Expr)
+      (access : String → String → Compile Unit) : Compile Unit := do
+    let source := ((← byteProjection? base).map Prod.fst).getD base
+    if let some ty@(.array _ .octet) ← declaredByteType? source then
+      if (← editsInput index) then
+        let snapshot ← value source (some (← freshSlot ty.spelling))
+        withPackedView (.name (base.site.token snapshot)) false access
+        emit base.site ["clear",snapshot]
+        return
+    withPackedView source false access
 
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
       bool at the use that needs its zero-or-one word representation. -/
@@ -1890,12 +1908,12 @@ mutual
           return r
       if let some (src,.bytes) ← byteProjection? base then
         let r ← resultPlace dest
-        withPackedView src false fun root op => do
+        withPackedRead src idx fun root op => do
           emit s [op,r,root,← wordInput idx,"u8","?"]
         return r
       if let some (_,fmt) ← cellLayout? base then
         return ← packedRead s fmt.precision dest fun r =>
-          withPackedView base false fun root op => do
+          withPackedRead base idx fun root op => do
             let offset ← cellOffset s fmt.bytes (← wordInput idx)
             emit s [op,r,root,offset,fmt.raw,"?"]
       let layout := PackedLayout.access? base
@@ -1906,7 +1924,7 @@ mutual
           emit s [op,r,root,← wordInput idx,"?"]
         | .field input format =>
           let some fmt := layout | problem format "unknown byte layout"
-          withPackedView input false fun root op => do
+          withPackedRead input idx fun root op => do
             emit s [op,r,root,← wordInput idx,fmt.raw,"?"]
         | .call t #[order] =>
           let [name,_] := t.text.splitOn "." | problem t "expected view.layout(endian)"
@@ -2486,11 +2504,20 @@ private def floatPayload (x : Expr) (precision : IEEE.Precision) : Compile Strin
   emit x.site ["fp.bits",bits,value]
   return bits
 
+private abbrev FieldWriter := Site → String → Option String → String → Compile Unit
+
+private def writeField (root op : String) : FieldWriter := fun site idx code v =>
+  emit site ([op,root,idx] ++ code.toList ++ [v,"?"])
+
+private inductive SequenceAction where
+  | read (root op : String)
+  | write (put : FieldWriter)
+
 /-- Read or write consecutive byte fields. The starting offset is evaluated
     once. Each individual access can refuse after the preceding fields became
     visible. An edited cursor advances after each successful field, whose
     complete extent is already known to fit the view. -/
-private def sequenceFields (reading : Bool) (root op : String) : Compile Unit := do
+private def sequenceFields (action : SequenceAction) : Compile Unit := do
   expect "["
   let e ← syntaxP valueExpression
   expect "]"
@@ -2521,31 +2548,26 @@ private def sequenceFields (reading : Bool) (root op : String) : Compile Unit :=
           let i ← freshWord
           emit layout.toSite ["add",i,start,toString offset]
           pure i
-      let used ← if reading then do
-        let field ← name
-        let n ← bindLocal field format.valueType
-        if cursor == some n then problem field "the cursor and field destination must be distinct"
-        discard <| packedRead field.toSite format.precision (some n) fun bits =>
-          emit field.toSite [op,bits,root,index,format.raw,"?"]
-        pure index
-      else do
-        let rhs ← syntaxP valueExpression
-        let (atField, v) ← Observe.group do
-          let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) index rhs else pure index
-          return (atField, ← format.precision.elim (wordInput rhs) (floatPayload rhs))
-        emit layout.toSite [op,root,atField,format.raw,v,"?"]
-        pure atField
+      let used ← match action with
+        | .read root op => do
+          let field ← name
+          let n ← bindLocal field format.valueType
+          if cursor == some n then problem field "the cursor and field destination must be distinct"
+          discard <| packedRead field.toSite format.precision (some n) fun bits =>
+            emit field.toSite [op,bits,root,index,format.raw,"?"]
+          pure index
+        | .write put => do
+          let rhs ← syntaxP valueExpression
+          let (atField, v) ← Observe.group do
+            let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) index rhs else pure index
+            return (atField, ← format.precision.elim (wordInput rhs) (floatPayload rhs))
+          put layout.toSite atField (some format.raw) v
+          pure atField
       if cursor.isSome then emit layout.toSite ["add",start,used,toString format.bytes]
       else offset := offset + format.bytes
       if ← accept ")" then break
       expect ","
     if ← accept ";" then break
-
-def fieldSequence : Compile Unit := do
-  let action ← take
-  let base ← name
-  let reading := action.text == "read"
-  withPackedView (.name base) (!reading) (sequenceFields reading)
 
 /-- Exchange through nested indexed values, committing inside out. The
     replacement slot receives the old value. -/
@@ -2572,35 +2594,42 @@ private def exchangePath (site : Site) (root target : String) (steps : Array Ind
 /-- Each owning collection lends its resident to the next editor. The
     same leaf is shared by paths with a common suffix. -/
 private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
-    (tail : List IndexedStep) : Compile WorkerName := do
+    (tail : List IndexedStep) (packed? : Option String := none) : Compile WorkerName := do
   let child ← match tail with
     | next :: rest =>
-      if residentExchange next.kind (!next.fields.isEmpty || !rest.isEmpty) then
-        some <$> residentEditor t ty next rest
+      if residentExchange next.kind (packed?.isSome || !next.fields.isEmpty || !rest.isEmpty) then
+        some <$> residentEditor t ty next rest packed?
       else pure none
     | [] => pure none
   let parts := (first :: tail).map fun step => String.intercalate "." step.fields
   let suffix := String.intercalate "_" ((first.elem :: parts).map Identifier.component)
-  internWorker "exchange" suffix fun name parent => do
+  let kind := packed?.elim "exchange" ("write_" ++ ·)
+  internWorker kind suffix fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let slot := fun name ty => Source.Field.slot {name, type := some ty, live := true}
     let names := (List.range tail.length).map fun i => "index" ++ toString i
+    let names := if packed?.isSome then names ++ ["start","count","offset"] else names
     let fields := [slot "row" first.elem] ++ names.map (fun n => slot n "word") ++ [slot "value" ty]
     let sig : Source.Signature := {entry := fields, ok := ⟨true,[]⟩, err := ⟨true,[]⟩}
     let member := String.intercalate "." ("row" :: first.fields)
     let body := do
       if let some next := child then
         emit t.toSite (["edit.call",next.target,member] ++ names ++ ["value","?"])
+      else if let some fmt := packed? then
+        let view ← freshSlot "mutbytes"
+        emit t.toSite ["view.open",view,member,"start","count","?"]
+        emit t.toSite ["bytes.write",view,"offset",fmt,"value","?"]
+        emit t.toSite ["drop",view]
       else exchangePath t.toSite member ty tail.toArray names.toArray "value"
       emit t.toSite ["return","ok"]
     let (_,compiled) ← Pass.finish body {cursor := parent.cursor, signature := sig, file := parent.file}
     return compiled.procedureBody (Source.Declaration.worker site name.declaration sig #[])
 
 private def storeResident (t : Token) (root : String) (path : IndexedPath)
-    (indices : Array String) (value : String) : Compile Bool := do
+    (indices : Array String) (value : String) (packed? : Option String := none) : Compile Bool := do
   let first :: tail := path.steps.toList | return false
-  unless residentExchange first.kind (!first.fields.isEmpty || !tail.isEmpty) do return false
-  let worker ← residentEditor t path.ty first tail
+  unless residentExchange first.kind (packed?.isSome || !first.fields.isEmpty || !tail.isEmpty) do return false
+  let worker ← residentEditor t (if packed?.isSome then "word" else path.ty) first tail packed?
   -- Materialize literals and distinct actuals even if both indices coincide.
   let args ← indices.toList.mapM fun i => do
     let tmp ← freshWord
@@ -2626,6 +2655,72 @@ private def selectedAt (indices : Array String) : Expr → Nat → Expr
     .index (selectedAt indices base (n-1)) site idx
   | e, _ => e
 
+private def captureIndices (steps : Array IndexedStep) (later : Option Expr) : Compile (Array String) := do
+  let lastEdit ← lastInputEdit steps IndexedStep.index
+  let mut indices := #[]
+  for step in steps do
+    let src ← wordInput step.index
+    let idx ← match later with
+      | some rhs => if indices.size < lastEdit then hold step.index src true else holdBefore step.index src rhs
+      | none => hold step.index src true
+    indices := indices.push idx
+  return indices
+
+/-- Capture the resident coordinates before computing the relative offset
+    and value. Obtain the editable row only when publishing the field. -/
+private def withFieldWriter (t : Token) (source : Expr)
+    (prepare : Expr → Compile (FieldWriter → Compile Unit)) : Compile Unit := do
+  let selected := residentRoot source
+  if let some path ← indexedPath? selected then
+    let some (.array count .octet) := (← get).calls.storageType? path.ty
+      | problem t "packed fields require an array of u8"
+    let root ← resolvePlace t path.base
+    let root ← writablePlace (t.toSite.token (".".intercalate (root.root :: root.fields)))
+    let indices ← captureIndices path.steps none
+    let input := selectedAt indices selected indices.size
+    if path.steps[0]?.any (·.kind == "view") then
+      if let .window _ site first width := source then
+        return ← withPackedView input true fun whole _ => do
+          let window := Expr.window (.name (site.token whole)) site first width
+          withPackedView window true fun view op => do
+            let put ← prepare (.name (site.token view))
+            put (writeField view op)
+      let put ← prepare input
+      return ← withPackedView input true fun view op => put (writeField view op)
+    let (input,start,size) ← match source with
+      | .window _ site from_ width => do
+        let width := windowCount input "" width true
+        let (first,n,_) ← Observe.group (windowBounds wordInput from_ width true {} 1)
+        let coord := fun s => s.toNat?.elim (Expr.name (site.token s)) (Expr.literalAt site)
+        let window := Expr.window input site (coord first) (coord n)
+        withPackedView window false fun _ _ => pure ()
+        pure (window,first,n)
+      | _ => pure (input,"0",toString count)
+    let put ← prepare input
+    return ← put fun site offset layout bits => do
+      let saved ← freshWord
+      emit site ["set",saved,bits]
+      unless ← storeResident t root path (indices ++ #[start,size,offset]) saved (some (layout.getD "u8")) do
+        problem t "expected editable indexed storage"
+  -- Open an explicit window before its relative index. A compound
+  -- assignment must read and write through that same descriptor.
+  if source matches .window .. then
+    return ← withPackedView source true fun root writeOp => do
+      let put ← prepare (.name (t.toSite.token root))
+      put (writeField root writeOp)
+  -- Delay an implicit loan so the value can read the same storage.
+  let put ← prepare source
+  withPackedView source true fun root op => put (writeField root op)
+
+def fieldSequence : Compile Unit := do
+  let action ← take
+  let base ← name
+  let source := (← get).cursor.placeExpr base
+  if action.text == "read" then
+    withPackedView source false fun root op => sequenceFields (.read root op)
+  else
+    withFieldWriter base source fun _ => return fun put => sequenceFields (.write put)
+
 /-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
     from their current places and publish inside out, so refusal during
     descent or a nested exchange never publishes a partial element. -/
@@ -2635,13 +2730,7 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) : Compile
   let target := path.ty
   let (op,rhs) ← assignment
   let (indices,value) ← Observe.group do
-    let lastEdit ← lastInputEdit steps IndexedStep.index
-    let mut indices := #[]
-    for step in steps do
-      let src ← wordInput step.index
-      let idx ← if indices.size < lastEdit then hold step.index src true
-        else holdBefore step.index src rhs
-      indices := indices.push idx
+    let indices ← captureIndices steps (some rhs)
     let value ← freshSlot target
     let expr := match op with
       | none => rhs
@@ -2721,34 +2810,27 @@ def store (field : Bool) : Compile Unit := do
         expr := .binary o (.index prior site position) rhs
       let v ← (layout.bind (·.2.precision)).elim (word expr) (floatPayload expr)
       return (endian,idx,v)
-    return fun (root writeOp : String) => do
+    return fun (write : FieldWriter) => do
       match layout with
       | some (tag,field) =>
-        let access := fun (code : String) => emit site [writeOp,root,idx,code,v,"?"]
+        let access := fun code => write site idx (some code) v
         if let some order := endian then endianAccess tag.toSite field.raw order access
         else access field.raw
-      | none => emit site [writeOp,root,idx,v,"?"]
-  let packed := fun (source : Expr) (field : Token) => do
-    -- Open an explicit window before its relative index. A compound
-    -- assignment must read and write through that same descriptor.
-    if source matches .window .. then
-      return ← withPackedView source true fun root writeOp => do
-        let put ← prepare (.name (site.token root)) (some field)
-        put root writeOp
-    -- Delay an implicit loan so the value can read the same storage.
-    withPackedView source true (← prepare source (some field))
+      | none => write site idx none v
+  let packed := fun (source : Expr) (field : Token) =>
+    withFieldWriter t source fun input => prepare input (some field)
   let projected ← byteProjection? parent
   if let some (raw, .bytes) := projected then
     return ← packed raw (site.token "u8")
   if let some (tag,_) := implicitLayout then
     return ← packed ((projected.map Prod.fst).getD parent) tag
   if let .field source field := parent then
-    if (source matches .window ..) || layout.isSome || fixed.isSome then
+    if (source matches .window ..) || layout.isSome || fixed.isSome || projected.isSome then
       return ← packed source field
   unless (placePath parent).isSome do problem t "expected a named view"
   let (root,op) ← viewAccess t .store
   let put ← prepare (.name t) none
-  put root op
+  put (writeField root op)
 
 def condition (yes no : String) : Compile Unit := do
   if (← get).logical.isSome then

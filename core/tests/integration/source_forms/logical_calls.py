@@ -1232,6 +1232,47 @@ fn caller start -> left right seen
     check_framed(work)
 
 
+def check_indexed_octets(work):
+    fn = export(work, """places: word
+type LE16 = bytes<u16le>
+struct Initial LE16:u32[1]
+struct Row data:u8[6] calls:word
+type Holder = cell<Row>
+signature edit: ..box[0]:Holder
+
+private next box =>
+  before = calls
+  calls += 1
+  data[0] = 7
+  return before
+
+private change box saved =>
+  data[2] = 0
+  return saved
+
+private apply box offset
+  saved = data.LE16[next(..)?]
+  data.LE16[next(..)?] += change(..)?
+  data.u16be[offset] = data.LE16[1]
+
+fn caller offset -> success value visits
+  let row:Row = ..0
+  let init:Initial[1] = ..0
+  init[0].LE16[0] = 0x04030201
+  row.data.u32le[0] = word(init[0].LE16[0])
+  let box:Holder
+  cell.new box row ?
+  using box
+  ok = 0
+  if try apply(edit box, offset) then ok = 1
+  snapshot = box[0].data.u32le[0]
+  packed = (box[0].calls << 16) | box[0].data.u16be[4]
+  return ok snapshot packed
+""", [WORD])
+    assert observe(fn, 4) == (1, 0x06040207, 0x20604)
+    assert observe(fn, 5) == (0, 0x06040207, 0x20000)
+
+
 def check_slot_header(work):
     fn = export(work, """places: word
 struct Cell value:word
@@ -3159,7 +3200,7 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
-        check_indexed_methods, check_indexed_places, check_indexed_header, check_slot_header,
+        check_indexed_methods, check_indexed_places, check_indexed_header, check_indexed_octets, check_slot_header,
         check_default_inputs, check_default_results, check_repeated_result, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_ambient_mode, check_prefix_count,

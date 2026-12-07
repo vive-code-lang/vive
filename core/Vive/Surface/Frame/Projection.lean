@@ -552,12 +552,12 @@ def descriptorField (name : String) : Bool :=
 
 /-- A descriptor property reads the enclosing place. A product field
     with the same spelling is an ordinary projection. -/
-def RecordShapes.residentField? (shapes : RecordShapes) (ty : String) (path : List String) :
-    Except String (Option String) :=
+def RecordShapes.residentField? (shapes : RecordShapes) (ty : String) (path : List String)
+    (layout : String → Bool := fun _ => false) : Except String (Option String) :=
   match shapes.project ty path with
   | .ok field => .ok (some field)
   | .error msg =>
-    if path.getLast?.any (fun name => descriptorField name || (EncodingPart.ofName? name).isSome) then .ok none
+    if path.getLast?.any (fun name => descriptorField name || (EncodingPart.ofName? name).isSome || layout name) then .ok none
     else .error msg
 
 def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do

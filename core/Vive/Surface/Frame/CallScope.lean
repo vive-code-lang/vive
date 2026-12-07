@@ -335,6 +335,9 @@ def byteSelection? (s : Callables) (ty : Core.Ty) (name : String) : Option ByteS
 private def byteName (s : Callables) (key : String) :=
   key == "bytes" || (Core.PackedFormat.scalar? key).isSome || s.layoutKey key
 
+def byteProperty (s : Callables) (field : String) :=
+  field == "stride" || s.byteName field
+
 /-- Selectors preserve the extent. Each cut becomes the receiver of
     the following selector, with bounds in the preceding layout's units.
     The client supplies lexical types. No coordinates are evaluated here. -/

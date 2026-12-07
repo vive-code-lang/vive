@@ -1787,6 +1787,13 @@ or `src.Samples` on a borrowed `buffer<u8>`. Pass the result to
 another procedure without copying the bytes. An edit requires exclusive
 access to the underlying storage.
 
+An indexed row can hold a fixed byte array, as in
+`rows[i].data.Samples[j] += delta`. Vive evaluates each coordinate
+once and reads the old cell before evaluating `delta`. A simple
+read selects the array before evaluating `j`. If computing `j`
+could replace the array, Vive may have to save it. Compute the index
+first if you want to read the updated array.
+
 Use `f32le`, `f32be`, `f64le` or `f64be` for encoded floating-point
 fields. For example, `dst.f32le[j] = src.f32be[i]` swaps byte order
 while preserving signed zero and every NaN payload. To work with

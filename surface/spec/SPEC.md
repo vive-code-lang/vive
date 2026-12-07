@@ -1701,8 +1701,15 @@ contiguous `u8` storage in fixed arrays, buffers, views and record
 fields. The complete view retains any trailing bytes. Its `.len`
 counts only whole cells. Reading `.stride` still evaluates the receiver
 and checks its windows, even when the element width is constant.
-A field declared on a
-record or packet takes precedence over an alias with the same spelling.
+A field declared on a record or packet takes precedence over an alias
+with the same spelling.
+
+The receiver may be a fixed octet array in an indexed row.
+`rows[i].data.Samples[j]` reads the value of the array selected before
+`j` runs. An assignment captures the row coordinate and then the
+field offset. A compound assignment reads the previous cell before
+evaluating the right-hand side. On refusal, earlier edits remain
+visible and a failed field write changes no bytes.
 
 A `packed` declaration binds a layout name and one or more distinct
 field names. In `packed Packet words:u32le stamp:u16be[3]`, the
