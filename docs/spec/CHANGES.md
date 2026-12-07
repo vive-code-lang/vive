@@ -6,94 +6,71 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
-- A procedure with one unnamed result can end in a value expression.
-  Use an explicit `return` for early exits. Statements retain their
-  meaning. Call hints show which inputs the procedure takes or edits
-  and which values it returns on either exit (VC-003–005).
-- `..0` can construct an ordinary nested record containing empty
-  buffers or slot stores. Earlier unnamed owners are released in
-  reverse order if a later field refuses (VC-001, VC-004).
-- The compiler uses a word’s bound at loop entry when choosing a
-  lane width. A native worker can reuse a verified floating-point
-  environment. A worker that calls a host accessor checks the controls
-  again before grouping strict operations (VC-001, VC-003).
-
-- Declare `signature edit: table:Map` once if several procedures
-  update the same kind of table. In an input list, `table` alone
-  inherits both the type and the edit. An explicit type or passing
-  mode takes precedence. Calls still show transfers and edits, and
-  the editor shows the effective signature (VC-004, VC-005).
-
-- Write `data[first..stop]` for a half-open window, or `data[first..]`
-  for a suffix. Bounds count elements of the immediate receiver. An
-  endpoint is evaluated once. A reversed range refuses (VC-005).
-- A local copy of a shared worker can keep a constant operation even
-  when other inputs vary. An exported entry remains general (VC-003).
-  Loops can combine bitwise AND and OR at the width of the loaded
-  fields. Empty loops keep the full starting word (VC-001).
-
-- A [static table](../../surface/SYNTAX.md) shares ordered literal rows
-  between declarations and procedures. The [UTF-8 library](../../core/std/utf8_search.vive)
-  uses one table for both directions of all its string splits (VC-015).
-- An `else` can put one statement on the same line. As before, an
-  `else` after a call selects its refusal edge. The branch and the
-  call have separate continuations (VC-002).
-
-- Write `codes Status =` or `codes Status columns label:bytes`
-  and indent the members. The next unindented declaration closes
-  the list. Native values and spellings keep their order and the
-  same lookup behavior (VC-012, VC-013, VC-015).
-
-- In a static loop, use `w{(i + 9) % 16}` to name a neighboring
-  word. The [SHA-2 rounds](../../core/std/sha2_rounds.vive) use this
-  form. A [family or fragment](../../surface/SYNTAX.md) can take a
-  bracketed list after a space, as in `expand CopyFields dst src [x y]`.
-  Attach a subscript directly to its operand (VC-015).
-- A positional call can prove a loan of a field and its selected
-  window from the same origin and layout as a logical call (VC-005).
-  The [bounds solver](../../core/design/loop-optimizer.md) carries
-  the strongest direct evidence shared by incoming edges. The same
-  verifier checks each access proposed for removal (VC-019).
-
-- A [field exposed for reading](../../surface/SYNTAX.md#declare-a-record-layout)
-  stays readable through an array or a buffer of private records.
-  Hidden fields and constructors stay private (VC-004, VC-012).
-- A guarded read at the end of a packed view can share the loop
-  over all complete fields. The original branch handles the first
-  field outside that prefix (VC-014).
-
-- Word bounds share unchanged slots between instructions. A join keeps
-  a value's upper bound only when each incoming edge supplies one.
-  This changes compile-time storage without changing the meaning
-  of an input or a checked operation (VC-019).
-
-- When an access checks the last element of an ascending traversal, C
-  can compare the exclusive end against the length. An end of zero
-  still takes the failure edge. A local public worker that keeps calls
-  specializes only when it removes at least as much work as it retains
-  (VC-019).
-
 Existing application source and native callers need no changes.
 
-- Write `count(.. limit: n)?` to supply all the other inputs by name.
+### Name repeated inputs, layouts and operations
+
+- With `signature edit: table:Map`, a procedure can name `table`
+  once in its inputs. An explicit type or passing mode overrides
+  the default. Calls still show transfers and edits. The
+  [editor](../../editors/vive/README.md) shows the effective type
+  and which values each exit returns (VC-003–005).
+- Write `count(.. limit: n)?` to fill the other inputs by name.
   Keep a comma between a bare `..` and a positional argument.
-  [Grouped calls](../../surface/SYNTAX.md) accept simple ranges and
-  named values. Mixed result lists preserve each operand across later
-  edits without copying values that stay stable (VC-003–005).
+  [Grouped calls](../../surface/SYNTAX.md) accept simple ranges
+  and named values. Mixed result lists preserve each operand across
+  later edits. A procedure with one unnamed result can end in a
+  value expression. An `else` can contain one statement on the
+  same line. A call’s refusal edge remains separate (VC-002–005).
+- A [static table](../../surface/SYNTAX.md) shares ordered rows
+  between declarations and bodies. See [string search](../../core/std/utf8_search.vive).
+  A family or fragment can also take a list after a space, as in
+  `expand CopyFields dst src [x y]`. Attach a subscript directly
+  to its operand. In a static loop, use `w{(i + 9) % 16}` to name
+  a neighboring word, as in [SHA-2](../../core/std/sha2_rounds.vive)
+  (VC-015).
+- Indent the members under `codes Status =` or
+  `codes Status columns label:bytes`. They keep their native
+  values, spellings and lookup order (VC-012, VC-013, VC-015).
+
+### Work directly on views and records
+
 - Pass, return or traverse `src[start,n].words[i,m]`. The first
-  window counts bytes and the second counts words. The compiler evaluates
-  each bound once. [Named layouts](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)
-  retain their type in the [editor](../../editors/vive/README.md)
-  after a window or a call with one concrete result (VC-005, VC-014).
-- One [package worker](../../core/design/packages.md) has one entry point.
-  A local copy of a public helper can specialize for constants shared
-  by all its callers. A separate export keeps its full input domain.
-  A C++ caller that requests a tuple constructs it after the call
-  succeeds (VC-005, VC-016).
-- When only the final loop iteration needs a full-width result, the
-  [optimizer](../../core/design/loop-optimizer.md) can use narrower
-  values in the other iterations. [Frame joins](../../core/Vive/Analysis/FrameJoin.lean)
-  copy only the entries that change (VC-019).
+  window counts bytes and the second counts words. Use
+  `src[first..stop]` for a half-open range or `src[first..]` for
+  a suffix. Bounds are evaluated once. A reversed range refuses.
+  [Named layouts](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)
+  survive a window or a call with one concrete result. Positional
+  and logical calls share the same loan proof (VC-005, VC-014).
+- Pass `rows[i][..cut]` and `edit rows[i][cut..]` to read one
+  part of an indexed element and edit the other. The first
+  selection captures the index. Both windows refer to the same
+  element even if a later call edits the index (VC-003, VC-005).
+- Access a [readable field](../../surface/SYNTAX.md#declare-a-record-layout)
+  through an array or buffer of private records. The other fields
+  and the constructor stay private (VC-004, VC-012).
+- Use `..0` for nested products containing empty buffers or slot
+  stores. If a later initializer refuses, previously created owners
+  are released in reverse order (VC-001, VC-004).
+- A C++ caller that requests a fresh tuple constructs it after the
+  call succeeds (VC-005, VC-016).
+
+### Compile shared code
+
+- A [package worker](../../core/design/packages.md) has one entry.
+  A unit can specialize its copy for individual inputs shared by
+  all local calls. For a body that still makes calls, the estimated
+  saving must cover the remaining work. An exported entry keeps
+  its full input domain (VC-003, VC-016, VC-019).
+- The [loop optimizer](../../core/design/loop-optimizer.md) can
+  group complete fields, use a successful last-element check to
+  bound a traversal and combine bitwise AND or OR at the input
+  width. It retains the full result when needed, including the seed
+  of an empty fold. Strict floating-point operations recheck the
+  controls after a host accessor (VC-001, VC-003, VC-014).
+- Bounds analysis shares unchanged slot ranges across branches.
+  It keeps the strongest evidence common to the incoming edges.
+  The verifier checks each proposed removal (VC-019).
 
 ## Draft 458 / contract 471 — Grouped calls, byte layouts and numeric operations
 
@@ -8946,3 +8923,5 @@ Interface review at `e94465a6b097d4e55dce95a6b4c987fdc1f88f1c`: Review opaque fi
 Interface review at `77452c5688608d4a5bff120c5079d756737577f8`: Review persistent word bounds and explicit construction of fields without zero defaults
 
 Interface review at `16c0f205624309a9a130e2e37ab2b390268b0521`: Review equivalent exclusive end guards and residual work after specializing calls
+
+Interface review at `189c3aeb7c996ead6786f12f84a18342196cb4b0`: Review imported field permissions and the scope of windows on an indexed element

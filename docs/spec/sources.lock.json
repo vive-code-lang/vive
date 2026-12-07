@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "16c0f205624309a9a130e2e37ab2b390268b0521",
+  "reviewed_commit": "189c3aeb7c996ead6786f12f84a18342196cb4b0",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18955,5 +18955,5 @@
       "path": "core/Vive/Core/StoredWord/Frame.lean"
     }
   ],
-  "review_reason": "Review equivalent exclusive end guards and residual work after specializing calls"
+  "review_reason": "Review imported field permissions and the scope of windows on an indexed element"
 }
