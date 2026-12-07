@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Instantiation
 import Vive.Core.Parallel.Site
-import Vive.Core.Check.Sharing.Banks
+import Vive.Core.Check.BankEffects
 
 namespace Vive.Core.CallEnvironment
 
