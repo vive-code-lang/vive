@@ -29,6 +29,8 @@ theorem Equivalent.decorated (eq : Equivalent a b) (s : Native.Layout) :
     have right := same_products (a := b) (b := decorate b s) rfl t
     exact (left.trans (eq.public_types _ h)).trans right
 
+variable {boundary : CallBoundary}
+
 private theorem module_layout (h : Module.lower pr entry layout facts_ watch banks boundary report = .ok m) :
     m.graph = pr.graph ∧ decorate layout m.layout = m.layout ∧
       m.layout.namePrefix = layout.namePrefix ∧ m.layout.separate = layout.separate := by
