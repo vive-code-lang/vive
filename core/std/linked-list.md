@@ -62,6 +62,12 @@ to the head. Recycling writes the free link and preserves the rest of the
 payload for its next user. A recycled ID can refer to a different
 item later. Retire outstanding uses of the ID before recycling it.
 
+For a move-only payload, keep the links in the pool and the item at the
+same ID in a `slots<T>` store. Prepare the ID, move the item into
+the store with [`state_store`](../design/packages.md#keep-private-state-between-c-or-c-calls),
+then claim the ID. This order leaves the ID on the free chain if the
+store cannot grow. Remove the payload before recycling its ID.
+
 To use a pool ID with slot links, lend the initialized rows past the anchor.
 In the borrowed suffix, the link at index `k - 1` belongs to pool row `k`.
 
