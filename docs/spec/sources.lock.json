@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "62d87296982bc8ba135b59e3d7d55009057fd758",
+  "reviewed_commit": "10e328fccbd6a813edb91e6d47433446401c11e7",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19135,5 +19135,5 @@
       "path": "core/std/owned_map_storage.vive"
     }
   ],
-  "review_reason": "Preserve sibling call sites in the source reader, retain authored token extents, and infer typed integer extrema."
+  "review_reason": "Distinguish typed local assignment from a field initializer that can refuse a value outside its range."
 }

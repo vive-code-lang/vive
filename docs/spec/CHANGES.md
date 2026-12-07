@@ -29,7 +29,8 @@ with the same library sources before updating the dependency lock.
   can infer a literal’s type from another operand or the result.
   The chosen domain still checks the literal’s range. With unsigned
   inputs, `min` and `max` can write to a narrower integer destination
-  when both inputs fit that type.
+  when both inputs fit that type. A checked field initializer tests
+  the selected result against the field’s range.
 - In a function or assembly template, `static else` selects the other
   arm of a compile-time condition. A [named code](../../surface/SYNTAX.md#share-column-types-across-tables)
   can supply its own column, as in `Color::Blue.wire`. Projected
@@ -9445,3 +9446,5 @@ Interface review at `04cc745856bdb53f3f72cb3e00eb9eaca955fb95`: Check paired sca
 Interface review at `cf343b14adba9bce4dc3d6363669ecf5f157427f`: Share private operations with importing siblings, retain token positions, and plan native objects and borrows per use.
 
 Interface review at `62d87296982bc8ba135b59e3d7d55009057fd758`: Preserve sibling call sites in the source reader, retain authored token extents, and infer typed integer extrema.
+
+Interface review at `10e328fccbd6a813edb91e6d47433446401c11e7`: Distinguish typed local assignment from a field initializer that can refuse a value outside its range.
