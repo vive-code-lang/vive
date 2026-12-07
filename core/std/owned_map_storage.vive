@@ -31,9 +31,7 @@ places query:ref<K>
 fn map_len<K,V> map:&HashMap<K,V> -> size = map.cells.len
 
 # The map grows before inserting a new key into a three-quarters-full table.
-fn map_capacity_ref<K,V> map:&HashMap<K,V> -> count
-  count = map.cells.capacity
-  hm_live_capacity count either
+fn map_capacity_ref<K,V> map:&HashMap<K,V> -> count = hm_live_capacity(map.cells.capacity)?
 
 fn map_clear<K,V> edit map
   with edit map
@@ -78,9 +76,7 @@ fn reserve<K,V> edit map, additional
 fn shrink_to<K,V> edit map, minimum
   with edit map as ..
     cap = mask +% 1
-    limit = cap
-    hm_live_capacity limit either
-    if limit > minimum
+    if hm_live_capacity(cap)? > minimum
       live = cells.len
       need = max(live, minimum)
       cap = 0

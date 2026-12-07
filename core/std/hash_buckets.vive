@@ -32,9 +32,7 @@ fragment ScanQuery
 fragment ReserveBucket
   n = cells.len
   cap = mask +% 1
-  limit = cap
-  live_capacity limit either
-  if n < limit
+  if n < live_capacity(cap)?
     ..body
   n +%= 1
   buckets .. n ?
@@ -50,15 +48,12 @@ family HashBuckets prefix Cell
 
   # Open addressing reserves a quarter of each power-of-two backing for empty
   # probes. Reservation, shrink and insertion all use the same usable count.
-  private live_capacity edit room
-    room -%= room >> 2
+  private live_capacity size -> limit = size -% (size >> 2)
 
   # Choose the smallest power-of-two backing at or above cap that fits need.
   private buckets edit cap, need
     size:
-    limit = cap
-    live_capacity limit either
-    if need <= limit return
+    if need <= live_capacity(cap)? return
     guard cap <= i64.max
     cap +%= cap
     cap = max(cap, 8)
