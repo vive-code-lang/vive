@@ -66,6 +66,11 @@ Adjacent records can supply several inputs to a loop. When the result uses
 all two, four or eight fields, the compiler can read whole records and
 group their fields by column. A loop over eight doubles processes four
 records at a time. This keeps fewer values live across the shuffle.
+Each group of four adjacent doubles forms one side of a square transpose.
+Narrow records can still use sixteen lanes. If the columns alternate byte
+order in equal groups, the first shuffle can separate the two orders.
+Compare the cost across
+working sets with the [wide-record benchmark](../../../benchmarks/cases/core/optimizer/channel_dot_difference/README.md).
 Each column retains its byte order, and each row retains its order of
 arithmetic. The [shuffle proof](../../Vive/Core/Native/PackedTranspose.lean)
 checks where every output lane came from. A short tail follows the

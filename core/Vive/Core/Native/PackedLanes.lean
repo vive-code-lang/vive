@@ -202,29 +202,27 @@ private def streamType? (s : Span) : Option String := do
 private def extent (lanes : Nat) :=
   if lanes == PackedTranspose.recordLanes then "VV_IEEE_LANES" else toString lanes
 
-/-- A column transpose keeps all its fields live. Use the same byte budget
-    per stream as a natural batch, spread across the logical group. -/
-private def mapLanes? (plan : Plan p) : Option Nat := Id.run do
-  let full := PackedTranspose.recordLanes
-  let mut columns := 1
+/-- When even half the record exceeds a natural batch, work in squares.
+    Otherwise leave the compiler a full group to vectorize. -/
+private def mapLanes (plan : Plan p) : Nat := Id.run do
+  let batch := Thunk.mk fun _ => plan.naturalBatch
   for read in plan.body.reads do
     if !read.contiguous then
-      if let some (stream,_) := read.field? then columns := max columns stream.fields
-  if columns == 1 then return some full
-  let capacity := full * plan.naturalBatch
-  return PackedTranspose.recordWidths.find? (fun n => n * columns <= capacity)
+      if let some (stream,_) := read.field? then
+        if stream.fields > 2 * batch.get then return PackedTranspose.tileLanes
+  return PackedTranspose.recordLanes
 
 private def reg (first stage field : Nat) := s!"record{first}_{stage}_{field}"
 
 /-- The fitted prefix and its separation tests cover every cell. Once every
     field is present, the same bytes form a contiguous block of records. -/
-private def loadRecords (ty ptr : String) (first cols lanes : Nat) : Array String := Id.run do
+private def loadRecords (ty ptr : String) (first cols lanes block : Nat) : Array String := Id.run do
   let mut lines := #[]
   for col in [:cols] do
     let v := reg first 0 col
     lines := lines.push s!"      {ty} {v};"
     lines := lines.push s!"      (memcpy)(&{v}, {ptr} + {col} * sizeof {v}, sizeof {v});"
-  return lines ++ PackedTranspose.unzipFields cols lanes (reg first) ("      " ++ ty)
+  return lines ++ PackedTranspose.unzipFields cols lanes block (reg first) ("      " ++ ty)
 
 private def byteOrder (s : Span) (name size : String) : Array String :=
   if s.layout.bytes == 1 then #[] else
@@ -336,11 +334,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   let checks := if direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let shared := (checks.map (sharedExponents plan.body used)).getD {}
-  let reads := Thunk.mk fun _ => plan.body.completeRecords used
-  let mut records : Std.HashMap RecordStream Nat := {}
+  let records := Thunk.mk fun _ => (plan.body.recordReads used).filterMap fun stream reads => do
+    guard (reads.complete stream)
+    return (reads.first, PackedTranspose.firstBlock stream.fields lanes reads.little reads.big)
   let mut body := initial
   if !shared.isEmpty then body := body.push "      vv_ieee_lane_u32 exponent = 0;"
   let mut fma := false
+  let mut shuffle := false
   let mut mayReplay := false
   let mut saveErrno := false
   for h : i in [:plan.body.terms.size] do
@@ -396,13 +396,12 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
         body := body ++ #[s!"      {ty} {raw};", s!"      (memcpy)(&{raw}, {address src}, sizeof {raw});"]
       else
         let (stream,col) ← src.field?
-        guard (reads.get.contains stream)
-        let first := records.getD stream i
+        let (first,block) ← records.get[stream]?
         if first == i then
-          records := records.insert stream i
+          shuffle := true
           let ptr := s!"{address src} - {col * stream.bytes}"
-          body := body ++ loadRecords ty ptr first stream.fields lanes
-        let position := PackedTranspose.fieldRegister stream.fields col
+          body := body ++ loadRecords ty ptr first stream.fields lanes block
+        let position := PackedTranspose.fieldRegister block col
         body := body.push s!"      {ty} {raw} = {reg first stream.fields.log2 position};"
       body := body ++ byteOrder src raw size
       body := body.push s!"      const {ctype width} {n} = {convert raw (ctype width)};"
@@ -454,13 +453,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     if fields.size > 1 then lines := lines.push "      }"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[{size} - 1];"
   if mayReplay then lines := lines.push "      }"
-  let target := if records.isEmpty then target else
+  let target := if !shuffle then target else
     s!"{target} && VV_IEEE_LANES == {PackedTranspose.recordLanes} && VV_HAS_BUILTIN(__builtin_shufflevector)"
   return (target,lines)
 
 def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
     (admittedByteLoans admittedFP : Bool) (replay : Nat → Array String) (share := false) : Option (String × String) := do
-  let lanes ← mapLanes? plan
+  let lanes := mapLanes plan
   let size := extent lanes
   let (target,body) ← group? plan writes place arg (fun () => replay lanes) share lanes
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans

@@ -50,36 +50,53 @@ def zip (lanes : Nat) (reg : Nat → Nat → String) : Array String :=
   shuffles lanes lanes (select lanes) reg "pack"
 
 def recordLanes := 16
+def tileLanes := 4
 
-/-- In descending order for selecting the largest fitting group. -/
-def recordWidths := [recordLanes, 8, 4]
-
-/-- If a pack contains fewer records than columns, split each record in half
-    before unzipping pairs. This keeps neighboring fields together through
-    the first stage and lets the native compiler work on smaller blocks. -/
-private def firstBlock (cols : Nat) :=
+/-- Keep neighboring fields together through the first shuffle when
+    a whole square would exceed the logical group. -/
+private def defaultBlock (cols : Nat) :=
   if cols * cols > recordLanes then cols / 2 else 1
 
-private def splitBlock (cols bit row lane : Nat) :=
-  let step := if bit == 1 then firstBlock cols else 1
-  let half := if row &&& bit == 0 then 0 else step
-  lane + lane / step * step + half
+private def smallerBlocks (cols lanes : Nat) : List Nat :=
+  if cols > lanes then [] else
+  (List.range (defaultBlock cols)).filter fun k => k != 0 && k &&& (k - 1) == 0
+
+/-- In a mixed layout, split on a column bit that leaves uniform byte order
+    on each side. The two masks must be disjoint copies shifted by one block. -/
+def firstBlock (cols lanes little big : Nat) : Nat :=
+  let ordinary := defaultBlock cols
+  if little == 0 || big == 0 || little &&& big != 0 then ordinary else
+  ((smallerBlocks cols lanes).find? fun k =>
+    little <<< k == big || big <<< k == little).getD ordinary
+
+/-- Once each half of a record fills a pack, the two halves are
+    independent squares. Transpose each by exchanging one bit of
+    the row with the matching bit of the lane. -/
+private def splitBlock (cols lanes block bit row lane : Nat) :=
+  let packs := cols / lanes
+  if packs > 1 && bit >= packs then
+    let side := lane &&& (bit / packs)
+    lane - side + (row &&& bit) / packs + (if side == 0 then 0 else lanes)
+  else
+    let step := if bit == 1 then block else 1
+    let half := if row &&& bit == 0 then 0 else step
+    lane + lane / step * step + half
 
 /-- The first split moves the chosen column bit to bit zero of the register. -/
-def fieldRegister (cols field : Nat) :=
-  let step := firstBlock cols
-  if step == 1 then field else field % step * 2 + field / step
+def fieldRegister (block field : Nat) :=
+  field - field % (2 * block) + field % block * 2 + field / block % 2
 
 /-- A deinterleaved vector contains one column of the source records in order. -/
-theorem ordered_fields : recordWidths.all (fun lanes => [1,2,3].all (fun depth =>
+theorem ordered_fields : [recordLanes,tileLanes].all (fun lanes => [1,2,3].all (fun depth =>
     let cols := 2^depth
-    (List.range cols).all (fun f => (List.range lanes).all fun i =>
-      let (r,j) := origin lanes (splitBlock cols) depth (fieldRegister cols f) i
-      r*lanes+j == i*cols+f))) = true := by
+    (defaultBlock cols :: smallerBlocks cols lanes).all fun block =>
+      (List.range cols).all (fun f => (List.range lanes).all fun i =>
+        let (r,j) := origin lanes (splitBlock cols lanes block) depth (fieldRegister block f) i
+        r*lanes+j == i*cols+f))) = true := by
   decide
 
 /-- Each stage moves one column bit out of the lane index. -/
-def unzipFields (cols lanes : Nat) (reg : Nat → Nat → String) (ty : String) : Array String :=
-  shuffles cols lanes (splitBlock cols) reg ty
+def unzipFields (cols lanes block : Nat) (reg : Nat → Nat → String) (ty : String) : Array String :=
+  shuffles cols lanes (splitBlock cols lanes block) reg ty
 
 end Vive.Core.Native.PackedTranspose
