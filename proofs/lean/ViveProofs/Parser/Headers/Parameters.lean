@@ -232,7 +232,7 @@ def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List 
   let written := part = .inputs ∧ (token s).text = "="
   (¬written ∧ xs = ys ∧ s = t) ∨
     (written ∧ ∃ v, Declarations.Signed (advance s) v t ∧
-      (∀ p ∈ xs, p.acceptsDefault v) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)
+      (∀ p ∈ xs, p.acceptsDefault) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)
 
 theorem default_iff : Reads (readDefault part xs) s ys t ↔ Defaulted part xs s ys t := by
   cases part <;> by_cases mark : (token s).text = "=" <;>

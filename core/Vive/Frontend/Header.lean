@@ -74,6 +74,16 @@ where
       let live ← liveOnExit resolve params exit token name kind arg
       collect more (name :: mentioned) (if live then name :: names else names)
 
+/-- Resolve declared input names before testing literal ranges. A lifted
+    closure may append captures after the defaulted inputs. -/
+def defaultFits (args : List Slot) (entry : String × Int) :=
+  ((args.find? (·.name == entry.1)).bind (·.ty.intDomain?)).any (·.contains entry.2)
+
+def checkDefaults (signature : Source.Signature) (args : List Slot) : Result Unit := do
+  let some values := signature.logical.bind (·.defaults?) | return ()
+  if let some (name,n) := values.find? (!defaultFits args ·) then
+    throw s!"default {n} for '{name}' requires an integer input in range"
+
 def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name : String)
     (isPrivate : Bool) (signature : Source.Signature) : Result Proc := do
   let declaration ← declaredProc name
@@ -81,6 +91,7 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
   let edits := Std.HashSet.ofList ((signature.logical.map (·.edits)).getD [])
   let args ← signature.formals.mapM (argument resolve params loc signature edits)
   distinct "argument name" (args.map (·.name))
+  checkDefaults signature args
   let yes ← exitNames resolve params args signature.entry signature.ok
   let no ← exitNames resolve params args signature.entry signature.err
   let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)

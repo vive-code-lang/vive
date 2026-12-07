@@ -21,10 +21,28 @@ open Vive.Source (Signature Formal)
 open Vive.Frontend.Header (Resolve distinct)
 open CoreSyntax.Header (bind_iff)
 
+def Defaults (s : Signature) (args : List Slot) :=
+  ∀ row ∈ (s.logical.bind (·.defaults?)).getD [], Vive.Frontend.Header.defaultFits args row
+
+theorem defaults_iff : Vive.Frontend.Header.checkDefaults s args = .ok () ↔ Defaults s args := by
+  unfold Vive.Frontend.Header.checkDefaults Defaults
+  cases s.logical.bind (·.defaults?) with
+  | none => simp [pure, Except.pure]
+  | some values =>
+    cases found : values.find? (!Vive.Frontend.Header.defaultFits args ·) with
+    | none => simpa [found, pure, Except.pure] using List.find?_eq_none.mp found
+    | some row =>
+      simp only [found, throw, Option.getD_some, reduceCtorEq, false_iff]
+      intro all
+      have := all row (List.mem_of_find?_eq_some found)
+      have conflict := List.find?_some found
+      simp_all
+
 structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc file name : String)
     (private_ : Bool) (s : Signature) (n : ProcedureName) (p : Proc) : Prop where
   declaration : declaredProc name = .ok n
   inputs : Arguments resolve n.params loc s s.formals p.args
+  defaults : Defaults s p.args
   unique : (p.args.map (·.name)).Nodup
   success : Outputs resolve n.params p.args s.entry s.ok p.yes
   refusal : Outputs resolve n.params p.args s.entry s.err p.no
@@ -45,10 +63,10 @@ theorem read_iff : Vive.Frontend.Header.read resolve imports loc file name priva
   unfold Vive.Frontend.Header.read
   simp only [bind_iff, pure, Except.pure, Except.ok.injEq]
   constructor
-  · rintro ⟨n,decl,args,inputs,⟨⟩,uniq,yes,ok,no,err,caps,grants,rfl⟩
-    exact ⟨n,decl,arguments_iff.mp inputs,distinct_iff.mp uniq,exitNames_iff.mp ok,exitNames_iff.mp err,grants,rfl⟩
+  · rintro ⟨n,decl,args,inputs,⟨⟩,uniq,⟨⟩,fits,yes,ok,no,err,caps,grants,rfl⟩
+    exact ⟨n,decl,arguments_iff.mp inputs,defaults_iff.mp fits,distinct_iff.mp uniq,exitNames_iff.mp ok,exitNames_iff.mp err,grants,rfl⟩
   · rintro ⟨n,c⟩
-    exact ⟨n,c.declaration,p.args,arguments_iff.mpr c.inputs,(),distinct_iff.mpr c.unique,
+    exact ⟨n,c.declaration,p.args,arguments_iff.mpr c.inputs,(),distinct_iff.mpr c.unique,(),defaults_iff.mpr c.defaults,
       p.yes,exitNames_iff.mpr c.success,p.no,exitNames_iff.mpr c.refusal,p.capabilities,c.grants,c.result.symm⟩
 
 namespace Contract

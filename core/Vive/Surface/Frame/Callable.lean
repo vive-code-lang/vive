@@ -106,7 +106,7 @@ def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.r
   let some defaults := c.frame.logical.bind (·.defaults?) | return []
   let missing := c.inputs.length - count
   if missing > defaults.length then return []
-  return (defaults.drop (defaults.length - missing)).map fun n =>
+  return (defaults.drop (defaults.length - missing)).map fun (_,n) =>
     let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
     if n < 0 then Expr.unary (site.token "-") e else e
 

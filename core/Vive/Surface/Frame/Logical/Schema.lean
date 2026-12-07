@@ -80,8 +80,8 @@ def frame (s : Schema) (words : List String) : Except String Source.Signature :=
                        ok := {sig.ok with fields := sig.ok.fields ++ [p.name]}}
   Source.Signature.parse words
 
-def inputDefaults? (ps : List Parameter) : Option (List Int) :=
-  let values := ps.filterMap Parameter.defaultValue?
+def inputDefaults? (ps : List Parameter) : Option (List (String × Int)) :=
+  let values := ps.filterMap fun p => p.defaultValue?.map (p.name,·)
   if values.isEmpty then none else some values
 
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=

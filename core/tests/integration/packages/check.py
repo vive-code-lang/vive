@@ -489,9 +489,13 @@ fn observe(x) -> value = step(x)? +% min(x, 1)
     assert observe(cache) == observe(work/"lane-cold") == 19
 
     # A dependency edit changes the omitted input of its caller.
-    (caller / "lib.vive").write_text("places: word\nfn lane_observe(x) => bias(x)? +% bias(x 1)?\n")
+    (caller / "lib.vive").write_text("""places: word
+type Input = Byte
+private fn value(inc:Input=1) -> :Byte = inc
+fn lane_observe(x) => bias(x)? +% bias(x, value()?)?
+""")
     for n in (3, 7, 3):
-        lib.write_text(f"places: word\nfn bias(x, delta={n}) => x +% delta\n")
+        lib.write_text(f"places: word\ntype Byte = u8\nfn bias(x, delta:Byte={n}) => x +% word(delta)\n")
         assert observe(cache) == 19 + n
     invoke(steps, cache, "pack", "-o", work / "steps.vpkg")
     manifest = caller / "vive.toml"
@@ -503,6 +507,11 @@ fn observe(x) -> value = step(x)? +% min(x, 1)
     fn = ctypes.CDLL(str(out)).vive_observe
     value = ctypes.c_uint64(0)
     assert fn(ctypes.c_uint64(9), ctypes.byref(value)) and value.value == 22
+
+    # The declared range is checked even when the caller supplies every input.
+    src = caller / "lib.vive"
+    src.write_text(src.read_text().replace("inc:Input=1", "inc:Input=256").replace("value()?", "value(1)?"))
+    assert "default 256" in invoke(caller, cache, "check", success=False)
 
 
 def logical_results(work):

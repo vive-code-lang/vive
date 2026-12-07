@@ -139,17 +139,15 @@ def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes)
   let p ← parameter .inputs {defaults with defaultType := none} mode (← annotation stop) n
   return {p with opening? := some ⟨marker.toSite, fields⟩}
 
-def Parameter.acceptsDefault (p : Parameter) (n : Int) :=
-  (p.mode.isEmpty || p.mode == "val") &&
-    ((Core.TypeExpr.builtinAtom p.ty).bind Core.Ty.intDomain?).any (·.contains n)
+def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val"
 
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
   unless part matches .inputs do return ps
   unless ← Surface.accept "=" do return ps
   let site ← Surface.peek
   let v ← Parser.signedNumber
-  unless ps.all (·.acceptsDefault v) do
-    Surface.syntaxError site s!"default {v} requires ordinary integer inputs in range"
+  unless ps.all Parameter.acceptsDefault do
+    Surface.syntaxError site s!"default {v} requires ordinary inputs"
   return ps.map fun p => {p with defaultValue? := some v}
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do

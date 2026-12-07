@@ -37,12 +37,13 @@ def observe(fn, *inputs):
 
 def check_default_inputs(work):
     fn = export(work, """places: word
+type Byte = u8
 struct Values detail:word
 
 private fn record_value(input, detail=0) =>
   input +% detail
 
-private fn offset(x, delta:i16=-1, high low:u8=0xff) =>
+private fn offset(x, delta:i16=-1, high low:Byte=0xff) =>
   x +% (delta.bits & 255) +% word(high) +% word(low)
 
 fn caller(input) -> a b c
