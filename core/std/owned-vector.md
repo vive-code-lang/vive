@@ -103,13 +103,18 @@ use `vector_fill_reserved(edit dst, at, count, value)?`.
 The write can start anywhere from zero through the current length.
 It keeps the existing suffix if the range ends inside the vector.
 If the range runs past the end, it extends the vector up to
-`at + src.len` for a copy or `at + count` for a fill. A gap or insufficient capacity leaves the vector
-unchanged. The source must come from distinct storage.
+`at + src.len` for a copy or `at + count` for a fill. A gap,
+an overflowing end or insufficient capacity leaves the vector
+unchanged. A slice used as the source must come from distinct storage.
 
 Starting with four live bytes `abcd` and capacity six,
 `vector_write_bytes_reserved(edit data, 2, "xyz")?` yields `abxyz`.
 Filling two positions at index one with `u8(33)` then yields `a!!yz`.
 [Run the copy and fill examples](tests/byte_buffer/main.vive).
+
+For a long fill of a multi-byte value, the library writes a short run
+and reuses it as the source of bulk copies. The [vector fill benchmark](../../benchmarks/cases/stdlib/vectors/std_vector_fill/README.md)
+measures this on initialized storage and on the reserved tail.
 
 ## Follow one record through both exits
 

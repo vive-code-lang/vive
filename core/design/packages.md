@@ -2870,6 +2870,13 @@ repack the affected archives with the same SDK as the consumer. Update any
 explicit revision pins and refresh `vive.lock` with `vive package lock`.
 Refreshing the lock alone leaves the archived definitions unchanged.
 
+A generic body in an archive can contain comparisons simplified when
+the provider was checked. For `sizeof<T>()`, `alignof<T>()` and the
+stride of a view of `T`, the answers depend on the eventual type
+argument. If you compiled such a provider before draft 463, rebuild
+it from source and repack it. Changing only the consuming compiler
+cannot undo a comparison folded in the archive.
+
 The interface omits optional slot fields when they have no value.
 If you read it directly, use a lookup with a default, such as
 `slot.get("loanFrom")` in Python. The same applies to `secondView`,
