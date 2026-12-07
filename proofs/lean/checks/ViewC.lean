@@ -301,6 +301,27 @@ run_cmd
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "record Row repr C data:u8[4] derive copy forget
+private fn change(rows:mutview<Row>, i:word) -> offset:word
+  rows[0].data[0] = 9
+  return i
+fn read_field(bytes:mutbytes, i:word) -> old:word
+  let rows:mutview<Row>
+  view.open rows bytes 0 1 ?
+  return rows[0].data.u16be[change(rows,i)?]")
+  let r : Request := {symbol := "vive_entry"}
+  let g ← IO.ofExcept (Objects.specialize r input "read_field")
+  let worker ← IO.ofExcept (r.prepare g "read_field")
+  let raw ← IO.ofExcept (r.emit input "read_field")
+  let read := ObjectExports.readArtifact g worker.lowering "read_field" r.symbol
+  let _ ← IO.ofExcept (read (.ok raw))
+  for (before,after) in [("const uint8_t *)","const uint16_t *)"), (".len - 2)",".len - 1)")] do
+    let definitions := raw.unit.definitions.map (·.replace before after)
+    if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+      throwError "accepted a changed address or bound in the octet slice"
+
+run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
     "fn markers(data:bytes)\n  guard data[..2] == \"X\\0\"\n  guard data[2,2] == \"Y\\0\"")
   let root := "markers"
   let r : Request := {symbol := "vive_entry"}

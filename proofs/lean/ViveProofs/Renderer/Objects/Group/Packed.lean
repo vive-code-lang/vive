@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Arrays.Execution
 import Vive.Core.Native.ObjectC.Group.Packed
 import Vive.Core.Native.ObjectC.Machine.Mixed
 import Vive.Core.CopyBytes.Fields
@@ -14,6 +15,14 @@ open C.Objects.Machine (packed ptr)
 open Renderer.Views (Positioned Narrow Encodes Backed integer)
 open Renderer.Views.Packed (readTest writeTest load store)
 variable {ctx : Scope} {s : Slots} {m : Memory} {t : C.Views.Packed}
+
+/-- The selected octets in a stack frame have the same packed
+    interpretation under either host order and portable decoding. -/
+theorem octetHost (profile : C.ByteIO.Host) (l : ByteLayout) (p : C.Objects.Machine.Loan) (i : Nat) :
+    C.Objects.Arrays.readOctets profile l p i = C.Objects.Arrays.readOctets C.Views.Packed.portable l p i := by
+  let v : ByteView := ⟨0,p.off,p.length⟩
+  let m : Memory := {regions := #[p.captured]}
+  exact (Renderer.ByteIO.read_eq l profile v m i).trans (Renderer.ByteIO.read_eq l C.Views.Packed.portable v m i).symm
 
 /-- Both preprocessor arms have identical heaps, values and
     continuations, on either host byte order. -/

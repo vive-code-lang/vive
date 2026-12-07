@@ -24,17 +24,22 @@ def tokens (text : String) : Option Tokens := do
 structure Address where
   view : Place
   displacement : Nat := 0
+  slice : Bool := false
   deriving Repr, DecidableEq
 
 def scope : Scalar.Parser.Scope := { names := ["offset","value","in_element","out_element"] }
 
 private def pointer (ts : Tokens) : Option (Address × Tokens) := do
+  if let .symbol "(" :: .symbol "(" :: .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: rest := ts then
+    let (.load (.outer (.field p "data")),.symbol "+" :: .name "offset" :: .symbol ")" :: tail) ←
+      Scalar.Parser.head (2*rest.length+1) scope rest | none
+    return (⟨p,0,true⟩,tail)
   let (expr,tail) ← Scalar.Parser.expression scope ts
   let (base,displacement) := match expr with
     | .binary .add e (.literal _ (.ofNat n)) => (e,n)
     | _ => (expr,0)
   let .binary .add (.load (.outer (.field p "data"))) (.load (.temp 0)) := base | none
-  return (⟨p,displacement⟩,tail)
+  return (⟨p,displacement,false⟩,tail)
 
 private def raw : Tokens → Option (Address × Nat × Tokens)
   | .symbol "(" :: .name "uint64_t" :: .symbol ")" :: .symbol "(" :: ts => do
@@ -112,18 +117,21 @@ private def alternative (writing : Bool) (ts : Tokens) : Option (Option (Word ×
   let (w,p,.symbol "#else" :: rest) ← (if writing then nativeStore name rest else nativeLoad name rest) | none
   return (some (⟨w,big⟩,p),rest)
 
-def element (writing : Bool) (ts : Tokens) : Option (Address × Program × Tokens) := do
+def elementFrom (slice writing : Bool) (ts : Tokens) : Option (Address × Program × Tokens) := do
   let (alt,ts) ← alternative writing ts
   let ts ← match writing,ts with
     | true,_ => pure ts
     | false,.name "uint64_t" :: .name "value" :: .symbol "=" :: rest => pure rest
     | false,_ => none
   let (p,lanes,rest) ← portable writing ts.length ts
+  guard (p.slice == slice)
   match alt,rest with
   | none,rest => return (p,⟨lanes,none⟩,rest)
   | some (copy,base),.symbol "#endif" :: tail =>
     guard (p == base)
     return (p,⟨lanes,some copy⟩,tail)
   | _,_ => none
+
+def element (writing : Bool) (ts : Tokens) := elementFrom false writing ts
 
 end Vive.C.Views.Packed

@@ -9,7 +9,7 @@ open Vive.Core
 open Vive Reference Native
 open C.Scalar (Expr Lookup)
 open C.Views.Packed (locals)
-open ViewC.Packed (short room large either branch)
+open ViewC.Packed (short room large either branch distance)
 open Workers (WordVal)
 variable {get : Lookup} {len x y : UInt64} {l : ByteLayout}
 
@@ -40,17 +40,6 @@ private theorem subtracted (h : WordVal get a len) :
     WordVal get (.binary .sub a (.literal .int l.bytes)) (len-l.bytes.toUInt64) := by
   have n : Eval get (.literal .int l.bytes) .int l.bytes.toUInt64.toNat := by cases l <;> rfl
   exact (eval_binary .sub h n).trans (Words.sub len l.bytes.toUInt64)
-
-private theorem distance (len x width : UInt64) :
-    (decide (len < width) || decide (len-width < x)) = decide (len.toNat < x.toNat + width.toNat) := by
-  by_cases h : width ≤ len
-  · simp only [UInt64.lt_iff_toNat_lt,UInt64.toNat_sub_of_le _ _ h]
-    have := UInt64.le_iff_toNat_le.mp h
-    simp only [show ¬len.toNat < width.toNat by omega,decide_false,Bool.false_or,decide_eq_decide]
-    omega
-  · have lt : len < width := by simpa using h
-    have := UInt64.lt_iff_toNat_lt.mp lt
-    simp [lt,show len.toNat < x.toNat + width.toNat by omega]
 
 theorem indexed (size_ : WordVal get (.load (.outer (.field ptr "len"))) len) :
     Test (locals get x val) (short ptr (.reg k) l) (len.toNat < x.toNat + l.bytes) := by

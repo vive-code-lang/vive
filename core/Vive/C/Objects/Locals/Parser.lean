@@ -22,7 +22,7 @@ def Block.needs : Block → Option Nat
 
 def Block.gives (ok : Bool) : Block → Option Nat
   | .sequence (.window dst ..) | .sequence (.item dst ..) => if ok then some dst else none
-  | .sequence (.exchange ..) => none
+  | .sequence (.exchange ..) | .sequence (.octets ..) => none
   | .copy .. | .build .. | .flag .. | .flagField .. => none
   | .borrow dst .. => some dst
   | .cell dst .. => if ok then some dst else none

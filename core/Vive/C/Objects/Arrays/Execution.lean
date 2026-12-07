@@ -73,6 +73,12 @@ def Elements.descriptor (e : Elements) (s : Slots) : Option View := do
 /-- The runtime uses a null pointer for an empty child, even at the end of the parent. -/
 def windowValue (v : View) : Machine.Datum := if v.length = 0 then .emptySlice else .descriptor v
 
+def short (l : Core.ByteLayout) (len i : UInt64) : Bool :=
+  if l = .u8 then decide (i ≥ len) else len < l.bytes.toUInt64 || i > len - l.bytes.toUInt64
+
+def readOctets (host : ByteIO.Host) (l : Core.ByteLayout) (p : Loan) (i : Nat) :=
+  (ByteIO.layout l).read host (fun k => p.captured[p.off+i+k]!)
+
 def Action.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : Machine.Bases) (m : Memory) : Action → Option Frame
   | .window dst e start count y n => do
     let env := Machine.env vars s base
@@ -96,6 +102,12 @@ def Action.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : M
     match ← request with
     | none => return ⟨n,s,m⟩
     | some q => Locals.write s m dst q y
+  | .octets dst e idx l y n => do
+    let i ← (Machine.env vars s base).word idx
+    let p ← e.fetch s outer
+    if short l p.length.toUInt64 i then return ⟨n,s,m⟩
+    let value := readOctets Views.Packed.portable l p i.toNat
+    return ⟨y,← Machine.put vars s dst value.toNat,m⟩
   | .exchange e idx val y n => do
     let p ← e.fetch s outer
     let i ← (Machine.env vars s base).word idx
@@ -116,6 +128,13 @@ theorem Action.heap {b : Action} (h : b.eval vars s outer base m = some f) : f.h
     split at tail
     · cases tail; rfl
     · exact Locals.write_kept tail
+  case octets =>
+    dsimp only at tail
+    split at tail
+    · cases tail; rfl
+    · simp only [pure_bind] at tail
+      obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp tail
+      cases done; rfl
   case exchange =>
     split at tail
     · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp tail; cases done; rfl

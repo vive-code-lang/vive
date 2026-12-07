@@ -55,6 +55,9 @@ inductive Rule (reg : C.Objects.Declarations.Registry) (ctx : Scope) : Core.Op �
       Rule reg ctx (.openSlice i e.source.slot first len) y n (.window i e a b y n)
   | item {e : Elements} (shape : Matches reg ctx e t) (out : ctx.kind i = .reference t) (index_ : ctx.words.arg j = some a) :
       Rule reg ctx (.borrowCell i e.source.slot j) y n (.item i e a y n)
+  | octets {e : Elements} (shape : Matches reg ctx e (.scalar .octet)) (slice : e.count = none)
+      (dst : ctx.address i = some d) (index_ : ctx.words.arg j = some a) :
+      Rule reg ctx (.octetLoad i e.source.slot j l) y n (.octets d e a l y n)
   | exchange {e : Elements} (shape : Matches reg ctx e t) (count : e.count = some k) (direct : e.source.indirect = false)
       (val : ctx.kind v = target t) (index_ : ctx.words.arg j = some a) :
       Rule reg ctx (.exchange e.source.slot j v) y n (.exchange e a v y n)
@@ -96,6 +99,14 @@ def inspect (reg : C.Objects.Declarations.Registry) (ctx : Scope) (y n : String)
           return ⟨by obtain ⟨rfl,rfl,rfl,rfl,arg⟩ := h; exact .item kind shape arg⟩
         none
     else none
+  | .octetLoad d s j l,.octets dst e a layout yes no => do
+    let ⟨t,kind⟩ ← matchElements reg ctx e
+    if h : t = .scalar .octet ∧ e.count = none ∧ s = e.source.slot ∧ l = layout ∧
+        yes = y ∧ no = n ∧ ctx.address d = some dst ∧ ctx.words.arg j = some a then
+      return ⟨by
+        obtain ⟨rfl,slice,rfl,rfl,rfl,rfl,output,idx⟩ := h
+        exact .octets kind slice output idx⟩
+    none
   | .exchange s j v, .exchange e a val yes no => do
     let ⟨t,kind⟩ ← matchElements reg ctx e
     if h : v = val ∧ s = e.source.slot ∧ yes = y ∧ no = n then

@@ -51,12 +51,12 @@ private def target (ts : Tokens) : Option (Place × Nat × Tokens) := do
     return (out,k,rest)
   | _ => none
 
-def parse : Tokens → Option (Packed × Tokens)
+def parseFrom (slice : Bool) : Tokens → Option (Packed × Tokens)
   | .symbol "{" :: .name "const" :: .name "uint64_t" :: .name "offset" :: .symbol "=" :: ts => do
     let (index,ts) ← initializer ts
     let (source,ts) ← source? ts
     let (refusal,ts) ← preamble ts
-    let (address,program,ts) ← element source.isSome ts
+    let (address,program,ts) ← elementFrom slice source.isSome ts
     let layout ← identify? program
     let (action,shift,ts) ← match source with
       | some src => pure (Transfer.Action.store src,0,ts)
@@ -66,6 +66,12 @@ def parse : Tokens → Option (Packed × Tokens)
     let (success,.symbol "}" :: tail) ← Scalar.Parser.jump ts | none
     return (⟨⟨address.view,index,action⟩,layout,address.displacement,shift,refusal,success⟩,tail)
   | _ => none
+
+def parse (ts : Tokens) := parseFrom false ts
+
+abbrev outside (len : Expr) (bytes : Nat) : Expr :=
+  let width := Expr.literal .int bytes
+  .orElse (.binary .lt len width) (.binary .gt (.load (.temp 0)) (.binary .sub len width))
 
 end Packed
 end Vive.C.Views

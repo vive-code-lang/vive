@@ -121,6 +121,15 @@ selects from the earlier copy. Otherwise, the compiler can borrow the
 selected field directly, including when a helper advances a separate
 scalar cursor. Both forms check the complete row.
 
+For a fixed `u8` array, [`read_field`](../../../../proofs/lean/checks/ViewC.lean)
+reads `rows[0].data.u16be[change(rows,i)?]`. Even if `change` edits the
+original, the read decodes two bytes from the earlier copy or refuses
+if the pair does not fit. The [worker proof](../../../Vive/Core/Native/ObjectC/Arrays/Octets.lean)
+covers every packed integer layout when the C worker checks the dynamic
+byte offset and reads the full field. A precomputed or omitted bounds
+test or a narrower load from the copy is outside this rule. Check
+`renderedWorker` and `renderedExport` for the whole entry.
+
 In [`nested_edit`](access.vive), `rewrite(rows, inner)?` keeps the
 view descriptor but writes through its `mutview<Batch>`. The guard
 reads the earlier stamp, 42. A subsequent read sees 17.

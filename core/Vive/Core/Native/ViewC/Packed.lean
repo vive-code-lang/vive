@@ -16,9 +16,20 @@ def short (view : Place) (index : Arg) (l : ByteLayout) : Expr :=
   | .lit n => match l.literalEnd? n with
     | some stop => .binary .lt len (.literal .u64 stop.toNat)
     | none => .literal .int 1
-  | .reg _ =>
-    let width := Expr.literal .int l.bytes
-    .orElse (.binary .lt len width) (.binary .gt (.load (.temp 0)) (.binary .sub len width))
+  | .reg _ => C.Views.Packed.outside len l.bytes
+
+/-- The guarded subtraction tests the mathematical end without
+    wrapping at the largest possible offset. -/
+theorem distance (len x width : UInt64) :
+    (decide (len < width) || decide (len-width < x)) = decide (len.toNat < x.toNat + width.toNat) := by
+  by_cases h : width ≤ len
+  · simp only [UInt64.lt_iff_toNat_lt,UInt64.toNat_sub_of_le _ _ h]
+    have := UInt64.le_iff_toNat_le.mp h
+    simp only [show ¬len.toNat < width.toNat by omega,decide_false,Bool.false_or,decide_eq_decide]
+    omega
+  · have lt : len < width := by simpa using h
+    have := UInt64.lt_iff_toNat_lt.mp lt
+    simp [lt,show len.toNat < x.toNat + width.toNat by omega]
 
 def room (check : Bool) (view : Place) (index : Arg) (l : ByteLayout) : Option Expr :=
   if check then some (short view index l) else none

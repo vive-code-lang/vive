@@ -19,6 +19,7 @@ inductive Action where
   | window (dst : Nat) (e : Elements) (first len : Expr) (yes no : String)
   | item (dst : Nat) (e : Elements) (idx : Expr) (yes no : String)
   | exchange (e : Elements) (idx : Expr) (value : Nat) (yes no : String)
+  | octets (dst : Place) (e : Elements) (idx : Expr) (layout : Core.ByteLayout) (yes no : String)
   deriving DecidableEq, Repr
 
 namespace Parser
@@ -102,7 +103,20 @@ def indexed (c : Code) (ts : Tokens) : Option Action := do
     let seq ← elements c src.source n src.ty
     return .item (← Locals.put c dst src.ty true) seq idx (← jump ts) no
 
-def action (c : Code) (ts : Tokens) := indexed c ts <|> window c ts
+/-- A checked packed load through the octet pointer of a slice. Both
+    preprocessor arms and the length test must name that descriptor. -/
+private def octets (c : Code) (ts : Tokens) : Option Action := do
+  let (t,[]) ← Views.Packed.parseFrom true ts | none
+  let .load dst := t.action | none
+  let some (test,no) := t.refusal | none
+  let len := Expr.load (.outer (.field t.view "len"))
+  let short := if t.layout == .u8 then Expr.binary .ge (.load (.temp 0)) len
+    else Views.Packed.outside len t.layout.bytes
+  guard (t.displacement == 0 && t.shift == 0 && test == short)
+  let seq ← elements c t.view (.inr t.view) "uint8_t"
+  return .octets dst seq t.index t.layout t.success no
+
+def action (c : Code) (ts : Tokens) := indexed c ts <|> window c ts <|> octets c ts
 end Parser
 
 end Vive.C.Objects.Arrays
