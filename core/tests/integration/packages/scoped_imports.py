@@ -206,6 +206,16 @@ fragment Fill dst
     assert invoke(pkg, "run", "--entry", "run")["result"] == 8
     client.write_text(entry + "fragment Fill dst\n  dst = 9\n")
     assert invoke(pkg, "run", "--entry", "run")["result"] == 9
+    # A generated host leaf belongs to the instantiating file.
+    (pkg / "owner.vive").write_text("family Host name\n  pub extern c name x:word -> value:word = read_word\n")
+    client.write_text("imports desk\ninstantiate Host sample\n")
+    manifest = pkg / "vive.toml"
+    head = manifest.read_text() + '[exports]\nsample="vive_sample"\n[native]\n'
+    args = ("emit", "-o", str(work / "host"))
+    manifest.write_text(head + 'trust=["templates@1/owner.vive","templates@1/desk.vive"]\n')
+    invoke(pkg, *args, error="requires host trust for declaring module 'templates@1/lib.vive'")
+    manifest.write_text(head + 'trust=["templates@1/lib.vive"]\n')
+    invoke(pkg, *args)
 
 
 def child_fields(work):
