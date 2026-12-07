@@ -220,7 +220,7 @@ private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
   match hint with
   | .arg => true
   | .address _ => param == .wordIn
-  | .outptr _ => false
+  | .cell .. => false
   | .lenptr base => isCBase base && (param matches .readBytes | .writeBytes)
   | .ptr base ro | .data base ro =>
     if param matches .readBytes | .writeBytes then
@@ -235,24 +235,35 @@ private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
     occupies a position of its own. Omitted trailing hints pass values. -/
 inductive CArgument (α : Type) where
   | input (hint : CInput) (value : α)
-  | output (base : String)
+  | cell (ty : CType) (initial : Option α)
 
 def CCall.arguments? (abi : CCall) (inputs : List α) : Option (Array (CArgument α)) := do
   let mut args := #[]
   let mut remaining := inputs
   for hint in abi.inputs do
-    if let .outptr base := hint then
-      args := args.push (.output base)
-    else
+    match hint with
+    | .cell ty false => args := args.push (.cell ty none)
+    | _ =>
       let x :: rest := remaining | none
-      args := args.push (.input hint x)
       remaining := rest
+      args := args.push (match hint with
+        | .cell ty _ => .cell ty (some x)
+        | _ => .input hint x)
   for x in remaining do args := args.push (.input .arg x)
   return args
 
 private def scalarResult (s : Slot) : Result Unit := do
   unless s.ty == .boolean || (ObjectShape.scalar s.ty).bytePlain do
     throw "a native C value requires an unrestricted scalar"
+
+private def CType.checkCell (ty : CType) (s : Slot) : Result Unit := do
+  match ty with
+  | .pointer base _ =>
+    unless isCBase base && s.ty == .word do throw "a native C pointer requires a word"
+  | .scalar base =>
+    unless isCBase base && base != "void" do throw "expected a C scalar output type"
+    scalarResult s
+  | .native => throw "a native output pointer needs an explicit C type"
 
 def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
   unless (d.nativeLeaf matches some (.external _)) && d.callback.isNone && d.foreignMode != .transport do
@@ -283,13 +294,15 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
     | .input hint s =>
       unless hint.accepts (if editsInput d s then .objectEdit s.ty else param s) do
         throw s!"'{s.name}': incompatible C pointer hint"
-    | .output base =>
-      unless isCBase base && base != "void" do throw "expected a C scalar output type"
-  let pointers := abi.inputs.filter (· matches .lenptr _ | .outptr _)
+    | .cell ty seed =>
+      if let some s := seed then
+        if editsInput d s then throw "an inout cell copies a value input"
+        ty.checkCell s
+  let pointers := abi.inputs.filter (· matches .lenptr _ | .cell ..)
   unless outputs.length >= pointers.length do throw "missing C pointer result"
   let returns := outputs.length - pointers.length
   let arityOK := match abi.result with
-    | .void | .zero | .endAt _ => returns == 0
+    | .void | .zero | .nonzero | .endAt _ => returns == 0
     | .nonnegative => returns <= 1
     | .value | .nonnull | .nullable => returns == 1
   unless arityOK do throw s!"wrong number of outputs for C {abi.result.spelling}"
@@ -300,9 +313,8 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
     if abi.result == .value then scalarResult s
     else unless s.ty == .word do throw s!"C {abi.result.spelling} requires a word result"
   for (s,hint) in indirect.zip pointers do
-    if hint matches .lenptr _ then
-      unless s.ty == .word do throw "a C length result requires a word"
-    else scalarResult s
+    if let .cell ty _ := hint then ty.checkCell s
+    else unless s.ty == .word do throw "a C length result requires a word"
 
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkProfile d records

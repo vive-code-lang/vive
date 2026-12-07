@@ -28,15 +28,19 @@ private def inputValue (param : Foreign.Param) (hint : Foreign.CInput) (value : 
       | _ => (foreignArguments param).head!
     (ty,value)
 
-private def functionType (fn : Foreign.FunctionResult) (mode : Foreign.CResult)
+private def objectType (ty : Foreign.CType) (native : Unit → String) : String :=
+  match ty with
+  | .pointer base ro => pointerType base ro
+  | .scalar name => name
+  | .native => native ()
+
+private def functionType (fn : Foreign.CType) (mode : Foreign.CResult)
     (result : Option Ty) (endType : String) (params : Array String) : String :=
-  let ret := match fn,mode with
-    | .pointer base ro,_ => pointerType base ro
-    | .scalar name,_ => name
-    | _,.value => scalarType result.get!
-    | _,.endAt _ => endType
-    | _,.void => "void"
-    | _,_ => "int"
+  let ret := objectType fn fun _ => match mode with
+    | .value => scalarType result.get!
+    | .endAt _ => endType
+    | .void => "void"
+    | _ => "int"
   ret ++ " (*)(" ++ HostABI.cParameters params.toList ++ ")"
 
 private def storeScalar (ty : Ty) (dst temp expr : String) : List String :=
@@ -53,6 +57,7 @@ private def nativeReturn (mode : Foreign.CResult) (call status endPtr : String) 
   match mode with
   | .void => [s!"  {call};", verdict "true"]
   | .zero => [verdict s!"({call}) == 0"]
+  | .nonzero => [verdict s!"({call}) != 0"]
   | .endAt _ => [verdict s!"({call}) == (const void *){endPtr}"]
   | .value =>
     let data := out.toList.flatMap fun (ty,dst) => storeScalar ty dst result call
@@ -183,6 +188,12 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | .objectEdit _ => [if lends[i]?.getD false then "&" ++ loan i else arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
   let invoke := fun target operands => target ++ "(" ++ String.intercalate ", " operands ++ ")"
+  let input := fun (s : Slot) (i : Nat) (expr : String) =>
+    if shape s matches .objectIn (.fp _) then
+      let value := arg i ++ "_fp"
+      let src := if e.valueInputs.contains i then "&" ++ arg i else arg i
+      (value, some s!"  {scalarType s.ty} {value}; memcpy(&{value}, {src}, sizeof({value}));")
+    else (expr, none)
   let (call,results) : List String × List String := match e.proc.decl.cCall? with
     | none => (["  bool " ++ status ++ " = " ++ invoke callee (args.flatMap actual) ++ ";"],[])
     | some abi => Id.run do
@@ -193,23 +204,25 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let mut endType := ""
       let mut endPtr := ""
       for parameter in parameters do
-        if let .output base := parameter then
+        if let .cell ty seed := parameter then
           let place := stem ++ "ptr" ++ toString pointers.size
-          setup := setup.push s!"  {base} {place};"
+          let base := objectType ty (fun _ => unreachable!)
+          let ptr := ty matches .pointer ..
+          let mut init := ""
+          if let some (s,i) := seed then
+            let (expr,line) := input s i (actual (s,i)).head!
+            if let some text := line then setup := setup.push text
+            init := " = " ++ (if ptr then "(" ++ base ++ ")(uintptr_t)" else "") ++ expr
+          setup := setup.push s!"  {base} {place}{init};"
           operands := operands.push (pointerType base false, "&" ++ place)
-          pointers := pointers.push place
+          pointers := pointers.push ((if ptr then "(uintptr_t)" else "") ++ place)
         let .input hint (s,i) := parameter | continue
         if hint matches .address _ then continue
         let view := actual (s,i)
-        let param := shape s
-        let (ty,expr) := inputValue param hint view.head!
-        if param matches .objectIn (.fp _) then
-          let value := arg i ++ "_fp"
-          let src := if e.valueInputs.contains i then "&" ++ arg i else arg i
-          setup := setup.push s!"  {ty} {value}; memcpy(&{value}, {src}, sizeof({value}));"
-          operands := operands.push (ty,value)
-        else
-          operands := operands.push (ty,expr)
+        let (value,line) := input s i view.head!
+        if let some text := line then setup := setup.push text
+        let (ty,expr) := inputValue (shape s) hint value
+        operands := operands.push (ty,expr)
         if abi.result == .endAt s.name then
           endType := ty
           endPtr := s!"({view[1]!} ? {view[0]!} + {view[1]!} : {view[0]!})"
@@ -228,7 +241,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let dst := returns.head?.map fun (s,i) => (s.ty,out i)
       -- A refusing provider may leave fresh pointers uninitialized.
       let writes := (slots.zip pointers.toList).flatMap fun ((s,i),n) =>
-        (storeScalar s.ty (out i) (n ++ "_value") n).map ("  " ++ ·)
+        (storeScalar s.ty (out i) (out i ++ "_value") n).map ("  " ++ ·)
       let mut target := callee
       if let some fn := abi.function? then
         let signature := functionType fn abi.result (dst.map Prod.fst) endType (operands.map Prod.fst)

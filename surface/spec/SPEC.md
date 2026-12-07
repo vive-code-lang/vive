@@ -341,11 +341,17 @@ to pass the corresponding inputs unchanged. A byte view with
 `len:T*` passes its address and a pointer to a count initialized
 to its length. Writing that count does not resize the view.
 
-`out:T*` passes the address of a fresh scalar of C type `T`
-without consuming an input. The provider must initialize it
-on success and may not keep its address. After any result of the
-C return, list the fresh `out:` values and `len:` words in the
-order of their hints. They are published only on success.
+`out:T*` passes a pointer to a fresh native scalar. It takes no
+input. `inout:T*` initializes the scalar with the next value
+input. Both return fresh results. For a pointer-valued result
+use `T**` or `const T**` after the hint. The corresponding
+Vive value is a word, which can be zero.
+
+After any direct C result, list the values from `out:`, `inout:`
+and `len:` in their order in the C call. They are published only on
+success. The provider must initialize each fresh output on success
+and cannot retain the address of a temporary. With `nonzero`,
+any nonzero return means success. With `zero`, only zero does.
 
 With `value`, choose the scalar type of the C return. A native
 `float` or `double` uses `f32` or `f64`. A returned address is a word

@@ -13,23 +13,24 @@ private def cPointer (arg : String) : Result (String × Bool) := do
   unless isCBase base && (kind == "ptr" || kind == "cptr") do throw s!"invalid C pointer '{arg}'"
   return (base, kind == "cptr")
 
+private def cObject (arg : String) : Result Vive.Core.Foreign.CType := do
+  if isCBase arg then return .scalar arg
+  let (base,ro) ← cPointer arg
+  return .pointer base ro
+
 def cInput (arg : String) : Result CInput := do
   match ← Vive.Core.typeApplication arg with
   | ("arg",[]) => return .arg
   | ("fn",[]) => return .address .native
-  | ("fn",[ret]) =>
-    if isCBase ret then return .address (.scalar ret)
-    let (base,ro) ← cPointer ret
-    return .address (.pointer base ro)
+  | ("fn",[ret]) => return .address (← cObject ret)
   | ("data",[ptr]) =>
     let (base,ro) ← cPointer ptr
     return .data base ro
   | ("lenptr",[base]) =>
     unless isCBase base do throw s!"invalid length type '{base}'"
     return .lenptr base
-  | ("outptr",[base]) =>
-    unless isCBase base do throw s!"invalid output type '{base}'"
-    return .outptr base
+  | ("outptr",[t]) => return .cell (← cObject t) false
+  | ("inoutptr",[t]) => return .cell (← cObject t) true
   | _ =>
     let (base,ro) ← cPointer arg
     return .ptr base ro

@@ -8,7 +8,7 @@ import ViveProofs.Parser.Declarations.Lists
     signature precedes the callback and effect clauses. -/
 namespace ViveProofs.Parser.Headers.External
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame.Logical (cPointer cInput functionHint cABI callback effect providerTarget cBinding?)
+open Vive.Surface.Frame.Logical (cPointer cCell cInput functionHint cABI callback effect providerTarget cBinding?)
 open Operands (Operand)
 open Grammar.Lexical (Name)
 
@@ -24,15 +24,24 @@ private theorem pointer_iff : Reads (cPointer (token s)) (advance s) word t ↔ 
   by_cases ro : (token s).text = "const" <;>
     simp [cPointer,reads_ite,CPointer,Pointer,ro,and_assoc,exists_and_left]
 
+def Cell (s : Cursor) (word : String) (t : Cursor) :=
+  ∃ ptr u, CPointer s ptr u ∧
+    ((token u).text ≠ "*" ∧ (token s).text ≠ "const" ∧ (token s).text = word ∧ u = t ∨
+     (token u).text = "*" ∧ ptr = word ∧ advance u = t)
+
+private theorem cell_iff : Reads cCell s word t ↔ Cell s word t := by
+  simp [cCell,Cell,accept_bind,reads_ite,pointer_iff,and_assoc,exists_and_left]
+
 def Input (s : Cursor) (word : String) (t : Cursor) :=
   if (token s).text = "_" ∧ (token (advance s)).text ≠ "*" then "arg" = word ∧ advance s = t
   else if (token (advance s)).text ≠ ":" then CPointer s word t
-  else if (token s).text = "len" ∨ (token s).text = "out" then
-    Pointer (advance (advance s)) ((token s).text ++ "ptr<") word t
+  else if (token s).text = "out" ∨ (token s).text = "inout" then
+    ∃ cell, Cell (advance (advance s)) cell t ∧ (token s).text ++ "ptr<" ++ cell ++ ">" = word
+  else if (token s).text = "len" then Pointer (advance (advance s)) "lenptr<" word t
   else (token s).text = "data" ∧ ∃ ptr, CPointer (advance (advance s)) ptr t ∧ "data<" ++ ptr ++ ">" = word
 
 theorem input_iff : Reads cInput s word t ↔ Input s word t := by
-  simp [cInput,Input,accept_bind,reads_ite,pointer_iff,Pointer,and_assoc,exists_and_left,-not_or]
+  simp [cInput,Input,accept_bind,reads_ite,pointer_iff,cell_iff,Pointer,and_assoc,exists_and_left,-not_or]
   repeat' (split <;> simp_all [-not_or])
 
 private theorem parens : Reads (Vive.Surface.Parser.parens cInput) s args t ↔
@@ -70,13 +79,13 @@ def ResultHint (mode : String) (inputs : List String) (s : Cursor) (words : List
 def ABI (address : Bool) (s : Cursor) (words : List String) (t : Cursor) :=
   if !address ∧ (token s).text ∈ ["via","effect","nowait","<eof>"] then [] = words ∧ s = t
   else ∃ args u, Hints s args u ∧
-    (token u).text ∈ ["end","value","zero","nonnull","nullable","nonnegative","void"] ∧
+    (token u).text ∈ ["end","value","zero","nonzero","nonnull","nullable","nonnegative","void"] ∧
     if address then ∃ ptr v, FunctionHint (token u).text (advance u) ptr v ∧
       ResultHint (token u).text (ptr :: args.toList) v words t
     else ResultHint (token u).text args.toList (advance u) words t
 
 private theorem result_iff :
-    s ∈ ["end","value","zero","nonnull","nullable","nonnegative","void"] ↔
+    s ∈ ["end","value","zero","nonzero","nonnull","nullable","nonnegative","void"] ↔
       s = "end" ∨ (Vive.Core.Foreign.CResult.ofName? s).isSome := by
   simp [Vive.Core.Foreign.CResult.ofName?,List.find?_isSome,Vive.Core.Foreign.CResult.spelling]
   simp only [eq_comm (b := s)]

@@ -19,17 +19,27 @@ def cPointer (head : Token) : Parse String := do
   Surface.expect "*"
   return (if ro then "cptr<" else "ptr<") ++ base.text ++ ">"
 
+/-- A writable cell holds a scalar or a pointer to a possibly const object. -/
+def cCell : Parse String := do
+  let head ← Surface.take
+  let ptr ← cPointer head
+  if ← Surface.accept "*" then return ptr
+  if head.text == "const" then Surface.syntaxError head "expected a writable C cell"
+  return head.text
+
 def cInput : Parse String := do
   let head ← Surface.take
   if head.text == "_" && (← Surface.peek).text != "*" then return "arg"
   unless ← Surface.accept ":" do return ← cPointer head
-  if head.text == "len" || head.text == "out" then
+  if head.text == "out" || head.text == "inout" then
+    return head.text ++ "ptr<" ++ (← cCell) ++ ">"
+  if head.text == "len" then
     let base ← Surface.take
     unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C scalar type"
     Surface.expect "*"
-    return head.text ++ "ptr<" ++ base.text ++ ">"
+    return "lenptr<" ++ base.text ++ ">"
   if head.text == "data" then return "data<" ++ (← cPointer (← Surface.take)) ++ ">"
-  Surface.syntaxError head "expected data:, len: or out: in a C argument hint"
+  Surface.syntaxError head "expected data:, len:, out: or inout: in a C argument hint"
 
 /-- The first input of an addressed call specifies the native return type. -/
 def functionHint (mode : String) : Parse String := do
@@ -52,7 +62,7 @@ def cABI (address : Bool) : Parse (List String) := do
   let args ← if start.text == "(" then Parser.parens cInput else pure #[]
   let mode ← Surface.take
   unless mode.text == "end" || (Core.Foreign.CResult.ofName? mode.text).isSome do
-    Surface.syntaxError mode "expected value, zero, nonnull, nullable, nonnegative, end or void"
+    Surface.syntaxError mode "expected value, zero, nonzero, nonnull, nullable, nonnegative, end or void"
   let mut inputs := args.toList
   if address then inputs := (← functionHint mode.text) :: inputs
   if mode.text == "end" then

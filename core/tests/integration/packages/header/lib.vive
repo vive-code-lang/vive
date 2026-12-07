@@ -40,3 +40,10 @@ extern c noescape rank_by(fp:word, src:bytes, base:u32) -> key:word, delta:i64, 
 fn ranked(fp:word, src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64
   if fp return rank_by(..)?
   return rank(..)?
+
+extern c noescape advance(left:i64, cursor:word) -> rest:i64, next key label:word = key_step(inout:ptrdiff_t*, inout:Key**, out:Key**, out:const char**) nonzero
+
+fn step_key(left:i64, cursor:word) -> rest:i64, next key label:word
+  count, next_cursor, entry, name := advance(..)?
+  guard count < left && entry == cursor
+  return count, next_cursor, entry, name

@@ -16,9 +16,9 @@ def isCSymbol (name : String) : Bool :=
 def isCBase (name : String) : Bool :=
   isCSymbol name || ["char", "void", "short", "int", "long", "unsigned", "signed", "float", "double"].contains name
 
-/-- An indirect call derives its scalar result from the frame. For an
-    object pointer the declaration supplies the exact C type. -/
-inductive FunctionResult where
+/-- An addressed call may infer its return type. A local passed by
+    address needs the exact scalar or pointer type named in the header. -/
+inductive CType where
   | native
   | scalar (name : String)
   | pointer (base : String) (isConst : Bool)
@@ -27,25 +27,25 @@ inductive FunctionResult where
 /-- Hints describe parameters in C order. A fresh pointer consumes no live input. -/
 inductive CInput where
   | arg
-  | address (returns : FunctionResult)
+  | address (returns : CType)
   | data (base : String) (isConst : Bool)
   | ptr (base : String) (isConst : Bool)
   | lenptr (base : String)
-  | outptr (base : String)
+  | cell (ty : CType) (seeded : Bool)
   deriving Repr, BEq, Inhabited, DecidableEq
 
 inductive CResult where
-  | value | zero | nonnull | nullable | nonnegative | void | endAt (view : String)
+  | value | zero | nonzero | nonnull | nullable | nonnegative | void | endAt (view : String)
   deriving Repr, BEq, Inhabited, DecidableEq
 
 def CResult.spelling : CResult → String
   | .endAt _ => "end"
-  | .value => "value" | .zero => "zero"
+  | .value => "value" | .zero => "zero" | .nonzero => "nonzero"
   | .nonnull => "nonnull" | .nullable => "nullable"
   | .nonnegative => "nonnegative" | .void => "void"
 
 def CResult.ofName? (name : String) : Option CResult :=
-  ([.value, .zero, .nonnull, .nullable, .nonnegative, .void] : List CResult).find? (·.spelling == name)
+  ([.value, .zero, .nonzero, .nonnull, .nullable, .nonnegative, .void] : List CResult).find? (·.spelling == name)
 
 /-- With a function address, the first live input designates the callee.
     Argument hints start at the first input passed to C. -/
@@ -54,7 +54,7 @@ structure CCall where
   result : CResult
   deriving Repr, BEq, Inhabited, DecidableEq
 
-def CCall.function? (abi : CCall) : Option FunctionResult :=
+def CCall.function? (abi : CCall) : Option CType :=
   match abi.inputs with
   | .address ret :: _ => some ret
   | _ => none

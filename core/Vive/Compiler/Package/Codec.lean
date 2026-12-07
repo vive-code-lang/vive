@@ -166,7 +166,7 @@ deriving instance ToJson, FromJson for Core.LinkedCall
 deriving instance ToJson, FromJson for Core.NativeLeaf
 deriving instance ToJson, FromJson for Core.IR.InterfaceMember
 deriving instance ToJson, FromJson for Core.InterfaceImpl
-deriving instance ToJson, FromJson for Core.Foreign.FunctionResult
+deriving instance ToJson, FromJson for Core.Foreign.CType
 deriving instance ToJson, FromJson for Core.Foreign.CInput
 deriving instance ToJson, FromJson for Core.Foreign.CResult
 deriving instance ToJson, FromJson for Core.Foreign.CCall

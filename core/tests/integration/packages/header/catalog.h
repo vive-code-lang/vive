@@ -34,3 +34,16 @@ static inline const Key *rank_key(Delta *delta, const uint8_t *src, size_t *used
     *half = (double)*delta / 2;
     return key;
 }
+
+static inline int key_step(ptrdiff_t *left, Key **cursor, Key **key, const char **label) {
+    if (*left <= 0) {
+        *left = -1;
+        *cursor = *key = NULL;
+        *label = NULL;
+        return 0;
+    }
+    --*left;
+    *key = (*cursor)++;
+    *label = (*key)->code ? "marked" : NULL;
+    return -1;
+}

@@ -1196,6 +1196,22 @@ The provider must initialize every fresh scalar on success and
 must not retain these addresses. The same hints work when the
 first Vive input supplies a function pointer.
 
+If C reads an initial value through a pointer, use `inout:T*`.
+It copies the next input into a temporary and returns the updated
+value separately. For a pointer stored in that temporary, use
+`T**` or `const T**`. The latter lets C update the pointer while
+keeping the object it points to read-only.
+
+```vive
+extern c noescape advance(left:i64, cursor:word) -> rest:i64, next key label:word = key_step(inout:ptrdiff_t*, inout:Key**, out:Key**, out:const char**) nonzero
+```
+
+Here C advances a cursor and returns an entry with an optional label.
+`nonzero` accepts any nonzero integer status. A null label becomes
+zero in the result. When the iterator returns zero, the call refuses
+and all four destinations keep their previous values. The [caller](../tests/integration/packages/header/lib.vive)
+can still compare the new count and entry with the original inputs.
+
 For a native `double`, declare an `f64` input or a `value` result of type
 `f64`. Use `f32` for `float`. The bridge copies the representation in
 each direction, preserving signed zero and NaN bits on the supported hosts.
@@ -1224,7 +1240,7 @@ returns zero. Both pointer modes require the exact C return type.
 
 For `value`, Vive derives the C type from the scalar result. Use an
 explicit name when the C declaration uses a different type, such as
-`value(size_t)` for a word result. Both `zero` and `nonnegative` call a
+`value(size_t)` for a word result. The `zero`, `nonzero` and `nonnegative` modes call a
 function returning C `int`. The usual byte counts, floating-point
 representations and `len:T*` outputs apply.
 

@@ -46,4 +46,15 @@ int main(void) {
         assert(out == address && delta == -3 && used == 1);
         assert(half == UINT64_C(0xbff8000000000000)); /* -1.5 */
     }
+
+    Key entries[] = {{0}, {1}};
+    uint64_t cursor = (uintptr_t)entries, label = 1;
+    int64_t left = 2;
+    assert(vive_step(left, cursor, &left, &cursor, &out, &label));
+    assert(left == 1 && cursor == (uintptr_t)(entries + 1) && out == (uintptr_t)entries && !label);
+    assert((vive_step)(left, cursor, &left, &cursor, &out, &label));
+    assert(label && *(const char *)(uintptr_t)label == 'm');
+    uint64_t saved = label;
+    assert(!vive_step(left, cursor, &left, &cursor, &out, &label));
+    assert(left == 0 && cursor == (uintptr_t)(entries + 2) && out == (uintptr_t)(entries + 1) && label == saved);
 }

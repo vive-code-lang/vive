@@ -2886,20 +2886,25 @@ native count initialized to the view's length. The C compiler checks
 that `T` has the unsigned range of `size_t`. The provider can report a larger required
 capacity without changing the descriptor or its access bounds.
 
-`outptr<T>` passes the address of a fresh scalar of the named
-C type. It consumes no frame input. Its output uses the same
-scalar representation as a direct `value` return. A `lenptr<T>`
-output is a word. These outputs follow any direct result in the
-order of the hints. The provider must initialize every fresh scalar
-on success and may not retain its address. A refusal publishes none
-of these outputs, even if the provider wrote through the pointers.
+`outptr<T>` passes the address of a fresh local and consumes no
+frame input. `inoutptr<T>` takes a scalar input by value and copies
+it into the local first. In either case `T` can name a scalar,
+`ptr<Base>` or `cptr<Base>`. The scalar crosses as in `value`
+mode. A pointer crosses as a word, with zero for null.
+A `lenptr<T>` output is also a word.
+
+List these fresh results after any direct result, in hint order.
+The provider must initialize each fresh local on success and may
+not retain its address. Refusal publishes none of the results,
+even if the provider wrote through the pointers.
 
 The [return convention](../design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
 selects the exit and up to one fresh scalar from the C return. `value` publishes
 a boolean, an unrestricted integer or a floating-point scalar. A native
 `float` or `double` crosses as the bits of `f32` or `f64` in either direction.
 The remaining modes use words for results. `nonnull` refuses on a null
-pointer, while `nullable` publishes it as zero. `zero` succeeds on integer zero without a return value. `nonnegative`
+pointer, while `nullable` publishes it as zero. `zero` succeeds on integer zero
+and `nonzero` on any other integer. Neither returns a value. `nonnegative`
 refuses on a negative signed integer and optionally publishes the other
 values. `void` succeeds without a return value. The compiler emits a single
 invocation using the host's declaration or macro. The grant covers the C
@@ -2917,7 +2922,7 @@ host trust.
 With `value<fn>`, the native result type comes from the scalar output.
 Use `value<fn<size_t>>` to specify a C scalar type. For `nonnull` or
 `nullable`, specify the pointer type inside `fn`, as in
-`nonnull<fn<cptr<Key>>,cptr<char>>`. The `zero` and `nonnegative`
+`nonnull<fn<cptr<Key>>,cptr<char>>`. The `zero`, `nonzero` and `nonnegative`
 modes use C `int`. The `void` mode uses C `void`. The host must keep
 the function and any referents live and supply the exact native
 signature. [Example](../design/packages.md#call-a-c-function-supplied-at-runtime)
