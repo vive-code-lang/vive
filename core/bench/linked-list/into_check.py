@@ -49,11 +49,25 @@ def outputs(cmd, rows):
 
 def rejected(tmp):
     prefix='import '+os.path.relpath(CORE/'std/list_into_iter.vive',tmp)+'\n'
-    cases=[('pending', 'resource P data:owner\nproc bad in iter:ListIntoIter<P> ok - err -\n  drop iter\n  return ok\nend\n', 'no implicit disposer'),
-           ('borrow', 'proc bad in q:LinkedList<word> ok = err =\n  locals view:ref<LinkedList<word>> iter:ListIntoIter<word>\n  ref.local view q\n  call list_into_iter<word> q iter ?\n  fault\nend\n', 'live read span or reference')]
+    cases = [
+        ("pending", """resource P data:owner
+proc bad in iter:ListIntoIter<P> ok - err -
+  drop iter
+  return ok
+end
+""", "no implicit disposer"),
+        ("borrow", """proc bad in q:LinkedList<word> ok = err =
+  locals n:word view:ref<LinkedList<word>> iter:ListIntoIter<word>
+  ref.local view q
+  call list_into_iter<word> q iter ?
+  call list_len_ref<word> view n ?
+  fault
+end
+""", "live read span or reference"),
+    ]
     for name,source,diagnostic in cases:
         file=tmp/(name+'.vive');file.write_text(prefix+source)
-        r=subprocess.run([CORE/'.lake/build/bin/nativeC','export',file,'bad','unused'],capture_output=True,text=True)
+        r=subprocess.run([CORE/'.lake/build/bin/nativeC','export',file,'bad','vive_unused'],capture_output=True,text=True)
         assert r.returncode==1 and diagnostic in r.stderr,(name,r.stderr)
     print('2 illegal consuming iterator uses rejected',flush=True)
 

@@ -127,7 +127,7 @@ def grade(core, out, projections=False):
     negative = {}
     for route,args in [("check",[bins/"vive","check",invalid]),
                        ("reference",[bins/"nativeC","reference",invalid,"wrong"]),
-                       ("export",[bins/"nativeC","export",invalid,"wrong","invalid_iter"])]:
+                       ("export",[bins/"nativeC","export",invalid,"wrong","vive_invalid_iter"])]:
         z=subprocess.run(args,text=True,capture_output=True)
         diag=(z.stderr or z.stdout).strip()
         assert z.returncode==1 and "different view" in diag, (route,diag)
