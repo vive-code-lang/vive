@@ -171,9 +171,10 @@ provider uses NEON on little-endian AArch64 and AVX2 on x86-64.
 For twelve columns it uses AVX-512 VBMI when available. Each output
 column needs at least 16 bytes for vector processing.
 
-For byte matrices with at least 16 rows and 16 columns, NEON and AVX2
-transpose 16-by-16 tiles without a scratch buffer. Both pitches may
-include padding. The final tiles can repeat cells within the rectangle.
+For byte matrices with at least 16 rows and 4 columns, NEON and AVX2
+can also transpose tiles of 16 rows by 4, 8 or 16 columns without a
+scratch buffer. Both pitches may include padding. The final tiles can
+repeat cells within the rectangle.
 Short windows and overlapping output rows use the checked column traversal.
 
 The native provider exposes `transpose_strips` with the same arguments

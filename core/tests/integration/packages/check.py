@@ -1081,9 +1081,10 @@ fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
                     for n in (64 * sp, last, last - 1):
                         expected = columns(data[:n], dp * active, width, sp, dp, 64, active)
                         assert call(lib.vive_transpose, dp * active, data[:n], dp, sp, 64, active, width) == expected
-        packed = ((3, 1), (3, 2), (3, 4), (6, 1), (6, 2), (12, 1))
+        packed = ((3, 1), (3, 2), (3, 4), (6, 1), (6, 2), (8, 1), (12, 1))
         shapes = [(cols, width, 32 // width + 1, cols * width) for cols, width in packed]
-        shapes.append((23, 1, 273, 29))  # Padded input and incomplete tiles on both edges.
+        # Padded input and incomplete tiles on both edges.
+        shapes.extend((cols, 1, 273, cols + 6) for cols in (7, 15, 23))
         for cols, width, rows, sp in shapes:
             used = rows * width
             last = (rows - 1) * sp + cols * width
