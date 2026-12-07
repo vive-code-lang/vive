@@ -2956,6 +2956,14 @@ show the logical interface.
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Preserve memory facts before and after a call. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
 
+To report which inputs a procedure may read or write, the compiler
+starts at the places it observes and follows their possible sources
+back to the inputs. A call with many inputs and outputs shares one
+list of possible sources. The compiler records effects on success,
+on refusal and during the call, including paths that never return.
+The [wide-call study](../../benchmarks/studies/core/compiler_exports/README.md#wide-calls)
+measures what it costs to publish these summaries.
+
 For example, a callee can establish that an index it returns has four bytes available in a particular view. The caller can reuse that bound for a four-byte read and a one-byte read on the same exit. Replacing the index or descriptor invalidates the fact, and a join keeps the width both paths establish. A window argument needs its own preflight before the callee runs. The [returned-index fixture](../tests/integration/packages/returned_indices.py) checks these rules for source edits and object-only dependencies.
 
 If an opaque worker’s contract rules out ordinary refusal, the caller can skip testing for that outcome even with `--no-summaries`. An invalid window still takes the refusal path before the call. A fault in the worker still takes the cleanup path and preserves writes already made. The [package tests](../tests/integration/packages/check.py) exercise both cases alongside a successful call.

@@ -186,14 +186,10 @@ def EffectCursor.instruction (c : EffectCursor) : Instr → EffectTransfer
       return ⟨next,during,s.mayFault,s.mayDiverge⟩
     return {next, during := returns, mayFault := returns.external, mayDiverge := returns.external}
 
-/-- Conservative backing origins through moves, projections, aggregation and
-    calls. A join retains every possible input allocation; local slot numbers
-    are never treated as allocation identities. -/
-private def inputRoots (p : CheckedProc) (slots : Array Slot) (inputs : InputPlan) : Array Nat := Id.run do
-  let mut roots := slots.mapIdx fun i s =>
-    if i < p.decl.args.length && !s.ty.isScalar && s.live then bit i else
-      match s.byteSource with | some (.input j) => bit j | _ => 0
-  let mut successors : Array (List Nat) := Array.replicate slots.size []
+/-- Trace a payload back through moves, projections and calls. A transfer
+    with several sources and destinations shares one list of sources. -/
+private def payloadSources (p : CheckedProc) (slots : Array Slot) (inputs : InputPlan) : Array (List Nat) := Id.run do
+  let mut edges := Array.replicate slots.size []
   for ins in p.code do
     let .step op .. := ins | continue
     let (sources,targets) := op.foldOperands (([],[]) : List Nat × List Nat) (fun (src,dst) role i =>
@@ -210,26 +206,42 @@ private def inputRoots (p : CheckedProc) (slots : Array Slot) (inputs : InputPla
           if slots[j]!.ty.isScalar || (slots[j]!.ty.isByteView &&
               (retained.contains pos || windows.any (·.position == pos))) then none else some j
       | _ => targets
-    for i in sources do
-      for j in targets do
-        if i != j then successors := successors.modify i (j :: ·)
-  let mut work := (List.range slots.size).filter fun i => roots[i]! != 0
+    if sources.isEmpty || targets.isEmpty then continue
+    let mut from_ := sources
+    if (sources matches _ :: _ :: _) && (targets matches _ :: _ :: _) then
+      from_ := [edges.size]
+      edges := edges.push sources
+    for j in targets do
+      for i in from_ do
+        if i != j then edges := edges.modify j (i :: ·)
+  return edges
+
+/-- A summary needs the input origins of each observed set, never a set
+    of all possible origins for every slot. Visit each edge at most once
+    per observation, including cycles shared by multiple call arguments. -/
+private def payloadInputs (edges : Array (List Nat)) (slots : Array Slot) (arity seen : Nat) : Nat := Id.run do
+  if seen == 0 then return 0
+  let mut marked := Array.replicate edges.size false
+  let mut work := []
+  for i in [:slots.size] do
+    if seen.testBit i then
+      marked := marked.set! i true
+      work := i :: work
+  let mut roots := 0
   while true do
     let i :: rest := work | break
     work := rest
-    for j in successors[i]! do
-      let joined := roots[j]! ||| roots[i]!
-      if joined != roots[j]! then
-        roots := roots.set! j joined
+    if let some s := slots[i]? then
+      if i < arity && !s.ty.isScalar && s.live then roots := roots ||| bit i
+      else if let some (.input j) := s.byteSource then roots := roots ||| bit j
+    for j in edges[i]! do
+      unless marked[j]! do
+        marked := marked.set! j true
         work := j :: work
   return roots
 
-private def exportFootprint (e : Footprint) (roots : Array Nat) (arity : Nat) : Footprint := Id.run do
-  let mut r := {e with reads := 0, writes := 0, descriptors := e.descriptors &&& (bit arity - 1)}
-  for h : i in [:roots.size] do
-    if e.reads.testBit i then r := {r with reads := r.reads ||| roots[i]}
-    if e.writes.testBit i then r := {r with writes := r.writes ||| roots[i]}
-  return r
+private def exportFootprint (backing : Nat → Nat) (arity : Nat) (e : Footprint) : Footprint :=
+  {e with reads := backing e.reads, writes := backing e.writes, descriptors := e.descriptors &&& (bit arity - 1)}
 
 /-- A syntactic cycle can diverge. DFS colors avoid classifying a backwards
     edge in an acyclic source layout as divergence. -/
@@ -350,8 +362,9 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
     for (dst,e) in row.next do
       if ends[dst]!.testBit 0 then yes := yes.join e
       if ends[dst]!.testBit 1 then no := no.join e
-  let roots := if result.during.reads == 0 && result.during.writes == 0 then #[] else inputRoots p slots inputs
-  let formal := (exportFootprint · roots p.decl.args.length)
+  let arity := p.decl.args.length
+  let edges := if result.during.reads == 0 && result.during.writes == 0 then #[] else payloadSources p slots inputs
+  let formal := exportFootprint (payloadInputs edges slots arity) arity
   let contract := {result with
     success := if ends[0]!.testBit 0 then some (formal yes) else none
     refusal := if ends[0]!.testBit 1 then some (formal no) else none

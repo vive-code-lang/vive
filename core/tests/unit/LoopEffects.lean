@@ -55,6 +55,23 @@ private def movedView : Bool := Id.run do
 
 #guard movedView
 
+-- Either input may back the local view after a call. Only refusal
+-- writes through it. The third input never reaches that call.
+private def exchangedViews : Bool := Id.run do
+  let a := formal "a" .mutbytes
+  let b := formal "b" .mutbytes
+  let tmp := {a with name := "tmp", live := false}
+  let swap := proc "swap" [a,b] #[.step (.move 0 2) 1 1, .step (.move 1 0) 2 2,
+    .step (.move 2 1) 3 3, .ret true] [tmp]
+  let p := proc "p" [a,b,formal "c" .bytes,formal "flag" .word] #[
+    .step (.call "swap" [] [0,1] []) 1 1, .step (.cmp .eq (.reg 3) (.lit 0)) 2 6,
+    .step (.move 0 4) 3 3, .step (.byteStore 4 (.lit 0) (.lit 1) .u8) 4 4,
+    .step (.move 4 0) 5 5, .ret false, .ret true] [tmp] [swap.decl]
+  let s := (EffectPlan.build {records := [], procs := [p,swap]} {}).summary "p"
+  return s.success.any (·.writes == 0) && s.refusal.any (·.writes == 3) && s.during.writes == 3
+
+#guard exchangedViews
+
 private def separation : Bool := Id.run do
   let d := proc "windows" [formal "a" .bytes, formal "b" .bytes, formal "c" .mutbytes, formal "cut" .word] #[.ret true]
   let origins := (EffectPlan.build {records := [],procs := [d]} {}).backings d #[0,1,2]
