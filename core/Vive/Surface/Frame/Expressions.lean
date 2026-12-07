@@ -1708,8 +1708,8 @@ mutual
       if t.isDecimal || ty.isSome then
         let out ← dest.elim (freshSlot (ty.getD "f64")) pure
         return ← floatConstant t e (some out) true
-    -- Only a read into a known integer type can widen. Arithmetic keeps
-    -- its operand domain, and loans and edits retain their original place.
+    -- Reads widen into the receiver. Typed operations publish through scalarResult,
+    -- and loans and edits retain their original place.
     if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index ..) then
       let target := (← dest.mapM placeType).join <|> expected
       if let some ty := target then

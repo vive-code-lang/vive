@@ -1494,9 +1494,10 @@ scope supplies the names in each expression after static substitution.
 A statement fragment may add `local {key}` or a comma-separated
 list of braced names after its parameter list. All parameter and local
 names must be distinct. In the fragment’s own lines, `{key}` as a
-complete symbol denotes a name private to this invocation. Declare
-the place with `let`, `:=` or `using` before reading it. A bare
-`key` retains its ordinary meaning. A nested expansion can receive
+complete symbol denotes a name private to this invocation. Bind it
+as a place with `let`, `:=` or `using`, or as a compile-time name
+with `static for`, `static expand` or `static let`. A bare `key`
+retains its ordinary meaning. A nested expansion can receive
 the private name as an explicit argument, including in an indexed
 place. The caller’s block and similarly spelled arguments keep their
 own bindings. Private locals require an `fn` or embedded

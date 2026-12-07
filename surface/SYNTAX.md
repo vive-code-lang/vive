@@ -2292,7 +2292,11 @@ to give each expansion a private name. For example, `UpdateSlot` binds
 the index with `using {at} := index`. A caller’s own `at` remains
 visible inside its block. You can list more names with
 `local {hi}, {mid}` and pass a private name to a nested fragment
-by writing it in braces. A `static expand` copies the expanded
+by writing it in braces. A loop such as `static for {hi} in limits`
+can bind the private name itself. A bare `hi` in the caller's block
+still refers to the caller's variable.
+
+A `static expand` copies the expanded
 statements into one scope, where a repeated `:=` is a duplicate
 declaration. Use `using` inside the fragment or `static for` around
 the call to give each copy its own scope.

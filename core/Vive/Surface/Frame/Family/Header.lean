@@ -139,10 +139,10 @@ def tableName : Parse Token := do
 def unbraced (key : String) :=
   if key.front == '{' then (key.drop 1).dropRight 1 else key
 
-/-- An enclosing row template can already have joined the three tokens
-    of a braced name before a nested static loop is read. -/
+/-- An enclosing expansion can join a braced name into one token
+    or supply the private symbol of a statement fragment. -/
 def joinedName (key : String) : Bool :=
-  key.front == '{' && key.back == '}' && validName (unbraced key)
+  privateName key || (key.front == '{' && key.back == '}' && validName (unbraced key))
 
 def parameter (joined : Bool) : Parse String := do
   if ← accept "{" then

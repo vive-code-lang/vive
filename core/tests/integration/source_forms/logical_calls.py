@@ -443,9 +443,9 @@ fragment CopyRaw(dst) local {held}
   locals {held}:word
   set {held} 1
   set dst {held}
-fragment Seed(pairs)
-  static expand (value, slot) in pairs
-    slot := value
+fragment Seed(pairs) local {value}, {slot}
+  static expand ({value}, {slot}) in pairs
+    {slot} := {value}
 """)
     source = """import mutate.vive
 places: word

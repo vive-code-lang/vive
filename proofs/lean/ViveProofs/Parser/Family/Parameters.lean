@@ -51,7 +51,7 @@ def binderKey (s : Cursor) :=
 def binderEnd (s : Cursor) :=
   if (token s).text = "{" then advance (advance (advance s)) else advance s
 
-/-- Only nested static rows may have rejoined a braced binder. -/
+/-- An expanded static row can bind a rejoined name or a fragment-private symbol. -/
 def Binder (joined : Bool) (s : Cursor) (key : String) (t : Cursor) :=
   (if (token s).text = "{" then
     Named (advance s) (token (advance s)).text ∧ (token (advance (advance s))).text = "}"
