@@ -1308,9 +1308,11 @@ private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String 
 /-- A named parent retains its lexical aliases. An indexed parent already
     has a resident loan, so its indices must not be evaluated again. -/
 private def windowCount (parent : Expr) (resident : String) (count : Expr) : Expr :=
-  if count matches .name {text := "..", ..} then
+  let end_ := count.windowEnd?
+  if end_.getD count matches .name {text := "..", ..} then
     let base := if (placePath parent).isSome then parent else .name (count.site.token resident)
-    .field base (count.site.token "len")
+    let len := Expr.field base (count.site.token "len")
+    if end_.isSome then .windowEnd (count.site.token "..") len else len
   else count
 
 private abbrev WindowCaptures := Std.HashMap (String × Nat) String
@@ -1323,7 +1325,12 @@ private def windowBounds (eval : Expr → Compile String) (first count : Expr)
   let mut bounds := #[]
   let mut scales := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
-    let src ← eval e
+    let src ← if let some stop := e.windowEnd? then do
+      let limit ← eval stop
+      let start := bounds[0]!
+      emit e.site ["le",start,limit,"?"]
+      arithmetic (e.site.token "-%") limit start
+    else eval e
     if mayEdit e then saved := {}
     let mut bound := src
     if keep && src.toNat?.isNone then
@@ -2245,8 +2252,8 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
     match arg with
     | .place _ => actuals := actuals.push actual
     | .window _ first count =>
-      let root := actual
-      let (value,next) ← windowActual wordInput root first count (edits > 0) saved
+      let width := windowCount (.name (target.toSite.token actual)) actual count
+      let (value,next) ← windowActual wordInput actual first width (edits > 0) saved
       saved := next
       actuals := actuals.push value
     | .resident e =>

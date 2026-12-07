@@ -24,6 +24,7 @@ def range? (expr : Surface.Expr) : Option (Surface.Expr × Surface.Expr) := matc
 structure Bounds where
   first : Snapshot
   count : Snapshot
+  deriving DecidableEq
 
 def Bounds.args (b : Bounds) := (b.first.saved,b.count.saved)
 
@@ -91,18 +92,21 @@ inductive Extent (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat)
       (offset : byteProduct p width raw.first b.first)
       (length : byteProduct p width raw.count b.count) : Extent p q pc width terms (some b)
 
-def bounds (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat) (expr : Surface.Expr) (g : Grant) :
-    Result {b // Extent p q pc width (range? expr) b} := do
-  let ⟨raw,h⟩ ← pair p q pc (range? expr) g.bounds?
-  if direct : width = 1 ∨ (range? expr).isNone then return ⟨raw,.same direct h⟩
+def extent (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat) (terms : Option (Surface.Expr × Surface.Expr)) (g : Grant) :
+    Result {b // Extent p q pc width terms b} := do
+  let ⟨raw,h⟩ ← pair p q pc terms g.bounds?
+  if direct : width = 1 ∨ terms.isNone then return ⟨raw,.same direct h⟩
   else
-    let ⟨out,s⟩ ← pair p q pc (byteTerms width (range? expr)) g.bytes?
+    let ⟨out,s⟩ ← pair p q pc (byteTerms width terms) g.bytes?
     match raw,h,out,s with
     | some a,h,some b,s =>
       if valid : a.count.ready ≤ b.first.first ∧ byteProduct p width a.first b.first ∧
           byteProduct p width a.count b.count then return ⟨some b,.cells h s ⟨fun eq => direct (.inl eq),valid.1⟩ valid.2.1 valid.2.2⟩
       throw "different byte conversion of a window coordinate"
     | _,_,_,_ => throw "missing packed window coordinates"
+
+def bounds (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat) (expr : Surface.Expr) (g : Grant) :=
+  extent p q pc width (range? expr) g
 
 def Addressed (p : Frame.Order.Program) (name : String) (slot : Nat) (path : Core.PlacePath) :=
   ∃ root fields owner, name.splitOn "." = root::fields ∧ Capture.operand p.script root = .ok (.reg owner) ∧

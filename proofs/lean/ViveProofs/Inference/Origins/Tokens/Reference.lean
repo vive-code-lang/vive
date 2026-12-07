@@ -90,6 +90,13 @@ private theorem selector (f : Children child) : Add Term (Selector logical child
   | counted _ _ _ count _ =>
     obtain ⟨next,ok⟩ := f 1 count ctx.step.step
     exact ⟨next.step,.window base .literal ok⟩
+  | tail _ _ lo _ =>
+    obtain ⟨next,left⟩ := f 1 lo ctx.step
+    exact ⟨next.step.step,.window base left (.unary (.reference next.member))⟩
+  | interval _ _ lo _ _ hi _ =>
+    obtain ⟨next,left⟩ := f 1 lo ctx.step
+    obtain ⟨end_,right⟩ := f 1 hi next.step
+    exact ⟨end_.step,.window base left (.unary right)⟩
   | index _ _ val _ =>
     obtain ⟨next,ok⟩ := f 1 val ctx.step
     exact ⟨next.step,.index base ok⟩

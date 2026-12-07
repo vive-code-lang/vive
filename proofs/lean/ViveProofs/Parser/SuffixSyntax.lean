@@ -86,7 +86,7 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
       have op : Syntax g suffix _ _ := (Syntax.literal question).right.right.right
       obtain ⟨span,ops⟩ := ih plain.advance
       exact ⟨Span.advance.trans span,(Series.single op).append ops⟩
-    | whole _ dots | counted _ dots => simp [whole,leadingDots] at dots
+    | whole _ dots | counted _ dots | tail _ _ _ dots | interval _ _ _ dots => simp [whole,leadingDots] at dots
     | window start _ from_ dots to_ close =>
       obtain ⟨a,left,_⟩ := read.flat 1 plain.advance from_
       obtain ⟨b,right,_⟩ := read.flat 1 (plain.advance.span a).advance to_

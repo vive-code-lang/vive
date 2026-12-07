@@ -1637,6 +1637,11 @@ Use `part := row[first, count]` to name a shared window, or pass
 `scan(row[first, count])?` directly. The second bound is a length.
 Write `row[..count]` for the first `count` elements or
 `edit row[..count]` for an exclusive loan of that prefix.
+When you know the endpoint, use `row[first..stop]` to exclude `stop`
+or `row[first..]` to continue to the end. For example,
+`for sample in data[4..].u24be` skips four bytes and visits each
+complete three-byte cell. In `data.u24be[4..]`, the cut skips four cells.
+
 In a logical procedure, `sourceFramed` traces the descriptor and element
 bounds of a clipped slice or typed view. It also follows calls that name
 their output place, as in `invoke width pair[0,part] used ?`.

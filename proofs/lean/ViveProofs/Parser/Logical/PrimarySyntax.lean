@@ -109,14 +109,29 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
       exact ⟨Span.advance.trans span,(Series.single op).append ops⟩
     | whole start hit =>
       simp only [whole,leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at hit
-      have form := windowing forms start ((AngleSyntax.literal hit.1).seq .absent).left hit.2
+      have form := windowing forms start (AngleSyntax.absent.seq ((AngleSyntax.literal hit.1).seq .absent)).left hit.2
       obtain ⟨rest,ops⟩ := ih scope.advance.advance.advance
       exact ⟨((Span.advance.trans .advance).trans .advance).trans rest,form.append ops⟩
     | counted start dots _ val close =>
       simp only [leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at dots
       obtain ⟨a,count⟩ := read.full forms scope.advance.advance val
-      have form := windowing forms start ((AngleSyntax.literal dots).seq count.present).left close
+      have form := windowing forms start (AngleSyntax.absent.seq ((AngleSyntax.literal dots).seq count.present)).left close
       have span := ((Span.advance.trans .advance).trans a).trans .advance
+      obtain ⟨rest,ops⟩ := ih (scope.next span)
+      exact ⟨span.trans rest,form.append ops⟩
+    | tail start _ lo hit =>
+      simp only [whole,leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at hit
+      obtain ⟨a,left⟩ := read.full forms scope.advance lo
+      have form := windowing forms start (left.present.seq ((AngleSyntax.literal hit.1).seq .absent)).left hit.2
+      have span := ((Span.advance.trans a).trans .advance).trans .advance
+      obtain ⟨rest,ops⟩ := ih (scope.next span)
+      exact ⟨span.trans rest,form.append ops⟩
+    | interval start _ lo dots _ hi close =>
+      simp only [leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at dots
+      obtain ⟨a,left⟩ := read.full forms scope.advance lo
+      obtain ⟨b,right⟩ := read.full forms (scope.advance.next a).advance hi
+      have form := windowing forms start (left.present.seq ((AngleSyntax.literal dots).seq right.present)).left close
+      have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
       obtain ⟨rest,ops⟩ := ih (scope.next span)
       exact ⟨span.trans rest,form.append ops⟩
     | window start _ lo comma hi close =>

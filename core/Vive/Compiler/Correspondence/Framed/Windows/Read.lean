@@ -17,7 +17,7 @@ structure Snapshot where
   copied : Nat
   value : Arg
   saved : Arg
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
 def Coordinate.direct? (c : Coordinate) := match c.expr with
   | .literal _ w => some (toString w)

@@ -28,25 +28,21 @@ def WindowRead.cutSource (x : WindowRead) (edit : Bool) (target : Option String 
   let writable := edit || (target.bind (← read).calls.storageType?).any Core.Ty.isExclusiveView
   x.prepared (if writable then some x.parent.site else none)
 
+def Windows.limit (parent : Expr) (resident : String) (count : Expr) (readCount : Read String) :=
+  if count.windowEnd?.getD count matches .name {text := "..", ..} then
+    let site := count.site
+    let base := if (components parent).isSome then parent else .name (site.token resident)
+    projection (.field base (site.token "len")) none
+  else readCount
+
 def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) (stride? : Option Nat := none) : Read (String × Grant × Windows.Saved) := do
   let root ← x.receiver
   let stride ← stride?.elim (do
     let ty := (← typeOf root.name).bind (← read).calls.storageType?
     pure ((ty.bind Core.Ty.packedFormat?).elim 1 (·.layout.bytes))) pure
-  let (a,saved) ← Windows.Bound.evaluate ⟨x.start,later || mayWrite x.count⟩ x.readStart saved
-  let width := if x.count matches .name {text := "..", ..} then
-    let site := x.count.site
-    let base := if (components x.parent).isSome then x.parent else .name (site.token root.name)
-    projection (.field base (site.token "len")) none
-    else x.readCount
-  let start := if stride == 1 then none else saved.slots[(a.val.saved,stride)]?
-  let (b,saved) ← Windows.Bound.evaluate ⟨x.count,later⟩ width saved
-  let g : Grant := {indices := root.indices, bounds? := some (a.val,b.val)}
-  if stride == 1 then return (root.name,g,saved)
-  let count := saved.slots[(b.val.saved,stride)]?
-  let (offset,saved) ← a.val.scale stride start saved
-  let (length,saved) ← b.val.scale stride count saved
-  return (root.name,{g with bytes? := some (offset,length)},saved)
+  let width := Windows.limit x.parent root.name x.count x.readCount
+  let (cut,saved) ← Windows.readCut ⟨x.start,later || mayWrite x.count⟩ ⟨x.count,later⟩ x.readStart width stride saved
+  return (root.name,cut.val.grant root.indices,saved)
 
 def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
   let target ← dst.elim (pure none) typeOf

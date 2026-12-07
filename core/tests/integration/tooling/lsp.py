@@ -117,7 +117,7 @@ def session(work):
     change("read", 2, header + check)
     ask(22, "completion", "read", 2, len(check))
     provider = "fn borrow(row:bytes<Page>) -> same:bytes<Page>@row\n  return row[..]\n"
-    check = "  guard raw[..5].Packet.marker == 5\n"
+    check = "  guard raw[1..6].Packet.marker == 5\n"
     select = "  return borrow(page)?."
     change("read", 3, header + check + select + "samples[0]\n" + provider)
     ask(23, "definition", "read", 3, len(select))

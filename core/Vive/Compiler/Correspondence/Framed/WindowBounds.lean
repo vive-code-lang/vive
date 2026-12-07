@@ -36,6 +36,13 @@ def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) : Read ({
   let slots := if copy then cache.insert (src,1) (dst,ready) else cache
   return (⟨⟨b.value,scope,src,dst,first,ready,ready⟩,rfl⟩,⟨slots,seen⟩)
 
+/-- The order check keeps a half-open interval exact in wrapping scopes. -/
+private def Bound.extent (b : Bound) (first : String) (limit : Read String) (saved : Saved) :=
+  b.evaluate (if b.value.windowEnd?.isNone then limit else do
+    let stop ← limit
+    effect b.value.site "le" [first,stop] .propagate
+    arithmetic (b.value.site.token "-%") stop first none) saved
+
 /-- Evaluate both element coordinates before either checked byte product.
     The optional prior product belongs to the instant we read its cut. -/
 def Coordinate.scale (c : Coordinate) (stride : Nat) (known : Option (String × String))
@@ -49,5 +56,19 @@ def Coordinate.scale (c : Coordinate) (stride : Nat) (known : Option (String × 
   let ready ← checkpoint site
   let slots := if c.saved.toNat?.isSome then saved.slots else saved.slots.insert (c.saved,stride) (value,ready)
   return (⟨expr,c.scope,value,value,start,ready,ready⟩,{saved with slots})
+
+/-- Expressions and explicit invocations share the original cut and both
+    checked conversions. Capture the first product before a possible edit. -/
+def readCut (first count : Bound) (begin_ limit : Read String) (stride : Nat) (saved : Saved) :
+    Read ({cut : Cut // cut.start.expr = first.value ∧ cut.count.expr = count.value} × Saved) := do
+  let (a,saved) ← first.evaluate begin_ saved
+  let start := if stride == 1 then none else saved.slots[(a.val.saved,stride)]?
+  let (b,saved) ← count.extent a.val.saved limit saved
+  let cut := fun bytes => Subtype.mk (Cut.mk a.val b.val bytes) ⟨a.property,b.property⟩
+  if stride == 1 then return (cut none,saved)
+  let count := saved.slots[(b.val.saved,stride)]?
+  let (offset,saved) ← a.val.scale stride start saved
+  let (length,saved) ← b.val.scale stride count saved
+  return (cut (some (offset,length)),saved)
 
 end Vive.Compiler.Correspondence.Framed.Windows

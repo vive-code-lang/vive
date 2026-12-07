@@ -481,6 +481,15 @@ def Parser.projectedArgument (gap : Token) : Parse Expr := do
   if (← peek).text == ".." then return .binary gap source (.name (← take))
   return .field source gap
 
+/-- The second coordinate of an endpoint window holds only the limit.
+    The start is captured once by the ordinary window reader. -/
+def Expr.windowEnd (dots : Token) (stop : Expr) : Expr :=
+  .unary {dots with text := "window end"} stop
+
+def Expr.windowEnd? : Expr → Option Expr
+  | .unary {text := "window end", ..} stop => some stop
+  | _ => none
+
 def Parser.windowPrefix? (logical : Bool) : Parse (Option Token) := do
   if logical && (← peek).text == ".." then return some (← take)
   return none
@@ -631,7 +640,10 @@ mutual
           lhs := .window lhs next.toSite (.literal dots 0) count
         else
           let first ← expression
-          if ← accept (if logical then "," else "..") then
+          if let some dots ← Parser.windowPrefix? logical then
+            let stop ← if (← peek).text == "]" then pure (.name dots) else expression
+            lhs := .window lhs next.toSite first (.windowEnd dots stop)
+          else if ← accept (if logical then "," else "..") then
             lhs := .window lhs next.toSite first (← expression)
           else lhs := .index lhs next.toSite first
         expect "]"

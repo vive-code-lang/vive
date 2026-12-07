@@ -186,10 +186,10 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
   let start ← Surface.peek
   let root ← operand ["[",",",")"]
   unless ← Surface.accept "[" do return .place root
+  let limit := fun (dots : Token) => do
+    if (← Surface.peek).text == "]" then pure (.name dots) else Surface.expression
   if let some dots ← Parser.windowPrefix? true then
-    let count ← if (← Surface.peek).text == "]" then
-        pure (Expr.field (.name (start.toSite.token root)) (dots.toSite.token "len"))
-      else Surface.expression
+    let count ← limit dots
     Surface.expect "]"
     return .window root (.literal dots 0) count
   let offset ← Surface.expression
@@ -198,6 +198,10 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
     let base := parts.tail.foldl (fun e n => Expr.field e (start.toSite.token n))
       ((← get).placeExpr (start.toSite.token parts.head!))
     return .resident (← Parser.postfix true (.index base start.toSite offset))
+  if let some dots ← Parser.windowPrefix? true then
+    let stop ← limit dots
+    Surface.expect "]"
+    return .window root offset (.windowEnd dots stop)
   Surface.expect ","
   let count ← Surface.expression
   Surface.expect "]"

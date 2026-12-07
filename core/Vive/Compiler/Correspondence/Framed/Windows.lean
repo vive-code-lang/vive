@@ -54,8 +54,6 @@ theorem scheduled_window (before after : List CallOperand) (root : String) (star
   | nil => simp [schedule, (schedule_exact after).1]
   | cons x xs ih => cases x <;> simpa [schedule] using ih
 
-private def Bound.eval (b : Bound) := b.evaluate (word b.value)
-
 private def readAll (saved : Saved) : (xs : List Operand) → Read ({rows : List Row // rows.map Row.syntax = xs.map Operand.source} × Saved)
   | [] => pure (⟨[],rfl⟩, saved)
   | .resident .. :: _ => throw "indexed call needs an editor"
@@ -63,11 +61,13 @@ private def readAll (saved : Saved) : (xs : List Operand) → Read ({rows : List
     let (rest,next) ← readAll saved xs
     return (⟨.place p :: rest.val, by simp [rest.property,Operand.source,Row.syntax]⟩,next)
   | .window root start count :: xs => do
-    let (a,next) ← start.eval saved
-    let (b,next) ← count.eval next
+    let ty := (← nameType root).bind (← read).calls.storageType?
+    let stride := (ty.bind Core.Ty.packedFormat?).elim 1 (·.layout.bytes)
+    let width := limit (.name (count.value.site.token root)) root count.value (wordInput count.value)
+    let (cut,next) ← readCut start count (wordInput start.value) width stride saved
     let (rest,next) ← readAll next xs
-    return (⟨.window root a.val b.val :: rest.val, by
-      simp [rest.property,a.property,b.property,Operand.source,Row.syntax]⟩,next)
+    return (⟨.window root cut.val :: rest.val, by
+      simp [rest.property,cut.property,Operand.source,Row.syntax]⟩,next)
 
 def arguments (args : List CallOperand) (formals : List String) : Read {r : Rows // r.written = args ∧ r.formals = formals} := do
   let (written,next) ← readAll {} (schedule args).2

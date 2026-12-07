@@ -36,7 +36,7 @@ theorem Layout.sample {plan : Plan} (shape : Layout plan src p q inv xs) (mem : 
   rcases List.mem_cons.mp part with rfl | tail_
   · exact (shape.2.2.2.2.2 b key).2.2.2.2.1
   · cases List.mem_singleton.mp tail_
-    exact (shape.2.2.2.2.2 b key).2.2.2.2.2
+    exact (shape.2.2.2.2.2 b key).2.2.2.2.2.1
 
 private theorem Layout.historyAt {plan : Plan} (shape : Layout plan src p q inv xs)
     (size : start.size = q.decl.slots.length) (all : Capture.Record p q policy start slots events inv.pc seen) :
@@ -44,7 +44,7 @@ private theorem Layout.historyAt {plan : Plan} (shape : Layout plan src p q inv 
   refine ⟨?_,?_⟩
   · exact List.Pairwise.imp_of_mem (fun {_ _} a b h => (shape.sample a).ordered (shape.sample b) all h) shape.2.2.2.2.1
   · intro x member
-    obtain ⟨_,_,_,_,a,b⟩ := shape.2.2.2.2.2 _ member
+    obtain ⟨_,_,_,_,a,b,_⟩ := shape.2.2.2.2.2 _ member
     exact ⟨a.read size all,b.read size all⟩
 
 theorem Layout.history {plan : Plan} (shape : Layout plan src p q inv xs)

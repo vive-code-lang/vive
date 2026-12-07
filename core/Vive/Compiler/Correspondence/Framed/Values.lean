@@ -92,6 +92,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       w.open arg.site true dst
     {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
             indexReads := input.coordinates.map Input.wordInput}
+  else if e.windowEnd?.isSome then scalar e fun _ => input.toInput.wordInput
   else if t.text == ".." then scalar e fun dst => do
     let .literal site 0 := input.term | return ← input.eval dst
     let some ty := (← dst.mapM typeOf).join | throw "..0 needs a destination type"

@@ -22,11 +22,29 @@ def Binding.window (b : Binding) : CallWindow := ⟨b.view.position,b.start.save
 
 def samples (xs : List Binding) := xs.flatMap fun b => [b.start,b.count]
 
+/-- The issued byte coordinates must be the checked extent of the written
+    cut in the descriptor's units. Ordinary byte windows need no products. -/
+def Binding.Extent (b : Binding) (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) :=
+  Grants.Extent p q pc (Grants.stride q b.parent) (some b.view.written.2) (some ⟨b.start,b.count⟩)
+
+private def Binding.checkExtent (b : Binding) (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat)
+    (first : b.view.start.Known p.script b.start) (count : b.view.count.Known p.script b.count)
+    (seen : b.start.Valid p q pc ∧ b.count.Valid p q pc) : Result (PLift (b.Extent p q pc)) := do
+  let width := Grants.stride q b.parent
+  if plain : width = 1 ∧ b.view.cut.bytes?.isNone ∧ b.start.ready ≤ b.count.first then
+    have same := Option.isNone_iff_eq_none.mp plain.2.1
+    have a : b.view.cut.start.Known p.script b.start := by simpa [View.start,Cut.extent,same] using first
+    have n : b.view.cut.count.Known p.script b.count := by simpa [View.count,Cut.extent,same] using count
+    return ⟨.same (.inl plain.1) (.subrange ⟨⟨_,rfl,a⟩,seen.1⟩ ⟨⟨_,rfl,n⟩,seen.2⟩ plain.2.2)⟩
+  let ⟨actual,h⟩ ← Grants.extent p q pc width (some b.view.written.2) (b.view.cut.grant [])
+  if matched : actual = some ⟨b.start,b.count⟩ then return ⟨by rwa [matched] at h⟩
+  throw "different byte extent for an explicit window"
+
 abbrev Binding.Checked (b : Binding) (plan : Plan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) :=
   (Capture.operand p.script (plan.names.place b.view.parent) = .ok (.reg b.carrier.owner) ∧ b.carrier.Valid p.graph q) ∧
   inv.args[b.view.position]? = some b.parent ∧
   b.view.start.Known p.script b.start ∧ b.view.count.Known p.script b.count ∧
-  b.start.Valid p q inv.pc ∧ b.count.Valid p q inv.pc
+  b.start.Valid p q inv.pc ∧ b.count.Valid p q inv.pc ∧ b.Extent p q inv.pc
 
 private def one (plan : Plan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (at_ : View) :
     Result {b : Binding // b.view = at_ ∧ b.Checked plan p q inv} :=
@@ -39,7 +57,9 @@ private def one (plan : Plan) (p : Frame.Order.Program) (q : CheckedProc) (inv :
         let origin ← Carrier.check ⟨slot,parent⟩ p.graph q
         if written : at_.start.direct?.all (· == at_.start.value) ∧ at_.count.direct?.all (· == at_.count.value) then
           if seen : a.Valid p q inv.pc ∧ b.Valid p q inv.pc then
-            .ok ⟨⟨at_,⟨slot,parent⟩,a,b⟩,rfl,⟨h,origin.down⟩,arg,⟨start,written.1⟩,⟨count,written.2⟩,seen⟩
+            let binding := Binding.mk at_ ⟨slot,parent⟩ a b
+            let extent ← binding.checkExtent p q inv.pc ⟨start,written.1⟩ ⟨count,written.2⟩ seen
+            return ⟨binding,rfl,⟨h,origin.down⟩,arg,⟨start,written.1⟩,⟨count,written.2⟩,seen.1,seen.2,extent.down⟩
           else .error s!"a coordinate of '{at_.parent}' may change before invocation"
         else .error s!"a coordinate of '{at_.parent}' has a different lexical value"
       | none => .error s!"missing window argument position {at_.position}"

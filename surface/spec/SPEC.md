@@ -3522,6 +3522,18 @@ receiver and index are evaluated once. Use `edit data[..]` for an
 exclusive window. These forms work as local bindings and call
 arguments, including explicit `invoke` operands.
 
+In a frame, `data[first..stop]` excludes `stop`. Omitting `stop`
+uses the immediate receiver's `.len`. The receiver, start and limit
+are evaluated once, in that order. A reversed interval refuses even
+in a wrapping scope. Its length is `stop - first`. The order check
+and conversion of cell coordinates to bytes precede later arguments.
+As with `[first,count]`, an invocation checks the final range and
+loan separation after evaluating the remaining arguments. An empty
+window at the end is valid. For a packed scalar sequence, `.len`
+counts complete cells only. Cut `.bytes` to include a partial final
+cell. The [braced scalar profile](#s-library-013) checks the entire
+argument range before evaluating the next argument.
+
 In an indented logical procedure, `part := data[first,count]` binds a
 shared region in place. The parent determines its type. Byte views yield
 `bytes`, owners and spans yield `span`, typed views yield `view<T>` and
@@ -4442,7 +4454,7 @@ callee needs exclusive access to the caller's bytes. Only an editable
 input can satisfy an edit parameter.
 
 <a id="s-library-013"></a>
-**S-LIBRARY-013 - Editable byte windows.** The argument
+**S-LIBRARY-013 - Editable byte windows.** In a braced scalar procedure, the argument
 `input[first..last]` gives a helper or provider the bytes from `first`
 up to, but excluding, `last`. Evaluate `first` once, then `last` once,
 and save both values. Check `first <= last <= input.len` before evaluating

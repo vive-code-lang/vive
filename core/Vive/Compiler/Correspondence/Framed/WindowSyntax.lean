@@ -8,13 +8,25 @@ import Vive.Compiler.Correspondence.Framed.Phrases
 namespace Vive.Compiler.Correspondence.Framed.Windows
 open Surface.Frame (CallOperand)
 
+/-- Retain the written coordinates alongside the checked byte products,
+    which are needed only for a packed sequence wider than one byte. -/
+structure Cut where
+  start : Coordinate
+  count : Coordinate
+  bytes? : Option (Coordinate × Coordinate)
+
+def Cut.extent (cut : Cut) := cut.bytes?.getD (cut.start,cut.count)
+
+def Cut.grant (cut : Cut) (indices : List Coordinate) : Grant :=
+  {indices,bounds? := some (cut.start,cut.count),bytes? := cut.bytes?}
+
 inductive Row where
   | place (name : String)
-  | window (parent : String) (start count : Coordinate)
+  | window (parent : String) (cut : Cut)
 
 def Row.syntax : Row → CallOperand
   | .place name => .place name
-  | .window parent start count => .window parent start.expr count.expr
+  | .window parent cut => .window parent cut.start.expr cut.count.expr
 
 def key : CallOperand → String
   | .place name => name
@@ -22,7 +34,7 @@ def key : CallOperand → String
 
 def Row.text : Row → String
   | .place name => name
-  | .window parent start count => parent ++ "[" ++ start.saved ++ "," ++ count.saved ++ "]"
+  | .window parent cut => parent ++ "[" ++ cut.extent.1.saved ++ "," ++ cut.extent.2.saved ++ "]"
 
 structure Rows where
   written : List CallOperand
@@ -39,15 +51,18 @@ def written? : CallOperand → Option Written
 structure View where
   position : Nat
   parent : String
-  start : Coordinate
-  count : Coordinate
+  cut : Cut
 
-def View.written (v : View) : Written := (v.parent,v.start.expr,v.count.expr)
+def View.start (v : View) := v.cut.extent.1
+
+def View.count (v : View) := v.cut.extent.2
+
+def View.written (v : View) : Written := (v.parent,v.cut.start.expr,v.cut.count.expr)
 
 def positions (i : Nat) : List Row → List View
   | [] => []
   | .place _ :: xs => positions (i+1) xs
-  | .window parent start count :: xs => ⟨i,parent,start,count⟩ :: positions (i+1) xs
+  | .window parent cut :: xs => ⟨i,parent,cut⟩ :: positions (i+1) xs
 
 def Rows.views (r : Rows) := positions 0 r.actual
 
@@ -81,23 +96,23 @@ theorem Rows.original (r : Rows) : r.views.map View.written = r.written.filterMa
   | cons _ _ ih => simp [written?,ih]
 
 private theorem positions_at {xs : List Row} {v : View} (mem : v ∈ positions i xs) :
-    ∃ (offset : Nat), xs[offset]? = some (.window v.parent v.start v.count) ∧ v.position = i+offset := by
+    ∃ (offset : Nat), xs[offset]? = some (.window v.parent v.cut) ∧ v.position = i+offset := by
   induction xs generalizing i with
   | nil => contradiction
   | cons x xs ih =>
     have tail_ (h : v ∈ positions (i+1) xs) :
-        ∃ (offset : Nat), (x::xs)[offset]? = some (.window v.parent v.start v.count) ∧ v.position = i+offset := by
+        ∃ (offset : Nat), (x::xs)[offset]? = some (.window v.parent v.cut) ∧ v.position = i+offset := by
       obtain ⟨k,hit,eq⟩ := ih h
       exact ⟨k+1,hit,by omega⟩
     cases x with
     | place => exact tail_ mem
-    | window p a b =>
+    | window p cut =>
       rcases List.mem_cons.mp mem with rfl|h
       · exact ⟨0,rfl,rfl⟩
       · exact tail_ h
 
 theorem Rows.position {r : Rows} (member : v ∈ r.views) :
-    r.actual[v.position]? = some (.window v.parent v.start v.count) := by
+    r.actual[v.position]? = some (.window v.parent v.cut) := by
   obtain ⟨i,at_,eq⟩ := positions_at member
   rwa [eq,Nat.zero_add]
 
