@@ -6,7 +6,8 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
-Existing application source and native callers need no changes.
+Existing procedures and native callers need no changes. If a package lock
+names the SDK installation path, refresh it with `vive lock DIR`.
 
 ### Name repeated inputs, layouts and operations
 
@@ -29,6 +30,10 @@ Existing application source and native callers need no changes.
   to its operand. In a static loop, use `w{(i + 9) % 16}` to name
   a neighboring word, as in [SHA-2](../../core/std/sha2_rounds.vive)
   (VC-015).
+- A nested loop can draw from a code family or table in the same scope
+  as its outer loop. The [B-tree iterators](../../core/std/borrowed-iteration.md)
+  use one [table](../../core/std/iter_steps.vive) to generate forward and
+  backward operations on keys and values (VC-015).
 - Indent the members under `codes Status =` or
   `codes Status columns label:bytes`. They keep their native
   values, spellings and lookup order (VC-012, VC-013, VC-015).
@@ -59,21 +64,32 @@ Existing application source and native callers need no changes.
 
 - A [package worker](../../core/design/packages.md) has one entry.
   A unit can specialize its copy for individual inputs shared by
-  all local calls. For a body that still makes calls, the estimated
+  all local calls. When inputs differ, it can also split the calls
+  into groups if they cover every site and the combined estimated
+  cost of their bodies fits within the cost of the original.
+  For a single body that still makes calls, the estimated
   saving must cover the remaining work. An exported entry keeps
   its full input domain (VC-003, VC-016, VC-019).
 - The [loop optimizer](../../core/design/loop-optimizer.md) can
   group complete fields, use a successful last-element check to
   bound a traversal and combine bitwise AND or OR at the input
-  width. It retains the full result when needed, including the seed
+  width. A proven bound on a loop input can narrow the intermediate
+  arithmetic that consumes it. The loop retains the full result when
+  needed, including the seed
   of an empty fold. Strict floating-point operations recheck the
   controls after a host accessor (VC-001, VC-003, VC-014).
 - Bounds analysis shares unchanged slot ranges across branches.
   It keeps the strongest evidence common to the incoming edges.
   The verifier checks each proposed removal (VC-019).
 
-### Convert rows of numbers
+### Compare and convert numbers
 
+- [Integer comparisons](../../surface/SYNTAX.md) accept signed
+  `min` and `max`. Write `min(max(n, -16), 15)` for a signed
+  input. Both literals inherit its type (VC-001).
+- The [row proof](../../proofs/lean/ViveProofs/Exports/Axis.lean)
+  checks both exports of `byte_rows_envelope`, including the two
+  results and refusal on overflow (VC-001, VC-005).
 - [Integer and binary32 conversions](../../core/std/primitives.md#convert-integer-and-binary32-rows)
   use one signed stride per dimension. Use the checked module to
   choose the rounding direction. The native module can use the
@@ -83,14 +99,6 @@ Existing application source and native callers need no changes.
   scalar expression handles nonfinite operands in this case
   (VC-001, VC-014).
 
-### Compose declaration tables
-
-A nested declaration loop can select a code family or table from the
-same scope as its outer loop. In the [collection iterators](../../core/std/borrowed-iteration.md),
-one [table](../../core/std/iter_steps.vive) names the forward and
-backward operations. The B-tree uses both for keys and for values.
-The generated names and calling conventions stay the same (VC-015).
-
 ### Use optional packages
 
 A package can select a bundled library with `cpython = { sdk = true }`.
@@ -99,16 +107,8 @@ for reference transfer, callback cleanup, and private tuple and list
 builders. The host supplies the Python headers, holds the interpreter
 lock and grants the foreign operations. Other packages need no Python
 headers. A [package lock](../../core/design/packages.md) identifies
-bundled libraries by SDK revision so it can move with the wheel.
-Refresh any lock that names the old installation path with
-`vive lock DIR` (VC-004, VC-012, VC-016).
-
-When calls have different literal inputs, a local public worker can
-use a separate body per group if all call sites are covered and
-together the bodies fit the cost of the original (VC-019).
-The new [row proof](../../proofs/lean/ViveProofs/Exports/Axis.lean)
-checks both exports of `byte_rows_envelope`, including the two
-results and refusal on overflow (VC-001, VC-005).
+bundled libraries by SDK revision so it can move with the wheel
+(VC-004, VC-012, VC-016).
 
 ## Draft 458 / contract 471 — Grouped calls, byte layouts and numeric operations
 
@@ -8969,3 +8969,5 @@ Interface review at `95ce17c952756a2d24f5abe730eda2cdb9b24040`: Review signed nu
 Interface review at `0296c0cfbbff2e01c7a664b2eaf6fb073c6a91c8`: Review composition of imported row tables and all directional iterator declarations
 
 Interface review at `dbcd82388a528468ec5245c8ffcc4fc3a9e61fda`: Review optional SDK packages, signed strides and complete local call contexts
+
+Interface review at `b98181181ebcf1f78d7c02260bf04b7c0dd55918`: Review signed comparison domains and propagated operand widths at loop entry

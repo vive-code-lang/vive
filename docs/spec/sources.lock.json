@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "dbcd82388a528468ec5245c8ffcc4fc3a9e61fda",
+  "reviewed_commit": "b98181181ebcf1f78d7c02260bf04b7c0dd55918",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18991,5 +18991,5 @@
       "path": "proofs/lean/ViveProofs/Arithmetic/Axis.lean"
     }
   ],
-  "review_reason": "Review optional SDK packages, signed strides and complete local call contexts"
+  "review_reason": "Review signed comparison domains and propagated operand widths at loop entry"
 }
