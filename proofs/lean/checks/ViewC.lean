@@ -191,6 +191,41 @@ fn both(frame:bytes, tail:word) -> value:word
       throwError "incorrect specialization of public byte selector in {root}"
 
 run_cmd
+  -- Adding a common sign mask must not hide the two smaller workers.
+  -- The subtraction and division paths cost too much to keep both copies.
+  for sign in ["mask","0x80000000"] do
+    for (ops,count) in [("0 1",2),("2 3",0)] do
+      let input ← IO.ofExcept <| Vive.Compiler.fromSource s!"places: word
+arithmetic wrapping
+
+fn apply op a b sign -> bits
+  x := f32.from_bits(a)?
+  y := f32.from_bits(b)?
+  if op == 0 return (x + y).bits
+  if op == 1 return (x * y).bits
+  if op == 2 return (x - y).bits ^ sign
+  if op == 3 return (x / y).bits ^ sign
+  fail
+
+fn rows edit bank:mutbytes values:bytes mode mask
+  static for op in [{ops}]
+    if mode == op
+      for i in ..(bank.len / 4)
+        at = 4 * i
+        a = bank.u32le[at]
+        b = values.u32le[at]
+        bank.u32le[at] = apply(op a b {sign})?.low
+      return"
+      let (graph,_) ← IO.ofExcept (input.prepareRoots "rows")
+      let plan := Vive.Core.ContextCalls.prepare graph "rows" {}
+      if (plan.choices.toList.countP (·.2.source == "apply")) != count then
+        throwError "incorrect specialization of arithmetic operations {ops} with {sign}"
+      -- Check the specialized calls on the ordinary target. The IEEE
+      -- vector prefix in the speed profile is outside the C reader.
+      let _ ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "rows"
+        (origin := input) (profile := some false))
+
+run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
     "proc pick in x:word ok x err x
   eq x 0 else skip

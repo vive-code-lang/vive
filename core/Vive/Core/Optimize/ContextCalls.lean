@@ -113,17 +113,19 @@ private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown
     groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
   return order.toList.filterMap groups.get?
 
-/-- To use one local body, keep each literal that agrees at every call. Once a position disagrees, stop looking it up. -/
-private def CallIndex.uniform? (index : CallIndex) (q : CheckedProc) : Option Group := do
+/-- The shared literals and whether the first call supplied more. If that
+    call supplied exactly these literals, a failed trial also rules out a split. -/
+private def CallIndex.uniform? (index : CallIndex) (q : CheckedProc) : Option (Group × Bool) := do
   let sites ← index.sites[q.decl.name]?
   let first :: rest := sites | none
   let mut shared := formals first q (← first.args?)
+  let supplied := shared.length
   guard (!shared.isEmpty)
   for site in rest do
     let row := (← site.args?).toArray
     shared := shared.filter fun (i,n) => row[i]?.bind site.literal? == some n
     guard (!shared.isEmpty)
-  return ⟨shared,sites,sites.length⟩
+  return (⟨shared,sites,sites.length⟩,shared.length < supplied)
 
 private def localIndex (g : Checked) (root : String) : CallIndex :=
   let byName := g.proceduresByName
@@ -233,21 +235,34 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   for member : q in g.procs do
     let name := q.decl.name
     if q.code.size > work then continue
-    let entries := if q.decl.isPrivate then classes.groups q else match classes.uniform? q with
-      | some group => [group]
-      | none => classes.groups q true
-    unless entries.any (!·.arguments.isEmpty) do continue
+    let common := if q.decl.isPrivate then none else classes.uniform? q
+    let mut entries := if common.isSome then [] else classes.groups q (!q.decl.isPrivate)
+    unless common.isSome || entries.any (!·.arguments.isEmpty) do continue
     let original := issued (q.reachable.toOption.getD [])
     let mut variants := #[]
+    if let some (group,more) := common then
+      if let some v := residual? q inputs group original then
+        variants := #[v]
+        work := work - q.code.size
+      else
+        -- At most one extra trial per worker before the bounded split.
+        unless more && 2 * q.code.size ≤ work do continue
+        entries := classes.groups q true
+    let contexts := entries.length
+    let shared := contexts ≤ 1
+    let split := !q.decl.isPrivate && !shared
+    if split && contexts * q.code.size > work then continue
+    let mut total := 0
     for group in entries do
       if group.arguments.isEmpty then continue
       if q.code.size > work then break
       work := work - q.code.size
-      if let some v := residual? q inputs group original then variants := variants.push v
-    let contexts := entries.length
-    let shared := contexts == 1
-    if !q.decl.isPrivate && !shared then
-      if variants.size != contexts || variants.foldl (fun n v => n + v.residual) 0 > original then continue
+      if let some v := residual? q inputs group original then
+        total := total + v.residual
+        if split && total > original then break
+        variants := variants.push v
+      else if split then break
+    if split && variants.size != contexts then continue
     let ranked := variants.qsort fun a b =>
       let gain := fun (v : Variant q) => v.group.count*(original-v.residual)
       gain a * b.residual > gain b * a.residual

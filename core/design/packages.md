@@ -780,13 +780,25 @@ otherwise prevent the native compiler from inlining hot calls. This
 rule estimates cost from reachable instructions. It cannot predict
 every native inlining decision.
 
-If no position agrees, the [planner](../Vive/Core/Optimize/ContextCalls.lean)
-groups the calls by their known arguments. For example, callers
-of the same arithmetic helper may ask for addition and subtraction.
-Vive splits the local worker only if every call is covered and
-the versions together fit the estimated cost of the general body.
-Each version can then participate in loop optimization. A call
-without any known input keeps the general body available.
+If the shared inputs save too little work, the
+[planner](../Vive/Core/Optimize/ContextCalls.lean) groups the calls by
+their full set of known arguments. For example, two callers may
+convert the same row width to different formats. Knowing the width
+may eliminate no work. Knowing the format lets each caller drop
+the other conversion.
+
+Vive splits the local worker only if every call is covered and the
+versions together cost no more than the general body. Each version
+can then participate in loop optimization. A call without any known
+inputs keeps the general body. The planner stops as soon as a group
+fails to save work or the total exceeds the budget. The shared
+inputs need at most one extra analysis per worker.
+
+[Check coverage](checked-declarations.md#check-proof-coverage) for the
+entry you ship. Specializing a helper can enable a packed floating-point
+loop. The C reader can verify the scalar calls in this
+[example](../../proofs/lean/checks/ViewC.lean), but does not yet verify
+the grouped floating-point updates from two views in the speed profile.
 
 The exported worker
 accepts the full input domain. Native providers, callbacks and resident
