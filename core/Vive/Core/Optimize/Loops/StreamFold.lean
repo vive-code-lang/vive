@@ -67,7 +67,7 @@ private def trace? (effects : EffectPlan) (proc : CheckedProc) (region : Region)
   let header := region.header
   let slots := proc.decl.slots.toArray
   let start := Lap.enter proc header slots #[index] [] region.size
-  let (lap,decision,choices) ← start.run? effects proc (fun i => slots[i]!.ty)
+  let (lap,decision,choices) ← start.run? effects proc slots
     region.contains region.size header first none
   guard (decision.isNone && choices.choices.isEmpty && !choices.fitsPresence)
   let body := lap.body

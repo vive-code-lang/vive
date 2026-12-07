@@ -207,17 +207,6 @@ private def Condition.ofTest? (t : Test) : Option Condition := do
 private def Condition.agrees (a b : Condition) : Bool :=
   a == b || (a.cmp == .eq && b.cmp == .eq && a.left == b.right && a.right == b.left)
 
-/-- A test of a computed lane may replace that lane with a constant.
-    The skipped edge already read its value at the comparison. -/
-private def Lap.defaultLane? (lap : Lap) (p : CheckedProc) (test : Test) (pc next : Nat) : Option Lap := do
-  let arm ← LiteralBranches.literalArm? p pc
-  guard (arm.finish == next)
-  let old ← lap.read (.reg arm.dst)
-  guard (old matches .term _)
-  guard (old == test.left || old == test.right)
-  let (lap,value) := lap.value (.select test (.literal arm.value) old)
-  return lap.bind arm.dst value
-
 /-- Identify the extent tested against a known word on an equality edge. -/
 private def Test.equalExtent? (t : Test) (body : Body) (word : Value) : Option Nat := do
   guard (t.cmp == .eq)
@@ -300,8 +289,10 @@ def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors :
 
 /-- Follow one lap and retain each checked exit in source order. -/
 def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
-    (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat)
+    (slots : Array Slot) (inside : Nat → Bool) (count head first : Nat)
     (arm : Option Bool) : Option (Lap × Option Condition × StreamReads) := do
+  let ty := fun (i : Nat) => slots[i]!.ty
+  let post := Thunk.mk fun _ => Helpers.lapJoins? p inside head first
   let mut endpoint := false
   let mut present := #[]
   let mut choices := #[]
@@ -340,18 +331,15 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
         pc := finish
         present := present.push view
         endpoint := true
+      else if let some (result,finish) := Helpers.branchAt? effects p slots post pc lap then
+        guard (inside finish)
+        lap := result
+        pc := finish
       else
         guard (inside next && inside other)
         branched := true
-        if let some result := lap.defaultLane? p t next other then
-          lap := result
-          pc := other
-        else if let some result := lap.defaultLane? p {t with takeTrue := false} other next then
-          lap := result
-          pc := next
-        else
-          present := present.push (← t.equalExtent? lap.body (.literal 0))
-          pc := other
+        present := present.push (← t.equalExtent? lap.body (.literal 0))
+        pc := other
     | .step (.call name _ actuals windows) next _ =>
       lap ← Helpers.expand effects name lap actuals windows (allowAmbient := true)
       pc := next
@@ -460,7 +448,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let ty := fun (i : Nat) => slots[i]!.ty
   let start := Lap.enter p head slots unitCursors known members.size
   let initial := start.frame
-  let (lap,decision,streams) ← start.run? effects p ty inside members.size head first arm
+  let (lap,decision,streams) ← start.run? effects p slots inside members.size head first arm
   for t in decision.toList ++ (streams.choices.map ReadChoice.test).toList do
     let stable : Arg → Bool
       | .lit _ => true

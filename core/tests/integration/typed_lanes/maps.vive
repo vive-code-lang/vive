@@ -251,19 +251,13 @@ fn endpoint_payload(src:bytes, edit dst:mutbytes, start:word)
     value := if at == src.len then 0 else src.u16le[at]
     dst.u16le[2 *% i] = value
 
-proc conditional_map in src:bytes dst:mutbytes reject:word ok = err =
-  locals pos:word stop:word byte:word value?:word
-  bytes.len stop dst
-  set pos 0
-head: lt pos stop else done
-  bytes.load byte src pos ?
-  call fold_byte byte reject value ?
-  bytes.store dst pos value ?
-  drop value
-  add pos pos 1
-  jump head
-done: return ok
-end
+fn conditional_map(src:bytes, edit dst:mutbytes, reject:word)
+  for i in ..dst.len
+    value := src[i]
+    if value < 128
+      guard value != reject
+    else value = 255 -% value
+    dst[i] = value
 
 # 4:2:0 requires room for nine chroma samples, writes eight pixel pairs,
 # and leaves the odd final pixel and physical row padding untouched.

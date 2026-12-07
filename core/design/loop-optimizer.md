@@ -239,7 +239,20 @@ iterations can then choose a single arm of the helper. For example, one
 loop can call a shared operation with a minimum selector and another
 with a maximum selector. Neither needs a separate implementation.
 
-In an integer lane map, a branch such as `if !n then n = 65536` replaces the value just tested. The lane planner checks the assignment with the same literal-arm reader. Its destination must hold one of the comparison operands, and the assignment must rejoin the skipped edge. Each lane selects its new value before any following store. The existing [assignment replay](../Vive/Core/LiteralBranchBounds.lean) covers the optional jump, and the [typed lane fixture](../tests/integration/typed_lanes/maps.vive) expands a zero dimension field while preserving the prefix written before a short destination.
+A loop and a helper use the same [evaluator](../Vive/Core/Optimize/Loops/Lanes/Helpers.lean)
+for a branch on a computed word. In [`conditional_map`](../tests/integration/typed_lanes/maps.vive),
+each byte below 128 must pass a guard. A larger byte becomes `255 -% value`.
+The planner follows both arms to their next shared instruction. It
+selects a value per lane and applies the guard only to lanes taking
+the first arm. The same rule handles `if !n then n = 65536`.
+
+The planner can evaluate both arms only if the speculative operations
+are safe. A conditional payload read or a change to floating-point
+status needs its own schedule or the original branch. If a checked
+guard fails, the scalar loop resumes at the start of the group and
+publishes just the prefix before the failure. The first dynamic
+branch builds a graph of the reachable instructions of that
+iteration. Later branches reuse its joins.
 
 For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/Arithmetic.lean) bounds each required expression by `a*x + b` in mathematical integers. It takes the largest initial value and covers every backedge. Folding a byte into `r*x + byte` needs the bound `r*x + 255`. A proof covering all trips applies to the original loop. If the proof covers only a limited number of trips, an ordered version tests that limit on entry. Longer inputs run the checked loop, where leading zeros can still produce a valid result. Inspect the number of proved tests and the trip limit in the report.
 

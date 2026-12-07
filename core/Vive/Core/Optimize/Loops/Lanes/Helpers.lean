@@ -8,17 +8,39 @@ namespace Vive.Core.Loops.Lanes.Helpers
 
 private def refuses (p : CheckedProc) (pc : Nat) := p.code[pc]? matches some (.ret false)
 
-/-- Immediate postdominators on a helper's successful execution. A checked
+/-- Successors on a checked path. A checked
     primitive's refusal is handled by the original lap on replay. Both
     comparison edges remain until an actual argument selects one. -/
-private def joins (p : CheckedProc) : Option (Array Nat) := do
-  let edges := p.code.map fun
-    | .jump next => [next]
-    | .step (.cmp ..) yes no =>
-      if yes == no || refuses p no then [yes] else if refuses p yes then [no] else [yes,no]
-    | .step _ yes _ => [yes]
-    | .ret _ | .fault => []
-  ControlFlow.acyclicJoins? edges
+private def successors (p : CheckedProc) : Instr → List Nat
+  | .jump next => [next]
+  | .step (.cmp ..) yes no =>
+    if yes == no || refuses p no then [yes] else if refuses p yes then [no] else [yes,no]
+  | .step _ yes _ => [yes]
+  | .ret _ | .fault => []
+
+abbrev Joins := Thunk (Option (Nat → Nat))
+
+/-- Number just the reachable sites of one lap, starting at its first
+    instruction. Backedges to the header and exits end the traversal. -/
+def lapJoins? (p : CheckedProc) (inside : Nat → Bool) (head first : Nat) :
+    Option (Nat → Nat) := do
+  let mut pcs := #[first]
+  let mut ids := ({} : Std.HashMap Nat Nat).insert first 0
+  let mut edges := #[]
+  while edges.size < pcs.size do
+    let pc := pcs[edges.size]!
+    let mut next := []
+    if pc != head && inside pc then
+      for dst in successors p p.code[pc]! do
+        let i := ids.getD dst pcs.size
+        if i == pcs.size then
+          ids := ids.insert dst i
+          pcs := pcs.push dst
+        next := i :: next
+    edges := edges.push next.reverse
+  let post ← ControlFlow.acyclicJoins? edges
+  let stop := p.code.size
+  return fun pc => pcs[post[ids[pc]!]!]?.getD stop
 
 /-- Both arms of a dynamic branch may be evaluated before selecting a
     result. Arithmetic that touches the FP environment and payload accesses
@@ -109,7 +131,7 @@ mutual
 /-- A branch rejoins the next shared instruction before interpretation
     continues. The visit budget includes both arms and every nested call. -/
 private partial def walk (context : Context) (stack : List String) (p : CheckedProc)
-    (slots : Array Slot) (post : Thunk (Option (Array Nat))) (active : Option Test)
+    (slots : Array Slot) (post : Joins) (active : Option Test)
     (start stop : Nat) (lap : Lap) : Option Lap := do
   let ty := fun (i : Nat) => slots[i]!.ty
   let mut pc := start
@@ -133,7 +155,7 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
         state ← state.test cmp a b false
         pc := no
       else
-        let join := (← post.get)[pc]!
+        let join := (← post.get) pc
         let prior := state.body.tests
         let outer := if context.allowAmbient then active else none
         let (first,leftPath) := branch state outer test
@@ -184,9 +206,10 @@ private partial def enter (context : Context) (stack : List String) (active : Op
       state := {state with views := state.views.set! w.position (some (.slice start.val count.toNat start.property)),
                            body := {state.body with windows := state.body.windows.push last}}
     else return ← none
-  let post := Thunk.mk fun _ => do
+  let post : Joins := Thunk.mk fun _ => do
     guard (p.code.size ≤ caller.mapperSteps)
-    joins p
+    let parents ← ControlFlow.acyclicJoins? (p.code.map (successors p))
+    return fun pc => parents[pc]!
   if let some leaf := p.decl.nativeLeaf then
     -- A lifted lap uses one floating environment. Reject strict arithmetic
     -- before its first ambient leaf. Primitive rejects the reverse order.
@@ -207,6 +230,16 @@ private partial def enter (context : Context) (stack : List String) (active : Op
   return result
 
 end
+
+/-- Resume the original lap at the join. The helper evaluator admits
+    only pure operations in the arms and predicates their checked guards. -/
+def branchAt? (effects : EffectPlan) (p : CheckedProc) (slots : Array Slot)
+    (post : Joins) (pc : Nat) (lap : Lap) : Option (Lap × Nat) := do
+  let join := (← post.get) pc
+  guard (join < p.code.size)
+  let context : Context := ⟨effects, fun ty => ty.isScalar || ty.isByteView, false⟩
+  let state ← walk context [p.decl.name] p slots post none pc join lap
+  return (state, join)
 
 /-- Expand a demanded checked call into the enclosing lap's expression DAG.
     Scalar outputs return to their own actuals and byte views keep their root. -/
