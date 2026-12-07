@@ -10,6 +10,7 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | The same integer at the end of most calls | [Give the input a default](#pass-positional-values) |
 | The same trailing values in every return | [Give the result group a default](#give-success-results-a-default) |
 | Several early returns for one value | [Write the conditions in order](#return-one-value) and end with the fallback |
+| The same calculation for several destinations | [Supply one column of operands](#bind-and-return-several-results) with `each [x y z]` |
 | The same fields in different orders | [Read a named tuple](#bind-and-return-several-results) or [construct a record](#construct-records-from-named-inputs) |
 | The same parameter modes on several procedures | [Declare a shared signature](#share-a-signature-across-procedures) |
 | Casts at each field, argument or result | [Let the destination widen the value](#widen-a-value-and-keep-the-original-arithmetic) |
@@ -399,6 +400,24 @@ A comma separates a group
 from an expression, as in `return found index, count + 1`. Use commas
 between destinations that include a field or index, as in
 `row.low, row.high = hi lo`.
+
+When only a few inputs vary, write the calculation once with
+`each [a b c]`. For example, read three binary32 samples at
+independent positions.
+
+```vive
+fn read_rgb(src:bytes, r g b:word) -> red green blue:f32
+  red green blue = f32.from_bits(src.u32le[4 * each [r g b]])?
+```
+
+This reads positions `r`, `g` and `b` in order. With two columns,
+`each [x y] + each [dx dy]` means `x + dx, y + dy`. Give each
+destination one cell in every column. A cell can be a name, a field
+like `point.x`, or an unsigned integer literal.
+
+The **whole expression runs once per destination**. If one evaluation
+fails, earlier effects such as edits in a call remain visible. Vive
+publishes the tuple only after all the expressions succeed.
 
 A result tuple can repeat a scalar literal with `..literal`. The
 destination list determines the width. In this example the first

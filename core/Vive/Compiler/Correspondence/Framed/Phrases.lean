@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Parameters
 import Vive.Surface.Frame.Logical.Updates
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.TupleColumns
 import Vive.Surface.Syntax.Lists
 import Vive.Source.Instruction
 
@@ -304,6 +304,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     let keys ← commaList named
     let fresh ← accept ":="
     unless fresh do expect "="
+    if let some es ← Frame.eachOperands? keys.length then return .tuple keys fresh es.toList
     return .tuple keys fresh (← results (keys.map (·.text)))
   if logical && first == "place" && (next == ".." || Frame.placeName next) then
     discard take

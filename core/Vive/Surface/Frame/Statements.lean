@@ -4,6 +4,7 @@ import Vive.Surface.Frame.LiteralWindow
 import Vive.Surface.Frame.Open
 import Vive.Surface.Frame.Closure
 import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.TupleColumns
 
 namespace Vive.Surface.Frame
 
@@ -260,12 +261,17 @@ private def tupleAssign : Compile Unit := do
   while ← accept "," do names := names.push (← name)
   let declaration ← accept ":="
   unless declaration do expect "="
-  let first ← syntaxP resultOperand
-  if (← peek).text == ";" then
-    if ← bindCall? names first declaration then
-      expect ";"
-      return
-  let exprs ← resultOperands names[0]! first (names.toList.map (·.text))
+  let mut exprs := #[]
+  if let some values ← syntaxP (eachOperands? names.size) then
+    expect ";"
+    exprs := values
+  else
+    let first ← syntaxP resultOperand
+    if (← peek).text == ";" then
+      if ← bindCall? names first declaration then
+        expect ";"
+        return
+    exprs ← resultOperands names[0]! first (names.toList.map (·.text))
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
   if declaration then return ← declareTuple names exprs
   if let #[n] := names then return ← expressionTo (← bindLocal n "word") exprs[0]!

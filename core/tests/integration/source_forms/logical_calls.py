@@ -1747,6 +1747,39 @@ fn caller x y -> ok a b
     check_framed(work)
 
 
+def check_tuple_columns(work):
+    fn = export(work, """places: word
+struct Pair lo hi
+private fn visit edit n, valid -> next
+  guard valid
+  n +%= 1
+  next = n
+private fn revise edit x y count, active
+  x y = visit(edit count, each [1 active])?
+fn caller each:bytes active -> x y count
+  p q = each[0], each [1]
+  a b := Pair(each [p q] each [1 2])
+  x y = each [a.lo b.lo] +% each [a.hi b.hi]
+  x y = each [y x]
+  count = 0
+  if !try revise(x y count active) return
+""", [BYTE, c.c_size_t, WORD])
+    data = (c.c_uint8 * 2)(7, 13)
+    assert observe(fn, data, 2, 0) == (15, 8, 1)
+    assert observe(fn, data, 2, 1) == (1, 2, 2)
+    check_framed(work)
+
+    source = work / "caller.vive"
+    for expr, diagnostic in [
+        ("each [1 2] + each [1 2 3]", ":3:22: S_SYNTAX: expected 2 cells in 'each', found 3"),
+        ("each [1 18446744073709551616]", ":3:17: S_SYNTAX: integer does not fit in a word"),
+    ]:
+        source.write_text(f"places: word\nfn caller n -> x y\n  x y = {expr}\n")
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", source, "caller", "vive_caller"],
+                             capture_output=True, text=True)
+        assert bad.returncode and diagnostic in bad.stderr, bad.stderr
+
+
 def check_tuple_binding(work):
     fn = export(work, """places: word
 private fn swap_widths(a:u16, b:u32) -> first:u32, second:u16
@@ -2751,7 +2784,7 @@ def main():
         check_named_literal_rows, check_fragment_inputs, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
-        check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
+        check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_tuple_columns, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
