@@ -89,6 +89,20 @@ instance : Roundtrip Assembly.Feature where
     | compiler name probe =>
       change (do let p ← fromJson? (toJson probe); return Assembly.Feature.compiler name p) = _
       rw [Roundtrip.restored]; rfl
-record_codec Assembly.Variant
+instance : Roundtrip Assembly.Variant where
+  restored x := by
+    obtain ⟨a,fs,words,regs,text⟩ := x
+    have fields (inputs : List String) : (do
+      let memoryInputs ← fromJson? (toJson inputs)
+      let instructions ← fromJson? (toJson text)
+      let arch ← fromJson? (toJson a)
+      let features ← fromJson? (toJson fs)
+      let clobbers ← fromJson? (toJson regs)
+      pure ({arch,features,memoryInputs,clobbers,instructions} : Assembly.Variant)) =
+        Except.ok ⟨a,fs,inputs,regs,text⟩ := by
+      simp [Roundtrip.restored,bind,Except.bind,pure,Except.pure]
+    cases words with
+    | nil => exact fields []
+    | cons h t => exact fields (h::t)
 
 end ViveProofs.Packages.Codec

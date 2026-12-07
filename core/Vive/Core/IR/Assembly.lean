@@ -68,6 +68,7 @@ def validClobber (text : String) :=
 structure Variant where
   arch : Arch
   features : List Feature
+  memoryInputs : List String := []
   clobbers : List String := []
   instructions : Array String := #[]
   deriving Repr, Inhabited

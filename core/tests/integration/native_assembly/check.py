@@ -29,6 +29,26 @@ def check_table(tmp):
         subprocess.run([exe], check=True)
 
 
+def check_memory_inputs(tmp):
+    source = HERE / "memory_inputs.vive"
+    command = [ISSUER, "export", source, "apply", "vive_apply"]
+    denied = subprocess.run(command, capture_output=True)
+    assert denied.returncode and b"--trust-asm-module" in denied.stderr
+    generated = subprocess.check_output([*command, "--trust-asm-module", source])
+    program = generated + (HERE / "memory_inputs.c").read_bytes()
+    for flags in ([], ["-DVIVE_DISABLE_ASM"]):
+        assert run_main(tmp / "snapshot", program, *flags) == 1
+
+    original = source.read_text()
+    clause = next(line for line in original.splitlines() if "operand rm" in line)
+    bad = tmp / "choice.vive"
+    for choice in ("rm sum", "rm dst", "rm dst_len", "rm missing", "m v0", "rm"):
+        bad.write_text(original.replace(clause, "  operand " + choice))
+        result = subprocess.run([ISSUER, "export", bad, "apply", "vive_apply", "--trust-asm-module", bad],
+                                capture_output=True)
+        assert result.returncode and b"operand rm" in result.stderr
+
+
 def check_headers(tmp):
     source = tmp / "alias.vive"
     command = [ISSUER, "export", source, "apply", "vive_apply", "--trust-asm-module", source]
@@ -66,6 +86,7 @@ def check():
         tmp = Path(tmp)
         check_table(tmp)
         check_headers(tmp)
+        check_memory_inputs(tmp)
         generated = subprocess.check_output([ISSUER, SOURCE, "--trust-asm-module", SOURCE])
         for flags, answer in (([], 0x0807060504030201 if platform.machine().lower() in
                                {"arm64", "aarch64", "amd64", "x86_64"} else 99), (["-DVIVE_DISABLE_ASM"], 99)):

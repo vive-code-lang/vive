@@ -57,6 +57,7 @@ private def registerList (names : List String) : String := Id.run do
 
 private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List String := Id.run do
   let used := v.references?.getD []
+  let mut addresses := []
   let mut inputs := []
   let mut outputs := []
   let mut declarations := []
@@ -76,9 +77,21 @@ private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List Str
         else [(s.name,value)]
       for (name,expr) in bindings do
         if used.contains name then
-          inputs := s!"[{name}] \"r\" ({expr})" :: inputs
+          if Foreign.assemblyView s.ty && name == s.name then
+            addresses := s!"\"r\" ({expr})" :: addresses
+          if v.memoryInputs.contains name then
+            let snapshot := "in" ++ toString i
+            declarations := s!"  const uint64_t {snapshot} = {expr};" :: declarations
+            inputs := s!"[{name}] \"rm\" ({snapshot})" :: inputs
+          else inputs := s!"[{name}] \"r\" ({expr})" :: inputs
   let clobbers := (["cc"] ++ (if e.proc.decl.args.any (Foreign.assemblyView ·.ty) then ["memory"] else []) ++ v.clobbers)
-  return declarations.reverse ++
+  -- A store in the template can precede a word read. Expose the
+  -- borrowed addresses to a compiler barrier after taking snapshots,
+  -- so the optimizer cannot reuse a source cell as a later rm operand.
+  let barrier := if v.memoryInputs.any used.contains && clobbers.contains "memory" then
+      ["  __asm__ volatile (\"\" : : " ++ String.intercalate ", " addresses.reverse ++ " : \"memory\");"]
+    else []
+  return declarations.reverse ++ barrier ++
     (if e.fpEnvironment then ["  vv_ieee_control saved_env = vv_ieee_save();"] else []) ++
     ["  __asm__ volatile ("] ++ (v.instructions.toList.map fun line => "    " ++ quoted line ++ " \"\\n\\t\"") ++
     ["    : " ++ String.intercalate ", " outputs.reverse, "    : " ++ String.intercalate ", " inputs.reverse,

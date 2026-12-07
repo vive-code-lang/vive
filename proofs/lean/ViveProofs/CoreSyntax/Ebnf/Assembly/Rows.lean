@@ -27,18 +27,29 @@ theorem Rules.target_iff (r : Rules g) : Accepts g (ref "assembly-target") ws �
     | toolchain pre valid =>
       exact .inr (.inr ⟨[_],_,rfl,macro_iff.mpr ⟨_,rfl,.toolchain pre valid⟩,macro_features.mpr ⟨fs,h⟩⟩)
 
+private theorem memory_iff : Accepts g memory ws ↔
+    ∃ n ns, ws = "operand"::"rm"::n::ns ∧ Physical.Assembly.InputNames (n::ns) := by
+  simp only [memory,keyword,inputs_iff]
+  constructor
+  · rintro ⟨_,rfl,_,rfl,n,ns,rfl,valid⟩
+    exact ⟨n,ns,rfl,valid⟩
+  · rintro ⟨n,ns,rfl,valid⟩
+    exact ⟨_,rfl,_,rfl,n,ns,rfl,valid⟩
+
 theorem Rules.member_iff (r : Rules g) : Accepts g (ref "assembly-member") ws ↔
-    (∃ regs, ws = "clobber"::regs ∧ Registers regs) ∨ ∃ s, ws = ["|",s] := by
-  rw [reference (r.forms "assembly-member" member (by simp [shapes])),choice,keyword,keyword]
+    (∃ regs, ws = "clobber"::regs ∧ Registers regs) ∨
+    (∃ n ns, ws = "operand"::"rm"::n::ns ∧ Physical.Assembly.InputNames (n::ns)) ∨ ∃ s, ws = ["|",s] := by
+  rw [reference (r.forms "assembly-member" member (by simp [shapes])),choice,choice,memory_iff,keyword,keyword]
   simp only [registers,text_iff]
-  exact or_congr Iff.rfl ⟨fun ⟨_,e,s,f⟩ => ⟨s,f ▸ e⟩,fun ⟨s,e⟩ => ⟨[s],e,s,rfl⟩⟩
+  exact or_congr Iff.rfl (or_congr Iff.rfl ⟨fun ⟨_,e,s,f⟩ => ⟨s,f ▸ e⟩,fun ⟨s,e⟩ => ⟨[s],e,s,rfl⟩⟩)
 
 theorem Rules.add_iff (r : Rules g) (v : Variant) (before : List Variant) :
     Accepts g (ref "assembly-member") ws ↔ ∃ u, Step ws (v::before) (u::before) := by
   rw [r.member_iff]
   constructor
-  · rintro (⟨rs,rfl,ready⟩ | ⟨_,rfl⟩)
+  · rintro (⟨rs,rfl,ready⟩ | ⟨n,ns,rfl,ready⟩ | ⟨_,rfl⟩)
     · exact ⟨_,.clobber ready⟩
+    · exact ⟨_,.memory ready⟩
     · exact ⟨_,.instruction⟩
   · rintro ⟨u,s⟩
     generalize eq : (u::before) = vs at s
@@ -47,6 +58,7 @@ theorem Rules.add_iff (r : Rules g) (v : Variant) (before : List Variant) :
       have len := congrArg List.length eq
       simp at len
     | clobber ready => exact .inl ⟨_,rfl,ready⟩
-    | instruction => exact .inr ⟨_,rfl⟩
+    | memory ready => exact .inr (.inl ⟨_,_,rfl,ready⟩)
+    | instruction => exact .inr (.inr ⟨_,rfl⟩)
 
 end ViveProofs.CoreSyntax.Ebnf.Assembly

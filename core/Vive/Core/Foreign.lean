@@ -137,6 +137,12 @@ def checkOperands (args : List Slot) (names : List String) (v : Assembly.Variant
   if let some missing := args.find? (fun s => !s.live && !refs.contains s.name) then
     throw s!"assembly output '{missing.name}' needs an operand"
 
+/-- A register-or-memory operand denotes the value of a word input. -/
+def checkMemoryInputs (args : List Slot) (v : Assembly.Variant) : Result Unit := do
+  v.memoryInputs.forM fun name => do
+    unless args.any (fun s => s.name == name && s.live && s.ty == .word) do
+      throw s!"operand rm '{name}' requires a live word input"
+
 /-- Plain objects admit either loan. Byte descriptors require a shared owner. -/
 def regionLoan (records : List Record) (owner view : Slot) : Bool :=
   match owner.ty, owner.methodMode, view.ty with
@@ -175,6 +181,7 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
     unless names.all (fun n => Vive.Identifier.valid n) && Vive.allDistinct names do
       throw "assembly operand names must be distinct register identifiers"
     variants.forM (checkOperands d.args names)
+    variants.forM (checkMemoryInputs d.args)
   else if let some (.ambient op) := d.nativeLeaf then
     let slots := d.args.map fun s => (s.ty, s.live, d.liveOnExit true s, d.liveOnExit false s)
     let outputs := (← op.outputs).map fun ty => (ty,false,true,false)

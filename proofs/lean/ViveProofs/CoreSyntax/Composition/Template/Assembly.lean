@@ -87,7 +87,7 @@ private def operands (names : Array String) (rows : List String) : List String :
   if names.isEmpty then rows else
   let env := formals names
   rows.map fun raw => match words true raw with
-    | "target"::_ | "clobber"::_ => Frame.Substitution.text raw env
+    | "target"::_ | "clobber"::_ | "operand"::_ => Frame.Substitution.text raw env
     | _ => raw
 
 def resolved (names : Array String) (hd : String) : Bool :=

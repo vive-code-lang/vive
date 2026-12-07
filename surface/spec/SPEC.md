@@ -5942,6 +5942,12 @@ the OS advertises the instruction. A build targeting CRC needs no
 runtime query. Grant the declaring module's `asm:` origin in `[native].trust`
 when building the package. [Core assembly rules](../../core/spec/SPEC.md#native-assembly)
 
+List live word inputs after `operand rm` in a target section to allow
+register or memory sources for those words. Their values are captured
+before the instruction block and can be read after stores to a borrowed
+view. Each named operand's instructions must accept both locations.
+[Multi-target example](../../core/tests/integration/native_assembly/memory_inputs.vive)
+
 A private instruction leaf can read a `slice<T>` of plain native elements
 directly. The leaf gets the original address and element count. A caller
 can lend the same slice to its portable fallback. See

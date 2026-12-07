@@ -52,6 +52,18 @@ private theorem names_iff : Accepts g names ws ↔ ∀ w ∈ ws, Name w := by
   exact ⟨fun h w m => (Grammar.Lexical.name_iff w false).mp (atom_list h w m),
     fun h => list_atoms (fun w m => (Grammar.Lexical.name_iff w false).mpr (h w m))⟩
 
+theorem inputs_iff : Accepts g inputs ws ↔ ∃ n ns, ws = n::ns ∧ Physical.Assembly.InputNames (n::ns) := by
+  rw [sequence]
+  constructor
+  · rintro ⟨_,_,rfl,head,more⟩
+    cases head with
+    | token ok =>
+      refine ⟨_,_,rfl,?_⟩
+      simpa [Physical.Assembly.InputNames] using And.intro ((Grammar.Lexical.name_iff ..).mp ok) (names_iff.mp more)
+  · rintro ⟨n,ns,rfl,valid⟩
+    exact ⟨[n],ns,rfl,.token ((Grammar.Lexical.name_iff ..).mpr (valid n (.head _))),
+      names_iff.mpr fun x m => valid x (.tail _ m)⟩
+
 theorem macro_features : Accepts g names ws ↔ ∃ fs, Each (Requirement (.targetMacro n)) ws fs := by
   rw [names_iff,each_exists]
   exact ⟨fun h w m => ⟨_,bare (h w m)⟩,fun h w m => let ⟨_,f⟩ := h w m; plain f⟩

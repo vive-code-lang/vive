@@ -42,6 +42,8 @@ theorem target_iff : target loc name ws = .ok v ↔ Target name ws v := by
     rw [architecture_iff.mpr head]
     exact bind_iff.mpr ⟨_,(features loc).mpr inputs,rfl⟩
 
+def InputNames (xs : List String) := ∀ name ∈ xs, Name name
+def memory (v : Variant) (xs : List String) : Variant := {v with memoryInputs := v.memoryInputs ++ xs}
 def Registers (regs : List String) := ∀ r ∈ regs, Name r ∨ (Vive.Core.Assembly.registerRange? r).isSome
 def clobber (v : Variant) (regs : List String) : Variant := {v with clobbers := v.clobbers ++ regs}
 def instruction (v : Variant) (text : String) : Variant := {v with instructions := v.instructions.push text}
@@ -49,11 +51,16 @@ def instruction (v : Variant) (text : String) : Variant := {v with instructions 
 inductive Step : List String → List Variant → List Variant → Prop
   | target (h : Target n fs v) : Step ("target"::n::fs) vs (v::vs)
   | clobber (h : Registers rs) : Step ("clobber"::rs) (v::vs) (clobber v rs::vs)
+  | memory (h : InputNames (n::rs)) : Step ("operand"::"rm"::n::rs) (v::vs) (memory v (n::rs)::vs)
   | instruction : Step ["|",text] (v::vs) (instruction v text::vs)
 
 private theorem registers_iff {rs : List String} :
     (rs.all Vive.Core.Assembly.validClobber) = true ↔ Registers rs := by
   simp [List.all_eq_true,Registers,Vive.Core.Assembly.validClobber,name_iff]
+
+private theorem inputs_iff {names : List String} :
+    names.all (Vive.Identifier.valid ·) = true ↔ InputNames names := by
+  simp [List.all_eq_true,InputNames,name_iff]
 
 theorem step_iff : add prev ln = .ok vars ↔ Step ln.words prev vars := by
   unfold add
@@ -72,6 +79,14 @@ theorem step_iff : add prev ln = .ok vars ↔ Step ln.words prev vars := by
         rw [eq]
         exact .clobber (registers_iff.mp ok)
       · cases h
+    · rename_i n ns v vs eq
+      dsimp only at h
+      split at h
+      · rename_i ok
+        cases h
+        rw [eq]
+        exact .memory (inputs_iff.mp ok)
+      · cases h
     · rename_i text v vs eq
       cases h
       rw [eq]
@@ -82,6 +97,7 @@ theorem step_iff : add prev ln = .ok vars ↔ Step ln.words prev vars := by
     cases h with
     | target start => simp [target_iff.mpr start,bind,Except.bind,pure,Except.pure]
     | clobber regs => simp [registers_iff.mpr regs,clobber,bind,Except.bind,pure,Except.pure]
+    | memory names => simp [inputs_iff.mpr names,memory,bind,Except.bind,pure,Except.pure]
     | instruction => rfl
 
 end ViveProofs.CoreSyntax.Physical.Assembly
