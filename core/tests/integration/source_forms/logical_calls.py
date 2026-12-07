@@ -92,6 +92,7 @@ fn caller(data:Wire) -> code bits size
 def check_result_selection(work):
     source = """places: word
 struct Cell<T> low:T
+type Selected<A,B> = B
 struct Packet cell:Cell<u8>
 
 private fn advance edit clock -> c:Cell<u8>
@@ -100,7 +101,7 @@ private fn advance edit clock -> c:Cell<u8>
   return .(u8(clock))
 
 private fn digits a b c -> total = 100 * a + 10 * b + c
-private saved<T>(value:T) -> c:Cell<T> = .(value)
+private saved<T>(value:T) -> c:Selected<word,Cell<T>> = .(value)
 private fn lend data:bytes -> part:bytes@data = data[..]
 private fn borrow p:&Packet -> row:&Packet@p = &p
 private fn octet c:&Cell<u8> -> value:u8 = c.low
@@ -1703,7 +1704,9 @@ fn caller(limit) -> count total left
 def check_traversal(work):
     fn = export(work, """places: word
 arithmetic wrapping
-fn caller(edit data:mutbytes, rows:view<bool>, first limit) -> sum last before
+type Id<T> = T
+type Flags = Id<view<bool>>
+fn caller(edit data:mutbytes, rows:Flags, first limit) -> sum last before
   v = 0
   for cell in data.u24be
     v += cell

@@ -544,15 +544,15 @@ private def Place.borrowType (place : Place) (t : Token) : Compile String := do
 def constructorType? (shapes : RecordShapes) (types : TypeNames) (name : String)
     (expected : Option String) : Option (String × Option String) := do
   if let some ty := expected then
-    if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then
+    if let .ok (record,_) := shapes.application ((ty.splitOn "@").head!) then
       if let some shape := shapes.lookup? record then
         if shape.alternatives.contains name then return (ty,some name)
-        if shape.alternatives.isEmpty && shape.hostName.isNone && shape.scalarAlias.isNone && shape.indexed.isNone && (name == "." || types.resolve name == record) then
+        if shape.alternatives.isEmpty && shape.hostName.isNone && shape.aliasAtom.isNone && shape.indexed.isNone && (name == "." || types.resolve name == record) then
           return (ty,none)
   let name := types.resolve name
-  let .ok (record,_) := Core.typeApplication name | none
+  let .ok (record,_) := shapes.application name | none
   let shape ← shapes.lookup? record
-  guard (shape.alternatives.isEmpty && shape.hostName.isNone && shape.scalarAlias.isNone && shape.indexed.isNone)
+  guard (shape.alternatives.isEmpty && shape.hostName.isNone && shape.aliasAtom.isNone && shape.indexed.isNone)
   return (name,none)
 
 /-- Resolve the source of a transfer. Moving a sole field consumes its

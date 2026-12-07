@@ -36,7 +36,8 @@ structure RecordShape where
   visible : VisibleFields := .hidden
   alternatives : Std.HashMap String (List (String × String)) := {}
   hostName : Option String := none
-  scalarAlias : Option Core.Ty := none
+  /-- A scalar type or a parameter selecting the whole type of an argument. -/
+  aliasAtom : Option Core.Ty := none
   indexed : Option (String × String) := none
   anchored : Bool := false
   forget : Bool := false
@@ -124,15 +125,28 @@ private def RecordShape.bind (shape : RecordShape) (name : String) (args : List 
     | .product fs => VisibleFields.product <$> bindFields fs
   return {shape with visible, parameters := [], alternatives}
 
-/-- A transparent alias can name a scalar directly or select one of
-    its type arguments. Carry that parameter until an application
-    supplies its type. Only the selected argument needs inspection. -/
+/-- A transparent alias can select a type argument as its entire body. -/
+private def RecordShape.parameterIndex? (shape : RecordShape) : Option Nat :=
+  match shape.aliasAtom with
+  | some (.var k) => some (shape.parameters.idxOf k)
+  | _ => none
+
+open scoped Vive.Analysis.ResultOrder in
+/-- Look through a forwarded argument at the root. Keep the written
+    arguments of the resulting constructor and its ordinary visibility. -/
+def RecordShapes.application (shapes : RecordShapes) (ty : String) : Except String (String × List String) := do
+  let app ← Core.typeApplication ty
+  if app.2.isEmpty then return app
+  let some i := (shapes.lookup? app.1).bind RecordShape.parameterIndex? | return app
+  let some arg := app.2[i]? | throw s!"wrong number of type arguments for '{app.1}'"
+  shapes.application arg
+partial_fixpoint
+
 private def RecordShapes.carrier? (shapes : RecordShapes) : Core.Ty → Option Core.Ty
   | .named name args => do
     let shape ← shapes.lookup? name
-    let carrier ← shape.scalarAlias
-    let .var k := carrier | return carrier
-    let arg ← (args.attach)[shape.parameters.idxOf k]?
+    let some i := shape.parameterIndex? | shape.aliasAtom
+    let arg ← (args.attach)[i]?
     shapes.carrier? arg.val
   | t => if t.isScalar || (t matches .var _) then some t else none
 decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
@@ -140,9 +154,9 @@ decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
   if let some t := Core.TypeExpr.builtinAtom ty then return ← (some t).filter (·.isScalar)
   if !ty.endsWith ">" then
-    return ← ((shapes.lookup? ty).bind (·.scalarAlias)).filter (·.isScalar)
+    return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
   let head := ty.takeWhile (· != '<')
-  guard (head == "range" || ((shapes.lookup? head).bind (·.scalarAlias)).isSome)
+  guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
   shapes.carrier? (← (Core.parseTy [] ty).toOption)
 
 def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option Core.IntDomain :=
@@ -318,13 +332,15 @@ def residentBorrow (kind : String) : String :=
 def residentExchange (kind : String) (nested : Bool) : Bool :=
   residentStore kind && (nested || kind != "buffer")
 
-/-- A typed index yields a copied resident. A shared reference inherits
-    the indexed representation of its target. -/
-def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) := do
-  let (carrier,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption
-  let (carrier,args) ← match carrier,args with
-    | "ref",[target] => (Core.typeApplication target).toOption
-    | _,_ => some (carrier,args)
+private def RecordShapes.dereference (shapes : RecordShapes) (app : String × List String) :
+    Except String (String × List String) :=
+  match app with
+  | ("ref",[target]) => shapes.application target
+  | _ => pure app
+
+private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × List String) :
+    Option (String × String) := do
+  let (carrier,args) ← (shapes.dereference app).toOption
   match carrier,args with
   | "array",[elem,_] => some ("array",elem)
   | "view",[elem] | "mutview",[elem] => some ("view",elem)
@@ -335,6 +351,11 @@ def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String
     let (kind,elem) ← shape.indexed
     return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
 
+/-- A typed index yields a copied resident. A shared reference inherits
+    the indexed representation of its target. -/
+def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) :=
+  (shapes.application ((ty.splitOn "@").head!)).toOption.bind shapes.indexedApp?
+
 def RecordShapes.forgettable (shapes : RecordShapes) : Core.Ty → Bool
   | .named name _ => (shapes.lookup? name).any (·.forget)
   | .array _ elem => shapes.forgettable elem
@@ -344,11 +365,11 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
   let (_,_,words) := Source.recordModifiers words
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
-    let .ok (target,args) := Core.typeApplication rhs | return shapes
-    if let some item := shapes.indexed? rhs then
-      return shapes.insert alias {parameters := params, indexed := some item}
     if let some scalar := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
-      return shapes.insert alias {parameters := params, scalarAlias := some scalar}
+      return shapes.insert alias {parameters := params, aliasAtom := some scalar}
+    let .ok (target,args) := shapes.application rhs | return shapes
+    if let some item := shapes.indexedApp? (target,args) then
+      return shapes.insert alias {parameters := params, indexed := some item}
     let some shape := shapes.lookup? target | return shapes
     let .ok resolved := shape.bind target args | return shapes
     return shapes.insert alias {resolved with parameters := params}
@@ -380,9 +401,10 @@ def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option
   guard shape.hostName.isSome
   shape.visible.lookup? field
 
-private def RecordShapes.applied (shapes : RecordShapes) (ty : String) :
+private def RecordShapes.applied (shapes : RecordShapes) (ty : String) (throughRef := false) :
     Except String (String × RecordShape × List (String × String)) := do
-  let (name,args) ← Core.typeApplication ((ty.splitOn "@").head!)
+  let app ← shapes.application ((ty.splitOn "@").head!)
+  let (name,args) ← if throughRef then shapes.dereference app else pure app
   let some shape := shapes.lookup? name | throw s!"unknown record '{name}'"
   return (name,shape,← shape.bindings name args)
 
@@ -412,12 +434,13 @@ partial def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String) : Excep
 where
   visit (t : String) (env : List (String × (String × Thunk (Except String ZeroShape))))
       (parents : List String) : Except String ZeroShape := do
-    if let some (_,arg) := env.lookup t then return ← arg.get
     let concrete := fun arg => if env.isEmpty then pure arg
       else specializeType (env.map fun (p,v) => (p,v.1)) arg
     let ty ← concrete t
     if let some k := shapes.scalar? ty then return .scalar ty k
-    let (name,args) ← Core.typeApplication t
+    let (name,args) ← shapes.application t
+    if args.isEmpty then
+      if let some (_,arg) := env.lookup name then return ← arg.get
     if let ("array", [elem,_]) := (name,args) then return .array ty (← visit elem env parents)
     if name == "buffer" || name == "slots" then return .store ty name
     if parents.contains name then throw s!"recursive layout in ..0 for '{ty}'"
@@ -434,9 +457,8 @@ where
     return .record ty (← fields.ordered.mapM fun f => inside f.2)
 
 def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option RecordShape := do
-  let (kind,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption
-  let parent ← if kind == "ref" then Prod.fst <$> (Core.typeApplication args.head!).toOption else pure kind
-  shapes.lookup? parent
+  let app ← (shapes.application ((ty.splitOn "@").head!)).toOption
+  shapes.lookup? (← (shapes.dereference app).toOption).1
 
 def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option String := do
   (← shapes.referent? ty).selectors.lookup field
@@ -445,14 +467,14 @@ def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option 
     records and a shared reference to the enclosing object. -/
 def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List String) :
     Except String String := do
-  if path.isEmpty then return ty
-  let (kind,args) ← Core.typeApplication ((ty.splitOn "@").head!)
-  let record := if kind == "ref" then args.head! else ty
-  path.foldlM (init := record) fun parent field => do
-    let (_,shape,bindings) ← shapes.applied parent
+  let mut parent := ty
+  let mut throughRef := true
+  for field in path do
+    let (_,shape,bindings) ← shapes.applied parent throughRef
     let some child := shape.visible.lookup? field | throw s!"unknown field '{field}'"
-    if bindings.isEmpty then return child
-    specializeType bindings child
+    parent ← if bindings.isEmpty then pure child else specializeType bindings child
+    throughRef := false
+  return parent
 
 def descriptorField (name : String) : Bool :=
   name == "len" || name == "capacity" || name == "tag"
@@ -468,11 +490,10 @@ def RecordShapes.residentField? (shapes : RecordShapes) (ty : String) (path : Li
     else .error msg
 
 def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do
-  let (kind,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption
-  let shared := kind == "ref"
-  let value := if shared then args.head! else ty
-  let name ← if shared then Prod.fst <$> (Core.typeApplication value).toOption else pure kind
-  let shape ← shapes.lookup? name
+  let app ← (shapes.application ((ty.splitOn "@").head!)).toOption
+  let shared := app.1 == "ref"
+  let value := if shared then app.2.head! else ty
+  let shape ← shapes.lookup? (← (shapes.dereference app).toOption).1
   guard (!shape.alternatives.isEmpty)
   return (value,shared)
 
