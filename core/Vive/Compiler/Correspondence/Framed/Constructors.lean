@@ -45,16 +45,22 @@ private def payload (arg : Input) (ty : String) (checked : Bool) : Read String :
 def construct (site : Site) (key : String) (args : List Input)
     (expected dst : Option String) (checked := false) : Read String := do
   let expected := (← dst.mapM typeOf).join <|> expected
-  let some (ty, tag) ← constructorType? key expected | throw s!"unknown value constructor '{key}'"
-  let fields ← liftM ((← read).source.environment.shapes.fields ty tag)
-  let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
-    let field ← liftM <| Input.inferred (← get).scope.fieldNames (sourceFields (← read) (← get)) args gap.term.site
-    liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "")) Input.spelling)
-    else pure args
-  unless fields.length = args.length do throw "wrong number of constructor fields"
-  let places ← stageFields <| (args.zip fields).mapM fun (arg, f) =>
-    payload arg f.2 (checked && tag.isNone)
-  let moves := args.any fun arg => (Surface.Frame.movedField? arg.term).isSome
+  let some (ty, layout) ← constructorType? key expected | throw s!"unknown value constructor '{key}'"
+  let (tag, items) ← match layout with
+    | .named tag =>
+      let fields ← liftM ((← read).source.environment.shapes.fields ty tag)
+      let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
+        let field ← liftM <| Input.inferred (← get).scope.fieldNames (sourceFields (← read) (← get)) args gap.term.site
+        liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "")) Input.spelling)
+        else pure args
+      unless fields.length = args.length do throw "wrong number of constructor fields"
+      pure (tag, args.zip (fields.map Prod.snd))
+    | .elements n elem =>
+      unless args.length = n ∧ args.all (fun x => !Surface.Frame.rangeArgument x.term) do
+        throw "expected one positional expression for each array element"
+      pure (none, args.map (·, elem))
+  let places ← stageFields <| items.mapM fun (arg, element) => payload arg element (checked && tag.isNone)
+  let moves := items.any fun (arg,_) => (Surface.Frame.movedField? arg.term).isSome
   let target := Surface.Frame.constructorDestination? ty expected dst moves
   let x ← target.elim (temporary ty) pure
   match tag with

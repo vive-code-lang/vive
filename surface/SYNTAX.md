@@ -441,6 +441,11 @@ This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
 An expression with typed operands finishes in its own arithmetic domain
 before the result is converted. A refusal skips the remaining fields.
 
+For a fixed array, list one value per element. With
+`struct Sample values:u16[2]`, write `let sample:Sample = .(.(7 9))`.
+To replace the pair together, write `sample.values = .(left right)?`.
+If either conversion refuses, the previous pair stays in the field.
+
 For a live `row:Sample<u16>`, use `set row(low, high)?` to update just
 these two fields. If only `high` is too large, `row.low` already holds
 the new value. When callers need both changes to succeed together,

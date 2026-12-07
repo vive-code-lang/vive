@@ -881,6 +881,15 @@ from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.
 
+For a destination of type `T[n]`, `.(v0, v1, ...)` takes exactly `n`
+positional expressions, in increasing index order. A nested array field
+or a concrete alias can supply the element type and length. Each
+operand uses the ordinary field conversion, copy or explicit move.
+`.(...)?` checks integer conversions. The constructor packs its result
+after all operands succeed. Refusal skips later operands and preserves
+earlier edits. Use `..0` as the initializer of the whole array to fill
+it with typed zeros.
+
 Use `Sample(..)?` or `.(..)?` to initialize a record with checked integer conversions.
 Each integer field receives the value of its initializer after evaluation.
 For example, if `base` has type `i8`, `base +% 1` wraps in eight bits before

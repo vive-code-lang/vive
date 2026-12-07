@@ -547,7 +547,7 @@ private def Place.borrowType (place : Place) (t : Token) : Compile String := do
 
 /-- A variant tag gets its family from the expected type. A named record
     constructor can supply its own type when binding a fresh local. -/
-def constructorType? (shapes : RecordShapes) (types : TypeNames) (name : String)
+private def namedConstructor? (shapes : RecordShapes) (types : TypeNames) (name : String)
     (expected : Option String) : Option (String × Option String) := do
   if let some ty := expected then
     if let .ok (record,_) := shapes.application ((ty.splitOn "@").head!) then
@@ -560,6 +560,20 @@ def constructorType? (shapes : RecordShapes) (types : TypeNames) (name : String)
   let shape ← shapes.lookup? record
   guard (shape.alternatives.isEmpty && shape.hostName.isNone && shape.aliasAtom.isNone && shape.indexed.isNone)
   return (name,none)
+
+inductive ConstructorFields where
+  | named (tag : Option String)
+  | elements (count : Nat) (ty : String)
+
+/-- A concrete array supplies the element type even through a local alias. -/
+def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
+    (expected : Option String) : Option (String × ConstructorFields) := do
+  if let some (ty, tag) := namedConstructor? shapes calls.nominals name expected then
+    return (ty, .named tag)
+  guard (name == ".")
+  let ty ← expected
+  let .array n elem ← calls.storageType? ty | none
+  return (ty, .elements n elem.spelling)
 
 /-- Resolve the source of a transfer. Moving a sole field consumes its
     wrapper, so no other fields need disposal. -/
@@ -1023,7 +1037,7 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty
-    if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
+    if let some (ty,_) := constructorType? (← get).shapes (← get).calls t.text none then return ty
   | .unary op arg =>
     if op.text == "&" then
       if projecting && (producer? arg).isSome then
@@ -1247,20 +1261,26 @@ def constructorDestination? (ty : String) (expected dest : Option String) (moves
 private def construct? (evalField : Expr → String → Bool → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
     (dest : Option String) (checked : Bool) : Compile (Option String) := do
-  let shapes := (← get).shapes
-  let some (ty,tag) := constructorType? shapes (← get).calls.nominals t.text expected | do
-    if t.text == "." then problem t ".(...) needs an expected record type"
+  let ctx ← get
+  let some (ty,layout) := constructorType? ctx.shapes ctx.calls t.text expected | do
+    if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
     return none
-  let fields ← liftM <| shapes.fields ty tag
-  let args ← if args.any rangeArgument then expandArguments t args.toList fields (·.1)
-    else pure args.toList
-  unless args.length == fields.length do problem t "wrong number of record fields"
-  let operands ← stageFields <| (fields.zip args).mapM fun ((_,fieldType),arg) => do
+  let (tag,items) ← match layout with
+    | .named tag =>
+      let fields ← liftM <| ctx.shapes.fields ty tag
+      let args ← if args.any rangeArgument then expandArguments t args.toList fields (·.1)
+        else pure args.toList
+      unless args.length == fields.length do problem t "wrong number of record fields"
+      pure (tag, args.zip (fields.map Prod.snd))
+    | .elements n elem =>
+      unless args.size == n && !args.any rangeArgument do problem t s!"{ty} requires {n} positional elements"
+      pure (none, args.toList.map (·, elem))
+  let operands ← stageFields <| items.mapM fun (arg,fieldType) => do
     if let some src := movedField? arg then return ← resolve src.text
     let field ← freshSlot fieldType
     discard <| evalField arg field (checked && tag.isNone)
     retainField arg.site fieldType field
-  let moves := args.any fun arg => (movedField? arg).isSome
+  let moves := items.any fun (arg,_) => (movedField? arg).isSome
   let target := constructorDestination? ty expected dest moves
   let result ← target.elim (freshSlot ty) pure
   let head := match tag with

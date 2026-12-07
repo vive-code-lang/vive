@@ -829,6 +829,35 @@ fn caller(high low:word) -> a b c:word
     assert check.returncode == 1 and b"needs an expected record type" in check.stderr
 
 
+def check_array_constructor(work):
+    source = """places: word
+type Pair<T> = T[2]
+struct Sample values:Pair<u16>
+private next edit visits, x =>
+  visits += 1
+  x
+private replace edit out:Sample edit visits, first second
+  out.values = .(next(edit visits, first)?, next(edit visits, second)?)?
+fn caller(first second) -> seen left right
+  let out:Sample = .(.(7 9))
+  visits = 0
+  replace out visits first second else done
+  done:
+  return visits, word(out.values[0]), word(out.values[1])
+"""
+    fn = export(work, source, [WORD, WORD])
+    assert observe(fn, 3, 5) == (2, 3, 5)
+    assert observe(fn, 65536, 5) == (1, 7, 9)
+    assert observe(fn, 3, 65536) == (2, 7, 9)
+    check_framed(work)
+
+    bad = work / "bad.vive"
+    for values in ("7", "7 9 0", "7 .."):
+        bad.write_text(source.replace(".(7 9)", f".({values})"))
+        check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
+        assert check.returncode == 1 and b"requires 2 positional elements" in check.stderr
+
+
 def check_checked_constructor(work):
     fn = export(work, """places: word
 type Route = range<1,200,u8>
@@ -2666,7 +2695,7 @@ def main():
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
-        check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
+        check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_default_inputs, check_default_results, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,

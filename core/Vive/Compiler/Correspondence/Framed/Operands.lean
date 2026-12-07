@@ -91,9 +91,9 @@ def bitsConstructor? (target : String) : Read (Option (String × Core.Ty)) := do
   if c.calls.contains (resolveTarget c target) || (← nameType key).isSome then return none
   return some (ty,kind)
 
-def constructorType? (key : String) (expected : Option String) : Read (Option (String × Option String)) := do
+def constructorType? (key : String) (expected : Option String) : Read (Option (String × Surface.Frame.ConstructorFields)) := do
   let c ← read
-  return Surface.Frame.constructorType? c.source.environment.shapes c.calls.nominals key expected
+  return Surface.Frame.constructorType? c.source.environment.shapes c.calls key expected
 
 def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
   let shapes := (← read).source.environment.shapes
