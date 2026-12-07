@@ -302,6 +302,13 @@ The [native module](native/int32_rows.vive) offers the same operations. Grant `s
 
 `if try native_int32_load_inplace(edit dst, count, step, width, policy)` requests the native 16-cell read policy on the edited view. Use widths up to 32. Each group of at most 16 reads precedes its stores, so a later group can read bytes written by an earlier group. For short fields the stride must equal their size. Unavailable providers and insufficient capacity refuse before the first store. [Shared policies](int32_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/check.py)
 
+The [scalar proof](../../proofs/lean/ViveProofs/Exports/Conversion/IntegerToF32.lean)
+covers `integer_to_f32_bits` on every signed and unsigned 64-bit
+input for all four explicit rounding modes. It checks the binary32
+word written by the generated C export. The native row providers,
+exception flags, traps and partially written rows have separate
+behavioral tests.
+
 ### Convert BF16 encodings
 
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)

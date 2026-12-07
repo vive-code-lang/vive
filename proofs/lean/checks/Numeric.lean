@@ -2,6 +2,7 @@
 import Lean
 import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
+import ViveProofs.Exports.Conversion.IntegerToF32
 import ViveProofs.Exports.Conversion.Order
 import ViveProofs.Exports.Floating.Integer
 import ViveProofs.Exports.Floating.Runtime
@@ -74,6 +75,13 @@ run_cmd do
   for (name, up) in [("f64_ceil_u64", true), ("f64_trunc_u64", false)] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certifyUnsigned files name up)
   IO.println "Certified exact integer ceiling, truncation and refusal from every binary64 encoding through C."
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/int32_rows_api.vive"
+  let name := "integer_to_f32_bits"
+  discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name
+    {symbol := "vive_" ++ name} ViveProofs.Arithmetic.IntegerToF32.schema)
+  IO.println "Certified signed and unsigned binary32 conversion in all four explicit rounding modes."
 
 open Vive.Compiler.Correspondence.Conversion.BFloat16 in
 run_cmd do

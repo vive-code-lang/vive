@@ -6,6 +6,7 @@ import ViveProofs.Exports.Peeling
 import ViveProofs.Exports.Motion
 import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
+import ViveProofs.Exports.Conversion.IntegerToF32
 import ViveProofs.Exports.Conversion.Order
 import ViveProofs.Exports.Floating.Integer
 import ViveProofs.Exports.Floating.Tuple.Source
@@ -24,6 +25,8 @@ import ViveProofs.Exports.Target
     lexical interpreter of an original text or file graph.
     `Exports.Conversion.bfloat_widen` and `bfloat_narrow` give the exact
     caller store of public bfloat16 conversions on every input word.
+    `Exports.Conversion.integer_to_f32` gives the binary32 encoding of
+    any signed or unsigned input word in four explicit rounding modes.
     `Exports.Floating.Hosted.source_iff` identifies the public C
     outcomes of a mixed numerical caller and the selected source
     execution. A single state threads through all numerical and

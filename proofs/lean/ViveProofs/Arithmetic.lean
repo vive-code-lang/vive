@@ -7,6 +7,7 @@ import ViveProofs.Arithmetic.Binary16.RoundTrip
 import ViveProofs.Arithmetic.Order.Result
 import ViveProofs.Arithmetic.Order.Policy
 import ViveProofs.Arithmetic.Floating
+import ViveProofs.Arithmetic.IntegerToF32
 import ViveProofs.Arithmetic.Conversion.Signed
 import ViveProofs.Arithmetic.Conversion.Unsigned
 import ViveProofs.Arithmetic.Word.Execution
