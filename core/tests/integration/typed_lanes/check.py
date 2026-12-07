@@ -259,6 +259,9 @@ def map_frames():
                 False, bytes((1, 0)) * 23 + bytes(22))
     yield Frame("selected_inputs", (b"", bytes(68)), bytes(70), (1, 0, 34, 2),
                 True, struct.pack("<35H", *range(35)))
+    key, bits = 2**64 - 17, 0x80000075
+    mapped = bytes((((((x + key) * key - key) & bits) + key) & 255) for x in range(33))
+    yield Frame("nested_masks", (bytes(range(33)),), dst, (key, bits), True, mapped)
     for bias in (256, 2**64 - 17):
         for count in (0, 1, 16, 23, 33):
             sums = [(bias + i) % 2**64 for i in range(count)]

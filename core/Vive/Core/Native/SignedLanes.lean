@@ -140,9 +140,10 @@ def projections (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array
       | _ => false
     shared := shared.push (cap (.term i) ≥ UInt32.size &&
       (observers[i]! > 1 || node.operands.any inherited))
-  let eligible := fun i => !shared[i]! && cap (.term i) ≥ UInt32.size
   for (i,k,mask) in masks do
     unless live[i]! do continue
+    -- An earlier projection may have removed some of its operands.
+    let eligible := fun j => !shared[j]! && folded[j]!.isNone && cap (.term j) ≥ UInt32.size
     let (result,rest) := (lowExpr s plan cap uses eligible expressionDepth false (.term k)).run live
     if let some expr := result then
       live := rest

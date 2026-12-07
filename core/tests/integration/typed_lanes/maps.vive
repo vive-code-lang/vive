@@ -130,6 +130,17 @@ fn selected_inputs(src other:bytes, edit dst:mutbytes, left right pitch offset:w
       b := if right == 2 then dst.u16le[at] else other.u16le[at]
       dst.u16le[out +% 2 *% i] = ((a ^ b) +% 1) & 65535
 
+fn nested_masks(src:bytes, edit dst:mutbytes, key bits:word)
+  guard src.len == dst.len
+  mask := bits & 0xffffffff
+  for i, x in src.u8
+    value = x +% key
+    value = value *% key
+    value = value -% key
+    value = value & mask
+    value = value +% key
+    dst[i] = value & 255
+
 fn retain_full(src:bytes, edit dst:mutbytes, bias:word) -> result:word
   last = 0
   on fail return last
