@@ -21,7 +21,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import distribution
 import planning
-from admission import admit, public_contracts, source_request
+from admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
 from cache import CacheRace, Store, file_stamps, publish, stamp
 from native_build_inputs import publish_if_changed, read_dependencies
 from compiler import execute, package_compiler, write
@@ -376,11 +376,12 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
     return dict(units=units, sources=sources)
 
 
-def native_toolchain(args, sdk_headers):
+def native_toolchain(args, sdk_headers, wheel):
     cc = shutil.which(args.cc)
     if not cc:
         raise ValueError(f"C compiler {args.cc!r} was not found")
-    flags = ["-std=c11", "-fPIC", "-O3" if args.profile == "release" else "-O0", "-I", str(CORE / "runtime")]
+    base = ["-std=c11", "-fPIC", "-O3" if args.profile == "release" else "-O0"]
+    flags = []
     if args.thinlto:
         flags.append("-flto=thin")
     if args.target:
@@ -388,10 +389,12 @@ def native_toolchain(args, sdk_headers):
     if sdk_headers:
         flags.extend(["-iquote", str(CORE)])
     flags.extend(args.cflag)
-    native_config = [cc, stamp(cc), flags, platform.system(), platform.machine(),
+    native_flags = [*base, "-I", str(CORE / "runtime"), *flags]
+    flag_key = base + flags if wheel else native_flags
+    native_config = [cc, stamp(cc), flag_key, platform.system(), platform.machine(),
                      os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
-                     file_stamps(sorted((CORE / "runtime").glob("*.h")))]
-    return cc, flags, native_config
+                     wheel or file_stamps(sorted((CORE / "runtime").glob("*.h")))]
+    return cc, native_flags, native_config
 
 
 def header_bindings(headers, unit, members):
@@ -409,7 +412,7 @@ def headers_changed(inputs):
         return True
 
 
-def build(args, packages, store, work, compiler, compiler_id):
+def build(args, packages, store, work, compiler, compiler_id, wheel):
     root = packages[-1]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], planned=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, plan_workers=0, packages=[p.identity for p in packages])
@@ -418,7 +421,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             raise ValueError("--edits needs a source package")
         # The reader admits the root and its overlay against the same dependency images.
         deps = packages[:-1]
-        images, indices, *_ = admit(deps, compiler, compiler_id, store, work, stats, located=True)
+        images, indices, *_ = admit(deps, compiler, compiler_id, store, work, stats, located=True, wheel=wheel)
         request = source_request(root, deps, images, indices, full=True)
         request["edits"] = str(args.edits.resolve())
         dest = work / "decisions"
@@ -426,7 +429,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         return json.loads(dest.read_bytes()), None
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     images, indices, installed, body_versions, structure = admit(
-        packages, compiler, compiler_id, store, work, stats, located=located)
+        packages, compiler, compiler_id, store, work, stats, located=located, wheel=wheel)
     if args.action == "contract":
         header = images.header(root)
         query = dict(image=header, logical=header.get("logical", {}), entry=args.entry)
@@ -526,7 +529,9 @@ def build(args, packages, store, work, compiler, compiler_id):
     emit_only = args.action == "emit"
     sdk_headers = [path for pkg in packages if pkg.sdk and pkg.path != STDLIB
                    for path in pkg.path.parent.rglob("*.h")]
-    cc, flags, native_config = (None, [], None) if emit_only or args.action == "loops" else native_toolchain(args, sdk_headers)
+    # Debug locations and provider header searches can depend on the SDK path.
+    portable = None if root.headers or sdk_headers or args.debug_info or any(f.startswith("-g") for f in args.cflag) else wheel
+    cc, flags, native_config = (None, [], None) if emit_only or args.action == "loops" else native_toolchain(args, sdk_headers, portable)
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     if root.reborrow and not installed and args.action != "pack" and args.profile == "release":
@@ -555,8 +560,9 @@ def build(args, packages, store, work, compiler, compiler_id):
     valid_plan = shared and observed == current
     # Identical includes can resolve to different providers after a checkout moves.
     quote_dir = str(root.path.parent) if root.headers else None
-    selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
-        runtime / (name + ".c") for name in [*sources, "runtime"]), root.headers, quote_dir]
+    runtime_names = [*sources, "runtime"]
+    runtime_inputs = runtime_names if portable else file_stamps(runtime / (name + ".c") for name in runtime_names)
+    selection = [plan_base, prior.get("versions"), provider_stamps, runtime_inputs, root.headers, quote_dir]
     if data.versions:
         selection.append(data.versions.copy())
     if table:
@@ -833,7 +839,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     def compile_runtime(item):
         name, options = item
         source = runtime / (name + ".c")
-        runtime_key = encode([native_config, stamp(source), options, header.decode() if name == "program" else None])
+        runtime_key = encode([native_config, name if portable else stamp(source), options, header.decode() if name == "program" else None])
         obj = work / (name + ".o")
         cached = store.get("runtime", runtime_key)
         if cached is None:
@@ -952,15 +958,18 @@ def compile_project(args, packages, binary, compiler, outputs):
     seed = manifest_path(source) if source else None
     trial = args.reuse_from is not None
     seed_report = {}
+    release = wheel_identity(binary)
     while True:
         start = time.perf_counter()
-        store = Store(args.cache, root, binary, seed=seed, trial=trial, name=name)
+        store = Store(args.cache, root, release or binary, seed=seed, trial=trial, name=name)
         try:
             if source and not seed_report:
                 seed_report = dict(seed_status=store.seed_status, seed_seconds=time.perf_counter() - start)
             invoke = store.emitter(compiler) if args.action == "emit" and not trial else compiler
             with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
-                result, product = build(args, packages, store, Path(tmp), invoke, [str(binary), stamp(binary)])
+                wheel = installed_wheel(store, binary, release)
+                identity = wheel or [str(binary), stamp(binary)]
+                result, product = build(args, packages, store, Path(tmp), invoke, identity, wheel)
             if not trial:
                 expected = {kind: store.expected(kind, product) for kind in outputs}
                 store.commit()

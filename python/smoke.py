@@ -68,7 +68,9 @@ number = "vive_sample"
 
     run("lock")
     run("lock", project=standard)
-    sdk = sdk.rename(work / "installed")
+    sdk = sdk.rename(work / "vive")
+    dist, = vive.runtime.parents[1].glob("vive_compiler-*.dist-info")
+    shutil.copytree(dist, work / dist.name)
     run("check", "--locked", project=standard)
     lib = sdk / provider
     sample(6)
@@ -86,10 +88,11 @@ number = "vive_sample"
                     *(staged / unit for unit in report["units"]), "-o", result], check=True)
     value = Word()
     assert C.CDLL(str(result)).vive_sample(C.byref(value)) and value.value == 12
+    return run, ".dev" not in dist.name
 
 
 def exercise(work):
-    sdk_package(work)
+    relocated, release = sdk_package(work)
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
     # The C++ caller embeds the same export that ctypes uses by address.
@@ -122,6 +125,15 @@ def exercise(work):
     named = vive.build(trial, trial / product.name, cache=work / "cache",
                        cc=CC, cache_key="worker", seed_from=package, cflags=["-ffp-contract=off"])
     assert named["seed_status"] == "copied" and not named["objects"]
+    moved = work / "moved" / product.name
+    options = ["--kind", "shared", "--cc", CC, "--cflag=-ffp-contract=off",
+               "--cache", work / "cache", "--cache-key", "worker", "-o", moved]
+    report = json.loads(relocated("build", *options, project=trial))
+    assert report.get("cache_hit", False) == release
+    if release:
+        assert moved.read_bytes() == product.read_bytes()
+        (work / "vive/runtime/vive_core.h").touch()
+        assert json.loads(relocated("build", *options, project=trial))["objects"]
     assert (trial / product.name).read_bytes() == product.read_bytes()
     accept = Bindings(C.CDLL(str(product)), "packet_api").bind("vive_packet_accept")
     raw = bytearray([1, 0, 0, 0])

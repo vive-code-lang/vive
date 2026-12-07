@@ -2896,7 +2896,9 @@ the callable interface. [Edit and archive example](../tests/integration/packages
 
 For successive checkouts, `--cache-key worker` selects a writable
 store by package name, version and key within the compiler's cache.
-Concurrent builders share the same writer and publication locks.
+Matching [release wheel installations](../../python/README.md#generate-c-for-an-existing-build)
+share a compiler identity. Development and custom compilers use the
+executable path and its file stamp. Concurrent builders share the same writer and publication locks.
 Each build reads its own checkout. Renames, unavailable sources and
 changed inputs follow normal admission. Native provider headers and
 debug locations stay tied to the current source tree. Separate keys

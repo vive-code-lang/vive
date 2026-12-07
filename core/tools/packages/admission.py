@@ -10,7 +10,7 @@ import distribution
 from cache import file_stamps, stamp
 from compiler import write
 from images import Images, SavedFrames, admission_bodies
-from manifest import closure, encode
+from manifest import SDK_ROOT, closure, encode
 
 
 def published_edits(image, compiler, path):
@@ -199,6 +199,50 @@ def moved_files(base, target, original):
     return moved
 
 
+def wheel_identity(binary):
+    """Match the bundled executable to a non-development wheel in its own install."""
+    if SDK_ROOT.name != "vive" or binary != SDK_ROOT / "libexec/vive/bin/compiler":
+        return None
+    wheels = list(SDK_ROOT.parent.glob("vive_compiler-*.dist-info/WHEEL"))
+    if len(wheels) != 1 or not (SDK_ROOT / "revision").is_file():
+        return None
+    wheel = wheels[0]
+    revision = (SDK_ROOT / "revision").read_text().strip()
+    if not wheel.parent.name.endswith("+g" + revision + ".dist-info"):
+        return None
+    tags = [s for s in wheel.read_text().splitlines() if s.startswith("Tag: ")]
+    return encode([wheel.parent.name, tags]) if tags else None
+
+
+def installed_wheel(store, binary, wheel):
+    """Share the release identity while each observed installation stays unchanged."""
+    if wheel is None:
+        return None
+    files = file_stamps([binary, __file__, dependencies.__file__,
+                         *(SDK_ROOT / "runtime").glob("*.[ch]")])
+    root = str(SDK_ROOT)
+    saved = store.json("sdk-files", root)
+    if saved is not None:
+        return wheel if saved == files else None
+    previous = store.get("sdk-root", wheel)
+    if previous:
+        before = store.json("sdk-files", previous)
+
+        def sizes(base, stamps):
+            return {Path(p).relative_to(base): s[2] for p, s in stamps.items()}
+
+        if sizes(previous, before) != sizes(root, files):
+            return None
+        # The wheel identifies its executable. For available driver and runtime
+        # sources, also use the existing exact comparison between checkouts.
+        del before[str(Path(previous) / binary.relative_to(SDK_ROOT))]
+        if Path(previous).is_dir() and moved_files(Path(previous), SDK_ROOT, before) is None:
+            return None
+    store.save("sdk-root", wheel, root)
+    store.save("sdk-files", root, encode(files))
+    return wheel
+
+
 def source_request(p, deps, images, indices, *, full):
     modules = {k: v for d in deps for k, v in indices[d.key].items() if k.startswith("module/")}
     return dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates,
@@ -208,9 +252,9 @@ def source_request(p, deps, images, indices, *, full):
                 imports=[images.admission_path(d, full=full) for d in deps])
 
 
-def admit(packages, compiler, compiler_id, store, work, stats, *, located):
+def admit(packages, compiler, compiler_id, store, work, stats, *, located=False, wheel=None):
     images = Images(store, work)
-    index_stamp = [stamp(__file__), stamp(dependencies.__file__)]
+    index_stamp = wheel or [stamp(__file__), stamp(dependencies.__file__)]
     indices, installed, body_versions, structure = {}, {}, {}, {}
     visibility = dependencies.Visibility(packages)
     def admit_one(pair):

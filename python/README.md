@@ -340,9 +340,21 @@ for project in checkouts:
 ```
 
 A key selects one writable cache for a package name and version under the
-same cache directory and compiler installation. `seed_from` can initialize
-it from a checkout's ordinary cache. Omit `reuse_from` when using a key.
-Distinct keys keep independent histories.
+same cache directory and compiler identity. Two installations of the same
+released wheel can share the key. Keep the matching `vive_compiler-*.dist-info`
+beside `vive/` when moving an installation. Release reuse assumes the
+installed wheel is unmodified. Its version, revision and platform tag
+identify the bundled compiler. The driver records file stamps per
+installation and still checks the project and its dependencies. Use a
+development wheel or source checkout for a custom compiler.
+
+Native reuse also depends on the C compiler and its file stamp, target,
+flags and provider inputs. Debug information and provider headers keep
+native objects tied to the SDK path. Moving a cache to another machine
+can save admission and planning even when the native objects must rebuild.
+
+`seed_from` can initialize a key from a checkout's ordinary cache.
+Omit `reuse_from` when using a key. Distinct keys keep independent histories.
 
 When a seed is requested, `seed_status` reports `copied`, `local`, `read` or
 `missing`. The time to open the store and copy any snapshot is
