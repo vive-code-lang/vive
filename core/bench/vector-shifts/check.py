@@ -88,10 +88,10 @@ def illegal(tmp):
     for op in ('insert','remove'):
         args='vec:buffer<owner> item:owner' if op=='insert' else 'vec:buffer<owner> item?:owner'
         check('borrow_'+op,args,'r:ref<owner>',
-              ['buffer.borrow r vec 0 else fail',f'call vector_{"insert_reserved" if op=="insert" else "remove"}<owner> vec index item else fail','fault','fail:','fault'],
+              ['buffer.borrow r vec 0 else fail',f'call vector_{"insert_reserved" if op=="insert" else "remove"}<owner> vec index item else fail','drop r','fault','fail:','fault'],
               'live read span or reference')
     check('held','vec:buffer<owner> item:owner','r:ref<owner>',
-          ['ref.local r item','call vector_insert_reserved<owner> vec index item else fail','fault','fail:','fault'],'live read span or reference')
+          ['ref.local r item','call vector_insert_reserved<owner> vec index item else fail','drop r','fault','fail:','fault'],'live read span or reference')
     check('occupied','vec:buffer<owner> item:owner','x:word',
           ['call vector_remove<owner> vec index item else fail','fault','fail:','fault'],'must be vacant')
     check('type','vec:buffer<owner> item:word','x:word',
