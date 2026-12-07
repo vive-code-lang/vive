@@ -188,9 +188,11 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
     return checks
   let separate := if indexed then spanSizes ++ indexedChecks regions results [] reject
     else
-      let guards := (ByteRanges.guardRows (fun _ => true) results).flatMap fun (n, rest) =>
-        reject (invalidBytes (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
-      guards ++ viewGuards (results.map wordRange)
+      let extents := results.map wordRange
+      let valid := extents.map fun r => reject (invalidBytes r)
+      let disjoint := (ByteRanges.guardRows (fun _ => true) extents).flatMap fun (r, rest) =>
+        rest.map fun other => reject (overlaps r other)
+      valid ++ disjoint ++ viewGuards extents
   unless slices.isEmpty do
     let writes := results.map wordRange ++ (regions.filter Region.writable).map Region.extent
     return separate ++ slices.flatMap fun (_,i) =>
