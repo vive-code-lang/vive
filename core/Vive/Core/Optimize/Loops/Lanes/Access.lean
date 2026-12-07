@@ -51,12 +51,12 @@ def Span.sameStep (s t : Span) : Bool :=
 
 /-- If the first addresses coincide, every lap visits the same byte interval
     in both streams and ends before any later lap. -/
-theorem Span.sameStep_pointwise (s t : Span) (h : s.sameStep t)
+theorem Span.sameStride_pointwise (s t : Span) (h : s.sameStride t)
     (start : s.indexAt a i = t.indexAt b j) (later : k < l) :
     s.indexAt a (i + k) = t.indexAt b (j + k) ∧ s.layout.bytes = t.layout.bytes ∧
     s.indexAt a (i + k) + s.layout.bytes ≤ t.indexAt b (j + l) := by
-  simp only [sameStep, sameStride, contiguous, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨_, ⟨⟨ds, ws⟩, dt, wt⟩, step⟩ := h
+  simp only [sameStride, contiguous, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨⟨ds, ws⟩, dt, wt⟩, step⟩ := h
   have next := Nat.mul_le_mul_left t.scale (show k + 1 ≤ l by omega)
   simp only [indexAt, ds, dt, Nat.div_one, step, Nat.mul_add, Nat.mul_one] at *
   omega

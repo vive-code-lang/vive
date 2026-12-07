@@ -280,6 +280,9 @@ selected address and length on entry and fits one integer map. An unused
 input may be empty. For a rectangle of rows, the selected views can have
 independent pitches when their storage is disjoint. A shared pitch lets
 the planner test the first row for identical cells or disjoint windows.
+[Span.sameStride_pointwise](../Vive/Core/Optimize/Loops/Lanes/Access.lean)
+shows that matching first addresses and contiguous strides give matching
+cells at every step, even across views.
 Shifting the output into a later input cell preserves the ordered path,
 where each read can see the preceding store.
 
