@@ -428,8 +428,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     prefixCursor? unitCursors relation.flip right left
   let slots := p.decl.slots.toArray
   let ty := fun (i : Nat) => slots[i]!.ty
-  let initial := slots.mapIdx fun i s =>
-    if s.ty.isScalar then some ((known.lookup i).elim (.input i) Value.literal) else none
+  let mut initial : Array (Option Value) := slots.mapIdx fun i s => if s.ty.isScalar then some (Value.input i) else none
+  for (i,n) in known do
+    if initial[i]? matches some (some (Value.input _)) then initial := initial.set! i (some (.literal n))
   let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
