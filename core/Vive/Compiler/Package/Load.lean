@@ -168,14 +168,14 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let locate := fun path (d : Source.Declaration) =>
     let site := fun (l : Source.Line) => {l with file := path}
     {d with header := site d.header,body := d.body.map site}
-  for (path,src) in files.texts do
+  for ((path,src),task) in files.moduleTasks (some origin) do
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
     if !wanted.isEmpty && wanted.contains (path.drop dir.length) then
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies (origin path) src)
       published := definitions.toList ++ published
       wanted := wanted.erase (path.drop dir.length)
-    let m ← IO.ofExcept (files.moduleAt path src (some origin))
+    let m ← IO.ofExcept task.get
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
     if let some (_,ctx) := logical[path]? then
       let m ← IO.ofExcept (Surface.Package.linkCore ctx m)

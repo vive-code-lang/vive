@@ -3128,7 +3128,10 @@ caller. Aliases use the underlying type, including type arguments.
 
 The disk cache stores each procedure's checked frame and inputs together.
 A rebuild reads the frames in declaration order and writes only changed rows.
-Large frames can be checked in parallel. Diagnostics still follow declaration order.
+The [source reader](../../proofs/lean/ViveProofs/Surface/Files.lean)
+translates independent files concurrently and collects them in declaration
+order. It reports the same first error as a sequential reader. Large frames
+can also be checked in parallel.
 
 The cache stores each referenced record declaration once per package.
 Each saved frame lists the names it depends on. During an edit, Vive

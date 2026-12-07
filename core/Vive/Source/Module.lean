@@ -832,13 +832,19 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
   return {m with file := label, declarations := m.declarations.map fun d =>
     {d with header := locate d.header, body := d.body.map locate}}
 
-def Files.modules (files : Files) : Except String (List Module) :=
+/-- Schedule independent files, with the first on the caller's thread.
+    Keep each task beside its input and consume them in source order. -/
+def Files.moduleTasks (files : Files) (origin : Option (String → String) := none) :
+    List ((String × String) × Task (Except String Module)) :=
   match files.texts with
-  | [] => pure []
-  | [(path,text)] => return [← files.moduleAt path text]
-  | (path,text)::rest =>
-    let tasks := rest.map fun (p,t) => Task.spawn fun _ => files.moduleAt p t
-    return (← files.moduleAt path text) :: (← tasks.mapM (·.get))
+  | [] => []
+  | first :: rest =>
+    let read := fun (src : String × String) => files.moduleAt src.1 src.2 origin
+    let tasks := rest.map fun src => (src, Task.spawn fun _ => read src)
+    (first, Task.pure (read first)) :: tasks
+
+def Files.modules (files : Files) : Except String (List Module) :=
+  files.moduleTasks.mapM (·.2.get)
 
 /-- Inspect the caller's lexical interface before lowering its implementation.
     Keep the defining scope even when a declaration originates in a template. -/

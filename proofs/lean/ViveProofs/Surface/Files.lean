@@ -8,27 +8,26 @@ namespace ViveProofs.Surface
 section Admission
 open Vive
 
-private theorem parallel_eq (files : Source.Files) (xs : Source.Texts) :
-    (xs.map fun (p,t) => Task.spawn fun _ => files.moduleAt p t).mapM (·.get) =
-      xs.mapM (fun (p,t) => files.moduleAt p t) := by
+/-- Each task carries the original path and source and supplies exactly
+    its translation, including an error, in declaration order. -/
+theorem moduleTasks_eq (files : Source.Files) (origin : Option (String → String)) :
+    (files.moduleTasks origin).map (fun row => (row.1,row.2.get)) =
+      files.texts.map (fun src => (src,files.moduleAt src.1 src.2 origin)) := by
+  unfold Source.Files.moduleTasks
+  cases files.texts <;> simp only [List.map_nil,List.map_cons,List.map_map,Function.comp_def] <;> rfl
+
+private theorem sequence (xs : List α) (f : α → β × Except String γ) :
+    (xs.map f).mapM (·.2) = xs.mapM fun x => (f x).2 := by
   induction xs with
   | nil => rfl
-  | cons pt xs ih =>
-    rcases pt with ⟨p,t⟩
-    simp only [List.map_cons, List.mapM_cons, ih]
-    rfl
+  | cons _ _ ih => simp only [List.map_cons,List.mapM_cons,ih]
 
 /-- Reading modules in parallel preserves source order and the first failure. -/
 theorem modules_eq (files : Source.Files) :
     files.modules = files.texts.mapM (fun (p,t) => files.moduleAt p t) := by
-  unfold Source.Files.modules
-  match files.texts with
-  | [] => rfl
-  | [(p,t)] => simp
-  | (p,t)::u::us =>
-    dsimp only
-    rw [parallel_eq]
-    simp only [List.mapM_cons]
+  have sources := moduleTasks_eq files none
+  have results := congrArg (List.mapM fun row => row.2) sources
+  simpa only [Source.Files.modules,sequence] using results
 
 private theorem map_ok (f : α → Except String β) (xs : List α) (ys : List β) :
     xs.mapM f = .ok ys ↔ xs.map f = ys.map Except.ok := by
