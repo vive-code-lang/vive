@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0cfc3026694114099e5761df85055ce6a752bac9",
+  "reviewed_commit": "1d9890b8cc10ede7f8aad01015acde336b44c98b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18926,7 +18926,10 @@
     },
     {
       "path": "core/std/compact_float_bits.vive"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Entries.lean"
     }
   ],
-  "review_reason": "Review open entry membership and high-bit observations at the host boundary"
+  "review_reason": "Review matching strides across views and use of folded masks"
 }

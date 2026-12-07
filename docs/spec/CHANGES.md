@@ -8831,3 +8831,5 @@ Interface review at `7942a9bef26ee485f2486ac3ad010c233f2ed0ac`: Review optional 
 Interface review at `f025804980149017799ad3b7bbe087c7d80b8aca`: Preserve external entry inputs and results during call and lane analysis
 
 Interface review at `0cfc3026694114099e5761df85055ce6a752bac9`: Review open entry membership and high-bit observations at the host boundary
+
+Interface review at `1d9890b8cc10ede7f8aad01015acde336b44c98b`: Review matching strides across views and use of folded masks
