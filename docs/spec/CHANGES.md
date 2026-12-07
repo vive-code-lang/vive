@@ -4,6 +4,103 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 466 / contract 479 — Share collection algorithms and type their inputs
+
+### Update vector calls
+
+Remove `edit` from lengths and indices in `vector_shrink_to`, `vector_truncate`,
+`vector_remove`, `vector_swap_remove`, `vector_exchange` and `vector_swap`.
+A length or an index can be an expression. Keep `edit` on the vector and
+on the item in `vector_exchange(edit values, i + 1, edit item)?`.
+The [vector guide](../../core/std/owned-vector.md#choose-an-edit) lists
+what stays live on success and refusal (VC-003, VC-004 and VC-011).
+
+### Use each input’s type
+
+A call can fill several inputs with `..0`. Each formal determines its own
+zero, including a fresh empty owner. A conditional such as
+`if enabled then 255 else 0` uses the destination’s integer type. A generic
+call can learn that type from another input or its result. Both literals
+must fit. Only the chosen arm runs (VC-001 and VC-002).
+
+A place named `owner` can call a library method such as
+`owner.state_install(42)?`. A full instruction name such as `owner.grow`
+still takes its explicit storage operands. To defer constructing a value,
+use `expand EnsureState state (make()?)`. With an unmarked template
+parameter the code runs at each use. A parameter declared with `:expr`
+evaluates once at entry. See [template arguments](../../surface/SYNTAX.md#forward-template-arguments).
+
+### Traverse several collections together
+
+`for x y place z in left right dst` takes its count from `left`. It reads
+`x` and `y` in order. Access to `z` happens where the body uses it.
+Earlier stores survive a later refusal. Each collection can select its
+own packed layout, as in `for x place y in a.u16le b.u32be`. Use
+`over start..end` for another range. [Chunks](../../core/std/borrowed-iteration.md#compare-aligned-chunks)
+include the final partial group without rounding up the length.
+An indexed loan can stay live while a later input edits a separate scalar
+field in the same record. The original index still selects the row
+(VC-005, VC-014 and VC-015).
+
+### Use expressions and loans in a complete call frame
+
+In `if try quote &prices[i] ..`, the shared loan is acquired before
+the callee can edit `i`. A read-only scalar can be a calculation, as
+in `if try vector_swap(edit values, i, i + 7)`. Each expression is
+evaluated in order. A bare name denotes its place at dispatch. A
+failed operand follows the enclosing failure path. A refusal after
+dispatch takes the call's refusal branch (VC-004 and VC-005).
+
+### Select the stored fields of a child
+
+Use `bounds(*):Span` to select all direct fields of `Span`, including
+when you pass `..page` to another procedure. An explicit list such as
+`bounds(start limit):Span` keeps the public selection fixed. Each name
+must be unique in the parent and keeps its original access permissions
+(VC-001 and VC-005).
+
+### Compute a table from a function
+
+Put `tabulate Family.len` at the beginning of a procedure that
+returns a fresh integer, boolean, record or array. The compiler runs
+it once at each ordinal, including checked helpers from other modules,
+and reads the result from a constant array. Outside that range,
+the original body still runs. Archives include the checked helper
+definitions needed to rebuild the table. [Example](../../core/design/packages.md#tabulate-an-indexed-value)
+(VC-016)
+
+### Reuse storage and numeric operations
+
+- [Hash map lookups](../../core/std/map.md) can return a copy or a loan.
+  Use `map_copy` for a copyable payload and `map_get` to borrow it.
+- A [byte set](../../core/std/byte_set.vive) can represent repeated offsets
+  and test intervals that wrap around zero.
+- [Numeric keys](../../core/std/primitives.md#find-the-smallest-or-largest-number-in-a-sequence)
+  let a single integer reduction handle NaNs and signed zeros.
+- The [CPython bindings](../../core/packages/cpython/README.md) keep a
+  reference live through a block and release it on either exit.
+  `Hold` takes an owned handle. `Adopt` takes a new raw reference.
+
+To see which specialized procedures and argument modes these operations
+use, run `vive package calls PROJECT --entry MODULE.PROC`. The
+[package guide](../../core/design/packages.md) explains the output.
+
+### Lend several inputs to a C callback
+
+A scoped driver can name its first inputs in `via add_weight(weights, dst)`.
+C passes a single opaque context back to the handler. Every captured
+view retains its original storage on success and refusal. Writing
+through a view requires edit access from the driver. See the [weighted
+scanner and its proof coverage](../../core/tests/integration/foreign_callback/README.md)
+and [separately rounded product and sum](../../core/design/packages.md#flush-subnormal-operands-in-a-separately-rounded-product-and-sum)
+for two uses (VC-005, VC-013 and VC-016). The floating-point row driver,
+like its scalar operations, has no grant to run in a parallel worker.
+
+An entry that needs a cancellation mask can share a prepared frame.
+Its executor restores the caller's state after publishing its results.
+Protected C++ call operators allow cancellation to unwind the stack
+on platforms that deliver it that way. See the [package guide](../../core/design/packages.md).
+
 ## Draft 465 / contract 478 — Reuse input declarations and byte windows
 
 ### Keep the value from each argument's turn
@@ -9805,3 +9902,5 @@ Interface review at `ce2828137862bf0d4087028db0eb1dd4e5e499e9`: Check each decla
 Interface review at `85c98c1404c78209ed0c65bb24358574e4d4eab3`: Review argument order, named field loans, nested storage, provider controls and scalar worker placement
 
 Interface review at `8254923138ebbd4f04b33ec63c947fa27fd1f643`: Expose resident map edits through the storage module and reuse checked instance bounds in package proofs
+
+Interface review at `93916e26bca9b42842653fe6c9ff2dc1646cf721`: Review typed inputs and computed tables, child field selection, guarded templates, traversal over several collections, indexed loans and native callback contexts with the shared collection and numeric operations in both readers.

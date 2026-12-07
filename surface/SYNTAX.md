@@ -14,6 +14,7 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | The same index in several collections | [Visit them together](#visit-a-collection) with `for x y place z in left right dst`. The body decides when to read or write `z`. |
 | A separate loop for the last few elements | [Visit chunks](../core/std/borrowed-iteration.md#compare-aligned-chunks) and use the count of active elements in each one. |
 | The same fields in different orders | [Read a named tuple](#bind-and-return-several-results) or [construct a record](#construct-records-from-named-inputs) |
+| An argument list copied from a nested record | [Select its fields](#declare-a-record-layout) with `bounds(*):Span`, then forward them from `..page`. |
 | The same parameter modes on several procedures | [Declare a shared signature](#share-a-signature-across-procedures) |
 | Casts at each field, argument or result | [Let the destination widen the value](#widen-a-value-and-keep-the-original-arithmetic) |
 | A separate mask or shift for each integer or float format | [Use the type’s bit layout](#compute-with-a-types-bit-layout) |
@@ -21,6 +22,7 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | A list of variants at several declarations | [Name the rows](#share-rows-in-static-loops) and [generate declarations and calls from them](../core/design/packages.md#generate-declarations-and-calls-from-the-same-rows) |
 | The same test for several inputs | [Combine the tests](#test-several-inputs) with `all [a b c]` or `any [a b c]` |
 | A lookup for each named code | [Read a column on the member](#share-column-types-across-tables) with `IOAction::Scan.cost` |
+| A hand-built table of numbers or records | [Compute its entries during the build](../core/design/packages.md#tabulate-an-indexed-value) with `tabulate Family.len`. |
 | Offsets, lengths and shifts for every field in a binary format | [Name the packed layout](#read-or-edit-packed-fields-in-place) and traverse a window of its fields |
 | The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
 | A callback that takes or returns a struct | [Pass a public C product by value](../core/design/packages.md#call-a-c-function-supplied-at-runtime) |

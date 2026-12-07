@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8254923138ebbd4f04b33ec63c947fa27fd1f643",
+  "reviewed_commit": "93916e26bca9b42842653fe6c9ff2dc1646cf721",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19187,7 +19187,43 @@
     },
     {
       "path": "core/tests/integration/foreign_callback/rounding.vive"
+    },
+    {
+      "path": "core/Vive/Compiler/Rendered/Callbacks/Captures.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ObjectC/Arrays/Octets.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/Tabulation.lean"
+    },
+    {
+      "path": "core/Vive/Source/StorageOps.lean"
+    },
+    {
+      "path": "core/runtime/ieee_inputs.h"
+    },
+    {
+      "path": "core/std/byte_set.vive"
+    },
+    {
+      "path": "core/std/flushed_f32.vive"
+    },
+    {
+      "path": "core/std/ieee_bits.vive"
+    },
+    {
+      "path": "core/std/native/flushed_f32.vive"
+    },
+    {
+      "path": "core/std/record_fields.vive"
+    },
+    {
+      "path": "core/std/segments.vive"
+    },
+    {
+      "path": "core/tests/integration/foreign_callback/loans.vive"
     }
   ],
-  "review_reason": "Expose resident map edits through the storage module and reuse checked instance bounds in package proofs"
+  "review_reason": "Review typed inputs and computed tables, child field selection, guarded templates, traversal over several collections, indexed loans and native callback contexts with the shared collection and numeric operations in both readers."
 }

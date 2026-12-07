@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Core guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.465 / contract 478<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/8254923138ebbd4f04b33ec63c947fa27fd1f643">8254923</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.466 / contract 479<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/93916e26bca9b42842653fe6c9ff2dc1646cf721">93916e2</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. <a href="../../surface/spec/SPEC.html">Surface</a> lowers its procedures to this same graph.</p>
 <p>Start with the <a href="#a-complete-ordinary-program">split-view example</a> to follow one allocation from acquisition to release. If you already have a program, use the <a href="#typed-cpu-programs">rule map</a> to find its contract or the <a href="#running-the-reference-tools">reference tools</a> to inspect it. The <a href="../README.md">Core guide</a> covers setup.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -301,6 +301,9 @@ divisor need a refusal successor even if the preceding instruction assigned
 a suitable value. The same distinction applies to <a href="#floating-point-in-typed-storage">word literals imported
 as octets or binary32 encodings</a>.
 <a href="../Vive/Core/IR/Operation.lean">Feasible edges</a> · <a href="../Vive/Core/Reference/Refusal.lean">Reference outcome proof</a></p>
+<p>When a conditional expression assigns literals to a fixed-width integer,
+each branch uses an assignment in the destination's domain. A word
+destination may use <code>select.eq</code> or <code>select.lt</code> for two literal arms.</p>
 <p>In an indented logical procedure, <code>if test then rows[i] = value</code> lowers
 to an ordinary conditional block. The test runs once. Only the selected
 block computes the index and value and attempts the store. A following
@@ -960,8 +963,14 @@ end
 <h4 id="records-and-recursive-storage">Records and recursive storage</h4>
 <p><a href="../../surface/spec/SPEC.html#open-records-and-borrow-their-fields">Surface constructor ranges</a> lower to the same explicit field operands of <code>pack</code> or <code>inject</code>. Core checks every operand against its specialized field.</p>
 <p>Surface groups of edited or moved places expand to separate ordered inputs.
-Surface can initialize a typed place or a range of constructor fields
-with <code>..0</code>. Plain values expand to scalar constants, <code>pack</code> and
+In a storage namespace the full instruction name has priority over a
+free procedure on a receiver. For example, <code>buffer.init(data, n)?</code>
+retains both physical operands even when a local is named <code>buffer</code>
+and a free procedure is named <code>init</code>.
+Surface can initialize a typed place, constructor fields or fresh
+<code>val</code> and <code>take</code> inputs with <code>..0</code>. Each fresh input has its own slot.
+If a later input refuses before the call, the caller drops staged owners.
+Plain values expand to scalar constants, <code>pack</code> and
 <code>array.fill</code>. An empty buffer or slot store uses its checked <code>init</code>
 operation with zero capacity. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.
@@ -973,7 +982,7 @@ The same domain, ownership and borrow rules apply to the expanded operations.</p
 compiled package clients receive the same record as with an
 explicit declaration.</p>
 <p>In a line-oriented storage product, consecutive field names may share the type on the last name. For example, <code>record Cursor repr C start count:word tag:u8 derive copy forget</code> declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Every group must end in a typed field. All names must be distinct across the product.</p>
-<p>A child field can expose the names of selected members. In <code>bounds(start limit):Span</code>, both <code>start</code> and <code>limit</code> must be fields of <code>Span</code>, and neither may name another field or selection of the parent. Storage and construction use the single <code>bounds</code> field. A Surface access to <code>page.limit</code> resolves to the same checked path as <code>page.bounds.limit</code>.</p>
+<p>A child field can expose the names of selected members. In <code>bounds(start limit):Span</code>, both <code>start</code> and <code>limit</code> must be fields of <code>Span</code>, and neither may name another field or selection of the parent. A lone <code>*</code> in <code>bounds(*):Span</code> selects every directly stored field in declaration order. It excludes projections declared by <code>Span</code>, and the same uniqueness and visibility rules apply. Storage and construction use the single <code>bounds</code> field. A Surface access to <code>page.limit</code> resolves to the same checked path as <code>page.bounds.limit</code>.</p>
 <p>A leading <code>read</code> or <code>order</code> applies to every name in the group. For example, <code>read a b:word c:u8</code> marks only <code>a</code> and <code>b</code> as readable. Existing restrictions on origins and field types apply to each expanded field. At the start of a group, write a field named <code>read</code>, <code>order</code>, <code>repr</code>, <code>align</code>, <code>allocator</code>, <code>anchored</code>, <code>paired</code> or <code>vtable</code> with its type, as in <code>read:word</code>. After the first bare field name, those words name fields until the type ends the group. In <code>x read paired y:word</code>, all four names denote ordinary fields. The bare word <code>derive</code> always introduces permissions. Write <code>derive:word</code> for a field with that name. Variant payloads and vtable members retain their own syntax.</p>
 <p>The by-value type graph must be acyclic. A record or named sum can contain scalars, records, named sums, Results and finalized resources. A copyable alternative uses its tag, active payload and zeros up to the largest alternative, recursively. <code>Result[A,E]</code> names two types. A directly nested <code>Result[Result[...],...]</code> spelling is outside this value grammar. Each opaque owner retains its defining module's authority, including in a generated aggregate in another module.</p>
 <p>A value record with any owning field owns the entire product. Records and alternatives can nest and can mix copyable and owning fields. Every public result and owning product must expose only public types throughout its fields and alternatives, including in a standalone file. Destructuring transfers the active fields, and cleanup settles owning fields in reverse declaration order. Its public visibility does not imply native owner transport.</p>
@@ -1177,7 +1186,7 @@ storage-nominal = storage-record | storage-resource | storage-variant
                 | storage-host | storage-opaque | storage-vtable ;
 record-origin = &quot;anchored&quot;, storage-type, [ &quot;via&quot;, NAME ] | &quot;paired&quot;, NAME, NAME ;
 field-markers = &quot;read&quot;, [ &quot;order&quot; ] | &quot;order&quot;, [ &quot;read&quot; ] ;
-selected-field = NAME, &quot;(&quot;, NAME, { NAME }, &quot;)&quot;, &quot;:&quot;, storage-type ;
+selected-field = NAME, &quot;(&quot;, ( &quot;*&quot; | NAME, { NAME } ), &quot;)&quot;, &quot;:&quot;, storage-type ;
 record-field = [ field-markers ], { NAME }, ( typed-slot | selected-field ) ;
 derived-use = &quot;copy&quot; | &quot;forget&quot; | &quot;share&quot; ;
 derived-uses = &quot;derive&quot;, derived-use, { derived-use } ;
@@ -1217,7 +1226,7 @@ assembly-section = &quot;target&quot;, assembly-target, NL, { assembly-member, N
 assembly-target = &quot;x86_64&quot;, { X86-FEATURE } | &quot;aarch64&quot;, { ARM-FEATURE } | TARGET-MACRO, { ASM-NAME } ;
 assembly-member = &quot;clobber&quot;, { ASM-CLOBBER } | &quot;operand&quot;, &quot;rm&quot;, ASM-NAME, { ASM-NAME } | &quot;|&quot;, ASM-TEXT ;
 storage-foreign = [ &quot;private&quot; ], &quot;foreign&quot;, &quot;trusted&quot;, foreign-mode, &quot;proc&quot;, GENERIC-NAME,
-                  foreign-target, [ &quot;via&quot;, GENERIC-NAME ], [ provider-effect ], [ &quot;abi&quot;, ABI-SCHEMA ], storage-signature
+                  foreign-target, [ &quot;via&quot;, GENERIC-NAME, [ &quot;bind&quot;, NAME, { &quot;,&quot;, NAME } ] ], [ provider-effect ], [ &quot;abi&quot;, ABI-SCHEMA ], storage-signature
                 | [ &quot;private&quot; ], &quot;foreign&quot;, &quot;trusted&quot;, &quot;nounwind&quot;, &quot;noescape&quot;, &quot;proc&quot;, GENERIC-NAME,
                   &quot;region&quot;, NAME, NAME, storage-signature ;
 foreign-target = &quot;c&quot;, C-SYMBOL | &quot;vtable&quot;, NAME ;
@@ -1226,7 +1235,7 @@ provider-spec = &quot;pure&quot; | NAME, { &quot;.&quot;, NAME }, &quot;@&quot;,
 foreign-mode = [ &quot;threadsafe&quot; ], &quot;nounwind&quot;, [ &quot;noescape&quot;, [ &quot;ambient&quot; ] ] | &quot;transfer&quot;, &quot;nounwind&quot; ;
 storage-parallel = storage-workers, NL ;
 storage-directive = &quot;locals&quot;, TYPED-SLOTS, NL
-                  | &quot;tabulate&quot;, table-width, NAT, NL
+                  | &quot;tabulate&quot;, [table-width], NAT, NL
                   | &quot;stage&quot;, &quot;results&quot;, NL ;
 table-width = &quot;u8&quot; | &quot;u16&quot; | &quot;u32&quot; | &quot;u64&quot; ;
 table-row = table-entry, { table-entry }, NL ;
@@ -2764,6 +2773,12 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <p>A reachable joined procedure currently requires the scalar or borrowed native entry with its protected join. An owning-host export that reaches a join is refused pending an owning-host cancellation-custody contract. Lowering an immutable word to a private by-value parameter does not change either source exit. <a href="../bench/concurrency/owned-channel/boundaries.py">Native boundary checks</a></p>
 <h4 id="synchronous-callbacks">Synchronous callbacks</h4>
 <p>A <code>via</code> clause on a scoped foreign declaration binds a checked target. Its first argument is the receiver, a nominal value or shared reference retained on both ordinary exits. The driver must grant any editing authority the callback needs. The C ABI substitutes a typed boolean callback pointer and opaque context pointer for that first argument. The callback receives the same context first. Other arguments obey the scoped C ABI. Returning borrowed slots or transferring owned buffers through the callback is refused.</p>
+<p>A driver can bind the leading inputs to the opaque context with <code>via TARGET bind a,b</code>.
+The names must form a nonempty prefix of the driver’s parameters in declaration order.
+The first input may also be a borrowed byte view or typed slice. Each additional input
+must be a byte view or typed slice of the corresponding callback parameter type.
+The callback retains their descriptors on both ordinary exits. An edit requires the
+driver’s permission. C supplies the callback parameters that follow the prefix.</p>
 <p>The provider can invoke a callback zero or more times synchronously on the calling thread. It must respect exclusive access and borrowed lifetimes and release the callback and context before returning. A fault prevents further calls on that context and propagates through the driver. The callback edge contributes method selections, provider grants and worker effects. There is no asynchronous lifetime or Reference model of the C provider. <a href="../tests/integration/foreign_callback/README.md">Callback clients</a></p>
 <p>The callback target follows <code>c SYMBOL via TARGET</code> before <code>in</code>. <code>threadsafe nounwind noescape</code> combines concurrent use with call-scoped borrows. These promises do not extend assembly or host authority.</p>
 <p>A driver marked <code>nounwind noescape ambient</code> must bind a callback. Each
@@ -3579,9 +3594,19 @@ valid. Its failure must lead back to the corresponding checked execution.</p>
 <h4 id="computed-tables">Computed tables</h4>
 <p>A procedure can request precomputed results with
 <code>tabulate u8|u16|u32|u64 count</code> before its first instruction or label.
-The decimal count ranges from 1 through 65,536. The initializer must be
-nongeneric, with one live word argument retained on both exits. Every
-reachable concrete helper must use only word slots.</p>
+The decimal count ranges from 1 through 65,536. An explicit width
+requires a nongeneric initializer with one live word argument retained
+on both exits.</p>
+<p>The inferred form <code>tabulate count</code> uses the declared type of a fresh
+success result. Its nongeneric initializer has one live integer input
+whose domain contains every ordinal from zero through <code>count - 1</code>.
+If the input is retained, its value must be unchanged on each
+precomputed return.</p>
+<p>Both forms admit integers, booleans, copyable records and fixed arrays
+of these values throughout the concrete call graph. A helper can borrow
+an integral value by shared reference. The only input to the initializer
+is the index, and a table row cannot contain a reference. Both forms
+use the same count and fuel bounds.</p>
 <p>The <a href="../Vive/Core/Tabulate.lean">table emitter</a> runs the initializer on
 each index from zero through <code>count - 1</code>. Each row starts with fresh
 interpreter state and 100,000 instructions of fuel. Refusal, fault,
@@ -3590,7 +3615,7 @@ emission. The diagnostic names the initializer, source location and
 failing index. Accepted results become immutable C data. A call outside
 the tabulated domain runs the ordinary checked body. Reference runs the
 checked body for every input.</p>
-<p><code>nativeC tables FILE</code> writes public literal and computed tables in declaration order as tab-separated names, word widths and unsigned decimal entries. Private tables are omitted. A refused computed initializer rejects the command before any table output. The listing uses the same checked values as native C data.</p>
+<p><code>nativeC tables FILE</code> writes public literal and computed tables in declaration order as tab-separated names, word widths and unsigned decimal entries. For an inferred aggregate it lists one column per integral leaf, using field names and array indices in declaration order. Private tables are omitted. A refused computed initializer rejects the command before any table output. The listing uses the same checked values as native C data.</p>
 <h4 id="packed-byte-maps">Packed-byte maps</h4>
 <p>A map applies a mapper to unsigned elements in a declared byte layout.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
@@ -4167,8 +4192,8 @@ covers the paired editions and conformance fixtures.</p>
 </section><section class="chapter"><h2 id="interface-source-appendix">Interface source appendix</h2>
 <p>Standalone Lean clients import <code>Vive.Compiler.Load</code> to load and check a Core program, <code>Vive.Source.Module</code> to read its source files, or <code>Vive.Core.SourceScope</code> for procedure lookup and diagnostics. <code>Vive.Core.ByteRanges.Guards</code> contains the host overlap rows and their coverage theorem. The full byte-range model is available from <code>Vive.Core.ByteRanges</code>.</p>
 <!-- sources:start -->
-<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/8254923138ebbd4f04b33ec63c947fa27fd1f643/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
-<pre><code class="language-sh">git show 8254923138ebbd4f04b33ec63c947fa27fd1f643:core/Vive/Core/Check.lean
+<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/93916e26bca9b42842653fe6c9ff2dc1646cf721/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
+<pre><code class="language-sh">git show 93916e26bca9b42842653fe6c9ff2dc1646cf721:core/Vive/Core/Check.lean
 </code></pre>
 <!-- sources:end -->
 
@@ -4217,5 +4242,5 @@ covers the paired editions and conformance fixtures.</p>
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/spec/SPEC.md#qualification-notes">full qualification notes at <code>6110b259</code></a> retain the original descriptions, counts, pins, failure cases and references for these studies, including package reports, call planning and declaration catalogs. The <a href="../../docs/spec/CHANGES.md">edition history</a> records changes to shared contracts.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 8254923138ebbd4f04b33ec63c947fa27fd1f643 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 93916e26bca9b42842653fe6c9ff2dc1646cf721 -->
 </body></html>
