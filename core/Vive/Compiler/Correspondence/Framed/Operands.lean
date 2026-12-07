@@ -277,17 +277,39 @@ def packed (site : Site) (receiver selector : String)
   access root be
   mark site end_
 
+def integerInto (site : Surface.Site) (promotion : Option Core.IntDomain) (dst src : String) : Read Unit := do
+  if promotion.any (·.unrestricted) then effect site "int.bits" [dst,src]
+  else effect site "int.cast" [dst,src] .propagate
+
+/-- Read the operation at its declared width. Only a proven inclusion
+    of integer domains allows a different receiving width. -/
+def receiveNumber (site : Site) (ty : String) (dst expected : Option String)
+    (produce : String → Read Unit) : Read String := do
+  let target := ((← dst.mapM typeOf).join <|> expected).getD ty
+  match (← read).source.environment.shapes.integerFit (some ty) (some target) with
+  | .identity =>
+    let out ← result dst ty
+    produce out
+    return out
+  | .wider domain =>
+    let out ← result dst target
+    let cell ← temporary ty
+    produce cell
+    integerInto site (some domain) out cell
+    return out
+  | .checked =>
+    let cell ← temporary ty
+    produce cell
+    put site dst cell
+
 def fromRawBits (site : Site) (ty : String) (kind : Core.Ty)
-    (bits : String) (dst : Option String) : Read String := do
-  let direct := (← dst.mapM typeOf).join == some ty
-  let out ← result (if direct then dst else none) ty
-  match kind with
-  | .fp .binary32 => effect site "fp.from_bits" [out,bits] .propagate
-  | .fp .binary64 => effect site "fp.from_bits" [out,bits]
-  | .word => effect site "set" [out,bits]
-  | _ => effect site "int.bits" [out,bits]
-  if direct then return out
-  return ← put site dst out
+    (bits : String) (dst : Option String) (expected : Option String := none) : Read String :=
+  receiveNumber site ty dst expected fun out =>
+    match kind with
+    | .fp .binary32 => effect site "fp.from_bits" [out,bits] .propagate
+    | .fp .binary64 => effect site "fp.from_bits" [out,bits]
+    | .word => effect site "set" [out,bits]
+    | _ => effect site "int.bits" [out,bits]
 
 def packedRead (site : Site) (precision : Option IEEE.Precision) (dst : Option String)
     (load : String → Read Unit) : Read String := do
@@ -444,10 +466,6 @@ def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp 
   effect site lengthOp [n,src]
   effect site op [dst,src,"0",n] .propagate
   return dst
-
-def integerInto (site : Surface.Site) (promotion : Option Core.IntDomain) (dst src : String) : Read Unit := do
-  if promotion.any (·.unrestricted) then effect site "int.bits" [dst,src]
-  else effect site "int.cast" [dst,src] .propagate
 
 def castInto (site : Surface.Site) (dst src : String) : Read Unit := do
   let fit := (← read).source.environment.shapes.integerFit (← typeOf src) (← typeOf dst)

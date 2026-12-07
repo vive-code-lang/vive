@@ -6,7 +6,9 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token)
 open Surface.Frame (Callable clipped)
 
-structure Application where
+/-- A computed operand can use the receiving type even without an output slot.
+    A procedure call can also target a word output directly. -/
+structure ComputedValue where
   produce : Option String → Read String
   word? : Option String → Read (Option String)
 
@@ -103,7 +105,7 @@ def ResultPath.map (p : ResultPath α) (f : α → β) : ResultPath β :=
 structure Input where
   term : Expr
   eval : Option String → Read String
-  produce? : Option Application := none
+  produce? : Option ComputedValue := none
   sequence? : Option (Read (Option SequencePlace)) := none
   window? : Option WindowRead := none
   indexReads : Array (Read String) := #[]
@@ -147,6 +149,8 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
           let out ← result dst ty
           integerInto x.term.site (some domain) out (← x.eval none)
           return out
+  if dst.isNone && expected.isSome then
+    if let some app := x.produce? then return ← app.produce expected
   x.eval dst
 
 /-- Read the result of an expression into one scalar field. A conditional
@@ -158,8 +162,8 @@ def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String :=
   if let some receive := arg.checked? then return ← receive dst
   if arg.term matches .name .. | .field .. | .index .. then
     if (← arg.typeHint) == target then return ← arg.readAs (some dst)
-  let raw ← arg.produce?.elim (arg.eval none) (·.produce (some target))
-  let src ← boolWord arg.term.site raw
+  let hint := if arg.term matches .call .. | .propagate .. then some target else none
+  let src ← boolWord arg.term.site (← arg.readAs none hint)
   castInto arg.term.site dst src
   return dst
 

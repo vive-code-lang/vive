@@ -177,10 +177,16 @@ structure Term extends Input where
 
 def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 
-def scalar (e : Expr) (eval : Option String → Read String) : Term :=
-  let input := ({term:=e,eval} : Input)
+def scalarInput (input : Input) : Term :=
   let test := Test.nonzero input
-  {toInput := input, test, inspect := inspectTest e test}
+  {toInput := input, test, inspect := inspectTest input.term test}
+
+def scalar (e : Expr) (eval : Option String → Read String) : Term :=
+  scalarInput {term := e, eval}
+
+def contextualScalar (e : Expr) (receive : Option String → Option String → Read String)
+    (word? : Option String → Read (Option String) := fun _ => pure none) : Term :=
+  scalarInput {term := e, eval := receive none, produce? := some ⟨fun ty => receive ty none, word?⟩}
 
 private def predicateValue (e : Expr) (inspect : Inspect) (ordinary : Option String → Read String)
     (dst : Option String) : Read String := do

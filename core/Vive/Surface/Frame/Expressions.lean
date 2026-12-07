@@ -339,32 +339,9 @@ private def scalarResult (s : Site) (ty : String) (dest expected : Option String
   if dest == some out then return out
   assignSlot s dest out
 
-private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
-    (wordOnly := false) (test := false) (expected : Option String := none) : Compile String := do
+private def wordArithmetic (t : Token) (op x y : String) (dest : Option String)
+    (test : Bool) : Compile String := do
   let s := t.toSite
-  if let some ty ← floatType? x then
-    unless (← get).ambientArithmetic && (comparison? t.text).isSome do
-      let operation ← match t.text with
-        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul" | "/" => pure "div"
-        | _ => problem t "expected a floating arithmetic operator"
-      if (← get).ambientArithmetic then
-        return ← ambient s ty operation [x,y] ty dest
-      return ← floatResult s ty dest ("fp." ++ operation) [x,y]
-  let op := if (← get).logical.any (·.arithmetic.word == .wrapping) &&
-      ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
-  if !wordOnly && (comparison? op).isNone then
-    if let some ty := (← integerType? x) <|> (← integerType? y) <|> (← dest.mapM integerType?).join then
-      let fn ← match op with
-        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul"
-        | "/" => pure "div" | "%" => pure "rem"
-        | "+%" => pure "wrap_add" | "-%" => pure "wrap_sub" | "*%" => pure "wrap_mul"
-        | "&" => pure "and" | "^" => pure "xor" | "|" => pure "or"
-        | "<<" => pure "shift_left" | ">>" => pure "shift_right"
-        | "<<%" => pure "shl" | ">>%" => pure "shr"
-        | _ => problem t "expected an integer operator"
-      let opcode := "int." ++ fn
-      return ← scalarResult s ty dest expected fun dst =>
-        emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
   -- Checked addition observes the sum before it can publish the assignment.
   let out ← if test then conditionWord else resultPlace (if op == "+" then none else dest)
   if let some cmp := comparison? op then
@@ -405,8 +382,32 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
   return out
 
 private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
-    (expected : Option String := none) : Compile String :=
-  Observe.calculate t x y (emitArithmetic t x y dest (expected := expected))
+    (expected : Option String := none) (wordOnly := false) (test := false) : Compile String := do
+  let s := t.toSite
+  if let some ty ← floatType? x then
+    unless (← get).ambientArithmetic && (comparison? t.text).isSome do
+      let operation ← match t.text with
+        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul" | "/" => pure "div"
+        | _ => problem t "expected a floating arithmetic operator"
+      if (← get).ambientArithmetic then
+        return ← ambient s ty operation [x,y] ty dest
+      return ← floatResult s ty dest ("fp." ++ operation) [x,y]
+  let op := if (← get).logical.any (·.arithmetic.word == .wrapping) &&
+      ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
+  if !wordOnly && (comparison? op).isNone then
+    if let some ty := (← integerType? x) <|> (← integerType? y) <|> (← dest.mapM integerType?).join then
+      let fn ← match op with
+        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul"
+        | "/" => pure "div" | "%" => pure "rem"
+        | "+%" => pure "wrap_add" | "-%" => pure "wrap_sub" | "*%" => pure "wrap_mul"
+        | "&" => pure "and" | "^" => pure "xor" | "|" => pure "or"
+        | "<<" => pure "shift_left" | ">>" => pure "shift_right"
+        | "<<%" => pure "shl" | ">>%" => pure "shr"
+        | _ => problem t "expected an integer operator"
+      let opcode := "int." ++ fn
+      return ← scalarResult s ty dest expected fun dst =>
+        emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
+  Observe.calculate t x y (wordArithmetic t op x y dest test)
 
 private inductive ViewAccess where
   | load | store
@@ -870,7 +871,7 @@ private def encodingType? (ty : String) : Compile (Option Core.Ty) := do
 
 private def bitOperation (site : Site) (symbol x y : String) (dst : Option String) :=
   let t := site.token symbol
-  Observe.calculate t x y (emitArithmetic t x y dst (wordOnly := true))
+  arithmetic t x y dst (wordOnly := true)
 
 private def scalarProjection (field : Token) (part : EncodingPart) (src : Core.Ty) (x : String)
     (dest : Option String) : Compile String := do
@@ -1801,7 +1802,7 @@ mutual
       let (y,x) ← if mixed then
           (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
         else pure (y,x)
-      Observe.calculate op x y (emitArithmetic op x y dest (test := test) (expected := expected))
+      arithmetic op x y dest expected (test := test)
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
       if let some part := EncodingPart.ofName? field.text then

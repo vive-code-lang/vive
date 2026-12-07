@@ -201,6 +201,12 @@ the procedure, source location, PC and instruction.
 | `checked` | The projected progress check found no blocking waits and supplies an empty theorem list. |
 | `no bodies` | A declaration typing query had no procedure body to check. |
 
+For a checked index, try [`slot_value`](../tests/integration/integers/kernels.vive).
+Its index `i` is a byte. At 255, `row[i + 1]` refuses and
+`row[i +% 1]` selects element zero. The array has room for element 256.
+`sourceEvaluation` checks that the arithmetic still uses the byte type
+before the result widens to a word.
+
 ### Choose the graph
 
 ```sh

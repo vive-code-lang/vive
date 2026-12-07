@@ -146,7 +146,7 @@ theorem Callee.arguments_iff (c : Callee) {formals : List Input} :
     rfl
 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
-  let produce := term.produce?.elim (term.readAs none expected) (fun app => app.produce expected)
+  let produce := term.readAs none expected
   if ty == "word" then return ← boolWord term.term.site (← produce)
   if ← floating ty then
     if (Surface.Frame.decimalAtom? term.term).isSome || decimals (← read) term.term then

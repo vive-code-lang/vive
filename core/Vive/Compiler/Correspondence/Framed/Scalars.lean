@@ -76,7 +76,8 @@ def integerOperands (site : Site) (a b : String) : Read (String × String) := do
     integerInto site (some domain) out src
     return out
 
-def calculate (t : Token) (a b : String) (dst : Option String) (test := false) : Read String := do
+def calculate (t : Token) (a b : String) (dst : Option String) (test := false)
+    (expected : Option String := none) : Read String := do
   let (b,a) ← if Surface.Frame.commonArithmetic t.text then integerOperands t.toSite b a else pure (b,a)
   if let some ty ← floatPlace? a then
     let some (op,_) := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
@@ -85,12 +86,13 @@ def calculate (t : Token) (a b : String) (dst : Option String) (test := false) :
   if let some ty := (← fixedPlace? a) <|> (← fixedPlace? b) <|> (← fixedDestination? dst) then
     let wrapping := (← read).source.body.logical.any (·.arithmetic == .wrapping)
     let some op := intOp wrapping t.text | throw s!"unknown integer operator '{t.text}'"
-    return ← typed t.toSite dst ty op [a, b]
+    return ← receiveNumber t.toSite ty dst expected fun slot =>
+      discard <| typed t.toSite (some slot) ty op [a, b]
   arithmetic t a b dst test
 
-def minus (t : Token) (a : String) (dst : Option String) : Read String := do
+def minus (t : Token) (a : String) (dst expected : Option String) : Read String := do
   if let some ty ← floatPlace? a then return ← typed t.toSite dst ty "fp.neg" [a]
-  calculate t "0" a dst
+  calculate t "0" a dst (expected := expected)
 
 private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : Read String := do
   if let some (opening, count) := Vive.Surface.Frame.Callables.comparisonView? op ty then

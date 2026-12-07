@@ -26,9 +26,10 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   | _, _ => effect site target (out :: args)
   return out
 
-private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) (test := false) : Read String := do
+private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) (test := false)
+    (expected : Option String := none) : Read String := do
   let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome (Surface.Frame.commonArithmetic t.text)
-  calculate t x y dst test
+  calculate t x y dst test expected
 
 /-- The mask names select codes, independently of any live places. Read
     each tagged condition with the ordinary literal selection and word OR. -/
@@ -104,7 +105,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     let some ty := (← dst.mapM typeOf).join | throw "..0 needs a destination type"
     zero site.toSite (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
   else if t.text == "!" then negation e input
-  else scalar e fun dst => do
+  else contextualScalar e fun expected dst => do
     match t.text with
     | "&" => input.borrow t.toSite dst
     | "move" => move t.toSite input.term dst
@@ -115,7 +116,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
       let v ← if decimals (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
-      minus t v dst
+      minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
 
 /-- An indexed receiver already occupies the first operand. Use the
@@ -187,19 +188,16 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if let some (ty,kind) ← bitsConstructor? token.text then
     let [arg] := args | throw "expected one bit payload"
     let bits ← if kind matches .fp .. then arg.wordInput else arg.word
-    return ← fromRawBits token.toSite ty kind bits dst
+    return ← fromRawBits token.toSite ty kind bits dst expected
   if let some ty := ctx.numericConstructor? target then
     let [arg] := args | throw "expected one numeric conversion input"
-    let direct := (← dst.mapM typeOf).join == some ty
-    let out ← result (if direct then dst else none) ty
-    if ty == "f32" || ty == "f64" then
-      discard <| floatConversion token.toSite ty arg (some out)
-    else if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
-        (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
-      discard <| arg.eval (some out)
-    else castInto token.toSite out (← arg.word)
-    if direct then return out
-    return ← put token.toSite dst out
+    return ← receiveNumber token.toSite ty dst expected fun out => do
+      if ty == "f32" || ty == "f64" then
+        discard <| floatConversion token.toSite ty arg (some out)
+      else if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
+          (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
+        discard <| arg.eval (some out)
+      else castInto token.toSite out (← arg.word)
   if Surface.Frame.wordConstructor target then
     let [arg] := args | throw "expected one word conversion input"
     let called ← arg.produce?.elim (pure none) (·.word? dst)
@@ -223,20 +221,13 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let p := (← floatPlace? x).getD ty
         return ← ambient token.toSite p (target ++ "_first") [x,y] p dst
       let s := token.toSite
-      let resultTy := ((← dst.mapM typeOf).join <|> expected).getD ty
-      let wider := ctx.source.environment.shapes.widening? ty resultTy
-      let out ← result (if wider.isSome then none else dst) ty
-      let (x,y) ← a.pair b (some out)
-      let (y,x) ← integerOperands s y x
-      let (op,l,r) ← operands s ⟨.lt,false,false⟩ x y
-      let (u,v) := if target == "min" then (x,y) else (y,x)
-      let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
-      alternatives s test (put s (some out) u) (put s (some out) v)
-      if let some d := wider then
-        let v ← result dst resultTy
-        integerInto s (some d) v out
-        return v
-      return out
+      return ← receiveNumber s ty dst expected fun out => do
+        let (x,y) ← a.pair b (some out)
+        let (y,x) ← integerOperands s y x
+        let (op,l,r) ← operands s ⟨.lt,false,false⟩ x y
+        let (u,v) := if target == "min" then (x,y) else (y,x)
+        let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
+        alternatives s test (put s (some out) u) (put s (some out) v)
     if Surface.Frame.extremum target then
       let shapes := ctx.source.environment.shapes
       if let some ty := (← dst.mapM typeOf).join.filter shapes.fixedInteger then
@@ -396,23 +387,22 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
     let bind := fun slot => named (e.site.token slot)
     let path? := if !checked && (Surface.Frame.PackedLayout.access? e).isSome then none
       else some (ResultPath.mk acquire bind (hint true))
-    let produces : Application := ⟨fun expected => receive expected none, fun dst => invoke (dst.map .word)⟩
-    {scalar e (receive none) with path?, hint? := some hint, produce? := some produces}
+    {contextualScalar e receive (fun dst => invoke (dst.map .word)) with path?, hint? := some hint}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
   else if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp lhs.toInput rhs.toInput
   else
-    let value := scalar e fun dst => do
+    let value := contextualScalar e fun expected dst => do
       if t.text == "^" && (← dst.mapM boolPlace) == some true then
         let a ← holdBefore lhs.term (← lhs.eval none) rhs.term
         let b ← rhs.eval none
         consumes [a]
         effect t.toSite "bool-xor" [dst.get!, a.saved, b]
         return dst.get!
-      calculateTerms t lhs rhs dst
-    let test := scalar e fun dst => calculateTerms t lhs rhs dst true
+      calculateTerms t lhs rhs dst false expected
+    let test := contextualScalar e fun expected dst => calculateTerms t lhs rhs dst true expected
     {value with inspect := test.inspect}
 
 private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
@@ -434,10 +424,10 @@ def term (e : Expr) : Term :=
   match e with
   | .propagate _ arg@(.call t args) =>
     let x := invokeTerm arg t (args.map term).toList true
-    {scalar e x.eval with produce? := x.produce?, hint? := x.hint?, path? := x.path?}
+    {scalarInput {term := e, eval := x.eval, produce? := x.produce?} with hint? := x.hint?, path? := x.path?}
   | .propagate _ arg =>
     let x := term arg
-    {scalar e x.eval with produce? := x.produce?, hint? := x.hint?, path? := x.path?}
+    {scalarInput {term := e, eval := x.eval, produce? := x.produce?} with hint? := x.hint?, path? := x.path?}
   | .name n => named n
   | .literal t n => number t n
   | .boolean site b => scalar e fun dst => assignBool site dst b
@@ -590,7 +580,7 @@ theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark
     (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.wordInput) := by
   rw [term.eq_def]
   by_cases cut : clipped e = true <;>
-    simp [extendPath,scalar,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
+    simp [extendPath,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
 def PlacePath.later (path : PlacePath) (x : Expr) := (path.coordinates ++ [x]).tail.any mayWrite
 
