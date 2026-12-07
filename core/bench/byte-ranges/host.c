@@ -8,6 +8,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+extern bool vive_byte_copy_range(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 extern bool vive_move_checked(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 extern bool vive_fill_checked(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 extern bool vive_byte_is_periodic(const uint8_t *, size_t, uint64_t, uint64_t *);
@@ -26,6 +27,9 @@ static void move_case(size_t base, size_t len, uint64_t src, uint64_t dst, uint6
     memcpy(wanted, seed, capacity);
     bool valid = fits(src,n,len) && fits(dst,n,len);
     if (valid) memcpy(wanted+base+dst, seed+base+src, n);
+    assert(vive_byte_copy_range(len ? seed+base : NULL,len,len ? page+base : NULL,len,src,dst,n) == valid);
+    assert(!memcmp(wanted,page,capacity));
+    memcpy(page, seed, capacity);
     uint64_t out = UINT64_MAX;
     assert(vive_move_checked(len ? page+base : NULL,len,src,dst,n,&out) == valid);
     assert(out == (valid ? n : UINT64_MAX) && !memcmp(wanted,page,capacity));
@@ -98,7 +102,7 @@ int main(void) {
     assert(!vive_move_checked(page,capacity,0,1,17,(uint64_t *)(void *)page));
     assert(!vive_fill_checked(page,capacity,1,17,0,(uint64_t *)(void *)page));
     assert(!memcmp(seed,page,capacity));
-    printf("%u moves, %u fills, 2 raw result aliases matched the complete protected page\n",moves,fills);
+    printf("%u copies, %u moves, %u fills, 2 raw result aliases matched the complete protected page\n",moves,moves,fills);
     free(seed); free(wanted);
     assert(munmap(map,capacity*3)==0);
 }

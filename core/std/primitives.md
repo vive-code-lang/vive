@@ -5,6 +5,7 @@
 | Read or edit named fields at known byte offsets | [Packed layouts](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place) |
 | Apply one algorithm to several integer widths | [Little-endian cells](#generate-operations-on-little-endian-integers) |
 | Read fields from either end of a packet or retry a parse | [Packet cursors](#parse-a-packet) |
+| Copy part of a byte view or move an overlapping range | [Byte windows](#copy-a-byte-window) |
 | Check a stream in chunks | [CRC32](#continue-a-checksum) |
 | Read a bottom-up image, inspect padding or copy rows | [Byte planes](#work-with-strided-rows) |
 | Find a byte, compare keys or decode a field | [Byte and text operations](#search-and-decode-bytes) |
@@ -114,6 +115,26 @@ The MSB-first reader supports unsigned and signed fields and counts zeros throug
 | Refusal | Handle the invalid prefix or bound. Both inputs retain their values from the start of this call. |
 
 The scanner clips its search by the remaining quota, representable cursor positions and view length, then reads whole words between its partial head and tail. For LSB-first data, `bits_read_le` reads up to 64 bits and `bits_ones_le` counts ones through a terminating zero. Both preserve the offset on refusal. [LSB-first reader](bit_reader_le.vive) · [Guarded reads](../bench/bit-reader/check_le.py)
+
+## Copy a byte window
+
+Use `byte_copy_range` with a borrowed source and a disjoint mutable
+destination. The last three arguments are the source offset, destination
+offset and byte count. This example copies bytes 5 through 12 into the
+first eight bytes of `dst`.
+
+```vive
+import std/byte_copy.vive
+
+fn copy_header src:bytes edit dst:mutbytes
+  byte_copy_range(src, edit dst, 5, 0, 8)?
+```
+
+For a move inside one mutable view, use `byte_move(edit data, 5, 0, 8)?`
+from `byte_ranges`. The destination receives the original source bytes
+even when the ranges overlap. Both functions check the full ranges before
+writing. A zero count permits an offset at the end of either view.
+[Copy](byte_copy.vive) · [Move](byte_ranges.vive) · [Guarded tests](../bench/byte-ranges/README.md)
 
 ## Continue a checksum
 

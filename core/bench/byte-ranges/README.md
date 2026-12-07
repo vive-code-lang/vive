@@ -1,6 +1,12 @@
 # Checked byte ranges
 
-`byte_move data src dst count` moves bytes within a mutable view. The ranges can overlap. `byte_fill data first count value` fills a slice with a value from 0 through 255. Both check the full range before writing, including the start of an empty range. A refusal leaves every byte unchanged.
+Use [`byte_copy_range`](../../std/primitives.md#copy-a-byte-window) to
+copy between disjoint views. Use `byte_move data src dst count` to
+move bytes within one view, including overlapping ranges.
+`byte_fill data first count value` fills a slice with a value from 0
+through 255. All three check the complete windows before writing.
+An empty window can start at the end of the view. Refusal preserves
+every byte.
 
 Use `same = left == right` to compare byte ranges. Both ranges stay
 borrowed and two empty ranges compare equal. `guard left == right`

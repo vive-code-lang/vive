@@ -2,21 +2,26 @@ import byte_io.vive
 
 map byte_copy_bulk u8 u8 word_identity
 
+# Handle unaligned scalar copies with one checked read and one checked write.
+fragment CopyScalarWindow source target read write size
+  static for width cell in [8 u64le, 4 u32le]
+    if size == width
+      target.cell[write] = source.cell[read]
+      ..body
+
 # Copy into the destination prefix. A short destination keeps every byte.
 fn byte_copy src:bytes edit dst:mutbytes -> count:word
   size = src.len
-  if size != 8
-    guard size == 4 -> half, bulk
-  value = src.u64le[0]
-  dst.u64le[0] = value
-  return 8
-  half:
-  value = src.u32le[0]
-  dst.u32le[0] = value
-  return 4
-  bulk:
+  expand CopyScalarWindow src dst 0 0 size
+    return size
   invoke byte_copy_bulk src dst count ?
 
 # Copy the same prefix when the caller only needs success or refusal.
 fn byte_copy_into src:bytes edit dst:mutbytes
   copied = byte_copy(..)?
+
+# Copy equal-size windows. Check both ranges before changing the destination.
+fn byte_copy_range src:bytes edit dst:mutbytes, read write count:word
+  expand CopyScalarWindow src dst read write count
+    return
+  copied = byte_copy_bulk(src[read,count], edit dst[write,count])?

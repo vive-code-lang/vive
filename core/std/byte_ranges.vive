@@ -18,57 +18,31 @@ fn byte_extent count width limit -> size
   guard 0 < width, count <= limit / width
   return count * width
 
-# The parent call split the same buffer at a shared boundary. The two
-# disjoint windows can use the normal checked bulk-copy implementation.
-private fn byte_move_disjoint src:bytes edit dst:mutbytes a b count
-  byte_copy(src[a,count], dst[b,count], _)?
-
 places data:mutbytes
 
 # Move within a single mutable view. Validate both complete ranges before
 # writing, including when their starts coincide or the length is zero.
-fn byte_move(edit data, src dst count)
+fn byte_move(edit data, val src dst count)
   n = data.len
   static for field in [src, dst]
     guard field <= n, count <= (n - field)
-  guard src != dst, count != 0 else done
-  if count != 8
-    guard count == 4 -> half, direction
-  value = data.u64le[src]
-  data.u64le[dst] = value
-  return
-  half:
-  value = data.u32le[src]
-  data.u32le[dst] = value
-  return
-  direction:
-  left = count
+  if src == dst || !count return
+  expand CopyScalarWindow data data src dst count
+    return
   if src < dst
-    guard dst - src >= count else backward
-    invoke byte_move_disjoint data[0,dst] data[dst,count] src 0 count ?
-    return
-  if src - dst >= count
-    invoke byte_move_disjoint data[src,count] data[0,src] 0 dst count ?
-    return
-  a, b = src, dst
-  front:
-  guard left != 0 else done
-  value = data[a]
-  data[b] = value
-  a += 1
-  b += 1
-  left -= 1
-  goto front
-  backward:
-  a = src + count
-  b = dst + count
-  while left
-    a -= 1
-    b -= 1
-    value = data[a]
-    data[b] = value
-    left -= 1
-  done:
+    src += count
+    dst += count
+    while count
+      src -= 1
+      dst -= 1
+      data[dst] = data[src]
+      count -= 1
+  else
+    while count
+      data[dst] = data[src]
+      src += 1
+      dst += 1
+      count -= 1
 
 namespace byte
 

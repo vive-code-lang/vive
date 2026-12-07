@@ -14,7 +14,7 @@ if __name__=='__main__':
     p.add_argument('--sanitize',action='store_true')
     p.add_argument('--scans',action='store_true',help='check sequential scans and partial writes')
     args=p.parse_args()
-    names=('observe_up','observe_down','observe_bounded','copy_or_propagate') if args.scans else ('move_checked','fill_checked','byte_is_periodic','byte_is_filled')
+    names=('observe_up','observe_down','observe_bounded','copy_or_propagate') if args.scans else ('byte_copy_range','move_checked','fill_checked','byte_is_periodic','byte_is_filled')
     program=HERE/('scan.vive' if args.scans else 'ranges.vive')
     driver=HERE/('scan_host.c' if args.scans else 'host.c')
     with tempfile.TemporaryDirectory() as folder:
