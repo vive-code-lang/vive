@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cf343b14adba9bce4dc3d6363669ecf5f157427f",
+  "reviewed_commit": "62d87296982bc8ba135b59e3d7d55009057fd758",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19135,5 +19135,5 @@
       "path": "core/std/owned_map_storage.vive"
     }
   ],
-  "review_reason": "Share private operations with importing siblings, retain token positions, and plan native objects and borrows per use."
+  "review_reason": "Preserve sibling call sites in the source reader, retain authored token extents, and infer typed integer extrema."
 }

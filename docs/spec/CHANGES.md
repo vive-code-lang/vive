@@ -27,7 +27,9 @@ with the same library sources before updating the dependency lock.
   Spaces still separate arguments when a substitution lengthens a name.
 - A [generic call](../../surface/design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions)
   can infer a literal’s type from another operand or the result.
-  The chosen domain still checks the literal’s range.
+  The chosen domain still checks the literal’s range. With unsigned
+  inputs, `min` and `max` can write to a narrower integer destination
+  when both inputs fit that type.
 - In a function or assembly template, `static else` selects the other
   arm of a compile-time condition. A [named code](../../surface/SYNTAX.md#share-column-types-across-tables)
   can supply its own column, as in `Color::Blue.wire`. Projected
@@ -49,7 +51,8 @@ rules (VC-001, VC-002, VC-003 and VC-015).
 - Smaller heap, deque and map modules contain the storage operations.
   [`WordSplat`](../../core/std/README.md) repeats a bit pattern at
   the width of a supplied integer type. [`wrapping_last_offset`](../../core/std/primitives.md)
-  computes `(count - 1) * stride` modulo 2⁶⁴.
+  computes `(count - 1) * stride` modulo 2⁶⁴. Use [`Golden::Step`](../../core/std/README.md#mix-a-splitmix64-state-word)
+  to advance a SplitMix64 state or multiply a Fibonacci hash.
 
 ### Compile and link
 
@@ -9440,3 +9443,5 @@ Interface review at `b940e7306d8d8a779dd053dddcddd51872e54a09`: Read finite colu
 Interface review at `04cc745856bdb53f3f72cb3e00eb9eaca955fb95`: Check paired scalar placement, finite short-circuit predicates and portable object assertions.
 
 Interface review at `cf343b14adba9bce4dc3d6363669ecf5f157427f`: Share private operations with importing siblings, retain token positions, and plan native objects and borrows per use.
+
+Interface review at `62d87296982bc8ba135b59e3d7d55009057fd758`: Preserve sibling call sites in the source reader, retain authored token extents, and infer typed integer extrema.
