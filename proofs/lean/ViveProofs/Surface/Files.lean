@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Except
+import ViveProofs.Diagnostics.Ordered
 import Vive.Compiler.Load
 
 /-! Admission of a captured module set or an individual brace file. -/
@@ -8,26 +9,20 @@ namespace ViveProofs.Surface
 section Admission
 open Vive
 
-/-- Each task carries the original path and source and supplies exactly
-    its translation, including an error, in declaration order. -/
-theorem moduleTasks_eq (files : Source.Files) (origin : Option (String → String)) :
-    (files.moduleTasks origin).map (fun row => (row.1,row.2.get)) =
-      files.texts.map (fun src => (src,files.moduleAt src.1 src.2 origin)) := by
-  unfold Source.Files.moduleTasks
-  cases files.texts <;> simp only [List.map_nil,List.map_cons,List.map_map,Function.comp_def] <;> rfl
-
-private theorem sequence (xs : List α) (f : α → β × Except String γ) :
-    (xs.map f).mapM (·.2) = xs.mapM fun x => (f x).2 := by
-  induction xs with
-  | nil => rfl
-  | cons _ _ ih => simp only [List.map_cons,List.mapM_cons,ih]
+/-- The collector receives every original path, source and translation
+    in declaration order, including any error at that position. -/
+theorem mapModules_eq (files : Source.Files) (origin : Option (String → String))
+    (collect : String × String → Except String Source.Module → Except String α) :
+    files.mapModules origin collect =
+      files.texts.mapM (fun src => collect src (files.moduleAt src.1 src.2 origin)) := by
+  unfold Source.Files.mapModules
+  rw [ViveProofs.Diagnostics.orderedMap_eq, Array.mapM_eq_mapM_toList]
+  simp
 
 /-- Reading modules in parallel preserves source order and the first failure. -/
 theorem modules_eq (files : Source.Files) :
     files.modules = files.texts.mapM (fun (p,t) => files.moduleAt p t) := by
-  have sources := moduleTasks_eq files none
-  have results := congrArg (List.mapM fun row => row.2) sources
-  simpa only [Source.Files.modules,sequence] using results
+  rw [Source.Files.modules,mapModules_eq]
 
 private theorem map_ok (f : α → Except String β) (xs : List α) (ys : List β) :
     xs.mapM f = .ok ys ↔ xs.map f = ys.map Except.ok := by

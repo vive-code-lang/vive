@@ -832,19 +832,16 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
   return {m with file := label, declarations := m.declarations.map fun d =>
     {d with header := locate d.header, body := d.body.map locate}}
 
-/-- Schedule independent files, with the first on the caller's thread.
-    Keep each task beside its input and consume them in source order. -/
-def Files.moduleTasks (files : Files) (origin : Option (String → String) := none) :
-    List ((String × String) × Task (Except String Module)) :=
-  match files.texts with
-  | [] => []
-  | first :: rest =>
-    let read := fun (src : String × String) => files.moduleAt src.1 src.2 origin
-    let tasks := rest.map fun src => (src, Task.spawn fun _ => read src)
-    (first, Task.pure (read first)) :: tasks
+/-- Schedule translations in source order. The collector can defer a
+    diagnostic until its caller has checked that file's package boundary. -/
+def Files.mapModules (files : Files) (origin : Option (String → String))
+    (collect : String × String → Except String Module → Except String α) : Except String (List α) := do
+  let rows ← Surface.orderedMap files.texts.toArray fun src =>
+    collect src (files.moduleAt src.1 src.2 origin)
+  return rows.toList
 
 def Files.modules (files : Files) : Except String (List Module) :=
-  files.moduleTasks.mapM (·.2.get)
+  files.mapModules none fun _ result => result
 
 /-- Inspect the caller's lexical interface before lowering its implementation.
     Keep the defining scope even when a declaration originates in a template. -/
