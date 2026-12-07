@@ -31,6 +31,7 @@ structure RowOrigin where
   file : Option String := none
   changes : List Replacement := []
   fragment : Option LocalRow := none
+  caller : Std.HashMap String String := {}
   deriving Inhabited
 
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=

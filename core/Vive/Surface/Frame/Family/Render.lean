@@ -84,7 +84,7 @@ def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat
   Assembly.scan file row origin.number bindings asm.startPos asm.startPos (spaces.length+3) out
 
 def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
-  expandLine file {number := body.first+j+1} body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
+  expandLine file {number := body.first+j+1,caller:=env} body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
 
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") : ExpandedRow :=
@@ -97,7 +97,7 @@ private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (key
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := []) :=
-  expandLine family.file (family.origin j keys) family.body[j]! family.indent
+  expandLine family.file {family.origin j keys with caller := bindings} family.body[j]! family.indent
     (Assembly.bindings family.literal family.indent j bindings) indentation
 
 def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)

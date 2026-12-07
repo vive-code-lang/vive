@@ -51,11 +51,16 @@ def captured (site : ExpandedRow) (name : String) (v : DeclarationFamily.Capture
   let removed := before.length - pad.length
   let scope := site.origin.fragment.getD ⟨site.text,[]⟩
   let key := (scope.source.drop (site.origin.column (pad.length+1)-1)).take removed
-  let marked := {scope with keys := (key,[(0,name.length)]) :: scope.keys}
+  let keys := match v.supplied? with
+    | none => scope.keys
+    | some (_,roles) => ("..",roles) :: scope.keys
+  let marked := {scope with keys := (key,[(0,name.length)]) :: keys}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
   let row := p.replace removed (name ++ " := ")
   let expr := (site.text.drop v.start).take (v.stop-v.start)
-  let row := {row with text := row.text ++ expr}
+  let row := match v.supplied? with
+    | none => {row with text := row.text ++ expr}
+    | some (text,_) => row.replace expr.length text
   row.replace (site.text.length-before.length-expr.length) ""
 
 def initializers (u : Use) (site : ExpandedRow) :=

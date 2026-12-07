@@ -266,6 +266,70 @@ fn caller val n -> state result good
     check_framed(work)
 
 
+def check_template_forwarding(work):
+    source = """places: word
+fragment Combine(score, scale, saved:expr, left:expr, right:expr)
+  ..body
+  score = saved * scale + left * 10 + right + left
+fragment Apply(worker, score, scale, saved:expr, left:expr, n)
+  expand worker(score, .., step(..)?)
+    ..body
+private fn step edit n -> value
+  n += 1
+  guard n != 3
+  return n
+
+family Invoker(name, scale, worker, use)
+  fn name val n -> state result good
+    on fail goto failed
+    use Apply(worker, sum, .., n, step(edit n)?, n)
+      n += 1
+    return n, sum, 1
+    failed:
+    return n, 0, 0
+
+static for name scale in [(caller,100)]
+  instantiate Invoker .. Combine expand
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 3) == (6, 349, 1)
+    assert observe(fn, 1) == (3, 0, 0)
+    assert observe(fn, 2) == (3, 0, 0)
+
+    site = work / "broken.vive"
+    site.write_text(source.replace("score, .., step", "score, .., .., step"))
+    bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", site, "caller", "vive_caller"],
+                         capture_output=True, text=True)
+    assert bad.returncode == 1 and f"{site}:6:" in bad.stderr
+
+
+def check_protected_forwarding(work):
+    source = """places: word
+fragment Plain left value
+  left = value
+fragment Protected right {value}
+  right = {value}
+fragment Echo v:expr
+  seen = v
+fragment Pair left right local {value}
+  {value} := 17
+  expand Plain ..
+  expand Protected(..)
+fn caller(value) -> first second third
+  expand Pair(first, .., second)
+  expand Echo value in 0 .. 5
+  return first, second, seen
+"""
+    explicit = source.replace("expand Plain ..", "expand Plain left value").replace(
+        "expand Protected(..)", "expand Protected(right, {value})")
+    for i, text in enumerate((source, explicit)):
+        path = work / str(i)
+        path.mkdir()
+        fn = export(path, text, [WORD])
+        assert observe(fn, 3) == (3, 17, 1)
+        assert observe(fn, 5) == (5, 17, 0)
+
+
 def check_fragment_owners(work):
     source = """places: word
 type Words = ref<owner>
@@ -2542,7 +2606,8 @@ fn caller(x) -> value a b
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
-        check_named_literal_rows, check_fragment_inputs, check_fragment_owners,
+        check_named_literal_rows, check_fragment_inputs, check_template_forwarding,
+        check_protected_forwarding, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,

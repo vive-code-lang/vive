@@ -35,7 +35,7 @@ theorem marks (line previous next) : OutputRows (Output.marks line previous next
     obtain ⟨word, ambient⟩ := next
     cases word <;> cases ambient <;> decide
 
-theorem named (call : Declared.Document (Declared.UseSpec fs false) path src n u) (defs : Providers fs)
+theorem named (call : Declared.Document (Declared.Application origin fs false) path src n u) (defs : Providers fs)
     (emit : Output.Named u k mode rows) : OutputRows rows := by
   obtain ⟨body_,final,copy,_,rfl⟩ := emit
   have out := instance_ copy (defs _ _ call.resolves.1) (arguments call) (by decide : Single "")

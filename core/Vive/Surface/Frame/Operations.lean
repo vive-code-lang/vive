@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
 import Vive.Source.Selectors
+import Vive.Surface.Frame.Range
 
 namespace Vive.Surface.Frame
 
@@ -8,13 +9,10 @@ namespace Vive.Surface.Frame
     fields between them need a synthesized operand. -/
 def expandRangeM (site : Token) (args : List α) (fields : List β)
     (isRange : α → Bool) (middle : α → List β → Compile (List α)) : Compile (List α) := do
-  let (before,rest) := args.span (!isRange ·)
-  let gap :: after := rest | return args
-  let given := before.length + after.length
-  unless !after.any isRange && given ≤ fields.length do
-    problem site "expected one forwarded argument range within the declared places"
-  let omitted := (fields.drop before.length).take (fields.length - given)
-  return before ++ (← middle gap omitted) ++ after
+  match alignArguments args fields isRange with
+  | .direct => return args
+  | .invalid => problem site "expected one forwarded argument range within the declared places"
+  | .gap before gap omitted after_ => return before ++ (← middle gap omitted) ++ after_
 
 def expandRange (site : Token) (args : List α) (fields : List β)
     (isRange : α → Bool) (operand : α → β → α) : Compile (List α) :=

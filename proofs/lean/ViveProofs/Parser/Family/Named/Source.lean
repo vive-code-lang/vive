@@ -11,29 +11,6 @@ open Frame.DeclarationFamily (readLine header application)
 
 namespace Declared
 
-def Document (syntax_ : Reading α) (path row : String) (lineNum : Nat) (x : α) :=
-  ∃ ts, Scanned path row lineNum ts ∧ Whole syntax_ path ts x
-
-theorem readLine_iff {p : Parse α} {spec : Reading α}
-    (read : ∀ {s x t}, Reads p s x t ↔ spec s x t) :
-    readLine p path row lineNum = .ok v ↔ Document spec path row lineNum v := by
-  unfold readLine
-  constructor
-  · intro valid
-    cases got : lexFrame path row lineNum with
-    | error => simp [got,bind,Except.bind] at valid
-    | ok ts =>
-      cases call : Pass.finish p {path,tokens:=ts} with
-      | error => simp [got,call,bind,Except.bind] at valid
-      | ok pair =>
-        obtain ⟨x,t⟩ := pair
-        by_cases pos : t.pos+1 = ts.size <;> simp [got,call,pos,bind,Except.bind,pure,Except.pure,failAt] at valid
-        subst v
-        exact ⟨ts,scanned_iff.mp got,t,read.mp (Parser.finish_iff.mp call),pos⟩
-  · rintro ⟨ts,scan,t,parsed,last⟩
-    have call := Parser.finish_iff.mpr (read.mpr parsed)
-    simp [scanned_iff.mpr scan,call,last,bind,Except.bind,pure,Except.pure]
-
 theorem header_iff : readLine (header stmts) path row lineNum = .ok pair ↔ Document (Signature stmts) path row lineNum pair :=
   readLine_iff signature_iff
 
@@ -48,21 +25,16 @@ theorem Document.distinct (h : Document (Signature statements) path row lineNum 
   obtain ⟨_,_,_,sig,_⟩ := h
   exact sig.distinct
 
-theorem Document.resolves (h : Document (UseSpec fs statements) path row lineNum out) :
+theorem Document.resolves (h : Document (Application source fs statements) path row lineNum out) :
     fs[out.name]? = some out.family ∧ out.family.statements = statements := by
   obtain ⟨_,_,_,⟨_,_,lookup,tag,_⟩,_⟩ := h
   exact ⟨lookup,tag⟩
 
-def origin (r : Frame.ExpandedRow) := if r.origin.fragment.isSome then some r.origin else none
+def origin (r : Frame.ExpandedRow) := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
 
-theorem invocation_iff : Frame.DeclarationFamily.invoke path r fs = .ok u ↔
-    Document (Application (origin r) fs true) path r.text r.origin.number u :=
+theorem invocation_iff : Frame.DeclarationFamily.invoke path r fs kind = .ok u ↔
+    Document (Application (origin r) fs kind) path r.text r.origin.number u :=
   readLine_iff call_under
-
-theorem Document.unmarked (h : Document (Application source fs statements) path row n u) :
-    Document (UseSpec fs statements) path row n {u with keys:=[]} := by
-  obtain ⟨ts,scan,t,parsed,stop⟩ := h
-  exact ⟨ts,scan,t,parsed.unmarked,stop⟩
 
 end Declared
 

@@ -150,11 +150,57 @@ private theorem spelling (values : Declared.Chosen p sep fs s xs t) (h : Stream 
     · simpa [term.2] using (by decide : Single "")
     · exact actual term here
 
+private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.map (·.text)) := by
+  induction h with
+  | empty => simp [Written]
+  | more first _ ih =>
+    obtain ⟨_,⟨ts,scan,t,v,_⟩,rfl⟩ := first
+    exact List.forall_mem_cons.mpr ⟨actual v (stream scan),ih⟩
+
+private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
+    Written (xs.map (·.text)) := by
+  unfold Declared.Arranged at values
+  split at values
+  · exact spelling values h
+  · contradiction
+  · obtain ⟨_,raw,_,_,_,_,_,body,rfl⟩ := values
+    have all := spelling raw h
+    simp only [List.map_append,List.map_take,List.map_drop]
+    exact Written.append (Written.append (fun _ hit => all _ (List.mem_of_mem_take hit)) (inserts body))
+      (fun _ hit => all _ (List.mem_of_mem_drop hit))
+
 theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
   obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
   rw [eq]
-  exact environment _ (spelling hs ((stream scan).span (Declared.afterName_span.trans Declared.opening_span)))
+  exact environment _ (arranged hs ((stream scan).span (Declared.afterName_span.trans Declared.opening_span)))
+
+/-- Captures created by a forwarded name contain a complete operand
+    from the same grammar as the caller's explicit arguments. -/
+def Saved (u : DeclarationFamily.Use) :=
+  ∀ v ∈ u.values.toList, ∀ text roles, v.supplied? = some (text,roles) → Single text
+
+theorem saved (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Saved u := by
+  obtain ⟨ts,scan,t,spec,_⟩ := doc
+  obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
+  have all := arranged hs ((stream scan).span (Declared.afterName_span.trans Declared.opening_span))
+  intro v mem text roles got
+  rw [eq] at mem
+  change v ∈ (xs.filterMap DeclarationFamily.Operand.capture?).toArray.toList at mem
+  rw [List.toList_toArray] at mem
+  obtain ⟨x,member,hit⟩ := List.mem_filterMap.mp mem
+  unfold DeclarationFamily.Operand.capture? at hit
+  split at hit
+  · cases hit
+    cases q : x.supplied? <;> simp [q] at got
+    rw [←got.1]
+    exact all _ (List.mem_map.mpr ⟨x,member,rfl⟩)
+  · contradiction
+
+theorem Saved.scoped_ {u : DeclarationFamily.Use} (h : Saved u) : Saved (u.scoped n active) := by
+  unfold DeclarationFamily.Use.scoped
+  dsimp only
+  split <;> exact h
 
 end Lines
 

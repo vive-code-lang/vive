@@ -51,18 +51,19 @@ open Vive.Surface.Frame.FamilyBody (padding)
 
 open Vive.Surface.Frame.FamilyFragment (captured indentation)
 
-/-- An initializer inherits the source of its caller. Record the two
+/-- An initializer inherits the source of its caller. Record the initializer’s
     new edits before the existing row's map, in replay order. -/
 inductive Printed (base : ExpandedRow) : ExpandedRow → List Replacement → Prop
   | same : Printed base base []
   | argument (prev : Printed base r edits) (name) (v) :
-      Printed base (captured r name v) ((captured r name v).origin.changes.take 2 ++ edits)
+      Printed base (captured r name v) ((captured r name v).origin.changes.take (if v.supplied?.isSome then 3 else 2) ++ edits)
 
 theorem Printed.locations (h : Printed r s edits) :
     s.origin.file = r.origin.file ∧ s.origin.number = r.origin.number ∧ s.origin.changes = edits ++ r.origin.changes := by
   induction h with
   | same => simp
-  | argument _ n v ih => simp [captured,ExpandedRow.replace,ih.1,ih.2.1,ih.2.2]
+  | argument _ n v ih =>
+    cases e : v.supplied? <;> simp [captured,e,ExpandedRow.replace,ih.1,ih.2.1,ih.2.2]
 
 private theorem takeLen (s : String) (n : Nat) : (s.take n).length = min n s.length := by
   change (s.take n).toList.length = min n s.toList.length
@@ -80,6 +81,16 @@ private theorem offsets (width left pad inserted n k : Nat) (fit : pad ≤ left)
   split <;> split <;> try split <;> try split
   all_goals omega
 
+private theorem expandedOffsets (width left pad inserted n count k : Nat) (fit : pad ≤ left) (live : left+n ≤ width) :
+    (⟨pad,left-pad,inserted⟩ : Replacement).original
+      ((⟨pad+inserted,n,count⟩ : Replacement).original
+        ((⟨pad+inserted+count,width-left-n,0⟩ : Replacement).original (pad+inserted+count+k))) = width+k := by
+  have after_ (p m n i : Nat) (end_ : p+n ≤ i) : (⟨p,m,n⟩ : Replacement).original i = i-n+m := by
+    simp only [Replacement.original]; split <;> try split
+    all_goals omega
+  rw [after_ (pad+inserted+count),after_ (pad+inserted),after_ pad]
+  all_goals omega
+
 private theorem capturedEnd (r : ExpandedRow) name v (k : Nat) :
     let s := captured r name v
     s.origin.column (s.text.length+k+1) = r.origin.column (r.text.length+k+1) := by
@@ -92,10 +103,20 @@ private theorem capturedEnd (r : ExpandedRow) name v (k : Nat) :
     exact Nat.min_le_right ..
   have live : before.length + rhs.length ≤ r.text.length := by
     simp only [before,rhs,takeLen,dropLen]; omega
-  have pos := offsets r.text.length before.length pad.length (name.length + " := ".length) rhs.length k fit live
-  dsimp only [captured,ExpandedRow.replace,RowOrigin.column,List.foldl_cons]
-  simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]
-  rw [pos]
+  dsimp only [captured]
+  cases v.supplied? with
+  | none =>
+    have pos := offsets r.text.length before.length pad.length (name.length + " := ".length) rhs.length k fit live
+    dsimp only [ExpandedRow.replace,RowOrigin.column,List.foldl_cons]
+    simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]
+    rw [pos]
+  | some pair =>
+    obtain ⟨text,roles⟩ := pair
+    have pos := expandedOffsets r.text.length before.length pad.length (name.length + " := ".length)
+      rhs.length text.length k fit live
+    dsimp only [ExpandedRow.replace,RowOrigin.column,List.foldl_cons]
+    simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]
+    rw [pos]
 
 theorem Printed.boundary (h : Printed r s edits) (k : Nat) :
     s.origin.column (s.text.length+k+1) = r.origin.column (r.text.length+k+1) := by

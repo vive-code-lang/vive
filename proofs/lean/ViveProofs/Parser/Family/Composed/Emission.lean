@@ -24,7 +24,7 @@ theorem applied_iff :
   by_cases loops : Loops u <;> simp [loops_iff,Applied,loops,expanded_iff,Output.named_iff]
 
 def Invoked (path : String) (fs : DeclarationFamilies) (body : FamilyBody) (i : Nat) (r : ExpandedRow) (u : Use) :=
-  Declared.Document (Declared.UseSpec fs false) path r.text (line body i) u
+  Declared.Document (Declared.Application (Declared.origin r) fs false) path r.text (line body i) u
 
 inductive Piece (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
     (body : FamilyBody) (env : ScopeMap) (i : Nat) (mode : ArithmeticMode) : List ExpandedRow → Prop
@@ -43,7 +43,7 @@ theorem emit_iff : emit codes path fs (directive body mask i) body env i s = .ok
     next yes =>
       obtain ⟨u,app,emit_⟩ := bind_ok next_
       obtain ⟨rows,made,flow⟩ := applied_iff.mp emit_
-      exact ⟨rows,.named (apply_iff.mp yes) (copy_iff.mp read) (Declared.application_iff.mp (located.mp app)) made,flow⟩
+      exact ⟨rows,.named (apply_iff.mp yes) (copy_iff.mp read) (by simpa [Invoked,(copy_iff.mp read).origin.2] using Declared.invocation_iff.mp (located.mp app)) made,flow⟩
     next no =>
       cases next_
       exact ⟨[r],.row (mt apply_iff.mpr no) (copy_iff.mp read),Output.flow_iff.mp rfl⟩
@@ -53,8 +53,9 @@ theorem emit_iff : emit codes path fs (directive body mask i) body env i s = .ok
       simp only [copy_iff.mpr copy,bind,Except.bind,if_neg (mt apply_iff.mp no)]
       exact congrArg Except.ok (Output.flow_iff.mpr flow)
     | named yes copy call made =>
-      have app := Declared.application_iff.mpr call
-      unfold line at app
+      unfold Invoked at call
+      rw [←copy.origin.2] at call
+      have app := Declared.invocation_iff.mpr call
       simp only [copy_iff.mpr copy,bind,Except.bind,if_pos (apply_iff.mpr yes),app,Except.mapError]
       exact applied_iff.mpr ⟨_,made,flow⟩
 

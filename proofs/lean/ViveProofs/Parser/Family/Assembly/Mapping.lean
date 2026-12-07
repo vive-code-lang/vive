@@ -34,6 +34,10 @@ structure Mapping (row : String) (o : RowOrigin) (out : ExpandedRow) (segs : Lis
   output : segs.flatMap Segment.output = out.text.toList
   column : ∀ i, out.origin.column (i+1) = o.column (sourceOffset segs i + 1)
 
+/-- The saved argument scope does not modify any authored column. -/
+theorem Mapping.authored (h : Mapping row o out ps) : Mapping row {o with caller := {}} out ps :=
+  ⟨h.fragment,h.source,h.output,h.column⟩
+
 theorem Rendered.mapping (h : Rendered file o row indent env pad out) :
     ∃ segs, Plan file o.number row indent env pad segs ∧ Mapping row o out segs := by
   obtain ⟨segs,layout,rfl⟩ := h

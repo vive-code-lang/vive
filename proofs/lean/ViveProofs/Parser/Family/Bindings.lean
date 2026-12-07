@@ -46,7 +46,7 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
 namespace Declared
 
 theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.names.toList.Nodup) :
-    ∃ xs, Supplied out.family.parameters s xs t ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
+    ∃ xs, Supplied source out.family.parameters s xs t ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
   obtain ⟨xs,chosen,eq⟩ := h
   refine ⟨xs,chosen,?_⟩
   have lookup := congrArg Frame.DeclarationFamily.Use.bindings eq
@@ -57,7 +57,7 @@ theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.na
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.names.toList.Nodup) :
     ∃ ts xs t, Scanned path row lineNum ts ∧
-      Supplied out.family.parameters (afterName {path,tokens:=ts}) xs t ∧ t.pos+1 = ts.size ∧
+      Supplied source out.family.parameters (afterName {path,tokens:=ts}) xs t ∧ t.pos+1 = ts.size ∧
       Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
   obtain ⟨ts,scan,t,form,last⟩ := h
   obtain ⟨xs,chosen,bound⟩ := form.2.2.2.2.bindings known

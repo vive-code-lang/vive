@@ -78,7 +78,7 @@ private theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan b
     exact Total.After.syntaxError (α:=Unit) (token s) "expected a fragment input" s earlier
   · exact (run s bare).span
 
-private theorem operands_end (params) : Ends (Frame.DeclarationFamily.operands params) := by
+private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.operands params origin) := by
   intro base term
   have one (b f) : Total.After base (Frame.DeclarationFamily.operand f b) := by
     have mark := valueSpan_end b term
@@ -89,12 +89,22 @@ private theorem operands_end (params) : Ends (Frame.DeclarationFamily.operands p
     induction fs generalizing sep with
     | nil => exact Total.After.pure _
     | cons _ _ ih => rw [Frame.DeclarationFamily.actuals]; resolve ih
+  have spread (p fs omitted i) : Total.After base (Frame.DeclarationFamily.readRange origin p fs omitted i) := by
+    unfold Frame.DeclarationFamily.readRange
+    apply Total.After.bind _ _ (values p false _)
+    intro args
+    cases Frame.DeclarationFamily.fill origin args i omitted <;> resolve Total.After.syntaxError
+  have args (p fs) : Total.After base (Frame.DeclarationFamily.arguments origin p fs) := by
+    unfold Frame.DeclarationFamily.arguments
+    apply Total.After.bind _ _ Total.After.get
+    intro s
+    cases Frame.DeclarationFamily.layout p s fs <;> resolve spread
   unfold Frame.DeclarationFamily.operands
   resolve Total.After.expect
 
 private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs kind origin) := by
   intro base term
-  have values (params) := operands_end params term
+  have values (params) := operands_end params origin term
   unfold Frame.DeclarationFamily.call
   apply Total.After.bind _ _ (Total.After.expect _)
   intro _

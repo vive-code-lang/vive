@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Substitution
+import Vive.Surface.Frame.Range
 import Vive.Source.AssemblyText
 
 /-! A family or fragment has an ordered, possibly empty parameter
@@ -99,6 +100,7 @@ structure Capture where
   formal : String
   start : Nat
   stop : Nat
+  supplied? : Option (String × LocalMarks) := none
 
 structure Use where
   name : String
@@ -222,12 +224,14 @@ structure Operand where
   begin_ : Cursor
   last : Cursor
   captured : Bool
+  supplied? : Option LocalMarks := none
 
 def Operand.capture? (x : Operand) : Option Capture :=
   if x.captured then
     let ts := x.begin_.tokens
     let last := ts[x.last.pos-1]!
-    some ⟨x.key,ts[x.begin_.pos]!.column-1,last.column-1+last.text.length⟩
+    some ⟨x.key,ts[x.begin_.pos]!.column-1,last.column-1+last.text.length,
+      x.supplied?.map (x.text,·)⟩
   else none
 
 def spelling (capture bare : Bool) : Parse String :=
@@ -239,7 +243,7 @@ def spelling (capture bare : Bool) : Parse String :=
 def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
   let text ← spelling f.value bare
-  return ⟨f.key,text,start,← get,f.value⟩
+  return ⟨f.key,text,start,← get,f.value,none⟩
 
 def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
   | [] => pure []
@@ -248,16 +252,95 @@ def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
     let value ← operand f (!paren && !rest.isEmpty)
     return value :: (← actuals paren paren rest)
 
-def operands (params : Array TemplateFormal) : Parse (List Operand) := do
+/-- A nested call, an index or a range *inside* a captured expression
+    belongs to that argument. Ask the regular reader about its extent. -/
+def marker (paren : Bool) (s : Cursor) :=
+  (atToken s.tokens s.pos).text == ".." && endAt (!paren) s == s.pos + 1
+
+def complete (paren : Bool) (s : Cursor) :=
+  (atToken s.tokens s.pos).text == (if paren then ")" else "<eof>")
+
+/-- Match the suffix against the trailing formals. In the bare spelling
+    use the longest sequence of complete arguments the roles can read. -/
+def suffix? (paren : Bool) (s : Cursor) (fields : List TemplateFormal) : Option (List Bool) :=
+  if complete paren s then some [] else
+    match fields with
+    | [] => none
+    | _ :: rest =>
+      let read := (Pass.finish (actuals paren paren fields) s).toOption
+      if let some (xs,_) := read.filter (fun r => complete paren r.2) then
+        some (xs.map (fun x => marker paren x.begin_))
+      else suffix? paren s rest
+
+def slots (paren : Bool) (s : Cursor) (fields : List TemplateFormal) : Option (List Bool) :=
+  if marker paren s then
+    (suffix? paren {s with pos:=s.pos+1} fields).map (true :: ·)
+  else
+    match fields with
+    | [] => some []
+    | f :: rest =>
+      match Pass.finish (operand f (!paren)) s with
+      | .error _ => some []
+      | .ok (_,t) =>
+        let pos := if paren && (atToken t.tokens t.pos).text == "," then t.pos+1 else t.pos
+        (slots paren {t with pos} rest).map (false :: ·)
+
+/-- Look up the same name and private marks as an explicit interpolation. -/
+def binding (origin : Option RowOrigin) (formal : String) : String × LocalMarks :=
+  let env := (origin.map (·.caller)).getD {}
+  let key := if env.contains formal then formal else Family.unbraced formal
+  let text := env.getD key formal
+  let keys := ((origin.bind (·.fragment)).map (·.keys)).getD []
+  let roles := keys.find? (fun x => x.1 == key)
+  (text,(roles.map (·.2)).getD [])
+
+def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
+
+/-- Read the substituted argument in the same grammar as an explicit
+    cell. Its authored extent is the marker, including for a capture. -/
+def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
+  let (raw,roles) := binding origin f.key
+  let text ← (readLine argument gap.begin_.path raw gap.site.line).toOption
+  return {gap with key := f.key, text, captured := f.value, supplied? := some roles}
+
+def provided (fields : List TemplateFormal) (i n : Nat) :=
+  fields.take i ++ [⟨"..",true⟩] ++ fields.drop (i+n)
+
+def fill (origin : Option RowOrigin) (args : List Operand) (i : Nat) (omitted : List TemplateFormal) : Option (List Operand) := do
+  let gap ← args[i]?
+  guard (gap.site.text == ".." && gap.last.pos == gap.begin_.pos + 1)
+  let middle ← omitted.mapM (supply origin gap)
+  return args.take i ++ middle ++ args.drop (i+1)
+
+def readRange (origin : Option RowOrigin) (paren : Bool) (fields omitted : List TemplateFormal)
+    (i : Nat) : Parse (List Operand) := do
+  let args ← actuals paren false (provided fields i omitted.length)
+  let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
+  return result
+
+def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
+  if s.tokens.any (·.text == "..") then
+    match slots paren s fields with
+    | some parts => alignArguments parts fields id
+    | none => ArgumentRange.invalid
+  else ArgumentRange.direct
+
+def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
+  match layout paren (← get) fields with
+  | .direct => actuals paren false fields
+  | .invalid => syntaxError (← peek) "expected one forwarded argument range within the declared parameters"
+  | .gap before _ omitted _ => readRange origin paren fields omitted before.length
+
+def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) : Parse (List Operand) := do
   let paren ← accept "("
-  let args ← actuals paren false params.toList
+  let args ← arguments origin paren params.toList
   if paren then expect ")"
   return args
 
 def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
-  if let some row := origin then values.filterMap fun x =>
+  if let some row := origin.filter (·.fragment.isSome) then values.filterMap fun x =>
     if x.captured then none else
-    let roles := marks row x.begin_ x.last x.text
+    let roles := x.supplied?.getD (marks row x.begin_ x.last x.text)
     if roles.isEmpty then none else some (x.key,roles)
   else []
 
@@ -270,14 +353,14 @@ def call (families : DeclarationFamilies) (statements : Bool) (origin : Option R
   let name ← identifier
   let some family := families[name.text]? | syntaxError name s!"unknown declaration family '{name.text}'"
   if family.statements != statements then syntaxError name "template used in the wrong context"
-  return bound name.text family (← operands family.parameters) origin
+  return bound name.text family (← operands family.parameters origin) origin
 
 def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) :=
   readLine (call families statements) path line number
 
-def invoke (path : String) (r : ExpandedRow) (fs : DeclarationFamilies) :=
-  let origin := if r.origin.fragment.isSome then some r.origin else none
-  readLine (call fs true origin) path r.text r.origin.number
+def invoke (path : String) (r : ExpandedRow) (fs : DeclarationFamilies) (statements := true) :=
+  let origin := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
+  readLine (call fs statements origin) path r.text r.origin.number
 
 /-- Root positions are physical ordinals after declarations expand.
     Nested positions belong to their provider's ordered body. -/

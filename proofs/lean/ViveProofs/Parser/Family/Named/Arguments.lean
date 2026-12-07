@@ -247,7 +247,7 @@ theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c b) s text t ↔
     intro _; exact ⟨fun ⟨_,v⟩ => capture_iff.mp v, fun h => ⟨(),capture_iff.mpr h⟩⟩
 
 def Selected (f : TemplateFormal) (b : Bool) (s : Cursor) (x : Operand) (t : Cursor) :=
-  Spelling f.value b s x.text t ∧ x = ⟨f.key,x.text,s,t,f.value⟩
+  Spelling f.value b s x.text t ∧ x = ⟨f.key,x.text,s,t,f.value,none⟩
 
 theorem selected_iff : Reads (operand f b) s x t ↔ Selected f b s x t := by
   simp only [operand,Selected,reads_bind,reads_get,reads_pure,spelling_iff,and_assoc,exists_and_left,

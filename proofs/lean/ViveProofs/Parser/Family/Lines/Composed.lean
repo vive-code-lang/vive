@@ -50,7 +50,7 @@ private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.
   | nest live _ block_ _ _ _ _ inner ih =>
     exact ((inner (child block_ live input.1 input.2 books)).append (marks _ _ _)).append (ih input)
 
-theorem repeated (call : Declared.Document (Declared.UseSpec fs false) path src n u)
+theorem repeated (call : Declared.Document (Declared.Application origin fs false) path src n u)
     (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes u k mode rows) : OutputRows rows := by
   obtain ⟨body_,_,walk,_,rfl⟩ := h
   have center : OutputRows body_ := by

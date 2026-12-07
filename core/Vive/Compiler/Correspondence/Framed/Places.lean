@@ -55,7 +55,7 @@ private theorem direct (site : Surface.Token) (h : Explicit spelling args) :
     forwardPlaces site args fields spelling s = .ok args s := by
   have split := span h (rest := []) trivial
   simp only [List.append_nil, bne] at split
-  simp only [forwardPlaces, expandRange, expandRangeM, split]
+  simp only [forwardPlaces, expandRange, expandRangeM, alignArguments, split]
   rfl
 
 /-- A range delegates only the omitted positions to the operand reader.
@@ -67,7 +67,7 @@ theorem expandRangeM_iff (site : Surface.Token) (args : List α) (fields : List 
       after.any test = false ∧ before.length + after.length ≤ fields.length ∧
       ∃ items, middle mark ((fields.drop before.length).take
         (fields.length - before.length - after.length)) s = .ok items t ∧ actual = before ++ items ++ after := by
-  simp only [expandRangeM,found,Nat.sub_sub]
+  simp only [expandRangeM,alignArguments,found,Nat.sub_sub]
   split
   · rename_i valid
     simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at valid

@@ -1647,6 +1647,31 @@ For consecutive fields, use `read data[at] u16be(a, b)` or
 is already committed. To visit only complete fields, use
 `for value in data.u32le`. Shared storage always stays read-only.
 
+### Forward template arguments
+
+Use `..` where several arguments already have their parameter names.
+Here `expand Add(result, .., 1)` expands to `expand Add(result, x, y, 1)`.
+The declaration loop supplies `name` and `T` to `instantiate Sum ..`.
+
+```vive
+places: word
+fragment Add(dst, x, y, extra)
+  dst = x + y + extra
+
+family Sum(name, T)
+  fn name(x y:T) =>
+    expand Add(result, .., 1)
+    return result
+
+static for name T in [(add_offset, word)]
+  instantiate Sum ..
+```
+
+Forwarding uses the formal’s spelling. In a fragment that declares
+`local {value}`, a forwarded `{value}` names the private place.
+A forwarded `value` reads the caller’s plain `value`.
+[Binding rules](spec/SPEC.md#expand-declarations-at-compile-time)
+
 ### Capture a value in a fragment
 
 Mark a parameter with `:expr` to evaluate its argument once. Each

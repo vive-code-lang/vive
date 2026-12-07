@@ -69,9 +69,10 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
       mark.seq ((Syntax.literal first.1.1).seq ((headSyntax valid from_.plain first).seq added))
     exact shape.grant (valid.forms _ _ (by simp [named]))
 
-private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied params s xs t) :
+private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied origin params s xs t) :
     Syntax g (ref "template-arguments") s t := by
-  obtain ⟨v,cells,end_⟩ := h
+  obtain ⟨v,arranged,end_⟩ := h
+  obtain ⟨_,_,cells⟩ := arranged.raw
   by_cases left : (token s).text = "(" <;> simp [Declared.opening,Declared.paren,left,Required] at cells end_
   · obtain ⟨close,rfl⟩ := end_
     have args : Syntax g arguments s (advance v) :=
@@ -82,7 +83,7 @@ private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Suppli
     subst t
     exact (plain_actuals valid raw cells).grant (valid.forms _ _ (by simp [named]))
 
-theorem invocation (valid : Schema g) (raw : Input s) (h : UseSpec fs kind s out t) :
+theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application origin fs kind s out t) :
     Syntax g (ref (useName kind)) s t := by
   obtain ⟨⟨tag,id⟩,_,_,_,_,args,_⟩ := h
   have word_ := Syntax.ident (g:=g) (raw.plain.advance _ id)

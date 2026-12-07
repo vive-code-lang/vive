@@ -20,7 +20,7 @@ theorem NamedRow.located (h : NamedRow use pad i out) (source : Origin path text
     Located text use.family.body[i] (site use.family i use.keys) out := by
   obtain ⟨raw,hit,width,_⟩ := source.member live
   obtain ⟨ps,_,mapped⟩ := (h.plan source live).mapping
-  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped⟩
+  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped.authored⟩
 
 theorem SelectedRow.located (h : SelectedRow file b vs j out) (region : Block file lines start b)
     (input : Input text lines) (live : j < b.body.rows.size) :
@@ -28,7 +28,7 @@ theorem SelectedRow.located (h : SelectedRow file b vs j out) (region : Block fi
   obtain ⟨ps,_,mapped⟩ := (h.plan region live).mapping
   obtain ⟨_,_,_,body⟩ := region
   obtain ⟨raw,hit,width⟩ := body.authored input live
-  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped⟩
+  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped.authored⟩
 
 theorem Named.provider (h : Named u line prior rows) (loaded : Scope.Resolved files caller text u.name u.family)
     (stored : (caller,text) ∈ files.texts) :

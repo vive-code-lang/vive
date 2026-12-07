@@ -44,7 +44,7 @@ theorem Captured.copy (h : Captured text body) (live : i < body.rows.size) (copy
   rw [getElem!_pos body.rows i live] at eq
   obtain ⟨segs,_,map⟩ := ((Assembly.rendered_iff (h.1 i live)).mp eq).mapping
   obtain ⟨raw,pos,width⟩ := h.2 _ live
-  exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map⟩
+  exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map.authored⟩
 
 def template : Task → FamilyBody
   | .copies b .. => b.body

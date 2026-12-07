@@ -61,8 +61,12 @@ def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys 
   {number:=d.firstLine+j, file:=some d.file,
    fragment := if keys.isEmpty then none else some ⟨d.body[j]!,keys⟩}
 
+def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys)
+    (env : Vive.Surface.Frame.Substitution.Bindings) :=
+  {site d j keys with caller := env}
+
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
-    d.expandRow j env pad keys = .ok out ↔ Assembly.Rendered path (site d j keys) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by
+    d.expandRow j env pad keys = .ok out ↔ Assembly.Rendered path (callSite d j keys env) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by
   have file := h.parameters.1
   obtain ⟨_,_,_,aligned,_⟩ := h.member live
   unfold DeclarationFamily.expandRow

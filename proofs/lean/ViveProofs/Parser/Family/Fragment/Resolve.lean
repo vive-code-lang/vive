@@ -71,7 +71,7 @@ theorem refused_iff : resolve path fs row active = .error msg ↔ Refused path f
 
 theorem Call.resolved (h : Call path fs row active u) : fs[u.name]? = some u.family ∧ u.family.statements := by
   obtain ⟨raw,hit,rfl⟩ := h.1
-  simpa using hit.unmarked.resolves
+  simpa using hit.resolves
 
 theorem Call.unique (h : Call path fs row active u) (k : Call path fs row active v) : u = v :=
   Except.ok.inj ((resolve_iff.mpr h).symm.trans (resolve_iff.mpr k))

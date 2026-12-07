@@ -15,7 +15,7 @@ def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String Expanded
   if d.literal.val.contains j then
     Assembly.LiteralOutcome d.file (Collection.site d j u.keys) d.body[j]! p.indent p.env pad result
   else
-    Assembly.Outcome d.file (Collection.site d j u.keys) d.body[j]! p.indent
+    Assembly.Outcome d.file (Collection.callSite d j u.keys p.env) d.body[j]! p.indent
       (Vive.Surface.Frame.Assembly.bindings d.literal p.indent j p.env) pad result
 
 theorem line_iff {p : Pick u} : p.line pad = result ↔ Emits p pad result := by
@@ -41,7 +41,7 @@ theorem Emits.mapping {p : Pick u} (h : Emits p pad (.ok r)) :
       intro _
       simpa only [Assembly.spaces,Body.padding_eq] using p.fits
     obtain ⟨_,_,mapped⟩ := ((Assembly.rendered_iff aligned_).mp (Assembly.expandLine_iff.mpr h)).mapping
-    exact ⟨_,mapped⟩
+    exact ⟨_,mapped.authored⟩
 
 inductive Written (u : Use) (pad : String) : List (Pick u) → List ExpandedRow → Prop where
   | nil : Written u pad [] []

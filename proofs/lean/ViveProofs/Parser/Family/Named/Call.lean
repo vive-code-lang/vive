@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Named.Signature
-import ViveProofs.Parser.Family.Named.Arguments
+import ViveProofs.Parser.Family.Named.Range
 
 /-! An application resolves its callee in the current environment,
     checks the template context and reads one constant per formal.
@@ -22,21 +22,21 @@ theorem opening_span : Span s (opening s) := by
   · exact .advance
   · exact .refl
 
-def Supplied (params : Array Frame.TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) :=
-  ∃ u, Chosen (paren s) false params.toList (opening s) xs u ∧ Required (paren s) ")" u t
+def Supplied (origin : Option Frame.RowOrigin) (params : Array Frame.TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) :=
+  ∃ u, Arranged origin (paren s) params.toList (opening s) xs u ∧ Required (paren s) ")" u t
 
-theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params) s xs t ↔ Supplied params s xs t := by
+theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params origin) s xs t ↔ Supplied origin params s xs t := by
   unfold Frame.DeclarationFamily.operands Supplied
   by_cases left : (token s).text = "("
-  · simp [left,opening,paren,chosen_iff,Required,and_assoc,exists_and_left]
+  · simp [left,opening,paren,arranged_iff,Required,and_assoc,exists_and_left]
     constructor
     · rintro ⟨_,u,cells,close,eq,rfl⟩; exact ⟨u,cells,close,eq⟩
     · rintro ⟨u,cells,close,eq⟩; exact ⟨_,u,cells,close,eq,rfl⟩
   · have bare : ((token s).text == "(") = false := by simpa using left
-    simp [left,bare,opening,paren,chosen_iff,Required,and_assoc,exists_and_left]
+    simp [left,bare,opening,paren,arranged_iff,Required,and_assoc,exists_and_left]
 
 def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) :=
-  ∃ xs, Supplied out.family.parameters s xs t ∧ out = bound out.name out.family xs origin
+  ∃ xs, Supplied origin out.family.parameters s xs t ∧ out = bound out.name out.family xs origin
 
 def Application (origin : Option Frame.RowOrigin) (fs : DeclarationFamilies) (statements : Bool)
     (s : Cursor) (out : Use) (t : Cursor) :=
@@ -71,11 +71,6 @@ theorem call_under : Reads (call fs stmts origin) s out t ↔ Application origin
       exact (kind (congrArg Frame.DeclarationFamily.statements (Option.some.inj hit) |>.trans ctx)).elim
 
 theorem call_iff : Reads (call fs stmts) s out t ↔ UseSpec fs stmts s out t := call_under
-
-theorem Application.unmarked (h : Application origin fs stmts s out t) :
-    UseSpec fs stmts s {out with keys:=[]} t := by
-  obtain ⟨head,key,hit,kind,xs,cells,eq⟩ := h
-  exact ⟨head,key,hit,kind,xs,cells,congrArg (fun u : Use => {u with keys:=[]}) eq⟩
 
 end Declared
 

@@ -21,7 +21,7 @@ open Collection (Origin site)
 theorem Assigned.fragment (h : Assigned u pad j slot r) :
     r.origin.fragment = (site u.family slot u.keys).fragment := by
   cases h with
-  | direct _ row => exact Assembly.Outcome.fragment row
+  | direct _ row => have eq := Assembly.Outcome.fragment row; exact eq
   | chosen _ _ _ row => obtain ⟨_,mapped⟩ := row.mapping; exact mapped.fragment
 
 private theorem selected {p : Vive.Surface.Frame.FamilyAssembly.Pick u}
@@ -63,7 +63,7 @@ def Invoked (g : Grammar.Rules) (path : String) (fs : DeclarationFamilies) (a : 
 
 theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g path fs a x := by
   obtain ⟨raw,⟨ts,scan,t,parsed,stop⟩,eq⟩ := h.use.1
-  exact ⟨ts,raw,scan,⟨t,parsed,stop⟩,eq,Form.whole (Form.invocation schema (Form.input scan) parsed.unmarked) stop⟩
+  exact ⟨ts,raw,scan,⟨t,parsed,stop⟩,eq,Form.whole (Form.invocation schema (Form.input scan) parsed) stop⟩
 
 def Authored (files : Files) (path text : String) (x : Hop) :=
   let d := x.use.family

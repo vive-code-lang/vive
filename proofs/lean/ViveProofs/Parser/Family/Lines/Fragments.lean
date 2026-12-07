@@ -41,10 +41,18 @@ private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bi
   exact stem.append (number i)
 
 open Vive.Surface.Frame.FamilyFragment in
-private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindings) (h : Single r.text) :
+private theorem captured_text (r : ExpandedRow) (name : String) (v : DeclarationFamily.Capture) :
+    (captured r name v).text = ((indentation {r with text:=r.text.take v.start} ++ (name ++ " := ")) ++
+        (v.supplied?.map Prod.fst).getD ((r.text.drop v.start).take (v.stop-v.start))) ++ "" := by
+  unfold captured
+  dsimp only
+  cases v.supplied? <;> rfl
+
+open Vive.Surface.Frame.FamilyFragment in
+private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindings) (values : Saved u) (h : Single r.text) :
     OutputRows (initializers u r) := by
   intro row hit
-  obtain ⟨v,_,rfl⟩ := List.mem_map.mp hit
+  obtain ⟨v,mem,rfl⟩ := List.mem_map.mp hit
   have name_ : Single (u.bindings.getD v.formal "") := by
     rw [Std.HashMap.getD_eq_getD_getElem?]
     cases pick : u.bindings[v.formal]? with
@@ -57,17 +65,25 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
   have cut : Single (r.text.take v.start) := by
     unfold Single
     rw [take_eq]; exact fun m => h (List.mem_of_mem_take m)
-  change Single ((((indentation {r with text:=r.text.take v.start}) ++ ((u.bindings.getD v.formal "") ++ " := ")) ++ ((r.text.drop v.start).take (v.stop-v.start))) ++ "")
-  exact (((indentation_ (r:={r with text:=r.text.take v.start}) cut).append
-    (name_.append (by decide : Single " := "))).append body).append (by decide : Single "")
+  have begin_ := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
+    (name_.append (by decide : Single " := "))
+  rw [captured_text]
+  cases eq : v.supplied? with
+  | none => exact (begin_.append body).append (by decide : Single "")
+  | some pair =>
+    obtain ⟨text,roles⟩ := pair
+    exact (begin_.append (values v mem text roles eq)).append (by decide : Single "")
 
 theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Providers fs) (line : Single r.text) :
     OutputRows kids := by
   have scope : Environment u.bindings := by
     obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
     exact scopedBindings (arguments parsed) _ _
+  have vals : Saved u := by
+    obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
+    exact (saved parsed).scoped_
   obtain ⟨rows,got,rfl⟩ := h.2.2
-  exact (assigned scope line).append (provided got (defs _ _ h.2.1.resolved.1) scope (indentation_ line))
+  exact (assigned scope vals line).append (provided got (defs _ _ h.2.1.resolved.1) scope (indentation_ line))
 
 def PendingRows (xs : List Pending) := ∀ p ∈ xs, Single p.1.text
 

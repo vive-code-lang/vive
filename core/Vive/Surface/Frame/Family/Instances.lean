@@ -87,7 +87,7 @@ def emit (codes : Codes) (path : String) (fs : DeclarationFamilies) (head : Subs
   let row ← body.expandRow path i env
   if FamilyDirective.starts head "instantiate" then
     let number := body.first+i+1
-    let use ← (DeclarationFamily.application path row.text number fs).mapError
+    let use ← (DeclarationFamily.invoke path row fs false).mapError
       (LocatedMessage.locate (fun _ => some row.origin) (some path))
     if needsCollections use then namedSelection codes use number out else named use number out
   else return out.add row

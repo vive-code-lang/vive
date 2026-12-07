@@ -1260,6 +1260,22 @@ and explicit interpolations such as `prefix_{name}`. A braced parameter
 replaces only `{name}`, including inside longer names. Each parameter
 name must be distinct even after removing the braces.
 
+An `expand` or `instantiate` call can use a single complete argument
+`..` in either the parenthesized or bare form. The operands before
+the marker bind the leading parameters, and the operands after it
+bind the trailing parameters. The reader supplies each intervening
+formal spelling at the marker, in declaration order. The span can be
+empty. For a bare suffix the reader selects the longest list that the
+trailing formals can read. Parentheses group a multi-token expression.
+A range in an index or captured expression belongs to that operand.
+
+Each supplied name has the same meaning as writing its spelling
+at the invocation. This applies to ordinary and braced parameters,
+nested expansions, generated declarations and captured inputs.
+A supplied `:expr` is evaluated in order with the other captured
+inputs, before the fragment’s statements and its `..body` splice.
+[Template examples](../SYNTAX.md#forward-template-arguments)
+
 In a logical procedure, `static bytes SYMBOL` or `static bytes SYMBOL as LOCAL`
 introduces a read-only `bytes` view in the current lexical scope.
 The [package](../../core/design/packages.md#compute-a-shared-byte-array-at-build-time)
