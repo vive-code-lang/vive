@@ -12,7 +12,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .destination op => some (destinationWrites op)
   | .object op => some op.slotWrites
   | .equalViews d .. | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .capacity d _ | .scap d _ | .slen d _ | .compactLast d _ | .sfind d .. | .smask d .. | .clear d | .drop d => some [d]
-  | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .srotate d .. | .lookup d _ | .byteLoad d .. | .octetLoad d .. => some (if ok then [d] else [])
+  | .scalar d _ | .borrowCell d .. | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .srotate d .. | .lookup d _ | .byteLoad d .. | .octetLoad d .. => some (if ok then [d] else [])
   | .alloc d _ | .fromWords d _ | .reserve d _ | .shrinkTo d _ | .swap d ..
   | .openSpan d .. | .octetFind d .. => some [d]
   | op => match op with

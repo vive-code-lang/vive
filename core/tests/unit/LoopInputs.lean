@@ -74,3 +74,12 @@ private def quotientAndRemainder (divisor : Option UInt64) : Option UInt64 := do
 #guard quotientAndRemainder (some 4) == some 5
 #guard quotientAndRemainder (some 0) == none
 #guard quotientAndRemainder none == none
+
+-- The index loaded from a local cell selects a byte in the incoming
+-- view. Both operations retain the view descriptor for the caller.
+#guard (ByteInputs.collect 0 [
+  .step (.borrowCell 2 1 (.lit 0)) 1 5,
+  .step (.scalar 3 (.project 2 ⟨true,[]⟩)) 2 5,
+  .step (.drop 2) 3 5,
+  .step (.byteLoad 4 0 (.reg 3) .u8) 4 5,
+  .ret true, .ret false] []).isSome

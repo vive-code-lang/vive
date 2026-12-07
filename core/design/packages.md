@@ -968,6 +968,11 @@ one frame layout across its callers. An edit that changes the layout
 updates the affected callers and provider through the normal recipe cache.
 The ordinary entry can construct the frame for a single call.
 
+Borrowing an array or buffer cell creates a reference in the destination
+slot. On refusal it writes no slot. The [write summary](../Vive/Core/WrittenSlots.lean)
+lets other views keep their address and length across the borrow.
+Later writes through the reference have their own effects.
+
 For shared runtime types and public objects, the frame holds typed pointers. The worker
 reads each pointer when it needs the slot. A pointer to a private type is
 opaque across units. The provider gives it its local C type on entry.

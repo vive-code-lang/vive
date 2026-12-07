@@ -356,6 +356,16 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case drop d =>
     obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done; cases known; exact set_other d _
+  case borrowCell d store index =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok raw
+    obtain ⟨_,_,next⟩ := Result.bind_ok next
+    dsimp only at next
+    split at next <;> try contradiction
+    all_goals
+      obtain ⟨value,_,done⟩ := Result.bind_ok next
+      cases value <;> cases done <;> cases known
+      · exact fun _ _ => rfl
+      · exact set_other d _
   case load d src a =>
     obtain ⟨cells,_,next⟩ := Result.bind_ok raw
     obtain ⟨v,_,done⟩ := Result.bind_ok next
