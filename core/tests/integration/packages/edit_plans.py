@@ -181,6 +181,26 @@ fn other x -> y = wrap(x)? +% scale(x)?
             assert len(plan["objects"]) == 1
 
 
+def length_expressions(work):
+    (work / "vive.toml").write_text('[package]\nname="shapes"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nzero="vive_zero"\n')
+    body = """places: word
+fn zero data:view<word> => {value} == 0
+fn first n =>
+  let row:word[4] = ..0
+  guard zero(row[..n])?
+  n
+"""
+    for i, access in enumerate(("data.len", "data[0]", "data.len")):
+        (work / "lib.vive").write_text(body.format(value=access))
+        plan = build(work, f"view{i}")
+        lib = ctypes.CDLL(plan["output"])
+        length = access == "data.len"
+        assert value(lib, "first", 0) == ((True, 0) if length else (False, 99))
+        assert value(lib, "first", 1) == ((False, 99) if length else (True, 1))
+        assert bool(plan["imported_bodies"]["vive_first"]) == length
+
+
 def fixed_windows(work):
     (work / "vive.toml").write_text('[package]\nname="windows"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\ntotal="vive_total"\n')
@@ -891,6 +911,8 @@ if __name__ == "__main__":
         transparent_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-scalar-") as tmp:
         scalar_expressions(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-lengths-") as tmp:
+        length_expressions(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-windows-") as tmp:
         fixed_windows(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-paths-") as tmp:

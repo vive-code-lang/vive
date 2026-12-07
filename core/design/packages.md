@@ -896,6 +896,13 @@ List only the vector source in `separate`. The file that runs a
 declaration loop owns the workers it generates, even when the list
 or the template comes from another file.
 
+A short predicate such as `fn empty data:bytes -> :word = data.len == 0`
+can be imported into a caller even when the length is unknown.
+Reading the length of a byte view, typed view or slice counts as one scalar
+operation. Reading its contents falls outside this rule. The
+[package test](../tests/integration/packages/edit_plans.py) edits
+a length predicate to read an element and back again.
+
 Importing a body makes it available to the C compiler and causes the
 worker to rebuild when that body changes. In a speed-optimized build,
 Vive requests early inlining when a private worker reads a view's

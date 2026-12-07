@@ -38,7 +38,7 @@ def insertion? (q : CheckedProc) : Option Op := do
 /-- A total scalar step can write scratch or a fresh result. -/
 private def publishes (p : CheckedProc) (op : Op) : Bool :=
   match op with
-  | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
+  | .len d _ | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
   | .scalar d (.integer ..) | .scalar d (.copy _) =>
     !op.mayFail && !p.decl.args[d]?.any (·.live)
   | _ => false
@@ -62,11 +62,12 @@ termination_by (budget,p.code.size - pc)
 decreasing_by all_goals simp_wf <;> omega
 
 /-- Exporting a single scalar expression can cost as much as computing it.
-    Keep the usual placement for edits, cold code and native providers. -/
+    Reading the length of a live view charges one scalar operation. -/
 def scalarExpression (p : CheckedProc) : Bool :=
   !p.decl.cold && p.decl.nativeLeaf.isNone &&
   scalarPath p 0 ({} : Loops.Prices).call &&
-  p.decl.args.countP (!·.live) == 1 && p.decl.slots.all (·.ty.isScalar)
+  p.decl.args.countP (!·.live) == 1 && p.decl.slots.all fun s =>
+    s.ty.isScalar || (s.live && (s.ty.isWindow || s.ty matches .slice _))
 
 /-- Follow the inputs of narrow stores and collect words tested directly.
     The usual analyses must still prove any check on the composed graph. -/
