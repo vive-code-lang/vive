@@ -72,8 +72,9 @@ a second store to the same view. An earlier refusal can prevent the
 addition from running. [Example](../../tests/integration/ambient_f32/wide.vive)
 
 The compiler can use the whole result of each such operation as a
-register input at the end of a group. This avoids forcing a temporary
-array to the stack. For a total map, each remaining iteration fits
+register input at the end of a group. On x86-64, GCC's maximum
+alignment for the translation unit also sets the vector width when
+it divides the group. GCC can use memory if registers are scarce. For a total map, each remaining iteration fits
 inside the validated range. Its arithmetic can preserve status directly
 before storing the selected value. A staged row uses the same fixed
 extent for loads, saved results and publication. Only a directly

@@ -133,13 +133,21 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
    discards it. Register inputs let the vectorizer retain every result
    without materializing the complete group on the stack. */
 #if defined(VV_IEEE_FLOAT_REGISTER) && !defined(__clang__)
+/* Match the unit's vector alignment. Allow memory under register pressure. */
+#if defined(__x86_64__) && defined(__BIGGEST_ALIGNMENT__)
+#define VV_IEEE_GROUP_SIZE(bytes) ((bytes) % __BIGGEST_ALIGNMENT__ == 0 ? __BIGGEST_ALIGNMENT__ : 16)
+#define VV_IEEE_GROUP_INPUT VV_IEEE_FLOAT_REGISTER "m"
+#else
+#define VV_IEEE_GROUP_SIZE(bytes) 16
+#define VV_IEEE_GROUP_INPUT VV_IEEE_FLOAT_REGISTER
+#endif
 #define VV_IEEE_OBSERVE_GROUP(group) do { \
-    typedef unsigned char vv_block __attribute__((vector_size(16))); \
+    typedef unsigned char vv_block __attribute__((vector_size(VV_IEEE_GROUP_SIZE(sizeof(group))))); \
     if (sizeof(group) % sizeof(vv_block)) { VV_IEEE_OBSERVE(group); } \
     else for (size_t vv_i = 0; vv_i < sizeof(group); vv_i += sizeof(vv_block)) { \
         vv_block vv_bits; \
         (memcpy)(&vv_bits, (const unsigned char *)&(group) + vv_i, sizeof(vv_bits)); \
-        __asm__ __volatile__("" : : VV_IEEE_FLOAT_REGISTER (vv_bits)); \
+        __asm__ __volatile__("" : : VV_IEEE_GROUP_INPUT (vv_bits)); \
     } \
 } while (0)
 #else
