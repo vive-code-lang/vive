@@ -30,6 +30,7 @@ extern bool vive_replace_twice(uint64_t, uint64_t *);
 extern bool vive_fan(uint64_t *);
 extern bool vive_scale_rows(uint64_t, uint64_t, uint64_t *);
 extern bool vive_update(uint64_t, uint64_t, uint64_t *);
+extern bool vive_name_index(uint64_t *);
 extern bool vive_assign_ids(uint64_t, uint64_t *);
 
 typedef struct {
@@ -113,6 +114,7 @@ int main(void) {
     assert(vive_fan(&value) && value == 9);
     assert(vive_update(41, 1, &value) && value == 42);
     assert(vive_update(UINT64_MAX, 1, &value) && value == UINT64_MAX);
+    assert(vive_name_index(&value) && value == 1);
     assert(vive_assign_ids(1, &value) && value == 1);
     assert(vive_assign_ids(32, &value) && value == 3);
     vv_obj_Packet rows[2];

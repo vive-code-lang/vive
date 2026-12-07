@@ -80,7 +80,7 @@ The table lists inputs and results separately. An `invoke` places the result
 arguments after the inputs, as in `invoke table.borrow_bytes(map,query,row)?;`.
 On an ordinary refusal, an edited map stays with the caller. A signature such
 as `! key,value` names the additional owned inputs returned on that exit.
-[Full signatures](map.vive) · [Hash map implementation](owned_hash_map.vive)
+[Full signatures](map.vive) · [General map operations](owned_map_core.vive) · [Packed byte queries](owned_hash_map.vive)
 
 | Operation and inputs | On success | On refusal |
 | --- | --- | --- |
@@ -142,6 +142,29 @@ exactly the original positions occupied. If the example has a value at
 position 1 and a hole at 2, `restore` returns both the handle and slots for
 correction. Successful restoration returns the map with its original keys.
 [Batch lookup and recovery examples](../bench/hash-disjoint/README.md)
+
+## Assign ordinals to borrowed byte strings
+
+Pair an empty `ByteIndex<P>` with a policy `P` that owns the catalog rows.
+Implement `ByteQuery` with `Key = word`. Its `digest` hashes the input bytes
+and `matches` compares them to the entire spelling at a resident ordinal.
+The index mixes the digest for placement. For `map_get_key_value_by` or
+`map_remove_entry_by` on an ordinary map, the policy supplies the placement
+digest used by the resident key.
+
+Implement `ByteBuilder.append` to publish one row in encounter order. Complete
+fallible preparation before appending a row. On refusal, return the initializer
+and keep every existing ordinal valid. The index withdraws the tentative ordinal.
+On a hit, `byte_index_intern` skips the builder and returns the old ordinal with
+`Retained(initial)`. On a miss it returns the new ordinal and `Published()` after
+the append succeeds.
+
+Use `byte_index_get` for a borrowed lookup. For repeated interning, cache the
+result of `ByteQuery.digest` before placement and pass it to
+`byte_index_intern_hashed` with the same policy and spelling. The equality
+check still runs on digest matches. The example retries a refused append with
+its original owned buffer and reuses a retained buffer after a hit.
+[Byte index](byte_index.vive) · [Example](../tests/integration/objects/name_index.vive)
 
 ## Iteration and draining
 

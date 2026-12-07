@@ -12,7 +12,7 @@ git show 8648cf8d159f10c70ad1821a7e3661d5c4a35149:core/std/owned_hash_map.vive |
 
 Suppose the map holds `2 → A` and `5 → B`. Opening a batch for `[5, 9, 2, 9]` yields a ticket holding the map and four value slots in query order, `[B, vacant, A, vacant]`. Both misses for `9` are valid. Asking for `[5, 5]` would try to transfer `B` twice, so the call refuses and returns the original map. Allocation refusal also returns the original map.
 
-Swap the two values and close with `[A, vacant, B, vacant]` to recover `2 → B` and `5 → A`. Closing with a value at a previously vacant position returns the ticket and slots for correction. The caller can use the map again after a successful close. This transfer and return of ownership accounts for the **limited** classification. The [example client](../../bench/hash-disjoint/receiver.vive) exercises swaps and retries. See the [current implementation](../owned_hash_map.vive) and [recorded comparison](../../bench/hash-disjoint/README.md).
+Swap the two values and close with `[A, vacant, B, vacant]` to recover `2 → B` and `5 → A`. Closing with a value at a previously vacant position returns the ticket and slots for correction. The caller can use the map again after a successful close. This transfer and return of ownership accounts for the **limited** classification. The [example client](../../bench/hash-disjoint/receiver.vive) exercises swaps and retries. See the [current implementation](../owned_map_core.vive) and [recorded comparison](../../bench/hash-disjoint/README.md).
 
 ## Interpret the counts
 
@@ -39,7 +39,7 @@ Separate inventories cover [Vec](../../bench/vector-truncate/results/rust-vec-1.
 
 ### Insert a key and keep the old value
 
-`map_insert` keeps the resident pair when the key already exists. To replace its value and recover the previous one, use `map_entry`. An occupied entry gives the caller the old value and a ticket. Pass the ticket and new value to `map_close`. For a vacant entry, pass the ticket and value to `map_vacant_insert`. For a set, `set_replace` returns the displaced resident on a hit and the candidate on a growth refusal. [Entry guide](../owned-collections.md) · [Map source](../owned_hash_map.vive) · [Set source](../owned_hash_set.vive)
+`map_insert` keeps the resident pair when the key already exists. To replace its value and recover the previous one, use `map_entry`. An occupied entry gives the caller the old value and a ticket. Pass the ticket and new value to `map_close`. For a vacant entry, pass the ticket and value to `map_vacant_insert`. For a set, `set_replace` returns the displaced resident on a hit and the candidate on a growth refusal. [Entry guide](../owned-collections.md) · [Map source](../owned_map_core.vive) · [Set source](../owned_hash_set.vive)
 
 ### Visit, edit or remove residents
 

@@ -63,7 +63,13 @@ Choose the close operation according to what you need to recover.
 
 ## Use a hash map
 
-`map_init` reserves space for a number of live bindings in `HashMap<K,V>`. Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Map implementation](owned_hash_map.vive)
+Import [`owned_map_core`](owned_map_core.vive) for ordinary keys and
+custom queries. [`owned_hash_map`](owned_hash_map.vive) includes these
+same operations and adds lookups and removals by packed byte string.
+To keep the payload in your own rows, use a
+[byte index](map.md#assign-ordinals-to-borrowed-byte-strings).
+
+`map_init` reserves space for a number of live bindings in `HashMap<K,V>`. Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Map implementation](owned_map_core.vive)
 
 | Operation | Existing key | Missing key |
 | --- | --- | --- |
@@ -174,7 +180,7 @@ Bind `policy_equal<P,K>` as well when the equivalence relation changes. Equal ke
 
 ## Storage, costs and evidence
 
-The map stores the digest, key and value in one bucket allocation. It probes linearly, grows before crossing 75% occupancy and closes deletion holes by shifting entries backward. A word key's placement digest is the low 64 bits of its product with 11400714819323198485. The high half of the product of the digest and bucket count selects the home bucket. This spreads consecutive and aligned IDs across the table. Other keys use their structural hash. Growth reserves replacement storage before transferring any residents. [Map source](owned_hash_map.vive) · [Reserve and shrink](../bench/hash-resize/README.md)
+The map stores the digest, key and value in one bucket allocation. It probes linearly, grows before crossing 75% occupancy and closes deletion holes by shifting entries backward. A word key's placement digest is the low 64 bits of its product with 11400714819323198485. The high half of the product of the digest and bucket count selects the home bucket. This spreads consecutive and aligned IDs across the table. Other keys use their structural hash. Growth reserves replacement storage before transferring any residents. [Map source](owned_map_core.vive) · [Reserve and shrink](../bench/hash-resize/README.md)
 
 The set uses a chain of indexed slots. For N slots, the directory has 2N bucket heads followed by N next links. Links store slot index plus one, with zero ending a chain. Removal puts the slot on a free list and preserves the other resident positions. Zero reservation needs no backing. Positive reservations round up to a power of two with a minimum of four slots. Insertion into a full nonempty set requests four times its capacity. Dense growth reserves cells and builds a new directory. Compaction builds both replacement stores. Allocation refusal precedes any resident transfer. Rehash visits the keys and can temporarily require both generations of storage. [Set source](owned_hash_set.vive) · [Directory allocation](hash_table_storage.vive)
 

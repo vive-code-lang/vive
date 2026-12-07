@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/byte_index.vive
+import ../../../std/byte_buffer.vive
+import ../../../std/owned_vector.vive
+places: word
+
+type Spelling = buffer<u8>
+private record Names rows:buffer<Spelling>
+
+# All the names in this example collide.
+private digest edit policy:&Names edit query:bytes -> hash = query.len
+
+private equal a b:bytes => a == b
+
+private matches edit policy:&Names edit query:bytes edit held:&word -> same
+  dup i held
+  return equal(policy.rows[i], query)?
+
+impl ByteQuery for Names
+  type Key = word
+  digest = digest
+  matches = matches
+
+private append edit policy:Names edit query:bytes val hash take initial:Spelling ! initial
+  guard equal(initial query)?
+  with edit policy
+    invoke vector_push policy.rows initial ?
+
+impl ByteBuilder for Names
+  type Initial = Spelling
+  append = append
+
+fn name_index =>
+  using index := byte_index_init<Names>(0)?
+  let names:Names = ..0
+  using names
+  # The builder refuses the mismatched input, which we can use again.
+  item = byte_buffer_copy("one")?
+  if try byte_index_intern(index, names, "two", item, id, unused)
+    drop(unused)
+    fail
+  if !try byte_index_intern(index, names, "one", item, id, unused)
+    drop(item)
+    fail
+  drop(unused)
+  guard id == 0
+  # Cache the digest for "one". A hit returns our unconsumed "two".
+  hash = digest(edit names, edit "one")?
+  item = byte_buffer_copy("two")?
+  if !try byte_index_intern_hashed(index, names, "one", hash, item, hit, extra)
+    drop(item)
+    fail
+  match extra
+    Published => fail
+    Retained(want) =>
+      if !try byte_index_intern(index, names, "two", want, second, result)
+        drop(want)
+        fail
+      drop(result)
+      guard hit == 0, second == 1
+  return byte_index_get(edit index names, edit "two")?

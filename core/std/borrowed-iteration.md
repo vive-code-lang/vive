@@ -49,7 +49,7 @@ opening that row fails. Unused trailing elements are allowed.
 | [Vector](owned-vector.md) | `vector_iter` | `vector_iter_next` and `vector_iter_next_back` share a half-open interval. `vector_iter_len` counts what remains. [Source](vector_iter.vive) |
 | [Deque](owned-collections.md) | `deque_iter` | Both ends follow logical order through the wrap. The length counts unvisited elements. [Source](owned_deque.vive) |
 | [Linked list](linked-list.md) | `list_iter` | Both ends follow private node links and maintain one remaining count. [Source](linked_list.vive) |
-| [Hash map](owned-collections.md) | `map_iter`, `map_keys`, `map_values` | Pairs, keys or values in bucket order, skipping vacancies. A cloned projection starts at the current position. The count includes only unvisited residents. [Source](owned_hash_map.vive) |
+| [Hash map](owned-collections.md) | `map_iter`, `map_keys`, `map_values` | Pairs, keys or values in bucket order, skipping vacancies. A cloned projection starts at the current position. The count includes only unvisited residents. [Source](owned_map_core.vive) |
 | [Hash set](owned-collections.md) | `set_iter` | One borrowed key per occupied slot. The count excludes vacancies. [Source](owned_hash_set.vive) |
 | [Ordered map or set](btree.md#shared-iteration) | `btree_iter`, `btree_set_iter` | Both ends in key order, with an exact remaining count. [Map](btree.vive) · [Set](btree_set.vive) |
 | [Bounded map or set](btree.md#shared-set-ranges) | `btree_range` or `btree_set_range` | Choose inclusivity for each endpoint. Use the `_from`, `_to` or `_all` forms to omit bounds. The two ends stay exhausted after meeting. |
