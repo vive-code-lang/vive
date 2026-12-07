@@ -4,9 +4,9 @@ import ViveProofs.Optimization.Naming.Inventory
 /-! Instruction effects in source order in the actual CFG inventory. -/
 namespace ViveProofs.Optimization.Naming
 open Vive.Core SSA SSA.Builder
-def atPC (code : Array Vive.Core.Instr) (live : Array Bool) (ret : Vive.Core.Instr → List Nat)
+def atPC (deferred : Nat → Bool) (code : Array Vive.Core.Instr) (live : Array Bool) (ret : Vive.Core.Instr → List Nat)
     (clean : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) (pc : Nat) :=
-  if live[pc]?.getD false then footprint pc code[pc]! (ret code[pc]!) clean calls retained else {}
+  if live[pc]?.getD false then footprint deferred pc code[pc]! (ret code[pc]!) clean calls retained else {}
 
 private theorem accumulated (xs : List Nat) (init : σ)
     (step : (i : Nat) → i ∈ xs → σ → Id (ForInStep σ)) (read : σ → Array SiteEffects) (item : Nat → SiteEffects)
@@ -30,12 +30,12 @@ private theorem fromEmpty (xs : List Nat) (ps : Array (List Edge))
   accumulated xs ⟨#[],ps⟩ step (·.1) item one
 
 theorem collected (code : Array Vive.Core.Instr) :
-    (collect code live ret clean calls retained).1.toList =
-      (List.range code.size).map (atPC code live ret clean calls retained) := by
+    (collect deferred code live ret clean calls retained).1.toList =
+      (List.range code.size).map (atPC deferred code live ret clean calls retained) := by
   unfold collect
   simp only [Id.run,Id.bind_eq,Id.pure_eq]
   rw [Std.Range.forIn'_eq_forIn'_range']
-  rw [fromEmpty (item:=atPC code live ret clean calls retained)]
+  rw [fromEmpty (item:=atPC deferred code live ret clean calls retained)]
   · simp [Std.Range.size,List.range_eq_range']
   intro i hi s
   dsimp only

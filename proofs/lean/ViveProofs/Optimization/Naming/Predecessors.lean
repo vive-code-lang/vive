@@ -28,7 +28,7 @@ private theorem projection (xs : List Nat) (init : Batch)
     rw [ih v _ (fun i h => one i (.tail _ h)),got,List.foldl_cons]
 
 theorem preds_eq (code : Array Vive.Core.Instr) :
-    (collect code live ret clean calls kept).2 =
+    (collect deferred code live ret clean calls kept).2 =
       ((List.range code.size).foldl (links code live) (Array.replicate code.size [])).modify 0 (.entry :: ·) := by
   unfold collect
   simp only [Id.run,Id.bind_eq,Id.pure_eq]
@@ -78,7 +78,7 @@ private theorem all (xs : List Nat) (s : Preds) (hi : j < s.size) :
     simp [or_assoc]
 
 theorem predecessors (code : Array Vive.Core.Instr) (inside : j < code.size) :
-    e ∈ (collect code live ret clean calls kept).2[j]! ↔ (j = 0 ∧ e = .entry) ∨
+    e ∈ (collect deferred code live ret clean calls kept).2[j]! ↔ (j = 0 ∧ e = .entry) ∨
       ∃ pc, pc < code.size ∧ ∃ side, (j,side) ∈ outputs code live pc ∧ e = .from pc side := by
   rw [preds_eq,prepended _ (by simpa [count] using inside),all _ _ (by simpa using inside)]
   simp [getElem!_def,inside,eq_comm,or_comm]

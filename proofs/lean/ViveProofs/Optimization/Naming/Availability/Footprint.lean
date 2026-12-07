@@ -17,17 +17,19 @@ structure Ordinary (labels : Value → Bool) (pc : Nat) : Prop where
   boolean : ∀ b, labels (.boolean b) = true
   result : ∀ i, labels (.result pc i true) = true
 
-private def provide (pc : Nat) (op : Vive.Core.Op) (i : Nat) : Definition :=
+private def provide (deferred : Nat → Bool) (pc : Nat) (op : Vive.Core.Op) (i : Nat) : Definition :=
   match op with
-  | .set _ (.lit n) => .value (.literal n)
+  | .set _ (.lit n) => .value (literalValue deferred pc i n)
   | .scalar _ (.boolSet b) => .value (.boolean b)
   | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) => .copy src
   | _ => .value (.result pc i true)
 
 private theorem provided (color : Ordinary labels pc) (need : Needs f op) :
-    eval labels (mark f) (provide pc op i) = true := by
+    eval labels (mark f) (provide deferred pc op i) = true := by
   unfold provide
   split <;> first | exact color.literal _ | exact color.boolean _ | exact color.result _ | skip
+  · unfold literalValue
+    split <;> first | exact color.result _ | exact color.literal _
   · exact (present _).mpr (need.2 _ List.mem_cons_self)
   · exact (present _).mpr (need.1 _ (List.mem_cons_of_mem _ List.mem_cons_self) trivial)
   exact (present _).mpr (need.1 _ List.mem_cons_self trivial)
@@ -61,14 +63,14 @@ private theorem register (s : Sub op (ps.1,i::ps.2)) : Sub op ps ∧ i ∈ (oper
 
 theorem evidence (prim : Primitive op) (color : Ordinary labels pc) (ty : HasOperands g op)
     (width : f.size = g.slots.size) (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (r : ReadMap) :
-    Evidence labels (mark f) (mark (result g f (r.operation op) true)) (footprint pc (.step op y n) rets clean calls keep) := by
+    Evidence labels (mark f) (mark (result g f (r.operation op) true)) (footprint deferred pc (.step op y n) rets clean calls keep) := by
   let holds := Evidence labels (mark f) (mark (result g f (r.operation op) true))
   have need := checked ok
-  have puts i (h : Gains op i) : mark (result g f (r.operation op) true) i = eval labels (mark f) (provide pc op i) :=
+  have puts i (h : Gains op i) : mark (result g f (r.operation op) true) i = eval labels (mark f) (provide deferred pc op i) :=
     (gained prim ty width ok r h).trans (provided color need).symm
   have takes i (h : Loses op i) : mark (result g f (r.operation op) true) i = eval labels (mark f) (.value .vacant) :=
     (lost prim ty width r h).trans color.vacancy.symm
-  suffices sub : Sub op (operands op) → holds (footprint pc (.step op y n) rets clean calls keep) from
+  suffices sub : Sub op (operands op) → holds (footprint deferred pc (.step op y n) rets clean calls keep) from
     sub ⟨fun _ => id,fun _ => id⟩
   simp only [footprint,Id.run,Id.bind_eq,Id.pure_eq]
   split <;> try contradiction

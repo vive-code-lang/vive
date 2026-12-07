@@ -38,7 +38,7 @@ private theorem avoid (h : Avoids i xs) (ok : i ≠ j ∨ ¬Changes r) : Avoids 
   exact h _ tail bad
 
 private theorem excluded (prim : Primitive op) :
-    Keeps i (footprint pc (.step op y n) rets clean calls retained).success →
+    Keeps i (footprint deferred pc (.step op y n) rets clean calls retained).success →
       Local (Typing.operands op).1 → Avoids i (Typing.operands op).1 := by
   simp only [footprint,Id.run,Id.bind_eq,Id.pure_eq]
   split <;> try contradiction

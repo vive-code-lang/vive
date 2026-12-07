@@ -42,7 +42,7 @@ private theorem primitive_ (op : Vive.Core.Op) (inputs) (word)
   Operation.foldOperands_rel op (fun (e : SiteEffects) (_ : SiteEffects) => Good e) inputs inputs word word
     (a:={}) (b:={}) empty (fun r i x _ old => slot_ x r i old) (fun a x _ old => word_ x a old)
 
-private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint pc ins ret clean calls retained) := by
+private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint deferred pc ins ret clean calls retained) := by
   cases ins <;> try exact empty
   rename_i op y n
   simp only [footprint,Id.run,Id.bind_eq,Id.pure_eq]
@@ -77,18 +77,18 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint pc
     all_goals
       apply Good.write
       · exact ok
-      first | trivial | split <;> trivial
+      first | trivial | split <;> first | trivial | unfold literalValue; split <;> trivial
   intro e a ok
   cases a <;> exact ok
 
 theorem writes (d : Proc) (code : Array Vive.Core.Instr) (calls keep) : PrimitiveWrites (configuration d code calls keep) := by
   intro pc side i v mem
-  let effects := (collect code (active code) (returned d) (cleanup d) calls keep).1
+  let effects := (collect (deferredLiteral d) code (active code) (returned d) (cleanup d) calls keep).1
   change (i,.value v) ∈ changes effects[pc]! side at mem
   have ok : Good effects[pc]! := by
     by_cases bound : pc < effects.size
     · have found := Array.mem_toList_iff.mpr (Array.getElem_mem bound)
-      change effects[pc] ∈ (collect code _ _ _ _ _).1.toList at found
+      change effects[pc] ∈ (collect (deferredLiteral d) code _ _ _ _ _).1.toList at found
       rw [collected] at found
       obtain ⟨_,_,eq⟩ := List.mem_map.mp found
       rw [getElem!_pos effects pc bound,←eq,atPC]

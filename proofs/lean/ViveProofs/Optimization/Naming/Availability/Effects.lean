@@ -8,7 +8,7 @@ open Vive.Core SSA SSA.Builder
 abbrev cfg (d : Proc) (code : Array Vive.Core.Instr) (calls : Signatures) := configuration d code calls (fun _ => [])
 
 abbrev effect (d : Proc) (calls : Signatures) (pc : Nat) (ins : Vive.Core.Instr) :=
-  footprint pc ins (returned d ins) (cleanup d) calls (fun _ => [])
+  footprint (deferredLiteral d) pc ins (returned d ins) (cleanup d) calls (fun _ => [])
 
 variable {d : Proc} {code : Array Vive.Core.Instr} {calls : Signatures} {pc : Nat}
 
@@ -24,7 +24,7 @@ theorem reaches (h : ProcFlow.Visited code pc) (inside : pc < code.size) : (acti
 theorem effect_at (h : ProcFlow.Visited code pc) (found : code[pc]? = some ins) :
     (cfg d code calls).effects[pc]! = effect d calls pc ins := by
   have inside := (Array.getElem?_eq_some_iff.mp found).1
-  change (collect code (active code) (returned d) (cleanup d) calls (fun _ => [])).1[pc]! = _
+  change (collect (deferredLiteral d) code (active code) (returned d) (cleanup d) calls (fun _ => [])).1[pc]! = _
   rw [getElem!_def,←Array.getElem?_toList,collected]
   simp [inside,atPC,reaches h inside,getElem!_def,found]
 

@@ -91,12 +91,12 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   let slots := d.slots.toArray
   let live := Builder.active code
   let returns := Builder.returned d
-  let cfg := Builder.configure slots code live returns (Builder.cleanup d) calls retained
+  let cfg := Builder.configure (Builder.deferredLiteral d) slots code live returns (Builder.cleanup d) calls retained
   return assemble slots (preserveHome (!d.childWindows.isEmpty) d.body slots) cfg live returns code calls
 
 private theorem signature_read (pc : Nat) (ins : Core.Instr) (a b : Signatures)
     (same : ∀ name ts args windows yes no, ins = .step (.call name ts args windows) yes no → a.get! name = b.get! name) :
-    footprint pc ins returns cleanup a retained = footprint pc ins returns cleanup b retained := by
+    footprint deferred pc ins returns cleanup a retained = footprint deferred pc ins returns cleanup b retained := by
   cases ins <;> try rfl
   rename_i op _ _
   cases op <;> try rfl
@@ -110,8 +110,8 @@ theorem build_frame_congr (a b : Signatures) (d : Proc) (code : Array Core.Instr
     (same : ∀ (pc : Nat) name ts args windows yes no,
       code[pc]? = some (.step (.call name ts args windows) yes no) → a.get! name = b.get! name) :
     (build d code a retained).frame = (build d code b retained).frame := by
-  have read (pc : Nat) (h : pc < code.size) (returns cleanup) :
-      footprint pc code[pc] returns cleanup a retained = footprint pc code[pc] returns cleanup b retained :=
+  have read (pc : Nat) (h : pc < code.size) (deferred returns cleanup) :
+      footprint deferred pc code[pc] returns cleanup a retained = footprint deferred pc code[pc] returns cleanup b retained :=
     signature_read _ _ _ _ fun _ _ _ _ _ _ hit => same pc _ _ _ _ _ _ (Array.getElem?_eq_some_iff.mpr ⟨h,hit⟩)
   simp only [build,Builder.configure,collect,read]
   split <;> rfl
@@ -409,17 +409,18 @@ end Vive.Core
 
 namespace Vive.Core.SSA
 
-/-- SSA construction inspects source rows only for the key-snapshot
-    home at a given PC. Other retained syntax can be re-expressed. -/
+/-- Re-expressing source rows preserves SSA if it preserves snapshot
+    homes and the distinction between fixed and provisional literals. -/
 theorem build_metadata (d : Proc) (body : Array Line)
     (keys : ∀ pc : Nat, body[pc]?.any (·.keySnapshot) = d.body[pc]?.any (·.keySnapshot))
+    (literals : Builder.deferredLiteral {d with body} = Builder.deferredLiteral d)
     (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :
     build {d with body} code calls retained = build d code calls retained := by
   have preserved (children slots) : preserveHome children body slots = preserveHome children d.body slots := by
     funext pc instr
     unfold preserveHome
     split <;> first | exact keys pc | rfl
-  simp only [build,preserved]
+  simp only [build,preserved,literals]
   rfl
 
 private theorem assign_congr {l r : Array Slot} (types : ReadMap.typeAt l = ReadMap.typeAt r) :
@@ -453,18 +454,21 @@ theorem build_layout {d e : Proc}
     (scope : scopedReads d.slots.toArray = scopedReads e.slots.toArray)
     (entry : d.slots.toArray.map (·.live) = e.slots.toArray.map (·.live))
     (returns : Builder.returned d = Builder.returned e) (release : Builder.cleanup d = Builder.cleanup e)
-    (body : d.body = e.body) (children : d.childWindows = e.childWindows) :
+    (body : d.body = e.body) (params : d.params = e.params) (children : d.childWindows = e.childWindows) :
     build d code calls retained = build e code calls retained := by
-  have same : Builder.configure d.slots.toArray = Builder.configure e.slots.toArray := by
+  have same : Builder.configure (Builder.deferredLiteral d) d.slots.toArray = Builder.configure (Builder.deferredLiteral e) e.slots.toArray := by
     funext code live ret clean calls kept
-    simp only [Builder.configure,entry]
+    have literals : Builder.deferredLiteral d = Builder.deferredLiteral e := by
+      funext pc
+      simp only [Builder.deferredLiteral,params,body]
+    simp only [Builder.configure,literals,entry]
   simp only [build,same,body,children,preserve_congr types,returns,release]
   simp only [assemble,assign_congr types,scope]
 
 theorem build_fixed (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained)
     (nonempty : 0 < code.size) :
     (build d code calls retained).fixedInputs =
-      Builder.unchangedInputs (d.slots.toArray.map (·.live)) (Builder.collect code (Builder.active code) (Builder.returned d) (Builder.cleanup d) calls retained).1 := by
+      Builder.unchangedInputs (d.slots.toArray.map (·.live)) (Builder.collect (Builder.deferredLiteral d) code (Builder.active code) (Builder.returned d) (Builder.cleanup d) calls retained).1 := by
   unfold build
   split
   · rename_i empty

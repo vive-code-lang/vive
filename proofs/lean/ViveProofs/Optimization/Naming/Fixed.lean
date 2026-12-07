@@ -7,7 +7,7 @@ import ViveProofs.Optimization.Naming.Paths
 namespace ViveProofs.Optimization.Naming
 open Vive.Core SSA SSA.Builder
 def Untouched (d : Proc) (calls : Signatures) (retained : String → List Nat) (pc : Nat) (ins : Vive.Core.Instr) (i : Nat) :=
-  Unwritten i (footprint pc ins (returned d ins) (cleanup d) calls retained)
+  Unwritten i (footprint (deferredLiteral d) pc ins (returned d ins) (cleanup d) calls retained)
 
 def Input (d : Proc) (code : Array Vive.Core.Instr) (calls : Signatures) (retained : String → List Nat) (i : Nat) :=
   0 < code.size ∧ (d.slots[i]?.map (·.live)) = some true ∧

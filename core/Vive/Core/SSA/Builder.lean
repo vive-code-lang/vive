@@ -31,7 +31,15 @@ def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
   | .refusal => s.refusal.lookup i
   | .preflight => none
 
-def footprint (pc : Nat) (ins : Core.Instr)
+/-- Size, alignment and view stride can change when a generic body is
+    specialized. Only an explicit word assignment promises a stable literal. -/
+def deferredLiteral (d : Proc) (pc : Nat) : Bool :=
+  !d.params.isEmpty && d.body[pc]?.any (fun row => row.words.head? != some "set")
+
+def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
+  if deferred pc then .result pc dst true else .literal n
+
+def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     (returns : List Nat) (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
   let .step op .. := ins | return {reads := returns}
   if let .bank .cleanup := op then
@@ -52,7 +60,7 @@ def footprint (pc : Nat) (ins : Core.Instr)
         if let .reg i := a then effects := effects.read i
     return effects
   let value := fun i => match op with
-    | .set _ (.lit n) => Definition.value (.literal n)
+    | .set _ (.lit n) => Definition.value (literalValue deferred pc i n)
     | .scalar _ (.boolSet b) => Definition.value (.boolean b)
     | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) => .copy src
     | _ => .value (.result pc i true)
@@ -135,7 +143,7 @@ def active (code : Array Core.Instr) :=
   (Vive.ControlFlow.reachable code.size fun pc =>
     (Core.Instr.successors code[pc]!).filter (· < code.size)).toOption.get!
 
-@[inline] def collect (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
+@[inline] def collect (deferred : Nat → Bool) (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
     (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : Array SiteEffects × Array (List Edge) := Id.run do
   let mut effects := #[]
   let mut preds : Array (List Edge) := Array.replicate code.size []
@@ -144,16 +152,16 @@ def active (code : Array Core.Instr) :=
     if !(live[pc]?.getD false) then
       effects := effects.push {}
       continue
-    effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
+    effects := effects.push (footprint deferred pc ins (returns ins) cleanup calls retained)
     for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
   return (effects,preds.modify 0 (.entry :: ·))
 
-@[inline] def configure (slots : Array Slot) (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
+@[inline] def configure (deferred : Nat → Bool) (slots : Array Slot) (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
     (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) :=
-  let inventory := collect code live returns cleanup calls retained
+  let inventory := collect deferred code live returns cleanup calls retained
   CFG.index (slots.map (·.live)) code inventory.1 inventory.2
 
 def configuration (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :=
-  configure d.slots.toArray code (active code) (returned d) (cleanup d) calls retained
+  configure (deferredLiteral d) d.slots.toArray code (active code) (returned d) (cleanup d) calls retained
 
 end Vive.Core.SSA.Builder

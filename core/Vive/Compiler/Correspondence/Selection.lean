@@ -215,6 +215,20 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
     rw [Source.LayoutQuery.fromOp?_iff.mp query] at words
     exact ⟨line,out,edge,row,suffix,ok dest,.inr ⟨q,spell,t,words,spelled,typed,ok before,ok after⟩⟩
 
+/-- A literal changed by specialization had its own SSA identity in the template. -/
+theorem specializedLiteral_result
+    (made : specializedLiteral src d (d.params.zip types) pc dst old = some value) (changed : old ≠ value) :
+    SSA.Builder.literalValue (SSA.Builder.deferredLiteral d) pc dst old = .result pc dst true := by
+  have params : d.params.isEmpty = false := by
+    cases empty : d.params with
+    | nil => simp [specializedLiteral,empty,changed] at made
+    | cons => rfl
+  obtain ⟨row,_,_,found,_,_,stride | layout⟩ := specializedLiteral_changed made changed
+  · obtain ⟨_,_,_,_,_,_,words,_⟩ := stride
+    simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,params,found,words]
+  · obtain ⟨query,_,_,words,_⟩ := layout
+    cases query <;> simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,params,found,words,Source.LayoutQuery.op]
+
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr
   | .step (.call n ts xs ws) y z =>

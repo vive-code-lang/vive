@@ -46,7 +46,7 @@ private theorem guarded {ws : List CallWindow} (uses : ∀ w ∈ ws, ∀ i ∈ T
 
 theorem required (types : calls.get! name = signature q) (arity : args.length = q.args.length)
     (uses : Actuals (mark f) q args) (need : Needs f (.call name ts args ws)) :
-    ReadsOf (footprint pc (.step (.call name ts args ws) y n) rets clean calls (fun _ => [])) (mark f) := by
+    ReadsOf (footprint deferred pc (.step (.call name ts args ws) y n) rets clean calls (fun _ => [])) (mark f) := by
   rw [formula types arity]
   refine guarded ?_ (supplied uses (by simp [ReadsOf]))
   intro w mem i reg

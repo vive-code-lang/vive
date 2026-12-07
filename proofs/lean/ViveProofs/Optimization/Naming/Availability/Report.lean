@@ -93,7 +93,7 @@ private theorem unaffected (ws : List CallWindow) (e : SiteEffects) :
 theorem report (types : calls.get! name = signature q) (arity : args.length = q.args.length)
     (law : Retained q) (inside : ∀ i ∈ args, i < f.size) :
     Report pc q args ok f (callFrame g f q args ok)
-      (Naming.changes (footprint pc (.step (.call name ts args ws) y n) rets clean calls (fun _ => [])) (side ok)) := by
+      (Naming.changes (footprint deferred pc (.step (.call name ts args ws) y n) rets clean calls (fun _ => [])) (side ok)) := by
   rw [formula types arity,unaffected,callFrame_eq]
   apply supplied _ (fun _ => id) (shared law) inside
   cases ok <;> exact Report.start

@@ -2873,6 +2873,19 @@ def main():
         check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """struct Cell key:word mark:u8
+
+fn block_size<T>() -> n:word
+  size = sizeof<T>()
+  if size > alignof<T>() return size
+  return 0
+
+fn caller() -> compound scalar nested:word
+  return block_size<Cell>()?, block_size<u16>()?, block_size<array<u32,2>>()?
+""", [])
+        assert observe(fn) == (16, 0, 8)
+
+    with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
