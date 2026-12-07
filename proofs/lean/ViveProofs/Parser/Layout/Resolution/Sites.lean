@@ -15,8 +15,8 @@ private theorem group (g : Frame.CodeGroup) (located : p site) : Sites p (g.memb
   · simp [Sites,located]
     rintro t (⟨_,_,rfl⟩ | rfl) <;> exact located
 
-private theorem supplied (located : p t.toSite) (piece : Codes.fragment codes path pre t family member read = .ok xs) :
-    Sites p xs := by
+private theorem supplied (located : p t.toSite)
+    (piece : Codes.fragment codes path pre t family member mode = .ok xs) : Sites p xs := by
   unfold Codes.fragment at piece
   split at piece
   · contradiction
