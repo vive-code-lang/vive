@@ -45,6 +45,29 @@ def Span.clip (s : Span) (f : Preflight) (requested : Nat) : Nat :=
   else if last < (i + (count - 1)) / s.divisor then (last + 1) * s.divisor - i
   else count
 
+/-- With a common cursor, clipping each stream's exclusive limit first
+    gives the same prefix as repeatedly clipping the requested distance. -/
+theorem clip_common_cursor (spans : List Span) (f : Preflight) (cursor stop : Nat)
+    (common : ∀ s ∈ spans, s.contiguous ∧ s.cursor = cursor) :
+    spans.foldl (fun n s => s.clip f n) (stop - (f.word cursor).toNat) =
+      spans.foldl (fun n s => min n ((s.length f - s.origin f - s.offset) / s.scale))
+        (if (f.word cursor).toNat < stop then stop else 0) - (f.word cursor).toNat := by
+  have req : stop - (f.word cursor).toNat =
+      (if (f.word cursor).toNat < stop then stop else 0) - (f.word cursor).toNat := by
+    split <;> omega
+  rw [req]
+  generalize (if (f.word cursor).toNat < stop then stop else 0) = limit
+  induction spans generalizing limit with
+  | nil => rfl
+  | cons s rest ih =>
+    obtain ⟨hc, eq⟩ := common s (by simp)
+    have clip : s.clip f (limit - (f.word cursor).toNat) =
+        min limit ((s.length f - s.origin f - s.offset) / s.scale) - (f.word cursor).toNat := by
+      simp only [Span.clip, hc, ↓reduceIte, Span.first, eq]
+      omega
+    simp only [List.foldl_cons, clip]
+    exact ih (fun t member => common t (by simp [member])) _
+
 /-- The first excluded cursor fits in a word and lies inside this batch.
     Both the multiply and the subtraction on the clipping branch are exact. -/
 theorem Span.cut (s : Span) {i count last : Nat} (counted : 0 < count)

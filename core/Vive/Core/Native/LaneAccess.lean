@@ -10,6 +10,15 @@ def Test.cExtremum? (t : Test) (yes no : Value) (ty : String) (operand : Value �
     else if t.isMinimum no yes then some "VV_LANE_MAX" else none
   return s!"{name}({ty}, {operand t.left}, {operand t.right})"
 
+/-- Exclusive coordinate bound for a contiguous stream. -/
+def Span.cCapacity (s : Span) (word : Arg → String) (extent : String) : String :=
+  let literal := fun (n : Nat) => word (.lit n.toUInt64)
+  let origin := s.base.elim (literal 0) fun i => word (.reg i)
+  let offset := literal s.offset
+  let bytes := if s.base.isNone && s.offset == 0 then extent else
+    s!"({origin} < {extent} && {offset} < {extent} - {origin} ? {extent} - {origin} - {offset} : 0)"
+  if s.scale == 1 then bytes else s!"({bytes} / {literal s.scale})"
+
 /-- Clip an iteration count to the maximal non-wrapping prefix whose
     complete elements fit. All capacity calculations subtract before dividing.
     In the clipping branch, the first excluded cursor is at most the last
@@ -28,11 +37,8 @@ def Span.cClipPrefix (s : Span) (word : Arg → String) (extent : String)
   let divide := fun (x : String) (divisor : Nat) =>
     if divisor == 1 then x else s!"({x} / {literal divisor})"
   if s.contiguous then
-    let offset := literal s.offset
-    let bytes := if s.base.isNone && s.offset == 0 then extent else
-      s!"({origin} < {extent} && {offset} < {extent} - {origin} ? {extent} - {origin} - {offset} : 0)"
     return String.intercalate "\n" ["  {",
-      s!"    const uint64_t capacity = {divide bytes s.scale};",
+      s!"    const uint64_t capacity = {s.cCapacity word extent};",
       s!"    const uint64_t available = {cursor} < capacity ? capacity - {cursor} : 0;",
       s!"    if ({count} > available) {count} = available;", "  }"]
   let tail := literal (s.offset + s.layout.bytes)

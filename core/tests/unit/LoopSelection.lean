@@ -46,9 +46,15 @@ private def batch : Cost := {scalar := {loads := 1}, grouped := {loads := 1},
 
 -- A copy with a bounded endpoint transfer can pay for setup before the
 -- second full group. Its profitable short tail stays visible to selection.
-private def endpoints : Cost := {batch with tailWork := some {loads := 1}}
+private def endpoints : Cost := {batch with tailWork := .fixed {loads := 1}}
 #guard ({endpoints with trips := some 7}.quote.score > 0) && ({batch with trips := some 7}.quote.score < 0)
 #guard endpoints.quote.breakEven == some 7
+
+-- A direct map's remaining laps also remove the scalar checks.
+private def direct : Cost := { batch with
+  scalar := {loads := 2}, entry := {branches := 8}, tailWork := .perLap {loads := 1} }
+#guard direct.quote.breakEven == some 6
+#guard ({direct with trips := some 5}.quote.score == 0) && ({direct with trips := some 6}.quote.score > 0)
 
 -- Failed speculation and the actually replayed prefix have different costs.
 -- The first trace commits 32 groups. The second refuses in its first lap

@@ -310,13 +310,22 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
   let block := fun (body : Array String) => String.intercalate "\n" ("{" :: (body.push "}").toList)
-  let mut lines : Array String := #[s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
-  lines := lines ++ bindChoices e plan
+  let distance := fun (limit : String) => s!"  uint64_t lane_count = {idx} < {limit} ? {limit} - {idx} : 0;"
+  let common := plan.coordinateMap
+  -- Represent an empty request by endpoint zero before clipping. From
+  -- a zero cursor the selected endpoint is simply the declared limit.
+  let mut lines := if common then #[s!"  uint64_t lane_limit = {idx} < {stop} ? {stop} : 0;"]
+                   else #[distance stop] ++ bindChoices e plan
   let paired := plan.paired?
   let move := plan.fieldMove? e.admittedByteLoans
   let packed := move matches some .paired
   let reversed := plan.extremumPrefix.isSome || (move matches some (.descending _))
-  if let some m := paired then
+  if common then
+    for s in Span.endpoints plan.spans do
+      let cap := s.cCapacity arg (extent s.view)
+      lines := lines.push s!"  if (lane_limit > {cap}) lane_limit = {cap};"
+    lines := lines.push (distance "lane_limit")
+  else if let some m := paired then
     lines := lines ++ m.cPrefix place arg
   else
     let spans := if packed then plan.spans.map Span.paired else plan.spans

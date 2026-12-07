@@ -53,7 +53,7 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
     let remainder := v.bulk.any fun b => b.complete && (b.transfer matches .copy _)
     let c : Cost := {scalar := if bulk then regionWork.get else scalar
                      grouped := if bulk then {loads := 1, stores := 1} else {arithmetic := v.fields.cost}
-                     tailWork := if remainder then some (shortCopy lanes) else none
+                     tailWork := if remainder then .fixed (shortCopy lanes) else .original
                      lanes, trips}
     if c.quote.score > best.quote.score then best := c
     setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}
@@ -67,7 +67,7 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
     {scalar := regionWork.get
      grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
      entry := {branches := 4, arithmetic := 2}, lanes := group, trips
-     tailWork := if identity && group > 1 then some (shortCopy group) else none
+     tailWork := if identity && group > 1 then .fixed (shortCopy group) else .original
      addedInstructions := r.size}
   let cost : Cost := match plan with
     | .shared _ span =>
@@ -121,7 +121,11 @@ private def keepOrdered (plan : Lanes.Plan p) (stored : StoredWord.Plan p) (regi
 private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored := Id.run do
   let spanCount := plan.spans.length
   let selections := plan.streams.choices.size * 2
-  let entry : Work := {branches := spanCount + 1, arithmetic := spanCount * 2 + selections}
+  let common := plan.coordinateMap
+  let entry : Work := if common then
+    -- Coordinate maps clip each capacity, then subtract the cursor once.
+    {branches := 1, arithmetic := spanCount + 1}
+    else {branches := spanCount + 1, arithmetic := spanCount * 2 + selections}
   if plan.transfer.isSome then
     let cost : Cost := {
       scalar := regionWork.get, grouped := {loads := 1, stores := 1}
@@ -151,11 +155,12 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   -- the success path as well as the price of replaying a failing group.
   -- A pack needs the full mask, but a physical batch cannot exceed it.
   let width := min plan.groupWidth (plan.maskWidth?.getD plan.groupWidth)
+  let tailWork := if common then TailWork.perLap group else .original
   group := group.times ((width + plan.naturalBatch - 1) / plan.naturalBatch)
   if validating then
     group := group + {arithmetic := Nat.log2 width, branches := 1}
   let cost : Cost := {scalar, grouped := group, lanes := width, trips, expandedInstructions := plan.expandedInstructions
-                      entry
+                      entry, tailWork
                       recovery := if validating then scalar.times width else {}
                       addedInstructions := group.units + spanCount + selections}
   return ⟨plan.header,.lanes plan,members,cost,index⟩

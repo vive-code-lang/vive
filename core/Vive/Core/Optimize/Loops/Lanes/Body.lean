@@ -843,6 +843,15 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
     let src := if paired then s.paired else s
     (src, rule src)
 
+/-- These pointwise integer maps run every lap of their clipped prefix,
+    including a final partial group. Bounds are in header-counter units. -/
+def Plan.coordinateMap (plan : Plan p) : Bool :=
+  plan.transfer.isNone && plan.tables.isEmpty && plan.streams.choices.isEmpty &&
+    plan.stridedMapCandidate && plan.compactionWidth?.isNone &&
+    plan.body.requiredSpans.all fun s =>
+      s.cursor == plan.counter && s.contiguous && s.base.isNone && s.offset == 0 &&
+      [1,2,4,8].contains s.layout.bytes && p.occupiedAt plan.header s.view
+
 /-- Grant the vectorizer independence only when the entire fitted prefix
     separates each output from every read and earlier output. -/
 def Plan.independentPlanes (plan : Plan p) (admitted : Bool) : Bool :=

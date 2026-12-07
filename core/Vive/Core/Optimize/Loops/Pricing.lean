@@ -38,8 +38,15 @@ def Work.units (w : Work) (p : Prices := {}) : Nat :=
   w.arithmetic + p.load*w.loads + p.store*w.stores + p.branch*w.branches +
     p.call*w.calls + p.convert*w.conversions
 
+/-- How a schedule processes a nonempty partial group. -/
+inductive TailWork where
+  | original
+  | fixed (work : Work)
+  | perLap (work : Work)
+  deriving Inhabited, Repr
+
 /-- Physical work affected by one alternative. The scalar tail runs the
-    original operations. Recovery is paid only for groups that actually replay. -/
+    original operations by default. Recovery is paid only for groups that actually replay. -/
 structure Cost where
   scalar : Work
   grouped : Work := {}
@@ -54,8 +61,7 @@ structure Cost where
   dispatch : Work := {}
   expandedInstructions : Nat := 0
   constantBytes : Nat := 0
-  /-- Cost to process a nonempty partial group. When absent the scalar tail runs. -/
-  tailWork : Option Work := none
+  tailWork : TailWork := .original
   deriving Inhabited, Repr
 
 /-- Counts from the same target and concrete offer. Scalar steps include
@@ -86,22 +92,32 @@ structure Quote where
 def Cost.quote (c : Cost) (p : Prices := {}) : Quote := Id.run do
   let width := max 1 c.lanes
   let entry := c.entry.units p
-  let saving := (width * c.scalar.units p + c.scalarGroup.units p : Int) - c.grouped.units p
+  let scalar := c.scalar.units p
+  let saving := (width * scalar + c.scalarGroup.units p : Int) - c.grouped.units p
   let setup := entry + c.dispatch.units p
-  let breakEven := if saving <= 0 then none
-    else if let some tail := c.tailWork then
-      -- For q full groups and r remaining elements the saving before setup is
-      -- q * saving + r * scalar - tail. Bound this below by the average
-      -- saving per element times n minus the tail and any lost group credit.
+  let gain := saving.toNat
+  let breakEven := if gain == 0 then none else some <| match c.tailWork with
+    | .original => width * (setup / gain + 1)
+    | .fixed tail =>
+      -- Bound the tail cost and any loss of shared group credit.
       let lost := c.scalarGroup.units p - c.grouped.units p
-      some (width * (setup + tail.units p + lost) / saving.toNat + 1)
-    else some (width * (setup / saving.toNat + 1))
+      width * (setup + tail.units p + lost) / gain + 1
+    | .perLap step =>
+      let lap := step.units p
+      if lap < scalar then
+        -- Full groups pay down setup. Individual laps can cover its
+        -- remainder before the next group is complete.
+        width * (setup / gain) + min width (setup % gain / (scalar - lap) + 1)
+      else
+        width * ((setup + (width - 1) * (lap - scalar)) / gain + 1)
   let score := match c.trips with
     | some 0 => 0
     | some n =>
-      let tail := match c.tailWork with
-        | some work => if n % width == 0 then 0 else (n % width * c.scalar.units p : Int) - work.units p
-        | none => 0
+      let r := n % width
+      let tail : Int := match c.tailWork with
+        | .original => 0
+        | .fixed work => if r == 0 then 0 else (r * scalar : Int) - work.units p
+        | .perLap step => (r : Int) * ((scalar : Int) - step.units p)
       ((n / width : Nat) * saving + tail - setup) * 1024 / (n : Int)
     | none => saving * 1024 / (width : Int)
   return ⟨saving,breakEven,score,entry + c.dispatch.units p,c.recovery.units p,c.addedInstructions*p.instructionBytes + c.constantBytes,none⟩

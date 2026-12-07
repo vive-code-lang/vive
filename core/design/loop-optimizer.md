@@ -733,6 +733,21 @@ reduction and the loop starts at cell one. A view of exactly `stop`
 cells then reaches the fitted loop. The bound also covers a field
 offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Loops/Ordered.lean)
 
+An integer map can start at any index and visit consecutive cells of
+different widths. If each stream uses the same index, take the smallest
+of `stop` and the number of whole cells in each view. Subtract
+`first` once, taking zero if the result would be negative. The
+[prefix proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
+shows that this gives exactly the same number of iterations as
+clipping separately to each input and output. A short view resumes
+the original checked loop at the first missing cell.
+
+The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
+the work of a partial group according to the schedule. A direct map
+can save a bounds check per remaining element. A short bulk copy can
+have a fixed cost. When the original loop handles the last elements,
+the planner credits no savings there.
+
 If a fixed input selects a loop that calls a helper on varying data,
 the planner leaves the checks inside the loop when the new streams
 would introduce its first extent guard. The guard keeps two copies
