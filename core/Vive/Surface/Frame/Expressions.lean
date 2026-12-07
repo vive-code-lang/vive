@@ -2275,7 +2275,7 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile Unit := d
     let slot ← freshSlot (← bindingType e)
     discard <| word e (some slot)
     return slot
-  for (n,slot) in names.zip slots do nameLocal n slot
+  for (n,slot) in names.zip slots do nameLocal n slot false
 
 def returnCall? (destinations : List String) (expr : Expr) (scalarPrefix := false) : Compile Bool := do
   let some call ← expressionCall? expr | return false

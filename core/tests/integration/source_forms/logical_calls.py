@@ -1750,6 +1750,7 @@ fn caller x y -> ok a b
 def check_tuple_columns(work):
     fn = export(work, """places: word
 struct Pair lo hi
+private fn step n => n +% 1
 private fn visit edit n, valid -> next
   guard valid
   n +%= 1
@@ -1758,14 +1759,16 @@ private fn revise edit x y count, active
   x y = visit(edit count, each [1 active])?
 fn caller each:bytes active -> x y count
   p q = each[0], each [1]
-  a b := Pair(each [p q] each [1 2])
+  lo hi := step(each [p q])?
+  lo = step(lo)?
+  a b := Pair(each [lo hi] each [1 2])
   x y = each [a.lo b.lo] +% each [a.hi b.hi]
   x y = each [y x]
   count = 0
   if !try revise(x y count active) return
 """, [BYTE, c.c_size_t, WORD])
     data = (c.c_uint8 * 2)(7, 13)
-    assert observe(fn, data, 2, 0) == (15, 8, 1)
+    assert observe(fn, data, 2, 0) == (16, 10, 1)
     assert observe(fn, data, 2, 1) == (1, 2, 2)
     check_framed(work)
 

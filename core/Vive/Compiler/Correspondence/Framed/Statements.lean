@@ -152,7 +152,7 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
         let [out] := outputs | throw "expected one result in each tuple position"
         return out
       valueInto e (← temporary (← valueType e))
-    for (n, src) in names.zip slots do nameLocal n.text src
+    for (n, src) in names.zip slots do nameLocal n.text src false
     return
   if let [n] := names then
     discard <| valueInto es.head! (← ensure n.text "word")
