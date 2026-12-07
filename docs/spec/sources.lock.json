@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9df5a82887787fbddb909a1f6682f4663a2ce14c",
+  "reviewed_commit": "3c277cb59e106a10f43cc26d914f4ddcc1ddcb32",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19225,5 +19225,5 @@
       "path": "core/tests/integration/foreign_callback/loans.vive"
     }
   ],
-  "review_reason": "Review the input and result policies of ordered binary32 sums, the synchronous one-source callback and packed reads of complete records."
+  "review_reason": "Review filtered traversals, structural record comparisons, nested assembly templates and the borrowed bitmap and slice APIs. The new rules lower to existing Core operations. Shared workers, loop bounds, table storage and interleaved loads preserve checked refusal and arithmetic effects."
 }

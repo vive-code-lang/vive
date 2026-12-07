@@ -4,6 +4,34 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 468 / contract 481 — Compare records and filter visits to borrowed storage
+
+In a framed procedure, `a == b` and `a != b` can compare complete
+records of the same type. Each operand is evaluated once. Vive
+borrows stored values and stops at the first differing field. This
+also works with nested fields, type arguments and indexed records.
+Use a named comparison if only some fields matter.
+
+Append `where condition` to a traversal to select rows after their
+index and items are bound. The [job scan](../../core/examples/collect_once.vive)
+uses both features and [bitmap operations](../../core/std/primitives.md)
+over caller-owned words. With `place`, a row can skip a destination
+that neither the condition nor the body uses. A `set` binding assigns
+the item before the condition runs (VC-004, VC-005 and VC-007).
+
+Import [`slice_compare`](../../core/std/README.md#compare-borrowed-collections)
+for `slice_equal` and `slice_is_sorted`. Both queries are also available
+through `slice_match`. Whole-slice equality shares a traversal with
+prefix and suffix matching. Equality needs a structural key. Sorting
+can use a separate field order (VC-005 and VC-007).
+
+An `expand` call inside an [assembly fragment](../../core/tools/native.md)
+sees the enclosing template arguments. The instructions themselves
+remain literal unless they request substitution (VC-016).
+
+These rules lower to existing Core operations. Existing call signatures
+and native bindings need no changes.
+
 ## Draft 467 / contract 480 — Add rows of floating-point values in a specified order
 
 Use [`f32_add_flushed_inputs`](../../core/std/flushed_f32.vive) when
@@ -9930,3 +9958,5 @@ Interface review at `93916e26bca9b42842653fe6c9ff2dc1646cf721`: Review typed inp
 Interface review at `3a462bb7f07c36ba427945071996e4165382e150`: Keep the full trailing zero count for scalar word parameters and reuse a narrow binary producer through SSA copies.
 
 Interface review at `9df5a82887787fbddb909a1f6682f4663a2ce14c`: Review the input and result policies of ordered binary32 sums, the synchronous one-source callback and packed reads of complete records.
+
+Interface review at `3c277cb59e106a10f43cc26d914f4ddcc1ddcb32`: Review filtered traversals, structural record comparisons, nested assembly templates and the borrowed bitmap and slice APIs. The new rules lower to existing Core operations. Shared workers, loop bounds, table storage and interleaved loads preserve checked refusal and arithmetic effects.
