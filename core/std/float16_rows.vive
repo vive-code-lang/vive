@@ -3,7 +3,4 @@ imports strided_range float16_rows_api
 places: word
 places dst:mutbytes, src:bytes
 
-static for (cast, mode) in Float16Map
-  instantiate Float16Cell(cast, mode)
-
-instantiate Float16Rows([])
+instantiate Float16Rows []

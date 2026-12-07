@@ -119,8 +119,7 @@ family HalfKernel(mode)
     expand Avx512Done
   end
 
-static for (cast, mode) in Float16Map
-  instantiate HalfKernel(mode)
-  instantiate Float16Cell(cast, mode)
-instantiate HalfKernel(14)
-instantiate Float16Rows([half])
+static for _ mode in Float16Map
+  instantiate HalfKernel mode
+instantiate HalfKernel 14
+instantiate Float16Rows [half]

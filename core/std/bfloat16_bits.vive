@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 places: word
+arithmetic wrapping
 
 # Embed the low 16 bits exactly, including signaling NaNs and their payloads.
-fn bf16_bits_to_f32_bits bits -> wide
-  wide = (bits & 0xffff) <<% 16
+fn bf16_bits_to_f32_bits bits -> wide = bits.bits[..16] << 16
 
 # Numeric widening maps either sign of NaN to the same quiet binary32 NaN.
 fn bf16_bits_to_canonical_f32_bits bits -> wide
   exact = bf16_bits_to_f32_bits(bits)?
-  magnitude = bits & 0x7fff
+  magnitude = bits & i16.max
   select.lt wide 0x7f80 magnitude f32.nan.bits exact
 
 # Widen with canonical NaNs and signed zero for subnormals.
@@ -17,19 +17,16 @@ fn bf16_bits_to_f32_flush_bits bits -> wide
   raw = bf16_bits_to_f32_bits(bits)?
   mag = raw & i32.max
   sign = raw & f32.msb_mask
-  let clean
   select.lt clean mag 0x800000 sign raw
   select.lt wide f32.inf.bits mag f32.nan.bits clean
 
 fragment RoundBfloat bits rounded
-  odd = (bits & 0x10000) >> 16
-  rounded = (bits +% 0x7fff +% odd) & 0xffffffff
+  rounded = (bits + 0x7fff + bits.bits[16]).low
 
 # Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
 fn f32_bits_to_bf16_bits bits -> narrow
   magnitude = bits & i32.max
   expand RoundBfloat bits rounded
-  let canonical
   select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
   narrow = canonical >> 16
 
@@ -40,45 +37,39 @@ fn f32_bits_to_signed_nan_bf16_bits bits -> narrow
 
 # Flush a subnormal binary32 input to a BF16 zero of the same sign.
 fn f32_bits_to_bf16_flush_bits bits -> narrow
-  if !(bits & 0x7f800000) return (bits >> 16) & 0x8000
+  if !(bits & f32.inf.bits) return (bits >> 16) & 0x8000
   return f32_bits_to_bf16_bits(bits)?
 
-# Convert complete little-endian rows of equal element count.
+# Complete rows have one dword for every halfword.
+fragment BfloatExtent wide narrow
+  count = wide.len >> 2
+  guard !(wide.len & 3), narrow.len == count << 1
+
 family BfloatWiden operation convert
-  fn operation(edit dst:mutbytes, src:bytes)
-    count = dst.len >> 2
-    guard dst.len & 3 == 0, src.len == count <<% 1
-    for i in 0..count
-      bits = src.u16le[i <<% 1]
-      wide = convert(bits)?
-      dst.u32le[i <<% 2] = wide
+  fn operation edit dst:mutbytes src:bytes
+    expand BfloatExtent dst src
+    for i, bits in src.u16le
+      dst.u32le[4 * i] = convert(bits)?
 
-instantiate BfloatWiden bf16_to_f32_row bf16_bits_to_f32_bits
-instantiate BfloatWiden bf16_to_canonical_f32_row bf16_bits_to_canonical_f32_bits
-instantiate BfloatWiden bf16_to_f32_flush_row bf16_bits_to_f32_flush_bits
+family BfloatNarrow operation convert
+  fn operation edit dst:mutbytes src:bytes
+    expand BfloatExtent src dst
+    for i, bits in src.u32le
+      dst.u16le[2 * i] = convert(bits)?
 
-family BfloatNarrow(operation, convert)
-  fn operation(edit dst:mutbytes, src:bytes)
-    count = src.len >> 2
-    guard src.len & 3 == 0, dst.len == count <<% 1
-    for i in 0..count
-      bits = src.u32le[i <<% 2]
-      narrow = convert(bits)?
-      dst.u16le[i <<% 1] = narrow
-
-instantiate BfloatNarrow(f32_to_bf16_row, f32_bits_to_bf16_bits)
-instantiate BfloatNarrow(f32_to_bf16_flush_row, f32_bits_to_bf16_flush_bits)
+static for kind in [f32 canonical_f32 f32_flush]
+  instantiate BfloatWiden bf16_to_{kind}_row bf16_bits_to_{kind}_bits
+static for kind in [bf16 bf16_flush]
+  instantiate BfloatNarrow f32_to_{kind}_row f32_bits_to_{kind}_bits
 
 # At the midpoint above the largest finite BF16, ties round to infinity.
 # The same magnitude test excludes either infinity and every NaN.
-fn f32_to_finite_bf16_row(edit dst:mutbytes, src:bytes)
-  count = src.len >> 2
-  guard src.len & 3 == 0, dst.len == count <<% 1
+fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
+  expand BfloatExtent src dst
   let largest:i32 = 0
   for i, bits in src.u32le
     magnitude := i32(bits & i32.max)
-    if magnitude > largest
-      largest = magnitude
+    if magnitude > largest then largest = magnitude
     expand RoundBfloat bits rounded
-    dst.u16le[i <<% 1] = rounded >> 16
+    dst.u16le[2 * i] = rounded >> 16
   guard largest < 0x7f7f8000
