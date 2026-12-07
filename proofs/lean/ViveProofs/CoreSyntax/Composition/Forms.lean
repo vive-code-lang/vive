@@ -43,7 +43,7 @@ def assemblyRows (rows : List String) : List String := Id.run do
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
   | .original =>
     let rows := assemblyRows rest
-    MixedAssembly sg cg path hd rows ∨ Fragment sg cg path hd rows ∨
+    MixedAssembly sg cg path hd rows ∨ Fragment sg cg path hd rest rows ∨
       Static sg cg path hd rest ∨ NamedAssembly.Family sg path (MixedAssembly sg cg path) hd rows
   | .prepared => InstructionBlock sg cg path (CoreSections cg) hd (assemblyRows rest)
 
@@ -54,7 +54,7 @@ def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
   | .prepared => instructionBlock c r path _ hd rows
   | .original =>
     letI := mixedAssembly c r path hd rows
-    letI := fragment c r.rules path hd rows
+    letI := fragment c r.rules path hd rest rows
     letI := static_ c r.rules path hd rest
     letI := NamedAssembly.family c path (mixedAssembly c r path) hd rows
     inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _))

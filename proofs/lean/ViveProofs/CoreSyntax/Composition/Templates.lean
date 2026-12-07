@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Template.Origin
 import ViveProofs.CoreSyntax.Composition.Assembly
+import Vive.Source.AssemblyText
 
 /-! The fragment and static headers use the Surface grammar. Their
     indented payloads contain assembly members and physical frame
@@ -35,13 +36,88 @@ def static_ (c : Closed sg) (cg : Rules) (path hd xs) : Decidable (Static sg cg 
   letI := Template.static_ c cg path hd xs
   inferInstanceAs (Decidable ((_ ∧ _ ∧ _) ∨ _))
 
-def Fragment (sg cg : Rules) (path hd : String) (xs : List String) :=
-  Sentence sg "fragment-header" path hd .mixed ∧ Indented (active true xs) ∧
-    active true xs ≠ [] ∧ ∀ v ∈ active true xs, Item sg cg path v
+namespace Staged
 
-def fragment (c : Closed sg) (cg : Rules) (path hd xs) : Decidable (Fragment sg cg path hd xs) :=
+/-- An instruction block contributes physical members while its header
+    opens the indentation level occupied by those members. The original
+    text supplies the spelling of selectors and the depth of each row. -/
+inductive Command
+  | instructions
+  | loop (source : String)
+  | predicate (value : String)
+  | local_ (source : String)
+  | call (source : String)
+  | member (source : String)
+
+def command (raw physical : String) : Command :=
+  let text := physical.trimLeft
+  if text.isEmpty && Vive.Source.AssemblyText.header raw.toSubstring then .instructions
+  else match words true text with
+    | "static"::"for"::_ => .loop text
+    | "static"::"if"::_ => .predicate (((text.drop "static".length).trimLeft.drop "if".length).trimLeft)
+    | "static"::"let"::_ => .local_ text
+    | "expand"::_ => .call text
+    | _ => if text.startsWith "..body" then .local_ text else .member text
+
+def Syntax (sg cg : Rules) (path : String) : Command → Prop
+  | .instructions => True
+  | .loop s => Sentence sg "static-header" path s .mixed
+  | .predicate s => Sentence sg "logical-value" path s .mixed
+  | .local_ s => Sentence sg "logical-line" path s .logical
+  | .call s => Sentence sg "fragment-call" path s .mixed
+  | .member s => Member cg s ∨ Target cg s
+
+def syntax_ (c : Closed sg) (cg : Rules) (path : String) (k : Command) : Decidable (Syntax sg cg path k) := by
+  cases k <;> unfold Syntax
+  · infer_instance
+  · exact sentence c _ _ _ _
+  · exact sentence c _ _ _ _
+  · exact sentence c _ _ _ _
+  · exact sentence c _ _ _ _
+  · infer_instance
+
+def commands (source normalized : List String) :=
+  (source.zip normalized).filterMap fun (raw,text) =>
+    if (words true raw).isEmpty then none
+    else some (raw.length - raw.trimLeft.length,command raw text)
+
+def opens (k : Command) (depth : Nat) (tail : List (Nat × Command)) :=
+  match k with
+  | .instructions | .predicate _ | .loop _ => true
+  | .call _ => tail.head?.any (fun (x : Nat × Command) => decide (x.1 > depth))
+  | _ => false
+
+/-- A selector requires a deeper block. An outdent resumes at the exact
+    width of a surrounding level. The initial block starts past column one. -/
+def nested (stack : List Nat) (opening : Bool) : List (Nat × Command) → Bool
+  | [] => !opening
+  | (n,k)::rest =>
+    if opening then n > stack.head! && nested (n::stack) (opens k n rest) rest
+    else
+      let levels := stack.dropWhile (· > n)
+      n != 0 && levels.head? == some n && nested levels (opens k n rest) rest
+
+def Payload (sg cg : Rules) (path : String) (src lines : List String) :=
+  let parts := commands src lines
+  src.length = lines.length ∧ nested [0] true parts ∧ ∀ p ∈ parts, Syntax sg cg path p.2
+
+def payload (c : Closed sg) (cg : Rules) (path src lines) : Decidable (Payload sg cg path src lines) := by
+  letI : DecidablePred (fun p : Nat × Command => Syntax sg cg path p.2) := fun p => syntax_ c cg path p.2
+  unfold Payload
+  infer_instance
+
+end Staged
+
+def Fragment (sg cg : Rules) (path hd : String) (src xs : List String) :=
+  Sentence sg "fragment-header" path hd .mixed ∧
+    if (words false hd).head? == some "asm" then Staged.Payload sg cg path src xs
+    else Indented (active true xs) ∧ active true xs ≠ [] ∧ ∀ v ∈ active true xs, Item sg cg path v
+
+def fragment (c : Closed sg) (cg : Rules) (path hd src xs) : Decidable (Fragment sg cg path hd src xs) := by
   letI := sentence c "fragment-header" path hd .mixed
   letI : DecidablePred (Item sg cg path) := item c cg path
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ ∀ v ∈ _, Item sg cg path v))
+  letI := Staged.payload c cg path src xs
+  unfold Fragment
+  split <;> infer_instance
 
 end ViveProofs.CoreSyntax.Composition

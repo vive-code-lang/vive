@@ -20,7 +20,7 @@ def classify (s : String) : Kind :=
     | "table"::_ | "private"::"table"::_ => .table
     | "map"::_ | "private"::"map"::_ => .immediate
     | "frame"::_ => .frame
-    | "fragment"::_ => .fragment
+    | "fragment"::_ | "asm"::"fragment"::_ => .fragment
     | "family"::_ => .family
     | "static"::"for"::_ => .static_
     | "private"::"foreign"::"trusted"::_ | "foreign"::"trusted"::_ | "private"::"method"::_ | "method"::_

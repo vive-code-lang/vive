@@ -87,7 +87,7 @@ end"
   let raw ← IO.FS.readFile lanes
   discard <| IO.ofExcept (pair.read lanes raw)
   discard <| IO.ofExcept (pair.prepare lanes raw)
-  if (pair.read lanes (raw.replace "{wide}" "{absent}")).isOk then
+  if (pair.read lanes (raw.replace "{instruction}" "{absent}")).isOk then
     throwError "accepted an unbound parameter in a marked assembly row"
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
