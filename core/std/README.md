@@ -244,6 +244,7 @@ column bit. This is a worked example of `asm fragment` and `static for`.
 | Look up a key and borrow a field | [Generic maps](map.md) |
 | Move or edit values in a collection | [Vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), [ordered maps and sets](btree.md) |
 | Keep several queues of the same rows | [Slot links](linked-list.md#keep-several-orders-over-the-same-rows) |
+| Recycle stable row IDs after an edit | [Slot pools](linked-list.md#reuse-stable-row-ids) |
 | Swap a field with another live value | [Generic swap](owned-vector.md#exchange-two-live-values) |
 | Walk a collection without copying it | [Borrowed iteration](borrowed-iteration.md), [slice operations](coverage/SLICE.md) |
 | Take items from either end and recover the rest | [List](list_into_iter.vive) and [deque](deque_into_iter.vive) share the six [consuming iterator operations](into_sequence.vive) |

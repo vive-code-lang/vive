@@ -40,6 +40,52 @@ two neighbors. A zero on either side updates the corresponding endpoint.
 It reads both IDs before writing either link. The caller maintains
 membership and keeps the order separate from the row storage.
 
+## Reuse stable row IDs
+
+Import [slot pools](slot_pool.vive) and instantiate `SlotPool Entry Id Prefix`
+for a buffer of rows with a `next:Id` field and an empty `Entry(..0)` value.
+Use an unsigned ID and a distinct prefix for each pool in a module. Row zero
+anchors the free chain. ID `k` names `rows[k]` and remains stable when the
+buffer grows. A zero link ends the chain.
+
+With prefix `slot`, `rows.slot_prepare(0)?` returns the free head. Pass its
+result as `prior` to prepare the next row in the same chain. Always walk from
+zero, and keep the chain intact until you commit. Preparation may append
+empty rows. An ID that exceeds the chosen width refuses before the append.
+If staging the payload fails, the prepared rows stay available for retry.
+
+`rows.slot_claim(id)?` consumes the **current prepared head**. Claim a batch
+in preparation order. Keep the `next` field intact until that row is claimed.
+`rows.slot_take()?` prepares and claims one row immediately. After detaching
+a live row from its other memberships, `rows.slot_recycle(id)?` returns it
+to the head. Recycling writes the free link and preserves the rest of the
+payload for its next user. A recycled ID can refer to a different
+item later. Retire outstanding uses of the ID before recycling it.
+
+To use a pool ID with slot links, lend the initialized rows past the anchor.
+In the borrowed suffix, the link at index `k - 1` belongs to pool row `k`.
+
+```vive
+import std/slot_pool.vive
+import std/slot_links.vive
+
+struct Row next:u8 queued:SlotLinkOf<u8>
+instantiate SlotPool Row u8 slot
+
+private enqueue(edit rows:mutview<Row>, edit queue:SlotOrderOf<u8>, id:u8)
+  expand AppendSlot rows queued queue id
+
+fn main()
+  using rows:buffer<Row> = ..0
+  queue := SlotOrderOf<u8>(..0)
+  id := rows.slot_take()?
+  enqueue(edit rows[1..], edit queue, id)?
+  guard queue.first == id
+```
+
+The [order test](tests/collections/orders.vive) detaches the rows through
+the same suffix before recycling their IDs.
+
 ## Run two traversals
 
 After [building Core](../README.md#try-it), run these commands from `core/`. The first argument to `list_iterate_run` is the number of two-word payloads. The second chooses the traversal.

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import owned_vector.vive
+
+# Slot zero heads the free chain. Start at zero and pass only IDs from
+# this chain as prior. Preparation keeps the rows available for retry.
+family SlotPool Entry Id Prefix
+  private {Prefix}_prepare(edit rows:buffer<Entry>, prior:word) -> :Id
+    if !rows.len then rows.vector_push(Entry(..0))?
+    if !rows[prior].next
+      id = Id(rows.len)
+      rows.vector_push(Entry(..0))?
+      rows[prior].next = id
+    rows[prior].next
+
+  # Consume the prepared head after the caller has staged its payload.
+  private {Prefix}_claim(edit rows:buffer<Entry>, slot:Id)
+    guard slot
+    rows[0].next = rows[slot].next
+
+  private {Prefix}_take(edit rows:buffer<Entry>) -> :Id
+    slot = {Prefix}_prepare(.., 0)?
+    {Prefix}_claim(..)?
+    slot
+
+  private {Prefix}_recycle(edit rows:buffer<Entry>, slot:Id)
+    guard slot
+    rows[slot].next = rows[0].next
+    rows[0].next = slot

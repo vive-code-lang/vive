@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std/slot_links.vive
+import std/slot_pool.vive
 struct Cell queued:SlotLink held:SlotLinkOf<u8>
 places: word
 
@@ -12,7 +13,44 @@ private fn set_held edit rows:Cell[256] edit holds:SlotOrderOf<u8> id:word add:b
     expand UnlinkSlot rows held holds u8(id)
   return true
 
+struct Row next:u8 busy:SlotLinkOf<u8> payload:word
+struct Wide next:word
+instantiate SlotPool Row u8 slot
+instantiate SlotPool Wide word wide
+
+private order_rows(edit rows:mutview<Row>, first second:u8)
+  queue := SlotOrderOf<u8>(..0)
+  expand AppendSlot rows busy queue first
+  expand AppendSlot rows busy queue second
+  expand UnlinkSlot rows busy queue first
+  guard queue.first == second, !rows[second - 1].busy.prior
+  expand UnlinkSlot rows busy queue second
+  guard !queue.first, !queue.last
+
+private check_pool()
+  using rows:buffer<Row> = ..0
+  using peers:buffer<Wide> = ..0
+  guard peers.wide_take()? == 1
+  first := rows.slot_prepare(0)?
+  second := rows.slot_prepare(first)?
+  guard first == 1, second == 2
+  rows[first].payload = 19
+  guard rows.slot_take()? == first
+  rows.slot_claim(second)?
+  order_rows(edit rows[1..], first second)?
+  for i in 3..256
+    slot := rows.slot_take()?
+    guard i == word(slot)
+  if try slot_take rows more fail
+  guard rows.len == 256
+  rows.slot_recycle(first)?
+  rows.slot_recycle(255)?
+  guard rows.slot_take()? == 255
+  guard rows.slot_take()? == first
+  guard rows[first].payload == 19
+
 fn main()
+  check_pool()?
   let rows:Cell[256] = ..0
   queue := SlotOrder(..0)
   let holds:SlotOrderOf<u8> = ..0
