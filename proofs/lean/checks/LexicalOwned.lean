@@ -72,7 +72,7 @@ run_cmd do
       ("libraries/utf8/source.vive","../../core/bench/owned-octets/measure.vive","window"),
       ("algorithms/one-head-history/source.vive",heap,"run"),
       ("resources/count-iteration/additional/owning-zero-exit/candidate.vive",countResource,"early"),
-      ("iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive",heap,"run"),
+      ("iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive",vectorLib,"run"),
       ("libraries/variant-results/owners.vive",dir ++ "libraries/variant-results/provider.vive","receive"),
       ("resources/count-iteration/additional/nested/candidate.vive",countResource,"scan_nested"),
       (quiet,four,"probe"),

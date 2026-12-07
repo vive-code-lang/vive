@@ -39,11 +39,3 @@ fn split_off<T> edit vec edit at:word -> suffix:Vector<T>
   buffer.release_empty suffix -> refused, release
   refused:
   fail
-
-# A refused contraction preserves the original backing and every live owner.
-fn shrink_to<T> edit vec edit minimum:word
-  buffer.shrink_to vec minimum ?
-
-fn shrink_to_fit<T>(edit vec)
-  zero = 0
-  invoke shrink_to vec zero ?

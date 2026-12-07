@@ -1,6 +1,6 @@
+import owned_vector.vive
 import vector_into_iter.vive
 import vector_iter.vive
-import vector_transfer.vive
 
 # Every initialized cell belongs to the heap. Read loans compare residents
 # without vacating them; each swap transfers both complete owned values.
