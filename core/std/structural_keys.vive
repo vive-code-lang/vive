@@ -70,12 +70,15 @@ fn equal_ref_owner(edit left right:&owner, edit order)
 
 # The first unequal pair decides. Length decides when one is a prefix.
 fn compare_ref_owner(edit left right:&owner, edit order)
-  n m = left.len right.len
-  for i in ..min(n m)
-    a b = left[i] right[i]
+  let a b n m
+  i = 0
+  while try ref.load a left i
+    if !try ref.load b right i break
     if a != b
-      value.cmp order a b
+      select.lt order a b 0 2
       return
+    i +%= 1
+  n m = left.len right.len
   value.cmp order n m
 
 fn fold_owner edit key:owner edit state
