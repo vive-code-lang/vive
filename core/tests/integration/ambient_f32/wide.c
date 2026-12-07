@@ -14,6 +14,7 @@
 #pragma STDC FENV_ACCESS ON
 #pragma STDC FP_CONTRACT DEFAULT
 
+extern bool vive_signed_cast(uint64_t, uint64_t *);
 extern bool vive_evaluate64(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 
 static double f64(uint64_t bits) { double x; memcpy(&x, &bits, sizeof(x)); return x; }
@@ -145,7 +146,9 @@ void check_wide(void) {
                     assert(feclearexcept(FE_ALL_EXCEPT) == 0);
                     assert(feraiseexcept(FE_DIVBYZERO) == 0);
                     errno=E2BIG;
-                    assert(vive_evaluate64(code,cases[i],raw64(b),raw64(c),raw64(d),&got) == expected);
+                    bool ok = code == 34 ? vive_signed_cast(cases[i],&got)
+                                         : vive_evaluate64(code,cases[i],raw64(b),raw64(c),raw64(d),&got);
+                    assert(ok == expected);
                     int actual_errno = errno, actual_flags = fetestexcept(FE_ALL_EXCEPT);
                     if (got != want || fegetround() != modes[m] || actual_flags != flags ||
                         (op >= 21 && actual_errno != want_errno)) {

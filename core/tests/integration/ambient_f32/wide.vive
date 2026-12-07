@@ -25,10 +25,18 @@ fn row_ratio(a:bytes, b:bytes, edit out:mutbytes, val count:word)
     x = ambient_f64_div(x, y)?
     out.u64be[offset] = x.bits
 
+# The mixed C certificate covers word and floating carriers. Keep the
+# signed local in its own entry, tested against the same rounding oracle.
+fn signed_cast a -> out
+  with ambient
+    number := i64.from_bits(a)?
+    converted := f64(number)
+    return converted.bits
+
 fn evaluate64 op a b c d -> out
   let w x y z result:f64
   let small:f32
-  static for code src dst in [34 i64 f64, 35 word f64, 36 f32 f64, 37 f64 f32]
+  static for code src dst in [35 word f64, 36 f32 f64, 37 f64 f32]
     if op == code
       with ambient
         number := src.from_bits(a)?
