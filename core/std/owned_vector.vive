@@ -102,11 +102,30 @@ fn extend_to<T>(vec, stop, value:T)
 # within its reserved capacity. A surviving suffix stays in place.
 fn fill_reserved<T>(vec, at count, value:T)
   stop = at + count
+  # A byte loop can lower to memset. For wider values a short typed
+  # loop avoids copy setup and supplies the pattern for a long fill.
+  size = max(1, sizeof<T>()?)
+  direct = size == 1 || count <= 2048 / size
+  cursor = if direct then stop else at +% max(1, 256 / size)
   if stop > vec.len
     prepare_write(edit vec, at stop)?
-    return extend_to(edit vec, stop, value)?
-  for i in at..stop
-    vec[i] = value
+  if cursor > vec.len
+    extend_to(edit vec, cursor, value)?
+  else
+    for i in at..cursor
+      vec[i] = value
+  if direct return
+  # Double the initialized pattern, then reuse the same small prefix
+  # so a large fill needn't read the whole destination back from memory.
+  span = max(1, 16384 / size)
+  while cursor < stop
+    n = min(span, min(cursor -% at, stop -% cursor))
+    end = at +% n
+    if cursor == vec.len
+      buffer.extend_within vec at end ?
+    else
+      buffer.copy_within vec at end cursor ?
+    cursor +%= n
 
 fn push<T> vec take item ! item
   invoke room vec ?
