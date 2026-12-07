@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Header.Selection
 
-/-! Read the three active zero-count helper definitions from the same
+/-! Read the active zero-count helper definitions from the same
     supplied header, including the loop and its ordered mutations. -/
 namespace Vive.C.Scalar.Header.Counters
 open Selection (load Either)
@@ -31,12 +31,21 @@ def native (s : BitEnd) : Body :=
 def wide (s : BitEnd) (builtin : Bool) : Function :=
   ⟨[("word",.word)], .branch (.unary .logicalNot word) (.done (int 64)) (if builtin then native s else portable s)⟩
 
-def fast32 := Expr.binary .add (int 32) (.cond word (.builtinCount .from32 word) (int 32))
+def fast32 := Expr.binary .add (int 32) (.cond word (.builtinCount (.from32 .high) word) (int 32))
 
-def narrow (builtin : Bool) : Function :=
-  ⟨[("word",.u32)],.done (if builtin then fast32 else .wordCount (.full .high) word)⟩
+def isolated := Expr.binary .band word (.unary .negate word)
 
-/-- Outcomes of the two directives selecting the long long and unsigned int intrinsics. -/
+def low32 : Body :=
+  .branch (.unary .logicalNot word) (.done (int 64))
+    (.done (.binary .sub (int 31) (.builtinCount (.from32 .high) isolated)))
+
+def narrow (s : BitEnd) (builtin : Bool) : Function :=
+  ⟨[("word",.u32)], match builtin, s with
+    | false, _ => .done (.wordCount (.full s) word)
+    | true, .high => .done fast32
+    | true, .low => low32⟩
+
+/-- Outcomes of the directives selecting the long long and unsigned int intrinsics. -/
 structure Profile where
   wide : Bool
   narrow : Bool
@@ -50,14 +59,16 @@ def Profile.condition (p : Profile) : String → Option Bool
 structure Library where
   high : Function
   low : Function
-  short : Function
+  high32 : Function
+  low32 : Function
 
 def read (p : Profile) (text : String) : Option Library := do
   let fn := readIf p.condition text
-  return ⟨← fn "vv_clz64", ← fn "vv_ctz64", ← fn "vv_clz64_from32"⟩
+  return ⟨← fn "vv_clz64", ← fn "vv_ctz64", ← fn "vv_clz64_from32", ← fn "vv_ctz64_from32"⟩
 
 abbrev Accepted (lib : Library) :=
-  Either (wide .high) lib.high ∧ Either (wide .low) lib.low ∧ Either narrow lib.short
+  Either (wide .high) lib.high ∧ Either (wide .low) lib.low ∧
+  Either (narrow .high) lib.high32 ∧ Either (narrow .low) lib.low32
 
 structure Checked (p : Profile) (header : String) where
   library : Library
@@ -73,16 +84,20 @@ def Library.full (lib : Library) : BitEnd → Function
   | .high => lib.high
   | .low => lib.low
 
+def Library.small (lib : Library) : BitEnd → Function
+  | .high => lib.high32
+  | .low => lib.low32
+
 def Library.bindWide (lib : Library) (helpers : Helpers) (fuel : Nat) : Helpers :=
   {helpers with count := fun fn x => match fn with
     | .full s => (lib.full s).apply helpers [x] fuel
-    | .from32 => none}
+    | .from32 _ => none}
 
 /-- The fallback short function calls the wide function in this library. -/
 def Library.link (lib : Library) (helpers : Helpers) (fuel : Nat) : Helpers :=
   let h := lib.bindWide helpers fuel
   {helpers with count := fun fn x => match fn with
     | .full s => h.count (.full s) x
-    | .from32 => lib.short.apply h [x] fuel}
+    | .from32 s => (lib.small s).apply h [x] fuel}
 
 end Vive.C.Scalar.Header.Counters

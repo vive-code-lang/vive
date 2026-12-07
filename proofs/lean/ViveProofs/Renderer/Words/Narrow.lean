@@ -29,8 +29,8 @@ private theorem cast32 (read : Amount get x a) (fit : Fits a) :
   simp only [small, Eval, Expr.eval, read]
   simp [converted,convert32 fit]
 
-private theorem from32 (read : Amount get x a) (fit : Fits a) :
-    WordVal get (.wordCount .from32 x) (Vive.BitEnd.high.count a) := by
+private theorem from32 (s : Vive.BitEnd) (read : Amount get x a) (fit : Fits a) :
+    WordVal get (.wordCount (.from32 s) x) (s.count a) := by
   obtain ⟨_, read⟩ := read
   have pattern : CType.u32.pattern a.toNat = a.toNat := by
     change (CType.u32.convert a.toNat).toNat = _
@@ -124,13 +124,12 @@ theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes ge
   cases f with
   | word x => contradiction
   | zeros side x =>
-    cases side <;> try contradiction
     obtain ⟨h,c⟩ := allowed checked
     obtain ⟨_,read,eq⟩ := Option.bind_eq_some.mp c
     cases eq
     obtain ⟨_,got,eq⟩ := Result.bind_ok found
     cases eq
-    exact ⟨.u64, from32 (args _ (.head _) read got) (below upper h got)⟩
+    exact ⟨.u64, from32 side (args _ (.head _) read got) (below upper h got)⟩
   | binary op x y =>
     obtain ⟨u,got,eq⟩ := Result.bind_ok found
     obtain ⟨v,read,eq⟩ := Result.bind_ok eq

@@ -32,12 +32,12 @@ theorem wide_ok (side : BitEnd) (builtin : Bool) (arg : Number) (enough : 64 ≤
   rw [inWord]
   exact wide_body side builtin (bound arg.val) enough
 
-abbrev Leading (h : Helpers) := ∀ arg, h.count (.full .high) arg = some ((Counter.full .high).apply arg)
+abbrev Counting (s : BitEnd) (h : Helpers) := ∀ arg, h.count (.full s) arg = some ((Counter.full s).apply arg)
 
-private theorem fallback (calls : Leading h) (input : EvalIn h env word (num .u32 n)) (hn : n < 2^32) :
-    (Body.done (.wordCount (.full .high) word)).eval h env k = some (u (leading 64 n)) := by
+private theorem fallback (calls : Counting s h) (input : EvalIn h env word (num .u32 n)) (hn : n < 2^32) :
+    (Body.done (.wordCount (.full s) word)).eval h env k = some (u (scan s 64 n)) := by
   have top : n < 2^64 := by omega
-  have size : leading 64 n ≤ 64 := Vive.BitCount.scan_le .high top
+  have size : scan s 64 n ≤ 64 := Vive.BitCount.scan_le s top
   apply done (t := .u64) _ (by omega)
   unfold EvalIn
   rw [Expr.eval,input]
@@ -45,14 +45,17 @@ private theorem fallback (calls : Leading h) (input : EvalIn h env word (num .u3
   rw [calls]
   simp [Counter.apply,Counter.parameter,Counter.side,scan,num,pat top]
 
-theorem narrow_ok (builtin : Bool) (arg : Number) (calls : Leading h) :
-    (narrow builtin).apply h [arg] fuel = some (Counter.from32.apply arg) := by
-  change (narrow builtin).body.eval h [("word",converted .u32 arg.val)] fuel = _
+theorem narrow_ok (s : BitEnd) (builtin : Bool) (arg : Number) (calls : Counting s h) :
+    (narrow s builtin).apply h [arg] fuel = some ((Counter.from32 s).apply arg) := by
+  change (narrow s builtin).body.eval h [("word",converted .u32 arg.val)] fuel = _
   rw [inShort]
-  change _ = some (u (leading 64 (CType.u32.pattern arg.val)))
+  change _ = some (u (scan s 64 (CType.u32.pattern arg.val)))
   have used := bound32 arg.val
   cases builtin with
-  | true => exact short_ok rfl used
+  | true =>
+    cases s with
+    | high => exact short_ok rfl used
+    | low => exact low32_ok rfl used
   | false => exact fallback calls rfl used
 
 variable {lib : Vive.C.Scalar.Header.Counters.Library}
@@ -70,10 +73,14 @@ theorem linked_count (ok : Accepted lib) (base : Helpers) (enough : 64 ≤ fuel)
   funext fn arg
   cases fn with
   | full side => exact full ok enough side _
-  | from32 =>
-    have calls : Leading (lib.bindWide base fuel) := full ok enough .high
-    change lib.short.apply (lib.bindWide base fuel) [arg] fuel = _
-    rcases ok.2.2 with eq | eq <;> rw [eq] <;> exact narrow_ok _ arg calls
+  | from32 side =>
+    have calls : Counting side (lib.bindWide base fuel) := full ok enough side
+    have shape : Selection.Either (narrow side) (lib.small side) := by
+      cases side
+      · exact ok.2.2.1
+      · exact ok.2.2.2
+    change (lib.small side).apply (lib.bindWide base fuel) [arg] fuel = _
+    rcases shape with eq | eq <;> rw [eq] <;> exact narrow_ok side _ arg calls
 
 /-- Linking the parsed counter bodies preserves the complete helper
     interface. Sixty-four condition tests suffice for every input. -/

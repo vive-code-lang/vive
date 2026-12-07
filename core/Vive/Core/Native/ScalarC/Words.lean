@@ -100,9 +100,9 @@ def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes
   let fits := fun a => (upper a).any (· < 2^32)
   let read := homes.arg
   match f with
-  | .zeros .high arg =>
+  | .zeros side arg =>
     guard (fits arg)
-    return .wordCount .from32 (← read arg)
+    return .wordCount (.from32 side) (← read arg)
   | .binary op x y =>
     if LowWord.bitwise32 fits op x y then
       return wordBinary op (small (← read x)) (small (← read y))

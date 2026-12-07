@@ -9,7 +9,8 @@ def word (slot : Nat → String) : Vive.Core.IR.Arg → String
   | .reg index => slot index
 
 def countZeros (side : BitEnd) (narrow : Bool) (x : String) : String :=
-  let name := if side == .low then "vv_ctz64" else if narrow then "vv_clz64_from32" else "vv_clz64"
+  let name := if side == .low then "vv_ctz64" else "vv_clz64"
+  let name := if narrow then name ++ "_from32" else name
   s!"{name}({x})"
 
 def compare (op : Vive.Core.IR.Cmp) (x y : String) : String :=

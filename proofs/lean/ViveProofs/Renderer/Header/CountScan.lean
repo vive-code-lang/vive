@@ -15,13 +15,12 @@ private theorem leading_double {n : Nat} (pos : n ≠ 0) : leading (w+1) (2*n) =
     have eq : 2*n < 2^(w+1) ↔ n < 2^w := by rw [Nat.pow_succ]; omega
     simp only [eq,ih]
 
-private theorem trailing_extend {n : Nat} (pos : n ≠ 0) (bound : n < 2^w) :
-    trailing (w+1) n = trailing w n := by
+theorem trailing_extend (extra : Nat) {n : Nat} (pos : n ≠ 0) (bound : n < 2^w) :
+    trailing (w+extra) n = trailing w n := by
   induction w generalizing n with
   | zero => omega
   | succ w ih =>
-    change (if n%2 = 0 then 1 + trailing (w+1) (n/2) else 0) =
-      (if n%2 = 0 then 1 + trailing w (n/2) else 0)
+    rw [Nat.succ_add,trailing,trailing]
     by_cases h : n%2 = 0
     · rw [Nat.pow_succ] at bound
       rw [if_pos h,if_pos h,ih (by omega) (by omega)]
@@ -62,7 +61,7 @@ theorem step (pos : n ≠ 0) (bound : n < 2^64) (test_ : test side n) :
     have bit : n % 2 = 0 := by simpa [test] using test_
     simp only [next,scan]
     refine ⟨by omega,by omega,?_⟩
-    rw [trailing_extend (w := 63) (n := n/2) (by omega) (by omega)]
+    rw [trailing_extend 1 (w := 63) (n := n/2) (by omega) (by omega)]
     exact if_pos bit
 
 theorem stop (end_ : test side n = false) : scan side 64 n = 0 := by

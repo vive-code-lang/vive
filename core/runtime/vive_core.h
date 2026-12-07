@@ -436,6 +436,16 @@ static inline uint64_t vv_ctz64(uint64_t word) {
 #endif
 }
 
+/* The first set bit is a power of two, permitting a vector leading count. */
+static inline uint64_t vv_ctz64_from32(uint32_t word) {
+#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__)) && UINT_MAX == UINT32_MAX
+    if (!word) return 64;
+    return 31 - __builtin_clz(word & -word);
+#else
+    return vv_ctz64(word);
+#endif
+}
+
 static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
 #ifdef __clang__
     return __builtin_unpredictable(test) ? yes : no;
