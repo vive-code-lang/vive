@@ -6,11 +6,13 @@ A value function describes a calculation in terms of its inputs and result. A lo
 
 | If you keep writing… | Try |
 | --- | --- |
-| The same argument list at each call | [Forward by name](#forward-arguments-by-name) with `..` or `..row` |
+| The same argument list at each call | [Forward by name](#forward-arguments-by-name) with `..` or `..row`. Use `..0` for fresh zeros of the declared input types. |
 | The same integer at the end of most calls | [Give the input a default](#pass-positional-values) |
 | The same trailing values in every return | [Give the result group a default](#give-success-results-a-default) |
 | Several early returns for one value | [Write the conditions in order](#return-one-value) and end with the fallback |
 | The same calculation for several destinations | [Supply one column of operands](#bind-and-return-several-results) with `each [x y z]` |
+| The same index in several collections | [Visit them together](#visit-a-collection) with `for x y place z in left right dst`. The body decides when to read or write `z`. |
+| A separate loop for the last few elements | [Visit chunks](../core/std/borrowed-iteration.md#compare-aligned-chunks) and use the count of active elements in each one. |
 | The same fields in different orders | [Read a named tuple](#bind-and-return-several-results) or [construct a record](#construct-records-from-named-inputs) |
 | The same parameter modes on several procedures | [Declare a shared signature](#share-a-signature-across-procedures) |
 | Casts at each field, argument or result | [Let the destination widen the value](#widen-a-value-and-keep-the-original-arithmetic) |
@@ -22,6 +24,7 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | Offsets, lengths and shifts for every field in a binary format | [Name the packed layout](#read-or-edit-packed-fields-in-place) and traverse a window of its fields |
 | The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
 | A callback that takes or returns a struct | [Pass a public C product by value](../core/design/packages.md#call-a-c-function-supplied-at-runtime) |
+| A wrapper to pass several views through one C context pointer | [Name the borrowed inputs](../core/tests/integration/foreign_callback/loans.vive) in `via add_weight(weights, dst)`. |
 | A C wrapper just to collect results through pointers | [Bind the header directly](../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header) with `out:` and `inout:` |
 
 Choose `..` when names describe the relationship. Keep an explicit list when
@@ -35,6 +38,9 @@ Use a [fragment](../core/std/record_fields.vive) for statements that must
 work on the caller's own places. A fragment can evaluate an argument
 more than once if it uses that argument several times. Mark the input
 [`:expr`](#capture-a-value-in-a-fragment) to evaluate it once.
+Leave it unmarked when the body decides whether to evaluate it.
+For example, [`expand EnsureState state (new_queue()?)`](../core/design/packages.md#keep-private-state-between-c-or-c-calls)
+creates a queue only when the handle is empty.
 
 ## Read a value function
 
