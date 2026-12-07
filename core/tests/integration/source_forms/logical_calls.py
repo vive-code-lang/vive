@@ -2990,6 +2990,28 @@ fn caller(x) -> packed acc accepted
         assert observe(fn, 5) == (23, 24, 5)
 
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+struct Cell left right
+fn caller(rows:mutview<Cell>) -> first second cursor
+  first second cursor = ..0
+  on fail goto done
+  static for src dst result in [
+    rows[cursor].left rows[cursor].right first,
+    rows[cursor].right rows[cursor].left second,
+  ]
+    static expand from into in [src dst]
+      result = from
+      cursor += 1
+      into = result
+  done:
+""", [OUT, c.c_size_t])
+        rows = (WORD * 6)(5, 10, 8, 30, 0, 0)
+        assert observe(fn, rows, 1) == (5, 0, 1)
+        assert list(rows) == [5, 10, 8, 30, 0, 0]
+        assert observe(fn, rows, 3) == (5, 5, 2)
+        assert list(rows) == [5, 10, 8, 5, 5, 0]
+
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         (work / "walk.vive").write_text("""fragment Next(position)
   position +%= 1

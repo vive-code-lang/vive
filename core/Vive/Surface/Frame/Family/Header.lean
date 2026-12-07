@@ -83,12 +83,19 @@ def qualified (symbol : String) (bare : Bool) : Parse String := do
     return symbol ++ "::" ++ member.text
   indices symbol bare
 
+/-- When a nested table forwards a place, the outer row has already
+    joined its fields and indices into one cell. -/
+def indexedCell (s : String) :=
+  (Lexer.letter (Lexer.byteAt s 0) || privateName s) && s.contains '['
+
+def placeCell (s : String) := placeName s || indexedCell s
+
 def value (bare := false) : Parse String := do
   let t ← take
   if t.text.startsWith "\"" then
     if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
     return t.text
-  if placeName t.text then
+  if placeCell t.text then
     qualified (← referenceFields t.text) bare
   else if t.text.front.isDigit || (Codes.qualified? t.text).isSome then
     -- An enclosing static row may forward an already qualified code.

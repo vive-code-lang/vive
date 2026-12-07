@@ -1434,6 +1434,9 @@ separate names and cells, and commas separate the two-cell rows. This binds the 
 `static for (name, mode) in [(fast, 1), (exact, 2)]`.
 A grouped header also works with `static expand` and named tables.
 An indexed cell or a quoted string still occupies one position.
+An indexed place such as `rows[cursor].value` is resolved at each use in
+the selected statements. Nested static tables can forward that cell. A
+change to `cursor` between two uses changes which row the second selects.
 
 A static range such as `static for i in ..4` binds one name to the
 decimal ordinals 0 through 3 in ascending order. The exclusive upper

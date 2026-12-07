@@ -459,6 +459,11 @@ expand`, or when selecting rows from a named family. Write a single
 `_` for each ignored cell. For parenthesized binders, write the rows
 as tuples, e.g. `static for (name, bias) in [(plain, 0), (raised, 2)]`.
 
+A statement table can select places as well as names. For example,
+`static for src dst in [rows[i].start rows[j].end]` substitutes both
+paths into each use in the body. The current `i` and `j` select the
+rows when the statement reads `src` or writes `dst`.
+
 A top-level loop can read a family declared earlier in the file, an
 imported `codes` or `static codes` declaration, or a compiled
 package header. It can bind the name or [the name and columns](#attach-attributes-to-named-codes).

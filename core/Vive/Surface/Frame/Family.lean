@@ -64,6 +64,29 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
   template.mapIdx fun i t =>
     {t with text := bindName (scopes[i]?.getD bindings) t.text,column := t.column-removed}
 
+/-- A selected place is still one cell during nested row binding. Once
+    expansion finishes, restore its selector delimiters for expression
+    parsing. The cell grammar allows names and integers inside indices. -/
+private def selectorWords (text : String) : List String :=
+  let name := fun c => c != '[' && c != ']' && c != '.' && c != ':'
+  (text.toList.splitBy fun a b => name a && name b).map String.mk
+
+/-- Each part carries the position of the substituted name. Give the
+    last part its width to preserve adjacency to the next token. -/
+def selectorParts (t : Token) : List Token :=
+  if Family.indexedCell t.text then
+    let words := selectorWords t.text
+    let count := words.length
+    words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
+  else [t]
+
+def selectPaths (ts : Array Token) : Array Token :=
+  if ts.any (Family.indexedCell ·.text) then
+    match ts.back? with
+    | none => ts
+    | some marker => (ts.pop.toList.flatMap selectorParts).toArray.push marker
+  else ts
+
 /-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {})
     (codes : Codes := {}) : Except String (Option Expansion) := do

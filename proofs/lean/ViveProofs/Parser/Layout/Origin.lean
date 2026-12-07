@@ -162,8 +162,8 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     (∃ msg, Frame.Logical.CodeScope.read path raw codes.codes header.codeNames = .error msg ∧ Total.Diagnostic path msg) ∨
     (∃ bound, Frame.Logical.CodeScope.read path raw codes.codes header.codeNames = .ok bound ∧
       ((∃ out, Static.Expansion codes path (placeCalls bound.2) out ∧
-         ((∃ ts, Frame.Logical.CodeScope.resolve path bound.1 out = .ok ts) ∨
-          (∃ msg, Frame.Logical.CodeScope.resolve path bound.1 out = .error msg ∧ Total.Diagnostic path msg))) ∨
+         ((∃ ts, Frame.Logical.CodeScope.resolve path bound.1 (Frame.selectPaths out) = .ok ts) ∨
+          (∃ msg, Frame.Logical.CodeScope.resolve path bound.1 (Frame.selectPaths out) = .error msg ∧ Total.Diagnostic path msg))) ∨
        (∃ msg, expandStatic codes path (placeCalls bound.2) = .error msg ∧ Total.Diagnostic path msg))) := by
   cases e : Frame.Logical.CodeScope.read path raw codes.codes header.codeNames with
   | error msg => exact .inl ⟨msg,rfl,CodeScope.error e⟩
@@ -175,7 +175,7 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     refine .inr ⟨bound,rfl,?_⟩
     rcases Static.results (codes := codes) (path := path) marker with ⟨ts,exp⟩ | err
     · refine .inl ⟨ts,exp,?_⟩
-      cases r : Frame.Logical.CodeScope.resolve path bound.1 ts with
+      cases r : Frame.Logical.CodeScope.resolve path bound.1 (Frame.selectPaths ts) with
       | ok body => exact .inl ⟨body,rfl⟩
       | error msg => exact .inr ⟨msg,rfl,CodeScope.rejected r⟩
     · exact .inr err
@@ -204,7 +204,7 @@ def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.Co
   ∃ bound placed expanded resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
-    Frame.Logical.CodeScope.resolve path bound.1 expanded = .ok resolved ∧
+    Frame.Logical.CodeScope.resolve path bound.1 (Frame.selectPaths expanded) = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes tokens ∧
     (⟨tokens,⟨Frame.Logical.CodeScope.symbols bound.1 tokens,
        Frame.Logical.CodeScope.queries codes.codes bound.1 resolved (observed codes path placed)⟩⟩ : ScopedBody) = result
@@ -270,6 +270,33 @@ theorem marked (ts : Array Token) :
 end Arguments
 
 
+private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Located t u := by
+  unfold Frame.selectorParts at mem
+  split at mem
+  · obtain ⟨i,inside,rfl⟩ := List.mem_mapIdx.mp mem
+    exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+  · have eq : u = t := by simpa using mem
+    subst u
+    exact .refl
+
+private theorem selection_sites (ts : Array Token) :
+    Static.Traced ts.toList (Frame.selectPaths ts).toList ∧ (Frame.selectPaths ts).back? = ts.back? := by
+  unfold Frame.selectPaths
+  split
+  · cases back : ts.back? with
+    | none => exact ⟨.refl,back⟩
+    | some marker =>
+      obtain ⟨xs,rfl⟩ := Array.back?_eq_some_iff.mp back
+      constructor
+      · intro t hit
+        simp only [Array.pop_push,Array.push_toList,List.toList_toArray,List.mem_append,List.mem_singleton] at hit
+        rcases hit with h | rfl
+        · obtain ⟨s,mem,part⟩ := List.mem_flatMap.mp h
+          exact ⟨s,by simp [mem],selector_site part⟩
+        · exact ⟨_,by simp,.refl⟩
+      · simp
+  · exact ⟨.refl,rfl⟩
+
 /-- Every token reaching offside layout has an authored site in the
     physical or inline input, including copies and inserted delimiters. -/
 theorem Prepared.sites (h : Prepared path codes names raw result) :
@@ -278,10 +305,11 @@ theorem Prepared.sites (h : Prepared path codes names raw result) :
   obtain ⟨body,placed,ts,words,_,scope,calls,sel,resolve,braced,rfl⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
+  obtain ⟨selected,suffix⟩ := selection_sites ts
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
   obtain ⟨sites,last⟩ := Arguments.marked words
-  exact ⟨_,(((origins.trans (locations body.2)).trans sel.all).trans matched).trans sites,
-    (last.trans before).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
+  exact ⟨_,((((origins.trans (locations body.2)).trans sel.all).trans selected).trans matched).trans sites,
+    ((last.trans before).trans suffix).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes h.codeNames (inlineBody h).toArray result := by
