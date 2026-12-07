@@ -14,12 +14,14 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
-def Hop.slot (x : Hop) := x.index - (initializers x.use x.caller).length
+def Hop.ordinal (x : Hop) := x.index - (initializers x.use x.caller).length
+
+def Hop.slot (x : Hop) := x.child.origin.number - x.use.family.firstLine
 
 def Issued (hop : Hop) :=
   (initializers hop.use hop.caller)[hop.index]? = some hop.child ∨
     (initializers hop.use hop.caller)[hop.index]? = none ∧ hop.slot < hop.use.family.body.size ∧
-    Output.NamedRow hop.use (indentation hop.caller) hop.slot hop.child
+    Assigned hop.use (indentation hop.caller) hop.ordinal hop.slot hop.child
 
 structure Edge (path : String) (fs : DeclarationFamilies) (active : Active) (hop : Hop) : Prop where
   invoked : Invokes hop.caller
@@ -45,9 +47,10 @@ private theorem enter {j : Nat} (ready : Ready path fs parent a u kids)
   · right
     have live := Nat.le_of_not_gt before
     rw [List.getElem?_append_right live] at at_
-    obtain ⟨lt,row⟩ := kids.member at_
-    rw [Nat.zero_add] at row
-    exact ⟨List.getElem?_eq_none live,lt,row⟩
+    obtain ⟨slot,lt,row⟩ := kids.member at_
+    refine ⟨List.getElem?_eq_none live,?_⟩
+    simp only [Hop.slot,Hop.ordinal,row.origin.2,Nat.add_sub_cancel_left]
+    exact ⟨lt,row⟩
 
 theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     ∃ a, ps[j]? = some (p,a) ∧ Chain path fs a p hs r := by

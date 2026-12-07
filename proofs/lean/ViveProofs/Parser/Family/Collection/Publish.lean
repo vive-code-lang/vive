@@ -20,10 +20,11 @@ private theorem fresh_iff {fs : DeclarationFamilies} : ¬fs.contains n ↔ fs[n]
 theorem Publishes.run (h : Publishes path lines statements s e) :
     publish path lines statements s = .ok (e.insert path s) := by
   have source := Declared.definition_read.mpr h.header
+  unfold Declared.reader at source
   have region := (Body.read_iff (path:=path)).mpr h.body
   have clean := (validate_iff (path:=path)).mpr h.allowed
   have unique := fresh_iff.mpr h.fresh
-  simp only [publish,←h.index,←h.context,source,if_neg unique,region,clean,if_neg (h.context ▸ h.once),bind,Except.bind,pure,Except.pure]
+  simp only [publish,←h.index,←h.context,←h.toDefinition.marker,source,if_neg unique,region,clean,if_neg (h.context ▸ h.once),bind,Except.bind,pure,Except.pure]
   unfold Entry.insert Entry.family
   rw [h.mode]
 
@@ -41,9 +42,9 @@ theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .o
     obtain ⟨_,nested,done⟩ := Vive.Core.Result.bind_ok done
     by_cases multiple : (stmt && (part.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1) = true
     · simp [multiple,failAt,bind,Except.bind] at done
-    let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic,keys⟩
+    let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic,keys,Vive.Surface.Frame.FamilyDirective.assembly lines[s.pos]!.toSubstring⟩
     have ok : Definition path lines entry :=
-      ⟨live,Declared.definition_read.mp head,Body.read_iff.mp parsed,validate_iff.mp nested⟩
+      ⟨live,Directive.assembly_row _,Declared.definition_read.mp head,Body.read_iff.mp parsed,validate_iff.mp nested⟩
     refine ⟨entry,⟨ok,rfl,rfl,rfl,fresh_iff.mp seen,multiple⟩,?_⟩
     simp only [if_neg multiple,pure_bind,pure,Except.pure] at done
     exact Except.ok.inj done

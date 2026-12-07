@@ -23,7 +23,8 @@ structure State where
   families : DeclarationFamilies := {}
 
 def misplaced (line : String) :=
-  ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring)
+  ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
+    FamilyDirective.assembly line.toSubstring
 
 def misplacedAt? (body : FamilyBody) (j := 0) (codes := false) : Option Nat :=
   if h : j < body.rows.size then
@@ -44,13 +45,15 @@ def validate (path : String) (body : FamilyBody) : Except String Unit := do
 
 def publish (path : String) (lines : Array String) (statements : Bool) (s : State) : Except String State := do
   let first := s.pos+1
-  let (n,args,locals) ← DeclarationFamily.readLine (DeclarationFamily.definition statements) path lines[s.pos]! first
+  let asm := FamilyDirective.assembly lines[s.pos]!.toSubstring
+  let defn := DeclarationFamily.definition statements
+  let (n,args,locals) ← DeclarationFamily.readLine (if asm then expect "asm" *> defn else defn) path lines[s.pos]! first
   if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
   let body ← FamilyBody.read path lines first
   validate path body
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
-  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals⟩
+  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
@@ -62,7 +65,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s :
     let block ← StaticBlock.read path lines s.pos
     return {s with pos := block.body.stop, arithmetic := block.arithmetic?.getD s.arithmetic}
   if FamilyDirective.defines row then
-    publish path lines (FamilyDirective.starts row "fragment") s
+    publish path lines (FamilyDirective.statement row) s
   else return {s with pos := s.pos+1, arithmetic := (arithmeticMode? row).getD s.arithmetic}
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State := {}) :

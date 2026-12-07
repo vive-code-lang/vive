@@ -10,11 +10,22 @@ fragment NarrowLane(width)
     movq @spare, %[width]
     |> orq ${width}, %[width]
 
+asm fragment WideLane(instruction, wide)
+  instructions
+    {instruction} $0, %[width]
+  static for part in ..2
+    static let wide = if part then wide / (2 * part) else wide / 4
+    static if part
+      ..body
+    instructions
+      addq ${wide}, %[width]
+
 family LaneProbe(instruction, wide, registers)
   private asm fn lanes -> width:word
     target x86_64 cpu.avx512f cpu.avx512cd
     expand registers()
-    |> {instruction} ${wide}, %[width]
+    expand WideLane(instruction, wide)
+      | shlq $1, %[width]
     target x86_64 cpu.avx2
     expand NarrowLane(0)
   end

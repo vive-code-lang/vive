@@ -42,7 +42,7 @@ inductive Outcome (file : String) (o : RowOrigin) (row : String) (indent : Nat) 
     Except String ExpandedRow → Prop
   | ordinary (plain : PlainRow row) :
       Outcome file o row indent env pad (.ok ((plan row indent env pad).foldl emit ⟨"",o⟩))
-  | assembly (payload : Payload row raw) (parts : Parts file o.number env (column row) raw out) :
+  | assembly (payload : Payload row raw) (parts : Parts false file o.number env (column row) raw out) :
       Outcome file o row indent env pad (out.map (·.foldl emit (initial o row indent pad)))
 
 theorem expandLine_iff : expandLine file origin row indent env pad = result ↔ Outcome file origin row indent env pad result := by

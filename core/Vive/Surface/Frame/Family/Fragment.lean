@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Pass
+import Vive.Surface.Frame.Family.Assembly
 
 /-! Expand nested statement fragments while keeping the input's
     lexical indentation and the selected definition's sites. A
@@ -62,7 +63,10 @@ def initializers (u : Use) (site : ExpandedRow) :=
 
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do
-  let rows ← prepend u (indentation site) active u.family.body.size tail
+  let rows ← if u.family.assembly then do
+      let rs ← FamilyAssembly.render u (indentation site)
+      pure (rs.map (·,active) ++ tail)
+    else prepend u (indentation site) active u.family.body.size tail
   return (initializers u site).map (·,active) ++ rows
 
 def drain (path : String) (fs : DeclarationFamilies) (stack : List Pending) (rows : Array ExpandedRow) :
@@ -163,12 +167,19 @@ def start (items : Blocks) (marker : Option Nat) (rows : Array ExpandedRow) : Bl
   if items.isNone && marker.isSome then some (rows.mapIdx fun i r => .line r i true)
   else items
 
+/-- An instruction selection can move or omit the authored splice. -/
+def insertion (site : ExpandedRow) (u : Use) (marker : Option Nat) (children : Array Piece) : Option (Nat × Nat) := do
+  let at_ ← marker
+  if u.family.assembly then
+    let number := u.family.firstLine + at_
+    let i ← children.findIdx? fun p => p.row.origin.file == some u.family.file && p.row.origin.number == number
+    return (i, FamilyBody.padding (← children[i]?).row.text)
+  return (at_ + u.values.size, FamilyBody.padding site.text + (FamilyBody.padding u.family.body[at_]! - u.family.indent))
+
 def branch (site : ExpandedRow) (u : Use) (marker : Option Nat) (children : Array Piece) : Piece :=
-  match marker with
+  match insertion site u marker children with
   | none => .call site children.toList none
-  | some i =>
-    let col := FamilyBody.padding site.text + (FamilyBody.padding u.family.body[i]! - u.family.indent)
-    let i := i + u.values.size
+  | some (i,col) =>
     .call site (children.extract 0 i).toList (some (col,(children.extract (i+1) children.size).toList))
 
 def close (site : ExpandedRow) (u : Use) (marker : Option Nat) (before children : Blocks) : Blocks :=

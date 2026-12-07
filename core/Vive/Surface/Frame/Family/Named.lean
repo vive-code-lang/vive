@@ -29,6 +29,7 @@ structure DeclarationFamily where
   arithmetic : Source.ArithmeticMode
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
   locals? : Option (Array String) := none
+  assembly : Bool := false
 
 def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 

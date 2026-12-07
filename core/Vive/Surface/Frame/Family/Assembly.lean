@@ -1,0 +1,96 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Render
+import Vive.Surface.Frame.Family.StaticWord
+import Vive.Analysis.ResultOrder
+
+/-! An assembly fragment can compute and select rows before rendering the
+    literal instruction stream. Only directives at the fragment's margin
+    introduce a scope. Nested instruction text keeps its original spelling. -/
+namespace Vive.Surface.Frame.FamilyAssembly
+open scoped Vive.Analysis.ResultOrder
+open DeclarationFamily (Use)
+
+def header (text : String) := Source.RowHead.begins text.toSubstring.trimLeft ["static"]
+
+def bound (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
+  tokens.mapIdx fun i t =>
+    if i < start then t
+    else { t with text := if t.text.contains '{' then Substitution.text t.text env else env.getD t.text t.text }
+
+inductive Directive
+  | binding (name value : String)
+  | rows (selection : Family)
+
+def read (path line : String) (number : Nat) (env : Substitution.Bindings) : Except String Directive := do
+  let tokens := rowTemplate (← lexFrame path line number)
+  let c : Cursor := {path,tokens,pos := 2}
+  match tokens[1]!.text with
+  | "let" =>
+    let (_,c) ← Pass.finish StaticWord.binder c
+    let (key,n,_) ← StaticWord.read path (bound env tokens c.pos) 0
+    return .binding key n
+  | "if" =>
+    let condition := (bound env tokens 2).extract 2 (tokens.size-1)
+    let n ← StaticWord.value path condition tokens[0]!.toSite
+    return .rows ⟨#[],if n == 0 then #[] else #[#[]]⟩
+  | "for" =>
+    let (_,c) ← Pass.finish (Family.binders true <* expect "in") c
+    let ts := bound env tokens c.pos
+    let (f,_) ← Pass.finish (familyHeader none <* expect "<eof>") {path,tokens := ts}
+    return .rows f
+  | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
+
+/-- Every output line selects one authored row under its local binding. -/
+structure Pick (u : Use) where
+  slot : Fin u.family.body.size
+  indent : Nat
+  env : Substitution.Bindings
+  fits : indent ≤ FamilyBody.padding u.family.body[slot.val]!
+
+/-- Traverse the declared intervals in source order. An inactive body
+    contributes no picks and evaluates no nested directive. -/
+def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
+    (out : Array (Pick u)) : Except String (Array (Pick u)) := do
+  if live : i < stop ∧ i < u.family.body.size then
+    let family := u.family
+    let line := family.body[i]!
+    let number := family.firstLine+i
+    let pad := FamilyBody.padding line
+    if pad != indent || !header line then
+      let next := out.push ⟨⟨i,live.2⟩,min indent pad,bindings,Nat.min_le_right ..⟩
+      plan u bindings (i+1) stop indent next
+    else
+      match ← read family.file line number bindings with
+      | .binding key value =>
+        plan u (bindings.insert key value) (i+1) stop indent out
+      | .rows selection =>
+        let first := FamilyBody.next family.body FamilyBody.content (i+1)
+        let width := FamilyBody.padding (family.body[first]?.getD "")
+        if first >= stop || width <= indent then
+          failAt family.file (Site.atPosition number (indent+1)) "S_SYNTAX" "expected an indented static body"
+        let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
+        let next ← selection.rows.foldlM (init := out) fun acc row =>
+          plan u (bindings.insertMany (Substitution.columns selection.names row)) first limit width acc
+        plan u bindings limit stop indent next
+  else return out
+termination_by u.family.body.size - i
+decreasing_by
+  all_goals try omega
+  all_goals
+    have earlier := FamilyBody.next_ge family.body FamilyBody.content (i+1)
+    have later := FamilyBody.next_ge family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
+    dsimp only [family,first] at earlier later
+    omega
+
+def schedule (u : Use) := plan u u.bindings 0 u.family.body.size u.family.indent #[]
+
+def Pick.line (pad : String) {u : Use} (p : Pick u) :=
+  let d := {u.family with indent := p.indent}
+  let j := p.slot.val
+  if d.literal.val.contains j then d.expandLiteral j p.env pad u.keys
+  else d.expandRow j p.env pad u.keys
+
+def render (u : Use) (pad : String) : Except String (List ExpandedRow) := do
+  (← schedule u).toList.mapM (Pick.line pad)
+
+end Vive.Surface.Frame.FamilyAssembly

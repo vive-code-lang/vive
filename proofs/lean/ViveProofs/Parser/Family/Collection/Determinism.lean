@@ -11,8 +11,8 @@ namespace Collection
 theorem Publishes.unique (h : Publishes path lines stmt state a) (k : Publishes path lines stmt state b) : a = b := by
   have first := Declared.definition_read.mpr h.header
   have second := Declared.definition_read.mpr k.header
-  rw [h.context,h.index] at first
-  rw [k.context,k.index] at second
+  rw [h.context,h.toDefinition.marker,h.index] at first
+  rw [k.context,k.toDefinition.marker,k.index] at second
   have pair := Except.ok.inj (first.symm.trans second)
   have left := (Body.read_iff (path:=path)).mpr h.body
   have right := (Body.read_iff (path:=path)).mpr k.body
@@ -22,6 +22,7 @@ theorem Publishes.unique (h : Publishes path lines stmt state a) (k : Publishes 
   have at_ := h.index.trans k.index.symm
   have context := h.context.trans k.context.symm
   have mode := h.mode.trans k.mode.symm
+  have staged : a.assembly = b.assembly := by rw [h.toDefinition.marker,k.toDefinition.marker,at_]
   cases a; cases b
   simp_all
 

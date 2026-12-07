@@ -118,8 +118,14 @@ private theorem checked (h : Ends p) : Result path (readLine p path text lineNum
 theorem signature_checked (kind path text n) : Result path (readLine (Frame.DeclarationFamily.header kind) path text n) :=
   checked (head_end kind)
 
-theorem definition_checked (kind path text n) : Result path (readLine (Frame.DeclarationFamily.definition kind) path text n) :=
-  checked (definition_end kind)
+theorem definition_checked (kind assembly path text n) : Result path (readLine (reader kind assembly) path text n) := by
+  apply checked
+  intro base term
+  have decl := definition_end kind term
+  cases assembly
+  · exact decl
+  · change Total.After base (expect "asm" >>= fun _ => Frame.DeclarationFamily.definition kind)
+    resolve decl
 
 theorem application_checked (path text n fs kind) : Result path (Frame.DeclarationFamily.application path text n fs kind) :=
   checked (use_end fs kind none)

@@ -25,12 +25,17 @@ theorem Origin.parameters (h : Origin path source key d) :
   obtain ⟨_,e,_,_,_,_,_,pub,_,rfl⟩ := h.publication
   exact ⟨rfl,by dsimp [Entry.family]; omega,pub.toDefinition.distinct,pub.body.positive⟩
 
+theorem Origin.assembly (h : Origin path source key d) (staged : d.assembly) : d.statements := by
+  obtain ⟨_,e,_,_,_,_,see,pub,_,rfl⟩ := h.publication
+  exact see.2.2.1.mpr (.inr (pub.staged.mp staged))
+
 theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
     ∃ lines ts name, Input source lines ∧ ¬Masked source (d.firstLine-1) ∧ name.text = key ∧
-      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Declared.Definition d.statements) path ts (name,d.parameters,d.locals?) ∧
+      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Declared.Definition d.statements d.assembly) path ts (name,d.parameters,d.locals?) ∧
       Derives g vocabulary (.ref (Form.definitionName d.statements)) ts.toList.dropLast := by
+  have marker := h.assembly
   obtain ⟨lines,e,_,_,input,_,see,pub,word,rfl⟩ := h.publication
-  obtain ⟨ts,scan,whole,grammar⟩ := Form.definition_syntax schema pub.header
+  obtain ⟨ts,scan,whole,grammar⟩ := Form.definition_syntax schema pub.header marker
   exact ⟨lines,ts,e.name,input,see.1,word,scan,whole,grammar⟩
 
 theorem Origin.body (h : Origin path source key d) :
@@ -60,7 +65,7 @@ theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size
     d.expandRow j env pad keys = .ok out ↔ Assembly.Rendered path (site d j keys) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by
   have file := h.parameters.1
   obtain ⟨_,_,_,aligned,_⟩ := h.member live
-  unfold DeclarationFamily.expandRow site
+  unfold DeclarationFamily.expandRow
   rw [getElem!_pos d.body j live,←file]
   exact Assembly.rendered_iff aligned
 

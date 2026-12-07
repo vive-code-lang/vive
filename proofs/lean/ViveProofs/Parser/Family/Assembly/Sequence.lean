@@ -1,0 +1,110 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Assembly.Request
+
+/-! The specification concatenates complete intervals. A binding selects
+    its remaining siblings, and each copy sees the same surrounding scope.
+    The implementation appends to one buffer across nested selections. -/
+namespace ViveProofs.Parser.Family.Staged
+open Vive.Surface
+open Vive.Surface.Frame
+open Vive.Surface.Frame.FamilyAssembly
+open DeclarationFamily (Use)
+
+private abbrev Rows (α : Type) := Except String (List α)
+
+private def before (pre : List α) (rows : Rows α) := rows.map (pre ++ ·)
+
+private def cat (first last : Rows α) := first.bind fun xs => before xs last
+
+def copies (emit : α → Rows β) : List α → Rows β
+  | [] => .ok []
+  | x::xs => cat (emit x) (copies emit xs)
+
+private theorem join (pre : List β) (a b : Rows β)
+    (partial_ : Except String (Array β)) (step : Array β → Except String (Array β))
+    (first : partial_.map Array.toList = before pre a)
+    (next : ∀ out, (step out).map Array.toList = before out.toList b) :
+    (partial_.bind step).map Array.toList = before pre (cat a b) := by
+  cases partial_ <;> cases a <;> simp [Except.map,before] at first
+  · simp [Except.bind,Except.map,before,cat,first]
+  · simp only [Except.bind,next,first]
+    cases b <;> simp [before,cat,Except.bind,Except.map]
+
+private theorem gather (f : Array β → α → Except String (Array β)) (g : α → Rows β)
+    (step : ∀ out r, (f out r).map Array.toList = before out.toList (g r))
+    (rs : Array α) (init : Array β) :
+    (rs.foldlM f init).map Array.toList = before init.toList (copies g rs.toList) := by
+  rw [←Array.foldlM_toList]
+  generalize rs.toList = xs
+  induction xs generalizing init with
+  | nil => simp [copies,Except.map,before,pure,Except.pure]
+  | cons x xs ih => exact join _ _ _ _ _ (step init x) ih
+
+def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) : Except String (List (Pick u)) := do
+  if live : i < stop ∧ i < u.family.body.size then
+    let family := u.family
+    let line := family.body[i]!
+    let number := family.firstLine+i
+    let pad := FamilyBody.padding line
+    if pad != indent || !header line then
+      let p : Pick u := ⟨⟨i,live.2⟩,min indent pad,bindings,Nat.min_le_right ..⟩
+      before [p] (sequence u bindings (i+1) stop indent)
+    else
+      match ← read family.file line number bindings with
+      | .binding key value =>
+        sequence u (bindings.insert key value) (i+1) stop indent
+      | .rows selection =>
+        let first := FamilyBody.next family.body FamilyBody.content (i+1)
+        let width := FamilyBody.padding (family.body[first]?.getD "")
+        if first >= stop || width <= indent then
+          failAt family.file (Site.atPosition number (indent+1)) "S_SYNTAX" "expected an indented static body"
+        let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
+        let part := copies (fun row =>
+          sequence u (bindings.insertMany (Substitution.columns selection.names row)) first limit width) selection.rows.toList
+        cat part (sequence u bindings limit stop indent)
+  else return []
+termination_by u.family.body.size - i
+decreasing_by
+  all_goals try omega
+  all_goals
+    have earlier := FamilyBody.next_ge family.body FamilyBody.content (i+1)
+    have later := FamilyBody.next_ge family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
+    dsimp only [family,first] at earlier later
+    omega
+
+private theorem prependOne (out : Array β) (x : β) (r : Rows β) :
+    before (out.push x).toList r = before out.toList (before [x] r) := by
+  cases r <;> simp [before,Except.map]
+
+theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) :
+    (plan u bindings i stop indent out).map Array.toList = before out.toList (sequence u bindings i stop indent) := by
+  fun_induction plan
+  all_goals rw [plan,sequence]
+  all_goals simp_all +zetaDelta only [dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
+  case case1 => exact prependOne ..
+  case case3 => simp [before,Except.map,pure,Except.pure]
+  case case2 env i stop indent out live family line pad head ih1 ih2 ih3 =>
+    cases hit : FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env with
+    | error msg => rfl
+    | ok d =>
+      cases d with
+      | binding key value => exact ih1 key value
+      | rows f =>
+        simp only [bind,Except.bind,if_neg head]
+        split
+        · rfl
+        · exact join _ _ _ _ _ (gather _ _ (ih2 f) f.rows out) ih3
+
+def selection (u : Use) := sequence u u.bindings 0 u.family.body.size u.family.indent
+
+theorem schedule_eq : (schedule u).map Array.toList = selection u := by
+  rw [schedule,order]
+  change before [] (selection u) = selection u
+  cases selection u <;> rfl
+
+theorem projection (u : Use) (pad : String) :
+    render u pad = (selection u).bind (List.mapM (Pick.line pad)) := by
+  rw [render,←schedule_eq]
+  cases schedule u <;> rfl
+
+end ViveProofs.Parser.Family.Staged

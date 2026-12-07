@@ -52,16 +52,21 @@ theorem starts_iff (h : Suffix src i (row ++ rest)) : starts (window src i row) 
   · rintro ⟨_,tail,match_,_⟩; exact ⟨tail,match_⟩
   · rintro ⟨tail,match_⟩; exact ⟨_,tail,match_,rfl⟩
 
-def Selection (row rest : List Char) :=
-  ∃ tail, Prefix "static" row tail ∧ First (tail ++ rest) (width tail) "for"
+def Pair (a b : String) (row rest : List Char) :=
+  ∃ tail, Prefix a row tail ∧ First (tail ++ rest) (width tail) b
+
+abbrev Selection := Pair "static" "for"
+abbrev Assembly := Pair "asm" "fragment"
 
 private theorem unwrapped (x : Except String (Option String)) : x.toOption.join = some word ↔ x = .ok (some word) := by
   cases x <;> simp [Except.toOption]
 
 private theorem anyWord (x : Option α) (p : α → Bool) : x.any p ↔ ∃ y, x = some y ∧ p y := by cases x <;> simp
 
-theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i row) ↔ Selection row rest := by
-  unfold selection Selection
+private theorem pair_iff (h : Suffix src i (row ++ rest)) :
+    ((after (window src i row) a).any fun tail =>
+      (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some b) ↔ Pair a b row rest := by
+  unfold Pair
   rw [anyWord]
   simp only [after_iff h,beq_iff_eq,unwrapped]
   constructor
@@ -69,6 +74,22 @@ theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i
     exact ⟨tail,match_,(next_iff (remaining h match_.1) _).mp word⟩
   · rintro ⟨tail,match_,word⟩
     exact ⟨_,⟨tail,match_,rfl⟩,(next_iff (remaining h match_.1) _).mpr word⟩
+
+theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i row) ↔ Selection row rest :=
+  pair_iff h
+
+theorem assembly_iff (h : Suffix src i (row ++ rest)) : assembly (window src i row) ↔ Assembly row rest :=
+  pair_iff h
+
+def Statement (row rest : List Char) := Starts row "fragment" ∨ Assembly row rest
+
+def Definition (row rest : List Char) := Starts row "family" ∨ Statement row rest
+
+theorem statement_iff (h : Suffix src i (row ++ rest)) : statement (window src i row) ↔ Statement row rest := by
+  simp only [statement,Bool.or_eq_true,starts_iff h,assembly_iff h,Statement]
+
+theorem defines_iff (h : Suffix src i (row ++ rest)) : defines (window src i row) ↔ Definition row rest := by
+  simp only [defines,Bool.or_eq_true,starts_iff h,statement_iff h,Definition]
 
 def Invocation (row : List Char) :=
   row.head?.any Char.isWhitespace ∧ Starts (row.dropWhile Char.isWhitespace) "expand"
@@ -82,11 +103,11 @@ theorem invokes_iff (h : Suffix src i (row ++ rest)) : invokes (window src i row
   | cons c cs => rw [h.front_window]; rfl
 
 def Recognized (row rest : List Char) :=
-  Selection row rest ∨ Starts row "family" ∨ Starts row "fragment" ∨ Starts row "instantiate" ∨ Invocation row
+  Selection row rest ∨ Definition row rest ∨ Starts row "instantiate" ∨ Invocation row
 
 theorem any_iff (h : Suffix src i (row ++ rest)) :
     Vive.Surface.Frame.FamilyDirective.any (window src i row) ↔ Recognized row rest := by
-  simp only [Vive.Surface.Frame.FamilyDirective.any,Recognized,defines,Bool.or_eq_true,
+  simp only [Vive.Surface.Frame.FamilyDirective.any,Recognized,defines_iff h,Bool.or_eq_true,
     selection_iff h,starts_iff h,invokes_iff h,or_assoc]
 
 end ViveProofs.Parser.Family.Directive

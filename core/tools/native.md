@@ -248,6 +248,25 @@ x86 immediate `$16`. Bind an integer or a bare identifier. Bare words on
 the line remain literal. Ordinary `|` lines preserve all assembly text.
 Review the expanded instructions and clobbers for every granted variant.
 
+Use `asm fragment` to select and render instruction rows at an ordinary
+`expand` call. At the fragment's margin, `static for` repeats its indented
+body over a range or literal rows in order. `static if` includes its body
+for a nonzero word. `static let` binds a checked unsigned word for the
+following siblings in its scope. A nested selector can use enclosing
+bindings. Put these directives alongside the `instructions` block.
+
+```text
+asm fragment ReadCell(index)
+  static let offset = index * 8
+  instructions
+    movq {offset}(%[src]), %[result]
+```
+
+In an `instructions` block of an `asm fragment`, `{name}` interpolates a
+bound parameter, loop variable or local constant. Register roles, named
+operands and unbound machine decorations such as `{z}` keep their assembly
+spelling. Diagnostics refer to the original row and column in the fragment.
+
 To vary the clobber list, pass a fragment name as a family argument.
 The [lane example](../tests/integration/native_assembly/lanes.vive) uses
 `expand registers()` after the target. A fragment containing `clobber`

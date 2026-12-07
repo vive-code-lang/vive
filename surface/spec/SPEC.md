@@ -1247,6 +1247,8 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 
 A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. Inside an assembly leaf, an `instructions` header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An optional register role in that header, such as `instructions sum:%xmm0`, substitutes the literal register for a whole operand named `@sum` in the block. [Register roles](../../core/spec/SPEC.md#native-assembly) A bare parameter named `instructions` still substitutes as usual. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
 
+An `asm fragment` selects source rows before emitting instructions. At its margin, `static for` visits a literal list or range in order, `static if` selects its block for a nonzero word, and `static let` binds a checked unsigned word for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` payload, bound `{name}` expressions interpolate while register roles and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
+
 Families, fragments and static loops accept both `name` and `{name}`
 as parameters. A bare parameter replaces whole occurrences of `name`
 and explicit interpolations such as `prefix_{name}`. A braced parameter
@@ -1736,7 +1738,7 @@ family-header = "family", template-head ;
 literal-table = "static", "table", IDENT, NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
-fragment-header = "fragment", template-head, [ "local", fragment-local, { ",", fragment-local } ] ;
+fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-local, { ",", fragment-local } ] ;
 fragment-local = "{", IDENT, "}" ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;

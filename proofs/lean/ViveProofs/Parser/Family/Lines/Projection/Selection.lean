@@ -17,7 +17,7 @@ open Diagnostics.Substitution (text_eq parts parts_source parts_symbol)
 open Parser.Layout.Template (letters preserved)
 open Parser.Family.Projection (Selected)
 
-private theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) := by
+theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) := by
   rw [text_eq]
   have terms : Inserted (parts env s.toList) := by
     intro p mem v eq
@@ -25,7 +25,7 @@ private theorem substituted_text (clean : Single s) (scope : Environment env) : 
     exact scope _ _ hit
   exact terms.output (by rw [parts_source]; exact clean)
 
-private theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, Single x.text) : Stream {path,tokens:=ts} := by
+theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, Single x.text) : Stream {path,tokens:=ts} := by
   constructor
   intro t eq
   change t.tokens = ts at eq
@@ -39,7 +39,7 @@ private theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, Single x.t
     · rw [getElem!_pos ts _ bound]; exact all_ _ (Array.mem_toList_iff.mpr (Array.getElem_mem bound))
     · rw [getElem!_neg ts _ bound]; exact (by decide : Single "")
 
-private theorem rejoined (scan : Vive.Surface.lexFrame p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, Single x.text := by
+theorem rejoined (scan : Vive.Surface.lexFrame p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, Single x.text := by
   intro x mem lf
   have raw : '\n' ∈ letters (rowTemplate ts).toList := List.mem_flatMap.mpr ⟨x,mem,lf⟩
   rw [preserved] at raw

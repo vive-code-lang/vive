@@ -13,8 +13,8 @@ namespace Assembly
 def Subsumes (env dstEnv : HashMap String String) :=
   ∀ name value, Bound env name value → ∃ value', Bound dstEnv name value'
 
-theorem Parts.rebind (src : Parts path line env col text (.ok ps)) (bind_ : Subsumes env dstEnv) :
-    ∃ parts, Parts file ln dstEnv col text (.ok parts) := by
+theorem Parts.rebind (src : Parts false path line env col text (.ok ps)) (bind_ : Subsumes env dstEnv) :
+    ∃ parts, Parts false file ln dstEnv col text (.ok parts) := by
   generalize eq : Except.ok ps = out at src
   induction src generalizing ps with
   | end_ => exact ⟨_,.end_⟩
@@ -24,7 +24,7 @@ theorem Parts.rebind (src : Parts path line env col text (.ok ps)) (bind_ : Subs
     | error => contradiction
     | ok rest =>
       obtain ⟨_,ok⟩ := ih rfl
-      exact ⟨_,.literal plain ok⟩
+      exact ⟨_,.literal (env:=dstEnv) plain ok⟩
   | @parameter _ _ _ _ _ tail hole argument _ ih =>
     cases tail with
     | error => contradiction

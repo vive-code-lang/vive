@@ -24,15 +24,16 @@ structure Entry where
   statements : Bool
   arithmetic : ArithmeticMode
   locals? : Option (Array String)
+  assembly : Bool
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,e.locals?⟩
+  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,e.locals?,e.assembly⟩
 
 def Forbidden (raw : List Char) :=
-  ∃ tag ∈ ["import","family","fragment","instantiate"], Directive.Starts raw tag
+  (∃ tag ∈ ["import","family","fragment","instantiate"], Directive.Starts raw tag) ∨ Directive.Assembly raw []
 
 theorem misplaced_iff : misplaced line ↔ Forbidden line.toList := by
-  simp only [misplaced,Forbidden,List.any_eq_true,Directive.starts_row]
+  simp only [misplaced,Forbidden,Bool.or_eq_true,List.any_eq_true,Directive.starts_row,Directive.assembly_row]
 
 def Allowed (indent : Nat) (codes : Bool) : List String → Prop
   | [] => True
@@ -81,12 +82,17 @@ theorem Clean.member (h : Clean b) (mem : row ∈ b.rows) : ¬Forbidden (row.toL
 
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size
-  header : Document (Declared.Definition e.statements) path lines[e.index]! (e.index+1) (e.name,e.params,e.locals?)
+  staged : e.assembly ↔ Directive.Assembly lines[e.index]!.toList []
+  header : Document (Declared.Definition e.statements e.assembly) path lines[e.index]! (e.index+1) (e.name,e.params,e.locals?)
   body : Body lines (e.index+1) e.body
   allowed : Clean e.body
 
+theorem Definition.marker (h : Definition path lines e) :
+    e.assembly = Vive.Surface.Frame.FamilyDirective.assembly lines[e.index]!.toSubstring :=
+  Bool.eq_iff_iff.mpr (h.staged.trans (Directive.assembly_row _).symm)
+
 theorem Definition.distinct (h : Definition path lines e) : (e.params.map (·.key)).toList.Nodup := by
-  obtain ⟨_,_,_,⟨_,head,_⟩,_⟩ := h.header
+  obtain ⟨_,_,_,⟨_,_,_,head,_⟩,_⟩ := h.header
   exact head.distinct
 
 theorem Definition.extent (h : Definition path lines e) :

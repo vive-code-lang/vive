@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Lines.Templates
+import ViveProofs.Parser.Family.Lines.Staged
 import ViveProofs.Parser.Family.Fragment.Series
 import ViveProofs.Parser.Family.Fragment.Locals
 
@@ -67,7 +67,7 @@ theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Providers fs)
     obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
     exact scopedBindings (arguments parsed) _ _
   obtain ⟨rows,got,rfl⟩ := h.2.2
-  exact (assigned scope line).append (instance_ got (defs _ _ h.2.1.resolved.1) scope (indentation_ line))
+  exact (assigned scope line).append (provided got (defs _ _ h.2.1.resolved.1) scope (indentation_ line))
 
 def PendingRows (xs : List Pending) := ∀ p ∈ xs, Single p.1.text
 

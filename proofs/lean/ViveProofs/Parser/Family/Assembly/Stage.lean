@@ -1,0 +1,130 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Assembly.Sequence
+import ViveProofs.Parser.Family.Output.Row
+import ViveProofs.Parser.Family.Assembly.Instruction
+
+/-! The selected stream consists of authored template rows. A local
+    indentation and row binding only change the substitution at that site. -/
+namespace ViveProofs.Parser.Family.Staged
+open Vive.Surface.Frame (ExpandedRow)
+open Vive.Surface.Frame.DeclarationFamily (Use)
+open Vive.Surface.Frame.FamilyAssembly (Pick render schedule)
+def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String ExpandedRow) :=
+  let d := u.family
+  let j := p.slot.val
+  if d.literal.val.contains j then
+    Assembly.LiteralOutcome d.file (Collection.site d j u.keys) d.body[j]! p.indent p.env pad result
+  else
+    Assembly.Outcome d.file (Collection.site d j u.keys) d.body[j]! p.indent
+      (Vive.Surface.Frame.Assembly.bindings d.literal p.indent j p.env) pad result
+
+theorem line_iff {p : Pick u} : p.line pad = result ↔ Emits p pad result := by
+  simp only [Pick.line,Emits]
+  split
+  · exact Assembly.literal_row _
+  · exact Assembly.expandLine_iff
+
+theorem Emits.origin {p : Pick u} (h : Emits p pad (.ok r)) :
+    r.origin.file = some u.family.file ∧ r.origin.number = u.family.firstLine+p.slot.val := by
+  simp only [Emits] at h
+  split at h
+  · exact h.origin
+  · exact Assembly.origin (Assembly.expandLine_iff.mpr h)
+
+theorem Emits.mapping {p : Pick u} (h : Emits p pad (.ok r)) :
+    ∃ ps, Assembly.Mapping u.family.body[p.slot.val]! (Collection.site u.family p.slot.val u.keys) r ps := by
+  simp only [Emits] at h
+  split at h
+  · obtain ⟨_,_,mapped⟩ := h.mapping
+    exact ⟨_,mapped⟩
+  · have aligned_ : Assembly.Aligned u.family.body[p.slot.val]! p.indent := by
+      intro _
+      simpa only [Assembly.spaces,Body.padding_eq] using p.fits
+    obtain ⟨_,_,mapped⟩ := ((Assembly.rendered_iff aligned_).mp (Assembly.expandLine_iff.mpr h)).mapping
+    exact ⟨_,mapped⟩
+
+inductive Written (u : Use) (pad : String) : List (Pick u) → List ExpandedRow → Prop where
+  | nil : Written u pad [] []
+  | cons (row : Emits pick pad (.ok value)) (more : Written u pad ps vs) :
+      Written u pad (pick::ps) (value::vs)
+
+theorem rows_iff (ps : List (Pick u)) :
+    ps.mapM (Pick.line pad) = .ok rows ↔ Written u pad ps rows := by
+  induction ps generalizing rows with
+  | nil =>
+    constructor
+    · intro h; cases h; exact .nil
+    · intro h; cases h; rfl
+  | cons p ps ih =>
+    rw [List.mapM_cons]
+    constructor
+    · intro h
+      obtain ⟨v,first,rest⟩ := Vive.Core.Result.bind_ok h
+      obtain ⟨vs,more,eq⟩ := Vive.Core.Result.bind_ok rest
+      cases eq
+      exact .cons (line_iff.mp first) (ih.mp more)
+    · intro h
+      cases h with
+      | cons row more =>
+        rw [line_iff.mpr row]
+        simp only [bind,Except.bind,ih.mpr more,pure,Except.pure]
+
+theorem Written.member {i : Nat} (h : Written u pad picks rows) (at_ : rows[i]? = some row) :
+    ∃ p : Pick u, picks[i]? = some p ∧ Emits p pad (.ok row) := by
+  induction h generalizing i with
+  | nil => simp at at_
+  | cons first _ ih =>
+    cases i with
+    | zero => cases at_; exact ⟨_,rfl,first⟩
+    | succ n => exact ih at_
+
+def Output (u : Use) (pad : String) (rows : List ExpandedRow) :=
+  ∃ picks, selection u = .ok picks ∧ Written u pad picks rows
+
+theorem render_iff : render u pad = .ok rows ↔ Output u pad rows := by
+  rw [projection]
+  constructor
+  · intro h
+    obtain ⟨ps,found,written⟩ := Vive.Core.Result.bind_ok h
+    exact ⟨ps,found,(rows_iff _).mp written⟩
+  · rintro ⟨ps,found,written⟩
+    rw [found]
+    exact (rows_iff _).mpr written
+
+inductive Interrupted (u : Use) (pad msg : String) : List (Pick u) → Prop
+  | here (row : Emits p pad (.error msg)) : Interrupted u pad msg (p::ps)
+  | later (row : Emits p pad (.ok value)) (more : Interrupted u pad msg ps) : Interrupted u pad msg (p::ps)
+
+theorem interrupted_iff (ps : List (Pick u)) :
+    ps.mapM (Pick.line pad) = .error msg ↔ Interrupted u pad msg ps := by
+  induction ps with
+  | nil =>
+    constructor
+    · intro h; cases h
+    · intro h; cases h
+  | cons p ps ih =>
+    rw [List.mapM_cons]
+    constructor
+    · intro h
+      cases head : p.line pad with
+      | error e => rw [head] at h; cases h; exact .here (line_iff.mp head)
+      | ok value =>
+        apply Interrupted.later (line_iff.mp head)
+        apply ih.mp
+        cases rest : ps.mapM (Pick.line pad) <;> simp_all only [bind,Except.bind,pure,Except.pure,reduceCtorEq,Except.error.injEq]
+    · intro h
+      cases h with
+      | here row => rw [line_iff.mpr row]; rfl
+      | later row more =>
+        rw [line_iff.mpr row]
+        simp only [bind,Except.bind,ih.mpr more]
+
+def Rejection (u : Use) (pad msg : String) :=
+  selection u = .error msg ∨ ∃ ps, selection u = .ok ps ∧ Interrupted u pad msg ps
+
+theorem rejected_iff : render u pad = .error msg ↔ Rejection u pad msg := by
+  rw [projection]
+  unfold Rejection
+  cases selection u <;> simp [Except.bind,interrupted_iff]
+
+end ViveProofs.Parser.Family.Staged

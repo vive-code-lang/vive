@@ -7,7 +7,7 @@ import Vive.Source.Module
     the last participating source provides the retained table. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (Files FamilyMap)
-open Vive.Source.Rows (Row)
+open Vive.Source.Rows renaming Row → SourceRow
 open Vive.Surface.Frame (declarationFamilies DeclarationFamilies)
 open Vive.Surface.Frame.FamilyDirective (defines)
 open CoreSyntax.File (Document Stream Authored)
@@ -17,15 +17,21 @@ open Std (HashMap)
 
 namespace Scope
 
-private theorem raw (h : Authored src row) : defines row.slice ↔ Directive.Defines row.slice.toString := by
-  have win := h.window
-  obtain ⟨rest,whole⟩ := h.spelling
-  have word (tag) := Directive.starts_iff (name:=tag) whole
-  rw [win] at word
-  simp only [defines,Bool.or_eq_true,word,Directive.Defines]
+def Candidate (src : String) (row : SourceRow) :=
+  let chars := row.slice.toString.toList
+  ∃ rest, Suffix src row.slice.startPos.byteIdx (chars ++ rest) ∧ Directive.Definition chars rest
+
+private theorem raw (h : Authored src row) : defines row.slice ↔ Candidate src row := by
+  rw [←h.window]
+  constructor
+  · intro hit
+    obtain ⟨rest,whole⟩ := h.spelling
+    exact ⟨rest,whole,(Directive.defines_iff whole).mp hit⟩
+  · rintro ⟨rest,whole,hit⟩
+    exact (Directive.defines_iff whole).mpr hit
 
 def Participates (source : String) :=
-  ∃ lines last, Document source lines last ∧ ∃ row ∈ lines, Directive.Defines row.slice.toString
+  ∃ lines last, Document source lines last ∧ ∃ row ∈ lines, Candidate source row
 
 theorem participates_iff : Vive.Source.Rows.any src defines ↔ Participates src := by
   constructor

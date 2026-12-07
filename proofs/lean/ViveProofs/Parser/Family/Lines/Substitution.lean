@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Bindings
-import ViveProofs.Parser.Family.Assembly.Plan
+import ViveProofs.Parser.Family.Assembly.LiteralRow
 
 /-! A substitution copies characters from its source or inserts
     a value from its positional environment. The same invariant
@@ -34,7 +34,7 @@ theorem ordinary (row_ : Single row) (pad_ : Single pad) (bindings : Environment
   rw [originals]
   exact row_
 
-private theorem assembled (h : Assembly.Parts path line env col raw (.ok ps))
+private theorem assembled (h : Assembly.Parts staged path line env col raw (.ok ps))
     (src : '\n' ∉ raw) (bindings : Environment env) : '\n' ∉ ps.flatMap Segment.output := by
   obtain ⟨source,each⟩ := h.source
   have ins : Inserted ps := by
@@ -55,6 +55,14 @@ private theorem joined {ps : List Segment} {r : ExpandedRow} (first : Single r.t
 private theorem begin_ (row_ : '\n' ∉ spaces row) (pad_ : Single pad) : Single (initial origin row indent pad).text := by
   have copy : Single (String.mk ((spaces row).drop indent)) := fun m => row_ (List.mem_of_mem_drop m)
   exact (((by decide : Single "").append pad_).append copy).append (by decide : Single "|")
+
+theorem substitutedLiteral (h : Assembly.LiteralOutcome path origin row indent env pad (.ok out))
+    (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) : Single out.text := by
+  obtain ⟨xs,ps,rfl⟩ := h.rendered
+  rw [List.foldl_cons]
+  apply joined
+  · exact pad_
+  · exact assembled ps (fun a => row_ (List.mem_of_mem_drop a)) bindings
 
 theorem substituted (h : Assembly.Outcome path origin row indent env pad (.ok out))
     (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) : Single out.text := by

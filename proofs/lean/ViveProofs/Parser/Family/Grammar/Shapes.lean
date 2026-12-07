@@ -38,7 +38,7 @@ def names := sequence parameter
 def indexedParameters := parameter ⋅ literal "," ⋅ adjacentItems parameter
 def locals := literal "local" ⋅ sequence (ref "fragment-local")
 def definition (kind : Bool) :=
-  if kind then literal "fragment" ⋅ ref "template-head" ⋅ optional locals
+  if kind then optional (literal "asm") ⋅ literal "fragment" ⋅ ref "template-head" ⋅ optional locals
   else literal "family" ⋅ ref "template-head"
 def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "template-arguments"
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"

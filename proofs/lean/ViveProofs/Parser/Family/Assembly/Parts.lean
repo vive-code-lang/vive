@@ -43,46 +43,50 @@ theorem Fault.result (h : Fault env name detail) : value path site env name = fa
   | missing no => simp [value,no]
   | invalid got bad => simp [value,got,mt usable_iff.mp bad]; rfl
 
-def Plain (xs : List Char) := ∀ name rest, ¬Hole xs name rest
+/-- The explicit pipe requires a binding. Inside a staged instruction,
+    a braced token with no binding is part of the assembly text. -/
+def selected (staged : Bool) (env : HashMap String String) (name : String) :=
+  !staged || (interpolation env name).isSome
 
-theorem plain_iff : probe xs = none ↔ Plain xs := by
-  cases h : probe xs with
-  | none =>
-    refine ⟨fun _ n r k => ?_,fun _ => rfl⟩
-    rw [probe_iff.mpr ⟨r,k⟩] at h; cases h
-  | some name =>
-    obtain ⟨r,k⟩ := probe_iff.mp h
-    constructor
-    · intro no; cases no
-    · intro miss; exact (miss _ _ k).elim
+theorem Bound.selected (h : Bound env name word) : selected staged env name := by
+  simp [Assembly.selected,h.1]
 
-inductive Parts (path : String) (line : Nat) (env : HashMap String String) :
+def Plain (staged : Bool) (env : HashMap String String) (xs : List Char) :=
+  ∀ name rest, Hole xs name rest → ¬selected staged env name
+
+theorem plain_of_none (h : (probe xs).filter (selected staged env) = none) : Plain staged env xs := by
+  intro name rest hole yes
+  rw [probe_iff.mpr ⟨rest,hole⟩,Option.filter_some,if_pos yes] at h
+  cases h
+
+inductive Parts (staged : Bool) (path : String) (line : Nat) (env : HashMap String String) :
     Nat → List Char → Except String (List Segment) → Prop
-  | end_ : Parts path line env col [] (.ok [])
-  | literal (plain : Plain (c::cs)) (rest : Parts path line env (col+1) cs out) :
-      Parts path line env col (c::cs) (out.map (Segment.mk [c] none :: ·))
-  | parameter (hole : Hole xs name cs) (bound : Bound env name v) (rest : Parts path line env (col+(braces name).length) cs out) :
-      Parts path line env col xs (out.map (Segment.mk (braces name) (some v) :: ·))
-  | invalid (hole : Hole xs name cs) (bad : Fault env name detail) :
-      Parts path line env col xs (failAt path (Site.atPosition line col) "S_SYNTAX" detail)
+  | end_ : Parts staged path line env col [] (.ok [])
+  | literal (plain : Plain staged env (c::cs)) (rest : Parts staged path line env (col+1) cs out) :
+      Parts staged path line env col (c::cs) (out.map (Segment.mk [c] none :: ·))
+  | parameter (hole : Hole xs name cs) (bound : Bound env name v) (rest : Parts staged path line env (col+(braces name).length) cs out) :
+      Parts staged path line env col xs (out.map (Segment.mk (braces name) (some v) :: ·))
+  | invalid (hole : Hole xs name cs) (on : selected staged env name) (bad : Fault env name detail) :
+      Parts staged path line env col xs (failAt path (Site.atPosition line col) "S_SYNTAX" detail)
 
-theorem Parts.exists (src : List Char) (col) : ∃ out, Parts path line env col src out := by
+theorem Parts.exists (src : List Char) (col) : ∃ out, Parts staged path line env col src out := by
   cases src with
   | nil => exact ⟨_,.end_⟩
   | cons c cs =>
-    cases h : probe (c::cs) with
+    cases h : (probe (c::cs)).filter (selected staged env) with
     | none =>
-      obtain ⟨_,rest⟩ := Parts.exists cs (col+1) (path:=path) (line:=line) (env:=env)
-      exact ⟨_,.literal (plain_iff.mp h) rest⟩
+      obtain ⟨_,rest⟩ := Parts.exists cs (col+1) (staged:=staged) (path:=path) (line:=line) (env:=env)
+      exact ⟨_,.literal (plain_of_none h) rest⟩
     | some name =>
-      obtain ⟨tail,hole⟩ := probe_iff.mp h
+      obtain ⟨probe_,on⟩ := Option.filter_eq_some.mp h
+      obtain ⟨tail,hole⟩ := probe_iff.mp probe_
       cases lookup : interpolation env name with
-      | none => exact ⟨_,.invalid hole (.missing lookup)⟩
+      | none => exact ⟨_,.invalid hole on (.missing lookup)⟩
       | some v =>
         by_cases go : Usable v
-        · obtain ⟨_,rest⟩ := Parts.exists tail (col+(braces name).length) (path:=path) (line:=line) (env:=env)
+        · obtain ⟨_,rest⟩ := Parts.exists tail (col+(braces name).length) (staged:=staged) (path:=path) (line:=line) (env:=env)
           exact ⟨_,.parameter hole ⟨lookup,go⟩ rest⟩
-        · exact ⟨_,.invalid hole (.invalid lookup go)⟩
+        · exact ⟨_,.invalid hole on (.invalid lookup go)⟩
 termination_by src.length
 decreasing_by
   · subst_vars; simp

@@ -14,12 +14,12 @@ inductive Atom (env : HashMap String String) : Segment → Prop
   | raw (c : Char) : Atom env ⟨[c],none⟩
   | replaced (name : Grammar.Lexical.Name n) (value : Bound env n v) : Atom env ⟨braces n,some v⟩
 
-theorem Parts.source (h : Parts path line env col raw (.ok segs)) :
+theorem Parts.source (h : Parts staged path line env col raw (.ok segs)) :
     segs.flatMap Segment.original = raw ∧ ∀ seg ∈ segs, Atom env seg := by
   generalize eq : Except.ok segs = res at h
   induction h generalizing segs with
   | end_ => cases eq; simp
-  | invalid _ _ => contradiction
+  | invalid _ _ _ => contradiction
   | @literal _ _ _ tail _ _ ih =>
     cases tail with
     | error => contradiction
@@ -43,11 +43,11 @@ theorem Refusal.before (h : Refusal path line env (col+pre.length) raw err) : Re
   obtain ⟨before,name,rest,detail,rfl,valid,bad,fail⟩ := h
   exact ⟨pre++before,name,rest,detail,by simp,valid,bad,by simpa [Nat.add_assoc] using fail⟩
 
-theorem Parts.refusal (h : Parts path line env col raw (.error err)) : Refusal path line env col raw err := by
+theorem Parts.refusal (h : Parts staged path line env col raw (.error err)) : Refusal path line env col raw err := by
   generalize eq : Except.error err = result at h
   induction h with
   | end_ => contradiction
-  | invalid hole bad =>
+  | invalid hole _ bad =>
     exact ⟨[],_,_,_,hole.2,hole.1,bad,by cases eq; rfl⟩
   | @literal c _ _ tail _ _ ih =>
     cases tail with

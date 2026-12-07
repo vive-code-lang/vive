@@ -30,7 +30,12 @@ def selection (row : Substring) :=
   (after row "static").any fun tail =>
     (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some "for"
 
-def defines (row : Substring) := starts row "family" || starts row "fragment"
+def assembly (row : Substring) :=
+  (after row "asm").any fun tail =>
+    (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some "fragment"
+
+def statement (row : Substring) := starts row "fragment" || assembly row
+def defines (row : Substring) := starts row "family" || statement row
 
 def invokes (row : Substring) := row.front.isWhitespace && starts row.trimLeft "expand"
 

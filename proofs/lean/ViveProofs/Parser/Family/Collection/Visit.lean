@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Mode.Change
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame.Collection (State visit)
 open Vive.Surface.Frame (StaticBlock arithmeticMode?)
-open Vive.Surface.Frame.FamilyDirective (selection defines starts)
+open Vive.Surface.Frame.FamilyDirective (selection defines statement)
 open Total (Result)
 
 namespace Collection
@@ -17,11 +17,11 @@ def Mask (hidden : Std.HashSet Nat) (f : Nat → Prop) := ∀ i, hidden.contains
 
 def Selects (lines : Array String) (i : Nat) := Directive.Selection lines[i]!.toList [] ∧ StaticBlock.byName lines[i]! = false
 
-def Kind (row : String) (stmt : Bool) := stmt = true ↔ Directive.Starts row.toList "fragment"
+def Kind (row : String) (stmt : Bool) := stmt = true ↔ Directive.Statement row.toList []
 
-private theorem kind_iff : starts row.toSubstring "fragment" = stmt ↔ Kind row stmt := by
+private theorem kind_iff : statement row.toSubstring = stmt ↔ Kind row stmt := by
   unfold Kind
-  rw [←Directive.starts_row]; cases stmt <;> simp
+  rw [←Directive.statement_row]; cases stmt <;> simp
 
 inductive Visit (path : String) (lines : Array String) (mask : Nat → Prop) (s : State) : List Entry → State → Prop
   | hidden (ignored : mask (s.pos+1)) : Visit path lines mask s [] {s with pos:=s.pos+1}

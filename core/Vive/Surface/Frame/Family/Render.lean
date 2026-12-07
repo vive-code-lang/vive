@@ -16,6 +16,11 @@ def parameter? (source : String) (pos : String.Pos) : Option (String × String.P
     let name := source.extract start stop
     if source.get stop == '}' && Identifier.valid name then some (name,source.next stop) else none
 
+/-- A staged literal substitutes a whole braced name only if it is bound.
+    An explicit GNU template still requires each such name to be bound. -/
+def reference? (source : String) (pos : String.Pos) (env : Bindings) (literal : Bool) :=
+  (parameter? source pos).filter fun name => !literal || (Substitution.interpolation env name.1).isSome
+
 private theorem forward (h : parameter? source pos = some (name,stop)) : pos.byteIdx < stop.byteIdx := by
   have := source.lt_next pos
   have := Substitution.nameEnd_forward source (source.next pos)
@@ -37,18 +42,18 @@ def value (file : String) (site : Site) (env : Bindings) (name : String) : Excep
 /-- Buffer literal spans between substitutions. The input column counts
     authored scalars independently of the length of each replacement. -/
 def scan (file source : String) (line : Nat) (env : Bindings) (first pos : String.Pos)
-    (column : Nat) (out : ExpandedRow) : Except String ExpandedRow := do
+    (column : Nat) (out : ExpandedRow) (literal := false) : Except String ExpandedRow := do
   if _live : pos.byteIdx < source.utf8ByteSize then
-    match h : parameter? source pos with
+    match h : reference? source pos env literal with
     | some (name,stop) =>
       let v ← value file (.atPosition line column) env name
       let copy := {out with text := out.text ++ source.extract first pos}
-      scan file source line env stop stop (column+name.length+2) (copy.replace (name.length+2) v)
-    | none => scan file source line env first (source.next pos) (column+1) out
+      scan file source line env stop stop (column+name.length+2) (copy.replace (name.length+2) v) literal
+    | none => scan file source line env first (source.next pos) (column+1) out literal
   else return {out with text := out.text ++ source.extract first source.endPos}
 termination_by source.utf8ByteSize - pos.byteIdx
 decreasing_by
-  · exact Nat.sub_lt_sub_left _live (forward h)
+  · exact Nat.sub_lt_sub_left _live (forward (Option.filter_eq_some.mp h).1)
   · exact Nat.sub_lt_sub_left _live (source.lt_next pos)
 
 /-- Literal lines do not substitute bare register, opcode or operand names.
@@ -59,6 +64,12 @@ def bindings (raw : Source.AssemblyText.Literals rows) (indent i : Nat) (env : B
       ((rows[i]!.drop indent).front.isWhitespace ||
        (rows[i]!.drop indent).toList.takeWhile (fun c => c.isAlphanum || c == '_') == "instructions".toList)
   then {} else env
+
+def expandLiteral (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
+    (bindings : Bindings) (pad : String) : Except String ExpandedRow :=
+  let source := row.drop indent
+  let count := row.length - source.length
+  scan file source origin.number bindings 0 0 (count+1) ((ExpandedRow.mk "" origin).replace count pad) true
 
 end Assembly
 
@@ -80,11 +91,17 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
   Substitution.instantiate {number := family.firstLine+j, file := some family.file}
     family.body[j]! family.indent bindings indentation
 
+private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) : RowOrigin :=
+  {number := family.firstLine+j, file := some family.file,
+   fragment := if keys.isEmpty then none else some ⟨family.body[j]!,keys⟩}
+
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := []) :=
-  let text := family.body[j]!
-  let fragment := if keys.isEmpty then none else some ⟨text,keys⟩
-  expandLine family.file {number := family.firstLine+j, file := some family.file, fragment}
-    text family.indent (Assembly.bindings family.literal family.indent j bindings) indentation
+  expandLine family.file (family.origin j keys) family.body[j]! family.indent
+    (Assembly.bindings family.literal family.indent j bindings) indentation
+
+def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)
+    (bindings : Bindings) (indentation := "") (keys : LocalKeys := []) :=
+  Assembly.expandLiteral family.file (family.origin j keys) family.body[j]! family.indent bindings indentation
 
 end Vive.Surface.Frame

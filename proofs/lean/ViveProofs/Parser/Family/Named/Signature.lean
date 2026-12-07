@@ -158,13 +158,13 @@ def Suffix (stmts : Bool) (args : Array Frame.TemplateFormal) (s : Cursor) (loca
      (args.toList.map (fun x => Frame.Family.unbraced x.key) ++ keys.toList).Nodup
   else locals = none ∧ s = t
 
-def Definition (stmts : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
+def Description (stmts : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
   ∃ u, Signature stmts s (out.1,out.2.1) u ∧ Suffix stmts out.2.1 u out.2.2 t
 
-theorem definition_iff : Reads (Frame.DeclarationFamily.definition stmts) s out t ↔ Definition stmts s out t := by
+private theorem description_iff : Reads (Frame.DeclarationFamily.definition stmts) s out t ↔ Description stmts s out t := by
   have comma : ∀ {s w t}, Reads (accept ",") s w t ↔ Probe true "," s w t := probe_iff (enabled:=true)
   rcases out with ⟨nm,args,locals⟩
-  unfold Frame.DeclarationFamily.definition Definition
+  unfold Frame.DeclarationFamily.definition Description
   rw [reads_bind]
   simp only [signature_iff,Prod.exists]
   cases stmts <;> simp [Suffix,LocalNames,series_as local_iff comma,reads_ite,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
@@ -182,6 +182,19 @@ theorem definition_iff : Reads (Frame.DeclarationFamily.definition stmts) s out 
       · obtain ⟨k,rfl,keys,distinct⟩ := suffix
         exact .inr ⟨by assumption,k,t,keys,distinct,rfl,rfl,rfl,rfl⟩
       · exact .inl ⟨by assumption,rfl,rfl,suffix.1.symm,suffix.2⟩
+
+def Definition (stmts assembly : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
+  ∃ u, Required assembly "asm" s u ∧ Description stmts u out t
+
+abbrev reader (stmts assembly : Bool) :=
+  let decl := Frame.DeclarationFamily.definition stmts
+  if assembly then expect "asm" *> decl else decl
+
+theorem definition_iff : Reads (reader stmts assembly) s out t ↔ Definition stmts assembly s out t := by
+  cases assembly
+  · simp [Definition,Required,reader,description_iff]
+  · change Reads (expect "asm" >>= fun _ => Frame.DeclarationFamily.definition stmts) s out t ↔ _
+    simp [Definition,Required,description_iff,and_assoc,exists_and_left]
 
 end Declared
 

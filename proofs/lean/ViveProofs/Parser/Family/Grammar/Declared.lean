@@ -34,7 +34,7 @@ theorem signature (valid : Schema g) (plain : PlainNames s) (h : Signature kind 
   have shape : Syntax g (definition kind) s t := by
     cases kind
     · exact tag.seq hd
-    · exact tag.seq (hd.seq Syntax.absent)
+    · exact Syntax.absent.seq (tag.seq (hd.seq Syntax.absent))
   exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
 
 private theorem localName (valid : Schema g) (src : Input s) (h : Declared.LocalName s k t) :
@@ -43,21 +43,31 @@ private theorem localName (valid : Schema g) (src : Input s) (h : Declared.Local
   have key := Syntax.ident (g:=g) (src.plain.advance _ id)
   exact ((Syntax.literal left).seq (key.seq (Syntax.literal right))).grant (valid.forms _ braced (by simp [named]))
 
-theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind s pair t) :
-    Syntax g (ref (definitionName kind)) s t := by
-  obtain ⟨u,first,suffix⟩ := h
-  unfold Declared.Suffix at suffix
-  split at suffix
-  · rename_i mark
-    obtain ⟨rfl,word⟩ := Bool.and_eq_true_iff.mp mark
-    obtain ⟨_,_,keys,_⟩ := suffix
-    obtain ⟨_,name_,tail⟩ := series (localName valid) Declared.LocalName.span (src.span first.span).advance keys
-    have added : Syntax g locals u t := (Syntax.literal (beq_iff_eq.mp word)).seq (name_.seq tail)
-    have shape : Syntax g (definition true) s t :=
-      (Syntax.literal first.1.1).seq ((headSyntax valid src.plain first).seq added.present)
-    exact shape.grant (valid.forms _ _ (by simp [named]))
-  · rw [←suffix.2]
+theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind assembly s pair t)
+    (allowed : assembly → kind) : Syntax g (ref (definitionName kind)) s t := by
+  obtain ⟨start,flag,u,first,suffix⟩ := h
+  cases kind
+  · have no : assembly = false := by cases assembly <;> simp_all
+    rw [no] at flag
+    cases flag
+    rw [←suffix.2]
     exact signature valid src.plain first
+  · have mark : Syntax g (.optional (.literal "asm")) s start := by
+      cases assembly
+      · cases flag; exact Syntax.absent
+      · rw [←flag.2]; exact (Syntax.literal flag.1).present
+    have from_ := src.span flag.span
+    have added : Syntax g (.optional locals) u t := by
+      unfold Declared.Suffix at suffix
+      split at suffix
+      · rename_i present
+        obtain ⟨_,_,keys,_⟩ := suffix
+        obtain ⟨_,name_,tail⟩ := series (localName valid) Declared.LocalName.span (from_.span first.span).advance keys
+        exact ((Syntax.literal (beq_iff_eq.mp (Bool.and_eq_true_iff.mp present).2)).seq (name_.seq tail)).present
+      · rw [←suffix.2]; exact Syntax.absent
+    have shape : Syntax g (definition true) s t :=
+      mark.seq ((Syntax.literal first.1.1).seq ((headSyntax valid from_.plain first).seq added))
+    exact shape.grant (valid.forms _ _ (by simp [named]))
 
 private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied params s xs t) :
     Syntax g (ref "template-arguments") s t := by
@@ -92,11 +102,12 @@ theorem header_syntax (valid : Schema g) (h : readLine (header kind) path text n
   obtain ⟨ts,scan,t,sig,end_⟩ := Declared.header_iff.mp h
   exact ⟨ts,scan,⟨t,sig,end_⟩,whole (signature valid (input scan).plain sig) end_⟩
 
-theorem definition_syntax (valid : Schema g) (h : Declared.Document (Declared.Definition kind) path text n out) :
-    ∃ ts, Scanned path text n ts ∧ Whole (Declared.Definition kind) path ts out ∧
+theorem definition_syntax (valid : Schema g) (h : Declared.Document (Declared.Definition kind assembly) path text n out)
+    (allowed : assembly → kind) :
+    ∃ ts, Scanned path text n ts ∧ Whole (Declared.Definition kind assembly) path ts out ∧
       Derives g vocabulary (ref (definitionName kind)) ts.toList.dropLast := by
   obtain ⟨ts,scan,t,defn,end_⟩ := h
-  exact ⟨ts,scan,⟨t,defn,end_⟩,whole (defined valid (input scan) defn) end_⟩
+  exact ⟨ts,scan,⟨t,defn,end_⟩,whole (defined valid (input scan) defn allowed) end_⟩
 
 theorem application_syntax (valid : Schema g) (h : application path text n fs kind = .ok out) :
     ∃ ts, Scanned path text n ts ∧ Whole (UseSpec fs kind) path ts out ∧

@@ -21,7 +21,7 @@ private theorem begin_ (h : indent ≤ (spaces row).length) :
 
 inductive Plan (file : String) (line : Nat) (row : String) (indent : Nat) (env : Bindings) (pad : String) : List Segment → Prop
   | regular (plain : PlainRow row) : Plan file line row indent env pad (plan row indent env pad)
-  | interpolated (payload : Payload row raw) (parts : Parts file line env (column row) raw (.ok ps)) :
+  | interpolated (payload : Payload row raw) (parts : Parts false file line env (column row) raw (.ok ps)) :
       Plan file line row indent env pad (opening row indent pad ++ ps)
 
 theorem Plan.source (h : Plan file line row indent env pad p) : p.flatMap Segment.original = row.toList := by

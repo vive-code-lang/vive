@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Fragment.Resolve
-import ViveProofs.Parser.Family.Output.Row
+import ViveProofs.Parser.Family.Assembly.Stage
 
 /-! The pending stack receives a complete instance in source order.
     Each child inherits its caller's active path. A rendering failure
@@ -9,6 +9,7 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
 open Vive.Surface.Frame.DeclarationFamily (Use application)
 open Vive.Surface.Frame.FamilyFragment
+open Vive.Surface.Frame
 open Vive.Core.Result (bind_ok)
 
 namespace Fragment
@@ -75,30 +76,76 @@ theorem failed_iff : prepend u pad active n stack = .error msg ↔ Failed u pad 
         rw [named.mpr pass]
         exact ih.mpr ⟨j,by omega,hit,fun k h lt => later k h (by omega)⟩
 
+
+def Provided (u : Use) (pad : String) (rows : List ExpandedRow) :=
+  if u.family.assembly then Staged.Output u pad rows else Output.Instance u pad rows
+
+def ProvisionFailed (u : Use) (pad msg : String) :=
+  if u.family.assembly then Staged.Rejection u pad msg else Failed u pad u.family.body.size msg
+
+theorem Provided.unique (a : Provided u pad rs) (b : Provided u pad ss) : rs = ss := by
+  unfold Provided at a b
+  split at a <;> simp_all only [if_pos,if_neg]
+  · exact Except.ok.inj ((Staged.render_iff.mpr a).symm.trans (Staged.render_iff.mpr b))
+  · exact a.unique b (Output.Reader.unique Output.named_row)
+
+/-- The output index locates its row in the expansion, and the slot
+    locates the authored row inside the provider. -/
+inductive Assigned (u : Use) (pad : String) (index : Nat) : Nat → ExpandedRow → Prop
+  | direct (plain : ¬u.family.assembly) (row : NamedRow u pad index r) : Assigned u pad index index r
+  | chosen {pick : FamilyAssembly.Pick u} (asm_ : u.family.assembly) (schedule : Staged.selection u = .ok picks)
+      (chosen : picks[index]? = some pick) (row : Staged.Emits pick pad (.ok r)) :
+      Assigned u pad index pick.slot.val r
+
+theorem Assigned.origin (h : Assigned u pad j slot r) :
+    r.origin.file = some u.family.file ∧ r.origin.number = u.family.firstLine+slot := by
+  cases h with
+  | direct _ row => exact row.origin
+  | chosen _ _ _ row => exact row.origin
+
+theorem Provided.member {j : Nat} (h : Provided u pad kids) (at_ : kids[j]? = some r) :
+    ∃ slot, slot < u.family.body.size ∧ Assigned u pad j slot r := by
+  unfold Provided at h
+  split at h
+  · rename_i asm_
+    obtain ⟨ps,run,body⟩ := h
+    obtain ⟨p,at_,line⟩ := body.member at_
+    exact ⟨_,p.slot.isLt,.chosen asm_ run at_ line⟩
+  · rename_i plain
+    obtain ⟨live,row⟩ := h.member at_
+    rw [Nat.zero_add] at row
+    exact ⟨j,live,.direct plain row⟩
+
 def SuppliedRows (u : Use) (site : ExpandedRow) (kids : List ExpandedRow) :=
-  ∃ rows, Output.Instance u (indentation site) rows ∧ kids = initializers u site ++ rows
+  ∃ rows, Provided u (indentation site) rows ∧ kids = initializers u site ++ rows
 
 theorem suppliedRows_iff : inserted u site active stack = .ok pending ↔
     ∃ kids, SuppliedRows u site kids ∧ pending = under active kids ++ stack := by
-  unfold inserted
-  constructor
-  · intro ok
-    obtain ⟨_,read,eq⟩ := bind_ok ok
-    obtain ⟨rows,vals,rfl⟩ := prepend_iff.mp read
-    exact ⟨_,⟨rows,vals,rfl⟩,by simpa [under] using (Except.ok.inj eq).symm⟩
-  · rintro ⟨_,⟨rows,vals,rfl⟩,rfl⟩
-    rw [prepend_iff.mpr ⟨rows,vals,rfl⟩]
-    simp [under,bind,Except.bind,pure,Except.pure]
+  simp only [inserted,SuppliedRows,Provided]
+  split
+  · cases h : FamilyAssembly.render u (indentation site) <;>
+      simp [←Staged.render_iff,h,bind,Except.bind,pure,Except.pure,under,eq_comm]
+  · constructor
+    · intro ok
+      obtain ⟨_,read,eq⟩ := bind_ok ok
+      obtain ⟨rows,vals,rfl⟩ := prepend_iff.mp read
+      exact ⟨_,⟨rows,vals,rfl⟩,by simpa [under] using (Except.ok.inj eq).symm⟩
+    · rintro ⟨_,⟨rows,vals,rfl⟩,rfl⟩
+      rw [prepend_iff.mpr ⟨rows,vals,rfl⟩]
+      simp [under,bind,Except.bind,pure,Except.pure]
 
-theorem suppliedFailed_iff : inserted u site active stack = .error msg ↔ Failed u (indentation site) u.family.body.size msg := by
-  rw [←failed_iff (stack:=stack) (active:=active)]
-  unfold inserted
-  cases prepend u (indentation site) active u.family.body.size stack <;> simp [bind,Except.bind,pure,Except.pure]
+theorem suppliedFailed_iff : inserted u site active stack = .error msg ↔ ProvisionFailed u (indentation site) msg := by
+  unfold inserted ProvisionFailed
+  split
+  · rw [←Staged.rejected_iff]
+    cases FamilyAssembly.render u (indentation site) <;> simp [bind,Except.bind,pure,Except.pure]
+  · rw [←failed_iff (stack:=stack) (active:=active)]
+    cases prepend u (indentation site) active u.family.body.size stack <;> simp [bind,Except.bind,pure,Except.pure]
 
 theorem SuppliedRows.unique (a : SuppliedRows u site xs) (b : SuppliedRows u site ys) : xs = ys := by
   obtain ⟨_,h,rfl⟩ := a
   obtain ⟨_,k,rfl⟩ := b
-  rw [h.unique k (Output.Reader.unique Output.named_row)]
+  rw [h.unique k]
 
 end Fragment
 

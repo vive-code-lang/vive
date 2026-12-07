@@ -23,10 +23,16 @@ theorem selection_row (row : String) : selection row.toSubstring ↔ Selection r
 theorem invokes_row (row : String) : invokes row.toSubstring ↔ Invocation row.toList := by
   rw [←whole,invokes_iff (all row)]
 
-def Defines (row : String) := Starts row.toList "family" ∨ Starts row.toList "fragment"
+theorem assembly_row (row : String) : assembly row.toSubstring ↔ Assembly row.toList [] := by
+  rw [←whole,assembly_iff (all row)]
+
+theorem statement_row (row : String) : statement row.toSubstring ↔ Statement row.toList [] := by
+  rw [←whole,statement_iff (all row)]
+
+def Defines (row : String) := Definition row.toList []
 
 theorem defines_row (row : String) : defines row.toSubstring ↔ Defines row := by
-  simp only [defines,Bool.or_eq_true,starts_row,Defines]
+  rw [Defines,←whole,defines_iff (all row)]
 
 end Directive
 

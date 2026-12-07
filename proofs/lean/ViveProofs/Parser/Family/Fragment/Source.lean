@@ -18,6 +18,26 @@ open Grammar (Derives)
 open Grammar.Lexical (vocabulary)
 open Collection (Origin site)
 
+theorem Assigned.fragment (h : Assigned u pad j slot r) :
+    r.origin.fragment = (site u.family slot u.keys).fragment := by
+  cases h with
+  | direct _ row => exact Assembly.Outcome.fragment row
+  | chosen _ _ _ row => obtain ⟨_,mapped⟩ := row.mapping; exact mapped.fragment
+
+private theorem selected {p : Vive.Surface.Frame.FamilyAssembly.Pick u}
+    (h : Staged.Emits p pad (.ok r)) (source : Origin path text key u.family) :
+    Output.Located text u.family.body[p.slot.val] (site u.family p.slot.val u.keys) r := by
+  obtain ⟨raw,hit,width,_⟩ := source.member p.slot.isLt
+  obtain ⟨ps,mapped⟩ := h.mapping
+  rw [getElem!_pos u.family.body p.slot.val p.slot.isLt] at mapped
+  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped⟩
+
+theorem Assigned.located (h : Assigned u pad j slot r) (source : Origin path text key u.family) (live : slot < u.family.body.size) :
+    Output.Located text u.family.body[slot] (site u.family slot u.keys) r := by
+  cases h with
+  | direct _ row => exact row.located source live
+  | chosen _ _ _ row => exact selected row source
+
 def Hop.issuing (x : Hop) : Vive.Surface.Frame.RowOrigin :=
   match (initializers x.use x.caller)[x.index]? with
   | some r => r.origin
@@ -33,7 +53,7 @@ theorem Edge.fragment (h : Edge path fs a x) :
     x.child.origin.fragment = x.issuing.fragment := by
   rcases h.row with found | ⟨empty,_,row⟩
   · simp [Hop.issuing,found]
-  · rw [Hop.issuing,empty]; exact Assembly.Outcome.fragment row
+  · rw [Hop.issuing,empty]; exact row.fragment
 
 def Invoked (g : Grammar.Rules) (path : String) (fs : DeclarationFamilies) (a : Active) (x : Hop) :=
   let p := file path x.caller
@@ -66,7 +86,7 @@ theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g
     let d := x.use.family
     ∃ source lines ts name, (d.file,source) ∈ files.texts ∧ CoreSyntax.Comments.Input source lines ∧
       name.text = x.use.name ∧ Scanned d.file lines[d.firstLine-2]! (d.firstLine-1) ts ∧
-      Whole (Declared.Definition true) d.file ts (name,d.parameters,d.locals?) ∧
+      Whole (Declared.Definition true d.assembly) d.file ts (name,d.parameters,d.locals?) ∧
       Derives g vocabulary (.ref "fragment-header") ts.toList.dropLast := by
   obtain ⟨_,tag,source,stored,origin,_⟩ := h
   obtain ⟨lines,ts,name,input,_,same,scan,sig,syntax_⟩ := origin.header schema
