@@ -76,7 +76,7 @@ family Float16Rows(Providers)
     unit = if policy & 2 then 2 else 4
     size = if policy & 2 || policy == Float16Map::boxed_f16 then 4 else 2
     available = src.len
-    expand PackedRectangle(available, unit, size)
+    expand PackedRectangle(rows, count, pitch, step, available, dst, unit, size)
     first = origin +% offset
     expand Float16Dispatch(Providers, src, policy, rows, step, pitch, first, 0)
       for row in ..rows

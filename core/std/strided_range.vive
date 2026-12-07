@@ -3,32 +3,32 @@ import signed_arithmetic.vive
 
 places: word
 
-# Find the first row offset and minimal enclosing allocation. Stride is
-# signed. Reject a nonempty layout whose span exceeds a word.
-fn byte_rows_envelope width count stride -> first span
-  if count == 0 || width == 0
-    return 0, 0
+# For a nonempty axis, return the first logical offset and the span,
+# including the width of its last element. Refuse on a word overflow.
+fragment AxisReach width count stride first span
   magnitude = i64_magnitude(stride)?
   travel = (count -% 1) * magnitude
   extent = travel + width
   select.lt first stride i64.msb_mask 0 travel
   span = extent
 
-# Find the first element and reach along a nonempty signed axis.
-fragment AxisReach n stride start reach
-  magnitude = if stride.msb then 0 -% stride else stride
-  reach = (n -% 1) * magnitude
-  start = if stride.msb then reach else 0
+fn byte_rows_envelope width count stride -> first span
+  if count == 0 || width == 0
+    return 0, 0
+  expand AxisReach(width, count, stride, first, span)
 
-# Source starts at its lowest offset. Destination rows are packed.
-fragment PackedRectangle available unit size
-  expand AxisReach(count, step, offset, along)
-  expand AxisReach(rows, pitch, origin, across)
-  span = along + unit
+# Require rows and count nonzero. Each source cell occupies unit bytes.
+# From the lowest source address, row zero starts at origin and column zero
+# at offset within each row's span. A packed output row has length bytes.
+fragment PackedRectangle rows count pitch step available dst unit size
+  expand AxisReach(unit, count, step, offset, span)
+  expand AxisReach(span, rows, pitch, origin, needed)
   length = count * size
-  guard available >= across + span, dst.len >= rows * length
+  guard available >= needed, dst.len >= rows * length
 
-# Adjacent rows and single columns can be walked as one signed progression.
+# For a nonempty rectangle, return the total cell count and the number of
+# columns per traversal with their signed byte advance. Adjacent rows and
+# single columns form one traversal.
 fragment PackedProgression nrows n pitch step
   total = nrows * n
   advance = if n == 1 && nrows > 1 then pitch else step

@@ -269,7 +269,7 @@ The [binary16_rows](binary16_rows.vive) module uses little-endian views. `f16_to
 
 `f16_pairs_to_canonical_f32_rows(edit dst, src)` splits pairs of halfwords into two consecutive rows of canonical binary32 values. For `n` pairs, supply exactly `4*n` source bytes and `8*n` destination bytes. The low halves fill the first row and the high halves fill the second. Invalid lengths leave the destination unchanged.
 
-The checked [float16_rows](float16_rows.vive) module and the native [binary16_rows](binary16_rows.vive) module expose the same operations. `convert_float16_rows(edit dst, src, rows, count, pitch, step, policy)` converts a rectangle of little-endian cells between binary32 and binary16 or BF16. `pitch` and `step` are signed byte strides between rows and columns. A zero stride broadcasts. Pass the source view starting at its lowest byte. For three rows of 17 binary16 cells, `pitch = -34` and `step = 2` read the last row first and preserve column order. The result is packed in row order. Both buffers must cover the complete rectangle before the first write. Empty rectangles succeed.
+The checked [float16_rows](float16_rows.vive) module and the native [binary16_rows](binary16_rows.vive) module expose the same operations. `convert_float16_rows(edit dst, src, rows, count, pitch, step, policy)` converts a rectangle of little-endian cells between binary32 and binary16 or BF16. `pitch` and `step` are signed byte strides between rows and columns. A zero stride broadcasts. Pass the source view starting at its lowest byte. For three rows of 17 binary16 cells, `pitch = i64(-34).bits` and `step = 2` read the last row first and preserve column order. The result is packed in row order. Both buffers must cover the complete rectangle before the first write. Empty rectangles succeed.
 
 Choose a `Float16Map` member named for its scalar conversion, such as `Float16Map::f32_bits_to_raw_f16_bits`, or construct the policy with `float16_map(bfloat, widen, retain)`. Set `bfloat` for BF16 and `widen` to produce binary32. The default NaN is positive and quiet. With `retain`, widening preserves every bit, narrowing to binary16 retains sign and the high ten fraction bits with a minimum NaN fraction of 1, and narrowing to BF16 preserves sign with a canonical quiet payload. `convert_float16_inplace(edit dst, policy)` reads whole words. Widening converts each low halfword to a full word. Narrowing packs the halfwords at the start and preserves the remaining bytes. `Float16Map::boxed_f16` writes a canonical half in the low bits of a zero-extended word.
 
@@ -294,12 +294,13 @@ In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It u
 
 Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status.
 
-Both strides are signed values passed as unsigned words. With checked
-arithmetic, use `0 -% 2` for a backward step of two bytes. A bare
-`-2` would refuse before the call. This example reads two rows of 17 signed halfwords in reverse column order and writes 34 binary32 values.
+Pass the bits of a signed stride in a word. For a typed `i64`
+argument, use `step.bits`. For a backward step of two bytes, use
+`i64(-2).bits`. A bare `-2` in a word argument would refuse under
+checked arithmetic. This example reads two rows of 17 signed halfwords in reverse column order and writes 34 binary32 values.
 
 ```text
-convert_int32_rows(edit dst, src, 2, 17, 34, (0 -% 2), 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)?
+convert_int32_rows(edit dst, src, 2, 17, 34, i64(-2).bits, 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)?
 ```
 
 The [native module](native/int32_rows.vive) offers the same operations. Grant `std@1/native/int32_rows.vive` and `asm:std@1/native/int32_rows.vive` to use `Int32Rounding::Ambient` or its direct forms `ambient_int32_rows` and `ambient_int32_inplace` with the direction argument omitted. These apply the host's rounding and subnormal controls. They can set floating exception flags and trap. The x86 provider processes 16 smaller cells with AVX-512F or eight wide cells with AVX-512DQ. For 64-bit input with precision traps enabled, each conversion publishes its result in order. Other targets use the scalar host operations. A nonempty checked call refuses the ambient direction.

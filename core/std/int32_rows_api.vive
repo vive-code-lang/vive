@@ -89,7 +89,7 @@ family Int32Layout(name, Kernels)
     unit = if load then size else 4
     output = if load then 4 else size
     available = if inplace then dst.len else src.len
-    expand PackedRectangle(available, unit, output)
+    expand PackedRectangle(rows, count, pitch, step, available, dst, unit, output)
     static for (_, mode) in Int32Map
       if policy == mode
         static for provider in Kernels
