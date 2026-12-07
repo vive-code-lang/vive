@@ -350,6 +350,21 @@ fn half_first samples:view<u32> =>
   0
 ```
 
+For an ordered choice, put each condition and its result on one line.
+End with the value to use if all conditions are false.
+
+```vive
+fn cell_bytes(x:word) -> :word
+  x <= u8.max => 1
+  x <= u16.max => 2
+  x <= u32.max => 4
+  8
+```
+
+Vive tests the conditions in order and evaluates only the selected
+result. A call ending in `?` can supply a condition, a selected result
+or the fallback. See the [example with effects](../core/tests/integration/source_forms/ordered_value.vive).
+
 ### Bind and return several results
 
 Use `:=` to introduce several locals with different types in one scope.
