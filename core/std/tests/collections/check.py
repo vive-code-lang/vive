@@ -282,7 +282,8 @@ def main():
         assert check(root, 'group-churn', group_churn(root)) == 1
         assert check(root, 'full-probe-cycle', full_probe_cycle(root)) == 1
         assert check(root, 'bit-counts', bit_counts(root)) == 0
-        check(root, 'orders', Path(__file__).with_name('orders.vive').read_text())
+        for name in ('orders', 'radix'):
+            check(root, name, Path(__file__).with_name(name + '.vive').read_text())
         check_rejected(root)
         for lib, name in [('vector', 'vec'), ('sequence', 'seq'), ('hash_map', 'map'), ('hash_set', 'set')]:
             flags = ('--deny', '0', '1') if name in ('vec', 'seq') else ('--deny', '17', '0')

@@ -264,6 +264,50 @@ column bit. This is a worked example of `asm fragment` and `static for`.
 
 Choose by the result you need. A binary heap transfers the highest-priority element on pop. Sorted search gives a position relative to the supplied span. Range operations move residents within their original allocation. Stable sorting preserves encounter order among equal keys. [Compare the algorithms and their failure paths](COVERAGE.md#search-and-reorder-a-range)
 
+### Sort rows or indices by one or more keys
+
+Select [`radix_sort`](radix_sort.vive) when each key is an unsigned
+integer and each row is safe to copy. Supply two places indexed by
+the same position. For example, sort a batch of readings by station,
+then time. The last key in the list has highest priority.
+
+```vive
+places: word
+struct Reading station time value:word
+signature Batch rows scratch:mutview<Reading>
+private timestamp r:Reading => r.time
+private station_id r:Reading => r.station
+
+instantiate StableRadixSort order Batch rows.len i rows[i] scratch[i] [timestamp station_id]
+
+fn sort_batch ..Batch
+  order(..)?
+```
+
+Equal keys retain their original order. Give `scratch` room for as
+many rows as `rows`. The two places can also be separate fields of
+one table. For example, move row IDs between `table[i].id` and
+`table[i].spare` while a key function reads `table[id].score`.
+The two places must be disjoint, and the score must stay with its
+original ID. Each key function receives the item last. It can take named
+parameters from the signature before the item.
+
+`order` finds the varying bits itself. If you already accumulated
+a mask while filling the input, use `order_with_mask(.., mask)?`.
+A nonzero mask **must include every varying bit of the first key**
+(`timestamp` here). Zero requests discovery. The sorter finds the varying
+bits of each remaining key.
+
+Supply key functions that return the same result for a given item
+throughout the sort. If a checked read, write or projection refuses,
+earlier edits remain visible. For an owner whose residents cannot be
+copied, use [the stable vector sort](stable_sort.vive).
+
+[Examples](tests/collections/radix.vive) include sorting one interval with
+`InsertionSort`. Its body can `break` when the preceding item is
+already in order. `OpenInsertion` shifts items the same way, leaving
+you a position where you can store a new item.
+
 ### Reduce a view to one value
 
 Select [`view_fold`](view_fold.vive) in your standard library modules.

@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Open a slot at pos by shifting earlier items to the right. Break
+# in the body when prior belongs before the new item.
+fragment OpenInsertion first pos cell prior
+  while pos > first
+    pos -= 1
+    prior := cell
+    pos += 1
+    ..body
+    cell = prior
+    pos -= 1
+
+fragment InsertionSort first end pos cell item prior local i
+  for i in first..end
+    if i == first continue
+    pos = i
+    item := cell
+    expand OpenInsertion first pos cell prior
+      ..body
+    if pos != i then cell = item
+
+fragment RadixOrder length index left right columns change local small rank column item prior less a b side low high previous ordered direction src dst next shift base limit mask bins scatter prefix j count i digit
+  # A single key needs at most 496 shifts for 32 items. Two passes
+  # over the histogram visit 512 bins. Each extra key adds work to
+  # every comparison, so switch to buckets sooner for multiple keys.
+  small = length <= 32
+  static for rank, _ in columns
+    if rank then small = length <= 16
+  if !change || small
+    expand InsertionSort 0 length index left item prior
+      less = 0
+      static for column in columns
+        a b = column(.., each [item prior])?
+        if a != b then less = a < b
+      if !less break
+      if !small goto radix
+    return
+
+  radix:
+  side = 0
+  static for column in columns
+    low high = 0 word.max
+    if !change
+      low high previous ordered = word.max ..0 1
+      static for direction, src in [left right]
+        if side == direction
+          for index in ..length
+            next = column(.., src)?
+            low high = min(low next), max(high next)
+            ordered &= previous <= next
+            if index then change |= previous ^ next
+            previous = next
+      if ordered then change = 0
+    while change
+      ctz shift change
+      base = low >> shift
+      limit = (high >> shift) - base
+      mask = (change >> shift) & 255
+      # Finish with one translated byte when all remaining high
+      # parts fit. Earlier digits keep their sparse varying bits.
+      if limit < 256
+        mask = 255
+        change = 0
+      else
+        limit = mask
+        base = 0
+      let bins:word[256] = ..0
+      static for direction, src dst in [left right, right left]
+        if side == direction
+          static for scatter in [0 1]
+            if scatter
+              prefix = 0
+              for j, count in bins over ..limit + 1
+                bins[j] = prefix
+                prefix += count
+            for i in ..length
+              index = i
+              item := src
+              digit = ((column(.., item)? >> shift) - base) & mask
+              index = bins[digit]
+              bins[digit] = index + 1
+              if scatter then dst = item
+      change &= (255 << shift) ^ word.max
+      side ^= 1
+  if side
+    for index in ..length
+      left = right
+
+# Stable order by unsigned key projections, least significant first.
+# The mask covers every varying bit of the first projection.
+family StableRadixSort name Inputs length index left right columns
+  places: word
+  arithmetic wrapping
+
+  private {name}_with_mask ..Inputs val {name}_varying
+    expand RadixOrder length index left right columns {name}_varying
+
+  private name ..Inputs
+    {name}_with_mask(.., 0)?
+
