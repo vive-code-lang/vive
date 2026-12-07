@@ -13,6 +13,11 @@ value has its destination type and all reads precede publication.
 A complete positional row of a code family can override its defaults.
 Short rows keep their required cells and named overrides.
 
+An external entry checks the same address ranges before publishing
+results. CPython borrows exact byte strings and compact ASCII in
+place. The byte translation provider shares one short-row lookup
+for both block sizes.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9164,3 +9169,5 @@ Interface review at `3f22c9ff0f30e8bb1cc39d58ab1b669c8e024d2e`: Use one code tab
 Interface review at `e48aebb7cf0776c9f804595d282d82864092e2de`: Check both literal range forms and the actual copy limit. Share borrowed word iteration, native storage operands and bounded imports across fixed views.
 
 Interface review at `9f7244c68d3a078030125d687d4898a7eec46bac`: Local tuple publication preserves record types. A complete row supplies every declared code column.
+
+Interface review at `89f5b9dd7837acb9950a86780204c6d1fd66c811`: For independent output addresses the native entry checks each extent before comparing them. The lookup provider shares its short-row kernel.
