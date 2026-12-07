@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e722760484bc12e62a36d06f6a3881e107f75865",
+  "reviewed_commit": "9bd161e2387a24e424e057ecb4feed569dc9f26e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19004,7 +19004,28 @@
     },
     {
       "path": "core/std/into_sequence.vive"
+    },
+    {
+      "path": "core/Vive/Core/Native/ScalarC/Results.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ResultTables.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ResultTables/Plan.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ResultTables/Check.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/ResultTables/Group.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/ResultTables/Block.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/ResultTables/Source.lean"
     }
   ],
-  "review_reason": "Share dynamic interface declarations, index checked headers and reuse feasible word and ordered mask facts."
+  "review_reason": "An independent reader validates packed literal results, continuations and empty keys. A method with an inline receiver ends at its contract boundary."
 }

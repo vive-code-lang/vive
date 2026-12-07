@@ -36,6 +36,19 @@ have a literal default. A [positional caller](../../surface/SYNTAX.md#pass-posit
 may omit any suffix of defaulted inputs. Compiled package
 interfaces preserve the defaults (VC-005, VC-012).
 
+If `type Id<T> = T`, `Id<u8>` accepts the same literals as
+`u8`. `Id<Row>` has the visible fields of `Row`, and
+`Id<view<u8>>` supports indexing. An alias retains the defining
+module’s visibility rules. Defaults must fit their resolved
+type even when the caller supplies every argument. The compiler
+indexes inputs once for both exits and the defaults.
+
+A [dynamic receiver](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+can declare its methods inline. The interface and receiver
+then have the same name. A method can omit `fn` when its own
+name is unambiguous. Its receiver, modes and loans keep their
+normal checks (VC-005, VC-012).
+
 A nonempty integer or byte statement match can omit its final
 default arm. An unmatched input continues after the match with
 its places unchanged. Reads still require initialization on
@@ -72,9 +85,10 @@ an existing Python reference.
   explicit rounding direction or the host's floating-point
   environment, including its exception behavior.
 - [Transpose byte matrices](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
-  in tiles. Short or overlapping output windows keep the
-  original ordered traversal.
+  in tiles of 4, 8 or 16 columns. Short or overlapping output
+  windows keep the original ordered traversal.
 - Lists and deques share [consuming iteration](../../core/std/into_sequence.vive).
+  Only the consuming iterators load the shared family.
   B-trees and hash maps share [key and value projections](../../core/std/map_projections.vive),
   including disposal of the companion and recovery of unused pairs.
 
@@ -100,28 +114,16 @@ The widest stream bounds the column arithmetic. Every row must
 fit its descriptor. If two views might overlap, the compiler
 checks their separation or uses the original ordered traversal.
 
-Literal and predicate typing follows transparent aliases, including
-an alias that selects its scalar type from a parameter. Integer
-defaults must fit the resolved type even when a caller supplies
-every argument. The byte transpose now shares its traversal across
-4, 8 and 16 columns. Only consuming list and deque iterators need
-to import the `IntoSequence` family.
+Word bounds flow along feasible edges. A sole forward input
+replaces its earlier contribution. In a grouped loop, clearing
+bits below one threshold preserves a higher comparison on the
+same masked word (VC-001, VC-014, VC-019).
 
-[A dynamic receiver](../../surface/spec/SPEC.md) can declare
-its methods inline. The interface and receiver then have the
-same name. A method can omit `fn` when its own name is
-unambiguous. Its receiver, modes and loans keep their normal
-checks (VC-005, VC-012).
-
-A type alias that selects an argument preserves its record fields or
-indexed view, including the defining module’s visibility rules.
-
-Header admission indexes inputs once for both exits and any
-default values. Word bounds flow along feasible edges. A sole
-forward input replaces its earlier contribution. In a grouped
-loop, clearing bits below one threshold preserves a higher
-comparison on the same masked word. The upper comparison can
-then reuse the original masked value (VC-001, VC-014, VC-019).
+Equality tests that choose several constant results can lower
+to a single [table lookup](../../core/design/loop-optimizer.md).
+Shared tails stay in the original control flow. The source and
+C readers check every result and every gap, including a real
+zero among missing keys (VC-001, VC-014, VC-019).
 
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
@@ -9114,3 +9116,5 @@ Interface review at `ec53b12795204a1fd379c726c24eb777635b66ec`: Accept private p
 Interface review at `e10ef8951c6ee06eca5253c0280fbf407c8c7e07`: Use the resolved scalar type for aliases and input defaults, share byte transpose tiles, and keep consuming iteration separate from direction tables.
 
 Interface review at `e722760484bc12e62a36d06f6a3881e107f75865`: Share dynamic interface declarations, index checked headers and reuse feasible word and ordered mask facts.
+
+Interface review at `9bd161e2387a24e424e057ecb4feed569dc9f26e`: An independent reader validates packed literal results, continuations and empty keys. A method with an inline receiver ends at its contract boundary.
