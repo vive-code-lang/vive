@@ -10,8 +10,7 @@ fn paint(count fresh:word, spans:Span[], edit seen:mutview<Pair>)
   using row
   vector_extend_to(edit row, cap, Pair(1, 3))?
   for i, span in spans
-    at = span.start
-    if fresh
-      vector_truncate(edit row, edit at)?
-    vector_fill_reserved(edit row, at count, span.value)?
+    length = span.start
+    if fresh then row.vector_truncate(..)?
+    vector_fill_reserved(edit row, length count, span.value)?
     seen[i] = row[span.pick]
