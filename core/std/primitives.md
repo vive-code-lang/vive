@@ -292,10 +292,14 @@ In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It u
 - `int32_write_map(floating, input_signed, signed)` reads binary32 or a signed or unsigned 32-bit integer. It rounds floating inputs and clamps the result to the output range. Infinities select their respective endpoints. NaNs select the upper endpoint.
 - `convert_int32_inplace(edit dst, width, policy, direction)` takes a write policy and width 8, 16 or 32. It packs a whole number of 32-bit cells into the prefix of `dst`, preserving the suffix.
 
-Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status. This example reads two rows of 17 signed halfwords in reverse column order and writes 34 binary32 values.
+Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status.
+
+Both strides are signed values passed as unsigned words. With checked
+arithmetic, use `0 -% 2` for a backward step of two bytes. A bare
+`-2` would refuse before the call. This example reads two rows of 17 signed halfwords in reverse column order and writes 34 binary32 values.
 
 ```text
-convert_int32_rows(edit dst, src, 2, 17, 34, -2, 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)?
+convert_int32_rows(edit dst, src, 2, 17, 34, (0 -% 2), 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)?
 ```
 
 The [native module](native/int32_rows.vive) offers the same operations. Grant `std@1/native/int32_rows.vive` and `asm:std@1/native/int32_rows.vive` to use `Int32Rounding::Ambient` or its direct forms `ambient_int32_rows` and `ambient_int32_inplace` with the direction argument omitted. These apply the host's rounding and subnormal controls. They can set floating exception flags and trap. The x86 provider processes 16 smaller cells with AVX-512F or eight wide cells with AVX-512DQ. For 64-bit input with precision traps enabled, each conversion publishes its result in order. Other targets use the scalar host operations. A nonempty checked call refuses the ambient direction.
