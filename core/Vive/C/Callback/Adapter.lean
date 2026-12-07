@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Trampoline
+import Vive.C.Scalar.Foreign.Handler
 
 /-! Read the function containing the stack context, the foreign call, the post-call fault check and both publication branches. The callback, context pointer, input projections and final stage are resolved by name. -/
 namespace Vive.C.Callback
@@ -42,14 +43,10 @@ private def externalCall (cb ctx out : String) (sig : Signature) : Read (String 
   guard (sig.name :: cb :: out :: ctx :: status :: symbol :: names sig).Nodup
   return (status,symbol,inputs)
 
-private def copies (status result out : String) : Read Publish := do
-  let write := assignment result out
-  expect ("if (" ++ status ++ ") {")
-  let yes ← accept write
-  expect "} else {"
-  let no ← accept write
-  expect ("} return " ++ status ++ "; }")
-  return ⟨yes,no⟩
+private def copies (status result out : String) : Read Publish := fun ts => do
+  let (yes,no) ← Scalar.Foreign.Parser.exitBodies status ts
+  let write := complete (accept (assignment result out))
+  return (⟨← write yes, ← write no⟩,[])
 
 def adapter : Read Adapter := do
   let (callback,tag) ← trampoline
@@ -61,10 +58,8 @@ def adapter : Read Adapter := do
   let publish ← copies status worker.output out
   return {callback,worker,symbol,inputs,raiseFault,publish}
 
-private def annotation := "/* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"
-
 def parse (text : String) : Option Adapter := do
-  complete adapter (← Scalar.Lexer.tokenize (text.replace annotation " "))
+  complete adapter (← Scalar.Lexer.tokenize (text.replace Scalar.Foreign.Parser.annotation " "))
 
 end Parser
 

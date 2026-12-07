@@ -752,6 +752,21 @@ run_cmd
     throwError "missed a host edit visible on refusal"
 
 run_cmd
+  let name := "reported"
+  let input ← Vive.Compiler.load "../../core/bench/foreign/readonly-view/views.vive"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let req := request false
+  let prod := (← IO.ofExcept (Authority.inspect req input p name)).product
+  let lower := (← IO.ofExcept (req.prepare p name)).lowering
+  let read := fun raw => Vive.Compiler.Rendered.Views.Providers.read req p lower.graph name (.ok raw)
+    (Vive.Compiler.Optimization.choices lower) .borrowed
+  discard <| IO.ofExcept (read prod)
+  let reversed := prod.unit.definitions.map fun defn =>
+    if (defn.splitOn "ff_split_report(").length > 1 then defn.replace "if (!" "if (" else defn
+  if (read {prod with unit := {prod.unit with definitions := reversed}}).isOk then
+    throwError "accepted a provider that published the other exit's result"
+
+run_cmd
   -- The accumulator can wrap a full word while the final signed
   -- shift observes its low 32 bits. A second client observes the
   -- high bits on one exit and needs a full-width object there.

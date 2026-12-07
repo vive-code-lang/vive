@@ -34,9 +34,9 @@ private theorem copy (read : Foreign.Parser.copy params args ts = some (pair,tai
   cases read
   exact ⟨found Variable.pointer _ dst,found Actual.pointer _ src⟩
 
-private theorem branch (read : Foreign.Parser.branch params args n ts = some (ops,tail)) :
+private theorem branch (read : Foreign.Parser.branch params args n ts = some ops) :
     ∀ p ∈ ops, Routed params args p := by
-  induction n generalizing ts ops tail with
+  induction n generalizing ts ops with
   | zero =>
     unfold Foreign.Parser.branch at read
     split at read <;> try contradiction
@@ -46,15 +46,14 @@ private theorem branch (read : Foreign.Parser.branch params args n ts = some (op
     split at read <;> try contradiction
     · cases read; simp
     · obtain ⟨⟨pair,next⟩,hit,read⟩ := Option.bind_eq_some.mp read
-      obtain ⟨⟨more,last⟩,rest,read⟩ := Option.bind_eq_some.mp read
+      obtain ⟨more,rest,read⟩ := Option.bind_eq_some.mp read
       cases read
-      exact List.forall_mem_cons.mpr ⟨copy hit,ih (ts := next) (tail := tail) (by simp_all)⟩
+      exact List.forall_mem_cons.mpr ⟨copy hit,ih (ts := next) (by simp_all)⟩
 
-private theorem copies (read : Foreign.Parser.copies params args ts = some (ops,tail)) :
+private theorem copies (read : Foreign.Parser.copies params args ts = some ops) :
     (ops.map Prod.fst).Nodup ∧ ∀ p ∈ ops, Routed params args p := by
   unfold Foreign.Parser.copies at read
-  split at read <;> try contradiction
-  obtain ⟨⟨ps,ts⟩,hit,read⟩ := Option.bind_eq_some.mp read
+  obtain ⟨_,hit,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,unique,read⟩ := Option.bind_eq_some.mp read
   cases read
   exact ⟨by simpa [guard] using unique,branch hit⟩
@@ -77,8 +76,8 @@ private theorem stage {i : Nat} (read : args.mapM (Foreign.Parser.operand params
     | succ j => exact ih (i := j) (ops := xs) more ptr
 
 private theorem together (ports : args.mapM (Foreign.Parser.operand params locals) = some ops)
-    (good : Foreign.Parser.copies params args ts = some (yes,tail))
-    (bad : Foreign.Parser.copies params args rest = some (no,other)) :
+    (good : Foreign.Parser.copies params args ts = some yes)
+    (bad : Foreign.Parser.copies params args rest = some no) :
     Shape ⟨name,params,symbol,ops,yes,no⟩ := by
   obtain ⟨yes,first⟩ := copies good
   obtain ⟨no,last⟩ := copies bad
@@ -104,12 +103,9 @@ theorem parsedWith (read : Foreign.Parser.readWith head decode text = some (para
   obtain ⟨⟨_,_⟩,seen_,eq⟩ := Option.bind_eq_some.mp read
   cases eq
   unfold Foreign.Parser.exits at seen_
-  split at seen_ <;> try contradiction
+  obtain ⟨⟨_,_⟩,_,seen_⟩ := Option.bind_eq_some.mp seen_
   obtain ⟨_,good,seen_⟩ := Option.bind_eq_some.mp seen_
-  split at seen_ <;> try contradiction
   obtain ⟨_,bad,seen_⟩ := Option.bind_eq_some.mp seen_
-  split at seen_ <;> try contradiction
-  obtain ⟨_,_,seen_⟩ := Option.bind_eq_some.mp seen_
   cases seen_
   exact together ports good bad
 

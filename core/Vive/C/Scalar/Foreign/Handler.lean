@@ -40,21 +40,19 @@ def copy (params : List Variable) (host : List Actual) (ts : Tokens) : Option ((
   let j ← host.findIdx? fun a => a.pointer && a.place == src
   return ((i,j),tail)
 
-def branch (params : List Variable) (actuals : List Actual) : Nat → Tokens → Option (Copies × Tokens)
-  | _,.symbol "}" :: ts => some ([],ts)
+def branch (params : List Variable) (actuals : List Actual) : Nat → Tokens → Option Copies
+  | _,[] => some []
   | n+1,ts => do
     let (head,tail) ← copy params actuals ts
-    let (body,rest) ← branch params actuals n tail
-    return (head :: body,rest)
+    return head :: (← branch params actuals n tail)
   | _,_ => none
 
-def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Option (Copies × Tokens) := do
-  let .symbol "{" :: ts := ts | none
-  let (writes,rest) ← branch params actuals ts.length ts
+def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Option Copies := do
+  let writes ← branch params actuals ts.length ts
   guard (writes.map Prod.fst).Nodup
-  return (writes,rest)
+  return writes
 
-private def annotation := "/* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"
+def annotation := "/* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"
 
 structure Seen (V L : Type) where
   name : String
@@ -75,12 +73,25 @@ def seen (signature : Tokens → Option (String × List V × Tokens)) (decls : T
   guard (Lexer.identifier status)
   return ⟨name,formals,locals,symbol,args,status,ts⟩
 
-def exits (params : List Variable) (args : List Actual) (status : String) (ts : Tokens) : Option (Copies × Copies) := do
-  let .name "if" :: .symbol "(" :: .name test :: .symbol ")" :: ts := ts | none
-  let (yes,.name "else" :: ts) ← copies params args ts | none
-  let (no,[.name "return",.name flag,.symbol ";",.symbol "}"]) ← copies params args ts | none
-  guard (test == status && flag == status)
+/-- Split the two write lists only after checking which status reaches each return. -/
+def exitBodies (status : String) (ts : Tokens) : Option (Tokens × Tokens) := do
+  if ts == [.name "return", .name status, .symbol ";", .symbol "}"] then return ([],[])
+  let .name "if" :: .symbol "(" :: .symbol "!" :: .name test :: .symbol ")" :: ts := ts | none
+  guard (test == status)
+  let (no,rest) ← match ts with
+    | .name "return" :: .name "false" :: .symbol ";" :: rest => some ([],rest)
+    | .symbol "{" :: body => do
+      let (no,.name "return" :: .name "false" :: .symbol ";" :: .symbol "}" :: rest) :=
+        body.span (· != .name "return") | none
+      pure (no,rest)
+    | _ => none
+  let (yes,[.name "return", .name "true", .symbol ";", .symbol "}"]) :=
+    rest.span (· != .name "return") | none
   return (yes,no)
+
+def exits (params : List Variable) (args : List Actual) (status : String) (ts : Tokens) : Option (Copies × Copies) := do
+  let (yes,no) ← exitBodies status ts
+  return (← copies params args yes, ← copies params args no)
 
 def readWith (signature : Tokens → Option (String × List V × Tokens))
     (operands : List V → List Actual → Option (List Variable × List Actual))
