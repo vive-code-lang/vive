@@ -331,12 +331,12 @@ theorem body_iff (h : Header) : h.body path source firstLine codes sites = .ok r
   by_cases empty : h.expression.isEmpty = true
   · simp only [Frame.Logical.Header.body,if_pos empty,bind_result,lexFrame,Grammar.Lexer.lexMixed_ok_iff,prepare_iff]
     constructor
-    · rintro ⟨ts,read,prepared⟩
-      exact ⟨_,.physical empty ts read ((Terminal.indent_iff ..).mp rfl),prepared⟩
+    · rintro ⟨ts,read,raw,marked,prepared⟩
+      exact ⟨_,.physical empty ts read ((Terminal.indent_iff ..).mp marked),prepared⟩
     · rintro ⟨ts,read,prepared⟩
       cases read with
       | physical _ raw read marked =>
-        exact ⟨raw,read,by rw [(Terminal.indent_iff ..).mpr marked]; exact prepared⟩
+        exact ⟨raw,read,_,(Terminal.indent_iff ..).mpr marked,prepared⟩
       | inline ne => contradiction
   · rw [inline_iff h empty]
     constructor

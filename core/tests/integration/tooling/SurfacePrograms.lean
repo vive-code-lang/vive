@@ -329,6 +329,9 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let ordered ← IO.FS.readFile "tests/integration/source_forms/ordered_value.vive"
+  let (file,p) ← unit ordered
+  framedEdits (fileCatalog file p) p [("choose","x","y"),("choose","22","23"),("choose","11","10")]
   let suffix ← IO.FS.readFile "tests/integration/source_forms/declared_results.vive"
   let typed := "kind:word width flags:word=0"
   for fields in [typed, "kind:word, width flags:word=0"] do

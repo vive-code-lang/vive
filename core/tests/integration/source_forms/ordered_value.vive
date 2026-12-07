@@ -1,0 +1,13 @@
+places: word
+private fn tick(edit steps:word, arg:word) -> :word
+  steps += 1
+  guard arg != 99
+  arg
+private fn choose(edit steps:word, x:word, y:word) =>
+  tick(edit steps, x)? => tick(edit steps, x * 33)?
+  tick(edit steps, y)? => tick(edit steps, 22)?
+  tick(edit steps, 11)?
+fn caller(x:word, y:word) -> code:word count:word status:word
+  steps = 0
+  if try choose(steps, x, y, picked) return picked, steps, 1
+  return 0, steps, 0

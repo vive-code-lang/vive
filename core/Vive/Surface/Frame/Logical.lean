@@ -161,13 +161,13 @@ def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
       {t with text := privateSymbol t.text}
     else t
 
-def Header.indented (h : Header) (ts : Array Token) : Array Token :=
-  if h.outputs.any (·.name == anonymousResult) then Terminal.mark ts else ts
+def Header.indented (h : Header) (path : String) (ts : Array Token) :=
+  if h.outputs.any (·.name == anonymousResult) then Terminal.mark path ts else .ok ts
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
   let tokens ← lexFrame path source firstLine
-  if h.expression.isEmpty then prepareBody path (h.indented (privateTokens sites tokens)) tables h.codeNames
+  if h.expression.isEmpty then prepareBody path (← h.indented path (privateTokens sites tokens)) tables h.codeNames
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path tables

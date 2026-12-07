@@ -594,6 +594,26 @@ fn caller data:bytes<u16le> pos -> a b c
         assert bad.returncode == 1, body
 
 
+def check_ordered_value(work):
+    source = Path(__file__).with_name("ordered_value.vive").read_text()
+    fn = export(work, source, [WORD, WORD])
+    check_framed(work)
+    assert observe(fn, 1, 99) == (33, 2, 1)
+    assert observe(fn, 0, 7) == (22, 3, 1)
+    assert observe(fn, 0, 0) == (11, 3, 1)
+    assert observe(fn, 99, 7) == (0, 1, 0)
+    assert observe(fn, 3, 7) == (0, 2, 0)
+    invalid = work / "bad.vive"
+    for body, location, message in [
+        ("  => 7\n  5", "2:3", "expected a predicate"),
+        ("  x =>\n  5", "2:5", "expected a selected value"),
+        ("  x => 7", "2:5", "expected a final fallback value"),
+    ]:
+        invalid.write_text("fn bad(x:word) -> :word\n" + body + "\n")
+        bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", invalid], capture_output=True)
+        assert bad.returncode == 1 and f":{location}: S_SYNTAX: {message}".encode() in bad.stderr
+
+
 def check_result_lifetimes(work):
     fn = export(work, """places: word
 record Item value:word
@@ -2693,7 +2713,7 @@ def main():
         check_protected_forwarding, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
-        check_edit_defaults, check_anonymous_results, check_terminal_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
+        check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,

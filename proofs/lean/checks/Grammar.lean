@@ -14,6 +14,11 @@ open ViveProofs
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar ← IO.ofExcept (Grammar.read text)
+  let ordered ← IO.FS.readFile "../../core/tests/integration/source_forms/ordered_value.vive"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "ordered value" ordered .logical)
+  for bad in [ordered.replace "  tick(edit steps, 11)?\n" "", ordered.replace "y:word) =>" "y:word) -> answer:word"] do
+    if (Grammar.recognize grammar "logical-program" "ordered value" bad .logical).isOk then
+      throwError "accepted a condition outside an ordered value"
   let suffix ← IO.FS.readFile "../../core/tests/integration/source_forms/declared_results.vive"
   let typed := "kind:word width flags:word=0"
   for fields in [typed, "kind:word, width flags:word=0"] do

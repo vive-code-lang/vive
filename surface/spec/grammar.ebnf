@@ -265,7 +265,11 @@ logical-procedure = logical-introducer, frame-word, [ "cold" ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )
-                    | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
+                    | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body )
+                    | [ procedure-inputs ], ( "=>" | "->", ":", frame-word, [ logical-refusal ] ), ordered-body ) ;
+ordered-body = NEWLINE, INDENT, [ code-default ], logical-statements,
+               conditional-rule, { conditional-rule }, logical-value, NEWLINE, DEDENT ;
+conditional-rule = logical-condition, "=>", logical-value, NEWLINE ;
 (* The final value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A named call or a control
    transfer uses the ordinary statement syntax in that position. *)

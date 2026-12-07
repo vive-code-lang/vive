@@ -2,8 +2,8 @@
 import Vive.Surface.Frame.Logical
 import ViveProofs.Parser.Layout.Static.Sites
 
-/-! The anonymous block adds at most one marker, located at the
-    beginning of the selected last row. Every operand keeps its site. -/
+/-! Ordered conditional values in an anonymous body end in an explicit final value.
+    Earlier rows and all expression operands retain their sites. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Frame.Logical (Header)
@@ -12,10 +12,10 @@ open Frame.Logical.Terminal
 
 def Selected (h : Header) (ts : Array Token) (i : Nat) :=
   h.outputs.any (·.name == Frame.anonymousResult) = true ∧ 1 < ts.size ∧
-    rowStart ts (ts.size-1-1) = i ∧ ts[i]!.column = ts[0]!.column ∧ value ts i (ts.size-1) = true
+    rowStart ts (ts.size-1-1) = i ∧ ts[i]!.column = ts[0]!.column ∧ finalValue ts i (ts.size-1) = true
 
 theorem start_iff : start? ts = some i ↔ 1 < ts.size ∧
-    rowStart ts (ts.size-1-1) = i ∧ ts[i]!.column = ts[0]!.column ∧ value ts i (ts.size-1) = true := by
+    rowStart ts (ts.size-1-1) = i ∧ ts[i]!.column = ts[0]!.column ∧ finalValue ts i (ts.size-1) = true := by
   unfold start?
   by_cases live : 1 < ts.size
   · simp [guard,live,Alternative.failure]
@@ -36,74 +36,148 @@ theorem Selected.before (s : Selected h ts i) : i+1 < ts.size := by
   have := earlier ts (ts.size-1-1)
   omega
 
-def spelling (ts : Array Token) (i : Nat) :=
-  ts.toList.take i ++ ts[i]!.toSite.token "return" :: ts.toList.drop i
+/-- A rule has one outer-column condition before an unparenthesized
+    delimiter and a nonempty value on its right. -/
+def Chosen (ts : Array Token) (a : Arm stop) :=
+  rowStart ts (stop-1) = a.start ∧ ts[a.start]!.column = ts[0]!.column ∧
+    delimiter? ts a.start stop = some a.arrow ∧ (a.start == a.arrow || value ts a.start a.arrow true) = true
 
-theorem inserted (live : i < ts.size) : (insert ts i).toList = spelling ts i := by
+theorem preceding_iff : preceding? ts stop = some a ↔ Chosen ts a := by
+  cases a
+  simp [preceding?,Chosen,guard,Option.bind_eq_some,Alternative.failure]
+  grind
+
+def emitRule (ts : Array Token) (a : Arm stop) :=
+  ts[a.start]!.toSite.token "if" :: (ts.extract a.start a.arrow).toList ++
+    ts[a.arrow]!.toSite.token "return" :: (ts.extract (a.arrow+1) stop).toList
+
+inductive Clauses (ts : Array Token) : Nat → List Token → Prop
+  | prior (h : ∀ a : Arm stop, ¬Chosen ts a) : Clauses ts stop (ts.extract 0 stop).toList
+  | ordered {a : Arm stop} (h : Chosen ts a) (complete : a.missing? = none) (r : Clauses ts a.start xs) : Clauses ts stop (xs ++ emitRule ts a)
+
+theorem ordered (ts : Array Token) (stop : Nat) (ok : rules path ts stop = .ok out) : Clauses ts stop out.toList := by
+  rw [rules] at ok
+  split at ok
+  · rename_i absent
+    cases ok
+    exact .prior (fun a h => by have := preceding_iff.mpr h; simp [absent] at this)
+  · rename_i a picked
+    cases complete : a.missing? <;> simp [complete,bind,Except.bind,failAt,pure,Except.pure] at ok
+    cases prev : rules path ts a.start <;> simp [prev,pure,Except.pure] at ok
+    cases ok
+    simpa [emitRule,List.append_assoc] using Clauses.ordered (preceding_iff.mp picked) complete (ordered ts a.start prev)
+termination_by stop
+decreasing_by grind [Arm.inside]
+
+theorem unique (r : Clauses ts stop xs) : rules path ts stop = .ok xs.toArray := by
+  induction r with
+  | prior h =>
+    rw [rules]
+    split
+    · simp only [Array.toArray_toList]; rfl
+    · rename_i a found
+      exact (h a (preceding_iff.mp found)).elim
+  | ordered h complete _ ih =>
+    rw [rules,preceding_iff.mpr h]
+    simp only [complete,ih,bind,Except.bind,pure,Except.pure,Except.ok.injEq]
+    apply Array.toList_inj.mp
+    simp [emitRule,List.append_assoc]
+
+private theorem entire {ts : Array Token} : Static.Traced ts.toList (ts.extract i j).toList := by
+  intro t mem
+  obtain ⟨k,h,rfl⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
+  rw [Array.getElem_extract]
+  exact ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
+
+private theorem synthetic {ts : Array Token} (live : i < ts.size) :
+    Static.Origin ts.toList (ts[i]!.toSite.token keyword) := by
+  refine ⟨ts[i]!,?_,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  rw [Array.mem_toList_iff,getElem!_pos ts i live]
+  exact Array.getElem_mem live
+
+theorem Clauses.sites (r : Clauses ts stop xs) (live : stop ≤ ts.size) : Static.Traced ts.toList xs := by
+  induction r with
+  | prior _ => exact entire
+  | @ordered stop _ a _ _ _ ih =>
+    have := a.inside
+    apply Static.Traced.append (ih (by omega))
+    exact Static.Traced.append (Static.Traced.cons (synthetic (by omega)) entire)
+      (Static.Traced.cons (synthetic (by omega)) entire)
+
+def spelling (ts : Array Token) (i : Nat) :=
+  ts[i]!.toSite.token "return" :: ts.toList.drop i
+
+theorem inserted (live : i < ts.size) : (result (ts.extract i ts.size)).toList = spelling ts i := by
   have found : 0 < (ts.extract i ts.size).size := by simp; omega
   have token : (ts.extract i ts.size)[0]! = ts[i]! := by
     rw [getElem!_pos (ts.extract i ts.size) 0 found, Array.getElem_extract, getElem!_pos ts i live]
     rfl
-  unfold Frame.Logical.Terminal.insert result spelling
+  unfold result spelling
   rw [token]
   simp [List.extract_eq_drop_take]
   apply List.take_of_length_le
   simp
 
-inductive Indented (h : Header) (ts : Array Token) : Array Token → Prop
-  | plain (absent : ∀ i, ¬Selected h ts i) : Indented h ts ts
-  | result (at_ : Selected h ts i) (placed : written.toList = spelling ts i) : Indented h ts written
+abbrev applicable (h : Header) := h.outputs.any (·.name == Frame.anonymousResult)
 
-theorem indent_iff (h : Header) (ts : Array Token) : h.indented ts = written ↔ Indented h ts written := by
+inductive Indented (h : Header) (ts : Array Token) : Array Token → Prop
+  | skipped (no : applicable h ≠ true) : Indented h ts ts
+  | plain (no : preceding? ts (ts.size-1) = none) (absent : ∀ i, ¬Selected h ts i) : Indented h ts ts
+  | result (no : preceding? ts (ts.size-1) = none) (at_ : Selected h ts i)
+      (group : Clauses ts i previous) (placed : written.toList = previous ++ spelling ts i) : Indented h ts written
+
+theorem indent_iff (h : Header) (ts : Array Token) : h.indented path ts = .ok written ↔ Indented h ts written := by
   constructor
-  · intro eq; subst written
-    unfold Header.indented
+  · unfold Header.indented
     split
     · rename_i yes
       unfold mark
-      split
-      · rename_i no
-        apply Indented.plain
-        intro i ⟨_,cond⟩
-        have := start_iff.mpr cond
-        simp [no] at this
-      · rename_i i hit
-        have cond : Selected h ts i := ⟨yes,start_iff.mp hit⟩
-        exact .result cond (inserted (by have := cond.before; omega))
-    · rename_i absent
-      exact .plain (fun _ sel => absent sel.1)
+      cases no : preceding? ts (ts.size-1) <;> simp only [failAt,bind,Except.bind,pure,Except.pure]
+      · cases hit : start? ts
+        · intro eq; cases eq
+          apply Indented.plain no
+          intro i ⟨_,cond⟩
+          have := start_iff.mpr cond
+          simp [hit] at this
+        · rename_i i
+          intro got
+          cases prev : rules path ts i <;> simp [prev] at got
+          cases got
+          have cond : Selected h ts i := ⟨yes,start_iff.mp hit⟩
+          exact .result no cond (ordered ts i prev) (by rw [Array.toList_append, inserted (by have := cond.before; omega)])
+      · simp
+    · intro eq; cases eq
+      exact .skipped (by assumption)
   · intro r
     cases r with
-    | plain absent =>
-      unfold Header.indented mark
+    | skipped no => simp [Header.indented,show h.outputs.any _ ≠ true from no]
+    | plain no absent =>
+      unfold Header.indented
       split
       · rename_i yes
         cases e : start? written with
-        | none => rfl
+        | none => simp [mark,no,e,pure,Except.pure,bind,Except.bind]
         | some i => exact (absent i ⟨yes,start_iff.mp e⟩).elim
       · rfl
-    | result cond placed =>
-      simp only [Header.indented,cond.1,↓reduceIte,mark,start_iff.mpr cond.2]
+    | result no cond group placed =>
+      have ok := unique (path:=path) group
+      simp [Header.indented,cond.1,mark,no,start_iff.mpr cond.2,ok,bind,Except.bind,pure,Except.pure]
       apply Array.toList_inj.mp
-      exact (inserted (by have := cond.before; omega)).trans placed.symm
+      rw [Array.toList_append, List.toList_toArray, inserted (by have := cond.before; omega),placed]
 
 theorem Indented.sites (r : Indented h ts written) :
     Static.Traced ts.toList written.toList ∧ written.back? = ts.back? := by
   cases r with
-  | plain => exact ⟨.refl,rfl⟩
-  | @result i _ cond placed =>
+  | skipped | plain => exact ⟨.refl,rfl⟩
+  | @result i _ _ _ cond group placed =>
     have live : i < ts.size := by have := cond.before; omega
     have member : ts[i]! ∈ ts.toList := by
       rw [Array.mem_toList_iff,getElem!_pos ts i live]
       exact Array.getElem_mem live
     rw [← Array.getLast?_toList,← Array.getLast?_toList,placed,spelling]
     constructor
-    · intro t mem
-      rcases List.mem_append.mp mem with kept | tail_
-      · exact ⟨t,List.mem_of_mem_take kept,.refl⟩
-      rcases List.mem_cons.mp tail_ with rfl | kept
-      · exact ⟨_,member,rfl,rfl,Nat.le_refl _,.inr rfl⟩
-      · exact ⟨t,List.mem_of_mem_drop kept,.refl⟩
+    · apply Static.Traced.append (group.sites (by omega))
+      exact Static.Traced.cons (synthetic live) (fun t mem => ⟨t,List.mem_of_mem_drop mem,.refl⟩)
     · have later : ¬ts.toList.length ≤ i := by simp [live]
       have ne := List.getLast?_isSome.mpr (List.ne_nil_of_mem member)
       rw [List.getLast?_append,List.getLast?_cons,List.getLast?_drop,if_neg later]
