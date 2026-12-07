@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.460 / contract 473.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b3f8aa460396de4e7364724be214636c6e890310`.
+> **Paired edition 0.1-draft.460 / contract 473.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `4178f8fe5a05bd18bd93033b6bbe67ba5cc8bcd3`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2080,12 +2080,14 @@ provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":"
 provider-mode = "noescape" | "threadsafe", [ "noescape" ] | "transfer" ;
 provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-word ]
                 | "*", CORE-NAME, [ c-arguments ], c-function-result ;
-provider-abi = [ c-arguments ], ( "value" | "zero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
+provider-abi = [ c-arguments ], ( "value" | "zero" | "nonzero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
 c-arguments = "(", [ c-input, { ",", c-input } ], ")" ;
-c-input = "_" | [ "data", ":" ], c-pointer | ( "len" | "out" ), ":", C-BASE, "*" ;
+c-input = "_" | [ "data", ":" ], c-pointer | "len", ":", C-BASE, "*"
+        | ( "out" | "inout" ), ":", c-cell ;
+c-cell = C-BASE, "*" | c-pointer, "*" ;
 c-end = "end", "(", CORE-NAME, ")" ;
 c-pointer = [ "const" ], C-BASE, "*" ;
-c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonnegative" | "void" | c-end
+c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonzero" | "nonnegative" | "void" | c-end
                   | ( "nonnull" | "nullable" ), "(", c-pointer, ")" ;
 braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature, "=", provider-target,
                   [ provider-effect ], ";" ;

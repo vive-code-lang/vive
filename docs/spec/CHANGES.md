@@ -38,6 +38,31 @@ with a single calling context can pass known inputs to a nested worker.
 The optimizer checks the original graph and the native callers keep
 their existing signatures (VC-014, VC-019).
 
+An iterator can return updated cursors and object addresses through
+native pointers. Use `inout:T*` to initialize a temporary from
+a value input. With `out:T**` or `inout:T**`, the result is
+a word holding an address. The same spelling with `const T**`
+keeps the referent read-only. The [worked call](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
+uses `nonzero` to publish the outputs only when the iterator
+returns a nonzero integer (VC-005, VC-012, VC-016).
+
+[Worker summaries](../../core/design/loop-optimizer.md) can retain
+a 32-bit bound established further down the call chain. Each
+summary covers both exits. Public inputs and results keep their
+declared width (VC-014, VC-019).
+
+If you read [package interfaces](../../core/design/packages.md#what-a-library-publishes)
+directly, treat an absent optional slot field as `null`. Omitting those
+entries reduces the storage and work needed to read a package.
+The `signature` and `contract` commands keep their previous formats
+(VC-012, VC-016).
+
+The [integer row policies](../../core/std/primitives.md) can promote
+binary32 through binary64 before rounding to a signed or unsigned
+integer. The explicit directions have exact bit semantics. Ambient
+rounding observes the host’s floating-point environment, including
+the effect of promotion on subnormals and signaling NaNs.
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9011,3 +9036,5 @@ Interface review at `df0eaa65cfb565da27e5980e371622462d338907`: Review specializ
 Interface review at `cf492360ad3eead3f5c3dc1aab1f78c09c64d270`: Review widths for comparison operands and the selected value
 
 Interface review at `b3f8aa460396de4e7364724be214636c6e890310`: Review header outputs, code defaults, shared inputs, word bounds and byte reductions
+
+Interface review at `4178f8fe5a05bd18bd93033b6bbe67ba5cc8bcd3`: Review the scope proof, native cursor results, nested word widths, promoted rows and optional slot data

@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.460 / contract 473<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b3f8aa460396de4e7364724be214636c6e890310">b3f8aa4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.460 / contract 473<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/4178f8fe5a05bd18bd93033b6bbe67ba5cc8bcd3">4178f8f</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -290,11 +290,16 @@ Write hints in C argument order. Use <code>_</code> or omit trailing hints
 to pass the corresponding inputs unchanged. A byte view with
 <code>len:T*</code> passes its address and a pointer to a count initialized
 to its length. Writing that count does not resize the view.</p>
-<p><code>out:T*</code> passes the address of a fresh scalar of C type <code>T</code>
-without consuming an input. The provider must initialize it
-on success and may not keep its address. After any result of the
-C return, list the fresh <code>out:</code> values and <code>len:</code> words in the
-order of their hints. They are published only on success.</p>
+<p><code>out:T*</code> passes a pointer to a fresh native scalar. It takes no
+input. <code>inout:T*</code> initializes the scalar with the next value
+input. Both return fresh results. For a pointer-valued result
+use <code>T**</code> or <code>const T**</code> after the hint. The corresponding
+Vive value is a word, which can be zero.</p>
+<p>After any direct C result, list the values from <code>out:</code>, <code>inout:</code>
+and <code>len:</code> in their order in the C call. They are published only on
+success. The provider must initialize each fresh output on success
+and cannot retain the address of a temporary. With <code>nonzero</code>,
+any nonzero return means success. With <code>zero</code>, only zero does.</p>
 <p>With <code>value</code>, choose the scalar type of the C return. A native
 <code>float</code> or <code>double</code> uses <code>f32</code> or <code>f64</code>. A returned address is a word
 whose lifetime the host must honor. See the <a href="../../core/spec/SPEC.html#native-return-conventions">Core rules</a>
@@ -1811,12 +1816,14 @@ provider-effect = &quot;effect&quot;, &quot;pure&quot; | ( &quot;effect&quot; | 
 provider-mode = &quot;noescape&quot; | &quot;threadsafe&quot;, [ &quot;noescape&quot; ] | &quot;transfer&quot; ;
 provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ &quot;via&quot;, frame-word ]
                 | &quot;*&quot;, CORE-NAME, [ c-arguments ], c-function-result ;
-provider-abi = [ c-arguments ], ( &quot;value&quot; | &quot;zero&quot; | &quot;nonnull&quot; | &quot;nullable&quot; | &quot;nonnegative&quot; | &quot;void&quot; | c-end ) ;
+provider-abi = [ c-arguments ], ( &quot;value&quot; | &quot;zero&quot; | &quot;nonzero&quot; | &quot;nonnull&quot; | &quot;nullable&quot; | &quot;nonnegative&quot; | &quot;void&quot; | c-end ) ;
 c-arguments = &quot;(&quot;, [ c-input, { &quot;,&quot;, c-input } ], &quot;)&quot; ;
-c-input = &quot;_&quot; | [ &quot;data&quot;, &quot;:&quot; ], c-pointer | ( &quot;len&quot; | &quot;out&quot; ), &quot;:&quot;, C-BASE, &quot;*&quot; ;
+c-input = &quot;_&quot; | [ &quot;data&quot;, &quot;:&quot; ], c-pointer | &quot;len&quot;, &quot;:&quot;, C-BASE, &quot;*&quot;
+        | ( &quot;out&quot; | &quot;inout&quot; ), &quot;:&quot;, c-cell ;
+c-cell = C-BASE, &quot;*&quot; | c-pointer, &quot;*&quot; ;
 c-end = &quot;end&quot;, &quot;(&quot;, CORE-NAME, &quot;)&quot; ;
 c-pointer = [ &quot;const&quot; ], C-BASE, &quot;*&quot; ;
-c-function-result = &quot;value&quot;, [ &quot;(&quot;, C-BASE, &quot;)&quot; ] | &quot;zero&quot; | &quot;nonnegative&quot; | &quot;void&quot; | c-end
+c-function-result = &quot;value&quot;, [ &quot;(&quot;, C-BASE, &quot;)&quot; ] | &quot;zero&quot; | &quot;nonzero&quot; | &quot;nonnegative&quot; | &quot;void&quot; | c-end
                   | ( &quot;nonnull&quot; | &quot;nullable&quot; ), &quot;(&quot;, c-pointer, &quot;)&quot; ;
 braced-provider = &quot;extern&quot;, &quot;c&quot;, [ provider-mode ], place-name, braced-signature, &quot;=&quot;, provider-target,
                   [ provider-effect ], &quot;;&quot; ;
@@ -7088,5 +7095,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: b3f8aa460396de4e7364724be214636c6e890310 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 4178f8fe5a05bd18bd93033b6bbe67ba5cc8bcd3 -->
 </body></html>
