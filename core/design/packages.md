@@ -825,7 +825,9 @@ mode. It flushes each operand, the product and the sum, and returns the
 canonical NaN bits for a NaN result. The inputs are binary32 encodings
 held in words. [Bit operations](../std/ieee_bits.vive) and [scalar arithmetic](../std/flushed_f32.vive)
 
-For a row, instantiate `FlushedProductRows(name, Kernel)`. The kernel
+For a row, instantiate `FlushedProductRows(name, Kernel)`. Like the
+ambient scalar operations, this driver runs synchronously under the
+calling thread's controls and is unavailable in a parallel worker. The kernel
 fragment receives the editable destination, two readable views and an
 update operation. It uses the supplied update for its floating-point
 arithmetic and chooses the layout and iteration order. The package

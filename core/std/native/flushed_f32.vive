@@ -5,7 +5,7 @@ interface F32RowWorker
   fn visit(edit worker:Self, edit output:mutbytes, left:bytes, right:bytes)
 
 # Admission runs the worker once and returns its outcome in worked.
-pub extern c threadsafe noescape ambient flushed_input_rows<W>(edit worker:W, edit dst:mutbytes, x:bytes, y:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32RowWorker.visit<W>(worker, dst, x, y)
+pub extern c noescape ambient flushed_input_rows<W>(edit worker:W, edit dst:mutbytes, x:bytes, y:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32RowWorker.visit<W>(worker, dst, x, y)
 
 # Kernel reads and writes the three views, using its supplied update
 # for all floating arithmetic. The software update defines both exits.
