@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.461 / contract 474.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `cbbc3a37ca5eb54bcb5ae99d34a55fc146e9e40f`.
+> **Paired edition 0.1-draft.461 / contract 474.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `dcbb25a1a3a76d5f17e44d0ca48877c58475e32a`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1929,8 +1929,9 @@ frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
 policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;
 policy-actual = frame-argument | frame-word, ",", "=>", ",", CORE-NAME ;
 frame-call = frame-word, frame-arguments | call-policy, frame-word, policy-arguments ;
-frame-word = frame-part, { frame-part } ;
-frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
+frame-word = frame-part, { frame-part } | [ plain-frame-word ], "=", [ frame-word ] ;
+plain-frame-word = frame-part, { frame-part } ;
+frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | "<<" | ">>" | ".." | "&"
            | frame-type-arguments
            | "[", "]" | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
@@ -1945,7 +1946,7 @@ logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
 logical-procedure = logical-introducer, frame-word, [ "cold" ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
-                      ( "=", logical-value, NEWLINE | logical-body )
+                      ( "=", logical-results, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 (* The final value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A named call or a control
@@ -1969,9 +1970,13 @@ default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", s
 procedure-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-defaults ] ] | input-defaults ), ")"
                  | named-input, { [ "," ], named-input } ;
 grouped-signature = procedure-inputs, [ logical-exits ] ;
-logical-exits = "->", ( ":", frame-word | logical-output, { [ "," ], logical-output } ), [ logical-refusal ]
+logical-exits = "->", ( ":", frame-word | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
-logical-output = [ "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
+named-outputs = logical-output, { [ "," ], logical-output }
+              | required-output, { required-output }, logical-output, "=", signed-integer ;
+required-output = logical-output, "," | output-names, ":", plain-frame-word ;
+logical-output = output-names, [ ":", plain-frame-word ] ;
+output-names = [ "?" ], CORE-NAME, { CORE-NAME } ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = "..", CORE-NAME, ":", frame-word
@@ -2000,7 +2005,7 @@ destination-names = CORE-NAME, { CORE-NAME } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
-logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
+logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;

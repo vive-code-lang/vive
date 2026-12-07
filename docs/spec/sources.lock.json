@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cbbc3a37ca5eb54bcb5ae99d34a55fc146e9e40f",
+  "reviewed_commit": "dcbb25a1a3a76d5f17e44d0ca48877c58475e32a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19073,7 +19073,16 @@
     },
     {
       "path": "core/std/byte_index.vive"
+    },
+    {
+      "path": "core/tests/integration/source_forms/declared_results.vive"
+    },
+    {
+      "path": "core/std/byte_pool.vive"
+    },
+    {
+      "path": "core/tests/integration/objects/ordered_fields.vive"
     }
   ],
-  "review_reason": "Review ByteIndex ownership, cell borrow effects, carried exchanges"
+  "review_reason": "Review named integer results, inline tuples, assembly selections, ordered byte keys and short transfers"
 }

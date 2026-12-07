@@ -28,7 +28,8 @@ Existing callers keep their signatures and return values.
 - A complete positional row of a code family can override its defaults.
   Short rows keep their required cells and named overrides.
 - An [`asm fragment`](../../core/tests/integration/native_assembly/lanes.vive)
-  can select or repeat instruction rows. Unbound machine braces in an
+  can select or repeat instruction rows using a range, list or named
+  table. A parameter can supply the list or table. Unbound braces in an
   ordinary instruction stay literal. A marked instruction requires its
   placeholders to resolve. The assembly grant stays with the defining file.
 
@@ -38,6 +39,10 @@ Existing callers keep their signatures and return values.
   accept signed integers and evaluate the subject and endpoints in order.
 - Use `.low`, `.high` and `.msb` on an indexed scalar. A record
   member with the same name takes precedence.
+- In [`-> kind, width flags=0`](../../surface/SYNTAX.md#give-success-results-a-default),
+  `return 5` yields `5 0 0`. The integer literal must fit every named
+  result in the last group. Supply the whole group to override it. Bare
+  returns, refusal and explicit fills keep their existing behavior.
 - Tuple assignment can swap copyable records. All values are read before
   any write. A call can place matching results directly in distinct vacant
   outputs. It still publishes repeated destinations in order.
@@ -61,6 +66,11 @@ Existing callers keep their signatures and return values.
   [`ByteIndex`](../../core/std/map.md#assign-ordinals-to-borrowed-byte-strings)
   keeps one ordinal per spelling. Its builder consumes an initializer on
   successful insertion. A hit or refused append returns it to the caller.
+- [`ByteTable<P>`](../../core/std/map.md#keep-keys-and-typed-payloads-in-encounter-order)
+  owns the spelling and a typed payload. `byte_table_intern` keeps the
+  first value, and `byte_table_put` replaces it. Use `byte_table_at` to
+  borrow both fields, or `byte_table_finish` to release the lookup index
+  and keep the ordered `BytePool<P>`.
 - Use [`LECell`](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
   to generate operations on a packed integer of a given byte width.
   Integer and half-precision row conversions share signed stride,
@@ -86,8 +96,9 @@ Existing callers keep their signatures and return values.
   view descriptors. It preserves live values on both
   exits and backedges. Shifted dependencies preserve source order.
 - An in-bounds shift can carry displaced elements into the next cell and
-  finish with one write to the carrier. Long runs retain the overlap-safe
-  move. Incomplete runs keep the original sequence of exchanges.
+  finish with one write to the carrier. The short loop budgets at least one
+  address-sized word per step. Long runs retain the overlap-safe move.
+  Incomplete runs keep the original sequence of exchanges.
 - Literal results in a sparse match can include their default in the
   same table. The emitter can replace stored rows with unsigned arithmetic
   when it reproduces the entire table. The readers check bounds, holes,
@@ -9294,3 +9305,5 @@ Interface review at `11adc198bd8bc98fefb97f4dc7d25ae2ba91ff30`: Review scalar ar
 Interface review at `fb3c607b1dd59acd7add789dd469937409c11316`: Review namespace re-exports, staged assembly and typed row conversions
 
 Interface review at `cbbc3a37ca5eb54bcb5ae99d34a55fc146e9e40f`: Review ByteIndex ownership, cell borrow effects, carried exchanges
+
+Interface review at `dcbb25a1a3a76d5f17e44d0ca48877c58475e32a`: Review named integer results, inline tuples, assembly selections, ordered byte keys and short transfers
