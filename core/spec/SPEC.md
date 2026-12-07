@@ -384,10 +384,11 @@ The Core package build profile admits a client against checked provider declarat
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 
-Package native placement can group a private worker with its sole concrete
-caller. Public/exported workers and workers required by other callers or native
-objects retain linkable definitions. Archive placement uses producer-wide
-caller information, including generic, method and resident references.
+Package native placement can group a private worker with its callers
+when they belong to one planned object. Public/exported workers and workers
+required by other units or native objects retain linkable definitions.
+Archive placement uses producer-wide caller information, including generic,
+method and resident references.
 `objectCalls` and `archiveWorkers` carry native closure and producer-ownership
 information; they are not optional effect summaries. Keep the package driver
 and compiler protocol paired. Placement preserves the declared exits,

@@ -104,35 +104,66 @@ theorem hostCounts_exact [BEq α] [Hashable α] [LawfulBEq α] (hosts : List α)
       by_cases h : x = n <;> simp [add, Std.HashMap.getD_insert, h, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
   simpa only [hostCounts, add, Std.HashMap.getD_empty, Nat.zero_add] using aux hosts {}
 
+private theorem needed {ws exports : List String} :
+    ((nativeReferences byName (.ofList ws) objects).insertMany exports).contains name = true ↔
+      name ∈ exports ∨ (objects.isEmpty = false ∧ Reference byName (.ofList ws) objects name) := by
+  rw [←Std.HashSet.mem_iff_contains, Std.HashSet.mem_insertMany_list, List.contains_iff_mem,
+    nativeReferences_exact, or_comm]
+
+def groups (byName : Std.HashMap String CheckedProc) (workers exports hosts : List String)
+    (objects : Std.HashMap String (List String)) (closed : Bool)
+    (deps : CheckedProc → List String) : List String :=
+  objectGroups byName workers ((nativeReferences byName (.ofList workers) objects).insertMany exports)
+    (hostCounts hosts) (workerOwners byName workers (.ofList workers) deps) closed
+
+/-- Each proposed boundary, including the sole worker of a host, starts a group. -/
+theorem groups_exact {ws : List String} (found : byName[name]? = some (q : CheckedProc)) :
+    name ∈ groups byName ws exports hosts objects closed deps ↔
+      name ∈ ws ∧ (name ∈ exports ∨
+        (objects.isEmpty = false ∧ Reference byName (.ofList ws) objects name) ∨
+        name ∈ hosts ∨ (closed = false ∧ q.decl.isPrivate = false) ∨
+        (¬∃ x, Owners.Caller ws (fun n => deps byName[n]!) x name) ∨
+        Owners.Shared ws (fun n => deps byName[n]!) name) := by
+  have proc : byName[name]! = q := by rw [Std.HashMap.getElem!_eq_get!_getElem?,found]; rfl
+  simp only [groups, objectGroups, List.mem_filter, Bool.or_eq_true, needed, hostCounts_exact,
+    proc, Owners.claimed_iff, Owners.shared_iff]
+  generalize (workerOwners byName ws (Std.HashSet.ofList ws) deps).getD name .missing = owner
+  cases owner <;> simp [List.count_eq_zero, or_assoc]
+
 /-- Separately materialize a requested symbol or an object required by an
     archive. Eligible hosts share their worker with another host or caller.
-    Other workers are kept when publicly visible or without a unique owner. -/
+    Private workers with several callers can belong to a single group. -/
 def Separate (byName : Std.HashMap String CheckedProc) (workers exports hosts : List String)
     (objects : Std.HashMap String (List String)) (closed : Bool)
     (deps : CheckedProc → List String) (name : String) (q : CheckedProc) : Prop :=
   let children := fun n : String => deps byName[n]!
   let called := ∃ caller, Owners.Caller workers children caller name
+  let localGroup := ∃ owner, Owners.Owns (groups byName workers exports hosts objects closed deps)
+    children name (.one owner)
   name ∈ exports ∨
   (objects.isEmpty = false ∧ Reference byName (.ofList workers) objects name) ∨
   1 < hosts.count name ∨
   (hosts.count name = 1 ∧ called) ∨
-  (hosts.count name = 0 ∧ ((closed = false ∧ q.decl.isPrivate = false) ∨ ¬called ∨ Owners.Shared workers children name))
+  (hosts.count name = 0 ∧ ((closed = false ∧ q.decl.isPrivate = false) ∨ ¬called ∨
+    (Owners.Shared workers children name ∧ (q.decl.isPrivate = false ∨ ¬localGroup))))
 
 /-- Exact placement in the full plan, before a sliced request selects a
     subset of these boundaries and before optional loop body imports. -/
 theorem objectRoots_exact {ws : List String} (found : byName[name]? = some (q : CheckedProc)) :
     name ∈ objectRoots byName ws exports hosts deps objects closed ↔
       name ∈ ws ∧ Separate byName ws exports hosts objects closed deps name q := by
-  have needed : ((nativeReferences byName (.ofList ws) objects).insertMany exports).contains name = true ↔
-      name ∈ exports ∨ (objects.isEmpty = false ∧ Reference byName (.ofList ws) objects name) := by
-    rw [←Std.HashSet.mem_iff_contains, Std.HashSet.mem_insertMany_list, List.contains_iff_mem,
-      nativeReferences_exact, or_comm]
   have proc : byName[name]! = q := by rw [Std.HashMap.getElem!_eq_get!_getElem?,found]; rfl
-  simp only [objectRoots, List.mem_filter, Bool.or_eq_true, needed, hostCounts_exact, Separate,
-    proc, Owners.claimed_iff, Owners.shared_iff]
+  let group := groups byName ws exports hosts objects closed deps
+  have same : (groupOwners byName ws ((nativeReferences byName (.ofList ws) objects).insertMany exports)
+      (hostCounts hosts) (workerOwners byName ws (.ofList ws) deps) closed deps).get =
+      workerOwners byName group (.ofList group) deps := rfl
+  simp only [objectRoots, same, List.mem_filter, Bool.or_eq_true, needed, hostCounts_exact, Separate,
+    proc, Owners.claimed_iff, Owners.shared_iff, ←Owners.workerOwners_iff]
+  generalize (workerOwners byName group (Std.HashSet.ofList group) deps).getD name .missing = parent
   generalize (workerOwners byName ws (Std.HashSet.ofList ws) deps).getD name .missing = owner
   rcases hosts.count name with _|_|c
-  · cases owner <;> simp [or_assoc]
+  · cases owner <;> cases parent <;> simp [or_assoc]
+    cases closed <;> simp
   · cases owner <;> simp [or_assoc]
   · simp [or_assoc]
 

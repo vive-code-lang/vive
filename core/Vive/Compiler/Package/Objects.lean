@@ -68,9 +68,26 @@ def workerOwners (byName : Std.HashMap String CheckedProc) (workers : List Strin
 def hostCounts [BEq α] [Hashable α] (names : List α) : Std.HashMap α Nat :=
   names.foldl (fun counts n => counts.insert n (counts.getD n 0 + 1)) {}
 
-/-- Select the symbols with separate object files. A sole host wrapper can
-    contain a definition that has no other callers. A private helper with
-    one owner belongs in that owner's object unless a prebuilt object needs it. -/
+/-- Each host and each proposed object gives the workers it contains a
+    common owner. A shared worker still starts its own group of callees. -/
+def objectGroups (byName : Std.HashMap String CheckedProc) (workers : List String)
+    (required : Std.HashSet String) (hosts : Std.HashMap String Nat)
+    (callers : Std.HashMap String WorkerOwner) (closed : Bool) :=
+  workers.filter fun n =>
+    required.contains n || hosts.getD n 0 != 0 || (!closed && !byName[n]!.decl.isPrivate) ||
+      !(callers.getD n .missing matches .one _)
+
+/-- Keep the second worklist outside the filter, even after specialization. -/
+@[noinline] def groupOwners (byName : Std.HashMap String CheckedProc) (workers : List String)
+    (required : Std.HashSet String) (hosts : Std.HashMap String Nat)
+    (callers : Std.HashMap String WorkerOwner) (closed : Bool)
+    (dependencies : CheckedProc → List String) : Thunk (Std.HashMap String WorkerOwner) :=
+  Thunk.mk fun _ =>
+    let groups := objectGroups byName workers required hosts callers closed
+    workerOwners byName groups (.ofList groups) dependencies
+
+/-- Select separate objects. Several callers of a private helper can
+    belong to one object. Propagate the groups once if such a helper occurs. -/
 def objectRoots (byName : Std.HashMap String CheckedProc) (workers exports hostRoots : List String)
     (dependencies : CheckedProc → List String) (objects : Std.HashMap String (List String))
     (closed : Bool) : List String :=
@@ -78,10 +95,14 @@ def objectRoots (byName : Std.HashMap String CheckedProc) (workers exports hostR
   let required := (nativeReferences byName materialized objects).insertMany exports
   let hosts := hostCounts hostRoots
   let callers := workerOwners byName workers materialized dependencies
+  let owners := groupOwners byName workers required hosts callers closed dependencies
   workers.filter fun n =>
     let owner := callers.getD n .missing
     required.contains n || match hosts.getD n 0 with
-      | 0 => (!closed && !byName[n]!.decl.isPrivate) || !(owner matches .one _)
+      | 0 => match owner with
+        | .missing => true
+        | .one _ => !closed && !byName[n]!.decl.isPrivate
+        | .shared => !byName[n]!.decl.isPrivate || !(owners.get.getD n .missing matches .one _)
       | 1 => owner != .missing
       | _ => true
 

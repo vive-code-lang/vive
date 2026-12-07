@@ -1179,7 +1179,13 @@ def helper_objects(work):
         return pkg
 
     observe(src, "one-caller", (9, 17))
-    source.write_text(source.read_text().replace("add out n 1\n", "add out n 2\n"))
+    # Both compute and twice call bump within one object.
+    initial = source.read_text()
+    source.write_text(initial.replace("call twice n out ?", "locals next:word\n"
+                                      "  call twice n next ?\n  call bump next out ?"))
+    assert observe(src, "local-callers", (10, 17)) == {"vive_compute"}
+    observe(src, "last-refused", (None, 7), n=2**64 - 3)
+    source.write_text(initial.replace("add out n 1\n", "add out n 2\n"))
     assert observe(src, "local-edit", (11, 17)) == {"vive_compute"}
     local = source.read_text()
     source.write_text(local.replace("add out n 10", "call compute n out ?"))
