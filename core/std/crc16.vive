@@ -40,12 +40,11 @@ fn update src:bytes start stop seed -> out
     read src[edit p] u8(octet)
     lane6 = (acc & 255 ^ octet) +% 0x600
     slice(edit lane6)?
-    static expand i in [5 4 3 2 1]
+    static expand i in [5 4 3 2 1 0]
       read src[edit p] u8(lane{i})
-      lane{i} +%= {(i * 256)}
+      static if i > 0
+        lane{i} +%= {(i * 256)}
       slice(edit lane{i})?
-    read src[edit p] u8(lane0)
-    slice(edit lane0)?
     acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0
   next:
   if p != stop
