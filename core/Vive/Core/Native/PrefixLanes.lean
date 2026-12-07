@@ -20,17 +20,33 @@ private def scanWord (arg : Arg → String) (v : Value) : Option String := do
   if v matches .term _ then return x
   return "((V){0} + " ++ x ++ ")"
 
+private def complement (cmp : Cmp) (a b : String) :=
+  match cmp with
+  | .eq => a ++ " != " ++ b
+  | .lt => C.compare .le b a
+  | .le => C.compare .lt b a
+
 private def scanExpr? (arg : Arg → String) (t : Term) : Option String := do
   let use := scanWord arg
   match t with
+  | .binary .shl l r => return s!"({← use l} << {← use r})"
+  | .binary .shr l r => return s!"({← use l} >> {← use r})"
   | .binary op l r =>
     return "(" ++ C.binary op (← use l) (← use r) ++ ")"
   | .select t l r =>
-    let x ← use (if t.takeTrue then l else r)
-    let y ← use (if t.takeTrue then r else l)
+    let take := if t.takeTrue then l else r
+    let skip := if t.takeTrue then r else l
+    let x ← use take
+    let y ← use skip
     let a ← use t.left
     let b ← use t.right
     let c := C.compare t.cmp a b
+    let other := complement t.cmp a b
+    -- The vector comparison already supplies all the bits on that arm.
+    if take == .literal 0 then return s!"((V)({other}) & {y})"
+    if skip == .literal 0 then return s!"((V)({c}) & {x})"
+    if take == .literal 0xffffffff then return s!"((V)({c}) | {y})"
+    if skip == .literal 0xffffffff then return s!"((V)({other}) | {x})"
     return s!"({y} ^ ((V)({c}) & ({x} ^ {y})))"
   | _ => none
 
@@ -101,7 +117,9 @@ def render? (e : Emitter) (plan : Plan e.proc) (scan : ExtremumPrefix)
     let b := place scan.dst.view
     guards := [s!"!vv_byte_ranges_overlap({a}.data, {a}.len, {b}.data, {b}.len)"]
   let mut inputs := [scan.update.slot]
-  let used := plan.usedTerms false
+  for t in plan.body.tests do
+    if let .input j := t.left then inputs := j :: inputs
+  let used := plan.termsFor plan.body.tests
   for i in [:used.size] do
     if used[i]! then
       for v in plan.body.terms[i]!.operands do

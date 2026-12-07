@@ -323,6 +323,16 @@ private def Body.beforeLowerMask? (body : Body) (test : Test) : Option Test := d
   guard (original == raw && source == raw && firstMask == mask && low ≤ high)
   return {test with right := .term before}
 
+/-- A branch on the result of a comparison can directly select its
+    operands. Interpret the two literal results in the outer test. -/
+private def Body.originalTest? (body : Body) (t : Test) : Option Test := do
+  let .term i := t.left | none
+  let .literal n := t.right | none
+  let .select test (.literal a) (.literal b) ← body.terms[i]? | none
+  let take := t.cmp.eval a n
+  guard (take != t.cmp.eval b n)
+  return {test with takeTrue := if take == t.takeTrue then test.takeTrue else !test.takeTrue}
+
 /-- Add one symbolic operation. Constant and identity copies retain
     their source value and need no node in the lane program. -/
 def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
@@ -332,7 +342,8 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
   | .select t yes no =>
     if yes == no then return (lap, yes)
     if let some taken := t.constant? then return (lap, if taken then yes else no)
-    if let some before := lap.body.beforeLowerMask? t then term := .select before yes no
+    let t := (lap.body.originalTest? t).getD t
+    term := .select ((lap.body.beforeLowerMask? t).getD t) yes no
     if t.isMinimum yes no then
       if lap.body.negates no yes then term := .magnitude yes
       else if lap.body.negates yes no then term := .magnitude no
@@ -350,10 +361,46 @@ def Lap.test (lap : Lap) (cmp : Cmp) (x y : Arg) (yes : Bool) : Option Lap := do
     return lap
   return {lap with body := {lap.body with tests := lap.body.tests.push t}}
 
+private def wrappingBin? : IntFn → Option Bin
+  | .wrapAdd => some .add | .wrapSub => some .sub | .wrapMul => some .mul
+  | .shl => some .shl | .shr => some .shr
+  | _ => none
+
+/-- Unsigned registers already hold their width's value. Bitwise terms
+    preserve its upper bound; wrapping terms project to the same width. -/
+private def Lap.unsigned? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Option Lap := do
+  guard (!op.src.signed && !op.dst.rep.signed)
+  let x ← lap.read a
+  let y ← lap.read b
+  let compare := fun c => lap.term d (.select ⟨c,x,y,true⟩ (.literal 1) (.literal 0))
+  match op.fn with
+  | .set => return lap.bind d x
+  | .cast =>
+    guard (op.dst.lo == 0)
+    let v ← if op.src.upper ≤ op.dst.hi then pure lap else lap.test .le a (.lit (intWord op.dst.hi)) true
+    return v.bind d x
+  | .bits =>
+    if op.src.bits ≤ op.dst.rep.bits then return lap.bind d x
+    return lap.term d (.binary .band x (.literal (intWord op.dst.rep.upper)))
+  | .band => return lap.term d (.binary .band x y)
+  | .bor => return lap.term d (.binary .bor x y)
+  | .xor => return lap.term d (.binary .xor x y)
+  | .eq => return compare .eq
+  | .lt => return compare .lt
+  | .le => return compare .le
+  | _ =>
+    let bin ← wrappingBin? op.fn
+    let (lap,y) := if op.src.bits != 64 && (op.fn == .shl || op.fn == .shr) then
+      lap.value (.binary .band y (.literal (op.src.bits - 1).toUInt64))
+      else (lap,y)
+    let (lap,v) := lap.value (.binary bin x y)
+    if op.dst.rep.bits == 64 || op.fn == .shr then return lap.bind d v
+    return lap.term d (.binary .band v (.literal (intWord op.dst.rep.upper)))
+
 private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap := do
   let reg := fun i => lap.read (.reg i)
   match op with
-  | .integer .. => none
+  | .integer op a b => lap.unsigned? d op a b
   | .copy i | .wordOfOctet i | .wordOfBool i | .bits _ i =>
     return lap.bind d (← reg i)
   | .boolSet b => return lap.bind d (some (.literal (if b then 1 else 0)))

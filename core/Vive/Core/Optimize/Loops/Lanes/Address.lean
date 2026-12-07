@@ -3,6 +3,15 @@ import Vive.Core.Optimize.Loops.Lanes.Expression
 
 namespace Vive.Core.Loops.Lanes
 
+/-- Represent an origin minus the cursor's byte displacement using
+    the wrapping scale already used by descending spans. -/
+private def displacement? (op : Bin) (a b : Affine.Index) : Option Affine.Index := do
+  if let some i := a.binary? op b then return i
+  guard (op matches .sub)
+  let [t] := b.terms | none
+  guard (a.terms.isEmpty && b.base.isNone && b.offset == 0 && t.scale < UInt64.size && t.divisor == 1)
+  return {a with terms := [{t with scale := UInt64.size - t.scale}]}
+
 /-- Follow only definitions that feed this access. A captured input becomes
     the row origin, while an advancing input supplies the lane coordinate.
     The completed lap verifies that each captured origin stays invariant. -/
@@ -20,7 +29,7 @@ where
         | some (.binary op x y) => do
           let a ← project fuel x
           let b ← project fuel y
-          pure (do (← a).binary? op (← b))
+          pure (do displacement? op (← a) (← b))
         | _ => pure none
       modify (·.insert k result)
       return result

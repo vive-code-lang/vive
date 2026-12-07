@@ -293,8 +293,16 @@ In [`running_peak`](../tests/integration/typed_lanes/words.vive),
 each output depends on the largest key seen so far. The
 [prefix planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) accepts
 one 32-bit stream of keys, one minimum or maximum and one output
-stream. Comparisons and bit operations can translate between the
-stored values and the keys. A reverse input uses the same algorithm.
+stream. The key can use typed unsigned comparisons, shifts, bit
+operations and wrapping arithmetic. A single loop can choose the
+input direction once and read either forward or backward.
+
+The planner checks which parts of the calculation need every bit.
+For example, the low 32 bits of a product depend only on the low
+32 bits of its operands. A comparison or a right shift can depend
+on the high bits too. The planner uses 32-bit lanes only when the
+values that need every bit fit, each shift count is below 32 and
+any checked conversion succeeds.
 
 The [implementation](../Vive/Core/Native/PrefixLanes.lean) tests
 four groups together. If no key improves the previous result, it

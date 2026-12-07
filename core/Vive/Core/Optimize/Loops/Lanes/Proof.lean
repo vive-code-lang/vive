@@ -689,6 +689,25 @@ end Vive.Core.Loops.Lanes
 
 namespace Vive.Core.Loops.Lanes.Prefix
 
+private theorem word32 (x : UInt64) (h : x.toNat < UInt32.size) : x.toUInt32.toUInt64 = x := by
+  apply UInt64.toNat.inj
+  simp only [UInt32.toNat_toUInt64, UInt64.toNat_toUInt32, Nat.mod_eq_of_lt h]
+
+theorem prefixBinary_projects (op : Bin) (x y : UInt64) (a b : Nat) (hx : x.toNat ≤ a)
+    (hy : y.toNat ≤ b) (hs : prefixBinary op a b) :
+    (op.eval x.toUInt32.toUInt64 y.toUInt32.toUInt64).toUInt32 = (op.eval x y).toUInt32 := by
+  cases op <;> simp [prefixBinary] at hs
+  case shl =>
+    have h : y.toNat < 32 := Nat.lt_of_le_of_lt hy hs
+    have hy0 := word32 y (Nat.lt_trans h (by decide))
+    have count : y % 64 < 32 := by
+      simp [UInt64.lt_iff_toNat_lt, UInt64.toNat_mod, Nat.mod_eq_of_lt (show y.toNat < 64 by omega), h]
+    rw [hy0]
+    simp only [IR.Bin.eval,UInt64.toUInt32_shiftLeft _ _ count,UInt32.toUInt32_toUInt64]
+  case shr =>
+    rw [word32 x (Nat.lt_of_le_of_lt hx hs.1), word32 y (Nat.lt_trans (Nat.lt_of_le_of_lt hy hs.2) (by decide))]
+  all_goals simp only [IR.Bin.eval,UInt64.toUInt32_add,UInt64.toUInt32_sub,UInt64.toUInt32_mul,UInt64.toUInt32_and,UInt64.toUInt32_or,UInt64.toUInt32_xor,UInt32.toUInt32_toUInt64]
+
 variable (op : Combine) (read : Nat → UInt64)
 
 private theorem assoc (h : op = .least ∨ op = .greatest) (x y z : UInt64) :

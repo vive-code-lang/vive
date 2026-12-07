@@ -52,6 +52,13 @@ structure ExtremumPrefix where
   dst : Span
   stored : Value
 
+def prefixBinary (op : Bin) (x y : Nat) : Bool :=
+  match op with
+  | .add | .sub | .mul | .band | .bor | .xor => true
+  | .shl => decide (y < 32)
+  | .shr => decide (x < UInt32.size ∧ y < 32)
+  | _ => false
+
 private def Body.extremumPrefix? (body : Body) (cursors : Array Nat)
     (r : Reduction) (site : Nat) : Option ExtremumPrefix := do
   guard (r.op == .greatest || r.op == .least)
@@ -59,8 +66,13 @@ private def Body.extremumPrefix? (body : Body) (cursors : Array Nat)
   let [(dst,stored)] := body.fields.toList | none
   guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient &&
     src.layout == .u32le && (src.contiguous || src.descending) &&
-    dst.layout == .u32le && dst.contiguous &&
-    body.tests.all fun t => t.left == stored && t.acceptsUpper (UInt32.size-1))
+    dst.layout == .u32le && dst.contiguous)
+  -- Wrapping arithmetic agrees in the low 32 bits. Comparisons,
+  -- right shifts and the carried/stored values need the full word.
+  let maxInput := fun (_ : Nat) => UInt32.size - 1
+  let bounds := body.upperWith maxInput
+  let upper := fun (v : Value) => v.boundWith bounds maxInput
+  let small := fun v => decide (upper v < UInt32.size)
   let valid (terms : Array Bool) (before : Bool) : Value → Bool
     | Value.literal x => decide (x.toNat < UInt32.size)
     | .term j => terms[j]! && (before || decide (site ≤ j))
@@ -69,16 +81,18 @@ private def Body.extremumPrefix? (body : Body) (cursors : Array Nat)
   for (t,i) in body.terms.toList.zipIdx do
     if t.changesFPStatus then return ← none
     if i == site then
-      guard (valid terms true r.value)
+      guard (valid terms true r.value && small r.value)
       terms := terms.push true
     else
       let before := decide (i < site)
       let supported := match t with
         | .read _ => before
-        | .binary .band .. | .binary .bor .. | .binary .xor .. | .select .. => true
+        | .binary op x y => prefixBinary op (upper x) (upper y)
+        | .select test .. => small test.left && small test.right
         | _ => false
       terms := terms.push (supported && t.operands.all (valid terms before))
-  guard (valid terms false stored)
+  guard (valid terms false stored && small stored)
+  guard (body.tests.all fun t => valid terms true t.left && t.acceptsUpper (upper t.left))
   return ⟨site,r,src,dst,stored⟩
 
 /-- A lane plan enters at the source test and resumes it at the first
@@ -510,7 +524,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     if lap.body.tests.all (fun t => ok t.left && ok t.right) &&
         lap.body.fields.all (fun (_,v) => ok v) then pure none
     else do
-      guard (writes.isEmpty && decision.isNone && !streams.fitsPresence && streams.choices.isEmpty)
+      guard (writes.isEmpty && !streams.fitsPresence && streams.choices.isEmpty)
       let [r] := reductions.toList | none
       let some (.term site) := lap.frame[r.slot]! | none
       some <$> lap.body.extremumPrefix? cursors r site
@@ -561,9 +575,10 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
     if let some (plan,_) := arm none then return .inl plan
   let (yes,condition) ← arm (some true)
   let some test := condition | return .inl yes
-  guard yes.fittedMap
+  guard (yes.fittedMap || yes.extremumPrefix.isSome)
   let (no,condition) ← arm (some false)
-  guard (no.fittedMap && condition.any (test.agrees ·) && yes.naturalBatch == no.naturalBatch)
+  guard ((yes.fittedMap && no.fittedMap) || (yes.extremumPrefix.isSome && no.extremumPrefix.isSome))
+  guard (condition.any (test.agrees ·) && yes.naturalBatch == no.naturalBatch)
   return .inr ⟨test,yes,no⟩
 
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=

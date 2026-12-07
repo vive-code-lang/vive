@@ -250,6 +250,18 @@ def map_frames():
     peak = max(x for (x,) in struct.iter_unpack("<I", after))
     yield Frame("maximum_square", (bytes(src),), bytes(8), (), True, struct.pack("<Q", peak * peak))
 
+    values = [7, 0, 15, 0x80000001, 0xabcdef01, 0xffffffff, 1] * 11
+    src = struct.pack(f"<{len(values)}I", *values)
+    for backward in (0, 1):
+        after = bytearray()
+        best = 0
+        for value in reversed(values) if backward else values:
+            score = ((value << 3) ^ (value - 7)) & 0xffffffff
+            best = max(best, score if score <= 0xfffffff0 else 0)
+            after.extend(struct.pack("<I", best))
+        yield Frame("typed_peak", (src,), bytes(len(src)), (backward, 35), True, bytes(after))
+        yield Frame("typed_peak", (src,), bytes(len(src)-1), (backward, 35), False, bytes(after[:-4]) + bytes(3))
+
     words = [0, *(1 << i for i in range(64)), 0xfedcba9887654321]
     src = struct.pack(f"<{len(words)}Q", *words)
     after = bytes(64 - part.bit_length() for x in words for part in (x, x & 0xffffffff))

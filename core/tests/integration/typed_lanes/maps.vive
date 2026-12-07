@@ -477,6 +477,22 @@ fn expand_dimensions(src:bytes, edit dst:mutbytes)
     if !n then n = 65536
     dst.u64le[i *% 8] = n
 
+private fn shifted_score(x distance:u32) -> :u32
+  value = (x <<% distance) ^ (x -% 7)
+  if value > 0xfffffff0 then value = 0
+  return value
+
+fn typed_peak(src:bytes, edit dst:mutbytes, backward shift:word)
+  length = src.len >> 2
+  last = 4 *% (length -% 1)
+  distance = u32(shift)
+  best := u32(0)
+  for i in ..length
+    offset = if backward then last -% i *% 4 else i *% 4
+    candidate = shifted_score(u32(src.u32le[offset]), distance)?
+    best = max(best, candidate)
+    dst.u32le[4 *% i] = best.bits
+
 fn count_prefix(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 3)
     x = src.u64le[i *% 8]
