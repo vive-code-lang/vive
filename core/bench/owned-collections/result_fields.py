@@ -41,7 +41,7 @@ end
                              r"(vv_type_\d+) \*restrict a2\) \{\n(.*?)\n\}", unit, re.S)
         assert len(targets) == 1, (name, len(targets))
         target, mode_ptr, record, body = targets[0]
-        assert ("&((*a2).f0)" in body) == direct, (name, body)
+        assert bool(re.search(r"&\(?\(\*a2\)\.f0\b", body)) == direct, (name, body)
         harness = tmp / "result-driver.c"
         harness.write_text(f'#include "result-unit.c"\n#define RECORD {record}\n#define WORKER {target}\n'
                            f'#define RECURSIVE {int(name == "produce_recursive")}\n'
