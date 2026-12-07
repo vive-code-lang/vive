@@ -329,6 +329,9 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let predicates ← IO.FS.readFile "tests/integration/source_forms/column_predicates.vive"
+  let (file,p) ← unit predicates
+  framedEdits (fileCatalog file p) p [("choose","9","2"),("empty","&&","||")]
   let ordered ← IO.FS.readFile "tests/integration/source_forms/ordered_value.vive"
   let (file,p) ← unit ordered
   framedEdits (fileCatalog file p) p [("choose","x","y"),("choose","22","23"),("choose","11","10")]

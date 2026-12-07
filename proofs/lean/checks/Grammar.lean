@@ -14,6 +14,8 @@ open ViveProofs
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar ← IO.ofExcept (Grammar.read text)
+  let predicates ← IO.FS.readFile "../../core/tests/integration/source_forms/column_predicates.vive"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "finite predicates" predicates .logical)
   let ordered ← IO.FS.readFile "../../core/tests/integration/source_forms/ordered_value.vive"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "ordered value" ordered .logical)
   for bad in [ordered.replace "  tick(edit steps, 11)?\n" "", ordered.replace "y:word) =>" "y:word) -> answer:word"] do

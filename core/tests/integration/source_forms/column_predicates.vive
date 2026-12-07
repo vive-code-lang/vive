@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+codes Mode
+  Ready=9
+end
+struct Cell kind:word
+private fn choose(any:word[], index:word, a:word, b:word, all:word) =>
+  place late = any[index]
+  if all return all [a b late] == Mode::Ready
+  any [a b late] == Mode::Ready
+private fn empty(a:Cell, b:Cell) =>
+  !any [a b].kind
+fn caller(data:word[], index:word, x:word, y:word, both:word) -> flag:word status:word cold:word
+  cold = empty(Cell(x), Cell(y))?
+  if try choose(data, index, x, y, both, value) return value, 1, cold
+  return 0, 0, cold

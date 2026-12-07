@@ -362,6 +362,8 @@ frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
    with a gap before each successive head. *)
 finite-cell = INT | CORE-NAME, { ".", CORE-NAME } ;
 finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
+column-test = ( "all" | "any" ), finite-column, { ".", CORE-NAME },
+              [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer ) ] ;
 positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
@@ -376,7 +378,7 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 (* In the single right-hand expression of a multiple assignment or
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
-frame-primary = tuple-column | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
+frame-primary = tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;

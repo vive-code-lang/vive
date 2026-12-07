@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.Terminal
+import ViveProofs.Parser.Layout.ColumnTest
 import ViveProofs.Parser.Layout.StaticWord
 import ViveProofs.Parser.Layout.Transform
 import ViveProofs.Parser.Layout.Marks
@@ -176,6 +177,10 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
       | ok body => exact .inl ⟨body,rfl⟩
       | error msg => exact .inr ⟨msg,rfl,CodeScope.rejected r⟩
     · exact .inr err
+
+theorem normalized : Frame.Logical.normalizeBody path ts = .ok out ↔
+    ∃ folded, ColumnTest.Walk path ts 0 0 #[] folded ∧ Frame.Logical.Updates.expand path folded = .ok out := by
+  simp only [Frame.Logical.normalizeBody,bind_result,ColumnTest.expansion]
 
 def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scope) (result : Array Token) :=
   ∃ tokens, Braced path input codes.codes tokens ∧ Frame.Logical.normalizeBody path tokens = .ok result

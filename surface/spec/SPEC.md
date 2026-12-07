@@ -672,12 +672,26 @@ cells. Each column has as many cells as there are destinations. Multiple
 columns pair their cells by position. The ordinary tuple rules govern
 evaluation, refusal and publication.
 
-An `all` or `any` expression uses the same column of cells. An
-optional field path and comparison to an integer literal or a qualified
-code apply to each cell. With no comparison, the cell or field supplies
-the condition. `all` tests in order until the first false condition,
-`any` until the first true condition. Negation reverses the combined
-result. A failing tested operand still takes the ordinary refusal exit.
+`all [a b c]` and `any [a b c]` test cells of a column from left
+to right. A space separates the keyword from the column. An optional
+field path and comparison to an integer literal or a qualified code
+apply to every cell. For instance, `all [a b c].state == Link::Ready`
+tests whether all three links are ready. Without a comparison, the
+cell or field supplies the condition.
+
+The first false condition decides `all`. The first true condition
+decides `any`. A failing operand takes the ordinary refusal exit.
+If a later name refers to an indexed place, the reader accesses it
+only if the preceding tests leave the answer open.
+
+The result is zero or one. Negation applies to the whole test.
+`!any [x y] == 7` means both values differ from 7.
+A following `&&` or `||` belongs to the surrounding expression.
+For other operators, enclose the complete test in parentheses,
+as in `1 + (any [a b c])`. Places named `all` and `any` retain their
+usual index and window syntax, such as `all[i]` and `any[start, count]`.
+[Example](../../core/tests/integration/source_forms/column_predicates.vive) ·
+[Expansion proof](../../proofs/lean/ViveProofs/Parser/Layout/ColumnTest.lean)
 
 A known-width result list may use one `..literal` or `..source` between its explicit prefix and suffix. This applies to tuple assignments and bindings, value returns on either continuation, and match arms returning values. The omitted width is the destination count minus the number of explicit values. A record place supplies the field named by each omitted destination. For example, `first, second, old = ..pair, first` stages `pair.first`, `pair.second` and the prior value of `first` before publishing the tuple. Each field expression has its usual copy requirements. A scalar literal supplies every omitted position, with the same typing and rounding as in a record constructor. `..0` initializes a typed zero. In a list that already has the declared width, multiple `..0` initializers each occupy one position. Expansion precedes ordinary operand evaluation, including refusal and snapshot handling.
 
@@ -2103,6 +2117,8 @@ frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
    with a gap before each successive head. *)
 finite-cell = INT | CORE-NAME, { ".", CORE-NAME } ;
 finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
+column-test = ( "all" | "any" ), finite-column, { ".", CORE-NAME },
+              [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer ) ] ;
 positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
@@ -2117,7 +2133,7 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 (* In the single right-hand expression of a multiple assignment or
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
-frame-primary = tuple-column | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
+frame-primary = tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;

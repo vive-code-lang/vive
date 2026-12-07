@@ -70,6 +70,7 @@ end Updates
 theorem WrittenBody.sites (h : WrittenBody path ts codes result) (ne : 0 < ts.size) (src : Sites p ts.toList) :
     Sites p result.toList := by
   obtain ⟨_,braced,written⟩ := h
-  exact Updates.sites written (braced.sites ne src)
+  obtain ⟨_,folded,updated⟩ := normalized.mp written
+  exact Updates.sites updated (folded.sites (braced.sites ne src) Sites.nil)
 
 end ViveProofs.Parser.Layout
