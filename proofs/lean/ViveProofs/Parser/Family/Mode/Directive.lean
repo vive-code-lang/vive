@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Arithmetic
 import ViveProofs.Text.Join
-import ViveProofs.Parser.Headers.Defaults
 import ViveProofs.Parser.Family.Directive.Copied
 import ViveProofs.CoreSyntax.Unicode.Sentence
 
@@ -33,12 +32,12 @@ theorem parse_iff : ArithmeticMode.parse? xs = some mode ↔ xs = words mode := 
   cases a <;> unfold ArithmeticMode.parse? <;> split <;> simp_all [read_iff,words]
 
 def Selects (row : String) (mode : ArithmeticMode) :=
-  (Directive.Starts row.toList "defaults" ∧ ∃ ty, Headers.PolicyRow "<source>" 1 row ty mode) ∨
+  (Directive.Starts row.toList "defaults" ∧ ∃ ty, Vive.Surface.Frame.Logical.readTypePolicy "<source>" 1 row = .ok (ty,mode)) ∨
   (¬Directive.Starts row.toList "defaults" ∧ Directive.Starts row.toList keyword ∧ Sentence row.toList (keyword :: words mode))
 
 theorem selects_iff (row : String) : arithmeticMode? row.toSubstring = some mode ↔ Selects row mode := by
   unfold Selects keyword arithmeticMode?
-  simp only [←CoreSyntax.Unicode.tokens_iff,←Directive.starts_row,←Headers.read_policy_iff]
+  simp only [←CoreSyntax.Unicode.tokens_iff,←Directive.starts_row]
   by_cases combined : Vive.Surface.Frame.FamilyDirective.starts row.toSubstring "defaults"
   · simp only [combined,↓reduceIte,true_and,not_true_eq_false,false_and,or_false]
     have eq : row.toSubstring.toString = row := by

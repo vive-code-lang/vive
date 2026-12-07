@@ -167,16 +167,15 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
   let library := match words with
     | ["import",name] => (Vive.Std.Library.resolve name).toOption
     | _ => none
-  let (defaults,mode) ← if Source.Bodies.isPlaceDeclaration row.slice then
-    Surface.Frame.Logical.readPlaceSettings file row.number row.slice.toString s.defaults
-  else pure (s.defaults,Surface.Frame.arithmeticMode? row.slice)
+  let places := if Source.Bodies.isPlaceDeclaration row.slice then
+    Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
   let namespace_ := if Source.Bodies.isNamespace row.slice then
     Source.Bodies.namespacePrefix file row.number row.slice else .ok s.qualifier
   return {
-    arithmetic := mode.getD s.arithmetic
+    arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
     imports := library.toList ++ s.imports
     shapes := s.shapes.add words
-    defaults := defaults
+    defaults := ← places
     qualifier := ← namespace_}
 
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)

@@ -49,8 +49,8 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   | some .namespace_ =>
     ∃ qualifier, namespacePrefix ctx.path r.number r.slice = .ok qualifier ∧ {s with qualifier} = t ∧ skip = {}
   | some .places =>
-    ∃ defaults mode, Vive.Surface.Frame.Logical.readPlaceSettings ctx.path r.number r.slice.toString s.defaults = .ok (defaults,mode) ∧
-      {s with defaults, arithmetic := mode.getD s.arithmetic} = t ∧ skip = {}
+    ∃ policy, Vive.Surface.Frame.Logical.readPlaceSettings ctx.path r.number r.slice.toString s.defaults = .ok policy ∧
+      {s with defaults := policy.1, arithmetic := policy.2.getD s.arithmetic} = t ∧ skip = {}
 
 private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State) :
     PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r = .ok b ∧ {s with blocks := b} = t := by
