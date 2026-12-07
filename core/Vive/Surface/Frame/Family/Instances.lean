@@ -17,11 +17,13 @@ def composed (mask : Nat → Bool) (b : StaticBlock) : Bool := Id.run do
     if FamilyDirective.starts row "instantiate" || FamilyDirective.control row then return true
   return false
 
-/-- Read relative to the declaration margin, retaining the enclosing physical rows. -/
-def nested (path : String) (body : FamilyBody) (first : Nat) (f : Family) : Except String StaticBlock := do
-  let lines := body.rows.map (·.drop body.indent)
+/-- Sibling blocks and copies of a table share one deindented view. -/
+def relativeRows (body : FamilyBody) := Thunk.mk fun _ => body.rows.map (·.drop body.indent)
+
+def nested (path : String) (body : FamilyBody) (lines : Thunk (Array String))
+    (first : Nat) (f : Family) : Except String StaticBlock := do
   let origin := fun n => some ({number := body.first+n, changes := [⟨0,body.indent,0⟩]} : RowOrigin)
-  let part ← (FamilyBody.read path lines first).mapError (LocatedMessage.locate origin (some path))
+  let part ← (FamilyBody.read path lines.get first).mapError (LocatedMessage.locate origin (some path))
   let indent := body.indent + part.indent
   return ⟨f,{
     first := body.first+part.first,stop := body.first+part.stop,indent,
@@ -52,29 +54,30 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Sub
 mutual
   def selections (w : Writer)
       (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
+    let lines := relativeRows b.body
     b.family.rows.foldlM (init := out) fun s row =>
       let values := row.map fun v => parent.getD v v
       let env := parent.insertMany (Substitution.columns b.family.names values)
-      selectionRows w b.body env 0 s none
+      selectionRows w b.body lines env 0 s none
   partial_fixpoint
 
   def selectionRows (w : Writer)
-      (body : FamilyBody) (env : Substitution.Bindings) (i : Nat) (out : Buffer)
+      (body : FamilyBody) (lines : Thunk (Array String)) (env : Substitution.Bindings) (i : Nat) (out : Buffer)
       (previous : Option Bool) : Except String Buffer := do
     if i ≥ body.rows.size then return out
     let head := directive body w.mask i
     match ← w.action head body env i previous with
     | none =>
       let next ← w.put head body env i out
-      selectionRows w body env (i+1) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
+      selectionRows w body lines env (i+1) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
     | some (_, .binding key value) =>
-      selectionRows w body (env.insert key value) (i+1) out none
+      selectionRows w body lines (env.insert key value) (i+1) out none
     | some (first, .rows f test) =>
-      let sub ← nested w.path body first f
+      let sub ← nested w.path body lines first f
       w.check sub.body
       let result ← selections w sub env out
       let number := w.site.getD (body.first+i+1)
-      selectionRows w body env (sub.body.stop-body.first) (result.selectMode number out.arithmetic) test
+      selectionRows w body lines env (sub.body.stop-body.first) (result.selectMode number out.arithmetic) test
   partial_fixpoint
 end
 
@@ -93,7 +96,7 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
     put := fun _ body env i s => do
       let row ← body.expandRow f.file i env
       return s.add {row with origin := {row.origin with file := some f.file}}}
-  let result ← selectionRows writer body u.bindings 0 (out.selectMode line f.arithmetic) none
+  let result ← selectionRows writer body (relativeRows body) u.bindings 0 (out.selectMode line f.arithmetic) none
   return result.selectMode line out.arithmetic
 
 def emit (codes : Codes) (path : String) (fs : DeclarationFamilies) (head : Substring)

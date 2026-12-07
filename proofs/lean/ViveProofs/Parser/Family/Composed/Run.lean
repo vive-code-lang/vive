@@ -8,13 +8,13 @@ open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies Expand
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
-open Vive.Surface.Frame.FamilyOutput (selectionRows selections directive nested)
+open Vive.Surface.Frame.FamilyOutput (selectionRows selections directive nested relativeRows)
 open Output (Flow current marks)
 
 def perform (r : Rules) (task : Task) (s : Buffer) :=
   match task with
-  | .copies b env vs => vs.foldlM (fun out v => selectionRows r.writer b.body (extend b env v) 0 out none) s
-  | .rows body env i prev => selectionRows r.writer body env i s prev
+  | .copies b env vs => vs.foldlM (fun out v => selectionRows r.writer b.body (relativeRows b.body) (extend b env v) 0 out none) s
+  | .rows body env i prev => selectionRows r.writer body (relativeRows body) env i s prev
 
 theorem all_eq {r : Rules} : selections r.writer b env s = perform r (all b env) s := by
   rw [selections,←Array.foldlM_toList]
@@ -37,7 +37,7 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
       | some (_, .binding key value) =>
         perform r (.rows body (env.insert key value) (i+1) none) s
       | some (first, .rows f test) =>
-        let sub ← nested r.writer.path body first f
+        let sub ← nested r.writer.path body (relativeRows body) first f
         r.writer.check sub.body
         let mid ← perform r (all sub env) s
         perform r (.rows body env (afterBlock body sub) test)
