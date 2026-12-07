@@ -182,6 +182,20 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
       cases right
       rw [same, Range.seen left, edge]
       exact Nat.le_min.mpr ⟨arg_bound valid left,IR.WordRelation.upper_sound (cmp.edge_sound _ _) x.toNat_lt⟩
+    case reg.reg i j =>
+      split at chosen
+      · rename_i h
+        obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+        rw [same, Range.seen left]
+        rw [edge] at h
+        exact Nat.le_trans (IR.WordRelation.le_of_edge (cmp.edge_sound _ _) h.1) (arg_bound valid right)
+      · split at chosen
+        · rename_i h
+          obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+          rw [same, Range.seen right]
+          rw [edge] at h
+          exact Nat.le_trans (IR.WordRelation.le_of_edge (IR.WordRelation.flip_sound (cmp.edge_sound _ _)) h.1) (arg_bound valid left)
+        · contradiction
   case set d a =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
     obtain ⟨x,read,done⟩ := Result.bind_ok raw

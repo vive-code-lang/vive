@@ -66,6 +66,13 @@ def learned (facts : Frame) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   match op with
   | .cmp cmp (.lit k) (.reg j) => some (j,min (Frame.upper facts (.reg j)) ((cmp.edge ok).flip.upperBound k.toNat))
   | .cmp cmp (.reg j) (.lit k) => some (j,min (Frame.upper facts (.reg j)) ((cmp.edge ok).upperBound k.toNat))
+  | .cmp cmp (.reg i) (.reg j) =>
+    let rel := cmp.edge ok
+    let x := Frame.upper facts (.reg i)
+    let y := Frame.upper facts (.reg j)
+    if rel.impliesLE && y < x then some (i,y)
+    else if rel.flip.impliesLE && x < y then some (j,x)
+    else none
   | .set d a => some (d,Frame.upper facts a)
   | .countZeros _ d _ => some (d,64)
   | .bin fn d a b => some (d,binBound facts fn a b)

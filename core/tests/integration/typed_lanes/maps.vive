@@ -17,6 +17,14 @@ fn finite_words(src:bytes, edit dst:mutbytes, n:word)
 
 type Pixel = bytes<u32le>
 
+fn color_cells edit dst:mutbytes split:word
+  for i in ..(dst.len >> 2)
+    v = i
+    if i < split
+      v = v +% 1
+      if i & 1 then v ^= 2
+    dst.Pixel[i] = v.low
+
 fn copy_cells(src:bytes, edit dst:mutbytes, row first n:word)
   for i in ..n
     dst.Pixel[first +% i] = src.u32le[(row <<% 3) +% (i <<% 2)]

@@ -95,6 +95,7 @@ private def plan (graph : Checked) (words : WordNarrow.Summaries) (arities : Ref
   let bitDemand := demands.getD p.decl.name {}
   let wordDecisions := queried p wordInputs bitDemand (demands.contains p.decl.name || info.regions.isEmpty)
   let analysis := Loops.analyze p info effects gaps (fun r => wordInputs.atHeader p r) (fun pc => bounds[pc]!.ordinary) wordDecisions
+    (if options.wordGuards then storedWords else none)
   let verifier := evidence.withLoops gaps analysis.facts analysis.entryBounds
   let analysis := {analysis with entryBounds := verifier.entries.pcs}
   let claims := if analysis.entryBounds.isEmpty then bounds else bounds.mapIdx fun pc b =>

@@ -3,6 +3,7 @@ import Vive.Core.Optimize.Loops.Effects
 import Vive.Core.Optimize.Loops.Iteration
 import Vive.Core.Optimize.Loops.Linear
 import Vive.Core.Optimize.IndexedAccess
+import Vive.Core.StoredWordPlan
 
 namespace Vive.Core.Loops
 
@@ -16,11 +17,16 @@ structure Definitions (p : CheckedProc) where
   deriving Inhabited
 
 def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
-    (info : Info p := discover p) (effects : EffectPlan := EffectPlan.build {records := [],procs := [p]} {}) :
-    Definitions p := Id.run do
+    (info : Info p := discover p) (effects : EffectPlan := EffectPlan.build {records := [],procs := [p]} {})
+    (stored : StoredWord.Plan p := none) : Definitions p := Id.run do
+  let mut decisions := decisions
   let mut accessPCs := #[]
   for h : pc in [:p.code.size] do
     if (Optimizer.Access.atInstr p.code[pc]).isSome then accessPCs := accessPCs.push pc
+    -- A comparison already resolved on the ordinary path needs no versioned loop.
+    if let .step (.cmp c a b) .. := p.code[pc] then
+      if stored.isSome && !decisions.contains pc then
+        if let some ok := stored.comparison? pc c a b then decisions := decisions.insert pc ok
   let mut sites := #[]
   unless accessPCs.isEmpty do
     let ranks := info.ranks

@@ -208,6 +208,14 @@ These proofs establish address bounds at covered accesses, including visits befo
 
 ## Proving word arithmetic safe
 
+In [`color_cells`](../tests/integration/typed_lanes/maps.vive),
+`i < dst.len >> 2` gives `i` an upper bound. An `if` changes the
+color but leaves `i` alone. At the join, `4 * i` still fits in a
+word. The [stored-word analysis](../Vive/Core/StoredWordPlan.lean)
+can carry either operand's upper bound to the other when the taken
+edge proves their order. The loop planner consults that bound while
+collecting accesses, so it avoids a second loop just to test for overflow.
+
 [Word facts](../Vive/Core/SSA/WordFacts.lean) recover overflow tests from SSA definitions. An unsigned sum is checked against an operand, and a product is checked for a zero high half. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 
 `SSA.WordFacts.Matches` gives one meaning to the two inclusive bounds and the masks of known zero and one bits. `through_at` shows that the mask used for an upper endpoint contains bit `i` exactly when `2^i` fits beneath that endpoint. For matching inputs, `binary` covers every word operator, `divmod` bounds both results on success and `comparison` proves each decided branch has the same truth value in Reference. `refine_` shows the taken edge preserves the meaning of the refined operand. These are local transfer laws. Applying them at a particular instruction requires facts for its incoming values. [Mask](../Vive/Core/SSA/WordFacts/Mask.lean) · [Transfer proofs](../Vive/Core/SSA/WordFacts/Transfer.lean)

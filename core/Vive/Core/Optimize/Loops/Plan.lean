@@ -224,11 +224,11 @@ structure Analysis (p : CheckedProc) where
     facts may remove a source check outside a selected version. -/
 def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : GapPlan.Plan p)
     (inputWords : Region → List (Nat × UInt64)) (proved : Nat → Bool)
-    (decisions : Std.HashMap Nat Bool := {}) : Analysis p := Id.run do
+    (decisions : Std.HashMap Nat Bool := {}) (stored : StoredWord.Plan p := none) : Analysis p := Id.run do
   if info.regions.isEmpty then return ⟨info,{},#[],#[],{},{}⟩
 
 
-  let defs := Definitions.build p decisions info effects
+  let defs := Definitions.build p decisions info effects stored
   let mut facts := #[]
   let mut ordinary := #[]
   let mut unchecked := #[]
