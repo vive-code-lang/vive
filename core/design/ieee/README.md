@@ -79,9 +79,9 @@ before storing the selected value. A staged row uses the same fixed
 extent for loads, saved results and publication. Only a directly
 published row can take a dynamic number of columns. Complete groups
 can reuse the outer pitch and bounds checks. For an incomplete row
-the inner traversal handles the remainder. Once the range is
-written, GCC observes the destination through a read-only compiler
-operand. This keeps the arithmetic live even when an enclosing caller
+the inner traversal handles the remainder. If an arithmetic effect relies on a published
+result, GCC observes that destination through a read-only compiler
+operand after the stores. This keeps the arithmetic live even when an enclosing caller
 discards the whole row. The operand executes no load.
 
 A mask that keeps all possible bits can use that same observation.

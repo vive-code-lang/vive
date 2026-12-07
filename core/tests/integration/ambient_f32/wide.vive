@@ -129,7 +129,7 @@ fn row_filtered(a:bytes, b:bytes, edit out:mutbytes, count:word)
     select.lt result right 0x7ff0000000000000 bits left
     out.u64le[offset] = result
 
-static for form normalized in [raw false, canonical true]
+static for form normalized paired in [raw false false, canonical true false, paired true true]
   private fn double_{form}(a:bytes, edit dst:mutbytes, count:word)
     for i in ..count
       offset = i <<% 3
@@ -138,6 +138,8 @@ static for form normalized in [raw false, canonical true]
       static if normalized
         magnitude = bits & i64.max
         select.lt bits f64.inf.bits magnitude f64.nan.bits bits
+      static if paired
+        offset = (i >> 1) <<% 3
       dst.u64le[offset] = bits
 
 fn row_discarded(a:bytes, mode:word)
@@ -146,6 +148,8 @@ fn row_discarded(a:bytes, mode:word)
   row = ..0
   if mode == 0
     double_raw(a, edit row, 32)?
+  else if mode == 2
+    double_paired(a, edit row, 8)?
   else
     double_canonical(a, edit row, 32)?
 

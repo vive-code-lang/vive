@@ -760,13 +760,20 @@ def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run d
 def Split.withBacking (s : Split p) (backing : Backings p) : Split p :=
   {s with matchArm := s.matchArm.withBacking backing, otherArm := s.otherArm.withBacking backing}
 
-private def markTerm (used : Array Bool) : Value → Array Bool
-  | .term i => used.set! i true
+private def markTerm (demand : α) (used : Array α) : Value → Array α
+  | .term i => used.set! i demand
   | _ => used
+
+private inductive Demand where
+  | dead
+  | operand
+  | stored (view : Nat)
+  deriving Inhabited
 
 structure FloatingEffects where
   mayRefuse : Bool := false
   observe : Array Nat := #[]
+  observeView : Option Nat := none
 
 def FloatingEffects.staged (effects : FloatingEffects) : Bool :=
   effects.mayRefuse || !effects.observe.isEmpty
@@ -792,29 +799,32 @@ def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
   let body := plan.body
   unless body.terms.any Term.changesFPStatus do return {}
   let mut effects : FloatingEffects := {}
-  let mut used := Array.replicate body.terms.size false
+  let mut used := Array.replicate body.terms.size Demand.dead
   -- A single independent stream keeps each iteration's writes live until
   -- publication. In a record, skip fields that later writes might cover.
   if let #[store] := body.stores then
     if store.window.independentWrites then
       let mut first := store.window.last.endOffset
       for (span,value) in store.fields.toList.reverse do
-        if span.endOffset ≤ first then used := markTerm used value
+        if span.endOffset ≤ first then used := markTerm (.stored span.view) used value
         first := min first span.offset
   for n in [:body.terms.size] do
     let i := body.terms.size - 1 - n
     let node := body.terms[i]!
     if node.changesFPStatus then
       if plan.checkConversion node then effects := {effects with mayRefuse := true}
-      unless used[i]! do effects := {effects with observe := effects.observe.push i}
-      used := node.operands.foldl markTerm used
-    else if used[i]! then
-      if let some v := plan.visibleOperand? node then used := markTerm used v
+      match used[i]! with
+      | .dead => effects := {effects with observe := effects.observe.push i}
+      | .stored view => effects := {effects with observeView := some view}
+      | .operand => pure ()
+      used := node.operands.foldl (markTerm .operand) used
+    else if !(used[i]! matches .dead) then
+      if let some v := plan.visibleOperand? node then used := markTerm used[i]! used v
   return effects
 
 /-- Close a set of expression roots over their operands and floating effects. -/
 def Body.liveTerms (body : Body) (roots : List Value) : Array Bool := Id.run do
-  let mut used := roots.foldl markTerm (Array.replicate body.terms.size false)
+  let mut used := roots.foldl (markTerm true) (Array.replicate body.terms.size false)
   -- Floating arithmetic can set the admitted FP environment even when no
   -- register observes its result bits.
   for i in [:used.size] do
@@ -822,7 +832,7 @@ def Body.liveTerms (body : Body) (roots : List Value) : Array Bool := Id.run do
   for n in [:used.size] do
     let i := used.size - 1 - n
     if used[i]! then
-      used := body.terms[i]!.operands.foldl markTerm used
+      used := body.terms[i]!.operands.foldl (markTerm true) used
   return used
 
 /-- Only emit DAG nodes that feed a guard, observable output or a reduction.

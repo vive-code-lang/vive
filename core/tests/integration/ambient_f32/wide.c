@@ -231,6 +231,11 @@ void check_cost(void) {
         encode(a[5], UINT64_C(0x7fefffffffffffff));
         assert(vive_row_discarded(*a,sizeof(a),0));
         assert(fetestexcept(FE_ALL_EXCEPT) == (FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW | FE_INEXACT));
+        /* Each odd lap replaces the even result. Only the even input signals. */
+        feclearexcept(FE_INVALID);
+        encode(a[2], UINT64_C(0x7ff0000000000001));
+        assert(vive_row_discarded(*a,sizeof(a),2));
+        assert(fetestexcept(FE_INVALID));
         fesetenv(&saved);
     }
 
