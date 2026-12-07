@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+defaults word wrapping
+
+# Bit i in word j represents the byte 64*j+i.
+struct ByteSet words:word[4]
+
+namespace byte_set
+signature edit: ..mask:ByteSet
+
+fn singleton value -> :ByteSet = translate(ByteSet(.(1 0 0 0)), value)?
+
+fn insert mask value =>
+  i = value.bits[6,2]
+  before bit = words[i], 1 << (value & 63)
+  words[i] = before | bit
+  return !(before & bit)
+
+fn contains &mask value => words[value.bits[6,2]].bits[value & 63]
+
+fn translate &mask amount -> :ByteSet
+  a b c d = words[each [0 1 2 3]]
+  if amount & 128 then a b c d = c d a b
+  if amount & 64 then a b c d = d a b c
+  bits = amount & 63
+  if bits
+    a b c d = (each [a b c d] << bits) | (each [d a b c] >> (64 - bits))
+  .(.(a b c d))
+
+# Union of the translations by k*step for 0 <= k < count.
+fn cover mask count step
+  if !count then mask = ..0
+  # Double a prefix, overlapping the last two prefixes as needed.
+  span = 1
+  while span < count
+    next = min(span, count - span)
+    amount = (next * step) & 255
+    if !amount return
+    more = translate(mask, amount)?
+    for i, part in more.words
+      words[i] |= part
+    span += next
+
+# Move the interval end to 256 and examine its nearest predecessor.
+fn intersects &mask begin length =>
+  if length == 1 return contains(mask, begin)?
+  row = translate(mask, -begin - length)?
+  for i in ..4
+    word = row.words[3 - i]
+    clz zeros word
+    if word return 64 * i + zeros < length
+  0

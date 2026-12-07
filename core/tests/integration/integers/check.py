@@ -51,6 +51,50 @@ def residue_windows(root):
     exercise(root, 'residue_any', words, c.c_uint64, probes, source)
 
 
+def byte_sets(root):
+    word = c.c_uint64
+    bits = word * 4
+    ptr = c.POINTER(word)
+    source = CORE / 'std' / 'byte_set.vive'
+
+    def operation(name, *types):
+        fn = compile_probe(root, 'byte_set_' + name, source)
+        fn.argtypes, fn.restype = types, c.c_bool
+        return fn
+
+    singleton = operation('singleton', word, ptr)
+    insert = operation('insert', ptr, word, ptr)
+    contains = operation('contains', ptr, word, ptr)
+    translate = operation('translate', ptr, word, ptr)
+    cover = operation('cover', ptr, word, word)
+    intersects = operation('intersects', ptr, word, word, ptr)
+
+    def members(row):
+        return {i for i in range(256) if row[i >> 6] & (1 << (i & 63))}
+
+    maximum = 2**64 - 1
+    value, one = word(), bits()
+    for values in [[], [63, 64, 127, 191, 255, 256, maximum], list(range(0, 256, 3))]:
+        row = bits()
+        seen = set()
+        for item in values:
+            assert insert(row, item, value) and value.value == (item % 256 not in seen)
+            seen.add(item % 256)
+            assert singleton(item, one) and members(one) == {item % 256}
+        for n, d in [(0, 1), (1, 63), (3, 64), (7, 127), (63, 4), (256, 0), (maximum, maximum)]:
+            moved = bits()
+            assert translate(row, d, moved) and members(row) == seen
+            expected = {(x + d) % 256 for x in seen}
+            assert members(moved) == expected
+            expected = {(x + k*d) % 256 for x in expected for k in range(min(n, 256))}
+            assert cover(moved, n, d) and members(moved) == expected
+            for first in [0, 63, 64, 128, 255, maximum]:
+                assert contains(moved, first, value) and value.value == (first % 256 in expected)
+                for length in [0, 1, 3, 63, 129, 255, maximum]:
+                    hit = any((x - first) % 256 < length for x in expected)
+                    assert intersects(moved, first, length, value) and value.value == hit
+
+
 def limb_remainders(root):
     source = CORE / 'std' / 'word_product.vive'
     u32 = c.c_uint32
@@ -107,6 +151,7 @@ def main():
         root = Path(tmp)
         byte_lanes(root)
         residue_windows(root)
+        byte_sets(root)
         limb_remainders(root)
         exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
         exercise(root, 'upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])

@@ -263,6 +263,32 @@ refuses.
 - `residue_count(first step count modulus width)` counts indices `0 ≤ i < count` with `(first + i * step) % modulus < width`. `residue_any` takes the same words and returns 1 if any index qualifies and 0 otherwise. Both refuse a zero modulus. They use the full product at the endpoint, reduce the modulus by Euclidean steps, and take logarithmic time. [Source](residue_window.vive) · [Checks](../tests/integration/integers/check.py)
 - `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero. `bits_count_ones` counts set bits across the full 64-bit word. `bits_count_ones32` counts set bits in the low 32 bits and ignores the upper half. `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Population count](bit_count.vive) · [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
 
+### Sets of byte values
+
+A [`ByteSet`](byte_set.vive) uses four words. Values and offsets wrap
+modulo 256. Counts and lengths use the full unsigned word.
+
+```vive
+import std/byte_set.vive
+calls byte_set: *
+
+fn main()
+  starts := singleton(250)?
+  starts.cover(3, 5)?
+  guard starts.contains(4)?, starts.intersects(254, 3)?
+```
+
+The three starts are 250, 255 and 4. The query checks 254, 255 and 0,
+so it hits 255. Start with `ByteSet(..0)` for an empty set.
+`starts.insert(x)?` returns 1 for a new member and 0 for a duplicate.
+`translate(starts, d)?` returns a shifted copy.
+
+`starts.cover(n, d)?` unions the copies shifted by 0, d, …, (n−1)d.
+It doubles the covered prefix until the requested count or a full cycle.
+A count of zero clears the set. `intersects` with length zero misses
+every set. Lengths of at least 256 match every nonempty set.
+[Set checks](../tests/integration/integers/check.py)
+
 ### Unsigned limb remainders
 
 Select `word_product` for unsigned integers stored in `view<u32>`, least significant
