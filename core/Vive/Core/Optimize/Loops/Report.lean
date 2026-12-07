@@ -71,7 +71,7 @@ private def footprintText (slot : Nat → String) (f : Footprint) :=
   if parts.isEmpty then "none" else String.intercalate " · " parts
 
 private def spanAccess (p : CheckedProc) (s : Span) : String :=
-  if p.code[s.pc]! matches .step (.store ..) .. | .step (.byteStore ..) .. then "write" else "read"
+  if s.writes p then "write" else "read"
 
 private def spanLayout (p : CheckedProc) (s : Span) : Option String :=
   match p.code[s.pc]! with

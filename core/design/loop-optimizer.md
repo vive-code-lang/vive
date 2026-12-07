@@ -636,6 +636,14 @@ of each write. The optimizer uses the same reasoning for a scaled
 base plus a contiguous stride when it can account for all indexed
 accesses. If a range fails to fit, the original loop preserves
 wrapping byte offsets, checked cell offsets and any earlier writes.
+
+If a fixed input selects a loop that calls a helper on varying data,
+the planner leaves the checks inside the loop when the new streams
+would introduce its first extent guard. The guard keeps two copies
+of each call alive and can prevent the native compiler from inlining
+the helper. An existing extent guard or an output-only stream can
+still benefit from preflight. This is a cost decision.
+
 The address alone cannot establish that the index fits. For instance,
 multiplying a 64-bit index by two discards its top bit. The
 [stream validator](../Vive/Core/Optimize/Elision/Stream.lean) checks a

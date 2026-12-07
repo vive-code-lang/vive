@@ -304,6 +304,9 @@ structure Facts (p : CheckedProc) where
 
 instance : Inhabited (Facts p) := ⟨{}⟩
 
+def Span.writes (s : Span) (p : CheckedProc) : Bool :=
+  p.code[s.pc]! matches .step (.store ..) .. | .step (.byteStore ..) ..
+
 /-- Match each access in the region to its inferred span. Both lists are in
     instruction order. Some sites lack a span until a variant is selected. -/
 @[inline] def Facts.foldAccesses {p : CheckedProc} (f : Facts p) (r : Region) (init : α)

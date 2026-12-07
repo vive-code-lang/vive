@@ -312,6 +312,12 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   let mut fields : FieldRanges.Plan := {}
   if bulk.isNone && trip.distance?.isSome && r.entries.all (·.target == r.header) then
     let extra := Arithmetic.translated p r f trip
+    -- A fixed selector can leave a single call site after specialization.
+    -- A new extent test splits it in two and can prevent native inlining.
+    -- With only output streams the native compiler can still form a fill.
+    let splitCall := spans.isEmpty && !f.guards.isEmpty && extra.any (fun t => !t.span.writes p) &&
+      r.members.any fun pc => p.code[pc]! matches .step (.call ..) ..
+    let extra := if splitCall then #[] else extra
     let existing := Std.HashSet.ofList (spans.toList.map (·.pc))
     let mut units : Std.HashMap SSA.Value (Nat × Arithmetic.Translation) := {}
     for t in extra do
