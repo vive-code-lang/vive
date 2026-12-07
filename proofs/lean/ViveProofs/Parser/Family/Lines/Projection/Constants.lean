@@ -139,8 +139,14 @@ private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
       next key vals eq =>
         rw [eq] at given
         obtain ⟨one,more⟩ := List.forall_mem_cons.mp given
-        change Written (key :: interleave key ((constants fields).map CellInput.read) (vals.flatMap splitCell))
-        exact List.forall_mem_cons.mpr ⟨one,merged one names (split_cells more)⟩
+        dsimp only
+        refine List.forall_mem_cons.mpr ⟨one,?_⟩
+        split
+        · intro v hit
+          obtain ⟨j,hj,rfl⟩ := List.getElem_of_mem hit
+          rw [List.getElem_zipWith]
+          exact literal _ (split_cells more _ (List.getElem_mem ..))
+        · exact merged one names (split_cells more)
       next => exact given
     · exact h _ mem
   next => exact h _ mem
