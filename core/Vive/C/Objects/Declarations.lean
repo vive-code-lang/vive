@@ -59,31 +59,31 @@ inductive Metric where
 
 def diagnostic := ", \"Vive C object layout\");"
 
-private def metric (name : String) (cpp : Bool) : Tokens → Option Metric
+private def metric (name : String) : Tokens → Option Metric
   | [.name op,.symbol "(",.name ty,.symbol ")"] => do
     guard (ty == name)
     if op == "sizeof" then return .size
-    guard (op == if cpp then "alignof" else "_Alignof")
+    guard (op == "alignof")
     return .alignment
   | [.name "offsetof",.symbol "(",.name ty,.symbol ",",.name field,.symbol ")"] => do
     guard (ty == name)
     return .offset (← ordinal field)
   | _ => none
 
-def assertion (name : String) (cpp : Bool) (line : String) : Option (Metric × Nat) := do
+def assertion (name : String) (line : String) : Option (Metric × Nat) := do
   guard (line.endsWith diagnostic)
   let .name assert_ :: .symbol "(" :: ts ← Scalar.Lexer.tokenize (line.dropRight diagnostic.length) | none
-  guard (assert_ == if cpp then "static_assert" else "_Static_assert")
+  guard (assert_ == "static_assert")
   let .number n :: .symbol "==" :: rest := ts.reverse | none
-  return (← metric name cpp rest.reverse,n)
+  return (← metric name rest.reverse,n)
 
 private def numbers (i : Nat) : List (Metric × Nat) → Option (List Nat)
   | [] => some []
   | (.offset j,n) :: xs => if i = j then (numbers (i+1) xs).map (n :: ·) else none
   | _ => none
 
-def geometry (name : String) (cpp : Bool) (lines : List String) : Option Core.ObjectShape.Layout := do
-  let (.size,n) :: (.alignment,a) :: offsets ← lines.mapM (assertion name cpp) | none
+def geometry (name : String) (lines : List String) : Option Core.ObjectShape.Layout := do
+  let (.size,n) :: (.alignment,a) :: offsets ← lines.mapM (assertion name) | none
   return ⟨n,a,← numbers 0 offsets⟩
 
 private theorem numbers_spec (h : numbers i xs = some offsets) :
@@ -105,8 +105,8 @@ private theorem numbers_spec (h : numbers i xs = some offsets) :
 def metrics (l : Core.ObjectShape.Layout) : List (Metric × Nat) :=
   (.size,l.size) :: (.alignment,l.alignment) :: l.offsets.zipIdx.map fun (k,i) => (.offset i,k)
 
-theorem geometry_spec (h : geometry name cpp rows = some l) :
-    rows.mapM (assertion name cpp) = some (metrics l) := by
+theorem geometry_spec (h : geometry name rows = some l) :
+    rows.mapM (assertion name) = some (metrics l) := by
   unfold geometry at h
   obtain ⟨xs,parsed,tests⟩ := Option.bind_eq_some.mp h
   split at tests <;> try contradiction

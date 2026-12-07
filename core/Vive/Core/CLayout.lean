@@ -25,12 +25,11 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
   unless public_ do return decl
   let shape ← ObjectShape.ofType p.records t
   let size := shape.layout
-  let checks (assertion alignment : String) : List String :=
-    ([s!"sizeof({name}) == {size.size}", s!"{alignment}({name}) == {size.alignment}"] ++
+  let checks :=
+    ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++
       (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, f{i}) == {offset}")).map
-      fun test => s!"{assertion}({test}, \"Vive C object layout\");"
-  return String.intercalate "\n" ([decl,"#ifdef __cplusplus"] ++ checks "static_assert" "alignof" ++
-    ["#else"] ++ checks "_Static_assert" "_Alignof" ++ ["#endif"])
+      fun test => s!"static_assert({test}, \"Vive C object layout\");"
+  return String.intercalate "\n" (decl :: checks)
 
 private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do
   if let some host := l.hostBinding t then

@@ -8,13 +8,10 @@ namespace Declarations
 structure Group where
   key : String
   typedef : List String
-  cpp : List String
-  c : List String
-
-def Group.branch (g : Group) (cpp : Bool) := if cpp then g.cpp else g.c
+  checks : List String
 
 def Group.lines (g : Group) := ["#ifndef VV_OBJECT_" ++ g.key, "#define VV_OBJECT_" ++ g.key] ++ g.typedef ++
-  ["#endif","#ifdef __cplusplus"] ++ g.cpp ++ ["#else"] ++ g.c ++ ["#endif"]
+  ["#endif"] ++ g.checks
 
 private def through (end_ : String) : List String → Option (List String × List String)
   | [] => none
@@ -41,32 +38,17 @@ private theorem through_spec (h : through stop xs = some (front,last)) : xs = fr
     rfl
 
 private def groupBody (name : String) (xs : List String) : Option (Group × List String) := do
-  let (decl,version :: tail) ← through "#endif" xs | none
-  if version = "#ifdef __cplusplus" then
-    let (cpp,mid) ← through "#else" tail
-    let (c,last) ← through "#endif" mid
-    return (⟨name,decl,cpp,c⟩,last)
-  else none
+  let (decl,tail) ← through "#endif" xs
+  let check := fun (line : String) => line.startsWith "static_assert("
+  return (⟨name,decl,tail.takeWhile check⟩,tail.dropWhile check)
 
 private theorem body_spec (h : groupBody name xs = some (g,rest)) :
-    name = g.key ∧ xs = g.typedef ++ ["#endif","#ifdef __cplusplus"] ++ g.cpp ++ ["#else"] ++ g.c ++ "#endif" :: rest := by
+    name = g.key ∧ xs = g.typedef ++ ["#endif"] ++ g.checks ++ rest := by
   unfold groupBody at h
-  obtain ⟨⟨decl,mid⟩,seen,h⟩ := Option.bind_eq_some.mp h
-  cases mid with
-  | nil => cases h
-  | cons version tail =>
-    dsimp only at h
-    split at h
-    · rename_i ok
-      subst version
-      obtain ⟨⟨cpp,more⟩,cpp_,h⟩ := Option.bind_eq_some.mp h
-      obtain ⟨⟨c,last⟩,c_,same⟩ := Option.bind_eq_some.mp h
-      cases same
-      refine ⟨rfl,?_⟩
-      dsimp only at c_ ⊢
-      rw [through_spec seen, through_spec cpp_, through_spec c_]
-      simp
-    · contradiction
+  obtain ⟨⟨decl,tail⟩,seen,h⟩ := Option.bind_eq_some.mp h
+  cases h
+  rw [through_spec seen]
+  simp
 
 private def start := "#ifndef VV_OBJECT_"
 
@@ -76,8 +58,7 @@ def group : List String → Option (Group × List String)
     if x.startsWith start ∧ x = start ++ name ∧ y = "#define VV_OBJECT_" ++ name then groupBody name tail else none
   | _ => none
 
-/-- The two bodies of the guarded layout declaration and the
-    active C assertions come from consecutive original lines. -/
+/-- The guarded typedef and its layout checks occupy consecutive original lines. -/
 theorem group_spec (h : group xs = some (g,rest)) : xs = g.lines ++ rest := by
   cases xs with
   | nil => cases h
@@ -99,8 +80,7 @@ def read (g : Group) : Option Declaration := do
   let tokens ← Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef)
   let (f,name) ← Parser.form tokens
   guard (f.key name == g.key)
-  let layout ← Parser.geometry name false g.c
-  if Parser.geometry name true g.cpp = some layout then return ⟨name,f,layout⟩ else none
+  return ⟨name,f,← Parser.geometry name g.checks⟩
 
 def level (line : String) (depth : Nat) :=
   let s := line.trim
@@ -144,8 +124,7 @@ private theorem collected (got : d ∈ collect xs n) :
 
 /-- Every declaration, including a later declaration of the same
     name, has one contiguous group at preprocessor depth zero in
-    an original header. Both assertion sections in the original
-    header give the registered geometry. -/
+    an original header. Its checks give the registered geometry. -/
 theorem occurrence (got : d ∈ registry headers) :
     ∃ s : Written headers d, s.before.foldl (fun n line => level line n) 0 = 0 ∧
       group (s.body.lines ++ s.after_) = some (s.body,s.after_) := by
@@ -159,26 +138,19 @@ theorem written (got : lookup (registry headers) name = some d) : Nonempty (Writ
 
 private theorem definition {g : Group} (p : read g = some d) :
     (∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef) = some ts ∧ Parser.form ts = some (d.form,d.name)) ∧
-    g.key = d.form.key d.name ∧ ∀ cpp, Parser.geometry d.name cpp (g.branch cpp) = some d.geometry := by
+    g.key = d.form.key d.name ∧ Parser.geometry d.name g.checks = some d.geometry := by
   unfold read at p
   obtain ⟨ts,lexed,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨⟨f,name⟩,decl,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨_,key,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨layout,hit,eq⟩ := Option.bind_eq_some.mp p
-  split at eq
-  case isFalse => cases eq
-  rename_i hpp
   have same : ⟨name,f,layout⟩ = d := Option.some.inj eq
   rw [←same]
   have right : f.key name = g.key := by
     unfold guard at key; split at key
     · exact eq_of_beq ‹_›
     · contradiction
-  refine ⟨⟨ts,lexed,decl⟩,right.symm,?_⟩
-  intro cpp
-  cases cpp with
-  | false => exact hit
-  | true => exact hpp
+  exact ⟨⟨ts,lexed,decl⟩,right.symm,hit⟩
 
 theorem Written.typedef (g : Written headers d) :
     ∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.body.typedef) = some ts ∧
@@ -188,13 +160,13 @@ theorem Written.typedef (g : Written headers d) :
 theorem Written.key (g : Written headers d) : g.body.key = d.form.key d.name :=
   (definition g.parsed).2.1
 
-theorem Written.assertions (g : Written headers d) (cpp : Bool) :
-    Parser.geometry d.name cpp (g.body.branch cpp) = some d.geometry :=
-  (definition g.parsed).2.2 cpp
+theorem Written.assertions (g : Written headers d) :
+    Parser.geometry d.name g.body.checks = some d.geometry :=
+  (definition g.parsed).2.2
 
-theorem Written.tests (g : Written headers d) (cpp : Bool) :
-    (g.body.branch cpp).mapM (Parser.assertion d.name cpp) = some (Parser.metrics d.geometry) :=
-  Parser.geometry_spec (g.assertions cpp)
+theorem Written.tests (g : Written headers d) :
+    g.body.checks.mapM (Parser.assertion d.name) = some (Parser.metrics d.geometry) :=
+  Parser.geometry_spec g.assertions
 
 end Declarations
 

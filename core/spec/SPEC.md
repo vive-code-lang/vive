@@ -1120,7 +1120,7 @@ A live `mutview<T>` can lend a shared `view<T>` of the same element type to a ca
 
 #### Object layout and allocation
 
-`repr C` on a public product fixes C object layout in declaration order. Optional `align N` requests a power-of-two minimum alignment. Public C products contain fixed scalars, inline arrays and other C products. Generated C checks size, alignment and field offsets. A buffer or sparse store retains resident alignment through growth. A [Box](../std/box.vive) wraps a cell and keeps its value at a stable address across descriptor moves. [Objects and alignment](../tests/integration/objects/README.md)
+`repr C` on a public product fixes C object layout in declaration order. Optional `align N` requests a power-of-two minimum alignment. Public C products contain fixed scalars, inline arrays and other C products. The generated header checks the product’s size and alignment and each field’s offset at compile time. C11 and C++ use the same assertions, including in builds with `NDEBUG`. A buffer or sparse store retains resident alignment through growth. A [Box](../std/box.vive) wraps a cell and keeps its value at a stable address across descriptor moves. [Objects and alignment](../tests/integration/objects/README.md)
 
 **Native disposal.** A private, unscoped record with one or more
 `word` fields can name `dispose c symbol` after its layout options.

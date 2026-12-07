@@ -1,9 +1,10 @@
 #ifndef VIVE_CORE_H
 #define VIVE_CORE_H
 
-#include <stdbool.h>
 #ifndef __cplusplus
+#include <assert.h>
 #include <stdalign.h>
+#include <stdbool.h>
 #endif
 #include <limits.h>
 #include <stddef.h>

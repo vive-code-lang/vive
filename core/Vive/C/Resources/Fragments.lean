@@ -2,8 +2,7 @@
 import Vive.C.Objects.Headers
 
 /-! Locate declarations in mixed sections with object layout checks.
-The object reader recognizes a complete guard and both assertion
-branches before its typedef enters the token stream. -/
+The object reader recognizes the guard and its layout checks before its typedef enters the token stream. -/
 namespace Vive.C.Resources
 
 private def header := "#include \"host_owned_storage.h\""

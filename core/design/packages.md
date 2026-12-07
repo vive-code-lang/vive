@@ -126,8 +126,10 @@ values in order. They give the size and alignment of the whole carrier
 and the byte offset of its disposer. The value starts at offset zero.
 [Python uses this table](../../python/README.md#keep-a-vive-value-between-calls)
 to allocate, lend and release a record without knowing its fields.
-Use the header for other layouts and auxiliary entry points. Hosts
-still have to honor the [native borrowing rules](../spec/SPEC.md#vc-013).
+Use the header for other layouts and auxiliary entry points. For a public
+`repr C` product, the same assertions check its size, alignment and field
+offsets in C11 and C++. Defining `NDEBUG` leaves these checks enabled.
+Hosts still have to honor the [native borrowing rules](../spec/SPEC.md#vc-013).
 
 `package emit` includes the tables in one separate C unit. It reuses
 the declaring header of each owner. A change to a private layout
