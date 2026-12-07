@@ -48,6 +48,14 @@ Use an unsigned ID and a distinct prefix for each pool in a module. Row zero
 anchors the free chain. ID `k` names `rows[k]` and remains stable when the
 buffer grows. A zero link ends the chain.
 
+To reserve for a batch before changing other state, compute
+`need = rows.slot_extent(count)?` and use `buffer.reserve rows need ?`.
+This shared query works with every prefix. It returns an absolute capacity
+that includes row zero even when the pool is empty. It does not allocate,
+initialize rows or inspect the free chain. Recycled rows can reduce the
+space used. The sum refuses on word overflow. Preparation still checks
+that each new ID fits its declared type.
+
 With prefix `slot`, `rows.slot_prepare(0)?` returns the free head. Pass its
 result as `prior` to prepare the next row in the same chain. Always walk from
 zero, and keep the chain intact until you commit. Preparation may append

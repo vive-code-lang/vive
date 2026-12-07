@@ -31,9 +31,13 @@ private check_pool()
   using rows:buffer<Row> = ..0
   using peers:buffer<Wide> = ..0
   guard peers.wide_take()? == 1
+  if try slot_extent rows word.max size fail
+  need = rows.slot_extent(2)?
+  buffer.reserve rows need ?
+  capacity = rows.capacity
   first := rows.slot_prepare(0)?
   second := rows.slot_prepare(first)?
-  guard first == 1, second == 2
+  guard first == 1, second == 2, rows.capacity == capacity
   rows[first].payload = 19
   guard rows.slot_take()? == first
   rows.slot_claim(second)?
