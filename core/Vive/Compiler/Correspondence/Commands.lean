@@ -177,7 +177,7 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     s.slot (if n.endsWith "?" then n.dropRight 1 else n) t false
   let names := fun (test : Port → Bool) => (ports.filter test).map (·.name)
   let d : Proc := {
-    name,origin,location := origin,params := [],args,locals,yes := names (·.yes),no := names (·.no)
+    name,origin,location := origin,params := s.params.drop s.inst.length,args,locals,yes := names (·.yes),no := names (·.no)
     imports := s.imports,capabilities := ← Frontend.parseCapabilities s.imports s.signature
     deadlockFree := s.deadlockFree
     labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
