@@ -72,6 +72,7 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Synt
   split at h
   next id =>
     obtain ⟨xs,u,fields,member⟩ := h
+    simp [Vive.Surface.Frame.Family.placeCell,atom.separate] at id
     have key := (name valid (atom.name (by simp [Vive.Surface.Frame.Family.indexSymbol,id]))).seq (fields.grammar input.plain.advance)
     exact (reference valid (input.advance.span fields.span) key member).grant (valid.cells _ _ (by simp [values]))
   next =>

@@ -54,7 +54,24 @@ theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toLi
       rw [eq] at sep
       exact False.elim (n.excludes miss sep)
 
+/-- The scanner leaves a subscript separate from an authored identifier. -/
+private theorem notIndexed {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
+    ¬Frame.Family.indexedCell word := by
+  intro hit
+  simp only [Frame.Family.indexedCell,Bool.and_eq_true,Bool.or_eq_true] at hit
+  have first := hit.1.resolve_right (private_inaccessible atom)
+  have mark := (Text.contains_iff word '[').mp hit.2
+  rcases atom with rfl | atom
+  · exact (by decide : '[' ∉ "<eof>".toList) mark
+  rcases word with ⟨_ | ⟨c,cs⟩⟩
+  · contradiction
+  have start : Text.Suffix (String.mk (c::cs)) 0 (c::cs) := Text.Suffix.start _
+  rw [start.byte,Grammar.Lexer.lead_letter] at first
+  have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first
+  exact n.excludes (by unfold Lexical.Subsequent Lexical.Initial; decide) mark
+
 structure Atom (t : Token) : Prop where
+  separate : ¬Frame.Family.indexedCell t.text
   name : Frame.Family.indexSymbol t.text → Vive.Identifier.valid t.text
   bytes : (decode t.text).isOk → vocabulary.token "BYTE-STRING" t
   number : NumericOrBound t.text → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
@@ -78,7 +95,7 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have terminal := h.terminal
   have mem : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ terminal)
   have atom := got.member mem
-  refine ⟨?_,?_,?_⟩
+  refine ⟨notIndexed atom,?_,?_,?_⟩
   · simp [Frame.Family.indexSymbol,Frame.placeName,private_inaccessible atom,unbound atom]
   · intro ok
     have lf : Grammar.Lexer.SingleLine (token s).text.toList := by
