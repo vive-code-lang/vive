@@ -65,7 +65,7 @@ structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodTable)
   target : Proc
   types : List Ty
   named : Named d ln inv.target key spelled
-  lookup : scope.resolve d.origin key = .ok decl
+  lookup : scope.resolveCall d.layoutSite key = .ok decl
   bound : inv.binding.bind key (ValueInputs.bindings d) decl.args.length = .ok inputs
   wiring : Arguments.Wired p.records d ln methods decl inputs spelled inferred
   arity : actuals.length = inputs.length

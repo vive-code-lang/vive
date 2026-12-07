@@ -80,7 +80,7 @@ theorem final_caller (d : Proc) (a b : Builder) :
   all_goals exact ⟨rfl,rfl⟩
 
 inductive Issued (p : Program) (s : ProcedureScope) (ms : MethodTable) (d visible : Proc) (frame : Homes.Frame) : Op → Prop
-  | mk (read : s.resolve d.origin n = .ok f) (positions : Order 0 xs)
+  | mk (read : s.resolveCall d.layoutSite n = .ok f) (positions : Order 0 xs)
       (bounds : ∀ a ∈ xs, Bounds (Homes.cells caller) a)
       (origin : caller.origin = visible.origin) (params : caller.params = visible.params)
       (retained : Homes.cells caller <+: frame) (resolved : resolveCall p ms caller f ts xs = .ok op) :

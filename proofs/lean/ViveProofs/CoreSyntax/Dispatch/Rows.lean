@@ -50,11 +50,11 @@ theorem granted_iff : grantCut? p.imports d.transfer.binding.grants = .ok c ↔ 
   cases d.transfer <;> unfold Dispatch.Transfer.binding <;> exact Protocol.binding_only (Call.parse_iff.mp rfl)
 
 def Compatible (scope : ProcedureScope) (p original : Proc) (name : String) :=
-  ∃ worker, scope.resolve p.origin name = .ok worker ∧
+  ∃ worker, scope.resolveCall p.layoutSite name = .ok worker ∧
     Methods.formals original [] = Methods.formals worker [] ∧ original.capabilities = worker.capabilities
 
 def Ready (scope : ProcedureScope) (p : Proc) (d : Dispatch) (c : Grant) :=
-  Granted p d c ∧ ∃ original, scope.resolve p.origin d.first = .ok original ∧
+  Granted p d c ∧ ∃ original, scope.resolveCall p.layoutSite d.first = .ok original ∧
     ∀ name ∈ d.targets, Compatible scope p original name
 
 private def finish (d : Dispatch) (pc : Nat) (site : Line) (blocks : Array (Block site.location)) : Array (Block site.location) :=
@@ -69,14 +69,14 @@ private theorem finished (d pc site bs) : (finish d pc site bs).toList = bs.toLi
 
 private def step (scope : ProcedureScope) (p original : Proc) (d : Dispatch) (pc : Nat) (site : Line)
     (pos : String × Nat) (blocks : Array (Block site.location)) : Result (ForInStep (Array (Block site.location))) := do
-  let worker ← scope.resolve p.origin pos.1
+  let worker ← scope.resolveCall p.layoutSite pos.1
   unless Methods.sameFrame original [] worker do throw "dispatch targets must have the same input and output slot types"
   let cut ← grantCut? p.imports d.transfer.binding.grants
   return .yield ((blocks.push (test d pc site pos.2)).push (arm d pc site cut pos.1 pos.2))
 
 private theorem program (found : Reads site.words d) :
     expand scope p pc site = (do
-      let original ← scope.resolve p.origin d.first
+      let original ← scope.resolveCall p.layoutSite d.first
       let blocks ← forIn d.targets.zipIdx #[] (step scope p original d pc site)
       return finish d pc site blocks) := by
   rw [expand,parse_iff.mpr found]
@@ -93,7 +93,7 @@ private theorem advance :
         out = .yield ((bs.push (test d pc site pos.2)).push (arm d pc site cut pos.1 pos.2)) := by
   simp only [Compatible,←Packages.Resolution.frame_iff,←granted_iff]
   unfold step
-  cases h : scope.resolve p.origin pos.1 with
+  cases h : scope.resolveCall p.layoutSite pos.1 with
   | error _ => simp [h,bind,Except.bind]
   | ok worker =>
     cases eq : Methods.sameFrame original [] worker <;>

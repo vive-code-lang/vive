@@ -21,12 +21,25 @@ def Proc.atInstruction (p : Proc) (pc : Nat) (result : Result α) : Result α :=
     let label := (p.labels.find? (·.2 == pc)).map (·.1) |>.getD (toString pc)
     s!"{line.location}: {msg} ({p.name}/{label}: {String.intercalate " " line.words})"
 
+/-- The original spelling leads back to the owner's local table even
+    when linking has assigned the private declaration a fresh name. -/
+abbrev PeerOrigins := Std.HashMap (String × String) (Option String)
+
+def peerOrigins (procs : List Proc) : Thunk PeerOrigins := Thunk.mk fun _ =>
+  procs.foldl (fun index p =>
+    match p.peer? with
+    | none => index
+    | some sibling =>
+      let key := (sibling,p.name)
+      index.insert key (if index.contains key then none else some p.origin)) {}
+
 /-- Source-order declarations with indexed module-local and public lookup. -/
 structure ProcedureScope where
   procs : List Proc
   locals : Std.HashMap (String × String) Proc := {}
   publics : Std.HashMap String Proc := {}
   names : Std.HashMap String String := {}
+  peerOrigins : Thunk PeerOrigins := Vive.Core.peerOrigins procs
 
 def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.HashSet String) := do
   let mut locals : Std.HashMap (String × String) Proc := {}
@@ -41,7 +54,7 @@ def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.Has
     if !p.isPrivate then publics := publics.insert p.name p
     if names.contains p.name then shared := shared.insert p.name
     else names := names.insert p.name p.location
-  return (⟨procs, locals, publics, names⟩, shared)
+  return ({procs,locals,publics,names},shared)
 
 def ProcedureScope.checkNames (procs : List Proc) : Result Unit := do
   discard <| ProcedureScope.index procs
@@ -87,6 +100,8 @@ def ProcedureScope.addImports (scope : ProcedureScope) (procs : List Proc) : Res
 private def ProcedureScope.privateReason? (scope : ProcedureScope) (origin name : String) : Option String := do
   let location ← scope.names[name]?
   if scope.locals.contains (origin, name) || scope.publics.contains name then none
+  else if (scope.peerOrigins.get[(origin,name)]?).any Option.isNone then
+    some (Source.ambiguousPeerMessage name)
   else some (Source.privateMemberMessage "procedure" name location)
 
 def ProcedureScope.resolve (scope : ProcedureScope) (origin name : String)
@@ -95,6 +110,22 @@ def ProcedureScope.resolve (scope : ProcedureScope) (origin name : String)
   if let some d := scope.publics[name]? then return d
   if let some reason := scope.privateReason? origin name then throw reason
   throw s!"unknown {kind} '{name}'"
+
+def ProcedureScope.peerTarget? (scope : ProcedureScope) (site : LayoutSite) (name : String) : Option Proc :=
+  match scope.peerOrigins.get[(site.file,name)]? with
+  | some (some owner) =>
+    (scope.locals[(owner,name)]?).filter fun target => target.origin == owner && target.grants site
+  | _ => none
+
+/-- Ordinary declarations retain their priority. A named private grant is
+    visible only to a call authored in the permitted sibling. -/
+def ProcedureScope.resolveCall (scope : ProcedureScope) (site : LayoutSite) (name : String) : Result Proc :=
+  match scope.resolve site.file name with
+  | .ok q => .ok q
+  | .error e =>
+    match scope.peerTarget? site name with
+    | some q => .ok q
+    | none => .error e
 
 /-- A bare statement can spell a built-in operation and a private procedure.
     Only look for the latter when explaining a failed instruction. -/

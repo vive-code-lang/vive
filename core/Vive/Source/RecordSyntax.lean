@@ -31,6 +31,8 @@ structure RecordMembers where
   peer : Option String := none
   deriving Inhabited
 
+def peerFilename (s : String) : Bool := s.endsWith ".vive" && Identifier.valid (s.dropRight 5) true
+
 def peerPath (origin filename : String) :=
   match (System.FilePath.mk origin).parent with
   | some dir => (dir / filename).toString
@@ -41,7 +43,7 @@ namespace RecordMembers
 def peerFile (words : List String) : Option String × List String :=
   match words with
   | "open" :: "in" :: file :: fields =>
-    if file.endsWith ".vive" && Identifier.valid (file.dropRight 5) true then
+    if peerFilename file then
       (some file, fields)
     else (none, words)
   | _ => (none, words)

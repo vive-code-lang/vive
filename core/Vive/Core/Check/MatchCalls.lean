@@ -32,7 +32,7 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
         | [] => pure ["?"]
         | ["else",label] => pure ["else",label]
         | _ => throw "expected 'else label' before the case list"
-      let callee ← scope.resolve d.origin (← nameArg spec).1
+      let callee ← scope.resolveCall d.layoutSite (← nameArg spec).1
       let [result] := callee.args.filter fun s => callee.isFreshSuccessResult s &&
           (match s.ty with | .named n _ => (records.find? (·.name == n)).any (!·.cases.isEmpty) | _ => false)
         | throw "match call requires one fresh variant result"

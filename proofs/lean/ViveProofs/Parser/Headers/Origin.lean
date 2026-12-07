@@ -29,8 +29,8 @@ theorem Preparation.first (h : Preparation path ts prep) (start : (spelling ts)[
   split at h
   · obtain ⟨_,_,bind,rfl⟩ := h
     exact ⟨_,bind.first start,rfl⟩
-  · obtain ⟨_,_,_,raw,rfl⟩ := h
-    exact ⟨_,raw.first start,rfl⟩
+  · obtain ⟨_,_,_,_,_,permit,raw,rfl⟩ := h
+    exact ⟨_,raw.first (readPeer_first permit start),rfl⟩
 
 theorem Tokens.site (h : Tokens path file ts table defaults qualifier out) (start : (spelling ts)[0]? = some x) :
     out.declaration.header.file = file ∧ out.declaration.header.number = x.line ∧ out.declaration.header.column = x.column := by

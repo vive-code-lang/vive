@@ -54,7 +54,7 @@ theorem Allocation.open_origin (a : Allocation d r address extent i j) (open_ : 
 
 theorem Allocation.open_site {site : LayoutSite} (a : Allocation d r address extent i j) (opened : r.canOpenAt site) :
     site.file = d.origin := by
-  simpa [Record.layoutAuthority,a.unshared] using a.open_origin opened
+  simpa [Record.layoutAuthority,LayoutSite.grants,a.unshared] using a.open_origin opened
 
 inductive Loan (records : List Record) : Ty → MethodMode → Ty → Prop where
   | edit : Loan records (.named n ts) .edit .mutbytes

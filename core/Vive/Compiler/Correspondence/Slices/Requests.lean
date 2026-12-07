@@ -22,7 +22,7 @@ structure Request (a : Authored) (worker : String) where
   params : List String
   parsed : nameArg written = .ok (target,params)
   handler : Proc
-  resolved : a.scope.resolve proc.origin target = .ok handler
+  resolved : a.scope.resolveCall proc.layoutSite target = .ok handler
   selected : a.edits[(handler.name,editOwner records proc owner)]? = some worker
 
 def Request.kind (r : Request a worker) := editOwner r.records r.proc r.owner
@@ -33,7 +33,7 @@ private def request (records : List Record) (a : Authored) (d : Proc) (mem : d �
   | "edit.call" :: written :: owner :: rest =>
     match parsed : nameArg written with
     | .ok (target,params) =>
-      match resolved : a.scope.resolve d.origin target with
+      match resolved : a.scope.resolveCall d.layoutSite target with
       | .ok handler =>
         match found : a.edits[(handler.name,editOwner records d owner)]? with
         | some name => some ⟨name,records,d,mem,l,at_,written,owner,rest,op,target,params,parsed,handler,resolved,found⟩

@@ -11,7 +11,7 @@ namespace Children
 open Vive.Core.Result (bind_ok)
 
 private theorem mapped {scope : ProcedureScope} {d : Proc} {line : Line} {r : Request}
-    (select : nameArg r.target = .ok (name,args)) (hit : scope.resolve d.origin name = .ok callee)
+    (select : nameArg r.target = .ok (name,args)) (hit : scope.resolveCall d.layoutSite name = .ok callee)
     (eq : line.words = r.words) :
     (lowerLine records scope ids edits n d spans line).toOption =
       (r.choose records d callee ids edits spans).map (fun t => r.line n line t.1 t.2) := by
@@ -40,7 +40,7 @@ private theorem mapped {scope : ProcedureScope} {d : Proc} {line : Line} {r : Re
           simp [pure,Except.pure,got,Request.line,Request.place,Access.bounds,Request.worker,Access.suffix,String.append_assoc,guard] <;> rfl
 
 private theorem arrived {scope : ProcedureScope} {d : Proc} {line : Line} {r : Request}
-    (select : nameArg r.target = .ok (name,args)) (hit : scope.resolve d.origin name = .ok callee)
+    (select : nameArg r.target = .ok (name,args)) (hit : scope.resolveCall d.layoutSite name = .ok callee)
     (eq : line.words = r.words) :
     lowerLine records scope ids edits n d spans line = .ok out ↔
       ∃ worker c, r.choose records d callee ids edits spans = some (worker,c) ∧ out = r.line n line worker c := by

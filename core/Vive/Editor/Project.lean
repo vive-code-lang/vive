@@ -243,7 +243,8 @@ def privateHeaders (idx : Index) (img : PackageImage) : Index :=
 
 def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
     (a : Admitted) (disk : String) : Index := Id.run do
-  let calls := (a.sources.lexical.getD (label spec.request disk) {}).calls
+  let file := label spec.request disk
+  let calls := (a.sources.lexical.getD file {}).calls
   let mut idx : Index := {doc,calls}
   let mut symbols := {}
   let all := deps ++ [img]
@@ -252,7 +253,10 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
     idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
     for member in dep.unit.members do
       let p := member.signature
-      if p.isPrivate || (p.linkageOrigin.isSome && !ownsProcedure doc dep p) then continue
+      if p.isPrivate then
+        let name := short p.sourceName
+        unless p.grants ⟨file,some file⟩ && (calls.find? name).any (·.modulePath == some p.origin) do continue
+      else if p.linkageOrigin.isSome && !ownsProcedure doc dep p then continue
       let some s := dep.symbols[p.name]? <|> dep.symbols[p.sourceName]? | continue
       idx := idx.add (short p.sourceName) s
   if let some ctx := context spec.request img a doc.path then idx := qualified idx ctx symbols

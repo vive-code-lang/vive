@@ -110,7 +110,7 @@ def decorate (prepared : Prepared) (h : Header) : Header :=
   let header := if prepared.progress then
     {header with content := .text (header.words.take i ++ ["deadlock_free"] ++ header.words.drop i)}
     else header
-  {h with declaration := {h.declaration with header,wordArithmetic := prepared.mode,arithmeticColumn := prepared.column}}
+  {h with declaration := {h.declaration with header,peer? := prepared.peer?,wordArithmetic := prepared.mode,arithmeticColumn := prepared.column}}
 
 def asForeign (provider : Provider) (h : Header) : Header :=
   let vis := if provider.exported then [] else ["private"]

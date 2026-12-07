@@ -48,7 +48,7 @@ def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (b : ForeignBinding) (
       Option.Rel (Annotation h) b.effect effect ∧ Option.Rel DirectABI b.abi abi ∧ p = finish v b h callback effect abi
 
 theorem typed_iff (v : Vocabulary) : Linked.read v f (pending f.path d b) = .ok p ↔ Typed v f d b p := by
-  simp only [Linked.read,procedure,pending,rawSignature,Bool.false_eq_true,if_false,pure_bind]
+  simp only [Linked.read,Vocabulary.scoped,procedure,pending,rawSignature,Bool.false_eq_true,if_false,pure_bind]
   simp only [bind_iff,Linked.problem_iff,Resolved.read_iff,callback_option,effect_option,abi_option]
   simp only [pure,Except.pure,Except.ok.injEq]
   constructor

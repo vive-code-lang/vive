@@ -122,7 +122,8 @@ theorem linked (read : parseLinked modules = .ok out) : claim.Inputs out.program
   obtain ⟨_,_,plan⟩ := CoreSyntax.Linked.parseLinked_iff.mp read
   intro d mem
   obtain ⟨_,_,_,_,_,_,_,_,chosen,expanded,built⟩ := plan.members.mp mem
-  exact issued built (raw_header chosen expanded)
+  have info := raw_header chosen expanded
+  exact issued built info
 
 theorem modules (read : declarations ms = .ok out) : claim.Inputs out.program.procs := by
   obtain ⟨_,_,done⟩ := bind_ok read

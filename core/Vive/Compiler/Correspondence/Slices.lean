@@ -47,7 +47,7 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
   return result
 
 def Projection.resolve (p : Projection) (name : String) : Option String := do
-  let _ ← (p.source.scope.resolve p.worker.origin name).toOption
+  let _ ← (p.source.scope.resolveCall p.worker.layoutSite name).toOption
   return name
 
 def Projection.specialize (p : Projection) (types : List Ty) :=

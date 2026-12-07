@@ -11,6 +11,7 @@ open Vive.Core.Syntax (RawProc)
 
 structure Inputs where
   path : String
+  dependencies : List String := []
   started : Bool := false
   imports : List Vive.Std.Library := []
   aliases : Array Line := #[]
@@ -43,7 +44,7 @@ inductive Item where
 
 def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : RawProc :=
   {header := locatedHeader path d,name := p.name,sourceName? := d.sourceName?,sourceSlots := d.sourceSlots,
-   sig := [],frame := some p.frame,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
+   sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
 
 def nominalHead : List String → Bool
   | "sealed" :: kind :: _ => kind == "variant"
@@ -120,6 +121,6 @@ def add (doc : Inputs) (d : Vive.Source.Declaration) : Result Inputs := do
 
 end Inputs
 
-def parseModule (m : Vive.Source.Module) : Result Inputs := m.declarations.foldlM Inputs.add {path := m.file.getD ""}
+def parseModule (m : Vive.Source.Module) : Result Inputs := m.declarations.foldlM Inputs.add {path := m.file.getD "", dependencies := m.dependencies}
 
 end Vive.Frontend

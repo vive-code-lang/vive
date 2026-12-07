@@ -37,7 +37,7 @@ private theorem label (w : Linked.AuthoredWorker ms v m d p) (mem : row ∈ d.bo
   have inside : locatedLine path row ∈ w.declaration.body.map (locatedLine path) := Array.mem_map.mpr ⟨row,pos,rfl⟩
   obtain ⟨pre,post,split⟩ := List.append_of_mem (Array.mem_toList.mpr inside)
   obtain ⟨_,hd,sig,run⟩ := w.typed
-  have begin_ : (Linked.entry w.input w.declaration w.source hd).labels = [] := by
+  have begin_ : (Linked.entry v w.input w.declaration w.source hd).labels = [] := by
     have empty := congrArg Vive.Core.Proc.labels sig.result
     exact empty
   obtain ⟨_,_,valid,_⟩ := Body.read_at begin_ run split e

@@ -13,6 +13,7 @@ def expectedDeclaration : String :=
   "expected an import, type, record, resource, procedure, method, binding, table or map declaration"
 
 structure RawProc where
+  peer? : Option String := none
   header : Line
   name : String
   sourceName? : Option String := none

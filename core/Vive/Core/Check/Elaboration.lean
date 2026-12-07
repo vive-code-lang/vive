@@ -106,7 +106,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
     | none => do
       let (name,spellings) ← nameArg spec
       pure (name,← spellings.mapM (parseTy d.params))
-  let callee ← scope.resolve d.origin name
+  let callee ← scope.resolveCall d.layoutSite name
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
   let mut b := b
   let mut boundNames : Array (Option String) := #[]

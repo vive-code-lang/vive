@@ -30,7 +30,7 @@ theorem selected_iff (path : String) (d : Declaration) :
 structure Projection (α : Type) where
   view : Inputs → List α
   item : Item → Option α
-  empty_ : ∀ path, view {path} = []
+  empty_ : ∀ path dependencies, view {path,dependencies} = []
   append_ : ∀ doc started i, view (({doc with started} : Inputs).append i) = view doc ++ (item i).toList
 
 namespace Projection
@@ -82,7 +82,7 @@ end Projection
 private def procs : Projection RawProc where
   view doc := doc.procs.toList
   item := raw?
-  empty_ _ := rfl
+  empty_ _ _ := rfl
   append_ doc started i := by cases i <;> simp [Inputs.append,raw?]
 
 private theorem all_items (ds : List Declaration) (h : ds.foldlM Inputs.add doc = .ok out) (mem : d ∈ ds) :

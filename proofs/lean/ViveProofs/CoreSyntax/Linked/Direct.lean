@@ -40,7 +40,7 @@ private theorem table (run : WordTable.procedure name file loc hidden width rows
 
 theorem fault_direct (run : read v f raw = .ok p) (fault : ContainsFault p) : Direct raw := by
   have has := fault.nonempty
-  unfold read procedure at run
+  unfold read procedure Vocabulary.scoped at run
   cases m : raw.byteMap <;> simp only [m,pure_bind] at run
   case some s => cases run; exact (has (bare s)).elim
   cases t : raw.tableWidth <;> simp only [t,pure_bind,bind_pure] at run

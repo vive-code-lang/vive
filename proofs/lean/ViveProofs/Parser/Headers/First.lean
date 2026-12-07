@@ -27,6 +27,21 @@ private theorem remove_first (orig : ts[0]? = some x) (pos : 0 < i) :
   rw [←Array.getElem?_toList,Direct.removed]
   exact first_take (by simpa using orig) pos _
 
+theorem readPeer_first (h : Vive.Surface.Frame.Logical.readPeer path ts = .ok (input,peer))
+    (start : ts[0]? = some x) : input[0]? = some x := by
+  open Vive.Surface.Frame.Logical in
+  cases found : siblingAt? ts (argumentStart ts) with
+  | none =>
+    simp [readPeer,found,pure,Except.pure,throw,MonadExceptOf.throw,bind,Except.bind] at h
+    rw [←h.1]; exact start
+  | some port =>
+    obtain ⟨file,stop⟩ := port
+    by_cases hidden : ts[0]!.text = "private"
+    · simp [readPeer,found,hidden,pure,Except.pure,throw,MonadExceptOf.throw,bind,Except.bind] at h
+      rw [←h.1]
+      exact remove_first start (by have := Direct.at_least_two ts; omega)
+    · simp [readPeer,found,hidden,Vive.Surface.failAt,pure,Except.pure,throw,MonadExceptOf.throw,bind,Except.bind] at h
+
 theorem Direct.Arithmetic.first (h : Direct.Arithmetic ts out) (orig : ts[0]? = some x) : out.1[0]? = some x := by
   obtain ⟨i,at_,raw,progress,mode⟩ := h
   have clean : raw[0]? = some x := by

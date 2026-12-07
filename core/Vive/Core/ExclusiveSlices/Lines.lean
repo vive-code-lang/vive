@@ -93,7 +93,7 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (Stri
   | "edit.call" :: target :: parent :: index :: tail =>
     let kind := editOwner records d parent
     let (name,_) ← nameArg target
-    let callee ← scope.resolve d.origin name
+    let callee ← scope.resolveCall d.layoutSite name
     let some worker := edits[(callee.name,kind)]? | throw "missing resident edit procedure"
     if kind != .child then
       return {line with content := ["call",calleeName target worker,parent,index] ++ tail}
@@ -125,7 +125,7 @@ where
     let command :: target :: args := words | return line
     if command != "call" && command != "split.call" && command != "ranges.call" then return line
     let (name,_) ← nameArg target
-    let callee ← scope.resolve d.origin name
+    let callee ← scope.resolveCall d.layoutSite name
     let some internal := ids.lookup callee.name | do
       if command != "call" then throw s!"'{name}' must take two exclusive children"
       return line

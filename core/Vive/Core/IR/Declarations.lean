@@ -108,8 +108,11 @@ instance : Coe String LayoutSite := ⟨fun file => {file}⟩
 
 def Record.layoutSite (r : Record) : LayoutSite := ⟨r.origin,r.issuedIn⟩
 
+def LayoutSite.grants (owner : LayoutSite) (peer : Option String) (user : LayoutSite) :=
+  peer == some user.file && user.issuedIn == some user.file && owner.issuedIn == some owner.file
+
 def Record.layoutAuthority (r : Record) (site : LayoutSite) :=
-  if r.peer == some site.file && site.issuedIn == some site.file && r.issuedIn == some r.origin && !r.isResource && !r.isHostView &&
+  if r.layoutSite.grants r.peer site && !r.isResource && !r.isHostView &&
       r.cases.isEmpty && r.allocator.isNone && r.disposer.isNone then r.origin else site.file
 
 abbrev Record.canOpenAt (r : Record) (site : LayoutSite) := r.canOpenFrom (some (r.layoutAuthority site))
@@ -384,6 +387,7 @@ def NativeLeaf.clobbersFP : NativeLeaf → Bool
   | .ambient _ | .region .. => false
 
 structure Proc where
+  peer? : Option String := none
   name : String
   /-- Source identity survives lexical binding, instance selection and package renaming. -/
   sourceName : String := name
@@ -436,6 +440,9 @@ structure Proc where
   deriving Repr, Inhabited
 
 def Proc.layoutSite (p : Proc) : LayoutSite := ⟨p.origin,p.issuedIn⟩
+
+def Proc.grants (p : Proc) (site : LayoutSite) :=
+  p.isPrivate && p.layoutSite.grants p.peer? site
 
 def Proc.foreignSymbol (p : Proc) : Option String :=
   match p.nativeLeaf with

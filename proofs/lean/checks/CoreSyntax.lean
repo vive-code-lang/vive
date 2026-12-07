@@ -28,15 +28,19 @@ private def peerModule (file family header : String) (injected : Bool) : Except 
   else Vive.Source.parseCore (source ++ use_) (some file)
 
 -- Supply identical family text and file labels through the source API.
-private def peerAccess (injectedOwner injectedPeer : Bool) : Except String Vive.Core.Checked := do
-  let owner ← peerModule "row.vive" "Owner" "private record Row open in edit-row.vive value:word" injectedOwner
-  let peer ← peerModule "edit-row.vive" "Peer" "fn read(row:&Row) -> value:word = row.value" injectedPeer
-  Vive.Compiler.check [owner,peer]
+private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool) : Except String Vive.Core.Checked := do
+  let owner ← peerModule "row.vive" "Owner" decl injectedOwner
+  let peer ← peerModule "edit-row.vive" "Peer" client injectedPeer
+  Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 run_cmd
-  discard <| IO.ofExcept (peerAccess false false)
-  if (peerAccess true false).isOk then throwError "an injected record named a layout peer"
-  if (peerAccess false true).isOk then throwError "an injected declaration opened the layout"
+  for (decl,client) in [
+    ("private record Row open in edit-row.vive value:word", "fn read(row:&Row) -> value:word = row.value"),
+    ("private pick open in edit-row.vive x:word -> y:word = x", "fn read(x:word) -> y:word\n    call pick x y ?")] do
+    let test := peerAccess decl client
+    discard <| IO.ofExcept (test false false)
+    if (test true false).isOk then throwError "an injected declaration granted a sibling access"
+    if (test false true).isOk then throwError "an injected declaration used the grant"
 
 run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"

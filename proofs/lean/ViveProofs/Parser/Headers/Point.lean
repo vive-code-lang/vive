@@ -36,8 +36,8 @@ private theorem kept (h : Preparation path ts prep) (start : (spelling ts)[0]? =
   unfold Preparation at h
   dsimp only at h
   rw [if_neg (by simp [Direct.word,start,local_])] at h
-  obtain ⟨_,_,_,raw,rfl⟩ := h
-  exact raw.first start
+  obtain ⟨_,_,_,_,_,permit,raw,rfl⟩ := h
+  exact raw.first (readPeer_first permit start)
 
 theorem Tokens.keyword (h : Tokens path file ts table defaults qualifier out) (start : (spelling ts)[0]? = some x) : Keyword x := by
   by_cases ext : x.text = "extern"

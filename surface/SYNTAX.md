@@ -888,9 +888,34 @@ successful call gives the owner to its caller. See [retaining a job in C++](../c
 
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
-### Declare a record layout
+### Share private operations with a sibling
 
-To split an implementation across two files, write `private record Row open in edit-row.vive value:word` in `row.vive`. Declarations in `edit-row.vive` can open `Row` when it is in scope. The grant imports neither file. Write `imports row` to load the record when compiling `edit-row.vive` on its own. With `pub imports row`, a client of `edit-row.vive` gets the public operations of both files. A client that needs only the original operations can import `row.vive` directly. [Example](../core/tests/integration/packages/scoped_imports.py)
+A storage module can expose a small public API and let one other file
+implement the rest. In `row.vive`, name that file on each declaration
+it needs.
+
+```vive
+private record Row open in edit-row.vive value:word
+private adjust open in edit-row.vive x:word -> y:word = x +% 1
+```
+
+In `edit-row.vive`, import the storage module.
+
+```vive
+pub imports row
+fn advance(edit item:Row)
+  with edit item as v
+    v = adjust(v)?
+```
+
+The grant loads neither file. With `pub imports`, callers get both
+modules’ public operations. They cannot open `Row` or call `adjust`
+directly. A sibling that uses `imports` keeps the public operations of
+`row.vive` out of its own exports.
+
+[See the access checks.](../core/tests/integration/packages/scoped_imports.py)
+
+### Declare a record layout
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallTyping.Indices
+import Vive.Core.SourceScope.Visibility
 import Vive.Core.Check.CallTyping.Publication
 import ViveProofs.Diagnostics.Sites.Path
 
@@ -8,7 +9,7 @@ import ViveProofs.Diagnostics.Sites.Path
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing Vive.Core.Check Diagnostics.Sites
 
-private def interface (d : Proc) := (d.origin,d.params,Homes.cells d)
+private def interface (d : Proc) := (d.layoutSite,d.params,Homes.cells d)
 
 private theorem projected (d : Proc) : interface (Signature.frame d) = interface d := by
   simp only [interface,Homes.cells,Proc.slots,Signature.frame,Admission.contract,List.map_append,List.map_map,Function.comp_def]
@@ -26,7 +27,7 @@ private theorem prepared_header {o : Admission.Origin} (s : Path o) (f : o.Frame
     (plan := s.prepared.places) (scope := o.scope) (code := s.code))
   have ex := congrArg interface (Admission.expanded_frame (d := (o.scope.apply s.prepared).decl))
   have project (d : Proc) : interface (Admission.frameContract d) = interface d := by
-    simp only [interface, Homes.cells, Proc.slots, Admission.frameContract, Admission.contract]
+    simp only [interface, Proc.layoutSite, Homes.cells, Proc.slots, Admission.frameContract, Admission.contract]
   simp only [project] at pl ex
   change interface s.placed.decl = interface s.resolver.decl at pl
   change interface (expandRefusals (o.scope.apply s.prepared).decl) = interface s.prepared.decl at ex
@@ -62,6 +63,7 @@ theorem prepared_call {o : Admission.Origin} (made : o.Produces input mode exclu
     (s : Path o) (f : o.Frame q s.candidate) (hit : s.prepared.callAt pc = some (op,edge)) :
     HasOperands (env c q.decl plan) op := by
   obtain ⟨⟨_,_,_,_,_,_,_,read,target,rfl,app,_⟩,indices⟩ := prepared_origin (plan := plan) made s f hit
+  obtain ⟨_,read⟩ := ProcedureScope.resolveCall_origin read
   obtain ⟨callee,found,agree⟩ := destination made read target
   apply OperandScope.operands _ indices
   exact ⟨callee.decl,by simp only [env,found]; rfl,CallTyping.transfer agree app⟩

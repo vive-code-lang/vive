@@ -301,15 +301,19 @@ def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overl
     let privateTypes ← PrivateTypes.infer ctx.path r.slice.str
     return (privateTypes,← ctx.header s r privateTypes)
 
+def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do
+  unless ctx.exportedOnly && Bodies.privateHead r.slice do return none
+  let tokens := Frame.Logical.explicitHeader (← Surface.lexFrame ctx.path r.slice.toString r.number)
+  if (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
+  return some tokens[2]!.text
+
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
-  -- An importer needs only the private procedure's name and location.
-  if ctx.exportedOnly && Bodies.privateHead r.slice then
-    let tokens := Frame.Logical.explicitHeader (← Surface.lexFrame ctx.path r.slice.toString r.number)
-    return ({s with calls := s.calls.hide (s.qualifier ++ tokens[2]!.text) (ctx.line r)},.skip)
+  if let some name ← ctx.hiddenName? r then
+    return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip)
   let (privateTypes,h) ← ctx.resolve s r
   let h := {h with declaration := ctx.types.declaration h.declaration, codeNames := s.codeNames}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
-  let calls := s.calls.declare name callable ctx.exportedOnly
+  let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
   let calls := if RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
   return ({s with privateTypes,calls},if ctx.exportedOnly then .skip else .logical h)
 

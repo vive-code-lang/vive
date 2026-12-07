@@ -73,7 +73,8 @@ end
 def layout_peer(work):
     name = "edit-row.vive"
     header = f"private record Row open in {name} value:word\n"
-    create = "fn row_create(n:word) -> item:Row = Row(n)\n"
+    create = ("fn row_create(n:word) -> item:Row = Row(n)\n"
+              "private adjust open in edit-row.vive x:word -> y:word = x +% 1\n")
     read = "fn row_read(item:&Row) -> answer:word = item.value\n"
     pkg = package(work, "peers", """imports edit-row
 fn probe(n:word) -> answer:word
@@ -82,7 +83,7 @@ fn probe(n:word) -> answer:word
   return row_read(&item)?
 """)
     owner, peer = pkg / "row.vive", pkg / name
-    peer.write_text("pub imports row\nfn advance(edit item:Row)\n  with edit item as v\n    v += 1\n" + read)
+    peer.write_text("pub imports row\nfn advance(edit item:Row)\n  with edit item as v\n    v = adjust(v)?\n" + read)
     owner.write_text(header + create)
     assert invoke(pkg, "run", "--entry", "probe", "--inputs", "41")["result"] == 42
     owner.write_text(header.replace(f" open in {name}", "") + create)
@@ -121,6 +122,27 @@ def layout_origins(work):
     (client / "peer.vive").rename(client / "sub/peer.vive")
     (client / "lib.vive").write_text("import sub/peer.vive\n")
     invoke(client, error="already contains package 'layout@1'")
+
+
+def callable_peer(work):
+    owner = "private pick<T> open in edit-row.vive x:T -> y:T\n  dup y x\n"
+    read = "fn selected x:word -> y:word\n  pick .. ?\n"
+    client = "imports edit-row\nfn probe x:word -> answer:word\n  selected x y ?\n  return y +% 1\n"
+    pkg = package(work, "callable-peer", client)
+    source, sibling = pkg / "row.vive", pkg / "edit-row.vive"
+    source.write_text(owner)
+    sibling.write_text("pub imports row\n" + read)
+    assert invoke(pkg, "run", "--entry", "probe", "--inputs", "41")["result"] == 42
+    source.write_text(owner.replace(" open in edit-row.vive", ""))
+    invoke(pkg, error="'pick' is private")
+    source.write_text(owner)
+    assert invoke(pkg, "run", "--entry", "probe", "--inputs", "41")["result"] == 42
+    (pkg / "lib.vive").write_text("pub imports edit-row\n" + read.replace("selected", "outside"))
+    invoke(pkg, error="'pick' is private")
+    (pkg / "lib.vive").write_text("pub imports edit-row\n")
+    other = package(work, "unrelated", "imports edit-row\n", pkg.name)
+    (other / "edit-row.vive").write_text("fn outside x:word -> y:word\n  invoke pick x y ?\n")
+    invoke(other, error="'pick' is private")
 
 
 def public_imports(work):
@@ -512,6 +534,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
         sibling_files(Path(d))
         layout_peer(Path(d))
+        callable_peer(Path(d))
         layout_origins(Path(d))
         public_imports(Path(d))
         child_fields(Path(d))

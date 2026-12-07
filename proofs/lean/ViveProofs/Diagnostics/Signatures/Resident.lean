@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Signatures.Inventory
 import Vive.Core.ExclusiveSlices.Parameters
+import Vive.Core.SourceScope.Visibility
 
 /-! Resident edit adapters consist of bounds checks, transfers, calls and returns. -/
 namespace ViveProofs.Diagnostics.Signatures
@@ -32,6 +33,7 @@ theorem editors (ok : editTargets records scope n stem procs = .ok (targets,edit
     ∀ w ∈ edits_, Resident scope w.1 := by
   intro entry mem
   obtain ⟨_,_,_,_,_,resolve,made⟩ := editTargets_produced ok entry mem
+  obtain ⟨_,resolve⟩ := ProcedureScope.resolveCall_origin resolve
   exact ⟨_,_,_,resolve,worker made⟩
 
 theorem edits (ok : editTargets records scope n stem procs = .ok (targets,edits_)) :

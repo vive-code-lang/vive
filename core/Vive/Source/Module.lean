@@ -101,7 +101,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     calls := (calls.withType d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
-      calls := calls.declare name c exportedOnly
+      calls := calls.declare name c exportedOnly d.peer?
     if exportedOnly then
       shapes ← Headers.importShape shapes d
       if d.isPrivate then continue
@@ -732,7 +732,8 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   for (file,paths) in scopes do
     let deps := files.dependencies.getD file []
     let reachable := if seed.own.isEmpty then some paths else none
-    let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file,
+    let available := publicCalls.forPeer file files.dependencies
+    let calls := {available with directImports := (Std.HashSet.ofList deps).insert file,
                                     fileScope := some ⟨reachable,deps,publicImports⟩}
     let calls := (files.names[file]?).elim calls (·.calls calls)
     let calls := {calls with nominals := calls.nominals.insertMany (dimensions.getD file {})}

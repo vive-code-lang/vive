@@ -16,7 +16,7 @@ def Lexical (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=
   p.isPrivate = d.isPrivate ∧ p.cold = src.cold ∧ p.imports = f.imports
 
 theorem Typed.header (typed : Typed v f d src p) :
-    ∃ n h, Contract v f d src n h ∧ BodyRead v f d src h p ∧ Body.header p = entry f d src h := by
+    ∃ n h, Contract v f d src n h ∧ BodyRead v f d src h p ∧ Body.header p = entry v f d src h := by
   obtain ⟨n,h,frame,read⟩ := typed
   refine ⟨_,_,frame,read,?_⟩
   rw [(Body.finished read).header,frame.result]

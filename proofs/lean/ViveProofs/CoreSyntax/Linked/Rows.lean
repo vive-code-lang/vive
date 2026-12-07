@@ -34,7 +34,7 @@ private def extract : RowKind → Item → Option Line
 private def projection (k : RowKind) : Projection Line where
   view := k.stored
   item := k.extract
-  empty_ _ := by cases k <;> rfl
+  empty_ _ _ := by cases k <;> rfl
   append_ d started i := by cases k <;> cases i <;> simp [Inputs.append,stored,extract]
 
 def original (k : RowKind) (path : String) (d : Declaration) : Option Line :=

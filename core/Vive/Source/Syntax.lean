@@ -114,6 +114,7 @@ def statement (words : List String) : Option String × List String :=
     lines; interpretation of a table row, frame field or instruction belongs
     to the declaration which owns it. -/
 structure Declaration where
+  peer? : Option String := none
   localHeader? : Option Bool := some true
   header : Line
   body : Array Line := #[]

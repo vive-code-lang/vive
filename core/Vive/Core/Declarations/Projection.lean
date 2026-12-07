@@ -174,7 +174,7 @@ def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Inte
     let procedures := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?
-        | some origin => (scope.resolve origin source.name).toOption
+        | some origin => (scope.resolveCall ⟨origin,some origin⟩ source.name).toOption
       guard (visible.name == authored.name)
       return procedure source.name authored view (callerOrigin == some authored.origin)
     -- Checking topologically orders records for layout. Preserve declaration order,

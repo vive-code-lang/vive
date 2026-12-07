@@ -62,6 +62,6 @@ theorem linked (w : Linked.AuthoredWorker ms v m d p) (all : ∀ ln ∈ d.body, 
     intro ln mem
     obtain ⟨_,r,rfl⟩ := Array.mem_map.mp mem
     exact all _ r
-  exact output (p := Linked.entry w.input w.declaration w.source hd) empty src read
+  exact output (p := Linked.entry v w.input w.declaration w.source hd) empty src read
 
 end ViveProofs.CoreSyntax.StorageOp.Original

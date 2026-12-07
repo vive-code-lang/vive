@@ -7,7 +7,7 @@ import ViveProofs.Parser.Declarations.Module
     and its native target, or retains a local function's mode and site. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame.Logical (Provider Prepared readRegion readProvider explicitHeader prepareHeader providerMode progressAt argumentStart)
+open Vive.Surface.Frame.Logical (Provider Prepared readPeer readRegion readProvider explicitHeader prepareHeader providerMode progressAt argumentStart)
 open Declarations (except_bind_ok)
 open Direct (word word_test)
 
@@ -78,8 +78,9 @@ def Preparation (path : String) (ts : Array Token) (out : Prepared) :=
     ∃ tokens provider, Binding path raw (exported ts) (tokens,provider) ∧
       {tokens,provider := some provider} = out
   else
-    ∃ tokens mode column, Direct.Arithmetic raw (tokens,mode,column) ∧
-      {tokens,mode,column,progress := progressAt raw (argumentStart raw)} = out
+    ∃ input peer tokens mode column, readPeer path raw = .ok (input,peer) ∧
+      Direct.Arithmetic input (tokens,mode,column) ∧
+      {tokens,mode,column,peer? := peer,progress := progressAt input (argumentStart input)} = out
 
 theorem prepare_iff : prepareHeader path ts = .ok out ↔ Preparation path ts out := by
   unfold prepareHeader Preparation spelling exported
@@ -98,7 +99,7 @@ theorem Preparation.provider (h : Preparation path ts out) (ext : out.provider =
   · obtain ⟨_,_,read,rfl⟩ := h
     cases ext
     exact ⟨by assumption,read.valid⟩
-  · obtain ⟨_,_,_,_,rfl⟩ := h
+  · obtain ⟨_,_,_,_,_,_,_,rfl⟩ := h
     cases ext
 
 end ViveProofs.Parser.Headers

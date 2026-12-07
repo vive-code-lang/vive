@@ -38,7 +38,7 @@ theorem peer_issued {r : Record} (hidden : r.isPrivate) (opened : (r : Record).c
   unfold Record.layoutAuthority at origin
   split at origin
   · rename_i granted
-    simpa [and_assoc] using granted
+    simpa [LayoutSite.grants,Record.layoutSite,and_assoc] using granted
   · exact (other origin).elim
 
 end ViveProofs.CoreSyntax.StorageOp.Data

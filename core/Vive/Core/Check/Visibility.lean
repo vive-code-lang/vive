@@ -276,7 +276,7 @@ def Spelling (line : Line) (call : Vive.Source.Invocation) (name : String) :=
   | none => ∃ args : List String, Vive.Core.nameArg call.target = Except.ok (name,args)
 
 theorem call_callee (prepared : prepareCall p scope methods d visible b line pc call results = .ok out) :
-    ∃ name callee, Spelling line call name ∧ scope.resolve d.origin name = .ok callee := by
+    ∃ name callee, Spelling line call name ∧ scope.resolveCall d.layoutSite name = .ok callee := by
   obtain ⟨target,args,edge⟩ := call
   cases h : line.resolvedCall with
   | none =>
@@ -300,14 +300,18 @@ open Admission Check.Elaboration
 
 theorem Admission.ScopeTrace.visible_callee (trace : ScopeTrace p concrete deps memo bound)
     (accepted : prepareCall bound.source bound.calls bound.methods caller frame b line pc call results = .ok out) :
-    ∃ n q, Spelling line call n ∧ bound.calls.resolve caller.origin n = .ok q ∧
+    ∃ n q, Spelling line call n ∧ bound.calls.resolveCall caller.layoutSite n = .ok q ∧
       (n ∈ publishedNames trace.workers bound.authored ∨
-       ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed caller.origin n q) := by
+       ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed caller.origin n q ∨
+       (ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed q.origin n q ∧
+        q.grants caller.layoutSite)) := by
   obtain ⟨n,q,spec,chosen⟩ := call_callee accepted
   refine ⟨n,q,spec,chosen,?_⟩
   by_cases h : n ∈ publishedNames trace.workers bound.authored
   · exact Or.inl h
-  · exact Or.inr ((trace.call_visible h).mp chosen)
+  · rcases ProcedureScope.resolveCall_source chosen with ordinary | ⟨fromOwner,permit⟩
+    · exact .inr (.inl ((trace.call_visible h).mp ordinary))
+    · exact .inr (.inr ⟨(trace.call_visible h).mp fromOwner,permit⟩)
 
 theorem check_scope (done : check p = .ok graph) :
     ∃ bound unit, bindBodies p false {} none = .ok bound ∧ Nonempty (ScopeTrace p false {} none bound) ∧

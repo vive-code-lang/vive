@@ -41,12 +41,12 @@ def Contract (v : Vocabulary) (file : Inputs) (d : Declaration) (src : Procedure
   Resolved.Contract v.types.resolve file.imports (locatedLine file.path d.header).location
     file.path src.name d.isPrivate src.frame n p
 
-def entry (f : Inputs) (d : Declaration) (src : Procedure) (header : Proc) :=
-  decorate (ordinary f.path d src) header
+def entry (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (header : Proc) :=
+  decorate (v.scoped f.path (ordinary f.path d src)) header
 
 def BodyRead (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (head result : Proc) :=
   Vive.Frontend.Body.read v.types.resolve v.records v.fields (locatedLine f.path d.header).location
-    (entry f d src head) (d.body.map (locatedLine f.path)) = .ok result
+    (entry v f d src head) (d.body.map (locatedLine f.path)) = .ok result
 
 def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=
   ∃ n h, Contract v f d src n h ∧ BodyRead v f d src h p
@@ -56,7 +56,7 @@ def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (p :
 
 theorem typed_iff (v : Vocabulary) (file : Inputs) : read v file (ordinary file.path d src) = .ok p ↔
     Typed v file d src p := by
-  simp only [read,procedure,rawSignature,ordinary,pure_bind,Bool.false_eq_true,if_false,
+  simp only [read,Vocabulary.scoped,procedure,rawSignature,ordinary,pure_bind,Bool.false_eq_true,if_false,
     bind_iff,pure,Except.pure,Except.ok.injEq,problem_iff,Resolved.read_iff]
   unfold Typed Contract BodyRead entry ordinary
   simp only [exists_const,exists_eq_left',true_and]

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.RecordSyntax
 import Vive.Source.HeaderKinds
 import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Syntax.Lists
@@ -133,6 +134,7 @@ def readRegion (path : String) (tokens : Array Token) (exported : Bool) : Except
           {exported, contract := ["nounwind","noescape"], target := ["region",address.text,extent.text]})
 
 structure Prepared where
+  peer? : Option String := none
   tokens : Array Token
   provider : Option Provider := none
   progress : Bool := false
@@ -149,6 +151,27 @@ def explicitHeader (tokens : Array Token) :=
     #[tokens[0]!,tokens[0]!.toSite.token "fn"] ++ tokens.extract 1 tokens.size
   else tokens
 
+/-- A private callable can opt in to the same single-sibling scope as a
+    private product. The filename here may contain a contiguous hyphen. -/
+def siblingAt? (tokens : Array Token) (i : Nat) : Option (String × Nat) := do
+  guard (tokens[i]?.any (·.text == "open") && tokens[i+1]?.any (·.text == "in"))
+  let mut file := ""
+  for k in [i+2:tokens.size] do
+    let t := tokens[k]!
+    if k > i+2 then
+      let prev := tokens[k-1]!
+      guard (prev.line == t.line && prev.column+prev.text.length == t.column)
+    file := file ++ t.text
+    if Source.peerFilename file then return (file,k+1)
+  none
+
+def readPeer (path : String) (tokens : Array Token) : Except String (Array Token × Option String) := do
+  let i := argumentStart tokens
+  let some (file,stop) := siblingAt? tokens i | return (tokens,none)
+  unless tokens[0]!.text == "private" do
+    failAt path tokens[i]!.toSite "S_SIGNATURE" "only a private procedure can name a sibling"
+  return (removeMarker tokens i (stop-i),some file)
+
 def prepareHeader (path : String) (input : Array Token) : Except String Prepared := do
   let exported := input[0]?.any (·.text == "pub")
   let tokens := if exported then input.extract 1 input.size else explicitHeader input
@@ -156,8 +179,9 @@ def prepareHeader (path : String) (input : Array Token) : Except String Prepared
     let read := if tokens[1]?.any (·.text == "region") then readRegion else readProvider
     let (ts,provider) ← read path tokens exported
     return {tokens := ts,provider := some provider}
+  let (tokens,peer?) ← readPeer path tokens
   let progress := progressAt tokens (argumentStart tokens)
   let (ts,mode,column) ← arithmeticHeader path tokens
-  return {tokens := ts,mode,column,progress}
+  return {tokens := ts,mode,column,progress,peer?}
 
 end Vive.Surface.Frame.Logical

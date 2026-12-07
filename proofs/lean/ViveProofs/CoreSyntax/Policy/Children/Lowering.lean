@@ -13,7 +13,7 @@ open Ebnf.StorageCall.Children (renamed)
 
 theorem lowerLine {source : Line} (shape : source.words = "call" :: target :: args)
     (ok : ExclusiveSlices.lowerLine rs scope ids edits n caller spans source = .ok out) :
-    ∃ name ts callee, nameArg target = .ok (name,ts) ∧ scope.resolve caller.origin name = .ok callee ∧
+    ∃ name ts callee, nameArg target = .ok (name,ts) ∧ scope.resolveCall caller.layoutSite name = .ok callee ∧
       ((ids.lookup callee.name = none ∧ out = source) ∨ ∃ key, ids.lookup callee.name = some key ∧
         Nonempty (Sent (ExclusiveSlices.lowerLine.get spans) n.root (renamed target key) caller callee source out)) := by
   simp [ExclusiveSlices.lowerLine,ExclusiveSlices.lowerLine.lowerCall,shape] at ok

@@ -39,7 +39,7 @@ private theorem lines (hit : prepareLines p scope methods d names = .ok (out,sta
   exact ⟨_,rfl,line (of_mapError ok) ready⟩
 
 theorem Issued.align (h : Issued p s ms d v frame op)
-    (target : d.origin = e.origin) (origin : v.origin = e.origin) (params : v.params = e.params) :
+    (target : d.layoutSite = e.layoutSite) (origin : v.origin = e.origin) (params : v.params = e.params) :
     Issued p s ms e e frame op := by
   obtain ⟨read,seq,bounds,src,args,retained,resolved⟩ := h
   exact .mk (target ▸ read) seq bounds (src.trans origin) (args.trans params) retained resolved

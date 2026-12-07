@@ -64,7 +64,7 @@ theorem classify_iff : classify path d = .ok (.library lib) ↔ d.header.words =
 def projection : Projection Library where
   view f := f.imports.reverse
   item | .library lib => some lib | _ => none
-  empty_ _ := rfl
+  empty_ _ _ := rfl
   append_ _ _ i := by cases i <;> simp [Inputs.append]
 
 private theorem selects (path : String) (d : Declaration) : projection.select path d = read d.header.words := by

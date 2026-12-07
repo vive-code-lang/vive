@@ -56,7 +56,7 @@ def Request.worker (r : Request) (internal : String) (child : Option Child) :=
   if child.isSome then base ++ "_child" else base
 
 def Chosen (scope : ProcedureScope) (d : Proc) (target : String) (callee : Proc) :=
-  ∃ name args, Types.NameArgs target name args ∧ scope.resolve d.origin name = .ok callee
+  ∃ name args, Types.NameArgs target name args ∧ scope.resolveCall d.layoutSite name = .ok callee
 
 def Request.borrow (r : Request) (ids : List (String × String)) (callee : Proc) (spans : List Child) : Option (String × Option Child) := do
   let internal ← ids.lookup callee.name

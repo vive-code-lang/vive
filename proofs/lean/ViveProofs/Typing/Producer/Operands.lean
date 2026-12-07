@@ -36,6 +36,8 @@ private theorem arity (made : o.Frame q s.candidate) (impl : body q) :
 
 private theorem caller (made : o.Frame q s.candidate) (impl : body q) : s.resolver.input.layoutSite = q.decl.layoutSite := by
   have eq := congrArg Proc.layoutSite (made.visible s.read impl)
+  have project (d : Proc) : (Admission.frameDecl d).layoutSite = d.layoutSite := rfl
+  simp only [project] at eq
   change (ValueInputs.bodyScope q.decl).layoutSite = s.resolver.input.layoutSite at eq
   rw [←eq]
   unfold ValueInputs.bodyScope

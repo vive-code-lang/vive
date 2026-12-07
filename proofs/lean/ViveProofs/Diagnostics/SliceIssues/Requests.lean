@@ -14,7 +14,7 @@ theorem bind_error (x : Result α) (f : α → Result β) :
 /-- An invalid target token or an unsuccessful lookup in the caller's scope. -/
 inductive Target (scope : ProcedureScope) (d : Proc) (target : String) (why : String) : Prop where
   | token (bad : nameArg target = .error why)
-  | lookup (name : nameArg target = .ok (spelling,args)) (unknown : scope.resolve d.origin spelling = .error why)
+  | lookup (name : nameArg target = .ok (spelling,args)) (unknown : scope.resolveCall d.layoutSite spelling = .error why)
 
 def nested (d : Proc) (parent : String) := ∃ c ∈ children d, c.name = parent
 
@@ -70,7 +70,7 @@ theorem worker_cause (h : editWorker n name symbol d kind = .error msg) : Signat
 def EditIssue (records : List Record) (scope : ProcedureScope) (d : Proc) (seen : Editors) (line : Line) (msg : String) :=
   ∃ target parent rest, line.words = "edit.call" :: target :: parent :: rest ∧
     (Target scope d target msg ∨ ∃ spelling args callee,
-      nameArg target = .ok (spelling,args) ∧ scope.resolve d.origin spelling = .ok callee ∧
+      nameArg target = .ok (spelling,args) ∧ scope.resolveCall d.layoutSite spelling = .ok callee ∧
       ¬seen.1.contains (callee.name,editOwner records d parent) ∧ Signature callee msg)
 
 theorem edit_cause (h : editRequest records scope n stem d state line = .error msg) :

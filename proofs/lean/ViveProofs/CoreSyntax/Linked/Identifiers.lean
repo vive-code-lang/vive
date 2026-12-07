@@ -116,7 +116,7 @@ private theorem expanded_name (src : Pending ln hide r) (made : Expands v r raw)
 private theorem checked (tag : WorkerTag d) (src : Pending (locatedLine f.path d.header) d.isPrivate raw)
     (run : read v f raw = .ok p) : WorkerHeader f.path d p := by
   have loc := congrArg Line.location src.header
-  unfold read Vive.Frontend.procedure at run
+  unfold read Vive.Frontend.procedure Vive.Frontend.Vocabulary.scoped at run
   cases m : raw.byteMap <;> simp only [m,pure_bind] at run
   case some spec =>
     cases run

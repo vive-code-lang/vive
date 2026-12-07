@@ -20,7 +20,7 @@ private def profile (q : Proc) := (q.nativeLeaf.isSome || q.isMethod,q.byteMap)
 theorem ordinary (w : Linked.Worker v m d p) : Regular p ∧ p.byteMap = none := by
   obtain ⟨_,hd,sig,read⟩ := w.typed
   have same := congrArg profile (Body.finished read).header
-  have orig := congrArg (fun q => profile (Linked.entry w.input w.declaration w.source q)) sig.result
+  have orig := congrArg (fun q => profile (Linked.entry v w.input w.declaration w.source q)) sig.result
   have e : profile p = (false,none) := same.trans orig
   exact Prod.mk.inj e
 

@@ -71,9 +71,9 @@ guarded_read = "vive_guarded_read"
 ```
 
 - **Sources.** File imports resolve relative to their defining file. Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
-  A [private record](../../surface/SYNTAX.md) can name one sibling file
-  that is allowed to see its layout. Both files must belong to the same
-  package. In a source label such as `parser@1/src/row.vive`, the
+  A [private record or helper](../../surface/SYNTAX.md#share-private-operations-with-a-sibling)
+  can grant one sibling access to its layout or calls. Both files must
+  belong to the same package. In a source label such as `parser@1/src/row.vive`, the
   package name and version each escape percent signs, `@` and path
   separators. A compiled dependency retains the identities of the
   packages it contains. The importing package cannot reuse one of them.

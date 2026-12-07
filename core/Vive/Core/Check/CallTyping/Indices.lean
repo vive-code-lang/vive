@@ -78,19 +78,19 @@ theorem Scope.inherited (base : ∀ x ∈ xs, Bounds (Homes.cells d) x) (pref : 
     effective call satisfies the argument rule and the emitted operand
     indices all fall within the final frame. -/
 structure Origin (p : Program) (scope : ProcedureScope) (ms : MethodTable) (g : Env) (op : Op) : Prop where
-  signature : ∃ token req rs f ts args ws, scope.resolve g.caller.origin token = .ok req ∧
+  signature : ∃ token req rs f ts args ws, scope.resolveCall g.caller.layoutSite token = .ok req ∧
     Destination p ms req rs f ts ∧ op = .call f.name ts args ws ∧ Application g f ts args ws ∧
     (∀ i ∈ args, i < g.slots.size)
   indices : OperandScope.Indices g op
 
 theorem Issued.origin (h : Issued p scope ms d d stored op) (kept : stored <+: Homes.frame g.slots)
     (records : g.record = findDecl? p.records Record.name)
-    (owner : d.origin = g.caller.origin) (types : d.params = g.caller.params) :
+    (owner : d.layoutSite = g.caller.layoutSite) (types : d.params = g.caller.params) :
     Origin p scope ms g op := by
   obtain ⟨read,order,limits,origin,params,retained,issue⟩ := h
   obtain ⟨_,f,ts,target,rfl,seq,checks⟩ := resolved issue order
   have pref := retained.trans kept
-  have match_ := Scope.inherited limits pref records (params.trans types).symm (origin.trans owner).symm
+  have match_ := Scope.inherited limits pref records (params.trans types).symm (origin.trans (congrArg LayoutSite.file owner)).symm
   obtain ⟨args,words⟩ := bounds (g := g) (fun x hx => (limits x hx).extend pref)
   rw [owner] at read
   exact ⟨⟨_,_,_,f,ts,_,_,read,target,rfl,checks.application seq match_,args⟩,visits args words⟩

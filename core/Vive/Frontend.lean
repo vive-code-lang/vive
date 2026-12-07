@@ -1,3 +1,4 @@
+import Vive.Source.Reachable
 import Vive.Frontend.Body
 import Vive.Frontend.Bindings
 import Vive.Frontend.Inputs
@@ -46,7 +47,7 @@ def decorate (raw : RawProc) (p : Proc) : Proc :=
   let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
   let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
   {p with
-    deadlockFree, issuedIn := raw.header.issuedIn,
+    deadlockFree, issuedIn := raw.header.issuedIn, peer? := raw.peer?.map (Source.peerPath p.origin),
     sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
     cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
 
@@ -83,6 +84,27 @@ structure Vocabulary where
   records : List Record
   sets : List LayoutSet
   fields : List ByteFields
+  peers : Std.HashSet (String × String) := {}
+
+/-- A grant only applies where the owner is in the peer's import scope. Linking
+    recomputes the relation from the current sources and retained headers. -/
+private def callablePeers (files : List Inputs) : Result (Std.HashSet (String × String)) := do
+  let mut requests : Std.HashMap String (List (String × String)) := {}
+  for f in files do
+    for raw in f.procs do
+      if let some peer := raw.peer? then
+        unless Source.peerFilename peer && raw.header.issuedIn == some f.path && raw.isPrivate do
+          throw s!"{raw.header.location}: only the declaring source of a private procedure can name a sibling"
+        let target := Source.peerPath f.path peer
+        requests := requests.insert target ((f.path,peer) :: requests.getD target [])
+  if requests.isEmpty then return {}
+  let deps := Std.HashMap.ofList (files.map fun f => (f.path,f.dependencies))
+  return requests.fold (fun peers target batch =>
+    let visible := Source.importsFor deps target
+    batch.foldl (fun peers request => if visible request.1 then peers.insert request else peers) peers) {}
+
+def Vocabulary.scoped (v : Vocabulary) (file : String) (raw : RawProc) : RawProc :=
+  {raw with peer? := raw.peer?.filter fun peer => v.peers.contains (file,peer)}
 
 private def checkSelectedFields (rawRecords : List RecordSource) (records : List Record) : Result Unit := do
   let selects := fun raw : RecordSource => raw.fields.contains "("
@@ -113,7 +135,8 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
     problemAt ln.location (LayoutSet.parse ln.words)
   distinct "layout set" (sets.map (·.name))
   let fields ← ByteFields.collect (files.flatMap (·.byteFields.toList))
-  return {types,records,sets,fields}
+  let peers ← callablePeers files
+  return {types,records,sets,fields,peers}
 
 def Vocabulary.expand (v : Vocabulary) (d : RawProc) : Result (List RawProc) :=
   match d.mapArgs with
@@ -122,7 +145,7 @@ def Vocabulary.expand (v : Vocabulary) (d : RawProc) : Result (List RawProc) :=
 
 def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) := do
   let raw ← f.procs.toList.flatMapM v.expand
-  raw.mapM (procedure v.types.resolve v.records v.fields f.path f.imports)
+  raw.mapM fun d => procedure v.types.resolve v.records v.fields f.path f.imports (v.scoped f.path d)
 
 def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
   let files ← parseInputs modules

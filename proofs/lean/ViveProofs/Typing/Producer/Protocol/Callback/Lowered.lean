@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Protocol.Callback.Headers
+import Vive.Core.SourceScope.Visibility
 import Vive.Core.Check.Declared.HomeSlices
 
 /-! Provider headers through source expansion, parallel wrappers and lowered slice workers. -/
@@ -193,6 +194,7 @@ theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : claim.Inputs
       intro d inside
       obtain ⟨⟨v,r⟩,mem,rfl⟩ := List.mem_map.mp inside
       obtain ⟨_,_,_,_,_,selected,made⟩ := editTargets_produced added _ mem
+      obtain ⟨_,selected⟩ := ProcedureScope.resolveCall_origin selected
       exact edit made (installed input bind_ _ ((ProcedureScope.bind_lexical bind_).resolves selected))
     cases done
     simp only [show "".isEmpty = true from rfl,↓reduceIte,Claim.Inputs,List.forall_mem_append,List.forall_mem_cons]

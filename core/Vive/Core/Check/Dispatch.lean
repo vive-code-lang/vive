@@ -25,7 +25,7 @@ def labels (pc : Nat) : Vive.Source.Dispatch.Transfer → String × String × St
 def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
     Result (Array (Block line.location)) := do
   let some request ← Vive.Source.Dispatch.parse? line.words | return #[]
-  let original ← scope.resolve p.origin request.first
+  let original ← scope.resolveCall p.layoutSite request.first
   let arms := request.targets
   let (ok,no,bad) := labels pc request.transfer
   let binding := request.transfer.binding
@@ -33,7 +33,7 @@ def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
   let name := fun (n : Nat) => s!"dispatch {pc} test {n}"
   let mut blocks := #[]
   for (target,i) in arms.zipIdx do
-    let callee ← scope.resolve p.origin target
+    let callee ← scope.resolveCall p.layoutSite target
     unless Methods.sameFrame original [] callee do throw "dispatch targets must have the same input and output slot types"
     let arm := s!"dispatch {pc} arm {i}"
     let next := if i+1 == arms.length then bad else name (i+1)

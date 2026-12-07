@@ -37,7 +37,7 @@ theorem Plan.sources (h : Plan ms files v out) : ms.mapM parseModule = .ok files
   obtain ⟨_,_,_,_,parsed⟩ := inputs
   exact parsed
 
-def read (v : Vocabulary) (f : Inputs) := procedure v.types.resolve v.records v.fields f.path f.imports
+def read (v : Vocabulary) (f : Inputs) (raw : RawProc) := procedure v.types.resolve v.records v.fields f.path f.imports (v.scoped f.path raw)
 
 def Expands (v : Vocabulary) (root raw : RawProc) := ∃ rs, v.expand root = .ok rs ∧ raw ∈ rs
 

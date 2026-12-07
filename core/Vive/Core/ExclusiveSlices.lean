@@ -178,7 +178,7 @@ def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (st
     (d : Proc) (seen : Editors) (line : Line) : Result Editors := do
   let "edit.call" :: target :: parent :: _ := line.words | return seen
   let (sourceName, _) ← nameArg target
-  let callee ← scope.resolve d.origin sourceName
+  let callee ← scope.resolveCall d.layoutSite sourceName
   let kind := editOwner records d parent
   let (ids,workers) := seen
   if ids.contains (callee.name,kind) then return seen
@@ -202,7 +202,7 @@ def pairRequest (scope : ProcedureScope) (d : Proc) (cs : List Slot)
   let nested := command == "split.call" && cs.any (·.name == parent)
   unless nested || command == "ranges.call" do return targets
   let (name,_) ← nameArg target
-  let callee ← scope.resolve d.origin name
+  let callee ← scope.resolveCall d.layoutSite name
   if nested then
     if targets.nestedSplits.contains callee.name then return targets
     return {targets with nestedSplits := callee.name :: targets.nestedSplits}

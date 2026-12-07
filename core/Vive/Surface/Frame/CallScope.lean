@@ -5,6 +5,7 @@ import Vive.Core.Check.CallAccess
 import Vive.Source.Word
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax
+import Vive.Source.RecordSyntax
 import Vive.Source.Visibility
 import Vive.Source.Reachable
 import Vive.Std.Manifest
@@ -40,6 +41,8 @@ structure FileScope where
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
 structure Callables where
+  grants : Std.HashMap String (List (String × Callable)) := {}
+  peerCalls : Std.HashMap String (Option Callable) := {}
   own : Std.HashMap String Callable := {}
   shared : Std.HashMap String Callable := {}
   bindings : Std.HashSet String := {}
@@ -436,19 +439,21 @@ def localTarget? (s : Callables) (name : String) : Option String := do
     let target ← s.localTargets.selected[stem]?
     return target ++ name.drop stem.length
 
+private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).join
+
 def find? (s : Callables) (name : String) : Option Callable :=
   let own := s.own[name]?
   match s.package with
-  | none => own <|> s.shared[name]?.filter (fun c => s.bindings.contains name || s.visible c)
+  | none => own <|> s.shared[name]?.filter (fun c => s.bindings.contains name || s.visible c) <|> s.fromPeer? name
   | some pkg =>
     if own.any (fun c => c.origin.words.head? == some "private") then own
-    else pkg.resolve name <|> own <|> s.shared[name]?
+    else pkg.resolve name <|> own <|> s.shared[name]? <|> s.fromPeer? name
 
 /-- A namespace abbreviates declarations in the author's lexical scope.
     Linking another caller cannot change the expansion of a short name. -/
 def lexical (s : Callables) (name : String) :=
   s.own.contains name || s.package.any (fun pkg => (pkg.resolve name).isSome) ||
-    s.shared[name]?.any (fun c => c.modulePath.any s.namespaceImport)
+    (s.shared[name]? <|> s.fromPeer? name).any (fun c => c.modulePath.any s.namespaceImport)
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
 
@@ -483,6 +488,7 @@ def hidden? (s : Callables) (name : String) := (s.package.bind fun pkg => pkg.hi
 
 def privateReason? (s : Callables) (name : String) : Option String := do
   let stem := (name.splitOn "<").head!
+  if (s.peerCalls[stem]?).any Option.isNone && !s.contains stem then return Source.ambiguousPeerMessage stem
   if let some reason := s.missingImport? stem then return reason
   let origin ← s.hidden? stem
   if s.contains stem then none else
@@ -623,9 +629,24 @@ def insert (s : Callables) (name : String) (c : Callable) :=
 def hide (s : Callables) (name : String) (line : Source.Line) :=
   {s with hidden := s.hidden.insert name line}
 
-def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool) :=
+def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool) (peer? : Option String := none) :=
+  let s := match c.modulePath,peer? with
+    | some file,some peer =>
+      let target := Source.peerPath file peer
+      {s with grants := s.grants.insert target ((name,c) :: s.grants.getD target [])}
+    | _,_ => s
   if exportedOnly && c.origin.words.head? == some "private" then s.hide name c.origin
   else s.insert name c
+
+def forPeer (s : Callables) (file : String) (deps : Source.Reachable.Imports) : Callables := Id.run do
+  let some requests := s.grants[file]? | return s
+  let visible := Source.importsFor deps file
+  let mut peerCalls := {}
+  for (name,c) in requests do
+    if s.shared.contains name || !c.modulePath.any visible then continue
+    let candidate := if peerCalls.contains name then none else some c
+    peerCalls := peerCalls.insert name candidate
+  return {s with peerCalls}
 
 def withImplementation (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   match d.words with
@@ -644,7 +665,10 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     declaration site of a private procedure for failed lookups. -/
 def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
   let typeOrigins := declarations.typeOrigins.fold (fun m n origins => m.insert n (origins ++ m.getD n [])) scope.typeOrigins
-  let scope := {scope with typeOrigins,aliases := declarations.aliases ++ scope.aliases,
+  let grants := declarations.grants.fold (fun index file entries =>
+    let names := entries.map fun (n,c) => (symbol n,c)
+    index.insert file (names ++ index.getD file [])) scope.grants
+  let scope := {scope with grants,typeOrigins,aliases := declarations.aliases ++ scope.aliases,
                             associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
@@ -663,7 +687,9 @@ def withLocals (s declarations : Callables) :=
           associated := s.associated.combine declarations.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
-  s.own.toList ++ s.shared.toList.filter fun (n,c) => !s.own.contains n && (s.bindings.contains n || s.visible c)
+  let grants := s.peerCalls.toList.filterMap fun (n,c) =>
+    if s.own.contains n || s.shared.contains n then none else c.map (n,·)
+  grants ++ s.own.toList ++ s.shared.toList.filter fun (n,c) => !s.own.contains n && (s.bindings.contains n || s.visible c)
 
 /-- Map the locations in a file's declarations after macro expansion. -/
 def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=

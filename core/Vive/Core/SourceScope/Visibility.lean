@@ -264,4 +264,36 @@ theorem resolve_private (linked : bind ps stable = .ok base) (ready : base.addIm
   rw [installed_shape linked mem,← spelling]
   exact ⟨owner,mem⟩
 
+theorem peer_target_issued {s : ProcedureScope} (hit : s.peerTarget? site name = some q) :
+    s.resolve q.origin name = .ok q ∧ q.grants site := by
+  unfold peerTarget? at hit
+  split at hit
+  · rename_i owner _
+    cases found : s.locals[(owner,name)]? with
+    | none => simp [found] at hit
+    | some target =>
+      simp [found,Option.filter] at hit
+      obtain ⟨⟨orig,permit⟩,rfl⟩ := hit
+      exact ⟨by simp [ProcedureScope.resolve,orig,found,pure,Except.pure],permit⟩
+  · cases hit
+
+theorem resolveCall_source {s : ProcedureScope} (hit : s.resolveCall site n = .ok q) :
+    s.resolve site.file n = .ok q ∨ (s.resolve q.origin n = .ok q ∧ q.grants site) := by
+  cases ordinary : s.resolve site.file n with
+  | ok target =>
+    left
+    simpa [resolveCall,ordinary] using hit
+  | error reason =>
+    cases peer : s.peerTarget? site n <;> simp [resolveCall,ordinary,peer] at hit
+    subst q
+    exact .inr (peer_target_issued peer)
+
+theorem resolveCall_origin {s : ProcedureScope} (hit : s.resolveCall site n = .ok q) :
+    ∃ origin, s.resolve origin n = .ok q := by
+  rcases resolveCall_source hit with own | ⟨owner,_⟩ <;> exact ⟨_,by assumption⟩
+
+theorem grants_issued {q : Proc} (permit : q.grants site) :
+    q.isPrivate ∧ q.peer? = some site.file ∧ site.issuedIn = some site.file ∧ q.issuedIn = some q.origin := by
+  simpa only [Proc.grants,Proc.layoutSite,LayoutSite.grants,Bool.and_eq_true,beq_iff_eq,and_assoc] using permit
+
 end Vive.Core.ProcedureScope

@@ -48,7 +48,7 @@ def Requested (ps : List Proc) (records : List Record) (scope : ProcedureScope) 
     (d ∈ ps ∧ ∃ line ∈ d.body, ∃ target parent rest args,
       line.words = "edit.call" :: target :: parent :: rest ∧ nameArg target = .ok (spelling,args) ∧
       editOwner records d parent = kind) ∧
-    scope.resolve d.origin spelling = .ok callee ∧
+    scope.resolveCall d.layoutSite spelling = .ok callee ∧
     editWorker n spelling (editName stem spelling callee kind) callee kind = .ok entry
 
 theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (ids,edits)) :

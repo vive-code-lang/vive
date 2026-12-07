@@ -681,7 +681,7 @@ cell or field supplies the condition.
 
 The first false condition decides `all`. The first true condition
 decides `any`. A failing operand takes the ordinary refusal exit.
-If a later name refers to an indexed place, the reader accesses it
+If a later name refers to an indexed place, the procedure reads it
 only if the preceding tests leave the answer open.
 
 The result is zero or one. Negation applies to the whole test.
@@ -824,6 +824,15 @@ Ordinary and ambient operations around it retain their own policies.
 ### Open records and borrow their fields
 
 An ordinary private record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `private record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem follows the `imports` naming rule. [Package example](../../core/tests/integration/packages/scoped_imports.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
+
+To share a private procedure with one sibling, add `open in` after
+the procedure name and any type parameters. For example, `row.vive`
+can declare `private adjust open in edit-row.vive x:word -> y:word = x +% 1`.
+To call `adjust(x)?`, the sibling must import `row.vive` directly
+or transitively. The two headers must originate in the named files.
+An ordinary local or public binding takes precedence. If the lookup
+needs a grant and two imported helpers grant the same name, the
+call is ambiguous.
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
@@ -2016,7 +2025,7 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 (* After "private" alone the name begins with an identifier outside the declaration keywords. *)
 logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
-logical-procedure = logical-introducer, frame-word, [ "cold" ], [ progress ],
+logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", frame-word ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )

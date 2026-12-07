@@ -51,35 +51,39 @@ theorem resolve_iff (ctx : Context) (s : Scope) (r : Row) : ctx.resolve s r = .o
 def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
   {h with declaration := ctx.types.declaration h.declaration, codeNames := s.codeNames}
 
-def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Callable) : Callables :=
-  let calls := scope.calls.declare name c ctx.exportedOnly
+def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Callable) (peer : Option String) : Callables :=
+  let calls := scope.calls.declare name c ctx.exportedOnly peer
   if Vive.Source.RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
 
 def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
-  if ctx.exportedOnly && isPrivate r then
-    ∃ tokens, lexFrame ctx.path r.slice.toString r.number = .ok tokens ∧
-      t = {s with calls := s.calls.hide (s.qualifier ++ (Vive.Surface.Frame.Logical.explicitHeader tokens)[2]!.text) (ctx.line r)} ∧ entry = .skip
-  else
+  match ctx.hiddenName? r with
+  | .error _ => False
+  | .ok (some name) => t = {s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)} ∧ entry = .skip
+  | .ok none =>
     ∃ ov raw name c, Read ctx s r ov raw ∧
       let h := renamed ctx s raw
       Callable.ofProcedure h.declaration.header h.declaration.procedure.get! = .ok (name,c) ∧
-      t = {s with privateTypes := ov, calls := declare ctx r s name c} ∧
+      t = {s with privateTypes := ov, calls := declare ctx r s name c h.declaration.peer?} ∧
       entry = if ctx.exportedOnly then .skip else .logical h
 
 theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .ok (t,e) ↔ Logical ctx r s t e := by
   unfold Context.logical Logical
-  dsimp only [isPrivate]
-  split
-  · simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-    simp only [eq_comm]
-  · simp only [bind_iff,Prod.exists,resolve_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-    unfold renamed declare
-    simp only [eq_comm,exists_and_left,true_and,exists_const]
+  cases ctx.hiddenName? r with
+  | error msg => simp [bind,Except.bind]
+  | ok hidden =>
+    cases hidden with
+    | some n => simp [bind,Except.bind,pure,Except.pure,eq_comm]
+    | none =>
+      simp only [show ∀ (k : Option String → Except String (Scope × Entry)), (Except.ok none >>= k) = k none from fun _ => rfl]
+      simp only [pure_bind,bind_iff,Prod.exists,resolve_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+      unfold renamed declare
+      simp only [eq_comm,exists_and_left,true_and,exists_const]
 
 theorem Logical.no_group (h : Logical ctx r s t (.group stop ds)) : False := by
   unfold Logical at h
   split at h
-  · obtain ⟨_,_,_,eq⟩ := h; cases eq
+  · cases h
+  · cases h.2
   · obtain ⟨_,_,_,_,_,_,_,eq⟩ := h
     cases e : ctx.exportedOnly <;> simp [e] at eq
 
@@ -87,7 +91,8 @@ theorem Logical.origin (h : Logical ctx r s t (.logical head)) :
     ctx.exportedOnly = false ∧ ∃ ov raw, Read ctx s r ov raw ∧ renamed ctx s raw = head := by
   unfold Logical at h
   split at h
-  · obtain ⟨_,_,_,eq⟩ := h; cases eq
+  · cases h
+  · cases h.2
   · obtain ⟨ov,raw,_,_,read,_,_,eq⟩ := h
     cases yes : ctx.exportedOnly <;> simp [yes] at eq
     exact ⟨rfl,ov,raw,read,eq.symm⟩

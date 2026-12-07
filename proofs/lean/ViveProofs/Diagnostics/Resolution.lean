@@ -14,6 +14,8 @@ def operand (r : Admission.Resolution) (pc : Nat) (line : Line) :=
 def inaccessible (scope : ProcedureScope) (origin name : String) : Option String := do
   let loc ← scope.names[name]?
   if scope.locals.contains (origin,name) || scope.publics.contains name then none
+  else if (scope.peerOrigins.get[(origin,name)]?).any Option.isNone then
+    some (Vive.Source.ambiguousPeerMessage name)
   else some (Vive.Source.privateMemberMessage "procedure" name loc)
 
 def context (r : Admission.Resolution) (line : Line) (cause : String) :=

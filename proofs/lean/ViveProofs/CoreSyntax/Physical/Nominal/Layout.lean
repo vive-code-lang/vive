@@ -43,7 +43,7 @@ theorem peer_iff : RecordMembers.peerFile words = (file,rest) ↔ Peer words fil
     · cases h; exact .plain (fun file tail _ => by apply_assumption)
   · intro h
     cases h with
-    | permit valid => simp [RecordMembers.peerFile,show _ && _ from valid]
+    | permit valid => simp [RecordMembers.peerFile,show Vive.Source.peerFilename _ from valid]
     | plain absent =>
       unfold RecordMembers.peerFile
       split
