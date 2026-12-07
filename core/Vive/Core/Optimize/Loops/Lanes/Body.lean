@@ -88,8 +88,18 @@ def Plan.inputUpper (plan : Plan p) (slots : Array Slot) (facts : StoredWord.Fra
 
 abbrev HeaderBounds := Thunk (Option (Array (Option StoredWord.Frame)))
 
+def Plan.storedBounds (plan : Plan p) (stored : StoredWord.Plan p) :=
+  stored.bind fun c => c.table[plan.header]?.join
+
+/-- An invariant source word keeps its header bound throughout a group.
+    Propagate it through the expressions used to size native temporaries. -/
+def Plan.operandBounds (plan : Plan p) (slots : Array Slot) (stored : StoredWord.Plan p) :=
+  match plan.storedBounds stored with
+  | some facts => plan.body.upperWith (plan.inputUpper slots facts)
+  | none => plan.wordBounds.get
+
 def Plan.headerBounds (plan : Plan p) (stored : StoredWord.Plan p) (retained : HeaderBounds) :=
-  if plan.expandedInstructions == 0 then stored.bind fun c => c.table[plan.header]?.join
+  if plan.expandedInstructions == 0 then plan.storedBounds stored
   else retained.get.bind fun table => table[plan.header]?.join
 
 /-- Try header bounds only when a constant upper limit could discharge every

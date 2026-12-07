@@ -251,6 +251,14 @@ preserves that input. In `xor_indexes`, the key is the advancing
 cursor, so the store keeps its range check. The
 [omitted-test proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses the typed header frame and the program's input-retention facts.
+
+When sizing native temporaries, the emitter carries the bounds of fixed
+words through the lane expressions. In `shift_fields`, one loop reads a
+32-bit bias before entry and XORs it with each 32-bit cell. The comparison
+of the result with the cell can use 32-bit operands. A second loop reads a
+64-bit bias, so its comparison includes the high bits. The
+[`operands_bounded` proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+uses the bounds at the respective headers.
 It excludes cursors, reductions and other slots written back by the group.
 
 In `sum_u32le`, two unsigned 32-bit inputs add to at most

@@ -205,12 +205,13 @@ def map_frames():
     words = [0x93f106ad8000ffc0 | k for k in range(65)]
     src = struct.pack(f"<{len(words)}Q", *words)
     for width, count in ((4, 15), (8, 63)):
-        bias = int.from_bytes(src[:width], "little") >> 16
+        bias = int.from_bytes(src[:width], "little")
         shifted = []
         for x in words:
             y = x & 0xffffffff
             value = (x >> (x & 31)) ^ (y >> (x & 31)) ^ (y >> (x & 63))
-            shifted.append((value ^ bias ^ (y >> count)) & 0xffffffff)
+            smaller = min(bias ^ y, y)
+            shifted.append((value ^ (bias >> 16) ^ (y >> count) ^ smaller) & 0xffffffff)
         after = struct.pack(f"<{len(words)}I", *shifted)
         yield Frame("shift_fields", (src,), bytes(len(after)), (len(words), width), True, after)
 

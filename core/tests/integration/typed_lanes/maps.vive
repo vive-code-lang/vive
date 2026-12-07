@@ -359,7 +359,9 @@ fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
         low = y >> k
         other = y >> (x & 63)
         shifted = (bias >> 16) & 0xffffffff
-        dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by)
+        mixed = bias ^ y
+        select.lt smaller mixed y mixed y
+        dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by) ^ smaller
 
 private fn shifted_mix(raw:word) -> out:word
   x = raw >> 32

@@ -161,7 +161,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       let init := if value == 0 then "0" else s!"UINT64_C({value})"
       lines := lines.push s!"      uint{bits}_t part{r.slot} = {init};"
   let cap := plan.operandCap e.storedWords
-  let bounds := plan.wordBounds.get
+  let bounds := plan.operandBounds e.slots e.storedWords
   let bindings? (used : Array Bool) (ws : Array (Nat × Value)) : Option (Array String) := Id.run do
     let mut terms := #[]
     let (live, folded) := SignedLanes.projections exprs plan cap used ws

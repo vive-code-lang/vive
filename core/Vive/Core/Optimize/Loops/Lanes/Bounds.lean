@@ -384,17 +384,15 @@ theorem Plan.omitted_test (plan : Plan p) (member : test ∈ plan.body.tests)
   · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fitted got
 
 open Reference in
-private theorem Plan.inputUpper_valid (plan : Plan p)
-    (held : InputPlan.Held graph inputs grant)
-    (trace : Provider.History graph policy grant p start plan.header slots)
+private theorem Plan.inputUpper_of (plan : Plan p)
     (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
-    (hit : plan.headerBounds stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p) = some facts) :
+    (ok : ∀ i w, readArg slots (.reg i) = .ok w → w.toNat ≤ StoredWord.Frame.upper facts (.reg i)) :
     (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).limits (plan.inputUpper p.decl.slots.toArray facts) := by
   intro i w seen
   unfold Plan.inputUpper
   split
-  next ok =>
-    obtain ⟨word,stable⟩ := Bool.and_eq_true_iff.mp ok
+  next valid =>
+    obtain ⟨word,stable⟩ := Bool.and_eq_true_iff.mp valid
     have noncursor : plan.cursors.contains i = false := by
       simp only [Plan.stableInput, Bool.and_eq_true, Bool.not_eq_true'] at stable
       exact stable.1.1
@@ -407,18 +405,48 @@ private theorem Plan.inputUpper_valid (plan : Plan p)
           simp only [Inputs.word,h,noncursor]; rfl
         cases Option.some.inj (value.symm.trans seen)
         simp only [readArg,h]; rfl
-    unfold Plan.headerBounds at hit
-    split at hit
-    · obtain ⟨c,rfl,row⟩ := Option.bind_eq_some.mp hit
-      cases got : facts.get? i with
-      | none => simpa [StoredWord.Frame.upper,got,StoredWord.decode] using extent_bound w
-      | some code =>
-        apply StoredWord.Plan.upper_on_visit (some c) trace.toRaw _ read
-        change c.table[plan.header]?.join.bind _ = _
-        rw [row]
-        simp [StoredWord.Frame.upper,got]
-    · exact StoredWord.retained_bound held trace hit read
+    exact ok i w read
   next => exact extent_bound w
+
+open Reference in
+private theorem Plan.stored_valid (plan : Plan p)
+    (trace : Provider.History graph policy grant p start plan.header slots)
+    (hit : plan.storedBounds stored = some facts) (i : Nat) (w : UInt64)
+    (read : readArg slots (.reg i) = .ok w) : w.toNat ≤ StoredWord.Frame.upper facts (.reg i) := by
+  unfold Plan.storedBounds at hit
+  obtain ⟨c,rfl,row⟩ := Option.bind_eq_some.mp hit
+  cases got : facts.get? i with
+  | none => simpa [StoredWord.Frame.upper,got,StoredWord.decode] using extent_bound w
+  | some code =>
+    apply StoredWord.Plan.upper_on_visit (some c) trace.toRaw _ read
+    change c.table[plan.header]?.join.bind _ = _
+    rw [row]
+    simp [StoredWord.Frame.upper,got]
+
+open Reference in
+private theorem Plan.inputUpper_valid (plan : Plan p)
+    (held : InputPlan.Held graph inputs grant)
+    (trace : Provider.History graph policy grant p start plan.header slots)
+    (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
+    (hit : plan.headerBounds stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p) = some facts) :
+    (⟨slots,mem,plan.cursors,ordinal⟩ : Inputs).limits (plan.inputUpper p.decl.slots.toArray facts) := by
+  apply plan.inputUpper_of typed
+  intro i w read
+  unfold Plan.headerBounds at hit
+  split at hit
+  · exact plan.stored_valid trace hit i w read
+  · exact StoredWord.retained_bound held trace hit read
+
+open Reference in
+theorem Plan.operands_bounded (plan : Plan p) (stored : StoredWord.Plan p)
+    (trace : Provider.History graph policy grant p start plan.header slots)
+    (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
+    (got : plan.body.values? ⟨slots,mem,plan.cursors,ordinal⟩ = some values) :
+    Bounded values (plan.operandBounds p.decl.slots.toArray stored) := by
+  unfold Plan.operandBounds
+  cases hit : plan.storedBounds stored with
+  | none => simpa [plan.bounds_eq] using plan.body.values_bounded got
+  | some facts => exact plan.body.values_bounded_with (plan.inputUpper_of typed (plan.stored_valid trace hit)) got
 
 theorem Plan.changed_input (plan : Plan p)
     (changed : i ∈ plan.cursors ∨ (∃ write ∈ plan.writebacks, write.1 = i) ∨
