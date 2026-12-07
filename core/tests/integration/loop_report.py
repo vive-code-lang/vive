@@ -60,6 +60,14 @@ def main():
         assert any(o["kind"] == "lanes" and o["disposition"] == "selected"
                    for profile in worker["profiles"] for o in profile["plan"]["offers"])
 
+    # A group's widely spaced reads touch different rows. Tiling the
+    # rectangle can read and write contiguous runs in both directions.
+    rgba = CORE.parent / "benchmarks/cases/ports/ffmpeg/video/transpose/rgba.vive"
+    status, image = report(binary, rgba, "transpose_rgba", "transpose_rgba", "c")
+    assert status == 0
+    assert any(o["disposition"] == "selected" and o.get("tiling", {}).get("shuffleTile")
+               for profile in image["profiles"] for o in profile["plan"]["offers"])
+
     source = CORE / "tests/integration/typed_lanes/maps.vive"
     for path, entry, proc, recipe in [
         (TRANSFERS, "append_runs", "append_runs", "bulk buffer append"),

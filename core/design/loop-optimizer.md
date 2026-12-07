@@ -1006,6 +1006,13 @@ requires masked exceptions and the ordinary floating-point controls.
 
 ## What additional loop structure buys
 
+The compiler estimates how many separate byte ranges a group touches.
+Adjacent pixels share a range. Reading one pixel from each of four
+widely spaced rows costs four loads, even if the arithmetic can run
+in one group. An inner loop and a tiled rectangle use the same estimate
+when they compete for the same instructions. This affects the estimated
+runtime. Accessing more ranges does not itself enlarge the loop body.
+
 A known trip count and a stable descriptor can move repeated checks to the loop entry. A proven stride can separate writes and allow groups of iterations. A legal affine schedule can reorder a nest. A contiguous nest with a known outer trip and a single latch can also stay a C loop that Clang may unroll. The [historical implementation walkthrough](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/core/design/loop-optimizer.md#what-additional-loop-structure-buys) traces transfer, map, collection and affine cases at its recorded revision.
 
 The `ordered` affine schedule visits every column in source order. Even when

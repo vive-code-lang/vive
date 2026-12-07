@@ -148,11 +148,23 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
     return ⟨plan.header,.lanes plan,members,cost,index⟩
   let validating := !plan.body.tests.isEmpty && !plan.fittedMap
   let tests := if validating then plan.body.tests.size else 0
-  let mut group : Work := {stores := plan.body.fields.size, branches := tests, arithmetic := plan.reductions.size}
+  let batch := plan.naturalBatch
+  let width := match extent with
+    | .batch n _ => n
+    | _ => min plan.groupWidth (plan.maskWidth?.getD plan.groupWidth)
+  let groups := (width + batch - 1) / batch
+  -- Charge at least one memory operation per disjoint range, even if
+  -- the arithmetic fits in a single group. Count the body only once.
+  let extra := fun (s : Lanes.Span) =>
+    Affine.accessRuns width (min s.scale (UInt64.size - s.scale)) s.divisor s.layout.bytes - groups
+  let fields := plan.body.fields
+  let mut scattered : Work := {stores := fields.foldl (fun n f => n + extra f.1) 0}
+  let mut group : Work := {stores := fields.size, branches := tests, arithmetic := plan.reductions.size}
   let used := plan.usedTerms validating
   for i in [:plan.body.terms.size] do
     unless used[i]! do continue
     let term := plan.body.terms[i]!
+    if let .read s := term then scattered := {scattered with loads := scattered.loads + extra s}
     group := group + match term with
       | .read _ => {loads := 1}
       | .extent _ => {}
@@ -166,15 +178,11 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   -- Grouped guards reduce independent lane predicates to a single decision
   -- before any writes commit. A boolean reduction across the group is part of
   -- the success path as well as the price of replaying a failing group.
-  -- A pack needs the full mask, but a physical batch cannot exceed it.
-  let width := match extent with
-    | .batch n _ => n
-    | _ => min plan.groupWidth (plan.maskWidth?.getD plan.groupWidth)
   let tailWork := if extent == .clipped then TailWork.perLap group else .original
-  group := group.times ((width + plan.naturalBatch - 1) / plan.naturalBatch)
+  group := group.times groups
   if validating then
     group := group + {arithmetic := Nat.log2 width, branches := 1}
-  let cost : Cost := {scalar, grouped := group, lanes := width, trips, expandedInstructions := plan.expandedInstructions
+  let cost : Cost := {scalar, grouped := group + scattered, lanes := width, trips, expandedInstructions := plan.expandedInstructions
                       entry, tailWork
                       recovery := if validating then scalar.times width else {}
                       addedInstructions := group.units + spanCount + selections}

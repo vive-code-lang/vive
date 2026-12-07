@@ -3,14 +3,15 @@ import Vive.Core.Optimize.Loops.Affine.Transpose
 
 namespace Vive.Core.Loops.Affine
 
-/-- Count contiguous byte spans in a rectangular group using the checked
-    address coefficients. Broadcasts and adjacent elements share a span. -/
+/-- Estimate the number of disjoint byte ranges along one axis of a group.
+    Broadcasts, overlapping cells and adjacent cells share a range. -/
+def accessRuns (count stride divisor width : Nat) : Nat :=
+  if stride ≤ width then 1 else 1 + (count - 1) / divisor
+
 def Region.accessSpans (r : Region) (rows cols : Nat) : Nat :=
-  let runs := fun (count stride divisor width : Nat) =>
-    if stride ≤ width then 1 else 1 + (count - 1) / divisor
   r.stages.foldl (init := 0) fun total stage => stage.accesses.foldl (init := total) fun n a =>
-    let x := runs cols a.address.column a.address.columnDivisor a.width
-    let y := runs rows a.address.row a.address.rowDivisor a.width
+    let x := accessRuns cols a.address.column a.address.columnDivisor a.width
+    let y := accessRuns rows a.address.row a.address.rowDivisor a.width
     n + min (rows*x) (cols*y)
 
 /-- Bound the logical block by its source dimensions. The permutation
