@@ -20,7 +20,7 @@ theorem source (parse : Header.Foreign ws b) (hidden : Bool) :
   cases parse with
   | region eq sig => exact ⟨_,by simp [eq,before,targetWords,providerMode,annotations,Header.callbackWords,
       Header.effectWords,Header.abiWords,List.append_assoc],sig⟩
-  | provider kind sig =>
+  | provider kind _ sig =>
     refine ⟨_,?_,sig⟩
     cases kind <;> simp [before,targetWords,List.append_assoc]
 

@@ -16,8 +16,13 @@ theorem lexical_of_typed (typed : Typed v f d b p) (shape : Header.Foreign words
     generalize p.callback = cb at c
     cases c with
     | some item =>
-      obtain ⟨args,src,_⟩ := item
-      exact ⟨_,args,src⟩
+      obtain ⟨names,args,src,_⟩ := item
+      refine ⟨⟨_,args,src⟩,?_⟩
+      intro key member
+      rw [names,List.map_take,typed.parameters] at member
+      obtain ⟨f,mem,rfl⟩ := List.mem_map.mp (List.mem_of_mem_take member)
+      cases shape with
+      | provider _ _ frame | region _ frame => exact frame.names mem
   · rintro ⟨instant,spec⟩ source
     obtain ⟨_,_,_,ok⟩ := typed.effectSyntax shape source
     exact ok

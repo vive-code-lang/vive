@@ -98,21 +98,44 @@ theorem abi_iff : Reads (cABI address) s words t ↔ ABI address s words t := by
   by_cases hints : (token s).text = "(" <;> cases address <;>
     simp [Hints,hints,parens,function_iff,reads_ite,ResultHint,schema,←Grammar.Lexical.name_iff,and_assoc,exists_and_left]
 
+def Capture (s : Cursor) (name : String) (t : Cursor) :=
+  Name (token s).text false ∧ (token s).text = name ∧ advance s = t
+
+private theorem capture_iff : Reads (do
+    let input ← Vive.Surface.take
+    unless Vive.Identifier.valid input.text do
+      Vive.Surface.syntaxError input "expected a captured parameter name"
+    return input.text) = Capture := by
+  funext s name t
+  apply propext
+  simp [Capture,reads_ite,←Grammar.Lexical.name_iff,and_assoc]
+
 inductive Callback (s : Cursor) : List String → Cursor → Prop
   | none_ (no : (token s).text ≠ "via") : Callback s [] s
-  | named (kw : (token s).text = "via") (cb : Operand ["effect","nowait","<eof>"] (advance s) n t) :
-      Callback s ["via",n] t
+  | named (kw : (token s).text = "via") (cb : Operand ["(","effect","nowait","<eof>"] (advance s) n t)
+      (no : (token t).text ≠ "(") : Callback s ["via",n] t
+  | bound (kw : (token s).text = "via") (cb : Operand ["(","effect","nowait","<eof>"] (advance s) n u)
+      (args : Declarations.Parens Capture u names t) (some_ : names ≠ []) :
+      Callback s ["via",n,"bind",String.intercalate "," names] t
 
 theorem callback_iff : Reads callback s words t ↔ Callback s words t := by
-  simp [callback,accept_bind,Operands.operand_iff,and_assoc,exists_and_left]
+  have captured := capture_iff
+  simp at captured
+  simp [callback,accept_bind,reads_ite,Operands.operand_iff,Declarations.parens_iff,captured,
+    and_assoc,exists_and_left]
   constructor
-  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,cb,rfl⟩)
+  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,cb,rest⟩)
     · exact .none_ no
-    · exact .named kw cb
+    rcases rest with ⟨_,names,_,args,some_,rfl,rfl⟩ | ⟨no,rfl,rfl⟩
+    · exact .bound kw cb args (by simpa using some_)
+    · exact .named kw cb no
   · intro h
     cases h with
     | none_ no => exact .inl ⟨no,rfl,rfl⟩
-    | named kw cb => exact .inr ⟨kw,_,cb,rfl⟩
+    | named kw cb no => exact .inr ⟨kw,_,_,cb,.inr ⟨no,rfl,rfl⟩⟩
+    | @bound name u names t kw cb args some_ =>
+      have op : (token u).text = "(" := by cases args <;> assumption
+      exact .inr ⟨kw,_,_,cb,.inl ⟨op,names.toArray,_,args,by simpa using some_,rfl,rfl⟩⟩
 
 inductive Effect (s : Cursor) : List String → Cursor → Prop
   | absent (end_ : (token s).text = "<eof>") : Effect s [] (advance s)

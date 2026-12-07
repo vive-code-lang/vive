@@ -17,7 +17,11 @@ def Target : NativeLeaf → Prop
 
 def Applies (s : String) := ∃ n args, Types.NameArgs s n args
 
-def ValidCallback (cb : Option String) := ∀ s, cb = some s → Applies s
+def ValidCallback (cb : Option (String × List String)) :=
+  ∀ c, cb = some c → Applies c.1 ∧ ∀ n ∈ c.2, Header.Name n
+
+def validCallback (c : String × List String) :=
+  (nameArg c.1).isOk && c.2.all (Vive.Identifier.valid · true)
 
 /-- ABI arguments name C types. An identifier such as `array` has no
     storage-type arity inside a C pointer annotation. -/
@@ -40,7 +44,7 @@ theorem targetValid_iff : targetValid leaf ↔ Target leaf := by
   cases leaf <;> simp [targetValid,Target,Grammar.Lexical.name_iff]
 
 def valid (b : ForeignBinding) :=
-  (declaredProc b.procedure.name).isOk && targetValid b.target && b.callback.all (nameArg · |>.isOk) &&
+  (declaredProc b.procedure.name).isOk && targetValid b.target && b.callback.all validCallback &&
     b.effect.all (Physical.Provider.spelling ·.2) && b.abi.all (typeApplication · |>.isOk)
 
 private theorem applies (w : String) : (nameArg w).isOk ↔ Applies w := by
@@ -50,8 +54,8 @@ private theorem application (w : String) : (typeApplication w).isOk ↔ ∃ n ar
   simp only [isOk_iff,Prod.exists,Types.typeApplication_iff]
 
 theorem valid_iff (b : ForeignBinding) : valid b ↔ Lexical b := by
-  have cb (c : Option String) : c.all (nameArg · |>.isOk) ↔ ValidCallback c := by
-    cases c <;> simp [ValidCallback,applies]
+  have cb (c : Option (String × List String)) : c.all validCallback ↔ ValidCallback c := by
+    cases c <;> simp [ValidCallback,validCallback,applies,Grammar.Lexical.name_iff]
   have ef (e : Option (Bool × String)) : e.all (Physical.Provider.spelling ·.2) ↔ ValidEffect e := by
     cases e <;> simp [ValidEffect,Physical.Provider.spelling_iff]
   have schema (s : Option String) : s.all (typeApplication · |>.isOk) ↔ ValidABI s := by
@@ -74,7 +78,15 @@ theorem Rules.target (r : Rules g) (symbol : Header.ForeignHead mode proc tail w
 theorem via (h : ValidCallback cb) : Written g callback (Header.callbackWords cb) := by
   cases cb with
   | none => exact Written.absent
-  | some s => exact ((Written.lit "via").seq (Written.generic (.inl (h _ rfl)))).present
+  | some c =>
+    obtain ⟨target,names⟩ := c
+    obtain ⟨app,known⟩ := h _ rfl
+    have slots : Written g captures (if names = [] then [] else ["bind",String.intercalate "," names]) := by
+      split
+      · exact Written.absent
+      · rename_i some_
+        exact ((Written.lit "bind").seq (Written.whole (Packed.list "," some_ (fun _ m => Packed.name (known _ m))))).present
+    exact ((Written.lit "via").seq ((Written.generic (.inl app)).seq slots)).present
 
 theorem schema (h : ValidABI spec) : Written g abi (Header.abiWords spec) := by
   cases spec with

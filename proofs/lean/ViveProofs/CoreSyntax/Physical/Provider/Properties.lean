@@ -42,7 +42,11 @@ theorem target : p.nativeLeaf = some b.target ∧ p.foreignMode = b.mode := by
   obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := typed
   exact ⟨rfl,rfl⟩
 
-theorem callback : Option.Rel (Callback v.types p.params) b.callback p.callback := by
+theorem callbackPrefix : p.callbackPrefix = (b.callback.map (·.2.length)).getD 0 := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := typed
+  rfl
+
+theorem callback : Option.Rel (Callback v.types p) b.callback p.callback := by
   obtain ⟨_,_,_,_,_,_,cb,_,_,rfl⟩ := typed
   exact cb
 
@@ -61,7 +65,7 @@ theorem effectSyntax (header : Header.Foreign words b) (source : b.effect = some
     ∃ value, p.providerEffect = some value ∧ Contract p wait spec value ∧ Syntax spec := by
   have args : ∀ f ∈ b.procedure.frame.formals, Header.Name f.name := by
     cases header with
-    | provider _ frame | region _ frame => exact fun _ m => frame.names m
+    | provider _ _ frame | region _ frame => exact fun _ m => frame.names m
   have ann := typed.effect
   rw [source] at ann
   generalize p.providerEffect = v at ann ⊢

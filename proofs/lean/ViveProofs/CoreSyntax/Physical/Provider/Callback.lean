@@ -13,20 +13,25 @@ open Vive.Frontend.Provider (callback)
 open Types (NameArgs Denotes Each)
 open Header (bind_iff)
 
-def Callback (scope : TypeScope) (ps : List String) (text : String) (out : String × List Ty) :=
-  ∃ args, NameArgs text out.1 args ∧ Each (Denotes scope ps) args out.2
+def Callback (scope : TypeScope) (p : Proc) (spec : String × List String) (out : String × List Ty) :=
+  spec.2 = (p.args.take spec.2.length).map (·.name) ∧
+  ∃ args, NameArgs spec.1 out.1 args ∧ Each (Denotes scope p.params) args out.2
 
-theorem callback_iff (scope : TypeScope) : callback scope.resolve ps spec = .ok out ↔ Callback scope ps spec out := by
+theorem callback_iff (scope : TypeScope) : callback scope.resolve p spec = .ok out ↔ Callback scope p spec out := by
   rcases out with ⟨n,ts⟩
-  simp only [callback,Callback,bind_iff,Prod.exists,Types.nameArgs_iff,Types.resolves_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-  constructor
-  · rintro ⟨_,xs,name,_,args,rfl,rfl⟩; exact ⟨xs,name,args⟩
-  · rintro ⟨xs,name,args⟩; exact ⟨n,xs,name,ts,args,rfl,rfl⟩
+  simp only [callback,Callback,bind_iff,Prod.exists,Types.nameArgs_iff,beq_iff_eq]
+  by_cases ok : spec.2 = (p.args.take spec.2.length).map (·.name)
+  · simp only [if_pos ok,pure_bind]
+    simp only [bind_iff,Types.resolves_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+    constructor
+    · rintro ⟨_,xs,name,_,args,rfl,rfl⟩; exact ⟨ok,xs,name,args⟩
+    · rintro ⟨_,xs,name,args⟩; exact ⟨n,xs,name,ts,args,rfl,rfl⟩
+  · simp [ok,-List.map_take,bind,Except.bind]
 
 def Annotation (p : Proc) (pair : Bool × String) := Contract p pair.1 pair.2
 
-theorem callback_option (scope : TypeScope) (cb : Option String) :
-    (cb.mapM fun spec => problemAt loc (callback scope.resolve ps spec)) = .ok out ↔ Option.Rel (Callback scope ps) cb out :=
+theorem callback_option (scope : TypeScope) (cb : Option (String × List String)) :
+    (cb.mapM fun spec => problemAt loc (callback scope.resolve p spec)) = .ok out ↔ Option.Rel (Callback scope p) cb out :=
   Types.option_iff _ _ (fun _ _ => Linked.problem_iff.trans (callback_iff scope))
 
 theorem effect_option (eff : Option (Bool × String)) :

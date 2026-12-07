@@ -93,7 +93,7 @@ private theorem heading (h : Header.ProcedureGrammar ws p) :
   · cases orig with
     | @region name address extent body sig head frame =>
       exact ⟨_,body,head,.inr (.inr ⟨address,extent,rfl,rfl⟩),frame⟩
-    | @provider mode name callback effect abi body target sig head frame =>
+    | @provider mode name callback effect abi body target sig head _ frame =>
       let extra := Header.annotations callback effect abi
       cases head with
       | @external sym =>

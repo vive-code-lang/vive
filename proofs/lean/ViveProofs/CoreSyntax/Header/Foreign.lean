@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Header.Physical
+import ViveProofs.Text.Join
 
 /-! VC-010. The trusted physical provider header names the ordinary
     call frame and its C symbol, vtable member or region fields. It
@@ -24,9 +25,13 @@ inductive ForeignHead (mode : ForeignMode) (name : String) (tail : List String) 
   | indirect : ForeignHead mode name tail
       (["foreign","trusted"] ++ providerMode mode ++ ["proc",name,"vtable",member] ++ tail) (.indirect member)
 
-def callbackWords : Option String → List String
+/-- A bound prefix occupies one comma-separated physical word. -/
+def callbackWords : Option (String × List String) → List String
   | none => []
-  | some via => ["via",via]
+  | some (via,names) => ["via",via] ++ if names = [] then [] else ["bind",String.intercalate "," names]
+
+def Separated (cb : Option (String × List String)) :=
+  ∀ c, cb = some c → ∀ name ∈ c.2, ',' ∉ name.toList
 
 def effectWords : Option (Bool × String) → List String
   | none => []
@@ -37,13 +42,13 @@ def abiWords : Option String → List String
   | none => []
   | some spec => ["abi",spec]
 
-def annotations (cb : Option String) (eff : Option (Bool × String)) (abi : Option String) :=
+def annotations (cb : Option (String × List String)) (eff : Option (Bool × String)) (abi : Option String) :=
   callbackWords cb ++ (effectWords eff ++ abiWords abi)
 
 /-- Grammar of a raw, unexpanded provider declaration. -/
 inductive Foreign (words : List String) : ForeignBinding → Prop where
   | provider (head : ForeignHead mode name (annotations callback effect abi ++ body) words target)
-      (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩, target, mode, callback, effect, abi⟩
+      (split : Separated callback) (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩, target, mode, callback, effect, abi⟩
   | region (head : words = ["foreign","trusted","nounwind","noescape","proc",name,"region",address,extent] ++ body)
       (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩,.region address extent,.noescape,none,none,none⟩
 
@@ -83,9 +88,19 @@ private theorem ForeignHead.read (h : ForeignHead mode name tail d.words target)
     case noescape t a => cases t <;> cases a <;> rfl
 
 private theorem callback_split (ws : List String) :
-    callbackWords (readCallback ws).1 ++ (readCallback ws).2 = ws := by
+    callbackWords (readCallback ws).1 ++ (readCallback ws).2 = ws ∧ Separated (readCallback ws).1 := by
   unfold readCallback
-  split <;> rfl
+  split
+  · rename_i via names rest
+    have parts := (Text.splitOn_iff names ',').mp rfl
+    have whole : ",".intercalate (names.splitOn ",") = names := parts.join
+    have some_ : names.splitOn "," ≠ [] := parts.nonempty
+    refine ⟨by simp [callbackWords,some_,whole],?_⟩
+    rintro c eq
+    cases Option.some.inj eq
+    exact parts.clean
+  · simp [callbackWords,Separated]
+  · simp [callbackWords,Separated]
 
 private theorem effect_split (ws : List String) :
     effectWords (readEffect ws).1 ++ (readEffect ws).2 = ws := by
@@ -129,16 +144,25 @@ private theorem from_binding (raw : d.procedure = none) (read : Declaration.fore
     obtain ⟨_,⟨frame,read,rfl⟩,rfl⟩ := parsed
     have result : Signature.parse (readABI (readEffect (readCallback sig).2).2).2 = .ok frame := by
       cases e : Signature.parse (readABI (readEffect (readCallback sig).2).2).2 <;> simp_all [Except.mapError]
-    apply Foreign.provider _ (signature_iff.mp result)
-    simpa [annotations,List.append_assoc,abi_split,effect_split,callback_split] using head
+    apply Foreign.provider _ (callback_split sig).2 (signature_iff.mp result)
+    simpa [annotations,List.append_assoc,abi_split,effect_split,(callback_split sig).1] using head
   · contradiction
 
-private theorem callback_read (cb : Option String) (eff : Option (Bool × String)) (abi : Option String)
-    (frame : Frame body s) : readCallback (annotations cb eff abi ++ body) =
+private theorem callback_read (cb : Option (String × List String)) (eff : Option (Bool × String)) (abi : Option String)
+    (clean : Separated cb) (frame : Frame body s) : readCallback (annotations cb eff abi ++ body) =
       (cb,effectWords eff ++ (abiWords abi ++ body)) := by
   simp only [annotations,List.append_assoc]
   cases cb with
-  | some cb => rfl
+  | some pair =>
+    obtain ⟨name,names⟩ := pair
+    by_cases empty : names = []
+    · subst names
+      cases eff with
+      | none => cases abi <;> cases frame <;> rfl
+      | some eff => obtain ⟨flag,spec⟩ := eff; cases flag <;> rfl
+    · have eq : (",".intercalate names).splitOn "," = names :=
+        (Text.splitOn_iff _ ',').mpr (Text.Delimited.separate empty (clean _ rfl))
+      simp [callbackWords,empty,readCallback,eq]
   | none =>
     cases eff with
     | none => cases abi <;> cases frame <;> rfl
@@ -158,11 +182,11 @@ theorem foreignBinding_iff (raw : d.procedure = none) : Declaration.foreignBindi
   refine ⟨from_binding raw,?_⟩
   intro parsed
   cases parsed with
-  | provider head frame =>
+  | provider head clean frame =>
     obtain ⟨kind,sym,mode,target⟩ := head.read
     have ordinary : kind ≠ "region" := by intro e; subst kind; contradiction
     simp only [Declaration.foreignBinding,mode,beq_iff_eq,ordinary,↓reduceIte,bind,Except.bind,target,raw,
-      Declaration.readSignature,callback_read _ _ _ frame,effect_read _ _ frame,abi_read _ frame,frame.read,Except.mapError,pure,Except.pure]
+      Declaration.readSignature,callback_read _ _ _ clean frame,effect_read _ _ frame,abi_read _ frame,frame.read,Except.mapError,pure,Except.pure]
   | region head frame =>
     have mode : (ForeignMode.noescape == ForeignMode.noescape) = true := rfl
     simp [Declaration.foreignBinding,readMode,mode,head,raw,Declaration.readSignature,frame.read,Except.mapError,

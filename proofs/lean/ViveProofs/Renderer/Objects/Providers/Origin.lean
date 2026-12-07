@@ -11,8 +11,8 @@ inductive Signature (g : Checked) (d : Proc) : List Foreign.Param → Prop
   | direct (plain : d.callback = none)
     (args : d.args.mapM (fun s => Foreign.checkedParam d s g.records) = .ok ps) : Signature g d ps
   | binding (refers : d.callback = some (n,ts)) (found : g.procedure n = .ok cb)
-    (tail : d.args.tail!.mapM (fun s => Foreign.checkedParam d s g.records) = .ok ps) :
-    Signature g d (.callback (cb.decl.args.tail!.map fun s => (s.ty,s.methodMode)) :: ps)
+    (tail : (d.args.drop (max 1 d.callbackPrefix)).mapM (fun s => Foreign.checkedParam d s g.records) = .ok ps) :
+    Signature g d (.callback ((cb.decl.args.drop (max 1 d.callbackPrefix)).map fun s => (s.ty,s.methodMode)) :: ps)
 
 theorem signature_iff : providerParams g d = .ok ps ↔ Signature g d ps := by
   constructor
@@ -29,7 +29,7 @@ theorem signature_iff : providerParams g d = .ok ps ↔ Signature g d ps := by
   · intro sig
     cases sig with
     | direct plain args => rw [providerParams,plain]; exact args
-    | binding refers found tail => simp only [providerParams,refers,found,tail]; rfl
+    | binding refers found tail => simp only [providerParams,Proc.callbackWidth,refers,found,tail]; rfl
 
 def Direct (g : Checked) (d : Proc) (r : Row) :=
   d.cCall?.any (·.function?.isSome) = false ∧ d.nativeLeaf = some (.external r.1) ∧

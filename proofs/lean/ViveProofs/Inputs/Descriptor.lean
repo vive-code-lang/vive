@@ -9,7 +9,7 @@ open Vive.Core
 private theorem slot (s : Slot) : ByteInputs.input s ↔
     s.live ∧ s.origins = none ∧ (s.ty.isByteView ∨ ∃ t, s.ty = .slice t) := by
   unfold ByteInputs.input
-  cases s.ty <;> simp [and_assoc]
+  cases s.ty <;> simp [Ty.isLoanDescriptor, and_assoc]
 
 private theorem eligible (q : CheckedProc) (i : Nat) (s : Slot) :
     ByteInputs.inputAt q s i ↔ Kind.descriptor.eligible q i s := by
