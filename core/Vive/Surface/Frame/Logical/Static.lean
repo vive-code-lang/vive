@@ -20,10 +20,10 @@ def alternative (tokens : Array Token) (i : Nat) :=
 
 def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
   if tokens[i+1]!.text == "let" then
-    let (key,v,next) ← StaticWord.read path tokens i
+    let (key,v,next) ← StaticWord.read (Thunk.pure (.ok tables.codes)) path tokens i
     return (.family ⟨#[key],#[#[v]]⟩,next)
   if tokens[i+1]!.text == "if" then
-    let (n,first) ← StaticWord.atLine path tokens tokens[i]!.toSite (i+2)
+    let (n,first) ← StaticWord.atLine (Thunk.pure (.ok tables.codes)) path tokens tokens[i]!.toSite (i+2)
     return (.condition (some (n != 0)),first)
   else if tokens[i+1]!.text == "else" then
     return (.condition none,i+2)
@@ -87,6 +87,15 @@ structure Expanded where
 def Expanded.merge (w : Expanded) (seen : Std.HashSet String) :=
   {w with queries := w.queries.insertMany seen}
 
+/-- Retain name selections made by an initializer or a test even
+    when none of its tokens survive expansion. -/
+def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSet String :=
+  if codes.observe?.isNone then {} else
+  match ts[i+1]!.text with
+  | "if" | "let" => CodeScope.queries codes [] (ts.extract (i+2) first) {}
+  | "else" => {}
+  | _ => codes.observe ts[first-1]!.text {}
+
 mutual
 
 def expandWithQueries (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String Expanded :=
@@ -105,16 +114,18 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
   else
     let (kind,first) ← read tables path tokens i
     let body ← area path tokens i first
+    let queries := observations tables.codes tokens i first
     match kind with
     | .condition test =>
       let enabled ← choose path head i levels test
       let level := Level.mk head.column (removed+body.shift) body.stop test
-      walkWithQueries tables path tokens (if enabled then first else body.stop) (level :: active) out
+      let pos := if enabled then first else body.stop
+      if queries.isEmpty then walkWithQueries tables path tokens pos (level :: active) out
+      else
+        let result ← walkWithQueries tables path tokens pos (level :: active) out
+        return result.merge queries
     | .family selection =>
       let template := rowTemplate (tokens.extract first body.stop)
-      -- The final token of a named selection is the provider, after any
-      -- enclosing substitution. Lists and ranges end in ']' or a number.
-      let queries := if tokens[i+1]!.text == "let" then {} else tables.codes.observe (tokens[first-1]!.text) {}
       let rows ← selection.rows.foldlM (fun (acc : Expanded) row => do
         let bound := bindRow selection.names row (body.shift+removed) template
         let nested ← expandWithQueries tables path (bound.push tokens.back!)

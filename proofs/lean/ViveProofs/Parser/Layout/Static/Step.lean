@@ -100,10 +100,15 @@ private theorem unpack (codes path ts i levels acc) :
   congr 1
   funext body
   cases kind with
-  | condition test => rw [project_bind]; rfl
+  | condition test =>
+    rw [project_bind]
+    congr 1
+    funext enabled
+    exact follow (.ok ⟨acc,Frame.Logical.Static.observations codes.codes ts i first⟩)
+      (walkWithQueries codes path ts (if enabled then first else body.stop) (child ts i levels body test))
   | family f =>
     let p := pattern ts i levels f first body
-    let init : Expanded := ⟨acc,if ts[i+1]!.text == "let" then {} else codes.codes.observe ts[first-1]!.text {}⟩
+    let init : Expanded := ⟨acc,Frame.Logical.Static.observations codes.codes ts i first⟩
     let k := walkWithQueries codes path ts body.stop (scope ts i levels)
     change Expanded.tokens <$> (do
       let w ← f.rows.foldlM (record codes path p) init

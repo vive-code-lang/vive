@@ -13,12 +13,19 @@ def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declarati
   | .source d => d.get
   | .compiled d => d
 
+/-- Right-to-left insertion keeps the first spelling in declaration order. -/
+def CodeGroup.namesByValue (entries : Array (String × Nat)) : Std.HashMap Nat String :=
+  entries.foldr (fun row names => names.insert row.2 row.1) {}
+
 structure CodeGroup where
   family : String
   byName : Std.HashMap String Nat
   members : Array (String × Nat)
   attributes : Option CodeGroup.Attributes := none
-  deriving Inhabited
+  byValue : Thunk {m // m = CodeGroup.namesByValue members} :=
+    Thunk.mk fun _ => ⟨CodeGroup.namesByValue members,rfl⟩
+
+instance : Inhabited CodeGroup := ⟨{family := "", byName := {}, members := #[]}⟩
 
 structure CodeSelection where
   family : Token
@@ -108,7 +115,7 @@ def CodeGroup.Builder.row (family : String) (b : Builder) (line : Source.Line) :
 def CodeGroup.read (header : Source.Line) (body : Array Source.Line) : Except String CodeGroup := do
   let b ← body.foldlM (CodeGroup.Builder.row header.words[1]!) {}
   if b.members.isEmpty then header.problem s!"empty code family '{header.words[1]!}'"
-  return ⟨header.words[1]!,b.byName,b.members,none⟩
+  return {family := header.words[1]!, byName := b.byName, members := b.members}
 
 /-- Export resolved values so clients need no numbering rules. -/
 def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Declaration :=
@@ -293,6 +300,11 @@ def CodeGroup.bit (family member : String) (n : Nat) : Except String Nat :=
   if n < 64 then .ok (1 <<< n)
   else .error s!"code '{family}::{member}' does not fit a word mask"
 
+def CodeGroup.spelling? (g : CodeGroup) (tag : String) : Option String := do
+  let n ← tag.toNat?
+  let direct := g.members[n]?.filter (·.2 == n)
+  direct.map Prod.fst <|> g.byValue.get.val[n]?
+
 def CodeGroup.value (group : CodeGroup) (family member : String) (mask := false) : Except String Nat := do
   let some n := group.byName[member]? | throw s!"unknown code '{family}::{member}'"
   if mask then CodeGroup.bit family member n else return n
@@ -307,8 +319,12 @@ def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.r
   let entries := List.intersperse "," (values.toList.map toString)
   return (("[" :: entries ++ ["]"]).map site.token).toArray
 
+/-- A word-valued static expression needs the cell itself. Other
+    expressions index the column's table after resolving the same name. -/
+abbrev ColumnReader := CodeGroup → String → Nat → Except String String
+
 def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
-    (name member : String) (read := CodeRead.ordinal) : Except String (Array Token) := do
+    (name member : String) (read := CodeRead.ordinal) (readCell : Option ColumnReader := none) : Except String (Array Token) := do
   let some group := codes.group? name
     | failAt path token.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{name}'"
         else s!"unknown code '{name}::{member}'")
@@ -324,11 +340,18 @@ def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token :
     let ordinal := {token with text := toString value}
     match read with
     | .column table =>
-      let name := token.toSite.token
-      return result ++ #[name table,name "[",ordinal,name "]"]
+      match readCell with
+      | none =>
+        let name := token.toSite.token
+        return result ++ #[name table,name "[",ordinal,name "]"]
+      | some atRow =>
+        match atRow group table value with
+        | .ok digits => return result.push {token with text := digits}
+        | .error msg => failAt path token.toSite "S_SYNTAX" msg
     | _ => return result.push ordinal
 
-def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) :=
+def Codes.resolveWith (codes : Codes) (path : String) (tokens : Array Token)
+    (readCell : Option ColumnReader) : Except String (Array Token) :=
   go 0 none #[]
 where
   go (i : Nat) (subset : Option String) (result : Array Token) : Except String (Array Token) := do
@@ -342,9 +365,12 @@ where
           if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,.ordinal⟩
       if let some ⟨name,member,extra,read⟩ := label then
         go (i+1+extra) (if member == "[" then some name else subset)
-          (← codes.expand path result token name member read)
+          (← codes.expand path result token name member read readCell)
       else go (i+1) (if token.text == "]" then none else subset) (result.push token)
     else return result
   termination_by tokens.size - i
+
+def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) :=
+  codes.resolveWith path tokens none
 
 end Vive.Surface.Frame

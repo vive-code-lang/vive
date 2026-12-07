@@ -119,11 +119,6 @@ def byteCell (s : Site) (pool : BytePool) (index : String) (dest : Option String
   emit s ["mul",pos,index,toString pool.layout.bytes]
   borrow s dst pos pool
 
-def CodeGroup.spelling? (g : CodeGroup) (tag : String) : Option String := do
-  let n ← tag.toNat?
-  let direct := g.members[n]?.filter (·.2 == n)
-  return (← direct <|> g.members.find? (·.2 == n)).1
-
 def CodeGroup.spellings (g : CodeGroup) : Array Nat × BytePool := Id.run do
   let sorted := g.members.qsort (·.2 < ·.2)
   let mut labels := ""

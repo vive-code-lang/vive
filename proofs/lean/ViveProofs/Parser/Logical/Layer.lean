@@ -13,9 +13,9 @@ namespace Logical
 def ownership (s : Cursor) : Bool :=
   ["edit","move","&"].contains (keyword s) && (token s 1).text != "("
 
-def Layer (child : ExprRule) (body : BlockRule) (m : Nat) (s : Cursor) (e : Expr) (t : Cursor) :=
+def Layer (child : ExprRule) (body : BlockRule) (m : Nat) (s : Cursor) (e : Expr) (t : Cursor) (score := level) :=
   if ownership s then ∃ x, child 12 (advance s) x t ∧ e = .unary (token s) x
-  else ∃ x u, Atom child body s x u ∧ Tail child m #[] x u e t
+  else ∃ x u, Atom child body s x u ∧ ChainAt score child m #[] x u e t
 
 theorem layer_lifts (f : Substitution child other body body' lo hi) (m) :
     Lifts (Layer child body m) (Layer other body' m) lo hi := by
@@ -35,8 +35,8 @@ private theorem head_span (h : Head ReadExpr (Reads block) w s x t) : Span s t :
 private theorem suffix_span (h : Suffix true ReadExpr x s y t) : Span s t :=
   forward.postfixes true _ _ _ _ (postfix_iff.mpr h)
 
-theorem layer_iff (logical : s.logicalFrame = true) (source : Ranked s.tokens) :
-    ReadExpr m s e t ↔ Layer ReadExpr (Reads block) m s e t := by
+theorem layerAt_iff (logical : s.logicalFrame = true) (source : Weighs score s.tokens) :
+    ReadExpr m s e t ↔ Layer ReadExpr (Reads block) m s e t score := by
   rw [ReadExpr,expression]
   simp only [reads_bind,reads_get,reads_peek,reads_peekAt,and_assoc,exists_and_left,exists_eq_left',logical,
     Bool.true_and]
@@ -49,10 +49,14 @@ theorem layer_iff (logical : s.logicalFrame = true) (source : Ranked s.tokens) :
     constructor
     · rintro ⟨x,u,first,y,v,next,rest⟩
       have same := ((head_span first).trans (suffix_span next)).tokens
-      exact ⟨y,v,⟨x,u,first,next⟩,(operators_iff (same.symm ▸ source)).mp rest⟩
+      exact ⟨y,v,⟨x,u,first,next⟩,(operatorsAt_iff (same.symm ▸ source)).mp rest⟩
     · rintro ⟨y,v,⟨x,u,first,next⟩,rest⟩
       have same := ((head_span first).trans (suffix_span next)).tokens
-      exact ⟨x,u,first,y,v,next,(operators_iff (same.symm ▸ source)).mpr rest⟩
+      exact ⟨x,u,first,y,v,next,(operatorsAt_iff (same.symm ▸ source)).mpr rest⟩
+
+theorem layer_iff (logical : s.logicalFrame = true) (source : Ranked s.tokens) :
+    ReadExpr m s e t ↔ Layer ReadExpr (Reads block) m s e t :=
+  layerAt_iff logical (rankedWeight source)
 
 end Logical
 end ViveProofs.Parser

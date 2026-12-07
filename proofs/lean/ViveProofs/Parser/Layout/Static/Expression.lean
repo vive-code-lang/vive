@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.StaticWord
 import ViveProofs.Parser.Infix
+import ViveProofs.Parser.Total.Result
+import ViveProofs.CoreSyntax.Types.Expression
 import ViveProofs.Parser.Layout.Rendering
 
 /-! A selected operand must be a word. Boolean operators may omit the
@@ -40,6 +42,54 @@ private theorem member_iff : Frame.StaticWord.endpoint? e = some v ↔ Member e 
   · rintro ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
     simp [Frame.StaticWord.endpoint?,names,kind,made]
 
+open CoreSyntax.Types (Each each_iff)
+open Frame.StaticWord (applyWord includes)
+
+def Included (op : String) : List Int → Bool → Prop
+  | [],_ => False
+  | x :: rest,b =>
+    if op = "in []" then (b = true ↔ x ∈ rest)
+    else match inclusiveRange? op, rest with
+    | some inclusive, [lo,hi] => (b = true ↔ lo ≤ x ∧ (if inclusive then x ≤ hi else x < hi))
+    | _,_ => False
+
+private theorem included_iff : includes op xs = some b ↔ Included op xs b := by
+  cases xs with
+  | nil => simp [includes,Included]
+  | cons x rest =>
+    simp only [includes,Included,beq_iff_eq]
+    split
+    · cases b <;> simp
+    · cases inclusiveRange? op <;> rcases rest with _ | ⟨lo, _ | ⟨hi, _ | ⟨z,zs⟩⟩⟩ <;> simp
+      rename_i inclusive
+      cases inclusive <;> cases b <;> simp <;> omega
+
+def Applied (op : Token) (n : Nat) (child : Fin n → Int → Prop) (v : Int) :=
+  if h : op.text = "if word" ∧ n = 3 then
+    ∃ x, child ⟨0,by omega⟩ x ∧ (if x = 0 then child ⟨2,by omega⟩ v else child ⟨1,by omega⟩ v)
+  else ∃ xs b, Each child (List.finRange n) xs ∧ Included op.text xs b ∧ (if b then 1 else 0) = v
+
+private theorem applied_iff {read : Fin n → Except String Int} {child : Fin n → Int → Prop}
+    (val : ∀ i w, read i = .ok w ↔ child i w) :
+    applyWord path op n read = .ok v ↔ Applied op n child v := by
+  unfold applyWord Applied
+  split
+  · rw [bind_result]
+    refine exists_congr fun x => and_congr (val _ _) ?_
+    simp only [beq_iff_eq]
+    split <;> exact val _ _
+  · simp only [bind_result,each_iff,val,←included_iff,exists_and_left]
+    apply exists_congr
+    intro xs
+    apply and_congr_right
+    intro _
+    cases includes op.text xs <;> simp [failAt,pure,Except.pure]
+
+private theorem smaller {args : Array Expr} {i : Nat} {h : i < args.size} :
+    sizeOf (args[i]'h) < sizeOf (Expr.call t args) := by
+  have sm := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) h)
+  exact Nat.lt_of_lt_of_le sm (by simp)
+
 def Evaluates (path : String) : Expr → Int → Prop
   | .literal _ n,v => Fits n ∧ (n:Int) = v
   | .boolean _ b,v => (if b then 1 else 0) = v
@@ -50,8 +100,10 @@ def Evaluates (path : String) : Expr → Int → Prop
       if op.text = "&&" ∧ x = 0 then 0 = v
       else if op.text = "||" ∧ x ≠ 0 then 1 = v
       else ∃ y, Evaluates path rhs y ∧ IntegerConstant.evaluate path op x y false = .ok v ∧ Fits v
+  | .call op args,v => Applied op args.size (fun i z => Evaluates path args[i.val] z) v
   | e,v => Member e v ∧ Fits v
 termination_by e _ => sizeOf e
+decreasing_by all_goals first | decreasing_tactic | exact smaller
 
 theorem eval_iff : eval path e = .ok v ↔ Evaluates path e v := by
   induction e using Frame.StaticWord.eval.induct generalizing v with
@@ -77,11 +129,14 @@ theorem eval_iff : eval path e = .ok v ↔ Evaluates path e v := by
     cases IntegerConstant.evaluate path op x y false <;>
       simp only [checked_iff,failAt,reduceCtorEq,Except.ok.injEq,false_and]
     constructor <;> rintro ⟨a,b⟩ <;> subst v <;> simp_all
-  | case5 e a b c d n hit =>
-    rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,Evaluates.eq_5 _ _ _ a b c d,←member_iff,hit]
+  | case5 op args ih =>
+    rw [eval, Evaluates]
+    exact applied_iff ih
+  | case6 e a b c d f n hit =>
+    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,Evaluates.eq_6 _ _ _ a b c d f,←member_iff,hit]
     by_cases same : n = v <;> simp [checked_iff,same]
-  | case6 e a b c d hit =>
-    rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,Evaluates.eq_5 _ _ _ a b c d,←member_iff,hit]
+  | case7 e a b c d f hit =>
+    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,Evaluates.eq_6 _ _ _ a b c d f,←member_iff,hit]
     simp [failAt]
 
 theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
@@ -101,6 +156,71 @@ theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
     split at h
     · exact h ▸ one
     exact h.choose_spec.2.2
+  · rename_i op args
+    unfold Applied at h
+    split at h
+    · obtain ⟨x,_,arm⟩ := h
+      split at arm <;> exact Evaluates.fits arm
+    · obtain ⟨_,_,_,_,rfl⟩ := h
+      split <;> assumption
   · exact h.2
+termination_by sizeOf e
+decreasing_by all_goals subst_vars; exact smaller
+
+open Total (Result)
+
+private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, Result path (read i)) :
+    Result path (applyWord path t n read) := by
+  have all_ (xs : List (Fin n)) : Result path (xs.mapM read) := by
+    induction xs with
+    | nil => trivial
+    | cons h t ih =>
+      rw [List.mapM_cons]
+      exact (ok h).bind (fun _ _ => ih.bind (by intros; trivial))
+  unfold applyWord
+  split
+  · apply (ok _).bind; intro w _; dsimp only; split <;> exact ok _
+  · apply (all_ _).bind; intro xs _; dsimp only
+    cases includes t.text xs <;> first | exact Result.syntaxError _ _ | trivial
+
+private theorem checkResult (path site n) : Result path (checked path site n) := by
+  unfold checked
+  split
+  · trivial
+  · exact Result.syntaxError _ _
+
+theorem evalResult (path e) : Result path (eval path e) := by
+  induction e using Frame.StaticWord.eval.induct with
+  | case1 => simp only [eval,checkResult]
+  | case2 => rw [eval]; trivial
+  | case3 _ _ arg =>
+    rw [eval]
+    apply arg.bind
+    intro n _
+    dsimp only
+    split
+    · trivial
+    split <;> first | exact checkResult .. | exact Result.syntaxError _ _
+  | case4 _ _ _ left right =>
+    rw [eval]
+    apply left.bind
+    intro x _
+    dsimp only
+    split
+    · trivial
+    simp only [pure_bind]
+    split
+    · trivial
+    apply right.bind
+    intro y _
+    dsimp only
+    split <;> first | exact checkResult .. | exact Result.syntaxError _ _
+  | case5 _ _ ih => rw [eval]; exact appliedResult ih
+  | case6 e a b c d f _ hit =>
+    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,hit]
+    exact checkResult ..
+  | case7 e a b c d f hit =>
+    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,hit]
+    exact Result.syntaxError _ _
 
 end ViveProofs.Parser.Layout.Static

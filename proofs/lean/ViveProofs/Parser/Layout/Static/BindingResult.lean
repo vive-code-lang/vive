@@ -7,48 +7,9 @@ import ViveProofs.Parser.Total.Result
     therefore supplies a terminated input to the ordinary value reader. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Frame.StaticWord (checked eval value binder lineEnd)
+open Frame.StaticWord (column value binder lineEnd)
 open Total (Result After)
 open scoped Total
-
-private theorem checkResult (path site n) : Result path (checked path site n) := by
-  unfold checked
-  split
-  · trivial
-  · exact Result.syntaxError _ _
-
-private theorem evalResult (path e) : Result path (eval path e) := by
-  induction e using Frame.StaticWord.eval.induct with
-  | case1 => simp only [eval,checkResult]
-  | case2 => rw [eval]; trivial
-  | case3 _ _ arg =>
-    rw [eval]
-    apply arg.bind
-    intro n _
-    dsimp only
-    split
-    · trivial
-    split <;> first | exact checkResult .. | exact Result.syntaxError _ _
-  | case4 _ _ _ left right =>
-    rw [eval]
-    apply left.bind
-    intro x _
-    dsimp only
-    split
-    · trivial
-    simp only [pure_bind]
-    split
-    · trivial
-    apply right.bind
-    intro y _
-    dsimp only
-    split <;> first | exact checkResult .. | exact Result.syntaxError _ _
-  | case5 e a b c d _ hit =>
-    rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,hit]
-    exact checkResult ..
-  | case6 e a b c d hit =>
-    rw [Frame.StaticWord.eval.eq_5 _ _ a b c d,hit]
-    exact Result.syntaxError _ _
 
 private def Plain (ts : Array Token) := ∀ i, (h : i < ts.size) → ts[i].text ≠ "<eof>"
 
@@ -83,37 +44,158 @@ private theorem termResult (h : Plain ts) (site : Site) :
     resolve After.expect
   exact Result.finish read.start
 
-private theorem valueResult (h : Plain ts) (site active) : Result path (value path ts site active) := by
-  rw [value]
+private theorem valueResult (h : Plain ts) (site) : Result path (value path ts site) := by
+  apply (termResult h site).bind
+  rintro ⟨e,_⟩ _
+  exact evalResult ..
+
+private theorem Plain.push (h : Plain ts) (good : t.text ≠ "<eof>") : Plain (ts.push t) := by
+  intro i live
+  rw [Array.getElem_push]
   split
+  · rename_i hi; exact h i hi
+  · exact good
+
+private theorem Plain.separated (h : Plain ts) (marks i) (acc : Plain out) : Plain (separated ts marks i out) := by
+  rw [Static.separated]
+  split
+  · rename_i live
+    apply Plain.separated h
+    apply Plain.push _ (h _ live)
+    split
+    · exact acc.push (by decide : "," ≠ "<eof>")
+    · exact acc
+  · exact acc
+termination_by ts.size-i
+
+private theorem Plain.punctuated (h : Plain ts) (site) : Plain (punctuated ts site) := by
+  simp only [Static.punctuated]
+  split
+  · exact h.separated _ _ (by intro i live; simp at live)
+  · exact h
+
+private def Clean (xs : List Token) := ∀ t ∈ xs, t.text ≠ "<eof>"
+
+private theorem digits (n : Nat) : toString n ≠ "<eof>" := by
+  intro eq
+  have digit := (Wire.Numeral.rendered n).digits '<' (by rw [eq]; decide)
+  contradiction
+
+private theorem items (xs : List Nat) : "<eof>" ∉ List.intersperse "," (xs.map toString) := by
+  induction xs with
+  | nil => simp
+  | cons x tail ih =>
+    cases tail <;> simp [List.intersperse,Ne.symm (digits x)] at ih ⊢
+    exact ih
+
+private theorem membership (g : Frame.CodeGroup) (s : Site) : Clean (g.membership s).toList := by
+  unfold Frame.CodeGroup.membership Clean
+  simp only [Id.run]
+  split
+  · simp [Site.token,digits]
+  · simp only [pure_bind,pure,Id.run,List.toList_toArray,List.forall_mem_map,Site.token]
+    simp [items, Site.token,-List.map_map]
+    rintro _ (⟨word,mem,rfl⟩ | rfl)
+    · exact fun eq => items _ ((show word = "<eof>" from eq) ▸ mem)
+    · simp
+
+private def CheckedTokens (path : String) : Except String (List Token) → Prop
+  | .error msg => Total.Diagnostic path msg
+  | .ok ts => Clean ts
+
+private theorem fragment (codes path pre t f m read) :
+    CheckedTokens path (Codes.fragment codes path pre t f m read (some (column codes))) := by
+  unfold Codes.fragment
+  split
+  · exact Result.syntaxError (α:=List Token) _ _
   · split
-    next y _ =>
+    · simp [CheckedTokens,Clean]
+    split
+    · split
+      · exact membership _ _
+      · exact Result.syntaxError (α:=List Token) _ _
+    split
+    · exact Result.syntaxError (α:=List Token) _ _
+    rename_i group _ _ _ i _
+    cases read with
+    | ordinal => simp [CheckedTokens,Clean,Codes.token,digits]
+    | mask =>
+      dsimp only
       split
-      next n _ =>
-        split
-        next ok =>
-          apply (valueResult (h.part _ _) _ _).bind
-          intro test _
-          apply (valueResult (h.part _ _) _ _).bind
-          intro yes _
-          apply (valueResult (h.part _ _) _ _).bind
-          intros; trivial
-        next => exact Result.syntaxError _ _
-      next => exact Result.syntaxError _ _
-    next => exact Result.syntaxError _ _
-  · apply (termResult h site).bind
-    rintro ⟨e,_⟩ _
-    cases active
-    · trivial
-    · exact evalResult ..
-termination_by ts.size
-decreasing_by all_goals simp only [Array.size_extract]; omega
+      · simp [CheckedTokens,Clean,Codes.token,digits]
+      · exact Result.syntaxError (α:=List Token) _ _
+    | column table =>
+      dsimp only
+      split
+      · exact Result.syntaxError (α:=List Token) _ _
+      · rename_i n val
+        obtain ⟨_,_,rfl⟩ := column_iff.mp val
+        simp [CheckedTokens,Clean,digits]
 
-theorem atLineResult (path ts site start) : Result path (Frame.StaticWord.atLine path ts site start) := by
+private theorem checkedTokens (h : Codes.RewriteCells (some (column codes)) codes path sub pre src r) :
+    Clean pre → Clean src → CheckedTokens path r := by
+  induction h with
+  | done => exact fun clean _ => clean
+  | plain _ _ ih =>
+    intro clean src
+    obtain ⟨first,tail⟩ := List.forall_mem_cons.mp src
+    exact ih (List.forall_mem_append.mpr ⟨clean,by simpa using first⟩) tail
+  | named _ hit _ ih =>
+    intro clean src
+    have cells := hit ▸ fragment codes path _ _ _ _ _
+    exact ih (List.forall_mem_append.mpr ⟨clean,cells⟩)
+      (fun t m => src t (List.mem_cons_of_mem _ (List.mem_of_mem_drop m)))
+  | invalid _ bad =>
+    intros
+    rw [←bad]
+    exact fragment ..
+
+private theorem Plain.clean (h : Plain ts) : Clean ts.toList := by
+  intro t hit
+  obtain ⟨i,live,rfl⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp hit)
+  exact h i live
+
+private theorem Clean.plain (h : Clean ts.toList) : Plain ts :=
+  fun _ live => h _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))
+
+private theorem located (r : Except Frame.Logical.CodeScope.Issue α) :
+    Result path (Frame.Logical.CodeScope.atPath path r) := by
+  cases r with
+  | ok _ => trivial
+  | error issue => cases issue; exact Result.syntaxError _ _
+
+private theorem namedResult (books path site) (h : Plain ts) :
+    Result path (Frame.StaticWord.named books path ts site) := by
+  unfold Frame.StaticWord.named
+  simp only [prepared_eq,pure_bind]
+  have ok := h.punctuated site
+  split
+  · apply (located _).bind
+    intro codes _
+    have trace := (Codes.resolveWith_iff (path:=path) codes (punctuated ts site) (some (column codes))).mp rfl
+    have sound := checkedTokens trace (by simp [Clean]) ok.clean
+    cases hit : codes.resolveWith path (punctuated ts site) (some (column codes)) with
+    | error _ => rw [hit] at sound; exact sound
+    | ok words => rw [hit] at sound; exact valueResult (Clean.plain sound) site
+  · exact (valueResult ok _).bind (by intros; trivial)
+
+theorem atLineResult (books path ts site start) : Result path (Frame.StaticWord.atLine books path ts site start) := by
   unfold Frame.StaticWord.atLine
-  exact (valueResult (lineEnd_iff.mp rfl).plain _ _).bind (by intros; trivial)
+  exact (namedResult books path site (lineEnd_iff.mp rfl).plain).bind (by intros; trivial)
 
-theorem bindingResult (path ts i) : Result path (Frame.StaticWord.read path ts i) := by
+private theorem initializerResult (books path site) (h : Plain ts) :
+    Result path (Frame.StaticWord.initializer books path ts site) := by
+  unfold Frame.StaticWord.initializer
+  split
+  · apply (namedResult _ _ _ (h.part _ _)).bind
+    intro n _
+    apply (located _).bind
+    intro g _
+    split <;> try exact Result.syntaxError _ _
+    split <;> first | trivial | exact Result.syntaxError _ _
+  · exact (namedResult _ _ _ h).bind (by intros; trivial)
+
+theorem bindingResult (books path ts i) : Result path (Frame.StaticWord.read books path ts i) := by
   let s : Cursor := {path,tokens:=ts,pos:=i+2}
   have head : After s binder := by
     change After s (Frame.Family.parameter true >>= fun key => expect "=" >>= fun _ => pure key)
@@ -122,6 +204,6 @@ theorem bindingResult (path ts i) : Result path (Frame.StaticWord.read path ts i
   unfold Frame.StaticWord.read
   apply (Result.finish head.start).bind
   rintro ⟨key,t⟩ _
-  exact (atLineResult ..).bind (by rintro ⟨_,_⟩ _; trivial)
+  exact (initializerResult _ _ _ (lineEnd_iff.mp rfl).plain).bind (by intros; trivial)
 
 end ViveProofs.Parser.Layout.Static

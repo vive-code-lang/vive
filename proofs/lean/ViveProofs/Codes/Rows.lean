@@ -91,7 +91,7 @@ theorem read_iff : (∃ g, CodeGroup.read header lines = .ok g ∧ g.members.toL
     exact (read_sound ok).numbered
   · rintro ⟨filled,_,read⟩
     obtain ⟨b,folded,model⟩ := (body header.words[1]! lines).complete Model.start read
-    refine ⟨⟨header.words[1]!,b.byName,b.members,none⟩,?_,model.list⟩
+    refine ⟨{family := header.words[1]!, byName := b.byName, members := b.members},?_,model.list⟩
     have nonempty : b.members.isEmpty = false := by
       rw [←model.list] at filled
       simpa [Array.isEmpty] using filled

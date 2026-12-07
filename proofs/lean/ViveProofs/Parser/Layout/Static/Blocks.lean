@@ -55,20 +55,22 @@ theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p r
       exact ⟨(row,body)::done,by simp [names],by simp [laid],List.forall_mem_cons.mpr ⟨⟨_,bound,nested⟩,items⟩⟩
 
 /-- A local binding copies its suffix exactly once, with the selected
-    word and no additional indentation shift. -/
+    word or its code family spelling and no additional indentation shift. -/
 theorem Selected.binding (s : Selected codes path ts i (.family f) first body) (local_ : ts[i+1]!.text = "let") :
-    ∃ key n, Fits n ∧ f = ⟨#[key],#[#[toString n]]⟩ ∧
+    ∃ key t n text, Family.Binder true {path,tokens:=ts,pos:=i+2} key t ∧ Fits n ∧
+      BindingValue (Thunk.pure (.ok codes.codes)) path (ts.extract (t.pos+1) first) ts[i]!.toSite n text ∧
+      f = ⟨#[key],#[#[text]]⟩ ∧
       Interval ts (ts[i]!.column-1) first body.stop ∧ body.shift = 0 := by
   have h := s.header
   rw [Header,if_pos local_] at h
-  obtain ⟨_,_,⟨_,_,_,_,⟨_,value⟩,rfl⟩,eq⟩ := h
-  refine ⟨_,_,value.fits,Frame.Logical.Static.Directive.family.inj eq,?_⟩
+  obtain ⟨_,_,⟨_,_,bind,_,_,value⟩,eq⟩ := h
+  refine ⟨_,_,_,_,bind,value.fits,value,Frame.Logical.Static.Directive.family.inj eq,?_⟩
   simpa [Extent,local_] using s.interval
 
 theorem Selected.width (s : Selected codes path ts i (.family f) first body) (mem : row ∈ f.rows.toList) :
     row.size = f.names.size := by
   by_cases local_ : ts[i+1]!.text = "let"
-  · obtain ⟨_,_,_,rfl,_⟩ := s.binding local_
+  · obtain ⟨_,_,_,_,_,_,_,rfl,_⟩ := s.binding local_
     simp_all
   obtain ⟨_,h,_⟩ := s.header.family local_
   exact h.width mem

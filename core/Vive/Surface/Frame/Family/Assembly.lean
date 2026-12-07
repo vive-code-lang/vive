@@ -40,11 +40,11 @@ def read (path line : String) (number : Nat) (env : Substitution.Bindings)
   match tokens[1]!.text with
   | "let" =>
     let (_,c) ← Pass.finish StaticWord.binder c
-    let (key,n,_) ← StaticWord.read path (bound env tokens c.pos) 0
+    let (key,n,_) ← StaticWord.read books path (bound env tokens c.pos) 0
     return .binding key n
   | "if" =>
     let condition := (bound env tokens 2).extract 2 (tokens.size-1)
-    let n ← StaticWord.value path condition tokens[0]!.toSite
+    let n ← StaticWord.named books path condition tokens[0]!.toSite
     return .rows (whenEnabled (n != 0)) (some (n != 0))
   | "else" =>
     let _ ← Pass.finish (expect "<eof>") c

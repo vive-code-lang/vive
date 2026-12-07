@@ -57,7 +57,7 @@ theorem substitute {family sep colon item : Token} (name : Grammar.Lexical.Name 
   apply (resolve_iff ..).mpr
   have ref := written (cs := cs) (tail := tail) (item := item) (unjoinedLabel name) syntax₁ syntax₂
   rw [mode] at ref
-  apply RewriteFrom.named ref (fragment_tag scope rows member fits)
+  apply RewriteCells.named ref (fragment_tag scope rows member fits)
   cases prop <;> simpa [(member_name member).2] using rest
 
 /-- An unrecognized member fails before processing the suffix. -/
@@ -72,7 +72,7 @@ theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
     | none => rfl
     | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
   apply (resolve_iff ..).mpr
-  apply RewriteFrom.invalid (written (unjoinedLabel (added head ok).1.1) syntax₁ syntax₂)
+  apply RewriteCells.invalid (written (unjoinedLabel (added head ok).1.1) syntax₁ syntax₂)
   simp [fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
 
 /-- A whole-family fragment in a membership expression denotes exactly the

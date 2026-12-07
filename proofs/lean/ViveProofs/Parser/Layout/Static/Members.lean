@@ -1,0 +1,115 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Static.Value
+import ViveProofs.CodeColumns.Cells
+import ViveProofs.Wire.Decimal
+
+namespace ViveProofs.Parser.Layout.Static
+open Vive.Surface
+open Frame (CodeGroup)
+open Frame.Logical.CodeScope (Spelling spell atPath)
+open Frame.StaticWord (column named)
+open Vive.Core.Result (bind_ok)
+
+private def prepared (attrs : CodeGroup.Attributes) (row : Vive.Source.Line) :=
+  let d := attrs.declaration
+  let d := {d with body := #[d.body[0]!,row]}
+  match attrs with
+  | .source _ => Frame.CodeColumns.qualify d id
+  | .compiled _ => .ok d
+
+/-- The selected cell has the declared unsigned width and belongs to
+    the row denoted by the member's assigned ordinal. -/
+def Column (codes : Frame.Codes) (group : CodeGroup) (table : String) (index n : Nat) :=
+  ∃ attrs row d fields field width j raw,
+    group.attributes = some attrs ∧ attrs.declaration.body[index+1]? = some row ∧
+    prepared attrs row = .ok d ∧ Frame.CodeColumns.columns d id = .ok fields ∧
+    fields.zipIdx.find? (·.1.name == table) = some (⟨field,.unsigned width⟩,j) ∧
+    d.body[1]!.words[j+1]? = some raw ∧ CodeColumns.Value codes raw n ∧ n < 2^width.bits
+
+theorem column_iff : column codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n := by
+  constructor
+  · intro h
+    unfold column at h
+    split at h <;> try contradiction
+    rename_i attrs found
+    dsimp only at h
+    split at h <;> try contradiction
+    rename_i row hit
+    obtain ⟨d,prep,h⟩ := bind_ok h
+    obtain ⟨fields,cols,h⟩ := bind_ok h
+    split at h <;> try contradiction
+    rename_i name width j field
+    split at h <;> try contradiction
+    rename_i raw read
+    obtain ⟨n,value,fit,eq⟩ := (CodeColumns.number_iff ..).mp h
+    exact ⟨n,⟨attrs,row,d,fields,name,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,eq⟩
+  · rintro ⟨n,⟨attrs,row,d,fields,name,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,rfl⟩
+    unfold column
+    simp only [found,hit]
+    refine (bind_result ..).mpr ⟨d,prep,(bind_result ..).mpr ⟨fields,cols,?_⟩⟩
+    simp only [field,read]
+    exact (CodeColumns.number_iff ..).mpr ⟨n,value,fit,rfl⟩
+
+/-- Within whitespace-delimited sets, retain the original tokens and
+    insert only the marked commas. -/
+def separated (ts : Array Token) (marks : Std.HashSet Nat) (i : Nat) (out : Array Token) : Array Token :=
+  if h : i < ts.size then
+    let out := if marks.contains i then out.push (ts[i].toSite.token ",") else out
+    separated ts marks (i+1) (out.push ts[i])
+  else out
+termination_by ts.size-i
+
+def punctuated (ts : Array Token) (site : Site) :=
+  let marks := Frame.Logical.SetList.commas (ts.push (site.token "<eof>"))
+  if ts.any (·.text == "in") && !marks.isEmpty then separated ts marks 0 #[] else ts
+
+private theorem commas (m : Token) (ts : Array Token) (marks : Std.HashSet Nat) (i : Nat) (out : Array Token) :
+    spell (fun j => if marks.contains j then .ok (.prefix ",") else .ok .keep) (ts.push m) i out =
+      .ok ((separated ts marks i out).push m) := by
+  rw [spell,separated]
+  by_cases live : i < ts.size
+  · rw [dif_pos (by simpa),dif_pos live]
+    simp only [Array.getElem_push_lt live]
+    by_cases h : marks.contains i <;> simp only [h,↓reduceIte] <;> exact commas ..
+  · simp [live]
+termination_by ts.size-i
+
+theorem prepared_eq : Frame.StaticWord.prepare path ts site = pure (punctuated ts site) := by
+  simp only [pure,Except.pure]
+  unfold Frame.StaticWord.prepare punctuated
+  let marks := Frame.Logical.SetList.commas (ts.push (site.token "<eof>"))
+  by_cases has : ts.any (·.text == "in")
+  · by_cases empty : marks.isEmpty <;>
+      simp [has,marks] at empty ⊢ <;>
+      simp [Frame.Logical.CodeScope.prepare,Frame.Logical.CodeScope.apply,empty,commas,atPath,Except.map]
+  · simp [has]
+
+def Words (codes : Frame.Codes) (path : String) (ts out : Array Token) :=
+  Codes.RewriteCells (some (column codes)) codes path none [] ts.toList (.ok out.toList)
+
+theorem words_iff : codes.resolveWith path ts (some (column codes)) = .ok out ↔ Words codes path ts out := by
+  unfold Words
+  rw [← Codes.resolveWith_iff]
+  cases codes.resolveWith path ts (some (column codes)) <;> simp [Except.map]
+
+def NamedValue (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Int) :=
+  let ts := punctuated ts site
+  if ts.any (·.text.contains ':') then
+    ∃ codes ws, books.get = .ok codes ∧ Words codes path ts ws ∧ Value path ws site v
+  else Value path ts site v
+
+theorem named_iff : named books path ts site = .ok v ↔ NamedValue books path ts site v := by
+  unfold named NamedValue
+  simp only [prepared_eq,pure_bind]
+  split
+  · simp only [pure_bind,bind_result,words_iff,value_iff,exists_and_left]
+    cases books.get <;> simp [Except.mapError,atPath,failAt]
+  · simp only [bind_pure,value_iff]
+
+theorem NamedValue.fits (h : NamedValue books path ts site v) : Fits v := by
+  simp only [NamedValue] at h
+  split at h
+  · obtain ⟨_,_,_,_,read⟩ := h; exact read.fits
+  · exact h.fits
+
+end ViveProofs.Parser.Layout.Static

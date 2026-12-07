@@ -362,6 +362,19 @@ fn probe() -> out:word
   let call := (family.replace "k in Kind" "(op,val_) in [(copy,7)]").replace "invoke copy 7" "invoke {op} {val_}"
   let columns := ((family.replace "  Red" "  columns value:u8\n  Red 7").replace "k in Kind" "(k,value) in Kind").replace
     "invoke copy 7" "invoke copy value"
+  let filtered := "codes Action = Skip Keep=7 Save=12
+codes Row columns action:u8<Action>=Skip
+  A
+  B action: Keep
+fn probe() -> out:word
+  static for row in Row
+    static if Row::{row}.action in Action::[Keep Save]
+      static let value = (if Row::{row}.action in 4..=8 then Action::Keep else 1 / 0)
+      static let spelling = nameof(Action, value)
+      out = Action::{spelling}
+  return out"
+  if (Source.parse (filtered.replace "nameof(Action, value)" "nameof(Action, 6)")).isOk then
+    throw (IO.userError "accepted an unassigned code")
   let named := "fragment\tSet(v)
   out = v
 family\tF(n,v)
@@ -434,7 +447,7 @@ fn probe() -> out:word
   using a:Cells<u8> = through(empty()?)?
   low, high := 2, 7
   return count(empty()?, edit a, max(low, high))?"
-  for source in [family,table,call,columns,named,bound,declarationLoop,selected,scopedCodes,nestedProducer] do
+  for source in [family,table,call,columns,filtered,named,bound,declarationLoop,selected,scopedCodes,nestedProducer] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace\tns # local calls

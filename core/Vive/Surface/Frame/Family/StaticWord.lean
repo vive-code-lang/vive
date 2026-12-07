@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Family.Named
+import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.Projection
-import Vive.Surface.Frame.Logical.Conditional
 import Vive.Surface.IntegerConstant
 
 /-! Check an unsigned constant after applying the enclosing row bindings.
@@ -26,6 +26,26 @@ def endpoint? (e : Expr) : Option Int := do
   let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty (← NumericMember.named? key.text) | none
   return n
 
+def includes (op : String) : List Int → Option Bool
+  | [] => none
+  | x :: rest =>
+    if op == "in []" then some (rest.contains x)
+    else match inclusiveRange? op, rest with
+    | some inclusive, [lo,hi] => some (lo ≤ x && (if inclusive then x ≤ hi else x < hi))
+    | _, _ => none
+
+/-- A conditional evaluates just one arm. A set or interval checks
+    all the supplied words, even if an earlier member already matched. -/
+def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except String Int) :
+    Except String Int := do
+  if h : op.text = "if word" ∧ n = 3 then
+    let x ← arg ⟨0,by omega⟩
+    if x == 0 then arg ⟨2,by omega⟩ else arg ⟨1,by omega⟩
+  else
+    let xs ← (List.finRange n).mapM arg
+    let some included := includes op.text xs | failAt path op.toSite "S_SYNTAX" "expected a constant word expression"
+    return if included then 1 else 0
+
 def eval (path : String) : Expr → Except String Int
   | .literal t n => checked path t.toSite n
   | .boolean _ b => pure (if b then 1 else 0)
@@ -42,29 +62,53 @@ def eval (path : String) : Expr → Except String Int
     let .ok n := IntegerConstant.evaluate path op x y false
       | failAt path op.toSite "S_SYNTAX" s!"invalid static word operation: {x} {op.text} {y}"
     checked path op.toSite n
+  | .call op args => applyWord path op args.size (fun i => eval path args[i.val])
   | e => match endpoint? e with
     | some n => checked path e.site n
     | none => failAt path e.site "S_SYNTAX" "expected a constant word expression"
 termination_by e => sizeOf e
+decreasing_by
+  all_goals first
+    | decreasing_tactic
+    | (have small := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt); simp at small ⊢; omega)
 
-/-- Parse every arm, evaluating only the selected path. -/
-def value (path : String) (tokens : Array Token) (site : Site) (active := true) : Except String Int := do
-  if tokens[0]?.any (·.text == "if") then
-    let some yes := Logical.Conditional.boundary tokens ["then"] | failAt path site "S_SYNTAX" "expected then"
-    let some no := Logical.Conditional.boundary tokens ["else"] | failAt path site "S_SYNTAX" "expected else"
-    if parts : 1 < yes ∧ yes+1 < no ∧ no+1 < tokens.size then
-      let test ← value path (tokens.extract 1 yes) tokens[1]!.toSite active
-      let then_ ← value path (tokens.extract (yes+1) no) tokens[yes+1]!.toSite (active && test != 0)
-      let else_ ← value path (tokens.extract (no+1) tokens.size) tokens[no+1]!.toSite (active && test == 0)
-      return if test == 0 then else_ else then_
-    failAt path site "S_SYNTAX" "expected a predicate and two conditional values"
-  else
-    let eof := (tokens.back?.map Token.toSite).getD site
-    let parse := expression <* expect "<eof>"
-    let (e,_) ← Pass.finish parse {path,tokens := tokens.push (eof.token "<eof>")}
-    if active then eval path e else return 0
-termination_by tokens.size
-decreasing_by all_goals simp only [Array.size_extract]; omega
+/-- Read the same expression grammar used for a logical procedure. -/
+def value (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
+  let eof := (tokens.back?.map Token.toSite).getD site
+  let (e,_) ← Pass.finish (expression <* expect "<eof>")
+    {path,tokens := tokens.push (eof.token "<eof>"), logicalFrame := true}
+  eval path e
+
+/-- Select one dense row before qualifying its cells. A static loop may
+    read a different row at each iteration. -/
+def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
+  let some attrs := group.attributes | throw s!"missing column '{table}'"
+  let d := attrs.declaration
+  let some row := d.body[index+1]? | throw s!"missing row in '{table}'"
+  let d := {d with body := #[d.body[0]!,row]}
+  let d ← (match attrs with
+    | .source _ => CodeColumns.qualify d id
+    | .compiled _ => .ok d)
+  let fields ← CodeColumns.columns d id
+  let some (⟨field,.unsigned width⟩,j) := fields.zipIdx.find? (·.1.name == table)
+    | throw s!"expected an unsigned code column, got '{table}'"
+  let some raw := d.body[1]!.words[j+1]? | throw s!"missing cell in '{table}'"
+  CodeColumns.cell codes row ⟨field,.unsigned width⟩ raw
+
+def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Array Token) :=
+  if ts.any (·.text == "in") then
+    (Logical.CodeScope.prepare path (ts.push (site.token "<eof>")) 0 []).map Array.pop
+  else .ok ts
+
+/-- Resolve names with the same reader as a runtime expression.
+    Only qualified reads require the enclosing vocabulary. -/
+def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
+    Except String Int := do
+  let ts ← prepare path ts site
+  unless ts.any (·.text.contains ':') do return ← value path ts site
+  let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
+  let words ← codes.resolveWith path ts (some (column codes))
+  value path words site
 
 def binder := Family.parameter true <* expect "="
 
@@ -74,13 +118,33 @@ def lineEnd (tokens : Array Token) (line i : Nat) : Nat :=
   else i
 termination_by tokens.size-i
 
-def atLine (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Int × Nat) := do
+def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Int × Nat) := do
   let stop := lineEnd tokens site.line start
-  return (← value path (tokens.extract start stop) site,stop)
+  return (← named books path (tokens.extract start stop) site,stop)
 
-def read (path : String) (tokens : Array Token) (i : Nat) : Except String (String × String × Nat) := do
+/-- Only a whole initializer can bind a spelling instead of a word. -/
+def nameOf? (ts : Array Token) : Option (Token × Nat) := do
+  guard (ts[0]?.any (·.text == "nameof") && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
+  let family ← ts[2]?
+  guard (Identifier.valid family.text)
+  let comma := ts[3]?.any (·.text == ",")
+  guard (comma || !Template.adjacent ts 2)
+  return (family,if comma then 4 else 3)
+
+def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
+    Except String String := do
+  let some (family,start) := nameOf? ts | return toString (← named books path ts site)
+  let n ← named books path (ts.extract start (ts.size-1)) site
+  let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
+  let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" s!"unknown code family '{family.text}'"
+  let some spelling := g.spelling? (toString n)
+    | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
+  return spelling
+
+def read (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (i : Nat) : Except String (String × String × Nat) := do
   let (key,c) ← Pass.finish binder {path,tokens,pos := i+2}
-  let (n,stop) ← atLine path tokens tokens[i]!.toSite c.pos
-  return (key,toString n,stop)
+  let stop := lineEnd tokens tokens[i]!.line c.pos
+  let val ← initializer books path (tokens.extract c.pos stop) tokens[i]!.toSite
+  return (key,val,stop)
 
 end Vive.Surface.Frame.StaticWord

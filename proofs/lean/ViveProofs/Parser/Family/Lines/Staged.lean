@@ -40,22 +40,26 @@ private theorem selector (s : Scanned path line n ts) (h : Environment env) (sta
   · exact Projection.whole (Projection.rejoined (scanned_iff.mpr s))
   · exact bounded s h start
 
-private def Values : Directive → Prop
+def DirectiveValues : Directive → Prop
   | .binding _ v => Single v
   | .rows f _ => ∀ vs ∈ f.rows.toList, Written vs.toList
 
 private theorem conditional (b : Bool) (test : Option Bool) :
-    Values (.rows (Vive.Surface.Frame.FamilyAssembly.whenEnabled b) test) := by
-  cases b <;> simp [Values,Vive.Surface.Frame.FamilyAssembly.whenEnabled,Written]
+    DirectiveValues (.rows (Vive.Surface.Frame.FamilyAssembly.whenEnabled b) test) := by
+  cases b <;> simp [DirectiveValues,Vive.Surface.Frame.FamilyAssembly.whenEnabled,Written]
 
-private theorem values (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : Values d := by
+theorem directiveValues (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
   obtain ⟨_,scan,start⟩ := read
   unfold Staged.Starts at start
   split at start
-  · obtain ⟨_,_,_,_,_,_,⟨_,v,_,_,_,rfl⟩,rfl⟩ := start
-    cases v with
-    | ofNat x => exact number x
-    | negSucc x => exact (by decide : Single "-").append (number (x+1))
+  · obtain ⟨_,_,_,_,_,_,⟨_,v,_,_,_,assigned⟩,rfl⟩ := start
+    cases assigned with
+    | word _ value =>
+      cases v with
+      | ofNat x => exact number x
+      | negSucc x => exact (by decide : Single "-").append (number (x+1))
+    | name _ tag loaded scope lookup =>
+      exact (available _ loaded _ _ scope).names _ (Layout.Static.namedMember _ tag.fits lookup)
   · obtain ⟨v,_,rfl⟩ := start
     exact conditional _ _
   · obtain ⟨_,b,_,rfl⟩ := start
@@ -98,7 +102,7 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
     cases hit : Vive.Surface.Frame.FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous with
     | error msg => intro ps eq; cases eq
     | ok d =>
-      have good := values (Staged.read_iff.mp hit) valid available
+      have good := directiveValues (Staged.read_iff.mp hit) valid available
       cases d with
       | binding key value =>
         apply ih1 key value

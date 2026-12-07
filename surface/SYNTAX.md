@@ -1355,6 +1355,18 @@ expands and checks one body at the selected width. An ordinary
 `if` requires both bodies to be well-typed even if the optimizer
 can later remove one.
 
+In `static for name in Opcode`, use
+`static if Opcode::{name}.kind == Op::Copy` to select rows by an
+unsigned column. A `static let` can also read a qualified member,
+its `.mask` or its unsigned columns. The compiler resolves these
+names before evaluating the expression. To use the spelling of a
+member in a template, write `static let op = nameof(Op, tag)`. If
+the tag belongs to `Op::Copy`, then `{op}` expands to `Copy`.
+
+Test several values with `static if tag in Op::[Copy Add]`. The same
+condition accepts a whole family (`tag in Op::*`), a literal set or an
+interval (`tag in 1..=4`).
+
 Both `static let` and `static if` can use the integer-valued properties
 of built-in numeric types. Inside `static for F in [f32, f64]`,
 `static let integral = F.exponent_bias + F.fraction_bits` computes the

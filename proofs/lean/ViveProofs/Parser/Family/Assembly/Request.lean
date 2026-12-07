@@ -48,10 +48,10 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
   match ts[1]!.text with
   | "let" =>
     ∃ mark t key digits last,
-      Delimited (Binder true) "=" start mark t ∧ Layout.Static.Binding path (bound env ts t.pos) 0 key digits last ∧
+      Delimited (Binder true) "=" start mark t ∧ Layout.Static.Binding books path (bound env ts t.pos) 0 key digits last ∧
       Directive.binding key digits = d
   | "if" =>
-    ∃ n, Layout.Static.Value path ((bound env ts 2).extract 2 (ts.size-1)) ts[0]!.toSite true n ∧
+    ∃ n, Layout.Static.NamedValue books path ((bound env ts 2).extract 2 (ts.size-1)) ts[0]!.toSite n ∧
       Directive.rows (whenEnabled (n != 0)) (some (n != 0)) = d
   | "else" =>
     (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Directive.rows (whenEnabled b) none = d
@@ -75,7 +75,7 @@ theorem read_iff : Frame.FamilyAssembly.read path line n env books previous = .o
   unfold Starts
   split
   all_goals simp only [Layout.bind_result,Prod.exists,selectionScope_iff,take_binder,take_head,take_family,
-    Layout.Static.binding_iff,Layout.Static.value_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
+    Layout.Static.binding_iff,Layout.Static.named_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
   all_goals simp_all only [exists_and_left]
   · simp [Layout.Static.otherwise_iff,finish_iff]
   constructor
