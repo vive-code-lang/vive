@@ -12,4 +12,6 @@ At 65,536 elements, median paired Vive/Rust time ratios were 1.399 for unchanged
 
 ## Replaying the ownership checks
 
-From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Run `python3 bench/heap-peek-mut/check.py --sanitize` to compare the complete edit histories and inspect the rejected clients. At Core `6110b259`, the `drop_view` case reaches the fault with an outstanding `HeapRootEdit<word>`. The diagnostic names the unsettled edit. The historical assertion expects a live-loan diagnostic earlier in the procedure, so that assertion fails.
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Run `python3 bench/heap-peek-mut/check.py --sanitize` to compare the complete edit histories and inspect the rejected clients. The probes keep the item or heap loan live until after the attempted edit.
+
+At Core `6110b259`, the earlier `drop_view` probe left the borrowed item unused. The checker reported an unsettled `HeapRootEdit<word>` at the fault, so the live-loan assertion failed.

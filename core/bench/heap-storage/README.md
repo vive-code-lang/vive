@@ -4,7 +4,11 @@ Use `heap-owner-build-pop` to measure construction and extraction of owning elem
 
 The shared heap slice spans the initialized array in heap order. Its first element is the maximum. Each element borrows its original resident. Clearing drops the residents and retains the backing allocation. Both reserve operations interpret their argument relative to the current length. A failed reserve retains the original heap and capacity.
 
-The historical checker probe expects a live-loan diagnostic for `q`. At Core `6110b259`, the diagnostic is absent and the probe stops before testing allocation histories. To inspect the original expectation, run `python3 bench/heap-storage/check.py --sanitize` from `core/` after the [collection setup](../collections/README.md#check-the-operation). The Rust 1.88 oracle exercises the corresponding stock operations. In the recorded study, GCC 13 and Clang 18 each passed 224 stock histories, 3,376 native allocation histories, 93 Reference runs and four checker refusals. Each native run set observed 16,170 resident owner reads, 440 retained backings and 540 empty views. The checker rejects dropping a parent with an outstanding view, mutating a borrowed heap and clearing a resource with no disposer. [Storage.lean](Storage.lean) proves that the Reference interpreter’s full view and element borrow preserve the original resident, slots and memory under the stated bounds.
+Run `python3 bench/heap-storage/check.py --sanitize` from `core/` after the [collection setup](../collections/README.md#check-the-operation). The rejection cases read the slice length after attempting to reserve or clear the heap, keeping the loan live across the call. The Rust 1.88 oracle exercises the corresponding stock operations.
+
+At Core `6110b259`, the earlier probes left the slice unused. The checker accepted the mutation, so the refusal test stopped before the allocation histories ran.
+
+In the recorded study, GCC 13 and Clang 18 each passed 224 stock histories, 3,376 native allocation histories, 93 Reference runs and four checker refusals. Each native run set observed 16,170 resident owner reads, 440 retained backings and 540 empty views. The checker rejects dropping a parent with an outstanding view, mutating a borrowed heap and clearing a resource with no disposer. [Storage.lean](Storage.lean) proves that the Reference interpreter’s full view and element borrow preserve the original resident, slots and memory under the stated bounds.
 
 ## Oversized reserve and later allocation failure
 

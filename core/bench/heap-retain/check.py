@@ -51,8 +51,8 @@ def check(tmp, sanitize):
     unit = sp.check_output([BIN/"nativeC", "export", source, "retain_trace", "vive_retain"], text=True)
     symbol = sp.check_output(["lean","--run",HERE.parent/"slice-match/query-only/Worker.lean",
                               source,"retain_trace","decide"], text=True).strip()
-    signature = rf"(static inline bool {symbol}\(const vv_ref_[0-9]+ \*restrict a0,[^\n]*\) \{{)"
-    observed, replacements = re.subn(signature,r"\1\n  predicate_site(*a0);",unit)
+    signature = rf"(\b{symbol}\([^()\n]+\) \{{)"
+    observed, replacements = re.subn(signature,r"\1\n  predicate_site(a0);",unit)
     assert replacements == 1
     flags = ["-fsanitize=address,undefined","-fno-sanitize-recover=all"] if sanitize else []
     for name, code in (("pristine",unit),("observed",observed)):

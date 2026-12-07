@@ -79,10 +79,11 @@ def expected(case, deny, reference=False):
 def refusals(tmp):
     lib=os.path.relpath(CORE/"std/binary_heap.vive",tmp)
     body='proc bad in q:BinaryHeap<word> ok = err =\n  locals v:ref<BinaryHeap<word>> s:slice<word> n:word\n  ref.local v q\n  call heap_as_slice<word> v s else fail\n'
+    use='  slice.len n s\n  drop s\n  fault'
     cases=[
-        (body+'  drop v\n  slice.len n s\n  drop s\n  fault', "'v' has a live read span or reference"),
-        (body+'  set n 9\n  call heap_reserve<word> q n else fail\n  fault', "'q' has a live read span or reference"),
-        (body+'  call heap_clear<word> q else fail\n  fault', "'q' has a live read span or reference"),
+        (body+'  drop v\n'+use, "'v' has a live read span or reference"),
+        (body+'  set n 9\n  call heap_reserve<word> q n else fail\n'+use, "'q' has a live read span or reference"),
+        (body+'  call heap_clear<word> q else fail\n'+use, "'q' has a live read span or reference"),
         ('resource Held data:owner\nproc bad in q:BinaryHeap<Held> ok = err =\n  call heap_clear<Held> q else fail\n  return ok', "disposer"),
     ]
     for text,reason in cases:
