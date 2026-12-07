@@ -50,6 +50,10 @@ def inline_arrays(dll, root):
     windows(initial, (1, 1), None, changed + before[8:12] + tail, fault=True)
     snapshot = byte_probe(dll, 'field_snapshot', c.c_uint64, c.c_uint64, c.c_uint64)
     snapshot(initial, (1, 1), None, initial, fault=True)
+    split = byte_probe(dll, 'mark_split', c.c_uint64, c.c_uint64)
+    mark = struct.pack('=I', 0x87654321)
+    split(initial, (0,), 0x87654321, mark + initial[4:28] + bytes([9]) + initial[29:])
+    split(initial, (2,), None, initial[:8] + mark + initial[12:])
     window = byte_probe(dll, 'byte_windows', c.c_uint64, c.c_uint64, c.c_uint64)
     window(b'', (0, 0), 0, b'')
     data = bytes(range(32))
@@ -172,7 +176,7 @@ def main():
         names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'history_read', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
-                 'broadcast', 'field_windows', 'field_snapshot', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
+                 'broadcast', 'field_windows', 'field_snapshot', 'mark_split', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
                  'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading', 'mark_readings')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
@@ -282,7 +286,7 @@ def main():
         for args, result in (((0, 1), 4), ((0, 2), 2), ((1, 0), 1)):
             read(entry * 2, args, result, entry * 2)
         read(entry + invalid, (0, 0), 1, entry + invalid)
-        for name in ('history_read', 'field_windows'):
+        for name in ('history_read', 'field_windows', 'mark_split'):
             proof = json.loads(subprocess.check_output([VIVE, 'coverage', SOURCE, name]))
             assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
 

@@ -327,10 +327,7 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     if edge.isSome then return []
     return (← frame.accepted site).results
 
-def residentOperand (x : Input) : Read Bool := do
-  unless (EditCall.path? ((Surface.Frame.namedArgument? x.term).map Prod.snd |>.getD x.term)).isSome do return false
-  let some w := x.window? | return true
-  return (← w.array?).isNone
+def residentOperand (x : Input) : Read Bool := return (← x.resident?).isSome
 
 def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) : Read (List String) := do

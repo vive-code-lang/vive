@@ -381,6 +381,11 @@ fn field_snapshot(edit raw:mutbytes, row i:word) -> result:word
   fill_field(edit packets[row].data, i)?
   return 0
 
+fn mark_split(edit raw:mutbytes, i:word) -> result:word
+  a, b := byte_views_mut<Packet,Packet>(edit raw, 1, sizeof<Packet>()?, 1)?
+  mark(edit a[0].data[..], edit b[0].tags, i)?
+  return word(a[0].data[i])
+
 private fn mark_packet(edit packet:Packet, i n:word)
   mark(edit packet.data, edit packet.tags, i)?
   marked(packet.data, packet.tags, i)?

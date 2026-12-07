@@ -39,8 +39,13 @@ theorem path_written (hit : path? e = some p) :
     · contradiction
   · contradiction
 
+/-- A whole issued descriptor is already an input. Only bare
+    resident edits and their requested cuts enter the adapter. -/
+private def residents (args : Arguments) :=
+  (args.inputs.zip args.expanded).filter fun (x,_) => x.grant?.all (·.extent?.isSome)
+
 def paths (args : Arguments) :=
-  (args.inputs.zip args.expanded).filterMap fun (slot,e) =>
+  (residents args).filterMap fun (slot,e) =>
     (path? e).map (slot.formal,·)
 
 structure Child where
@@ -71,10 +76,10 @@ theorem paths_written (member : (name,p) ∈ paths args) :
   obtain ⟨q,found,eq⟩ := Option.map_eq_some'.mp h
   obtain ⟨named,rfl⟩ := Prod.mk.inj eq
   obtain ⟨op,ok,rfl⟩ := path_written found
-  exact ⟨slot,op,named,ok,at_⟩
+  exact ⟨slot,op,named,ok,(List.mem_filter.mp at_).1⟩
 
 def selections (args : Arguments) :=
-  (args.inputs.zip args.expanded).filterMap fun (slot,e) =>
+  (residents args).filterMap fun (slot,e) =>
     (operand? args.expanded e).map (slot.formal,·)
 
 def Relay.kept (r : Relay) :=

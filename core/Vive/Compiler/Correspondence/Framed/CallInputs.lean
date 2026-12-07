@@ -279,6 +279,13 @@ private def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (in
   let (_,grant,next) ← w.evaluate later saved stride extent
   return (grant,next)
 
+def Input.resident? (x : Input) (others : List Expr := []) : Read (Option EditCall.Path) := do
+  let e := ((Surface.Frame.namedArgument? x.term).map Prod.snd).getD x.term
+  let some path := EditCall.operand? others e | return none
+  if let some w := x.window? then
+    if (← w.array?).isSome then return none
+  return some path
+
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
@@ -306,7 +313,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     for (f, arg) in fields.zip args do
       if edits arg then pending := pending - 1
       if indexed then
-        if let some selection := EditCall.operand? original arg.term then
+        if let some selection ← arg.resident? original then
           let path := selection.parent
           let owner ← name path.receiver
           let selectors := path.coordinates.map fun pos => match pos with
