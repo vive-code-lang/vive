@@ -172,6 +172,7 @@ def interpret : List Flow → Read Unit
       modify fun st => {st with scope := {st.scope with ambient := true}}
       interpret body
     | .dispatch site subject body =>
+      let ctx ← syntaxContext
       let mut arms := #[]
       for h : arm in body do
         match arm with
@@ -180,7 +181,10 @@ def interpret : List Flow → Read Unit
             have h := List.sizeOf_lt_of_mem h
             simp at h
             omega
-          arms := arms.push (Arm.mk pattern (interpret commands))
+          let result := match commands with
+            | [.atom word] => Surface.Frame.terminalRow? (word.cursor ctx)
+            | _ => none
+          arms := arms.push (Arm.mk pattern (interpret commands) result)
         | _ => throw "expected a case arm"
       dispatch site subject arms.toList
     | .arm .. => throw "case outside a match"

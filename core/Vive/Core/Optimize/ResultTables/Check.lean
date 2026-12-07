@@ -15,8 +15,31 @@ def Plan.decode (p : Plan) (value : UInt64) : Nat × Writes :=
     let word := if p.bias then value-1 else value
     (p.hit,p.fields.map fun f => (f.slot,f.extract word))
 
-def Plan.outcome (p : Plan) (key : UInt64) :=
-  (p.data.words[(key-p.base).toNat]?).elim (p.miss,[]) p.decode
+def Plan.position (p : Plan) (key : UInt64) :=
+  let i := (key-p.base).toNat
+  if p.total then min i p.last else i
+
+def Plan.value (p : Plan) (i : Nat) :=
+  (p.data.words[i]?).elim (p.miss,[]) p.decode
+
+def Plan.fallback (p : Plan) :=
+  if p.total then p.value p.last else (p.miss,[])
+
+def Plan.outcome (p : Plan) (key : UInt64) := p.value (p.position key)
+
+private theorem inside (p : Plan) (key : UInt64) (ok : (key-p.base).toNat < p.data.words.size) :
+    p.outcome key = p.decode p.data.words[(key-p.base).toNat] := by
+  have le : (key-p.base).toNat ≤ p.last := by unfold Plan.last; omega
+  simp [Plan.outcome,Plan.position,Nat.min_eq_left le,Plan.value,ok]
+
+private theorem outside (p : Plan) (key : UInt64) (bad : ¬ (key-p.base).toNat < p.data.words.size) :
+    p.outcome key = p.fallback := by
+  have le : p.last ≤ (key-p.base).toNat := by unfold Plan.last; omega
+  unfold Plan.outcome Plan.position Plan.fallback
+  dsimp only
+  cases p.total
+  · simp [Plan.value,getElem?_neg p.data.words (key-p.base).toNat bad]
+  · simp [Nat.min_eq_right le]
 
 inductive Stop (q : CheckedProc) : Nat → Nat → Prop where
   | same : Stop q dest dest
@@ -68,27 +91,26 @@ inductive Route (q : CheckedProc) (ends : Finish) (p : Plan) (key : UInt64) : Bo
 
 private def covered (p : Plan) (seen : Std.HashSet UInt64) :=
   Nat.all p.data.words.size fun i _ =>
-    decide (UInt64.ofNat i + p.base ∈ seen ∨ p.decode p.data.words[i] = (p.miss,[]))
+    decide (UInt64.ofNat i + p.base ∈ seen ∨ p.decode p.data.words[i] = p.fallback)
 
-private theorem defaulted (h : covered p seen) (passed : key ∉ seen) : p.outcome key = (p.miss,[]) := by
-  unfold Plan.outcome
+private theorem defaulted (h : covered p seen) (passed : key ∉ seen) : p.outcome key = p.fallback := by
   by_cases valid : (key-p.base).toNat < p.data.words.size
   · let i : Fin p.data.words.size := ⟨_,valid⟩
     rw [covered,Nat.all_eq_finRange_all] at h
     have mem : i ∈ List.finRange p.data.words.size := List.mem_ofFn.mpr ⟨i,rfl⟩
     have atKey := of_decide_eq_true (List.all_eq_true.mp h i mem)
     simp only [i,UInt64.ofNat_toNat,UInt64.sub_add_cancel] at atKey
-    simpa [valid] using atKey.resolve_left passed
-  · rw [getElem?_neg p.data.words _ valid]; rfl
+    exact (inside p key valid).trans (atKey.resolve_left passed)
+  · exact outside p key valid
 
 private def routes? (q : CheckedProc) (finish : Find ends) (p : Plan) (seen : Std.HashSet UInt64) (first : Bool) (pc : Nat) :
     (n : Nat) → Option (PLift (∀ key ∉ seen, Route q ends p key first pc n))
   | 0 => none
   | n+1 => do
     if h : first = false ∧ pc = p.miss then
-      let done ← finish pc p.miss
+      let done ← tail? q finish p.fallback.1 pc p.fallback.2 (n+1)
       if ok : covered p seen then
-        return ⟨fun key passed => h.1 ▸ .end_ (by rw [defaulted ok passed]; exact .done done.down)⟩
+        return ⟨fun key passed => h.1 ▸ .end_ (by rw [defaulted ok passed]; exact done.down)⟩
       else none
     if let some t := test? q pc then
       if same : t.slot = p.slot then

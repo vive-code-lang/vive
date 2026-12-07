@@ -3,7 +3,7 @@ import Vive.Core.Native.ScalarC.Product
 import Vive.Core.Optimize.ResultTables.Check
 
 /-! Match a packed result lookup in the parsed function. Replay the
-    original route to a live C block or a shared return. -/
+    original route to a live C label with the same next block. -/
 namespace Vive.Core.Native.ScalarC.Results
 open Vive.C.Scalar ResultTables
 open Workers (binding outside wordBinary)
@@ -12,6 +12,10 @@ def row := Expr.load (.temp 0)
 def literal (n : UInt64) := Expr.literal .u64 n.toNat
 def offset (x : Expr) (base : UInt64) :=
   if base == 0 then x else Expr.binary .sub x (literal base)
+
+def position (x : Expr) (p : Plan) :=
+  let i := offset x p.base
+  if p.total then Expr.wordExtreme false i (literal (UInt64.ofNat p.last)) else i
 
 def code (f : ResultTables.Field) :=
   let bits := if f.shift == 0 then row else wordBinary .shr row (literal (UInt64.ofNat f.shift))
@@ -31,10 +35,15 @@ def payload (p : Plan) (body : List Action) :=
   let writes := adjust p.bias body
   if p.holes then Action.branch (.binary .eq row (literal 0)) (C.label p.miss) :: writes else writes
 
+def bounded (p : Plan) (body : List Action) :=
+  if p.total then body else Action.branch (outside row p.data.words.size) (C.label p.miss) :: body
+
 def fragment (p : Plan) (src : Variable) (body : List Action) : Fragment :=
-  ⟨[.u64],.assign (.temp 0) (offset (.load (.outer src.place)) p.base) ::
-    .branch (outside row p.data.words.size) (C.label p.miss) ::
-    .assign (.temp 0) (.index (Workers.table p.data) row) :: payload p body,C.label p.hit⟩
+  let load := Action.assign (.temp 0) (.index (Workers.table p.data) row)
+  ⟨[.u64],.assign (.temp 0) (position (.load (.outer src.place)) p) ::
+    bounded p (load :: payload p body),C.label p.hit⟩
+
+abbrev Sized (p : Plan) := 0 < p.data.words.size ∧ p.data.words.size < 2^64
 
 /-- The selected destination is a checked label. Several source returns
     can finish at the same C return when they publish the same exit. -/
@@ -58,7 +67,7 @@ def arrive? (q : CheckedProc) (w : Worker) (pcs : List Nat) : Find (Arrives q w 
   | _ => none
 
 inductive Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) : Block → Prop where
-  | lookup (exact : Claim q pc p (Arrives q w pcs)) (size : p.data.words.size < 2^64)
+  | lookup (exact : Claim q pc p (Arrives q w pcs)) (size : Sized p)
       (input : binding w p.slot = some src) (word : src.ty = .u64)
       (outputs : writes w p.fields = some body) : Point q w pcs pc (.transfer (fragment p src body))
 
@@ -68,7 +77,7 @@ def check (plans : Index q) (w : Worker) (pcs : List Nat) (pc : Nat) (b : Block)
   let p := picked.table
   match src : binding w p.slot, dst : writes w p.fields with
   | some key, some body =>
-    if h : p.data.words.size < 2^64 ∧ key.ty = .u64 ∧ .transfer (fragment p key body) = b then
+    if h : Sized p ∧ key.ty = .u64 ∧ .transfer (fragment p key body) = b then
       let claimed ← inspect? q (arrive? q w pcs) pc p
       return ⟨h.2.2 ▸ Point.lookup claimed.down h.1 src h.2.1 dst⟩
     else none

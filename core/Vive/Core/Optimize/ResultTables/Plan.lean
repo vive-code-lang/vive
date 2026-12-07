@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.Optimize.ResultTables.Widths
 
 /-! A run of equality tests on one word can select a row of constants.
     Candidate arms perform the same ordered writes and reach a shared
@@ -98,13 +99,23 @@ private def collect (entries : Array (Option Entry)) (inside : Array Bool) (pc :
       let more := row :: acc
       if inside[row.miss]! then collect entries inside row.miss more n else more.reverse
 
-def minimumArms := 6
+structure Run where
+  pc : Nat
+  entries : Array Entry
+  otherwise? : Option Writes
+
+private def literalDefault? (q : CheckedProc) (kind : Array Access) (entries : Array Entry) : Option Writes := do
+  let first := entries[0]!
+  guard (exit q first.hit == .ret true)
+  let (hit,writes) := follow q kind true entries.back!.miss [] q.code.size
+  guard (agrees q first {first with hit,writes})
+  return writes
 
 /-- A compatible next comparison has exactly one incoming edge. Mark
     its PC as internal, then collect once per head in successor order.
     This partitions the tests regardless of their physical order.
     A cycle with no external entry has no head. -/
-def runs (q : CheckedProc) : Array (Nat × Array Entry) := Id.run do
+def runs (q : CheckedProc) : Array Run := Id.run do
   if q.code.size < minimumArms then return #[]
   let mut sites := #[]
   for pc in [:q.code.size] do
@@ -122,7 +133,9 @@ def runs (q : CheckedProc) : Array (Nat × Array Entry) := Id.run do
   for pc in sites do
     if inside[pc]! then continue
     let items := collect entries inside pc [] q.code.size
-    if items.length ≥ minimumArms then out := out.push (pc,items.toArray)
+    if items.length ≥ minimumArms then
+      let arms := items.toArray
+      out := out.push ⟨pc,arms,literalDefault? q kind arms⟩
   return out
 
 structure Field where
@@ -130,21 +143,21 @@ structure Field where
   shift : Nat
   mask : UInt64
 
-def columns (entries : Array Entry) : List Field × Nat := Id.run do
-  let fields := entries[0]!.writes.map Prod.fst
-  let mut bounds := fields.map fun _ => 0
-  for row in entries do
-    bounds := bounds.zipWith (fun old (_,value) => max old value.toNat) row.writes
+def values (row : Writes) := row.map (·.2.toNat)
+
+def columns (first : Entry) (widths : List Nat) : List Field := Id.run do
   let mut shift := 0
   let mut out := []
-  for (slot,bound) in fields.zip bounds do
-    let bits := bound.log2 + 1
+  for ((slot,_),bits) in first.writes.zip widths do
     let mask := UInt64.ofNat (2^bits-1)
     out := Field.mk slot shift mask :: out
     shift := shift + bits
   if let last::rest := out then
     out := {last with mask := UInt64.ofNat (2^64-1)}::rest
-  return (out.reverse,shift)
+  return out.reverse
+
+inductive Window where
+  | dense | sparse (bias : Bool) | total
 
 structure Plan where
   slot : Nat
@@ -152,41 +165,43 @@ structure Plan where
   fields : List Field
   hit : Nat
   miss : Nat
-  holes : Bool
-  bias : Bool
+  window : Window
   data : WordTable
+
+def Plan.holes (p : Plan) := p.window matches .sparse _
+def Plan.bias (p : Plan) := p.window matches .sparse true
+def Plan.total (p : Plan) := p.window matches .total
+def Plan.last (p : Plan) := p.data.words.size - 1
 
 def packed (fields : List Field) (row : Writes) : UInt64 :=
   (fields.zip row).foldl (fun value (c,_,n) => value ||| (n <<< UInt64.ofNat c.shift)) 0
 
-def width (x : UInt64) : WordWidth :=
-  if x ≤ 0xff then .u8 else if x ≤ 0xffff then .u16 else if x ≤ 0xffffffff then .u32 else .u64
-
 /-- Prefer a lookup to a long chain. Bound the table to four cells per
     arm, packing its output words into the narrowest unsigned C type.
-    When there are gaps, zero identifies a gap. Bias a genuine zero
-    payload only when necessary. -/
-def propose? (entries : Array Entry) : Option Plan := do
-  guard (entries.size ≥ minimumArms)
-  let first := entries[0]!
-  guard (entries.any (·.writes != first.writes))
+    Fill gaps with the wildcard if the row can represent it. In a
+    partial lookup, zero marks a gap. Bias a payload if needed. -/
+def propose? (run : Run) : Option Plan := do
+  let entries := run.entries
+  let first ← entries[0]?
   let seed := first.key.toNat
   let low := entries.foldl (fun b r => min b r.key.toNat) seed
   let high := entries.foldl (fun b r => max b r.key.toNat) seed
   let size := high+1-low
-  guard (size ≤ 4*entries.size)
-  let (fields,bits) := columns entries
-  guard (bits ≤ 64)
+  let shape ← shape? entries.size size (entries.map (values ∘ Entry.writes)) (run.otherwise?.map values)
+  let fields := columns first shape.widths
   let mut rows := Array.replicate size none
   for entry in entries do
     let i := entry.key.toNat-low
     guard (rows[i]!.isNone)
     rows := rows.set! i (some (packed fields entry.writes))
-  let holes := size != entries.size
+  let final := if shape.total then run.otherwise?.map (packed fields) else none
+  let holes := size != entries.size && final.isNone
   let bias := holes && rows.any (· == some 0)
   guard (!(bias && rows.any (· == some (UInt64.ofNat (2^64-1)))))
-  let values := rows.map fun r => r.elim 0 (fun v => if bias then v+1 else v)
-  let dtype := width (values.foldl (fun best v => if best < v then v else best) 0)
-  return ⟨first.slot,UInt64.ofNat low,fields,first.hit,entries.back!.miss,holes,bias,⟨dtype,values⟩⟩
+  let values := rows.map fun r => r.elim (final.getD 0) (fun v => if bias then v+1 else v)
+  let values := final.elim values values.push
+  let window := if final.isSome then Window.total else if holes then .sparse bias else .dense
+  let dtype := if bias then width (values.foldl (fun best v => if best < v then v else best) 0) else shape.storage
+  return ⟨first.slot,UInt64.ofNat low,fields,first.hit,entries.back!.miss,window,⟨dtype,values⟩⟩
 
 end Vive.Core.ResultTables

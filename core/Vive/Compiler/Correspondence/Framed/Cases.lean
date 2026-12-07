@@ -12,6 +12,7 @@ open Surface (Site Expr Token Parse)
 structure Arm where
   pattern : Phrase
   body : Read Unit
+  result : Option (List Nat)
 
 def Arm.wild (a : Arm) := a.pattern.map (·.val.text) == ["_"]
 
@@ -62,12 +63,12 @@ private def literal? : Expr → Option Nat
 
 /-- The prefilter executes before the first arm. Its temporary places
     follow those of the arm bodies in the procedure's typed frame. -/
-private def prefilter (site : Site) (subject first otherwise_ : String) (arms : List (List Expr)) :
-    Read (List String) := do
+private def prefilter (site : Site) (subject first otherwise_ : String) (arms : List (List Expr))
+    (results : Option (List (List Nat))) : Read (List String) := do
   let count := arms.countP (!·.isEmpty)
   if count ≤ 4 then return []
   let some ns := arms.flatten.mapM literal? | return []
-  let some ⟨(base,win),_⟩ := certifiedWindow? ns count | return []
+  let some ⟨(base,win),_⟩ := certifiedWindow? ns count results | return []
   let idx ← if base == 0 then pure subject else do
     let i ← label
     effect site "sub" [i, subject, toString base]
@@ -96,7 +97,8 @@ private def wordCases (site : Site) (subject : Expr) (family : Option String) (a
   let ctx ← syntaxContext
   let labels ← liftM (arms.mapM (armKeys ctx names))
   let otherwise_ := if arms.any Arm.wild then fallback else done_
-  let temps ← prefilter site x first otherwise_ labels
+  let values := if arms.any Arm.wild then arms.reverse.mapM Arm.result else none
+  let temps ← prefilter site x first otherwise_ labels values
   mark site first
   for (arm,keys) in arms.zip labels do
     let skip ← label

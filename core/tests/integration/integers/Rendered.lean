@@ -132,28 +132,35 @@ private def productCase : IO Unit := do
       throw (IO.userError "validated a misaligned product field")
 
 private def resultTable : IO Unit := do
-  let rows : List (Nat × Nat × Nat) := [(40,0,0),(41,1,8),(43,2,5),(44,3,1),(45,1,4),(49,2,6)]
-  let arms := rows.map fun (key,x,y) =>
-    s!"  eq key {key} -> hit{key} no{key}\nhit{key}:\n  set x {x}\n  set y {y}\n  return ok\nno{key}:\n"
-  let source ← IO.ofExcept (Vive.Compiler.fromSource
-    ("proc decoder in key:word x?:word y?:word ok = x y err =\n" ++ String.join arms ++ "  return err\nend\n"))
-  let (g,_) ← IO.ofExcept (source.prepareRoots "decoder")
-  let l ← IO.ofExcept (Lowering.prepare g "decoder" "" false)
-  let some mode := Vive.Compiler.Rendered.Groups.Mode.fused? l.graph | throw (IO.userError "expected a packed decoder")
-  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "decoder" mode)
-  let symbol := l.toModule.symbol "decoder"
-  let store := checked.chain.image.root.worker.storage
-  for key in [39:51] do
-    let found := rows.find? (·.1 == key)
-    let (x,y) := (found.map Prod.snd).getD (72,73)
-    let .returned ok dest := Shared.call checked.unit.definitions symbol 2 (store [key,72,73])
-      | throw (IO.userError s!"missing packed result for {key}")
-    unless ok == found.isSome && (dest 1).bind Cell.contents == some (Int.ofNat x) && (dest 2).bind Cell.contents == some (Int.ofNat y) do
-      throw (IO.userError s!"incorrect result for {key}")
-  for (from_,to_) in [("row = row - UINT64_C(1)", "row = row + UINT64_C(1)"), ("return true;", "return false;")] do
-    let wrong := checked.unit.definitions.map (·.replace from_ to_)
-    if (Vive.Compiler.Rendered.Groups.compose g l.graph "decoder" symbol {checked.unit with definitions := wrong} mode).isOk then
-      throw (IO.userError "a changed decoder received a certificate")
+  let offsets : List (Nat × Nat × Nat) := [(0,0,0),(1,1,8),(3,2,5),(4,3,1),(5,1,4),(9,2,6)]
+  let cases : List (Nat × Option (Nat × Nat)) := [(40,none),(1,some (11,48)),(2^64-10,some (5,14))]
+  for (base,otherwise?) in cases do
+    let rows := offsets.map fun (k,x,y) => (base+k,x,y)
+    let arms := rows.map fun (k,x,y) => s!"    {k} => return {x}, {y}\n"
+    let fallback := otherwise?.elim "fail" fun (x,y) => s!"return {x}, {y}"
+    let source ← IO.ofExcept (Vive.Compiler.fromSource
+      ("fn decoder(key:word) -> x y:word\n  match key\n" ++ String.join arms ++ s!"    _ => {fallback}\n"))
+    let (g,_) ← IO.ofExcept (source.prepareRoots "decoder")
+    let l ← IO.ofExcept (Lowering.prepare g "decoder" "" false)
+    let some mode := Vive.Compiler.Rendered.Groups.Mode.fused? l.graph | throw (IO.userError "expected a packed decoder")
+    let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "decoder" mode)
+    let symbol := l.toModule.symbol "decoder"
+    let store := checked.chain.image.root.worker.storage
+    let keys := [0,2^64-1] ++ (List.range 12).map (fun i => (base-1+i) % 2^64)
+    for key in keys do
+      let found := (rows.find? (·.1 == key)).map Prod.snd <|> otherwise?
+      let (x,y) := found.getD (72,73)
+      let steps := if otherwise?.isSome then 3 else 10
+      let .returned ok dest := Shared.call checked.unit.definitions symbol steps (store [key,72,73])
+        | throw (IO.userError s!"missing packed result for {key}")
+      unless ok == found.isSome && (dest 1).bind Cell.contents == some (Int.ofNat x) && (dest 2).bind Cell.contents == some (Int.ofNat y) do
+        throw (IO.userError s!"incorrect result for {key}")
+    let change := if otherwise?.isSome then ("vv_word_min","vv_word_max")
+      else ("row = row - UINT64_C(1)","row = row + UINT64_C(1)")
+    for (before,after) in [change,("return true;", "return false;")] do
+      let wrong := checked.unit.definitions.map (·.replace before after)
+      if (Vive.Compiler.Rendered.Groups.compose g l.graph "decoder" symbol {checked.unit with definitions := wrong} mode).isOk then
+        throw (IO.userError "a changed decoder received a certificate")
 
 private def sharedResultTail : IO Unit := do
   for privateWrites in [false,true] do

@@ -2,7 +2,7 @@
 import ViveProofs.Renderer.ResultTables.Source
 import Vive.Core.Native.ScalarC.Results
 import ViveProofs.Renderer.Workers.Tables
-import ViveProofs.Renderer.Words.Algebra
+import ViveProofs.Renderer.Words.Selection
 import ViveProofs.Renderer.Groups.Execution
 
 /-! The key becomes a bounded subscript. Decode the packed row from
@@ -12,11 +12,11 @@ open Vive.Core Native Reference
 open Vive.Core.ResultTables (Plan)
 open Vive.C.Scalar
 open Renderer.Workers
-open ScalarC.Workers (binding)
-open ScalarC.Results (row literal offset code writes adjust payload fragment)
+open ScalarC.Workers (binding outside)
+open ScalarC.Results (row literal offset code writes adjust payload bounded fragment Sized)
 
 variable {w : Worker} {get : Lookup} {addr : Address} {store temps : Store} {x : Expr} {slots : Slots}
-variable {p : Plan} {f : Vive.Core.ResultTables.Field} {v key base : UInt64}
+variable {p : Plan} {f : Vive.Core.ResultTables.Field} {v key base i : UInt64}
 
 private abbrev held (temps : Store) (n : UInt64) := temps 0 = some ⟨.u64,some n.toNat,true⟩
 
@@ -41,6 +41,23 @@ private theorem index (src : WordVal get x key) : WordVal get (offset x base) (k
   · rename_i h
     simpa [eq_of_beq h] using src
   · exact sub src _
+
+private theorem selected_index (size : p.data.words.size < 2^64) (src : WordVal get x key) :
+    ∃ i : UInt64, i.toNat = p.position key ∧ WordVal get (ScalarC.Results.position x p) i := by
+  let cap := UInt64.ofNat p.last
+  have le : p.last < 2^64 := by unfold Plan.last; omega
+  have count : cap.toNat = p.last := by simp [cap,UInt64.toNat_ofNat,Nat.mod_eq_of_lt le]
+  have value := index (base:=p.base) src
+  unfold Plan.position ScalarC.Results.position
+  dsimp only
+  cases p.total
+  · exact ⟨_,rfl,value⟩
+  · have val := Words.extreme_eval (op:=.lt) false (by decide) value (lit cap)
+    refine ⟨_,?_,val⟩
+    simp only [↓reduceIte,Bool.false_eq_true,IR.Cmp.eval,UInt64.lt_iff_toNat_lt,count]
+    by_cases less : (key-p.base).toNat < p.last
+    · simp [less, Nat.min_eq_left (Nat.le_of_lt less)]
+    · simp [less, Nat.min_eq_right (Nat.le_of_not_gt less),count]
 
 private theorem zero (has : WordVal get row v) : Test get (.binary .eq row (literal 0)) (v == 0) := by
   unfold Test
@@ -120,7 +137,22 @@ private theorem decoded (outputs : writes w p.fields = some body) (has : held te
     · exact body_
     · exact ⟨store,rfl,live⟩
 
-private theorem run (size : p.data.words.size < 2^64) (var : binding w p.slot = some src) (typed : src.ty = .u64)
+private theorem limit (size : Sized p) (pos : i.toNat = p.position key) (ix : held temps i) :
+    execute addr (bounded p body) k ⟨store,temps⟩ =
+      execute addr (.branch (outside row p.data.words.size) (Vive.C.label p.miss) :: body) k ⟨store,temps⟩ := by
+  unfold bounded
+  split
+  · rename_i h
+    have enough : i.toNat < p.data.words.size := by
+      rw [pos,Plan.position,if_pos h]
+      unfold Plan.last
+      have := size.1
+      omega
+    rw [execute_cons,branch_exec (outside_test (current ix) size.2)]
+    simp [enough]
+  · rfl
+
+private theorem run (size : Sized p) (var : binding w p.slot = some src) (typed : src.ty = .u64)
     (outputs : writes w p.fields = some body) (read : readArg slots (.reg p.slot) = .ok key)
     (live : Aligned w addr store slots) (sep : Distinct w addr) :
     let goal := p.outcome key
@@ -128,14 +160,15 @@ private theorem run (size : p.data.words.size < 2^64) (var : binding w p.slot = 
       Aligned w addr dest (writeAll slots goal.2) := by
   let init := State.enter [.u64] store
   have free : init.locals 0 = some ⟨.u64,none,true⟩ := rfl
-  obtain ⟨ix,ok,first⟩ := capture free (index (base:=p.base) (live.load var typed read))
+  obtain ⟨i,same,expr⟩ := selected_index size.2 (live.load (locals:=init.locals) var typed read)
+  obtain ⟨ix,ok,first⟩ := capture free expr
   have start (k) := first k
   change ∀ k, (Action.assign _ _).exec addr k (State.enter [.u64] store) = _ at start
-  simp only [fragment,Fragment.exec_specified,execute_cons,start,Plan.outcome]
-  rw [branch_exec (outside_test (current ok) size)]
-  cases hit : p.data.words[(key-p.base).toNat]? with
+  simp only [fragment,Fragment.exec_specified,execute_cons,start,Plan.outcome,Plan.value,← same]
+  rw [limit size same ok,execute_cons,branch_exec (outside_test (current ok) size.2)]
+  cases hit : p.data.words[i.toNat]? with
   | none =>
-    have bad : ¬(key-p.base).toNat < p.data.words.size := by simpa using hit
+    have bad : ¬i.toNat < p.data.words.size := by simpa using hit
     simp only [bad,decide_false,Bool.not_false,↓reduceIte,Option.elim_none]
     exact ⟨store,rfl,live⟩
   | some n =>
@@ -145,7 +178,7 @@ private theorem run (size : p.data.words.size < 2^64) (var : binding w p.slot = 
     exact decoded outputs found live sep
 
 theorem c_step (fetch : w.fetch (Vive.C.label pc) = some (.transfer (fragment p src body)))
-    (size : p.data.words.size < 2^64) (var : binding w p.slot = some src) (typed : src.ty = .u64)
+    (size : Sized p) (var : binding w p.slot = some src) (typed : src.ty = .u64)
     (outputs : writes w p.fields = some body) (read : readArg slots (.reg p.slot) = .ok key)
     (live : Aligned w w.address store slots) (sep : Distinct w w.address) :
     let goal := p.outcome key

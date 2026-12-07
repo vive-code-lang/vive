@@ -57,10 +57,10 @@ private theorem full_bitmap (d n : Nat) (size : n ≤ 64) :
 
 /-- Independently check the proposed guard against the written keys.
     The equivalence includes unsigned subtraction below the base. -/
-def certifiedWindow? (keys : List Nat) (arms : Nat) :
+def certifiedWindow? (keys : List Nat) (arms : Nat) (results : Option (List (List Nat)) := none) :
     Option {p : Nat × LiteralWindow //
       ∀ x, x < 2^64 → (accepts p.2 (displacement p.1 x) ↔ x ∈ keys)} := do
-  let (base,win) ← Surface.Frame.literalWindow? keys.toArray arms
+  let (base,win) ← Surface.Frame.literalWindow? keys.toArray arms results
   if bounds : ∀ k ∈ keys, base ≤ k ∧ k < base + 64 ∧ k < 2^64 then
     match win with
     | .dense n =>

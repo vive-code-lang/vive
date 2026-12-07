@@ -139,7 +139,10 @@ def Instructions.resultTable (e : Emitter) (t : ResultTables.Plan) : Statement :
   let ix := if t.base == 0 then key else key ++ " - " ++ e.arg (.lit t.base)
   let mut out : Statement := Statement.text ("{\n  " ++ tableDeclaration t.data.words t.data.width ++
     "\n  uint64_t row;")
-  out := out ++ "\n  row = " ++ ix ++ ";\n  if (!(row < UINT64_C(" ++ toString t.data.words.size ++ "))) " ++ go t.miss
+  if t.total then
+    out := out ++ "\n  row = vv_word_min(" ++ ix ++ ", " ++ e.arg (.lit (UInt64.ofNat t.last)) ++ ");"
+  else
+    out := out ++ "\n  row = " ++ ix ++ ";\n  if (!(row < UINT64_C(" ++ toString t.data.words.size ++ "))) " ++ go t.miss
   out := out ++ "\n  row = table[row];"
   if t.holes then out := out ++ "\n  if (row == UINT64_C(0)) " ++ go t.miss
   if t.bias then out := out ++ "\n  row = row - UINT64_C(1);"

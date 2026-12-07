@@ -190,6 +190,27 @@ def resultOperand : Parse Expr := do
     Surface.syntaxError (e.site.token "..") "a lexical fallback requires a call or constructor"
   return e
 
+/-- A sole return of literals can use a total result lookup when
+    the wildcard has the same shape. Read either the normalized arm
+    block or its independently delimited result phrase. -/
+def terminalRow? (c : Cursor) : Option (List Nat) :=
+  let inspect : Parse (Option (List Nat)) := do
+    let wrapped ← Surface.accept "{"
+    discard <| Surface.accept "return"
+    let mut row := []
+    repeat
+      let .literal _ n ← resultOperand | return none
+      row := n :: row
+      unless ← Surface.accept "," do break
+    if wrapped then
+      Surface.expect ";"
+      Surface.expect "}"
+    else Surface.expect "<eof>"
+    return some row.reverse
+  match inspect c with
+  | .ok value _ => value
+  | .error .. => none
+
 /-- At the declared width, each typed zero already occupies one place. -/
 def resultRange? (es : List Expr) (width : Nat) : Option (String → Expr) :=
   if es.length == width && es.all (fun e => !rangeArgument e || (e matches .unary _ (.literal _ 0))) then none

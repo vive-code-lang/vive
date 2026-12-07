@@ -366,7 +366,7 @@ private def Emitter.dispatchCode (e : Emitter) (code : List (Instr × Nat)) : Li
     if let .step (.cmp .eq x y) _ _ := ins then
       if let some table := e.resultTable? pc then
         if (e.toProcedure.wordDecision? pc .eq x y).isNone then
-          return [table.hit,table.miss]
+          return if table.total then [table.hit] else [table.hit,table.miss]
     return ins.successors
   let roots := 0 :: (e.bytePrefix.map (·.failure)).toList
   let .ok live := ControlFlow.visit successors (Array.replicate e.proc.code.size false) roots | return code

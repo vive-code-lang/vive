@@ -346,7 +346,8 @@ private def MatchContext.literal (ctx : MatchContext) (key : Token) : Compile Na
     another group. Dynamic patterns keep their original evaluation order. -/
 private def matchGuard (site : Site) (entry : Nat) (ctx : MatchContext) : Compile Unit := do
   let some keys := ctx.literals | return
-  let some (base,window) := literalWindow? keys ctx.arms | return
+  let results := ctx.fallback.bind (fun _ => ctx.results)
+  let some (base,window) := literalWindow? keys ctx.arms results | return
   let fallback := ctx.fallback.getD ctx.doneLabel
   let offset ← if base == 0 then pure ctx.subject else freshWord
   let file := (← get).file
@@ -672,7 +673,9 @@ mutual
           literals := do return (← literals).push (← key.toNat?)
           emit t.toSite ["eq",ctx.subject,key,"else",skip]
         expect "=>"
+      let cursor := (← get).cursor
       let updated := {ctx with
+        results := ctx.results.bind (fun prev => (terminalRow? cursor).map (· :: prev))
         nextLabel := skip
         literals
         arms := if wild then ctx.arms else ctx.arms+1
