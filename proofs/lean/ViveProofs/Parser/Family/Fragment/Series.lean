@@ -12,13 +12,13 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
-inductive Series (path : String) (fs : DeclarationFamilies) (mask : Nat → Prop) :
+inductive Series (path : String) (fs : Context) (mask : Nat → Prop) :
     Nat → List ExpandedRow → List Tree → Prop
   | nil : Series path fs mask n [] []
   | next (root : Root path fs n (mask n) r t) (more : Series path fs mask (n+1) rs ts) :
       Series path fs mask n (r::rs) (t::ts)
 
-inductive Failure (path : String) (fs : DeclarationFamilies) (mask : Nat → Prop) :
+inductive Failure (path : String) (fs : Context) (mask : Nat → Prop) :
     Nat → List ExpandedRow → String → Prop
   | first (issue : Problem path fs n (mask n) r msg) : Failure path fs mask n (r::rs) msg
   | later (root : Root path fs n (mask n) r t) (bad : Failure path fs mask (n+1) rs msg) :

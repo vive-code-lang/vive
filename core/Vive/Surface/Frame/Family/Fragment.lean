@@ -25,15 +25,15 @@ def locate (path : String) (r : ExpandedRow) :=
 
 def indentation (r : ExpandedRow) := r.text.take (r.text.length-r.text.trimLeft.length)
 
-def resolve (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (active : Active) :
+def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (active : Active) :
     Except String Use := do
   let f := file path row
   let n := row.origin.number
-  let use ← (DeclarationFamily.invoke f row fs).mapError (locate path row)
+  let use ← (DeclarationFamily.invoke f row fs.families).mapError (locate path row)
   if active.parents.any (fun caller => caller.1 == use.name) then
     let col := row.origin.column ((indentation row).length+1)
     failAt f (Site.atPosition n col) "S_SYNTAX" s!"recursive statement fragment '{use.name}'"
-  return use.scoped n active
+  return {(use.scoped n active) with books := fs.books}
 
 /-- Rendering from the last row to the first puts them in source
     order at the head of the pending work. -/
@@ -74,7 +74,7 @@ def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pendi
     else prepend u (indentation site) active u.family.body.size tail
   return (initializers u site).map (·,active) ++ rows
 
-def drain (path : String) (fs : DeclarationFamilies) (stack : List Pending) (rows : Array ExpandedRow) :
+def drain (path : String) (fs : FamilyPass.Prepared) (stack : List Pending) (rows : Array ExpandedRow) :
     Except String (Array ExpandedRow) := do
   match stack with
   | [] => return rows
@@ -90,12 +90,12 @@ structure Batch where
   expanded : Bool
   rows : Array ExpandedRow
 
-def visit (path : String) (fs : DeclarationFamilies) (i : Nat) (masked : Bool) (row : ExpandedRow) (out : Batch) :
+def visit (path : String) (fs : FamilyPass.Prepared) (i : Nat) (masked : Bool) (row : ExpandedRow) (out : Batch) :
     Except String Batch := do
   if !masked && invokes row then return ⟨true,← drain path fs [(row,{root:=i})] out.rows⟩
   else return {out with rows:=out.rows.push row}
 
-def walk (path : String) (fs : DeclarationFamilies) (src : Array ExpandedRow) (mask : Std.HashSet Nat)
+def walk (path : String) (fs : FamilyPass.Prepared) (src : Array ExpandedRow) (mask : Std.HashSet Nat)
     (pos : Nat) (out : Batch) : Except String Batch := do
   if live : pos < src.size then
     let next ← visit path fs (pos+1) (mask.contains (pos+1)) src[pos] out
@@ -126,7 +126,7 @@ def hidden (p : FamilyPass.Prepared) :=
   comments.insertMany (tableMask p comments)
 
 def execute (path : String) (p : FamilyPass.Prepared) : Except String Batch :=
-  if p.rows.any invokes then walk path p.families p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
+  if p.rows.any invokes then walk path p p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
   else pure ⟨p.expanded,p.rows⟩
 
 namespace Body
@@ -198,7 +198,7 @@ def line (r : ExpandedRow) (index : Nat) (masked : Bool) (source : Option Source
 
 /-- Record block boundaries while resolving each invocation once. The
     active path belongs to the provider of each individual row. -/
-def collect (path : String) (fs : DeclarationFamilies) (stack : List Pending)
+def collect (path : String) (fs : FamilyPass.Prepared) (stack : List Pending)
     (ignore : Nat → Bool) (notes : Array Source.Rows.Row) (at_ : Nat)
     (out : Batch) (items : Blocks) : Except String (Batch × Blocks) := do
   match stack with
@@ -257,7 +257,7 @@ def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blo
   if p.rows.any invokes then
     let mask := hidden p
     let rows := p.rows.mapIdx fun i r => (r, ({root:=i+1} : Active))
-    collect path p.families rows.toList mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
+    collect path p rows.toList mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 
 def place (path : String) (rs : Array ExpandedRow) (tree : Blocks) :

@@ -24,6 +24,9 @@ structure Book (g : CodeGroup) : Prop where
 
 def Books (codes : Library) := ∀ key g, codes.group? key = some g → Book g
 
+def Available (src : DeclarationFamily.BookSource) :=
+  ∀ codes, src.get = .ok codes → Books codes
+
 theorem init : Books {} := by intro k g hit; simp [Library.group?] at hit
 
 private theorem group (h : CodeGroup.read title_ data = .ok g) : Book g := by

@@ -23,12 +23,12 @@ def Issued (hop : Hop) :=
     (initializers hop.use hop.caller)[hop.index]? = none ∧ hop.slot < hop.use.family.body.size ∧
     Assigned hop.use (indentation hop.caller) hop.ordinal hop.slot hop.child
 
-structure Edge (path : String) (fs : DeclarationFamilies) (active : Active) (hop : Hop) : Prop where
+structure Edge (path : String) (fs : Context) (active : Active) (hop : Hop) : Prop where
   invoked : Invokes hop.caller
   use : Call path fs hop.caller active hop.use
   row : Issued hop
 
-inductive Chain (path : String) (fs : DeclarationFamilies) :
+inductive Chain (path : String) (fs : Context) :
     Active → ExpandedRow → List Hop → ExpandedRow → Prop
   | nil : Chain path fs a r [] r
   | next (edge : Edge path fs a h) (rest : Chain path fs (a.enter h.caller h.use) h.child hs r) :
@@ -113,8 +113,8 @@ theorem Chain.depth (h : Chain path fs a p hs r) : hs.length ≤ (available fs a
   | nil => exact Nat.zero_le _
   | next edge _ ih => exact (Nat.lt_of_le_of_lt ih edge.use.smaller)
 
-theorem Chain.bound (h : Chain path fs a p hs r) : hs.length ≤ fs.size := by
-  have max_ : (available fs a).length ≤ fs.keys.length := List.length_filter_le ..
+theorem Chain.bound (h : Chain path fs a p hs r) : hs.length ≤ fs.families.size := by
+  have max_ : (available fs a).length ≤ fs.families.keys.length := List.length_filter_le ..
   simpa using Nat.le_trans h.depth max_
 
 theorem Chain.distinct (h : Chain path fs a p hs r) : (names hs).Nodup ∧ ∀ n ∈ names hs, n ∉ a.parents.map Prod.fst := by

@@ -25,20 +25,21 @@ structure Document (path text : String) (deps : DeclarationFamilies) (p : Prepar
   eof : last.pos = lines.size
   expanded : p.expanded = last.expanded
   emitted : p.rows = last.output.rows
+  collections : p.books = last.collections path
 
 private theorem mask (text : String) : Collection.Mask (templateRows text).2 (Masked text) := fun _ => hidden_rows
 
 private theorem prepare_eq : prepare path text deps codes = (do
     let fs ← Scope.prepare path text deps
     let t ← run path (templateRows text).1 (templateRows text).2 fs {books := {codes}}
-    return ⟨fs,(templateRows text).2,t.expanded,t.output.rows⟩) := rfl
+    return ⟨fs,(templateRows text).2,t.expanded,t.output.rows,t.collections path⟩) := rfl
 
 theorem Document.prepare (h : Document path text deps p lines es last codes) :
     Vive.Surface.Frame.FamilyPass.prepare path text deps codes = .ok p := by
   rw [prepare_eq,Scope.layers_iff.mpr h.scope]
   simp only [bind,Except.bind]
   rw [rows_iff.mpr h.input,(run_iff (mask text) (Nat.zero_le lines.size)).mpr ⟨es,h.walk,h.eof⟩]
-  simp only [pure,Except.pure,←h.hidden,←h.expanded,←h.emitted]
+  simp only [pure,Except.pure,←h.hidden,←h.expanded,←h.emitted,←h.collections]
 
 def Record (path text : String) (deps : DeclarationFamilies) (p : Prepared) (codes : Vive.Surface.Frame.Codes := {}) :=
   ∃ lines es last, Document path text deps p lines es last codes
@@ -51,7 +52,7 @@ theorem prepare_iff : prepare path text deps codes = .ok p ↔ Record path text 
     obtain ⟨last,out,done⟩ := bind_ok rest
     obtain ⟨es,walk,eof⟩ := (run_iff (mask text) (Nat.zero_le _)).mp out
     cases done
-    exact ⟨_,es,last,rows_iff.mp rfl,Scope.layers_iff.mp scope,rfl,walk,eof,rfl,rfl⟩
+    exact ⟨_,es,last,rows_iff.mp rfl,Scope.layers_iff.mp scope,rfl,walk,eof,rfl,rfl,rfl⟩
   · rintro ⟨_,_,_,doc⟩
     exact doc.prepare
 

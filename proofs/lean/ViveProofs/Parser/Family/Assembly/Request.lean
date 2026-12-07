@@ -12,6 +12,7 @@ namespace ViveProofs.Parser.Family.Staged
 open Vive.Surface
 open Vive.Surface.Frame.FamilyAssembly
 open Frame.Substitution (Bindings)
+open Frame.DeclarationFamily (BookSource)
 
 def Delimited (spec : Cursor → α → Cursor → Prop) (word : String) (start : Cursor) (v : α) (stop : Cursor) :=
   ∃ t, spec start v t ∧ (token t).text = word ∧ advance t = stop
@@ -31,10 +32,18 @@ private theorem take_binder : Pass.finish Frame.StaticWord.binder c = .ok (key,t
 private theorem take_head : Pass.finish (Frame.Family.binders true <* expect "in") c = .ok (head,t) ↔
     Delimited (Head true) "in" c head t := delimited_iff fun _ _ _ => head_iff
 
-private theorem take_family : Pass.finish (Frame.familyHeader none <* expect "<eof>") c = .ok (f,t) ↔
-    Delimited (Header none) "<eof>" c f t := delimited_iff fun _ _ _ => header_iff
+private theorem take_family : Pass.finish (Frame.familyHeader (some scope) <* expect "<eof>") c = .ok (f,t) ↔
+    Delimited (Header (some scope)) "<eof>" c f t := delimited_iff fun _ _ _ => header_iff
 
-def Starts (path : String) (ts : Array Token) (env : Bindings) (d : Frame.FamilyAssembly.Directive) : Prop :=
+def Supply (books : BookSource) (env : Bindings) (name : String) (codes : Frame.Codes) :=
+  if Vive.Identifier.valid name && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
+
+theorem selectionScope_iff : selectionScope books env name = .ok scope ↔
+    ∃ codes, Supply books env name codes ∧ Frame.Family.Scope.inRows codes env = scope := by
+  unfold Supply selectionScope
+  split <;> simp [Layout.bind_result,pure,Except.pure]
+
+def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (d : Frame.FamilyAssembly.Directive) : Prop :=
   let start : Cursor := {path,tokens:=ts,pos:=2}
   match ts[1]!.text with
   | "let" =>
@@ -45,14 +54,15 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (d : Frame.Family
     ∃ n, Layout.Static.Value path ((bound env ts 2).extract 2 (ts.size-1)) ts[0]!.toSite true n ∧
       Directive.rows ⟨#[],if n == 0 then #[] else #[#[]]⟩ = d
   | "for" =>
-    ∃ head t f last, Delimited (Head true) "in" start head t ∧
-      Delimited (Header none) "<eof>" {path,tokens:=bound env ts t.pos} f last ∧ Directive.rows f = d
+    ∃ head t codes f last, Delimited (Head true) "in" start head t ∧ Supply books env ts[t.pos]!.text codes ∧
+      Delimited (Header (some (Frame.Family.Scope.inRows codes env))) "<eof>"
+        {path,tokens:=selectionTokens env ts t.pos} f last ∧ Directive.rows f = d
   | _ => False
 
-def Request (path line : String) (n : Nat) (env : Bindings) (d : Frame.FamilyAssembly.Directive) : Prop :=
-  ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env d
+def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (d : Frame.FamilyAssembly.Directive) : Prop :=
+  ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books d
 
-theorem read_iff : Frame.FamilyAssembly.read path line n env = .ok directive ↔ Request path line n env directive := by
+theorem read_iff : Frame.FamilyAssembly.read path line n env books = .ok directive ↔ Request path line n env books directive := by
   unfold Frame.FamilyAssembly.read Request
   rw [Layout.bind_result]
   simp only [scanned_iff]
@@ -62,8 +72,13 @@ theorem read_iff : Frame.FamilyAssembly.read path line n env = .ok directive ↔
   intro _
   unfold Starts
   split
-  all_goals simp only [Layout.bind_result,Prod.exists,take_binder,take_head,take_family,
+  all_goals simp only [Layout.bind_result,Prod.exists,selectionScope_iff,take_binder,take_head,take_family,
     Layout.Static.binding_iff,Layout.Static.value_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
   all_goals simp_all only [exists_and_left]
+  constructor
+  · rintro ⟨head,t,has,_,⟨codes,ok,rfl⟩,family⟩
+    exact ⟨head,t,has,codes,ok,family⟩
+  · rintro ⟨head,t,has,codes,ok,family⟩
+    exact ⟨head,t,has,_,⟨codes,ok,rfl⟩,family⟩
 
 end ViveProofs.Parser.Family.Staged

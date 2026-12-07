@@ -43,7 +43,7 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
 
 def Linked (texts : Texts) (path : String) (hop : Hop) := Displayed texts path hop.caller ∧ Displayed texts path hop.child
 
-private theorem successors (h : Chain path fs active first hops r) (defs : Scope texts fs)
+private theorem successors (h : Chain path fs active first hops r) (defs : Scope texts fs.families)
     (initial : Displayed texts path first) : (∀ hop ∈ hops, Linked texts path hop) ∧ Displayed texts path r := by
   induction h with
   | nil => simp [initial]

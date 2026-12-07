@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Declarations
 import ViveProofs.Parser.Family.Lines.Staged
 import ViveProofs.Parser.Family.Fragment.Series
 import ViveProofs.Parser.Family.Fragment.Locals
@@ -45,7 +46,7 @@ private theorem captured_text (r : ExpandedRow) (name : String) (v : Declaration
     (captured r name v).text = ((indentation {r with text:=r.text.take v.start} ++ (name ++ " := ")) ++
         (v.supplied?.map Prod.fst).getD ((r.text.drop v.start).take (v.stop-v.start))) ++ "" := by
   unfold captured
-  dsimp only
+  dsimp only [ExpandedRow.replace]
   cases v.supplied? <;> rfl
 
 open Vive.Surface.Frame.FamilyFragment in
@@ -74,16 +75,15 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
     obtain ⟨text,roles⟩ := pair
     exact (begin_.append (values v mem text roles eq)).append (by decide : Single "")
 
-theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Providers fs) (line : Single r.text) :
+theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) (line : Single r.text) :
     OutputRows kids := by
-  have scope : Environment u.bindings := by
+  obtain ⟨scope,vals⟩ : Environment u.bindings ∧ Saved u := by
     obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
-    exact scopedBindings (arguments parsed) _ _
-  have vals : Saved u := by
-    obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
-    exact (saved parsed).scoped_
+    dsimp only [Saved,Fragment.scopedIn]
+    exact ⟨scopedBindings (arguments parsed) _ _,(saved parsed).scoped_⟩
+  have books : Projection.Available u.books := by rw [h.2.1.collections]; exact defs.2
   obtain ⟨rows,got,rfl⟩ := h.2.2
-  exact (assigned scope vals line).append (provided got (defs _ _ h.2.1.resolved.1) scope (indentation_ line))
+  exact (assigned scope vals line).append (provided got (defs.1 _ _ h.2.1.resolved.1) scope books (indentation_ line))
 
 def PendingRows (xs : List Pending) := ∀ p ∈ xs, Single p.1.text
 
@@ -92,7 +92,7 @@ private theorem pending (h : OutputRows kids) : PendingRows (under active kids) 
   obtain ⟨r,mem,rfl⟩ := List.mem_map.mp m
   exact h r mem
 
-theorem forest (h : Fragment.Forest path fs ps ts) (defs : Providers fs) (input : PendingRows ps) :
+theorem forest (h : Fragment.Forest path fs ps ts) (defs : Prepared fs) (input : PendingRows ps) :
     OutputRows (leaves ts) := by
   induction h with
   | empty => simp [leaves,OutputRows]
@@ -105,7 +105,7 @@ theorem forest (h : Fragment.Forest path fs ps ts) (defs : Providers fs) (input 
     rw [leaves]
     exact OutputRows.append (sub (pending (ready call defs one))) (ih rest)
 
-theorem series (h : Fragment.Series path fs mask idx rows ts) (defs : Providers fs) (input : OutputRows rows) :
+theorem series (h : Fragment.Series path fs mask idx rows ts) (defs : Prepared fs) (input : OutputRows rows) :
     OutputRows (leaves ts) := by
   induction h with
   | nil => simp [leaves,OutputRows]

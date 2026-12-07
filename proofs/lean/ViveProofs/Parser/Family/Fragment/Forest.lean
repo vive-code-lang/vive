@@ -31,7 +31,7 @@ theorem leaves_append (xs ys : List Tree) : leaves (xs++ys) = leaves xs ++ leave
   | nil => simp [leaves]
   | cons x xs ih => cases x <;> simp [leaves,ih]
 
-def Ready (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : Active) (u : Use)
+def Ready (path : String) (fs : Context) (r : ExpandedRow) (active : Active) (u : Use)
     (kids : List ExpandedRow) :=
   Invokes r ∧ Call path fs r active u ∧ SuppliedRows u r kids
 
@@ -40,7 +40,7 @@ theorem Ready.unique (h : Ready path fs r a u xs) (k : Ready path fs r a v ys) :
   subst v
   exact ⟨rfl,h.2.2.unique k.2.2⟩
 
-inductive Forest (path : String) (fs : DeclarationFamilies) : List Pending → List Tree → Prop
+inductive Forest (path : String) (fs : Context) : List Pending → List Tree → Prop
   | empty : Forest path fs [] []
   | leaf (plain : ¬Invokes r) (more : Forest path fs stack trees) :
       Forest path fs ((r,a)::stack) (.leaf r :: trees)

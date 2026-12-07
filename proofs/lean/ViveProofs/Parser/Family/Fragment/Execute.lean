@@ -51,7 +51,7 @@ private theorem copied (xs : List ExpandedRow) :
 def initial (p : Prepared) : Batch := ⟨p.expanded,#[]⟩
 
 theorem execute_eq (path : String) (p : Prepared) :
-    execute path p = walk path p.families p.rows (hidden p) 0 (initial p) := by
+    execute path p = walk path p p.rows (hidden p) 0 (initial p) := by
   rw [execute]; split
   · rfl
   · rename_i none_
@@ -67,10 +67,10 @@ theorem execute_eq (path : String) (p : Prepared) :
     simp [extend,initial,output,unchanged]
 
 def Roots (file src : String) (p : Prepared) :=
-  Series file p.families (Protected src p) 1 p.rows.toList
+  Series file p (Protected src p) 1 p.rows.toList
 
 def Interrupted (file src : String) (p : Prepared) :=
-  Failure file p.families (Protected src p) 1 p.rows.toList
+  Failure file p (Protected src p) 1 p.rows.toList
 
 theorem execute_iff (h : Pass.Record path source imports p codes) :
     execute path p = .ok out ↔ ∃ ts, Roots path source p ts ∧ out = extend (initial p) ts := by

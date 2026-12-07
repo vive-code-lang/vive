@@ -55,11 +55,11 @@ theorem Edge.fragment (h : Edge path fs a x) :
   · simp [Hop.issuing,found]
   · rw [Hop.issuing,empty]; exact row.fragment
 
-def Invoked (g : Grammar.Rules) (path : String) (fs : DeclarationFamilies) (a : Active) (x : Hop) :=
+def Invoked (g : Grammar.Rules) (path : String) (fs : Context) (a : Active) (x : Hop) :=
   let p := file path x.caller
   ∃ ts raw, Scanned p x.caller.text x.caller.origin.number ts ∧
-    Whole (Declared.Application (Declared.origin x.caller) fs true) p ts raw ∧
-    x.use = raw.scoped x.caller.origin.number a ∧ Derives g vocabulary (.ref "fragment-call") ts.toList.dropLast
+    Whole (Declared.Application (Declared.origin x.caller) fs.families true) p ts raw ∧
+    x.use = scopedIn fs raw x.caller.origin.number a ∧ Derives g vocabulary (.ref "fragment-call") ts.toList.dropLast
 
 theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g path fs a x := by
   obtain ⟨raw,⟨ts,scan,t,parsed,stop⟩,eq⟩ := h.use.1
@@ -72,7 +72,7 @@ def Authored (files : Files) (path text : String) (x : Hop) :=
       ∃ live : x.slot < d.body.size, Output.Located src d.body[x.slot] (site d x.slot x.use.keys) x.child)
 
 theorem Edge.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
-    (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes) (edge : Edge path p.families a x) :
+    (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes) (edge : Edge path p a x) :
     Authored files path src x := by
   obtain ⟨hit,kind⟩ := edge.use.resolved
   have chosen := (h.elected loaded).mp hit
@@ -95,7 +95,7 @@ theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g
 
 theorem Chain.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
     (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes)
-    (chain : Chain path p.families a r hs leaf) (mem : x ∈ hs) : Authored files path src x := by
+    (chain : Chain path p a r hs leaf) (mem : x ∈ hs) : Authored files path src x := by
   obtain ⟨pre,after_,eq⟩ := List.append_of_mem mem
   exact (chain.item eq).authored loaded stored h
 

@@ -82,6 +82,18 @@ def check():
             for support, answer in (("1", 16), ('__builtin_strcmp(f,"avx512cd")', 8),
                                     ('!__builtin_strcmp(f,"avx512cd")', 1)):
                 assert run_main(exe, generated, f"-D__builtin_cpu_supports(f)={support}") == answer
+        variant = tmp / "parts.vive"
+        source = lanes.read_text()
+        for parts, error in (("[8 4]", None), ("Absent", b"unknown code family or record"),
+                             ("[(4, 2)]", b"expected ), found ,")):
+            variant.write_text(source.replace("expand WideLane(wide, Divisors)", f"expand WideLane(wide, {parts})"))
+            result = subprocess.run([ISSUER, variant, "--trust-asm-module", variant], capture_output=True)
+            if error:
+                assert result.returncode and error in result.stderr
+            else:
+                result.check_returncode()
+                if platform.machine().lower() in {"amd64", "x86_64"}:
+                    assert run_main(exe, result.stdout, "-D__builtin_cpu_supports(f)=1") == 8
         refused = subprocess.run([ISSUER, "export-many", HERE / "drop_parent.vive", tmp, "test", "vive_drop"],
                                  capture_output=True)
         assert refused.returncode and b"live read span or reference" in refused.stderr

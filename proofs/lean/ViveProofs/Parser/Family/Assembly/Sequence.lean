@@ -50,7 +50,7 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
       let p : Pick u := ⟨⟨i,live.2⟩,min indent pad,bindings,Nat.min_le_right ..⟩
       before [p] (sequence u bindings (i+1) stop indent)
     else
-      match ← read family.file line number bindings with
+      match ← read family.file line number bindings u.books with
       | .binding key value =>
         sequence u (bindings.insert key value) (i+1) stop indent
       | .rows selection =>
@@ -84,7 +84,7 @@ theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
   case case1 => exact prependOne ..
   case case3 => simp [before,Except.map,pure,Except.pure]
   case case2 env i stop indent out live family line pad head ih1 ih2 ih3 =>
-    cases hit : FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env with
+    cases hit : FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books with
     | error msg => rfl
     | ok d =>
       cases d with

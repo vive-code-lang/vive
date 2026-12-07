@@ -10,9 +10,12 @@ fragment NarrowLane(width)
     movq @spare, %[width]
     |> orq ${width}, %[width]
 
-asm fragment WideLane(wide)
-  static for part in ..2
-    static let wide = if part then wide / (2 * part) else wide / 4
+static table Divisors
+  4, 2
+
+asm fragment WideLane(wide, steps)
+  static for part, divisor in steps
+    static let wide = wide / divisor
     static if part
       ..body
     instructions
@@ -23,7 +26,7 @@ family LaneProbe(instruction, wide, registers)
     target x86_64 cpu.avx512f cpu.avx512cd
     expand registers()
     |> {instruction} $0, %[width]
-    expand WideLane(wide)
+    expand WideLane(wide, Divisors)
       | shlq $1, %[width]
     target x86_64 cpu.avx2
     expand NarrowLane(0)

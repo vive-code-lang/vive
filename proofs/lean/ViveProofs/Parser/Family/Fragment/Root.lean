@@ -21,7 +21,7 @@ def Tree.changed : Tree → Bool
   | .branch .. => true
   | .leaf .. => false
 
-inductive Root (path : String) (fs : DeclarationFamilies) (i : Nat) (masked : Prop) (r : ExpandedRow) : Tree → Prop
+inductive Root (path : String) (fs : Context) (i : Nat) (masked : Prop) (r : ExpandedRow) : Tree → Prop
   | leaf (copy : ¬Trigger masked r) : Root path fs i masked r (.leaf r)
   | branch (visible : ¬masked) (ready : Ready path fs r {root:=i} u kids)
       (forest : Forest path fs (under (Active.enter {root:=i} r u) kids) ts) : Root path fs i masked r (.branch r u ts)
@@ -84,7 +84,7 @@ theorem visit_iff {b : Bool} (same : b = true ↔ mask) :
     exact ⟨t,root,Except.ok.inj (h.symm.trans (root.read same))⟩
   · rintro ⟨t,root,rfl⟩; exact root.read same
 
-def Problem (path : String) (fs : DeclarationFamilies) (i : Nat) (mask : Prop) (r : ExpandedRow) (msg : String) :=
+def Problem (path : String) (fs : Context) (i : Nat) (mask : Prop) (r : ExpandedRow) (msg : String) :=
   Trigger mask r ∧ Rejected path fs [(r,{root:=i})] msg
 
 theorem problem_iff {b : Bool} (same : b = true ↔ mask) :

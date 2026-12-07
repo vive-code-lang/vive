@@ -17,11 +17,21 @@ def bound (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
     if i < start then t
     else { t with text := if t.text.contains '{' then Substitution.text t.text env else env.getD t.text t.text }
 
+/-- Retain a collection name for the shared header reader. Values in
+    a local literal or range still use the current row's bindings. -/
+def selectionTokens (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
+  if Identifier.valid tokens[start]!.text then tokens else bound env tokens start
+
+def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
+    (name : String) : Except String Family.Scope := do
+  let codes ← if Identifier.valid name && (env.getD name name).front != '[' then books.get else pure {}
+  return Family.Scope.inRows codes env
+
 inductive Directive
   | binding (name value : String)
   | rows (selection : Family)
 
-def read (path line : String) (number : Nat) (env : Substitution.Bindings) : Except String Directive := do
+def read (path line : String) (number : Nat) (env : Substitution.Bindings) (books : DeclarationFamily.BookSource) : Except String Directive := do
   let tokens := rowTemplate (← lexFrame path line number)
   let c : Cursor := {path,tokens,pos := 2}
   match tokens[1]!.text with
@@ -35,8 +45,9 @@ def read (path line : String) (number : Nat) (env : Substitution.Bindings) : Exc
     return .rows ⟨#[],if n == 0 then #[] else #[#[]]⟩
   | "for" =>
     let (_,c) ← Pass.finish (Family.binders true <* expect "in") c
-    let ts := bound env tokens c.pos
-    let (f,_) ← Pass.finish (familyHeader none <* expect "<eof>") {path,tokens := ts}
+    let ts := selectionTokens env tokens c.pos
+    let scope ← selectionScope books env tokens[c.pos]!.text
+    let (f,_) ← Pass.finish (familyHeader (some scope) <* expect "<eof>") {path,tokens := ts}
     return .rows f
   | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
 
@@ -60,7 +71,7 @@ def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
       let next := out.push ⟨⟨i,live.2⟩,min indent pad,bindings,Nat.min_le_right ..⟩
       plan u bindings (i+1) stop indent next
     else
-      match ← read family.file line number bindings with
+      match ← read family.file line number bindings u.books with
       | .binding key value =>
         plan u (bindings.insert key value) (i+1) stop indent out
       | .rows selection =>

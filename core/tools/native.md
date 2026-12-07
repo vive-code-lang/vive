@@ -250,7 +250,11 @@ Review the expanded instructions and clobbers for every granted variant.
 
 Use `asm fragment` to select and render instruction rows at an ordinary
 `expand` call. At the fragment's margin, `static for` repeats its indented
-body over a range or literal rows in order. `static if` includes its body
+body over a range, literal list, or named table in order. A fragment
+parameter can supply the list or name. Both `expand WideLane(16, Divisors)`
+and `expand WideLane(16, [4 2])` supply rows to the same
+`static for part, divisor in steps` in the [lane example](../tests/integration/native_assembly/lanes.vive).
+`static if` includes its body
 for a nonzero word. `static let` binds a checked unsigned word for the
 following siblings in its scope. A nested selector can use enclosing
 bindings. Put these directives alongside the `instructions` block.

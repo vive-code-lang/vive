@@ -12,12 +12,12 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
-inductive Fault (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (active : Active) : String → Prop
+inductive Fault (path : String) (fs : Context) (row : ExpandedRow) (active : Active) : String → Prop
   | request (invoke : Invokes row) (bad : Refused path fs row active msg) : Fault path fs row active msg
   | render (invoke : Invokes row) (ok : Call path fs row active u)
       (bad : ProvisionFailed u (indentation row) msg) : Fault path fs row active msg
 
-inductive Rejected (path : String) (fs : DeclarationFamilies) : List Pending → String → Prop
+inductive Rejected (path : String) (fs : Context) : List Pending → String → Prop
   | first (bad : Fault path fs row active msg) : Rejected path fs ((row,active)::xs) msg
   | child (ok : Ready path fs row a u kids) (bad : Rejected path fs (under (a.enter row u) kids) msg) :
       Rejected path fs ((row,a)::xs) msg
@@ -29,7 +29,7 @@ theorem Rejected.append (h : Rejected path fs ps msg) (rest : List Pending) : Re
   | child ready bad _ => exact .child ready bad
   | later tree _ ih => exact .later tree ih
 
-def Outcome (path : String) (fs : DeclarationFamilies) (ps : List Pending) :=
+def Outcome (path : String) (fs : Context) (ps : List Pending) :=
   (∃ ts, Forest path fs ps ts) ∨ ∃ msg, Rejected path fs ps msg
 
 theorem Outcome.join (a : (∃ t, Forest path fs [x] [t]) ∨ ∃ msg, Rejected path fs [x] msg)
@@ -40,7 +40,7 @@ theorem Outcome.join (a : (∃ t, Forest path fs [x] [t]) ∨ ∃ msg, Rejected 
     · exact .inr ⟨msg,.later tree bad⟩
   · exact .inr ⟨msg,bad.append xs⟩
 
-def Single (path : String) (fs : DeclarationFamilies) (p : Pending) :=
+def Single (path : String) (fs : Context) (p : Pending) :=
   (∃ t, Forest path fs [p] [t]) ∨ ∃ msg, Rejected path fs [p] msg
 
 theorem outcome_of_each (ps : List Pending) (each : ∀ x ∈ ps, Single path fs x) : Outcome path fs ps := by

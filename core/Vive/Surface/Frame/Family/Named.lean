@@ -102,12 +102,15 @@ structure Capture where
   stop : Nat
   supplied? : Option (String × LocalMarks) := none
 
+abbrev BookSource := Thunk (Except String Codes)
+
 structure Use where
   name : String
   family : DeclarationFamily
   bindings : Substitution.Bindings
   keys : LocalKeys := []
   values : Array Capture := #[]
+  books : BookSource := Thunk.pure (.ok {})
 
 /-- Read a literal table as one template argument. The static loop
     consuming it checks the shape of the rows against its binders. -/
@@ -341,7 +344,7 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
   ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
-    forwarded origin args, (args.filterMap Operand.capture?).toArray⟩
+    forwarded origin args, (args.filterMap Operand.capture?).toArray, Thunk.pure (.ok {})⟩
 
 def call (families : DeclarationFamilies) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
   expect (if statements then "expand" else "instantiate")

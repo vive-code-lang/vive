@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Fragment.Children
     and static table columns cannot introduce line breaks into its operands. -/
 namespace ViveProofs.Parser.Family.Lines
 open Vive.Surface.Frame (rowTemplate)
-open Vive.Surface.Frame.FamilyAssembly (Directive Pick bound)
+open Vive.Surface.Frame.FamilyAssembly (Directive Pick bound selectionTokens)
 open Vive.Surface.Frame.DeclarationFamily (Use)
 
 private theorem bounded (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
@@ -26,11 +26,25 @@ private theorem bounded (s : Scanned path line n ts) (h : Environment env) (star
       | none => exact clean
       | some v => exact h _ _ hit
 
+private theorem supplied {nm : String} (s : Staged.Supply src env nm codes) (h : Projection.Available src) : Projection.Books codes := by
+  unfold Staged.Supply at s
+  split at s
+  · exact h _ s
+  · rw [s]
+    exact Projection.init
+
+private theorem selector (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
+    Stream {path,tokens := selectionTokens env (rowTemplate ts) start} := by
+  unfold selectionTokens
+  split
+  · exact Projection.whole (Projection.rejoined (scanned_iff.mpr s))
+  · exact bounded s h start
+
 private def Values : Directive → Prop
   | .binding _ v => Single v
   | .rows f => ∀ vs ∈ f.rows.toList, Written vs.toList
 
-private theorem values (read : Staged.Request path line n env d) (h : Environment env) : Values d := by
+private theorem values (read : Staged.Request path line n env books d) (h : Environment env) (available : Projection.Available books) : Values d := by
   obtain ⟨_,scan,start⟩ := read
   unfold Staged.Starts at start
   split at start
@@ -41,8 +55,8 @@ private theorem values (read : Staged.Request path line n env d) (h : Environmen
   · obtain ⟨v,_,rfl⟩ := start
     simp only [Values]
     split <;> simp [Written]
-  · obtain ⟨_,_,_,_,_,⟨_,spec,_,_⟩,rfl⟩ := start
-    exact header spec (bounded scan h _)
+  · obtain ⟨_,_,_,_,_,_,ready,⟨_,spec,_,_⟩,rfl⟩ := start
+    exact Projection.named_header spec (supplied ready available) (selector scan h _)
   · contradiction
 
 private def Ready {u : Use} (rows : Except String (List (Pick u))) :=
@@ -62,7 +76,7 @@ private theorem copies {u : Use} {f : α → Except String (List (Pick u))}
     obtain ⟨first,rest⟩ := List.forall_mem_cons.mp h
     exact join first (ih rest)
 
-private theorem chosen (u : Use) (env : Vive.Surface.Frame.Substitution.Bindings) (i stop indent : Nat) :
+private theorem chosen (u : Use) (available : Projection.Available u.books) (env : Vive.Surface.Frame.Substitution.Bindings) (i stop indent : Nat) :
     Environment env → Ready (Staged.sequence u env i stop indent) := by
   fun_induction Staged.sequence
   all_goals rw [Staged.sequence]
@@ -76,10 +90,10 @@ private theorem chosen (u : Use) (env : Vive.Surface.Frame.Substitution.Bindings
   case case3 => simp [Ready,pure,Except.pure]
   case case2 env i stop indent live family line pad head ih1 ih2 ih3 =>
     intro valid
-    cases hit : Vive.Surface.Frame.FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env with
+    cases hit : Vive.Surface.Frame.FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books with
     | error msg => intro ps eq; cases eq
     | ok d =>
-      have good := values (Staged.read_iff.mp hit) valid
+      have good := values (Staged.read_iff.mp hit) valid available
       cases d with
       | binding key value =>
         apply ih1 key value
@@ -94,14 +108,14 @@ private theorem chosen (u : Use) (env : Vive.Surface.Frame.Substitution.Bindings
           exact ih2 f row (selectedColumns _ (good row mem) valid)
 
 theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.family.body.toList)
-    (bindings : Environment u.bindings) (padding_ : Single pad) : OutputRows out := by
+    (bindings : Environment u.bindings) (available : Projection.Available u.books) (padding_ : Single pad) : OutputRows out := by
   unfold Fragment.Provided at copy
   split at copy
   · obtain ⟨picks,selected,lines⟩ := copy
     intro r mem
     obtain ⟨_,at_⟩ := List.mem_iff_getElem?.mp mem
     obtain ⟨p,hit,emits⟩ := lines.member at_
-    have valid := chosen u _ _ _ _ bindings _ selected p (List.mem_of_getElem? hit)
+    have valid := chosen u available _ _ _ _ bindings _ selected p (List.mem_of_getElem? hit)
     simp only [Staged.Emits] at emits
     split at emits
     · exact substitutedLiteral emits (template_.at_ _) padding_ valid

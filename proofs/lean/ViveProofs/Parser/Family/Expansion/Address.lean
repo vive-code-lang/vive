@@ -90,7 +90,7 @@ theorem Reached.unique (h : Reached file text deps i a x codes) (k : Reached fil
 theorem Reached.start (h : Reached file src deps i a r codes) :
     let path := file.getD "<source>"
     ∃ p lines es last, Pass.Document path src deps p lines es last codes ∧
-      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p.families {root:=1+a.index} a.root a.hops a.leaf := by
+      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p {root:=1+a.index} a.root a.hops a.leaf := by
   obtain ⟨_,p,_,trace,_,_,_,_,_,track,_⟩ := h
   obtain ⟨lines,es,last,doc⟩ := trace.declarations
   obtain ⟨at_,chain⟩ := Fragment.Series.chain trace.fragments track

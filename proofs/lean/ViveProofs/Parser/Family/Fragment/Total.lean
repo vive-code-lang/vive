@@ -13,8 +13,8 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
-def available (fs : DeclarationFamilies) (active : Active) :=
-  fs.keys.filter fun name => !(active.parents.map Prod.fst).contains name
+def available (fs : Context) (active : Active) :=
+  fs.families.keys.filter fun name => !(active.parents.map Prod.fst).contains name
 
 private theorem next : available fs (Active.enter active r u) = (available fs active).filter (· != u.name) := by
   unfold available
@@ -24,7 +24,7 @@ private theorem next : available fs (Active.enter active r u) = (available fs ac
   simp [Active.enter,bne,BEq.beq,Bool.not_or]
 
 theorem Call.remaining (h : Call path fs r active u) : u.name ∈ available fs active := by
-  have member : u.name ∈ fs := by
+  have member : u.name ∈ fs.families := by
     rw [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,h.resolved.1]
     rfl
   simp [available,member,h.2]
@@ -34,7 +34,7 @@ theorem Call.smaller (h : Call path fs r active u) :
   rw [next,List.length_filter_lt_length_iff_exists]
   exact ⟨u.name,h.remaining,by simp⟩
 
-theorem single (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : Active) :
+theorem single (path : String) (fs : Context) (r : ExpandedRow) (active : Active) :
     Single path fs (r,active) := by
   by_cases paid : Invokes r
   · cases pick : resolve path fs r active with
@@ -57,7 +57,7 @@ theorem single (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (act
   · exact .inl ⟨.leaf r,.leaf paid .empty⟩
 termination_by (available fs active).length
 
-theorem outcome (path : String) (fs : DeclarationFamilies) (ps : List Pending) : Outcome path fs ps :=
+theorem outcome (path : String) (fs : Context) (ps : List Pending) : Outcome path fs ps :=
   outcome_of_each ps (fun x _ => single path fs x.1 x.2)
 
 end Fragment

@@ -54,14 +54,26 @@ private theorem walk (h : Pass.Walk path lines mask fs s events t) (input : Writ
   | here => exact old
   | next _ one _ ih => exact ih (forward one input defs old)
 
+theorem Clean.collections (h : Clean s) (path : String) : Projection.Available (s.collections path) := by
+  intro codes hit
+  change (s.books.advance path s.output.rows).map (·.codes) = .ok codes at hit
+  cases eq : s.books.advance path s.output.rows with
+  | error => rw [eq] at hit; cases hit
+  | ok index =>
+    rw [eq] at hit; cases hit
+    exact Projection.advance h.1 h.2 eq
+
+def Prepared (p : Vive.Surface.Frame.FamilyPass.Prepared) := Providers p.families ∧ Projection.Available p.books
+
 theorem pass (h : Pass.Record path text deps p codes) (imports : Providers deps)
     (books : Projection.Books codes := by exact Projection.init) :
-    OutputRows p.rows.toList ∧ Providers p.families := by
+    OutputRows p.rows.toList ∧ Prepared p := by
   obtain ⟨_,events,_,read⟩ := h
   have defs := layers read.scope imports
-  refine ⟨?_,defs⟩
-  rw [read.emitted]
-  exact (walk read.walk (resolved read.input) defs ⟨by simp [OutputRows],books⟩).1
+  have clean := walk read.walk (resolved read.input) defs ⟨by simp [OutputRows],books⟩
+  refine ⟨?_,defs,?_⟩
+  · rw [read.emitted]; exact clean.1
+  · rw [read.collections]; exact clean.collections path
 
 end Lines
 

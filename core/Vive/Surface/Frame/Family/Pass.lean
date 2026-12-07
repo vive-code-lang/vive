@@ -83,13 +83,19 @@ structure Prepared where
   hidden : Std.HashSet Nat
   expanded : Bool
   rows : Array ExpandedRow
+  books : DeclarationFamily.BookSource
+
+/-- Statement fragments see the expanded module's imported and local
+    tables. Finish its prefix on the first named assembly selection. -/
+def State.collections (path : String) (s : State) : DeclarationFamily.BookSource :=
+  Thunk.mk fun _ => (s.books.advance path s.output.rows).map (·.codes)
 
 def prepare (path source : String) (imports : DeclarationFamilies)
     (codes : Codes := {}) : Except String Prepared := do
   let (lines,hidden) := Source.Comments.templateRows source
   let families ← Collection.scope path lines hidden imports
   let out ← run path lines hidden families {books := {codes}}
-  return ⟨families,hidden,out.expanded,out.output.rows⟩
+  return ⟨families,hidden,out.expanded,out.output.rows,out.collections path⟩
 
 end FamilyPass
 end Vive.Surface.Frame
