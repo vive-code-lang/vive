@@ -263,6 +263,48 @@ refuses.
 - `residue_count(first step count modulus width)` counts indices `0 ≤ i < count` with `(first + i * step) % modulus < width`. `residue_any` takes the same words and returns 1 if any index qualifies and 0 otherwise. Both refuse a zero modulus. They use the full product at the endpoint, reduce the modulus by Euclidean steps, and take logarithmic time. [Source](residue_window.vive) · [Checks](../tests/integration/integers/check.py)
 - `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero. `bits_count_ones` counts set bits across the full 64-bit word. `bits_count_ones32` counts set bits in the low 32 bits and ignores the upper half. `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Population count](bit_count.vive) · [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
 
+### Bitmaps over borrowed words
+
+[`std/bitmap.vive`](bitmap.vive) numbers bits from the least significant bit
+of word zero. Bit 64 is the least significant bit of word one. For a
+little-endian byte image, access each word through `LE64`.
+
+```vive
+import std/bitmap.vive
+
+fn mark_interval edit words:mutview<word>, first stop:word
+  expand BitmapWords first stop i mask
+    words[i] |= mask
+```
+
+The fragments capture their word inputs once. `BitmapWords` visits the masks for `[first, stop)` in ascending word order.
+Empty and reversed intervals skip the body. The example marks a range in
+the caller's storage. A short view refuses at the first missing word.
+Earlier words have already received their masks. For example, marking
+`[63, 65)` in a one-word view sets bit 63 before the access to word one
+refuses.
+
+`expand BitmapEdges first stop left right head tail` computes the two
+boundary words independently. `left` contains `first`, and `right` contains
+`stop - 1` with unsigned wraparound. `head` selects bits from `first`
+upwards and `tail` selects through `stop - 1`. When both edges of a forward
+interval share a word, its mask is `head & tail`.
+
+`bitmap_contains(words bit)?` tests one bit. `bitmap_exchange(edit words, bit
+value)?` sets it for nonzero `value` or clears it for zero and returns the
+previous bit. An optional last argument `base` selects the first word of a
+bitmap within a larger view. Both calls refuse if `base + bit / 64`
+overflows or that word is absent. An exchange publishes its write after
+this check.
+
+`expand CoverShifts count step shift` builds a union of translated copies
+from one initial copy. In the body, combine the current union with itself
+translated by `shift`. The resulting set covers translations by
+`0, step, ..., (count - 1) * step` modulo 2^64. Each iteration
+doubles the prefix or finishes the partial last group. A `continue` in the
+body advances to the next shift. Counts zero and
+one skip the body, so handle an empty set at the call site.
+
 ### Sets of byte values
 
 A [`ByteSet`](byte_set.vive) uses four words. Values and offsets wrap

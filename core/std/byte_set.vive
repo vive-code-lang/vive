@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+import bitmap.vive
+
 defaults word wrapping
 
 # Bit i in word j represents the byte 64*j+i.
@@ -30,16 +32,12 @@ fn translate &mask amount -> :ByteSet
 # Union of the translations by k*step for 0 <= k < count.
 fn cover mask count step
   if !count then mask = ..0
-  # Double a prefix, overlapping the last two prefixes as needed.
-  span = 1
-  while span < count
-    next = min(span, count - span)
-    amount = (next * step) & 255
+  expand CoverShifts count step amount
+    amount &= 255
     if !amount return
     more = translate(mask, amount)?
     for i, part in more.words
       words[i] |= part
-    span += next
 
 fn intersects &mask begin length =>
   skip = begin & 63

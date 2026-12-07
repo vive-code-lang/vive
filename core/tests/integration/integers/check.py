@@ -51,6 +51,41 @@ def residue_windows(root):
     exercise(root, 'residue_any', words, c.c_uint64, probes, source)
 
 
+def bitmap_words(root):
+    word = c.c_uint64
+    span = [c.POINTER(word), c.c_size_t]
+    mark = compile_probe(root, 'mark_interval', SOURCE)
+    mark.argtypes, mark.restype = [*span, word, word], c.c_bool
+    initial = (1, 0, 1 << 63)
+    for size in range(4):
+        for first, stop in [(0, 0), (96, 2), (63, 64), (63, 65), (64, 128), (11, 190)]:
+            words = (word * 3)(*initial)
+            expected = list(initial)
+            for bit in range(first, min(stop, size * 64)):
+                expected[bit // 64] |= 1 << (bit % 64)
+            ok = mark(words, size, first, stop)
+            assert ok == (first >= stop or stop <= size * 64)
+            assert list(words) == expected, (size, first, stop)
+
+    exchange = compile_probe(root, 'bitmap_exchange', CORE / 'std' / 'bitmap.vive')
+    exchange.argtypes, exchange.restype = [*span, word, word, word, c.POINTER(word)], c.c_bool
+    words, prior = (word * 2)(31, 0), word()
+    for value, before, after in [(7, 0, 1 << 63), (1, 1, 1 << 63), (0, 1, 0)]:
+        assert exchange(words, 2, 63, value, 1, c.byref(prior))
+        assert (prior.value, list(words)) == (before, [31, after])
+    maximum = 2**64 - 1
+    prior.value = 73
+    assert not exchange(words, 2, 64, 0, maximum, c.byref(prior))
+    assert (prior.value, list(words)) == (73, [31, 0])
+    contains = compile_probe(root, 'bitmap_contains', CORE / 'std' / 'bitmap.vive')
+    contains.argtypes, contains.restype = [*span, word, word, c.POINTER(word)], c.c_bool
+    assert not contains(words, 2, 64, maximum, c.byref(prior))
+    assert prior.value == 73
+
+    exercise(root, 'sum_shifts', [word, word], word, [(7, 1, 4)])
+    exercise(root, 'edge_intersection', [word, word], word, [(61, 64, 7 << 61)])
+
+
 def byte_sets(root):
     word = c.c_uint64
     bits = word * 4
@@ -151,6 +186,7 @@ def main():
         root = Path(tmp)
         byte_lanes(root)
         residue_windows(root)
+        bitmap_words(root)
         byte_sets(root)
         limb_remainders(root)
         exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])

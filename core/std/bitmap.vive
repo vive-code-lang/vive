@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+places: word
+
+fragment BitmapEdges first:word stop:word left right head tail
+  left right = first / 64, (stop -% 1) / 64
+  head tail = word.max <<% (first & 63), word.max >> ((0 -% stop) & 63)
+
+# Visit each intersected word of [first, stop) in increasing order.
+fragment BitmapWords first:word stop:word index mask local left right head tail
+  if first < stop
+    expand BitmapEdges ..
+    for index in left..(right + 1)
+      mask = if index == left then head else word.max
+      if index == right then mask &= tail
+      ..body
+
+# Successive unions with shifted copies grow the prefix to count copies.
+fragment CoverShifts count:word step:word shift local done size
+  done = 1
+  while done < count
+    size = min(done, count - done)
+    shift = size *% step
+    done += size
+    ..body
+
+namespace bitmap
+fn contains(words:view<word>, bit:word, base:word=0) =>
+  words[base + bit / 64].bits[bit & 63]
+
+fn exchange(edit words:mutview<word>, bit value:word, base:word=0) =>
+  i = base + bit / 64
+  old mask = words[i], 1 << (bit & 63)
+  words[i] = if value then old | mask else old & (mask ^ word.max)
+  (old & mask) != 0

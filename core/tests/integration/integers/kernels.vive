@@ -1,3 +1,4 @@
+import ../../../std/bitmap.vive
 import ../../../std/splitmix64.vive
 import ../../../std/signed_divmod.vive
 import ../../../std/word_product.vive
@@ -175,3 +176,24 @@ fn philox_sample(low high key size lane blocks index:word) -> sample:word
   else
     philox4x32_10_words(edit output[..size], low, high, key, lane)?
   return output.u32le[4 * index]
+
+places: word
+
+fn mark_interval edit words:mutview<word>, first stop:word
+  expand BitmapWords first stop i mask
+    words[i] |= mask
+
+fn sum_shifts bound factor:word =>
+  count step total skipped = bound factor ..0
+  expand CoverShifts count step shift
+    count step = ..0
+    if shift == 2 && !skipped
+      skipped = 1
+      continue
+    total += shift
+  total
+
+fn edge_intersection first stop:word =>
+  left right = first stop
+  expand BitmapEdges left right left right head tail
+  head & tail
