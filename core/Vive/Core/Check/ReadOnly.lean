@@ -26,6 +26,7 @@ theorem checked_positions (ok : checkRequiredReadOnly g = .ok ()) : Declared g :
   intro index _ _ h
   split at h <;> try contradiction
   rename_i arg found
+  rw [List.getElem?_toArray] at found
   split at h <;> try contradiction
   rename_i live
   split at h <;> try contradiction

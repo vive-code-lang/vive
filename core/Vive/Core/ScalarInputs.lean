@@ -1,7 +1,7 @@
 import Vive.Core.FieldProjection
 import Vive.Core.Check.BankEffects
 import Vive.Core.SourceScope
-import Vive.Core.ScalarInputs.Forwarding
+import Vive.Core.ScalarInputs.Uses
 import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.ValueInputs
 
@@ -34,18 +34,42 @@ private def writeOrigin {p : Checked} (ctx : Forwarding p) (proc : CheckedProc) 
     return s!"'{line.words.head!}' at {line.location} may write '{input}' in '{name}'."
   return s!"'{proc.decl.name}' may write its entry value."
 
+private def multipleRequests (proc : CheckedProc) :=
+  (proc.decl.requiredReadOnly matches _ :: _ :: _) && proc.code.any (· matches .step (.call ..) ..)
+
+/-- Reuse call positions for multiple requests in one worker. On failure
+    the ordinary checks still choose the first diagnostic and its origin. -/
+private def requested {p : Checked} (ctx : Forwarding p) (cache : Thunk Forwarded.Index)
+    (share : Bool) (q : CheckedProc) (i : Nat) :=
+  (share && q.decl.nativeLeaf.isNone && cache.get.preserves p ctx (q.decl.name,i)) ||
+    acceptsReadOnly p q i ctx
+
+@[simp] private theorem requested_eq (p : Checked) (share) (q) (i) :
+    requested (.indexed p) (deferredIndex fun _ => Forwarded.prepare p) share q i =
+      acceptsReadOnly p q i (.indexed p) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [requested,Bool.or_eq_true,Bool.and_eq_true]
+  refine ⟨?_,Or.inr⟩
+  rintro (⟨⟨_,none_⟩,ok⟩|ok)
+  · have yes := Forwarded.covered p q i ok
+    simp [Id.run,acceptsReadOnly,Option.isNone_iff_eq_none.mp none_,yes]
+  · exact ok
+
 /-- Ordinary logical scalar inputs retain their entry values on both exits.
     Explicit Core procedures carry no requests. Non-scalars keep their existing
     resource/view rules; abstract parameters are checked again in concrete views. -/
 def checkRequiredReadOnly (program : Checked) : Result Unit := do
   let ctx := Forwarding.indexed program
+  let cache := deferredIndex fun _ => Forwarded.prepare program
   for proc in program.procs do
+    let args := proc.decl.args.toArray
+    let share := multipleRequests proc
     for i in proc.decl.requiredReadOnly do
-      let some input := proc.decl.args[i]? |
+      let some input := args[i]? |
         throw s!"{proc.decl.location}: invalid logical readonly input position {i}"
       unless input.live do
         throw s!"{proc.decl.location}: logical readonly input '{input.name}' must be live"
-      if input.ty.isScalar && !acceptsReadOnly program proc i ctx then
+      if input.ty.isScalar && !requested ctx cache share proc i then
         throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
 
 def requireReadOnly {p : Checked} (ctx : Forwarding p) (target : CheckedProc)

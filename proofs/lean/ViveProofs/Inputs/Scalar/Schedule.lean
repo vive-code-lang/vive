@@ -50,7 +50,7 @@ def collect (g : Checked) := ScalarInputs.collect g (.direct g)
 
 theorem step (g : Checked) (n : Nat) (k : Formal) (todo seen : List Formal) :
     collect g (n+1) (k::todo) seen = collect g n ((children g k).foldl (enqueue (k::seen)) todo) (k::seen) := by
-  rw [collect,ScalarInputs.collect]
+  rw [collect,ScalarInputs.collect,ScalarInputs.collectWith,ScalarInputs.visit]
   simp only [children,List.foldl_append,List.foldl_map]
   cases g.findProc? k.1
   · rfl

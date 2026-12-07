@@ -42,49 +42,9 @@ def primitiveKeeps (i : Nat) (op : Op) : Bool :=
   | some changed => !changed.contains i
   | none => SlotUse.disjoint i op
 
-/-- Follow one actual wherever it occurs, in formal order. Scanning many
-    logical inputs should never rebuild the entire list of indexed pairs. -/
-@[specialize] private def scan (i : Nat) (step : α → Nat → α) : List Nat → Nat → α → α
-  | [], _, value => value
-  | a :: args, j, value => scan i step args (j+1) (if a == i then step value j else value)
-
-private def enqueueAt {α : Type} (args : List Nat) (i : Nat) (step : α → Nat → α) (todo : α) :=
-  args.zipIdx.foldl (fun todo (a,j) => if a == i then step todo j else todo) todo
-
-@[inline] private def enqueueFast {α : Type} (args : List Nat) (i : Nat) (step : α → Nat → α) (todo : α) :=
-  scan i step args 0 todo
-
-@[csimp] private theorem enqueue_eq : @enqueueAt = @enqueueFast := by
-  funext α args i step todo
-  suffices ∀ j, (args.zipIdx j).foldl (fun todo (a,k) => if a == i then step todo k else todo) todo =
-      scan i step args j todo from this 0
-  intro j
-  induction args generalizing j todo with
-  | nil => rfl
-  | cons a rest ih => rw [List.zipIdx_cons,List.foldl_cons,scan,ih]
-
-private def permittedAt (args : List Nat) (i : Nat) (allow : Nat → Bool) :=
-  args.zipIdx.all (fun (a,j) => a != i || allow j)
-
-@[inline] private def permittedFast (args : List Nat) (i : Nat) (allow : Nat → Bool) :=
-  scan i (fun ok j => ok && allow j) args 0 true
-
-@[csimp] private theorem permitted_eq : permittedAt = permittedFast := by
-  funext args i allow
-  suffices ∀ j ok, (ok && (args.zipIdx j).all (fun (a,k) => a != i || allow k)) =
-      scan i (fun valid k => valid && allow k) args j ok from this 0 true
-  intro j ok
-  induction args generalizing j ok with
-  | nil => simp [scan]
-  | cons a rest ih =>
-    rw [List.zipIdx_cons,List.all_cons,scan,← ih]
-    by_cases h : a = i
-    · simp [h,Bool.and_assoc]
-    · simp [bne,h,beq_eq_false_iff_ne.mpr h]
-
 def permits (formals : List Formal) (i : Nat) : Instr → Bool
-  | .step (.call name _ args windows) .. => permittedAt args i fun j =>
-      formals.contains (name,j) && !windows.any (·.position == j)
+  | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
+      a != i || (formals.contains (name,j) && !windows.any (·.position == j))
   | .step op .. => primitiveKeeps i op
   | _ => true
 
@@ -111,22 +71,29 @@ def specializations (p : Checked) (name : String) : List (List Ty × String) :=
   | some b => if b.hasDefault then b.targets else []
   | none => []
 
+abbrev Enqueue := List Formal → Formal → List Formal
+
+def forward (i : Nat) (enqueue : Enqueue) (todo : List Formal) : Instr → List Formal
+  | .step (.call name _ args _) .. =>
+    args.zipIdx.foldl (fun todo (a,j) => if a == i then enqueue todo (name,j) else todo) todo
+  | _ => todo
+
+def visit (ctx : Forwarding p) (key : Formal) (enqueue : Enqueue) (todo : List Formal) :=
+  (ctx.find? key.1).elim todo fun proc => proc.code.foldl (forward key.2 enqueue) todo
+
 /-- Only visit parameters reached by forwarding this actual. Every queued
     parameter is distinct. The program's formal count bounds the search
     even for mutually recursive procedures. -/
-def collect (p : Checked) (ctx : Forwarding p) : Nat → List Formal → List Formal → List Formal
+def collectWith (p : Checked) (follow : Formal → Enqueue → List Formal → List Formal) : Nat → List Formal → List Formal → List Formal
   | 0, _, seen | _ + 1, [], seen => seen
   | fuel + 1, key :: todo, seen =>
     let seen := key :: seen
     let enqueue := fun (todo : List Formal) (child : Formal) =>
       if seen.contains child || todo.contains child then todo else child :: todo
     let todo := (specializations p key.1).foldl (fun rest entry => enqueue rest (entry.2,key.2)) todo
-    let pending := (ctx.find? key.1).elim todo fun proc =>
-      proc.code.foldl (init := todo) fun todo instr => match instr with
-        | .step (.call name _ args _) .. =>
-          enqueueAt args key.2 (fun todo j => enqueue todo (name,j)) todo
-        | _ => todo
-    collect p ctx fuel pending seen
+    collectWith p follow fuel (follow key enqueue todo) seen
+
+def collect (p : Checked) (ctx : Forwarding p) := collectWith p (visit ctx)
 
 def forwardingPlan (p : Checked) (key : Formal) (ctx := Forwarding.direct p) :=
   collect p ctx ctx.bound.get [key] []

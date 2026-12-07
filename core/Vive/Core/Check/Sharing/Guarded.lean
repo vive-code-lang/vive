@@ -63,6 +63,7 @@ private theorem requests (run : checkRequiredReadOnly p = .ok ()) :
   intro index _ _ h
   split at h <;> try contradiction
   rename_i arg found
+  rw [List.getElem?_toArray] at found
   split at h <;> try contradiction
   split at h <;> try contradiction
   rename_i ok
