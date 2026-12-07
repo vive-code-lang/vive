@@ -398,7 +398,7 @@ own input words. [Vive implementation](splitmix64.vive), [reference stream](http
 
 ### Generate a Philox4x32-10 block
 
-Select the `philox` module and call
+Select `philox_block` for a stateless permutation. Call
 `a, b, c, d = philox4x32_10(counter_low, counter_high, key)?` with
 four word destinations, each holding one 32-bit lane. The first two
 arguments pack the four counter lanes in low-to-high order. The third
@@ -408,7 +408,8 @@ and the key zero, the output lanes are `0x6627e8d5`, `0xe169c58d`,
 `0xbc57ac4c` and `0x9b00dbd8`. The caller chooses the next counter
 and how many lanes to consume.
 
-For consecutive counters, `philox4x32_10_blocks(edit dst, low, high, key)?`
+The `philox` module also supplies the permutation and fills buffers
+from consecutive counters. `philox4x32_10_blocks(edit dst, low, high, key)?`
 fills a byte view with four little-endian 32-bit words per block. The length
 must be divisible by 16. Each block advances the 128-bit counter by one,
 carrying from `low` to `high` and wrapping after the all-ones counter.

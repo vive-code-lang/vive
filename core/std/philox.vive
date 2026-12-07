@@ -1,23 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub imports philox_block
 
 defaults word wrapping
 signature edit: dst:mutbytes
-
-# Split the 128-bit counter and 64-bit key into low-to-high 32-bit lanes.
-# Each round exchanges the two products and xors in the advancing key.
-fragment Philox4x32Permutation
-  a b = counter_low.low, counter_low.high
-  c d = counter_high.low, counter_high.high
-  k0 k1 = key.low, key.high
-  for round in ..10
-    x = 0xd2511f53 * a
-    y = 0xcd9e8d57 * c
-    static for hi lo product seed increment in [a b y k0 0x9e3779b9, c d x k1 0xbb67ae85]
-      hi = (product.high ^ lo ^ (seed + round * increment)).low
-      lo = product.low
-
-fn philox4x32_10 counter_low counter_high key -> a b c d
-  expand Philox4x32Permutation
 
 private fn philox_counter low high index -> first second
   first = low + index
