@@ -19223,6 +19223,21 @@
     },
     {
       "path": "core/tests/integration/foreign_callback/loans.vive"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Pricing.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Traversal.lean"
+    },
+    {
+      "path": "core/std/bitmap.vive"
+    },
+    {
+      "path": "core/std/byte_scans.vive"
+    },
+    {
+      "path": "core/std/slice_compare.vive"
     }
   ],
   "review_reason": "Review filtered traversals, structural record comparisons, nested assembly templates and the borrowed bitmap and slice APIs. The new rules lower to existing Core operations. Shared workers, loop bounds, table storage and interleaved loads preserve checked refusal and arithmetic effects."
