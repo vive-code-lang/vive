@@ -84,7 +84,7 @@ private def references (g : Checked) (retained : InputPlan) : References := Id.r
   if roots.isEmpty then return {}
   let index := ContextCalls.CallIndex.build g.procs names.contains
   let calls : Calls := index.sites.map fun _ sites =>
-    sites.map fun site => (site.caller.decl.name,(site.args?.getD []).toArray)
+    sites.map fun site => (site.caller.decl.name,(site.args?.getD []).toArray.map SSA.Binding.home)
   let mut refs : References := {}
   for root in roots do
     if let some chain := chain? roles calls root then

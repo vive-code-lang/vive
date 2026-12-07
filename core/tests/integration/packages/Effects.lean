@@ -23,7 +23,36 @@ private def exactAccesses : IO Unit := do
                   body.replace "failed: return err" "failed: jump failed"] do
     unless (← summary changed).isNone do throw (IO.userError "exact read lost an observable result or exit")
 
+-- All calls pass the same bias. Only the first also fixes the mode.
+private def refined : IO Unit := do
+  let text := "proc adjust in mode:word bias:word out?:word ok = out err =
+  eq mode 1 -> add_bias subtract_bias
+add_bias: add out bias mode
+  return ok
+subtract_bias: sub out bias mode
+  return ok
+end
+proc pair in mode:word left?:word right?:word ok = left right err =
+  locals a:word b:word
+  call adjust 1 0 a ?
+  call adjust mode 0 b ?
+  set left a
+  set right b
+  return ok
+end"
+  let checked ← IO.ofExcept (Compiler.fromSource text)
+  let plan := ContextCalls.prepare checked "pair" (InputPlan.analyze checked)
+  let caller ← IO.ofExcept (plan.graph.procedure "pair")
+  let calls := caller.code.toList.filterMap fun instr =>
+    match instr with
+    | .step (.call name ..) .. => some name
+    | _ => none
+  let [first,second] := calls | throw (IO.userError "expected both calls")
+  unless second == "adjust" && (plan.choices[first]?).any (·.source == "adjust") do
+    throw (IO.userError "expected only the fixed call to specialize")
+
 def main : IO Unit := do
+  refined
   exactAccesses
   let checked ← IO.ofExcept (Compiler.fromSource source)
   let plan := ContextCalls.prepare checked "direct" (InputPlan.analyze checked)

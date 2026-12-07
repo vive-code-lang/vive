@@ -851,18 +851,21 @@ unit can inherit the caller's known inputs. The argument must still hold the
 original input at the call. A call from another entry or one of several
 versions cannot supply that value on its own.
 
-If the shared inputs save too little work, the
-[planner](../Vive/Core/Optimize/ContextCalls.lean) groups the calls by
-their full set of known arguments. For example, two callers may
-convert the same row width to different formats. Knowing the width
-may eliminate no work. Knowing the format lets each caller drop
-the other conversion.
+If the shared inputs save too little work and the calls supply different
+tuples, the [planner](../Vive/Core/Optimize/ContextCalls.lean) groups the
+calls by their full set of known arguments. For example, two callers may
+convert rows of the same width to different formats. The width alone
+may eliminate no work, but fixing the format selects one conversion.
 
-Vive splits the local worker only if every call is covered and the
-versions together cost no more than the general body. Each version
-can then participate in loop optimization. A call without any known
-inputs keeps the general body. The planner stops as soon as a group
-fails to save work or the total exceeds the budget. The shared
+A third caller could pass the same width and choose the format at
+runtime. That caller keeps the general worker. Vive can still specialize
+the first two calls if each format gives a smaller body containing no
+calls. Each added body can then participate in loop optimization.
+
+All the specialized versions together must cost no more than the
+original body. The planner stops if a group with more specific inputs
+saves too little work or the total exceeds the budget. A call with no
+known inputs prevents splitting a local public worker. The shared
 inputs need at most one extra analysis per worker.
 
 [Check coverage](checked-declarations.md#check-proof-coverage) for the

@@ -25,9 +25,10 @@ structure Plan where
 
 structure Site where
   caller : CheckedProc
+  firstLocal : Nat
   literals : Thunk (Std.HashMap Nat UInt64)
   pc : Nat
-  args? : Option (List Nat)
+  args? : Option (List SSA.Binding)
 
 private structure Group where
   arguments : Arguments
@@ -67,23 +68,33 @@ private def issued (code : List (Instr × Nat)) : Nat :=
 /-- Known formal inputs of earlier workers specialized in place. -/
 private abbrev SharedInputs := Std.HashMap String (Std.HashMap Nat UInt64)
 
-private def Site.literal? (s : Site) (known : SharedInputs) : Nat → Option UInt64 :=
-  let inputs := known.getD s.caller.decl.name {}
-  fun i => match s.caller.graph.valueAt? s.pc i with
+@[inline] private def Site.literal? (s : Site) (inputs : Option (Std.HashMap Nat UInt64))
+    (actual : SSA.Binding) : Option UInt64 :=
+  let i := actual.home
+  let materialized? := fun slot => if slot < s.firstLocal then none else s.literals.get[slot]?
+  match actual.input? <|> s.caller.graph.valueAt? s.pc i with
   | some (.literal k) => some k
-  | some (.input j) => s.literals.get[i]? <|> inputs[j]?
+  | some (.input j) => materialized? i <|> inputs.bind (·[j]?)
   | some (.result pc _ true) =>
     match s.caller.code[pc]! with
     | .step (.bin op _ (.lit a) (.lit b)) .. => some (op.eval a b)
-    | _ => s.literals.get[i]?
-  | _ => s.literals.get[i]?
+    | _ => materialized? i
+  | _ => materialized? i
 
-/-- Literal values known at this call, indexed by their callee input positions. -/
-private def formals (site : Site) (q : CheckedProc) (known : SharedInputs) (actuals : List Nat) : Arguments :=
-  let literal? := site.literal? known
-  (q.decl.args.zip actuals).zipIdx.filterMap fun ((s,i),formal) => do
-    guard (s.ty == .word && s.live)
-    return (formal,← literal? i)
+-- The operands belong to the checked graph. Borrow their list when
+-- collecting known inputs so we allocate just the sparse tuple.
+set_option compiler.reuse false in
+private def Site.formals (s : Site) (positions : List (Option Nat)) (known : SharedInputs) : Arguments := Id.run do
+  let some args := s.args? | return []
+  return collect (s.literal? known[s.caller.decl.name]?) positions args
+where
+  @[specialize] collect (literal? : SSA.Binding → Option UInt64) : List (Option Nat) → List SSA.Binding → Arguments
+    | some i :: slots,actual :: args =>
+      match literal? actual with
+      | some v => (i,v) :: collect literal? slots args
+      | none => collect literal? slots args
+    | none :: slots,_ :: args => collect literal? slots args
+    | _,_ => []
 
 /-- Collect candidate sites before determining their literal contexts.
     Later planning may exhaust its work allowance after the first target. -/
@@ -96,44 +107,62 @@ def CallIndex.build (callers : List CheckedProc) (candidate : String → Bool) :
   let mut sites : Std.HashMap String (List Site) := {}
   for p in callers do
     let arms := if Parallel.hasGate p then Parallel.workerCalls p else {}
+    let firstLocal := p.decl.args.length
     let literals := Thunk.mk fun _ => ScalarInputs.literalActuals p
-    for h : pc in [:p.code.size] do
-      let .step (.call name types args _) .. := p.code[pc] | continue
+    for h : pc in [:p.graph.sites.size] do
+      let .step (.call name types args _) .. := p.graph.sites[pc].instruction | continue
       unless candidate name do continue
-      let site := Site.mk p literals pc (if !arms.contains pc && types.isEmpty then some args else none)
+      let site := Site.mk p firstLocal literals pc (if !arms.contains pc && types.isEmpty then some args else none)
       let prior := sites.getD name []
       if prior.isEmpty then order := order.push name
       sites := sites.insert name (site :: prior)
   return ⟨order,sites⟩
 
+/-- Resolve each site's eligible inputs once. Each tuple stores only
+    slots with known values, in ascending formal order. -/
+private def CallIndex.rows (index : CallIndex) (q : CheckedProc) (requireKnown : Bool := false)
+    (known : SharedInputs := {}) : List (Site × Arguments) := Id.run do
+  let sites := index.sites.getD q.decl.name []
+  if sites.isEmpty then return []
+  let positions := q.decl.args.mapIdx fun i slot => if slot.live && (slot.ty matches .word) then some i else none
+  let mut rows := []
+  for site in sites do
+    let args := site.formals positions known
+    if requireKnown && args.isEmpty then return []
+    rows := (site,args) :: rows
+  return rows.reverse
+
+private def commonArgs : Arguments → Arguments → Arguments
+  | (i,x) :: xs,(j,y) :: ys =>
+    if i < j then commonArgs xs ((j,y) :: ys)
+    else if i > j then commonArgs ((i,x) :: xs) ys
+    else if x == y then (i,x) :: commonArgs xs ys
+    else commonArgs xs ys
+  | _,_ => []
+termination_by xs ys => xs.length + ys.length
+
+private def uniform? (rows : List (Site × Arguments)) : Option (Group × Bool) := do
+  let (_,first) :: rest := rows | none
+  guard (!first.isEmpty)
+  let mut shared := first
+  let mut more := false
+  for (_,args) in rest do
+    if args == shared then continue
+    more := true
+    shared := commonArgs shared args
+    guard (!shared.isEmpty)
+  return (⟨shared,rows.map Prod.fst,rows.length⟩,more)
+
 /-- Sites run from the latest call to the earliest. The first encounter
     with a tuple fixes its priority when two residuals have equal gains. -/
-private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown : Bool := false)
-    (known : SharedInputs := {}) : List Group := Id.run do
+private def groups (rows : List (Site × Arguments)) : List Group := Id.run do
   let mut groups : Std.HashMap Arguments Group := {}
   let mut order := #[]
-  for site in index.sites.getD q.decl.name [] do
-    let args := site.args?.elim [] (formals site q known)
-    if requireKnown && args.isEmpty then return []
+  for (site,args) in rows do
     let old := groups[args]?
     if old.isNone then order := order.push args
     groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
   return order.toList.filterMap groups.get?
-
-/-- The shared literals and whether the first call supplied more. If that
-    call supplied exactly these literals, a failed trial also rules out a split. -/
-private def CallIndex.uniform? (index : CallIndex) (q : CheckedProc) (known : SharedInputs) : Option (Group × Bool) := do
-  let sites ← index.sites[q.decl.name]?
-  let first :: rest := sites | none
-  let mut shared := formals first q known (← first.args?)
-  let supplied := shared.length
-  guard (!shared.isEmpty)
-  for site in rest do
-    let row := (← site.args?).toArray
-    let literal? := site.literal? known
-    shared := shared.filter fun (i,n) => row[i]?.bind literal? == some n
-    guard (!shared.isEmpty)
-  return (⟨shared,sites,sites.length⟩,shared.length < supplied)
 
 private def localIndex (g : Checked) (root : String) : CallIndex :=
   let byName := g.proceduresByName
@@ -146,7 +175,8 @@ private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) 
   let seed : SSA.Environment := Std.HashMap.ofList (args.map fun (i,n) => (SSA.Value.input i,n))
   Optimizer.WordPropagation.analyze q inputs seed
 
-private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat) : Option (Variant q) := do
+private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat)
+    (leafOnly := false) : Option (Variant q) := do
   guard (!group.arguments.isEmpty)
   let facts ← propagate q inputs group.arguments
   let worker := facts.materialize inputs
@@ -154,7 +184,7 @@ private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (or
   let cost := issued code
   guard (cost < original)
   -- A non-leaf public specialization must save at least its remaining cost.
-  unless q.decl.isPrivate || cost ≤ original - cost do
+  if leafOnly || (!q.decl.isPrivate && cost > original - cost) then
     guard (!code.any fun (op,_) => op matches .step (.call ..) ..)
   return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs,facts.materialize_graph inputs⟩
 
@@ -173,7 +203,7 @@ private def Group.callers (g : Group) : Nat := Id.run do
 /-- Each tuple carries the number of distinct caller bodies using it.
     Only consider a private dispatcher when every site supplies literals. -/
 def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List (Arguments × Nat)) :=
-  match index.groups q true with
+  match groups (index.rows q true) with
   | [] => none
   | contexts => some (contexts.map fun g => (g.arguments,g.callers))
 
@@ -229,8 +259,9 @@ def leafPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : 
     inputs and counting the reachable operations in the residual worker.
     Equal argument tuples share a body. With one context the original worker
     can specialize in place. Several private contexts share one callee-wide allowance
-    for additional instructions. A public copy can split only if the
-    variants cover every call and together fit one original body. -/
+    for additional instructions. Public variants must cover every refinement
+    and together fit one original body. When unrefined calls keep the
+    general worker, each added variant must also be a leaf. -/
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
   if g.procs.length < 2 then return ⟨g,{}⟩
   let classes := localIndex g root
@@ -244,11 +275,14 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   for member : q in g.procs do
     let name := q.decl.name
     if q.code.size > work then continue
-    let common := if q.decl.isPrivate then none else classes.uniform? q known
-    let mut entries := if common.isSome then [] else classes.groups q (!q.decl.isPrivate) known
+    let rows := classes.rows q (!q.decl.isPrivate) known
+    if rows.isEmpty then continue
+    let common := if q.decl.isPrivate then none else uniform? rows
+    let mut entries := if common.isSome then [] else groups rows
     unless common.isSome || entries.any (!·.arguments.isEmpty) do continue
     let original := issued (q.reachable.toOption.getD [])
     let mut variants := #[]
+    let mut keepGeneral := false
     if let some (group,more) := common then
       if let some v := residual? q inputs group original then
         variants := #[v]
@@ -256,9 +290,13 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       else
         -- At most one extra trial per worker before the bounded split.
         unless more && 2 * q.code.size ≤ work do continue
-        entries := classes.groups q true known
+        entries := groups rows
+        -- Calls supplying exactly the unsuccessful shared inputs keep the
+        -- original worker. Only the more specific tuples need a trial.
+        keepGeneral := entries.any (·.arguments == group.arguments)
+        if keepGeneral then entries := entries.filter (·.arguments != group.arguments)
     let contexts := entries.length
-    let shared := contexts ≤ 1
+    let shared := !keepGeneral && contexts ≤ 1
     let split := !q.decl.isPrivate && !shared
     if split && contexts * q.code.size > work then continue
     let mut total := 0
@@ -266,7 +304,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       if group.arguments.isEmpty then continue
       if q.code.size > work then break
       work := work - q.code.size
-      if let some v := residual? q inputs group original then
+      if let some v := residual? q inputs group original keepGeneral then
         total := total + v.residual
         if split && total > original then break
         variants := variants.push v

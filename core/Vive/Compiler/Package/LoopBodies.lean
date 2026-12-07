@@ -106,7 +106,7 @@ private abbrev Lengths := Array (Option Nat)
 private def suppliedLengths (site : ContextCalls.Site) : Lengths := Id.run do
   let some args := site.args? | return #[]
   let p := site.caller
-  let mut counts := args.toArray.map (fixedCount? p site.pc)
+  let mut counts := args.toArray.map fun arg => fixedCount? p site.pc arg.home
   if let .step (.call _ _ _ windows) .. := p.code[site.pc]! then
     for w in windows do
       counts := counts.set! w.position (knownWord? p site.pc w.count)
