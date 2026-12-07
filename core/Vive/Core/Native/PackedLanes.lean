@@ -62,13 +62,29 @@ private def bitWidth (p : IEEE.Precision) : WordRep :=
 
 private def bits (p : IEEE.Precision) (value : String) := s!"(({ctype (bitWidth p)})({value}))"
 
+/-- Either half of a loaded word still depends on the captured address.
+    Derive both projections from the read width so a shift to zero cannot qualify. -/
+private def inputView? (plan : Plan p) (operand : Term) : Option Nat := do
+  let read : Term → Option (Nat × ByteLayout)
+    | .read s => some (s.view, s.layout)
+    | .gather i layout _ => some (i, layout)
+    | _ => none
+  let .binary op (.term i) (.literal n) := operand | return (← read operand).1
+  let (view, layout) ← read plan.body.terms[i]!
+  let half := (4 * layout.bytes).toUInt64
+  match op with
+  | .band => guard (n == layout.maxValue >>> half)
+  | .shr => guard (n == half)
+  | _ => none
+  return view
+
 /-- A direct read depends on this group's base pointer, and an earlier
     FP result already depends on its controls. Integer expressions can
     fold back to constants even if their sources vary between groups. -/
 def needsMix (plan : Plan p) : Value → Bool
   | .term i =>
     let producer := plan.body.terms[i]!
-    !producer.changesFPStatus && !(producer matches .read .. | .gather ..)
+    !producer.changesFPStatus && (inputView? plan producer).isNone
   | _ => false
 
 structure Inputs where
@@ -98,10 +114,7 @@ def inputs (plan : Plan p) (place : Nat → String) (arg : Arg → String) (env 
       match slots[i]!.ty with
       | .fp precision => some (s!"const uint{precision.width}_t",s!"VV_IEEE_CAPTURE{precision.width}",arg (.reg i))
       | _ => some (ty,"VV_IEEE_CAPTURE",arg (.reg i))
-    | .term k => match plan.body.terms[k]! with
-      | .read s => some (view s.view)
-      | .gather i .. => some (view i)
-      | _ => none
+    | .term k => (inputView? plan plan.body.terms[k]!).map view
   for node in plan.body.terms do
     unless node.changesFPStatus do continue
     for operand in node.operands do
