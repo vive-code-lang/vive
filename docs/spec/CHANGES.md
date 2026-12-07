@@ -20,12 +20,16 @@ provider's proof coverage. Unmodified installations of the same
 released compiler can share a package cache. Native CPU flags limit
 reuse of the compiled objects to a single boot session.
 
+A native C call can pass or return an ordinary public C product by
+value. A function pointer must use the generated product type.
 A trusted assembly template may declare `operand rm` for word inputs
 whose instructions accept either registers or memory. An input is
 sampled before the assembly runs, even if an instruction later
 changes the bytes it came from.
 
 The loop planner retains the scalars needed when a batch resumes.
+A comparison can select the result of two pure branches in the loop
+or in a helper. Checked guards apply only to the selected branch.
 Independent floating accumulators can share one traversal without
 changing the arithmetic order within a stream. Discarding a result,
 overwriting it or normalizing its NaN payload must preserve the
@@ -9371,3 +9375,5 @@ Interface review at `f4174cd47141fffc6f279f68b4f22fe3fe813c4a`: Review ordered r
 Interface review at `7c0f85a5933afe0975b44c6790f7ff460b65e0ee`: Maintain private layout visibility during inspection and archive loading
 
 Interface review at `3b11776a71bf7367fed751a6a92a8accfaae72a4`: Review static alternatives, ordered results and layout visibility
+
+Interface review at `f1c3f8d234424c4c2ea58eb2163dc992f3e129fe`: Admit by-value products at direct C calls and evaluate pure branches within a lap
