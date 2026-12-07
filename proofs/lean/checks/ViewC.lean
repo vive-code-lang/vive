@@ -5,6 +5,7 @@ import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.Objects
 import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
+import ViveProofs.Exports.BytePrefix
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
 
@@ -12,6 +13,15 @@ open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
 
 private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
+
+run_cmd do
+  let root := "byte_prefix_word"
+  let origin ← Vive.Compiler.load "../../core/std/byte_io.vive"
+  let (graph,_) ← IO.ofExcept (origin.prepareRoots root)
+  for style in [false,true] do
+    let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request style) graph root origin)
+    let some _ := ViveProofs.Libraries.Authored.ByteFields.Prefix.check? graph a.original
+      | throwError "incorrect padded prefix in the exported worker"
 
 run_cmd
   -- The copied loop captures the XOR once and increments its

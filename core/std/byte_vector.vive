@@ -1,4 +1,4 @@
-imports word_byte_search owned_vector
+imports byte_io word_byte_search owned_vector
 
 # The live buffer is the contiguous byte sequence. Public capacity retains
 # its byte count even when the allocation rounds up to a complete word.
@@ -52,12 +52,6 @@ fn slice(..ByteRead, val first count) -> part:slice<u8>@vec
   data = &vec.data
   slice.open part data first count ?
 
-namespace
-
-private fn octet_at edit part val index => part.u8[index]
-
-namespace byte_vector
-
 fn get(..ByteRead, index) -> byte
   let cell:ref<u8>, value:u8
   data = &vec.data
@@ -68,33 +62,7 @@ fn get(..ByteRead, index) -> byte
     return
   fail
 
-# The numeric result is big-endian and left-aligned. A short suffix is
-# padded with zero bits without reading past the end of its borrowed slice.
-fn prefix_word(..ByteRead, index) -> window
-  let part
-  size = len(..)?
-  guard index < size else refused
-  width = size - index
-  width = min(width, 8)
-  slice vec index width part?
-  if width == 8
-    slice.read window part 0 u64be else held
-    drop(part)
-    return
-  value, i, shift = 0, 0, 56
-  while i < width
-    octet_at part i byte else held
-    byte <<= shift
-    value |= byte
-    drop(byte)
-    shift -= 8
-    i += 1
-  drop(part)
-  return value
-  held:
-  drop(part)
-  refused:
-  fail
+fn prefix_word(..ByteRead, index) -> window = byte_prefix_word(vec.data[..], index)?
 
 namespace octet
 

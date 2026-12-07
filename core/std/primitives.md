@@ -36,6 +36,14 @@ bind `cell width _` to skip the mask.
 
 ## Parse a packet
 
+[`byte_prefix_word(src index)?`](byte_io.vive) reads up to eight
+bytes starting at `index`, most significant byte first. It fills any
+missing low bytes with zeros. For example, `byte_prefix_word("abcd", 2)?`
+returns `0x6364000000000000`. It refuses when `index >= src.len`.
+Lend a window of `src` to stop the read before the end of the source.
+The [export proof](../../proofs/lean/ViveProofs/Exports/BytePrefix.lean)
+covers padding, refusal and both public calling conventions.
+
 For a field at a known byte offset, use `read_le16` or `read_le32` and the corresponding writes. The `*_order` procedures take an order flag. Zero selects little endian and a nonzero flag selects big endian. For sequential fields, open a cursor over the unread interval `[first, stop)` of a borrowed byte view. The cursor belongs to that exact view. [Byte I/O](byte_io.vive) · [Cursor source](cursor.vive)
 
 | Open | Offset unit | Peek or read result |

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Exports.Authority
+import ViveProofs.Exports.BytePrefix
 import ViveProofs.Exports.Axis
 import ViveProofs.Exports.Executable
 import ViveProofs.Exports.Hosted
@@ -24,6 +25,8 @@ import ViveProofs.Exports.Target
     with the expanded source at the public result pointer.
     `Exports.Axis.exported` gives the minimum allocation and first
     offset for a signed row stride, with refusal on span overflow.
+    `Exports.BytePrefix.exported` gives the padded word at an admitted
+    index and refusal without publication at or past the end.
     `Exports.Document` establishes the same result for the independent
     lexical interpreter of an original text or file graph.
     `Exports.Conversion.bfloat_widen` and `bfloat_narrow` give the exact

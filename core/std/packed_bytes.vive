@@ -1,4 +1,4 @@
-import structural_keys.vive
+imports structural_keys byte_io
 
 # Big-endian words compare in byte order. A partial final word is zero-padded;
 # size distinguishes prefixes whose stored words otherwise compare equal.
@@ -8,22 +8,6 @@ places: word
 
 places src:bytes
 places key:ref<PackedBytes>
-
-# Read and zero-pad the final one to seven bytes in big-endian order.
-private fn packed_tail src at tail -> value
-  value, pos, left = 0, at, tail
-  while left
-    bytes.load b src pos else invalid
-    value <<%= 8
-    value +%= b
-    pos +%= 1
-    left -%= 1
-  shift = 8 -% tail <<% 3
-  value <<%= shift
-  return
-  invalid:
-  drop(value)
-  fail
 
 fn packed_from edit src, offset count -> out:PackedBytes
   let part:bytes, data:owner, last
@@ -41,7 +25,7 @@ fn packed_from edit src, offset count -> out:PackedBytes
     at +%= 8
     i +%= 1
   if tail
-    packed_tail part .. last ?
+    byte_prefix_word part at last ?
     owner.store data i last ?
   size = count
   pack out ..
@@ -360,7 +344,7 @@ fn bytes_hash src -> hash
     at +%= 8
     i +%= 1
   if tail
-    tail .. last ?
+    byte_prefix_word src at last ?
     invoke fold_word last hash ?
   invoke fold_word n hash ?
   invoke hash_finish hash ?
@@ -386,7 +370,7 @@ fn eq_bytes edit key edit src -> equal
     at +%= 8
     i +%= 1
   if tail
-    tail .. last ?
+    byte_prefix_word src at last ?
     ref.load resident data i ?
     guard resident == last else unequal
   equal = 1
