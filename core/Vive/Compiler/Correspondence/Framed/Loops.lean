@@ -106,8 +106,8 @@ private def Sequence.bounds (site : Site) (cursor : Token) : Sequence → Read E
 private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read Unit := do
   match item with
   | .index => effect site "set" [dst, index]
-  | .indexed _ selectItem =>
-    effect site "set" [dst, index]
+  | .indexed hidden selectItem =>
+    if !hidden then effect site "set" [dst, index]
     selectItem dst index
   | .view op base => effect site (op ++ ".load") [dst, base, index] .propagate
   | .table key _ _ =>
@@ -124,10 +124,11 @@ private def Extent.describe (e : Extent) (binder : Token) (visible i test delive
    first := match e.item with | .table _ _ row => row | _ => e.first
    body := match e.item with | .table .. => none | _ => some deliver
    tables := match e.item with | .table key offsets _ => some (offsets, key) | _ => none
-   item := some <| match e.item with
-     | .index | .indexed .. | .table .. => .index visible
-     | .view "bytes" base => .byte visible base
-     | .view _ base => .word visible base}
+   item := match e.item with
+     | .indexed true _ => none
+     | .index | .indexed .. | .table .. => some (.index visible)
+     | .view "bytes" base => some (.byte visible base)
+     | .view _ base => some (.word visible base)}
 
 def each (site : Site) (header : Phrase) (body : List Surface.Frame.PlaceBinding → Read Unit) : Read Unit := do
   let parser ← syntaxContext
@@ -136,8 +137,9 @@ def each (site : Site) (header : Phrase) (body : List Surface.Frame.PlaceBinding
   | .ok (binder, source) =>
     let extent ← source.bounds site binder
     nested do
-      let visible ← if extent.item matches .indexed true _ then temporary else introduce binder.text "word"
-      let i ← if extent.item matches .table .. then pure extent.first else temporary
+      let hidden := extent.item matches .indexed true _
+      let visible ← if hidden then temporary else introduce binder.text "word"
+      let i ← if hidden then pure visible else if extent.item matches .table .. then pure extent.first else temporary
       let test ← label
       let deliver ← label
       let step ← label

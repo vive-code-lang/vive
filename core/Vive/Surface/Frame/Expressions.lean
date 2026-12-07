@@ -3157,7 +3157,7 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
       pure ("0",some (kind,lower))
     withScope do
       let visible ← if hidden then freshWord else declare index "word"
-      let i ← freshWord
+      let i ← if hidden then pure visible else freshWord
       let test ← freshLabel
       let body ← freshLabel
       let advance ← freshLabel
@@ -3168,12 +3168,12 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
           | some ("bytes",src) => .byte visible src
           | some (_,src) => .word visible src
         modify fun st => {st with observed := st.observed.map fun o =>
-          {o with counts := o.counts.push ⟨index,first,upper,i,test,some body,advance,stop,some item,none⟩}}
+          {o with counts := o.counts.push ⟨index,first,upper,i,test,some body,advance,stop,if hidden then none else some item,none⟩}}
       emit s ["set",i,first]
       mark s test; emit s ["lt",i,upper,"->",body,stop]
       mark s body
       if let some (kind,src) := view then emit s [kind ++ ".load",visible,src,i,"?"]
-      else emit s ["set",visible,i]
+      else if !hidden then emit s ["set",visible,i]
       if let some w := walk then w.bindItem visible i
       loopBody stop advance (enter fields)
       mark s advance; emit s ["add",i,i,"1"]; jump s test
