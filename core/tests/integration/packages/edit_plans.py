@@ -568,6 +568,29 @@ fn clear_first(edit row:Row)
     assert set(before["objects"]).isdisjoint(added["objects"]), added
 
 
+def shared_resident(work):
+    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n[exports]\nprobe="vive_probe"\n')
+    (work / "lib.vive").write_text("""struct Row rank:word payload:word[4]
+private fn first(edit rows:buffer<Row>)
+  rows[0].rank = 1
+fn probe(i:word) -> rank:word
+  let rows:buffer<Row>
+  let seed:Row = ..0
+  buffer.repeat rows 2 seed ?
+  using rows
+  first(edit rows)?
+  rows[i].rank = 8
+  return rows[0].rank
+""")
+    # Both indices should lend a row in place, without a compaction cursor.
+    _, files = emit(work, "cache")
+    assert all(b"(vv_compact){" not in code for code in files.values())
+    lib = ctypes.CDLL(build(work, "indexed")["output"])
+    assert value(lib, "probe", 0) == (True, 8)
+    assert value(lib, "probe", 1) == (True, 1)
+    assert value(lib, "probe", 2) == (False, 99)
+
+
 def nested_outcomes(work):
     provider = work / "arithmetic"
     provider.mkdir()
@@ -1069,6 +1092,8 @@ if __name__ == "__main__":
         spelling_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:
         indexed_edits(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-rows-") as tmp:
+        shared_resident(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-branch-") as tmp:
         supplied_branch(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-literal-") as tmp:

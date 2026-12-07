@@ -186,6 +186,9 @@ private def localIndex (g : Checked) (root : String) : CallIndex :=
   let byName := g.proceduresByName
   let pinned := g.procs.foldl (fun (names : Std.HashSet String) p =>
     if Parallel.hasGate p then names.insert p.decl.name else names) (Std.HashSet.ofList (g.openEntries root))
+  -- A resident edit lends the row directly under the checked worker's
+  -- name. A renamed clone would lower the take and restore operations.
+  let pinned := g.residentEdits.foldl (fun names edit => names.insert edit.1) pinned
   .build g.procs fun name => !pinned.contains name && byName[name]?.any fun q =>
     !q.decl.isMethod && q.decl.nativeLeaf.isNone && !q.decl.cold
 

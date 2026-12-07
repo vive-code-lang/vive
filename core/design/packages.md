@@ -918,6 +918,9 @@ the same floating-point operation or indexed edit. For example,
 `advance(edit rows[i].left.total, amount)?` can use the same helper
 at different indices. Editing `right.total` selects a different path.
 Each call still checks its index and follows its own refusal edge.
+The compiler also keeps the shared editor when some calls use literal
+indices and others use variables. Its checked worker can lend the selected
+row directly, avoiding a copy of the other fields.
 The [two-counter example](../tests/integration/source_forms/live_fields.vive)
 uses both paths. The native planner can import a shared helper into
 each hot caller.
