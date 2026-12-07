@@ -2614,6 +2614,35 @@ fn caller [wrapping] (row:Block, start stop) -> n steps sum
     check_framed(work)
 
 
+def check_named_scalar_layout(work):
+    (work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
+    source = """import byte_layouts.vive
+type Samples = BE24
+packed Header Samples:u8[0]
+struct Counter Samples:array<word,1>
+arithmetic wrapping
+
+private fn flip(edit dst:mutbytes<u24be>)
+  dst[0] ^= 1
+
+fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
+  data.Samples[i] = sample
+  flip(edit data.BE24[i,1])?
+  let ctr:Counter = ..0
+  ctr.Samples[0] = data.Header.Samples
+  return data.u24be[i], data.Samples[i], ctr.Samples[0]
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD, WORD])
+    data = (c.c_uint8 * 6)(0x70, 0xaa, 0xbb)
+    assert observe(fn, data, 6, 1, 0x123456) == (0xaabb12, 0x123457, 0x70)
+    out = [WORD(999) for _ in range(3)]
+    for length, index in [(5, 1), (6, (1 << 64) // 3 + 1)]:
+        assert not fn(data, length, index, 0, *(c.byref(v) for v in out))
+        assert bytes(data) == bytes.fromhex("70 aa bb 12 34 57")
+        assert all(v.value == 999 for v in out)
+    check_framed(work)
+
+
 def check_named_packed_layout(work):
     (work / "wire_layout.vive").write_text(
         "packed Packet words:u32le Stamp:u16be[3]\npacked Stamp low:u16be[1]\n")
@@ -2887,7 +2916,7 @@ def main():
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
+        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

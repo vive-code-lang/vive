@@ -15,6 +15,23 @@
 | Convert strided integer or float rows | [Integer and binary32](#convert-integer-and-binary32-rows) |
 | Match a native caller's rounding mode and exception behavior | [Ambient arithmetic](#use-the-host-floating-point-environment) and [formulas](#choose-a-native-formula) |
 
+## Index whole cells
+
+Import [byte_layouts.vive](byte_layouts.vive) for the little-endian
+names `LE16`, `LE24`, `LE32`, `LE48` and `LE64`. Use the same widths
+with `BE` for big-endian data.
+
+| Expression | Interpretation |
+| --- | --- |
+| `data.BE24[2]` | Read the third three-byte cell, starting at byte 6. |
+| `data.u24be[2]` | Read three bytes starting at byte 2. |
+| `data.BE24[2,5]` | Borrow five complete cells starting at cell 2. |
+
+The cell forms check that the entire access fits. When converting an
+existing byte offset, check the width and overflow behavior of any
+arithmetic that computed it. An explicit wrapping multiplication can
+select a valid byte offset even when the cell index is out of bounds.
+
 ## Generate operations on little-endian integers
 
 [byte_layouts.vive](byte_layouts.vive) exports `LECells`. Its rows name

@@ -1699,6 +1699,23 @@ byte offset `at` as one little-endian word. Use it on an array, a
 buffer, a borrowed slice or a view. An editable array, buffer or view
 also accepts `data.u32le[at] = value`. No copy of the sequence is needed.
 
+If your index counts whole cells, import
+[byte_layouts.vive](../core/std/byte_layouts.vive) and use `data.LE32[i]`.
+Cell 1 starts at byte 4. The access refuses if the complete cell does
+not fit, even inside a wrapping function. You can also name a layout
+for the values your program works with.
+
+```vive
+type Samples = bytes<u24be>
+
+fn read_sample data:bytes i:word -> sample:word
+  return data.Samples[i]
+```
+
+`data.Samples[i,n]` borrows `n` complete samples starting at sample
+`i`. `data[start,size].Samples` takes a byte window first. An edit
+requires exclusive access to the underlying bytes.
+
 Use `f32le`, `f32be`, `f64le` or `f64be` for encoded floating-point
 fields. For example, `dst.f32le[j] = src.f32be[i]` swaps byte order
 while preserving signed zero and every NaN payload. To work with

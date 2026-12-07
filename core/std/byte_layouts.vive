@@ -1,9 +1,8 @@
-# Tags used in public map names. Both directions bind to concrete byte layouts.
-layouts U16Order l:u16le b:u16be
-layouts U24Order l:u24le b:u24be
-layouts U32Order l:u32le b:u32be
-layouts U48Order l:u48le b:u48be
-layouts U64Order l:u64le b:u64be
+# Named cell layouts and order tags used in public maps.
+static for width in [16 24 32 48 64]
+  type LE{width} = bytes<u{width}le>
+  type BE{width} = bytes<u{width}be>
+  layouts U{width}Order l:u{width}le b:u{width}be
 
 # Packed little-endian cells, in order of increasing byte width.
 codes LECells columns width:u8 mask:u64

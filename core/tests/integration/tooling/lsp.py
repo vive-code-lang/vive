@@ -107,7 +107,8 @@ def session(work):
     comment = "{return 1;} // selected"
     calls.append(message("vive/checkBodyEdit", {"textDocument": {**doc("inline"), "version": 1},
                                                "entry": "run", "text": comment}, 18))
-    open_file("wire", "packed Packet samples:u24be marker:u16le[3]\npacked Page\n  samples:f32le\n")
+    open_file("wire", "packed Packet samples:u24be marker:u16le[3]\npacked Page\n  samples:f32le\n"
+              "type samples = bytes<u24be>\n")
     header = "import wire.vive\nfn read(page:bytes<Page>, raw:mutbytes) -> sample:f32\n"
     check = "  guard raw.Packet."
     open_file("read", header + check + "marker == 5\n  return page.samples[0]\n")
@@ -141,6 +142,13 @@ def session(work):
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
         ask(n, "completion", file, 2, len("  return item."))
+    shutil.copy(HERE.parents[2] / "std/byte_layouts.vive", work)
+    open_file("cells", "imports wire byte_layouts\n"
+              "fn read(raw:mutbytes, octets:view<u8>) -> x:word\n"
+              "  guard raw.samples[0] == 5\n  return octets.LE32[0]\n")
+    ask(33, "hover", "cells", 2, len("  guard raw."))
+    ask(34, "definition", "cells", 3, len("  return octets."))
+    ask(35, "completion", "cells", 3, len("  return octets.LE"))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -176,6 +184,12 @@ def session(work):
     assert sample["textEdit"] == dict(range=dict(start=at(3, len(select) - 1), end=at(3, len(select))),
                                       newText=".samples")
     assert not values[26], values[26]
+    assert "u24be at byte 3 * i" in values[33]["contents"]["value"], values[33]
+    assert values[34]["uri"] == doc("byte_layouts")["uri"], values[34]
+    start, end = (values[34]["range"][key] for key in ("start", "end"))
+    row = (work / "byte_layouts.vive").read_text().splitlines()[start["line"]]
+    assert row[start["character"]:end["character"]] == "LE{width}"
+    assert "octets.LE32" in [s["label"] for s in values[35]], values[35]
     for id in (27, 28):
         assert values[id]["activeParameter"] == 2, values[id]
         inputs = values[id]["signatures"][0]["parameters"]

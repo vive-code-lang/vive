@@ -1652,6 +1652,13 @@ be borrowed for reading under the same layout.
 An [anchored position](../../core/spec/SPEC.md#positions-in-mutable-bytes)
 keeps that layout and the descriptor's permissions.
 
+A visible alias of a scalar byte layout can select whole cells of an
+octet sequence. After `type Samples = bytes<u24be>`, `src.Samples[i]`
+reads the cell beginning at `3 * i`. A window `src.Samples[i,n]` counts
+cells. An alias selects the interpretation of the bytes. The receiver
+supplies the extent and the permission to edit. A field declared on a
+record or packet takes precedence over an alias with the same spelling.
+
 A `packed` declaration binds a layout name and one or more distinct
 field names. In `packed Packet words:u32le stamp:u16be[3]`, the
 `words` projection starts at byte zero. It is a `bytes<u32le>` view

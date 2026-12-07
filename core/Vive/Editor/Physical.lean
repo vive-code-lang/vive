@@ -53,16 +53,30 @@ private def fieldTokens (doc : Document) (name : Token) : Std.HashMap String Tok
       if !targets.contains t.text then targets := targets.insert t.text t
   return targets
 
+private def packedDetail (key : String) (f : Core.PackedField) : String :=
+  let layout := Surface.Frame.PackedLayout.ofFormat f.format
+  let (access,offset) := match f.offset with
+    | some byte => (key,toString byte)
+    | none => (key ++ "[i]",s!"{layout.bytes} * i")
+  s!"{access} → {layout.valueType} ({f.format.spelling} at byte {offset})"
+
+/-- A generated alias can have an authored name such as `LE{width}`. -/
+private def aliasSite? (doc : Document) (header : Source.Line) : Option (Token × Token) := do
+  let row := doc.row header.number
+  let start ← row.findIdx? (fun t => t.column >= header.column && t.text == "type")
+  let stop ← row.findIdx? (fun t => t.column >= header.column && t.text == "=")
+  guard (start + 1 < stop)
+  return (← row[start + 1]?, ← row[stop - 1]?)
+
+private def Index.addLayout (idx : Index) (key : String) (s : Symbol) : Index :=
+  {idx with fields := idx.fields.insert "bytes" ((idx.fields.getD "bytes" {}).insert key s)}
+
 private def packetSymbols (doc : Document) (name : Token) (entries : Core.PackedFields) : Symbols := Id.run do
   let tokens := fieldTokens doc name
   let mut fields := {}
   for (key,f) in entries do
     let some t := tokens[key]? | continue
-    let layout := Surface.Frame.PackedLayout.ofFormat f.format
-    let (access,offset) := match f.offset with
-      | some byte => (key,toString byte)
-      | none => (key ++ "[i]",s!"{layout.bytes} * i")
-    let detail := s!"{name.text}.{access} → {layout.valueType} ({f.format.spelling} at byte {offset})"
+    let detail := packedDetail (name.text ++ "." ++ key) f
     fields := fields.insert key (doc.symbol t .field detail)
   return fields
 
@@ -79,6 +93,14 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let name := Source.Targets.name n
       let visible := idx.typeNames.getD name name
       let sourceName := (visible.splitOn ".").getLast!
+      let layout := if kind == "type" && visible == sourceName && idx.calls.nominals.resolve visible == name
+        then idx.calls.byteSelection? .bytes visible else none
+      if let some (.member f) := layout then
+        let some ts := aliasSite? doc d.header | continue
+        let s := doc.symbolAt visible ts .struct (String.intercalate " " d.header.words)
+        unless idx.globals.contains visible do idx := idx.add visible s
+        idx := idx.addLayout visible {s with kind := .field, detail := packedDetail visible f, typeName := "bytes"}
+        continue
       let some t := doc.findName sourceName d.header.number d.header.column | continue
       if let "type" :: _ :: "packed" :: cells := words then
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
@@ -88,10 +110,9 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let members := packetSymbols doc t entries
         let locals := if doc.path != index.doc.path then idx.locals else
           members.fold (fun bs _ field => bs.push ⟨field,field.range⟩) idx.locals
-        let fields := idx.fields.insert id.val members
-        let local_ := visible == sourceName && idx.calls.namedPacket? visible == some (.packet id)
-        let fields := if local_ then fields.insert "bytes" ((fields.getD "bytes" {}).insert visible s) else fields
-        idx := {idx with fields,locals}
+        idx := {idx with fields := idx.fields.insert id.val members,locals}
+        if let some (.layout (some (.packet selected))) := layout then
+          if selected == id then idx := idx.addLayout visible s
         continue
       unless idx.globals.contains visible do
         let s := doc.symbol t .struct (String.intercalate " " d.header.words)

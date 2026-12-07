@@ -263,13 +263,11 @@ def rawBridge? (s : Callables) (parent : Option String) (dst : Core.Ty) : Option
   guard (source.packedFormat?.isSome && !dst.acceptsByteWindow source)
   return dst.byteCarrier
 
-def namedPacket? (s : Callables) (label : String) : Option Core.PackedFormat := do
-  if s.packets.isEmpty then none else
+def namedLayout? (s : Callables) (label : String) : Option Core.PackedFormat := do
+  if s.aliases.isEmpty then none else
   let name := s.nominals.resolve label
   guard (s.knowsType name)
-  let fmt ← (← s.storageType? name).packedFormat?
-  guard fmt.isPacket
-  return fmt
+  (← s.storageType? name).packedFormat?
 
 /-- A fixed member denotes a value. A stream or layout selector
     denotes a view and takes its entire extent from the receiver. -/
@@ -281,16 +279,27 @@ def ByteSelection.view? (edit : Bool) : ByteSelection → Option Core.Ty
   | .member f => if f.offset.isNone then some (.packedBytes edit f.format) else none
   | .layout fmt => some (.bytesOf edit fmt)
 
+def octetView (ty : Core.Ty) : Bool :=
+  ty.isByteView || (ty matches .view _ .octet)
+
+def byteStorage (ty : Core.Ty) : Bool :=
+  octetView ty || ty.sliceElement? == some .octet
+
+def layoutKey (s : Callables) (key : String) : Bool :=
+  s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.resolve key))
+
 def byteSelection? (s : Callables) (ty : Core.Ty) (name : String) : Option ByteSelection := do
   if let some fmt := ty.packedFormat? then
     if name == "bytes" then return .layout none
-    return .member (← s.packetField? fmt name)
-  guard ty.isByteView
-  return .layout (some (← Core.PackedFormat.scalar? name <|> s.namedPacket? name))
+    if fmt.isPacket then return .member (← s.packetField? fmt name)
+  guard (byteStorage ty)
+  if let some fmt := Core.PackedFormat.scalar? name then return .layout (some fmt)
+  let fmt ← s.namedLayout? name
+  if fmt.isPacket then return .layout (some fmt)
+  return .member ⟨fmt,none⟩
 
 private def byteName (s : Callables) (key : String) :=
-  key == "bytes" || s.packetKeys.contains key || (Core.PackedFormat.scalar? key).isSome ||
-    (!s.packets.isEmpty && s.knowsType (s.nominals.resolve key))
+  key == "bytes" || (Core.PackedFormat.scalar? key).isSome || s.layoutKey key
 
 /-- Selectors preserve the extent. Each cut becomes the receiver of
     the following selector, with bounds in the preceding layout's units.
@@ -304,8 +313,8 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
       if let some (root,ty) ← s.byteReceiver? declared parent then
         let role := s.byteSelection? ty key.text
         return (role.bind (ByteSelection.view? false)).map (root,·)
-    return ((← declared e).filter Core.Ty.isByteView).map (e,·)
-  | e => do return ((← declared e).filter Core.Ty.isByteView).map (e,·)
+    return ((← declared e).filter byteStorage).map (e,·)
+  | e => do return ((← declared e).filter byteStorage).map (e,·)
 
 def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (base : Expr) (name : String) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do

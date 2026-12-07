@@ -19,20 +19,20 @@ private def declaredType? (e : Expr) : Read (Option Core.Ty) := do
 def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
   return (← declaredType? e).bind Core.Ty.packedFormat?
 
-private def packetMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) := do
+private def packedMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) := do
   let .field base tag := e | return none
   let calls := (← read).calls
-  if !calls.packetKeys.contains tag.text then return none
+  if !calls.layoutKey tag.text then return none
   let some (root,.member f) ← calls.byteField? declaredType? base tag.text | return none
   return some (root,f)
 
-def packetCells (e : Expr) : Read Expr := do
-  if let some (base,field) ← packetMember? e then
+def packedCells (e : Expr) : Read Expr := do
+  if let some (base,field) ← packedMember? e then
     if field.offset.isNone then return .field base (e.site.token field.format.spelling)
   return e
 
 def fixedLocation? (e : Expr) : Read (Option Expr) := do
-  let some (base,field) ← packetMember? e | return none
+  let some (base,field) ← packedMember? e | return none
   let some offset := field.offset | return none
   let fmt := Expr.field base (e.site.token field.format.spelling)
   return some (.index fmt e.site (.literalAt e.site offset))
@@ -46,7 +46,7 @@ def byteProjection? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
 /-- A declared layout indexes whole cells. An explicit selector or raw
     byte projection takes a byte offset. -/
 def byteAccess (e : Expr) : Read (Expr × Nat) := do
-  if let some (src,field) ← packetMember? e then
+  if let some (src,field) ← packedMember? e then
     if field.offset.isNone then
       return (.field src (e.site.token field.format.spelling),field.format.layout.bytes)
   let layout ← match e with
@@ -154,7 +154,7 @@ def typeFor : Expr → Read String
     if n.isDecimal then return "f64"
     return (← nameType n.text).getD "word"
   | e@(.field base f) => do
-    if let some (_,raw) ← packetMember? e then
+    if let some (_,raw) ← packedMember? e then
       if raw.offset.isSome then return (Surface.Frame.PackedLayout.ofFormat raw.format).valueType
     if let some (_, ty) ← byteProjection? e then return ty.spelling
     if (f.text == "len" || f.text == "stride") && (components base).isNone then

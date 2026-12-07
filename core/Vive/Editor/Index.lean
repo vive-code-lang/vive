@@ -144,9 +144,8 @@ def Document.before (d : Document) (p : Position) : String × Position :=
 def recordName : Core.Ty → String
   | .ref t => recordName t
   | .packedBytes _ (.packet id) => id.val
-  | .mutbytes => "bytes"
   | .named n _ => n
-  | t => t.spelling
+  | t => if Surface.Frame.Callables.byteStorage t then "bytes" else t.spelling
 
 /-- Find the beginning of a same-line receiver. The Surface reader decides
     whether the bracket is a cut or an index and checks the whole expression. -/

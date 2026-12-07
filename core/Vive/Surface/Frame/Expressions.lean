@@ -626,10 +626,10 @@ private def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat
 private def declaredByteType? (e : Expr) : Compile (Option Core.Ty) :=
   return (← fieldType? e).bind (← get).calls.storageType?
 
-private def packetSelection? (base : Expr) (tag : Token) (source : Option String := none) :
+private def packedMember? (base : Expr) (tag : Token) (source : Option String := none) :
     Compile (Option (Expr × Core.PackedField)) := do
   let calls := (← get).calls
-  if !calls.packetKeys.contains tag.text then return none
+  if !calls.layoutKey tag.text then return none
   let some (root,.member f) ← calls.byteField? declaredByteType? base tag.text source | return none
   return some (root,f)
 
@@ -637,7 +637,7 @@ private def packetSelection? (base : Expr) (tag : Token) (source : Option String
     byte position. The receiver stays in place until that access. -/
 private def fixedPacket? (e : Expr) : Compile (Option Expr) := do
   let .field base tag := e | return none
-  let some (source,field) ← packetSelection? base tag | return none
+  let some (source,field) ← packedMember? base tag | return none
   let some offset := field.offset | return none
   let raw := Expr.field source {tag with text := field.format.spelling}
   return some (.index raw tag.toSite (.literalAt tag.toSite offset))
@@ -659,7 +659,7 @@ private def byteExtent? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
 private def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout)) := do
   let format ← match source with
     | .field base tag => do
-      if let some (_,member) ← packetSelection? base tag then
+      if let some (_,member) ← packedMember? base tag then
         pure (if member.offset.isNone then some member.format else none)
       else cellFormat? (← fieldType? source)
     | .window .. => do
@@ -1060,7 +1060,7 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
     if let some ty ← fieldType? e then return ty
     if projecting then
       let owner ← bindingType base
-      if let some (_,f) ← packetSelection? base field (some owner) then
+      if let some (_,f) ← packedMember? base field (some owner) then
         if f.offset.isSome then return (PackedLayout.ofFormat f.format).valueType
       if (EncodingPart.ofName? field.text).isSome && (← encodingType? owner).isSome then return "word"
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
@@ -1514,8 +1514,8 @@ mutual
     let root ← if editing then writablePlace place else resolve place.text
     let some ty := (← placeType root).bind (← get).calls.storageType?
       | problem name "unknown packed field source"
-    let bytes := ty.isByteView || (ty matches .view _ .octet)
-    unless bytes || ty.sliceElement? == some .octet do
+    let bytes := Callables.octetView ty
+    unless Callables.byteStorage ty do
       problem name "packed fields require a contiguous sequence of u8"
     if editing && ty.isLoan && !ty.isExclusiveView then
       problem place s!"'{place.text}' is shared. A packed write needs editable storage."
@@ -2863,7 +2863,7 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) (a
     | _ => (none,input)
   let source ← match source with
     | .field owner tag => do
-      if let some (base,member) ← packetSelection? owner tag then
+      if let some (base,member) ← packedMember? owner tag then
         if member.offset.isNone then
           pure (.field base {tag with text := member.format.spelling})
         else pure source
