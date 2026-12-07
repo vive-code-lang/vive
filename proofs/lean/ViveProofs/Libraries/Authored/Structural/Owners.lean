@@ -18,13 +18,13 @@ def compareCode (name : String) : List Instr :=
   [.step (.borrow 3 0 ⟨false,[]⟩) 1 1,
    .step (.borrow 4 1 ⟨false,[]⟩) 2 2,
    .step (.call name [] [3,4,2] []) 4 4,
-   .ret true,.step (.endLoans [3,4]) 5 5,.jump 3]
+   .ret true,.step (.endLoans [3,4]) 3 3]
 def foldCode (name : String) : List Instr :=
   [.step (.borrow 2 0 ⟨false,[]⟩) 1 1,
    .step (.call name [] [2,1] []) 3 3,
-   .ret true,.step (.endLoans [2]) 4 4,.jump 2]
+   .ret true,.step (.endLoans [2]) 2 2]
 
-def compare (t : Target p) (child : Body t.proc Owner.Compare.code 5) (body : Body q (compareCode t.name) 2) :
+def compare (t : Target p) (child : Body t.proc Owner.Compare.code 4) (body : Body q (compareCode t.name) 2) :
     Verified (relates false .order .owner) p q := ⟨by
   intro r
   let x := r.value
@@ -36,7 +36,6 @@ def compare (t : Target p) (child : Body t.proc Owner.Compare.code 5) (body : Bo
   refine At.borrow (body.site 1) y rfl ?_
   refine At.call t (body.site 2) (·.put 2 v) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
   refine At.endLoans (body.site 4) rfl ?_
-  refine At.jump (body.site 5) ?_
   exact At.finish (body.site 3) (pair false x y v) rfl ⟨v,rfl,rfl,rfl,ans⟩⟩
 
 def merge (t : Target p) (child : Body t.proc Owner.Fold.code 3) (body : Body q (foldCode t.name) 1) :
@@ -49,7 +48,6 @@ def merge (t : Target p) (child : Body t.proc Owner.Fold.code 3) (body : Body q 
   refine At.borrow (body.site 0) x rfl ?_
   refine At.call t (body.site 1) (·.put 1 v) ran rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
   refine At.clear (body.site 3) 2 rfl ?_
-  refine At.jump (body.site 4) ?_
   exact At.finish (body.site 2) (unary false x v) rfl ⟨rfl,rfl,rfl⟩⟩
 
 def same (t : Target p) (child : Body t.proc Owner.Equal.code 5) (body : Body q (Owned.equalCodeFrom 0 t.name) 3) :
@@ -69,7 +67,7 @@ def fold? : (shared : Bool) → Option (Verified (fold shared .owner) p q)
 def relate? : (shared : Bool) → (op : Relation) → Option (Verified (relates shared op .owner) p q)
   | false,.order => do
     let t ← IndexedSort.target p q 2
-    let child ← body? t.proc Owner.Compare.code 5
+    let child ← body? t.proc Owner.Compare.code 4
     let own ← body? q (compareCode t.name) 2
     return compare t child.down own.down
   | false,.equality => do
@@ -77,7 +75,7 @@ def relate? : (shared : Bool) → (op : Relation) → Option (Verified (relates 
     let child ← body? t.proc Owner.Equal.code 5
     let own ← body? q (Owned.equalCodeFrom 0 t.name) 3
     return same t child.down own.down
-  | true,.order => (body? q Owner.Compare.code 5).map fun body => viaRef (Owner.Compare.fromInitial body.down)
+  | true,.order => (body? q Owner.Compare.code 4).map fun body => viaRef (Owner.Compare.fromInitial body.down)
   | true,.equality => (body? q Owner.Equal.code 5).map fun body => viaRef (Owner.Equal.fromInitial body.down)
 end Owners
 end Structural

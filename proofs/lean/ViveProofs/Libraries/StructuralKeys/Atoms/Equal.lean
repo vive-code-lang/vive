@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.StructuralKeys.Owners.Cursor
+import ViveProofs.Libraries.IndexedSort.Keys.Octet
+import ViveProofs.Libraries.StructuralKeys.Relation
 
 namespace ViveProofs.Libraries.StructuralKeys
 
@@ -21,21 +22,7 @@ def integerCode (r : IntRep) : List Instr :=
    .step (.select .eq 2 (.reg 4) (.reg 5) (.lit 1) (.lit 0)) 5 5,
    .ret true]
 
-def octetCode (name : String) : List Instr :=
-  [.step (.scalar 3 (.project 0 ⟨true,[]⟩)) 1 1,
-   .step (.scalar 4 (.project 1 ⟨true,[]⟩)) 2 2,
-   .step (.scalar 5 (.wordOfOctet 3)) 3 3,
-   .step (.scalar 6 (.wordOfOctet 4)) 4 4,
-   .step (.call name [] [5, 6] []) 5 7,
-   .step (.set 2 (.lit 1)) 6 6,
-   .ret true,
-   .step (.set 2 (.lit 0)) 8 8,
-   .ret true]
-
-def widenedCode : List Instr :=
-  [.step (.cmp .eq (.reg 0) (.reg 1)) 1 2,
-   .ret true,
-   .ret false]
+def octetCode := Keys.Octet.pairCode (.select .eq 2 (.reg 4) (.reg 6) (.lit 1) (.lit 0))
 
 private def post (a : Atom) (x y : Value) (m : Memory) : Post := fun ok fields t =>
   ok = true ∧ fields = pair x y (bit (a.bits x == a.bits y)) ∧ t = m
@@ -79,54 +66,19 @@ theorem integer (body : Body q (integerCode r) 3) : Related .equality p q (.atom
   refine select (body.site 4) a b rfl rfl ?_
   exact At.finish (body.site 5) (pair x y (bit (a == b))) rfl ⟨rfl,rfl,rfl⟩
 
-private def wide (a b : UInt64) := #[word a,word b]
-
-private theorem widened (body : Body q widenedCode 0) (a b : UInt64) :
-    ∃ fuel, Returns p pol fuel (Machine.frame q (wide a b)) m (a == b) (wide a b) m := by
-  let args := wide a b
-  have out : Produces p pol (Machine.frame q args) m
-      (fun ok fields t => ok = (a == b) ∧ fields = args ∧ t = m) := by
-    refine Produces.start body (n := 2) (s := (Bank.empty.put 0 a).put 1 b) ?_ rfl
-    refine Owner.cmp (body.site 0) a b rfl ?_ ?_
-    · intro eq
-      exact At.finish (body.site 1) args rfl ⟨by simp [eq],rfl,rfl⟩
-    · intro ne
-      exact At.finish (body.site 2) args rfl ⟨by simp [ne],rfl,rfl⟩
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := out
-  exact ⟨fuel,ran⟩
-
-theorem octet (t : Target p) (callee : Body t.proc widenedCode 0) (body : Body q (octetCode t.name) 4) :
-    Related .equality p q (.atom .octet) := by
+theorem octet (body : Body q octetCode 4) : Related .equality p q (.atom .octet) := by
   rintro pol m _ _ ⟨i,rfl⟩ ⟨j,rfl⟩
-  let x := Value.octet i
-  let y := Value.octet j
-  let a := i.toUInt64
-  let b := j.toUInt64
-  let s := Words.bank x y 1
   apply equal
-  refine Produces.start body (n := 7) (s := s) ?_ rfl
-  refine At.advance (body.site 0) (ok := true) (t := s.set 3 (some x)) (after := m) rfl ?_
-  refine At.advance (body.site 1) (ok := true) (t := (s.set 3 (some x)).set 4 (some y)) (after := m) rfl ?_
-  refine At.write (body.site 2) 5 a rfl ?_
-  refine At.write (body.site 3) 6 b rfl ?_
-  obtain ⟨fuel,ran⟩ := widened (p := p) (pol := pol) (m := m) callee a b
-  refine At.call t (body.site 4) id ran rfl (by exact Nat.le_refl 2) rfl ?_
-  cases same : a == b
-  · refine At.write (body.site 7) 2 0 rfl ?_
-    exact At.finish (body.site 8) (pair x y 0) rfl ⟨rfl,by change _ = pair x y (bit (a == b)); rw [same]; rfl,rfl⟩
-  · refine At.write (body.site 5) 2 1 rfl ?_
-    exact At.finish (body.site 6) (pair x y 1) rfl ⟨rfl,by change _ = pair x y (bit (a == b)); rw [same]; rfl,rfl⟩
+  refine Keys.Octet.readPair body i j ?_
+  refine select (body.site 4) i.toUInt64 j.toUInt64 rfl rfl ?_
+  exact At.finish (body.site 5) (pair _ _ (bit (i.toUInt64 == j.toUInt64))) rfl ⟨rfl,rfl,rfl⟩
 
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) :
     Option (PLift (Related .equality p q (.atom a))) :=
   match a with
   | .word => (body? q wordCode 2).map fun b => ⟨words b.down⟩
   | .integer r => (body? q (integerCode r) 3).map fun b => ⟨integer b.down⟩
-  | .octet => do
-    let t ← target p q 4
-    let child ← body? t.proc widenedCode 0
-    let b ← body? q (octetCode t.name) 4
-    return ⟨octet t child.down b.down⟩
+  | .octet => (body? q octetCode 4).map fun b => ⟨octet b.down⟩
 
 end Scalar.Equal
 

@@ -3,8 +3,9 @@ places: word
 
 # FNV-1a consumes whole words. Apply SplitMix64 once at the end.
 codes Fnv64 = Offset=14695981039346656037 Prime=1099511628211
-fragment FoldWord state value:expr
-  state = (state ^ value) *% Fnv64::Prime
+fragment FoldWord state value
+  state ^= value
+  state *%= Fnv64::Prime
 
 fn hash_seed(edit result)
   result = Fnv64::Offset
@@ -28,58 +29,88 @@ fn equal_word(left right)
 fn compare_word left right edit order
   value.cmp order left right
 
+fragment WidePair a b x y
+  let a b
+  u8.to_word a x
+  u8.to_word b y
+
 fn fold_u8 edit key:u8 edit state
-  expand FoldWord state word(key)
+  let value
+  u8.to_word value key
+  expand FoldWord state value
 
 fn equal_u8(edit left right:u8)
-  guard left == right
+  expand WidePair a b left right
+  guard a == b
 
 fn compare_u8 edit left right:u8 edit order
-  compare_word(word(left), word(right), edit order)?
+  expand WidePair a b left right
+  value.cmp order a b
+
+fragment Read_word value key
+  let value
+  dup value key
+
+fragment Read_u8 value key local {byte}
+  let {byte}:u8, value
+  dup {byte} key
+  u8.to_word value {byte}
 
 static for T in [word u8]
   fn fold_ref_{T}(edit key:&T, edit state)
-    let value:T
-    dup value key
-    expand FoldWord state word(value)
+    expand Read_{T} value key
+    expand FoldWord state value
 
   fn equal_ref_{T}(edit left right:&T, edit order)
-    let a b:T
-    dup a left
-    dup b right
+    expand Read_{T} a left
+    expand Read_{T} b right
     order = a == b
 
   fn compare_ref_{T}(edit left right:&T, edit order)
-    let a b:T
-    dup a left
-    dup b right
-    compare_word(word(a), word(b), edit order)?
+    expand Read_{T} a left
+    expand Read_{T} b right
+    value.cmp order a b
 
 # An owner's length precedes its elements, including for an empty owner.
 fn fold_ref_owner(edit key:&owner, edit state)
-  expand FoldWord state key.len
-  for i in ..key.len
-    expand FoldWord state key[i]
+  let n item
+  n = key.len
+  expand FoldWord state n
+  i = 0
+  while try ref.load item key i
+    expand FoldWord state item
+    i +%= 1
 
 fn equal_ref_owner(edit left right:&owner, edit order)
-  order = 0
-  if left.len != right.len return
-  for i in ..left.len
-    if left[i] != right[i] return
+  let n m a b
+  n = left.len
+  m = right.len
+  on fail goto different
+  guard n == m
+  i = 0
+  while i < n
+    ref.load a left i ?
+    ref.load b right i ?
+    guard a == b
+    i +%= 1
   order = 1
+  return
+  different:
+  order = 0
 
 # The first unequal pair decides. Length decides when one is a prefix.
 fn compare_ref_owner(edit left right:&owner, edit order)
-  let a b n m
+  let a b
   i = 0
   while try ref.load a left i
-    if !try ref.load b right i break
+    if !try ref.load b right i
+      order = 2
+      return
     if a != b
       select.lt order a b 0 2
       return
     i +%= 1
-  n m = left.len right.len
-  value.cmp order n m
+  order = i == right.len
 
 fn fold_owner edit key:owner edit state
   view = &key
@@ -90,7 +121,7 @@ fn equal_owner(edit left right:owner)
   b = &right
   same = 0
   equal_ref_owner(edit a b same)?
-  guard same
+  guard same == 1
 
 fn compare_owner edit left right:owner edit order
   a = &left

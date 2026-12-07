@@ -24,10 +24,8 @@ mutual
     | .word,.scalar .word => (body? q Words.code 2).map fun b => ⟨meansWord b.down⟩
     | .integer r,.scalar .octet => do
       if same : IntDomain.octet.rep = r then
-        let t ← target p q 4
-        let cmp ← body? t.proc Octet.widenedCode 0
-        let b ← body? q (Octet.code t.name) 4
-        return ⟨same ▸ Octet.means t cmp.down b.down⟩
+        let b ← body? q Octet.code 4
+        return ⟨same ▸ Octet.means b.down⟩
       else none
     | .integer r,.scalar (.integer d) => do
       if same : d.rep = r then

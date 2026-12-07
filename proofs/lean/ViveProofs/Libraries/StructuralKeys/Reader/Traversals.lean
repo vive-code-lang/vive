@@ -26,7 +26,7 @@ mutual
     match plan,op with
     | .atom a,.order => Scalar.Compare.inspect p q a
     | .atom a,.equality => Scalar.Equal.inspect p q a
-    | .owner,.order => (body? q Owner.Compare.code 5).map fun b => ⟨Owner.Compare.related b.down⟩
+    | .owner,.order => (body? q Owner.Compare.code 4).map fun b => ⟨Owner.Compare.related b.down⟩
     | .owner,.equality => (body? q Owner.Equal.code 5).map fun b => ⟨Owner.Equal.related b.down⟩
     | key,which => do
       let n := key.arity
