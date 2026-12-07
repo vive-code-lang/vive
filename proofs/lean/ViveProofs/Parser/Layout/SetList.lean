@@ -20,7 +20,7 @@ theorem close_iff (inside : start < ts.size) : close? ts start = some stop ↔ C
 
 theorem Closed.item (h : Closed ts start stop) (low : start < i) (high : i < stop) :
     (Vive.Identifier.valid ts[i]!.text ∨ ts[i]!.text.front.isDigit) ∧ ts[i]!.line = ts[start]!.line ∧
-      (i = start+1 ∨ ts[i-1]!.column + ts[i-1]!.text.length < ts[i]!.column) := by
+      (i = start+1 ∨ ts[i-1]!.endColumn < ts[i]!.column) := by
   simpa [cell,and_assoc] using h.1.accepts i low high
 
 def Internal (ts : Array Token) (i collection k : Nat) :=

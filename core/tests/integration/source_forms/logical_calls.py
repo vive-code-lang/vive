@@ -2877,9 +2877,10 @@ places: word
 fn caller(x) -> sum last input
   codes: Cycle
   total = 0
-  static expand i in ..3
-    value = add_{(i - 1 + Cycle.len) % Cycle.len}(x)?
-    total +%= value
+  static expand f in [add_]
+    static expand i in ..3
+      value = f{(i - 1 + Cycle.len) % Cycle.len}(x)?
+      total +%= value
   static expand i in ..0
     total = {(1 / 0)}
   return total, value, x

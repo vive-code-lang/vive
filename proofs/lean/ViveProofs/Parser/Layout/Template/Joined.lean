@@ -3,7 +3,7 @@ import ViveProofs.Parser.Layout.Template.Parts
 
 /-! Joining an interpolated name consumes a maximal run of parts.
     Every constituent is located at its Unicode scalar offset in
-    the unchanged spelling of that run on the original row. -/
+    the original row, independent of replacement widths. -/
 namespace ViveProofs.Parser.Layout.Template
 open Vive.Surface
 open Vive.Surface.Frame.Template
@@ -65,19 +65,18 @@ theorem Joined.touch (h : Joined ts i j) (start : i ≤ k) (next : k+1 < j) : To
     · exact ih (by omega) next
 
 theorem Joined.position (h : Joined ts i j) (lo : i ≤ k) (hi : k < j) :
-    ts[k]!.line = ts[i]!.line ∧ ts[k]!.column = ts[i]!.column + (spelling ts i k).length := by
+    ts[k]!.line = ts[i]!.line ∧ ts[k]!.column = ts[i]!.column + extent ts i k := by
   induction k with
   | zero => have eq : i=0 := by omega
-            simp [eq,spelling]
+            simp [eq,extent]
   | succ k ih =>
     by_cases first : k+1=i
-    · simp [first,spelling]
+    · simp [first,extent]
     obtain ⟨line,col⟩ := ih (by omega) (by omega)
     have point := h.touch (by omega) hi
     have at_ := point.next
     refine ⟨point.line.trans line,?_⟩
-    rw [point.column,col,spelling_join (b:=k) (c:=k+1) (by omega) (by omega),single (ts:=ts) (i:=k) (by omega),
-      String.length_append,Nat.add_assoc]
+    rw [point.column,Token.endColumn,col,extent_next (by omega) (by omega),Nat.add_assoc]
 
 private theorem after_hole (joined : Joined ts i j) (lit : Hole ts i) : i+3 ≤ j := by
   cases joined with

@@ -202,7 +202,7 @@ def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle : Nat) : Nat 
   | fuel+1 =>
     let t := atToken ts i
     if lastPart t.text || (outer && i ≥ angle && (t.text == "," ||
-        (bare && i > start && t.column > ts[i-1]!.column + ts[i-1]!.text.length))) then some i
+        (bare && i > start && t.column > ts[i-1]!.endColumn))) then some i
     else match partner? t.text with
       | some close => do
         let j ← valueEnd ts false false start (i+1) 0 fuel
@@ -233,7 +233,7 @@ def Operand.capture? (x : Operand) : Option Capture :=
   if x.captured then
     let ts := x.begin_.tokens
     let last := ts[x.last.pos-1]!
-    some ⟨x.key,ts[x.begin_.pos]!.column-1,last.column-1+last.text.length,
+    some ⟨x.key,ts[x.begin_.pos]!.column-1,last.endColumn - 1,
       x.supplied?.map (x.text,·)⟩
   else none
 

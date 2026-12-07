@@ -727,7 +727,7 @@ mutual
     else if t.text == "{" then block
     else if !(← structured? openedBlock) then
       if let some l := logical then
-        let hyphenated := next == "-" && (← peekAt 1).column == t.column + t.text.length
+        let hyphenated := next == "-" && (← peekAt 1).column == t.endColumn
         if !hyphenated && (next == ";" || ["+","-%","-","+%","*","*%","/","%","&","^","|","<<",">>","<<%",">>%","==","!=","<","<=",">",">="].contains next) then
           logicalExit (t.toSite.token "return") l
         else operation

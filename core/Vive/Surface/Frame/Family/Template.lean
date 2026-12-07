@@ -36,7 +36,7 @@ termination_by ts.size-i
 def nameChar (c : Char) := c.isAlphanum || c == '_'
 
 def adjacent (ts : Array Token) (i : Nat) :=
-  ts[i+1]?.any fun t => t.line == ts[i]!.line && t.column == ts[i]!.column + ts[i]!.text.length
+  ts[i+1]?.any fun t => t.line == ts[i]!.line && t.column == ts[i]!.endColumn
 
 def hole (ts : Array Token) (i : Nat) :=
   ts[i]!.text == "{" && adjacent ts i && Identifier.valid ts[i+1]!.text &&

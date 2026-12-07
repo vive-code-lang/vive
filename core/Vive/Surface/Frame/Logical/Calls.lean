@@ -72,7 +72,7 @@ def callee (ts : Array Token) (start limit : Nat) :=
 def adjacent (ts : Array Token) (i : Nat) :=
   let prev := ts[i-1]!
   let col := ts[i]!.column
-  col == prev.column || col == prev.column + prev.text.length
+  col == prev.column || col == prev.endColumn
 
 def selector (ts : Array Token) (i : Nat) := adjacent ts i && ts[i]!.text != "("
 /-- Braces belonging to an adjacent name interpolation travel with

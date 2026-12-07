@@ -55,7 +55,7 @@ theorem select_iff : modeAt? ts i = some m ↔ Select ts i m := by
 def ModeMarker (ts : Array Token) (i : Nat) (m : ArithmeticMode) :=
   word ts i = some "[" ∧ Select ts i m
 
-def column (ts : Array Token) (i : Nat) := ts[i-1]!.column + ts[i-1]!.text.length
+def column (ts : Array Token) (i : Nat) := ts[i-1]!.endColumn
 
 def At (ts : Array Token) (i : Nat) (out : Array Token × Option ArithmeticMode × Nat) :=
   match ts[i]? with

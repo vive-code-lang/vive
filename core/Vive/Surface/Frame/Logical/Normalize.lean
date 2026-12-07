@@ -45,7 +45,7 @@ def arithmeticAt (path : String) (tokens : Array Token) (i : Nat) :
   let some marker := tokens[i]? | return (tokens,none,0)
   unless marker.text == "[" do
     let last := tokens[i-1]!
-    return (tokens, none, last.column + last.text.length)
+    return (tokens, none, last.endColumn)
   let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked] or [wrapping], optionally with ambient before ]"
   return (removeMarker tokens i (3 + mode.ambient.toNat),some mode,0)
 
@@ -76,7 +76,7 @@ def mode (word : String) := ["edit","val","take","?"].contains word
 def separator (g : Group) (prior t next : Token) :=
   let name := Identifier.valid t.text (!g.inputs)
   let special := g.inputs && (mode t.text || t.text == ".." || (name && next.text == "("))
-  (!g.inputs || g.names) && g.nesting == 0 && t.column > prior.column + prior.text.length &&
+  (!g.inputs || g.names) && g.nesting == 0 && t.column > prior.endColumn &&
     ![":","&","@",".","|"].contains prior.text && ((g.closed && (name || t.text == "?")) || special)
 
 def consume (g : Group) (prior t : Token) : Group :=

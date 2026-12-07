@@ -22,10 +22,22 @@ theorem single (live : i < ts.size) : spelling ts i (i+1) = ts[i]!.text := by
   have head := List.drop_eq_getElem_cons (l:=ts.toList) live
   simp [spelling,head,getElem!_pos ts i live,show i+1-i=1 by omega]
 
+/-- Width in the authored row, independent of substituted spellings. -/
+def extent (ts : Array Token) (i j : Nat) := (ts.extract i j).toList.foldl (fun n t => n + t.width) 0
+
+theorem extent_next (lo : i ≤ k) (live : k < ts.size) :
+    extent ts i (k+1) = extent ts i k + ts[k]!.width := by
+  have eq := Array.extract_append_extract (as:=ts) (i:=i) (j:=k) (k:=k+1)
+  rw [Nat.min_eq_left lo,Nat.max_eq_right (by omega)] at eq
+  have head := List.drop_eq_getElem_cons (l:=ts.toList) live
+  unfold extent
+  rw [←eq,Array.toList_append,List.foldl_append]
+  simp [head,getElem!_pos ts k live,show k+1-k=1 by omega]
+
 structure Touch (ts : Array Token) (i : Nat) : Prop where
   next : i+1 < ts.size
   line : ts[i+1]!.line = ts[i]!.line
-  column : ts[i+1]!.column = ts[i]!.column + ts[i]!.text.length
+  column : ts[i+1]!.column = ts[i]!.endColumn
 
 theorem adjacent_iff : adjacent ts i = true ↔ Touch ts i := by
   unfold adjacent

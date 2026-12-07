@@ -15,7 +15,7 @@ def cell (ts : Array Token) (start i : Nat) : Bool :=
   let t := ts[i]!
   let prev := ts[i-1]!
   (Identifier.valid t.text || t.text.front.isDigit) && t.line == ts[start]!.line &&
-    (i == start+1 || prev.column + prev.text.length < t.column)
+    (i == start+1 || prev.endColumn < t.column)
 
 def close? (ts : Array Token) (start : Nat) : Option Nat :=
   let stop := Calls.through ts.size (cell ts start) (start+1)

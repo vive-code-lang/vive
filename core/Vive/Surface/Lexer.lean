@@ -22,8 +22,11 @@ structure Token extends Site where
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
 
+/-- Exclusive end of the authored spelling, in Unicode scalars. -/
+def Token.endColumn (t : Token) := t.column + t.width
+
 /-- One rewritten word spans its first and last authored spellings. -/
-def Token.widthThrough (t last : Token) := last.column + last.width - t.column
+def Token.widthThrough (t last : Token) := last.endColumn - t.column
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
 
