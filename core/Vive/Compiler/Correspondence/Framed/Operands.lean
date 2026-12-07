@@ -388,8 +388,12 @@ def publishValue (site : Site) (src dst : String) : Read Unit := do
     effect site "clear" [src]
   else effect site "move" [src, dst]
 
-/-- Vacate a call result so a later invocation can fill the slot. -/
+def Environment.singleVisit (env : Environment) : Bool :=
+  !env.pastLabel && env.scope.loop.isNone && env.scope.retry.isNone
+
+/-- Vacate the fresh result when a later invocation can fill the same slot. -/
 def scalarResult (site : Site) (src : String) (dst : Option String := none) : Read String := do
+  if dst.isNone && (← get).singleVisit then return src
   let some ty ← scalarType? src | return src
   let out ← result dst ty
   publishValue site src out

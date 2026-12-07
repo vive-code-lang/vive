@@ -172,9 +172,13 @@ private def publishResult (site : Site) (dst src : String) : Compile Unit := do
 private def scalarType (ty : String) : Compile Bool := do
   return ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty)
 
-/-- An expression can overwrite its scalar temporary on the next iteration.
-    A call requires its result slot vacant, so take the result out of it. -/
+private def State.singleVisit (st : State) : Bool :=
+  !st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone
+
+/-- A fresh result can serve as the expression value. Vacate the call
+    slot if a backedge can revisit it. -/
 private def expressionResult (site : Site) (src : String) (dest : Option String := none) : Compile String := do
+  if dest.isNone && (← get).singleVisit then return src
   let some ty ← placeType src | return src
   unless ← scalarType ty do return src
   let dst ← match dest with | some dst => pure dst | none => freshSlot ty
@@ -2158,8 +2162,7 @@ mutual
         -- after the inputs. A backedge can revisit either destination.
         let st ← get
         let dst := bound[f.name]?.filter fun n => place.direct ||
-          (!st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone && vacant n &&
-           st.types[n]?.any (calls.inlineResult place.ty))
+          (st.singleVisit && vacant n && st.types[n]?.any (calls.inlineResult place.ty))
         let tmp ← match dst with
           | some n => pure n
           | none => freshSlot place.ty

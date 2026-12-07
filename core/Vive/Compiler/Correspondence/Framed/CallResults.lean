@@ -81,8 +81,7 @@ private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List De
     let place := storage f
     let env ← get
     let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
-      (!env.pastLabel && env.scope.loop.isNone && env.scope.retry.isNone && vacant n &&
-       env.types[n]?.any (calls.inlineResult place.ty))
+      (env.singleVisit && vacant n && env.types[n]?.any (calls.inlineResult place.ty))
     return (f.name, ← result dst place.ty)
   return ⟨callee, inputs, fresh, destinations⟩
 
