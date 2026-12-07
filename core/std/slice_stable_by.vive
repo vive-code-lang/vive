@@ -553,12 +553,12 @@ private fn merge_word_runs edit keys val middle n left_reverse right_reverse -> 
   fail
 
 private fn word_plan edit keys -> plan
-  let middle stop direction left_reverse right_reverse, indices:owner
+  let direction, indices:owner
   vector_key_run_direction<word,CacheUnit> keys direction?
   if direction == 2
     n = keys.len
-    middle, left_reverse = word_run(.., 0, n)?
-    stop, right_reverse = word_run(.., middle, n)?
+    middle, left_reverse := word_run(.., 0, n)?
+    stop, right_reverse := word_run(.., middle, n)?
     if stop == n
       merge_word_runs .. indices ?
       goto ready
