@@ -100,6 +100,12 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 | Do two increasing grids intersect? | `byte_rows_relation` returns 0 for separate envelopes, 1 for overlapping envelopes with disjoint active bytes and 2 for intersecting active bytes. Invalid pitches or endpoints can refuse. [Source](strided_disjoint.vive) · [Independent check](../bench/strided-range/disjoint.c) |
 | Can I copy rows across a gap in the backing? | `byte_rows_readable` checks rows against a prefix and optional suffix. `byte_copy_rows` checks all source rows and destination capacity before copying fragments with `byte_copy_bulk` into contiguous output. Empty copies return zero. Refusal preserves the destination. [Row copy](strided_copy.vive) · [Bulk copy](byte_copy.vive) · [Independent check](../bench/strided-range/copy.c) |
 
+The [proof of the signed span](../../proofs/lean/ViveProofs/Arithmetic/Axis.lean)
+shows that every element fits and no smaller allocation works.
+The [two-result proof](../../proofs/lean/ViveProofs/Exports/Axis.lean)
+checks both C calling conventions for `byte_rows_envelope`, including
+empty axes and overflow. A rectangle has one such span per dimension.
+
 For multiple axes, use [`byte_layout_envelope(width, shape, strides)`](strided_range.vive).
 It borrows two `slice<i64>` views. Each dimension counts elements and each
 signed stride is a step in bytes. The result `first, span` gives the byte

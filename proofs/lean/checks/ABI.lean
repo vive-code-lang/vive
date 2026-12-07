@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.ABI
+import ViveProofs.Exports.Axis
 
 /-! Exercise both call strategies and the package declaration for the
 same signed record and tagged outcome. Mutate the real emitted C to
@@ -159,6 +160,13 @@ run_cmd
         unless ok == expected.isSome && fields == result && stored == writes.map some do
           throwError "incorrect publication in a profiled tuple"
 
+
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/strided_range.vive"
+  let symbol := "vive_rows"
+  for valueRoots in [[],[symbol]] do
+    discard <| IO.ofExcept (ViveProofs.Exports.Axis.certify files "byte_rows_envelope"
+      {symbol, options := {valueRoots}})
 
 -- Narrow arithmetic and a converted branch can occur in the same tuple worker.
 run_cmd
