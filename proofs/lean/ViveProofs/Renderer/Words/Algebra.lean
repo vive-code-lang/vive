@@ -104,24 +104,22 @@ theorem gt (a b : UInt64) :
   simp [word_cast]
 
 theorem order (hx : WordVal get x a) (hy : WordVal get y b) :
-    Eval get (.binary .add (.binary .ge x y) (.binary .gt x y)) .int ((IR.Bin.order.eval a b).toNat) := by
-  have g := (eval_binary .ge hx hy).trans (ge a b)
-  have h := (eval_binary .gt hx hy).trans (gt a b)
+    Eval get (ScalarC.Workers.wordBinary .order x y) .int ((IR.Bin.order.eval a b).toNat) := by
+  have e := cmp .eq hx hy
+  have l := cmp .lt hx hy
+  unfold Test ScalarC.Workers.compare at e l
+  have other : Expr.eval get (.cond (.binary .lt x y) (.literal .int 0) (.literal .int 2)) =
+      some ⟨.int, if a < b then 0 else 2⟩ := by
+    rw [Expr.eval, l]
+    by_cases hl : a < b <;> simp only [IR.Cmp.eval,hl,decide_true,decide_false,↓reduceIte] <;> rfl
   unfold Eval
-  rw [eval_binary .add g h]
-  simp only [IR.Bin.eval, UInt64.lt_iff_toNat_lt, beq_iff_eq, ← UInt64.toNat_inj]
-  by_cases less : a.toNat < b.toNat
-  · have no : ¬ b.toNat ≤ a.toNat := by omega
-    have lt : ¬ b.toNat < a.toNat := by omega
-    simp only [less,no,lt,decide_false,↓reduceIte]
+  rw [ScalarC.Workers.wordBinary, Expr.eval, e, other]
+  by_cases he : a = b
+  · subst b
+    simp [IR.Bin.eval,IR.Cmp.eval,truth,Expr.type,Expr.eval,converted]
     rfl
-  by_cases eq : a.toNat = b.toNat
-  · simp only [eq,Nat.lt_irrefl,Nat.le_refl,decide_true,decide_false,↓reduceIte]
-    rfl
-  · have yes : b.toNat ≤ a.toNat := by omega
-    have lt : b.toNat < a.toNat := by omega
-    simp only [less,eq,yes,lt,decide_true,↓reduceIte]
-    rfl
+  have ne : (a == b) = false := beq_eq_false_iff_ne.mpr he
+  by_cases hl : a < b <;> simp only [IR.Cmp.eval,IR.Bin.eval,ne,hl,↓reduceIte] <;> rfl
 
 theorem eval_masked (hy : WordVal get y b) :
     WordVal get (ScalarC.Workers.masked y) (b % 64) :=

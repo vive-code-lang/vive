@@ -26,7 +26,7 @@ def binary (op : Vive.Core.IR.Bin) (x y : String) (prefixName := "") : String :=
   | .band => s!"{x} & {y}" | .bor => s!"{x} | {y}" | .xor => s!"{x} ^ {y}"
   | .shl => s!"{x} << ({y} & 63)" | .shr => s!"{x} >> ({y} & 63)"
   | .mulHi => s!"vv_word_product({x}, {y}).hi"
-  | .order => s!"({x} >= {y}) + ({x} > {y})"
+  | .order => s!"({x} == {y} ? 1 : ({x} < {y} ? 0 : 2))"
   | .lanes fn width => s!"{laneName prefixName fn width}({x}, {y})"
   | .ashr width => s!"(uint64_t){signedShiftName prefixName width}((uint{width.bits}_t)({x}), {y})"
 

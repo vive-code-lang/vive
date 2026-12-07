@@ -43,9 +43,14 @@ private theorem distance (b : Simple right y scope) : Simple ("(" ++ right ++ " 
 
 private theorem order (a : Simple left x scope) (b : Simple right y scope) :
     Phrase 10 (Vive.C.binary .order left right n) (wordBinary .order x y) scope := by
-  have ge := (a.binary b ">=" 8 (.binary .ge)).group (by decide)
-  have gt := (a.binary b ">" 8 (.binary .gt)).group (by decide)
-  have result := ge.binary gt "+" 10 (.binary .add)
+  have zero : Simple "0" (.literal .int 0) scope := Simple.number (n := 0) (by decide)
+  have one : Simple "1" (.literal .int 1) scope := Simple.number (n := 1) (by decide)
+  have two : Simple "2" (.literal .int 2) scope := Simple.number (n := 2) (by decide)
+  have eq := a.binary b "==" 7 (.binary .eq)
+  have lt := a.binary b "<" 8 (.binary .lt)
+  have side := lt.ternary (zero.power 1) (two.power 1) (by decide) (by decide) (by decide)
+  have term := eq.ternary (one.power 1) (side.power 1) (by decide) (by decide) (by decide)
+  have result := term.power 10
   simp only [Vive.C.binary,rendered,String.append_assoc] at result ⊢
   exact result
 
