@@ -1315,6 +1315,15 @@ private def windowCount (parent : Expr) (resident : String) (count : Expr) : Exp
     if end_.isSome then .windowEnd (count.site.token "..") len else len
   else count
 
+/-- Preserve a shared cut or literal length for disjoint loans. -/
+private def intervalLength (site : Site) (first stop : String) : Compile String := do
+  if first == "0" then return stop
+  if let some lo := first.toNat? then
+    if let some hi := stop.toNat? then
+      if lo ≤ hi && hi ≤ wordMax then return toString (hi - lo)
+  emit site ["le",first,stop,"?"]
+  arithmetic (site.token "-%") stop first
+
 private abbrev WindowCaptures := Std.HashMap (String × Nat) String
 
 /-- Adjacent windows must share the captured cut, including its stride.
@@ -1326,10 +1335,7 @@ private def windowBounds (eval : Expr → Compile String) (first count : Expr)
   let mut scales := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
     let src ← if let some stop := e.windowEnd? then do
-      let limit ← eval stop
-      let start := bounds[0]!
-      emit e.site ["le",start,limit,"?"]
-      arithmetic (e.site.token "-%") limit start
+      intervalLength e.site bounds[0]! (← eval stop)
     else eval e
     if mayEdit e then saved := {}
     let mut bound := src

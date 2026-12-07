@@ -1645,6 +1645,9 @@ When you know the endpoint, use `row[first..stop]` to exclude `stop`
 or `row[first..]` to continue to the end. For example,
 `for sample in data[4..].u24be` skips four bytes and visits each
 complete three-byte cell. In `data.u24be[4..]`, the cut skips four cells.
+For adjacent loans, use `row[..cut]` or `row[0..cut]` with `edit row[cut..]`.
+For a split inside a larger interval, first bind that interval as an
+editable window and then split it at a relative index.
 
 In a logical procedure, `sourceFramed` traces the descriptor and element
 bounds of a clipped slice or typed view. It also follows calls that name

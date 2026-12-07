@@ -40,6 +40,9 @@ def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) : Read ({
 private def Bound.extent (b : Bound) (first : String) (limit : Read String) (saved : Saved) :=
   b.evaluate (if b.value.windowEnd?.isNone then limit else do
     let stop ← limit
+    if first == "0" then return stop
+    if let (some a,some z) := (first.toNat?,stop.toNat?) then
+      if a ≤ z && z < UInt64.size then return toString (z - a)
     effect b.value.site "le" [first,stop] .propagate
     arithmetic (b.value.site.token "-%") stop first none) saved
 

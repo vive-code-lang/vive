@@ -376,7 +376,7 @@ private fn copy_first(before:word, left:bytes, edit right:mutbytes)
 
 fn adjacent(edit data:mutbytes, n:word) -> next:word
   cut = n
-  copy_first(cut, data[0,cut], edit data[cut,advance_cut(edit cut)?])?
+  copy_first(cut, data[0..cut], edit data[cut,advance_cut(edit cut)?])?
   return cut
 
 private fn copy_last(before:Readings, edit dst:mutbytes<u24be>, after:Readings)

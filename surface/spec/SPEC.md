@@ -3531,7 +3531,10 @@ As with `[first,count]`, an invocation checks the final range and
 loan separation after evaluating the remaining arguments. An empty
 window at the end is valid. For a packed scalar sequence, `.len`
 counts complete cells only. Cut `.bytes` to include a partial final
-cell. The [braced scalar profile](#s-library-013) checks the entire
+cell. `[0..cut]` preserves the same cut as `[..cut]` for separation,
+and ordered literal endpoints give a constant length. A shared symbolic
+endpoint alone does not establish disjointness when both starts are nonzero.
+The [braced scalar profile](#s-library-013) checks the entire
 argument range before evaluating the next argument.
 
 In an indented logical procedure, `part := data[first,count]` binds a

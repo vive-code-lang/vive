@@ -130,17 +130,19 @@ fn caller(data:slice<word>) -> n:word = count(data)?
 """
     packed = """private fn copy_field(src:bytes<u16le>, edit dst:mutbytes<u16le>)
   dst[0] = src[0]
-fn duplicate(edit data:array<u8,4>)
+fn duplicate(edit data:array<u8,5>)
   copy_field(data[0,2], edit data[2,2])?
+  copy_field(data[1..3], edit data[3..5])?
 """
     probe = root / 'loans.vive'
     for text, accepted in ((fields, True), (escape, True), (window, True),
                            (packed, True), (packed.replace('2,2', '1,2'), False),
+                           (packed.replace('3..5', '2..4'), False),
                            (slice_loan.replace('view<', 'mutview<'), False),
                            (slice_loan.replace('<word>', '<bool>'), False),
                            (ambiguous, False), (ambiguous.replace("count(borrow", "count<T>(borrow"), True),
                            (window.replace('edit data[', 'data['), False),
-                           (window.replace('0,1', '0..1'), False),
+                           (window.replace('0,1', '0..1'), True),
                            (fields.replace('row.y', 'row.x'), False),
                            (mixed, True), (mixed.replace('row.y', 'row.x'), False),
                            (fields.replace('edit row:Row', 'row:ref<Row>'), False),
