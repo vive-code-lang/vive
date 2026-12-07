@@ -1,178 +1,115 @@
-import owned_vector.vive
-import vector_into_iter.vive
-import vector_iter.vive
+imports owned_vector vector_into_iter vector_iter swap
+places: word
+places heap:BinaryHeap<T> cells:buffer<T> vec:Vector<T> item:T
+places scan:HeapRetain<T> guard:HeapPeekMut<T> edit:HeapRootEdit<T>
+places drain:HeapDrain<T> iter:HeapIter<T>@heap
+places inner:VectorIter<T>@cells
+signature View<T> heap:&BinaryHeap<T>
+signature Reader<T> edit heap:&BinaryHeap<T>
+signature Cursor<T> edit heap:&BinaryHeap<T> edit iter
+arithmetic wrapping
 
 # Every initialized cell belongs to the heap. Read loans compare residents
-# without vacating them; each swap transfers both complete owned values.
+# in place. Each swap transfers both complete owned values.
 private mobile record BinaryHeap<T> cells:buffer<T>
 
-places: word
+fn heap_drop<T> take heap
+  drop heap
 
-fn heap_init<T> ?heap:BinaryHeap<T> cap -> heap
-  let cells:buffer<T>
+namespace heap
+
+fn init<T> ?heap, cap -> heap
+  let cells
   buffer.init cells cap ?
   pack heap cells
-  return
 
-places heap:BinaryHeap<T>
-places drain:HeapDrain<T>
-places iter:HeapIter<T>@heap
-places guard:HeapPeekMut<T>
-places scan:HeapRetain<T>
-places edit:HeapRootEdit<T>
-places item:T
-places vec:Vector<T>
+fn len:View -> n = heap.cells.len
+fn len_ref:View -> n = heap.cells.len
+fn is_empty:View -> empty = heap.cells.len == 0
+fn capacity_ref:View -> count = heap.cells.capacity
 
-fn heap_len<T>(heap:ref<BinaryHeap<T>>) -> n = heap.cells.len
+# Iteration borrows the backing vector in heap order.
+fn as_slice:Reader -> view:slice<T>@heap = heap.cells[..]
 
-fn heap_drop<T>(take heap)
-  drop(heap)
-
-namespace heap
-
-fn len_ref<T>(heap:ref<BinaryHeap<T>>) -> n
-  return heap_len<T>(heap)?
-
-fn is_empty<T>(heap:ref<BinaryHeap<T>>) -> empty
-  len_ref .. ?
-  empty = n == 0
-
-fn capacity_ref<T>(heap:ref<BinaryHeap<T>>) -> count
-  count = heap.cells.capacity
-
-# Heap order is the initialized vector order. The shared slice is anchored
-# to the heap, including when the range is empty.
-fn as_slice<T>(edit heap:ref<BinaryHeap<T>>) -> view:slice<T>@heap
-  cells = &heap.cells
-  len = cells.len
-  zero = 0
-  if try slice.open(view, cells, zero, len) return
-  fail
-
-# Iteration uses the backing vector's order and borrows the original heap.
 private record HeapIter<T> anchored BinaryHeap<T> via cells inner:VectorIter<T>
 
-fn iter<T>(edit heap:ref<BinaryHeap<T>>) -> iter
-  let inner:VectorIter<T>@cells
+fn iter:Reader -> iter
+  let inner
   cells = &heap.cells
-  if try vector_iter(cells, inner)
-    pack iter inner
-    return
-  fail
-
-fn iter_len<T> edit heap:ref<BinaryHeap<T>> edit iter -> n
-  let inner:VectorIter<T>@cells
-  cells = &heap.cells
-  unpack iter inner
-  if try vector_iter_len(cells, inner, n)
-    pack iter inner
-    return
+  vector_iter cells inner ?
   pack iter inner
-  fail
 
-fn iter_clone<T> edit heap:ref<BinaryHeap<T>> edit iter -> copy:HeapIter<T>@heap
-  let inner other:VectorIter<T>@cells
+fn iter_len:Cursor -> n
   cells = &heap.cells
-  unpack iter inner
-  if try vector_iter_clone(cells, inner, other)
+  let inner
+  with edit iter as ..
+    vector_iter_len cells inner n ?
+
+fn iter_clone:Cursor -> copy:HeapIter<T>@heap
+  let other:VectorIter<T>@cells
+  cells = &heap.cells
+  let inner
+  with edit iter as ..
+    vector_iter_clone cells inner other ?
     pack copy other
-    pack iter inner
-    return
-  pack iter inner
-  fail
-
-private fn iter_step<T> edit heap:ref<BinaryHeap<T>> edit iter val reverse -> item:ref<T>@heap
-  let inner:VectorIter<T>@cells
-  cells = &heap.cells
-  unpack iter inner
-  if !reverse
-    vector_iter_next cells inner item -> found, empty
-  vector_iter_next_back cells inner item -> found, empty
-  found:
-  pack iter inner
-  return
-  empty:
-  pack iter inner
-  fail
-
-namespace
-
-static for step reverse in IterSteps
-  fn heap_iter_{step}<T> edit heap:ref<BinaryHeap<T>> edit iter -> item:ref<T>@heap
-    heap_iter_step .. reverse item ?
-
-static for (operation, worker) in [(heap_reserve, vector_reserve), (heap_reserve_exact, vector_reserve_exact)]
-  fn operation<T>(edit heap, additional)
-    with edit heap as ..
-      invoke worker cells additional ?
-
-# Preserving vector order also preserves the heap, without comparing any key.
-namespace heap_shrink
-
-fn to<T> edit heap edit minimum
-  with edit heap as ..
-    invoke vector_shrink_to cells minimum ?
-
-fn to_fit<T>(edit heap)
-  zero = 0
-  invoke to heap zero ?
-
-namespace
-
-fn heap_clear<T>(edit heap)
-  with edit heap as ..
-    invoke vector_clear cells either
-
-# A drain owns the entire heap until the caller recovers its empty storage.
-# The full vector range already has the heap's arbitrary iteration order.
-resource HeapDrain<T> inner:VectorDrain<T>
-
-fn heap_drain<T> take heap -> drain ! heap
-  let inner:VectorDrain<T>
-  with move heap as ..
-    count = cells.len
-    zero = 0
-    vector_drain cells zero count inner?
-    pack drain inner
-
-fn heap_drain_len<T>(drain:ref<HeapDrain<T>>) -> count
-  inner = &drain.inner
-  if try vector_drain_len(inner, count) return
-  fail
 
 static for step _ in IterSteps
-  fn heap_drain_{step}<T> edit drain -> item
-    with edit drain as ..
-      invoke vector_drain_{step} inner item ?
+  fn iter_{step}:Cursor -> item:&T@heap
+    cells = &heap.cells
+    let inner
+    with edit iter as ..
+      invoke vector_iter_{step} cells inner item ?
 
-# Mandatory resources may be transferred out individually. Finishing early
-# returns the still-live drain, including every remaining element.
-static for (operation, worker) in [(heap_drain_finish_empty, vector_drain_finish_empty), (heap_drain_close, vector_drain_close)]
-  fn operation<T> take drain -> heap ! drain
-    let cells:Vector<T>
+static for operation in [reserve reserve_exact]
+  fn operation<T> edit heap, additional
+    invoke vector_{operation} heap.cells additional ?
+
+# Preserving vector order also preserves the heap.
+fn shrink_to<T> edit heap minimum
+  invoke vector_shrink_to heap.cells minimum ?
+
+fn shrink_to_fit<T> edit heap
+  invoke shrink_to heap 0 ?
+
+fn clear<T> edit heap
+  invoke vector_clear heap.cells either
+
+# A drain owns the heap until the caller recovers its empty storage.
+resource HeapDrain<T> inner:VectorDrain<T>
+
+fn drain<T> take heap -> drain ! heap
+  with move heap as ..
+    inner := vector_drain(move cells, 0, cells.len)?
+    pack drain inner
+
+fn drain_len<T> drain:&HeapDrain<T> -> count = vector_drain_len(edit drain.inner)?
+
+static for step _ in IterSteps
+  fn drain_{step}<T> edit drain -> item
+    invoke vector_drain_{step} drain.inner item ?
+
+# A refused close returns the drain with its remaining elements.
+static for operation in [finish_empty close]
+  fn drain_{operation}<T> take drain -> heap ! drain
     with move drain as ..
-      invoke worker inner cells ?
+      cells := vector_drain_{operation}(move inner)?
       pack heap cells
 
-namespace heap
-
-private fn sift_up<T>(edit cells:buffer<T>, edit pos)
+private sift_up<T> edit cells pos
   order = 0
-  again:
-  guard pos != 0 else done
-  parent = pos -% 1 >> 1
-  invoke vector_order_at cells parent pos order ?
-  guard order == 0 else done
-  buffer.swap cells pos parent ?
-  pos = parent
-  goto again
+  while pos != 0
+    parent = pos - 1 >> 1
+    invoke vector_order_at cells parent pos order ?
+    guard order == 0 else done
+    buffer.swap cells pos parent ?
+    pos = parent
   done:
 
 fn push<T> edit heap take item ! item
   with edit heap as ..
     pos = cells.len
     invoke vector_push cells item ?
-    # A successful push made pos resident; each parent is earlier.
+    # A successful push made pos resident. Each parent is earlier.
     sift:
     sift_up .. else sift
 
@@ -180,14 +117,14 @@ fn pop<T> edit heap -> item
   with edit heap as ..
     n = cells.len
     guard n != 0 else empty
-    n -%= 1
+    n -= 1
     buffer.swap cells 0 n else empty
     buffer.take cells item else restore
     order = pos = 0
     parents = n >> 1
     while pos < parents
-      child = pos +% pos +% 1
-      right = child +% 1
+      child = pos + pos + 1
+      right = child + 1
       guard right < n else sink
       both:
       invoke vector_order_at cells child right order else both
@@ -204,37 +141,35 @@ fn pop<T> edit heap -> item
     fail
 
 # Sift the root of a relative max-heap, whose absolute base is first.
-private fn sift_range<T>(edit vec, first size start)
+private sift_range<T> edit vec, first size start
   root = start
   parents = size >> 1
   order = 0
-  again:
-  guard root < parents else done
-  child = root +% root +% 1
-  right = child +% 1
-  if right < size
-    a = first +% child
-    b = first +% right
+  while root < parents
+    child = root + root + 1
+    right = child + 1
+    if right < size
+      a = first + child
+      b = first + right
+      invoke vector_order_at vec a b order ?
+      select.eq child order 0 right child
+    a = first + root
+    b = first + child
     invoke vector_order_at vec a b order ?
-    select.eq child order 0 right child
-  a = first +% root
-  b = first +% child
-  invoke vector_order_at vec a b order ?
-  guard order == 0 else done
-  buffer.swap vec a b ?
-  root = child
-  goto again
+    guard order == 0 else done
+    buffer.swap vec a b ?
+    root = child
   done:
 
-private fn build_range<T>(edit vec, first size)
+private build_range<T> edit vec, first size
   parent = size >> 1
   while parent
-    parent -%= 1
+    parent -= 1
     sift_range .. parent ?
 
-# The prefix [0,left) has not been visited. Removing its last item can move
-# only a survivor from the visited suffix; all earlier residents stay put.
-resource HeapRetain<T> cells:Vector<T> left:word repair:word
+# The prefix [0,left) is unvisited. Removing its last item can move
+# a survivor from the visited suffix into that position.
+resource HeapRetain<T> cells:Vector<T> left repair:word
 
 fn retain<T> take heap -> scan ! heap
   unpack heap cells
@@ -242,172 +177,114 @@ fn retain<T> take heap -> scan ! heap
   repair = 0
   pack scan ..
 
-namespace heap_retain
+fn retain_item<T> edit scan:&HeapRetain<T> -> item:&T@scan = &scan.cells[scan.left - 1]
 
-fn item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
-  let cells:ref<Vector<T>>, pos
-  pos = scan.left
-  if pos != 0
-    pos -%= 1
-    cells = &scan.cells
-    if try buffer.borrow(item, cells, pos) return
-  fail
-
-fn keep<T>(edit scan)
+fn retain_keep<T> edit scan
   with edit scan as ..
-    if left != 0
-      left -%= 1
-      return
-    fail
+    guard left
+    left -= 1
 
-fn remove<T> edit scan -> item
-  unpack scan ..
-  guard left != 0 else empty
-  pos = left -% 1
-  tail = cells.len
-  tail -%= 1
-  if pos != tail
-    buffer.swap cells pos tail else empty
-  if try buffer.take(cells, item)
-    select.eq repair pos tail repair 1
-    pack scan cells pos repair
-    return
-  buffer.swap cells pos tail -> empty, empty
-  empty:
-  pack scan ..
-  fail
+fn retain_remove<T> edit scan -> item
+  with edit scan as ..
+    guard left
+    pos = left - 1
+    tail = cells.len - 1
+    if pos != tail then buffer.swap cells pos tail ?
+    if !try buffer.take(cells, item)
+      buffer.swap cells pos tail either
+      fail
+    if pos != tail then repair = 1
+    left = pos
 
-fn discard<T>(edit scan)
-  let item
-  remove .. ?
-  drop(item)
+fn retain_discard<T> edit scan
+  item := retain_remove(edit scan)?
+  drop item
 
-# Unvisited residents are kept when the caller closes early. Removing only
-# leaves at the end preserves heap order and needs no rebuild.
-namespace heap
-
+# Unvisited residents are kept when the caller closes early. Removing
+# leaves from the end preserves heap order and avoids a rebuild.
 fn retain_close<T> take scan -> heap ! scan
   with move scan as ..
-    if repair != 0
-      zero = 0
-      n = cells.len
-      invoke build_range cells zero n ?
+    if repair then build_range(edit cells, 0, cells.len)?
     pack heap cells
 
-private fn drain_range<T> edit vec edit first size
+private drain_range<T> edit vec first size
   root = 0
   while size > 1
-    size -%= 1
-    at = first +% size
+    size -= 1
+    at = first + size
     buffer.swap vec first at ?
     sift_range .. root ?
 
-# Heapsort a half-open interval. Invalid bounds leave the vector unchanged.
 namespace
 
-fn vector_heap_sort_range<T> edit vec edit first, end
+fn vector_heap_sort_range<T> edit vec first, end
   n = vec.len
   guard first <= end, end <= n
-  size = end -% first
+  size = end - first
   heap_build_range .. ?
   heap_drain_range .. ?
 
-# Reserve before taking the first element so refusal preserves both heaps.
 namespace heap
 
-private fn extend<T> edit base tail:buffer<T> edit n, m edit total
+# Reserve before taking the first element so refusal preserves both heaps.
+private extend<T> edit base tail:buffer<T> edit n, m edit total
   let item
   buffer.reserve base total ?
-  transfer:
-  buffer.take tail item else repair
-  # A taken item always fits: len(base) + len(tail) was reserved before transfer.
-  put:
-  buffer.put base item -> transfer, put
-  repair:
-  guard m <= (n >> 3) else rebuild
-  suffix:
-  guard n < total else done
-  pos = n
-  sift:
-  sift_up base pos else sift
-  n +%= 1
-  goto suffix
-  rebuild:
-  zero = 0
-  build_range base zero total -> done, rebuild
-  done:
+  while try buffer.take(tail, item)
+    put:
+    buffer.put base item else put
+  if m <= (n >> 3)
+    while n < total
+      pos = n
+      sift:
+      sift_up base pos else sift
+      n += 1
+  else
+    rebuild:
+    invoke build_range base 0 total else rebuild
 
-# Move every donor element into the receiver. The donor stays usable and empty.
-fn append<T>(edit heap donor:BinaryHeap<T>)
-  unpack heap a
-  unpack donor b
-  n = a.len
-  m = b.len
-  if m != 0
-    guard n != 0 else adopt
-    capacity:
-    total = n +% m
-    guard n <= total else refused
-    ca = a.capacity
-    cb = b.capacity
-    if total <= ca
-      guard cb < total -> extend, compare
-    guard total > cb else larger
-    compare:
-    guard n < m else extend
-    larger:
-    extend b a m n total else refused
-    adopt:
-    pack heap b
-    pack donor a
-    return
-    extend:
-    extend a b .. else refused
-  pack heap a
-  pack donor b
-  return
-  refused:
-  pack heap a
-  pack donor b
-  fail
+# Prefer the allocation that fits both sets of residents. If both or neither
+# can fit them, extend the larger heap.
+fn append<T> edit heap donor:BinaryHeap<T>
+  with edit heap as a
+    with edit donor as b
+      n m = a.len b.len
+      if !m return
+      if n
+        total = n + m
+        guard n <= total
+        a_fits = total <= a.capacity
+        b_fits = total <= b.capacity
+        if a_fits > b_fits || (a_fits == b_fits && n >= m)
+          invoke extend a b .. ?
+          return
+        invoke extend b a m n total ?
+      invoke swap a b ?
 
 # Bottom-up construction takes linear work and adopts the allocation.
 fn from_vector<T> take vec -> heap ! vec
-  first = 0
-  n = vec.len
-  build_range .. n ?
+  build_range(edit vec, 0, vec.len)?
   pack heap vec
 
 fn into_vector<T> take heap -> vec ! heap
   unpack heap vec
 
-# The input already satisfies the max-heap invariant.
 fn into_sorted_vector<T> take heap -> vec ! heap
   with move heap as vec
     first = 0
     n = vec.len
     drain_range .. n ?
 
-# Borrow the maximum without moving it or exposing the backing vector.
-fn peek<T>(edit heap:ref<BinaryHeap<T>>) -> item:ref<T>@heap
-  cells = &heap.cells
-  first = 0
-  if try invoke vector_get(cells, first, item) return
-  fail
+fn peek:Reader -> item:&T@heap = &heap.cells[0]
 
-# A peek guard owns the heap until it is released, popped or opened for an edit.
-# Reading through the guard leaves the maximum in its original position.
+# A peek guard owns the heap until release, pop or an edit.
 resource HeapPeekMut<T> heap:BinaryHeap<T>
 
 fn peek_mut<T> take heap -> guard ! heap
-  len .. ?
-  guard n != 0
+  guard heap.cells.len
   pack guard heap
 
-fn peek_mut_get<T>(edit guard:ref<HeapPeekMut<T>>) -> item:ref<T>@guard
-  heap = &guard.heap
-  if try peek(..) return
-  fail
+fn peek_mut_get<T> edit guard:&HeapPeekMut<T> -> item:&T@guard = peek(edit guard.heap)?
 
 fn peek_mut_release<T> take guard -> heap ! guard
   unpack guard heap
@@ -416,50 +293,39 @@ fn peek_mut_pop<T> take guard -> heap, item ! guard
   with move guard as ..
     pop .. ?
 
-# The ticket owns the original allocation with its root moved to the caller.
-# Finishing it either fills that vacancy or removes the root from the heap.
+# The edit owns the allocation while the caller holds the root.
+# Closing it fills the vacancy, and popping removes the root.
 resource HeapRootEdit<T> cursor:compact<T>
 
 fn peek_mut_edit<T> take guard -> edit, item ! guard
   let cursor:compact<T>
-  unpack guard heap
-  unpack heap cells
-  compact.open cursor cells
-  compact.next cursor item else empty
-  pack edit cursor
-  return
-  empty:
-  compact.close cells cursor else empty
-  pack heap cells
-  pack guard heap
-  fail
+  with move guard as ..
+    with move heap as ..
+      compact.open cursor cells
+      if !try compact.next(cursor, item)
+        restore:
+        compact.close cells cursor else restore
+        fail
+      pack edit cursor
 
-private fn close_root<T>(take cursor:compact<T>) -> heap ! cursor
+private close_root<T> take cursor:compact<T> -> heap ! cursor
   let cells:buffer<T>
   compact.close cells cursor ?
   size = cells.len
-  root = first = 0
   repair:
-  sift_range cells .. root else repair
+  invoke sift_range cells 0 size 0 else repair
   pack heap cells
 
-fn edit_close<T>(take edit, take item) -> heap ! edit, item
-  unpack edit cursor
-  compact.keep cursor item else refused
-  close:
-  close_root .. else close
-  return
-  refused:
-  pack edit cursor
-  fail
+fn edit_close<T> take edit take item -> heap ! edit item
+  with move edit as ..
+    compact.keep cursor item ?
+    close:
+    close_root .. else close
 
-fn edit_pop<T>(take edit) -> heap ! edit
-  let cursor:compact<T>, last:T
-  unpack edit cursor
-  compact.next_back cursor last else close
-  fill:
-  compact.keep cursor last -> close, fill
-  close:
-  if try close_root(..) return
-  pack edit cursor
-  fail
+fn edit_pop<T> take edit -> heap ! edit
+  let last:T
+  with move edit as ..
+    if try compact.next_back(cursor, last)
+      fill:
+      compact.keep cursor last else fill
+    close_root .. ?
