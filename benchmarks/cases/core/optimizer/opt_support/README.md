@@ -6,12 +6,13 @@ This directory supplies shared code to the native cases below. The C++ and Rust 
 | --- | --- |
 | [Checked byte addition](../checked_byte_lanes/case.toml) | Add two 8,192-byte rows. `full` writes the whole row, `middle` stops at a marker after 4,096 writes, and `first` refuses on the first overflowing sum. The driver checks the exact written prefix and untouched suffix. |
 | [Byte range sum](../opt_byte_sum/case.toml) | Sum 128 bytes of a 136-byte view, cycling through eight starting offsets. The driver checks each sum and requires that an out-of-range end leaves the result slot untouched. |
+| [Pixel layout](../pixel_format/README.md) | Decode one tag into two disjoint word outputs. The driver checks the channel count and byte stride, including reserved tags. |
 | [Reflected IEEE CRC32](../../../stdlib/bytes/std_crc32/case.toml) | Continue a checksum over 63, 1,472 or 65,536 bytes. Each length has portable and native variants. |
 
 List the exact selectors and units from the repository root. For the middle-marker case the unit is one attempted row, which includes the early exit.
 
 ```sh
-./benchmarks/bench list 'opt-checked-byte-add-*' opt-byte-range-sum 'crc32-*'
+./benchmarks/bench list 'opt-checked-byte-add-*' opt-byte-range-sum 'opt-pixel-layout-*' 'crc32-*'
 ./benchmarks/bench check opt-checked-byte-add-middle
 ```
 

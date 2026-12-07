@@ -1,0 +1,23 @@
+source = "benchmarks/cases/core/optimizer/pixel_format/layout.vive"
+procedure = "pixel_layout"
+legacy_storage = false
+description = "Decode a pixel format into a channel count and a byte stride through two checked result pointers."
+evidence = "benchmarks/cases/core/optimizer/pixel_format/README.md"
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-pixel-layout-mixed"
+shape = "mixed"
+unit = "lookup"
+units_per_call = 1
+probe_calls = 65536
+
+[[cases]]
+name = "opt-pixel-layout-hot"
+shape = "hot"
+unit = "lookup"
+units_per_call = 1
+probe_calls = 65536

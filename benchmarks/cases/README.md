@@ -6,6 +6,7 @@ Choose a guide by the operation you want to measure. Each guide identifies the i
 | --- | --- |
 | How does run length affect compaction? | [Copy a word buffer and compact adjacent runs](core/optimizer/compact/README.md) |
 | Where does a checked byte loop stop? | [Byte addition, range sums and CRC32](core/optimizer/opt_support/README.md) |
+| Does packing two constant results speed up a decoder? | [Pixel layouts on repeated and mixed tags](core/optimizer/pixel_format/README.md) |
 | How much does a table lookup cost per cell across short and wide rows? | [Padded and packed byte-indexed tables](stdlib/bytes/std_lookup_rows/README.md) |
 | When does packing a two-output floating-point row pay off? | [Split quotient and numerator](core/optimizer/split_ratio/README.md) |
 | How much does a checked signed conversion cost per row? | [Signed integers to binary32](core/optimizer/signed_row/README.md) |

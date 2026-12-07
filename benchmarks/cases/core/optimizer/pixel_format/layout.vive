@@ -1,0 +1,15 @@
+fn pixel_layout(tag:word) -> channels stride:word
+  match tag
+    0x81 => return 1, 1
+    0x82 => return 1, 2
+    0x83 => return 1, 4
+    0x85 => return 2, 2
+    0x86 => return 2, 4
+    0x87 => return 2, 8
+    0x89 => return 3, 3
+    0x8a => return 3, 6
+    0x8b => return 3, 12
+    0x8d => return 4, 4
+    0x8e => return 4, 8
+    0x8f => return 4, 16
+    _ => return 0, 0
