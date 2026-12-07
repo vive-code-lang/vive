@@ -22,6 +22,7 @@ inductive Atom where
   | initial (steps : Path)
   | revised (steps remaining : Path)
   | item
+  | vacant (base : Path) (pos : Arg)
   | opened (at_ : Arg)
   | taken (at_ : Arg)
   | kept (at_ : Arg) (after : Atom)
@@ -50,11 +51,17 @@ def Input.scalar (x : Input) : Scalar → UInt64
 
 def Input.read (x : Input) (steps : Path) := select x.storage (ords x.numbers steps)
 
+def vacate (v : Reference.Value) (i : Nat) : Reference.Value :=
+  match v with
+  | .indexed n cells => .indexed (n-1) (cells.set! i none)
+  | _ => v
+
 def Input.get (x : Input) : Atom → Reference.Value
   | .initial path => (x.read path).getD (.word 0)
   | .revised path suffix =>
     (((x.read path).bind (replace · x.item (ords x.numbers suffix))).map Prod.fst).getD (.word 0)
   | .item => x.item
+  | .vacant base pos => vacate ((x.read base).getD (.word 0)) (x.first pos)
   | .opened k => .compact x.cap (.startAt x.cells (x.first k))
   | .taken k => .compact x.cap (taken x.cells (x.first k))
   | .kept k a => .compact x.cap (kept x.cells (x.first k) ((cell? (x.get a) (x.first k)).getD (.word 0)))
@@ -114,6 +121,9 @@ theorem unchanged (get : cell? old i = some item) : set old i item = old := by
   case buffer cap xs =>
     obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp get
     simp [set,Array.setIfInBounds,bound]
+  case indexed n cells =>
+    obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp (occupiedCells.full get)
+    simp [set,Array.setIfInBounds,bound,←same]
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers
 

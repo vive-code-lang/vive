@@ -15,12 +15,12 @@ def Numbers.value (u : Numbers) : Arg → UInt64 | .lit n => n | .reg i => u i
 
 inductive Hop where
   | field (size index : Nat)
-  | cell (arg : Arg)
+  | cell (arg : Arg) (sparse : Bool := false)
   deriving DecidableEq
 
 def Hop.position (u : Numbers) : Hop → Nat
   | .field _ j => j
-  | .cell arg => (u.value arg).toNat
+  | .cell arg _ => (u.value arg).toNat
 
 abbrev Path := List Hop
 def ords (u : Numbers) (path : Path) := path.map (Hop.position u)
@@ -28,20 +28,23 @@ def ords (u : Numbers) (path : Path) := path.map (Hop.position u)
 def branches : Path → List (Option Nat)
   | [] => [none]
   | .field .. :: rest => branches rest
-  | .cell _ :: rest => some rest.length :: branches rest
+  | .cell .. :: rest => some rest.length :: branches rest
 
-inductive Storage : Reference.Value → Prop
-  | array : Storage (.record xs)
-  | buffer : Storage (.buffer cap xs)
+/-- A sparse take needs a positive count on a hit so putting
+    the resident back restores the original count. -/
+inductive Storage : Bool → Reference.Value → Prop
+  | array : Storage false (.record xs)
+  | buffer : Storage false (.buffer cap xs)
+  | slots {xs : Array (Option Reference.Value)} (count : ∀ i : Nat, xs[i]?.join.isSome → 0 < n) : Storage true (.indexed n xs)
 
 inductive Fits (u : Numbers) (miss : Option Nat) : Path → Reference.Value → Prop
   | leaf (ok : miss = none) : Fits u miss [] v
   | field (pos : fields[i]? = some x) (tail_ : Fits u miss path x) :
       Fits u miss (.field fields.length i :: path) (.record fields)
-  | hit (table : Storage v) (pos : cell? v (u.value arg).toNat = some x) (tail_ : Fits u miss path x) :
-      Fits u miss (.cell arg :: path) v
-  | absent (table : Storage v) (pos : cell? v (u.value arg).toNat = none) (failure : miss = some path.length) :
-      Fits u miss (.cell arg :: path) v
+  | hit (table : Storage sparse v) (pos : cell? v (u.value arg).toNat = some x) (tail_ : Fits u miss path x) :
+      Fits u miss (.cell arg sparse :: path) v
+  | absent (table : Storage sparse v) (pos : cell? v (u.value arg).toNat = none) (failure : miss = some path.length) :
+      Fits u miss (.cell arg sparse :: path) v
 
 inductive Shape (rs : List Record) : Ty → Path → Ty → Prop
   | leaf : Shape rs t [] t
@@ -49,6 +52,7 @@ inductive Shape (rs : List Record) : Ty → Path → Ty → Prop
       Shape rs ty (.field ts.length i :: path) leaf_
   | array (rest : Shape rs t path leaf_) : Shape rs (.array n t) (.cell arg :: path) leaf_
   | buffer (rest : Shape rs t path leaf_) : Shape rs (.buf t) (.cell arg :: path) leaf_
+  | slots (rest : Shape rs t path leaf_) : Shape rs (.slots t) (.cell arg true :: path) leaf_
 
 theorem Fits.branch {path : Path} (ok : Fits u miss path v) : miss ∈ branches path := by
   induction ok with
@@ -98,5 +102,18 @@ theorem Shape.classify [Resources] {u : Numbers} (h : Shape rs ty path leaf_) (t
       | some x =>
         obtain ⟨_,found⟩ := ih (each _ (Array.mem_of_getElem? pos))
         exact ⟨_,.hit .buffer pos found⟩
+  | @slots elem rest t arg _ ih =>
+    change Shaped rs (.indexed elem) v at type_
+    cases type_ with
+    | @indexed cells _ n each count =>
+      have table : Storage true (.indexed n cells) := .slots fun i hit => by
+        obtain ⟨_,get⟩ := Option.isSome_iff_exists.mp hit
+        have := occupiedCells.removed get
+        omega
+      cases pos : cells[(u.value arg).toNat]?.join with
+      | none => exact ⟨_,.absent table pos rfl⟩
+      | some x =>
+        obtain ⟨_,found⟩ := ih (each _ (Array.mem_of_getElem? (occupiedCells.full pos)))
+        exact ⟨_,.hit table pos found⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers

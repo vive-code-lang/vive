@@ -15,16 +15,16 @@ inductive Choice where
 def choices (values : List UInt64) (names : List (List String)) :=
   (values.zip names).flatMap fun (i,fs) => Choice.cell i :: fs.map Choice.field
 
+def element? : Ty → Option Ty
+  | .array _ t | .buf t | .slots t => some t
+  | _ => none
+
 inductive Named (rs : List Record) (origin : String) : Ty → List Choice → List Nat → Ty → Prop
   | end_ : Named rs origin ty [] [] ty
-  | cell (kind : ty = .buf elem ∨ ∃ n, ty = .array n elem) (rest : Named rs origin elem ks ps t) :
+  | cell (kind : element? ty = some elem) (rest : Named rs origin elem ks ps t) :
       Named rs origin ty (.cell i::ks) (i.toNat::ps) t
   | field (selected : FieldLoan.Declared rs origin ty name j sub) (rest : Named rs origin sub ks ps t) :
       Named rs origin ty (.field name::ks) (j::ps) t
-
-private theorem element (first : ty = Ty.buf a ∨ ∃ i, ty = Ty.array i a)
-    (second : ty = Ty.buf b ∨ ∃ j, ty = Ty.array j b) : a = b := by
-  rcases first with rfl|⟨_,rfl⟩ <;> rcases second with same|⟨_,same⟩ <;> cases same <;> rfl
 
 theorem Named.unique (path : Named rs file ty choices_ is leaf) (other : Named rs file ty choices_ js t) :
     is = js ∧ leaf = t := by
@@ -33,7 +33,7 @@ theorem Named.unique (path : Named rs file ty choices_ is leaf) (other : Named r
   | cell kind _ ih =>
     cases other with
     | cell alt rest =>
-      cases element kind alt
+      cases Option.some.inj (kind.symm.trans alt)
       obtain ⟨rfl,rfl⟩ := ih rest
       exact ⟨rfl,rfl⟩
   | field selected _ ih =>
@@ -52,8 +52,7 @@ private theorem names (h : Workers.Spells rs origin ty ks path leaf) :
   induction h with
   | done => exact .end_
   | field field _ _ _ ih => exact .field field ih
-  | array _ ih => exact .cell (.inr ⟨_,rfl⟩) ih
-  | buffer _ ih => exact .cell (.inl rfl) ih
+  | array _ ih | buffer _ ih | slots _ ih => exact .cell rfl ih
 
 private def values (xs : List Index) (u : Workers.Numbers) := xs.map fun r => u.value r.value.saved
 

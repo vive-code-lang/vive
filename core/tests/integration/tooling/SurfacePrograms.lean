@@ -573,6 +573,9 @@ fn choose(edit rows:array<array<Grid,2>,2>, i j:word)
   framedEdits (fileCatalog products p) p [("bump", "hi", "lo"),
     ("update_row", "1", "2"), ("update_first", "n", "i"), ("choose", "j", "i")]
   let (rows,r) ← unit "type Rows = array<array<array<word,2>,2>,2>
+struct Row values:array<word,2>
+fn assign(edit rows[i](values):slots<Row>, i j item:word)
+  values[j] = item
 fn get(xs:view<word>, n:u8) -> x:word = xs[word(n)]
 fn bump(edit rows:Rows, i:word, j:u8) -> k:u8
   rows[i][word(j)][word(j)] +%= 1
@@ -581,7 +584,7 @@ fn inspect(edit rows:Rows, i:word, j:u8) -> old middle fresh:word
   prior := get(rows[i][word(j)], bump(edit rows,i,j)?)?
   current := rows[i][word(bump(edit rows,i,j)?)][word(j)]
   return prior, current, rows[i][word(u32(j))][word(j)]"
-  framedEdits (fileCatalog rows r) r [("bump","1","2"),("inspect","i","0")]
+  framedEdits (fileCatalog rows r) r [("assign","j","i"),("bump","1","2"),("inspect","i","0")]
   let (editor, r) ← unit "module resident;
 record Cell { stamp:word; }
 pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {

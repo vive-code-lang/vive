@@ -741,10 +741,15 @@ For deeper edits, such as `pages[i].items[j].count += 1`, each
 owning collection lends its selected item. Other fields can keep
 move-only resources. A missing inner item refuses the assignment.
 The [nested sheet](../core/tests/integration/objects/storage.vive)
-uses two slot stores and a buffer. The source reader associates each
-editor with its subscript and the remaining indices. The workers pass
-`workerSafety`. The `sourceFramed` proof of the complete assignment
-does not yet cover sparse stores or boxed cells.
+uses two slot stores and a buffer.
+
+For `rows[i].values[j] = item` with `rows:slots<Row>` and an inline
+array `values`, `sourceFramed` checks that the editor returns the
+removed row to slot `i` on both exits. Success preserves the other
+cells and the occupied count. A missing row or invalid `j` leaves the
+storage and replacement as they were after evaluation. The reader
+doesn't yet prove all deeper paths, including the sheet's inner buffer
+and boxed cells.
 
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
 adapter. For a call such as `change_color(edit store[0].pixels[i], color)?`,

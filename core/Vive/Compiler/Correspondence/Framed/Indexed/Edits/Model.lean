@@ -4,18 +4,20 @@ import Vive.Core.IndexedBuffer
 
 /-! Editing one logical value by an ordinal path. Indexing an
     array and selecting a declared field both visit a member of
-    a product. Buffer updates retain their capacity and length. -/
+    a product. Buffers retain their shape. Slot updates require a resident value. -/
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Edits
 open Core Reference
 
 def cell? (v : Reference.Value) (i : Nat) := match v with
   | .record xs => xs[i]?
   | .buffer _ xs => xs[i]?
+  | .indexed _ xs => xs[i]?.join
   | _ => none
 
 def set (v : Reference.Value) (i : Nat) (item : Reference.Value) := match v with
   | .record xs => Reference.Value.record (xs.set i item)
   | .buffer cap xs => .buffer cap (xs.setIfInBounds i item)
+  | .indexed count xs => .indexed count (xs.setIfInBounds i (some item))
   | _ => v
 
 variable {v w item old removed : Reference.Value} {i j : Nat} {route : List Nat}
@@ -27,6 +29,9 @@ theorem set_here (valid : cell? v i = some old) : cell? (set v i item) i = some 
     simp [cell?,set,bound]
   case buffer cap xs =>
     obtain ⟨bound,_⟩ := Array.getElem?_eq_some_iff.mp valid
+    simp [cell?,set,bound]
+  case indexed count xs =>
+    obtain ⟨bound,_⟩ := Array.getElem?_eq_some_iff.mp (occupiedCells.full valid)
     simp [cell?,set,bound]
 
 theorem set_sibling (diff : j ≠ i) : cell? (set v i item) j = cell? v j := by

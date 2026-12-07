@@ -22,7 +22,7 @@ theorem Input.inside {x : Input} (ok : x.within k = true) : x.first k < x.cells.
 theorem Input.index {x : Input} (fit : x.cells.size < UInt64.size) : x.within k = true ↔ x.first k < x.cells.size := by
   simp [Input.within,Input.first,UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' fit]
 
-theorem remainder {x : Input} (seen : Fits x.numbers i (.cell k::keys) x.storage)
+theorem remainder {x : Input} (seen : Fits x.numbers i (.cell k sparse::keys) x.storage)
     (buffer : x.isBuffer) (ok : x.within k = true) : i ∈ branches keys := by
   cases seen with
   | hit _ _ tail_ => exact tail_.branch
@@ -45,15 +45,15 @@ def length_ : Address := .ref .len
 structure Front (b : Wrapped) where
   row : Transfer
   owner : Atom
-  available : Access.mk (initial []) b.index (some row) ∈ b.spec.accesses
+  available : Access.mk [] b.key false (some row) ∈ b.spec.accesses
   holder : row.next = .atom owner
 
 private def leading (b : Wrapped) (r : Access) (valid : r ∈ b.spec.accesses) : Option (Front b) :=
   match h : r.result with
   | some t => match n : t.next with
     | .atom owner =>
-      if use : r.src = initial [] ∧ r.key = b.index then
-        some ⟨t,owner,by obtain ⟨_,_,_⟩ := r; obtain ⟨rfl,rfl⟩ := use; cases h; exact valid,n⟩
+      if use : r.base = [] ∧ r.pos = b.key ∧ r.sparse = false then
+        some ⟨t,owner,by obtain ⟨_,_,_,_⟩ := r; obtain ⟨rfl,rfl,rfl⟩ := use; cases h; exact valid,n⟩
       else none
     | _ => none
   | _ => none
@@ -70,7 +70,7 @@ structure Row (x : Input) (k : Arg) (q : Transfer) (owner : Atom) : Prop where
 theorem Front.contents (f : Front b) (u : b.Given) : Row u.val.val b.key f.row f.owner := by
   let x := u.val.val
   have h := ((Case.described u.val).accesses _ f.available).2
-  simp only [Wrapped.index,Input.position] at h
+  simp only [Access.key,Input.position] at h
   change cell? x.storage (x.first b.key) = some (f.row.old.value x.env) ∧
     set x.storage (x.first b.key) (f.row.item.value x.env) = f.row.next.value x.env at h
   have buffer : x.storage = .buffer x.cap x.cells := u.property.1

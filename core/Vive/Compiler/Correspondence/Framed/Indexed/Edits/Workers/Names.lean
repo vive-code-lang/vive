@@ -29,6 +29,8 @@ inductive Spells (rs : List Record) (file : String) : Ty → List Label → Path
       Spells rs file (.array n child) (.index arg::labels_) (.cell arg::path) leaf_
   | buffer (tail_ : Spells rs file child labels_ path leaf_) :
       Spells rs file (.buf child) (.index arg::labels_) (.cell arg::path) leaf_
+  | slots (tail_ : Spells rs file child labels_ path leaf_) :
+      Spells rs file (.slots child) (.index arg::labels_) (.cell arg true::path) leaf_
 
 theorem Spells.shape (h : Spells rs file ty labels_ path leaf_) : Shape rs ty path leaf_ := by
   induction h with
@@ -36,6 +38,7 @@ theorem Spells.shape (h : Spells rs file ty labels_ path leaf_) : Shape rs ty pa
   | field _ prod pick _ ih => exact .field prod pick ih
   | array _ ih => exact .array ih
   | buffer _ ih => exact .buffer ih
+  | slots _ ih => exact .slots ih
 
 def parse (rs : List Record) (file : String) (ty leaf : Ty) :
     (xs : List Label) → Result {path // Spells rs file ty xs path leaf}
@@ -56,6 +59,9 @@ def parse (rs : List Record) (file : String) (ty leaf : Ty) :
     | .buf t => do
       let ps ← parse rs file t leaf rest
       return ⟨.cell pos::ps.val,.buffer ps.property⟩
+    | .slots t => do
+      let ps ← parse rs file t leaf rest
+      return ⟨.cell pos true::ps.val,.slots ps.property⟩
     | _ => .error "missing mutable resident storage"
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers

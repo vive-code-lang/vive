@@ -10,7 +10,7 @@ open Workers (Shape Hop)
 
 def renameHop (f : Arg → Arg) : Hop → Hop
   | .field n i => .field n i
-  | .cell k => .cell (f k)
+  | .cell k sparse => .cell (f k) sparse
 
 def Plan.normal (a : Plan) (facts : Frame.Homes.Facts) :=
   let f := Frame.Homes.original facts
@@ -21,6 +21,7 @@ theorem rename (shape : Shape rs ty path leaf) : Shape rs ty (path.map (renameHo
   | leaf => exact .leaf
   | array _ ih => exact .array ih
   | buffer _ ih => exact .buffer ih
+  | slots _ ih => exact .slots ih
   | field prod pick _ ih => exact .field prod pick ih
 
 theorem Declared.normal (d : Declared w p q arg a) :

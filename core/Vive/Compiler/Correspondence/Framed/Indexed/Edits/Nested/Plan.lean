@@ -19,13 +19,14 @@ structure Plan where
   item : Nat
   indices : List Arg
   key : Arg
+  sparse : Bool
   tail : Path
   ty : Ty
   leaf : Ty
   yes : Nat
   no : Nat
 
-def Plan.path (x : Plan) := Hop.cell x.key :: x.tail
+def Plan.path (x : Plan) := Hop.cell x.key x.sparse :: x.tail
 def Plan.target (x : Plan) (ok : Bool) := if ok then x.yes else x.no
 def Plan.buffered (x : Plan) := x.ty matches .buf _
 
@@ -48,9 +49,9 @@ def resolve (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignm
     let leaf := Views.kind q a.item
     let path ← Workers.parse p.graph.records q.decl.origin store leaf (route a)
     match parts : path.val with
-    | .cell head :: tail =>
-      return ⟨⟨src,a.item,arguments a,head,tail,store,leaf,y,n⟩,root,rfl,rfl,rfl,rfl,by
-        change Spells _ _ _ _ (.cell head :: tail) _
+    | .cell head sparse :: tail =>
+      return ⟨⟨src,a.item,arguments a,head,sparse,tail,store,leaf,y,n⟩,root,rfl,rfl,rfl,rfl,by
+        change Spells _ _ _ _ (.cell head sparse :: tail) _
         exact parts ▸ path.property,yes,no⟩
     | _ => throw "expected a leading subscript"
   | _,_,_ => throw "missing nested assignment boundary or receiver"
