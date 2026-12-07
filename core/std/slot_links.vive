@@ -1,16 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Rows and chain are disjoint, stable places. One-based slots use zero
-# for a missing neighbor. Each membership has its own SlotLink.
+# for a missing neighbor. Match the link and order IDs of each membership.
 struct SlotLink prior next:word
 struct SlotOrder first last:word
 
-# Make left precede right. Read both IDs before writing either link.
-fragment JoinSlots rows member chain left:expr right:expr
-  if left then rows[left - 1].member.next = right
-  else chain.first = right
-  if right then rows[right - 1].member.prior = left
-  else chain.last = left
+struct SlotLinkOf<Id> prior next:Id
+struct SlotOrderOf<Id> first last:Id
+
+# Check both identifiers before changing either link.
+fragment JoinSlots rows member chain left:expr right:expr local {ends}
+  {ends} := chain
+  {ends} = .(left, right)?
+  if left then rows[left - 1].member.next = {ends}.last
+  else chain.first = {ends}.last
+  if right then rows[right - 1].member.prior = {ends}.first
+  else chain.last = {ends}.first
 
 # Append a detached slot.
 fragment AppendSlot rows member chain slot:expr

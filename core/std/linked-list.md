@@ -9,13 +9,19 @@ order them without moving the payloads or allocating nodes. Declare a
 `SlotLink` field for each order and a separate `SlotOrder` for its two
 endpoints. Slot `k` names `rows[k - 1]`. Zero means no neighbor.
 
+For one order with at most 255 addressable slots, use `SlotLinkOf<u8>`
+and `SlotOrderOf<u8>`. A link then takes two bytes. Pick the same
+unsigned ID type for the link and both endpoints. You can still pass a
+word to `AppendSlot`. An ID too large for the order refuses before
+either neighbor changes.
+
 ```vive
-struct Cell queued held:SlotLink
+struct Cell queued:SlotLink held:SlotLinkOf<u8>
 
 fn example()
   let rows:Cell[3] = ..0
   queue := SlotOrder(..0)
-  holds := SlotOrder(..0)
+  let holds:SlotOrderOf<u8> = ..0
   expand AppendSlot rows queued queue 2
   expand AppendSlot rows held holds 2
   expand UnlinkSlot(rows, queued, queue, queue.first)
