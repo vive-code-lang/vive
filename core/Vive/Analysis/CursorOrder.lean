@@ -1,3 +1,4 @@
+import Vive.Analysis.FrameJoin
 import Vive.Analysis.Bounds
 
 namespace Vive.Analysis.Cursor
@@ -159,7 +160,10 @@ theorem Domain.read_sound (valid : Valid d facts x) (a b : Term) :
     | some o => exact valid hit cell
   · trivial
 
-def join (left right : Facts) := left.zipWith Order.meet right
+def join (left right : Facts) :=
+  FrameJoin.zipWith Order.meet
+    (fun old y => if y == .unknown || old () == .strict || old () == y then none else some (old ()))
+    (by intro x y; cases x <;> cases y <;> decide) left right
 
 theorem join_right (h : Valid d right x) : Valid d (join left right) x := by
   intro i a b o key cell

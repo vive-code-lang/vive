@@ -1,3 +1,4 @@
+import Vive.Analysis.FrameJoin
 import Vive.Core.RangeFacts
 import Vive.Core.IR.Comparison
 
@@ -108,7 +109,12 @@ def edges (p : CheckedProc) (pc : Nat) (facts : Bounds) : List (Nat × Bounds) :
 
 def entry (p : CheckedProc) : Bounds := Array.replicate p.decl.slots.length 0
 def join (left right : Bounds) : Bounds :=
-  left.zipWith (fun a b => if a == 0 || b == 0 then 0 else max a b) right
+  Analysis.FrameJoin.zipWith (fun a b => if a == 0 || b == 0 then 0 else max a b)
+    (fun old b => if b != 0 && (old () == 0 || b < old ()) then some (old ()) else none)
+    (by
+      intro a b
+      simp only [Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.or_eq_true,decide_eq_true_eq]
+      split <;> split <;> simp only [Option.getD_some,Option.getD_none] <;> omega) left right
 
 structure Certificate (p : CheckedProc) where
   table : Array (Option Bounds)
