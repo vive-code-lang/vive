@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9967653f6d9d59646ecce7dafc4bfdbf4fc020b1",
+  "reviewed_commit": "b940e7306d8d8a779dd053dddcddd51872e54a09",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19109,7 +19109,19 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Parser/Family/Projection/Contribution.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Column.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Column.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/TupleColumns.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/ColumnTest.lean"
     }
   ],
-  "review_reason": "Check common ownership at native object boundaries and prove uniform lane tests from unsigned conversions"
+  "review_reason": "Read finite columns for tuple assignments and short-circuit predicates and repeat typed masks in the standard library"
 }

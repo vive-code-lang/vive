@@ -8,12 +8,19 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 An anonymous result may end with ordered `predicate => value` rows
 and a fallback. Only the first matching value is evaluated.
+In a tuple, `each [x y]` supplies the differing inputs to one
+calculation. Several columns are paired by position. Evaluation
+and output publication follow the ordinary tuple rules.
+`all` and `any` apply the same test to a list of inputs in order,
+stopping when the answer is known.
 A generic call can infer the type of an integer literal from another
 operand or the result. The enclosing domain still checks its range.
 In a function or assembly template, `static else` selects the other
 arm of a compile-time condition. A named code can supply one of its
 own columns, as in `Color::Blue.wire`. Projected code families expand
 member fragments before sorting, numbering and generating a lookup.
+The standard library’s `WordSplat` repeats a bit pattern at the width
+of a supplied type during expansion.
 
 An ordinary private record can let a named sibling open its layout.
 Both declarations must come from the stated files. A checked promise
@@ -9388,3 +9395,5 @@ Interface review at `f1c3f8d234424c4c2ea58eb2163dc992f3e129fe`: Admit by-value p
 Interface review at `184b6499ea1e9f287e21c6253e6437b014f12a59`: Resolve named code attributes and propagate mandatory call guarantees through local helpers
 
 Interface review at `9967653f6d9d59646ecce7dafc4bfdbf4fc020b1`: Check common ownership at native object boundaries and prove uniform lane tests from unsigned conversions
+
+Interface review at `b940e7306d8d8a779dd053dddcddd51872e54a09`: Read finite columns for tuple assignments and short-circuit predicates and repeat typed masks in the standard library

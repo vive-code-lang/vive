@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.462 / contract 475.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `9967653f6d9d59646ecce7dafc4bfdbf4fc020b1`.
+> **Paired edition 0.1-draft.462 / contract 475.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b940e7306d8d8a779dd053dddcddd51872e54a09`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2114,7 +2114,10 @@ frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
                      | argument-group ;
 argument-range = "..", [ field-literal | place-path, [ ".." ] ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
-frame-primary = family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
+(* In the single right-hand expression of a multiple assignment or
+   binding, a spaced column supplies one cell per destination. *)
+tuple-column = "each", finite-column ;
+frame-primary = tuple-column | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
