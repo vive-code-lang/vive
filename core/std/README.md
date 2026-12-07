@@ -210,7 +210,12 @@ For example, `ColumnPanelLayout(2, 2, 128, 256, 1, 128)` describes
 2×2 halfword cells in contiguous 128-byte input rows. A 2 KiB output
 receives eight columns, each with room for 32 cells. Incomplete trailing
 input groups are skipped. The destination and source must be disjoint.
-[Shared operations](transpose_api.vive), [native provider](native/transpose.vive).
+The [shared operations](transpose_api.vive) define the layout and bounds
+for both providers. In the [native provider](native/transpose.vive),
+`ExchangeRows` generates the register pairs for each pass. `ExchangePair`
+selects the x86 or Arm instructions that swap one row bit with one
+column bit. This is a worked example of `asm fragment` and `static for`.
+
 ## Choose a guide
 
 | What you need | Where to start |
