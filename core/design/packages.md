@@ -762,6 +762,14 @@ operation on different word widths. The local worker can drop the other
 operations and keep the width as an input. An unknown value rules out
 specialization at that position. An opaque call rules it out altogether.
 
+Vive estimates how much work the known arguments remove from a local
+copy. If the remaining path makes no calls, any reduction suffices.
+If calls remain, Vive specializes only when the estimated saving covers
+the cost of the remaining body. Small changes in a large worker can
+otherwise prevent the native compiler from inlining hot calls. This
+rule estimates cost from reachable instructions. It cannot predict
+every native inlining decision.
+
 The [planner](../Vive/Core/Optimize/ContextCalls.lean) visits each argument
 list once and stops looking up positions that disagree. The exported worker
 accepts the full input domain. Native providers, callbacks and resident

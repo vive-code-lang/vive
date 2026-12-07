@@ -59,8 +59,8 @@ theorem Traced.indexed (given : Traced g q) : Indexed g q := by
 
 private abbrev Sourced (g : Checked) := {q : CheckedProc // Traced g q}
 
-private def issued (p : CheckedProc) : Nat :=
-  (p.reachable.toOption.getD []).foldl (fun n (ins,_) => n + match ins with
+private def issued (code : List (Instr × Nat)) : Nat :=
+  code.foldl (fun n (ins,_) => n + match ins with
     | .step op yes no => max 1 (Loops.Work.operation op (yes != no && op.canTakeFailure)).units
     | _ => 1) 0
 
@@ -141,8 +141,12 @@ private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (or
   guard (!group.arguments.isEmpty)
   let facts ← propagate q inputs group.arguments
   let worker := facts.materialize inputs
-  let cost := issued worker
+  let code ← worker.reachable.toOption
+  let cost := issued code
   guard (cost < original)
+  -- A non-leaf public specialization must save at least its remaining cost.
+  unless q.decl.isPrivate || cost ≤ original - cost do
+    guard (!code.any fun (op,_) => op matches .step (.call ..) ..)
   return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs,facts.materialize_graph inputs⟩
 
 /-- The index visits each body once. Grouping by tuple keeps its sites
@@ -231,7 +235,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
     if q.code.size > work then continue
     let entries := if q.decl.isPrivate then classes.groups q else (classes.uniform? q).toList
     unless entries.any (!·.arguments.isEmpty) do continue
-    let original := issued q
+    let original := issued (q.reachable.toOption.getD [])
     let mut variants := #[]
     for group in entries do
       if group.arguments.isEmpty then continue
