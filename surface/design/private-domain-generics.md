@@ -37,4 +37,26 @@ chosen domain's guards. When investigating a failure, check the instance
 argument, the originating call site and the template's own source site.
 [Per-instance literal case](../tests/inference/private-numeric-generics/per-instance-literal.vive) · [Recorded checks and original limits](../tests/inference/private-numeric-generics/QUALIFIED.md)
 
+## Share integer arithmetic in logical functions
+
+Use `Self` to require both operands and the result to have the same type.
+The declaration loop checks the formula once for each listed type.
+
+```vive
+interface Delta
+  fn subtract left right:Self -> :Self
+
+static for T in [word i16]
+  private fn sub_{T} [checked] left right:T -> :T = left - right
+  impl Delta for T
+    subtract = sub_{T}
+
+fn difference<T> left right:T -> :T = Delta.subtract(..)?
+```
+
+With `i16` operands, subtracting 11 from 8 yields −3. With `word`
+operands, it refuses. Use `-%` for wrapping subtraction.
+Transparent aliases use their underlying type. List `word` and `u64` separately.
+[Caller using record fields](../../core/tests/integration/integers/kernels.vive)
+
 [Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/private-domain-generics.md)

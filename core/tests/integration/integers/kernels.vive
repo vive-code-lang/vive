@@ -28,9 +28,17 @@ fn truncate(x:word) -> result:word
   y = i32(x)?
   return i32(y)?
 
+interface Delta
+  fn subtract left right:Self -> :Self
+
+static for T in [word i16]
+  private fn sub_{T} [checked] left right:T -> :T = left - right
+  impl Delta for T
+    subtract = sub_{T}
+
 fn difference(a:i16, b:i16) -> result:i16
   pair = Pair(a,b)
-  delta = pair.left - pair.right
+  delta = Delta.subtract(..pair)?
   if delta < -1
     return delta
   return -1

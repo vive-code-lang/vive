@@ -829,6 +829,9 @@ indexed pair. The caller evaluates `i` once before `n`. A caller holding only `p
 cannot make that edit. If the function takes ownership of the receiver,
 name the function and pass `move pair` explicitly.
 
+To use the same arithmetic on several integer types, [bind a typed
+method in a declaration loop](design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions).
+
 An open method can take a mobile record. Write
 `fn submit(self:&Self, take job:Print)` and
 `printer.submit(move job)?`. Once called, the method owns the job on
