@@ -292,6 +292,21 @@ theorem Plan.wordCap_sound (plan : Plan p) (got : plan.body.values? input = some
     (observed : v.eval? input values = some w) : w.toNat ≤ plan.wordCap v := by
   simpa [Plan.wordCap,plan.ranges_eq] using (plan.body.ranges_valid got observed List.prefix_rfl).1
 
+theorem Plan.decideTest_sound (plan : Plan p) (got : plan.body.values? input = some values)
+    {t : Test} (evaluated : t.eval? input values = some b) (hit : plan.decideTest? t = some taken) :
+    b = taken := by
+  have lo {w : UInt64} (v : Value) (seen : v.eval? input values = some w) : v.literal?.getD 0 ≤ w := by
+    cases v
+    · simp only [Value.eval?,Option.some.injEq] at seen
+      cases seen; exact UInt64.le_rfl
+    all_goals exact UInt64.zero_le
+  have hi {w : UInt64} (v : Value) (seen : v.eval? input values = some w) : w ≤ StoredWord.ceiling (plan.wordCap v) :=
+    StoredWord.le_ceiling (plan.wordCap_sound got seen)
+  simp only [pure,Test.eval?,Plan.decideTest?,bind,Option.bind_eq_some,Option.some.injEq] at hit evaluated
+  obtain ⟨x,hx,y,hy,rfl⟩ := evaluated
+  obtain ⟨v,cmp,rfl⟩ := hit
+  rw [t.cmp.onIntervals_sound (lo _ hx) (hi _ hx) (lo _ hy) (hi _ hy) cmp]
+
 open Reference in
 /-- A non-cursor word keeps its certified header bound at every lane.
     Either operand may use this bound in `WordNarrow.shift_eq`. -/

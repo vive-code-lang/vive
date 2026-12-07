@@ -66,6 +66,74 @@ theorem fromInt32_unsigned (p : Precision) (w : UInt64) (fit : w.toNat < 2^32) :
   have valid : fitsInt32 false (w.toNat : Int) := by simp [fitsInt32]; omega
   simp [fromInt32?,guard,eq,valid,ofWord,show ¬ (w.toNat : Int) < 0 by omega]
 
+theorem ofWord_upper (p : Precision) (x : UInt64) {bits : Nat} (limit : bits ≤ 64)
+    (small : x.toNat < 2^bits) : (ofWord p x).toNat ≤ p.integerLimit bits := by
+  -- The final fraction after rounding fits one unit when the input is an integer.
+  have known : 0 < p.unit ∧ 0 ≤ p.bias := by cases p <;> decide
+  obtain ⟨pos, bpos⟩ := known
+  by_cases h : x.toNat = 0
+  · simp only [ofWord,pack,h,beq_self_eq_true,↓reduceIte]
+    have z : (zero p false).toNat = 0 := by cases p <;> decide
+    rw [z]; exact Nat.zero_le _
+  have top := (Nat.log2_lt h).mp (Nat.lt_succ_self x.toNat.log2)
+  have base := (Nat.le_log2 h).mp (Nat.le_refl x.toNat.log2)
+  have reaching : logRatio x.toNat 1 = x.toNat.log2 := by
+    simp [logRatio,base,show Nat.log2 1 = 0 from @Nat.log2_two_pow 0]
+  let k := x.toNat.log2
+  have eb : max (1-p.bias) (logRatio x.toNat 1 + 0) = (k:Int) := by
+    have large : 1 ≤ p.bias := by cases p <;> decide
+    rw [reaching]; simp [k]; omega
+  let shift : Int := (p.fractionBits:Int) - (k:Int)
+  have scale : 0 - (k:Int) + p.fractionBits = shift := by omega
+  have exp : k+1 + (max shift 0).toNat = p.fractionBits+1 + (max (-shift) 0).toNat := by omega
+  have rounded : nearestEven x.toNat 1 shift ≤ 2*p.unit := by
+    have divb : x.toNat * 2^(max shift 0).toNat / (1 * 2^(max (-shift) 0).toNat) < 2*p.unit := by
+      rw [Nat.one_mul, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)]
+      calc
+        x.toNat * 2^(max shift 0).toNat < 2^(k+1) * 2^(max shift 0).toNat := Nat.mul_lt_mul_of_pos_right top (Nat.two_pow_pos _)
+        _ = 2*p.unit * 2^(max (-shift) 0).toNat := by rw [←Nat.pow_add,exp,Nat.pow_add,Nat.pow_succ]; simp [Precision.unit,Nat.mul_comm]
+    unfold nearestEven
+    dsimp only
+    split <;> omega
+  have ksmall : k < bits := (Nat.log2_lt h).2 small
+  have ebound : ¬p.bias < (k:Int)+1 := by
+    have : 64 ≤ p.bias := by cases p <;> decide
+    omega
+  have baseLim (n : Nat) (fit : n < p.unit) :
+      (BitVec.ofNat p.width (0 + ((k:Int)+p.bias).toNat * p.unit + n)).toNat ≤ p.integerLimit bits := by
+    cases p <;> simp [Precision.integerLimit,Precision.width,Precision.unit,
+      Precision.fractionBits,Precision.bias,Precision.exponentBits] at fit ⊢ <;> omega
+  have subLim (n : Nat) (fit : n < p.unit) : (BitVec.ofNat p.width (0 + 0 * p.unit + n)).toNat ≤ p.integerLimit bits := by
+    cases p <;> simp [Precision.integerLimit,Precision.width,Precision.unit,
+      Precision.fractionBits,Precision.bias,Precision.exponentBits] at fit ⊢ <;> omega
+  have carryLim : (BitVec.ofNat p.width (0 + ((k:Int)+1+p.bias).toNat * p.unit + 0)).toNat ≤ p.integerLimit bits := by
+    cases p <;> simp [Precision.integerLimit,Precision.width,Precision.unit,
+      Precision.fractionBits,Precision.bias,Precision.exponentBits] <;> omega
+  have noInf : ¬p.bias < (k:Int) := by omega
+  simp only [ofWord,pack,eb,scale,beq_iff_eq,h,noInf,↓reduceIte]
+  split
+  · apply subLim; assumption
+  split
+  · have eq : nearestEven x.toNat 1 shift / 2 - p.unit = 0 := by omega
+    rw [eq]
+    exact carryLim
+  · apply baseLim
+    omega
+
+theorem fromInt32_upper (p : Precision) (x : UInt64) {bits : Raw p} (got : fromInt32? p false x = some bits) :
+    bits.toNat ≤ p.integerLimit 32 := by
+  have small : x.toNat < 2^32 := by
+    have valid : fitsInt32 false x.toBitVec.toInt = true := by
+      by_cases h : fitsInt32 false x.toBitVec.toInt = true
+      · exact h
+      · simp [fromInt32?,guard,h] at got; cases got
+    have top := x.toNat_lt
+    simp [fitsInt32,BitVec.toInt,UInt64.toNat_toBitVec] at valid
+    split at valid <;> omega
+  rw [fromInt32_unsigned p x small] at got
+  cases got
+  exact ofWord_upper p x (by decide) small
+
 theorem truncInt32_result (p : Precision) (bits : Raw p)
     (got : truncInt32? p signed bits = some w) :
     ∃ z, fitsInt32 signed z = true ∧ w.toBitVec = BitVec.ofInt 64 z := by

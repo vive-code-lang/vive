@@ -490,6 +490,22 @@ only floating operation converts an unsigned word of at most 32 bits to
 binary32, complete groups can use packed conversion under the usual
 floating-point controls. A partial group keeps the clipped row traversal.
 
+In [`finite_words`](../tests/integration/typed_lanes/maps.vive),
+converting an unsigned 32-bit integer to binary32 can round up to
+\(2^{32}\). Even that largest result is finite and nonnegative. Its
+raw bits are at most `0x4f800000`, so a later word comparison with
+the encoding of infinity always gives the same answer in every lane.
+The compiler can keep just the selected value. A comparison with
+`0x4f800000` for equality still depends on the input. The conversion
+itself can raise an inexact flag, even if its bits are discarded.
+
+The [conversion bound](../Vive/IEEE/TruncationBounds.lean) covers
+unsigned 32- and 64-bit inputs and both IEEE formats.
+[`Plan.decideTest_sound`](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+justifies using one result when the operand ranges decide a word
+comparison. The [native emitter](../Vive/Core/Native/PackedLanes.lean)
+is responsible for preserving the floating-point effects.
+
 In [`selected_sum`](../tests/integration/typed_lanes/maps.vive), the
 chosen input feeds binary floating-point arithmetic. Its result is
 normalized before the store. The planner follows the possible source

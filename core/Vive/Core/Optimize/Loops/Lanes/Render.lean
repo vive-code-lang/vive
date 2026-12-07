@@ -76,6 +76,8 @@ def Syntax.expression? (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds)
     let neg := s.binary .sub (s.word (.lit 0)) word
     some (s.choose (s.compare .le word neg) word neg)
   | .binary op x y => some (s.binary op (s.value plan x) (s.value plan y))
-  | .select t a b => some (s.choose (s.test plan bounds t) (s.value plan a) (s.value plan b))
+  | .select t a b =>
+    if let some taken := plan.decideTest? t then some (s.value plan (if taken then a else b))
+    else some (s.choose (s.test plan bounds t) (s.value plan a) (s.value plan b))
 
 end Vive.Core.Loops.Lanes

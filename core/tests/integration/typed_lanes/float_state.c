@@ -11,6 +11,8 @@
 
 extern bool vive_test_converted_rows(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 
+extern bool vive_test_finite_words(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+
 bool converted_row_flags(void) {
     const uint8_t keys[11] = {0};
     fenv_t saved;
@@ -27,6 +29,12 @@ bool converted_row_flags(void) {
         int expected = FE_DIVBYZERO | (row == 1 ? FE_INEXACT : 0);
         matches = matches && !ok && fetestexcept(FE_ALL_EXCEPT) == expected;
     }
+    /* All results are constant. Rounding just the middle input still sets inexact. */
+    uint8_t src[17 * 4] = {0}, out[17];
+    memset(src + 8 * 4, 0xff, 4);
+    feclearexcept(FE_ALL_EXCEPT);
+    matches = matches && vive_test_finite_words(src, sizeof(src), out, sizeof(out), 17)
+                      && fetestexcept(FE_ALL_EXCEPT) == FE_INEXACT;
     fesetenv(&saved);
     return matches;
 }

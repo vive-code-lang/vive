@@ -121,6 +121,8 @@ theorem Term.boundWith_of_eval (term : Term) (bound : Bounded values bounds)
       subst w
       exact UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat span.layout)
   | fromInt32 p signed x =>
+    cases signed
+    · cases p <;> exact Term.fromInt32_unsigned_bound observed
     cases p
     · exact Term.fromInt32_bound observed
     · exact extent_bound w

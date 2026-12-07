@@ -522,6 +522,12 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
   (value.range plan.ranges.get.facts).upper
 
+/-- Determine a uniform answer from the proved range of each lane operand. -/
+def Plan.decideTest? (plan : Plan p) (test : Test) : Option Bool := do
+  let lo (v : Value) := v.literal?.getD 0
+  let hi (v : Value) := StoredWord.ceiling (plan.wordCap v)
+  return (← test.cmp.onIntervals (lo test.left) (hi test.left) (lo test.right) (hi test.right)) == test.takeTrue
+
 /-- A used input is invariant or a unit cursor. Only an invariant keeps
     its header value at every ordinal. Computed terms use the lane DAG. -/
 def Plan.operandCap (plan : Plan p) (stored : StoredWord.Plan p) (v : Value) : Nat :=

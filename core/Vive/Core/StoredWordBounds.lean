@@ -428,7 +428,7 @@ private theorem minimum_le {s : Slots} (read : readArg s a = .ok w) : minimum a 
     cases read
     exact UInt64.le_refl _
 
-private theorem le_ceiling (h : w.toNat ≤ n) : w ≤ ceiling n := by
+theorem le_ceiling (h : w.toNat ≤ n) : w ≤ ceiling n := by
   apply UInt64.le_iff_toNat_le.mpr
   have fits : min n wordMax < 2^64 := Nat.lt_of_le_of_lt (Nat.min_le_right ..) (by decide)
   simpa [ceiling, Nat.mod_eq_of_lt fits] using

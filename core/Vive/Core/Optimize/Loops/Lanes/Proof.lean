@@ -131,6 +131,15 @@ theorem Term.fromInt32_bound
   cases eq
   exact raw32_fits bits
 
+theorem Term.fromInt32_unsigned_bound
+    (got : (Term.fromInt32 p false x).eval? input values = some w) :
+    w.toNat ≤ p.integerLimit 32 := by
+  simp only [Term.eval?,bind,Option.bind_eq_some] at got
+  obtain ⟨v,_,bits,cast,eq⟩ := got
+  cases eq
+  rw [UInt64.toNat_ofNat']
+  exact Nat.le_trans (Nat.mod_le ..) (IEEE.fromInt32_upper _ _ cast)
+
 theorem Term.truncInt32_result
     (got : (Term.truncInt32 p signed x).eval? input values = some w) :
     ∃ z, IEEE.fitsInt32 signed z = true ∧ w.toBitVec = BitVec.ofInt 64 z := by
@@ -142,7 +151,12 @@ private theorem scalarBits_bound (op : ScalarOp UInt64 UInt64) (got : scalarBits
     w.toNat ≤ scalarCap op := by
   have full : w.toNat ≤ StoredWord.wordMax := Nat.le_of_lt_succ w.toNat_lt
   cases op with
-  | ofWord p _ | convert _ p _ | neg p _ | sqrt p _ | binary p _ _ _ | fma p _ _ _ =>
+  | ofWord p x =>
+    simp only [scalarBits,Option.some.injEq] at got
+    subst w
+    rw [UInt64.toNat_ofNat']
+    exact Nat.le_trans (Nat.mod_le ..) (IEEE.ofWord_upper _ _ (Nat.le_refl 64) x.toNat_lt)
+  | convert _ p _ | neg p _ | sqrt p _ | binary p _ _ _ | fma p _ _ _ =>
     cases p <;> first | exact full | (simp only [scalarBits,Option.some.injEq] at got; subst w; exact raw32_fits _)
   | _ => exact full
 

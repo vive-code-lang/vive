@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.IEEE.Truncation
 import Vive.Core.IR.Comparison
 import Vive.Core.StoredWordPlan
 import Vive.Core.IR.Operands
@@ -159,9 +160,11 @@ def Test.extremum? (test : Test) (yes no : Value) : Option Combine :=
   else if test.isMinimum no yes then some .greatest
   else none
 
-/-- Binary32 arithmetic writes the 32 raw result bits into its Core home. -/
+/-- Unsigned conversion rounds at most to the next power of two.
+    Other binary32 operations fit in 32 raw bits. -/
 def scalarCap : ScalarOp S W → Nat
-  | .ofWord .binary32 _ | .convert _ .binary32 _ | .neg .binary32 _ | .sqrt .binary32 _
+  | .ofWord p _ => p.integerLimit 64
+  | .convert _ .binary32 _ | .neg .binary32 _ | .sqrt .binary32 _
   | .binary .binary32 .. | .fma .binary32 .. => 0xffffffff
   | _ => StoredWord.wordMax
 
@@ -212,8 +215,9 @@ def Value.literal? : Value → Option UInt64
   | .read s => s.layout.maxValue.toNat
   | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
-  | .fromInt32 .binary32 .. | .truncInt32 _ false _ => 0xffffffff
-  | .fromInt32 .binary64 .. | .truncInt32 _ true _ => StoredWord.wordMax
+  | .fromInt32 p false _ => p.integerLimit 32
+  | .fromInt32 .binary32 true _ | .truncInt32 _ false _ => 0xffffffff
+  | .fromInt32 .binary64 true _ | .truncInt32 _ true _ => StoredWord.wordMax
   | .extent _ | .truncWord .. => StoredWord.wordMax
   | .zeros .. => 64
   | .magnitude x => x.boundWith bounds limit

@@ -65,6 +65,8 @@ def map_frames():
         if n:
             yield Frame("paired_taps", (src[:-1],), bytes(n * 4), (n,), False, out[:-4] + bytes(4))
 
+    yield Frame("finite_words", (b"\xff" * 64,), bytes(17), (17,), False, b"\x01" * 16 + b"\x00")
+
     # A scalar read can refuse between rows after full groups have committed.
     keys = struct.pack("<III", 0, 0x80000000, 31)
     for width, size in ((3, 12), (16, 12), (16, 11), (17, 12), (47, 12)):

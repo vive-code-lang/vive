@@ -11,6 +11,10 @@ fn converted_rows(keys:bytes, edit dst:mutbytes, rows width pitch:word)
       fp.of_word value raw
       dst.u32le[index] = value.bits ^ key
 
+fn finite_words(src:bytes, edit dst:mutbytes, n:word)
+  for i in ..n
+    dst[i] = f32(src.u32le[4 *% i]).bits < f32.inf.bits
+
 fn ordered_sums(a b c:bytes, edit dst:mutbytes, n:word)
   static expand src in [a b c]
     sum_{src} := src.f32le[0]

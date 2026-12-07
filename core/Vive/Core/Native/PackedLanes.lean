@@ -209,6 +209,8 @@ private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → S
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do
+    if let some taken := plan.decideTest? t then
+      return some (inWidth plan arg r (if taken then yes else no))
     -- A narrowed result may depend on comparing wider Core words.
     if r == .word || (plan.wordCap t.left ≤ 0xffffffff && plan.wordCap t.right ≤ 0xffffffff) then
       if let some value := t.cExtremum? yes no (ctype r) (inWidth plan arg r) then return some value
