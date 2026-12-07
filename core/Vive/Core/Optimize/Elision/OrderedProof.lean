@@ -66,6 +66,38 @@ theorem Approved.endpoint (c : Approved p r) (member : span ∈ c.spans.toList)
   · obtain ⟨w,used,verified⟩ := List.any_eq_true.mp merged
     exact w.fitted verified shape start control stop base (gate.1 _ used) counted visited
 
+/-- At each admitted lap the fitted translation bounds both summands and
+    their product by any factor up to the address unit. The operand bounds
+    concern the sum on this lap, before it is scaled to an address. -/
+theorem Approved.translated (c : Approved p r) (member : span ∈ c.spans.toList)
+    (shape : p.decl.slots.length ≤ init.size) (start : Entered p r.header (members r) policy init)
+    (control : readArg init (.reg c.trip.counter) = .ok x) (stop : readArg init c.trip.limit = .ok z)
+    (base : readArg init span.base = .ok b)
+    (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
+    (visited : j < count) (size : Incoming.length init span.view < UInt64.size)
+    {scale step unit : Nat} (positive : 0 < unit)
+    (origin : span.scale = ↑(scale * unit)) (rate : span.step = ↑(step * unit)) (offset : span.offset = 0)
+    {lhs rhs k : UInt64} (left : lhs.toNat ≤ scale * b.toNat) (right : rhs.toNat ≤ step * j)
+    (factor : k.toNat ≤ unit) :
+    (lhs + rhs).toNat = lhs.toNat + rhs.toNat ∧
+      IR.Cmp.le.eval lhs (lhs + rhs) ∧ IR.Cmp.le.eval rhs (lhs + rhs) ∧
+      IR.Bin.mulHi.eval (lhs + rhs) k = 0 ∧ IR.Bin.mulHi.eval k (lhs + rhs) = 0 := by
+  have room := (c.endpoint member shape start control stop base counted gate visited).2
+  have index : span.index b.toNat j = ↑((scale * b.toNat + step * j) * unit) := by
+    simp only [Span.index,origin,rate,offset,Int.add_zero,Int.natCast_mul,Int.natCast_add,Int.add_mul]
+    ac_rfl
+  rw [index] at room
+  unfold UInt64.size at size
+  have total := Nat.mul_le_mul_right unit (Nat.add_le_add left right)
+  have lower := Nat.mul_le_mul_left (lhs.toNat + rhs.toNat) (show 1 ≤ unit from positive)
+  have upper := Nat.mul_le_mul_left (lhs.toNat + rhs.toNat) factor
+  have small : lhs.toNat + rhs.toNat < 2^64 := by omega
+  have exact_ : (lhs + rhs).toNat = lhs.toNat + rhs.toNat := by
+    rw [UInt64.toNat_add,Nat.mod_eq_of_lt small]
+  have fits : (lhs + rhs).toNat * k.toNat < 2^64 := by rw [exact_]; omega
+  simp [IR.Cmp.eval,UInt64.le_iff_toNat_le,IR.Bin.eval,exact_,Nat.mul_comm k.toNat,
+    Nat.div_eq_of_lt (exact_ ▸ fits)]
+
 theorem Approved.access (c : Approved p r) (member : span ∈ c.spans.toList)
     (code : p.code[span.pc]?.bind Access.atInstr = some a)
     (shape : p.decl.slots.length ≤ init.size) (start : Entered p r.header (members r) policy init)

@@ -628,6 +628,11 @@ of each write. The optimizer uses the same reasoning for a scaled
 base plus a contiguous stride when it can account for all indexed
 accesses. If a range fails to fit, the original loop preserves
 wrapping byte offsets, checked cell offsets and any earlier writes.
+[The endpoint lemma](../Vive/Core/Optimize/Elision/OrderedProof.lean)
+proves that the sum and scaled product fit given bounds on the
+operands from the base and loop index. The address certificate alone
+describes the final offset modulo the word size. It cannot establish
+which values went into the multiplication.
 
 For a [series of byte windows](../tests/integration/typed_lanes/maps.vive),
 `mark_rows` uses the loop index to open each row. When the layout stays
