@@ -7,10 +7,10 @@ import Vive.Core.Reference.Provider.Memory
 namespace Vive.Core.Native.Bounds
 open Reference Optimizer
 
-private theorem module_graph (h : Module.lower pr entry layout inputs watch banks loans = .ok m) :
+private theorem module_graph (h : Module.lower pr entry layout inputs watch banks boundary = .ok m) :
     m.graph = pr.graph ∧ m.effects = pr.effects := by
   suffices ok : Result.Ensures (fun m : Module => m.graph = pr.graph ∧ m.effects = pr.effects)
-      (Module.lower pr entry layout inputs watch banks loans) by
+      (Module.lower pr entry layout inputs watch banks boundary) by
     unfold Result.Ensures at ok; exact ok m h
   unfold Module.lower
   repeat' first
@@ -26,7 +26,7 @@ structure Provenance (l : Lowering) (root : String) (ctx : EffectContext) : Prop
     (EffectPlan.build l.graph (InputPlan.analyze l.graph) ctx)
 
 /-- The bounds evidence is indexed by the output of the actual optimizer run. -/
-theorem prepared_inventory (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+theorem prepared_inventory (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
       l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} ∧
       l.workerFrames.map (·.toProcedure) = pr.procedures := by
@@ -56,7 +56,7 @@ theorem prepared_inventory (ran : Lowering.prepare graph entry names observe fre
         have here := run_issued optimized (Workers.frames_member member)
         simpa only [same] using here
 
-theorem prepared_workers (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+theorem prepared_workers (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
       l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} ∧
       ∀ f ∈ l.workerFrames, f.toProcedure ∈ pr.procedures := by
@@ -66,13 +66,13 @@ theorem prepared_workers (ran : Lowering.prepare graph entry names observe fresh
   rw [←inventory]
   exact List.mem_map.mpr ⟨f,h,rfl⟩
 
-theorem prepared_program (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+theorem prepared_program (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
       l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} := by
   obtain ⟨pr,optimized,same,origin,_⟩ := prepared_workers ran
   exact ⟨pr,optimized,same,origin⟩
 
-theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     Provenance l entry {lookup := imports, isCallback := abi.isCallback} := by
   obtain ⟨_, _, _, proof⟩ := prepared_program ran
   exact proof
@@ -116,7 +116,7 @@ theorem table_bound (issued : q.elisions.Issued prog entry inputs summaries)
     specialized dispatch. It assumes no bounds, summaries or optimizer
     certificates from the caller of the theorem. -/
 theorem selected_bound
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (source : ReturnBounds.ClosedSource l.graph)
     (worker : w ∈ (l.planWorkers reader_ kernels).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op body none).1 = .proved)
@@ -131,7 +131,7 @@ theorem selected_bound
     (ReturnBounds.source_inputs _ (fun q m => (source q m).2)) selected address rootLookup reach gate shape path index storage
 
 theorem ordinary_bound
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (source : ReturnBounds.ClosedSource l.graph)
     (worker : w ∈ (l.planWorkers reader_ kernels).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op .ordinary none).1 = .proved)
@@ -212,7 +212,7 @@ theorem inspected_facts (passed : (inspect l).sourceTables = true) (ctx : Effect
     Ordinary execution needs no gate. Guarded copies use the entry test
     of the body running this instruction. -/
 theorem inspected_bound
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).sourceTables = true)
     (worker : w ∈ (l.planWorkers reader_ kernels).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op body none).1 = .proved)
@@ -242,7 +242,7 @@ theorem inspected_bound
 def supply (l : Lowering) := ReturnBounds.Supply (InputPlan.analyze l.graph) l.effects.returned
 
 theorem provider_frame
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).providerTables = true)
     (worker : w ∈ (l.planWorkers reader_ kernels).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op body none).1 = .proved)
@@ -277,7 +277,7 @@ theorem provider_frame
 /-- A live interpreter prefix suffices. The proof places no condition
     on termination, storage bytes, or provider outputs outside the contract. -/
 theorem provider_prefix
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).providerTables = true)
     (worker : w ∈ (l.planWorkers reader_ kernels).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op .ordinary none).1 = .proved)

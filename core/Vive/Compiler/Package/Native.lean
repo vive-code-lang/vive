@@ -110,15 +110,11 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
     {contexts := false, variants := false, differenceBounds := false, loopLowering := false, accesses := false}
   let options := recipe.debugDirs?.elim options fun sourceDirs =>
     options.withDebug {sourceDirs, stepping := !recipe.optimize}
+  let boundary := if recipe.host then Native.CallBoundary.host else .worker (recipe.flags.testBit 1)
   let l ← Native.Lowering.prepare graph root names (!recipe.freshBanks) (freshBanks := recipe.freshBanks)
-    (admittedByteLoans := true) (separate := true) (options := options)
+    (boundary := boundary) (separate := true) (options := options)
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
-  -- A host wrapper checks its reachable FP operations. A worker carries its
-  -- transitive FP requirement in the calling convention of each linked use.
-  let workerFP := !recipe.host && recipe.flags.testBit 1
-  let fpEnvironment := l.fpEnvironment || workerFP
-  let admittedFP := if recipe.host then fpEnvironment else workerFP
-  return (graph, {l with fpEnvironment, admittedFP})
+  return (graph,l)
 
 /-- Native emission choices within an already planned object. -/
 structure RenderPolicy where

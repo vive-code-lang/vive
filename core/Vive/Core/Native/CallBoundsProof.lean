@@ -20,7 +20,7 @@ private theorem named (ok : linked l) (first : x ∈ l.graph.procs) (second : y 
     Provider replies may be arbitrary. Only a checked body can preserve a
     capacity for an owner supplied as an argument. -/
 theorem direct_dispatch
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (linked_ : linked l) (caller : w ∈ (l.planWorkers reader_ kernels).workers)
     (callee : q ∈ (l.planWorkers reader_ kernels).workers)
     (direct : w.toFrame.usesDirect pc q.proc.decl.name args windows)
@@ -59,7 +59,7 @@ private theorem source_call (direct : Workers.Frame.usesDirect w pc name args wi
 /-- Compose the selected call with a prefix of the specialized worker.
     No assumption about that worker's entry guards is needed. -/
 theorem full_access
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).providerTables = true)
     (caller : w ∈ (l.planWorkers reader_ kernels).workers)
     (callee : q ∈ (l.planWorkers reader_ kernels).workers)

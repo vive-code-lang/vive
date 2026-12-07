@@ -18,7 +18,7 @@ structure Justified (q : Procedure) (pc : Nat) (body : Body) (slots : Slots) : P
   fits : ∀ {arg l value}, q.storedWords.admits pc arg l → readArg slots arg = .ok value → value ≤ l.maxValue
 
 theorem inspected
-    (ran : Lowering.prepare graph rootName names observe fresh loans alloc inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph rootName names observe fresh boundary alloc inputs policy opts separate imports abi = .ok l)
     (tables : (Bounds.inspect l).sourceTables)
     (chosen : w ∈ (l.planWorkers table kernels).workers)
     (root_ : l.graph.procs.find? (·.decl.name == rootName) = some root)
@@ -29,7 +29,7 @@ theorem inspected
     fun used read => w.storedWords.value_fits path used read⟩
 
 theorem closed
-    (ran : Lowering.prepare graph rootName names observe fresh loans alloc inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph rootName names observe fresh boundary alloc inputs policy opts separate imports abi = .ok l)
     (source : ReturnBounds.ClosedSource l.graph)
     (chosen : w ∈ (l.planWorkers table kernels).workers)
     (root_ : l.graph.procs.find? (·.decl.name == rootName) = some root)

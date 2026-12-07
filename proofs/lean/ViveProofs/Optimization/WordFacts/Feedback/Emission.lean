@@ -14,7 +14,7 @@ actual lowering pass. The source program certificate includes both
 sequential calls and sibling launches from the parent's earlier frame. -/
 theorem transfer {w : WorkerPlan}
     {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
-    (ran : Lowering.prepare graph root names observe_ fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph root names observe_ fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (unique : Unique l.graph)
     (cert : Physical.Program l.graph root (assumptions l.graph root opts {lookup := imports, isCallback := abi.isCallback}).arguments mode true)
     (worker : w ∈ (l.planWorkers reader_ kernels).workers) (ordinary : w.proc.decl.nativeLeaf.isNone)

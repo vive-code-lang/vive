@@ -94,7 +94,7 @@ private theorem worker (links : linked l) (extra : ExtraFacts l) (initial : root
     fits its actual storage. The selected entry frame also identifies
     the gate that a specialized worker must satisfy. -/
 theorem at_visit
-    (built : Lowering.prepare graph entry names observe fresh loans layout knownInputs policy opts separate imports abi = .ok l)
+    (built : Lowering.prepare graph entry names observe fresh boundary layout knownInputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).providerTables = true) (extra : ExtraFacts l)
     (found : l.graph.findProc? entry = some top) (size : args.size = top.decl.args.length)
     (live : Hosted.Visits input l.graph members exec top args task)

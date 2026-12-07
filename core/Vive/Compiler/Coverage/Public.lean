@@ -22,7 +22,7 @@ structure Products where
 def publicRequest : Rendered.Request := {symbol := "vive_entry"}
 
 def products (input graph : Checked) (root : String) : Products := {
-  lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (admittedByteLoans := true),
+  lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (boundary := .host),
   external := Thunk.mk fun _ => publicRequest.emit input root }
 
 private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (method : Option Variant) : Value :=

@@ -27,6 +27,6 @@ run_cmd
     let p ← Vive.Compiler.load ("../../core/" ++ file)
     for name in names do
       let (graph,_) ← IO.ofExcept (p.prepareRoots name)
-      let target ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false (admittedByteLoans := true))
+      let target ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false (boundary := .host))
       let all := name != "active_right" && file != "examples/dispatch-miss.vive"
       discard <| IO.ofExcept (verify target.graph name all)

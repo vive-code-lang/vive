@@ -59,7 +59,7 @@ theorem planned (ran : Optimizer.run graph root fresh policy opts ctx = .ok resu
   exact program unique (CallBounds.planned (Optimizer.run_planned ran mem).1).1 ordinary
 
 theorem prepared {w : Optimizer.Procedure}
-    (ran : Native.Lowering.prepare graph root names observe_ fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Native.Lowering.prepare graph root names observe_ fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (unique : Unique l.graph) (belongs : ∃ frame ∈ l.workerFrames, w = frame.toProcedure)
     (ordinary : w.proc.decl.nativeLeaf.isNone) :
     Worker l.graph root opts {lookup := imports,isCallback := abi.isCallback} w := by

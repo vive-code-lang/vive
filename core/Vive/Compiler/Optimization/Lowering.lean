@@ -14,7 +14,7 @@ def beforeLayout (p : Checked) (name : String) :=
 /-- Every successful lowering under these optimizer settings retains
 this graph, including when the caller supplies a host layout. -/
 theorem graph_before_layout (selected : beforeLayout p root = .ok result)
-    (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+    (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
       (hostLayout := layout) (inputs := inputs) (separate := separate) = .ok l) :
     l.graph = result.graph := by
   obtain ⟨pr,run,graph,_⟩ := Native.Bounds.prepared_program ran
@@ -25,7 +25,7 @@ theorem graph_before_layout (selected : beforeLayout p root = .ok result)
 /-- The retained workers in a default native lowering, for any caller-selected
 loop policy or storage layout, are precisely the workers inspected by
 the callable preflight after a raw denial. -/
-theorem callable_graph (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+theorem callable_graph (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
       (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l) :
     Capabilities.callableGraph p root = .ok l.graph := by
   obtain ⟨result,run,graph,_⟩ := Native.Bounds.prepared_program ran
@@ -34,7 +34,7 @@ theorem callable_graph (ran : Native.Lowering.prepare p root names observe (admi
   change Optimizer.throughCalls p root true {} {isCallback := (HostView.ABI.direct none).isCallback} = .ok ⟨called,choices⟩ at stage
   simp [Capabilities.callableGraph,stage,graph,bind,Except.bind,pure,Except.pure]
 
-theorem callable_admission (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+theorem callable_admission (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
       (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
     (raw : Capabilities.checkCallable p = .error reason) :
     Capabilities.checkCallableRoot p root = Capabilities.checkCallable l.graph :=

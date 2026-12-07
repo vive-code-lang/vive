@@ -19,7 +19,7 @@ open Vive.Compiler.Optimization Selected
 open Vive.Compiler.Correspondence.Link (SameFrame)
 open FrameOccupancy.Composition (Inputs)
 
-private theorem lowering_admits (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+private theorem lowering_admits (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
       (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
     (permit : directGate l.graph = .ok ()) :
     gate p root = .ok () ∧ gate l.graph root = .ok () ∧ directGate l.graph = .ok () := by
@@ -49,7 +49,7 @@ theorem callable_issued (prepared : Native.prepareCallable p root symbol embedde
 
 /-- If the retained workers still need service capabilities, a rejected
 call returns the same diagnostic at every input and budget. -/
-theorem retained_denied (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+theorem retained_denied (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
       (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
     (raw : directGate p = .error previous) (needs : directGate l.graph = .error why)
     (found : p.findProc? root = some proc) :
@@ -144,7 +144,7 @@ def optimized (source : Surface.Selected input src catalog root) :=
 
 /-- The native worker preparation used by the default coverage query. -/
 def lowered (source : Surface.Selected input src catalog root) :=
-  product source (Native.Lowering.prepare source.graph root "" false (admittedByteLoans := true)) (·.graph) choices
+  product source (Native.Lowering.prepare source.graph root "" false (boundary := .host)) (·.graph) choices
 
 /-- Select the worker graph from the callable prepared with the caller's
 symbol, runtime policy, host-view ABI, and optimizer configuration. -/

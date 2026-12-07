@@ -40,7 +40,7 @@ preparation, every join in the selected graph forwards its demanded
 bits to the value carried by each original incoming edge. -/
 theorem emitted (src : Vive.Compiler.fromFiles sources configure = .ok p)
     (sel : p.prepareRoots root = .ok (graph,named))
-    (ran : Native.Lowering.prepare graph root stem watch fresh loans layout inputPlan bounds opts separate imports abi = .ok out)
+    (ran : Native.Lowering.prepare graph root stem watch fresh boundary layout inputPlan bounds opts separate imports abi = .ok out)
     (names : ViveProofs.Optimization.WordFacts.Feedback.Unique out.graph) :
     let fs := formals out.graph root opts {lookup := imports,isCallback := abi.isCallback}
     ∃ policy, Lowered out root fs policy ∧ ∀ q ∈ out.graph.procs, AtJoin policy fs q :=

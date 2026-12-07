@@ -75,7 +75,7 @@ theorem planned (ran : Optimizer.run graph root fresh policy options ctx = .ok r
     obtain ⟨_,_,rfl⟩ := List.mem_map.mp fromPlan
     exact selection _ _ _
 
-theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : f ∈ l.workerFrames) : Chosen (l.emitter f).toProcedure := by
   obtain ⟨pr,optimized,_,frames⟩ := Selection.preparedFrames ran
   rw [frames] at member

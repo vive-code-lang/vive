@@ -64,7 +64,7 @@ open WordFacts.Feedback (assumptions Unique)
 /-- The actual emitter for the chosen prepared worker uses the
 fixed point's demanded bits when selecting a narrower byte load. -/
 theorem workerLoad {w : WorkerPlan}
-    (ran : Lowering.prepare graph root names observe_ fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph root names observe_ fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (unique : Unique l.graph) (worker : w ∈ (l.planWorkers reader_ kernels).workers) (ordinary : w.proc.decl.nativeLeaf.isNone)
     (reach : ByteAccess.Justified w.toProcedure pc body s)
     (made : Native.Instructions.emitOp (variantFrame variant w.toEmitter) plans pc (.byteLoad dst src idx width) yes no body none fp win = .ok stmt)

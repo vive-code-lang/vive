@@ -10,7 +10,7 @@ namespace ViveProofs.Renderer.Variants
 open Vive Vive.Core Reference Native FrameOccupancy.Composition
 
 theorem plan {pc : Nat} {take : Bool} {l : Lowering} {w : WorkerPlan}
-    (ran : Lowering.prepare graph root names observe fresh loans layouts args policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph root names observe fresh boundary layouts args policy opts separate imports abi = .ok l)
     (selected : w ∈ (l.planWorkers reader_ kernels).workers)
     (fixed : w.caseDecisions[pc]?.join = some take) :
     (Optimizer.Variants.decisions l.graph.records w.proc)[pc]?.join = some take := by
@@ -25,7 +25,7 @@ theorem plan {pc : Nat} {take : Bool} {l : Lowering} {w : WorkerPlan}
   rwa [eq,same]
 
 theorem outcome {l : Lowering} {w : WorkerPlan}
-    (ran : Lowering.prepare graph root names observe fresh loans layouts args policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph root names observe fresh boundary layouts args policy opts separate imports abi = .ok l)
     (selected : w ∈ (l.planWorkers reader_ kernels).workers)
     (fixed : w.caseDecisions[pc]?.join = some take)
     (site : w.proc.code[pc]? = some (.step (.caseOf src tag fields borrowed) yes no))
@@ -53,7 +53,7 @@ theorem emitted {e : Emitter} {gate : Option (GuardedAccess e.proc e.elisions.de
 
 theorem target {l : Lowering} {w : WorkerPlan}
     {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
-    (ran : Lowering.prepare graph root names observe fresh loans layouts args policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph root names observe fresh boundary layouts args policy opts separate imports abi = .ok l)
     (selected : w ∈ (l.planWorkers reader_ kernels).workers)
     (fixed : w.caseDecisions[pc]?.join = some take)
     (site : w.proc.code[pc]? = some (.step (.caseOf src tag fields borrowed) yes no))
@@ -68,7 +68,7 @@ theorem target {l : Lowering} {w : WorkerPlan}
 
 theorem arena {l : Lowering} {w : WorkerPlan}
     {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
-    (ran : Lowering.prepare graph root names observe fresh loans layouts args policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph root names observe fresh boundary layouts args policy opts separate imports abi = .ok l)
     (selected : w ∈ (l.planWorkers reader_ kernels).workers)
     (fixed : w.caseDecisions[pc]?.join = some take)
     (site : w.proc.code[pc]? = some (.step (.caseOf src tag fields borrowed) yes no))
@@ -107,7 +107,7 @@ private theorem focused {c : Ownership.Arena.Certificate src p root}
 
 theorem scheduled {l : Lowering} {w : WorkerPlan}
     {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
-    (ran : Lowering.prepare graph root names observe fresh loans layouts args policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph root names observe fresh boundary layouts args policy opts separate imports abi = .ok l)
     (selected : w ∈ (l.planWorkers reader_ kernels).workers)
     (fixed : w.caseDecisions[pc]?.join = some take)
     (site : w.proc.code[pc]? = some (.step (.caseOf src tag fields borrowed) yes no))

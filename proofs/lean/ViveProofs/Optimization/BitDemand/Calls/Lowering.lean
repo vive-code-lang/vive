@@ -38,7 +38,7 @@ structure Lowered (l : Lowering) (root : String) (fs : Formals) (policy : Policy
   graph : Shared l.graph root fs policy
   frames : ∀ w ∈ l.workerFrames, w.proc.decl.nativeLeaf.isNone → Assigned l.graph fs policy w.toProcedure
 
-theorem prepared (ran : Lowering.prepare src root names observe_ fresh loans layout inputs opts options separate imports abi = .ok l)
+theorem prepared (ran : Lowering.prepare src root names observe_ fresh boundary layout inputs opts options separate imports abi = .ok l)
     (unique : Unique l.graph) :
     ∃ policy, Lowered l root (formals l.graph root options {lookup := imports,isCallback := abi.isCallback}) policy := by
   obtain ⟨pr,done,eq,_,members⟩ := Native.Bounds.prepared_workers ran

@@ -50,6 +50,12 @@ The input word is `0x80000000`, the binary32 encoding of negative zero. The proc
 
 For example, the binary32 inputs `0x3f800400`, `0x3f7ff800` and `0xbf800000` produce `0xb2800000` with `fp.fma`. Separate multiply and add operations produce `0x00000000` because the intermediate product rounds before the addition. The retained probe includes this witness. [Scalar results](results-x86.json)
 
+[Native lowering](../../Vive/Core/Native/Module.lean) records who calls a
+worker. A public adapter can check the preconditions of the whole call.
+A linked worker gets its preconditions from its calling convention.
+An internal entry without either guarantee keeps the local checks. The
+optimizer and the verifier see the same worker plan as the emitter.
+
 When ordinary floating arithmetic is reachable, the native entry checks the thread’s controls before the first source effect. Supported x86-64 and AArch64 profiles require nearest-even rounding, gradual underflow and masked exceptions. Every synchronous foreign call in that execution restores the controls on success and refusal, even inside an integer helper in another native unit. Sticky exception flags remain observable. Bit-only exports can run without that arithmetic check. Private ambient operations deliberately observe the host rounding mode and have separate trust requirements. [Entry implementation](../../runtime/ieee_control.h) · [Pending x87 exception regression](../../bench/ieee/pending-x87.c) · [Ambient operations](../../spec/SPEC.md#vc-013)
 
 ## Independent packed arithmetic

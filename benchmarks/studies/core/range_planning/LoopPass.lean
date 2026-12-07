@@ -41,7 +41,12 @@ def main (args : List String) : IO Unit := do
   | "c-workers" =>
     let decl ← IO.ofExcept (graph.entry root)
     let copied := decl.decl.args.head?.any fun s => s.live && s.ty == .owner
-    let lowering ← IO.ofExcept (Native.Lowering.prepare graph root "vv_" copied (admittedByteLoans := true))
+    -- The same timing driver runs in both checkouts of a historical comparison.
+    let prepared : Result Native.Lowering := by
+      first
+      | exact Native.Lowering.prepare graph root "vv_" copied (boundary := .host)
+      | exact Native.Lowering.prepare graph root "vv_" copied (admittedByteLoans := true)
+    let lowering ← IO.ofExcept prepared
     let input ← IO.mkRef lowering
     clock rounds do
       let rows ← IO.ofExcept (← input.get).definitions

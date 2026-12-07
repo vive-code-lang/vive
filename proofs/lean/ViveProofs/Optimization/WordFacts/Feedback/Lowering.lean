@@ -15,7 +15,7 @@ theorem realized (ran : Optimizer.run graph root fresh policy opts ctx = .ok res
   rw [assumptions,←Optimizer.run_effects ran]
   exact planned ran unique mem ordinary
 
-theorem prepared {w : Optimizer.Procedure} (ran : Lowering.prepare graph root names observe_ fresh loans layout inputs policy opts separate imports abi = .ok l)
+theorem prepared {w : Optimizer.Procedure} (ran : Lowering.prepare graph root names observe_ fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (unique : Unique l.graph) (belongs : ∃ frame ∈ l.workerFrames, w = frame.toProcedure)
     (ordinary : w.proc.decl.nativeLeaf.isNone) :
     Uses l.graph (assumptions l.graph root opts {lookup := imports, isCallback := abi.isCallback}) w := by

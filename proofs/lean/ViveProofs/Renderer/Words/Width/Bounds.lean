@@ -53,7 +53,7 @@ theorem planned (ran : Optimizer.run graph root fresh policy options ctx = .ok r
     intro i use_
     exact picked use_
 
-theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : f ∈ l.workerFrames) : Scoped l.graph (l.emitter f).toProcedure := by
   obtain ⟨pr,optimized,eq,frames⟩ := Selection.preparedFrames ran
   rw [frames] at member

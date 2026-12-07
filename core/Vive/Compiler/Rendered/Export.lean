@@ -44,7 +44,7 @@ def Request.abi (r : Request) : Vive.HostView.ABI :=
 def Request.lower (r : Request) (graph : Checked) (name : String) (proc : CheckedProc) : Result Native.Lowering :=
   let names := if r.embedded then embeddedPrefix r.symbol else "vv_"
   let copied := r.binding.isNone && proc.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  Native.Lowering.prepare graph name names copied (admittedByteLoans := true)
+  Native.Lowering.prepare graph name names copied (boundary := .host)
     (policy := r.policy) (options := r.options.optimizer) (viewABI := r.abi)
 
 /-- The graph and call contexts come from one deferred lowering.

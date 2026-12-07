@@ -66,7 +66,7 @@ def plan := r.entry.lowering.planWorkers ((tables req input).words r.entry.lower
 
 private theorem initial : Lowering.prepare r.graph root (if req.embedded then embeddedPrefix req.symbol else "vv_")
     (req.binding.isNone && r.proc.decl.args.head?.any (fun s => s.live && s.ty == .owner))
-    (admittedByteLoans := true) (policy := req.policy) (options := req.options.optimizer)
+    (boundary := .host) (policy := req.policy) (options := req.options.optimizer)
     (viewABI := req.abi) = .ok r.entry.lowering := r.lowered
 
 theorem member (has : q ∈ r.entry.lowering.graph.procs) : ∃ w ∈ r.plan.workers, w.proc = q := by

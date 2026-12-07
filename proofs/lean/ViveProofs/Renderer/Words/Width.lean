@@ -27,7 +27,7 @@ theorem emitted (h : Scoped graph e.toProcedure) (prefix_ : Prefix e.layout.name
   obtain ⟨args,link,parse⟩ := v.captures prefix_
   exact ⟨_,v,args,chosen,h,applies,link,parse⟩
 
-theorem lowered (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+theorem lowered (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : worker_ ∈ l.workerFrames) (prefix_ : Prefix (l.emitter worker_).layout.namePrefix)
     (alone : single (l.emitter worker_) dst f x y yes) : ∃ stmt v args,
       Instructions.emitOp (l.emitter worker_) plans pc (.bin f dst x y) yes no body gate fp window = .ok stmt ∧

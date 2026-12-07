@@ -29,11 +29,11 @@ open Vive.Core Vive.Compiler.Optimization Specification
 /-- Retain the exact graph prepared for an ordinary native export. -/
 structure Prepared (p : Checked) (name : String) where
   lowering : Native.Lowering
-  issued : Native.Lowering.prepare p name "" false (admittedByteLoans := true) = .ok lowering
+  issued : Native.Lowering.prepare p name "" false (boundary := .host) = .ok lowering
   matched : Exact p lowering.graph name
 
 def prepareExact (p : Checked) (name : String) : Result (Prepared p name) := do
-  match ran : Native.Lowering.prepare p name "" false (admittedByteLoans := true) with
+  match ran : Native.Lowering.prepare p name "" false (boundary := .host) with
   | .error e => throw e
   | .ok l => return ⟨l, ran, ← align p l.graph name⟩
 

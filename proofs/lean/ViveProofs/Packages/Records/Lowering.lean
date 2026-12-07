@@ -29,12 +29,12 @@ theorem Equivalent.decorated (eq : Equivalent a b) (s : Native.Layout) :
     have right := same_products (a := b) (b := decorate b s) rfl t
     exact (left.trans (eq.public_types _ h)).trans right
 
-private theorem module_layout (h : Module.lower pr entry layout facts_ watch banks loans report = .ok m) :
+private theorem module_layout (h : Module.lower pr entry layout facts_ watch banks boundary report = .ok m) :
     m.graph = pr.graph ∧ decorate layout m.layout = m.layout ∧
       m.layout.namePrefix = layout.namePrefix ∧ m.layout.separate = layout.separate := by
   suffices ok : Result.Ensures (fun m : Module => m.graph = pr.graph ∧ decorate layout m.layout = m.layout ∧
       m.layout.namePrefix = layout.namePrefix ∧ m.layout.separate = layout.separate)
-      (Module.lower pr entry layout facts_ watch banks loans report) by
+      (Module.lower pr entry layout facts_ watch banks boundary report) by
     unfold Result.Ensures at ok
     exact ok m h
   unfold Module.lower
@@ -49,7 +49,7 @@ structure Generated (g : Checked) (l : Lowering) : Prop where
   inputs : slots l.graph ⊆ slots g
   layout : ∃ base, Native.Layout.make l.graph (slots l.graph) = .ok base ∧ decorate base l.layout = l.layout
 
-theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh loans none plan_ policy opts separate imports abi report = .ok l) :
+theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh boundary none plan_ policy opts separate imports abi report = .ok l) :
     Generated g l ∧ l.layout.namePrefix = naming ∧ l.layout.separate = separate := by
   unfold Lowering.prepare at ran
   cases hit : abi.cBinding? <;> rw [hit] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
@@ -74,7 +74,7 @@ theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh loans 
       · cases opts.debugInfo <;> exact prefix_
       · cases opts.debugInfo <;> exact distinct
 
-theorem lowered (ran : Lowering.prepare g entry naming watch fresh loans none plan_ policy opts separate imports abi report = .ok l) :
+theorem lowered (ran : Lowering.prepare g entry naming watch fresh boundary none plan_ policy opts separate imports abi report = .ok l) :
     Generated g l := (lowered_layout ran).1
 
 theorem prepared {r : Recipe} (ok : r.prepare naming = .ok (g,l)) :

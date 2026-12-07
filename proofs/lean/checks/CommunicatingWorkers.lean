@@ -62,6 +62,6 @@ run_cmd
   let files ← Vive.Source.load "../../core/tests/integration/linked_calls/service.vive"
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
   let (graph,_) ← IO.ofExcept (p.prepareRoots "main")
-  let optimized ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "main" "" false (admittedByteLoans := true))
+  let optimized ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "main" "" false (boundary := .host))
   discard <| IO.ofExcept (checkedService graph)
   discard <| IO.ofExcept (checkedService optimized.graph)

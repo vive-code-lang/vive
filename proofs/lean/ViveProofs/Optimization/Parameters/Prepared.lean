@@ -24,7 +24,7 @@ theorem optimized (valid : All g) (ran : Optimizer.run g root fresh bounds opts 
   exact edge.keeps (valid _ prev)
 
 theorem lowered (valid : All g)
-    (ran : Lowering.prepare g root stem watch fresh loans layout inputPlan bounds opts separate imports abi = .ok out) :
+    (ran : Lowering.prepare g root stem watch fresh boundary layout inputPlan bounds opts separate imports abi = .ok out) :
     All out.graph := by
   obtain ⟨_,run,eq,_⟩ := Native.Bounds.prepared_program ran
   rw [eq]
@@ -45,7 +45,7 @@ theorem joins (policy : Policy) (fs : Vive.Core.BitDemand.Formals) (q : CheckedP
 satisfy the obligations of the original incoming edges. This
 covers both forward joins and loop backedges after cloning. -/
 theorem prepared (valid : All g)
-    (ran : Lowering.prepare g root stem watch fresh loans layout inputPlan bounds opts separate imports abi = .ok out)
+    (ran : Lowering.prepare g root stem watch fresh boundary layout inputPlan bounds opts separate imports abi = .ok out)
     (names : ViveProofs.Optimization.WordFacts.Feedback.Unique out.graph) :
     let fs := formals out.graph root opts {lookup := imports,isCallback := abi.isCallback}
     ∃ policy, Lowered out root fs policy ∧ ∀ q ∈ out.graph.procs, AtJoin policy fs q := by

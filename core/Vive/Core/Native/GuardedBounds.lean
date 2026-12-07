@@ -58,7 +58,7 @@ open Elision.Stream (Event Step Segment frame)
 /-- The actual worker selected after lowering authorizes these exact
     formal positions and exits. Provider outputs remain arbitrary. -/
 theorem selected_step
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (worker : q ∈ (l.planWorkers reader_ kernels).workers)
     (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
     (event : Event l.graph policy_ supply q.proc pc s dst t) :
@@ -68,7 +68,7 @@ theorem selected_step
 /-- A guarded ordered site receives the span together with its membership
     proof. This also binds moving cursors to the original word operand. -/
 theorem stream_bound
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs profile opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs profile opts separate imports abi = .ok l)
     (worker : q ∈ (l.planWorkers reader_ kernels).workers)
     (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
     (field : {s // s ∈ c.spans})
@@ -154,7 +154,7 @@ theorem read_bound (w : Optimizer.Procedure) (layout : ByteLayout)
 /-- If the independent worker table does not cover a shared site, every
     omission uses the flag established on its latest external entry. -/
 theorem shared_bound
-    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs profile opts separate imports abi = .ok l)
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs profile opts separate imports abi = .ok l)
     (worker : q ∈ (l.planWorkers reader_ kernels).workers)
     (c : Loops.Ordered.Shared q.proc r) (holds : c.supported q.elisions.descriptors)
     (field : {s // s ∈ c.spans})

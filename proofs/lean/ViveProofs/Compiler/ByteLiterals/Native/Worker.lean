@@ -116,7 +116,7 @@ theorem Initializers.larger (ins : Initializers orig w text) (whole : Includes t
 /-- Locate a complete worker definition that carries the literal
     locals of the input procedure, including context clones. -/
 theorem definitions {l : Lowering} {tables : PreparedTables}
-    (prep : Lowering.prepare g rootName stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (prep : Lowering.prepare g rootName stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (made : l.definitions root tables kernels wrappers = .ok defs)
     (kept : q ∈ l.graph.procs) (route : Ordinary l q) :
     ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name} ∧
@@ -135,7 +135,7 @@ theorem definitions {l : Lowering} {tables : PreparedTables}
   exact Includes.trans found incl
 
 theorem compiled {l : Lowering} {tables : PreparedTables}
-    (prep : Lowering.prepare g rootName stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (prep : Lowering.prepare g rootName stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (made : l.render root tables kernels wrappers = .ok unit)
     (kept : q ∈ l.graph.procs) (route : Ordinary l q) :
     ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name} ∧

@@ -83,11 +83,11 @@ theorem Capture.rows_exec_iff (t : Capture files root name) :
 
 structure Emission (t : Capture files root name) where
   lowering : Native.Lowering
-  generated : Native.Lowering.prepare t.graph root "" false (admittedByteLoans := true) = .ok lowering
+  generated : Native.Lowering.prepare t.graph root "" false (boundary := .host) = .ok lowering
   worker : Native.ScalarC.Verified t.graph lowering name
 
 def Capture.emit (t : Capture files root name) : Result (Emission t) := do
-  match generated : Native.Lowering.prepare t.graph root "" false (admittedByteLoans := true) with
+  match generated : Native.Lowering.prepare t.graph root "" false (boundary := .host) with
   | .error why => throw why
   | .ok lowering => return ⟨lowering,generated,← Native.ScalarC.verify t.graph lowering name⟩
 

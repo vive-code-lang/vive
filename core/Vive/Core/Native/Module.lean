@@ -8,6 +8,12 @@ import Vive.Core.Optimize.CallPlacement
 
 namespace Vive.Core.Native
 
+/-- The caller determines which worker preconditions hold throughout a unit. -/
+inductive CallBoundary where
+  | bare
+  | host
+  | worker (strict : Bool)
+
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
   effects : EffectPlan
@@ -86,12 +92,12 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
   return stores.filter (!exposed.contains ·)
 
 def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layout) (inputs : InputPlan)
-    (observe freshBanks admittedByteLoans : Bool) (reportBanks := false) : Result Module := do
+    (observe freshBanks : Bool) (boundary : CallBoundary) (reportBanks := false) : Result Module := do
   let graph := optimized.graph
   let mut widths := #[]
   let mut lanes := #[]
   let mut fixedReads := false
-  let mut fpEnvironment := false
+  let mut fpEnvironment := boundary matches .worker true
   for proc in graph.procs do
     if let some (.linked w) := proc.decl.nativeLeaf then fpEnvironment := fpEnvironment || w.fp
     let mut hasArithmetic := false
@@ -120,9 +126,14 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
       pure (← graph.callRestrictions [] .isolated).blocked
     else pure {}
   let runStores ← intervalStores graph root layout
+  -- A host checks reachable arithmetic. A linked worker inherits its ABI
+  -- requirement. A Rust projection can change controls inside either body.
+  let admittedFP := fpEnvironment && !(layout.viewABI matches .callbacks) &&
+    (boundary matches .host | .worker true)
+  let admittedByteLoans := !(boundary matches .bare)
   return {
     effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment,
-    admittedByteLoans, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
+    admittedFP, admittedByteLoans, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
     frames := {frames with interacting}}
 
 end Vive.Core.Native

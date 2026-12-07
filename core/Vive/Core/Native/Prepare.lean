@@ -7,7 +7,7 @@ import Vive.HostView.Invalidation
 namespace Vive.Core.Native
 
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
-    (freshBanks := true) (admittedByteLoans := false) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
+    (freshBanks := true) (boundary : CallBoundary := .bare) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (separate := false)
     (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) (viewABI : HostView.ABI := .direct none)
     (reportBanks := false) : Result Lowering := do
@@ -20,10 +20,10 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
     | none => Layout.make graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
   let viewABI := if layout.types.any (fun t => t matches .host _) then viewABI else .direct none
   if let some binding := viewABI.cBinding? then binding.validate layout.hostViews
-  let module ← Module.lower optimized root {layout with namePrefix, separate, viewABI} (inputs.getD optimized.inputs) observe freshBanks admittedByteLoans reportBanks
+  let module ← Module.lower optimized root {layout with namePrefix, separate, viewABI} (inputs.getD optimized.inputs) observe freshBanks boundary reportBanks
   let module := options.debugInfo.elim module module.withDebug
   let frames := Optimizer.Workers.frames graph optimized.procedures module.inputs module.frames.banked
-    module.faulty (module.fpEnvironment && module.admittedByteLoans)
+    module.faulty module.admittedFP
   return {toModule := module, workerFrames := frames}
 
 end Vive.Core.Native

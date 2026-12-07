@@ -50,7 +50,7 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     | some _, none => pure HostView.ABI.callbacks
     | none, c => pure (.direct c)
   let copied := binding.isNone && decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true) (policy := policy) (options := options) (viewABI := viewABI)
+  let l ← Native.Lowering.prepare p proc namePrefix copied (boundary := .host) (policy := policy) (options := options) (viewABI := viewABI)
   if copied then
     let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
@@ -86,10 +86,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let inlineRoot : Option Native.InlineRoot :=
     if entry.fuseResultAdapter || inlineRequested then some ⟨proc, .always⟩
     else if !embedded && binding.isNone then some ⟨proc, .host⟩ else none
-  -- A Rust host projection may call an arbitrary accessor within the worker.
-  let admittedFP := entry.lowering.fpEnvironment && !(entry.lowering.layout.viewABI matches .callbacks)
-  let lowering := {entry.lowering with admittedFP}
-  let workers ← lowering.render inlineRoot tables prepared [entry.wrapper.code] entry.wrapper.snapshots
+  let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code] entry.wrapper.snapshots
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns}
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers

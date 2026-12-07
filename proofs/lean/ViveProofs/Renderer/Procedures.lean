@@ -14,10 +14,10 @@ theorem optimized (ran : Optimizer.run graph root fresh policy options ctx = .ok
     result.procedures.map (·.proc) = result.graph.procs :=
   Optimizer.run_procedures ran
 
-theorem preparedFrames (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+theorem preparedFrames (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
       l.graph = pr.graph ∧ l.workerFrames = Optimizer.Workers.frames pr.graph pr.procedures l.inputs l.frames.banked
-        l.faulty (l.fpEnvironment && l.admittedByteLoans) := by
+        l.faulty l.admittedFP := by
   obtain ⟨pr,computed,eq,_⟩ := Bounds.prepared_program ran
   refine ⟨pr,computed,eq,?_⟩
   unfold Lowering.prepare at ran
@@ -35,7 +35,7 @@ theorem preparedFrames (ran : Lowering.prepare graph entry names observe fresh l
         cases done
         rfl
 
-theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     l.workerFrames.map (·.proc) = l.graph.procs := by
   obtain ⟨pr,computed,eq,frames⟩ := preparedFrames ran
   rw [eq,←optimized computed,frames]
@@ -48,13 +48,13 @@ theorem workers (l : Lowering) :
   simp only [List.map_map]
   rfl
 
-theorem selected (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l) :
+theorem selected (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     (l.planWorkers words kernels).workers.map (·.proc) = l.graph.procs :=
   (workers l).trans (prepared ran)
 
 /-- Every procedure in the optimized graph has a fallback frame
     available to the C renderer. -/
-theorem covered (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+theorem covered (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : q ∈ l.graph.procs) :
     ∃ w ∈ (l.planWorkers words kernels).workers, w.proc = q ∧ (Has .ordinary w ∨ Has .checked w) := by
   rw [←prepared ran] at member

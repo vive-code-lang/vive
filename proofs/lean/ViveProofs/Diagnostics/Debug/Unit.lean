@@ -128,7 +128,7 @@ def Compiled (g : Checked) (info : DebugInfo) (plan : SelectedWorkers) (root : O
     either the declaration marker for a helper, or the instruction
     markers and actual blocks for every selected variant. -/
 theorem compiled {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
-    (prep : Lowering.prepare g entry stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (prep : Lowering.prepare g entry stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (made : l.render root tables prepared wrappers = .ok unit)
     (enabled : opts.debugInfo = some info)
     (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers) :
@@ -142,7 +142,7 @@ theorem compiled {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
 /-- Every procedure of the optimized graph contributes one of the
     three production forms to the final unit. -/
 theorem procedure {l : Lowering} {tables : PreparedTables} {q : CheckedProc}
-    (prep : Lowering.prepare g entry stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (prep : Lowering.prepare g entry stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (made : l.render root tables prepared wrappers = .ok unit)
     (enabled : opts.debugInfo = some info)
     (member : q ∈ l.graph.procs) :
@@ -181,7 +181,7 @@ theorem translation {l : Lowering} {tables : PreparedTables} {w : WorkerPlan} {f
 /-- Under preparation and stepping-mode rendering, read every emitted
     location against the original declaration before optimizer passes. -/
 theorem prepared {l : Lowering} {tables : PreparedTables} {w : WorkerPlan} {frame : SelectedFrame w.proc w.storedWords}
-    (prep : Lowering.prepare g entry stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (prep : Lowering.prepare g entry stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (made : l.render root tables prepared_ wrappers = .ok unit)
     (member : w ∈ (l.planWorkers (tables.words l.graph) prepared_).workers)
     (belongs : frame ∈ w.bodies) (ordinary : w.proc.decl.nativeLeaf = none)

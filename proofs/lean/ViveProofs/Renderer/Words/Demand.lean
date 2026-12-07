@@ -22,7 +22,7 @@ open Native Reference
 open WordDemand (project)
 open Vive.Analysis (Visit)
 
-theorem selected (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+theorem selected (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : w ∈ (l.planWorkers words kernels).workers) (variant : Optimizer.Workers.WorkerVariant) :
     let e := variantFrame variant w.toEmitter
     Chosen e.toProcedure ∧ Width.Scoped l.graph e.toProcedure := by
@@ -38,7 +38,7 @@ theorem selected (ran : Lowering.prepare graph entry names observe fresh loans l
     entry. At every reached PC the projected state preserves all
     caller-visible formals. Each step retains its operation's status
     and memory by Law.step. -/
-theorem execution (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+theorem execution (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : w ∈ (l.planWorkers words kernels).workers) (variant : Optimizer.Workers.WorkerVariant)
     (arity : args.size = w.proc.decl.args.length)
     (visit : Visit (RawStep w.proc mode) (entrySlots w.proc args) pc slots) :

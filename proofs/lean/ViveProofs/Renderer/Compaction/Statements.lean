@@ -83,7 +83,7 @@ theorem statement (ok : verify l = .ok n) (choice : w ∈ (l.planWorkers reader 
     cases h : Instructions.emitOp e [] pc site.request.op site.yes site.no .ordinary <;> rw [h] at src <;> cases src
     rfl
 
-theorem Parsed.step (lowered : Lowering.prepare graph entry names observe fresh loans layout inputs opts policy separate imports abi = .ok l)
+theorem Parsed.step (lowered : Lowering.prepare graph entry names observe fresh boundary layout inputs opts policy separate imports abi = .ok l)
     (choice : w ∈ (l.planWorkers reader kernels).workers)
     (parsed : Parsed (variantFrame v w.toEmitter) site pc stmt b)
     (reach : Reachable l.graph pol root args initial w.proc pc slots)
