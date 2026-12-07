@@ -268,11 +268,17 @@ fn caller val n -> state result good
 
 def check_fragment_owners(work):
     source = """places: word
+type Words = ref<owner>
 private fn parcel(x) -> item:owner
-  owner.from item x ?
+  owner.from item x 3 ?
+private fn total(src:Words) =>
+  n = 0
+  for value in src
+    n +%= value
+  return n
 fragment Consume(item:expr, dst)
   using item
-  dst = item[0]
+  dst = total(&item)?
 fragment Forward(dst, block:expr)
   expand Consume(move block, dst)
 fn caller(x) -> left right good
@@ -282,7 +288,7 @@ fn caller(x) -> left right good
   return a, b, 1
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 70) == (70, 71, 1)
+    assert observe(fn, 70) == (73, 74, 1)
     check_framed(work)
 
     escaped = """places: word

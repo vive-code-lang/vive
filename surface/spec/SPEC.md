@@ -608,6 +608,10 @@ itself. Neither query counts payload bytes or grants a loan.
 
 On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object size of `T` in bytes, including padding. On plain `bytes` or `mutbytes`, the stride is 1. On a packed byte view, it is the width of one encoded field in bytes. In each case the stride is constant after type specialization and available before opening the view. A record field named `stride` retains its ordinary meaning. [Borrowing a whole byte region](../../core/std/primitives.md#work-with-strided-rows)
 
+For `src:owner` or `src:&owner`, `for value in src` reads each
+word in index order. A transparent alias uses the same element
+type and permissions. The allocation remains in place.
+
 For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.len / 3` and the read is `data.u24be[i * 3]`. The index counts complete cells from zero. Write `for value in data.u24be` to leave the index private. Both forms leave a trailing partial cell unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls.py)
 
 In `for i, cell in data.u24be over start..stop`, `i` is the absolute

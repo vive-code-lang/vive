@@ -121,8 +121,8 @@ private def Extent.describe (e : Extent) (binder : Token) (visible i test delive
    tables := match e.item with | .table key offsets _ => some (offsets, key) | _ => none
    item := some <| match e.item with
      | .index | .indexed .. | .table .. => .index visible
-     | .view "span" base => .word visible base
-     | .view _ base => .byte visible base}
+     | .view "bytes" base => .byte visible base
+     | .view _ base => .word visible base}
 
 def each (site : Site) (header : Phrase) (body : List Surface.Frame.PlaceBinding → Read Unit) : Read Unit := do
   let parser ← syntaxContext

@@ -244,12 +244,9 @@ def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String
   return dst
 
 def carrier (root : String) : Read String := do
-  match (← typeOf root) with
-  | some "span" => return "span"
-  | some "owner" => return "owner"
-  | some "ref<owner>" => return "ref"
-  | some "bytes" | some "mutbytes" => return "bytes"
-  | _ => throw s!"unsupported carrier at '{root}'"
+  let some kind := (← typeOf root).bind (← read).calls.wordView?
+    | throw s!"unsupported carrier at '{root}'"
+  return kind
 
 /-- A zero selector chooses little-endian byte order. Each arm issues
     one read or write, using operands captured before the split. -/

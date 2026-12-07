@@ -596,6 +596,10 @@ To visit a collection, choose what the loop body needs.
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
 
+For a word allocation, `for value in src` works with `src:owner`
+or `src:&owner`, including type aliases. It copies each word in
+index order and leaves the allocation in place.
+
 If each job has fields `start` and `limit`, write
 `for i, job(start limit) in &jobs` to read them by name.
 Use `for ..job in jobs` to name all the fields of a copy.
