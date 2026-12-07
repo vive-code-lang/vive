@@ -109,6 +109,11 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   branch e (.result yes no)
 
 private def test (e : Expr) (target : Option String) : Read Unit := do
+  if let some no := target then
+    if Surface.Frame.compoundGuard e then
+      let yes ← label
+      branch e (.result yes no)
+      return ← mark e.site yes
   let route := target.elim failure pure
   let (arg, negated) := match e with
     | .unary t sub => if t.text == "!" then (sub, true) else (e, false)

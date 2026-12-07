@@ -2676,7 +2676,18 @@ def condition (yes no : String) : Compile Unit := do
         return ← emitBranch site words accepted refused
   branch (← syntaxP valueExpression) yes no
 
+/-- Use a guard's named continuation as the short-circuit destination. -/
+def compoundGuard : Expr → Bool
+  | .unary op e => op.text == "!" && compoundGuard e
+  | .binary op .. => op.text == "&&" || op.text == "||"
+  | _ => false
+
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
+  if let ["else",no] := refusal then
+    if compoundGuard e then
+      let yes ← freshLabel
+      branch e yes no
+      return ← mark e.site yes
   let (predicate,negated) := match e with
     | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
     | _ => (e,false)

@@ -766,6 +766,12 @@ fn bump edit x -> previous
   previous = x
   x +%= 1
 
+fn conditional_bump edit x -> result
+  guard !(x == 0 || bump(edit x)? > 4), x else missed
+  return 1
+  missed:
+  return 0
+
 fn read_pair edit x -> low high ! low
   low = x
   guard x < 4
@@ -856,7 +862,7 @@ fn run(n:word) -> count:word
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
   framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
-    ("bounded", "2", "3"), ("step", "7", "8"),
+    ("bounded", "2", "3"), ("step", "7", "8"), ("conditional_bump", "||", "&&"),
     ("decimal", "1.5", "1.25"), ("plus", "+%", "-%"), ("update", "total", "spare"),
     ("distance", "spare", "counter"), ("distance", "\"v.1\"", "\"v.2\"")]
   for name in ["result","observed","tail","forward","widen","local_result"] do

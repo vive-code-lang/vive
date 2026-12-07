@@ -955,6 +955,8 @@ fn ready(a b c:Peer) -> :word
 ```
 
 The test runs from left to right and stops once the answer is known.
+For example, `guard all [rows width] else empty` branches to `empty`
+as soon as either [row dimension](../core/std/strided_disjoint.vive) is zero.
 Write at least two cells on one line. The cells can be names, fields
 or unsigned integer literals. An optional field after the brackets
 applies to every cell. Test the value directly or compare it with
