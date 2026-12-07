@@ -681,7 +681,21 @@ The header declares `vive_guarded_read` and `vive_direct_read` with the types of
 
 Choose `--kind shared` for a dynamic library. On macOS the install name defaults to `@rpath/<output filename>`. A client linked with `-Wl,-rpath,@loader_path` can move with the library beside it. Override the install name at build time with `--ldflag=-Wl,-install_name,NAME`.
 
-If the host build owns compilation, run `./vive package emit "$readers" -o "$products/c"`. It writes `package.h` and generated C. Use the report’s `units` list to compile the current files, `runtime` for required sources under `core/runtime` and `sources` for input dependencies. Include `core/runtime` and supply the foreign providers. Only objects reachable from those exports are emitted. Workers that share a disposer stay together. Repeated emission preserves unchanged files and removes obsolete units and headers marked as generated. Older, unmarked units can remain, so build from the report’s list. Emission needs the bodies of all reachable workers. For a relocatable CMake source bundle see [Python staging](../../python/README.md).
+To compile the C in your host build, run
+`./vive package emit "$readers" -o "$products/c"`. Include the generated
+`package.h`, add `core/runtime` to the include path and supply the
+foreign providers. The report lists the current C files in `units`,
+required runtime files in `runtime` and input dependencies in `sources`.
+For a relocatable CMake source bundle, see [Python staging](../../python/README.md).
+
+Vive traces calls from the exports and groups workers that share a
+disposer. Each reachable worker needs a source body. An unselected
+specialization may depend on a prebuilt worker. If an export needs
+that worker, use `package build` to link its object.
+
+On repeated runs, `emit` keeps unchanged files and removes obsolete
+units and headers marked as generated. Older, unmarked units may
+remain. Compile the files listed in `units`.
 
 ### Use the caller’s floating-point rounding mode
 

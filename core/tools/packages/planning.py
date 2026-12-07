@@ -46,19 +46,6 @@ def read(path):
     return result
 
 
-def linked_objects(units, installed):
-    """Source and installed specializations share symbols. Prefer the selected source."""
-    linked = {}
-    pending = [n for unit in units.values() for n in unit["calls"]]
-    while pending:
-        name = pending.pop()
-        if name in linked or (name in units and not units[name]["host"]):
-            continue
-        linked[name] = installed[name]
-        pending.extend(installed[name][2]["calls"])
-    return linked
-
-
 def fp_companions(units, linked, pack):
     """Close strict calls over the final plan, including unchanged worker recipes."""
     if pack:
@@ -132,18 +119,30 @@ def objects(link):
                        calls=sorted({n for u in group for n in u["calls"]}))
 
 
-def exported_objects(plan, linked):
-    """Trace linked calls from public C entries, keeping each disposer group together."""
-    owners = {name: unit for unit in plan for name in unit.get("members", [unit["symbol"]])}
-    pending = [unit["symbol"] for unit in plan if unit["host"]]
-    pending.extend(name for _, _, obj in linked.values() for name in obj["calls"])
-    live = set()
-    while pending:
-        unit = owners.get(pending.pop())
-        if unit is not None and unit["symbol"] not in live:
+def linked_plan(link, installed, emit_only):
+    """Resolve physical object calls, preferring grouped source definitions to installed ones."""
+    plan = list(objects(link))
+    owners = {name: unit for unit in plan for name in unit.get("members", [unit["symbol"]])
+              if not link["units"][name]["host"]}
+    live, pending = set(), []
+
+    def include(unit):
+        if unit["symbol"] not in live:
             live.add(unit["symbol"])
             pending.extend(unit["calls"])
-    return [unit for unit in plan if unit["symbol"] in live]
+
+    for unit in plan:
+        if not emit_only or unit["host"]:
+            include(unit)
+    linked = {}
+    while pending:
+        name = pending.pop()
+        if name in owners:
+            include(owners[name])
+        elif name not in linked:
+            linked[name] = installed[name]
+            pending.extend(installed[name][2]["calls"])
+    return [unit for unit in plan if unit["symbol"] in live], linked
 
 
 def anchors(nodes):

@@ -638,12 +638,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         if args.entry and args.entry not in entries:
             raise ValueError(f"{root.path}: unknown export {args.entry!r}")
         return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
-    linked = planning.linked_objects(link["units"], installed)
+    plan, linked = planning.linked_plan(link, installed, emit_only)
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
     layouts = planning.worker_frames(link["units"])
-    plan = list(planning.objects(link))
-    if emit_only:
-        plan = planning.exported_objects(plan, linked)
     objects, tasks, object_keys = [], [], []
     positions = []
     dependencies = {}

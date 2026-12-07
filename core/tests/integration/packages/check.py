@@ -1309,6 +1309,30 @@ def helper_objects(work):
     assert "vive_compute" in observe(src, "import-again", (17, 12))
 
 
+def emit_selected_supplier(work):
+    provider, app, cache = work/"supplier", work/"choice", work/"choice-cache"
+    provider.mkdir()
+    app.mkdir()
+    (provider/"vive.toml").write_text('[package]\nname="supplier"\nversion="1"\n')
+    (provider/"lib.vive").write_text("fn outside() -> out:word = 21\n")
+    invoke(provider, cache, "pack", "--no-summaries", "-o", work/"supplier.vpkg")
+    (app/"vive.toml").write_text('[package]\nname="choice"\nversion="1"\n'
+                                '[dependencies]\nsupplier={artifact="../supplier.vpkg"}\n'
+                                '[exports]\nobserved="vive_observed"\n[native]\nlocal=["lib.vive#supplied"]\n')
+    source = """method choose<T> in out?:word ok = out err =
+private fn local_value() -> out:word = 7
+private fn supplied() -> out:word = outside()?
+bind choose<i32> local_value
+bind choose<word> supplied
+fn observed() -> out:word = choose<{ty}>()?
+"""
+    (app/"lib.vive").write_text(source.format(ty="i32"))
+    invoke(app, cache, "emit", "-o", work/"selected")
+    (app/"lib.vive").write_text(source.format(ty="word"))
+    error = invoke(app, cache, "emit", "-o", work/"selected", success=False)
+    assert "cannot emit C for prebuilt worker" in error and "outside" in error, error
+
+
 def held_callback(work):
     provider, client = work/"callbacks", work/"receipt-client"
     provider.mkdir()
@@ -1775,5 +1799,6 @@ if __name__ == "__main__":
         transpose_providers(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))
+        emit_selected_supplier(Path(directory))
         held_callback(Path(directory))
     print("Package admission, selective imports, shared specialization, incremental builds and opaque native linkage passed.")
