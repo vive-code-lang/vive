@@ -288,6 +288,11 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       for ((span,_),offset) in fields do
         lines := lines.push s!"        (memcpy)({source span.view} + {exprs.index span (some "lane")}, lane_bytes[lane] + {offset}, {span.layout.bytes});"
       lines := lines.push "      }"
+  -- The enclosing caller can discard the entire destination. Observe
+  -- the completed range outside the lane loop to keep its effects live.
+  if plan.body.terms.any Term.changesFPStatus then
+    for store in plan.body.stores do
+      lines := lines.push s!"      VV_IEEE_OBSERVE_BYTES({source store.window.first.view});"
   for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
   for r in plan.reductions do
     if let some (_,.zero) := mask then

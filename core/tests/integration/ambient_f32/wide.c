@@ -162,6 +162,7 @@ void check_wide(void) {
 extern bool vive_row_cost(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 typedef bool integer_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
+extern bool vive_row_discarded(const uint8_t *, size_t, uint64_t);
 extern integer_row vive_row_filtered, vive_row_choice, vive_row_integer, vive_row_i32, vive_row_u32;
 
 enum { LANES = 33 };
@@ -221,6 +222,16 @@ void check_cost(void) {
         encode(b[3], UINT64_C(0x7ff0000000000001));
         assert(compare_row(vive_row_filtered,a,b,LANES,LANES,LANES) & FE_INVALID);
         assert(!(compare_row(vive_row_filtered,a,b,3,LANES,3) & FE_INVALID));
+        /* Plain and normalized results can die before the caller reads the flags. */
+        fenv_t saved;
+        feholdexcept(&saved);
+        feraiseexcept(FE_DIVBYZERO);
+        assert(vive_row_discarded(*b,sizeof(b),1));
+        assert(fetestexcept(FE_ALL_EXCEPT) == (FE_DIVBYZERO | FE_INVALID));
+        encode(a[5], UINT64_C(0x7fefffffffffffff));
+        assert(vive_row_discarded(*a,sizeof(a),0));
+        assert(fetestexcept(FE_ALL_EXCEPT) == (FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW | FE_INEXACT));
+        fesetenv(&saved);
     }
 
     for (unsigned i=0; i<LANES; ++i) {

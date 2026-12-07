@@ -96,6 +96,15 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_OBSERVE(value) ((void)(value))
 #endif
 
+/* A caller can discard or overwrite an entire result row. Keep its
+   status-producing stores live even after inlining. The input describes
+   that storage without reading it or clobbering unrelated memory. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define VV_IEEE_OBSERVE_BYTES(ptr) __asm__ __volatile__("" : : "m" (*(const unsigned char (*)[])(ptr)))
+#else
+#define VV_IEEE_OBSERVE_BYTES(ptr) ((void)(ptr))
+#endif
+
 /* A C compiler may fold exact cancellation of literal inputs to positive
    zero even under downward rounding. Keep constants opaque in a strict
    expression. Testing the saved value avoids evaluating a nested strict

@@ -129,6 +129,26 @@ fn row_filtered(a:bytes, b:bytes, edit out:mutbytes, count:word)
     select.lt result right 0x7ff0000000000000 bits left
     out.u64le[offset] = result
 
+static for form normalized in [raw false, canonical true]
+  private fn double_{form}(a:bytes, edit dst:mutbytes, count:word)
+    for i in ..count
+      offset = i <<% 3
+      x := f64.from_bits(a.u64le[offset])
+      bits := (x + x).bits
+      static if normalized
+        magnitude = bits & i64.max
+        select.lt bits f64.inf.bits magnitude f64.nan.bits bits
+      dst.u64le[offset] = bits
+
+fn row_discarded(a:bytes, mode:word)
+  guard a.len >= 256
+  let row:array<u8,256>
+  row = ..0
+  if mode == 0
+    double_raw(a, edit row, 32)?
+  else
+    double_canonical(a, edit row, 32)?
+
 fn row_cost(a:bytes, edit out:mutbytes, count:word)
   let units divisor price:f64
   for i in 0..count
