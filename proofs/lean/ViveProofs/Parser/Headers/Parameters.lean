@@ -11,7 +11,7 @@ import ViveProofs.Parser.Declarations.Domain
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart inputMode symbol parameterMode parameterNames typeWord annotation parameter openingFields openingTarget openingBefore? InputOpening openedParameter parameterGroup readDefault)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart inputMode symbol parameterMode parameterNames typeWord annotation parameter openingFields openingTarget openingBefore? InputOpening openedParameter parameterGroup readDefault resultInitializer)
 open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)
 open Grammar.Lexical (Name name_iff)
@@ -29,7 +29,7 @@ def hasMode (s : Cursor) := (Name (token s 1).text false ∨ (token s 1).text = 
 def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with
   | .places => m = "" ∧ t = s
-  | .results => m = "" ∧ t = if (token s).text = "?" then advance s else s
+  | .results | .suffix => m = "" ∧ t = if (token s).text = "?" then advance s else s
   | .inputs =>
     if (token s).text = "?" then m = "out" ∧ t = advance s
     else (hasMode s ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
@@ -37,7 +37,7 @@ def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
 theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
   cases part with
   | places => simp [parameterMode,mode,eq_comm]
-  | results =>
+  | results | suffix =>
     by_cases q : (token s).text = "?" <;> simp [parameterMode,mode,accept_bind,q,eq_comm,and_comm]
   | inputs =>
     by_cases q : (token s).text = "?" <;>
@@ -47,7 +47,7 @@ theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
 theorem mode.span (h : mode part s m t) : Span s t := by
   cases part with
   | places => rw [h.2]; exact .refl
-  | results =>
+  | results | suffix =>
     rw [h.2]
     split
     · exact .advance
@@ -229,19 +229,15 @@ theorem opened_iff : Reads (openedParameter stop m defaults) s p t ↔ Opened st
     exact ⟨a,b,v,target,ann,t,read,_,⟨ty,known,rfl,rfl⟩,found⟩
 
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=
-  let written := part = .inputs ∧ (token s).text = "="
+  let written := (part = .inputs ∨ part = .suffix ∧ resultInitializer s) ∧ (token s).text = "="
   (¬written ∧ xs = ys ∧ s = t) ∨
     (written ∧ ∃ v, Declarations.Signed (advance s) v t ∧
       (∀ p ∈ xs, p.acceptsDefault) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)
 
 theorem default_iff : Reads (readDefault part xs) s ys t ↔ Defaulted part xs s ys t := by
-  cases part <;> by_cases mark : (token s).text = "=" <;>
-    simp [readDefault,Defaulted,accept_bind,Declarations.signed_iff,reads_ite,mark,and_assoc,exists_and_left]
-  constructor
-  · rintro ⟨v,u,h,all,selected,rfl⟩
-    exact ⟨v,h,all,selected⟩
-  · rintro ⟨v,h,all,selected⟩
-    exact ⟨v,t,h,all,selected,rfl⟩
+  by_cases mark : (token s).text = "=" <;> by_cases init : resultInitializer s <;> cases part <;>
+    simp [readDefault,Defaulted,init,accept_bind,Declarations.signed_iff,reads_ite,mark,and_assoc,exists_and_left]
+  all_goals simp [exists_eq_left,exists_eq_right,and_left_comm,and_comm,and_assoc]
 
 theorem Defaulted.span (h : Defaulted part xs s ys t) : Span s t := by
   rcases h with ⟨_,_,rfl⟩ | ⟨_,_,v,_,_⟩

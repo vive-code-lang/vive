@@ -14,6 +14,13 @@ open ViveProofs
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar ← IO.ofExcept (Grammar.read text)
+  let suffix ← IO.FS.readFile "../../core/tests/integration/source_forms/declared_results.vive"
+  let typed := "kind:word width flags:word=0"
+  for fields in [typed, "kind:word, width flags:word=0"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "result defaults" (suffix.replace typed fields) .logical)
+  for fields in ["kind width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
+    if (Grammar.recognize grammar "logical-program" "result defaults" (suffix.replace typed fields) .logical).isOk then
+      throwError "accepted ambiguous result defaults '{fields}'"
   let closed := "private dynamic Operation = Accumulate<word>
   Sum:Total
   Max:Largest"

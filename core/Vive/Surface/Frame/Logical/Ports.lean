@@ -24,7 +24,10 @@ def results (types : PlaceTypes) : Parse (List Parameter) := do
   if ← Surface.accept ":" then
     let ty ← typeWord ("," :: stop)
     return [{name := anonymousResult, ty}]
-  parameters stop .results types
+  if stop.contains (← Surface.peek).text then return []
+  let required ← parameterGroup stop .results types
+  unless ← Surface.accept "," do return required
+  return required ++ (← parameters stop .suffix types)
 
 def failurePlace : Parse FailurePlace := do
   let name ← symbol

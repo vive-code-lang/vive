@@ -10,6 +10,25 @@ open Vive.Surface.Frame (PlaceTypes anonymousResult)
 open Vive.Surface.Frame.Logical (Parameter FailurePlace Ports resultTypes results failures failurePlace readPorts)
 open Declarations (Series manyWhile_iff)
 
+def NamedResults (stop : List String) (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  ((token s).text ∈ stop ∧ [] = ps ∧ s = t) ∨
+  ((token s).text ∉ stop ∧ ∃ xs u, Group stop .results types s xs u ∧
+    (((token u).text ≠ "," ∧ xs = ps ∧ u = t) ∨
+      ((token u).text = "," ∧ ∃ more, Groups stop .suffix types (advance u) more t ∧ xs ++ more = ps)))
+
+theorem NamedResults.span (h : NamedResults stop types s ps t) : Span s t := by
+  rcases h with ⟨_,_,rfl⟩ | ⟨_,_,_,g,⟨_,_,rfl⟩ | ⟨_,_,rest,_⟩⟩
+  · exact .refl
+  · exact g.span
+  · exact g.span.trans (Span.advance.trans rest.span)
+
+theorem NamedResults.valid (h : NamedResults stop types s ps t) :
+    ∀ x ∈ ps, Grammar.Lexical.Name x.name true ∧ x.mode = "" := by
+  rcases h with ⟨_,rfl,_⟩ | ⟨_,_,_,g,⟨_,rfl,_⟩ | ⟨_,_,rest,rfl⟩⟩
+  · simp
+  · exact g.valid
+  · exact List.forall_mem_append.mpr ⟨g.valid,rest.valid⟩
+
 def Results (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   if (token s).text = "=>" then
     ∃ ty, types.defaultType = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
@@ -17,7 +36,7 @@ def Results (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor)
     if (token (advance s)).text = ":" then
       ∃ ty, TypeWord [",","!","=","<eof>"] (advance (advance s)) ty t ∧
         [{name := anonymousResult, ty}] = ps
-    else Groups ["!","=","<eof>"] .results types (advance s) ps t
+    else NamedResults ["!","=","<eof>"] types (advance s) ps t
   else [] = ps ∧ s = t
 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
@@ -26,7 +45,7 @@ theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := b
   · cases ht : types.defaultType <;> simp [results,value,ht,and_assoc,exists_and_left]
   by_cases arrow : (token s).text = "->"
   · by_cases colon : (token (advance s)).text = ":" <;>
-      simp [results,value,arrow,colon,accept_bind,typeWord_iff,parameters_iff,and_assoc,exists_and_left]
+      simp [results,value,arrow,colon,accept_bind,typeWord_iff,NamedResults,reads_ite,group_iff,parameters_iff,and_assoc,exists_and_left,exists_eq_left']
   · simp [results,value,arrow,accept_bind,and_assoc,exists_and_left]
 
 theorem Results.span (h : Results ty s ps t) : Span s t := by

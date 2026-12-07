@@ -88,13 +88,20 @@ def consume (g : Group) (prior t : Token) : Group :=
     let starts := !g.closed && (!mode t.text || mode prior.text)
     {g with nesting,names := g.names || starts}
 
-def completes (g : Group) (word : String) :=
-  g.nesting == 0 && (word == "=" || word == "=>" || (g.inputs && ["->","!"].contains word))
+/-- Look past a signed literal without consuming it. The parameter
+    reader checks the value when it reads the group. -/
+def afterDefault? (ts : Array Token) (i : Nat) : Option String :=
+  let j := i + if ts[i+1]?.any (·.text == "-") then 2 else 1
+  if ts[j]?.any (·.text.front.isDigit) then ts[j+1]?.map (·.text) else none
+
+def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
+  g.nesting == 0 && ((word == "=" && (g.inputs || afterDefault? ts i != some "!")) ||
+    word == "=>" || (g.inputs && ["->","!"].contains word))
 
 def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array Token × Nat :=
   if h : i+1 < ts.size then
     let t := ts[i]
-    if completes g t.text then (acc,i) else
+    if completes g ts i t.text then (acc,i) else
     let prior := ts[i-1]
     let split := separator g prior t ts[i+1]
     let acc := if split then acc.push (t.toSite.token ",") else acc

@@ -5,7 +5,7 @@ import ViveProofs.Parser.Headers.Start
     spaced, top-level boundary between groups. -/
 namespace ViveProofs.Parser.Headers.Direct
 open Vive.Surface (Token)
-open Vive.Surface.Frame.Logical.Direct (consume separator completes scan)
+open Vive.Surface.Frame.Logical.Direct (consume separator afterDefault? completes scan)
 abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
 def Boundary (st : Context) (prior t next : Token) :=
@@ -16,17 +16,29 @@ def Boundary (st : Context) (prior t next : Token) :=
 theorem separator_iff : separator st prior t next ↔ Boundary st prior t next := by
   simp [separator,Boundary,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc,or_assoc]
 
-def End (st : Context) (t : Token) := st.nesting = 0 ∧ ((t.text = "=" ∨ t.text = "=>") ∨ (st.inputs ∧ t.text ∈ ["->","!"]))
+def AfterLiteral (ts : Array Token) (i : Nat) (word : String) : Prop :=
+  let j := i + if ts[i+1]?.any (·.text == "-") then 2 else 1
+  ts[j]?.any (·.text.front.isDigit) ∧ ts[j+1]?.map (·.text) = some word
 
-theorem completes_iff : completes st t.text ↔ End st t := by simp [completes,End,and_assoc]
+theorem afterDefault_iff {word : String} : afterDefault? ts i = some word ↔ AfterLiteral ts i word := by
+  simp only [afterDefault?,AfterLiteral]
+  split <;> simp_all
+
+def End (st : Context) (ts : Array Token) (i : Nat) (t : Token) :=
+  st.nesting = 0 ∧
+    ((t.text = "=" ∧ (st.inputs ∨ ¬AfterLiteral ts i "!") ∨ t.text = "=>") ∨
+      (st.inputs ∧ t.text ∈ ["->","!"]))
+
+theorem completes_iff : completes st ts i t.text ↔ End st ts i t := by
+  simp [completes,End,afterDefault_iff,and_assoc]
 
 inductive Grouping (ts : Array Token) : Nat → Context → List Token → Nat → Prop
   | end_ (last : ts.size ≤ i+1) : Grouping ts i st [] i
-  | clause (here : i+1 < ts.size) (end_ : End st ts[i]) : Grouping ts i st [] i
-  | next (here : i+1 < ts.size) (more : ¬End st ts[i]) (same : ¬Boundary st ts[i-1] ts[i] ts[i+1])
+  | clause (here : i+1 < ts.size) (end_ : End st ts i ts[i]) : Grouping ts i st [] i
+  | next (here : i+1 < ts.size) (more : ¬End st ts i ts[i]) (same : ¬Boundary st ts[i-1] ts[i] ts[i+1])
       (tail : Grouping ts (i+1) (consume st ts[i-1] ts[i]) xs j) :
       Grouping ts i st (ts[i] :: xs) j
-  | comma (here : i+1 < ts.size) (more : ¬End st ts[i]) (split_ : Boundary st ts[i-1] ts[i] ts[i+1])
+  | comma (here : i+1 < ts.size) (more : ¬End st ts i ts[i]) (split_ : Boundary st ts[i-1] ts[i] ts[i+1])
       (tail : Grouping ts (i+1) (consume st.restart ts[i-1] ts[i]) xs j) :
       Grouping ts i st ((ts[i].toSite.token ",") :: ts[i] :: xs) j
 
@@ -34,7 +46,7 @@ theorem grouping (ts : Array Token) (i : Nat) (st : Context) : ∃ xs j, Groupin
   by_cases last : ts.size ≤ i+1
   · exact ⟨[],i,.end_ last⟩
   have here : i+1 < ts.size := by omega
-  by_cases stop : End st ts[i]
+  by_cases stop : End st ts i ts[i]
   · exact ⟨[],i,.clause here stop⟩
   by_cases boundary : Boundary st ts[i-1] ts[i] ts[i+1]
   · obtain ⟨_,_,tail⟩ := grouping ts (i+1) (consume st.restart ts[i-1] ts[i])

@@ -88,7 +88,7 @@ def permitted : HeaderPart → String → Prop
 
 theorem mode.allowed (h : mode part s m t) : permitted part m := by
   cases part with
-  | places | results => exact h.1
+  | places | results | suffix => exact h.1
   | inputs =>
     simp only [mode] at h
     split at h

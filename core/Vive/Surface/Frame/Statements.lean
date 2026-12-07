@@ -225,13 +225,14 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
   if !(← accept ";") then
     let first ← syntaxP resultOperand
     let forwarded ← if (← peek).text == ";" && destinations.length != 1 then
-      returnCall? destinations first else pure false
+      returnCall? destinations first (exits.canComplete (!failing) 1) else pure false
     if forwarded then
       expect ";"
     else
-      let values ← resultOperands t first destinations
-      unless destinations.length == values.size do problem t s!"expected {destinations.length} return values"
-      for (dst,src) in ← stageReturn destinations values.toList do
+      let args ← resultOperands t first destinations
+      let values := exits.complete (!failing) args.toList
+      unless destinations.length == values.length do problem t s!"expected {destinations.length} return values"
+      for (dst,src) in ← stageReturn destinations values do
         if dst != src then
           emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
   closeTo 0 failing
@@ -457,6 +458,16 @@ private def scalarModes (s : State) (l : LogicalExits) : LogicalExits :=
           clearSuccess := l.clearSuccess.filter scalar
           clearFailure := l.clearFailure.filter scalar}
 
+private def checkResultDefaults (s : State) (l : LogicalExits) : Compile Unit := do
+  if l.resultDefaults.isEmpty then return
+  let names := l.success.drop (l.success.length - l.resultDefaults.length)
+  for name in names, n in l.resultDefaults do
+    let ty := s.types.get! name
+    let resolved := Core.TypeExpr.builtinAtom ty <|> s.calls.storageType? (s.calls.nominals.resolve ty)
+    unless (resolved.bind Core.Ty.intDomain?).any (·.contains n) do
+      let site := Site.atPosition l.declaration.number l.declaration.column
+      problem (site.token name) s!"default {n} for '{name}' requires an integer result in range"
+
 private def compileBody (contents : Compile Unit) : Compile Unit := do
   let s ← get
   let logical := s.logical.map (scalarModes s)
@@ -465,7 +476,9 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
   if logical.any (fun l => !l.clearFailure.isEmpty) then
     let label ← freshLabel
     modify fun s => {s with failureLabel := label}
-  if let some l := logical then l.openings.forM namePlace
+  if let some l := logical then
+    checkResultDefaults s l
+    l.openings.forM namePlace
   contents; expect "<eof>"
   if let some l := logical then
     if ← fallsThrough then
@@ -675,7 +688,7 @@ mutual
         expect "=>"
       let cursor := (← get).cursor
       let updated := {ctx with
-        results := ctx.results.bind (fun prev => (terminalRow? cursor).map (· :: prev))
+        results := ctx.results.bind (fun prev => (literalResults? logical cursor).map (· :: prev))
         nextLabel := skip
         literals
         arms := if wild then ctx.arms else ctx.arms+1

@@ -155,11 +155,6 @@ private def pass (term : Input) (ty : String) (expected : Option String) : Read 
     return ← term.readAs (some (← temporary ty))
   produce
 
-def invocation : Expr → Option (Token × Array Expr)
-  | .call t args => some (t, args)
-  | .propagate _ e => invocation e
-  | _ => none
-
 private def Input.consumed (arg : Input) (hint : Option String) : Read String := do
   if let some (t, args) := invocation arg.term then
     if let some app := arg.produce? then

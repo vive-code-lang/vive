@@ -263,10 +263,20 @@ private def results (names : List String) : Parse (List Expr) := do
   let some supply := Frame.resultRange? es names.length | return es
   liftM (forwarded es (names.map supply) (fun x => if Frame.rangeArgument x then ".." else ""))
 
+def invocation : Expr → Option (Token × Array Expr)
+  | .call t args => some (t, args)
+  | .propagate _ e => invocation e
+  | _ => none
+
 private def values (ctx : SyntaxContext) (ok : Bool) : Parse Statement := do
   if (← peek).text == "<eof>" then return .returnValues ok []
   let names := ctx.exits?.elim [""] (fun e => if ok then e.success else e.failure)
-  return .returnValues ok (← results names)
+  let es ← results names
+  -- A lone invocation can forward its whole result. Resolve its
+  -- width when interpreting the call, before supplying defaults.
+  if let [e] := es then
+    if (invocation e).isSome then return .returnValues ok es
+  return .returnValues ok (ctx.exits?.elim es (·.complete ok es))
 
 private def sequence (reading : Bool) : Parse Statement := do
   discard take

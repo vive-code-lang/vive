@@ -182,7 +182,7 @@ def interpret : List Flow → Read Unit
             simp at h
             omega
           let result := match commands with
-            | [.atom word] => Surface.Frame.terminalRow? (word.cursor ctx)
+            | [.atom word] => Surface.Frame.literalResults? ctx.exits? (word.cursor ctx)
             | _ => none
           arms := arms.push (Arm.mk pattern (interpret commands) result)
         | _ => throw "expected a case arm"

@@ -79,8 +79,12 @@ def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Unit := do
   | [e] =>
     if let [dst] := destinations then
       discard <| destination dst e
-    else if !(← applyCall? e (some (destinations.map Destination.place))) then
-      throw "result arity on a logical exit"
+    else
+      let short := exits.canComplete ok 1
+      if (← applied? e (some (destinations.map Destination.place)) short).isNone then
+        unless short do throw "result arity on a logical exit"
+        discard <| returned site ok (exits.complete ok [e])
+        return
     finish site ok
   | _ => discard <| returned site ok exprs
 

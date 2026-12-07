@@ -2257,8 +2257,9 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile Unit := d
     return slot
   for (n,slot) in names.zip slots do nameLocal n slot
 
-def returnCall? (destinations : List String) (expr : Expr) : Compile Bool := do
+def returnCall? (destinations : List String) (expr : Expr) (scalarPrefix := false) : Compile Bool := do
   let some call ← expressionCall? expr | return false
+  if scalarPrefix && call.callee.successResults.length == 1 then return false
   discard <| callResults call (some (destinations.toArray.map Destination.place))
   return true
 

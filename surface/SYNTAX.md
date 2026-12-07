@@ -99,6 +99,28 @@ count, a byte and a word on refusal. Each failure name denotes its own
 place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
 after a type annotation.
 
+### Give success results a default
+
+Put related results in the final group of the signature. For example,
+the usual shape in this decoder has zero width and flags.
+
+```vive
+places: word
+fn decode tag -> kind, width flags=0
+  if tag == 1 return 5
+  return 7 32 1
+```
+
+The first return supplies all three values, `5 0 0`. The second
+supplies them explicitly. A caller still receives three words.
+You can omit the whole final group or write all its values.
+Separate the two groups with a comma or a type annotation. The default must
+be an integer literal that fits every result in the final group. Vive
+checks the resolved types even if you supply every result explicitly.
+A bare `return` publishes the slots already assigned. A refusal
+uses only the `!` outputs. An explicit `..0` keeps its usual meaning,
+including when it constructs one aggregate.
+
 ### Pass positional values
 
 Inside a logical procedure, spaces can separate names, literals and

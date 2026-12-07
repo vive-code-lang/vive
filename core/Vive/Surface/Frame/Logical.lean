@@ -124,6 +124,7 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
     floatParam, qualifier
     arithmetic := h.declaration.wordArithmetic.getD arithmetic
     success := h.outputs.map (·.name), failure := h.failure
+    resultDefaults := h.outputs.filterMap (·.defaultValue?)
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
     openings := h.inputs.flatMap fun p => p.opening?.toList.flatMap (·.bindings p.name)

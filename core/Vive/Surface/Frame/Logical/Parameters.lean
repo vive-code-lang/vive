@@ -31,11 +31,11 @@ def symbol : Parse String := do
   return t.text
 
 inductive HeaderPart where
-  | places | inputs | results
+  | places | inputs | results | suffix
 
 def parameterMode : HeaderPart → Parse String
   | .places => pure ""
-  | .results => do discard <| Surface.accept "?"; return ""
+  | .results | .suffix => do discard <| Surface.accept "?"; return ""
   | .inputs => do
     if ← Surface.accept "?" then return "out"
     let next := (← Surface.peekAt 1).text
@@ -141,8 +141,14 @@ def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes)
 
 def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val"
 
+/-- A signed literal after the last group can initialize that suffix.
+    The first group is always required. A tuple expression after the
+    equals sign is the ordinary inline body. -/
+def resultInitializer (s : Cursor) :=
+  (Direct.afterDefault? s.tokens s.pos).any (["<eof>","!","="].contains ·)
+
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
-  unless part matches .inputs do return ps
+  unless (part matches .inputs) || ((part matches .suffix) && resultInitializer (← get)) do return ps
   unless ← Surface.accept "=" do return ps
   let site ← Surface.peek
   let v ← Parser.signedNumber

@@ -35,6 +35,54 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_default_results(work):
+    fn = export(work, """places: word
+private fn next x =>
+  guard x
+  return x +% 1
+private fn full x -> key, note width = 0, x, 8
+private fn decode x -> value:word delta:i8=-2 ! offset:word reason:u8
+  if x == 0 fail 5, 6
+  return x
+fn caller mode x -> key, note width=13
+  if mode == 0 return next(x)?
+  if mode == 1 return full(x)?
+  if mode == 2 return x ..0
+  if mode == 3
+    key = x
+    note = 6
+    width = 7
+    return
+  if mode == 5
+    if try decode(x, value, delta, offset, reason)
+      return value, delta.bits & 255, 0
+    return offset, reason, 1
+  fail
+""", [WORD, WORD])
+    assert observe(fn, 0, 4) == (5, 13, 13)
+    assert observe(fn, 1, 4) == (0, 4, 8)
+    assert observe(fn, 2, 4) == (4, 0, 0)
+    assert observe(fn, 3, 4) == (4, 6, 7)
+    assert observe(fn, 5, 4) == (4, 254, 0)
+    assert observe(fn, 5, 0) == (5, 6, 1)
+    for mode, x in [(0, 0), (4, 4)]:
+        outputs = [WORD(v) for v in (23, 45, 67)]
+        assert not fn(mode, x, *(c.byref(v) for v in outputs))
+        assert [v.value for v in outputs] == [23, 45, 67]
+
+    for results, values, error in [
+        ("x y, z=3", "1", "expected 3 return values"),
+        ("x, y z=3", "1 2", "expected 3 return values"),
+        ("x, y:f32=-0", "1", "integer result in range"),
+        ("x, y:i8=128", "1, 0", "integer result in range"),
+    ]:
+        src = work / "bad.vive"
+        src.write_text(f"places: word\nfn caller tag -> {results}\n  return {values}\n")
+        rejected = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", src, "caller", "vive_bad"],
+                                  capture_output=True, text=True)
+        assert rejected.returncode and error in rejected.stderr, rejected
+
+
 def check_default_inputs(work):
     fn = export(work, """places: word
 type Second<A,B> = B
@@ -2617,7 +2665,7 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
-        check_indexed_methods, check_indexed_places, check_default_inputs, check_resident_windows, check_projected_capture,
+        check_indexed_methods, check_indexed_places, check_default_inputs, check_default_results, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,

@@ -1,0 +1,5 @@
+fn decode(tag:word) -> kind:word width flags:word=0
+  on fail return 5
+  guard tag < 8
+  if tag == 1 return 6
+  return 7, 32, 1

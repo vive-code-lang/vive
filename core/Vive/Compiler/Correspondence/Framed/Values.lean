@@ -470,9 +470,10 @@ def value (e : Expr) (dst : Option String := none) := (term e).eval dst
 
 /-- Evaluate the live inputs before allocating names for new result
     positions in an assignment or forwarded logical return. -/
-def applied? (e : Expr) (dest : Option (List Destination)) : Read (Option (List String)) := do
+def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := false) : Read (Option (List String)) := do
   let some (token, args) := invocation e | return none
   let some callee ← callee? token args[0]? | return none
+  if scalarPrefix && callee.signature.successResults.length == 1 then return none
   let given ← callee.writtenInputs (args.toList.map term)
   some <$> callee.apply given dest
 

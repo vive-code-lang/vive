@@ -69,6 +69,10 @@ def qualifiedApplication (target : String) : Except String (String × List Strin
   let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
   return (name,args)
 
+def defaultLiteral (site : Site) (n : Int) :=
+  let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
+  if n < 0 then Expr.unary (site.token "-") e else e
+
 namespace Callable
 
 def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
@@ -106,9 +110,7 @@ def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.r
   let some defaults := c.frame.logical.bind (·.defaults?) | return []
   let missing := c.inputs.length - count
   if missing > defaults.length then return []
-  return (defaults.drop (defaults.length - missing)).map fun (_,n) =>
-    let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
-    if n < 0 then Expr.unary (site.token "-") e else e
+  return (defaults.drop (defaults.length - missing)).map fun (_,n) => defaultLiteral site n
 
 /-- Logical results follow source order, including returned taken inputs.
     Physical results expose newly live places in frame order. -/

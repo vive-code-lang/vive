@@ -21,7 +21,7 @@ def release (h : Header) (returned : List String) :=
 def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) (floatParam : Option String) : LogicalExits :=
   let success := h.outputs.map Parameter.name
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
-    success, failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
+    success, resultDefaults := h.outputs.filterMap (·.defaultValue?), failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
     openings := h.inputs.flatMap fun x => x.opening?.toList.flatMap (·.bindings x.name)
     readOnly := (h.inputs.filter (·.mode.isEmpty)).map Parameter.name, declaration := h.declaration.header }
 
@@ -45,6 +45,19 @@ theorem release_mem (h : Header) (fields : List String) :
     exact ⟨⟨_,mem,taken,rfl⟩,no⟩
   · rintro ⟨⟨x,mem,taken,rfl⟩,no⟩
     exact ⟨x,mem,no,taken,rfl⟩
+
+/-- A change to the written operands requires the successful exit
+    and all of its explicitly required prefix. -/
+theorem completion_requires_success (x : LogicalExits) (ok : Bool) (es : List Vive.Surface.Expr)
+    (changed : x.complete ok es ≠ es) :
+    ok = true ∧ es ≠ [] ∧ es.length + x.resultDefaults.length = x.success.length := by
+  cases es with
+  | nil => contradiction
+  | cons e es =>
+    by_cases h : x.canComplete ok (e::es).length
+    · simp only [LogicalExits.canComplete, Bool.and_eq_true, beq_iff_eq] at h
+      exact ⟨h.1.1,by simp,h.2⟩
+    · exact (changed (by rw [LogicalExits.complete,if_neg h])).elim
 
 theorem Exits.clear_success (h : Exits source m q out) :
     n ∈ out.clearSuccess ↔ n ∈ namesWith source.inputs "take" ∧ n ∉ out.success := by

@@ -329,6 +329,13 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let suffix ← IO.FS.readFile "tests/integration/source_forms/declared_results.vive"
+  let typed := "kind:word width flags:word=0"
+  for fields in [typed, "kind:word, width flags:word=0"] do
+    let (file,p) ← unit (suffix.replace typed fields)
+    framedEdits (fileCatalog file p) p [("decode","5","8"),("decode","6","9")]
+  for fields in ["kind width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
+    if (Source.parse (suffix.replace typed fields)).isOk then throw (IO.userError s!"accepted ambiguous result defaults '{fields}'")
   let (file,program) ← unit "module scale; pub fn once() -> value:f32 = static((16777216.0 + 1e0) - 16777216.0);"
   framedEdits (fileCatalog file program) program [("once","1e0","2e0")]
   for extra in ["out = 1","/*"] do
