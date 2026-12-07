@@ -65,6 +65,7 @@ private def placeTerm (e : Expr) : Term :=
   | .field base _ => selection e (placeTerm base) none
   | .index base _ pos => selection e (placeTerm base) (some (placeTerm pos).toInput)
   | .literal t n => scalar e fun dst => put t.toSite dst (toString n)
+  | .unary {text := "-", ..} (.literal t n) => scalar e fun dst => put t.toSite dst ("-" ++ toString n)
   | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
   | _ => scalar e (projection e)
 
@@ -114,9 +115,12 @@ def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) 
 
 def Callee.supplied (c : Callee) (given : List Input) :=
   let positional := Input.positional given
-  match c.receiver with
-  | none => positional
-  | some (place,mode) => Input.fromPlace place mode :: positional
+  let args := match c.receiver with
+    | none => positional
+    | some (place,mode) => Input.fromPlace place mode :: positional
+  let omitted := c.signature.defaultInputs c.target.toSite args.length
+  if omitted.isEmpty || given.any (Surface.Frame.rangeArgument ·.term) then args
+  else args ++ omitted.map (fun e => Input.fromPlace e "")
 
 def Callee.arguments (c : Callee) (given : List Input) : Core.Result (List Input × List Input) := do
   let formals ← c.formals given

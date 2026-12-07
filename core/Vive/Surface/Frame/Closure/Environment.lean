@@ -46,7 +46,7 @@ def header (e : Environment) (site : Source.Line) (name : String) : Logical.Head
   let self := e.call.inputs.head!.name
   let rest := fun (xs : List String) => xs.filter (· != self)
   let m := f.logical.get!
-  let logical : Source.LogicalCall := ⟨rest m.edits,rest m.consumed,rest m.success,rest m.failure⟩
+  let logical : Source.LogicalCall := ⟨rest m.edits,rest m.consumed,rest m.success,rest m.failure,m.defaults?⟩
   let formals := f.formals.filter (·.name != self)
   let readonly := formals.zipIdx.filterMap fun (a,i) => if e.call.mode a == .read then some i else none
   let frame : Source.Signature := {

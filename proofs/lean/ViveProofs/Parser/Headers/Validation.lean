@@ -16,6 +16,7 @@ def FitsSuccess (p : Schema) (x : Parameter) :=
 def FitsFailure (p : Schema) (x : Parameter) := ∀ y, p.known[x.name]? = some y → y.ty = x.ty
 
 structure Legal (p : Schema) : Prop where
+  trailing : ∀ x ∈ p.inputs.dropWhile (·.defaultValue?.isNone), x.defaultValue?.isSome
   success : ∀ x ∈ p.outputs, FitsSuccess p x
   error : ∀ x ∈ p.errors, FitsFailure p x
   allocated : ((p.declared ++ p.added).map Parameter.name).Nodup
@@ -43,10 +44,10 @@ theorem validate_iff : Reads (Schema.validate p site) s u t ↔ Legal p ∧ s = 
   cases u
   simp [Schema.validate,each_iff,reads_ite,success_iff,error_iff,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨success,error,allocation,outputs,failure,ret,rfl⟩
-    exact ⟨⟨success,error,by simpa using allocation,outputs,failure,ret⟩,rfl⟩
+  · rintro ⟨suffix,success,error,allocation,outputs,failure,ret,rfl⟩
+    exact ⟨⟨suffix,success,error,by simpa using allocation,outputs,failure,ret⟩,rfl⟩
   · rintro ⟨h,rfl⟩
-    exact ⟨h.success,h.error,by simpa using h.allocated,h.outputs,h.failure,h.returned,rfl⟩
+    exact ⟨h.trailing,h.success,h.error,by simpa using h.allocated,h.outputs,h.failure,h.returned,rfl⟩
 
 theorem Legal.inputs (h : Legal s) : (s.declared.map Parameter.name).Nodup := by
   have n := h.allocated

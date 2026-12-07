@@ -19,7 +19,7 @@ def Plan.results (env : TypeEnv) (ty : FunctionType) (f : Member) (symbol site :
             else split env ty.result site f.exits args.slots
 
 def Plan.assemble (f : Member) (symbol site : String) (args : Arguments) (out : ResultSlots) : ABI :=
-  let logical : Source.LogicalCall := ⟨args.edits.toList,args.consumed.toList,out.yes.toList,out.no.toList⟩
+  let logical : Source.LogicalCall := ⟨args.edits.toList,args.consumed.toList,out.yes.toList,out.no.toList,none⟩
   let frame : Source.Signature := {
     entry := out.slots.formals.toList.map .slot
     ok := exitName (args.live ++ out.yes)

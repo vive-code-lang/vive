@@ -11,6 +11,7 @@ open Vive.Source
 record_codec Formal
 variant_codec Field
 record_codec Exit
+attribute [local simp] lookup_optional optional_default List.lookup_append
 record_codec LogicalCall
 payload_codec LogicalCall
 record_codec Signature
@@ -43,7 +44,7 @@ theorem read_line : Reconstruct line := by intro x; unfold line; restore_fields
 private theorem lines (xs : Array Line) : fromJson? (toJson xs) = .ok (xs.map line) := read_line.array xs
 private theorem firstLine (x : Line) : fromJson? (toJson x) = .ok (line x) := read_line x
 
-attribute [local simp] lines firstLine lookup_optional optional_default List.lookup_append
+attribute [local simp] lines firstLine
 theorem read_declaration : Reconstruct declaration := by intro x; unfold declaration; restore_fields
 private theorem declarations (xs : Array Declaration) : fromJson? (toJson xs) = .ok (xs.map declaration) := read_declaration.array xs
 

@@ -114,11 +114,17 @@ theorem Group.valid (h : Group stop part defaults s ps t) :
   obtain ⟨_,_,m,⟨⟨rfl,_⟩,group⟩ | ⟨_,group⟩⟩ := h
   · obtain ⟨_,⟨_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
     exact List.forall_mem_singleton.mpr ⟨n.valid,permitting m.allowed⟩
-  · obtain ⟨_,_,ns,_,_,types⟩ := group
-    intro x mem
-    refine ⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩
-    rw [(types.fields x mem).1]
-    exact permitting m.allowed
+  · obtain ⟨_,_,ns,_,_,xs,_,types,defaults⟩ := group
+    have valid : ∀ x ∈ xs, Grammar.Lexical.Name x.name true ∧ permitted part x.mode := by
+      intro x mem
+      refine ⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩
+      rw [(types.fields x mem).1]
+      exact permitting m.allowed
+    rcases defaults with ⟨_,rfl,_⟩ | ⟨_,_,_,_,rfl⟩
+    · exact valid
+    · intro x mem
+      obtain ⟨y,inGroup,rfl⟩ := List.mem_map.mp mem
+      exact valid y inGroup
 
 theorem Groups.valid (h : Groups stop part defaults s ps t) :
     ∀ x ∈ ps, Grammar.Lexical.Name x.name true ∧ permitted part x.mode := by

@@ -34,6 +34,7 @@ structure LogicalCall where
   consumed : List String := []
   success : List String := []
   failure : List String := []
+  defaults? : Option (List Int) := none
   deriving Repr, Inhabited
 
 structure Signature where

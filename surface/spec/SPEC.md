@@ -142,6 +142,16 @@ Physical declarations use Core's existing carrier types, ownership and requireme
 
 A physical module can define an indented logical procedure using `fn`. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. `edit` allows an in-place update, `val` requests value transport and `take` consumes the place on success. The ordered list after `->` names the values returned on success. An output declared there is vacant on entry. A previously declared `take` parameter may also be returned.
 
+In parenthesized inputs, `=integer` gives every name in the group
+the same default. The group must hold ordinary or `val` integers
+and the literal must fit every declared type. Once a group has a
+default, all later input groups must have defaults. A positional
+logical call may omit any number of these trailing inputs.
+An explicit `..`, `..fields` or `..0` keeps its own argument
+expansion rules. A physical invocation and the native interface
+still use the complete frame. Changing a default changes calls
+that omit it when those callers are rebuilt.
+
 A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. The typed form `fn identity n:word -> :word` also accepts an indented body or an expression introduced by `=`. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
 
 For an anonymous result, the last outermost line of an indented body

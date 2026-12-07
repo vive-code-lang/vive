@@ -35,6 +35,28 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_default_inputs(work):
+    fn = export(work, """places: word
+struct Values detail:word
+
+private fn record_value(input, detail=0) =>
+  input +% detail
+
+private fn offset(x, delta:i16=-1, high low:u8=0xff) =>
+  x +% (delta.bits & 255) +% word(high) +% word(low)
+
+fn caller(input) -> a b c
+  detail = 9
+  values := Values(7)
+  first = record_value(input)? +% record_value(..)? +% record_value(input, ..values)?
+  second = offset(3)?
+  last = input.offset(-2, 0)?
+  return first second last
+""", [WORD])
+    assert observe(fn, 2) == (22, 768, 511)
+    check_framed(work)
+
+
 def check_selected_window(work):
     source = """places: word
 type Wire = bytes<f32be>
@@ -2419,7 +2441,7 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
-        check_indexed_methods, check_indexed_places, check_resident_windows, check_projected_capture,
+        check_indexed_methods, check_indexed_places, check_default_inputs, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_word_conditions, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

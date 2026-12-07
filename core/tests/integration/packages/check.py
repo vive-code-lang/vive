@@ -488,6 +488,22 @@ fn observe(x) -> value = step(x)? +% min(x, 1)
     lib.write_text(lib.read_text() + "fn lane_step(x) -> value = x +% 2\nfn min(x, y) -> value = x\n")
     assert observe(cache) == observe(work/"lane-cold") == 19
 
+    # A dependency edit changes the omitted input of its caller.
+    (caller / "lib.vive").write_text("places: word\nfn lane_observe(x) => bias(x)? +% bias(x 1)?\n")
+    for n in (3, 7, 3):
+        lib.write_text(f"places: word\nfn bias(x, delta={n}) => x +% delta\n")
+        assert observe(cache) == 19 + n
+    invoke(steps, cache, "pack", "-o", work / "steps.vpkg")
+    manifest = caller / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('path="../steps"', 'artifact="../steps.vpkg"')
+                        + '[exports]\nlane_observe="vive_observe"\n')
+    shutil.rmtree(steps)
+    out = work / "defaults.so"
+    invoke(caller, cache, "build", "-o", out)
+    fn = ctypes.CDLL(str(out)).vive_observe
+    value = ctypes.c_uint64(0)
+    assert fn(ctypes.c_uint64(9), ctypes.byref(value)) and value.value == 22
+
 
 def logical_results(work):
     provider, app, cache = work/"update", work/"counter", work/"counter-cache"

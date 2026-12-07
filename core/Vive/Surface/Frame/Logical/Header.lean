@@ -4,7 +4,15 @@ import Vive.Surface.Frame.Logical.Provider
 
 namespace Vive.Surface.Frame.Logical
 
-def hasBodyMarker (ts : Array Token) := ts.any fun t => t.text == "=" || t.text == "=>"
+/-- Skip defaults inside the parenthesized input list. -/
+def bodyMarker? (ts : Array Token) : Option Nat := Id.run do
+  let mut depth := 0
+  for t in ts, i in [:ts.size] do
+    if depth == 0 && (t.text == "=" || t.text == "=>") then return some i
+    depth := Direct.nesting depth t.text
+  return none
+
+def hasBodyMarker (ts : Array Token) := (bodyMarker? ts).isSome
 
 def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let name := ts[1]?.getD ts.back!

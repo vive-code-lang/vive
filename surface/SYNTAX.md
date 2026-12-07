@@ -112,6 +112,13 @@ the caller returns 0. Use a comma around a mode or an expression,
 as in `update(edit buffer, start stop, x + 1)?`. In `max(x -y, 0)`
 the subtraction forms one argument.
 
+A parenthesized signature can give its trailing integer inputs a
+literal default. In `fn fault(kind:word, detail:word=0)`, a call to
+`fault(kind)?` supplies zero for the detail. Use `fault(kind, pc)?`
+to include a location. A group such as `low high:u8=255` supplies
+255 for each omitted value. `fault(..)?` still takes `kind` and
+`detail` from the caller. A physical invocation supplies its full frame.
+
 ### Forward arguments by name
 
 A standalone logical call such as `add_to(.., word(n), field.x)?`

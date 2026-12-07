@@ -48,6 +48,8 @@ def failureFits (s : Schema) (x : Parameter) := !(s.known[x.name]?.any (·.ty !=
   if let some x := xs.find? (!ok ·) then Surface.syntaxError site (problem x)
 
 def validate (s : Schema) (site : Token) : Parse Unit := do
+  let suffix := s.inputs.dropWhile (·.defaultValue?.isNone)
+  each site suffix (·.defaultValue?.isSome) fun p => s!"required input '{p.name}' follows a default"
   each site s.outputs s.successFits fun x => s!"success result '{x.name}' must match a result place or a taken input"
   each site s.errors s.failureFits fun x => s!"conflicting failure type for '{x.name}'"
   unless Vive.allDistinct ((s.declared ++ s.added).map Parameter.name) do Surface.syntaxError site "duplicate parameter or output"
@@ -78,6 +80,10 @@ def frame (s : Schema) (words : List String) : Except String Source.Signature :=
                        ok := {sig.ok with fields := sig.ok.fields ++ [p.name]}}
   Source.Signature.parse words
 
+def inputDefaults? (ps : List Parameter) : Option (List Int) :=
+  let values := ps.filterMap Parameter.defaultValue?
+  if values.isEmpty then none else some values
+
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
   let ordinary := (s.inputs.filter (·.mode.isEmpty)).map Parameter.name
   let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
@@ -85,6 +91,7 @@ def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
   let logical : Source.LogicalCall := {
     edits := (s.inputs.filter (·.mode == "edit")).map Parameter.name
     consumed := s.taken.map Parameter.name
+    defaults? := inputDefaults? s.declared
     success := s.outputs.map Parameter.name, failure := s.failure }
   {frame with requiredReadOnly, logical := some logical}
 

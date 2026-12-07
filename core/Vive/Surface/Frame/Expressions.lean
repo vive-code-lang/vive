@@ -902,8 +902,13 @@ private def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) :
     let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
     let expanded ← expandArguments t args.toList inputs (·.name) mode (initializing := false)
     pure expanded.toArray
+  else if args.size < inputs.length then
+    pure (args ++ (callee.defaultInputs t.toSite args.size).toArray)
   else pure args
-  unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
+  unless inputs.length == args.size do
+    if let some values := callee.frame.logical.bind (·.defaults?) then
+      problem t s!"{t.text} expects {inputs.length - values.length} to {inputs.length} inputs"
+    problem t s!"{t.text} expects {inputs.length} inputs"
   return args
 
 private def isProducer : Expr → Bool

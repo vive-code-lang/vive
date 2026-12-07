@@ -100,6 +100,16 @@ def mode (c : Callable) (f : Source.Formal) : CallMode :=
 
 def inputs (c : Callable) := c.frame.formals.filter (·.live)
 
+/-- Supply a missing suffix after ordinary positional inputs. A complete
+    call or a declaration with no defaults has nothing to expand. -/
+def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.run do
+  let some defaults := c.frame.logical.bind (·.defaults?) | return []
+  let missing := c.inputs.length - count
+  if missing > defaults.length then return []
+  return (defaults.drop (defaults.length - missing)).map fun n =>
+    let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
+    if n < 0 then Expr.unary (site.token "-") e else e
+
 /-- Logical results follow source order, including returned taken inputs.
     Physical results expose newly live places in frame order. -/
 private def results (c : Callable) (success : Bool) : List Source.Formal :=

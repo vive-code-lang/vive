@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Normalize
-import Vive.Surface.Syntax.Lists
+import Vive.Surface.Declarations.Headers
 
 /-! Place names, parameter groups and named frame states of logical
     signatures. The default table supplies omitted type annotations. -/
@@ -22,6 +22,7 @@ structure Parameter where
   ty : String
   mode : String := ""
   opening? : Option InputOpening := none
+  defaultValue? : Option Int := none
   deriving Inhabited
 
 def symbol : Parse String := do
@@ -138,13 +139,27 @@ def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes)
   let p ← parameter .inputs {defaults with defaultType := none} mode (← annotation stop) n
   return {p with opening? := some ⟨marker.toSite, fields⟩}
 
+def Parameter.acceptsDefault (p : Parameter) (n : Int) :=
+  (p.mode.isEmpty || p.mode == "val") &&
+    ((Core.TypeExpr.builtinAtom p.ty).bind Core.Ty.intDomain?).any (·.contains n)
+
+def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
+  unless part matches .inputs do return ps
+  unless ← Surface.accept "=" do return ps
+  let site ← Surface.peek
+  let v ← Parser.signedNumber
+  unless ps.all (·.acceptsDefault v) do
+    Surface.syntaxError site s!"default {v} requires ordinary integer inputs in range"
+  return ps.map fun p => {p with defaultValue? := some v}
+
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   let mode ← parameterMode part
   if (part matches .inputs) && ((← Surface.peek).text == ".." || (← Surface.peekAt 1).text == "(") then
     return [← openedParameter stop mode defaults]
+  let stop := if part matches .inputs then "=" :: stop else stop
   let names ← parameterNames stop
   let ty ← annotation stop
-  names.mapM (parameter part defaults mode ty)
+  readDefault part (← names.mapM (parameter part defaults mode ty))
 
 open scoped Pass.Recursion in
 def parameters (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
