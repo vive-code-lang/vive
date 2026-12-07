@@ -514,8 +514,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let widths := inputs.map fun arg => match arg with
       | .object _ ty => floatWidth ty
       | _ => 0
-    adapter ++ projection symbol parameters destinations localRun
-      (widths ++ publication.pointers.map fun lane => floatWidth lane.carrier)
+    adapter ++ projection symbol parameters destinations localRun widths
+      (publication.pointers.map fun lane => floatWidth lane.carrier)
     else adapter
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)

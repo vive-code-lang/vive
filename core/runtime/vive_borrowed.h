@@ -354,28 +354,42 @@ template<class T> auto result_address(T& x) noexcept {
   else return std::addressof(x);
 }
 
+template<class T>
+using abi_value = std::conditional_t<std::same_as<T, float>, uint32_t,
+                  std::conditional_t<std::same_as<T, double>, uint64_t, T>>;
+
 // Each export specifies its fresh result types. Instantiate tuple construction
 // only when a caller collects the results of that export.
 template<class T, class... More> struct fresh_values {
   // Default-initialize all fresh places. Constructing a tuple
   // before the call would zero scalars that the worker overwrites on success.
-  template<class U> struct output { U value; output() {} };
+  template<class U> struct output {
+    abi_value<U> value;
+    output() {}
+    decltype(auto) get() {
+      if constexpr (std::same_as<U, abi_value<U>>) return (value);
+      else return std::bit_cast<U>(value);
+    }
+  };
 
   template<class Read, class... Args>
   VV_BORROWED_INLINE auto collect(Read read, Args&&... args) {
-    auto receive = [&](T&& first, More&&... rest) {
-      bool ok = read(std::forward<Args>(args)..., result_address(first), result_address(rest)...);
+    auto receive = [&](output<T>&& first, output<More>&&... rest) {
+      bool ok = read(std::forward<Args>(args)..., result_address(first.value), result_address(rest.value)...);
       if constexpr (sizeof...(More) != 0) {
         using Result = std::optional<std::tuple<T, More...>>;
-        return ok ? Result(std::in_place, first, rest...) : std::nullopt;
+        return ok ? Result(std::in_place, first.get(), rest.get()...) : std::nullopt;
       } else if constexpr (std::is_pointer_v<T>)
-        return ok ? first : nullptr;
+        return ok ? first.value : nullptr;
       else
-        return ok ? std::optional{first} : std::nullopt;
+        return ok ? std::optional{first.get()} : std::nullopt;
     };
-    return receive(output<T>{}.value, output<More>{}.value...);
+    return receive(output<T>{}, output<More>{}...);
   }
 };
+
+template<bool FP, class... T>
+struct result_values : fresh_values<std::conditional_t<FP, T, abi_value<T>>...> {};
 
 // A generated logical range T(&)[] occupies two C arguments. Only a
 // reborrow of the same element, including constness, can omit its count.
@@ -549,43 +563,18 @@ constexpr unsigned float_width() {
   return 0;
 }
 
-template<unsigned Width, class T> using float_value =
-    std::conditional_t<Width == 64, double, std::conditional_t<Width == 32, float, T>>;
-
 template<unsigned Width, class T>
-  requires (Width ? std::same_as<std::remove_cvref_t<T>, float_value<Width, void>>
+  requires (Width ? std::same_as<std::remove_cvref_t<T>, std::conditional_t<Width == 64, double, float>>
                   : !std::is_floating_point_v<std::remove_cvref_t<T>>)
 constexpr decltype(auto) numeric_input(T&& value) noexcept {
   if constexpr (Width == 0) return std::forward<T>(value);
-  else return std::bit_cast<std::conditional_t<Width == 64, uint64_t, uint32_t>>(value);
-}
-
-template<unsigned Width, class T>
-constexpr decltype(auto) numeric_output(T&& value) noexcept {
-  if constexpr (Width == 0) return std::forward<T>(value);
-  else return std::bit_cast<float_value<Width, void>>(value);
-}
-
-template<class P, size_t First, class Raw, size_t... I>
-VV_BORROWED_INLINE auto numeric_results(Raw&& raw, std::index_sequence<I...>) {
-  if constexpr (((P::floats[First + I] == 0) && ...)) return std::move(raw);
-  else if constexpr (sizeof...(I) == 1)
-    return raw ? std::optional{numeric_output<P::floats[First]>(*raw)} : std::nullopt;
-  else {
-    using Source = typename Raw::value_type;
-    using Values = std::tuple<float_value<P::floats[First + I], std::tuple_element_t<I,Source>>...>;
-    return raw ? std::optional<Values>(std::in_place,
-        numeric_output<P::floats[First + I]>(std::get<I>(*std::move(raw)))...) : std::nullopt;
-  }
+  else return std::bit_cast<abi_value<std::remove_cvref_t<T>>>(value);
 }
 
 template<class P, size_t... I, class... Args>
-  requires requires(Args&&... xs) { P::get(numeric_input<float_width<P, I>()>(std::forward<Args>(xs))...); }
+  requires requires(Args&&... xs) { P::template get<true>(numeric_input<float_width<P, I>()>(std::forward<Args>(xs))...); }
 VV_BORROWED_INLINE auto numeric_get(std::index_sequence<I...>, Args&&... args) {
-  auto raw = P::get(numeric_input<float_width<P, I>()>(std::forward<Args>(args))...);
-  if constexpr (!requires { P::floats; }) return raw;
-  else return numeric_results<P, sizeof...(I)>(std::move(raw),
-      std::make_index_sequence<std::size(P::floats) - sizeof...(I)>{});
+  return P::template get<true>(numeric_input<float_width<P, I>()>(std::forward<Args>(args))...);
 }
 } // namespace detail
 

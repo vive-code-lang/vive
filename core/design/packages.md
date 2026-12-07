@@ -2091,6 +2091,10 @@ bits, including signed zero and NaN payloads. Integer slots keep their ABI
 types. This applies to individual values in the public signature, excluding
 record fields, references and range elements. The tag always collects the
 whole result. Without it, floating scalars remain unsigned ABI words.
+The collector builds one tuple from the successful call's output slots.
+For a large record that already has a destination, passing that destination
+directly can also avoid a record copy. Generate the header and use the
+runtime includes from the same compiler build.
 
 To supply the earlier outputs yourself, write
 `v::get_if<v::vive_print_parts>(job, whole)`. This returns only the
