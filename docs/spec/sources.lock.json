@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c098887e7f3df2f5aa6796a1945feec980ae33ff",
+  "reviewed_commit": "ebb557548ed229a02e941dc39e5e89f591b8c092",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19037,7 +19037,10 @@
     },
     {
       "path": "core/Vive/Core/Optimize/ResultTables/Widths.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/FixedScalars.lean"
     }
   ],
-  "review_reason": "A worker records whether a fresh host needs no shared disposer. Replanning may retain that host across changes to frame forwarding. VC-017 applies independently of the shape of the new body."
+  "review_reason": "Ordered floating operations observe the call-site environment in scalar and grouped code. Scalar replacement tracks local fixed array cells through both exits and backedges. Occupancy and source PC accounting use the same rewrite."
 }

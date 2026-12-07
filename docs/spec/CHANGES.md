@@ -77,6 +77,17 @@ without sharing a disposer or inheriting a saved stack. An edit that
 changes whether the procedure forwards its frame need only revisit
 that host and its dependencies. The emitted code agrees with a clean build.
 
+Ordered arithmetic preserves operation order, exception state and
+the rounding mode across calls. A grouped loop can reuse its input
+capture while the floating environment is unchanged. For example,
+multiplying a signaling NaN by one can raise an exception even when
+the next access refuses.
+
+Constant-index cells of private fixed arrays can use scalar storage.
+The compiler follows both exits and loop backedges to preserve values
+needed later, including a cell's initial value. See the
+[loop optimizer](../../core/design/loop-optimizer.md#fixed-scalar-arrays).
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9252,3 +9263,5 @@ Interface review at `f34730ab33bd1904290c8a490ac3c32a636da39e`: Preserve the che
 Interface review at `8b085d262a4fb03d3ef6d0d1550ff64c0d71287c`: A short total expression can observe the length of an incoming view at the cost of one scalar operation. Recheck an edit between a payload read and a length query.
 
 Interface review at `c098887e7f3df2f5aa6796a1945feec980ae33ff`: A worker records whether a fresh host needs no shared disposer. Replanning may retain that host across changes to frame forwarding. VC-017 applies independently of the shape of the new body.
+
+Interface review at `ebb557548ed229a02e941dc39e5e89f591b8c092`: Ordered floating operations observe the call-site environment in scalar and grouped code. Scalar replacement tracks local fixed array cells through both exits and backedges. Occupancy and source PC accounting use the same rewrite.
