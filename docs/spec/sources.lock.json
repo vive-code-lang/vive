@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ebb557548ed229a02e941dc39e5e89f591b8c092",
+  "reviewed_commit": "ac2d5dd51bad1986ddebc320bf045fa707bc5659",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19042,5 +19042,5 @@
       "path": "core/Vive/Core/Optimize/FixedScalars.lean"
     }
   ],
-  "review_reason": "Ordered floating operations observe the call-site environment in scalar and grouped code. Scalar replacement tracks local fixed array cells through both exits and backedges. Occupancy and source PC accounting use the same rewrite."
+  "review_reason": "Nested whole-frame calls to fixed local implementations use a shared admission pass. The propagated_quiet lemma connects every discharged edge to the resolved call predicate."
 }

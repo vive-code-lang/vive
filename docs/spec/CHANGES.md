@@ -88,6 +88,11 @@ The compiler follows both exits and loop backedges to preserve values
 needed later, including a cell's initial value. See the
 [loop optimizer](../../core/design/loop-optimizer.md#fixed-scalar-arrays).
 
+A direct call chain may carry a live output across `?` if the checker
+can establish that the called procedures cannot return refusal. A fault
+still unwinds the frame. The [example](../../core/tests/integration/source_forms/propagate.vive)
+uses an output whose construction starts before a nested call.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9265,3 +9270,5 @@ Interface review at `8b085d262a4fb03d3ef6d0d1550ff64c0d71287c`: A short total ex
 Interface review at `c098887e7f3df2f5aa6796a1945feec980ae33ff`: A worker records whether a fresh host needs no shared disposer. Replanning may retain that host across changes to frame forwarding. VC-017 applies independently of the shape of the new body.
 
 Interface review at `ebb557548ed229a02e941dc39e5e89f591b8c092`: Ordered floating operations observe the call-site environment in scalar and grouped code. Scalar replacement tracks local fixed array cells through both exits and backedges. Occupancy and source PC accounting use the same rewrite.
+
+Interface review at `ac2d5dd51bad1986ddebc320bf045fa707bc5659`: Nested whole-frame calls to fixed local implementations use a shared admission pass. The propagated_quiet lemma connects every discharged edge to the resolved call predicate.
