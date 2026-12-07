@@ -342,7 +342,7 @@ fn length(dst:ref<buffer<u8>>) -> size:word = dst.len
            "--header", app / "calls.h", "-o", lib)
     symbols = subprocess.check_output(["nm", lib])
     assert b"vv_exec_vive_walk" in symbols and b"vv_exec_args_" in symbols
-    subprocess.run(["c++", "-std=c++20", "-pthread", "-I", app, "-I", ROOT / "core/runtime",
+    subprocess.run(["c++", "-std=c++20", "-O2", "-pthread", "-I", app, "-I", ROOT / "core/runtime",
                     HERE / "masked.cc", lib, "-lm", "-o", exe], check=True)
     subprocess.run([exe], check=True)
 

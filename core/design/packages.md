@@ -2834,7 +2834,11 @@ A thread-safe foreign call can require cancellation protection even
 several calls below the entry. The executor disables cancellation
 before invoking the worker and restores the caller's state after
 cleanup and publication. Repeated calls inside this scope can reuse a
-prepared frame. See the [scoped callback test](../tests/integration/packages/masked.cc).
+prepared frame. Restoring an enabled state can deliver a pending
+cancellation. On systems that unwind the C++ stack to deliver it, the
+caller's frames must allow unwinding. The generated call-site and
+bound call operators omit `noexcept` for these protected entries.
+See the [scoped callback test](../tests/integration/packages/masked.cc).
 
 Call `reset()` before releasing or resizing the storage and bind again
 before the next call. The frame cannot detect a moved or resized buffer.

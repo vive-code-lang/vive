@@ -174,7 +174,7 @@ private def CallSite.storage (p : CallSite) (symbol : String) (cpp : Bool) :=
   "struct " ++ CallSite.name symbol ++ " { " ++ (if cpp then "private: " else "") ++
     s!"uintptr_t ranges[{p.words}]" ++ (if cpp then "{}" else "") ++ "; };"
 
-private def CallSite.header (p : CallSite) (symbol signature : String) :=
+private def CallSite.header (p : CallSite) (symbol signature : String) (protectCancellation : Bool) :=
   String.intercalate "\n" [
     s!"#if defined(__cplusplus) && !defined(VV_CALL_SITE_{symbol})",
     s!"#define VV_CALL_SITE_{symbol}",
@@ -185,7 +185,7 @@ private def CallSite.header (p : CallSite) (symbol signature : String) :=
     "template<class... Args> class call_site<&" ++ symbol ++ ", bool (*)(Args...)> {",
     "    detail::" ++ CallSite.name symbol ++ " ranges_;",
     "public:",
-    "    bool operator()(Args... args) noexcept {",
+    "    bool operator()(Args... args)" ++ noexceptFor protectCancellation ++ " {",
     s!"        return detail::vv_site_{symbol}(&ranges_, args...);",
     "    }", "};", "} }", "#endif", ""]
 
@@ -472,7 +472,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         let run := (if execute then b.load else b.live ++ b.load ++ admit) ++ current ++ binding ++ locals
         snapshotStates ++ b.declareStorage storageDeclared ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
     return {code, snapshots := snaps, signature := if execute then b.executeSignature else b.runSignature,
-            typedHeader := if execute then none else some b.header, emitHeader := !execute}
+            typedHeader := if execute then none else some (b.header protectCancellation), emitHeader := !execute}
   let ranges := match site with
     | none => guardHostRanges layout owned views results (publication.lanes.all (·.carrier == .word))
         module.fixedReads minimum failure
@@ -491,7 +491,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else run (snapshotStates ++ head) ranges
   let needsHostTypes := !states.isEmpty || outputs.any (·.1.ty.isLoan) || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
   let (typedHeader,typeExtents) := Id.run do
-    if let some p := site then return (some (p.header symbol signature),[])
+    if let some p := site then return (some (p.header symbol signature protectCancellation),[])
     unless byValue || needsHostTypes || !objects.isEmpty do return (none,[])
     let hostIncludes := if needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?

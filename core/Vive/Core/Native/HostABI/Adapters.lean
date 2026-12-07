@@ -3,6 +3,10 @@ import Vive.Core.Native.CSignatures
 
 namespace Vive.Core.Native.HostABI
 
+/-- Restoring pthread cancellation can unwind the caller's C++ stack. -/
+def noexceptFor (protectCancellation : Bool) :=
+  if protectCancellation then "" else " noexcept"
+
 /-- If no parameter changes representation, import the entry itself.
     Direct calls redirected by the inline header need the local name too. -/
 def borrowedName (symbol : String) (embedded : Bool) :=
@@ -276,9 +280,10 @@ private def calls (b : BoundFrame) : List String :=
     "    if (!::vive::borrowed::bind(" ++ String.intercalate ", " bindings ++ ")) return false;",
     "  }", run, "}" ]
 
-def header (b : BoundFrame) :=
+def header (b : BoundFrame) (protectCancellation : Bool) :=
+  let spec := noexceptFor protectCancellation
   let method := fun (name symbol : String) (params : List Parameter) (qualifier : String) =>
-    "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ")" ++ qualifier ++ " noexcept {\n" ++
+    "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ")" ++ qualifier ++ " {\n" ++
     "        return detail::" ++ symbol ++ "(" ++ String.intercalate ", " ("&frame_" :: params.flatMap Parameter.raw) ++ ");\n    }"
   let inputs := b.arguments.map fun p => match p with
     | .range t .. => t ++ " (&)[]"
@@ -290,15 +295,15 @@ def header (b : BoundFrame) :=
     "extern \"C++\" { namespace vive {",
     "template<auto Entry> class bound_call;",
     "namespace detail { struct bound_access;", b.storage, "extern \"C\" " ++ b.bindSignature ++ ";",
-    "extern \"C\" " ++ b.runSignature ++ " noexcept;", "}",
+    "extern \"C\" " ++ b.runSignature ++ spec ++ ";", "}",
     "template<> class bound_call<&" ++ b.symbol ++ "> {",
     "    friend struct detail::bound_access;",
     "    static constexpr auto run = &detail::" ++ b.runEntry ++ ";",
     "    detail::" ++ b.tag ++ " frame_{};",
     "public:", "    using vv_inputs = void(" ++ cParameters inputs ++ ");",
     "    void reset() noexcept { frame_.owner = 0; }",
-    method "bind" ("vv_bind_" ++ b.symbol) b.addresses "",
-    method "operator()" b.runEntry b.arguments " const",
+    method "bind" ("vv_bind_" ++ b.symbol) b.addresses " noexcept",
+    method "operator()" b.runEntry b.arguments (" const" ++ spec),
     "};", "} }", "#endif", ranges]
 
 end BoundFrame
