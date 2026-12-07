@@ -681,7 +681,7 @@ The header declares `vive_guarded_read` and `vive_direct_read` with the types of
 
 Choose `--kind shared` for a dynamic library. On macOS the install name defaults to `@rpath/<output filename>`. A client linked with `-Wl,-rpath,@loader_path` can move with the library beside it. Override the install name at build time with `--ldflag=-Wl,-install_name,NAME`.
 
-If the host build owns compilation, run `./vive package emit "$readers" -o "$products/c"`. It writes `package.h` and generated C. Use the report’s `units` list to compile the current files, `runtime` for required sources under `core/runtime` and `sources` for input dependencies. Include `core/runtime` and supply the foreign providers. Repeated emissions preserve timestamps for unchanged files and can leave older units in the directory. Emission needs the bodies of all reachable workers. For a relocatable CMake source bundle see [Python staging](../../python/README.md).
+If the host build owns compilation, run `./vive package emit "$readers" -o "$products/c"`. It writes `package.h` and generated C. Use the report’s `units` list to compile the current files, `runtime` for required sources under `core/runtime` and `sources` for input dependencies. Include `core/runtime` and supply the foreign providers. Only objects reachable from those exports are emitted. Workers that share a disposer stay together. Repeated emission preserves unchanged files and removes obsolete units and headers marked as generated. Older, unmarked units can remain, so build from the report’s list. Emission needs the bodies of all reachable workers. For a relocatable CMake source bundle see [Python staging](../../python/README.md).
 
 ### Use the caller’s floating-point rounding mode
 

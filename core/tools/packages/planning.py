@@ -132,6 +132,20 @@ def objects(link):
                        calls=sorted({n for u in group for n in u["calls"]}))
 
 
+def exported_objects(plan, linked):
+    """Trace linked calls from public C entries, keeping each disposer group together."""
+    owners = {name: unit for unit in plan for name in unit.get("members", [unit["symbol"]])}
+    pending = [unit["symbol"] for unit in plan if unit["host"]]
+    pending.extend(name for _, _, obj in linked.values() for name in obj["calls"])
+    live = set()
+    while pending:
+        unit = owners.get(pending.pop())
+        if unit is not None and unit["symbol"] not in live:
+            live.add(unit["symbol"])
+            pending.extend(unit["calls"])
+    return [unit for unit in plan if unit["symbol"] in live]
+
+
 def anchors(nodes):
     # A generic worker is instantiated from its nearest concrete caller.
     roots = {n: row["source"] for n, row in nodes.items() if row["concrete"]}

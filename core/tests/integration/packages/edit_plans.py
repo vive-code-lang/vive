@@ -279,6 +279,9 @@ fn first val n -> out
   return n +% chosen
 fn other val n -> out = choose(edit n)?
 """
+    (work / "out").mkdir()
+    user_file = "unit_" + "0" * 64 + ".c"
+    (work / "out" / user_file).write_bytes(b"int host;")
     for i, (arm, expected, inline) in enumerate([
         ("result = 4", (True, 11), True),
         ("fail", (False, 99), False),
@@ -291,7 +294,13 @@ fn other val n -> out = choose(edit n)?
         assert value(lib, "first", 2) == (True, 5)
         assert value(lib, "first", 7) == expected
         assert bool(plan["imported_bodies"]["vive_first"]) == inline
-        assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
+        files = emit(work, "warm")[1]
+        assert files == emit(work, f"cold{i}")[1]
+        assert files[user_file] == b"int host;"
+        if i == 0:
+            local = set(files)
+        # Only the editing or refusing arm needs the shared worker.
+        assert len(files.keys() - local) == int(not inline)
 
 
 def scalar_conditions(work):

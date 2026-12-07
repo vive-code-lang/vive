@@ -259,8 +259,9 @@ bool vive_read(const uint8_t *p0, size_t n0, uint64_t x1, uint64_t *result);
 ```
 
 For a package, `vive.export_package("packet", "raw-package")` writes the
-units for the manifest exports and `package.h`. Its report lists the C
-filenames in `units` and the required runtime filenames in `runtime`. Both
+units reachable from the manifest exports and `package.h`. Repeating
+the call removes obsolete files marked as generated. Read the C
+filenames from `units` and the required runtime filenames from `runtime`. Both
 export APIs report the transitive inputs in `sources`. C generation needs
 source for every reachable worker. A dependency available only as a
 prebuilt object can participate in a native library build.
