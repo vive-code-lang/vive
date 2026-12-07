@@ -49,55 +49,55 @@ fn clamp_integer_bits raw source_signed width signed =>
   lower = 0 -% (1 << (width -% 1))
   return max(raw, lower) & mask
 
-family Int32Line(name, host, key, read, fp, clamp)
-  private fn int32_{name}_{key} edit dst, src size count offset step direction
-    signed = key & 1
-    static for (cell, n, mask) in LECells
-      if size == n
-        unit = if read then n else 4
-        width = 8 * n
-        static for first delta in [0 unit, 0 0, offset step]
-          if step == delta
-            for i in ..count
-              at = first +% i *% delta
-              if read
-                raw = src.cell[at]
-                if signed then raw = word_sign_extend(raw, width)?
-                if fp
-                  static if host == 0
-                    raw = integer_to_f32_bits(..)?
-                  static if host == 1
-                    if signed then raw = (wide_signed(raw)?).bits
-                    else raw = (wide_unsigned(raw)?).bits
-                dst.u32le[4 *% i] = raw.low
-              else
-                raw = if src.len then src.u32le[at] else dst.u32le[at]
-                if fp
-                  static if host == 0
-                    result = integer_from_f32_bits(raw, ..)?
-                  static if host == 1
-                    if fp == 64
-                      wide := integer_promote(f32.from_bits(raw)?)?
-                      result = ambient_integer_from_f64_bits(wide.bits, ..)?
-                    else
-                      result = ambient_integer_from_f32_bits(raw, ..)?
-                else
-                  if clamp then raw = word_sign_extend(raw 32)?
-                  result = clamp_integer_bits(raw clamp, ..)?
-                if !delta
-                  for j in ..count
-                    dst.cell[n *% j] = result & mask
-                  return
-                dst.cell[n *% i] = result & mask
-            return
-    fail
-
 fragment Int32Load
   load = 0
   static for key, _ read _ _ in Int32Rules
     if read && policy == key then load = 1
 
-family Int32Layout(name, Kernels)
+family Int32Layout(name, ambient, Kernels)
+  static for key, _ read fp clamp in Int32Rules
+    private fn int32_{name}_{key} edit dst, src size count offset step direction
+      signed = key & 1
+      static for (cell, n, mask) in LECells
+        if size == n
+          unit = if read then n else 4
+          width = 8 * n
+          static for first delta in [0 unit, 0 0, offset step]
+            if step == delta
+              for i in ..count
+                at = first +% i *% delta
+                if read
+                  raw = src.cell[at]
+                  if signed then raw = word_sign_extend(raw, width)?
+                  if fp
+                    static if !ambient
+                      raw = integer_to_f32_bits(..)?
+                    static if ambient
+                      if signed then raw = (wide_signed(raw)?).bits
+                      else raw = (wide_unsigned(raw)?).bits
+                  dst.u32le[4 *% i] = raw.low
+                else
+                  raw = if src.len then src.u32le[at] else dst.u32le[at]
+                  if fp
+                    static if !ambient
+                      result = integer_from_f32_bits(raw, ..)?
+                    static if ambient
+                      if fp == 64
+                        wide := integer_promote(f32.from_bits(raw)?)?
+                        result = ambient_integer_from_f64_bits(wide.bits, ..)?
+                      else
+                        result = ambient_integer_from_f32_bits(raw, ..)?
+                  else
+                    if clamp then raw = word_sign_extend(raw 32)?
+                    result = clamp_integer_bits(raw clamp, ..)?
+                  if !delta
+                    for j in ..count
+                      dst.cell[n *% j] = result & mask
+                    return
+                  dst.cell[n *% i] = result & mask
+              return
+      fail
+
   private fn int32_{name}_layout edit dst, src rows count pitch step width policy direction inplace
     if !rows || !count return
     guard width in [8 16 32 64]

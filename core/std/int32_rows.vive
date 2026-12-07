@@ -3,7 +3,5 @@ imports strided_range int32_rows_api
 places: word
 places dst:mutbytes src:bytes
 
-static for key, _ read fp clamp in Int32Rules
-  instantiate Int32Line(integer, 0, key, read, fp, clamp)
-instantiate Int32Layout(integer, [])
+instantiate Int32Layout(integer, false, [])
 instantiate Int32Rows([])
