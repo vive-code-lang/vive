@@ -57,6 +57,11 @@ the checked form grows that fast, also inspect SSA at the refusal.
 Compare the first build with the edits to see how much work
 persists when the other three declarations are reused.
 
+For any `native` shape, `--core` and `--compare-core` can also
+name the `vive` commands from two installed wheels. Use the same
+kind of build for both. The process clock includes the time to start
+the driver and the compiler.
+
 ## Host binding costs
 
 Does a smaller C export also reduce the time to [bind host storage](../../../../core/design/packages.md#bind-stable-storage-once)? Compare a repeated binding with calls whose addresses change. A reproducible 5% slowdown in either layout warrants a closer look even if compilation is faster.

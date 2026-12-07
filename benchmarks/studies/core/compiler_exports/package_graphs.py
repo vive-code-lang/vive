@@ -165,11 +165,16 @@ def edits(work, shape, size, count, tools, *, admit_only=False):
         for arm in (tools if i % 2 else reversed(tools)):
             library = work / arm / str(i) / 'client.so'
             phase = 'check' if admit_only else 'build'
-            command = [sys.executable, tools[arm] / 'tools/packages/build.py', phase, work,
-                       '--cache', work / arm / 'cache']
+            core = tools[arm]
+            if core.is_dir():
+                command = [sys.executable, core / 'tools/packages/build.py']
+                env = dict(os.environ, VIVE_PACKAGE_CORE=str(core / '.lake/build/bin/packageCore'))
+            else:
+                command = [core, 'package']
+                env = os.environ
+            command.extend([phase, work, '--cache', work / arm / 'cache'])
             if not admit_only:
                 command.extend(['-o', library])
-            env = dict(os.environ, VIVE_PACKAGE_CORE=str(tools[arm] / '.lake/build/bin/packageCore'))
             stats, clocks = measure(command, env)
             rows.append(dict(arm=arm, edit=i, phase=phase, **clocks, check_seconds=stats['check_seconds'],
                              plan_seconds=stats.get('plan_seconds'),
@@ -193,8 +198,8 @@ if __name__ == '__main__':
     parser.add_argument('family', choices=['word', 'logical', 'policy', 'native'])
     parser.add_argument('shape', choices=['chain', 'diamond', 'fanout', 'wrapping', 'checked'])
     parser.add_argument('size', type=int, help='packages (3k+1 for k diamonds), exports or forwarded inputs')
-    parser.add_argument('--core', type=Path, default=ROOT / 'core', help='matching driver and built packageCore')
-    parser.add_argument('--compare-core', type=Path, help='interleave native edits with another built Core checkout')
+    parser.add_argument('--core', type=Path, default=ROOT / 'core', help='built Core directory or installed vive command for native edits')
+    parser.add_argument('--compare-core', type=Path, help='interleave native edits with another Core directory or vive command')
     parser.add_argument('--edits', type=int, default=12, help='private body edits after the cold native build')
     parser.add_argument('--admit-only', action='store_true', help='stop native graphs after checking and publishing summaries')
     args = parser.parse_args()
