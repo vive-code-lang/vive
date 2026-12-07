@@ -248,7 +248,7 @@ def suite(work):
     cold, lib = build("cold", "--emit-dir", work/"c")
     readers(lib, "little", 4)
     assert len(cold["checked"]) == 5 and len(cold["objects"]) == 4, cold
-    assert len([s for s in cold["objects"] if "wire_5f_copy" in s]) == 1
+    copy, = (s for s in cold["objects"] if "wire_5f_copy" in s)
     assert any(cold["imported_bodies"].values())
     sites = json.loads((work/"c/bounds.json").read_bytes())
     assert any(s["proved"] and "guarded" in s["procedure"] and "wire@1/lib.vive" in s["location"] for s in sites)
@@ -281,7 +281,9 @@ int main(void) {
     readers(lib, "big", 4)
     wire.write_text(wire.read_text().replace("set consumed 4", "set consumed 8"))
     generic, lib = build("generic")
-    assert set(generic["checked"]) == {"wire_copy"} and len(generic["objects"]) == 1
+    importers = {unit for unit, bodies in cold["imported_bodies"].items() if copy in bodies}
+    assert set(generic["checked"]) == {"wire_copy"}
+    assert set(generic["objects"]) == importers | {copy}
     readers(lib, "big", 8)
     wire.write_text(wire.read_text().replace("index:word", "val index:word", 1))
     interface, lib = build("signature")
@@ -326,7 +328,8 @@ int main(void) {
     binary, lib = build("opaque", "--emit-dir", work/"opaque-c")
     assert not reader_sites(work/"opaque-c")
     readers(lib, "little", 4)
-    assert not any(binary["imported_bodies"].values())
+    # The archive retains generic bodies for specialization by either caller.
+    assert all(name == copy for bodies in binary["imported_bodies"].values() for name in bodies)
     assert not any("wire_5f_read" in name for name in binary["objects"])
     thin, lib = build("thin", "--thinlto")
     readers(lib, "little", 4)
