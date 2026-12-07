@@ -160,6 +160,9 @@ def map_frames():
     yield Frame("lookup_scale", (codes, table), initial, (), True, expected)
     # A short table still commits all iterations before the first missing field.
     yield Frame("lookup_scale", (codes, table[:-1]), initial, (), False, expected[:-4] + b"!!!!")
+    pair = struct.pack("<ff", 0, 2**64)
+    bits = b"".join(struct.pack("<f", code & 1) for code in codes)
+    yield Frame("lookup_pair", (codes, pair), initial, (), True, bits)
 
     # The last sum needs 33 or 65 bits. Only the wider inputs can overflow.
     for size in (4, 8):
@@ -706,6 +709,8 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         image.refusal_preserves_fp_state.restype = ct.c_bool
         image.converted_row_flags.restype = ct.c_bool
         assert image.converted_row_flags(), "inexact flags differ on completed and refused rows"
+        image.lookup_pair_flags.restype = ct.c_bool
+        assert image.lookup_pair_flags(), "table results lost arithmetic flags before masking"
         assert image.refusal_preserves_fp_state(), "FP state changed after a refused lane"
         image.committed_domain_matches_libm.restype = ct.c_bool
         assert image.committed_domain_matches_libm(), "committed sqrt domain state differs from scalar libm"

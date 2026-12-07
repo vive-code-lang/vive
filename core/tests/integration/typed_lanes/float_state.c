@@ -13,6 +13,21 @@ extern bool vive_test_converted_rows(const uint8_t *, size_t, uint8_t *, size_t,
 
 extern bool vive_test_finite_words(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
+extern bool vive_test_lookup_pair(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t);
+
+bool lookup_pair_flags(void) {
+    /* Zero divided by itself is invalid. The square of 2^64 overflows. */
+    const uint8_t table[] = {0, 0, 0, 0, 0, 0, 128, 95};
+    const uint8_t codes[32] = {0, 1};
+    uint8_t dst[sizeof(codes) * 4];
+    fenv_t saved;
+    feholdexcept(&saved);
+    bool ok = vive_test_lookup_pair(codes, sizeof(codes), table, sizeof(table), dst, sizeof(dst));
+    int flags = fetestexcept(FE_ALL_EXCEPT);
+    fesetenv(&saved);
+    return ok && flags == (FE_INVALID | FE_OVERFLOW | FE_INEXACT);
+}
+
 bool converted_row_flags(void) {
     const uint8_t keys[11] = {0};
     fenv_t saved;

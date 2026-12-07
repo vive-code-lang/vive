@@ -678,6 +678,14 @@ fn lookup_scale src table:bytes edit dst:mutbytes
     x = add_samples(x, x)?
     dst.u32le[i *% 4] = x.bits
 
+# Masking the results together must preserve both operations' exceptions.
+fn lookup_pair src table:bytes edit dst:mutbytes
+  for i in ..src.len
+    x := table.f32le[4 *% (src[i] & 1)]
+    square := x * x
+    ratio := x / x
+    dst.u32le[4 *% i] = square.bits & ratio.bits
+
 # Clearing a sign preserves the NaN class. Clearing the quiet bit does not.
 static for (name, mask) in [(magnitude_chain, 0x7fffffffffffffff), (payload_chain, 0x7ff7ffffffffffff)]
   fn name(src:bytes, edit dst:mutbytes)

@@ -218,9 +218,13 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     plan.body.liveTerms (outputs.toList.map Prod.snd ++ regular.toList.map Prod.snd)
   let some terms := bindings? used regular | return none
   lines := lines ++ iteration plan count schedule move wholeRows ++ terms
+  -- Table addresses can obscure the independence of private result rows.
+  -- Give each its own observation instead of an operand spanning every lane.
+  let rows := if plan.tables.isEmpty then effects.observe.size else 1
+  let observed := fun (i : Nat) => if i == 0 then "observed" else s!"observed{i}"
   for (term,i) in effects.observe.toList.zipIdx do
     lines := lines.push (if fitted then s!"        VV_IEEE_OBSERVE(lv{term});"
-      else s!"        observed.bits[{i}][lane] = lv{term};")
+      else s!"        {observed (i / rows)}.bits[{i % rows}][lane] = lv{term};")
   for t in tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
   for ((span,v),offset) in fields do
     let out := exprs.value plan v
@@ -255,9 +259,13 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   unless fitted || effects.observe.isEmpty do
     -- Observe every result without putting a compiler barrier in the lane loop.
     let bits := effects.observe.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) minBits
-    let field := s!"uint{bits}_t bits[{effects.observe.size}][{count}]"
-    lines := #["      struct { " ++ field ++ "; } observed;"] ++ lines
-    lines := lines.push "      VV_IEEE_OBSERVE_GROUP(observed);"
+    let field := s!"uint{bits}_t bits[{rows}][{count}]"
+    let mut declarations := #[]
+    for i in [:effects.observe.size / rows] do
+      let name := observed i
+      declarations := declarations.push ("      struct { " ++ field ++ "; } " ++ name ++ ";")
+      lines := lines.push s!"      VV_IEEE_OBSERVE_GROUP({name});"
+    lines := declarations.reverse ++ lines
   if casts then lines := lines.push "      if (!lane_ok) { vv_ieee_status_restore(status); break; }"
   else if validating then lines := lines.push "      if (!lane_ok) break;"
   if !fitted && !fields.isEmpty then
