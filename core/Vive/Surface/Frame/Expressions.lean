@@ -1929,7 +1929,7 @@ mutual
               integerInto t.toSite (some d) result out
               return result
             return out
-          let target := ((← dest.mapM placeType).join <|> expected).filter s.shapes.fixedInteger
+          let target := (← dest.mapM placeType).join.filter s.shapes.fixedInteger
           let (x,y) ← if let some ty := target then do
             let (x,y) ← pair a b
             let widen := fun (e : Expr) (src : String) => do

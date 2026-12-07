@@ -1748,6 +1748,7 @@ fn caller(data:bytes, mode) -> a b c
 
 def check_unsigned_extrema(work):
     source = """places: word
+struct Level value:u8
 private fn score x:u32 -> key:u32
   if x == u32.max return 0
   return x
@@ -1759,7 +1760,9 @@ fn caller src:bytes seed -> peak low count
   for raw in src.u32le
     key := score(u32(raw))?
     best = max(best key)
-  n := u16(seed & 127)
+  level := Level(0)
+  set level(value: max(seed 1))?
+  n := u16(level.value & 127)
   let prior:u16
   prior = min(n, advance(edit n)?)
   return best, prior, n
@@ -1767,7 +1770,10 @@ fn caller src:bytes seed -> peak low count
     fn = export(work, source, [BYTE, c.c_size_t, WORD])
     data = (c.c_uint8 * 8)(9, 0, 0, 0, 255, 255, 255, 255)
     assert observe(fn, data, 8, 3) == (9, 3, 4)
-    assert observe(fn, data, 0, 20) == (20, 20, 21)
+    assert observe(fn, data, 0, 255) == (255, 127, 128)
+    outputs = [WORD(n) for n in (1, 2, 3)]
+    assert not fn(data, 0, 256, *(c.byref(x) for x in outputs))
+    assert [x.value for x in outputs] == [1, 2, 3]
     check_framed(work)
     path = work / "bad.vive"
     path.write_text(source.replace("max(best key)", "max(best seed)"))

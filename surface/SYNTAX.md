@@ -1684,6 +1684,8 @@ For unsigned inputs, `min` and `max` yield a word by default. A typed
 destination can receive the selected value when it admits both input
 ranges. For instance, a loop with `best:u32` and `key:u16` can update
 `best = max(best key)`. An inner sum keeps its own arithmetic domain.
+For a `u8` field, `set level(value: min(x y))?` checks the **selected**
+word. It can succeed even when only one operand fits.
 
 In an ambient scope, `max(a,b)` selects the second floating value when
 `a < b`. For `min(a,b)`, the test is `b < a`. Both preserve the first

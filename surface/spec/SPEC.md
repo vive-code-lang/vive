@@ -789,11 +789,11 @@ negative values, use the common domain of an integer comparison.
 Here a bare literal must fit the typed operand’s domain. The result can
 widen to fit a destination as in an ordinary assignment. If both
 types admit only nonnegative values, select in the word domain.
-A fixed integer context can receive the result when its domain
-contains each operand’s entire domain or the value of a bare literal.
-Otherwise a word result needs an explicit conversion into that context.
-Without a fixed integer context the result is a word. A visible procedure with
-the same name takes precedence.
+A fixed integer destination can receive the result directly when its
+domain contains each operand’s entire domain or the value of a bare
+literal. Without such a destination the result is a word. A checked
+field initializer converts that word and refuses if it does not fit.
+A visible procedure with the same name takes precedence.
 
 In ambient arithmetic the two-operand `min(a,b)` and `max(a,b)` also accept a pair of the same concrete floating precision. Each operand is evaluated once in source order. The minimum selects `b` exactly when `b < a`, and the maximum selects `b` exactly when `a < b`. Equal operands (including opposite signed zeros) and unordered operands (including either quiet or signaling NaN) select the first operand's exact bits. The corresponding private ambient leaves are `f32.min_first`, `f32.max_first`, `f64.min_first` and `f64.max_first`. Their comparisons observe the caller's environment, including sticky exception flags. A visible callable of the same name wins. [Signed zeros, NaN payloads and flags](../../core/tests/integration/ambient_f32/wide.c)
 

@@ -239,7 +239,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return out
     if Surface.Frame.extremum target then
       let shapes := ctx.source.environment.shapes
-      if let some ty := ((← dst.mapM typeOf).join <|> expected).filter shapes.fixedInteger then
+      if let some ty := (← dst.mapM typeOf).join.filter shapes.fixedInteger then
         let [a,b] := args | throw "expected two operands"
         let (x,y) ← a.pair b
         let widen := fun (e : Input) (src : String) => do
