@@ -3,13 +3,15 @@ places: word
 
 private variant Mark = Numbered number:word | Blank
 
-private fn number(divisor) -> result:Mark
-  return Numbered(6 / divisor)
+private fn number(divisor direct) -> result:Mark
+  if direct return Numbered(6 / divisor)
+  let staged:Mark = Numbered(6 / divisor)
+  return move staged
 
-# Only a successful constructor moves the temporary's empty bank into result.
-fn saved_result(val divisor) -> old
+# Only the explicit move exchanges the saved words.
+fn saved_result(val divisor direct) -> old
   let result:Mark
   save result 73
-  if try number(divisor, result)
+  if try number(divisor direct result)
     drop result
   restore old result ?

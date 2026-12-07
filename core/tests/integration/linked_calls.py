@@ -219,12 +219,12 @@ def main():
         out = word(0)
         assert api.vive_twice(99, ctypes.byref(out)) and out.value == 198
         assert not api.vive_twice(100, ctypes.byref(out)) and out.value == 198
-        api.vive_saved_result.argtypes = api.vive_twice.argtypes
+        api.vive_saved_result.argtypes = [word, word, ctypes.POINTER(word)]
         api.vive_saved_result.restype = ctypes.c_bool
-        for divisor, expected in [(2, None), (0, 73)]:
-            assert json.loads(run(vive, "run", saved, "saved_result", str(divisor)))["result"] == expected
+        for divisor, direct, expected in [(2, 0, None), (0, 0, 73), (2, 1, 73), (0, 1, 73)]:
+            assert json.loads(run(vive, "run", saved, "saved_result", str(divisor), str(direct)))["result"] == expected
             previous = out.value
-            assert api.vive_saved_result(divisor, ctypes.byref(out)) == (expected is not None)
+            assert api.vive_saved_result(divisor, direct, ctypes.byref(out)) == (expected is not None)
             assert out.value == (previous if expected is None else expected)
         backing = (word * 2)(41, 99)
         assert api.vive_bump(backing, 2, ctypes.byref(out)) and out.value == 42
