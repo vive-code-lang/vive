@@ -104,7 +104,7 @@ private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : R
   effect site "slice.open" [view,place,"0",toString n] .propagate
   return view
 
-def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
+private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
   let (a,b) ← integerOperands site a b
   let (operator, l, r) := cmp.operands a b
   if (← get).scope.ambient then
@@ -127,5 +127,39 @@ def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × S
     let test ← typed site none "bool" ("int." ++ operator) [l, r]
     return ("eq", ← boolWord site test, "1")
   return (operator, l, r)
+
+/-- Reconstruct the short-circuit edges from the field order in the
+    declaration. Sequence comparisons release their loans on either edge. -/
+def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
+  unless cmp.op matches .eq do return ← leafOperands site cmp a b
+  let some ty ← typeOf a | leafOperands site cmp a b
+  let ctx ← read
+  let product := ctx.calls.comparableProduct? ctx.source.environment.shapes
+  let some kind := product ty | leafOperands site cmp a b
+  unless (← typeOf b).bind product == some kind do throw "incompatible product operands"
+  let fields ← liftM (ctx.calls.productFields ctx.source.environment.shapes ty)
+  let same ← temporary
+  let miss ← label
+  let done_ ← label
+  for (path,member) in fields do
+    let loan := (ctx.calls.storageType? member).any (· matches .array ..)
+    let project := fun parent => do
+      let dst ← temporary (if loan then "ref<" ++ member ++ ">" else member)
+      effect site (if loan then "borrow.place" else "read.place") (dst :: parent :: path)
+      pure dst
+    let x ← project a
+    let y ← project b
+    let (op,left,right) ← leafOperands site cmp x y
+    if loan then
+      for input in [x,y] do effect site "drop" [input]
+    let hit ← label
+    effect site op [left,right] (.branch hit miss)
+    mark site hit
+  effect site "set" [same,"1"]
+  goto site done_
+  mark site miss
+  effect site "set" [same,"0"]
+  mark site done_
+  return ("eq",same,"1")
 
 end Vive.Compiler.Correspondence.Framed

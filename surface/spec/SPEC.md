@@ -3971,6 +3971,21 @@ with `slice.open` and takes the call's refusal branch if any range
 is invalid. The slices share the parent's storage and cannot escape
 the call.
 
+For a complete, visible record, `a == b` compares corresponding fields
+in declaration order. `a != b` negates that result. Both operands MUST
+have the same nominal type after applying type arguments and resolving
+aliases. Either operand may be a shared reference. Evaluate the left
+operand, then the right, once each. A stored record is borrowed for
+the comparison. It needs no copy permission.
+
+Comparison descends into visible nested products and stops at the
+first unequal field. Each leaf uses its own equality rules. For
+example, floating-point fields compare signed zeros as equal and NaNs
+as unequal. A mismatch before a signaling NaN skips that comparison
+and its exception. Padding plays no part. An opaque field or a leaf
+without equality prevents structural comparison.
+[Nested record example](../../core/tests/integration/packages/record-client.vive)
+
 In a framed expression, `==` and `!=` compare fixed arrays and slices
 by their lengths and corresponding elements. The element types MUST
 agree and be integer types. For a type parameter, the comparison infers

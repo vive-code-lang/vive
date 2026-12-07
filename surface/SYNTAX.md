@@ -1625,7 +1625,40 @@ static for {field} in [start count]
   next.{field} = min(cursor.{field}, limit)
 ```
 
-To compare records, define a function at module scope.
+Use `a == b` or `a != b` when both operands have the same concrete
+record type and all its declared fields are visible and comparable.
+The operands are evaluated once, from left to right. A reference can
+stand for either operand. Comparing a stored record borrows it through
+the last field read. Comparison visits the fields in declaration order
+and stops at the first difference. Nested records follow the same
+rule. Each leaf uses its own equality operator.
+
+The [job scan](../core/examples/collect_once.vive) tests a two-field
+key and marks matching jobs in a bitmap. `bitmap_exchange` sets a bit
+and returns its previous value. Only a newly marked job adds to the
+total.
+
+```vive
+for i, place job in jobs where job.key == wanted
+  if !bitmap_exchange(edit hits, i, 1)? then total += job.cost
+```
+
+The mark precedes the checked addition. If the total overflows,
+the mark stays set. The example's `! total` returns the last
+representable total to a Vive caller. Run it from the repository root.
+
+<!-- vive:run -->
+```sh
+cd core
+lake exe vive run examples/collect_once.vive demo
+```
+
+```json
+{"status":"ok","result":42}
+```
+
+To name a comparison or select a subset of fields, instantiate a
+function at module scope.
 
 ```vive
 instantiate EqualFields same_cursor Cursor Cursor

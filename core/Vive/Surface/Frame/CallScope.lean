@@ -390,6 +390,21 @@ def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core
 def reborrows (calls : Callables) (ty : String) : Bool :=
   calls.storageType? ty matches some (.ref _)
 
+/-- Structural equality visits only complete products visible at the comparison site. -/
+private def nominalType? (calls : Callables) (ty : String) : Option Core.Ty := do
+  if ty == "word" then none else
+    let t := (← calls.storageType? ty).referent
+    if t matches .named .. then some t else none
+
+def comparableProduct? (calls : Callables) (shapes : RecordShapes) (ty : String) :
+    Option Core.Ty := do
+  let nominal ← nominalType? calls ty
+  let _ ← (← shapes.referent? ty).product
+  return nominal
+
+def productFields (calls : Callables) (shapes : RecordShapes) (ty : String) :=
+  shapes.comparisonLeaves ty (fun field => (nominalType? calls field).isSome)
+
 /-- The storage shape selects the borrowing operation for sequence equality. -/
 def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
   if ty == "word" then none else

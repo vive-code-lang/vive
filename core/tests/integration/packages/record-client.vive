@@ -14,10 +14,15 @@ fn partial_start(length width) -> start
 
 record Batch<T> start:word rows:array<T,4> count:word derive copy forget
 
-record Samples kind:u8 values:array<i64,5> flags:array<u8,3> derive copy forget
+record Position<T> x y:T derive forget
+record Samples kind:u8 values:array<i64,5> flags:array<u8,3> origin:Position<i16> derive forget
 instantiate EqualFields(same_samples, Samples, Samples)
 
 private fn different<T>(a b:slice<T>) -> unequal = a != b
+
+private fn next_origin(edit order, digit) -> point:Position<i16>
+  order = order * 10 + digit
+  return Position<i16>(i16(digit), 0)
 
 fn compare_samples(i) -> same
   let a:Samples = Samples(3, ..0)
@@ -27,12 +32,20 @@ fn compare_samples(i) -> same
     b.values[4] = -1
   if i == 2
     b.flags[2] = 128
+  if i == 3 then b.origin.y = -2
   guard word_stride(a.values[..])? && !word_stride(a.flags[..])?
   guard different(a.values[0,0], a.values[1,2])?
   slice.open middle a.values 1 3 ?
   guard !different(middle, a.values[0,3])?
   drop(middle)
-  return same_samples(&a, &b)?
+  whole = a == b
+  guard whole == same_samples(&a, &b)?
+  b.origin.y = -1
+  guard a.origin != b.origin
+  order = 0
+  guard next_origin(edit order, 1)? != next_origin(edit order, 2)?
+  guard order == 12
+  return whole
 
 instantiate ViewFold highest i16 i16 max
 

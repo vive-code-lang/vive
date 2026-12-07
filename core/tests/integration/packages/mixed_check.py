@@ -1033,7 +1033,7 @@ edit_rows = "vive_edit_rows"
     compare = ctypes.CDLL(str(library)).vive_compare_samples
     compare.argtypes = observe.argtypes
     compare.restype = ctypes.c_bool
-    for i, same in enumerate((0, 1, 0)):
+    for i, same in enumerate((0, 1, 0, 0)):
         assert compare(i, ctypes.byref(result)) and result.value == same
         assert command('run', app, cache, '--entry', 'compare_samples', '--inputs', str(i))['result'] == same
     peaks = ctypes.CDLL(str(library)).vive_row_peaks

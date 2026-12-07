@@ -528,32 +528,54 @@ def ZeroShape.ty : ZeroShape → String
 
 /-- Type arguments keep their calling scope. Box<Box<word>> is finite,
     but Box declaring another Box inline would recurse. -/
-partial def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
+private partial def RecordShapes.foldLayout (shapes : RecordShapes) (operation ty : String)
+    (leaf : String → Option α)
+    (node : String → String → List String → Option RecordShape →
+      (String → Except String α) → Except String α) : Except String α :=
   visit ty [] []
 where
-  visit (t : String) (env : List (String × (String × Thunk (Except String ZeroShape))))
-      (parents : List String) : Except String ZeroShape := do
+  visit (t : String) (env : List (String × (String × Thunk (Except String α))))
+      (parents : List String) : Except String α := do
     let concrete := fun arg => if env.isEmpty then pure arg
       else specializeType (env.map fun (p,v) => (p,v.1)) arg
     let ty ← concrete t
-    if let some k := shapes.scalar? ty then return .scalar ty k
+    if let some x := leaf ty then return x
     let (name,args) ← shapes.application t
     if args.isEmpty then
       if let some (_,arg) := env.lookup name then return ← arg.get
-    if let ("array", [elem,_]) := (name,args) then return .array ty (← visit elem env parents)
-    if name == "buffer" || name == "slots" then return .store ty name
-    if parents.contains name then throw s!"recursive layout in ..0 for '{ty}'"
-    let some shape := shapes.lookup? name | throw s!"provide an initial value for '{ty}'"
+    let some shape := shapes.lookup? name | node ty name args none (visit · env parents)
+    if parents.contains name then throw s!"recursive layout in {operation} for '{ty}'"
     let bindings ← shape.bindings name args
     let next ← bindings.mapM fun (p,a) => do
       return (p, (← concrete a, Thunk.mk fun _ => visit a env parents))
-    let inside := fun member => visit member next (name::parents)
-    if let some (kind,elem) := shape.indexed then
-      if kind == "array" then return .array ty (← inside elem)
-      if kind == "buffer" || kind == "slots" then return .store ty kind
-    unless shape.plainProduct || (shape.forget && shape.hostName.isNone) do throw s!"..0 cannot create an owning field of type '{ty}'"
-    let some fields := shape.product | throw s!"..0 needs visible product fields for '{ty}'"
-    return .record ty (← fields.ordered.mapM fun f => inside f.2)
+    node ty name args (some shape) (visit · next (name::parents))
+
+def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
+  shapes.foldLayout "..0" ty (fun t => ZeroShape.scalar t <$> shapes.scalar? t)
+    fun ty name args shape inside => do
+      if let ("array", [elem,_]) := (name,args) then return .array ty (← inside elem)
+      if name == "buffer" || name == "slots" then return .store ty name
+      let some shape := shape | throw s!"provide an initial value for '{ty}'"
+      if let some (kind,elem) := shape.indexed then
+        if kind == "array" then return .array ty (← inside elem)
+        if kind == "buffer" || kind == "slots" then return .store ty kind
+      unless shape.plainProduct || (shape.forget && shape.hostName.isNone) do throw s!"..0 cannot create an owning field of type '{ty}'"
+      let some fields := shape.product | throw s!"..0 needs visible product fields for '{ty}'"
+      return .record ty (← fields.ordered.mapM fun f => inside f.2)
+
+/-- A leaf has its specialized storage type and a field path relative to the
+    operand. Flatten in declaration order so one mismatch skips the rest. -/
+def RecordShapes.comparisonLeaves (shapes : RecordShapes) (ty : String) (isProduct : String → Bool) :
+    Except String (List (List String × String)) :=
+  shapes.foldLayout "comparison" (ty.splitOn "@").head! (fun t => if isProduct t then none else some [([],t)])
+    fun ty name args shape inside => do
+      if let ("ref",[target]) := (name,args) then return ← inside target
+      let some fields := shape.bind RecordShape.product | throw s!"comparison needs visible product fields for '{ty}'"
+      let mut paths := #[]
+      for (field,child) in fields.ordered do
+        for (path,ty) in ← inside child do
+          paths := paths.push (field::path,ty)
+      return paths.toList
 
 def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option RecordShape := do
   let app ← (shapes.application ((ty.splitOn "@").head!)).toOption

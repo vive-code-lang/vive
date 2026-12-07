@@ -26,6 +26,19 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   | _, _ => effect site target (out :: args)
   return out
 
+/-- Comparing a stored product lends the selected place, including the
+    evaluated coordinates of an indexed element. -/
+private def comparisonInput (t : Term) : Input :=
+  if t.term matches .name .. | .field .. | .index .. then
+    {t.toInput with eval := fun out => do
+      let ctx ← read
+      if (ctx.calls.comparableProduct? ctx.source.environment.shapes (← t.toInput.typeHint)).isSome then
+        if let some path := t.path? then
+          if let some slot ← path.acquire then return ← (path.select slot).borrow t.term.site out
+        t.borrow t.term.site out
+      else t.eval out}
+  else t.toInput
+
 private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) (test := false)
     (expected : Option String := none) : Read String := do
   let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome (Surface.Frame.commonArithmetic t.text)
@@ -383,7 +396,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
   else if let some cmp := Surface.comparison? t.text then
-    compareTerms e t cmp lhs.toInput rhs.toInput
+    compareTerms e t cmp (comparisonInput lhs) (comparisonInput rhs)
   else
     let value := contextualScalar e fun expected dst => do
       if t.text == "^" && (← dst.mapM boolPlace) == some true then
@@ -489,7 +502,9 @@ def wordInput (e : Expr) := (term e).toInput.wordInput
 
 def word (e : Expr) := (term e).toInput.word
 
-def pair (a b : Expr) (compared := false) := (term a).toInput.pair (term b).toInput none compared
+def pair (a b : Expr) (compared := false) :=
+  let input := if compared then comparisonInput else Term.toInput
+  (input (term a)).pair (input (term b)) none compared
 
 def floatPayload (e : Expr) (p : IEEE.Precision) : Read String := do
   let slot ← temporary p.spelling

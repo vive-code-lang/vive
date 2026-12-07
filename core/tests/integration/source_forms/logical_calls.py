@@ -2584,6 +2584,27 @@ fn caller a_1 a_2:bytes -> count total last ! count total last
     assert observe(fn, src, 3, src, 2) == (3, 8, 2)
 
 
+def check_record_comparisons(work):
+    fn = export(work, """places: word
+record Cell value:word derive forget
+private fn at(edit calls, i) -> pos
+  calls += 1
+  return i
+fn caller i j -> calls same changed
+  calls = 0
+  on fail return calls 9 9
+  let rows:Cell[2] = .(Cell(0), Cell(0))
+  same = rows[at(edit calls, i)?] == rows[at(edit calls, j)?]
+  rows[1] = Cell(7)
+  changed = rows[i] != rows[j]
+""", [WORD, WORD])
+    assert observe(fn, 0, 1) == (2, 1, 1)
+    assert observe(fn, 1, 1) == (2, 1, 0)
+    assert observe(fn, 2, 0) == (1, 9, 9)
+    assert observe(fn, 0, 2) == (2, 9, 9)
+    check_framed(work)
+
+
 def check_place_traversal(work):
     source = """places: word
 arithmetic wrapping
@@ -3586,7 +3607,8 @@ def main():
         check_default_inputs, check_default_results, check_repeated_result, check_computed_frame, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,
-        check_paired_traversal, check_filtered_traversal, check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
+        check_paired_traversal, check_filtered_traversal, check_record_comparisons,
+        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,

@@ -234,9 +234,12 @@ private def zeroOperands (site : Site) (x : String) : Compile (String × String)
   if let some zero ← signedZero? site x then return (zero,"1")
   return (x,"0")
 
-/-- All comparison contexts share the same typed predicate, including guards
-    with a single refusal edge and comparisons used as values. -/
-private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
+private def comparisonField (site : Site) (row ty : String) (path : List String) (borrow : Bool) : Compile String := do
+  let slot ← freshSlot (if borrow then "ref<" ++ ty ++ ">" else ty)
+  emit site ([if borrow then "borrow.place" else "read.place",slot,row] ++ path)
+  return slot
+
+private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
   let left ← placeType x
   let right ← placeType y
   if cmp.op matches .eq then
@@ -264,6 +267,40 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
   if (← integerType? x).isSome || (← integerType? y).isSome then
     return ("eq",← integerPredicate site op l r,"1")
   return (op,l,r)
+
+/-- All comparison contexts share the same typed predicate, including guards
+    with a single refusal edge and comparisons used as values. -/
+private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
+  unless cmp.op matches .eq do return ← leafOperands site cmp x y
+  let some ty ← placeType x | leafOperands site cmp x y
+  let env ← get
+  let product := env.calls.comparableProduct? env.shapes
+  let some nominal := product ty | leafOperands site cmp x y
+  unless (← placeType y).bind product == some nominal do
+    problem (site.token y) "product equality expects the same record type"
+  let fields ← match env.calls.productFields env.shapes ty with
+    | .ok fields => pure fields
+    | .error msg => problem (site.token x) msg
+  let same ← freshWord
+  let different ← freshLabel
+  let done_ ← freshLabel
+  for (path,child) in fields do
+    let borrow := (env.calls.storageType? child).any (· matches .array ..)
+    let a ← comparisonField site x child path borrow
+    let b ← comparisonField site y child path borrow
+    let (op,left,right) ← leafOperands site cmp a b
+    if borrow then
+      emit site ["drop",a]
+      emit site ["drop",b]
+    let next ← freshLabel
+    emit site [op,left,right,"->",next,different]
+    mark site next
+  emit site ["set",same,"1"]
+  jump site done_
+  mark site different
+  emit site ["set",same,"0"]
+  mark site done_
+  return ("eq",same,"1")
 
 private def choose (s : Site) (test : String → String → Compile Unit)
     (onTrue onFalse : Compile String) : Compile Unit := do
@@ -1633,6 +1670,10 @@ mutual
     let input := fun (e other : Expr) => do
       if compared then
         if ← (← get).shapes.wordTest bindingType e other then return ← wordInput e
+        if e matches .name .. | .field .. | .index .. then
+          let env ← get
+          if (env.calls.comparableProduct? env.shapes (← bindingType e)).isSome then
+            return ← value (.unary (e.site.token "&") e)
       intOperand e other dest
     let l ← holdBefore lhs (← input lhs rhs) rhs
     if mixed && (rhs matches .field .. | .index ..) then
