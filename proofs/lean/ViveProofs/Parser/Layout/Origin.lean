@@ -178,7 +178,7 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     · exact .inr err
 
 def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scope) (result : Array Token) :=
-  ∃ tokens, Braced path input codes.codes tokens ∧ Frame.Logical.Updates.expand path tokens = .ok result
+  ∃ tokens, Braced path input codes.codes tokens ∧ Frame.Logical.normalizeBody path tokens = .ok result
 
 private def observed (codes : Frame.Family.Scope) (path : String) (raw : Array Token) :=
   match Frame.Logical.Static.expandWithQueries codes path raw with

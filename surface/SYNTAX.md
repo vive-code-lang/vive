@@ -17,6 +17,7 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | A separate mask or shift for each integer or float format | [Use the type’s bit layout](#compute-with-a-types-bit-layout) |
 | One operation for each field or case | [Visit the fields](#visit-and-copy-record-fields) or [generate match arms](#generate-match-arms) |
 | A list of variants at several declarations | [Name the rows](#share-rows-in-static-loops) and [generate declarations and calls from them](../core/design/packages.md#generate-declarations-and-calls-from-the-same-rows) |
+| The same test for several inputs | [Combine the tests](#test-several-inputs) with `all [a b c]` or `any [a b c]` |
 | A lookup for each named code | [Read a column on the member](#share-column-types-across-tables) with `IOAction::Scan.cost` |
 | Offsets, lengths and shifts for every field in a binary format | [Name the packed layout](#read-or-edit-packed-fields-in-place) and traverse a window of its fields |
 | The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
@@ -417,7 +418,11 @@ like `point.x`, or an unsigned integer literal.
 
 The **whole expression runs once per destination**. If one evaluation
 fails, earlier effects such as edits in a call remain visible. Vive
-publishes the tuple only after all the expressions succeed.
+publishes the tuple only after all the expressions succeed. When
+rewriting separate assignments, keep `=` for existing destinations.
+For instance, `:=` would shadow names opened from a record with
+`..result`. Also check whether the second assignment needs a value
+written by the first.
 
 A result tuple can repeat a scalar literal with `..literal`. The
 destination list determines the width. In this example the first
@@ -932,6 +937,28 @@ when the flags differ.
 
 The [record sorting example](../core/tests/integration/object_views/access.vive)
 uses an `order` group followed by a separate field.
+
+### Test several inputs
+
+Use `all` when every input must pass the same test and `any`
+when one is enough. Here all three peers must be ready and none
+can be waiting.
+
+```vive
+codes Link = Down Ready
+struct Peer state:word waiting:word
+
+fn ready(a b c:Peer) -> :word
+  all [a b c].state == Link::Ready && !any [a b c].waiting
+```
+
+The test runs from left to right and stops once the answer is known.
+Write at least two cells on one line. The cells can be names, fields
+or unsigned integer literals. An optional field after the brackets
+applies to every cell. Test the value directly or compare it with
+an integer literal or a qualified code. For example,
+`all [x y z] < 256` tests three upper bounds.
+An indexed read such as `all[i]` keeps its ordinary meaning.
 
 ### Select and combine integer codes
 

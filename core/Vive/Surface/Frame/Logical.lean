@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Updates
+import Vive.Surface.Frame.Logical.ColumnTest
 import Vive.Surface.Frame.Logical.Terminal
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Codes
@@ -139,12 +140,15 @@ structure ScopedBody where
   members : CodeSymbols := .none
   deriving Inhabited
 
+def normalizeBody (path : String) (ts : Array Token) : Except String (Array Token) := do
+  Updates.expand path (← ColumnTest.expand path ts)
+
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) :
     Except String ScopedBody := do
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
   let qualified ← CodeScope.resolve path groups expanded.tokens
-  let result ← Updates.expand path (← Layout.read path (markedInputs tokens qualified) tables.codes)
+  let result ← normalizeBody path (← Layout.read path (markedInputs tokens qualified) tables.codes)
   let keys := CodeScope.queries tables.codes groups qualified expanded.queries
   return ⟨result,⟨CodeScope.symbols groups result,keys⟩⟩
 

@@ -31,7 +31,7 @@ theorem Header.span (h : Header file marks s x t) : Span s t := by obtain ⟨_,s
 
 def Tail (path : String) (h : Frame.Logical.Header) (s : Cursor) (body : Array Token) (t : Cursor) :=
   if h.expression.isEmpty then
-    ∃ tokens, Body s tokens t ∧ Frame.Logical.Updates.expand path tokens = .ok body
+    ∃ tokens, Body s tokens t ∧ Frame.Logical.normalizeBody path tokens = .ok body
   else
     (token s).text = ";" ∧ (∃ prepared, Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray prepared ∧
       prepared.tokens = body) ∧ advance s = t

@@ -1,0 +1,60 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Column
+import Vive.Surface.Syntax
+
+/-! One common projection and literal test, selected lazily for each
+    written operand. The reduction is one parenthesized expression. -/
+namespace Vive.Surface.Frame.Logical.ColumnTest
+
+def suffix : Parse Nat := do
+  discard (referenceFields "")
+  let op ← peek
+  if ["==","!=","<","<=",">",">="].contains op.text then
+    discard take
+    discard (accept "-")
+    let t ← take
+    unless t.text.front.isDigit do syntaxError t "expected an integer literal or qualified code member"
+    discard (number t)
+  let after ← peek
+  if Parser.power after.text > 2 || ["in","[","(",".","?"].contains after.text then
+    syntaxError after "parenthesize a complete predicate list before another operator"
+  return (← get).pos
+
+structure Selection where
+  at_ : Site
+  inverted : Bool
+  every : Bool
+  column : Column
+
+def start? (ts : Array Token) (i : Nat) : Option Selection := do
+  let t ← ts[i]?
+  let neg := t.text == "!"
+  let j := if neg then i+1 else i
+  let root ← ts[j]?
+  guard (root.text == "all" || root.text == "any")
+  let col ← Column.read? ts (j+1)
+  guard (Column.separated ts (j+1))
+  return ⟨t.toSite, neg, (root.text == "all") != neg, col⟩
+
+def Selection.term (s : Selection) (test cell : List Token) :=
+  if s.inverted then s.at_.token "!" :: s.at_.token "(" :: cell ++ test ++ [s.at_.token ")"]
+  else cell ++ test
+
+def Selection.emit (s : Selection) (test : Array Token) :=
+  let terms := s.column.cells.toList.map fun cell => s.term test.toList cell.toList
+  let op := s.at_.token (if s.every then "&&" else "||")
+  (s.at_.token "(" :: (terms.intersperse [op]).flatten ++ [s.at_.token ")"]).toArray
+
+def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) := do
+  if i < ts.size then
+    if let some e := start? ts i then
+      let (stop,_) ← suffix.finish {path,tokens := ts,pos := e.column.stop}
+      let more := out ++ ts.extract copied i ++ e.emit (ts.extract e.column.stop stop)
+      scan path ts (max (i+1) stop) stop more
+    else scan path ts (i+1) copied out
+  else return if copied == 0 then ts else out ++ ts.extract copied ts.size
+termination_by ts.size-i
+
+def expand (path : String) (ts : Array Token) := scan path ts 0 0 #[]
+
+end Vive.Surface.Frame.Logical.ColumnTest
