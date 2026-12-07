@@ -25,9 +25,11 @@ theorem Retained.origin {k : Nat} (doc : Parser.Family.Pass.Document path text d
     ∃ r, (leaves trees)[ordinal trees root+u]? = some r ∧
       (packed (leaves trees)).site? (ordinal trees root+u+1) = some r.origin ∧
       Located text b.body.rows[offset (parts b) i+u]! {number:=b.body.first+offset (parts b) i+u+1} r := by
-  obtain ⟨block,out⟩ := doc.copied (List.mem_of_getElem? event) select
+  obtain ⟨block,_,_,_,out,_,closed⟩ := doc.copied (List.mem_of_getElem? event) select
   have span := member_span b part
   obtain ⟨r,get,made,_⟩ := picked_at out member_ span row
+  unfold interval at kept
+  rw [closed,picked_append out part (Array.getElem?_eq_some_iff.mp member_).1] at kept
   have lookup := kept.at_ get
   have live : offset (parts b) i+u < b.body.rows.size := by omega
   exact ⟨r,lookup,Parser.Family.Fragment.site_iff.mpr ⟨r,lookup,rfl⟩,by

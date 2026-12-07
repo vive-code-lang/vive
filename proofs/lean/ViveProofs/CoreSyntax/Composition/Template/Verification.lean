@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Template.Declaration
 import ViveProofs.CoreSyntax.Composition.Template.Alignment
+import ViveProofs.CoreSyntax.Composition.Template.Interval
 import ViveProofs.Parser.Family.Pass.Origin
 
 /-! Pair physical storage declarations in the actual full source.
@@ -49,11 +50,21 @@ theorem Verified.event (ok : Verified sg cg path text) (doc : Parser.Family.Pass
   rw [←step.span.1] at live
   have m : Parser.Family.Collection.Mask (templateRows text).2 (Comments.Masked text) := fun _ => Comments.hidden_rows
   have t : Trigger src (templateRows text).2 e.first := (Parser.Family.Pass.route_eq m).trans (selected step pick)
-  obtain ⟨read,emit_⟩ := doc.copied member_ pick
+  obtain ⟨read,_,_,_,emit_,_,closed⟩ := doc.copied member_ pick
   unfold Verified at ok
   dsimp only at ok
   rw [Comments.rows_iff.mpr doc.input] at ok
   obtain ⟨good,checked⟩ := ok e.first (List.mem_range.mpr live) t b ((Parser.Family.Block.read_iff live).mpr read) storage
-  exact ⟨good,checked.read emit_⟩
+  refine ⟨good,?_⟩
+  rintro ⟨p,i⟩ mem
+  have part := List.mk_mem_zipIdx_iff_getElem?.mp mem
+  unfold PairedPart
+  cases label : rule p with
+  | none => trivial
+  | some name =>
+    intro j valid
+    dsimp only
+    rw [closed,picked_append emit_ part (List.mem_range.mp valid)]
+    exact (checked.read emit_).part part label j valid
 
 end ViveProofs.CoreSyntax.Composition.Template

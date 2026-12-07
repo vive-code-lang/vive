@@ -2,9 +2,9 @@
 import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.Family.Arithmetic
 
-/-! Emission of static copies and named instances. Static rows set
-    the mode of the following declarations. A named instance uses
-    its defining mode and restores the caller's mode on completion. -/
+/-! Emission of static copies and named instances. Loop bodies
+    inherit the surrounding mode. Named instances use the mode in
+    effect at their definition. -/
 namespace Vive.Surface.Frame.FamilyOutput
 open Source (ArithmeticMode)
 

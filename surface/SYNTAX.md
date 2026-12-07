@@ -1316,7 +1316,9 @@ static for name amount in [small 1, same 0, large 2]
 
 You can also use `static else` and `static let` in the loop or at the
 declaration margin inside a family. Bindings and arithmetic mode changes
-inside an arm end at its dedent.
+inside an arm end at its dedent. Every declaration loop restores the
+incoming arithmetic mode. If later declarations relied on a directive
+inside a literal loop, write the directive again after the loop.
 
 Put the position before a comma to number the values in a table.
 For `static for lane, field in [lo, hi]`, the first body uses `lane`

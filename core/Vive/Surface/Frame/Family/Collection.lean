@@ -59,11 +59,10 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
   if hidden.contains (s.pos+1) then return {s with pos:=s.pos+1}
   let row := lines[s.pos]!.toSubstring
-  -- Named selections restore the incoming mode and require only their
-  -- emitted prefix, which is available in the declaration pass.
+  -- Skip explicit tables, which can span several unindented header rows.
   if FamilyDirective.selection row && !StaticBlock.byName lines[s.pos]! then
     let block ← StaticBlock.read path lines s.pos
-    return {s with pos := block.body.stop, arithmetic := block.arithmetic?.getD s.arithmetic}
+    return {s with pos := block.body.stop}
   if FamilyDirective.defines row then
     publish path lines (FamilyDirective.statement row) s
   else return {s with pos := s.pos+1, arithmetic := (arithmeticMode? row).getD s.arithmetic}

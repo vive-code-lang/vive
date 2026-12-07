@@ -3117,11 +3117,13 @@ fn caller(code) -> tag value okbit
 
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
-        (work / "family.vive").write_text("""family Check(name)
+        (work / "family.vive").write_text("""static for mode in [checked, wrapping]
+  arithmetic mode
+  fn dec_{mode} x:word -> y:word = x - 1
+family Check(name)
   fn name x:word -> y:word
     expand Dec()
-static for mode in [checked, wrapping]
-  arithmetic mode
+arithmetic wrapping
 fragment Dec()
   y = x - 1
 family Wrap(name)
@@ -3140,16 +3142,19 @@ instantiate Switch(switched)
 places: word
 fn caller(x select_check) -> low high rest
   a = wrap_dec(x)?
+  guard dec_wrapping(x)? == a
   b = 42
   if select_check == 1
     b = check_dec(x)?
   if select_check == 2
     b = switched(x)?
+  if select_check == 3
+    b = dec_checked(x)?
   return a, b, x - 1
 """, [WORD, WORD])
         assert observe(fn, 0, 0) == (2**64 - 1, 42, 2**64 - 1)
         assert observe(fn, 1, 1) == (0, 0, 0)
-        for checked in (1, 2):
+        for checked in (1, 2, 3):
             assert not fn(0, checked, *(c.byref(WORD()) for _ in range(3)))
 
     with tempfile.TemporaryDirectory() as directory:

@@ -38,8 +38,8 @@ theorem Visit.deterministic {hidden : Std.HashSet Nat} (h : Visit path lines mas
     | named _ _ _ kind' two =>
       cases kind_unique kind kind'
       rw [one.unique two]
-    | hidden _ | selected _ _ _ _ | other _ _ _ _ => contradiction
-  | hidden _ | selected _ _ _ _ | other _ _ _ _ => cases k <;> first | rfl | contradiction
+    | hidden _ | selected _ _ _ | other _ _ _ _ => contradiction
+  | hidden _ | selected _ _ _ | other _ _ _ _ => cases k <;> first | rfl | contradiction
 
 theorem Walk.deterministic (h : Walk path lines mask s xs t) (k : Walk path lines mask s ys u)
     (eof : t.pos = u.pos) (ok : Mask hidden mask) : xs = ys ∧ t = u := by

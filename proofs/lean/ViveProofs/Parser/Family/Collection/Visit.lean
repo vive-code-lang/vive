@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Collection.Publish
 import ViveProofs.Parser.Family.Mode.Change
+import ViveProofs.Parser.Family.Block.Read
 
 /-! A visit skips a hidden row, consumes a complete static table,
     publishes a fresh named template, or reads an ordinary line.
@@ -25,9 +26,8 @@ private theorem kind_iff : statement row.toSubstring = stmt ↔ Kind row stmt :=
 
 inductive Visit (path : String) (lines : Array String) (mask : Nat → Prop) (s : State) : List Entry → State → Prop
   | hidden (ignored : mask (s.pos+1)) : Visit path lines mask s [] {s with pos:=s.pos+1}
-  | selected (visible : ¬mask (s.pos+1)) (trigger : Selects lines s.pos) (body : Block path lines s.pos b)
-      (mode : Mode.Change (Mode.LastGenerated path b) s.arithmetic m) :
-      Visit path lines mask s [] {s with pos:=b.body.stop,arithmetic:=m}
+  | selected (visible : ¬mask (s.pos+1)) (trigger : Selects lines s.pos) (body : Block path lines s.pos b) :
+      Visit path lines mask s [] {s with pos:=b.body.stop}
   | named (visible : ¬mask (s.pos+1)) (ordinary : ¬Selects lines s.pos) (tag : Directive.Defines lines[s.pos]!)
       (kind : Kind lines[s.pos]! stmt) (pub : Publishes path lines stmt s e) :
       Visit path lines mask s [e] (e.insert path s)
@@ -41,9 +41,9 @@ theorem Visit.run {hidden : Std.HashSet Nat} (h : Visit path lines mask s es t) 
   simp only [visit,pure_bind,Bool.and_eq_true,Bool.not_eq_true',ok (s.pos+1),Directive.selection_row,Directive.defines_row]
   cases h with
   | hidden yes => rw [if_pos yes]; rfl
-  | selected show_ take_ block mode =>
+  | selected show_ take_ block =>
     rw [if_neg show_,if_pos (show Directive.Selection _ _ ∧ _ from take_),(Block.read_iff live).mpr block]
-    simp only [bind,Except.bind,pure,Except.pure,(Mode.change_table block).mpr mode]
+    rfl
   | named show_ no define_ kind pub =>
     rw [if_neg show_,if_neg (show ¬(Directive.Selection _ _ ∧ _) from no),if_pos define_,kind_iff.mpr kind]
     exact pub.run
@@ -64,7 +64,7 @@ theorem visit_iff (live : s.pos < lines.size) (ok : Mask hidden mask) :
       obtain ⟨b,read,done⟩ := Vive.Core.Result.bind_ok got
       have block := (Block.read_iff live).mp read
       cases done
-      exact ⟨_,.selected visible sel block ((Mode.change_table block).mp rfl)⟩
+      exact ⟨_,.selected visible sel block⟩
     next plain =>
       split at got
       next define_ =>
@@ -83,7 +83,7 @@ theorem visit_checked (live : s.pos < lines.size) : Result path (visit path line
 
 theorem Visit.forward (h : Visit path lines f s es t) (live : s.pos < lines.size) : s.pos < t.pos ∧ t.pos ≤ lines.size := by
   cases h with
-  | selected _ _ block _ => obtain ⟨_,_,_⟩ := block.bounds live; dsimp only; omega
+  | selected _ _ block => obtain ⟨_,_,_⟩ := block.bounds live; dsimp only; omega
   | named _ _ _ _ pub => obtain ⟨_,_,_⟩ := pub.toDefinition.extent; have := pub.index; dsimp [Entry.insert]; omega
   | hidden _ | other _ _ _ _ => dsimp only; omega
 

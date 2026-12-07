@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Template.Verification
-import ViveProofs.CoreSyntax.Composition.Template.Interval
 import ViveProofs.Parser.Family.Expansion.Source
 
 /-! Each concrete table or map survives in the expansion as an
@@ -34,8 +33,10 @@ theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pa
   have stor : Storage b := ⟨p,List.mem_of_getElem? part,by simp [label]⟩
   obtain ⟨_,aligned⟩ := h.event doc ev select stor
   obtain ⟨quiet,pair⟩ := aligned.part part label j (List.mem_range.mpr live)
-  obtain ⟨_,s⟩ := doc.copied ev select
-  have len := copy_span s part live
+  obtain ⟨_,_,_,_,s,_,closed⟩ := doc.copied ev select
+  have len : j*b.body.rows.size + offset (parts b) i + p.source.length ≤ e.rows.length := by
+    rw [closed,List.length_append]
+    exact Nat.le_trans (copy_span s part live) (Nat.le_add_right ..)
   let pos := first es b k j i
   let rs := interval e b j i p
   have width : rs.length = p.source.length := by

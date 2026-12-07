@@ -36,8 +36,11 @@ theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Writt
     dsimp only
     rw [(Output.switch_flow ..).1]
     exact (composed built.1 defs books ⟨body input part,empty,values⟩).append (marks _ _ _)
-  | selection _ src _ emit _ => exact selection src input emit
-  | instances _ src _ index made => exact instances src input defs (Projection.advance ok.1 ok.2 index) made.1
+  | selection _ src _ emit _ => exact (selection src input emit).append (marks _ _ _)
+  | instances _ src _ index made =>
+    dsimp only
+    rw [(Output.switch_flow ..).1]
+    exact (instances src input defs (Projection.advance ok.1 ok.2 index) made.1).append (marks _ _ _)
 
 private theorem forward (h : Pass.Step path lines mask fs s e t) (input : Written lines.toList)
     (defs : Providers fs) (old : Clean s) : Clean t := by

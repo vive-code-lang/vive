@@ -56,7 +56,7 @@ theorem Walk.ordered (h : Walk path lines mask s xs t) : Ordered xs := by
   | next _ step rest ih =>
     cases step with
     | named => exact .cons (fun _ m => rest.index m) ih
-    | hidden _ | selected _ _ _ _ | other _ _ _ _ => exact ih
+    | hidden _ | selected _ _ _ | other _ _ _ _ => exact ih
 
 end Collection
 

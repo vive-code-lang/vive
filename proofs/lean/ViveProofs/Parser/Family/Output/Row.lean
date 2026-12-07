@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Output.Copy
+import ViveProofs.Parser.Family.Assembly.Literal
 import ViveProofs.Parser.Family.Collection.Origin
 
 /-! Each copied row uses the original member index, defining file

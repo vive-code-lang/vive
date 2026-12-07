@@ -22,11 +22,6 @@ private theorem Step.named (h : Step path lines mask fs s e t) (pick : e.cause =
   cases h <;> cases pick
   exact ⟨by assumption,by assumption⟩
 
-private theorem Step.copied (h : Step path lines mask fs s e t) (pick : e.cause = .selection b) :
-    Block path lines e.first b ∧ Output.Selection path b e.rows := by
-  cases h <;> cases pick
-  exact ⟨by assumption,by assumption⟩
-
 private theorem Step.generated (h : Step path lines mask fs s e t) (pick : e.cause = .lookup rs) :
     Lookup.Expansion (Lookup.block path lines e.first) rs ∧ e.rows = rs.map (original (e.first+1)) := by
   cases h <;> cases pick
@@ -69,15 +64,21 @@ theorem Document.provider {files : Vive.Source.Files}
   exact ⟨src,m,mem,origin,rows,all⟩
 
 theorem Document.copied (h : Document path text deps p lines es last codes) (at_ : e ∈ es) (pick : e.cause = .selection b) :
-    Block path lines e.first b ∧ Output.Selection path b e.rows := by
+    Block path lines e.first b ∧ ∃ rows prior mode, Output.Selection path b rows ∧
+      Output.current prior rows mode ∧ e.rows = rows ++ Output.marks (e.first+1) mode prior := by
   obtain ⟨_,_,_,step⟩ := h.event at_
-  exact step.copied pick
+  cases step <;> cases pick
+  rename_i _ emit
+  have flow := ‹Output.Flow _ _ _›
+  exact ⟨by assumption,_,_,_,emit,flow.2,rfl⟩
 
 theorem Document.ordinal (h : Document path text deps p lines es last codes) (at_ : e ∈ es)
-    (pick : e.cause = .selection b) (hit : e.rows[k]? = some r) :
+    (pick : e.cause = .selection b) (hit : e.rows[k]? = some r)
+    (within : k < b.family.rows.size * b.body.rows.size) :
     ∃ i j, ∃ (hi : i < b.family.rows.size) (hj : j < b.body.rows.size), k = i*b.body.rows.size+j ∧
       SelectedRow path b b.family.rows[i] j r ∧ Located text b.body.rows[j] {number:=b.body.first+j+1} r := by
-  obtain ⟨region,rows⟩ := h.copied at_ pick
+  obtain ⟨region,_,_,_,rows,_,closed⟩ := h.copied at_ pick
+  rw [closed,List.getElem?_append_left (by simpa [Output.Copies.size rows] using within)] at hit
   exact rows.source region h.input hit
 
 theorem Document.lookup (h : Document path text deps p lines es last codes) (at_ : e ∈ es) (pick : e.cause = .lookup rs) :

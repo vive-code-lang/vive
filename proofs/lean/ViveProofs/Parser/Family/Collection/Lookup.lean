@@ -24,7 +24,7 @@ theorem Visit.lookup (h : Visit path lines mask s xs t) :
     · subst n
       simp [Entry.insert,Has,one.fresh]
     · simp [Entry.insert,Has,HashMap.getElem?_insert,same]
-  | hidden _ | selected _ _ _ _ | other _ _ _ _ => simp [Has]
+  | hidden _ | selected _ _ _ | other _ _ _ _ => simp [Has]
 
 theorem Walk.lookup (h : Walk path lines mask s xs t) :
     t.families[n]? = some d ↔ s.families[n]? = some d ∨ Has path xs n d := by
@@ -55,7 +55,7 @@ theorem Walk.unique (h : Walk path lines mask s xs t) : Unique xs := by
       have absent := rest.fresh m
       rw [eq] at absent
       simp [Entry.insert] at absent
-    | hidden _ | selected _ _ _ _ | other _ _ _ _ => exact ih
+    | hidden _ | selected _ _ _ | other _ _ _ _ => exact ih
 
 theorem Walk.count (h : Walk path lines mask s xs t) : t.families.size = s.families.size + xs.length := by
   induction h with
@@ -66,7 +66,7 @@ theorem Walk.count (h : Walk path lines mask s xs t) : t.families.size = s.famil
       have fresh := one.fresh
       rw [ih]
       simp [Entry.insert,HashMap.size_insert,HashMap.mem_iff_contains,HashMap.contains_eq_isSome_getElem?,fresh]; omega
-    | hidden _ | selected _ _ _ _ | other _ _ _ _ => exact ih
+    | hidden _ | selected _ _ _ | other _ _ _ _ => exact ih
 
 end Collection
 

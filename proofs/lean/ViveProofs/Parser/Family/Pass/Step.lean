@@ -85,13 +85,15 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
   | selection (at_ : route mask lines s.pos = .selection)
       (block : Block path lines s.pos b) (plain : ¬ Composed.Needed (masked mask) b)
       (emit : Output.Selection path b rows) (state : Output.Flow s.output rows buf) :
-      Step path lines mask fs s ⟨s.pos,b.body.stop,.selection b,rows⟩ ⟨b.body.stop,buf,true,s.books⟩
+      Step path lines mask fs s ⟨s.pos,b.body.stop,.selection b,rows ++ Output.marks (s.pos+1) buf.arithmetic s.output.arithmetic⟩
+        ⟨b.body.stop,buf.selectMode (s.pos+1) s.output.arithmetic,true,s.books⟩
   | instances (at_ : route mask lines s.pos = .selection)
       (block : Block path lines s.pos b) (nested : Composed.Needed (masked mask) b)
       (indexed : s.books.advance path s.output.rows = .ok books)
       (made : Composed.Built books.codes path fs (masked mask) b s.output.arithmetic buf) :
-      Step path lines mask fs s ⟨s.pos,b.body.stop,.instances b,buf.rows.toList⟩
-        ⟨b.body.stop,{buf with rows := s.output.rows ++ buf.rows},true,books⟩
+      Step path lines mask fs s ⟨s.pos,b.body.stop,.instances b,(buf.selectMode (s.pos+1) s.output.arithmetic).rows.toList⟩
+        ⟨b.body.stop,(let done := buf.selectMode (s.pos+1) s.output.arithmetic
+          {done with rows := s.output.rows ++ done.rows}),true,books⟩
   | literal (at_ : route mask lines s.pos = .literal) (state : Output.Flow s.output [copy lines s.pos] b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.literal,[copy lines s.pos]⟩ ⟨s.pos+1,b,s.expanded,s.books⟩
 
@@ -108,7 +110,24 @@ theorem Step.written (h : Step path lines mask fs s e t) :
     t.output.rows.toList = s.output.rows.toList ++ e.rows := by
   cases h with
   | hidden | lookup | project | iteration | definition | instances => simp [append]
-  | instance_ _ _ _ _ flow | repeated _ _ _ _ _ flow | selection _ _ _ _ flow | literal _ flow => exact flow.1
+  | instance_ _ _ _ _ flow | repeated _ _ _ _ _ flow | literal _ flow => exact flow.1
+  | selection _ _ _ _ flow => exact (flow.append (Output.switch_flow ..)).1
+
+/-- Loop events restore the incoming mode in both the buffer and the emitted text. -/
+theorem Step.restored (h : Step path lines mask fs s e t)
+    (loop : match e.cause with | .selection _ | .instances _ | .iteration => True | _ => False) :
+    t.output.arithmetic = s.output.arithmetic ∧ Output.current s.output.arithmetic e.rows s.output.arithmetic := by
+  cases h with
+  | selection _ _ _ _ flow =>
+    have closed := flow.append (Output.switch_flow _ (s.pos+1) s.output.arithmetic)
+    exact ⟨Output.switch_mode .., by simpa only [Output.switch_mode] using closed.2⟩
+  | iteration _ _ _ _ made | instances _ _ _ _ made =>
+    dsimp only
+    rw [Output.switch_mode,(Output.switch_flow ..).1]
+    have flow : Output.Flow {arithmetic:=s.output.arithmetic} _ _ := ⟨rfl,made.2⟩
+    have closed := flow.append (Output.switch_flow _ (s.pos+1) s.output.arithmetic)
+    exact ⟨rfl, by simpa only [Output.switch_mode] using closed.2⟩
+  | _ => contradiction
 
 theorem Step.expanded (h : Step path lines mask fs s e t) : t.expanded = (s.expanded || e.cause.changed) := by
   cases h <;> simp [Cause.changed]

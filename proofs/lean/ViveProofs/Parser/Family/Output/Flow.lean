@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Output
-import ViveProofs.Parser.Family.Scope.Order
+import ViveProofs.Parser.Family.Scope.Position
 import ViveProofs.Parser.Family.Mode.Change
 
 /-! The emitted rows append to the existing buffer. The arithmetic

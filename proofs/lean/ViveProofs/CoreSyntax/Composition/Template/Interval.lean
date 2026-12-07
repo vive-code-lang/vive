@@ -57,4 +57,9 @@ theorem copy_span (s : Selection path b out) (h : (parts b)[i]? = some p) (live 
   rw [Nat.succ_mul] at lo
   omega
 
+theorem picked_append (s : Selection path b out) (h : (parts b)[i]? = some p) (live : j < b.family.rows.size) :
+    picked b (out ++ tail) j (offset (parts b) i) p.source.length =
+      picked b out j (offset (parts b) i) p.source.length :=
+  short out tail (copy_span s h live)
+
 end ViveProofs.CoreSyntax.Composition.Template

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Output.Mode
+import ViveProofs.Parser.Family.Output.Index
 
 /-! Failure during emission identifies the original file, template
     row and brace column. The preceding copies and the earlier

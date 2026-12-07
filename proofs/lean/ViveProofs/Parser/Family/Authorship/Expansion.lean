@@ -32,10 +32,12 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
   | lookup _ exp => exact lookup exp src read live
   | repeated _ call _ _ emit _ => exact repeated emit defs call.resolves.1 src ⟨raw,where_⟩
   | instance_ _ call _ emit _ => exact named emit defs call.resolves.1 src ⟨raw,where_⟩
-  | selection _ region _ emit _ => exact selection emit region read src
+  | selection _ region _ emit _ => exact (selection emit region read src).append (marks src ⟨raw,where_⟩ _ _)
   | instances _ region _ _ built =>
     obtain ⟨_,_,_,part⟩ := region
-    exact composed built.1 part read defs src
+    dsimp only
+    rw [(Output.switch_flow ..).1]
+    exact (composed built.1 part read defs src).append (marks src ⟨raw,where_⟩ _ _)
   | iteration _ _ _ part built =>
     dsimp only
     rw [(Output.switch_flow ..).1]
