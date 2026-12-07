@@ -9904,3 +9904,5 @@ Interface review at `85c98c1404c78209ed0c65bb24358574e4d4eab3`: Review argument 
 Interface review at `8254923138ebbd4f04b33ec63c947fa27fd1f643`: Expose resident map edits through the storage module and reuse checked instance bounds in package proofs
 
 Interface review at `93916e26bca9b42842653fe6c9ff2dc1646cf721`: Review typed inputs and computed tables, child field selection, guarded templates, traversal over several collections, indexed loans and native callback contexts with the shared collection and numeric operations in both readers.
+
+Interface review at `3a462bb7f07c36ba427945071996e4165382e150`: Keep the full trailing zero count for scalar word parameters and reuse a narrow binary producer through SSA copies.
