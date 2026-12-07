@@ -847,6 +847,10 @@ fn allowed tag:word -> mask:word
 This returns 132 for either starting event. Only labels use the new
 scope, so a bare name inside an arm still refers to a local.
 
+An integer or byte-string statement match can list just the cases it handles.
+When none matches, execution continues after the match. A result used there
+needs a value on this path, just as it does after an `if`.
+
 To test a single bit, write `flags & Event::Stop.mask`. Here `Stop`
 has code 7, so its mask is 128. Within a selection of `Event`,
 `::Stop.mask` means the same thing. Codes 0 through 63 have masks.

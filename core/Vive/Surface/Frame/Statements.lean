@@ -346,7 +346,7 @@ private def MatchContext.literal (ctx : MatchContext) (key : Token) : Compile Na
 private def matchGuard (site : Site) (entry : Nat) (ctx : MatchContext) : Compile Unit := do
   if ctx.arms ≤ 4 then return
   let some keys := ctx.literals | return
-  let some fallback := ctx.fallback | return
+  let fallback := ctx.fallback.getD ctx.doneLabel
   let some first := keys[0]? | return
   let lo := keys.foldl min first
   let hi := keys.foldl max first
@@ -407,7 +407,8 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
     emit members[0]!.toSite [target ++ ":"]
     body
     if ← fallsThrough then emit site ["jump",done_]
-  let some fallback := defaultArm | problem (site.token "match") "byte match requires a default case"
+  if widths.isEmpty && defaultArm.isNone then problem (site.token "match") "expected a match arm"
+  let fallback := defaultArm.getD done_
   emit site [choose ++ ":"]
   let count ← freshWord
   let equal ← freshWord
@@ -640,9 +641,12 @@ mutual
       let entry := (← get).lines.size
       let outer := (← get).matchStack
       modify fun s => {s with matchStack := {subject, family, doneLabel := done_, nextLabel := next_} :: outer}
-      block
+      scopedBody (contents true)
       let ctx := (← get).matchStack.head!
-      unless ctx.fallback.isSome do problem t "word match requires a default case"
+      if ctx.fallback.isNone then
+        if let some row := ctx.outsideArm then problem row "expected a match arm"
+        if ctx.arms == 0 then problem t "expected a match arm"
+        emit t.toSite [ctx.nextLabel ++ ":"]
       matchGuard t.toSite entry {ctx with nextLabel := next_}
       modify fun s => {s with matchStack := outer}
       emit t.toSite [done_ ++ ":"]
@@ -707,10 +711,18 @@ mutual
         else operation
       else operation
 
-  private partial def contents : Compile Unit := do
+  private partial def contents (armList := false) : Compile Unit := do
     expect "{"
     while !(← accept "}") do
-      if (← peek).text == "<eof>" then problem (← peek) "expected }"
+      let t ← peek
+      if t.text == "<eof>" then problem t "expected }"
+      if armList then
+        if t.text == "{" then
+          scopedBody (contents true)
+          continue
+        if t.text != "case" || (← peekAt 1).text == "(" then
+          let stack := (← get).matchStack
+          modify fun s => {s with matchStack := {stack.head! with outsideArm := some t} :: stack.tail}
       statement
 
   private partial def openedBlock (fields : List PlaceBinding) : Compile Unit := scopedBody do

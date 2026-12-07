@@ -17,6 +17,7 @@ structure MatchContext where
   fallback : Option String := none
   literals : Option (Array Nat) := some #[]
   arms : Nat := 0
+  outsideArm : Option Token := none
   family : Option (String × CodeGroup) := none
   deriving Inhabited
 

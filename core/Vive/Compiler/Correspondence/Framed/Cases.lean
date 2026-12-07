@@ -29,13 +29,23 @@ private def Arm.target (a : Arm) (site : Site) (done_ : String) : Read String :=
   goto site done_
   return enter
 
-private def words (site : Site) (subject skip : String) (arm : Arm) : Read Unit := do
+/-- The family names the arm labels. Resolve each key once for the
+    literal prefilter and the ordered comparisons. -/
+private def armKeys (ctx : SyntaxContext) (family : Option (String × Surface.Frame.CodeGroup))
+    (arm : Arm) : Core.Result (List Expr) := do
+  if arm.wild then return []
   let ps := arm.pattern
-  let ctx ← syntaxContext
-  let keys ← if ps[1]?.any (·.val.text == "|") then do
-    let tokens ← liftM (alternativesOf ps)
-    tokens.mapM fun token => do word (← liftM (Phrase.read ctx [token] Surface.Frame.valueExpression))
-  else do pure [← word (← liftM (ps.read ctx Surface.Frame.valueExpression))]
+  let labels ← if ps[1]?.any (·.val.text == "|") then do
+    pure ((← alternativesOf ps).map fun key => [key])
+  else pure [ps]
+  labels.mapM fun (phrase : Phrase) => do
+    if let (some (name,group), [token]) := (family,phrase) then
+      if Identifier.valid token.val.text then
+        return Expr.literal token.val (← group.value name token.val.text)
+    phrase.read ctx Surface.Frame.valueExpression
+
+private def words (site : Site) (subject skip : String) (exprs : List Expr) : Read Unit := do
+  let keys ← exprs.mapM word
   let enter ← label
   let some last := keys.getLast? | throw "missing match key"
   for key in keys.dropLast do
@@ -45,23 +55,19 @@ private def words (site : Site) (subject skip : String) (arm : Arm) : Read Unit 
   effect site "eq" [subject, last] (.otherwise skip)
   mark site enter
 
-private def literals (ctx : SyntaxContext) (a : Arm) : Option (List Nat) := do
-  if a.wild then return []
-  let keys ← (alternativesOf a.pattern).toOption
-  keys.mapM fun k => do
-    match ← (Phrase.read ctx [k] Surface.Frame.valueExpression).toOption with
-    | .literal _ n => some n
-    | .boolean _ b => some (if b then 1 else 0)
-    | _ => none
+private def literal? : Expr → Option Nat
+  | .literal _ n => some n
+  | .boolean _ b => some (if b then 1 else 0)
+  | _ => none
 
 /-- The prefilter executes before the first arm. Its temporary places
     follow those of the arm bodies in the procedure's typed frame. -/
-private def prefilter (site : Site) (subject first otherwise_ : String) (arms : List Arm) :
+private def prefilter (site : Site) (subject first otherwise_ : String) (arms : List (List Expr)) :
     Read (List String) := do
-  if arms.length ≤ 5 then return []
-  let some groups := arms.mapM (literals (← syntaxContext)) | return []
-  let ns := groups.flatten
-  let some base := bitmapBase? ns (arms.length-1) | return []
+  let count := arms.countP (!·.isEmpty)
+  if count ≤ 4 then return []
+  let some ns := arms.flatten.mapM literal? | return []
+  let some base := bitmapBase? ns count | return []
   let idx ← if base == 0 then pure subject else do
     let i ← label
     effect site "sub" [i, subject, toString base]
@@ -73,18 +79,24 @@ private def prefilter (site : Site) (subject first otherwise_ : String) (arms : 
   effect site "eq" [bit, "0"] (.branch otherwise_ first)
   return if base == 0 then [bit] else [idx, bit]
 
-private def wordCases (site : Site) (subject : Expr) (arms : List Arm) : Read Unit := do
+private def wordCases (site : Site) (subject : Expr) (family : Option String) (arms : List Arm) : Read Unit := do
   let x ← temporary
   discard <| valueInto subject x
   let first ← label
   let fallback ← label
   let done_ ← label
-  let temps ← prefilter site x first fallback arms
+  let names ← family.mapM fun name => do
+    let some group := (← read).source.environment.codes.group? name | throw "unknown code family"
+    return (name,group)
+  let ctx ← syntaxContext
+  let labels ← liftM (arms.mapM (armKeys ctx names))
+  let otherwise_ := if arms.any Arm.wild then fallback else done_
+  let temps ← prefilter site x first otherwise_ labels
   mark site first
-  for arm in arms do
+  for (arm,keys) in arms.zip labels do
     let skip ← label
     if arm.wild then mark site fallback
-    else words site x skip arm
+    else words site x skip keys
     scopedBody arm.body
     goto site done_
     mark site skip
@@ -111,7 +123,7 @@ private def byteCases (site : Site) (subject : String) (arms : List Arm) : Read 
         let bytes ← liftM (Core.ByteLiterals.decode k.val.text)
         let next := (groups.getD bytes.size #[]).push (k.val, target)
         groups := groups.insert bytes.size next
-  let some fallback := default_ | throw "missing default byte case"
+  let fallback := default_.getD done_
   let lens := groups.keys.mergeSort (· ≤ ·)
   mark site dispatch
   let n ← temporary
@@ -161,12 +173,18 @@ private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : L
   modify fun s => {s with program := {s.program with commands := s.program.commands.set! entry (site, header)}}
   mark site done_
 
+private def matchSubject : Parse (Expr × Option String) := do
+  let expr ← Surface.Frame.valueExpression
+  if ← Surface.accept "as" then return (expr,some (← Surface.take).text)
+  return (expr,none)
+
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
-  let expr ← liftM (subject.read (← syntaxContext) Surface.Frame.valueExpression)
+  if arms.isEmpty then throw "expected a match arm"
+  let (expr,family) ← liftM (subject.read (← syntaxContext) matchSubject)
   let ty ← valueType expr
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
   if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
     return ← variantCases site (← word expr) record shared arms
-  wordCases site expr arms
+  wordCases site expr family arms
 
 end Vive.Compiler.Correspondence.Framed

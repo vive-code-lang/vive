@@ -1897,6 +1897,56 @@ fn caller(edit dst:mutbytes) -> a b c
     check_framed(work)
 
 
+def check_open_statement_matches(work):
+    source = """places: word
+codes Tag = Start=1001 Sample=1004 Skip=1008 Tick=1016 End=1032 Last=1064
+fn caller n other, data:bytes -> ordinal priority payload
+  ordinal = 11
+  match n as Tag
+    Start => ordinal = 1
+    Sample => ordinal = 2
+    Skip => ordinal = 3
+    Tick => ordinal = 4
+    End => ordinal = 5
+    Last => ordinal = 6
+  priority = 31
+  match n
+    other => priority = 41
+    1004 => priority = 42
+  payload = 55
+  match data
+    "" => payload = 17
+    "ok" => payload = 18
+    "no" => payload = 19
+    "present" => payload = 20
+"""
+    fn = export(work, source, [WORD, WORD, BYTE, c.c_size_t])
+    check_framed(work)
+    for n, other, text, expected in [
+        (1004, 1004, b"no", (2, 41, 19)),
+        (1004, 0, b"ok", (2, 42, 18)),
+        (1001, 0, b"present", (1, 31, 20)),
+        (1064, 0, b"", (6, 31, 17)),
+        (1018, 1018, b"zz", (11, 41, 55)),
+        (999, 0, b"hole", (11, 31, 55)),
+        (1065, 0, b"missing!", (11, 31, 55)),
+    ]:
+        data = (c.c_uint8 * len(text)).from_buffer_copy(text)
+        assert observe(fn, n, other, data, len(text)) == expected
+
+    path = work / "bad.vive"
+    for body, message in [
+        ("match n\n    1 => return 1", "not definitely"),
+        ("match data\n    \"hit\" => return 1", "not definitely"),
+        ("match n\n    1 | => return 1\n  return 2", "expected =>"),
+        ("match n\n    x = 1\n    2 => return 2\n  return 3", "expected a match arm"),
+    ]:
+        path.write_text("places: word\nfn caller n, data:bytes -> result\n  " + body + "\n")
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", path, "caller", "vive_caller"],
+                             text=True, capture_output=True)
+        assert bad.returncode and message in bad.stderr, bad.stderr
+
+
 def check_inline_codes(work):
     (work / "lane.vive").write_text("""codes Lane = Left Right lookup
 fn move_lane(x:word) -> y:word = x + Lane::Right
@@ -2448,7 +2498,7 @@ def main():
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
+        check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))
