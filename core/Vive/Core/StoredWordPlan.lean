@@ -1,3 +1,4 @@
+import Vive.Core.CallFrame.Model
 import Vive.Core.StoredWord.Frame
 import Vive.Core.RangeFacts
 import Vive.Core.IR.Comparison
@@ -106,14 +107,28 @@ private def widen (code : Nat) : Option Nat :=
   let raised := encode (loopBound (code - 1))
   if raised == code then none else some raised
 
-def merge (pc dst : Nat) (old incoming : Frame) :=
-  if dst ≤ pc then Frame.merge widen old incoming else Frame.join old incoming
+/-- A state reached by a sole forward edge replaces the previous value of
+    that edge. Alternative predecessors must join, and backedges can widen. -/
+def merge (inputs : Array Nat) (pc dst : Nat) (old incoming : Frame) :=
+  if dst ≤ pc then Frame.merge widen old incoming
+  else if inputs[dst]? == some 1 then incoming else Frame.join old incoming
 
-def edges (p : CheckedProc) (pc : Nat) (facts : Frame) : List (Nat × Frame) :=
-  match p.code[pc]? with
+@[inline] def outcomes (ins : Option Instr) (facts : α) (next : Op → Bool → α) : List (Nat × α) :=
+  match ins with
   | some (.jump dst) => [(dst,facts)]
-  | some (.step op yes no) => [(yes,transfer facts op true),(no,transfer facts op false)]
+  | some (.step op yes no) =>
+    (yes,next op true) :: (if CallFrame.canRefuse op then [(no,next op false)] else [])
   | _ => []
+
+private def inputs (code : Array Instr) : Array Nat := Id.run do
+  let mut counts := Array.replicate code.size 0
+  for ins in code do
+    for (dst,_) in outcomes (some ins) () (fun _ _ => ()) do
+      counts := counts.modify dst (·+1)
+  return counts
+
+def edges (p : CheckedProc) (pc : Nat) (facts : Frame) :=
+  outcomes p.code[pc]? facts (transfer facts)
 
 def entry (p : CheckedProc) : Frame := .unknown p.decl.slots.length
 
@@ -126,7 +141,7 @@ structure Certificate (p : CheckedProc) (step : Flow := edges p) where
 /-- Widen growing bounds while solving. Check the result against each
     ordinary edge independently of the worklist's merge policy. -/
 def solve (p : CheckedProc) (step : Flow) : Option (Certificate p step) := do
-  let table ← (Analysis.iterate p.code.size (entry p) merge step).2
+  let table ← (Analysis.iterate p.code.size (entry p) (merge (inputs p.code)) step).2
   if h : Analysis.closed (entry p) Frame.join step table then some ⟨table,h⟩ else none
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)

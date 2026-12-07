@@ -310,30 +310,33 @@ private theorem call_valid (valid : Valid facts s) (other : ∀ i, i ∉ args �
     Valid (transfer facts (.call name types args windows) ok) t :=
   transfer_sound valid (by intros; contradiction) (fun _ => (Range.writes other).2.2.1)
 
+private theorem reaches {proc : CheckedProc}
+    (fetch : proc.code[pc]? = some (.step op yes no)) (legal : ok = true ∨ CallFrame.canRefuse op) :
+    (if ok then yes else no,transfer facts op ok) ∈ edges proc pc facts := by
+  cases ok <;> simp_all [edges,outcomes]
+
 private theorem edge_sound (valid : Valid facts s) (step : Reference.RawStep proc policy pc s dst t) :
     ∃ out, (dst,out) ∈ edges proc pc facts ∧ Valid out t := by
   cases step with
-  | jump atPC => exact ⟨facts,by simp [edges,atPC],valid⟩
+  | jump atPC => exact ⟨facts,by simp [edges,outcomes,atPC],valid⟩
   | @op m instr out yes no atPC raw =>
-    refine ⟨_,?_,transfer_sound valid
+    exact ⟨_,reaches atPC (CallFrame.ordinary raw),transfer_sound valid
       (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1)⟩
-    cases e : out.ok <;> simp [edges,atPC,e]
   | @scheduled instr yes no ok _ atPC event =>
-    refine ⟨transfer facts instr ok,by cases ok <;> simp [edges,atPC],
+    refine ⟨_,reaches atPC (CallFrame.scheduled event),
       transfer_sound valid ?_ ?_⟩
     · cases event <;> intro _ _ hit <;> contradiction
     · cases event <;> intro _ hit <;> contradiction
   | @denied instr yes _ atPC why =>
-    refine ⟨transfer facts instr false,by simp [edges,atPC],
+    refine ⟨_,reaches (ok := false) atPC (.inr (CallFrame.denied why)),
       transfer_sound valid ?_ (fun _ _ => rfl)⟩
     cases why <;> intro _ _ hit <;> contradiction
   | @windowRefused _ name types args w ws yes atPC =>
-    exact ⟨transfer facts (.call name types args (w::ws)) false,by simp [edges,atPC],
+    exact ⟨_,reaches (ok := false) atPC (.inr rfl),
       call_valid valid (fun _ _ => rfl)⟩
   | @call yes no args name types windows atPC ok returned =>
-    refine ⟨transfer facts (.call name types args windows) ok,?_,
+    exact ⟨_,reaches (ok := ok) atPC (.inr rfl),
       call_valid valid (Range.call_other _ returned _)⟩
-    cases ok <;> simp [edges,atPC]
 
 /-- The actual successful Reference operations of a straight-line worker. -/
 inductive SuccessfulOps (policy : RunPolicy) : List Op → Slots → Slots → Prop where
