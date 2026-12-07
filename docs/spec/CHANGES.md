@@ -67,6 +67,12 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   This changes compile-time storage without changing the meaning
   of an input or a checked operation (VC-019).
 
+- When an access checks the last element of an ascending traversal, C
+  can compare the exclusive end against the length. An end of zero
+  still takes the failure edge. A local public worker that keeps calls
+  specializes only when it removes at least as much work as it retains
+  (VC-019).
+
 Existing application source and native callers need no changes.
 
 - Write `count(.. limit: n)?` to supply all the other inputs by name.
@@ -8938,3 +8944,5 @@ Interface review at `6d2523bfc1207155962ec3a3a46e6e3eaa53219c`: Review computed 
 Interface review at `e94465a6b097d4e55dce95a6b4c987fdc1f88f1c`: Review opaque field projections, positional calls and the fitted read prefix
 
 Interface review at `77452c5688608d4a5bff120c5079d756737577f8`: Review persistent word bounds and explicit construction of fields without zero defaults
+
+Interface review at `16c0f205624309a9a130e2e37ab2b390268b0521`: Review equivalent exclusive end guards and residual work after specializing calls
