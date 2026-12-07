@@ -189,11 +189,13 @@ def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
   if r.sourceLabels.isEmpty && p.body.isEmpty then
     if let "locals" :: ws := ln.words then return ← declare resolve r ln.location ws
     p := {p with locals := r.locals.toList}
+  -- Drop the reader’s reference to p.body so appendLine can extend it in place.
+  let ⟨_,names,locals,sourceLabels⟩ := r
   let (next,labels) ← problemAt ln.location do
     let line ← if fields.isEmpty then pure ln else
       ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln
-    appendLine resolve records p r.sourceLabels line
-  return {r with proc := next, sourceLabels := labels}
+    appendLine resolve records p sourceLabels line
+  return ⟨next,names,locals,labels⟩
 
 def finish (loc : String) (p : Proc) : Result Proc := do
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"

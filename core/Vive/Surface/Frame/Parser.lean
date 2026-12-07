@@ -448,7 +448,8 @@ def withScope (action : Compile α) : Compile α := do
   return result
 
 def scopedBody (body : Compile Unit) : Compile Unit := withScope do
-  let keep := (← get).mark
+  -- Retain the mark alone. Keeping the state alive copies the output on each block.
+  let keep ← State.mark <$> get
   body
   if (← get).mark != keep && (← fallsThrough) then closeTo keep
 
