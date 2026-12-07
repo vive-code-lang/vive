@@ -15,13 +15,14 @@ fragment BitmapWords first:word stop:word index mask local left right head tail
       if index == right then mask &= tail
       ..body
 
-# Successive unions with shifted copies grow the prefix to count copies.
+# At the loop head, done + size copies are covered, starting with the original.
+# Each shift adds at most that many and stops at count.
 fragment CoverShifts count:word step:word shift local done size
-  done = 1
-  while done < count
+  done size = 0, 1
+  while done + size < count
+    done += size
     size = min(done, count - done)
     shift = size *% step
-    done += size
     ..body
 
 namespace bitmap
