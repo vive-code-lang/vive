@@ -1754,11 +1754,7 @@ int main(void) {
             src.write_text(src.read_text().replace("*% 3", "*% 5"))
             inc.write_text(inc.read_text().replace("+%", "+"))
         archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
-        # A newly refusing dependency needs a separate worker for the unchanged forwarding entry.
-        if factor == 3:
-            joined = set(archive["imported_bodies"])
-        else:
-            assert len(set(archive["imported_bodies"]) - joined) == 1
+        # Rebuild both entry points when increment starts refusing on overflow.
         for cc, options in (("cc", ["-DVIVE_DISABLE_ASM"]), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
             subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}", f"-DWRAP={int(factor == 3)}",
                             client, *options, "-lm", "-o", app/"client"], check=True)

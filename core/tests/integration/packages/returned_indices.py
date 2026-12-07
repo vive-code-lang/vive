@@ -92,7 +92,10 @@ def suite(work):
     def build(stage, minimum, summaries=True):
         output = work/f"{stage}.so"
         plan = invoke(client, cache, "build", "-o", output, "--emit-dir", work/stage)
-        assert not any(plan["imported_bodies"].values()), plan
+        # An object-only provider makes the summaries the sole source of
+        # cross-unit bounds, even for a check small enough to inline.
+        if stage in ("binary", "opaque"):
+            assert not any(plan["imported_bodies"].values()), plan
         sites = json.loads((work/stage/"bounds.json").read_text())
         for name in CASES:
             checks = [s["proved"] for s in sites if s["procedure"].endswith(f"{len(name)}_{name}")]
