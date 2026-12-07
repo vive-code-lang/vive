@@ -928,7 +928,51 @@ pub echo(value:Reply) -> Reply { return value; }"
       if (Compiler.ValueABI.preflight sig broken).isOk then
         throw (IO.userError s!"accepted missing input check at pc {pc}")
 
+/-- The actual byte editor must be found under the authored store. The
+    two same-typed fields also admit an exchange through independent locals,
+    so typing alone cannot establish their order on either returned row. -/
+private def octetEditor : IO Unit := do
+  let (files,p) ← unit "type LE16 = bytes<u16le>
+struct Pair data spare:u8[4]
+fn edit_pair(edit pairs:Pair[2], offset:word)
+  pairs[1].data.LE16[0] += 3
+  pairs[1].data.LE16[offset] = 7
+"
+  let (g,names) ← IO.ofExcept (p.prepareRoots "edit_pair")
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "edit_pair")
+  let whole ← IO.ofExcept (Whole.certify (fileCatalog files p) v)
+  discard <| IO.ofExcept (Framed.certify whole)
+  for m in whole.members do
+    let q := m.actual
+    let code := q.code
+    let some (.step (.byteStore data off bits .u16le) yes no,i) :=
+      code.zipIdx.find? (fun (ins,_) => ins matches .step (.byteStore ..) ..) | continue
+    let some src := Framed.retained m.authored | throw (IO.userError "octet editor has no source")
+    -- Use independent locals for the opened fields. The canonical named
+    -- projections themselves prohibit repacking a sibling under the old name.
+    let locals := q.decl.locals.map fun s => {s with placeHome := none}
+    let selected := {q with decl := {q.decl with locals}}
+    let check := fun (change : String) (code : Array Instr) (ok : Bool) => do
+      let actual := selected.withCode code
+      let graph := {g with procs := g.procs.map fun (p : CheckedProc) => if p.decl.name == q.decl.name then actual else p}
+      discard <| IO.ofExcept ((Typing.certify graph "edit_pair").mapError (·.reason))
+      if (Framed.Body.certify src v.context graph actual).isOk != ok then
+        throw (IO.userError s!"wrong proof result for octet editor {change}")
+    check "original" code true
+    check "offset" (code.set! i (.step (.byteStore data bits bits .u16le) yes no)) false
+    check "byte order" (code.set! i (.step (.byteStore data off bits .u16be) yes no)) false
+    for exit in [false,true] do
+      let edge := fun (ins : Instr) => match ins with
+        | .step (.pack ..) next _ => match code[next]? with | some (.ret ok) => ok == exit | _ => false
+        | _ => false
+      let some (.step (.pack row [x,y]) a b,j) := code.zipIdx.find? (edge ·.1)
+        | throw (IO.userError s!"missing returned row on exit {exit}")
+      check s!"returned fields on exit {exit}" (code.set! j (.step (.pack row [y,x]) a b)) false
+    return
+  throw (IO.userError "missing octet editor")
+
 def main : IO Unit := do
+  octetEditor
   framedCalls
   returnOrder
   inputOrder
