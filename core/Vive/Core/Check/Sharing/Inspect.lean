@@ -12,7 +12,7 @@ private def Established (p : Checked) (key : Formal) :=
   ∀ q, p.findProc? key.1 = some q → ReadPlan p key
 
 private theorem required (done : problemAt loc (requireReadOnly (Forwarding.indexed p)
-    p.proceduresByName[n]! i why) = .ok ()) : Established p (n,i) := by
+    cache p.proceduresByName[n]! share i why) = .ok ()) : Established p (n,i) := by
   intro q found
   have hit := of_mapError done
   unfold requireReadOnly at hit
@@ -23,7 +23,8 @@ private theorem required (done : problemAt loc (requireReadOnly (Forwarding.inde
   have eq := (findDecl?_member found).2
   change q.decl.name = n at eq
   rw [←eq]
-  exact accepts_plan (by rw [eq]; exact found) (indexed_lookup p) good
+  apply accepts_plan (by rw [eq]; exact found) (indexed_lookup p)
+  simpa using good
 
 private theorem maintaining {step : α → β → Result (ForInStep β)} {xs : List α}
     (P : β → Prop) (Q : α → Prop) (done : forIn xs init step = .ok out) (start : P init)

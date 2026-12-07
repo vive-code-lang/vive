@@ -57,16 +57,14 @@ theorem Admission.validated_positions (prepared : prepareBindings p mode imports
   cases route : unit.checked.methods.preparesInstances || unit.checked.needsLogicalInstances
   all_goals simp only [route, Bool.false_eq_true, if_false, if_true, pure_bind] at done
   · obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨_,hit,_⟩ := bind_ok done
-    exact ScalarInputs.checked_positions hit
+    obtain ⟨_,uses,_⟩ := bind_ok done
+    exact ScalarInputs.checked_positions (ScalarInputs.checked_uses uses).2
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,batch⟩ := bind_ok done
   obtain ⟨⟨_,_,_⟩,src,batch⟩ := bind_ok batch
-  obtain ⟨_,_,batch⟩ := bind_ok batch
-  obtain ⟨_,hit,_⟩ := bind_ok batch
-  exact ScalarInputs.original src (ScalarInputs.checked_positions hit)
+  obtain ⟨_,uses,_⟩ := bind_ok batch
+  exact ScalarInputs.original src (ScalarInputs.checked_positions (ScalarInputs.checked_uses uses).2)
 
 theorem check_readonly (done : check p = .ok out) : ScalarInputs.Declared out := by
   obtain ⟨_,ready,rfl⟩ := check_prepared done

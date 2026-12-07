@@ -154,14 +154,12 @@ def Admission.checkBindings (p : Program) (rechecking : Bool)
   let specialized := checked.methods.preparesInstances || logicalInstances
   finiteNativeInstantiations checked
   unless specialized do
-    ScalarInputs.checkCalls checked unit.sources
-    ScalarInputs.checkRequiredReadOnly checked
+    ScalarInputs.checkUses checked unit.sources
   let instances ← checked.methodInstances (visitOrdinary := logicalInstances)
   let (safety, instances) ← if specialized then do
     Requirements.checkInstances checked instances
     let (safety, visits, sources) ← AdmissionInstances.prepare checked instances unit.sources
-    ScalarInputs.checkCalls safety sources
-    ScalarInputs.checkRequiredReadOnly safety
+    ScalarInputs.checkUses safety sources
     pure (safety, visits)
   else pure (checked, instances)
   let requirements ← Requirements.infer safety instances imports.requirements

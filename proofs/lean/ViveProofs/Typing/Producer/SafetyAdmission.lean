@@ -58,9 +58,8 @@ private theorem scanned (accepted : Admission.checkBindings raw mode finish {} n
     obtain ⟨_,_,scan⟩ := bind_ok accepted
     obtain ⟨_,again,scan⟩ := bind_ok scan
     cases Except.ok.inj (again.symm.trans produced)
-    obtain ⟨_,calls_,scan⟩ := bind_ok scan
-    obtain ⟨_,use,_⟩ := bind_ok scan
-    exact ⟨⟨ys,aligned,calls_,use⟩,contains⟩
+    obtain ⟨_,uses,_⟩ := bind_ok scan
+    exact ⟨⟨ys,aligned,ScalarInputs.checked_uses uses⟩,contains⟩
   simp only [active,if_false] at path
   rw [path.1]
   exact ⟨Admission.scanned selected accepted (Bool.eq_false_iff.mpr active),fun q m => ⟨q,m,rfl,id⟩⟩

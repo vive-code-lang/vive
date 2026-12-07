@@ -26,10 +26,9 @@ theorem Admission.scanned (prepared : prepareBindings p mode {} none except = .o
   unfold ScalarInputs.Direct at plain
   simp only [plain, Bool.false_eq_true,if_false] at done
   obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,calls,done⟩ := bind_ok done
-  obtain ⟨_,positions,_⟩ := bind_ok done
+  obtain ⟨_,uses,_⟩ := bind_ok done
   have len := congrArg List.length (prepared_names prepared)
-  exact ⟨unit.sources,by simpa using len,calls,positions⟩
+  exact ⟨unit.sources,by simpa using len,ScalarInputs.checked_uses uses⟩
 
 theorem check_scanned (ok : check raw = .ok p) (plain : ScalarInputs.Direct p) : ScalarInputs.Scanned p := by
   obtain ⟨_,ready,rfl⟩ := check_prepared ok

@@ -34,36 +34,49 @@ private def writeOrigin {p : Checked} (ctx : Forwarding p) (proc : CheckedProc) 
     return s!"'{line.words.head!}' at {line.location} may write '{input}' in '{name}'."
   return s!"'{proc.decl.name}' may write its entry value."
 
-private def multipleRequests (proc : CheckedProc) :=
-  (proc.decl.requiredReadOnly matches _ :: _ :: _) && proc.code.any (· matches .step (.call ..) ..)
+/-- Argument checks and declared-input checks see the same program. Keep
+    the forwarding graph lazy and share it across both phases. -/
+abbrev Requests (p : Checked) :=
+  { index : Thunk Forwarded.Index // index = deferredIndex (fun _ => Forwarded.prepare p) }
+
+/-- Share call positions when several formals need evidence or one
+    formal reaches several parameters at the same call. -/
+private def sharedCalls (proc : CheckedProc) (positions : List α) (position : α → Nat) : Bool :=
+  match positions with
+  | _ :: _ :: _ => proc.code.any (· matches .step (.call ..) ..)
+  | [] => false
+  | [arg] => proc.code.any fun ins =>
+    match ins with
+    | .step (.call _ _ args _) .. => args.count (position arg) > 1
+    | _ => false
 
 /-- Reuse call positions for multiple requests in one worker. On failure
     the ordinary checks still choose the first diagnostic and its origin. -/
-private def requested {p : Checked} (ctx : Forwarding p) (cache : Thunk Forwarded.Index)
+private def requested {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     (share : Bool) (q : CheckedProc) (i : Nat) :=
-  (share && q.decl.nativeLeaf.isNone && cache.get.preserves p ctx (q.decl.name,i)) ||
+  (share && q.decl.nativeLeaf.isNone && cache.val.get.preserves p ctx (q.decl.name,i)) ||
     acceptsReadOnly p q i ctx
 
-@[simp] private theorem requested_eq (p : Checked) (share) (q) (i) :
-    requested (.indexed p) (deferredIndex fun _ => Forwarded.prepare p) share q i =
+@[simp] private theorem requested_eq (cache : Requests p) (share) (q) (i) :
+    requested (.indexed p) cache share q i =
       acceptsReadOnly p q i (.indexed p) := by
   apply Bool.eq_iff_iff.mpr
   simp only [requested,Bool.or_eq_true,Bool.and_eq_true]
   refine ⟨?_,Or.inr⟩
   rintro (⟨⟨_,none_⟩,ok⟩|ok)
-  · have yes := Forwarded.covered p q i ok
+  · rw [cache.property] at ok
+    have yes := Forwarded.covered p q i ok
     simp [Id.run,acceptsReadOnly,Option.isNone_iff_eq_none.mp none_,yes]
   · exact ok
 
 /-- Ordinary logical scalar inputs retain their entry values on both exits.
     Explicit Core procedures carry no requests. Non-scalars keep their existing
     resource/view rules; abstract parameters are checked again in concrete views. -/
-def checkRequiredReadOnly (program : Checked) : Result Unit := do
+def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,rfl⟩) : Result Unit := do
   let ctx := Forwarding.indexed program
-  let cache := deferredIndex fun _ => Forwarded.prepare program
   for proc in program.procs do
     let args := proc.decl.args.toArray
-    let share := multipleRequests proc
+    let share := sharedCalls proc proc.decl.requiredReadOnly id
     for i in proc.decl.requiredReadOnly do
       let some input := args[i]? |
         throw s!"{proc.decl.location}: invalid logical readonly input position {i}"
@@ -72,9 +85,9 @@ def checkRequiredReadOnly (program : Checked) : Result Unit := do
       if input.ty.isScalar && !requested ctx cache share proc i then
         throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
 
-def requireReadOnly {p : Checked} (ctx : Forwarding p) (target : CheckedProc)
-    (position : Nat) (actual : String) : Result Unit :=
-  if acceptsReadOnly p target position ctx then .ok ()
+def requireReadOnly {p : Checked} (ctx : Forwarding p) (cache : Requests p)
+    (target : CheckedProc) (share : Bool) (position : Nat) (actual : String) : Result Unit :=
+  if requested ctx cache share target position then .ok ()
   else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back. {writeOrigin ctx target position} Supply a distinct writable place for this argument."
 
 def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × ProcInstance × List Nat) := Id.run do
@@ -95,7 +108,7 @@ def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Na
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Once a resolved parameter is verified, every call in this
     checked program can use that result. -/
-def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
+def checkCalls (program : Checked) (sources : List Proc) (cache : Requests program := ⟨_,rfl⟩) : Result Unit := do
   let byName := deferredIndex fun _ => program.proceduresByName
   let ctx := Forwarding.indexed program byName
   let tables := deferredIndex fun _ => BankEffects.index byName.get
@@ -111,6 +124,9 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
       let selected := candidateArguments slots firstLiteral args
       if selected.isEmpty then continue
       let location := caller.decl.body[pc]!.location
+      let scalar := deferredIndex fun _ =>
+        let target := byName.get[inst.name]!
+        requireReadOnly ctx cache target (sharedCalls target selected Prod.snd)
       for (slot, position) in selected do
         let actual := slots[slot]!
         if actual.ty.isByteView then
@@ -126,7 +142,18 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
           if verified.contains key then continue
           let what := if FieldProjection.isActual actual.name then actual.name
             else if isLiteralSlot actual.name then "a word literal" else s!"repeated '{actual.name}'"
-          problemAt location (requireReadOnly ctx byName.get[inst.name]! position what)
+          problemAt location (scalar.get position what)
           verified := verified.insert key
+
+def checkUses (program : Checked) (sources : List Proc) : Result Unit := do
+  let cache : Requests program := ⟨_,rfl⟩
+  checkCalls program sources cache
+  checkRequiredReadOnly program cache
+
+theorem checked_uses (accepted : checkUses p sources = .ok ()) :
+    checkCalls p sources = .ok () ∧ checkRequiredReadOnly p = .ok () := by
+  unfold checkUses at accepted
+  obtain ⟨_,calls,formals⟩ := Result.bind_ok accepted
+  exact ⟨calls,formals⟩
 
 end Vive.Core.ScalarInputs
