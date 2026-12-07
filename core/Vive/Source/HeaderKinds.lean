@@ -18,6 +18,9 @@ def begins (s : Substring) : List String → Bool
 
 end RowHead
 
+def Bodies.isPlaceDeclaration (s : Substring) :=
+  RowHead.begins s ["defaults"] || RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
+
 def Bodies.assemblyWords := ["private","asm","fn"]
 
 namespace Headers

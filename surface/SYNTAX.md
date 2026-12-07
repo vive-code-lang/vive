@@ -1836,6 +1836,15 @@ In `if enabled && advance_step(edit step)?`, a negative `enabled` runs
 the call once and zero skips it. Write `!enabled` to test for zero.
 [Integer conditions](../core/tests/integration/integers/kernels.vive)
 
+To set both the type of unannotated places and the arithmetic mode, write
+`defaults word wrapping`. This is equivalent to `places: word` followed by
+`arithmetic wrapping`. For example, `previous(0)` returns the maximum word.
+
+```vive
+defaults word wrapping
+fn previous n => n - 1
+```
+
 ### Use the caller’s floating-point environment
 
 For a module of native floating formulas, add `ambient` to the word

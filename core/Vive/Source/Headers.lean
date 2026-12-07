@@ -342,7 +342,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if starts ["private","table"] && !ctx.exportedOnly then
     return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}
   if isPlaceDeclaration slice then
-    let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
+    let ((defaults,_),_) ← Pass.finish (Frame.Logical.placeSettings s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
     return {s with defaults}
   if Frame.ColumnTypes.starts slice then
     return {s with columnTypes := ← Frame.ColumnTypes.read (ctx.line r)}

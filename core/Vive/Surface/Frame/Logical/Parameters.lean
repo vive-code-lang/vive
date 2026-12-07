@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Normalize
+import Vive.Surface.Frame.TypePolicy
 import Vive.Surface.Declarations.Headers
 
 /-! Place names, parameter groups and named frame states of logical
@@ -37,9 +38,6 @@ def parameterNames (stop : List String) : Parse (List String) := do
   let first ← symbol
   let rest ← manyWhile (fun t => !(":" :: "," :: stop).contains t.text) symbol
   return first :: rest.toList
-
-def typeWord (stop : List String) : Parse String :=
-  TypeNames.expandNotation <$> parseWord stop
 
 def annotation (stop : List String) : Parse (Option String) := do
   if ← Surface.accept ":" then return some (← typeWord ("," :: stop))
@@ -228,8 +226,18 @@ def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
     return {known with defaultType := some ty}
   namedDefaults known .places
 
+def placeSettings (known : PlaceTypes) : Parse (PlaceTypes × Option Source.ArithmeticMode) := do
+  if (← Surface.peek).text == "defaults" then
+    let (ty,mode) ← typePolicy
+    return ({known with defaultType := some ty}, some mode)
+  return (← placeDefaults known, none)
+
+def readPlaceSettings (path : String) (line : Nat) (text : String) (known : PlaceTypes) :
+    Except String (PlaceTypes × Option Source.ArithmeticMode) := do
+  return (← Pass.finish (placeSettings known) {path,tokens := ← lexFrame path text line}).1
+
 def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
-  return (← Pass.finish (placeDefaults known) {path,tokens := ← lexFrame path text line}).1
+  return (← readPlaceSettings path line text known).1
 
 def frameState : Parse String := do
   Surface.expect "%"

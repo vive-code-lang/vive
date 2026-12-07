@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-places: word
-arithmetic wrapping
+defaults word wrapping
 
 # Split the 128-bit counter and 64-bit key into low-to-high 32-bit lanes.
 # Each round exchanges the two products and xors in the advancing key.

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Arithmetic
+import ViveProofs.Text.Join
+import ViveProofs.Parser.Headers.Defaults
 import ViveProofs.Parser.Family.Directive.Copied
 import ViveProofs.CoreSyntax.Unicode.Sentence
 
@@ -31,11 +33,22 @@ theorem parse_iff : ArithmeticMode.parse? xs = some mode ↔ xs = words mode := 
   cases a <;> unfold ArithmeticMode.parse? <;> split <;> simp_all [read_iff,words]
 
 def Selects (row : String) (mode : ArithmeticMode) :=
-  Directive.Starts row.toList keyword ∧ Sentence row.toList (keyword :: words mode)
+  (Directive.Starts row.toList "defaults" ∧ ∃ ty, Headers.PolicyRow "<source>" 1 row ty mode) ∨
+  (¬Directive.Starts row.toList "defaults" ∧ Directive.Starts row.toList keyword ∧ Sentence row.toList (keyword :: words mode))
 
 theorem selects_iff (row : String) : arithmeticMode? row.toSubstring = some mode ↔ Selects row mode := by
   unfold Selects keyword arithmeticMode?
-  rw [←CoreSyntax.Unicode.tokens_iff,←Directive.starts_row]
+  simp only [←CoreSyntax.Unicode.tokens_iff,←Directive.starts_row,←Headers.read_policy_iff]
+  by_cases combined : Vive.Surface.Frame.FamilyDirective.starts row.toSubstring "defaults"
+  · simp only [combined,↓reduceIte,true_and,not_true_eq_false,false_and,or_false]
+    have eq : row.toSubstring.toString = row := by
+      have src := Text.Suffix.start row
+      have h : Text.Suffix row 0 (row.toList ++ []) := by simpa using src
+      change row.extract ⟨0⟩ ⟨row.utf8ByteSize⟩ = _
+      rw [src.size,h.extract]; rfl
+    rw [eq]
+    cases e : Vive.Surface.Frame.Logical.readTypePolicy "<source>" 1 row <;> simp [e,Except.toOption,Prod.ext_iff]
+  simp only [combined,Bool.false_eq_true,↓reduceIte,false_and,not_false_eq_true,true_and,false_or]
   unfold Vive.Source.tokens
   by_cases head : Vive.Surface.Frame.FamilyDirective.starts row.toSubstring "arithmetic"
   · simp only [head,Bool.not_true,Bool.false_eq_true,↓reduceIte,true_and]
@@ -75,7 +88,11 @@ private theorem body (mode : ArithmeticMode) : Sentence mode.text.toList (words 
 theorem marker (mode : ArithmeticMode) : arithmeticMode? (arithmeticLine mode).toSubstring = some mode := by
   rw [selects_iff]
   have text : (arithmeticLine mode).toList = keyword.toList ++ ' ' :: mode.text.toList := by simp [arithmeticLine,keyword]
-  refine ⟨⟨_,text,.inl rfl⟩,?_⟩
+  refine .inr ⟨?_,⟨_,text,.inl rfl⟩,?_⟩
+  · rintro ⟨_,eq,_⟩
+    rw [text] at eq
+    have diff := congrArg List.head? eq
+    simp [keyword] at diff
   rw [text]
   exact .word (directive _) (.gap (by decide) (body mode))
 

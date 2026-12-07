@@ -100,6 +100,7 @@ family-declaration = family-member | logical-type-decl | ambient-declaration
                      [ "static", "else", NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
 arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
 family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
+                    | "defaults", frame-word, arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
 signature-declaration = "signature", ( [ "edit" ], ":", typed-role, { [ "," ], typed-role }

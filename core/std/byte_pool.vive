@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 imports byte_io byte_index owned_vector splitmix64 swap
-places: word
-arithmetic wrapping
+defaults word wrapping
 
 # A short key fits beside its length tag. For a longer key, the last
 # eight bytes seed the fold, overlapping the preceding word on a partial

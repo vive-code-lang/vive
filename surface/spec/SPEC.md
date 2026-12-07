@@ -830,6 +830,13 @@ A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s
 
 ### Select word arithmetic and floating precision
 
+The declaration `defaults Type mode` has the same effect as `places: Type`
+followed by `arithmetic mode`. For example, `defaults Count wrapping` uses
+the type `Count` for unannotated places and wrapping word arithmetic in
+subsequent logical bodies. The mode may include `ambient`. Each setting
+has the same scope and precedence as its separate declaration, including
+within a declaration family. [Source examples](../../core/tests/integration/source_forms/logical_calls.py)
+
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
 A logical compound assignment applies a numeric operator to a writable place, including a field, an indexed element or a field of an element. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
@@ -1994,6 +2001,7 @@ family-declaration = family-member | logical-type-decl | ambient-declaration
                      [ "static", "else", NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
 arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
 family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
+                    | "defaults", frame-word, arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
 signature-declaration = "signature", ( [ "edit" ], ":", typed-role, { [ "," ], typed-role }

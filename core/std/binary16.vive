@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-places: word
-arithmetic wrapping
+defaults word wrapping
 
 # Widen the encoding, including the sign and signaling bit of a NaN.
 fn f16_bits_to_f32_bits bits -> wide

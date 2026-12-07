@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-places: word
-arithmetic wrapping
+defaults word wrapping
 
 namespace crc_msb
 

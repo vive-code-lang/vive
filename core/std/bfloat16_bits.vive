@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-places: word
-arithmetic wrapping
+defaults word wrapping
 
 # Embed the low 16 bits exactly, including signaling NaNs and their payloads.
 fn bf16_bits_to_f32_bits bits -> wide = (bits & 65535) << 16

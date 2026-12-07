@@ -133,7 +133,7 @@ private def headers (path : String) (spans : Comments.Spans) (collectTyped := fa
         let bare := Frame.symbolText ((Site.atPosition line 1).token bare)
         if names.contains bare then ambiguous := ambiguous.insert bare
         names := names.insert bare
-    if words.head? == some "places" || words.head? == some "places:" then
+    if Bodies.isPlaceDeclaration text.toSubstring then
       defaults ← Frame.Logical.placeTypes path line text defaults
     else if words.head? == some "signature" then
       let (name,sig) ← Frame.Logical.signature path line text defaults signatures

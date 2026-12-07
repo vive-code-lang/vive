@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import word_product.vive
 
-places: word
-arithmetic wrapping
+defaults word wrapping
 
 # Visit (first + i*step) % modulus for 0 <= i < count.
 static for operation probe in [residue_count 0, residue_any 1]

@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import crc_msb.vive
 
-places: word
-arithmetic checked
+defaults word checked
 
 namespace crc16_ansi
 

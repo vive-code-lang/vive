@@ -2232,8 +2232,39 @@ fn caller(seed) -> low next changed
     check_framed(work)
 
 
+def check_type_policy(work):
+    fn = export(work, """type Count = word
+signature: tag:u8
+defaults Count wrapping
+family Sample operation
+  defaults Count checked
+  fn operation n => n - 1
+instantiate Sample inner
+
+private defaults n => n - 1
+
+defaults Count checked
+proc physical in val x:word out?:word ok = out err =
+  sub out x 1
+  return ok
+end
+
+fn caller n tag -> inside outside manual
+  inside = word(tag)
+  if try inner n hit
+    inside = hit
+  outside = defaults(n)?
+  manual = physical(n)?
+""", [WORD, c.c_uint8])
+    maximum = (1 << 64) - 1
+    assert observe(fn, 0, 13) == (13, maximum, maximum)
+    assert observe(fn, 2, 13) == (1, 1, 1)
+    check_framed(work)
+
+
 def check_ambient_mode(work):
-    for prefix in ("arithmetic checked ambient\nfn caller", "fn caller [wrapping ambient]"):
+    for prefix in ("arithmetic checked ambient\nfn caller", "defaults f64 wrapping ambient\nfn caller",
+                   "fn caller [wrapping ambient]"):
         (work / "caller.vive").write_text(f"{prefix} x y:f64 -> :f64 = x + y\n")
         check_framed(work)
 
@@ -3266,7 +3297,7 @@ def main():
         check_indexed_methods, check_indexed_places, check_indexed_header, check_indexed_octets, check_slot_header,
         check_default_inputs, check_default_results, check_repeated_result, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
-        check_word_conditions, check_ambient_mode, check_prefix_count,
+        check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
