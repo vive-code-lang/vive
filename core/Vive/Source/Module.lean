@@ -642,9 +642,8 @@ def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Fra
   let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
   {nominals with provider? := nominalProvider? seed scope.index scope.visible[file]?}
 
-/-- Pair import rows with resolved paths as in snapshot replay. A contiguous
-    run shares one interval even in a long chain of distinct providers. -/
-private def Files.publicImports (files : Files) : PublicImports := Id.run do
+/-- Pair public import rows with resolved paths as in snapshot replay. -/
+private def Files.publicEdges (files : Files) : Reachable.Imports := Id.run do
   let mut edges : Reachable.Imports := {}
   for (file,src) in files.texts do
     let some deps := files.dependencies[file]? | continue
@@ -652,8 +651,14 @@ private def Files.publicImports (files : Files) : PublicImports := Id.run do
     for dep in fileImports src (files.declaredModule? file), path in deps.reverse do
       if dep.public_ then
         edges := edges.alter file (fun paths => some (path :: paths.getD []))
-  if edges.isEmpty then return {}
-  return .ofOrder edges {files with dependencies := edges}.importOrder
+  return edges
+
+def Files.exportedFiles (files : Files) (root : String) : Reachable.Paths :=
+  Reachable.visit files.publicEdges {} [root]
+
+private def Files.publicImports (files : Files) : PublicImports :=
+  let edges := files.publicEdges
+  if edges.isEmpty then {} else .ofOrder edges {files with dependencies := edges}.importOrder
 
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/

@@ -238,11 +238,20 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       ("nativeTrust",← nativeTrust graph)]
   return object [("exports",encode exports)]
 
+private def exported (evidence : Evidence) (origin? : Option String) : String → Bool :=
+  match evidence, origin? with
+  | .standalone (some files), some root => (files.exportedFiles root).contains
+  | _, _ => fun path => origin?.all (· == path)
+
+def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=
+  let visible := exported evidence origin?
+  fun q => !q.decl.isPrivate && visible q.decl.origin
+
 def report (p : Checked) (name? : Option String) (origin? : Option String := none)
     (evidence : Evidence := .standalone none) : Result Value := do
   let roots ← match name? with
     | some name => pure [← p.procedure name]
-    | none => pure (p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin))
+    | none => pure (p.procs.filter (publicEntry evidence origin?))
   entries p roots evidence
 
 def ownedByFile (path : String) (q : CheckedProc) : Bool :=

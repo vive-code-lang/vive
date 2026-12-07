@@ -58,6 +58,10 @@ def FileInput.query (input : FileInput) (args : List String) : Result JsonOutput
   if args == ["--entries"] then return ← inventory p owned evidence
   let some name := args.head? | report p none (some root) evidence
   let mut key := name
+  if evidence matches .standalone _ then
+    let q ← p.procedure name
+    unless owned q || publicEntry evidence (some root) q do
+      throw s!"procedure '{name}' is outside the public interface of '{root}'"
   if evidence matches .client _ then
     let candidates := p.procs.filter fun q => owned q && (q.decl.name == name || q.decl.sourceName == name)
     let [entry] := candidates | throw s!"unknown or ambiguous Surface entry '{name}'"

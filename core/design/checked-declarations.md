@@ -170,6 +170,8 @@ whether the selected edits preserve the checked program.
 
 ## Check proof coverage
 
+With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
+
 From the repository root, query one named [deque operation](../std/owned_deque.vive).
 
 ```sh

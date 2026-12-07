@@ -74,7 +74,7 @@ theorem entries_names (ok : entries p roots evidence brief = .ok output) :
   rfl
 
 theorem report_public (ok : report p none source evidence = .ok output) :
-    labels? output = some ((p.procs.filter fun q => !q.decl.isPrivate && source.all (· == q.decl.origin)).map Label.ofProc) :=
+    labels? output = some ((p.procs.filter (publicEntry evidence source)).map Label.ofProc) :=
   entries_labels ok
 
 theorem report_named (ok : report p (some n) source evidence = .ok output) :

@@ -117,7 +117,7 @@ theorem report_issued (done : report p (some name) origin evidence = .ok output)
   exact ⟨q,hit,entries_issued (roots := [q]) done rfl⟩
 
 theorem report_all_issued (done : report p none origin evidence = .ok output)
-    (hit : (p.procs.filter fun q => !q.decl.isPrivate && origin.all (· == q.decl.origin))[i]? = some q) :
+    (hit : (p.procs.filter (publicEntry evidence origin))[i]? = some q) :
     Nonempty (IssuedClaims p evidence q.decl false output i) :=
   entries_issued done hit
 
