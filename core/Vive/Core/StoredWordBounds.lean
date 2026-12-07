@@ -310,51 +310,29 @@ private theorem call_valid (valid : Valid facts s) (other : ∀ i, i ∉ args �
     Valid (transfer facts (.call name types args windows) ok) t :=
   transfer_sound valid (by intros; contradiction) (fun _ => (Range.writes other).2.2.1)
 
-private theorem loop_bound (h : n ≤ cap) (wide : n ≤ wordMax) : n ≤ loopBound cap := by
-  unfold loopBound
-  repeat' split
-  all_goals first | omega | exact wide
-
-private theorem arrival_valid (valid : Valid facts s) : Valid (arrival pc dst facts) s := by
-  unfold arrival
-  split
-  · intro i w hit
-    rw [Frame.get_map _ _ _ (by simp)] at hit
-    cases h : facts.get? i with
-    | none => simp [h] at hit
-    | some code =>
-      simp [h] at hit
-      rw [← hit]
-      cases code with
-      | zero => exact full _
-      | succ cap =>
-        change Range.word s i ≤ decode (encode (loopBound cap))
-        exact encode_bound (loop_bound (valid i _ h) (full _)) (full _)
-  · exact valid
-
 private theorem edge_sound (valid : Valid facts s) (step : Reference.RawStep proc policy pc s dst t) :
     ∃ out, (dst,out) ∈ edges proc pc facts ∧ Valid out t := by
   cases step with
-  | jump atPC => exact ⟨arrival pc dst facts,by simp [edges,atPC],arrival_valid valid⟩
+  | jump atPC => exact ⟨facts,by simp [edges,atPC],valid⟩
   | @op m instr out yes no atPC raw =>
-    refine ⟨arrival pc (if out.ok then yes else no) _,?_,arrival_valid (transfer_sound valid
-      (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1))⟩
+    refine ⟨_,?_,transfer_sound valid
+      (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1)⟩
     cases e : out.ok <;> simp [edges,atPC,e]
   | @scheduled instr yes no ok _ atPC event =>
-    refine ⟨arrival pc (if ok then yes else no) (transfer facts instr ok),by cases ok <;> simp [edges,atPC],
-      arrival_valid (transfer_sound valid ?_ ?_)⟩
+    refine ⟨transfer facts instr ok,by cases ok <;> simp [edges,atPC],
+      transfer_sound valid ?_ ?_⟩
     · cases event <;> intro _ _ hit <;> contradiction
     · cases event <;> intro _ hit <;> contradiction
   | @denied instr yes _ atPC why =>
-    refine ⟨arrival pc dst (transfer facts instr false),by simp [edges,atPC],
-      arrival_valid (transfer_sound valid ?_ (fun _ _ => rfl))⟩
+    refine ⟨transfer facts instr false,by simp [edges,atPC],
+      transfer_sound valid ?_ (fun _ _ => rfl)⟩
     cases why <;> intro _ _ hit <;> contradiction
   | @windowRefused _ name types args w ws yes atPC =>
-    exact ⟨arrival pc dst (transfer facts (.call name types args (w::ws)) false),by simp [edges,atPC],
-      arrival_valid (call_valid valid (fun _ _ => rfl))⟩
+    exact ⟨transfer facts (.call name types args (w::ws)) false,by simp [edges,atPC],
+      call_valid valid (fun _ _ => rfl)⟩
   | @call yes no args name types windows atPC ok returned =>
-    refine ⟨arrival pc (if ok then yes else no) (transfer facts (.call name types args windows) ok),?_,
-      arrival_valid (call_valid valid (Range.call_other _ returned _))⟩
+    refine ⟨transfer facts (.call name types args windows) ok,?_,
+      call_valid valid (Range.call_other _ returned _)⟩
     cases ok <;> simp [edges,atPC]
 
 /-- The actual successful Reference operations of a straight-line worker. -/
@@ -412,7 +390,7 @@ private theorem register_bound (plan : Plan proc) (trace : Analysis.Visit (RawSt
       simp [entry,Frame.get?] at found
       rw [← found.2]
       exact full _
-    obtain ⟨facts,found,correct⟩ := Analysis.facts_on_visit c.closed initialOK
+    obtain ⟨facts,found,correct⟩ := Analysis.closed_facts_on_visit c.closed initialOK
       (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) edge_sound trace
     change (c.table[pc]?).join = some facts at found
     change ((c.table[pc]?).join.bind fun fs => (fs.get? j).map decode) = some cap at hit
@@ -490,9 +468,9 @@ private theorem advanced_call (site : proc.code[pc]? = some (.step (.call name t
     (ok : Bool) (same : ∀ i, i ∉ inputs.writes name args → t[i]? = s[i]?) :
     Advanced inputs proc pc s (if ok then yes else no) t := by
   intro facts valid
-  refine ⟨arrival pc (if ok then yes else no) (forget facts (inputs.writes name args)),?_,?_⟩
+  refine ⟨forget facts (inputs.writes name args),?_,?_⟩
   · cases ok <;> simp [heldEdges,site]
-  · exact arrival_valid (call_valid (name := name) (types := types) (windows := ws) (ok := ok) valid same)
+  · exact call_valid (name := name) (types := types) (windows := ws) (ok := ok) valid same
 
 private theorem heldVisit (held : InputPlan.Held graph inputs grant)
     (trace : Provider.History graph policy grant proc start pc slots) :
@@ -540,13 +518,14 @@ theorem retained_bound (held : InputPlan.Held graph inputs grant)
     (trace : Provider.History graph policy grant proc start pc slots)
     (row : (retainedBounds inputs.writes proc).bind (fun table => table[pc]?.join) = some facts)
     (read : readArg slots arg = .ok w) : w.toNat ≤ Frame.upper facts arg := by
-  obtain ⟨table,closed,atPC⟩ := Option.bind_eq_some.mp row
+  obtain ⟨table,solved,atPC⟩ := Option.bind_eq_some.mp row
+  obtain ⟨c,_,rfl⟩ := Option.map_eq_some.mp solved
   have initialOK : Valid (entry proc) start := by
     intro i code found
     simp [entry,Frame.get?] at found
     rw [← found.2]
     exact full _
-  obtain ⟨_,eq,valid⟩ := Analysis.facts_on_visit closed initialOK
+  obtain ⟨_,eq,valid⟩ := Analysis.closed_facts_on_visit c.closed initialOK
     (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) (fun ok next => next _ ok) (heldVisit held trace)
   have := Option.some.inj (eq.symm.trans atPC)
   subst facts

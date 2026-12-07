@@ -300,18 +300,21 @@ private def independentEdits : IO Unit := do
   check (!w.recordFields.contains 0 && w.recordFields.contains 1)
     "reusing one product's local after pack must leave the other product in place"
 
-private def widenedStore : IO Unit := do
+private def narrowStores : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource
-    "fn narrow(x:u16, edit dst:mutbytes)\n  dst.u16le[0] = word(x)")
-  let p ← IO.ofExcept (g.procedure "narrow")
-  let plan := StoredWord.analyze p
-  for (inst,pc) in p.code.toList.zipIdx do
-    if let .step (.byteStore _ _ value layout) .. := inst then
-      return ← check (plan.admits pc value layout) "widening lost the bound at the narrow store"
-  throw (IO.userError "missing narrow store")
+    "fn narrow(x:u16, edit dst:mutbytes)\n  dst.u16le[0] = word(x)\n\
+     fn block(x:word, edit dst:mutbytes)\n  base = x & 65532\n  for i in ..4\n    dst.u16le[2*i] = base + (i & 3)")
+  for name in ["narrow", "block"] do
+    let p ← IO.ofExcept (g.procedure name)
+    let plan := StoredWord.analyze p
+    let some (value,layout,pc) := p.code.toList.zipIdx.findSome? (fun (inst,pc) =>
+      match inst with
+      | .step (.byteStore _ _ value layout) .. => some (value,layout,pc)
+      | _ => none) | throw (IO.userError "missing narrow store")
+    check (plan.admits pc value layout) s!"lost the bound at the narrow store in {name}"
 
 def main : IO Unit := do
-  widenedStore
+  narrowStores
   independentEdits
   reentry
   fixedStride

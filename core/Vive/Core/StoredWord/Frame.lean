@@ -61,26 +61,33 @@ def put (row : Frame) (i code : Nat) : Frame :=
     if i < n/2 then branch n (a.put i code) b
     else branch n a (b.put (i-n/2) code)
 
-def map (f : Nat → Nat) : Frame → Frame
-  | .unknown n => .unknown n
-  | .leaf xs => block (xs.map f)
-  | .split n a b => branch n (a.map f) (b.map f)
-
 def joinValue (a b : Nat) := if a == 0 || b == 0 then 0 else max a b
 
-def join (a b : Frame) : Frame :=
+/-- Return an edit of the incoming leaf only when its joined bound differs.
+    The merge policy sees positive codes that increase a known bound. -/
+@[inline] private def edit (grow : Nat → Option Nat) (prior : Unit → Nat) (next : Nat) : Option Nat :=
+  if next == 0 then none else
+  let old := prior ()
+  if old == 0 || next < old then some old
+  else if old < next then grow next else none
+
+private def slot (grow : Nat → Option Nat) (a b : Nat) := (edit grow (fun _ => a) b).getD b
+
+private theorem slot_join (a b : Nat) : slot (fun _ => none) a b = joinValue a b := by
+  simp only [slot,edit,joinValue,Bool.or_eq_true,beq_iff_eq,decide_eq_true_eq,ite_self]
+  repeat' split
+  all_goals simp only [Option.getD_some,Option.getD_none]; omega
+
+@[specialize] def merge (grow : Nat → Option Nat) (a b : Frame) : Frame :=
   if a == b then a else
     match a,b with
     | .leaf l, .leaf r =>
-      block (Analysis.FrameJoin.zipWith joinValue
-        (fun old y => if y != 0 && (old () == 0 || y < old ()) then some (old ()) else none)
-        (by
-          intro x y
-          simp only [joinValue,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.or_eq_true,decide_eq_true_eq]
-          split <;> split <;> simp only [Option.getD_some,Option.getD_none] <;> omega) l r)
+      block (Analysis.FrameJoin.zipWith (slot grow) (edit grow) (fun _ _ => rfl) l r)
     | .split n l r, .split m x y =>
-      if n == m then branch n (l.join x) (r.join y) else .unknown n
+      if n == m then branch n (merge grow l x) (merge grow r y) else .unknown n
     | _,_ => .unknown a.size
+
+def join (a b : Frame) := merge (fun _ => none) a b
 
 private theorem get_singleton (n i code j : Nat) :
     (singleton n i code).get? j =
@@ -158,22 +165,15 @@ theorem get_put (f : Frame) (i j code : Nat) :
     · simp [put,get?,hi,hj,show i ≠ j by omega]
     · simp [put,get?,hi,hj,rb,show (i-n/2 = j-n/2) ↔ i = j by omega]
 
-theorem get_map (row : Frame) (i : Nat) (f : Nat → Nat) (hz : f 0 = 0) :
-    (row.map f).get? i = (row.get? i).map f := by
-  induction row generalizing i with
-  | unknown n => by_cases h : i < n <;> simp [h,map,get?,hz]
-  | leaf xs => simp [map,get?,Array.getElem?_map]
-  | split n a b l r => by_cases h : i < n/2 <;> simp [h,map,get?,l,r]
-
 /-- A nonzero bound at a merge comes from both incoming paths. -/
 theorem get_join (a b : Frame) (i code : Nat) (hit : (a.join b).get? i = some code)
     (narrow : code ≠ 0) : ∃ x y, a.get? i = some x ∧ b.get? i = some y ∧ joinValue x y = code := by
   induction a generalizing b i with
   | unknown n =>
-    rw [join.eq_def] at hit
+    rw [join, merge.eq_def] at hit
     split at hit <;> simp [get?,size] at hit <;> omega
   | leaf xs =>
-    rw [join.eq_def] at hit
+    rw [join, merge.eq_def] at hit
     split at hit
     · rename_i h
       rw [←beq_iff_eq.mp h]
@@ -182,10 +182,10 @@ theorem get_join (a b : Frame) (i code : Nat) (hit : (a.join b).get? i = some co
       | leaf ys =>
         simp only [get_block,get?,Array.getElem?_zipWith] at hit
         cases l : xs[i]? <;> cases r : ys[i]? <;> simp [l,r] at hit
-        exact ⟨_,_,l,r,hit⟩
+        exact ⟨_,_,l,r,by rwa [slot_join] at hit⟩
       | unknown | split => simp [get?] at hit; omega
   | split n x y l r =>
-    rw [join.eq_def] at hit
+    rw [join, merge.eq_def] at hit
     split at hit
     · rename_i h
       rw [←beq_iff_eq.mp h]

@@ -240,6 +240,13 @@ it skips equal ranges. If an incoming edge has no upper bounds
 for a range of slots, the joined range has none either. Both
 normal and refusal edges follow this rule.
 
+On a backward edge the solver widens a known upper bound only if
+it grows. For example, `base = x & 65532` stays at most 65,532
+throughout a loop. Adding `i & 3` still fits in an unsigned 16-bit
+field. Widening the unchanged bound to 65,535 would lose this fact.
+The [checker](../Vive/Core/StoredWordPlan.lean) checks the computed
+table against every original edge using ordinary joins.
+
 A word that stays fixed across a lane group can retain its checked
 upper bound at the loop header. The planner applies these bounds before
 choosing a width for each branch. In `subtract_broadcast`, for example,

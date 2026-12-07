@@ -102,20 +102,32 @@ def loopBound (cap : Nat) : Nat :=
   else if cap ≤ 0xffffffff then 0xffffffff else if cap ≤ 0xffffffffffff then 0xffffffffffff
   else wordMax
 
-def arrival (pc dst : Nat) (facts : Frame) : Frame :=
-  if dst ≤ pc then facts.map (fun code => if code == 0 then 0 else encode (loopBound (code-1))) else facts
+private def widen (code : Nat) : Option Nat :=
+  let raised := encode (loopBound (code - 1))
+  if raised == code then none else some raised
+
+def merge (pc dst : Nat) (old incoming : Frame) :=
+  if dst ≤ pc then Frame.merge widen old incoming else Frame.join old incoming
 
 def edges (p : CheckedProc) (pc : Nat) (facts : Frame) : List (Nat × Frame) :=
   match p.code[pc]? with
-  | some (.jump dst) => [(dst,arrival pc dst facts)]
-  | some (.step op yes no) => [(yes,arrival pc yes (transfer facts op true)),(no,arrival pc no (transfer facts op false))]
+  | some (.jump dst) => [(dst,facts)]
+  | some (.step op yes no) => [(yes,transfer facts op true),(no,transfer facts op false)]
   | _ => []
 
 def entry (p : CheckedProc) : Frame := .unknown p.decl.slots.length
 
-structure Certificate (p : CheckedProc) where
+abbrev Flow := Nat → Frame → List (Nat × Frame)
+
+structure Certificate (p : CheckedProc) (step : Flow := edges p) where
   table : Array (Option Frame)
-  closed : Analysis.forward p.code.size (entry p) Frame.join (edges p) = some table
+  closed : Analysis.closed (entry p) Frame.join step table = true
+
+/-- Widen growing bounds while solving. Check the result against each
+    ordinary edge independently of the worklist's merge policy. -/
+def solve (p : CheckedProc) (step : Flow) : Option (Certificate p step) := do
+  let table ← (Analysis.iterate p.code.size (entry p) merge step).2
+  if h : Analysis.closed (entry p) Frame.join step table then some ⟨table,h⟩ else none
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)
 
@@ -170,21 +182,19 @@ private def needed (p : CheckedProc) : Bool := Id.run do
 
 def analyze (p : CheckedProc) (inspectAll := false) : Plan p := do
   guard (inspectAll || needed p)
-  match closed : Analysis.forward p.code.size (entry p) Frame.join (edges p) with
-  | some table => return ⟨table,closed⟩
-  | none => none
+  solve p (edges p)
 
 /-- Word bounds for a pass that can use the retained positions of calls.
-    All other edges, including their widening, use the ordinary analysis. -/
+    All other edges use the ordinary transfer. -/
 def heldEdges (writes : String → List Nat → List Nat) (p : CheckedProc) (pc : Nat)
     (facts : Frame) : List (Nat × Frame) :=
   match p.code[pc]? with
   | some (.step (.call name _ args _) yes no) =>
     let next := forget facts (writes name args)
-    [(yes,arrival pc yes next),(no,arrival pc no next)]
+    [(yes,next),(no,next)]
   | _ => edges p pc facts
 
 def retainedBounds (writes : String → List Nat → List Nat) (p : CheckedProc) :=
-  Analysis.forward p.code.size (entry p) Frame.join (heldEdges writes p)
+  (solve p (heldEdges writes p)).map (·.table)
 
 end Vive.Core.StoredWord
