@@ -24,6 +24,14 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   mode takes precedence. Calls still show transfers and edits, and
   the editor shows the effective signature (VC-004, VC-005).
 
+- Write `data[first..stop]` for a half-open window, or `data[first..]`
+  for a suffix. Bounds count elements of the immediate receiver. An
+  endpoint is evaluated once. A reversed range refuses (VC-005).
+- A local copy of a shared worker can keep a constant operation even
+  when other inputs vary. An exported entry remains general (VC-003).
+  Loops can combine bitwise AND and OR at the width of the loaded
+  fields. Empty loops keep the full starting word (VC-001).
+
 Existing application source and native callers need no changes.
 
 - Write `count(.. limit: n)?` to supply all the other inputs by name.
@@ -8883,3 +8891,5 @@ Interface review at `34dc384c7452cdd0c24b0f519e9987f840dfb9ed`: Review grouped i
 Interface review at `eb4e4b4deeba5dc484beec2df3ee19f7f1ff3a46`: Review terminal expressions, empty products, logical call help and protection of native floating operations
 
 Interface review at `516c83da6c9353cf1eff6e21d15917e1475fcd44`: Review shared editable inputs and the call boundary used to lower public and linked workers
+
+Interface review at `000e48a8989eb35d4e0f6728bcbed4d7a249c6af`: Review half-open packed loans, folded bitwise reductions and local word arguments across calls

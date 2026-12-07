@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "516c83da6c9353cf1eff6e21d15917e1475fcd44",
+  "reviewed_commit": "000e48a8989eb35d4e0f6728bcbed4d7a249c6af",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18940,5 +18940,5 @@
       "path": "proofs/lean/ViveProofs/Parser/Layout/Terminal.lean"
     }
   ],
-  "review_reason": "Review shared editable inputs and the call boundary used to lower public and linked workers"
+  "review_reason": "Review half-open packed loans, folded bitwise reductions and local word arguments across calls"
 }
