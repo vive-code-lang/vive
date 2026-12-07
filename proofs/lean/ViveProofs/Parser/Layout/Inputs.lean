@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Inputs
+import ViveProofs.Parser.Arguments.Fill
 import ViveProofs.Parser.Family.Value
 import ViveProofs.Parser.Family.Series
 
@@ -9,41 +10,76 @@ namespace ViveProofs.Parser.Layout.Inputs
 open Vive.Surface
 open Frame.Logical.Arguments
 
-def Cell (s : Cursor) (i : Nat) (t : Cursor) :=
-  ¬Frame.Logical.Arguments.reserved (token s).text ∧ s.pos = i ∧
+def Payload (s t : Cursor) :=
+  ¬Frame.Logical.Arguments.reserved (token s).text ∧
     ∃ value u fields, Family.Value s value u ∧ Fields u fields t
+
+def Content (g : Group) (s t : Cursor) :=
+  if (token s).text = ".." then
+    if g.named s.tokens (s.pos+1) then advance s = t
+    else (token s 1).text ≠ ":" ∧ ∃ e, Remaining s e t
+  else Payload (if g.named s.tokens s.pos then advance (advance s) else s) t
+
+def Cell (g : Group) (s : Cursor) (i : Nat) (t : Cursor) := Content g s t ∧ s.pos = i
 
 def More (seams : Gaps) (g : Group) (s : Cursor) (b : Bool) (t : Cursor) :=
   (!g.closed s.tokens s.pos && seams.contains s.pos) = b ∧ s = t
 
-theorem cell_iff : Reads cell s i t ↔ Cell s i t := by
-  simp [cell,Cell,reads_ite,reads_discard,Family.value_iff,referenceFields_iff,and_assoc,exists_and_left]
+theorem payload_iff {x : Unit} : Reads payload s x t ↔ Payload s t := by
+  cases x
+  simp [payload,Payload,reads_ite,reads_discard,Family.value_iff,referenceFields_iff,and_assoc,exists_and_left]
   intro _
   constructor
-  · rintro ⟨a,u,v,⟨_,xs,fields,_⟩,pos⟩; exact ⟨pos,a,u,v,xs,fields⟩
-  · rintro ⟨pos,a,u,v,xs,fields⟩; exact ⟨a,u,v,⟨_,xs,fields,rfl⟩,pos⟩
+  · rintro ⟨a,u,v,_,xs,fields,_⟩; exact ⟨a,u,v,xs,fields⟩
+  · rintro ⟨a,u,v,xs,fields⟩; exact ⟨a,u,v,_,xs,fields,rfl⟩
+
+theorem cell_iff : Reads (cell g) s i t ↔ Cell g s i t := by
+  by_cases gap : (token s).text = ".."
+  · by_cases bare : g.named s.tokens (s.pos+1)
+    · simp [cell,Cell,Content,gap,bare,reads_ite,reads_discard,and_assoc,exists_and_left]
+    · by_cases colon : (token s 1).text = ":" <;>
+        simp [cell,Cell,Content,gap,bare,colon,reads_ite,reads_discard,argument_iff,CallActual,
+          show ¬Vive.Identifier.valid ".." by decide,exists_and_left,and_assoc]
+  · by_cases label : g.named s.tokens s.pos <;>
+      simp [cell,Cell,Content,gap,label,reads_ite,reads_discard,payload_iff,and_assoc,exists_and_left]
+
+theorem Payload.span (h : Payload s t) : Span s t ∧ s.pos < t.pos := by
+  obtain ⟨_,_,_,_,value,fields⟩ := h
+  exact ⟨value.span.1.trans fields.span,Nat.lt_of_lt_of_le value.span.2 fields.span.forward⟩
+
+theorem Content.span (h : Content g s t) : Span s t ∧ s.pos < t.pos := by
+  unfold Content at h
+  split at h
+  · have rest : Span (advance s) t := by
+      split at h
+      · subst t; exact .refl
+      · obtain ⟨_,_,value⟩ := h; exact value.afterHead
+    exact ⟨Span.advance.trans rest,Nat.lt_of_lt_of_le (Nat.lt_succ_self _) rest.forward⟩
+  · split at h
+    · have rest := Span.advance.trans h.span.1
+      exact ⟨Span.advance.trans rest,Nat.lt_of_lt_of_le (Nat.lt_succ_self _) rest.forward⟩
+    · exact h.span
 
 theorem more_iff : Reads (more seams g) s b t ↔ More seams g s b t := by simp [more,More,eq_comm,and_assoc,exists_and_left,and_comm]
 
-theorem cells_iff : Reads (cells seams g) s xs t ↔ Family.Series Cell (More seams g) s xs.toList t :=
+theorem cells_iff : Reads (cells seams g) s xs t ↔ Family.Series (Cell g) (More seams g) s xs.toList t :=
   Family.series_as cell_iff more_iff
 
-theorem span (h : Family.Series Cell (More seams g) s xs t) : Span s t ∧ s.pos < t.pos := by
+theorem span (h : Family.Series (Cell g) (More seams g) s xs t) : Span s t ∧ s.pos < t.pos := by
   apply Family.Series.span h
   · intro a i b cell
-    obtain ⟨_,_,_,_,_,value,fields⟩ := cell
-    exact ⟨value.span.1.trans fields.span,Nat.lt_of_lt_of_le value.span.2 fields.span.forward⟩
+    exact cell.1.span
   · intro a flag b sep
     rw [sep.2]
     exact .refl
 
-theorem starts (h : Family.Series Cell (More seams g) s xs t) :
+theorem starts (h : Family.Series (Cell g) (More seams g) s xs t) :
     xs.head? = some s.pos ∧ ∀ k ∈ xs.drop 1, seams.contains k := by
   induction h with
-  | last item _ => simp [←item.2.1]
+  | last item _ => simp [←item.2]
   | @next s x u v ys t item sep rest ih =>
     constructor
-    · simp [←item.2.1]
+    · simp [←item.2]
     · cases ys with
       | nil => simp
       | cons first more =>

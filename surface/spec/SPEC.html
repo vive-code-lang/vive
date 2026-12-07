@@ -1559,7 +1559,7 @@ frame-place = ( CORE-NAME | family-name ), { &quot;.&quot;, CORE-NAME | &quot;[&
 logical-values = logical-value, { &quot;,&quot;, logical-value } ;
 (* An indented assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
-logical-result = logical-value | &quot;..&quot;, ( field-literal | place-path ) | positional-group ;
+logical-result = logical-value | &quot;..&quot;, ( field-literal | place-path ) | result-group ;
 logical-results = logical-result, { &quot;,&quot;, logical-result } ;
 (* A bare identifier here must resolve to an opened code member. *)
 logical-set-member = code-number | IDENT ;
@@ -1573,15 +1573,19 @@ logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot; | &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( frame-window | logical-value ), &quot;]&quot; | &quot;?&quot; } ;
 frame-value-arguments = frame-value-argument, { &quot;,&quot;, frame-value-argument } ;
-(* In a logical body, gaps delimit cells with the same literal and
-   path syntax as static rows. A mode, operator or range uses the
-   ordinary argument grammar. Tested and policy calls use this rule too. *)
+(* In a logical body, gaps delimit simple operands between commas.
+   A range keeps its source: &quot;.. value&quot; reads the same way as &quot;..value&quot;.
+   A bare range may end a group or precede a labelled atom. A mode
+   change or compound operand still uses a comma. *)
 positional-cell = family-constant, { &quot;.&quot;, ( IDENT | family-name ) } ;
-positional-group = positional-cell, positional-cell, { positional-cell } ;
+result-cell = positional-cell | &quot;..&quot;, ( field-literal | place-path ) ;
+result-group = result-cell, result-cell, { result-cell } ;
+argument-cell = [ CORE-NAME, &quot;:&quot; ], positional-cell | argument-range ;
+argument-group = argument-cell, argument-cell, { argument-cell } ;
 (* Named operands immediately follow a range in declaration order. *)
 frame-value-argument = [ CORE-NAME, &quot;:&quot; ], logical-value | argument-range
                      | ( &quot;edit&quot; | &quot;move&quot; ), frame-place, { frame-place }
-                     | positional-group ;
+                     | argument-group ;
 argument-range = &quot;..&quot;, [ field-literal | place-path, [ &quot;..&quot; ] ] ;
 field-literal = [ &quot;-&quot; ], ( INT | FLOAT ) | &quot;true&quot; | &quot;false&quot; ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value

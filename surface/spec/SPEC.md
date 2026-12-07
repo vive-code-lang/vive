@@ -1821,7 +1821,7 @@ frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( frame-windo
 logical-values = logical-value, { ",", logical-value } ;
 (* An indented assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
-logical-result = logical-value | "..", ( field-literal | place-path ) | positional-group ;
+logical-result = logical-value | "..", ( field-literal | place-path ) | result-group ;
 logical-results = logical-result, { ",", logical-result } ;
 (* A bare identifier here must resolve to an opened code member. *)
 logical-set-member = code-number | IDENT ;
@@ -1835,15 +1835,19 @@ logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
-(* In a logical body, gaps delimit cells with the same literal and
-   path syntax as static rows. A mode, operator or range uses the
-   ordinary argument grammar. Tested and policy calls use this rule too. *)
+(* In a logical body, gaps delimit simple operands between commas.
+   A range keeps its source: ".. value" reads the same way as "..value".
+   A bare range may end a group or precede a labelled atom. A mode
+   change or compound operand still uses a comma. *)
 positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
-positional-group = positional-cell, positional-cell, { positional-cell } ;
+result-cell = positional-cell | "..", ( field-literal | place-path ) ;
+result-group = result-cell, result-cell, { result-cell } ;
+argument-cell = [ CORE-NAME, ":" ], positional-cell | argument-range ;
+argument-group = argument-cell, argument-cell, { argument-cell } ;
 (* Named operands immediately follow a range in declaration order. *)
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place }
-                     | positional-group ;
+                     | argument-group ;
 argument-range = "..", [ field-literal | place-path, [ ".." ] ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value

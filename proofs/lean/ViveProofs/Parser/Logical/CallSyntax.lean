@@ -35,6 +35,11 @@ private theorem links (scope : Scope g body s) (h : Fields s xs t) :
     have key : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
     exact ((AngleSyntax.literal dot).seq key).more (ih scope.advance.advance)
 
+private theorem lexicalName (h : Vive.Identifier.valid (token s).text) :
+    AngleSyntax g core s (advance s) :=
+  .lexical ((Grammar.Lexical.core_name_iff _).mpr (.inl
+    (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp h))))
+
 private theorem actual (read : Children g body child) (forms : Supplies g shapes) :
     Produces g body (CallActual true child 1) arg := by
   intro s x t scope h
@@ -45,9 +50,7 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
   · rename_i colon
     obtain ⟨key,_,value,_⟩ := h
     obtain ⟨span,val⟩ := read.full forms scope.advance.advance value
-    have name : AngleSyntax g core s (advance s) :=
-      .lexical ((Grammar.Lexical.core_name_iff _).mpr (.inl
-        (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp key))))
+    have name : AngleSyntax g core s (advance s) := lexicalName key
     have mark : (token (advance s)).text = ":" := by rw [token_advance]; exact colon
     exact ⟨(Span.advance.trans .advance).trans span,((name.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
@@ -58,9 +61,9 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
     apply AngleSyntax.grant _ (forms.get "argument-range" remaining (by simp [shapes]))
     cases h with
     | bare => exact start.seq .absent
-    | source _ path =>
-      obtain ⟨_,_,⟨root,_,fields,_⟩,ending⟩ := path
-      have key : AngleSyntax g core _ _ := .lexical (scope.names .advance root)
+    | source root path =>
+      obtain ⟨_,_,⟨_,fields,_⟩,ending⟩ := path
+      have key : AngleSyntax g core _ _ := lexicalName (Bool.and_eq_true_iff.mp root).1
       have item := (key.seq (links scope.advance.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
       rcases ending with ⟨dot,_,rfl⟩ | ⟨_,_,rfl⟩
       · exact start.seq (item.seq (AngleSyntax.literal dot).present).right.present

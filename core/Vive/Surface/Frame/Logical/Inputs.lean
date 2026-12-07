@@ -20,7 +20,7 @@ def resultHead (ts : Array Token) (i : Nat) :=
 -- how to group them after substitution.
 private def cellPart (word : String) :=
   let c := word.front
-  c.isAlphanum || c == '_' || c == '"' || c == '#' || c == ':' || c == '{' || c == '}' || c == ']'
+  c.isAlphanum || c == '_' || c == '"' || c == '#' || c == ':' || c == '{' || c == '}' || c == ']' || word == ".."
 
 /-- Static directives translate the indentation of a whole physical
     row. Locate a gap by its column relative to the row's first token. -/
@@ -62,21 +62,36 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
     | .results line => t.line != line || [";","}","\n","<eof>","else"].contains t.text ||
         (t.text == "or" && ts[i+1]?.any (·.text == "return"))
 
-/-- Use the static row reader for an entire positional group. A named
-    argument, mode, range or operator leaves the ordinary reader in charge. -/
-def cell : Parse Nat := do
-  let pos := (← get).pos
+/-- Simple payloads use the static row reader. -/
+def payload : Parse Unit := do
   let t ← peek
   if reserved t.text then syntaxError t "expected a positional cell"
   let value ← Family.value
   discard (referenceFields value)
-  return pos
+
+def Group.named (g : Group) (ts : Array Token) (i : Nat) :=
+  (g matches .arguments) && ts[i+1]?.any (·.text == ":") && !ts[i+2]?.any (·.text == ":") &&
+    ts[i]?.any (fun t => Identifier.valid t.text)
+
+/-- The ordinary range reader keeps `.. item` together. A following
+    `name:` starts an override, so its preceding range is bare. -/
+def cell (g : Group) : Parse Nat := do
+  let s ← get
+  if (← peek).text == ".." then
+    if g.named s.tokens (s.pos+1) then discard take
+    else discard (Parser.argument true)
+  else
+    if g.named s.tokens s.pos then
+      discard take
+      discard take
+    payload
+  return s.pos
 
 def more (seams : Gaps) (group : Group) : Parse Bool := do
   let s ← get
   return !group.closed s.tokens s.pos && seams.contains s.pos
 
-def cells (seams : Gaps) (group : Group) : Parse (Array Nat) := Family.series cell (more seams group)
+def cells (seams : Gaps) (group : Group) : Parse (Array Nat) := Family.series (cell group) (more seams group)
 
 inductive Prefix where
   | start | value | head (mode : String) | tail (mode : String)

@@ -467,10 +467,10 @@ def Parser.applicationName (root : Token) : Parse Token := do
   if let some calls := (← get).collectedCalls then
     modify fun st => {st with collectedCalls := some (name.text :: calls)}
 
-/-- Projected ranges have a stable receiver. Calls and subscripts belong
-    in explicit operands and are evaluated only at their declared position. -/
+/-- The range head already matched a projected identifier. Resolve its
+    place in the caller, including a local with a keyword spelling. -/
 def Parser.rangeSource : Parse Expr := do
-  let root ← identifier
+  let root ← take
   let mut source := (← get).placeExpr root
   while ← accept "." do source := .field source (← identifier)
   return source

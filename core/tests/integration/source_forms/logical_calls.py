@@ -363,6 +363,31 @@ fn caller a b ab -> pass delta bound
     assert result.returncode == 1 and "'ordered' expects 1 arguments" in result.stderr
 
 
+def check_range_groups(work):
+    source = """places: word
+struct Triple a b c
+struct Pair a c
+
+private fn digits a b c -> n = a * 100 + b * 10 + c
+private fn pack_digits ready -> a b c ! a b c
+  if !ready fail ..2 1
+  return 3 ..0
+
+fn caller ready -> code fallback tail
+  row := Triple(1 ..0 c: 3)
+  if try pack_digits(ready a b c)
+    set row(b: a c: 4)
+  view := Pair(row.a row.c)
+  first := digits(.. row)?
+  second := digits(.. b: row.c c: 9)?
+  return first second, digits(row.a ..)? + digits(..view .. c: c)?
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 1) == (134, 349, 200)
+    assert observe(fn, 0) == (103, 239, 242)
+    check_framed(work)
+
+
 def check_refusal_branch(work):
     source = """places: word
 struct Diagnostic reason:word
@@ -2139,7 +2164,7 @@ def main():
         check_fragment_inputs, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
-        check_anonymous_results, check_result_lifetimes, check_tested_operands, check_positional_groups,
+        check_anonymous_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,

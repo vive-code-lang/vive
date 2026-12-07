@@ -22,18 +22,18 @@ inductive FillLiteral (negative : Bool) (s : Cursor) : Expr → Prop
 def projected (s : Cursor) := Vive.Identifier.valid (token s).text && !["true","false"].contains (token s).text
 
 def RangeSource (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
-  Named s (token s).text ∧ ∃ xs, Fields (advance s) xs t ∧
+  ∃ xs, Fields (advance s) xs t ∧
     xs.foldl Expr.field (s.placeExpr (token s)) = e
 
 theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t := by
   have eq : Parser.rangeSource = (do
-      let root ← identifier
+      let root ← take
       Pass.Recursion.loop (fieldStep Expr.field) ((← get).placeExpr root)) := by
     unfold Parser.rangeSource fieldStep
     simp only [pure_bind,bind_pure]
     rfl
   rw [eq]
-  simp only [reads_bind,reads_identifier,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
+  simp only [reads_bind,reads_take,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
   rfl
 
 def ProjectedArgument (gap : Token) (s : Cursor) (e : Expr) (t : Cursor) :=
@@ -55,17 +55,19 @@ inductive Remaining (s : Cursor) : Expr → Cursor → Prop
   | neg (minus : (token (advance s)).text = "-") (value : FillLiteral true (advance (advance s)) val) :
       Remaining s (.unary (token s) (.unary (token (advance s)) val)) (advance (advance (advance s)))
 
-theorem Remaining.span (h : Remaining s e t) : Span s t := by
+theorem Remaining.afterHead (h : Remaining s e t) : Span (advance s) t := by
   cases h
-  · exact .advance
+  · exact .refl
   · rename_i path
-    obtain ⟨_,_,⟨_,_,links,_⟩,ending⟩ := path
-    have span := (Span.advance.trans .advance).trans links.span
+    obtain ⟨_,_,⟨_,links,_⟩,ending⟩ := path
+    have span := Span.advance.trans links.span
     rcases ending with ⟨_,_,rfl⟩ | ⟨_,_,rfl⟩
     · exact span.trans .advance
     · exact span
+  · exact .advance
   · exact Span.advance.trans .advance
-  · exact (Span.advance.trans .advance).trans .advance
+
+theorem Remaining.span (h : Remaining s e t) : Span s t := Span.advance.trans h.afterHead
 
 private theorem numeric (d : (token s).text.front.isDigit) :
     Reads (primary (token s) true (token s).text) s e t ↔

@@ -143,8 +143,15 @@ The trailing `..` supplies a caller's place when the field is missing.
 If `packet` has both `data` and `limit`, the call uses `packet.limit`.
 Write `count(..packet .., limit: n)?` to choose `n` explicitly.
 
+Ranges and overrides with simple values can share a group. For example,
+`count(.. limit: n)?` forwards the local `data` and supplies `n` for
+`limit`. In `count(.. packet limit: n)?`, the space after `..` still
+belongs to the projection from `packet.data`. To follow the bare range
+with a positional value, write `count(.., n)?`. Use commas around
+compound operands, as in `count(..packet, limit: n + 1)?`.
+
 To pass the same literal to several inputs, write `..3` or `..0`.
-For a method with four scalar inputs, `pair.score(..3, 5)?` means
+For a method with four scalar inputs, `pair.score(..3 5)?` means
 `pair.score(3, 3, 3, 5)?`. Vive checks each `3` against its own
 input type. Use a named argument to override a position. Spell out
 inputs that require an edit or move. See the [worked calls](../core/tests/integration/source_forms/logical_calls.py).

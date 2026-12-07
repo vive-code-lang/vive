@@ -61,8 +61,8 @@ private theorem actual (f : Children child) : Children (CallActual logical child
     cases arg with
     | bare => exact .reference ctx.member
     | source _ path =>
-      obtain ⟨_,_,⟨root,xs,links,rfl⟩,ending⟩ := path
-      have source := fields (.name (ctx.step.named root)) xs
+      obtain ⟨_,_,⟨xs,links,rfl⟩,ending⟩ := path
+      have source := fields (.reference (ctx.step.member (i := 0))) xs
       rcases ending with ⟨_,rfl,_⟩ | ⟨_,rfl,_⟩ <;> rw [ctx.step.lexical]
       · exact .binary source (.reference (ctx.step.step.next links.span).member)
       · exact .field source
