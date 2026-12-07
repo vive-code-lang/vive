@@ -56,6 +56,14 @@ def sobel_frames():
 
 
 def map_frames():
+    lanes = [(0x80000000, 0, 0), (0x40000000, 0x3f800000, 129), (0x3f000000, 0x3f800000, 127)] * 16
+    lanes[17] = (0x7f800001, 0, 255)
+    lanes[34] = (0, 0xff7fffff, 255)
+    a, b, exponents = zip(*lanes)
+    reads = tuple(struct.pack(f"<{len(lanes)}I", *xs) for xs in (a, b))
+    expected = struct.pack(f"<{len(lanes)}f", *exponents)
+    yield Frame("pair_exponents", reads, bytes(len(expected)), (len(lanes),), True, expected)
+
     for n in (0, 1, 17, 32, 33):
         values = list(range(1, n + 1))
         yield Frame("previous_cell", (bytes(values),), bytes(n), (n,), True, bytes(range(n)), n)

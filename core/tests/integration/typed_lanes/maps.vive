@@ -15,6 +15,15 @@ fn finite_words(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     dst[i] = f32(src.u32le[4 *% i]).bits < f32.inf.bits
 
+fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
+  for i in ..n
+    pos = 4 *% i
+    x := a.f32le[pos]
+    y := b.f32le[pos]
+    left = (x * x).bits & f32.inf.bits
+    right = f32.inf.bits & (y * y).bits
+    dst.f32le[pos] = f32(max(left right) >> 23)
+
 fn ordered_sums(a b c:bytes, edit dst:mutbytes, n:word)
   static expand src in [a b c]
     sum_{src} := src.f32le[0]

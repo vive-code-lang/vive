@@ -775,6 +775,12 @@ exceptional value need not slow the rest of the row.
 [Independent binary32 arithmetic](ieee/README.md#independent-packed-arithmetic)
 can commit the whole group even when a result is infinite or NaN.
 
+When a group already extracts the exponents of two or more checked
+binary32 results, it can reuse them. The largest exponent in each
+lane is 255 exactly when one of those results is infinite or NaN.
+One comparison then covers them all. Other results keep their own
+checks. [Example with two squared values](../tests/integration/typed_lanes/maps.vive)
+
 At the loop header the checked frame says which scalars can carry
 values from one iteration to the next. The lane planner retains those
 scalars, the formals and any addressable places. When the loop writes

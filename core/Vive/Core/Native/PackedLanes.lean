@@ -224,6 +224,21 @@ private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → S
       some (convert s!"({a} <= {neg} ? {a} : {neg})" (ctype r))
   | .binary op a b => binary plan arg r op a b
 
+private def exponentMask := (IEEE.infinity .binary32 false).toNat
+
+/-- Reuse exponent fields needed by the lane calculation. Their maximum is
+    all ones exactly when a checked result is nonfinite. -/
+private def sharedExponents (body : Body) (used frontier : Array Bool) : Std.HashSet Nat := Id.run do
+  let mut values : Std.HashSet Nat := {}
+  for h : i in [:body.terms.size] do
+    unless used[i]! do continue
+    match body.terms[i] with
+    | .binary .band (.term src) (.literal mask)
+    | .binary .band (.literal mask) (.term src) =>
+      if mask.toNat == exponentMask && frontier[src]! then values := values.insert src
+    | _ => pure ()
+  return if values.size > 1 then values else {}
+
 private def nonfinite (width : WordRep) (n : String) :=
   if width == .word then
     convert s!"(({n} & UINT64_C(0x7fffffffffffffff)) >= UINT64_C(0x7ff0000000000000))" "vv_ieee_lane_u32"
@@ -290,12 +305,15 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   -- Keep scalar NaN payload selection when folding admits a new packed group.
   let checks := if direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
+  let shared := (checks.map (sharedExponents plan.body used)).getD {}
   let mut body := initial
+  if !shared.isEmpty then body := body.push "      vv_ieee_lane_u32 exponent = 0;"
   let mut fma := false
   let mut mayReplay := false
   let mut saveErrno := false
-  for (node,i) in plan.body.terms.toList.zipIdx do
+  for h : i in [:plan.body.terms.size] do
     unless used[i]! do continue
+    let node := plan.body.terms[i]
     let arg := if node.changesFPStatus then floating else arg
     let n := s!"lv{i}"
     let width := representation plan (.term i)
@@ -359,9 +377,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
         let mut tests := (replayTest plan arg n op).toArray
         -- Each frontier covers one precision. Check conversions at the boundary.
         if (op matches .convert ..) || (if width == .word then wideChecks.get[i]! else finite[i]!) then
-          tests := tests.push s!"      replay |= {nonfinite width n};"
+          let test := if shared.contains i then
+              s!"      exponent = VV_LANE_MAX(vv_ieee_lane_u32, exponent, ({n} & UINT32_C({exponentMask})));"
+            else s!"      replay |= {nonfinite width n};"
+          tests := tests.push test
         mayReplay := mayReplay || !tests.isEmpty
         body := body ++ tests
+  if !shared.isEmpty then body := body.push s!"      replay |= (vv_ieee_lane_u32)(exponent == UINT32_C({exponentMask}));"
   let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
   let target := if plan.spans.any (·.layout.bytes > 1) then
     target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
