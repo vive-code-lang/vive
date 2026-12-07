@@ -72,6 +72,17 @@ Existing application source and native callers need no changes.
   It keeps the strongest evidence common to the incoming edges.
   The verifier checks each proposed removal (VC-019).
 
+### Convert rows of numbers
+
+- [Integer and binary32 conversions](../../core/std/primitives.md#convert-integer-and-binary32-rows)
+  use one signed stride per dimension. Use the checked module to
+  choose the rounding direction. The native module can use the
+  current thread’s controls when given permission (VC-001, VC-019).
+- A packed floating-point loop can replace a pure word operation
+  with zero when it proves the bound for every lane. The original
+  scalar expression handles nonfinite operands in this case
+  (VC-001, VC-014).
+
 ## Draft 458 / contract 471 — Grouped calls, byte layouts and numeric operations
 
 Existing callers need no changes. On a program with several errors,
@@ -8925,3 +8936,5 @@ Interface review at `77452c5688608d4a5bff120c5079d756737577f8`: Review persisten
 Interface review at `16c0f205624309a9a130e2e37ab2b390268b0521`: Review equivalent exclusive end guards and residual work after specializing calls
 
 Interface review at `189c3aeb7c996ead6786f12f84a18342196cb4b0`: Review imported field permissions and the scope of windows on an indexed element
+
+Interface review at `95ce17c952756a2d24f5abe730eda2cdb9b24040`: Review signed numeric rows, zero-valued word results, and read time for positional places
