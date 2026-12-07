@@ -6,58 +6,88 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 ## Draft 462 / contract 475 — Share typed algorithms and keep their effects visible
 
-An anonymous result may end with ordered `predicate => value` rows
-and a fallback. Only the first matching value is evaluated.
-In a tuple, `each [x y]` supplies the differing inputs to one
-calculation. Several columns are paired by position. Evaluation
-and output publication follow the ordinary tuple rules. A fresh call
-result can serve directly as an expression value when control cannot
-revisit the call. A refusal handler can run more than once.
-`all` and `any` apply the same test to a list of inputs in order,
-stopping when the answer is known.
-A generic call can infer the type of an integer literal from another
-operand or the result. The enclosing domain still checks its range.
-In a function or assembly template, `static else` selects the other
-arm of a compile-time condition. A named code can supply one of its
-own columns, as in `Color::Blue.wire`. Projected code families expand
-member fragments before sorting, numbering and generating a lookup.
-The standard library’s `WordSplat` repeats a bit pattern at the width
-of a supplied type during expansion. `wrapping_last_offset` computes
-the modular displacement from the first to the last element.
+Source callers can keep their existing signatures. When a vendor
+archive and another import supply different definitions of a shared
+type, [repack the affected archives](../../core/design/packages.md#what-a-library-publishes)
+with the same library sources before updating the dependency lock.
 
-An ordinary private record can let a named sibling open its layout.
-Both declarations must come from the stated files. A checked promise
-that an imported function cannot refuse also applies to direct local
-calls that forward its only possible refusal. The heap and deque
-offer smaller storage modules, and explicit re-exports carry their
-provider's proof coverage. Private helpers with several callers can
-share their object when all callers belong to the same native unit.
-An addressable inline entry can include small, total scalar helpers
-under the same conditions as its header. Changing one of those
-helpers refreshes its callers' placement.
-A loop can include a small helper that calls a primitive ambient
-operation even if the operation has no vector form.
-Unmodified installations of the same released compiler can share
-a package cache. Native CPU flags limit reuse of the compiled
-objects to a single boot session.
+### Write a calculation once
 
-A native C call can pass or return an ordinary public C product by
-value. A function pointer must use the generated product type.
-One set of layout assertions checks that type in C11 and C++.
-A trusted assembly template may declare `operand rm` for word inputs
-whose instructions accept either registers or memory. An input is
-sampled before the assembly runs, even if an instruction later
-changes the bytes it came from.
+- Use [ordered results](../../surface/SYNTAX.md#return-one-value) for
+  an anonymous result with several cases. The first matching
+  `predicate => value` row supplies the answer. End with the fallback.
+- In [tuples](../../surface/SYNTAX.md#bind-and-return-several-results),
+  `each [x y]` supplies the varying operands. Multiple columns pair
+  their operands by position. The whole calculation runs once per
+  destination in order. Tuple writes wait for every result. An edit
+  inside the calculation is immediately visible.
+- [`all` and `any`](../../surface/SYNTAX.md#test-several-inputs)
+  test a column from left to right and stop when the answer is known.
+  A `guard` with a named failure branch can test the column directly.
+  Spaces still separate arguments when a substitution lengthens a name.
+- A [generic call](../../surface/design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions)
+  can infer a literal’s type from another operand or the result.
+  The chosen domain still checks the literal’s range.
+- In a function or assembly template, `static else` selects the other
+  arm of a compile-time condition. A [named code](../../surface/SYNTAX.md#share-column-types-across-tables)
+  can supply its own column, as in `Color::Blue.wire`. Projected
+  code families expand member fragments before sorting and numbering.
 
-The loop planner retains the scalars needed when a batch resumes.
-A comparison can select the result of two pure branches in the loop
-or in a helper. Checked guards apply only to the selected branch.
-Independent floating accumulators can share one traversal without
-changing the arithmetic order within a stream. Discarding a result,
-overwriting it or normalizing its NaN payload must preserve the
-arithmetic's exception flags. This also applies when the compiler
-proves a comparison on the bits of a converted unsigned integer
-has the same answer for every input.
+These forms use the existing value, evaluation, outcome and translation
+rules (VC-001, VC-002, VC-003 and VC-015).
+
+### Share a library without exposing its implementation
+
+- A file can [share a private layout or procedure with one sibling](../../surface/SYNTAX.md#share-private-operations-with-a-sibling).
+  The sibling imports the defining module. Both declarations must come
+  from the named files. Re-exports carry the defining procedure’s proof
+  coverage (VC-007 and VC-012).
+- A promise that an imported procedure cannot refuse extends through
+  direct local calls that forward their only possible refusal. A fresh
+  result can serve directly as an expression value if control cannot
+  revisit the call. A refusal handler can run more than once.
+- Smaller heap, deque and map modules contain the storage operations.
+  [`WordSplat`](../../core/std/README.md) repeats a bit pattern at
+  the width of a supplied integer type. [`wrapping_last_offset`](../../core/std/primitives.md)
+  computes `(count - 1) * stride` modulo 2⁶⁴.
+
+### Compile and link
+
+- For [C providers](../../core/design/packages.md#call-a-c-function-supplied-at-runtime),
+  pass or return a public C product by value. A function pointer must
+  use the generated type. C11 and C++ share one set of layout assertions.
+- A trusted assembly template may declare [`operand rm`](../../core/tools/native.md)
+  if the instruction accepts a word in a register or in memory. An
+  input is sampled before any instruction changes the original bytes.
+- A private worker can share an object with several callers if they
+  all belong to that object. An addressable inline entry can include
+  small scalar helpers that cannot refuse. Editing a helper refreshes
+  the placement of affected callers.
+- [`package emit`](../../core/design/packages.md) emits the objects
+  needed by the exports, keeping workers that share a disposer together.
+  A reused directory drops obsolete generated units that carry the
+  compiler’s marker. Use the reported `units` list if the directory
+  contains older unmarked files.
+- If a private procedure borrows a slice element on just one path, its
+  callers can pass an existing descriptor address through other workers.
+  A caller that already holds the slice by value can keep that convention.
+- Unmodified installations of the same released compiler can share a
+  package cache. Native CPU flags limit object reuse to one boot session.
+
+Host admission and package boundaries still follow VC-013 and VC-017.
+
+### Optimize loops and preserve arithmetic effects
+
+A short helper can be included in a loop even if a primitive ambient
+operation has no vector form. The loop planner keeps values needed
+when a batch resumes. A comparison can select between pure branches
+in a loop or helper. Guards apply only to the selected branch.
+
+Independent accumulators can share one traversal without changing
+the order of operations within each stream. Floating-point status
+remains observable even if a value is overwritten or discarded, its
+NaN is normalized or a test of its bits has a known result
+(VC-014 and VC-016).
 
 ## Draft 461 / contract 474 — Share typed traversals and complete rows
 
@@ -9408,3 +9438,5 @@ Interface review at `9967653f6d9d59646ecce7dafc4bfdbf4fc020b1`: Check common own
 Interface review at `b940e7306d8d8a779dd053dddcddd51872e54a09`: Read finite columns for tuple assignments and short-circuit predicates and repeat typed masks in the standard library
 
 Interface review at `04cc745856bdb53f3f72cb3e00eb9eaca955fb95`: Check paired scalar placement, finite short-circuit predicates and portable object assertions.
+
+Interface review at `cf343b14adba9bce4dc3d6363669ecf5f157427f`: Share private operations with importing siblings, retain token positions, and plan native objects and borrows per use.

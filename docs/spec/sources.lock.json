@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "04cc745856bdb53f3f72cb3e00eb9eaca955fb95",
+  "reviewed_commit": "cf343b14adba9bce4dc3d6363669ecf5f157427f",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19127,7 +19127,13 @@
     },
     {
       "path": "core/tests/integration/source_forms/column_predicates.vive"
+    },
+    {
+      "path": "core/Vive/Core/Native/DescriptorPlacement.lean"
+    },
+    {
+      "path": "core/std/owned_map_storage.vive"
     }
   ],
-  "review_reason": "Check paired scalar placement, finite short-circuit predicates and portable object assertions."
+  "review_reason": "Share private operations with importing siblings, retain token positions, and plan native objects and borrows per use."
 }
