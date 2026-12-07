@@ -424,17 +424,20 @@ def paired_frames():
 def pitched_frames():
     full = 2**64 - 1
     initial = bytes((i * 37 + 19) & 255 for i in range(1024))
-    def result(stride, rows, pitch, source, mask, output, first, count):
-        data = bytearray(initial)
+    def result(stride, rows, pitch, source, mask, output, first, count,
+               px=None, py=None, src=None, dst=initial):
+        data = bytearray(dst)
+        if src is None:
+            src, px, py = data, pitch, pitch
         last = bytes(4)
         for row in range(first, rows):
             for i in range(count):
-                x = (source + row*pitch + stride*i) & full
-                y = (mask + row*pitch + 4*i) & full
+                x = (source + row*px + stride*i) & full
+                y = (mask + row*py + 4*i) & full
                 z = (output + row*pitch + 4*i) & full
-                if max(x, y, z) + 4 > len(data):
+                if x + 4 > len(src) or max(y, z) + 4 > len(data):
                     return False, bytes(data)
-                last = bytes(a ^ b for a, b in zip(data[x:x+4], data[y:y+4]))
+                last = bytes(a ^ b for a, b in zip(src[x:x+4], data[y:y+4]))
                 data[z:z+4] = last
         data[:4] = last
         return True, bytes(data)
@@ -448,6 +451,19 @@ def pitched_frames():
         for name, stride in (("pitched_mask", 8), ("dense_mask", 4)):
             ok, after = result(stride, *args)
             yield Frame(name, (), initial, args, ok, after)
+
+    # Exact output, descending wide records and a mask that crosses the output.
+    # The last input may lack padding or end within the field itself.
+    for nx, nd, args in [
+            (128, 64, (1, 64, 0, 0, 0, 0, 16, 128, 64)),
+            (384, 192, (3, 64, 256, 0, 0, 0, 16, -128 & full, 64)),
+            (128, 192, (3, 64, 0, 0, 0, 0, 16, 0, 60)),
+            (252, 128, (2, 64, 0, 0, 0, 0, 16, 128, 64)),
+            (251, 128, (2, 64, 0, 0, 0, 0, 16, 128, 64)),
+    ]:
+        src, dst = initial[:nx], initial[:nd]
+        ok, after = result(8, *args, src=src, dst=dst)
+        yield Frame("split_mask", (src,), dst, args, ok, after)
 
 
 def field_frames():

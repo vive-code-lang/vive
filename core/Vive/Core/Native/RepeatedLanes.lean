@@ -17,9 +17,9 @@ private def steps (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.B
     body := body ++ "\n" ++ step.retarget (C.label yes) next ++ "\n" ++ Statement.mark next ++ ";"
   return body
 
-/-- With a complete rectangle, every row has the same number of cells
-    and has independent laps. The original row order
-    permits later rows to observe earlier stores. -/
+/-- Fit each stream at its own pitch. In overlapping views, equal pitches
+    preserve the relation between corresponding windows across rows.
+    The original row order permits later rows to observe earlier stores. -/
 def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     (cleanups : List (List Nat)) (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
@@ -27,11 +27,10 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
   let some group := LoopLanes.group? e plan writes "columns" (place := place) (paired := true) (wholeRows := true) | return ""
   let row := e.place m.row
   let dst := m.pair.dst
-  let extent := s!"(uint64_t){e.place dst.view}.len"
   let bytes := fun (s : Span) => s!"columns * UINT64_C({s.scale})"
-  let widest := m.pair.spans.foldl (fun n s => max n s.scale) dst.scale
+  let widest := m.pair.widest
   let output := e.arg m.out
-  let mut fits := #[s!"columns <= {extent} / UINT64_C({widest})"]
+  let mut fits := #[s!"columns <= (uint64_t){place widest.view}.len / UINT64_C({widest.scale})"]
   for t in m.tests do fits := fits.push (C.compare t.cmp (e.arg t.left) (e.arg t.right))
   let mut apart := #[]
   for ⟨s,h⟩ in m.pair.spans.attach do
@@ -41,10 +40,11 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     let src := place s.view
     fits := fits.push s!"vv_byte_windows_fit((uint64_t){src}.len, {first}, {bytes s}, {pitch}, rows)"
     if s.view == dst.view then
+      if stride != m.pitch then apart := apart.push s!"{pitch} == pitch"
       if start != m.out then
         let same := if s.sameStep dst then s!"{first} == {output} || " else ""
         apart := apart.push s!"({same}{first} >= {output} + {bytes dst} || {output} >= {first} + {bytes s})"
-    else
+    else if (plan.disjoint? e.admittedByteLoans s.view dst.view).isNone then
       let target := place dst.view
       let all := s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {target}.data, {target}.len)"
       let one := s!"({src}.data + {first})"

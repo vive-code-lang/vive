@@ -43,6 +43,17 @@ family PitchedMask(name, stride)
 instantiate PitchedMask(pitched_mask, 8)
 instantiate PitchedMask(dense_mask, 4)
 
+fn split_mask src:bytes edit dst:mutbytes rows pitch source mask output first count px py
+  last = 0
+  for row in first..rows
+    x = source +% row *% px
+    y = mask +% row *% py
+    z = output +% row *% pitch
+    for i in ..count
+      last = src.u32le[x +% 8 *% i] ^ dst.u32le[y +% 4 *% i]
+      dst.u32le[z +% 4 *% i] = last
+  dst.u32le[0] = last
+
 family FieldCopy(name, cell, ss, ds)
   fn {name} src:bytes edit dst:mutbytes origin target first limit
     for i in first..limit

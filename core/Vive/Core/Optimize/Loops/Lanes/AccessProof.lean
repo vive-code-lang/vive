@@ -253,7 +253,7 @@ theorem Span.paired_store (s : Span) (old value : UInt64) (bit : Nat)
 
 /-- Every clip of the common end only reduces the original fitted prefix.
     The half-open end used to test aliases fits without wrapping too. -/
-theorem PairedMap.read_bound (m : PairedMap plan origin) (issued : .read s ∈ plan.body.terms)
+theorem PairedMap.read_bound (m : PairedMap plan sharedView) (issued : .read s ∈ plan.body.terms)
     (bounds : ∀ t ∈ m.spans, stop ≤ (t.length f - t.origin f) / t.scale)
     (active : (f.word plan.counter).toNat + k < stop) :
     s.paired.Fit f k ∧ s.address f k = s.paired.address f k ∧
@@ -287,12 +287,10 @@ theorem PairedMap.read_bound (m : PairedMap plan origin) (issued : .read s ∈ p
     single-row clip on every visit. The column bound precedes construction
     of the byte width, making the word product exact. -/
 theorem Span.row_capacity (s : Span) (f : Preflight) (origin pitch rows row columns : UInt64)
-    (size : columns.toNat ≤ s.length f / s.scale)
+    (size : columns.toNat * s.scale < 2^64)
     (grid : ByteRanges.RowWindows.Fits (f.extent s.view) origin (columns * s.scale.toUInt64) pitch rows)
     (member : row < rows) (position : s.origin f = (origin + row * pitch).toNat) :
     columns.toNat ≤ (s.length f - s.origin f) / s.scale := by
-  have extent : s.length f < 2^64 := (f.extent s.view).toNat_lt
-  have cap := (Nat.le_div_iff_mul_le s.scaleFits.1).mp size
   have step : s.scale < 2^64 := s.scaleFits.2
   have bytes : (columns * s.scale.toUInt64).toNat = columns.toNat * s.scale := by
     rw [UInt64.toNat_mul, UInt64.toNat_ofNat', Nat.mod_eq_of_lt step, Nat.mod_eq_of_lt (by omega)]
@@ -304,11 +302,25 @@ theorem Span.row_capacity (s : Span) (f : Preflight) (origin pitch rows row colu
   rw [bytes, ← position] at fits
   exact Nat.le_sub_of_add_le' fits
 
+private theorem scale_le (spans : List Span) (base s : Span)
+    (known : s.scale ≤ base.scale ∨ s ∈ spans) :
+    s.scale ≤ (spans.foldl Span.wider base).scale := by
+  induction spans generalizing base with
+  | nil => simpa using known
+  | cons t ts ih =>
+    rw [List.foldl_cons]
+    apply ih
+    simp only [List.mem_cons] at known
+    rcases known with h | rfl | h
+    · left; unfold Span.wider; split <;> omega
+    · left; unfold Span.wider; split <;> omega
+    · exact Or.inr h
+
 /-- The physical pairs consumed by the inner native loop all lie inside
     the tested row. The endpoint is allowed to equal the backing extent. -/
 theorem PitchedMap.read_bound (m : PitchedMap plan) (f : Preflight) (arg : Arg → UInt64)
     (row : UInt64)
-    (size : ∀ t ∈ m.pair.spans, (arg plan.limit).toNat ≤ t.length f / t.scale)
+    (size : (arg plan.limit).toNat ≤ m.pair.widest.length f / m.pair.widest.scale)
     (grid : ∀ t (h : t ∈ m.pair.spans), ByteRanges.RowWindows.Fits (f.extent t.view) (arg (m.origin t h).2)
       (arg plan.limit * t.scale.toUInt64) (arg (m.origin t h).1) (arg m.rows))
     (position : ∀ t (h : t ∈ m.pair.spans), t.origin f = (arg (m.origin t h).2 + row * arg (m.origin t h).1).toNat)
@@ -316,9 +328,16 @@ theorem PitchedMap.read_bound (m : PitchedMap plan) (f : Preflight) (arg : Arg �
     (issued : .read s ∈ plan.body.terms) :
     s.paired.Fit f k ∧ s.address f k = s.paired.address f k ∧
     s.paired.address f k + s.paired.layout.bytes ≤ s.origin f + (arg plan.limit).toNat * s.scale ∧
-    s.origin f + (arg plan.limit).toNat * s.scale ≤ s.length f :=
-  m.pair.read_bound issued (fun t h => t.row_capacity f (arg (m.origin t h).2) (arg (m.origin t h).1) (arg m.rows) row (arg plan.limit)
-    (size t h) (grid t h) member (position t h)) active
+    s.origin f + (arg plan.limit).toNat * s.scale ≤ s.length f := by
+  refine m.pair.read_bound issued ?_ active
+  intro t h
+  apply t.row_capacity f (arg (m.origin t h).2) (arg (m.origin t h).1) (arg m.rows) row (arg plan.limit)
+    _ (grid t h) member (position t h)
+  have widest : t.scale ≤ m.pair.widest.scale := scale_le _ _ _ (Or.inr h)
+  have := Nat.mul_le_mul_left (arg plan.limit).toNat widest
+  have := (Nat.le_div_iff_mul_le m.pair.widest.scaleFits.1).mp size
+  have extent : m.pair.widest.length f < 2^64 := (f.extent m.pair.widest.view).toNat_lt
+  omega
 
 /-- Testing the order of the two windows at row zero separates the same
     physical streams in every row. Cross-row aliases keep their original

@@ -561,28 +561,24 @@ def Span.paired (s : Span) : Span :=
     | _, _ => s
   else s
 
-/-- In the all-alternative case, each selected stream uses its other view. -/
-def Plan.alternative (plan : Plan p) (view : Nat) : Nat :=
-  plan.streams.alternatives.getD view view
-
 def Plan.selects (plan : Plan p) (view : Nat) : Bool :=
   !plan.streams.choices.isEmpty && plan.streams.alternatives.contains view
 
 /-- Every stream uses the same cursor and covers a complete element per lap.
-    The streams share a descriptor under the given view assignment. -/
-structure PairedMap (plan : Plan p) (origin : Nat → Nat := id) where
+    The single-prefix schedule also requires a common descriptor. -/
+structure PairedMap (plan : Plan p) (sharedView : Bool := true) where
   dst : Span
   dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
-    s.offset = 0 ∧ origin s.view = dst.view ∧ s.layout = dst.layout
+    s.offset = 0 ∧ (sharedView = true → s.view = dst.view) ∧ s.layout = dst.layout
 
-/-- One writable bank with complete, same-layout cells after projecting
-    paired fields. Scalar inputs require no additional byte streams. -/
-def Plan.sharedMap? (plan : Plan p) (origin : Nat → Nat := id) : Option (PairedMap plan origin) := do
+/-- A contiguous output and complete input records of matching logical
+    layout. Scalar inputs require no additional byte streams. -/
+def Plan.pairedStreams? (plan : Plan p) (sharedView : Bool) : Option (PairedMap plan sharedView) := do
   let (dst,_) ← plan.body.singleStore?
   guard (dst.contiguous && plan.body.windows.isEmpty && plan.tables.isEmpty &&
     plan.stridedMapCandidate && plan.compactionWidth?.isNone && plan.transfer.isNone)
   if dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
-      s.offset = 0 ∧ origin s.view = dst.view ∧ s.layout = dst.layout then
+      s.offset = 0 ∧ (sharedView = true → s.view = dst.view) ∧ s.layout = dst.layout then
     return ⟨dst,dense⟩
   none
 
@@ -594,9 +590,14 @@ def Plan.paired? (plan : Plan p) : Option (PairedMap plan) := do
   let x ← reads[0]?
   let y ← reads.find? (· != x)
   guard (x.contiguous != y.contiguous && reads.all fun s => s == x || s == y)
-  plan.sharedMap? id
+  plan.pairedStreams? true
 
-def PairedMap.spans (_ : PairedMap plan origin) : List Span := plan.spans.map Span.paired
+def PairedMap.spans (_ : PairedMap plan sharedView) : List Span := plan.spans.map Span.paired
+
+def Span.wider (a b : Span) := if a.scale < b.scale then b else a
+
+def PairedMap.widest (m : PairedMap plan sharedView) : Span :=
+  m.spans.foldl Span.wider m.dst
 
 inductive FieldMove where
   | paired
@@ -609,7 +610,7 @@ inductive SeparationRule where
   deriving Repr
 
 /-- Separation of the whole views is independent of the access pattern. -/
-private def Plan.disjoint? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option SeparationRule := do
+def Plan.disjoint? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option SeparationRule := do
   guard (!plan.selects src)
   let x ← plan.origins[src]?
   let y ← plan.origins[dst]?

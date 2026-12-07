@@ -37,7 +37,7 @@ structure RowLoop where
 
 /-- Every physical stream starts at a stable origin plus row times pitch. -/
 structure PitchedMap (plan : Plan p) extends RowLoop where
-  pair : PairedMap plan plan.alternative
+  pair : PairedMap plan false
   pitch : Arg
   out : Arg
   origin : (span : Span) → span ∈ pair.spans → Arg × Arg
@@ -91,7 +91,7 @@ private def Plan.unchanged (plan : Plan p) (lap : Lap) (i : Nat) :=
     stream origins and resets the column. A row visit cannot change the
     dimensions, pitch or starting offsets used by the shared preflight. -/
 def Plan.pitched? (plan : Plan p) (parent : Nat) : Option (PitchedMap plan) := do
-  let pair ← plan.sharedMap? plan.alternative
+  let pair ← plan.pairedStreams? false
   let (outer,lap) ← plan.rowLoop? parent
   let row := outer.row
   guard (plan.unchanged lap row)
@@ -107,8 +107,8 @@ def Plan.pitched? (plan : Plan p) (parent : Nat) : Option (PitchedMap plan) := d
     guard (p.occupiedAt parent c.view && p.occupiedAt parent c.alternative)
   let origin : Span → Option (Arg × Arg) := fun s => do
     let (step,base) ← lap.coordinates? row s
-    guard (step == pitch || (plan.selects s.view && fixed step))
-    guard (fixed base && (base != out || s.sameStride pair.dst))
+    guard (p.occupiedAt parent s.view && available step && available base)
+    if s.view == pair.dst.view then guard (base != out || s.sameStride pair.dst)
     return (step,base)
   if found : ∀ s ∈ pair.spans, (origin s).isSome then
     return ⟨outer,pair,pitch,out,fun s h => (origin s).get (found s h)⟩
