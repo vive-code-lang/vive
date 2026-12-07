@@ -247,9 +247,8 @@ private def offerJSON (p : CheckedProc) {stored : StoredWord.Plan p} (slot : Nat
 private def coverage (r : Region) (s : Selection p stored) : Array Nat :=
   s.chosen.filterMap fun o => if o.members.contains r.header || o.entry == r.header then some o.entry else none
 
-private def missingSpans (p : CheckedProc) (r : Region) (f : Facts p) :=
-  r.members.filter fun pc =>
-    (Optimizer.Access.atInstr p.code[pc]!).isSome && !f.accesses.any (·.pc == pc)
+private def missingSpans (p : CheckedProc) (r : Region) (f : Facts p) : Array Nat :=
+  f.foldAccesses r #[] fun out pc _ known => if known then out else out.push pc
 
 private def domainJSON (r : Affine.Region) := object [
   ("rows",operandJSON r.rows), ("columns",operandJSON r.columns),

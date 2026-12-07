@@ -198,16 +198,10 @@ def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
     return (⟨s,sum,unit.toNat⟩ : Translation)
   -- Version scaled streams together. A remaining indexed refusal in the
   -- hot lap can prevent native vectorization of the longer version.
-  -- Both lists visit accesses in ascending instruction order.
-  let mut cursor := 0
-  let mut complete := true
-  let mut out := #[]
-  for pc in r.members do
-    let some a := Optimizer.Access.atInstr p.code[pc]! | continue
-    let known := f.accesses[cursor]?.any (·.pc == pc)
-    if known then cursor := cursor + 1
-    if let some hit := address? pc a then out := out.push hit
-    else if !known then complete := false
+  let (out,complete) := f.foldAccesses r ((#[] : Array Translation), true) fun (out,complete) pc a known =>
+    match address? pc a with
+    | some hit => (out.push hit,complete)
+    | none => (out,complete && known)
   if complete then return out
   return out.filter (unscaled ·.span)
 end Vive.Core.Loops.Arithmetic
