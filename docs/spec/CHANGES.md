@@ -23,6 +23,17 @@ literal's range. Two installations of the same released compiler can
 reuse package checks and native builds. Debug locations, external
 headers and the native toolchain keep their own cache identities.
 
+An anonymous result may end with ordered `predicate => value` rows
+and a fallback. Only the first matching value is evaluated.
+A private record may let a named sibling open its layout. Both
+declarations must come from the stated files. The heap and deque
+offer smaller storage modules, and explicit re-exports carry their
+provider's proof coverage.
+
+The loop planner retains the scalars needed when a batch resumes.
+Independent floating accumulators can share one traversal without
+changing the arithmetic order within a stream.
+
 ## Draft 461 / contract 474 — Share typed traversals and complete rows
 
 Existing callers keep their signatures and return values.
@@ -9356,3 +9367,5 @@ Interface review at `6441d7b4ca10a8052ae4bc98f806b57e75bcc237`: Review the share
 Interface review at `5abcab43629eaab4245dec059f145b0ea02324af`: Preserve floating effects and choose native operand locations
 
 Interface review at `f014b3630bc713e192a00f4a48597ce0293620d1`: Resolve literal domains and preserve effects during lowering
+
+Interface review at `f4174cd47141fffc6f279f68b4f22fe3fe813c4a`: Review ordered results, module grants and ordered stream folds

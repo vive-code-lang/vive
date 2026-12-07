@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f014b3630bc713e192a00f4a48597ce0293620d1",
+  "reviewed_commit": "f4174cd47141fffc6f279f68b4f22fe3fe813c4a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19085,7 +19085,25 @@
     },
     {
       "path": "core/tests/integration/native_assembly/memory_inputs.vive"
+    },
+    {
+      "path": "core/Vive/Core/Native/PackedTranspose.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/StreamFold.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/StreamFold.lean"
+    },
+    {
+      "path": "core/std/deque_storage.vive"
+    },
+    {
+      "path": "core/std/heap_storage.vive"
+    },
+    {
+      "path": "core/tests/integration/source_forms/ordered_value.vive"
     }
   ],
-  "review_reason": "Resolve literal domains and preserve effects during lowering"
+  "review_reason": "Review ordered results, module grants and ordered stream folds"
 }
