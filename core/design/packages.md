@@ -786,6 +786,11 @@ otherwise prevent the native compiler from inlining hot calls. This
 rule estimates cost from reachable instructions. It cannot predict
 every native inlining decision.
 
+When a caller already has one specialized body, a later worker in the same
+unit can inherit the caller's known inputs. The argument must still hold the
+original input at the call. A call from another entry or one of several
+versions cannot supply that value on its own.
+
 If the shared inputs save too little work, the
 [planner](../Vive/Core/Optimize/ContextCalls.lean) groups the calls by
 their full set of known arguments. For example, two callers may

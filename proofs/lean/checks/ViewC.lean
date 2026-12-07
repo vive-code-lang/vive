@@ -178,13 +178,20 @@ run_cmd
 fn marker(frame:bytes, tail index:word) -> value:word
   if tail return last(frame)?
   return word(frame[index])
+fn route(frame:bytes, tail index:word) -> value:word
+  if tail > 1
+    v = 0
+    for i in ..frame.len
+      v = (v <<% 3) ^ word(frame[i])
+    return v
+  return marker(..)?
 fn head(frame:bytes) -> value:word
-  first := marker(frame, 0, 0)?
-  return first + marker(frame, 0, 1)?
+  first := route(frame, 0, 0)?
+  return first + route(frame, 0, 1)?
 fn both(frame:bytes, tail:word) -> value:word
-  first := marker(frame, 0, 0)?
+  first := route(frame, 0, 0)?
   return first + marker(frame, tail, 1)?")
-  for root in ["head","marker","both"] do
+  for root in ["head","route","marker","both"] do
     let (graph,_) ← IO.ofExcept (input.prepareRoots root)
     let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := input))
     if (checked.graph.findProc? "last").isSome != (root != "head") then

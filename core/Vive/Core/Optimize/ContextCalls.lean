@@ -64,9 +64,14 @@ private def issued (code : List (Instr × Nat)) : Nat :=
     | .step op yes no => max 1 (Loops.Work.operation op (yes != no && op.canTakeFailure)).units
     | _ => 1) 0
 
-private def Site.literal? (s : Site) (i : Nat) : Option UInt64 :=
-  match s.caller.graph.valueAt? s.pc i with
+/-- Known formal inputs of earlier workers specialized in place. -/
+private abbrev SharedInputs := Std.HashMap String (Std.HashMap Nat UInt64)
+
+private def Site.literal? (s : Site) (known : SharedInputs) : Nat → Option UInt64 :=
+  let inputs := known.getD s.caller.decl.name {}
+  fun i => match s.caller.graph.valueAt? s.pc i with
   | some (.literal k) => some k
+  | some (.input j) => s.literals.get[i]? <|> inputs[j]?
   | some (.result pc _ true) =>
     match s.caller.code[pc]! with
     | .step (.bin op _ (.lit a) (.lit b)) .. => some (op.eval a b)
@@ -74,10 +79,11 @@ private def Site.literal? (s : Site) (i : Nat) : Option UInt64 :=
   | _ => s.literals.get[i]?
 
 /-- Literal values known at this call, indexed by their callee input positions. -/
-private def formals (site : Site) (q : CheckedProc) (actuals : List Nat) : Arguments :=
+private def formals (site : Site) (q : CheckedProc) (known : SharedInputs) (actuals : List Nat) : Arguments :=
+  let literal? := site.literal? known
   (q.decl.args.zip actuals).zipIdx.filterMap fun ((s,i),formal) => do
     guard (s.ty == .word && s.live)
-    return (formal,← site.literal? i)
+    return (formal,← literal? i)
 
 /-- Collect candidate sites before determining their literal contexts.
     Later planning may exhaust its work allowance after the first target. -/
@@ -102,11 +108,12 @@ def CallIndex.build (callers : List CheckedProc) (candidate : String → Bool) :
 
 /-- Sites run from the latest call to the earliest. The first encounter
     with a tuple fixes its priority when two residuals have equal gains. -/
-private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown : Bool := false) : List Group := Id.run do
+private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown : Bool := false)
+    (known : SharedInputs := {}) : List Group := Id.run do
   let mut groups : Std.HashMap Arguments Group := {}
   let mut order := #[]
   for site in index.sites.getD q.decl.name [] do
-    let args := site.args?.elim [] (formals site q)
+    let args := site.args?.elim [] (formals site q known)
     if requireKnown && args.isEmpty then return []
     let old := groups[args]?
     if old.isNone then order := order.push args
@@ -115,15 +122,16 @@ private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown
 
 /-- The shared literals and whether the first call supplied more. If that
     call supplied exactly these literals, a failed trial also rules out a split. -/
-private def CallIndex.uniform? (index : CallIndex) (q : CheckedProc) : Option (Group × Bool) := do
+private def CallIndex.uniform? (index : CallIndex) (q : CheckedProc) (known : SharedInputs) : Option (Group × Bool) := do
   let sites ← index.sites[q.decl.name]?
   let first :: rest := sites | none
-  let mut shared := formals first q (← first.args?)
+  let mut shared := formals first q known (← first.args?)
   let supplied := shared.length
   guard (!shared.isEmpty)
   for site in rest do
     let row := (← site.args?).toArray
-    shared := shared.filter fun (i,n) => row[i]?.bind site.literal? == some n
+    let literal? := site.literal? known
+    shared := shared.filter fun (i,n) => row[i]?.bind literal? == some n
     guard (!shared.isEmpty)
   return (⟨shared,sites,sites.length⟩,shared.length < supplied)
 
@@ -226,6 +234,7 @@ def leafPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : 
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
   if g.procs.length < 2 then return ⟨g,{}⟩
   let classes := localIndex g root
+  let mut known : SharedInputs := {}
   let mut chosen : Std.HashMap String Choice := {}
   let mut replace : Std.HashMap String (Sourced g) := {}
   let mut redirect : Std.HashMap (String × Nat) String := {}
@@ -235,8 +244,8 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   for member : q in g.procs do
     let name := q.decl.name
     if q.code.size > work then continue
-    let common := if q.decl.isPrivate then none else classes.uniform? q
-    let mut entries := if common.isSome then [] else classes.groups q (!q.decl.isPrivate)
+    let common := if q.decl.isPrivate then none else classes.uniform? q known
+    let mut entries := if common.isSome then [] else classes.groups q (!q.decl.isPrivate) known
     unless common.isSome || entries.any (!·.arguments.isEmpty) do continue
     let original := issued (q.reachable.toOption.getD [])
     let mut variants := #[]
@@ -247,7 +256,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       else
         -- At most one extra trial per worker before the bounded split.
         unless more && 2 * q.code.size ≤ work do continue
-        entries := classes.groups q true
+        entries := classes.groups q true known
     let contexts := entries.length
     let shared := contexts ≤ 1
     let split := !q.decl.isPrivate && !shared
@@ -280,7 +289,9 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         let worker := {v.worker with decl := {v.worker.decl with name := target}}
         newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original],v.positions,v.source⟩
         for site in v.group.sites do redirect := redirect.insert (site.caller.decl.name,site.pc) target
-      else replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions,v.source⟩
+      else
+        known := known.insert name (.ofList v.group.arguments)
+        replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions,v.source⟩
       chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual⟩
       budget := budget-charge
   if chosen.isEmpty then return ⟨g,{}⟩
