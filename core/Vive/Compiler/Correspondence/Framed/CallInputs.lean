@@ -184,7 +184,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else pass arg (f.type.getD "word") hint
+    else pass arg (scope.shapes.inputType arg.term f hint) hint
   let ty := f.type <|> (← typeOf value)
   let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})

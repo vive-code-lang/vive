@@ -801,6 +801,8 @@ fn add(edit out:word, n:word)
   out +%= n
 fn widen(edit out:word, n:u8)
   add(..)?
+fn pick<T> val first:word, left right:T -> :T = if first then left else right
+fn step val back:word, stride:i64 -> :i64 = pick(back, -7, stride)?
 
 record Counter total spare:word derive copy forget
 fn advance(edit counter:Counter, prior:word)
@@ -848,7 +850,7 @@ fn run(n:word) -> count:word
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
   framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
-    ("bounded", "2", "3"),
+    ("bounded", "2", "3"), ("step", "7", "8"),
     ("decimal", "1.5", "1.25"), ("plus", "+%", "-%"), ("update", "total", "spare"),
     ("distance", "spare", "counter"), ("distance", "\"v.1\"", "\"v.2\"")]
   for name in ["result","observed","tail","forward","widen","local_result"] do

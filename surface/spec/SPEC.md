@@ -420,10 +420,11 @@ destinations in that order. A generic call infers temporary storage
 types by matching the formals to known argument and destination
 types. A concrete type argument supplies missing type information.
 
-For a nested call or constructor, the enclosing generic call can
+For a nested call, constructor or integer literal, the enclosing generic call can
 specialize an input type from the declared types of sibling places
 and known success destinations. This includes places later in the
-argument list. Reading a type does not evaluate an index, acquire a
+argument list. A literal must fit the inferred integer domain. Reading a
+type does not evaluate an index, acquire a
 loan or transfer a value. Inputs still evaluate in source order. The
 checker verifies the complete call with the actual types and modes.
 

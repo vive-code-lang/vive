@@ -113,10 +113,19 @@ def decimalAtom? : Expr → Option Token
     if t.isBase10 then some t else none
   | _ => none
 
+/-- A bare integer literal can use a domain fixed by another
+    operand or the destination. An expression keeps its own domain. -/
+def integerAtom : Expr → Bool
+  | .literal .. | .unary { text := "-", .. } (.literal ..) => true
+  | _ => false
+
+def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal) (hint : Option String) : String :=
+  ((if integerAtom e then hint.filter shapes.fixedInteger else none) <|> f.type).getD "word"
+
 def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool
   | .call .. => true
   | .propagate _ e => c.needsContext f e
-  | e => (computedInput e && c.mode f == .take) ||
+  | e => integerAtom e || (computedInput e && c.mode f == .take) ||
     ((decimalAtom? e).isSome && (c.inputHint f).all (fun ty => ty == "f32" || ty == "f64"))
 
 /-- Observe the declared type, never the subscript or the contents. -/

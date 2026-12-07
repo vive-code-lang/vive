@@ -2106,7 +2106,7 @@ mutual
             (← resolvePlace n arg).borrow n expected
           else
             resolve (".".intercalate (n.text :: fields))
-        else input a (f.type <|> some "word") hint
+        else input a (some ((← get).shapes.inputType a f hint)) hint
         let needed ← if callee.logical || f.byValue || !mode.isEmpty then pure false
           else match f.type with
             | some ty => pure (ty == "word")
