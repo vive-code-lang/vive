@@ -20,23 +20,21 @@ private def load (l : ByteLayout) (i : Scalar) (k : Scalar → Read) : Read :=
 private def shift (x n : Scalar) (k : Scalar → Read := out) : Read :=
   guard_ (.cmp .eq (Formula.binary .mulHi 8 n) 0) (k (x <<< Formula.binary .mul 8 n))
 private def size := length source
+private def padding : Scalar := 8-(size-pos)
+private def suffix (x : Scalar) := out (x <<< Formula.binary .mul padding 8)
 private def wide : Read :=
   let last := size - 8
-  .branch (.cmp .le pos last) (load .u64be pos out) <|
-    load .u64be last fun tail =>
-    guard_ (.cmp .le last pos) (shift tail (pos-last))
-private def short (l : ByteLayout) (rest : Read) : Read :=
+  .branch (.cmp .le pos last) (load .u64be pos out) (load .u64be last suffix)
+private def extend (l : ByteLayout) (x : Scalar) (k : Scalar → Read) : Read :=
   let w := Load.width l
   let body := load l 0 fun a =>
-    load l (size-w) fun b =>
-    guard_ (.cmp .le size 8) <|
-    shift b (8-size) fun y =>
-    shift ((a <<< Formula.binary .mul 8 (8-w)) ||| y) pos
-  .branch (.cmp .le w size) body rest
+    shift a (size-w) fun high =>
+    load l (size-w) fun b => k (high ||| b)
+  .branch (.cmp .le w size) body (k x)
 private def read : Read :=
   guard_ (.cmp .lt pos size) <|
     .branch (.cmp .le 8 size) wide <|
-      short .u32be <| short .u16be <| load .u8 0 fun b => out (b <<< 56)
+      load .u8 0 fun a => extend .u16be a fun b => extend .u32be b suffix
 
 private def contract := readOnly [store source,bits pos] 1 read
 
@@ -88,6 +86,20 @@ private theorem shifted (h : index r n < 8)
 private theorem eight : index r 8 = 8 := rfl
 private def expected (r : Input) := some [Value.word (padded (view r) r.mem (index r pos))]
 
+private theorem suffix_eq (x : Scalar) (len : index r size = (view r).length)
+    (inside : index r pos < (view r).length) (tail : (view r).length ≤ index r pos + 8) :
+    reads r (suffix x) = some [.word (forward (evaluate r x) (8-((view r).length-index r pos)))] := by
+  have rest : index r (size-pos) = (view r).length-index r pos := by rw [Laws.sub _ (by omega),len]
+  have pad : index r padding = 8-((view r).length-index r pos) := by
+    rw [padding,Laws.sub _ (by rw [eight,rest]; omega),eight,rest]
+  have same : evaluate r (Formula.binary .mul padding 8) = evaluate r (Formula.binary .mul 8 padding) := by
+    rw [binary,binary]
+    exact UInt64.mul_comm ..
+  rw [suffix,finish,←pad,←shift_eq x padding (by omega)]
+  change some [Value.word (evaluate r (Formula.binary .shl x _))] =
+    some [Value.word (evaluate r (Formula.binary .shl x _))]
+  rw [binary .shl,binary .shl,same]
+
 private theorem large (len : index r size = (view r).length) (inside : index r pos < (view r).length)
     (room : 8 ≤ (view r).length) : reads r wide = expected r := by
   have last : index r (size-8) = (view r).length-8 := by rw [Laws.sub _ (by rw [len,eight]; omega),len,eight]
@@ -99,47 +111,31 @@ private theorem large (len : index r size = (view r).length) (inside : index r p
     rw [finish,h,whole _ _ (by omega)]; rfl
   · apply field (by change index r (size-8) + 8 ≤ _; omega)
     intro x h
-    have d : index r (pos-(size-8)) = index r pos - index r (size-8) := Laws.sub _ (by omega)
-    rw [guard_,choose,Laws.le,if_pos (decide_eq_true (by omega))]
-    apply shifted (by omega)
-    intro y eq
-    rw [finish,eq,h,whole _ _ (by omega),advance _ _ (by omega) (by omega),
-      show index r (size-8) + index r (pos-(size-8)) = index r pos by omega]
+    rw [suffix_eq x len inside (by omega),h,whole _ _ (by omega),advance _ _ (by omega) (by omega),
+      show index r (size-8) + (8-((view r).length-index r pos)) = index r pos by omega]
     rfl
 
-private theorem pieces (len : index r size = (view r).length) (inside : index r pos < (view r).length)
-    (l : ByteLayout) (big : l.bigEndian) (fit : l.bytes ≤ (view r).length)
-    (cover : (view r).length ≤ 2*l.bytes) (room : (view r).length < 8) :
-    reads r (short l rest) = expected r := by
+private theorem extended (len : index r size = (view r).length) (room : (view r).length < 8)
+    (then_ : ∀ t, evaluate r t = (if l.bytes ≤ (view r).length then joined (view r) r.mem l else evaluate r x) →
+      reads r (k t) = a) : reads r (extend l x k) = a := by
   let w := Load.width l
-  have lo : 0 < l.bytes := by cases l <;> decide
   have width : index r w = l.bytes := Load.width_exact r l
-  have last : index r (size-w) = (view r).length-l.bytes := by rw [Laws.sub _ (by omega),len,width]
-  have high : index r (8-w) = 8-l.bytes := by rw [Laws.sub _ (by rw [eight]; omega),eight,width]
-  have low : index r (8-size) = 8-(view r).length := by rw [Laws.sub _ (by rw [eight]; omega),eight,len]
-  unfold short
-  dsimp only
-  rw [choose,Laws.le,Load.width_exact,len,if_pos (decide_eq_true fit)]
-  apply field (by rw [Laws.atZero]; omega)
-  intro x hx
-  apply field (by rw [last]; omega)
-  intro y hy
-  rw [guard_,choose,Laws.le,len,eight,if_pos (decide_eq_true (by omega))]
-  apply shifted (by omega)
-  intro z hz
-  apply shifted (by omega)
-  intro t ht
-  have val : evaluate r ((x <<< Formula.binary .mul 8 (8-w)) ||| z) =
-      padded (view r) r.mem 0 := by
-    change evaluate r (Formula.binary .bor _ _) = _
-    rw [binary,shift_eq _ _ (by omega),hx,hz,hy,Laws.atZero,last,high,low]
-    exact overlap _ _ l (.inl big) fit cover (by omega)
-  rw [finish,ht,val,advance _ _ (by omega) (by omega),Nat.zero_add]
-  rfl
-
-private theorem shorter (small : index r size < l.bytes) :
-    reads r (short l rest) = reads r rest := by
-  simp [short,choose,Load.width_exact,show ¬ l.bytes ≤ index r size by omega]
+  simp only [extend,choose,Laws.le,Load.width_exact,len,decide_eq_true_eq]
+  split
+  · rename_i fit
+    have last : index r (size-w) = (view r).length-l.bytes := by rw [Laws.sub _ (by omega),len,width]
+    apply field (by rw [Laws.atZero]; omega)
+    intro first h
+    apply shifted (by rw [last]; omega)
+    intro high eq
+    apply field (by rw [last]; omega)
+    intro low tail
+    apply then_
+    change evaluate r (Formula.binary .bor high low) = _
+    rw [binary,eq,h,tail,Laws.atZero,last,if_pos fit]
+    rfl
+  · apply then_
+    rw [if_neg (by assumption)]
 
 private theorem read_spec (len : index r size = (view r).length) :
     reads r read = if index r pos < (view r).length then expected r else none := by
@@ -148,24 +144,26 @@ private theorem read_spec (len : index r size = (view r).length) :
   rename_i inside
   split
   · exact large len inside (by assumption)
-  by_cases mid : 4 ≤ (view r).length
-  · exact pieces len inside _ rfl mid (by change _ ≤ 8; omega) (by omega)
-  rw [shorter (by change _ < 4; omega)]
-  by_cases two : 2 ≤ (view r).length
-  · exact pieces len inside _ rfl two (by change _ ≤ 4; omega) (by omega)
-  rw [shorter (by change _ < 2; omega)]
-  have one : (view r).length = 1 := by omega
-  have zero : index r pos = 0 := by omega
-  apply field (by rw [Laws.atZero,one]; decide)
+  have room : (view r).length < 8 := by omega
+  apply field (by rw [Laws.atZero]; change 0+1 ≤ _; omega)
   intro x hx
-  rw [finish]
-  have low := overlap (view r) r.mem .u8 (.inr rfl) (by rw [one]; decide) (by rw [one]; decide) (by omega)
-  rw [one] at low
-  simp only [ByteLayout.bytes,Nat.sub_self,UInt64.or_self] at low
+  apply extended len room
+  intro y hy
+  apply extended len room
+  intro z hz
+  rw [suffix_eq z len inside (by omega),hz,hy,hx,Laws.atZero]
   unfold expected
-  rw [zero,←low]
-  change some [Value.word (evaluate r (Formula.binary .shl x 56))] = _
-  rw [binary,hx,Laws.atZero]; rfl
+  simp only [ByteLayout.bytes]
+  split
+  · rw [overlap _ _ _ (.inl rfl) (by assumption) (by change _ ≤ 8; omega) room inside]
+  split
+  · rw [overlap _ _ _ (.inl rfl) (by assumption) (by change _ ≤ 4; omega) room inside]
+  have one : (view r).length = 1 := by omega
+  have low := overlap (view r) r.mem .u8 (.inr rfl) (by rw [one]; decide) (by rw [one]; decide) room inside
+  have eq : joined (view r) r.mem .u8 = (view r).wordAt r.mem 0 .u8 := by
+    simp [joined,one,ByteLayout.bytes,forward,Endian.bits]
+  rw [eq] at low
+  rw [low]
 
 structure Request where
   view : ByteView

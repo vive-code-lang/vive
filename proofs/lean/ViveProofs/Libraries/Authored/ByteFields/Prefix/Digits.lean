@@ -53,26 +53,29 @@ theorem advance (v : ByteView) (m : Memory) (tail : v.length ≤ start+8) (h : n
   · rw [if_pos keep,read _ (by omega),show start+(7-(i-n)) = start+n+(7-i) by omega]
   · rw [if_neg keep,if_neg (by omega)]
 
-private theorem placed (v : ByteView) (m : Memory) (l : ByteLayout) (big : l.bigEndian ∨ l = .u8)
-    (fit : start+l.bytes ≤ 8) (h : k < 8) :
-    lane (forward (v.wordAt m start l) (8-(start+l.bytes))) k =
-      if start ≤ 7-k ∧ 7-k < start+l.bytes then Bytes.byte m v (7-k) else 0 := by
-  have pos : 0 < l.bytes := by cases l <;> decide
-  rw [up _ h (by omega),loaded _ _ _ _ big]
-  split <;> split <;> (try split) <;> first | rfl | omega | congr 1; omega
+/-- Join two overlapping reads into the low bytes of the word. -/
+def joined (v : ByteView) (m : Memory) (l : ByteLayout) :=
+  forward (v.wordAt m 0 l) (v.length-l.bytes) ||| v.wordAt m (v.length-l.bytes) l
 
-/-- The two reads cover the view. Overlapping positions carry the
-    same octet, so OR leaves them unchanged. -/
+/-- Both reads select the same octet on their overlap. A single
+    final shift places the requested suffix at the high end. -/
 theorem overlap (v : ByteView) (m : Memory) (l : ByteLayout) (big : l.bigEndian ∨ l = .u8)
-    (fit : l.bytes ≤ v.length) (cover : v.length ≤ 2*l.bytes) (small : v.length ≤ 8) :
-    forward (v.wordAt m 0 l) (8-l.bytes) |||
-      forward (v.wordAt m (v.length-l.bytes) l) (8-v.length) = padded v m 0 := by
+    (fit : l.bytes ≤ v.length) (cover : v.length ≤ 2*l.bytes)
+    (small : v.length < 8) (inside : start < v.length) :
+    forward (joined v m l) (8-(v.length-start)) = padded v m start := by
   apply equal
-  intro k hk
-  have lo := placed (start:=0) v m l big (by omega) hk
-  have hi := placed (start:=v.length-l.bytes) v m l big (by omega) hk
-  simp only [Nat.zero_add,Nat.sub_add_cancel fit] at lo hi
-  rw [bor,lo,hi,padded,read _ hk,Nat.zero_add]
-  split <;> split <;> split <;> first | omega | simp
+  intro i hi
+  rw [up _ hi (by omega),padded,read _ hi]
+  by_cases keep : 8-(v.length-start) ≤ i
+  · rw [if_pos keep,if_pos (by omega),joined,bor,up _ (by omega) (by omega),
+        loaded _ _ _ _ big,loaded _ _ _ _ big]
+    let j := i-(8-(v.length-start))
+    have high (h : v.length-l.bytes ≤ j) :
+        0+(l.bytes-1-(j-(v.length-l.bytes))) = start+(7-i) := by omega
+    have low (h : j < l.bytes) :
+        v.length-l.bytes+(l.bytes-1-j) = start+(7-i) := by omega
+    dsimp only [j] at *
+    split <;> split <;> (try split) <;> first | omega | simp_all
+  · rw [if_neg keep,if_neg (by omega)]
 
 end ViveProofs.Libraries.Authored.ByteFields.Prefix
