@@ -745,6 +745,15 @@ proc delta in n:word out?:word ok = out err =
     sum += i * i
   return sum
 fn row""")
+    # Move the input copy across the branch without changing body size.
+    # Only the entry seed is unconditional. The private edit must replan row.
+    for seed, fallback, imported, expected in (("n", "7", True, 65), ("7", "n", False, 57)):
+        choose = f"  set out {seed}\n  eq n 0 else advance\n  set out {fallback}\nadvance:"
+        source.write_text(nested.replace("  set out n", choose) + "  add out out 1\n" * 15 + "  return ok\nend\n")
+        result = build(work, "seed-" + seed)
+        assert any(result["imported_bodies"].values()) == imported
+        assert value(ctypes.CDLL(result["output"]), "total", 3) == (True, expected)
+
     # The row fits alone. The smaller group fits once the planner discounts
     # the local copies and cleanup introduced by the source loop and call.
     for size, expected in ((17, [1]), (12, [1, 2])):

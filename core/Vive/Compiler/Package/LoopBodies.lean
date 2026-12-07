@@ -28,9 +28,9 @@ private def transparentTransfer (p : CheckedProc) : Bool :=
     | .scalar _ (.project ..) | .scalar _ (.copy _) => scalar
     | _ => false
 
-/-- Estimate the extra work in an inlined body. Local word copies, copies
-    to scalar results, byte argument lengths and loan cleanup add no new
-    computation. Only literal expressions propagate as constants. -/
+/-- Estimate the work added to the caller. At entry an unchanged input
+    can seed a scalar result without a selection. A copy on a later
+    branch can determine which value the caller observes. -/
 def importPrice (p : CheckedProc) : Option Nat := Id.run do
   if p.decl.cold then return none
   if let some leaf := p.decl.nativeLeaf then
@@ -42,7 +42,9 @@ def importPrice (p : CheckedProc) : Option Nat := Id.run do
       | _ => none
   if transparentTransfer p || (Optimizer.ImportBody.insertion? p).isSome then return some 0
   let args := p.decl.args.toArray
-  let scalarResult (i : Nat) := args[i]?.any fun arg => !arg.live && arg.ty.isScalar
+  let seedsResult (pc d i : Nat) :=
+    (args[d]?.any fun arg => !arg.live && arg.ty.isScalar) &&
+    p.graph.heads[pc]! == 0 && (p.graph.valueAt? pc i matches some (.input _))
   let mut folded : Std.HashSet Nat := {}
   let mut price := p.code.size
   for h : pc in [:p.code.size] do
@@ -63,8 +65,8 @@ def importPrice (p : CheckedProc) : Option Nat := Id.run do
       | _ => false
     if constant then folded := folded.insert pc
     let alias := match op with
-      | .set d a => d >= args.size || ((a matches .reg _) && scalarResult d)
-      | .scalar d (.copy _) => scalarResult d
+      | .set d (.reg i) => d >= args.size || seedsResult pc d i
+      | .scalar d (.copy i) => seedsResult pc d i
       | .len d i => d >= args.size && args[i]?.any (·.ty.isByteView)
       | .clear _ | .endLoans _ | .returnOctets .. => true
       | _ => false

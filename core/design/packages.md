@@ -3058,9 +3058,26 @@ build the driver can validate the output with a file stat and report `cache_hit`
 | --- | --- |
 | `seed_status` and `seed_seconds` | With either option, `copied` means the target started from a snapshot, `read` means the trial opened a snapshot, `local` means the target used its own cache, and `missing` means no committed seed was available. The time covers opening the cache and any copy and is included in `check_seconds`. |
 | `checked` and `reused` | Admission compares the resolved procedure, nominal origins and callee frame facts. New declarations or changed lookups can affect callers. Unaffected occupancy and unwind results survive an edit. [Scoped import tests](../tests/integration/packages/scoped_imports.py) |
-| `planned` and `imported_bodies` | Planning groups workers into native units. A private helper can share an object with its callers when they all belong to that object. In host-only builds, a sole C caller can own the worker and its private helpers in one object. Shared state handles, saved banks and archive references retain separate workers. Header-inline exports keep their own placement rules. A caller in another object or an additional export can require a separate symbol. Release builds can import a checked loop helper using the original caller's instruction count as a budget. The estimate discounts local word copies, folded constants, lengths of byte-view arguments, returns and loan cleanup. It counts the work to produce a scalar once. Forwarding it into a vacant result slot costs zero. Moving whole values or transporting one scalar through copies, wraps or projections costs zero in a straight-line worker. An insertion that consumes just the item and returns every input on refusal is also free to import outside a loop. If the combined frame passes checking, the insertion replaces the call and takes its two original exits. The planner can also import a total integer expression after the budgeted choices, as [described above](#compile-a-host-export-with-its-callees). An imported loop brings its hot callees with it or stays in its own object. The planner tracks body edits that can change either decision. |
+| `planned` and `imported_bodies` | Planning groups workers into native units. A private helper can share an object with its callers when they all belong to that object. In host-only builds, a sole C caller can own the worker and its private helpers in one object. Shared state handles, saved banks and archive references retain separate workers. Header-inline exports keep their own placement rules. A caller in another object or an additional export can require a separate symbol. The planner records the decisions described below. |
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. Concurrent builds publish through SQLite snapshots and retry if a consumed entry changes. |
+
+Release builds can import a loop helper when it and its hot callees
+fit within the caller's original instruction count. Local word
+copies, folded constants, byte argument lengths, returns and loan
+cleanup cost zero. At entry, seeding a vacant scalar result from an
+unchanged input also costs zero. Choosing a result in a branch or
+publishing a computed value still counts toward the budget.
+
+A straight-line worker may just move whole values or forward one scalar
+through copies, wraps or projections. Such transfers cost zero. Outside
+a loop, an insertion that consumes just the item and returns every input
+on refusal is also free. When the combined frame passes checking, the
+insertion replaces the call and takes its two original exits. The planner
+considers [total integer expressions](#compile-a-host-export-with-its-callees)
+after the budgeted choices. An edit that moves an input copy across
+a branch can change a whole group's placement, even if the body stays
+the same size. [Native edit tests](../tests/integration/packages/edit_plans.py)
 
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
