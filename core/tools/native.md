@@ -275,8 +275,9 @@ spelling. Diagnostics refer to the original row and column in the fragment.
 You can call another fragment inside the block. In the
 [lane example](../tests/integration/native_assembly/lanes.vive),
 `expand IncludeBits width` passes the value of the parameter `width`.
-The instruction `orq ${bits}, %[width]` uses that value as an immediate.
-`%[width]` still names the output operand.
+The fragment uses `|> orq ${bits}, %[width]` to insert that value as
+an immediate. `%[width]` still names the output operand. The example
+sets bit 2 of the value 8 and returns 12 on that path.
 
 To vary the clobber list, pass a fragment name as a family argument.
 The [lane example](../tests/integration/native_assembly/lanes.vive) uses

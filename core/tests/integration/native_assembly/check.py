@@ -96,11 +96,11 @@ def check():
         assert b'%%r8 /* width */' in generated
         assert b'0: movq %%r8, %%r9' in generated
         exe = tmp / "lanes"
-        assert run_main(exe, generated) in (1, 8, 16)
+        assert run_main(exe, generated) in (1, 12, 16)
         assert run_main(exe, generated, "-DVIVE_DISABLE_ASM") == 1
         if platform.machine().lower() in {"amd64", "x86_64"}:
             # Each alternative only writes a constant, even on a baseline host.
-            for support, answer in (("1", 16), ('__builtin_strcmp(f,"avx512cd")', 8),
+            for support, answer in (("1", 16), ('__builtin_strcmp(f,"avx512cd")', 12),
                                     ('!__builtin_strcmp(f,"avx512cd")', 1)):
                 assert run_main(exe, generated, f"-D__builtin_cpu_supports(f)={support}") == answer
         variant = tmp / "parts.vive"
