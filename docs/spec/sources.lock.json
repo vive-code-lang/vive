@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9fdf33aaea87758864af854aca3590c651ecf871",
+  "reviewed_commit": "ec53b12795204a1fd379c726c24eb777635b66ec",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19006,5 +19006,5 @@
       "path": "core/std/sequence_ends.vive"
     }
   ],
-  "review_reason": "Unify iterator ownership, allow partial open-domain statements, trace quiet payloads of selected streams and compare shared word bounds."
+  "review_reason": "Accept private procedure names at existing header sites, share vacant Python owners, and fit strided loops to each input view."
 }

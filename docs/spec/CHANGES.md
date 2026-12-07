@@ -6,116 +6,99 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
-Existing callers keep their signatures and return values.
+Existing procedures keep their calling conventions. Three kinds
+of callers may need to update their source.
 
-A [header binding](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
-can use `out:T*` to accept a scalar written by an existing C
-function. These results follow any return value in argument order,
-including length pointers. They appear only on success
-(VC-005, VC-012, VC-016).
+- In a nested static loop, a column of the enclosing row takes
+  precedence over a global collection of the same name. Rename
+  the column if the loop should always select the global one.
+- Direct readers of a [package interface](../../core/design/packages.md#what-a-library-publishes)
+  should treat an absent optional slot field as `null`.
+  The `signature` and `contract` commands keep their formats.
+- `MapProjections` replaces the internal `BTreeProjections` and
+  `IntoProjection` tables. Public collection operations retain
+  their names, inputs and outputs.
 
-A [byte column](../../core/design/packages.md#attach-attributes-to-named-codes)
-can default to the name of each member with `label:bytes=..`.
-Override it with `label: done` to store the word `done` as bytes.
-The member name, native code and numeric value stay unchanged
-(VC-012, VC-013, VC-015).
+### Write a declaration once
 
-An [unsigned minimum or maximum](../../core/design/loop-optimizer.md)
-can use the width of the loaded values. A nonempty group combines
-its partial result with the full initial value. An empty loop
-retains that value. A single extremum can keep the scalar loop
-when all accesses are covered and grouping cannot narrow it
-(VC-001, VC-014, VC-019).
+A [nested loop](../../core/design/packages.md#share-a-private-helper-across-modules)
+such as `static for size in sizes` can select different widths
+for each operation. In a [code table](../../core/design/packages.md#attach-attributes-to-named-codes),
+`label:bytes=..` gives each entry its own name as a byte string.
+An entry can override the default with `label: done` without
+changing its name or integer code (VC-012, VC-013, VC-015).
 
-The [padded byte reader](../../core/std/byte_io.vive) reads up to
-eight bytes at a time. Its [proof](../../proofs/lean/ViveProofs/Exports/BytePrefix.lean)
-covers every byte of the result, empty and out-of-range requests,
-and publication through both public C calling conventions.
+`private ordered` declares the same helper as `private fn ordered`.
+Keep `fn` before a name that might itself introduce a declaration.
 
-[Loop analysis](../../core/design/loop-optimizer.md) keeps an
-unchanged upper bound on a backedge. A [specialized worker](../../core/design/packages.md)
-with a single calling context can pass known inputs to a nested worker.
-The optimizer checks the original graph and the native callers keep
-their existing signatures (VC-014, VC-019).
+An ordinary or `val` integer in a parenthesized signature can
+have a literal default. A [positional caller](../../surface/SYNTAX.md#pass-positional-values)
+may omit any suffix of defaulted inputs. Compiled package
+interfaces preserve the defaults (VC-005, VC-012).
 
-An iterator can return updated cursors and object addresses through
-native pointers. Use `inout:T*` to initialize a temporary from
-a value input. With `out:T**` or `inout:T**`, the result is
-a word holding an address. The same spelling with `const T**`
-keeps the referent read-only. The [worked call](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
-uses `nonzero` to publish the outputs only when the iterator
-returns a nonzero integer (VC-005, VC-012, VC-016).
+A nonempty integer or byte statement match can omit its final
+default arm. An unmatched input continues after the match with
+its places unchanged. Reads still require initialization on
+every path. Variants and match expressions remain exhaustive.
 
-[Worker summaries](../../core/design/loop-optimizer.md) can retain
-a 32-bit bound established further down the call chain. Each
-summary covers both exits. Public inputs and results keep their
-declared width (VC-014, VC-019).
+### Use a C header directly
 
-If you read [package interfaces](../../core/design/packages.md#what-a-library-publishes)
-directly, treat an absent optional slot field as `null`. Omitting those
-entries reduces the storage and work needed to read a package.
-The `signature` and `contract` commands keep their previous formats
-(VC-012, VC-016).
-
-The [integer row policies](../../core/std/primitives.md) can promote
-binary32 through binary64 before rounding to a signed or unsigned
-integer. The explicit directions have exact bit semantics. Ambient
-rounding observes the host’s floating-point environment, including
-the effect of promotion on subnormals and signaling NaNs.
-
-A branch that tests a word can reuse the same temporary as a
-sibling branch. Both readers evaluate the operands first and use
-this slot only for the final test. Named values and cleanup order
-stay the same. In the native bridge, a refusing provider handles
-failure before publishing any success results.
-
-The [view fold](../../core/std/README.md#reduce-a-view-to-one-value)
-specializes a checked operation, an input type and a state type
-in the consuming module. Empty input returns the supplied seed.
-The first refusal stops the fold. The independent foreign-call
-reader checks the success and refusal branches separately, including
-an output returned only on refusal.
-
-A nested declaration or code projection can select a collection from
-an enclosing row. For example, `static for size in sizes` can visit
-different widths for each operation. If a global table shares its
-name with an outer row binder, rename the binder to keep selecting
-the global table. [Example](../../core/design/packages.md#share-a-private-helper-across-modules)
+A [binding](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
+can name scalar output pointers with `out:T*` and initialized
+pointers with `inout:T*`. A second star returns an address.
+`const T**` keeps the referent read-only. With `nonzero`, a
+zero return takes the refusal exit. Ordinary outputs appear on
+success in argument order after any return value. The independent
+reader checks the two exits separately, including results carried
+only on refusal (VC-005, VC-012, VC-016).
 
 The optional [CPython library](../../core/packages/cpython/README.md)
 can retain immutable Python storage and lend its bytes for the
-lifetime of the view. A mutable byte array is copied on request.
+lifetime of the view. It can copy a mutable byte array.
+`py_adopt()` makes an empty owner. Passing a handle transfers
+an existing Python reference.
 
-In parenthesized signatures, an ordinary or `val` integer can have
-a literal default. A caller can omit any suffix of defaulted inputs.
-The [call guide](../../surface/SYNTAX.md) covers grouped names,
-explicit forwarding and physical calls. Defaults are preserved
-in compiled package interfaces (VC-005, VC-012).
+### Reuse a library algorithm
 
-The [native transpose](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
-can group wide, single-byte rows into tiles. Short or overlapping
-windows keep the original ordered traversal.
+- [Fold a typed view](../../core/std/README.md#reduce-a-view-to-one-value)
+  with a two-argument operation. An empty view returns the seed.
+  A refusal stops at the current item.
+- [Read up to eight bytes](../../core/std/byte_io.vive) with
+  zero padding. The [proof](../../proofs/lean/ViveProofs/Exports/BytePrefix.lean)
+  covers every byte, empty and out-of-range requests, and both
+  public C calling conventions.
+- [Convert binary32 rows](../../core/std/primitives.md#convert-integer-and-binary32-rows)
+  through binary64 to signed or unsigned integers. Use an
+  explicit rounding direction or the host's floating-point
+  environment, including its exception behavior.
+- [Transpose byte matrices](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
+  in tiles. Short or overlapping output windows keep the
+  original ordered traversal.
+- Lists and deques share [consuming iteration](../../core/std/sequence_ends.vive).
+  B-trees and hash maps share [key and value projections](../../core/std/map_projections.vive),
+  including disposal of the companion and recovery of unused pairs.
 
-A nonempty integer or byte statement match may omit its final
-default arm. An unmatched input continues after the match with
-its places unchanged. Reads still require initialization on every
-path. Variant and expression matches remain exhaustive.
+### Preserve facts through calls and loops
 
-Selected streams may supply a same-precision arithmetic chain when
-the result's NaN payload cannot affect any store or live frame value.
-The matcher follows single and mixed origins through the expression.
-A literal overwrite can clear only the matching single origin. This
-changes which checked loops can run in a group. It leaves the
-ordered fallback, visible floating-point status and language rules
-unchanged. Equal shared leaf arrays can now avoid an element-by-element
-comparison during word-range analysis.
+[Optimizer changes](../../core/design/loop-optimizer.md) retain
+bounds on both exits of nested calls and across backedges where
+the bound stays unchanged. A worker with one calling context
+can pass known inputs further down the chain. Equal shared leaf
+arrays avoid an element-by-element comparison. Sibling branches
+can reuse storage for the final condition after evaluating
+their operands (VC-001, VC-014, VC-019).
 
-List and deque iterators share the ownership and refusal paths for
-taking a sequence by value. Map projections bind keys and values
-from one table, including the opposite member that a consuming
-projection disposes of. Use `MapProjections` for these roles.
-It replaces the `BTreeProjections` and `IntoProjection` template
-tables. Collection method names, callers and frames stay the same.
+An unsigned minimum or maximum can use the width of the loaded
+values and combine the result with a wider seed. Selected views
+can supply floating arithmetic when the NaN payload cannot
+reach any store or live frame value. Overwriting one payload
+leaves unrelated origins observable. The ordered fallback and
+floating-point status are unchanged.
+
+Rectangular loops can advance each view at its own byte stride.
+The widest stream bounds the column arithmetic. Every row must
+fit its descriptor. If two views might overlap, the compiler
+checks their separation or uses the original ordered traversal.
 
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
@@ -9102,3 +9085,5 @@ Interface review at `0f0f841dcb085ab1540710507c2e31c4878add0a`: Review static co
 Interface review at `7298c6361f088045c56d48d919c7a9e9284d5233`: Review the defaulted positional suffix on both source readers and the fixed-width byte transpose across complete and partial cells.
 
 Interface review at `9fdf33aaea87758864af854aca3590c651ecf871`: Unify iterator ownership, allow partial open-domain statements, trace quiet payloads of selected streams and compare shared word bounds.
+
+Interface review at `ec53b12795204a1fd379c726c24eb777635b66ec`: Accept private procedure names at existing header sites, share vacant Python owners, and fit strided loops to each input view.
