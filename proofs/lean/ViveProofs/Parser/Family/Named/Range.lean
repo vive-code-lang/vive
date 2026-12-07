@@ -131,9 +131,7 @@ theorem layout_bounds (h : layout p s fs = .gap left marker mid right) :
     left.length + mid.length + right.length = fs.length ∧ mid = (fs.drop left.length).take mid.length := by
   unfold layout at h
   split at h
-  · split at h
-    · exact alignment h
-    · cases h
+  · exact alignment h
   · cases h
 
 theorem Arranged.length (h : Arranged origin p fs s xs t) : xs.length = fs.length := by

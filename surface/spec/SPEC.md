@@ -1265,9 +1265,9 @@ An `expand` or `instantiate` call can use a single complete argument
 the marker bind the leading parameters, and the operands after it
 bind the trailing parameters. The reader supplies each intervening
 formal spelling at the marker, in declaration order. The span can be
-empty. For a bare suffix the reader selects the longest list that the
-trailing formals can read. Parentheses group a multi-token expression.
-A range in an index or captured expression belongs to that operand.
+empty. Commas separate parenthesized operands. In a bare suffix each
+attached group is one operand. Put a multi-token expression with spaces
+in parentheses. A range inside an expression belongs to that operand.
 
 Each supplied name has the same meaning as writing its spelling
 at the invocation. This applies to ordinary and braced parameters,

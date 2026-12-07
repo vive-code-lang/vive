@@ -257,33 +257,30 @@ def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
 def marker (paren : Bool) (s : Cursor) :=
   (atToken s.tokens s.pos).text == ".." && endAt (!paren) s == s.pos + 1
 
-def complete (paren : Bool) (s : Cursor) :=
-  (atToken s.tokens s.pos).text == (if paren then ")" else "<eof>")
+/-- One pass over the explicit tail fixes its arity. Commas delimit
+    parenthesized operands. In the bare form one attached group,
+    including balanced delimiters, occupies one position. -/
+def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
+  | 0 => []
+  | fuel+1 =>
+    let pos := if paren && (atToken s.tokens s.pos).text == "," then s.pos+1 else s.pos
+    let stop := endAt (!paren) {s with pos}
+    if stop == pos then [] else
+    let gap := stop == pos+1 && (atToken s.tokens pos).text == ".."
+    gap :: suffix paren {s with pos:=stop} fuel
 
-/-- Match the suffix against the trailing formals. In the bare spelling
-    use the longest sequence of complete arguments the roles can read. -/
-def suffix? (paren : Bool) (s : Cursor) (fields : List TemplateFormal) : Option (List Bool) :=
-  if complete paren s then some [] else
-    match fields with
-    | [] => none
-    | _ :: rest =>
-      let read := (Pass.finish (actuals paren paren fields) s).toOption
-      if let some (xs,_) := read.filter (fun r => complete paren r.2) then
-        some (xs.map (fun x => marker paren x.begin_))
-      else suffix? paren s rest
-
-def slots (paren : Bool) (s : Cursor) (fields : List TemplateFormal) : Option (List Bool) :=
+def slots (paren : Bool) (s : Cursor) (fields : List TemplateFormal) : List Bool :=
   if marker paren s then
-    (suffix? paren {s with pos:=s.pos+1} fields).map (true :: ·)
+    true :: suffix paren {s with pos:=s.pos+1} s.tokens.size
   else
     match fields with
-    | [] => some []
+    | [] => []
     | f :: rest =>
       match Pass.finish (operand f (!paren)) s with
-      | .error _ => some []
+      | .error _ => []
       | .ok (_,t) =>
         let pos := if paren && (atToken t.tokens t.pos).text == "," then t.pos+1 else t.pos
-        (slots paren {t with pos} rest).map (false :: ·)
+        false :: slots paren {t with pos} rest
 
 /-- Look up the same name and private marks as an explicit interpolation. -/
 def binding (origin : Option RowOrigin) (formal : String) : String × LocalMarks :=
@@ -320,9 +317,7 @@ def readRange (origin : Option RowOrigin) (paren : Bool) (fields omitted : List 
 
 def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
   if s.tokens.any (·.text == "..") then
-    match slots paren s fields with
-    | some parts => alignArguments parts fields id
-    | none => ArgumentRange.invalid
+    alignArguments (slots paren s fields) fields id
   else ArgumentRange.direct
 
 def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
