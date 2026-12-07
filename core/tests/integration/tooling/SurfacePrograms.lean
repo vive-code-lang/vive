@@ -580,7 +580,7 @@ fn bump(edit rows:Rows, i:word, j:u8) -> k:u8
 fn inspect(edit rows:Rows, i:word, j:u8) -> old middle fresh:word
   prior := get(rows[i][word(j)], bump(edit rows,i,j)?)?
   current := rows[i][word(bump(edit rows,i,j)?)][word(j)]
-  return prior, current, rows[i][word(j)][word(j)]"
+  return prior, current, rows[i][word(u32(j))][word(j)]"
   framedEdits (fileCatalog rows r) r [("bump","1","2"),("inspect","i","0")]
   let (editor, r) ← unit "module resident;
 record Cell { stamp:word; }

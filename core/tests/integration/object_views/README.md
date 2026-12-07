@@ -118,10 +118,10 @@ siblings prevent that write. Earlier effects of the operands remain.
 On a read, each enclosing element is read before the next index. If an
 inner index calls a procedure that can change the row, the expression
 selects from the earlier copy. Otherwise, the compiler can borrow the
-selected field directly. For a byte index `j`, both
-`rows[i].entries[j].stamp` and `rows[i].entries[word(j)].stamp`
-can read just the stamp. If `word` names a procedure in scope, or
-its argument edits the row, the compiler keeps the earlier value.
+selected field directly. Even `rows[i].entries[word(j) + 1].stamp`
+can read just the stamp. The compiler looks through arithmetic and
+built-in numeric conversions. If a name resolves to a procedure
+or an operand moves an owner, it keeps the earlier value.
 Either way, it checks the complete row.
 
 In Core, `view.project entries rows i entries ?` borrows the inline

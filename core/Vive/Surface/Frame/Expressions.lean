@@ -1355,14 +1355,6 @@ private def construct? (evalField : Expr → String → Bool → Compile String)
   if result != dst then emit t.toSite ["move",result,dst]
   return some dst
 
-def mayEdit : Expr → Bool
-  | .call .. => true
-  | .unary op e => op.text == "move" || mayEdit e
-  | .propagate _ e | .field e _ => mayEdit e
-  | .index a _ b | .binary _ a b => mayEdit a || mayEdit b
-  | .window a _ b c => mayEdit a || mayEdit b || mayEdit c
-  | _ => false
-
 /-- A plain scalar name still denotes its place. Read it now when
     evaluating a later operand could write that place. Compound values
     already have temporary storage. Edit, move and loan operands retain
@@ -1393,8 +1385,7 @@ private def editsInput (e : Expr) : Compile Bool := do
   let bound := fun target => do
     if s.localCalls.contains target then return true
     hasCall target
-  let input ← if s.logical.isSome then s.shapes.effectInput e callTarget bound else pure e
-  return mayEdit input
+  if s.logical.isSome then s.shapes.editsInput e callTarget bound else pure (mayEdit e)
 
 /-- An operand before the last possible edit must be read early.
     Index zero has no predecessor, so it also represents no later edits. -/

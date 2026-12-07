@@ -301,16 +301,29 @@ def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Opti
   let b := shapes.floatName? right
   if b == some "f32" then b else shapes.floatName? left <|> b
 
-/-- For an unqualified conversion whose name resolves to itself, the operand
-    carries every possible edit. Leave all other expressions intact. -/
-def RecordShapes.effectInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)
-    (resolve : String → m String) (declared : String → m Bool) : m Expr := do
-  let .call t #[arg] := e | return e
-  if t.text.contains '.' then return e
+/-- A conversion can only edit through its operand. Other calls and moves
+    stop the search without resolving any later names. -/
+@[specialize] private def writes {m} [Monad m] (conversion : String → m Bool) : Expr → m Bool
+  | .call t #[arg] => do
+    if ← conversion t.text then writes conversion arg else pure true
+  | .call .. => pure true
+  | .unary op e => if op.text == "move" then pure true else writes conversion e
+  | .propagate _ e | .field e _ => writes conversion e
+  | .index a _ b | .binary _ a b => writes conversion a <||> writes conversion b
+  | .window a _ b c => writes conversion a <||> writes conversion b <||> writes conversion c
+  | _ => pure false
+
+/-- Loan decisions keep every call, even a numeric conversion. -/
+def mayEdit (e : Expr) := Id.run (writes (fun _ => pure false) e)
+
+def RecordShapes.editsInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)
+    (resolve : String → m String) (declared : String → m Bool) : m Bool :=
   let bound := fun name => do
     if (← resolve name) != name then return true
     declared name
-  return if (← shapes.numericConstructor? bound t.text true).isSome then arg else e
+  writes (fun name => do
+    if name.contains '.' then return false
+    return (← shapes.numericConstructor? bound name true).isSome) e
 
 /-- At most one operand needs promotion. Literal operands have no
     storage type and keep their existing contextual interpretation. -/

@@ -390,13 +390,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
   else effect site "read.place" ([dst, root] ++ fields)
   return dst
 
-def mayWrite : Expr → Bool
-  | .call .. => true
-  | .unary op a => op.text == "move" || mayWrite a
-  | .propagate _ a | .field a _ => mayWrite a
-  | .binary _ a b | .index a _ b => mayWrite a || mayWrite b
-  | .window p _ a b => mayWrite p || mayWrite a || mayWrite b
-  | _ => false
+abbrev mayWrite := Surface.Frame.mayEdit
 
 private def aliasesPlace : Expr → Bool
   | .name t => !t.isDecimal
@@ -444,7 +438,7 @@ def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRe
 def Context.editsInput (ctx : Context) (e : Expr) : Bool :=
   let bound := fun name => ctx.localCalls.contains name || ctx.calls.contains name
   if ctx.source.body.logical.isSome then
-    mayWrite (Id.run (ctx.source.environment.shapes.effectInput e (pure ∘ resolveTarget ctx) (pure ∘ bound)))
+    Id.run (ctx.source.environment.shapes.editsInput e (pure ∘ resolveTarget ctx) (pure ∘ bound))
   else mayWrite e
 
 def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
