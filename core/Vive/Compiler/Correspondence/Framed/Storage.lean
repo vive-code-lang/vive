@@ -69,7 +69,8 @@ private def snapshotCell (step : Subscript) (site : Site) (base : Term) (pos : I
   let row ← base.toInput.word
   readCell step site base.term pos first row out true false
 
-def snapshotNeeded (coordinates : Array Input) := coordinates.toList.tail.any (mayWrite ·.term)
+def snapshotNeeded (edits : Expr → Bool) (coordinates : Array Input) :=
+  coordinates.toList.tail.any (edits ·.term)
 
 def singleIndex (p : Selected) (step : Subscript) := p.steps.size == 1 && step.fields.isEmpty
 
@@ -96,12 +97,13 @@ private theorem fieldRead_recorded (ok : ((fieldRead site p base dst fields).run
 
 private def selectedRead (site : Site) (p : Selected) (base : Term)
     (index : Option Input) (coordinates : Array Input) (target : Option String) : Read String := do
+  let ctx ← read
   let some step := p.steps.back? | throw "missing subscript"
   if singleIndex p step then
     let some pos := index | throw "missing coordinate"
     return ← singleCell step site base pos target p.ty
   let out ← result target p.ty
-  if snapshotNeeded coordinates then
+  if snapshotNeeded ctx.editsInput coordinates then
     if let some pos := index then return ← snapshotCell step site base pos out
     fieldRead site p base out step.fields
   else readPath site p coordinates out
@@ -218,7 +220,9 @@ def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePl
   if let some path := components e then return ← namedSequence path
   let sequence := (← read).calls.viewStorage
   let some p ← selected? e | return none
-  if !sequence p.ty || p.view || snapshotNeeded positions then return none
+  -- A shared argument can remain live across later arguments. A call in
+  -- an inner index still requests a value, even for a pure conversion.
+  if !sequence p.ty || p.view || snapshotNeeded mayWrite positions then return none
   return some (← loanPath e.site p positions)
 
 def selection (e : Expr) (base : Term) (index : Option Input) : Term :=
@@ -230,10 +234,10 @@ def CapturedLookup (e : Expr) (snapshot : Bool) (dst : String) (s : Environment)
   ∃ q ∈ s.program.lookups.toList, q.expr = e ∧ q.snapshot = snapshot ∧ q.output = dst
 
 private theorem selected_recorded (base : Term) (pos : Input) {p : Selected} (last : p.steps.back? = some step)
-    (category : singleIndex p step || snapshotNeeded coordinates)
+    (category : singleIndex p step || snapshotNeeded ctx.editsInput coordinates)
     (ran : ((selectedRead site p base (some pos) coordinates target).run ctx).run state = .ok (dst,out)) :
     CapturedLookup (.index base.term site pos.term) (!singleIndex p step) dst out := by
-  unfold selectedRead at ran
+  simp only [selectedRead,ReaderT.run_bind,show (read : Read Context).run ctx = pure ctx by rfl,pure_bind] at ran
   rw [last] at ran
   unfold singleIndex at *
   cases h : p.steps.size == 1 && step.fields.isEmpty
@@ -258,7 +262,7 @@ theorem selection_recorded (base : Term) (pos : Input)
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
-    (category : singleIndex p step || snapshotNeeded (base.coordinates.push pos))
+    (category : singleIndex p step || snapshotNeeded ctx.editsInput (base.coordinates.push pos))
     (ran : (((selection e base (some pos)).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedLookup (.index base.term e.site pos.term) (!singleIndex p step) dst out := by
   change ((readPlace e base (some pos) (base.coordinates.push pos) target).run ctx).run state = _ at ran
@@ -275,7 +279,7 @@ theorem selection_path (base : Term) (pos : Option Input)
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded (selection e base pos).coordinates = false)
+    (quiet : snapshotNeeded ctx.editsInput (selection e base pos).coordinates = false)
     (ran : (((selection e base pos).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedPath p.view e dst out := by
   change ((readPlace e base pos (selection e base pos).coordinates target).run ctx).run state = _ at ran
@@ -284,8 +288,9 @@ theorem selection_path (base : Term) (pos : Option Input)
   obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
   cases Except.ok.inj (typed.symm.trans place)
   dsimp only at tail_
-  simp only [bind_pure,selectedRead,last,nested,quiet,Bool.false_eq_true,↓reduceIte] at tail_
+  simp only [bind_pure,selectedRead,last,nested,Bool.false_eq_true,↓reduceIte] at tail_
   obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
+  simp only [quiet,Bool.false_eq_true,↓reduceIte,bind_pure] at u
   obtain ⟨⟨_,_⟩,read_,eq⟩ := Core.Result.bind_ok u
   cases eq
   have found := readPath_recorded read_
@@ -297,7 +302,7 @@ theorem selection_field (base : Term)
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded (selection e base none).coordinates = true)
+    (quiet : snapshotNeeded ctx.editsInput (selection e base none).coordinates = true)
     (ran : (((selection e base none).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedField e dst out := by
   change ((readPlace e base none (selection e base none).coordinates target).run ctx).run state = _ at ran
@@ -306,8 +311,9 @@ theorem selection_field (base : Term)
   obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
   cases Except.ok.inj (typed.symm.trans place)
   dsimp only at tail_
-  simp only [bind_pure,selectedRead,last,nested,quiet,Bool.false_eq_true,↓reduceIte] at tail_
+  simp only [bind_pure,selectedRead,last,nested,Bool.false_eq_true,↓reduceIte] at tail_
   obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
+  simp only [quiet,Bool.false_eq_true,↓reduceIte,bind_pure] at u
   obtain ⟨⟨_,_⟩,read_,eq⟩ := Core.Result.bind_ok u
   cases eq
   have found := fieldRead_recorded read_
@@ -319,7 +325,7 @@ theorem selection_view (base : Term) (pos : Option Input)
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded (selection e base pos).coordinates = false)
+    (quiet : snapshotNeeded ctx.editsInput (selection e base pos).coordinates = false)
     (view : p.steps[0]?.any (·.kind == "view"))
     (ran : (((selection e base pos).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedView e dst out := by
@@ -337,9 +343,10 @@ private def positions (rhs : Expr) (remaining : Nat) : (xs : List Input) →
     Read {ps : List Pairing // (ps.map Prod.snd).map Windows.Coordinate.expr = xs.map Input.term}
   | [] => pure ⟨[],rfl⟩
   | x :: xs => do
-    let count := if mayWrite x.term then remaining - 1 else remaining
+    let ctx ← read
+    let count := if ctx.editsInput x.term then remaining - 1 else remaining
     let state ← get
-    let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
+    let scope := PlaceScope.mk state.scope.names state.types ctx.source.environment.shapes
     let first ← checkpoint x.term.site
     let index ← x.wordInput
     let ready ← checkpoint x.term.site
@@ -427,7 +434,8 @@ private def replacement (eval : Expr → Option String → Read String) (site : 
   request p.root .edit
   let rhs := target.rhs
   let names := (← get).scope.names
-  let saved ← positions rhs.term (target.terms.countP (mayWrite ·.term)) target.terms
+  let ctx ← read
+  let saved ← positions rhs.term (target.terms.countP (ctx.editsInput ·.term)) target.terms
   let coords := saved.val.map Prod.fst
   let start ← checkpoint rhs.term.site
   let item ← temporary p.ty

@@ -1396,10 +1396,13 @@ private def editsInput (e : Expr) : Compile Bool := do
   let input ← if s.logical.isSome then s.shapes.effectInput e callTarget bound else pure e
   return mayEdit input
 
-private def lastInputEdit (args : Array Expr) : Compile Nat := do
-  for j in [1:args.size] do
-    let i := args.size - j
-    if ← editsInput args[i]! then return i
+/-- An operand before the last possible edit must be read early.
+    Index zero has no predecessor, so it also represents no later edits. -/
+@[inline] private def lastInputEdit (xs : Array α) (input : α → Expr) : Compile Nat := do
+  for h : j in [1:xs.size] do
+    have : 1 ≤ j ∧ j < xs.size := ⟨h.1, h.2.1⟩
+    let i := xs.size - j
+    if ← editsInput (input xs[i]) then return i
   return 0
 
 /-- A move into a temporary vacates only its source. Keeping unrelated
@@ -1499,6 +1502,8 @@ private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compi
     captureUse place.root .read
     return some path
   let some path ← indexedPath? e | return none
+  -- Granting an implicit loan changes what other arguments may edit.
+  -- Keep the lexical boundary even when a value read could avoid a copy.
   unless sequence path.ty && !path.steps[0]?.any (·.kind == "view") &&
       !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) do return none
   let (place,_) ← residentPlace e path index
@@ -1554,7 +1559,7 @@ mutual
     let out ← match dest with | some d => pure d | none => freshSlot path.ty
     -- An effectful inner index sees the already-read outer element. Do
     -- not hold a loan across the effect or reload the row after it.
-    if !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) then
+    if (← lastInputEdit path.steps IndexedStep.index) == 0 then
       if path.steps[0]?.any (·.kind == "view") then
         let place ← resolvePlace (e.site.token "[") path.base
         let root := String.intercalate "." (place.root :: place.fields)
@@ -1610,7 +1615,7 @@ mutual
     return (l,← input rhs lhs)
 
   private partial def operands (args : Array Expr) : Compile (Array String) := Observe.group do
-    let last ← lastInputEdit args
+    let last ← lastInputEdit args id
     let mut values := #[]
     for arg in args do
       values := values.push (← hold arg (← wordInput arg) (values.size < last))
@@ -2115,7 +2120,7 @@ mutual
       let mut views : Callables.ViewReads := {}
       let mut saved : WindowCaptures := {}
       let mut i := 0
-      let last ← lastInputEdit args
+      let last ← lastInputEdit args id
       for f in inputs do
         let mut a := args[i]!
         if let some producer := producer? a then
@@ -2621,9 +2626,7 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) : Compile
   let target := path.ty
   let (op,rhs) ← assignment
   let (indices,value) ← Observe.group do
-    let mut lastEdit := 0
-    for h : i in [:steps.size] do
-      if mayEdit steps[i].index then lastEdit := i
+    let lastEdit ← lastInputEdit steps IndexedStep.index
     let mut indices := #[]
     for step in steps do
       let src ← wordInput step.index

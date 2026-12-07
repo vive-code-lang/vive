@@ -582,7 +582,14 @@ theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark
   by_cases cut : clipped e = true <;>
     simp [extendPath,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
-def PlacePath.later (path : PlacePath) (x : Expr) := (path.coordinates ++ [x]).tail.any mayWrite
+def PlacePath.later (path : PlacePath) (ctx : Context) (x : Expr) :=
+  (path.coordinates ++ [x]).tail.any ctx.editsInput
+
+private theorem path_order {ctx : Context} (hit : PlacePath.parse e = some path) :
+    snapshotNeeded ctx.editsInput (term e).coordinates = path.coordinates.tail.any ctx.editsInput := by
+  unfold snapshotNeeded
+  rw [←path_coordinates hit]
+  cases (term e).coordinates.toList <;> simp [List.any_map,Function.comp_def]
 
 /-- A direct typed index and a subscript whose inner computation may
     edit an enclosing element both record the original expression
@@ -590,7 +597,7 @@ def PlacePath.later (path : PlacePath) (x : Expr) := (path.coordinates ++ [x]).t
 theorem cell_recorded (parent : Expr) (i : Expr) (path : PlacePath) (parsed : PlacePath.parse parent = some path)
     (host : ((hostPath? (.index parent site i)).run ctx).run s = .ok (none,next))
     (typed : ((selected? (.index parent site i)).run ctx).run next = .ok (some p,begin_))
-    (use : path.coordinates.isEmpty || path.later i)
+    (use : path.coordinates.isEmpty || path.later ctx i)
     (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
     CapturedLookup (.index parent site i) (!path.coordinates.isEmpty) dst out := by
   have hit : PlacePath.parse (.index parent site i) = some (.index path site i []) := by simp [PlacePath.parse,parsed]
@@ -598,14 +605,9 @@ theorem cell_recorded (parent : Expr) (i : Expr) (path : PlacePath) (parsed : Pl
   have simple : singleIndex p step = path.coordinates.isEmpty := by
     simp only [singleIndex,len,fields,List.reverse_nil,List.map_nil,List.isEmpty_nil,Bool.and_true]
     cases path.coordinates <;> simp
-  have order : snapshotNeeded ((term parent).coordinates.push (term i).toInput) = path.later i := by
-    have keys := path_coordinates hit
-    rw [index_coordinates parsed] at keys
-    change _ = path.coordinates ++ [i] at keys
-    unfold snapshotNeeded PlacePath.later
-    rw [←keys]
-    generalize ((term parent).coordinates.push (term i).toInput).toList = xs
-    cases xs <;> simp [List.any_map,Function.comp_def]
+  have order : snapshotNeeded ctx.editsInput ((term parent).coordinates.push (term i).toInput) = path.later ctx i := by
+    rw [← index_coordinates parsed]
+    exact path_order hit
   rw [←simple,←order] at use
   unfold value at ran
   rw [index_term parsed] at ran
@@ -613,12 +615,12 @@ theorem cell_recorded (parent : Expr) (i : Expr) (path : PlacePath) (parsed : Pl
   simpa only [term_written,Expr.site,simple] using taken
 
 theorem inner_snapshot (parent : Expr) (i : Expr) (path : PlacePath) (parsed : PlacePath.parse parent = some path)
-    (indexed : path.coordinates ≠ []) (effectful : mayWrite i)
+    (indexed : path.coordinates ≠ []) (effectful : ctx.editsInput i)
     (host : ((hostPath? (.index parent site i)).run ctx).run s = .ok (none,next))
     (typed : ((selected? (.index parent site i)).run ctx).run next = .ok (some p,begin_))
     (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
     CapturedLookup (.index parent site i) true dst out := by
-  have use : path.later i := by
+  have use : path.later ctx i := by
     unfold PlacePath.later
     cases xs : path.coordinates with
     | nil => contradiction
@@ -637,19 +639,13 @@ private theorem term_selection (hit : PlacePath.parse e = some (.index p site i 
     exact ⟨_,_,index_term parsed⟩
   | _ => simp [PlacePath.parse] at hit
 
-private theorem path_order (hit : PlacePath.parse e = some path) :
-    snapshotNeeded (term e).coordinates = path.coordinates.tail.any mayWrite := by
-  unfold snapshotNeeded
-  rw [←path_coordinates hit]
-  cases (term e).coordinates.toList <;> simp [List.any_map,Function.comp_def]
-
 /-- Pure inner subscripts can follow a path of projected views or loans.
     Its names and subscripts belong to this exact expression. -/
 theorem path_recorded (parsed : PlacePath.parse e = some (.index path site i fs))
     (host : ((hostPath? e).run ctx).run s = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,begin_))
     (nested : path.coordinates ≠ [] ∨ fs ≠ [])
-    (quiet : path.later i = false)
+    (quiet : path.later ctx i = false)
     (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedPath p.view e dst out := by
   obtain ⟨len,step,last,fields⟩ := selected_fields parsed typed
   have multiple : singleIndex p step = false := by
@@ -667,7 +663,7 @@ theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs)
     (host : ((hostPath? e).run ctx).run s = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,begin_))
     (nested : path.coordinates ≠ [] ∨ fs ≠ [])
-    (quiet : path.later i = false)
+    (quiet : path.later ctx i = false)
     (view : p.steps[0]?.any (·.kind == "view"))
     (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedView e dst out := by
   simpa [Selected.view,view] using path_recorded parsed host typed nested quiet ran
@@ -677,7 +673,7 @@ theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs)
 theorem field_recorded (parsed : PlacePath.parse (.field e tag) = some (.index path site i fs))
     (host : ((hostPath? (.field e tag)).run ctx).run s = .ok (none,next))
     (typed : ((selected? (.field e tag)).run ctx).run next = .ok (some p,begin_))
-    (effectful : path.later i)
+    (effectful : path.later ctx i)
     (ran : ((value (.field e tag) target).run ctx).run s = .ok (dst,out)) :
     CapturedField (.field e tag) dst out := by
   obtain ⟨_,step,last,fields⟩ := selected_fields parsed typed
