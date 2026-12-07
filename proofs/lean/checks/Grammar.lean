@@ -30,7 +30,7 @@ run_cmd
   for expr in ["[1 -2]", "[Left Right, 7]", "[Left Mode::Right]"] do
     if (Grammar.recognize grammar "logical-membership-set" expr expr .value).isOk then
       throwError "accepted a compound or mixed-separator set '{expr}'"
-  for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "first<word,ref<word>>(x,y)", "x < y >> (z)",
+  for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "x in y..=z", "first<word,ref<word>>(x,y)", "x < y >> (z)",
       "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)",
       ".(.(..), 7)?"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
