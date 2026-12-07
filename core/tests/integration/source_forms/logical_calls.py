@@ -1501,11 +1501,12 @@ fn caller(before after:word, edit log:mutbytes) -> a b c:word
 def check_fresh_range_inputs(work):
     fn = export(work, """record Pair left:word right:word derive copy forget
 private fn second<T>(val a:T, val b:T) -> row:T = b
-private fn count<T>(edit rows:slots<T>, take item:T, value:word) -> n:word
+private fn count<T>(edit rows:slots<T>, take item:T, extra:u32, take spare:slots<T>, value:word) -> n:word
   using on fail item
+  drop spare
   slots.reserve rows 1 ?
   slots.put rows 0 item ?
-  return value
+  return value +% extra.bits
 fn caller(divisor:word) -> a:word b:word c:word
   seed := Pair(4, 9)
   row := second(seed, ..0)?
