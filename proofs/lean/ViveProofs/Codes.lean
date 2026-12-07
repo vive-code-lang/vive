@@ -12,20 +12,26 @@ open Vive.Core.Result (bind_ok)
 
 open Vive.Surface (Token)
 
-/-- The suffix selects a single bit only on a code name. A call to a
-    method named mask does not project the ordinal. -/
-def masked (name : String) (tail : List Token) : Bool :=
-  tail[0]?.any (·.text == ".") && tail[1]?.any (·.text == "mask") &&
-    !tail[2]?.any (·.text == "(") && Vive.Identifier.valid name
+/-- Only the owning dictionary supplies a declared column. A method
+    call after a qualified ordinal has its usual receiver. -/
+def property? (codes : Codes) (f key : String) (tail : List Token) : Option CodeRead :=
+  if tail[0]?.any (·.text == ".") && !tail[2]?.any (·.text == "(") && Vive.Identifier.valid key
+  then tail[1]?.bind fun t => CodeRead.suffix? codes f t.text else none
 
-private theorem written {d : Vive.Source.Declaration} {family sep colon item : Token}
-    (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)
+def values (t : Token) (i : Nat) : CodeRead → List Token
+  | .ordinal => [token t i]
+  | .mask => [token t (1 <<< i)]
+  | .column table => [t.toSite.token table,t.toSite.token "[",token t i,t.toSite.token "]"]
+
+private theorem written {family sep colon item : Token} (plain : CodeLabel.joined? family.text cs = none)
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") :
-    reference none family (sep::colon::item::tail) =
-      some ⟨family.text,item.text,if masked item.text tail then 5 else 3,masked item.text tail⟩ := by
-  simp only [reference,label,unjoinedLabel (added head ok).1.1,syntax₁,syntax₂]
-  simp [masked]
-  split <;> simp_all
+    let prop := property? cs family.text item.text tail
+    reference cs none family (sep::colon::item::tail) =
+      some ⟨family.text,item.text,if prop.isSome then 5 else 3,prop.getD .ordinal⟩ := by
+  simp [property?,reference,label,plain,syntax₁,syntax₂]
+  split
+  · cases tail[1]?.bind (fun t => CodeRead.suffix? cs family.text t.text) <;> simp
+  · rfl
 
 private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" := by
   obtain ⟨_,⟨_,_,read⟩,entry⟩ := h
@@ -34,27 +40,25 @@ private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" :=
   · exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '*') plain.1
   · exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '[') plain.1
 
-theorem fragment_tag {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
-    (ok : Codes.add prior d = .ok cs) (hit : Has (names d.body) key i)
-    (fits : mask = true → i < 64) :
-    fragment cs path pre t f key mask = .ok [token t (if mask then 1 <<< i else i)] := by
-  obtain ⟨g,scope,_⟩ := family head ok
-  have value : g.byName[key]? = some i := by simpa [lookup,scope] using (tag head ok ..).mpr hit
-  cases mask <;> simp_all [fragment,member_name hit]
+theorem fragment_tag {read : CodeRead} (scope : group? cs f = some g) (rows : Group g keys)
+    (hit : Has keys key i) (fits : read = CodeRead.mask → i < 64) :
+    fragment cs path pre t f key read = .ok (values t i read) := by
+  have value := rows.member_iff.mpr hit
+  cases read <;> simp_all [fragment,member_name hit,values]
 
-/-- A qualified name or its bit mask becomes one word at the original token location. -/
-theorem substitute {d : Vive.Source.Declaration} {family sep colon item : Token}
-    (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)
-    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (member : Has (names d.body) item.text i)
-    (mode : masked item.text tail = mask) (fits : mask = true → i < 64)
-    (rest : Rewrite cs path [token family (if mask then 1 <<< i else i)]
-      (if mask then tail.drop 2 else tail) result) :
+/-- Substitution of any qualified read follows the source family's
+    numbering, including when another family assigns the same ordinal. -/
+theorem substitute {family sep colon item : Token} (name : Grammar.Lexical.Name family.text)
+    (scope : group? cs family.text = some g) (rows : Group g keys)
+    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (member : Has keys item.text i)
+    (mode : property? cs family.text item.text tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
+    (rest : Rewrite cs path (values family i (prop.getD .ordinal)) (if prop.isSome then tail.drop 2 else tail) result) :
     (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
-  have ref := written (tail := tail) (item := item) head ok syntax₁ syntax₂
+  have ref := written (cs := cs) (tail := tail) (item := item) (unjoinedLabel name) syntax₁ syntax₂
   rw [mode] at ref
-  apply RewriteFrom.named ref (fragment_tag head ok member fits)
-  cases mask <;> simpa [(member_name member).2] using rest
+  apply RewriteFrom.named ref (fragment_tag scope rows member fits)
+  cases prop <;> simpa [(member_name member).2] using rest
 
 /-- An unrecognized member fails before processing the suffix. -/
 theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
@@ -68,7 +72,7 @@ theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
     | none => rfl
     | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
   apply (resolve_iff ..).mpr
-  apply RewriteFrom.invalid (written head ok syntax₁ syntax₂)
+  apply RewriteFrom.invalid (written (unjoinedLabel (added head ok).1.1) syntax₁ syntax₂)
   simp [fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
 
 /-- A whole-family fragment in a membership expression denotes exactly the

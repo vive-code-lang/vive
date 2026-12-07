@@ -157,7 +157,10 @@ private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := t
     let reflection := symbols.reflects t.text
     let args ← args.mapIdxM fun i a => resolveSymbols symbols a (!reflection || (i > 0 && t.text == "nameof"))
     return .call t args
-  | .field base f => return selectedField symbols (← resolveSymbols symbols base false) f
+  | .field base f =>
+    if let .name key := base then
+      if let some e ← openedColumn? symbols key f then return e
+    return selectedField symbols (← resolveSymbols symbols base false) f
   | .index base at_ i => return .index (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols i)
   | .window base at_ pos n =>
     return .window (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols pos) (← resolveSymbols symbols n)

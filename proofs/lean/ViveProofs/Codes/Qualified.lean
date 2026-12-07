@@ -23,7 +23,7 @@ private theorem no_colon (h : Name s) : s.contains ':' = false := by
 theorem unjoined (h : Name s) : Codes.qualified? s = none := by
   simp [Codes.qualified?,no_colon h,guard]
 
-theorem unjoinedLabel (h : Name s) : CodeLabel.joined? s = none := by
+theorem unjoinedLabel (h : Name s) : CodeLabel.joined? s codes = none := by
   simp [CodeLabel.joined?,no_colon h,guard]
 
 private def aux (s : String) (b i : Nat) (acc : List String) := s.splitOnAux "::" ⟨b⟩ ⟨i⟩ 0 acc

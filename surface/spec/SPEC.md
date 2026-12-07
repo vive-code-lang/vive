@@ -1264,6 +1264,16 @@ fn event_for name:bytes -> code:word
   return Action_event[row]
 ```
 
+A named member supplies its index to a declared column of its own family.
+`Action::Begin.cost` reads `Action_cost[Action::Begin]` and yields 40.
+The same rule applies to floating-point and byte columns. Relative
+`::Begin.cost` selects its family under `codes:`, and `Begin.cost`
+works for an opened member. Resolve the member by name before selecting
+the column. A local binding takes precedence over an opened name.
+If the member name is ambiguous, qualify it with its family. The
+`Family::Member.mask` form denotes the member's bit mask. Use `Family_mask[index]`
+for a column called `mask`.
+
 An attributed row can start with a nonempty parenthesized group of names.
 `(Begin Resume) Start 40` expands to `Begin Start 40` followed by
 `Resume Start 40`. Each name receives its own row number in the written

@@ -59,6 +59,7 @@ def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (cal
   if members.index matches .none then Option.none
   else some {
     find? := members.find?
+    column? := members.column?
     reflects := fun n => (n == "maskof" || n == "nameof") &&
       !calls.contains n && (calls.localTarget? n).isNone && (shapes.lookup? (calls.nominals.resolve n)).isNone &&
       !logical.any (fun l => !l.qualifier.isEmpty && calls.lexical (l.qualifier ++ n)) }

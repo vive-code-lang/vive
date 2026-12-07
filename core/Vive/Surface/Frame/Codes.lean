@@ -25,12 +25,28 @@ structure CodeSelection where
   opened : Bool := false
   deriving Inhabited
 
+/-- A family with attributes has one name per row. Collect names before
+    resolving attribute values so references follow normal import visibility. -/
+def CodeColumns.schema? (d : Source.Declaration) : Option (List String) := do
+  guard (d.header.words.head? == some "codes")
+  let "columns" :: fields := (← d.body[0]?).words | none
+  guard (fields.any (·.contains ':'))
+  return fields
+
+/-- Match a declared field on its owning family. Numeric and byte
+    columns both have canonical table names, also in imported headers. -/
+def CodeGroup.column? (group : CodeGroup) (field : String) : Option String := do
+  guard (field != "mask")
+  let fields ← CodeColumns.schema? (← group.attributes).declaration
+  guard (fields.any (·.startsWith (field ++ ":")))
+  return group.family ++ "_" ++ field
+
 /-- An opened family supplies its member index directly. Several families
     share one index recording both names at a conflicting spelling. -/
 inductive CodeIndex where
   | none
-  | single (index : Std.HashMap String Nat)
-  | merged (index : Std.HashMap String (Except String (Option Nat)))
+  | single (group : CodeGroup)
+  | merged (index : Std.HashMap String (Except String (Option (CodeGroup × Nat))))
   deriving Inhabited
 
 structure CodeSymbols where
@@ -40,11 +56,22 @@ structure CodeSymbols where
 
 def CodeSymbols.none : CodeSymbols := {}
 
-def CodeSymbols.find? (opened : CodeSymbols) (name : String) : Except String (Option Nat) := do
+/-- Both scalar spellings are keyed by the source member name and its
+    owner. Equal integer tags in different dictionaries are independent. -/
+@[inline] private def CodeSymbols.lookup? (opened : CodeSymbols) (name : String)
+    (get : CodeGroup → Nat → Option α) : Except String (Option α) := do
   match opened.index with
   | .none => return Option.none
-  | .single index => return index[name]?
-  | .merged index => index.getD name (.ok Option.none)
+  | .single g => return g.byName[name]?.bind (get g)
+  | .merged index =>
+    let hit ← index.getD name (.ok Option.none)
+    return hit.bind fun (g,n) => get g n
+
+def CodeSymbols.find? (opened : CodeSymbols) (name : String) : Except String (Option Nat) :=
+  opened.lookup? name fun _ n => some n
+
+def CodeSymbols.column? (opened : CodeSymbols) (name field : String) : Except String (Option (String × Nat)) :=
+  opened.lookup? name fun g n => (g.column? field).map (·,n)
 
 structure CodeGroup.Builder where
   byName : Std.HashMap String Nat := {}
@@ -222,29 +249,42 @@ def Codes.qualified? (name : String) : Option (String × String) := do
   guard (Identifier.valid group && (Identifier.valid member || member == "*"))
   return (group,member)
 
+inductive CodeRead where
+  | ordinal
+  | mask
+  | column (table : String)
+  deriving DecidableEq
+
+def CodeRead.suffix? (codes : Codes) (family field : String) : Option CodeRead :=
+  if field == "mask" then some .mask
+  else (codes.group? family).bind fun g => (g.column? field).map .column
+
 structure CodeLabel where
   family : String
   member : String
   extra : Nat
-  mask : Bool
+  read : CodeRead
 
 /-- A family argument may arrive as a single qualified token. -/
-def CodeLabel.joined? (name : String) : Option CodeLabel := do
+def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel := do
   guard (name.contains ':')
-  let mask := name.endsWith ".mask"
-  let (family,member) ← Codes.qualified? (if mask then name.dropRight 5 else name)
-  guard (!mask || Identifier.valid member)
-  return ⟨family,member,0,mask⟩
+  if let [code,field] := name.splitOn "." then
+    let (family,member) ← Codes.qualified? code
+    guard (Identifier.valid member)
+    return ⟨family,member,0,← CodeRead.suffix? codes family field⟩
+  let (family,member) ← Codes.qualified? name
+  return ⟨family,member,0,.ordinal⟩
 
 /-- Count the tokens after the first that belong to this code reference. -/
-def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) : Option CodeLabel := do
-  let ref ← CodeLabel.joined? name <|> do
+def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Codes := {}) : Option CodeLabel := do
+  let ref ← CodeLabel.joined? name codes <|> do
     guard (tokens[i+1]?.any (·.text == ":") && tokens[i+2]?.any (·.text == ":"))
-    return ⟨name,(← tokens[i+3]?).text,3,false⟩
+    return ⟨name,(← tokens[i+3]?).text,3,.ordinal⟩
   let j := i+1+ref.extra
-  if tokens[j]?.any (·.text == ".") && tokens[j+1]?.any (·.text == "mask")
-      && !tokens[j+2]?.any (·.text == "(") && !ref.mask && Identifier.valid ref.member then
-    return {ref with mask := true, extra := ref.extra + 2}
+  if tokens[j]?.any (·.text == ".") && !tokens[j+2]?.any (·.text == "(")
+      && ref.read == .ordinal && Identifier.valid ref.member then
+    if let some term := tokens[j+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
+      return {ref with read := term, extra := ref.extra + 2}
   return ref
 
 def CodeGroup.bit (family member : String) (n : Nat) : Except String Nat :=
@@ -266,7 +306,7 @@ def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.r
   return (("[" :: entries ++ ["]"]).map site.token).toArray
 
 def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
-    (name member : String) (mask := false) : Except String (Array Token) := do
+    (name member : String) (read := CodeRead.ordinal) : Except String (Array Token) := do
   let some group := codes.group? name
     | failAt path token.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{name}'"
         else s!"unknown code '{name}::{member}'")
@@ -276,9 +316,15 @@ def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token :
     unless result.back?.any (·.text == "in") do
       failAt path token.toSite "S_SYNTAX" "use a whole code family after 'in'"
     return result ++ group.membership token.toSite
-  match group.value name member mask with
+  match group.value name member (read == .mask) with
   | .error msg => failAt path token.toSite "S_SYNTAX" msg
-  | .ok value => return result.push {token with text := toString value}
+  | .ok value =>
+    let ordinal := {token with text := toString value}
+    match read with
+    | .column table =>
+      let name := token.toSite.token
+      return result ++ #[name table,name "[",ordinal,name "]"]
+    | _ => return result.push ordinal
 
 def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) :=
   go 0 none #[]
@@ -289,12 +335,12 @@ where
       -- Within a subset, qualify bare names and leave list punctuation
       -- to the ordinary membership parser.
       let label := match subset with
-        | none => Codes.codeAt? token.text tokens i
+        | none => Codes.codeAt? token.text tokens i codes
         | some family =>
-          if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,false⟩
-      if let some ⟨name,member,extra,mask⟩ := label then
+          if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,.ordinal⟩
+      if let some ⟨name,member,extra,read⟩ := label then
         go (i+1+extra) (if member == "[" then some name else subset)
-          (← codes.expand path result token name member mask)
+          (← codes.expand path result token name member read)
       else go (i+1) (if token.text == "]" then none else subset) (result.push token)
     else return result
   termination_by tokens.size - i

@@ -8,14 +8,6 @@ import Vive.Source.Word
 namespace Vive.Surface.Frame.CodeColumns
 open Source (Line Declaration)
 
-/-- A family with attributes has one name per row. Collect names before
-    resolving attribute values so references follow normal import visibility. -/
-def schema? (d : Declaration) : Option (List String) := do
-  guard (d.header.words.head? == some "codes")
-  let "columns" :: fields := (← d.body[0]?).words | none
-  guard (fields.any (·.contains ':'))
-  return fields
-
 def vocabulary (d : Declaration) : Declaration :=
   if (schema? d).isNone then d else
   {d with body := (d.body.extract 1 d.body.size).map fun row =>

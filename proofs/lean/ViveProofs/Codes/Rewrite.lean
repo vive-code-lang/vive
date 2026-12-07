@@ -9,20 +9,21 @@ open Vive.Surface (Token failAt)
 
 /-- Family substitutions produce one joined token. A source occurrence
     consumes the family, both colon tokens and the member. -/
-def label (t : Token) (xs : List Token) : Option CodeLabel := do
-  let ref ← CodeLabel.joined? t.text <|> match xs with
-    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some ⟨t.text,c.text,3,false⟩ else none
+def label (codes : Codes) (t : Token) (xs : List Token) : Option CodeLabel := do
+  let ref ← CodeLabel.joined? t.text codes <|> match xs with
+    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some ⟨t.text,c.text,3,.ordinal⟩ else none
     | _ => none
-  if xs[ref.extra]?.any (·.text == ".") && xs[ref.extra+1]?.any (·.text == "mask")
-      && !xs[ref.extra+2]?.any (·.text == "(") && !ref.mask && Vive.Identifier.valid ref.member then
-    return {ref with mask := true, extra := ref.extra + 2}
+  if xs[ref.extra]?.any (·.text == ".") && !xs[ref.extra+2]?.any (·.text == "(")
+      && ref.read == .ordinal && Vive.Identifier.valid ref.member then
+    if let some term := xs[ref.extra+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
+      return {ref with read := term, extra := ref.extra + 2}
   return ref
 
-def reference (subset : Option String) (t : Token) (tail : List Token) :=
+def reference (codes : Codes) (subset : Option String) (t : Token) (tail : List Token) :=
   match subset with
-  | none => label t tail
+  | none => label codes t tail
   | some family =>
-    if t.text == "," || t.text == "]" then none else some ⟨family,t.text,0,false⟩
+    if t.text == "," || t.text == "]" then none else some ⟨family,t.text,0,.ordinal⟩
 
 def token (source : Token) (n : Nat) := {source with text := toString n}
 
@@ -32,24 +33,25 @@ def unknown (path : String) (t : Token) (family name : String) : Except String (
 private theorem marker (xs : List Token) :
     (do
       guard (xs[0]?.any (·.text == ":") && xs[1]?.any (·.text == ":"))
-      return CodeLabel.mk name (← xs[2]?).text 3 false) =
+      return CodeLabel.mk name (← xs[2]?).text 3 .ordinal) =
     (match xs with
-    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some ⟨name,c.text,3,false⟩ else none
+    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some ⟨name,c.text,3,.ordinal⟩ else none
     | _ => none : Option CodeLabel) := by
   rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c,xs⟩⟩⟩ <;> simp [guard] <;> split <;> simp_all
 
 private theorem label_at (ts : Array Token) (inside : i < ts.size) :
-    Codes.codeAt? ts[i].text ts i = label ts[i] (ts.toList.drop (i+1)) := by
+    Codes.codeAt? ts[i].text ts i codes = label codes ts[i] (ts.toList.drop (i+1)) := by
   have test := marker (name := ts[i].text) (ts.toList.drop (i+1))
   simp only [List.getElem?_drop, Array.getElem?_toList, Nat.add_zero] at test
   unfold Codes.codeAt? label
   rw [← test]
   simp only [List.getElem?_drop, Array.getElem?_toList, Nat.add_assoc]
+  rfl
 
 /-- One reference contributes a decimal literal or the membership test after
     an `in` token. Other token sequences pass through unchanged. -/
 def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
-    (family member : String) (mask := false) : Except String (List Token) :=
+    (family member : String) (read := CodeRead.ordinal) : Except String (List Token) :=
   match group? codes family with
   | none => failAt path t.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{family}'"
       else s!"unknown code '{family}::{member}'")
@@ -62,10 +64,12 @@ def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
       match group.byName[member]? with
       | none => unknown path t family member
       | some i =>
-        if mask then
+        match read with
+        | .mask =>
           if i < 64 then .ok [token t (1 <<< i)]
           else failAt path t.toSite "S_SYNTAX" s!"code '{family}::{member}' does not fit a word mask"
-        else .ok [token t i]
+        | .ordinal => .ok [token t i]
+        | .column table => .ok [t.toSite.token table,t.toSite.token "[",token t i,t.toSite.token "]"]
 
 private theorem back (out : Array Token) : out.back? = out.toList.getLast? := by
   simp [Array.back?,List.getLast?_eq_getElem?]
@@ -97,13 +101,13 @@ theorem expansion {family : String} (out : Array Token) :
 inductive RewriteFrom (codes : Codes) (path : String) :
     Option String → List Token → List Token → Except String (List Token) → Prop
   | done : RewriteFrom codes path subset pre [] (.ok pre)
-  | plain (h : reference subset t tail = none)
+  | plain (h : reference codes subset t tail = none)
       (next : RewriteFrom codes path (if t.text == "]" then none else subset) (pre ++ [t]) tail result) :
       RewriteFrom codes path subset pre (t::tail) result
-  | named (h : reference subset t tail = some ⟨f,m,extra,mask⟩) (found : fragment codes path pre t f m mask = .ok xs)
+  | named (h : reference codes subset t tail = some ⟨f,m,extra,mask⟩) (found : fragment codes path pre t f m mask = .ok xs)
       (next : RewriteFrom codes path (if m == "[" then some f else subset) (pre ++ xs) (tail.drop extra) result) :
       RewriteFrom codes path subset pre (t::tail) result
-  | invalid (h : reference subset t tail = some ⟨f,m,extra,mask⟩) (bad : fragment codes path pre t f m mask = .error e) :
+  | invalid (h : reference codes subset t tail = some ⟨f,m,extra,mask⟩) (bad : fragment codes path pre t f m mask = .error e) :
       RewriteFrom codes path subset pre (t::tail) (.error e)
 
 abbrev Rewrite (codes : Codes) (path : String) := RewriteFrom codes path none
@@ -149,8 +153,8 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
     rw [label_at ts inside]
     conv =>
       enter [6, 2, 2]
-      change reference subset ts[i] tail
-    cases h : reference subset ts[i] tail with
+      change reference codes subset ts[i] tail
+    cases h : reference codes subset ts[i] tail with
     | none =>
       apply RewriteFrom.plain h
       simpa using process codes path ts (i+1) (if ts[i].text == "]" then none else subset) (acc.push ts[i])

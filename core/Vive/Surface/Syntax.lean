@@ -123,6 +123,7 @@ structure ValueNames where
   find? : String → Except String (Option Nat) := fun _ => pure none
   reflects : String → Bool := fun _ => false
   selected? : Option (Expr → String → Option String) := none
+  column? : String → String → Except String (Option (String × Nat)) := fun _ _ => pure none
 
 /-- The base and saved offsets name physical places. Rebuilding the
     path at a use postpones element checks until the selected operation. -/
@@ -328,19 +329,35 @@ def number (t : Token) : Parse Nat := do
   return n
 
 /-- A local or a field alias takes precedence over a code import. -/
+abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.fieldNames.contains name
+
 def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
-  if c.hasPlace name || c.fieldNames.contains name then .ok none
+  if c.shadows name then .ok none
   else if let some symbols := c.values? then symbols.find? name else .ok none
 
 /-- Record a bare value so the finished procedure can check for
     conflicting physical storage declared later in its body. -/
+private abbrev remember (t : Token) : Parse Unit :=
+  modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
+
+private abbrev imported (t : Token) (n : Nat) := Expr.literal {t with text := toString n} n
+
 def openedLiteral? (t : Token) : Parse (Option Expr) := do
   match (← get).openedMember? t.text with
   | .ok none => return none
   | .ok (some n) =>
-    modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
-    return some (.literal {t with text := toString n} n)
+    remember t
+    return some (imported t n)
   | .error msg => syntaxError t msg
+
+def openedColumn? (symbols : ValueNames) (key field : Token) : Parse (Option Expr) := do
+  if (← get).shadows key.text then return none
+  match symbols.column? key.text field.text with
+  | .ok none => return none
+  | .ok (some (table,n)) =>
+    remember key
+    return some (.index (.name (key.toSite.token table)) field.toSite (imported key n))
+  | .error msg => syntaxError key msg
 
 def Parser.setMember (t : Token) : Parse Expr := do
   if t.text.front.isDigit then return .literal t (← number t)

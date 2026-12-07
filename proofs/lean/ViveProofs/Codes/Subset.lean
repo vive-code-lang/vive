@@ -38,7 +38,7 @@ private theorem hit (t : Token) (ok : Interior t) :
   cases g.byName[t.text]? <;> simp [unknown,Vive.Surface.failAt,eq_comm]
 
 omit group model in
-private theorem plain (eq : reference sub t ts = none) :
+private theorem plain (eq : reference codes sub t ts = none) :
     RewriteFrom codes path sub pre (t::ts) (.ok out) ↔
       RewriteFrom codes path (if t.text == "]" then none else sub) (pre ++ [t]) ts (.ok out) := by
   constructor
@@ -49,7 +49,7 @@ private theorem plain (eq : reference sub t ts = none) :
   · exact .plain eq
 
 omit group model in
-private theorem named (eq : reference sub t ts = some ⟨fam,k,e,false⟩) :
+private theorem named (eq : reference codes sub t ts = some ⟨fam,k,e,.ordinal⟩) :
     RewriteFrom codes path sub pre (t::ts) (.ok out) ↔ ∃ xs, fragment codes path pre t fam k = .ok xs ∧
       RewriteFrom codes path (if k == "[" then some fam else sub) (pre ++ xs) (ts.drop e) (.ok out) := by
   constructor
@@ -92,7 +92,7 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         | sep eq => contradiction
         | item _ h part => exact ⟨_,⟨_,h,rfl⟩,_,part,by simpa [List.append_assoc] using done⟩
 
-theorem expand_iff (key : Token) (name : key.text = f) (simple : CodeLabel.joined? f = none)
+theorem expand_iff (key : Token) (name : key.text = f) (simple : CodeLabel.joined? f codes = none)
     (start : pre.getLast?.any (·.text == "in")) (a b opening end_ : Token)
     (left : a.text = ":") (right : b.text = ":") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :

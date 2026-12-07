@@ -29,7 +29,7 @@ theorem SetValue.span (h : SetValue tok s x t) : Span s t := by
   cases h <;> exact ⟨rfl, Nat.le_refl _⟩
 
 private theorem opens : s.openedMember? name = .ok (some n) ↔ Opened s name n := by
-  unfold Cursor.openedMember? Opened
+  unfold Cursor.openedMember? Cursor.shadows Opened
   cases s.values? <;> cases s.hasPlace name <;> cases s.fieldNames.contains name <;> simp
 
 private theorem read_opened :

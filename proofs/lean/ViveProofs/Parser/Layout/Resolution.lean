@@ -17,8 +17,8 @@ private theorem carry (h : Codes.RewriteFrom codes path subset pre ts res) (ok :
     obtain ⟨xs,rfl⟩ := ih ok
     exact ⟨_,List.append_assoc _ _ _⟩
 
-private theorem singleton (found : Codes.fragment codes path [] first f m mask = .ok xs) :
-    ∃ n, xs = [Codes.token first n] := by
+private theorem fragment_head {read : Frame.CodeRead} (found : Codes.fragment codes path [] first f m read = .ok xs) :
+    ∃ head rest, xs = head :: rest ∧ head.toSite = first.toSite := by
   simp only [Codes.fragment, List.getLast?_nil, Option.any_none, Bool.false_eq_true, and_false, ↓reduceIte] at found
   split at found
   · contradiction
@@ -26,13 +26,12 @@ private theorem singleton (found : Codes.fragment codes path [] first f m mask =
     · contradiction
     · split at found
       · contradiction
-      · split at found
+      · cases read <;> simp at found
+        · cases found; exact ⟨_,_,rfl,rfl⟩
         · split at found
-          · cases found
-            exact ⟨_,rfl⟩
+          · cases found; exact ⟨_,_,rfl,rfl⟩
           · contradiction
-        · cases found
-          exact ⟨_,rfl⟩
+        · cases found; exact ⟨_,_,rfl,rfl⟩
 
 theorem first_site (h : Codes.Rewrite codes path [] (first :: tail) (.ok result)) :
     ∃ head rest, result = head :: rest ∧ head.toSite = first.toSite := by
@@ -41,9 +40,9 @@ theorem first_site (h : Codes.Rewrite codes path [] (first :: tail) (.ok result)
     obtain ⟨xs,rfl⟩ := carry more rfl
     exact ⟨_,xs,rfl,rfl⟩
   | named _ found more =>
-    obtain ⟨_,rfl⟩ := singleton found
+    obtain ⟨_,_,rfl,site⟩ := fragment_head found
     obtain ⟨xs,rfl⟩ := carry more rfl
-    exact ⟨_,xs,rfl,rfl⟩
+    exact ⟨_,_,rfl,site⟩
 
 /-- A resolved row preserves the original tokens when its lookahead
     lacks a qualified spelling. -/

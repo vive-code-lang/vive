@@ -57,13 +57,13 @@ abbrev Families := List Selection
 
 /-- Resolve one spelling through the selected dictionaries. Qualification
     and explicit imports use the same ambiguity rule. -/
-private def selected? (groups : Families) (member qualifier : String) : Except String (Option (String × Nat)) := do
+private def selected? (groups : Families) (member qualifier : String) : Except String (Option (Selection × Nat)) := do
   let mut found := none
   for g in groups do
     if let some n := g.group.byName[member]? then
       if let some (first,_) := found then
-        throw s!"ambiguous code '{qualifier}{member}'. Write '{first}::{member}' or '{g.name}::{member}'"
-      found := some (g.name,n)
+        throw s!"ambiguous code '{qualifier}{member}'. Write '{first.name}::{member}' or '{g.name}::{member}'"
+      found := some (g,n)
   return found
 
 /-- A single opened family lends its dictionary. For several, index
@@ -71,11 +71,11 @@ private def selected? (groups : Families) (member qualifier : String) : Except S
 def symbols (groups : Families) (tokens : Array Token) : CodeIndex := Id.run do
   let chosen := groups.filter (·.opened)
   if chosen.isEmpty then return .none
-  if let [only] := chosen then return .single only.group.byName
-  let mut index : Std.HashMap String (Except String (Option Nat)) := {}
+  if let [only] := chosen then return .single only.group
+  let mut index : Std.HashMap String (Except String (Option (CodeGroup × Nat))) := {}
   for t in tokens do
     if !Identifier.valid t.text || index.contains t.text then continue
-    let value := (selected? chosen t.text "").map (Option.map Prod.snd)
+    let value := (selected? chosen t.text "").map (Option.map fun (sel,n) => (sel.group,n))
     index := index.insert t.text value
   return .merged index
 
@@ -88,7 +88,7 @@ def queries (codes : Codes) (groups : Families) (ts : Array Token)
   let mut seen := groups.foldl (fun acc g => observe g.name acc) initial
   for h : i in [:ts.size] do
     let word := ts[i].text
-    if let some label := Codes.codeAt? word ts i then
+    if let some label := Codes.codeAt? word ts i codes then
       seen := observe label.family seen
     else if ts[i-1]!.text == "as" ||
         (ts[i+1]?.any (·.text == ".") && ts[i+2]?.any (·.text == "len")) ||
@@ -116,8 +116,8 @@ def settings (ts : Array Token) (codes : Codes) (inherited : List CodeSelection)
 -- The final spelling of a member is known after static substitution.
 def family (groups : Families) (member : String) : Except String String := do
   unless Identifier.valid member do throw "write the family name before '::'"
-  let some (name,_) ← selected? groups member "::" | throw s!"no selected family declares '::{member}'"
-  return name
+  let some (chosen,_) ← selected? groups member "::" | throw s!"no selected family declares '::{member}'"
+  return chosen.name
 
 /-- Anchor the implicit family at the first colon. -/
 def relative (ts : Array Token) (i : Nat) : Bool :=

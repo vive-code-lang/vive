@@ -2,9 +2,8 @@
 import ViveProofs.Parser.Layout.Resolution
 import ViveProofs.Parser.Layout.Sites
 
-/-! Code references become decimal values and wildcard memberships
-    become sets or ranges. Their tokens use the site of the family
-    name in the input. -/
+/-! A code reference can expand to a value, a column access or a
+    membership test. Each new token keeps the original site. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 
@@ -16,7 +15,7 @@ private theorem group (g : Frame.CodeGroup) (located : p site) : Sites p (g.memb
   · simp [Sites,located]
     rintro t (⟨_,_,rfl⟩ | rfl) <;> exact located
 
-private theorem supplied (located : p t.toSite) (piece : Codes.fragment codes path pre t family member mask = .ok xs) :
+private theorem supplied (located : p t.toSite) (piece : Codes.fragment codes path pre t family member read = .ok xs) :
     Sites p xs := by
   unfold Codes.fragment at piece
   split at piece
@@ -34,6 +33,9 @@ private theorem supplied (located : p t.toSite) (piece : Codes.fragment codes pa
           · cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
           · contradiction
         · cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
+        · cases piece
+          simp only [Sites.cons, Sites.nil, and_true]
+          exact ⟨located,located,located,located⟩
 
 private theorem rewritten (h : Codes.RewriteFrom codes path subset before ts output) (pre : Sites p before)
     (src : Sites p ts) (ok : output = .ok xs) : Sites p xs := by

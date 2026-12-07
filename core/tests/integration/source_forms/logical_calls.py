@@ -2233,6 +2233,42 @@ fn caller(x) -> a b c
     check_framed(work)
 
 
+def check_member_columns(work):
+    (work / "meter.vive").write_text("""codes Mode columns cost:u16 ratio:f32 label:bytes
+  Idle 7 1.5 "rest"
+  Busy 11 0.25 "run"
+codes DevicePrice columns cost:u16
+  Idle 19
+  Hold 23
+codes Status = Missing
+""")
+    header = """import meter.vive
+places: word
+types Device: Price
+codes: * Mode Price Status
+struct Current cost:word
+"""
+    source = header + """fn caller input -> a b c
+  Idle := Current(input)
+  rate := Busy.ratio
+  text := ::Busy.label
+  extra = 0
+  static for item in [Busy]
+    extra += Mode::item.cost
+  return Mode::Idle.cost + Price::Idle.cost + Idle.cost, rate.bits, text.len + ::Hold.cost + extra
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 4) == (30, 0x3e800000, 37)
+    check_framed(work)
+    file = work / "caller.vive"
+    # Missing has the same ordinal as both Idle members.
+    for expr in ("Idle.cost", "::Idle.cost", "Missing.cost", "Status::Missing.cost", "Mode::Missing.cost"):
+        file.write_text(header + "fn caller => " + expr + "\n")
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
+                             capture_output=True, text=True)
+        assert bad.returncode and f"{file}:6:" in bad.stderr, bad.stderr
+
+
 def check_member_masks(work):
     source = """places: word
 codes Signal
@@ -2725,7 +2761,7 @@ def main():
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks,
+        check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))
