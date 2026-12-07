@@ -252,8 +252,8 @@ cursor, so the store keeps its range check. The
 [omitted-test proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses the typed header frame and the program's input-retention facts.
 
-When sizing native temporaries, the emitter carries the bounds of fixed
-words through the lane expressions. In `shift_fields`, one loop reads a
+To size a comparison and its selected result, the emitter carries bounds
+of fixed words through the lane expressions. In `shift_fields`, one loop reads a
 32-bit bias before entry and XORs it with each 32-bit cell. The comparison
 of the result with the cell can use 32-bit operands. A second loop reads a
 64-bit bias, so its comparison includes the high bits. The
