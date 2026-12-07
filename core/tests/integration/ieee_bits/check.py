@@ -436,6 +436,10 @@ def int32_rows(work):
             assert pack(buf, len(buf), 8, 5, direction)
             assert buf.raw == expected + src[len(expected):]
 
+            wide = C.create_string_buffer(36 * 8)
+            assert rows(wide, len(wide), src, len(src), 4, 9, 36, 4, 64, 11, direction)
+            assert wide.raw == struct.pack('<4q', (1 << 63) - 1, -(1 << 63), 2, -4)*9
+
         if variant != 'checked':
             alias = lib.vive_native_int32_load_inplace
             alias.argtypes, alias.restype = view + [word]*4, C.c_bool

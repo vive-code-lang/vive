@@ -9,6 +9,7 @@ codes Int32Map =
   saturate_f32_to_unsigned saturate_f32_to_signed
   clamp_u32_to_unsigned clamp_u32_to_signed
   clamp_i32_to_unsigned clamp_i32_to_signed
+  f32_via_f64_to_unsigned f32_via_f64_to_signed
 
 codes Int32Rounding = Ambient=4
 
@@ -59,7 +60,14 @@ fragment Int32Cells name host mode size cell mask first delta
       dst.u32le[4 *% i] = raw.low
     else
       raw = if src.len then src.u32le[at] else dst.u32le[at]
-      if mode < 6
+      if mode >= 10
+        static if host == 1
+          wide := integer_promote(f32.from_bits(raw)?)?
+          bits = ambient_integer_from_f64_bits(wide.bits, ..)?
+        static if host == 0
+          bits = integer_from_f32_bits(raw, ..)?
+        result = bits & mask
+      else if mode < 6
         bits = {name}_from_f32_bits(raw, ..)?
         result = bits & mask
       else
@@ -96,9 +104,13 @@ family Int32Layout(name, Kernels)
           first = offset +% origin
           expand PackedProgression(rows, count, pitch, step)
           if i64_magnitude(advance)? <= i32.max / 15 && (advance == unit || !advance || available >= 4)
+            static if mode >= 10
+              if size == 8 && int32_masked(0x180)?
+                delta = advance <<% 3
+                if try {provider}_{mode}_8_native(.., count: columns) return
             static for n shift limit in [1 4 10, 2 4 10, 4 4 10, 8 3 6]
               static if mode < limit
-                if size == n && (n < 8 || (load && int32_inexact_masked()?) || (!load && step == 4))
+                if size == n && (n < 8 || (load && int32_masked(0x1000)?) || (!load && step == 4))
                   delta = advance <<% shift
                   if try {provider}_{mode}_{n}_native(.., count: columns) return
         if inplace

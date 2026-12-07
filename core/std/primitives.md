@@ -304,6 +304,7 @@ In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It u
 
 - `int32_read_map(signed, floating)` reads an integer of the given width. For integer output it sign-extends or zero-extends and keeps the low 32 bits. For floating output it rounds directly to binary32, including for 64-bit inputs.
 - `int32_write_map(floating, input_signed, signed)` reads binary32 or a signed or unsigned 32-bit integer. It rounds floating inputs and clamps the result to the output range. Infinities select their respective endpoints. NaNs select the upper endpoint.
+- `Int32Map::f32_via_f64_to_unsigned` and `Int32Map::f32_via_f64_to_signed` promote binary32 to binary64, round and clamp to the requested integer width. With `Int32Rounding::Ambient` the promotion observes the host's controls for subnormal inputs and signaling NaNs. Rounding uses binary64 `nearbyint`, suppressing inexact exceptions. Each earlier store is visible before a trap. With an explicit direction the promotion is exact and the checked result equals direct binary32 saturation.
 - `convert_int32_inplace(edit dst, width, policy, direction)` takes a write policy and width 8, 16 or 32. It packs a whole number of 32-bit cells into the prefix of `dst`, preserving the suffix.
 
 Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status.

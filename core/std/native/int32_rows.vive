@@ -6,6 +6,7 @@ import avx512_rows.vive
 places: word
 places dst:mutbytes src:bytes
 
+private ambient integer_promote f64.from_f32
 private ambient wide_signed f32.from_i64
 private ambient wide_unsigned f32.from_u64
 
@@ -16,17 +17,18 @@ static for format in [f32 f64]
 
   instantiate RoundedInteger ambient_integer_from_{format}_bits format word rounded_{format} true
 
-# The 64-bit integer to float path processes scalars when precision
-# exceptions can trap. Each completed cell is then visible before a trap.
+# Preserve scalar stores before a trap. A 64-bit integer load can raise
+# precision. Binary32 promotion can signal invalid or denormal inputs,
+# and the subsequent nearbyint suppresses precision exceptions.
 private asm fn int32_read_control edit control:mutbytes
   target x86_64
   | stmxcsr (%[control])
 end
 
-private fn int32_inexact_masked =>
+private fn int32_masked mask =>
   let control:u8[4] = ..0
   if try int32_read_control control
-    return control.u32le[0] & 0x1000
+    return (control.u32le[0] & mask) == mask
   return 0
 
 # Wider bounds round up to powers of two in binary32. The upper
@@ -48,6 +50,10 @@ family Int32Kernel(mode, size, lanes, feature)
       vpbroadcastd %edx, @lo
       mov $(0x5f800000-(.Lsigned<<23)), %edx
       vpbroadcastd %edx, @hi
+      .if .Lmode >= 10
+      vcvtps2pd %ymm3, @lo
+      vcvtps2pd %ymm4, @hi
+      .endif
       .else
       mov $(-.Lsigned<<(.Lbits-1)), %edx
       vpbroadcastd %edx, @lo
@@ -60,6 +66,17 @@ family Int32Kernel(mode, size, lanes, feature)
       .endif
       .endif
       .endif
+
+      .macro to_integer fmt,dst,input,mask
+      vcmp\fmt $17, @hi, @x, %k2
+      vmax\fmt @lo, @x, %zmm6\mask
+      vmovdqa32 @max, @x
+      .if .Lsigned
+      vcvt\fmt\()2\dst \input, @x{%k2}
+      .else
+      vcvt\fmt\()2u\dst \input, @x{%k2}
+      .endif
+      .endm
 
       .macro group unit,size,step,full,mask,read
       read_cell \unit,\step,\full,\read,.Lsigned
@@ -83,21 +100,17 @@ family Int32Kernel(mode, size, lanes, feature)
       vcvtudq2ps @x, @x
       .elseif .Lmode == 3
       vcvtdq2ps @x, @x
+      .elseif .Lmode >= 10
+      vcvtps2pd %ymm0, @x
+      vrndscalepd $12, @x, @x
+      to_integer pd,qq,@y,{%k2}{z}
       .elseif .Lmode == 4 || .Lmode == 5
-      vcmpps $17, @hi, @x, %k2
-      vmaxps @lo, @x, @y
-      vmovdqa32 @max, @x
       .if \size == 8
-      .if .Lsigned
-      vcvtps2qq %ymm6, @x{%k2}
+      to_integer ps,qq,%ymm6
       .else
-      vcvtps2uqq %ymm6, @x{%k2}
+      to_integer ps,dq,@y
       .endif
-      .elseif .Lsigned
-      vcvtps2dq @y, @x{%k2}
-      .else
-      vcvtps2udq @y, @x{%k2}
-      .endif
+
       .elseif .Lmode >= 8
       vpmaxsd @lo, @x, @x
       .if \size != 4
@@ -121,15 +134,17 @@ family Int32Kernel(mode, size, lanes, feature)
       .else
       transfer 4,.Lwidth
       .endif
+      .purgem to_integer
     expand Avx512Done
   end
 
-static for mode in ..6
+static for mode in [0 1 2 3 4 5 10 11]
   instantiate Int32Kernel(mode, 8, 8, avx512dq)
 
-static for (_, mode) in Int32Map
+static for mode in ..10
   static for size in [1 2 4]
     instantiate Int32Kernel(mode, size, 16, avx512f)
+static for (_, mode) in Int32Map
 
   instantiate Int32Line(integer, mode, 0)
   instantiate Int32Line(ambient_integer, mode, 1)
