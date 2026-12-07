@@ -14,12 +14,13 @@ bench::Sample bench::exercise(void *symbol, const Settings &s) {
     const auto count = std::stoul(std::string(s.shape.substr(split + 1)));
     std::mt19937_64 random(s.seed);
     std::array<Span, 64> spans;
-    std::array<Pair, 64> seen, expected{};
+    std::array<Pair, 64> seen, expected;
+    expected.fill({1, 3});
     for (size_t i = 0; i < spans.size(); ++i) {
         auto start = random() % (count + 1);
         auto pick = random() % (fresh ? start + count : 2 * count);
         if (i == 0) { start = count; pick = 2 * count - 1; }
-        if (i == 1) { start = 0; pick = fresh ? 0 : count; }
+        if (i == 1) { start = 1; pick = fresh ? count : 2 * count - 1; }
         if (i == 2) { start = count; pick = 0; }
         spans[i] = {start, pick, {uint32_t(random()), uint32_t(random())}};
         // The last span covering the pick wins. A fresh row always keeps its prefix.

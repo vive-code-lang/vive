@@ -8,7 +8,7 @@ fn paint(count fresh:word, spans:Span[], edit seen:mutview<Pair>)
   let row:Vector<Pair>
   vector_init row cap ?
   using row
-  vector_extend_to(edit row, cap, Pair(0, 0))?
+  vector_extend_to(edit row, cap, Pair(1, 3))?
   for i, span in spans
     at = span.start
     if fresh

@@ -5,7 +5,7 @@
 
 extern "C" bool cpp_std_vector_fill(uint64_t count, uint64_t fresh,
                                     const Span *spans, size_t n, Pair *seen, size_t m) {
-    std::vector<Pair> row(2 * count);
+    std::vector<Pair> row(2 * count, Pair{1, 3});
     for (size_t i = 0; i < n; ++i) {
         const auto [start, pick, value] = spans[i];
         if (start > count) return false;

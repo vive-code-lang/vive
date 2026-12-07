@@ -7,7 +7,8 @@ two-field samples. Each sample has two unsigned 32-bit components.
 The [cases](case.toml) use 63, 1,009 or 8,179 pairs per span so a
 store loop can have a partial block at the end.
 
-Each timed call allocates and zeroes a row twice the span length.
+Each timed call allocates a row twice the span length and initializes
+it to `(1, 3)` so the row needs explicit writes even on a zeroed allocation.
 `replace` fills an initialized range and keeps its suffix. `fresh`
 truncates to the start of each span and fills the newly vacant tail.
 Both use `vector_fill_reserved`. The [C++](baseline.cpp) and
@@ -17,9 +18,9 @@ checksum contribution. Times are per pair written by the 64 fills.
 
 The [driver](workload.cpp) builds synthetic positions and values from
 the seed. Before timing it checks every returned sample against the
-most recent span covering that position, or zero if none did. A final
-span past capacity or a read past the live end must refuse, preserving
-earlier results and leaving the last output untouched.
+most recent span covering that position, or the initial pair if none did.
+A final span past capacity or a read past the live end must refuse,
+preserving earlier results and leaving the last output untouched.
 
 Run these optional cases from the repository root.
 
