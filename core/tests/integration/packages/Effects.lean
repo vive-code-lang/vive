@@ -23,21 +23,28 @@ private def exactAccesses : IO Unit := do
                   body.replace "failed: return err" "failed: jump failed"] do
     unless (← summary changed).isNone do throw (IO.userError "exact read lost an observable result or exit")
 
--- All calls pass the same bias. Only the first also fixes the mode.
-private def refined : IO Unit := do
-  let text := "proc adjust in mode:word bias:word out?:word ok = out err =
-  eq mode 1 -> add_bias subtract_bias
-add_bias: add out bias mode
+-- The fixed calls share a mode. With two widths the full set of tuples
+-- is too large to trial, but the mode alone resolves the branch.
+private def refined (width : Nat) : IO Unit := do
+  let text := s!"proc convert in mode:word width:word bias:word x:word out?:word ok = out err =
+  eq mode 1 -> shifted mixed
+shifted: add out x width
   return ok
-subtract_bias: sub out bias mode
+mixed: add out x bias
+  xor out out width
+  mul out out mode
   return ok
 end
-proc pair in mode:word left?:word right?:word ok = left right err =
-  locals a:word b:word
-  call adjust 1 0 a ?
-  call adjust mode 0 b ?
-  set left a
-  set right b
+proc pair in mode:word x:word a?:word b?:word c?:word d?:word ok = a b c d err =
+  locals p:word q:word r:word s:word
+  call convert 1 8 0 x p ?
+  call convert mode 8 0 x q ?
+  call convert 1 {width} 0 x r ?
+  call convert mode {width} 0 x s ?
+  set a p
+  set b q
+  set c r
+  set d s
   return ok
 end"
   let checked ← IO.ofExcept (Compiler.fromSource text)
@@ -47,12 +54,14 @@ end"
     match instr with
     | .step (.call name ..) .. => some name
     | _ => none
-  let [first,second] := calls | throw (IO.userError "expected both calls")
-  unless second == "adjust" && (plan.choices[first]?).any (·.source == "adjust") do
-    throw (IO.userError "expected only the fixed call to specialize")
+  let [a,b,c,d] := calls | throw (IO.userError "expected four calls")
+  let args := if width == 8 then [(0,1),(1,8),(2,0)] else [(0,1),(2,0)]
+  unless a == c && b == "convert" && d == b && (plan.choices[a]?).any (·.arguments == args) do
+    throw (IO.userError "expected the fixed calls to share one specialization")
 
 def main : IO Unit := do
-  refined
+  refined 8
+  refined 16
   exactAccesses
   let checked ← IO.ofExcept (Compiler.fromSource source)
   let plan := ContextCalls.prepare checked "direct" (InputPlan.analyze checked)

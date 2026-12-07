@@ -910,6 +910,14 @@ runtime. That caller keeps the general worker. Vive can still specialize
 the first two calls if each format gives a smaller body containing no
 calls. Each added body can then participate in loop optimization.
 
+The widths can vary too. For four widths and eight formats, trying every
+combination requires 32 analyses. If those trials exceed the planner's
+work allowance, it keeps the shared inputs and the known inputs the
+worker compares with literals. If only the format controls a branch,
+this gives one trial per format. Each resulting worker still takes the
+width as an input. Calls with only the shared inputs after this step
+use the general worker, and each specialized worker must be a leaf.
+
 All the specialized versions together must cost no more than the
 original body. The planner stops if a group with more specific inputs
 saves too little work or the total exceeds the budget. A call with no

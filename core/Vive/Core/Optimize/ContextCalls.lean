@@ -164,6 +164,24 @@ private def groups (rows : List (Site × Arguments)) : List Group := Id.run do
     groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
   return order.toList.filterMap groups.get?
 
+/-- If there are too many tuples to trial, keep the shared inputs and the
+    ones that can immediately resolve a branch in the worker. Calls
+    supplying only the shared inputs can keep the general worker. -/
+private def branchGroups (q : CheckedProc) (rows : List (Site × Arguments)) (shared : Arguments) : List Group := Id.run do
+  let mut selectors := Std.HashSet.ofList (shared.map Prod.fst)
+  for site in q.graph.sites do
+    let .step (.cmp _ a b) yes no := site.instruction | continue
+    if yes == no then continue
+    match a.value?,b.value? with
+    | some (.input i),some (.literal _) | some (.literal _),some (.input i) =>
+      selectors := selectors.insert i
+    | _,_ => pure ()
+  let count := shared.length
+  if selectors.size == count then return []
+  return groups (rows.filterMap fun (site,args) =>
+    let selected := args.filter (selectors.contains ·.1)
+    if selected.length == count then none else some (site,selected))
+
 private def localIndex (g : Checked) (root : String) : CallIndex :=
   let byName := g.proceduresByName
   let pinned := g.procs.foldl (fun (names : Std.HashSet String) p =>
@@ -295,6 +313,10 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         -- original worker. Only the more specific tuples need a trial.
         keepGeneral := entries.any (·.arguments == group.arguments)
         if keepGeneral then entries := entries.filter (·.arguments != group.arguments)
+    if !q.decl.isPrivate && entries.length * q.code.size > work then
+      let shared := (common.map (·.1.arguments)).getD []
+      entries := branchGroups q rows shared
+      keepGeneral := true
     let contexts := entries.length
     let shared := !keepGeneral && contexts ≤ 1
     let split := !q.decl.isPrivate && !shared
