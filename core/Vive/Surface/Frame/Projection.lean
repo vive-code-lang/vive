@@ -162,6 +162,14 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
   guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
   shapes.carrier? (← (Core.parseTy [] ty).toOption)
 
+/-- A declared floating parameter has a scalar carrier at every instance.
+    For other names, follow transparent aliases to a known scalar type. -/
+def RecordShapes.isScalar (shapes : RecordShapes) (ty : String) (floatParam : Option String) : Bool :=
+  floatParam == some ty || (shapes.scalar? ty).any Core.Ty.isScalar
+
+def RecordShapes.isWord (shapes : RecordShapes) (ty : String) : Bool :=
+  shapes.scalar? ty matches some .word
+
 def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option Core.IntDomain :=
   (shapes.scalar? ty).bind Core.Ty.intDomain?
 

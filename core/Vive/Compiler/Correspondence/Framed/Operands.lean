@@ -400,10 +400,11 @@ private def aliasesPlace : Expr → Bool
   | .call n _ => ["word", "Word"].contains n.text
   | _ => false
 
+def Context.isScalar (c : Context) (ty : String) : Bool :=
+  c.source.environment.shapes.isScalar ty (c.source.body.logical.bind (·.floatParam))
+
 def scalarType? (place : String) : Read (Option String) := do
-  let some ty ← typeOf place | return none
-  if ["word", "bool", "u8"].contains ty || (← fixed ty) || (← floating ty) then return some ty
-  return none
+  return (← typeOf place).filter (← read).isScalar
 
 def publishValue (site : Site) (src dst : String) : Read Unit := do
   if src = dst then return
@@ -431,7 +432,7 @@ def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRe
   if needed && aliasesPlace e then
     if let some ty ← scalarType? src then
       let saved ← temporary ty
-      effect e.site (if ty == "word" then "set" else "dup") [saved, src]
+      effect e.site (if (← read).source.environment.shapes.isWord ty then "set" else "dup") [saved, src]
       return {place := src, saved, start}
   return {place := src, saved := src, start}
 

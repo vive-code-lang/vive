@@ -110,7 +110,7 @@ theorem PlaceScope.shared_iff {s : PlaceScope} : s.shared? e = some n ↔ s.loan
 /-- Select a declared word from a nominal record path in the
     caller's lexical environment. -/
 def PlaceScope.declaresWord (s : PlaceScope) (path : String × List String) :=
-  !path.2.isEmpty && s.types[path.1]?.any fun ty => (s.shapes.project ty path.2).toOption == some "word"
+  !path.2.isEmpty && s.types[path.1]?.any fun ty => (s.shapes.project ty path.2).toOption.any s.shapes.isWord
 
 def PlaceScope.field? (scope : PlaceScope) : Expr → Option (String × List String)
   | e@(.field ..) => (scope.path? e).filter scope.declaresWord

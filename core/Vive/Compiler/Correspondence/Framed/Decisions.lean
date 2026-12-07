@@ -90,7 +90,7 @@ def materialize (site : Site) (test : Decision) (dst : Option String) : Read Str
 private def observe (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) :
     Read (Option Condition.Words) := do
   for x in [lhs, rhs] do
-    unless x.toNat?.isSome || (← typeOf x) == some "word" do return none
+    unless x.toNat?.isSome || (← typeOf x).any (← read).source.environment.shapes.isWord do return none
   let s ← get
   let p := Surface.Frame.Predicate.mk operator negate lhs rhs s.program.commands.size route
   set {s with program := {s.program with predicates := s.program.predicates.push p}}

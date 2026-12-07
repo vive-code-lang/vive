@@ -169,9 +169,6 @@ private def publishResult (site : Site) (dst src : String) : Compile Unit := do
     emit site ["clear",src]
   else emit site ["move",src,dst]
 
-private def scalarType (ty : String) : Compile Bool := do
-  return ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty)
-
 private def State.singleVisit (st : State) : Bool :=
   !st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone
 
@@ -180,7 +177,7 @@ private def State.singleVisit (st : State) : Bool :=
 private def expressionResult (site : Site) (src : String) (dest : Option String := none) : Compile String := do
   if dest.isNone && (← get).singleVisit then return src
   let some ty ← placeType src | return src
-  unless ← scalarType ty do return src
+  unless (← get).isScalar ty do return src
   let dst ← match dest with | some dst => pure dst | none => freshSlot ty
   publishResult site dst src
   return dst
@@ -1370,9 +1367,9 @@ private def namesScalar : Expr → Bool
 private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
   unless later && namesScalar e do return src
   let some ty ← placeType src | return src
-  unless ← scalarType ty do return src
+  unless (← get).isScalar ty do return src
   let dst ← freshSlot ty
-  emit e.site [if ty == "word" then "set" else "dup",dst,src]
+  emit e.site [if (← get).shapes.isWord ty then "set" else "dup",dst,src]
   return dst
 
 def hold (e : Expr) (src : String) (later : Bool) : Compile String :=

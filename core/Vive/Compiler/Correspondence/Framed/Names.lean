@@ -310,7 +310,7 @@ structure PlaceScope where
 def PlaceScope.word? (scope : PlaceScope) : Surface.Expr → Option String
   | .name n =>
     let key := scope.names.place n.text
-    if scope.types[key]? == some "word" then some key else none
+    if scope.types[key]?.any scope.shapes.isWord then some key else none
   | _ => none
 
 end Vive.Compiler.Correspondence.Framed

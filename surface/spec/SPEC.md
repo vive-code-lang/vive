@@ -474,6 +474,12 @@ binding. A consumed input returned on success, a type conversion,
 repeated destinations or a possible backedge still require staging.
 Both exits keep their declared ownership obligations.
 
+A scalar argument supplies its value at its evaluation position. A
+transparent type alias preserves that rule. In
+`combine(n, ready, bump(edit n ready)?)?`, the first two arguments
+retain their earlier values. The edits remain visible to the caller
+on either exit of `combine`.
+
 A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bump(edit b)?)?`, the second argument cannot edit `b` or `b.x` while `&b.x` is live. An edit confined to a disjoint sibling `b.y` is permitted. To read after a conflicting edit, perform the edit in a separate statement, retain its result and then call `inspect`. [Argument cases](../../core/tests/integration/source_forms/frame_places.py)
 
 ```vive

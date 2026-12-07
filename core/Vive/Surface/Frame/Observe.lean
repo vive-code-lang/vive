@@ -11,7 +11,7 @@ namespace Vive.Surface.Frame.Observe
   let first := (← get).lines.size
   let wrap := (← get).logical.any (·.arithmetic.word == .wrapping)
   let out ← emit_
-  if (comparison? t.text).isNone && (← placeType out) == some "word" then
+  if (comparison? t.text).isNone && (← placeType out).any (← get).shapes.isWord then
     modify fun st =>
       let use : Calculation := ⟨t.text,wrap,x,y,out,first,st.lines.size,st.refusal?,true⟩
       {st with observed := st.observed.map fun o => {o with calculations := o.calculations.push use}}
@@ -24,7 +24,7 @@ namespace Vive.Surface.Frame.Observe
   let start := (← get).lines.size
   let saved ← save
   let some ty ← placeType place | return saved
-  if ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty) then
+  if (← get).isScalar ty then
     modify fun st =>
       let held : ScalarRead := {place,saved,start}
       {st with observed := st.observed.map fun o => {o with pending := o.pending.push held}}
@@ -45,7 +45,7 @@ namespace Vive.Surface.Frame.Observe
 
 private def predicate (operator : String) (negate : Bool) (left right : String)
     (alternatives : Alternatives) : Compile Unit := do
-  let word := fun x => do return x.toNat?.isSome || (← placeType x) == some "word"
+  let word := fun x => do return x.toNat?.isSome || (← placeType x).any (← get).shapes.isWord
   unless (← word left) && (← word right) do return
   modify fun st =>
     let test : Predicate := ⟨operator,negate,left,right,st.lines.size,alternatives⟩

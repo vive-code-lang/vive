@@ -743,13 +743,14 @@ private def beforeIssue (xs : Framed.CallOutputs) : Framed.CallOutputs :=
 
 private def inputOrder : IO Unit := do
   let (files,p) ← unit "places: word
+type Tick = word
 fn bump edit pos -> old ! old
   old = pos
   guard pos < 16
   pos +%= 1
 fn plus left right -> out
   return left +% right
-fn caller val n -> out
+fn caller val n:Tick -> out
   guard n in 0..32
   if n == 0 || n == bump(edit n)?
     return n

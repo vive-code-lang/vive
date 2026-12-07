@@ -223,8 +223,9 @@ transfers control before the selected read.
 
 Arguments evaluate from left to right. In
 `digits(clock, advance(edit clock)?.value, clock)?`, the first and
-last inputs see the clock before and after the edit. The same rule
-applies when an edit changes a slice boundary. A borrowed result still
+last inputs see the clock before and after the edit. This also applies
+if you name its type with `type Tick = word` or change a slice boundary
+in a later argument. A borrowed result still
 borrows its original storage. If you need to move or dispose of an
 owner after the read, give the result a name.
 [Worked examples](../core/tests/integration/source_forms/logical_calls.py)

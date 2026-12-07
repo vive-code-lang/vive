@@ -423,6 +423,9 @@ def isFloatType (ty : String) : Compile Bool :=
 def isFixedInteger (ty : String) : Compile Bool := do
   return (← get).shapes.fixedInteger ty
 
+def State.isScalar (st : State) (ty : String) : Bool :=
+  st.shapes.isScalar ty (st.logical.bind (·.floatParam))
+
 private def rememberMiss (name : String) : Compile Unit :=
   modify fun st => {st with missingCalls := st.missingCalls.insert name}
 

@@ -182,6 +182,31 @@ fn caller val clock, data:bytes -> order byte successor
     assert observe(fn, 254, values, 2) == (255, 0, 0)
 
 
+def check_alias_order(work):
+    fn = export(work, """type Count = word
+type Ready = bool
+
+private fn bump(edit n:Count, edit ready:Ready) -> :word
+  n = 8
+  ready = !ready
+  return n
+
+private fn combine(n:Count, ok:Ready, delta:word) -> :word
+  guard ok
+  return n + delta
+
+fn caller(flag:word) -> result current changed:word
+  let n:Count = 1
+  let ready:Ready = flag != 0
+  on fail return 0 n ready
+  part := combine(n, ready, bump(edit n ready)?)?
+  return part n ready
+""", [WORD])
+    assert observe(fn, 1) == (9, 8, 0)
+    assert observe(fn, 0) == (0, 8, 1)
+    check_framed(work)
+
+
 def check_inline_statement(work):
     source = """places: word
 private fn accept(pos)
@@ -2985,7 +3010,8 @@ def main():
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
-        check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
+        check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_alias_order,
+        check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
