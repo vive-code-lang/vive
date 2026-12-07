@@ -1,6 +1,7 @@
 import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Reference.ObjectCodec.Numbers
 import Vive.Core.StoredWordPlan
+import Vive.Core.SSA.WordFacts.Arithmetic
 import Vive.Core.WordProductBounds
 import Vive.Core.RangeHistory
 import Vive.Core.CopyBytes.Writes
@@ -212,6 +213,22 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
     obtain ⟨y,right,done⟩ := Result.bind_ok more
     cases done
     exact Nat.le_trans (Range.set_word_le _ _) (bin_bound valid left right)
+  case divmod q r a b =>
+    cases b <;> try contradiction
+    rename_i k
+    simp [learned] at chosen
+    obtain ⟨⟨ok,ne⟩,rfl,rfl⟩ := chosen
+    obtain ⟨x,read,next⟩ := Result.bind_ok raw
+    obtain ⟨y,h,done⟩ := Result.bind_ok next
+    change Except.ok k = Except.ok y at h
+    cases h
+    split at done <;> cases done
+    · contradiction
+    · rename_i nonzero
+      rw [Range.word_eq (Range.set_other r _ q (by simpa using ne))]
+      apply Nat.le_trans (Range.set_word_le _ _)
+      rw [UInt64.toNat_div]
+      exact SSA.WordFacts.div_mono (arg_bound valid read) (UInt64.pos_iff_ne_zero.mpr (by simpa using nonzero))
   case select fn d a b yes no =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
     obtain ⟨x,left,more⟩ := Result.bind_ok raw

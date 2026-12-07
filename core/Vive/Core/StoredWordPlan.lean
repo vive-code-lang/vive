@@ -76,6 +76,8 @@ def learned (facts : Frame) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   | .set d a => some (d,Frame.upper facts a)
   | .countZeros _ d _ => some (d,64)
   | .bin fn d a b => some (d,binBound facts fn a b)
+  | .divmod q r a (.lit k) =>
+    if ok && q != r then some (q,Frame.upper facts a / k.toNat) else none
   | .select cmp d x y yes no =>
     let a := Frame.upper facts yes
     let b := Frame.upper facts no
@@ -176,31 +178,42 @@ def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : B
   | .reg slot => (plan.bound? pc slot).any (· ≤ layout.maxValue.toNat)
   | _ => false
 
-/-- A read-only counted loop can use a fixed extent for a computed table index.
-    The induction slot's own accesses already have a strided plan. -/
-private def readsTable (p : CheckedProc) (head counter first finish : Nat) : Bool := Id.run do
-  unless first == head+1 && head+3 < finish && finish ≤ p.code.size do return false
-  let some (.jump back) := p.code[finish-1]? | return false
-  unless back == head do return false
-  for pc in [first:finish-1] do
-    if let some (.step (.byteLoad _ _ (.reg index) _) ..) := p.code[pc]? then
-      if index != counter then return true
-  return false
-
+/-- Visit each instruction once, even inside nested loops. At a loop
+    header we need the next load indexed by a slot other than its cursor,
+    and the next scaling of that cursor. For loads it suffices to remember
+    the nearest index and the first load with a different index. -/
 private def needed (p : CheckedProc) : Bool := Id.run do
+  let size := p.code.size
   let mut shifted := false
-  let mut loaded := false
-  for pc in [:p.code.size] do
+  let mut narrow := false
+  let mut index := 0
+  let mut load := size
+  let mut other := size
+  let mut scale : Array Nat := #[]
+  for offset in [:size] do
+    let pc := size - 1 - offset
     match p.code[pc]? with
     | some (.step (.byteStore _ _ (.reg _) layout) ..) =>
       if layout.bytes < 8 then return true
-    | some (.step (.cmp .lt (.reg counter) _) first finish) =>
-      if readsTable p pc counter first finish then return true
-    | some (.step (.byteLoad _ _ _ layout) ..) =>
-      if layout.bytes ≤ 4 then loaded := true
+    | some (.step (.byteLoad _ _ atIndex layout) ..) =>
+      if layout.bytes ≤ 4 then narrow := true
+      if let .reg i := atIndex then
+        if index != i then other := load
+        index := i
+        load := pc
     | some (.step (.bin .shr ..) ..) => shifted := true
+    | some (.step (.bin .mulHi _ (.reg i) (.lit _)) ..)
+    | some (.step (.bin .mulHi _ (.lit _) (.reg i)) ..) =>
+      if scale.isEmpty then scale := Array.replicate p.decl.slots.length size
+      scale := scale.set! i pc
+    | some (.step (.cmp .lt (.reg i) _) first finish) =>
+      if first == pc+1 && pc+3 < finish then
+        let last := finish-1
+        if let some (.jump back) := p.code[last]? then
+          let table := if index == i then other else load
+          if back == pc && (table < last || (scale[i]?.getD size) < last) then return true
     | _ => pure ()
-  return shifted && loaded
+  return shifted && narrow
 
 def analyze (p : CheckedProc) (inspectAll := false) : Plan p := do
   guard (inspectAll || needed p)

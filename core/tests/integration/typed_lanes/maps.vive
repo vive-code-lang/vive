@@ -25,6 +25,14 @@ fn color_cells edit dst:mutbytes split:word
       if i & 1 then v ^= 2
     dst.Pixel[i] = v.low
 
+type Position = bytes<u64be>
+
+fn relative_cells edit dst:mutbytes split:word
+  for i in ..(dst.len / 8)
+    pos = i
+    if i >= split then pos = i -% split
+    dst.Position[i] = pos
+
 fn copy_cells(src:bytes, edit dst:mutbytes, row first n:word)
   for i in ..n
     dst.Pixel[first +% i] = src.u32le[(row <<% 3) +% (i <<% 2)]

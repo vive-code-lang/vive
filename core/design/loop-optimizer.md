@@ -211,10 +211,15 @@ These proofs establish address bounds at covered accesses, including visits befo
 In [`color_cells`](../tests/integration/typed_lanes/maps.vive),
 `i < dst.len >> 2` gives `i` an upper bound. An `if` changes the
 color but leaves `i` alone. At the join, `4 * i` still fits in a
-word. The [stored-word analysis](../Vive/Core/StoredWordPlan.lean)
+word. In `relative_cells`, dividing the byte length by eight gives
+the same guarantee for an eight-byte cell.
+The [stored-word analysis](../Vive/Core/StoredWordPlan.lean)
 can carry either operand's upper bound to the other when the taken
 edge proves their order. The loop planner consults that bound while
 collecting accesses, so it avoids a second loop just to test for overflow.
+To decide whether to run this analysis, the planner scans the procedure
+once in reverse. Each loop header can then find a multiplication of its
+cursor or a load indexed by a different word without revisiting its body.
 
 [Word facts](../Vive/Core/SSA/WordFacts.lean) recover overflow tests from SSA definitions. An unsigned sum is checked against an operand, and a product is checked for a zero high half. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 

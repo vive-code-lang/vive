@@ -102,9 +102,9 @@ def guarded_cells():
     run, = marked['variants']
     assert {site['kind'] for site in run['fittedArithmetic']} == {'highZero'}
     # Both arms retain the cursor bound. Scaling it needs no separate loop.
-    for offer in plans(source, 'color_cells', None):
-        if offer['disposition'] == 'selected':
-            assert not any(v['wordTests'] for v in offer.get('variants', []))
+    for name in ('color_cells', 'relative_cells'):
+        chosen, = [o for o in plans(source, name, None) if o['disposition'] == 'selected']
+        assert not any(v['wordTests'] for v in chosen.get('variants', []))
 
 
 if __name__=='__main__':
