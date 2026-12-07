@@ -33,4 +33,17 @@ int main(void) {
     assert(status == -1 && written == 1 && used == 2 && dst[0] == 67 && !dst[1]);
     assert((vive_unpack)(dst, 2, src, 3, &status, &written, &used));
     assert(!status && written == 2 && used == 3 && dst[1] == 68);
+
+    for (unsigned indirect = 0; indirect < 2; ++indirect) {
+        uintptr_t rank = indirect ? (uintptr_t)rank_key : 0;
+        int64_t delta;
+        uint64_t half;
+        assert(vive_rank(rank, src, 3, 5, &out, &delta, &used, &half));
+        assert(out && ((const Key *)(uintptr_t)out)->code == 2);
+        uint64_t address = out;
+        /* On a miss the provider writes zeros before returning NULL. */
+        assert(!(vive_rank)(rank, src + 1, 2, 5, &out, &delta, &used, &half));
+        assert(out == address && delta == -3 && used == 1);
+        assert(half == UINT64_C(0xbff8000000000000)); /* -1.5 */
+    }
 }

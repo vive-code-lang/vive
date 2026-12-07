@@ -24,3 +24,13 @@ static inline int unpack(uint8_t *dst, Count *written, const uint8_t *src, size_
     *used = *used ? n + 1 : 0;
     return *used && n == src[0] ? 0 : -1;
 }
+
+typedef int64_t Delta;
+static inline const Key *rank_key(Delta *delta, const uint8_t *src, size_t *used,
+                                  uint32_t base, double *half) {
+    const Key *key = key_at((const char *)src, *used ? 1 : 0);
+    *delta = key ? (Delta)key->code - base : 0;
+    *used = key ? 1 : 0;
+    *half = (double)*delta / 2;
+    return key;
+}

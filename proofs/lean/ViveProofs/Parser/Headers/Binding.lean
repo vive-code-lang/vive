@@ -27,12 +27,13 @@ private theorem pointer_iff : Reads (cPointer (token s)) (advance s) word t ↔ 
 def Input (s : Cursor) (word : String) (t : Cursor) :=
   if (token s).text = "_" ∧ (token (advance s)).text ≠ "*" then "arg" = word ∧ advance s = t
   else if (token (advance s)).text ≠ ":" then CPointer s word t
-  else if (token s).text = "len" then Pointer (advance (advance s)) "lenptr<" word t
+  else if (token s).text = "len" ∨ (token s).text = "out" then
+    Pointer (advance (advance s)) ((token s).text ++ "ptr<") word t
   else (token s).text = "data" ∧ ∃ ptr, CPointer (advance (advance s)) ptr t ∧ "data<" ++ ptr ++ ">" = word
 
 theorem input_iff : Reads cInput s word t ↔ Input s word t := by
-  simp [cInput,Input,accept_bind,reads_ite,pointer_iff,Pointer,and_assoc,exists_and_left]
-  split <;> simp_all <;> split <;> simp_all <;> split <;> simp_all
+  simp [cInput,Input,accept_bind,reads_ite,pointer_iff,Pointer,and_assoc,exists_and_left,-not_or]
+  repeat' (split <;> simp_all [-not_or])
 
 private theorem parens : Reads (Vive.Surface.Parser.parens cInput) s args t ↔
     Declarations.Parens Input s args.toList t := by

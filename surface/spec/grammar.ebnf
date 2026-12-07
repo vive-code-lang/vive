@@ -490,7 +490,7 @@ provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-
                 | "*", CORE-NAME, [ c-arguments ], c-function-result ;
 provider-abi = [ c-arguments ], ( "value" | "zero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
 c-arguments = "(", [ c-input, { ",", c-input } ], ")" ;
-c-input = "_" | [ "data", ":" ], c-pointer | "len", ":", C-BASE, "*" ;
+c-input = "_" | [ "data", ":" ], c-pointer | ( "len" | "out" ), ":", C-BASE, "*" ;
 c-end = "end", "(", CORE-NAME, ")" ;
 c-pointer = [ "const" ], C-BASE, "*" ;
 c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonnegative" | "void" | c-end

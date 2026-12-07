@@ -33,3 +33,10 @@ fn echo(x:f64) -> y:f64 = relay(x)?
 extern c noescape read_key_bytes(edit dst:mutbytes, src:bytes) -> status:i32, written used:word = unpack(len:Count*, len:size_t*) value
 fn unpack_key(edit dst:mutbytes, src:bytes) -> status:i32, written used:word
   return read_key_bytes(..)?
+
+extern c noescape rank(src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = rank_key(out:Delta*, len:size_t*, _, out:double*) nonnull
+extern c noescape rank_by(fp:word, src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = *fp(out:Delta*, len:size_t*, _, out:double*) nonnull(const Key*)
+
+fn ranked(fp:word, src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64
+  if fp return rank_by(..)?
+  return rank(..)?

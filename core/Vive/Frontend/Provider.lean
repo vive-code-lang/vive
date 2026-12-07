@@ -27,6 +27,9 @@ def cInput (arg : String) : Result CInput := do
   | ("lenptr",[base]) =>
     unless isCBase base do throw s!"invalid length type '{base}'"
     return .lenptr base
+  | ("outptr",[base]) =>
+    unless isCBase base do throw s!"invalid output type '{base}'"
+    return .outptr base
   | _ =>
     let (base,ro) ← cPointer arg
     return .ptr base ro

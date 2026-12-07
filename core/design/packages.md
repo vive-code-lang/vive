@@ -1172,6 +1172,25 @@ error reported by the provider. With `zero`, a nonzero status refuses
 and the caller receives no fresh counts. Neither convention undoes
 writes to the borrowed bytes.
 
+Use `out:T*` when C writes a fresh scalar through a pointer.
+Put it where the pointer appears in the C call. No Vive input
+is needed for it. In this example from the
+[header catalog](../tests/integration/packages/header/catalog.h),
+two Vive inputs supply five C arguments.
+
+```vive
+extern c noescape rank(src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = rank_key(out:Delta*, len:size_t*, _, out:double*) nonnull
+```
+
+The C call is `rank_key(&delta, data, &used, base, &half)`.
+The initial `used` is the length of `src`. The two fresh scalar
+locations have no initial value. On success, the caller gets the
+pointer from the C return followed by `delta`, `used` and `half`.
+On a null return, all four destinations retain their old values.
+The provider must initialize every fresh scalar on success and
+must not retain these addresses. The same hints work when the
+first Vive input supplies a function pointer.
+
 For a native `double`, declare an `f64` input or a `value` result of type
 `f64`. Use `f32` for `float`. The bridge copies the representation in
 each direction, preserving signed zero and NaN bits on the supported hosts.

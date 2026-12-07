@@ -2869,7 +2869,7 @@ A direct C leaf may append `abi SCHEMA` after its effect clause and before
 `in`. `ABI-SCHEMA` is a result name with an optional angle-bracketed list of
 argument hints. For example, `abi nonnull<cptr<char>>` passes a borrowed byte
 view as a const character pointer and length. Inputs stay in order. Each
-hint covers one live input, skipping output slots. `arg` and omitted trailing
+hint except `outptr<T>` consumes one live input. `arg` and omitted trailing
 hints preserve the usual C argument types.
 
 Live inputs are scalars, call-scoped byte views or object loans. `ptr<T>` and
@@ -2883,10 +2883,16 @@ their own ABI.
 
 For either byte view, `lenptr<T>` passes a pointer to a separate
 native count initialized to the view's length. The C compiler checks
-that `T` has the unsigned range of `size_t`. The updated lengths
-are fresh success-only words after any C return value, in input order.
-The provider may report a larger required capacity. The original
-descriptor and its access bounds are unchanged.
+that `T` has the unsigned range of `size_t`. The provider can report a larger required
+capacity without changing the descriptor or its access bounds.
+
+`outptr<T>` passes the address of a fresh scalar of the named
+C type. It consumes no frame input. Its output uses the same
+scalar representation as a direct `value` return. A `lenptr<T>`
+output is a word. These outputs follow any direct result in the
+order of the hints. The provider must initialize every fresh scalar
+on success and may not retain its address. A refusal publishes none
+of these outputs, even if the provider wrote through the pointers.
 
 The [return convention](../design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
 selects the exit and up to one fresh scalar from the C return. `value` publishes

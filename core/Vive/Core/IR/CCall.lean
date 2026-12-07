@@ -24,13 +24,14 @@ inductive FunctionResult where
   | pointer (base : String) (isConst : Bool)
   deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- Each live input supplies the callee, one argument or a pointer/count pair. -/
+/-- Hints describe parameters in C order. A fresh pointer consumes no live input. -/
 inductive CInput where
   | arg
   | address (returns : FunctionResult)
   | data (base : String) (isConst : Bool)
   | ptr (base : String) (isConst : Bool)
   | lenptr (base : String)
+  | outptr (base : String)
   deriving Repr, BEq, Inhabited, DecidableEq
 
 inductive CResult where

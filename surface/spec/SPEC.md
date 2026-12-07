@@ -335,12 +335,18 @@ To call a function or macro in a granted header, put its
 [return convention](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
 after the symbol and before any effect clause. For example,
 `extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull`
-passes a pointer and a byte count. A null result refuses. Each hint applies
-to one logical input. Write `_` to keep its native representation, or omit
-trailing hints. For `bytes` or `mutbytes`, `len:T*` passes the address
-of a count initialized to the byte length. Each count is a fresh
-success-only word after any result of the C return, in view order.
-The provider may write a different count without resizing the view.
+passes a pointer and a byte count. A null result refuses.
+Write hints in C argument order. Use `_` or omit trailing hints
+to pass the corresponding inputs unchanged. A byte view with
+`len:T*` passes its address and a pointer to a count initialized
+to its length. Writing that count does not resize the view.
+
+`out:T*` passes the address of a fresh scalar of C type `T`
+without consuming an input. The provider must initialize it
+on success and may not keep its address. After any result of the
+C return, list the fresh `out:` values and `len:` words in the
+order of their hints. They are published only on success.
+
 With `value`, choose the scalar type of the C return. A native
 `float` or `double` uses `f32` or `f64`. A returned address is a word
 whose lifetime the host must honor. See the [Core rules](../../core/spec/SPEC.md#native-return-conventions)
@@ -2070,7 +2076,7 @@ provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-
                 | "*", CORE-NAME, [ c-arguments ], c-function-result ;
 provider-abi = [ c-arguments ], ( "value" | "zero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
 c-arguments = "(", [ c-input, { ",", c-input } ], ")" ;
-c-input = "_" | [ "data", ":" ], c-pointer | "len", ":", C-BASE, "*" ;
+c-input = "_" | [ "data", ":" ], c-pointer | ( "len" | "out" ), ":", C-BASE, "*" ;
 c-end = "end", "(", CORE-NAME, ")" ;
 c-pointer = [ "const" ], C-BASE, "*" ;
 c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonnegative" | "void" | c-end

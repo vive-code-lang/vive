@@ -23,13 +23,13 @@ def cInput : Parse String := do
   let head ← Surface.take
   if head.text == "_" && (← Surface.peek).text != "*" then return "arg"
   unless ← Surface.accept ":" do return ← cPointer head
-  if head.text == "len" then
+  if head.text == "len" || head.text == "out" then
     let base ← Surface.take
-    unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C length type"
+    unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C scalar type"
     Surface.expect "*"
-    return "lenptr<" ++ base.text ++ ">"
+    return head.text ++ "ptr<" ++ base.text ++ ">"
   if head.text == "data" then return "data<" ++ (← cPointer (← Surface.take)) ++ ">"
-  Surface.syntaxError head "expected data: or len: in a byte-view hint"
+  Surface.syntaxError head "expected data:, len: or out: in a C argument hint"
 
 /-- The first input of an addressed call specifies the native return type. -/
 def functionHint (mode : String) : Parse String := do

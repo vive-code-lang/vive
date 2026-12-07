@@ -220,6 +220,7 @@ private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
   match hint with
   | .arg => true
   | .address _ => param == .wordIn
+  | .outptr _ => false
   | .lenptr base => isCBase base && (param matches .readBytes | .writeBytes)
   | .ptr base ro | .data base ro =>
     if param matches .readBytes | .writeBytes then
@@ -230,9 +231,28 @@ private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
         | .objectRef _ => ro
         | _ => false
 
-/-- Results follow the C return with any lengths written through pointers,
-    in the order of the corresponding view arguments. -/
-def CCall.lengths (abi : CCall) := abi.inputs.countP (· matches .lenptr _)
+/-- Pair the written hints with live arguments. A fresh result pointer
+    occupies a position of its own. Omitted trailing hints pass values. -/
+inductive CArgument (α : Type) where
+  | input (hint : CInput) (value : α)
+  | output (base : String)
+
+def CCall.arguments? (abi : CCall) (inputs : List α) : Option (Array (CArgument α)) := do
+  let mut args := #[]
+  let mut remaining := inputs
+  for hint in abi.inputs do
+    if let .outptr base := hint then
+      args := args.push (.output base)
+    else
+      let x :: rest := remaining | none
+      args := args.push (.input hint x)
+      remaining := rest
+  for x in remaining do args := args.push (.input .arg x)
+  return args
+
+private def scalarResult (s : Slot) : Result Unit := do
+  unless s.ty == .boolean || (ObjectShape.scalar s.ty).bytePlain do
+    throw "a native C value requires an unrestricted scalar"
 
 def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
   unless (d.nativeLeaf matches some (.external _)) && d.callback.isNone && d.foreignMode != .transport do
@@ -257,25 +277,32 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
   if let .endAt view := abi.result then
     unless inputs.any (fun s => s.name == view && s.ty.isByteView) do
       throw "a C end pointer requires a named byte view input"
-  if abi.inputs.length > inputs.length then throw "too many C argument hints"
-  for (hint, s) in abi.inputs.zip inputs do
-    unless hint.accepts (if editsInput d s then .objectEdit s.ty else param s) do throw s!"'{s.name}': incompatible C pointer hint"
-  let lengths := abi.lengths
-  unless outputs.length >= lengths do throw "missing C length result"
-  let returns := outputs.length - lengths
+  let some args := abi.arguments? inputs | throw "too many C argument hints"
+  for a in args do
+    match a with
+    | .input hint s =>
+      unless hint.accepts (if editsInput d s then .objectEdit s.ty else param s) do
+        throw s!"'{s.name}': incompatible C pointer hint"
+    | .output base =>
+      unless isCBase base && base != "void" do throw "expected a C scalar output type"
+  let pointers := abi.inputs.filter (· matches .lenptr _ | .outptr _)
+  unless outputs.length >= pointers.length do throw "missing C pointer result"
+  let returns := outputs.length - pointers.length
   let arityOK := match abi.result with
     | .void | .zero | .endAt _ => returns == 0
     | .nonnegative => returns <= 1
     | .value | .nonnull | .nullable => returns == 1
   unless arityOK do throw s!"wrong number of outputs for C {abi.result.spelling}"
-  for (s,i) in outputs.zipIdx do
+  for s in outputs do
     unless d.isFreshSuccessResult s do throw "a native C return requires a fresh success-only result"
-    if i >= returns then
-      unless s.ty == .word do throw "a C length result requires a word"
-    else if abi.result == .value then
-      unless s.ty == .boolean || (ObjectShape.scalar s.ty).bytePlain do
-        throw "a native C value requires an unrestricted scalar"
+  let (direct, indirect) := outputs.splitAt returns
+  for s in direct do
+    if abi.result == .value then scalarResult s
     else unless s.ty == .word do throw s!"C {abi.result.spelling} requires a word result"
+  for (s,hint) in indirect.zip pointers do
+    if hint matches .lenptr _ then
+      unless s.ty == .word do throw "a C length result requires a word"
+    else scalarResult s
 
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkProfile d records
