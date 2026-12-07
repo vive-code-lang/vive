@@ -32,6 +32,9 @@ structure InputRead where
   access : InputAccess := none
   middle? : Option (String × String) := none
 
+def Windows.entire (first count : Expr) : Bool :=
+  first matches .literal _ 0 && count matches .name {text := "..", ..}
+
 structure Windows.Coordinate where
   expr : Surface.Expr
   scope : PlaceScope

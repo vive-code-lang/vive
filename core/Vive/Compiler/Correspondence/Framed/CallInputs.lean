@@ -217,6 +217,8 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
   if let some w := arg.window? then
     let edit := arg.term matches .unary {text := "edit", ..} _
     let saved := if mayWrite w.parent then {saved with slots := {}} else saved
+    if let some (p,elem) ← w.array? then
+      return ← issued (← w.lend e.site p elem edit none f.type) {indices := []} saved
     let w ← if (w.parent matches .window ..) || (← byteProjection? w.parent).isSome then
       w.prepared (if edit then some arg.term.site else none)
     else pure w

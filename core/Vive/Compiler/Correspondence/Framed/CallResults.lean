@@ -136,7 +136,8 @@ private structure Routes where
   span : String × String
   failure? : Option CallOutputs
 
-private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List NamedInput) : Read Routes := do
+private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List NamedInput)
+    (edge : Core.Check.Continuation) : Read Routes := do
   let site := t.toSite
   let call : Core.Check.Continuation → Read (String × String) := fun route => do
     let first ← checkpoint site
@@ -146,7 +147,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
     let last ← checkpoint site
     return (first,last)
   let failed := cs.failure
-  if failed.isEmpty then return ⟨← call .propagate,none⟩
+  if failed.isEmpty then return ⟨← call edge,none⟩
   let ready ← label
   let refused ← label
   let span ← call (.branch ready refused)
@@ -191,11 +192,11 @@ def Callee.symbol (callee : Callee) (ctx : Context) :=
   (ctx.localCalls[callee.target.text]?).elim callee.target.text (·.target)
 
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String := none) : Read (List String) := do
+    (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
   let supplied ← callee.evaluate given false (resultHints dest expected)
-  let frame ← prepare callee.signature supplied.val.row dest expected declared
-  let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs)
+  let frame ← prepare callee.signature supplied.val.row dest expected declared [] edge.isSome
+  let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs (edge.getD .propagate))
   let results ← frame.accepted callee.target.toSite
   unless results.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do
@@ -207,7 +208,7 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
 /-- Each successful call binding records the original callee token,
     the symbol selected in its scope, the supplied arguments (including
     the receiver) and the exact expansion of positional forwarding. -/
-theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expected).run ctx).run start = .ok (value,done)) :
+theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expected edge).run ctx).run start = .ok (value,done)) :
     ∃ site ∈ done.program.calls.toList, site.target = callee.written ∧ site.symbol = callee.symbol ctx ∧
       site.arguments.formals = callee.signature.inputs ∧ site.success.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧
@@ -326,11 +327,15 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     if edge.isSome then return []
     return (← frame.accepted site).results
 
+def residentOperand (x : Input) : Read Bool := do
+  unless (EditCall.path? ((Surface.Frame.namedArgument? x.term).map Prod.snd |>.getD x.term)).isSome do return false
+  let some w := x.window? | return true
+  return (← w.array?).isNone
+
 def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) : Read (List String) := do
-  let indexed := fun (x : Input) =>
-    (EditCall.path? ((Surface.Frame.namedArgument? x.term).map Prod.snd |>.getD x.term)).isSome
-  let selected := given.any indexed || (!c.fieldNames.isEmpty && (c.arguments given).toOption.any (·.2.any indexed))
+  let actuals := if c.fieldNames.isEmpty then given else ((c.arguments given).toOption.map Prod.snd).getD given
+  let selected ← actuals.anyM residentOperand
   let values ← if selected then c.resident given dest expected else c.bind given dest expected
   let [src] := values | return values
   let dst ← match dest with

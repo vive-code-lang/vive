@@ -46,8 +46,35 @@ def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) 
   let (cut,saved) ← Windows.readCut ⟨x.start,later || mayWrite x.count⟩ ⟨x.count,later⟩ x.readStart width stride saved
   return (root.name,cut.val.grant root.indices,saved)
 
+def projectMember (site : Surface.Site) (dst root index : String) (fields : List String) : Read Unit :=
+  effect site "view.project" ([dst,root,index] ++ fields) .propagate
+
+def WindowRead.array? (x : WindowRead) := arrayField? x.parent x.start x.count
+
+/-- Each complete projection checks the current row before the next
+    coordinate is read. The last descriptor stays live for its consumer. -/
+def WindowRead.lend (x : WindowRead) (site : Surface.Site) (p : Selected) (elem : Core.Ty)
+    (edit : Bool) (dst hint : Option String) : Read String := do
+  let want := hint.bind (← read).calls.storageType?
+  let write := edit || want.any Core.Ty.isExclusiveView
+  let kind := (Core.Ty.view write elem).spelling
+  let ty := if elem == .octet && want.any Core.Ty.isByteView then
+      (if write then "mutbytes" else "bytes") else kind
+  let out ← result dst ty
+  let mut root := p.root
+  for (step,i) in p.steps.zipIdx do
+    let some action := x.indexReads[i]? | throw "missing projected coordinate"
+    let pos ← action
+    let child ← match p.steps[i+1]? with
+      | none => pure out
+      | some next => temporary ((if write then "mutview<" else "view<") ++ next.element ++ ">")
+    projectMember site child root pos step.fields
+    root := child
+  return out
+
 def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
   let target ← dst.elim (pure none) typeOf
+  if let some (p,elem) ← window.array? then return ← window.lend site p elem edit dst target
   let window ← window.cutSource edit target
   let some (op,ty) := (← read).calls.window? (← typeFor window.parent) edit target | throw "expected a contiguous sequence"
   let w ← match ← byteProjection? window.parent with

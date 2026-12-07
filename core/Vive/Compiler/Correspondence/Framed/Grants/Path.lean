@@ -77,8 +77,8 @@ def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Gra
     if (producer? (parent e)).isSome then
       let r ← received e i p q stop slot path
       return ⟨fun _ => .inl ⟨r⟩⟩
-    if cut : Surface.Frame.clipped (parent e) then
-      let r ← opened e i p q stop slot path cut
+    if (fullMember? e i).isSome || Surface.Frame.clipped (parent e) then
+      let r ← opened e i p q stop slot path
       return ⟨fun _ => .inr (.inl ⟨r⟩)⟩
     let x ← readPath scope e i grant
     let ok ← traverse x.toPathRead p q stop slot path

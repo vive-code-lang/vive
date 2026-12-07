@@ -128,6 +128,11 @@ occupies element zero. A mutable projection requires a mutable parent.
 Opening the projection checks the index and any restricted values in the
 parent. It requires no copy permission on the parent.
 
+In [`history_read`](access.vive), each subscript advances a counter.
+If the outer row is invalid, the inner subscript and later call argument
+never run. The framed reader checks these projections in order and
+tracks the completed window through the call.
+
 In [`field_windows`](access.vive), `edit packets[row].data[..]` loans
 the array in place. In `field_snapshot`, the bare `edit packets[row].data`
 uses a copy of the row. Both retain changes on refusal. Only the window

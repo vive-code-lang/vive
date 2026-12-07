@@ -82,14 +82,20 @@ theorem Received.delivered (r : Received e i p worker.proc stop slot path)
   rw [Custody.read_select,rest.retained r.kept] at got
   rwa [Custody.read_select]
 
-/-- The immediate receiver of a nested cut comes from the successful
-    opening just before its outer coordinates are read. -/
+/-- A complete indexed member ends with a projection. A nested cut
+    instead uses the opening just before its outer coordinates. -/
+def openingForm (e : Surface.Expr) (i : NamedInput) (op : Op) :=
+  match fullMember? e i, op with
+  | some fields, .object (.project _ _ _ pr) => pr.path == fields
+  | none, _ => Surface.Frame.clipped (parent e)
+  | _, _ => false
+
 structure Opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
     (stop slot : Nat) (path : Core.PlacePath) where
-  cut : Surface.Frame.clipped (parent e)
   pc : Nat
   at_ : i.opening? p.script = some pc
   op : Op
+  form : openingForm e i op
   dst : openedSlot? op = some slot
   bare : path = {}
   before : pc < stop
@@ -98,15 +104,15 @@ structure Opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (
   kept : (Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop).Retained p q
 
 def opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
-    (stop slot : Nat) (path : Core.PlacePath) (cut : Surface.Frame.clipped (parent e)) :
+    (stop slot : Nat) (path : Core.PlacePath) :
     Result (Opened e i p q stop slot path) := do
   let some ⟨pc,at_⟩ := (i.opening? p.script).attach | throw "missing receiver opening"
   let some (.step op _ n) := p.read pc | throw "missing receiver opening"
   let lifetime := Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop
-  if valid : openedSlot? op = some slot ∧ path = {} ∧ pc < stop ∧ p.read pc = some (.step op (pc+1) n) ∧
+  if valid : openingForm e i op ∧ openedSlot? op = some slot ∧ path = {} ∧ pc < stop ∧ p.read pc = some (.step op (pc+1) n) ∧
       (n ≤ pc ∨ stop < n) ∧ Frame.Order.Increasing p pc stop ∧ lifetime.Retained p q then
-    let ⟨dst,bare,before,step,edge,order,held⟩ := valid
-    return ⟨cut,pc,at_,op,dst,bare,before,⟨n,step,edge⟩,order,held⟩
+    let ⟨form,dst,bare,before,step,edge,order,held⟩ := valid
+    return ⟨pc,at_,op,form,dst,bare,before,⟨n,step,edge⟩,order,held⟩
   throw "different or unstable window receiver"
 
 def Opened.Delivered (r : Opened e i p worker.proc stop slot path) (policy : RunPolicy) (oracle : Provider.Oracle σ)

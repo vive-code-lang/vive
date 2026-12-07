@@ -86,7 +86,7 @@ def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface
   (term marked).toInput
 
 /-- The receiving signature assigns a mode to each live frame position.
-    Check those inputs with the ordinary indexed editor. Vacant positions
+    Projected windows go directly to the callee. Vacant positions
     already name their final destinations on the caller's success edge. -/
 private def issueResident (site : Site) (op : Operation) (args : List Surface.Frame.CallOperand)
     (edge : Continuation) : Read Unit := do
@@ -106,7 +106,10 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
     let existing ← name key
     if (← typeOf existing).isSome then return Destination.place existing
     return Destination.binding key false
-  discard <| c.resident inputs.toList (some dest) none (some edge)
+  if ← inputs.toList.anyM residentOperand then
+    discard <| c.resident inputs.toList (some dest) none (some edge)
+  else
+    discard <| c.bind inputs.toList (some dest) none (some edge)
 
 private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals op target

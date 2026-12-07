@@ -170,7 +170,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
+                 'visit_sample', 'history_read', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'field_windows', 'field_snapshot', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
                  'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading', 'mark_readings')
@@ -277,6 +277,14 @@ def main():
         assert bytes(batch) == marked + other
         assert fn(batch, 0, c.byref(previous)) and previous.value == 7
         assert batch[1] == 8 and bytes(batch)[0] == 1 and bytes(batch)[16:] == other
+
+        read = byte_probe(dll, 'history_read', word, word, word)
+        for args, result in (((0, 1), 4), ((0, 2), 2), ((1, 0), 1)):
+            read(entry * 2, args, result, entry * 2)
+        read(entry + invalid, (0, 0), 1, entry + invalid)
+        for name in ('history_read', 'field_windows'):
+            proof = json.loads(subprocess.check_output([VIVE, 'coverage', SOURCE, name]))
+            assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
 
         nested_edit = byte_probe(dll, 'nested_edit', word, word, word)
         changed = row[:4] + b'\x09\x00' + row[6:]

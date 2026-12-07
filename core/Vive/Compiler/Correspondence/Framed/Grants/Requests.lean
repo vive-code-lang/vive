@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Grants.Retirement
 import Vive.Compiler.Correspondence.Framed.Windows.Read
 import Vive.Compiler.Correspondence.Framed.Addresses
+import Vive.Compiler.Correspondence.Framed.PlaceSyntax
 
 /-! Recover the receiver and coordinate expressions directly from
     the expanded logical argument, including its edit marker. -/
@@ -20,6 +21,17 @@ def parent (expr : Surface.Expr) := match term expr with
 def range? (expr : Surface.Expr) : Option (Surface.Expr × Surface.Expr) := match term expr with
   | .window _ _ first count => some (first,count)
   | _ => none
+
+/-- A projected array has no separate cut operands. Its entire
+    interval comes from the successful object projection. -/
+def fullMember? (e : Surface.Expr) (x : NamedInput) : Option (List String) := do
+  let (i,n) ← range? e
+  guard (Windows.entire i n && (x.grant?.bind Grant.extent?).isNone)
+  let .index _ _ _ fields ← Framed.PlacePath.parse (parent e) | none
+  return fields.reverse.map Surface.Token.text
+
+def interval? (e : Surface.Expr) (x : NamedInput) :=
+  if (fullMember? e x).isSome then none else range? e
 
 structure Bounds where
   first : Snapshot
@@ -109,9 +121,6 @@ def extent (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat) (terms :
       throw "different byte conversion of a window coordinate"
     | _,_,_,_ => throw "missing packed window coordinates"
 
-def bounds (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat) (expr : Surface.Expr) (g : Grant) :=
-  extent p q pc width (range? expr) g
-
 def Addressed (p : Frame.Order.Program) (name : String) (slot : Nat) (path : Core.PlacePath) :=
   ∃ root fields owner, name.splitOn "." = root::fields ∧ Capture.operand p.script root = .ok (.reg owner) ∧
     FieldLoan.locate p owner fields = .ok (slot,path)
@@ -155,6 +164,7 @@ def Lexical (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (
     is evaluated. Without cuts the descriptor itself is the argument. -/
 def projected (p : Frame.Order.Program) (q : CheckedProc) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
     (slot dst : Nat) (mode : Option Method) : Bool := Id.run do
+  if (fullMember? expr x).isSome then return mode.isNone
   if (byteRoot? p.script scope expr x).isNone then return !(mode matches some (.window _))
   if (Check.slotAt p.script.frame dst).ty != (Check.slotAt q.decl dst).ty then return false
   let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD x.first

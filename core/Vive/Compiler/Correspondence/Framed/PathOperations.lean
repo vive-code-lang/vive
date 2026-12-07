@@ -78,7 +78,7 @@ private inductive Access where
 
 private def projectView (site : Site) (write : Bool) (ty root index : String) (fields : List String) : Read Lent := do
   let child ← temporary ((if write then "mutview<" else "view<") ++ ty ++ ">")
-  effect site "view.project" ([child,root,index] ++ fields) .propagate
+  projectMember site child root index fields
   return ⟨child,[child]⟩
 
 private def lendField (site : Site) (ty root : String) (fields : List String)
