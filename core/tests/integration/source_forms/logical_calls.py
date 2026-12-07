@@ -1930,9 +1930,16 @@ fn caller n other, data:bytes -> ordinal priority payload
     "no" => payload = 19
     "present" => payload = 20
 """
+    # A complete interval can include the largest unsigned word.
+    top = 2**64 - 1
+    source += "  match n\n" + "".join(f"    {top-i} => priority = {i}\n" for i in range(6))
     fn = export(work, source, [WORD, WORD, BYTE, c.c_size_t])
     check_framed(work)
     for n, other, text, expected in [
+        (top, 0, b"", (11, 0, 17)),
+        (top - 5, 0, b"", (11, 5, 17)),
+        (top - 6, 0, b"", (11, 31, 17)),
+        (0, 0, b"", (11, 41, 17)),
         (1004, 1004, b"no", (2, 41, 19)),
         (1004, 0, b"ok", (2, 42, 18)),
         (1001, 0, b"present", (1, 31, 20)),

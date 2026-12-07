@@ -351,20 +351,25 @@ private def matchGuard (site : Site) (entry : Nat) (ctx : MatchContext) : Compil
   let lo := keys.foldl min first
   let hi := keys.foldl max first
   if hi - lo ≥ 64 then return
-  let base := if hi < 64 then 0 else lo
-  -- Alternatives with one body can share a comparison in native code.
-  -- Charge the range check, shift, bit test, branch and optional subtraction.
-  if base != 0 && ctx.arms ≤ 5 then return
-  let mask := keys.foldl (fun bits k => bits ||| (1 <<< (k-base))) 0
+  let width := hi - lo + 1
+  let bits := keys.foldl (fun mask k => mask ||| (1 <<< (k-lo))) 0
+  let dense := bits + 1 == (1 <<< width)
+  let base := if dense || hi >= 64 then lo else 0
+  -- With holes, a nonzero base costs an extra subtraction before the bit test.
+  if !dense && base != 0 && ctx.arms ≤ 5 then return
   let offset ← if base == 0 then pure ctx.subject else freshWord
-  let bit ← freshWord
   let file := (← get).file
   let line := fun words => Source.Line.mk site.line words file site.column
   let mut guardLines := #[]
   if base != 0 then guardLines := guardLines.push (line ["sub",offset,ctx.subject,toString base])
-  guardLines := guardLines ++ #[line ["lt",offset,"64","else",fallback],
-    line ["shr",bit,toString mask,offset], line ["and",bit,bit,"1"],
-    line ["eq",bit,"0","->",fallback,ctx.nextLabel]]
+  if dense then
+    guardLines := guardLines.push (line ["lt",offset,toString width,"->",ctx.nextLabel,fallback])
+  else
+    let mask := bits <<< (lo-base)
+    let bit ← freshWord
+    guardLines := guardLines ++ #[line ["lt",offset,"64","else",fallback],
+      line ["shr",bit,toString mask,offset], line ["and",bit,bit,"1"],
+      line ["eq",bit,"0","->",fallback,ctx.nextLabel]]
   modify fun s => {s with matchGuards := s.matchGuards.insert entry guardLines}
 
 /-- A compile-time iteration encloses each expansion in a lexical block.
