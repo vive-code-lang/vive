@@ -55,18 +55,18 @@ private theorem agree (pos : 0 < width) (matches_ : Simulates img policy m width
   | zero =>
     refine ⟨0,by omega,by omega,?_⟩
     cases current with
-    | next _ _ => rfl
+    | next _ _ _ _ => rfl
     | done live supplied => exact ⟨_,rfl,live,supplied⟩
   | succ fuel ih =>
     cases current with
     | done live supplied =>
       exact ⟨fuel+1,by omega,Nat.le_mul_of_pos_right _ pos,_,rfl,live,supplied⟩
-    | next active stack =>
+    | next active stack loc same =>
       obtain ⟨k,_,progress,limit,steps,rel⟩ := matches_ active stack
       obtain ⟨n,lower,upper,ran⟩ := ih rel
       refine ⟨n+k,by omega,by rw [Nat.succ_mul]; omega,?_⟩
       rw [executes steps,Program.run]
-      exact ran
+      simpa only [Program.step,same] using ran
 
 theorem result_within (img : Image p root symbol u notes extra) (typed : Typing.WellTyped p root notes)
     (pos : 0 < width) (matches_ : Simulates img policy m width)

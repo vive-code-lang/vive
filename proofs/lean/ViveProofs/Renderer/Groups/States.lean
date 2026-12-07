@@ -42,8 +42,9 @@ inductive Stack (img : Image p root symbol u notes extra) (policy : RunPolicy) :
 inductive Related (img : Image p root symbol u notes extra) (policy : RunPolicy) (mem : Memory) :
     Next → Program.State → Prop where
   | next (active : Active img policy f start pc s store)
-      (stack : Stack img policy f start rawStack targets) :
-      Related img policy mem (.next ⟨f.proc,pc,s⟩ rawStack mem) (.running f.worker ⟨Vive.C.label pc,store⟩ targets)
+      (stack : Stack img policy f start rawStack targets) (location : String := Vive.C.label pc)
+      (same : f.worker.fetch location = f.worker.fetch (Vive.C.label pc) := by rfl) :
+      Related img policy mem (.next ⟨f.proc,pc,s⟩ rawStack mem) (.running f.worker ⟨location,store⟩ targets)
   | done (same : Stored img.root store s) (published : SuppliedExit img.root.proc ok s) :
       Related img policy mem (.stop (.returned ok s) mem) (.returned ok store)
 

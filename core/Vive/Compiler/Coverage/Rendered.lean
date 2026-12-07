@@ -87,6 +87,8 @@ private def groupResult (checked : Rendered.Groups.Issued graph l root mode) : V
     | .single => ("ViveProofs.Renderer.Groups.validated_result",[])
     | .paired => ("ViveProofs.Renderer.Product.validated_result",
       ["Every C budget n agrees with a budget between n and 2n in the typed graph. A paired product combines two instructions"])
+    | .tables size => ("ViveProofs.Renderer.ResultTables.validated_result",
+      [s!"Every C budget n agrees with a budget between n and {max 2 size}n in the typed graph. A table lookup can combine comparisons and writes"])
   let body := proved
     ["ViveProofs.Renderer.Groups.source_to_c","ViveProofs.Renderer.Groups.c_to_source",
      "ViveProofs.Renderer.Groups.defined",agreement]
@@ -95,18 +97,18 @@ private def groupResult (checked : Rendered.Groups.Issued graph l root mode) : V
     ([original] ++ stack ++ target)
   counted body (groupCounts checked.chain.image.members)
 
-private def paired (graph : Checked) (l : Native.Lowering) (root why : String)
+private def regions (graph : Checked) (l : Native.Lowering) (root why : String)
     (code : Result (Rendered.Emitted l)) : Value :=
-  if l.graph.procs.any Native.ScalarC.Product.hasPair then
-    match Rendered.Groups.verify graph l root .paired code with
+  match Rendered.Groups.Mode.fused? l.graph with
+  | none => unsupported graph root none why
+  | some choice => match Rendered.Groups.verify graph l root choice code with
     | .error detail => unsupported graph root none detail
     | .ok checked => groupResult checked
-  else unsupported graph root none why
 
 private def group (graph : Checked) (l : Native.Lowering) (root : String)
     (code : Result (Rendered.Emitted l)) : Value :=
   match Rendered.Groups.verify graph l root .single code with
-  | .error why => paired graph l root why code
+  | .error why => regions graph l root why code
   | .ok checked => groupResult checked
 
 /-- Compare the original specialized source graph to the complete
@@ -126,7 +128,7 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Val
     if symbols.isEmpty then return group graph l root code
     return hosted graph l root symbols code
   match Rendered.verify graph l root code with
-  | .error why => return paired graph l root why code
+  | .error why => return regions graph l root why code
   | .ok (.direct checked) =>
     let body := proved
       ["ViveProofs.Renderer.Workers.issued_agreement","ViveProofs.Renderer.Workers.validated_prefix"]

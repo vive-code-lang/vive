@@ -2,6 +2,7 @@
 import Vive.C.Scalar.DefinitionIndex
 import Vive.C.Scalar.Invocation
 import Vive.Core.Native.ScalarC
+import Vive.Core.Optimize.ResultTables
 import Vive.Core.Native.Transfers.Retention
 
 /-!
@@ -31,6 +32,7 @@ structure Member (p : Checked) (texts : List String) where
   resolved : Worker.resolve texts key.2 = some definition.worker
   pcs : List Nat
   entry : Entry proc definition.worker pcs
+  resultTables : Thunk (ResultTables.Index proc)
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
 
@@ -39,7 +41,7 @@ def member (p : Checked) (texts : List String) (key : Key)
   match src : p.findProc? key.1, Worker.locateIndexed index key.2 with
   | some q,some ⟨d,dst⟩ =>
     let pcs := Workers.positions q d.worker
-    if h : Entry q d.worker pcs then .ok ⟨key,q,src,d,dst,pcs,h⟩
+    if h : Entry q d.worker pcs then .ok ⟨key,q,src,d,dst,pcs,h,Thunk.mk fun _ => ResultTables.plan q⟩
     else .error s!"{key.1}: unsupported scalar frame"
   | none,_ => .error s!"{key.1}: missing source worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"

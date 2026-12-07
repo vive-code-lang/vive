@@ -131,6 +131,51 @@ private def productCase : IO Unit := do
     if (Header.Product.inspect wide (header.replace shift altered)).isSome then
       throw (IO.userError "validated a misaligned product field")
 
+private def resultTable : IO Unit := do
+  let rows : List (Nat × Nat × Nat) := [(40,0,0),(41,1,8),(43,2,5),(44,3,1),(45,1,4),(49,2,6)]
+  let arms := rows.map fun (key,x,y) =>
+    s!"  eq key {key} -> hit{key} no{key}\nhit{key}:\n  set x {x}\n  set y {y}\n  return ok\nno{key}:\n"
+  let source ← IO.ofExcept (Vive.Compiler.fromSource
+    ("proc decoder in key:word x?:word y?:word ok = x y err =\n" ++ String.join arms ++ "  return err\nend\n"))
+  let (g,_) ← IO.ofExcept (source.prepareRoots "decoder")
+  let l ← IO.ofExcept (Lowering.prepare g "decoder" "" false)
+  let some mode := Vive.Compiler.Rendered.Groups.Mode.fused? l.graph | throw (IO.userError "expected a packed decoder")
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "decoder" mode)
+  let symbol := l.toModule.symbol "decoder"
+  let store := checked.chain.image.root.worker.storage
+  for key in [39:51] do
+    let found := rows.find? (·.1 == key)
+    let (x,y) := (found.map Prod.snd).getD (72,73)
+    let .returned ok dest := Shared.call checked.unit.definitions symbol 2 (store [key,72,73])
+      | throw (IO.userError s!"missing packed result for {key}")
+    unless ok == found.isSome && (dest 1).bind Cell.contents == some (Int.ofNat x) && (dest 2).bind Cell.contents == some (Int.ofNat y) do
+      throw (IO.userError s!"incorrect result for {key}")
+  let wrong := checked.unit.definitions.map (·.replace "row = row - UINT64_C(1)" "row = row + UINT64_C(1)")
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph "decoder" symbol {checked.unit with definitions := wrong} mode).isOk then
+    throw (IO.userError "a changed decoder payload received a certificate")
+
+private def sharedResultTail : IO Unit := do
+  for privateWrites in [false,true] do
+    let tests := (List.range 8).reverse.map fun i =>
+      let arm := if privateWrites then s!"  set x {i}\n" else ""
+      let miss := if i == 7 then "miss" else s!"test{i+1}"
+      s!"test{i}:\n  eq key {i} -> hit{i} {miss}\nhit{i}:\n{arm}  jump shared\n"
+    let init := if privateWrites then "" else "  set x 1\n"
+    let text := "proc decoder in key:word x?:word y?:word ok = x y err =\n  jump test0\n" ++
+      String.join tests ++ s!"shared:\n{init}  set y 17\n  return ok\nmiss:\n  return err\nend\n"
+    let g ← IO.ofExcept (Vive.Compiler.fromSource text)
+    let some q := g.findProc? "decoder" | throw (IO.userError "missing shared-tail decoder")
+    let widths := (ResultTables.plan q).fold (fun out _ s => s.table.fields.length :: out) []
+    unless widths == (if privateWrites then [1] else []) do
+      throw (IO.userError "the shared assignments must stay in the continuation")
+  let tests := (List.range 6).map fun i =>
+    s!"test{i}:\n  eq key {i} -> arm{i % 2} test{i+1}\n"
+  let text := "proc grouped in key:word x?:word ok = x err =\n" ++ String.join tests ++
+    "test6:\n  return err\narm0:\n  set x 7\n  return ok\narm1:\n  set x 2\n  return ok\nend\n"
+  let g ← IO.ofExcept (Vive.Compiler.fromSource text)
+  let some q := g.findProc? "grouped" | throw (IO.userError "missing grouped decoder")
+  if (ResultTables.plan q).isEmpty then throw (IO.userError "expected distinct grouped terminal results")
+
 private def pairedCase : IO Unit := do
   let name := "from_full_product"
   let source ← Vive.Compiler.load "tests/integration/integers/wide-boundary.vive"
@@ -327,6 +372,8 @@ def main : IO Unit := do
   literalCase
   productCase
   pairedCase
+  resultTable
+  sharedResultTail
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"
   optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]

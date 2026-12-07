@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Unit
-import ViveProofs.Renderer.Product.Group
+import ViveProofs.Renderer.ResultTables.Group
 import Vive.Compiler.Rendered.Groups
 import ViveProofs.Renderer.Groups.Extension
 import ViveProofs.Renderer.Body
@@ -76,6 +76,7 @@ theorem group_within (mode : Mode) (img : ScalarC.Group.Image p root symbol u no
   cases mode with
   | single => exact ⟨fuel,by omega,by simp [Mode.width],validated_result img typed has cells fuel⟩
   | paired => exact Product.validated_result img typed has cells fuel
+  | tables _ => exact ResultTables.validated_result img typed has cells fuel
 
 /-- Execute the root in its actual C unit. The public return relation
     includes the status and every live parameter. -/
@@ -88,7 +89,7 @@ theorem unit_within (mode : Mode) (img : ScalarC.UnitImage p root symbol u mode.
       Workers.Publishes img.proc (exec p policy n (frame img.proc args) [] m) := by
   cases img.certificate with
   | isolated check =>
-    refine ⟨fuel,by omega,by cases mode <;> simp [Mode.width] <;> omega,?_⟩
+    refine ⟨fuel,by omega,Nat.le_mul_of_pos_right _ (Mode.positive mode),?_⟩
     let single : ScalarC.BodyImage p root symbol u := img.withRules check
     obtain ⟨ok,pub⟩ := Body.validated_result (policy := policy) (m := m) single typed (Workers.indexed single).distinct has cells fuel
     let w := img.definition.worker

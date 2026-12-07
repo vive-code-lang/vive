@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ScalarC.Product
+import Vive.Core.Native.ScalarC.Results
 import Vive.Core.Native.ScalarC.Hosted.Adapter
 import Vive.C.Scalar.Foreign.Program
 
@@ -81,6 +81,7 @@ inductive Bound (registry : Catalog) (decls : Option (List String)) :
   | checked (b : Bridge registry p texts) (valid : b.Valid decls n) :
       Bound registry decls n b.caller b.pc b.instruction (.call b.site)
   | pair (proof : Product.rule n f pc i b) : Bound registry decls n f pc i b
+  | table (proof : Results.Point f.proc f.worker f.pcs pc b) : Bound registry decls n f pc i b
 
 private def readBlock (registry : Catalog) (decls : Option (List String)) (workers : Worker.Index texts)
     (handlers : DefinitionIndex Vive.C.Scalar.Foreign.Parser.read texts) : Group.Reader (Bound registry (p := p) (texts := texts) decls) :=
@@ -93,7 +94,9 @@ private def readBlock (registry : Catalog) (decls : Option (List String)) (worke
       if h : (workers.get (·.name) site.symbol).isNone ∧ b.Handles decls n then
         return some ⟨.checked b ⟨by simpa only [Worker.indexed] using h.1,h.2⟩⟩
       throw s!"{name}: unproved external argument transfer or return path"
-    | ins,body => .ok ((Product.check f.proc f.worker f.pcs ins body).map fun valid => ⟨.pair valid.down⟩)
+    | ins,body => do
+      if let some valid := Product.check f.proc f.worker f.pcs ins body then return some ⟨.pair valid.down⟩
+      return (Results.check f.resultTables.get f.worker f.pcs pc body).map fun valid => ⟨.table valid.down⟩
 
 abbrev Image (registry : Catalog) (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
     (decls : Option (List String) := none) :=

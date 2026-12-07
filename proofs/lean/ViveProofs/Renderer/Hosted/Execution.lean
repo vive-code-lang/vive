@@ -32,8 +32,8 @@ private theorem realizedFrom (typed : Typing.WellTyped p root n) (sup : Supplies
     cases rel with
     | ready cur =>
       cases cur with
-      | next active parents =>
-        obtain ⟨_,hit,paired⟩ := (transitions typed sup active parents).forward last
+      | next active parents loc same =>
+        obtain ⟨_,hit,paired⟩ := (transitions_at typed sup active parents same).forward last
         cases paired with
         | ready pair =>
           cases pair with
@@ -42,19 +42,21 @@ private theorem realizedFrom (typed : Typing.WellTyped p root n) (sup : Supplies
       obtain ⟨eq,rfl⟩ := unique finish last
       rw [←eq] at pair
       cases pair with
-      | done objects gives => exact ⟨_,_,_,rfl,rfl,.done,objects,gives⟩
+      | ready linked =>
+        cases linked with
+        | done objects gives => exact ⟨_,_,_,rfl,rfl,.done,objects,gives⟩
   | next first _ ih =>
     cases rel with
     | ready cur =>
       cases cur with
-      | next active parents =>
-        obtain ⟨_,hit,paired⟩ := (transitions typed sup active parents).forward first
+      | next active parents loc same =>
+        obtain ⟨_,hit,paired⟩ := (transitions_at typed sup active parents same).forward first
         obtain ⟨ok,s,out,same,mem,body,goal⟩ := ih paired
         exact ⟨ok,s,out,same,mem,.step hit body,goal⟩
     | pending finish pair =>
       obtain ⟨eq,rfl⟩ := unique finish first
       rw [←eq] at pair
-      exact ih (.ready pair)
+      exact ih pair
 
 theorem realized (typed : Typing.WellTyped p root n) (sup : Supplies registry service)
     (ran : Source p policy registry service f stack m st out endMem final)
@@ -78,6 +80,16 @@ private theorem before (step_ : Src p policy registry service f stack m st next 
     exact .stop step_
   | next => exact .next step_ body
 
+private theorem recover (rel : Aligned img policy base src target)
+    (after : ∀ {tail}, Related img policy base tail target →
+      ∃ slots, Starting p policy registry service tail st (.returned ok slots) base final ∧ Published img ok slots dest) :
+    ∃ slots, Starting p policy registry service src st (.returned ok slots) base final ∧ Published img ok slots dest := by
+  induction rel with
+  | ready paired => exact after paired
+  | pending step _ ih =>
+    obtain ⟨slots,body,out⟩ := ih after
+    exact ⟨slots,before (.ordinary step) body,out⟩
+
 theorem reflected (typed : Typing.WellTyped p root n) (sup : Supplies registry service)
     (ran : Run u service target st ok dest final) (rel : Related img policy base src target) :
     ∃ slots, Starting p policy registry service src st (.returned ok slots) base final ∧ Published img ok slots dest := by
@@ -87,15 +99,10 @@ theorem reflected (typed : Typing.WellTyped p root n) (sup : Supplies registry s
     | done objects gives => exact ⟨_,⟨rfl,rfl,rfl⟩,objects,gives⟩
   | step first _ ih =>
     cases rel with
-    | next active parents =>
-      obtain ⟨_,ran,paired⟩ := (transitions typed sup active parents).reverse first
-      cases paired with
-      | ready pair =>
-        obtain ⟨slots,body,out⟩ := ih pair
-        exact ⟨slots,before ran body,out⟩
-      | pending finish pair =>
-        obtain ⟨slots,body,out⟩ := ih pair
-        exact ⟨slots,before ran (before (.ordinary finish) body),out⟩
+    | next active parents loc same =>
+      obtain ⟨_,ran,paired⟩ := (transitions_at typed sup active parents same).reverse first
+      obtain ⟨slots,body,out⟩ := recover paired ih
+      exact ⟨slots,before ran body,out⟩
 
 inductive PrefixWith (u : Vive.C.TranslationUnit) (host : Host σ) (read : Worker.Resolver) :
     Program.State → σ → Program.State → σ → Prop where
@@ -112,8 +119,8 @@ theorem prefix_safe (typed : Typing.WellTyped p root n) (sup : Supplies registry
   | empty => exact valid_state rel
   | step first _ ih =>
     cases rel with
-    | next active parents =>
-      obtain ⟨_,_,paired⟩ := (transitions typed sup active parents).reverse first
+    | next active parents loc same =>
+      obtain ⟨_,_,paired⟩ := (transitions_at typed sup active parents same).reverse first
       obtain ⟨_,rel⟩ := paired.reached
       exact ih rel
 

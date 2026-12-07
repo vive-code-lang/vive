@@ -1,6 +1,7 @@
 import Vive.Core.SSA.FloatFacts
 import Vive.Core.Optimize.RecordFields.Exchange
 import Vive.Core.Optimize.ZeroConstruction
+import Vive.Core.Optimize.ResultTables
 import Vive.Core.Native.Module
 import Vive.Core.Optimize.Workers
 
@@ -35,6 +36,7 @@ abbrev SlotIndex (ids : List Nat) := { s : Std.HashSet Nat // s = Std.HashSet.of
 
 structure Emitter extends Optimizer.Workers.Frame, Module where
   literalBytes : String → Option (String × Nat) := fun _ => none
+  resultTables : Thunk (ResultTables.Index proc) := Thunk.mk fun _ => ResultTables.plan proc
   bound : BoundCalls := {}
   supplied : SlotIndex valueInputs := ⟨_,rfl⟩
   unchangedFields : Thunk (Std.HashMap Nat (Std.HashSet Nat)) := Thunk.mk fun _ =>

@@ -40,14 +40,6 @@ theorem initialized (lhs : WordVal ((State.enter [.uwide] store).lookup addr) x 
         WordVal ((State.mk s locals).lookup addr) (WordProduct.low captured) (a*b) :=
   ⟨ready a b,fun _ => snapshot (full lhs rhs),fun _ => ⟨high value,low value⟩⟩
 
-private theorem assign (live : Aligned w addr store s) (v : binding w i = some hi) (ty : hi.ty = .u64)
-    (expr : WordVal ((State.mk store temps).lookup addr) prod a) :
-    (Action.assign (.outer hi.place) prod).exec addr k ⟨store,temps⟩ =
-      k ⟨writeVar store addr hi a.toNat,temps⟩ := by
-  obtain ⟨_,cell⟩ := live.allocated v
-  unfold WordVal Eval at expr
-  simp [Action.exec,expr,State.write,State.lookup,cell,writeVar,ty,word_cast,guard]
-
 private theorem pair_exec (live : Aligned w addr store s) (sep : Distinct w addr)
     (h : binding w pair.high = some hi) (ht : hi.ty = .u64) (l : binding w pair.low = some lo) (lt : lo.ty = .u64)
     (lhs : WordVal ((State.mk store vacant).lookup addr) x a) (rhs : WordVal ((State.mk store vacant).lookup addr) y b) :
@@ -59,8 +51,8 @@ private theorem pair_exec (live : Aligned w addr store s) (sep : Distinct w addr
     first.put sep l (lt.symm ▸ word_range _) (lt.symm ▸ payload_word _)
   refine ⟨_,?_,last⟩
   simp only [pairBlock,Fragment.exec_specified,execute_cons,execute_nil]
-  rw [snapshot (full lhs rhs),execute_cons,assign live h ht (high value),
-    execute_cons,assign first l lt (low value),execute_nil]
+  rw [snapshot (full lhs rhs),execute_cons,live.assignWord h ht (high value),
+    execute_cons,first.assignWord l lt (low value),execute_nil]
 
 /-- The complete physical block implements the two word writes. -/
 theorem c_step {left right : Arg} (fetch : w.fetch (Vive.C.label pc) = some block)

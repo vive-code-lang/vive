@@ -60,15 +60,21 @@ private def profileReport {schema : Schema} (w : ValueABI.Rendered.Profiled sche
   describe w.cold.call "profiles" (proved (proofs.map ("ViveProofs.ABI.Tuple.Profiles." ++ ·))
     (links facts canonical lexical) (assumptions preflight))
 
+def workerComparison (mode : Mode) (base : String) :=
+  match mode with
+  | .single => base
+  | .paired => "paired"
+  | .tables _ => "optimized"
+
 private def report {schema : Schema} (w : Witness schema source target root false action mode)
     (canonical lexical : Bool) : Value :=
   let preflight := schema matches .nominal ..
-  let paired := mode matches .paired
+  let fused := mode.width > 1
   let claims := if preflight then claims ++ ["Every malformed nominal input, including an unknown tag or nonzero padding, refuses for all sufficient worker budgets"] else claims
-  let claims := if paired then claims ++ ["Each C worker budget of n agrees with a typed worker budget between n and 2n"] else
+  let claims := if fused then claims ++ [s!"Each C worker budget of n agrees with a typed worker budget between n and {mode.width}n"] else
     claims ++ ["The typed worker and its public C call agree at every worker block budget"]
   let proofs := ["ViveProofs.ABI.Tuple.definitions","ViveProofs.ABI.Tuple.invalid_destination",
-    if paired then "ViveProofs.ABI.Tuple.direct_within" else "ViveProofs.ABI.Tuple.direct"]
+    if fused then "ViveProofs.ABI.Tuple.direct_within" else "ViveProofs.ABI.Tuple.direct"]
   let proofs := if preflight then proofs ++ ["ViveProofs.ABI.Tuple.invalid_encoding"] else proofs
   let assumes := assumptions preflight
   let linked := links claims canonical lexical
@@ -77,12 +83,12 @@ private def report {schema : Schema} (w : Witness schema source target root fals
   | .direct call =>
     if schema matches .framed _ 0 then statusReport call "direct" else
     let more := if canonical then ["ViveProofs.ABI.Tuple.direct_encoding"] else []
-    describe call (if paired then "paired" else "direct") (proved (proofs ++ more ++ extra)
+    describe call (workerComparison mode "direct") (proved (proofs ++ more ++ extra)
       (linked ++ ["The checked worker is the selected Reference procedure"]) assumes)
   | .optimized code _ =>
     if schema matches .framed _ 0 then statusReport code.call "optimized" else
     let more := if canonical then ["ViveProofs.ABI.Tuple.optimized_encoding"] else []
-    describe code.call (if paired then "paired" else "optimized")
+    describe code.call (workerComparison mode "optimized")
       (proved (proofs ++ ["ViveProofs.ABI.Tuple.source_to_c","ViveProofs.ABI.Tuple.c_to_source"] ++ more ++ extra)
         (linked ++ ["Terminating calls in the selected Reference graph and emitted C agree on status and every result word, allowing different budgets"]) assumes)
   | .intermediate code why =>
@@ -99,14 +105,14 @@ def tupleReport (graph : Checked) (root : String) (schema : Schema) (types : Typ
     if action.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
       let both := fun mode => ValueABI.Rendered.profiled schema graph l.graph root false action types mode (Optimization.choices l)
       if let .ok w := both .single then return profileReport w canonical lexical
-      if l.graph.procs.any Native.ScalarC.Product.hasPair then
-        if let .ok w := both .paired then return profileReport w canonical lexical
+      if let some mode := Mode.fused? l.graph then
+        if let .ok w := both mode then return profileReport w canonical lexical
     let read := fun mode => ValueABI.Rendered.verify schema graph l.graph root false action types mode (Optimization.choices l)
     match read .single with
     | .ok w => return report w canonical lexical
     | .error why =>
-      if l.graph.procs.any Native.ScalarC.Product.hasPair then
-        if let .ok w := read .paired then return report w canonical lexical
+      if let some mode := Mode.fused? l.graph then
+        if let .ok w := read mode then return report w canonical lexical
       return renderGap l.graph root why
 
 end Vive.Compiler.Coverage

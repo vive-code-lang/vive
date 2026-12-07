@@ -42,6 +42,13 @@ theorem Aligned.load (live : Aligned w addr store slots)
   cases Except.ok.inj (same.symm.trans read)
   simp [WordVal,Eval,Expr.eval,State.lookup,cell]
 
+theorem Aligned.assignWord {temps : Store} {x : Expr} {value : UInt64} (live : Aligned w addr store slots) (var : binding w i = some dst) (ty : dst.ty = .u64)
+    (expr : WordVal ((State.mk store temps).lookup addr) x value) :
+    (Action.assign (.outer dst.place) x).exec addr k ⟨store,temps⟩ = k ⟨writeVar store addr dst value.toNat,temps⟩ := by
+  obtain ⟨_,cell⟩ := live.allocated var
+  unfold WordVal Eval at expr
+  simp [Action.exec,expr,State.write,State.lookup,cell,writeVar,ty,word_cast,guard]
+
 theorem assign_convert (ready : store (addr v.place) = some ⟨v.ty,old,true⟩)
     (h : Eval ((State.mk store locals).lookup addr) x t n) :
     (Action.assign (.outer v.place) x).exec addr (exitTo label) ⟨store,locals⟩ =

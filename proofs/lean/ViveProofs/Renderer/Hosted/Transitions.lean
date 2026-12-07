@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Hosted.Response
-import ViveProofs.Renderer.Product.Group
+import ViveProofs.Renderer.ResultTables.Group
 
 /-! Match a C block with the corresponding Core operation or product
     pair. At an external site both executions use the same host response. -/
@@ -15,7 +15,7 @@ left to perform on the Core side. It has no provider interaction. -/
 inductive Aligned (img : Image registry p root symbol u n ds) (policy : RunPolicy) (m : Memory) :
     Next → Program.State → Prop where
   | ready (paired : Related img policy m src target) : Aligned img policy m src target
-  | pending (step : advance p policy mid stack mem = .ok next) (paired : Related img policy m next target) :
+  | pending (step : advance p policy mid stack mem = .ok next) (paired : Aligned img policy m next target) :
       Aligned img policy m (.next mid stack mem) target
 
 variable {registry : Catalog} {p : Checked} {u : Vive.C.TranslationUnit} {root symbol : String} {n : Typing.Notes}
@@ -31,7 +31,15 @@ theorem valid_state (rel : Related img policy m source target) : target ≠ .und
   cases rel <;> intro bad <;> cases bad
 
 theorem Aligned.reached (align : Aligned img policy m src target) : ∃ next, Related img policy m next target := by
-  cases align <;> exact ⟨_,by assumption⟩
+  induction align with
+  | ready rel => exact ⟨_,rel⟩
+  | pending _ _ ih => exact ih
+
+private theorem follows (steps : Groups.Steps p policy start count last_) (rel : Related img policy m last_ target) :
+    Aligned img policy m start target := by
+  induction steps with
+  | refl => exact .ready rel
+  | step first _ ih => exact .pending first (ih rel)
 
 theorem unique {f : Frame} (known : advance p policy f stack m = .ok next)
     (ran : Src p policy registry service f stack m st actual final) : actual = next ∧ final = st := by
@@ -79,6 +87,19 @@ theorem transitions (typed : Typing.WellTyped p root n) (sup : Supplies registry
       | checked b valid => exact foreign sup valid src tgt active stack
       | pair h =>
         obtain ⟨_,_,one,two,rel⟩ := Renderer.Product.paired (m := m) choice src tgt h typed active stack
-        exact ordinary one (.pending two rel)
+        exact ordinary one (.pending two (.ready rel))
+      | table h =>
+        obtain ⟨_,_,pos,_,steps,rel⟩ := Renderer.ResultTables.lookup (m:=m) choice tgt h typed active stack
+        cases steps with
+        | refl => omega
+        | step first rest => exact ordinary first (follows rest rel)
+
+theorem transitions_at (typed : Typing.WellTyped p root n) (sup : Supplies registry service)
+    (active : Active img policy f init pc s store) (stack : Stack img policy f init parents saved_)
+    (same : f.worker.fetch loc = f.worker.fetch (Vive.C.label pc)) :
+    Matched (Src p policy registry service ⟨f.proc,pc,s⟩ parents m st)
+      (CStep u service f.worker ⟨loc,store⟩ saved_ st) (Aligned img policy m) := by
+  simpa only [CStep,Vive.C.Scalar.Foreign.effect,Program.step,Vive.C.Scalar.Foreign.offer,same] using
+    transitions (st:=st) typed sup active stack
 
 end ViveProofs.Renderer.Hosted

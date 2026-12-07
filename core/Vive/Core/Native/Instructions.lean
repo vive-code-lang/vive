@@ -126,6 +126,20 @@ def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) (na
   return header ++ "[] = {\n" ++
     String.intercalate ",\n" rows.toList ++ "\n  };"
 
+def Instructions.resultTable (e : Emitter) (t : ResultTables.Plan) : Statement := Id.run do
+  let key := e.arg (.reg t.slot)
+  let ix := if t.base == 0 then key else key ++ " - " ++ e.arg (.lit t.base)
+  let mut out : Statement := Statement.text ("{\n  " ++ tableDeclaration t.data.words t.data.width ++
+    "\n  uint64_t row;")
+  out := out ++ "\n  row = " ++ ix ++ ";\n  if (!(row < UINT64_C(" ++ toString t.data.words.size ++ "))) " ++ go t.miss
+  out := out ++ "\n  row = table[row];"
+  if t.holes then out := out ++ "\n  if (row == UINT64_C(0)) " ++ go t.miss
+  if t.bias then out := out ++ "\n  row = row - UINT64_C(1);"
+  for c in t.fields do
+    let bits := if c.shift == 0 then "row" else "(" ++ C.binary .shr "row" (e.arg (.lit (UInt64.ofNat c.shift))) "" ++ ")"
+    let value := if c.mask == UInt64.ofNat (2^64-1) then bits else bits ++ " & " ++ e.arg (.lit c.mask)
+    out := out ++ "\n  " ++ e.place c.slot ++ " = " ++ value ++ ";"
+  return out ++ "\n  " ++ go t.hit ++ "\n}"
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
   e.toModule.symbol e.proc.decl.name ++ "_joined_" ++ toString pc
 
@@ -427,6 +441,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if let some take := e.toProcedure.wordDecision? pc f x y then return go (if take then yes else no)
     let test := C.compare f (a x) (a y)
     if e.debugInfo.any (·.stepping) then return cond test yes no
+    if f == .eq then
+      if let some picked := e.resultTables.get.get? pc then
+        let table := picked.table
+        if table.fields.all (fun c => !e.discardedDivResults.contains c.slot) then
+          return resultTable e table
     if let some choice := LiteralBranches.find? e.proc yes no then
       unless e.discardedDivResults.contains choice.onTrue.dst do
         let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value
