@@ -67,15 +67,15 @@ theorem rejected (errRet : q.code[err]? = some (.ret false)) (h : ¬r.ready f) :
 omit b
 theorem accepted (reader : Reader f p q) (h : r.ready f) :
     Machine.exec p r.policy (n+10) (Machine.frame q r.args) [] r.mem=go n 10 (r.form f 0 {}) := by
-  let init := slots r f 8 7
+  let init := slots r f 7 7
   let mid := init.set! 8 (r.n f)
   have m9 : op init r.mem (.set 8 (.reg 2))=.ok ⟨true,mid,r.mem⟩ := rfl
   have m10 : op mid r.mem (.set 10 (.lit 0))=.ok ⟨true,r.form f 0 {},r.mem⟩ := rfl
-  rw [passed (spare:=8) reader.body h]
+  rw [passed (spare:=7) reader.body h]
   exact (step (reader.body.site 8) m9).trans (step (reader.body.site 9) m10)
 theorem refused (reader : Reader f p q) (h : ¬r.ready f) :
     Returns p r.policy 9 (Machine.frame q r.args) r.mem false r.args r.mem :=
-  rejected (spare:=8) reader.body (reader.body.site 22) h
+  rejected (spare:=7) reader.body (reader.body.site 21) h
 end Guard
 end Numbers.Rows
 

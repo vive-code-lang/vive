@@ -51,16 +51,14 @@ family BfloatWiden operation convert
     expand BfloatExtent dst src
     for i in ..count
       bits = src.u16le[i << 1]
-      wide = convert(bits)?
-      dst.u32le[i << 2] = wide
+      dst.u32le[i << 2] = convert(bits)?
 
 family BfloatNarrow operation convert
   fn operation edit dst:mutbytes src:bytes
     expand BfloatExtent src dst
     for i in ..count
       bits = src.u32le[i << 2]
-      narrow = convert(bits)?
-      dst.u16le[i << 1] = narrow
+      dst.u16le[i << 1] = convert(bits)?
 
 static for kind in [f32 canonical_f32 f32_flush]
   instantiate BfloatWiden bf16_to_{kind}_row bf16_bits_to_{kind}_bits
