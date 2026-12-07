@@ -411,7 +411,7 @@ cells at every step, even across views.
 Shifting the output into a later input cell preserves the ordered path,
 where each read can see the preceding store.
 
-In [`converted_rows`](../tests/integration/typed_lanes/words.vive),
+In [`converted_rows`](../tests/integration/typed_lanes/maps.vive),
 each row starts by reading a key. The planner can prove that the matrix
 fits without reading any keys. The key load stays in its original place,
 so a missing key leaves just the preceding rows committed. When the

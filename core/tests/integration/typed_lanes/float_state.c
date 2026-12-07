@@ -9,6 +9,28 @@
 
 #pragma STDC FENV_ACCESS ON
 
+extern bool vive_test_converted_rows(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
+
+bool converted_row_flags(void) {
+    const uint8_t keys[11] = {0};
+    fenv_t saved;
+    feholdexcept(&saved);
+    bool matches = true;
+    /* The only inexact word sits on either side of the third row's short key. */
+    for (unsigned row = 1; row <= 2; ++row) {
+        uint8_t dst[192] = {0};
+        const uint8_t big[4] = {1, 0, 0, 1};
+        memcpy(dst + row * 64, big, 4);
+        feclearexcept(FE_ALL_EXCEPT);
+        feraiseexcept(FE_DIVBYZERO);
+        bool ok = vive_test_converted_rows(keys, sizeof(keys), dst, sizeof(dst), 3, 16, 64);
+        int expected = FE_DIVBYZERO | (row == 1 ? FE_INEXACT : 0);
+        matches = matches && !ok && fetestexcept(FE_ALL_EXCEPT) == expected;
+    }
+    fesetenv(&saved);
+    return matches;
+}
+
 extern bool vive_test_sample_map(const uint8_t *, size_t, uint8_t *, size_t,
                             uint64_t, uint64_t, uint64_t);
 

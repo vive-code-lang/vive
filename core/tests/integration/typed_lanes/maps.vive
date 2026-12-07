@@ -1,5 +1,16 @@
 import ../../fixtures/media/planar.vive
 
+fn converted_rows(keys:bytes, edit dst:mutbytes, rows width pitch:word)
+  for row in ..rows
+    key = keys.u32le[row *% 4]
+    base = row *% pitch
+    for col in ..width
+      index = base +% 4 *% col
+      raw = dst.u32le[index]
+      let value:f32
+      fp.of_word value raw
+      dst.u32le[index] = value.bits ^ key
+
 fn subtract_broadcast(src:bytes, edit dst:mutbytes, n:word)
   offset = src.u32be[0]
   for i in ..n

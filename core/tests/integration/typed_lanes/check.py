@@ -56,6 +56,18 @@ def sobel_frames():
 
 
 def map_frames():
+    # A scalar read can refuse between rows after full groups have committed.
+    keys = struct.pack("<III", 0, 0x80000000, 31)
+    for width, size in ((16, 12), (16, 11), (17, 12)):
+        dst = (struct.pack("<IIII", 0, 31, 0x1000001, 0xffffffff) * width)[:12*width]
+        data = bytearray(dst)
+        for i in range((size//4)*width):
+            key = struct.unpack_from("<I", keys, 4*(i//width))[0]
+            raw = struct.unpack_from("<I", dst, 4*i)[0]
+            bits = struct.unpack("<I", struct.pack("<f", raw))[0]
+            struct.pack_into("<I", data, 4*i, bits ^ key)
+        yield Frame("converted_rows", (keys[:size],), dst, (3, width, 4*width), size == 12, bytes(data))
+
     for first, count in ((0, 0), (0, 32), (0, 33), (1 << 62, 32), (1 << 62, 33)):
         src = struct.pack("<f", 1.5) * count
         dst = struct.pack("<f", 2.0) * count
@@ -468,18 +480,6 @@ def pitched_frames():
         ok, after = result(8, *args, src=src, dst=dst)
         yield Frame("split_mask", (src,), dst, args, ok, after)
 
-    # A scalar read can refuse between rows after full groups have committed.
-    keys = struct.pack("<III", 0, 0x80000000, 31)
-    for width, size in ((16, 12), (16, 11), (17, 12)):
-        dst = initial[:12*width]
-        data = bytearray(dst)
-        for i in range((size//4)*width):
-            key = struct.unpack_from("<I", keys, 4*(i//width))[0]
-            raw = struct.unpack_from("<I", dst, 4*i)[0]
-            bits = struct.unpack("<I", struct.pack("<f", raw))[0]
-            struct.pack_into("<I", data, 4*i, bits ^ key)
-        yield Frame("converted_rows", (keys[:size],), dst, (3, width, 4*width), size == 12, bytes(data))
-
 
 def field_frames():
     # The first two reverse addresses fit. The third checked product overflows.
@@ -597,6 +597,8 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         assert a.raw == before
     if "sample_map" in names:
         image.refusal_preserves_fp_state.restype = ct.c_bool
+        image.converted_row_flags.restype = ct.c_bool
+        assert image.converted_row_flags(), "inexact flags differ on completed and refused rows"
         assert image.refusal_preserves_fp_state(), "FP state changed after a refused lane"
         image.committed_domain_matches_libm.restype = ct.c_bool
         assert image.committed_domain_matches_libm(), "committed sqrt domain state differs from scalar libm"
