@@ -4,6 +4,40 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
+
+Existing callers keep their signatures and return values.
+
+A [header binding](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
+can use `out:T*` to accept a scalar written by an existing C
+function. These results follow any return value in argument order,
+including length pointers. They appear only on success
+(VC-005, VC-012, VC-016).
+
+A [byte column](../../core/design/packages.md#attach-attributes-to-named-codes)
+can default to the name of each member with `label:bytes=..`.
+Override it with `label: done` to store the word `done` as bytes.
+The member name, native code and numeric value stay unchanged
+(VC-012, VC-013, VC-015).
+
+An [unsigned minimum or maximum](../../core/design/loop-optimizer.md)
+can use the width of the loaded values. A nonempty group combines
+its partial result with the full initial value. An empty loop
+retains that value. A single extremum can keep the scalar loop
+when all accesses are covered and grouping cannot narrow it
+(VC-001, VC-014, VC-019).
+
+The [padded byte reader](../../core/std/byte_io.vive) reads up to
+eight bytes at a time. Its [proof](../../proofs/lean/ViveProofs/Exports/BytePrefix.lean)
+covers every byte of the result, empty and out-of-range requests,
+and publication through both public C calling conventions.
+
+[Loop analysis](../../core/design/loop-optimizer.md) keeps an
+unchanged upper bound on a backedge. A [specialized worker](../../core/design/packages.md)
+with a single calling context can pass known inputs to a nested worker.
+The optimizer checks the original graph and the native callers keep
+their existing signatures (VC-014, VC-019).
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -8975,3 +9009,5 @@ Interface review at `b98181181ebcf1f78d7c02260bf04b7c0dd55918`: Review signed co
 Interface review at `df0eaa65cfb565da27e5980e371622462d338907`: Review specialization of distinct groups after a shared trial and conversion of signed selections
 
 Interface review at `cf492360ad3eead3f5c3dc1aab1f78c09c64d270`: Review widths for comparison operands and the selected value
+
+Interface review at `b3f8aa460396de4e7364724be214636c6e890310`: Review header outputs, code defaults, shared inputs, word bounds and byte reductions

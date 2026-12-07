@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cf492360ad3eead3f5c3dc1aab1f78c09c64d270",
+  "reviewed_commit": "b3f8aa460396de4e7364724be214636c6e890310",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18989,7 +18989,16 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Arithmetic/Axis.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Exports/BytePrefix.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Libraries/Authored/ByteFields/Prefix.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Libraries/Authored/ByteFields/Prefix/Digits.lean"
     }
   ],
-  "review_reason": "Review widths for comparison operands and the selected value"
+  "review_reason": "Review header outputs, code defaults, shared inputs, word bounds and byte reductions"
 }
