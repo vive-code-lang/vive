@@ -35,19 +35,21 @@ def insertion? (q : CheckedProc) : Option Op := do
     s.live && q.decl.liveOnExit false s && q.decl.liveOnExit true s == (i != item))
   return op
 
-/-- A pure result expression may inspect a length or compute an integer.
-    Publishing an existing register into a fresh output adds no computation. -/
+/-- A pure result expression may inspect fields and lengths or compute an integer.
+    A scalar field supplies an operand in either body. Like returning a
+    register, selecting the field adds no calculation. -/
 private def scalarCost? (args : Array Slot) (op : Op) : Option Nat := do
   let dst ← match op with
     | .len d _ | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
-    | .scalar d (.integer ..) | .scalar d (.copy _) => some d
+    | .scalar d (.integer ..) | .scalar d (.copy _) | .scalar d (.project ..) => some d
     | _ => none
   let formal := args[dst]?
   guard (!op.mayFail && !formal.any (·.live))
+  if op matches .scalar _ (.project ..) then return 0
   if formal.isSome && (op matches .set _ (.reg _) | .scalar _ (.copy _)) then return 0
   return 1
 
-/-- The indirect caller materializes each word input. Each additional
+/-- The indirect caller passes each word or record in a slot. An additional
     result needs an address, a store and a load. Compare the longest
     scalar path with this cost. Including the callee's input loads and
     first result store gives a budget for all copied work across arms.
@@ -58,7 +60,8 @@ def scalarExpression (p : CheckedProc) : Bool := Id.run do
   let count := args.countP (!·.live)
   if count == 0 then return false
   let extra := count - 1
-  let inputs := args.countP (fun slot => slot.live && slot.ty == .word)
+  let recordInput := fun (s : Slot) => s.live && (s.ty.referent matches .named ..)
+  let inputs := args.countP (fun s => (s.live && s.ty == .word) || recordInput s)
   let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra + inputs}
   let mut space := budget + Loops.Work.units {loads := args.size - count, stores := 1}
   -- Zero denotes an unreachable instruction. Other entries hold cost + 1.
@@ -86,8 +89,10 @@ def scalarExpression (p : CheckedProc) : Bool := Id.run do
     for target in targets do
       if target ≤ pc then return false
       costs := costs.modify target (max next)
+  let retained := Thunk.mk fun _ => Std.HashSet.ofList p.decl.yes
   return p.decl.slots.all fun s =>
-    s.ty.isScalar || (s.live && (s.ty.isWindow || s.ty matches .slice _))
+    s.ty.isScalar || (s.live && (s.ty.isWindow || s.ty matches .slice _)) ||
+      (recordInput s && retained.get.contains s.name)
 
 /-- Follow the inputs of narrow stores and collect words tested directly.
     The usual analyses must still prove any check on the composed graph. -/

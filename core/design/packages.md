@@ -878,10 +878,13 @@ The planner can also import a small integer function such as
 produce one or more fresh scalars and succeed on every path.
 For example, one helper can return both endpoints of a span.
 The planner prices the longest forward path once, counting each
-calculation or comparison. Returning a register adds no calculation.
-The estimate allows for a call and return. A retained input word
-needs an addressable slot for an indirect call. Count one store per
-live word and an address, store and read for each additional result. A function with many short branches
+calculation or comparison. A scalar field of a record argument can
+supply an operand, as in `span.first + (span.count - 1) * span.step`.
+Reading a field or returning a register adds no calculation.
+The estimate allows for a call and return. An indirect call passes
+each word or record input through an addressable slot. Count one store
+for each, and an address, store and read per additional result.
+A function with many short branches
 can still be large. The planner counts each reachable calculation and
 comparison once across the whole body. For this estimate it adds
 one read per input and a store for the first result to the same call

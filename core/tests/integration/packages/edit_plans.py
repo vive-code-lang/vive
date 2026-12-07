@@ -146,17 +146,21 @@ fn second(x:word) -> y:word
   return read_box(&b)?
 fn idle(x:word) -> y:word = x +% 2
 """)
-    # Both forms retain the same signature, read effect and outcomes.
-    for i, extra in enumerate((2, 0, 3)):
-        expr = f"box.item +% {extra}" if extra else "box.item"
+    # Preserve the signature and effects as the field computation crosses
+    # the import budget, then crosses it in the other direction.
+    for i, (expr, bias, copied) in enumerate([
+        ("box.item", 0, True),
+        ("(box.item & 31) +% (box.item >> 5) +% 2", 2, False),
+        ("box.item +% 3", 3, True),
+    ]):
         (work / "box.vive").write_text("private record Box item:word derive copy forget\n"
                                        "fn wrap ?box:Box x:word -> box = Box(x)\n"
                                        f"fn read_box(box:ref<Box>) -> item:word = {expr}\n")
         plan = build(work, f"transfer{i}")
         lib = ctypes.CDLL(plan["output"])
         for name, result in (("first", 10), ("second", 11)):
-            assert value(lib, name, 10) == (True, result + extra)
-            assert len(plan["imported_bodies"]["vive_" + name]) == (1 if extra else 2) + (name == "second")
+            assert value(lib, name, 10) == (True, result + bias)
+            assert len(plan["imported_bodies"]["vive_" + name]) == 1 + copied + (name == "second")
         if i:
             assert "vive_idle" not in plan["planned"]
 
