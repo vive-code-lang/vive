@@ -29,7 +29,15 @@ private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : in
   obtain ⟨types,data,rs,title_,mem⟩ := h
   have seen := words (input.at_ pos)
   have rest : Written ((Vive.Source.tokens lines[pos]!).drop 1) := fun _ m => seen _ (List.mem_of_mem_drop m)
-  have head := rest.join (by decide : Single " ")
+  have kept : Written (Vive.Surface.Frame.CodeProjection.published ((Vive.Source.tokens lines[pos]!).drop 1)) := by
+    unfold Vive.Surface.Frame.CodeProjection.published
+    split
+    · intro key hit
+      rcases List.mem_cons.mp hit with rfl | prev
+      · decide
+      · exact rest _ (List.dropLast_subset _ prev)
+    · exact rest
+  have head := kept.join (by decide : Single " ")
   unfold Parser.Family.Projection.Intro at title_
   split at title_
   · obtain ⟨labels,plan,rfl⟩ := title_
@@ -62,7 +70,7 @@ private theorem schema {row : ExpandedRow} (input : Written lines.toList)
   · rwa [fields.1]
 
 private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment env)
-    (entry : r ∈ (Vive.Surface.Frame.CodeProjection.members
+    (entry : r ∈ (Vive.Surface.Frame.CodeProjection.members grouped
       (Vive.Surface.Frame.Substitution.instantiate {number:=i} text k env "  ")).toList) : Single r.text := by
   have one : Single (Vive.Surface.Frame.Substitution.instantiate {number:=i} text k env "  ").text := by
     unfold Single

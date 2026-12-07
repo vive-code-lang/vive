@@ -29,7 +29,7 @@ def classify (masked : Bool) (line : String) : Kind :=
   let row := line.toSubstring
   if masked then .hidden
   else if hasCodeLookup row then .lookup
-  else if Source.staticCodes row then .project
+  else if Source.projectedCollection row then .project
   else if FamilyDirective.defines row then .definition
   else if FamilyDirective.starts row "instantiate" then .instance_
   else if FamilyDirective.selection row then if StaticBlock.byName line then .iteration else .selection

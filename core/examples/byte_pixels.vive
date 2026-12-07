@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+static table Fields
+  red 5 3, green 2 3, blue 0 2
+
+static table Masks =
+  static for channel shift bits in Fields
+    static let mask = (1 << bits) - 1
+    (channel, shift, mask)
+
+struct Pixel red green blue:u8
+
+fn pixel code:u8 -> :Pixel
+  tabulate 256
+  static expand channel shift mask in Masks
+    {channel} := (code >> shift) & mask
+  return Pixel(..)
+
+fn encode item:Pixel -> :u8
+  let code:u8 = 0
+  static for channel shift mask in Masks
+    guard item.{channel} <= mask
+    code |= item.{channel} << shift
+  return code
+
+fn demo -> :word
+  return word(encode(pixel(213)?)?)

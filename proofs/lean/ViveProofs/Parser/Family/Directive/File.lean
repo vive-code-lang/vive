@@ -15,7 +15,7 @@ open Text (Suffix window width)
 
 def Trigger (text : String) (r : Row) :=
   let chars := r.slice.toString.toList
-  (hasCodeLookup r.slice || Vive.Source.staticCodes r.slice) ∨ ∃ rest, Suffix text r.slice.startPos.byteIdx (chars ++ rest) ∧ Recognized chars rest
+  (hasCodeLookup r.slice || Vive.Source.projectedCollection r.slice) ∨ ∃ rest, Suffix text r.slice.startPos.byteIdx (chars ++ rest) ∧ Recognized chars rest
 
 theorem trigger_iff (h : Authored text r) : familyHead r.slice ↔ Trigger text r := by
   have eq := h.window

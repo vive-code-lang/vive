@@ -21,17 +21,17 @@ def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyAssembly
 def Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) :=
   ∀ lines r env prev stop d, P env → Choice codes path lines r env prev (some (stop,d)) → Preserves P env d
 
-def Captured (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
-  ∃ row ∈ before, ∃ env, P env ∧ x ∈ (members (instantiate row.origin row.text (indent row) env "  ")).toList
+def Captured (grouped : Bool) (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
+  ∃ row ∈ before, ∃ env, P env ∧ x ∈ (members grouped (instantiate row.origin row.text (indent row) env "  ")).toList
 
-theorem Captured.include_ (h : Captured xs P r) (all_ : ∀ x ∈ xs, x ∈ ys) : Captured ys P r := by
+theorem Captured.include_ (h : Captured grouped xs P r) (all_ : ∀ x ∈ xs, x ∈ ys) : Captured grouped ys P r := by
   obtain ⟨x,mem,proof⟩ := h; exact ⟨x,all_ _ mem,proof⟩
 
-theorem origin (plan : Rows codes path lines env prev margin xs ys) (ok : Binds P codes path) (valid : P env) (hit : x ∈ ys) :
-    Captured xs P x := by
-  let one := fun env prev m xs ys (_ : Rows codes path lines env prev m xs ys) => P env → x ∈ ys → Captured xs P x
-  let many := fun env names m xs vs ys (_ : Copies codes path lines env names m xs vs ys) =>
-    (∀ v ∈ vs, P (env.insertMany (Vive.Surface.Frame.Substitution.columns names v))) → x ∈ ys → Captured xs P x
+theorem origin (plan : Rows grouped codes path lines env prev margin xs ys) (ok : Binds P codes path) (valid : P env) (hit : x ∈ ys) :
+    Captured grouped xs P x := by
+  let one := fun env prev m xs ys (_ : Rows grouped codes path lines env prev m xs ys) => P env → x ∈ ys → Captured grouped xs P x
+  let many := fun env names m xs vs ys (_ : Copies grouped codes path lines env names m xs vs ys) =>
+    (∀ v ∈ vs, P (env.insertMany (Vive.Surface.Frame.Substitution.columns names v))) → x ∈ ys → Captured grouped xs P x
   refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ ?_ plan valid hit
   · intros; simp [one]
   · intro r m env prev tail out aligned _ _ ih valid hit
@@ -51,7 +51,7 @@ theorem origin (plan : Rows codes path lines env prev margin xs ys) (ok : Binds 
     · exact left one h
     · exact right more h
 
-theorem spelling (hit : x ∈ (members row).toList) :
+theorem spelling (hit : x ∈ (members grouped row).toList) :
     x = row ∨ ∃ cells ⊆ Vive.Source.tokens row.text,
       x = {text := "  " ++ String.intercalate " " cells, origin := {number:=row.origin.number}} := by
   unfold members at hit
@@ -70,7 +70,7 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
     intro path lines pos x ∨ (∃ n, n < lines.size ∧ x = endRow n) ∨
       (∃ n rest, Schema (content lines pos n) x rest) ∨
       (∃ j, ∃ hj : j < lines.size, ∃ env margin, P env ∧
-        ∃ original ∈ (members (instantiate {number:=j+1} lines[j] margin env "  ")).toList, Piece path index.codes original x) := by
+        ∃ original ∈ (members ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") (instantiate {number:=j+1} lines[j] margin env "  ")).toList, Piece ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path index.codes original x) := by
   obtain ⟨n,schema,rest,expanded,entries,head,_,live,_,slice,_,_,_,rows,order,title,rfl⟩ := plan
   rw [List.mem_append] at m
   rcases m with pre|data

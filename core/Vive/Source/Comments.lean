@@ -13,6 +13,13 @@ def staticTable (row : Substring) := RowHead.begins row ["static","table"]
 
 def staticCodes (row : Substring) := RowHead.begins row ["static","codes"]
 
+/-- A generated token table selects and substitutes rows before the
+    ordinary literal-table reader captures its published cells. -/
+def generatedTable (row : Substring) :=
+  staticTable row && (lineTokens row).getLast? == some "="
+
+def projectedCollection (row : Substring) := staticCodes row || generatedTable row
+
 /-- At the left margin, a physical instruction label can use any
     directive name. A braced Surface body replaces the instruction body. -/
 def procedureRow (body : Bool) (row : Substring) : Bool :=

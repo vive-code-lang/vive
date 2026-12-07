@@ -24,17 +24,17 @@ theorem physical_member (h : row ∈ bodyRows lines 1) :
   cases eq
   simp [Nat.add_comm]
 
-def Piece (path : String) (codes : Codes) (parent r : ExpandedRow) :=
+def Piece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
   r = parent ∨ ∃ src : String, ∃ ys : List ExpandedRow,
-    Rows codes path (physical src) {} none 2 (bodyRows (physical src) 1) ys ∧
+    Rows grouped codes path (physical src) {} none 2 (bodyRows (physical src) 1) ys ∧
     ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
 
 private theorem mapped {e : Except String α} (h : e.mapError f = .ok x) : e = .ok x := by
   cases e <;> simp [Except.mapError] at h ⊢
   exact h
 
-theorem piece (h : contribution path fs codes parent = .ok rs) (mem : r ∈ rs.toList) :
-    Piece path codes parent r := by
+theorem piece (h : contribution grouped path fs codes parent = .ok rs) (mem : r ∈ rs.toList) :
+    Piece grouped path codes parent r := by
   unfold contribution at h
   split at h
   · simp only [pure_bind] at h
@@ -55,12 +55,12 @@ theorem piece (h : contribution path fs codes parent = .ok rs) (mem : r ∈ rs.t
   · cases h
     exact .inl (by simpa using mem)
 
-private def append (path : String) (fs : DeclarationFamilies) (codes : Codes)
+private def append (grouped : Bool) (path : String) (fs : DeclarationFamilies) (codes : Codes)
     (acc : Array ExpandedRow) (r : ExpandedRow) : Except String (Array ExpandedRow) := do
-  return acc ++ (← contribution path fs codes r)
+  return acc ++ (← contribution grouped path fs codes r)
 
-private theorem places {rs : List ExpandedRow} (h : rs.foldlM (append path fs codes) acc = .ok out)
-    (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, Piece path codes item r := by
+private theorem places {rs : List ExpandedRow} (h : rs.foldlM (append grouped path fs codes) acc = .ok out)
+    (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, Piece grouped path codes item r := by
   induction rs generalizing acc with
   | nil => cases h; exact .inl mem
   | cons x tail ih =>
@@ -75,12 +75,12 @@ private theorem places {rs : List ExpandedRow} (h : rs.foldlM (append path fs co
       · exact .inr ⟨x,.head _,piece ok new⟩
     · exact .inr ⟨y,.tail _ hm,linked⟩
 
-theorem materialized (h : materialize path fs codes rs = .ok out) (mem : r ∈ out.toList) :
-    ∃ item ∈ rs.toList, Piece path codes item r := by
+theorem materialized (h : materialize grouped path fs codes rs = .ok out) (mem : r ∈ out.toList) :
+    ∃ item ∈ rs.toList, Piece grouped path codes item r := by
   unfold materialize at h
   split at h
   · simp only [pure_bind] at h
-    change rs.foldlM (append path fs codes) #[] = .ok out at h
+    change rs.foldlM (append grouped path fs codes) #[] = .ok out at h
     rw [←Array.foldlM_toList] at h
     exact (places h mem).resolve_left (by simp)
   · cases h

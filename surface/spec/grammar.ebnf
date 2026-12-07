@@ -109,8 +109,17 @@ typed-role = typed-names | place-selection, ":", frame-word ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
-literal-table = "static", "table", IDENT, NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT ;
+literal-table = "static", "table", IDENT,
+                ( NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT
+                | "=", NEWLINE, INDENT, generated-rows, DEDENT ) ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;
+generated-rows = generated-row, { generated-row } ;
+generated-row = literal-table-line | fragment-call, NEWLINE
+              | "static", "let", family-parameter, "=", logical-value, NEWLINE
+              | "static", "if", logical-value, NEWLINE, INDENT, generated-rows, DEDENT,
+                [ "static", "else", NEWLINE, INDENT, generated-rows, DEDENT ]
+              | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
+                NEWLINE, INDENT, generated-rows, DEDENT ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-local, { [ "," ], fragment-local } ] ;
 fragment-local = family-parameter ;

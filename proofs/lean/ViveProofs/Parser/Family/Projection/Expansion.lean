@@ -12,7 +12,8 @@ open Vive.Core.Result (bind_ok)
 
 abbrev Layout := Option (List String)
 
-def layoutAt (lines : Array String) (pos : Nat) := (Vive.Source.catalog (rawHeader lines pos)).schema?
+def layoutAt (lines : Array String) (pos : Nat) :=
+  layoutOf (rawHeader lines pos)
 
 def closing (layout : Layout) (r : String) := Vive.Source.codeBoundary layout.isSome r.toSubstring
 
@@ -111,16 +112,16 @@ def dataRows (layout : Layout) (stop : Nat) (attrs : Bool) (schema : ExpandedRow
 
 /-- A requested lookup has the ordinary plan on the projected schema and rows. -/
 def Intro (path : String) (words : List String) (number : Nat) (types : ColumnTypes) (data intro_ : Array ExpandedRow) :=
-  let header : ExpandedRow := ⟨String.intercalate " " words,{number}⟩
+  let header : ExpandedRow := ⟨String.intercalate " " (published words),{number}⟩
   if ((Vive.Source.codeParts words).1.drop 2).contains "lookup" then
     ∃ labels : Array String, Lookup.Expansion (Lookup.block path ((#[header] ++ data).map (·.text)) 0 (Thunk.pure types))
       labels.toList ∧ intro_ = labels.map fun text => {header with text}
   else intro_ = #[header]
 
-def Contributions (path : String) (fs : DeclarationFamilies) (codes : Codes) (lines : Array String)
+def Contributions (grouped : Bool) (path : String) (fs : DeclarationFamilies) (codes : Codes) (lines : Array String)
     (margin : Nat) (source expanded : List ExpandedRow) :=
-  ∃ bound raw : Array ExpandedRow, Rows codes path lines {} none margin source bound.toList ∧
-    materialize path fs codes bound = .ok raw ∧ expanded = raw.toList
+  ∃ bound raw : Array ExpandedRow, Rows grouped codes path lines {} none margin source bound.toList ∧
+    materialize grouped path fs codes bound = .ok raw ∧ expanded = raw.toList
 
 def Expansion (path : String) (lines : Array String) (pos : Nat)
     (previous : Array ExpandedRow) (fs : DeclarationFamilies) (books index : Prefix) (after_ : Nat) (out : List ExpandedRow) :=
@@ -131,7 +132,7 @@ def Expansion (path : String) (lines : Array String) (pos : Nat)
     Body.Until lines (closing layout) (pos+1) stop ∧ resume layout stop ≤ lines.size ∧ after_ = resume layout stop ∧
     Schema (content lines pos stop) schema rest ∧ (attrs → (fields index.types schema layout).tail.any (·.contains ':')) ∧
     books.advance path previous = .ok index ∧ index.stop = previous.size ∧
-    Contributions path fs index.codes lines (indent schema) (inputs selected) expanded ∧
+    Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs index.codes lines (indent schema) (inputs selected) expanded ∧
     (if lexical selected then Ordered expanded entries.toList else entries.toList = expanded) ∧
     let data := dataRows layout stop attrs schema entries
     Intro path ((tokens lines[pos]!).drop 1) (pos+1) index.types data intro_ ∧ out = intro_.toList ++ data.toList

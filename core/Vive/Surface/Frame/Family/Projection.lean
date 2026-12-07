@@ -61,8 +61,8 @@ def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
 /-- Split a grouped row after substituting its names and cells. Sorting
     and lookup then see each member with the same authored source line. -/
-def members (row : ExpandedRow) : Array ExpandedRow :=
-  if row.text.toSubstring.trimLeft.front != '(' then #[row] else
+def members (grouped : Bool) (row : ExpandedRow) : Array ExpandedRow :=
+  if !grouped || row.text.toSubstring.trimLeft.front != '(' then #[row] else
     let line : Source.Line := ⟨row.origin.number,Source.tokens row.text,none,1⟩
     ((CodeColumns.groupedRow line).map fun child =>
       {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number}}).toArray
@@ -84,7 +84,7 @@ def action (codes : Codes) (path : String) (lines : Array String) (row : Expande
     return some (row.origin.number, d)
   return none
 
-def emit (codes : Codes) (path : String) (lines : Array String) (env : Substitution.Bindings)
+def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (env : Substitution.Bindings)
     (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none) :
     Except String (Array ExpandedRow) := do
   let row :: tail := rows | return out
@@ -93,16 +93,16 @@ def emit (codes : Codes) (path : String) (lines : Array String) (env : Substitut
   match ← action codes path lines row env previous with
   | none =>
     let bound := Substitution.instantiate row.origin row.text margin env "  "
-    emit codes path lines env margin tail (out ++ members bound)
+    emit grouped codes path lines env margin tail (out ++ members grouped bound)
   | some (_, .binding name value) =>
-    emit codes path lines (env.insert name value) margin tail out
+    emit grouped codes path lines (env.insert name value) margin tail out
   | some (stop, .rows f test) =>
     let rest := tail.dropWhile (·.origin.number ≤ stop)
     let (body,next) := rest.span (fun r => margin < indent r)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let out ← f.rows.foldlM (fun acc values =>
-      emit codes path lines (env.insertMany (Substitution.columns f.names values)) (indent first) body acc) out
-    emit codes path lines env margin next out test
+      emit grouped codes path lines (env.insertMany (Substitution.columns f.names values)) (indent first) body acc) out
+    emit grouped codes path lines env margin next out test
 partial_fixpoint
 
 def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=
@@ -112,19 +112,19 @@ def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=
 /-- Resolve one contribution after substituting its enclosing loop. Project
     the fragment's own loops over its physical rows, reporting a malformed
     body at its authored site. Generated members identify their invocation. -/
-def contribution (path : String) (families : DeclarationFamilies) (codes : Codes)
+def contribution (grouped : Bool) (path : String) (families : DeclarationFamilies) (codes : Codes)
     (row : ExpandedRow) : Except String (Array ExpandedRow) := do
   unless FamilyFragment.invokes row do return #[row]
   let prepared : FamilyPass.Prepared := ⟨families,{},false,#[row],Thunk.pure (.ok codes)⟩
   let some source ← FamilyFragment.finish path prepared | return #[row]
   let lines := (source.source.splitOn "\n").toArray
-  let members_ ← (emit codes path lines {} 2 (bodyRows lines 1) #[]).mapError (source.locateError (some path))
+  let members_ ← (emit grouped codes path lines {} 2 (bodyRows lines 1) #[]).mapError (source.locateError (some path))
   return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
 
-def materialize (path : String) (families : DeclarationFamilies) (codes : Codes)
+def materialize (grouped : Bool) (path : String) (families : DeclarationFamilies) (codes : Codes)
     (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
   unless rows.any FamilyFragment.invokes do return rows
-  rows.foldlM (fun out row => return out ++ (← contribution path families codes row)) #[]
+  rows.foldlM (fun out row => return out ++ (← contribution grouped path families codes row)) #[]
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
 
@@ -151,16 +151,24 @@ structure Result (pos size : Nat) where
 
 def rawHeader (lines : Array String) (pos : Nat) := (Source.tokens (lines[pos]?.getD "")).drop 1
 
+/-- Token tables use the same indented row producer, then publish
+    their header and cells to the existing literal reader. -/
+def layoutOf (raw : List String) :=
+  if raw.head? == some "table" then some [] else (Source.catalog raw).schema?
+
+def published (raw : List String) :=
+  if raw.head? == some "table" then "static" :: raw.dropLast else raw
+
 def expand (path : String) (lines : Array String) (pos : Nat)
     (previous : Array ExpandedRow) (p : Prefix) (families : DeclarationFamilies) : Except String (Result pos lines.size) := do
   let site := Site.atPosition (pos+1) 1
   let raw := rawHeader lines pos
-  let layout := (Source.catalog raw).schema?
+  let layout := layoutOf raw
   let endAt := fun s : String => Source.codeBoundary layout.isSome s.toSubstring
   let stop := FamilyBody.next lines endAt (pos+1)
   let next := if layout.isSome then stop else stop+1
   if h : next ≤ lines.size then
-    let header : ExpandedRow := ⟨String.intercalate " " raw,{number:=pos+1}⟩
+    let header : ExpandedRow := ⟨String.intercalate " " (published raw),{number:=pos+1}⟩
     let rows := bodyRows (lines.extract (pos+1) stop) (pos+2)
     let schema :: rest := collectColumns rows | failAt path site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous
@@ -170,8 +178,9 @@ def expand (path : String) (lines : Array String) (pos : Nat)
       failAt path site "S_SYNTAX" "expected columns after static codes"
     let body := if attributes && layout.isNone then rest else rows
     let sorted := body.head?.any fun row => Source.tokens row.text == ["order","by","name"]
-    let expanded ← emit index.codes path lines {} (indent schema) (if sorted then body.drop 1 else body) #[]
-    let expanded ← materialize path families index.codes expanded
+    let grouped := raw.head? != some "table"
+    let expanded ← emit grouped index.codes path lines {} (indent schema) (if sorted then body.drop 1 else body) #[]
+    let expanded ← materialize grouped path families index.codes expanded
     let entries := if sorted then byName expanded else expanded
     let columns := if attributes then #[schema] else #[]
     let data := if layout.isSome then entries else (columns ++ entries).push ⟨"end",{number:=stop+1}⟩

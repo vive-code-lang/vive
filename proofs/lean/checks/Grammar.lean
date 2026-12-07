@@ -155,6 +155,13 @@ fn score a b:word -> total:word
   discard <| IO.ofExcept (Vive.Source.parse measures)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "shared literal rows" measures .logical)
 
+  let factors := "static table Factors =
+  static for key coefficient in [left 3, right 5]
+    (key, coefficient)"
+  discard <| IO.ofExcept (Grammar.recognize grammar "literal-table" "generated tuples" factors .logical)
+  if (Grammar.recognize grammar "literal-table" "literal cells" (factors.replace " =" "") .logical).isOk then
+    throwError "accepted nested row generation without ="
+
   let continued := "fn probe() -> out:word
   static for (x, y) in [(2,3)
                         , (5,

@@ -313,6 +313,25 @@ can use the same two loops to build an index or call the generated
 functions. The [package example](../tests/integration/packages/mixed_check.py)
 reorders an imported table and exercises the rebuilt index.
 
+Use `static table Name =` to derive rows for several consumers.
+The [byte-pixel example](../examples/byte_pixels.vive) specifies each
+color channel's shift and bit count once. Its encoder and decoder
+use the same masks.
+
+```vive
+static table Fields
+  red 5 3, green 2 3, blue 0 2
+
+static table Masks =
+  static for channel shift bits in Fields
+    static let mask = (1 << bits) - 1
+    (channel, shift, mask)
+```
+
+This expands to three rows with masks 7, 7 and 3. The schema takes
+no runtime storage. Run `vive run core/examples/byte_pixels.vive demo`
+from the repository root to decode and re-encode 213.
+
 ### Tabulate an indexed value
 
 A unary function can compute a table of its first results at build time.

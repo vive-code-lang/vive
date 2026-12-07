@@ -901,16 +901,19 @@ def literal_row_templates(tmp):
     app.mkdir()
     table = api / 'rules.vive'
     (api / 'vive.toml').write_text('[package]\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n')
-    table.write_text('''static table Factors
-  left 2, left 3, right 5
+    table.write_text('''static table Factors =
+  left 2
+  static for key coefficient in [left 3, right 5]
+    (key, coefficient)
 static table Single
   left 1
 static table Main
   score Factors
 static table Extra
   scalar Single
-static table Groups
-  Main, Extra
+static table Groups =
+  static for name in [Main, Extra]
+    name
 family Scorer name collection
   fn name val left:word -> result:word
     right := left +% 1

@@ -63,7 +63,7 @@ private theorem Indexed.scope (h : Indexed i) :
     exact local_ (by simpa using hit)
 
 private def Projected (ps : Projections) :=
-  ∀ (name : String) file source, ps[name]? = some (file,source) → Books source.get
+  ∀ (name : String) file source, ps.groups[name]? = some (file,source) → Books source.get
 
 private def Routed (scopes : ProjectionScopes) := ∀ file, Projected (scopes.getD file {})
 
@@ -93,15 +93,20 @@ private theorem projected (f : Files) :
     apply List.foldlRecOn (motive := Projected)
     · exact ok.2
     intro table keep key _ name owner source hit
-    rw [Std.TreeMap.getElem?_insert] at hit
-    split at hit
-    · cases Option.some.inj hit
-      change Books (f.projectedCodes _ _ _ _ _)
-      unfold Files.projectedCodes
-      split
-      · exact codeHeaders_books
-      · exact init
-    · exact keep name owner source hit
+    cases key with
+    | table _ => exact keep name owner source hit
+    | codes key =>
+      simp only [Projections.insert] at hit
+      rw [Std.TreeMap.getElem?_insert] at hit
+      split at hit
+      · cases Option.some.inj hit
+        change Books (f.projectedCodes _ _ _ _ _)
+        unfold Files.projectedCodes
+        split
+        · exact codeHeaders_books
+        · exact init
+      · exact keep name owner source hit
+
 
 theorem declarationCodes {files : Files}
     (parsed : ∀ file m, files.declaredModule? file = some m →
@@ -112,7 +117,7 @@ theorem declarationCodes {files : Files}
     unfold index Files.declarationIndex
     dsimp only
     constructor
-    · apply List.foldlRecOn (motive := fun s : DeclarationIndex × Std.HashMap String (String × List String) => Indexed s.1)
+    · apply List.foldlRecOn (motive := fun s : DeclarationIndex × Std.HashMap String (String × List Vive.Source.Collection) => Indexed s.1)
       · exact ⟨fun _ => by simpa using init,by simp⟩
       · rintro ⟨i,p⟩ h ⟨f,s⟩ _
         exact h.add (earlyProvider_books (parsed f))

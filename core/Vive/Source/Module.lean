@@ -13,7 +13,7 @@ open Bodies (logicalHead)
 
 /-- A candidate physical row that requests declaration or fragment expansion. -/
 def familyHead (s : Substring) :=
-  (Surface.Frame.hasCodeLookup s || Source.staticCodes s) || Surface.Frame.FamilyDirective.any s
+  (Surface.Frame.hasCodeLookup s || Source.projectedCollection s) || Surface.Frame.FamilyDirective.any s
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
@@ -61,10 +61,13 @@ def RowOrigins.addProvider (index : RowOrigins) (file : String) (provider : Fram
 
 /-- A diamond reaches one authored table. Distinct visible providers
     sharing a collection name are diagnosed by the selection. -/
-def RowOrigins.lookup? (index : RowOrigins) (paths : Thunk Reachable.Paths) (name : String) :
-    Option Surface.Frame.NamedRows :=
-  (index.getD name []).foldl (fun found (file,t) =>
-    if paths.get.contains file then Surface.Frame.NamedRows.merge? found (some t) else found) none
+private def visibleRows? (providers : List (String × α)) (paths : Thunk Reachable.Paths)
+    (resolve : α → Option Surface.Frame.NamedRows) : Option Surface.Frame.NamedRows :=
+  providers.foldl (fun found (file,t) =>
+    if paths.get.contains file then Surface.Frame.NamedRows.merge? found (resolve t) else found) none
+
+def RowOrigins.lookup? (index : RowOrigins) (paths : Thunk Reachable.Paths) (name : String) :=
+  visibleRows? (index.getD name []) paths some
 
 private def Origins.lookup? (origins : Origins α) (paths : Thunk Reachable.Paths)
     (name : String) : Option α := do
@@ -465,7 +468,7 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (needed : Strin
   let initial : Surface.Frame.Codes × Surface.Frame.ColumnTypes := ({},{})
   let index := rows.foldl (init := initial) fun state r => Id.run do
     let words := lineTokens r.slice
-    if staticTable r.slice && !hidden.get.contains r.number then
+    if staticTable r.slice && !generatedTable r.slice && !hidden.get.contains r.number then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
       let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
       return (state.1.includeTable (expansion.elim d (locateDeclaration · d)),state.2)
@@ -505,13 +508,29 @@ def DeclarationIndex.add (index : DeclarationIndex) (file : String) (provider : 
 /-- The first phase indexes literal rows. Generated families are shared
     thunks ordered by imports and are forced only by a declaration that
     selects one of them. -/
-abbrev Projections := Std.TreeMap String (String × Thunk Surface.Frame.Codes)
+abbrev Projection := String × Thunk Surface.Frame.Codes
 
-def Projections.lookup? (table : Projections) (paths : Thunk Reachable.Paths)
+structure Projections where
+  groups : Std.TreeMap String Projection := {}
+  tables : Std.TreeMap String (List Projection) := {}
+
+inductive Collection where
+  | codes (name : String)
+  | table (name : String)
+
+def Projections.insert (index : Projections) (key : Collection) (provider : Projection) :=
+  match key with
+  | .codes n => {index with groups := index.groups.insert n provider}
+  | .table n => {index with tables := index.tables.insert n (provider :: index.tables.getD n [])}
+
+def Projections.lookup? (index : Projections) (paths : Thunk Reachable.Paths)
     (name : String) : Option Surface.Frame.CodeGroup := do
-  let (file,rows) ← table[name]?
+  let (file,rows) ← index.groups[name]?
   guard (paths.get.contains file)
   rows.get.group? name
+
+def Projections.lookupRows? (index : Projections) (paths : Thunk Reachable.Paths) (name : String) :=
+  visibleRows? (index.tables.getD name []) paths fun sources => sources.get.staticTables[name]?
 
 /-- Keep each lazy scope in the closure so selections reuse it. -/
 @[noinline] def DeclarationIndex.lookup? (scope : Thunk Surface.Frame.Codes) (external : Surface.Frame.Codes)
@@ -524,7 +543,9 @@ def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : S
   let scope := literal.map fun providers =>
     (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths).codes
   {indirect := some (DeclarationIndex.lookup? scope external earlier paths)
-   inheritedRows? := fun n => Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths n) (external.namedRows? n)}
+   inheritedRows? := fun n =>
+     let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths n) (earlier.get.lookupRows? paths n)
+     Surface.Frame.NamedRows.merge? imported (external.namedRows? n)}
 
 def Files.projectedCodes (files : Files) (file src : String) (available : FamilyMap)
     (templates : Surface.Frame.DeclarationFamilies) (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
@@ -546,7 +567,7 @@ abbrev DeclarationScopes := DeclarationIndex × Thunk ProjectionScopes
     They all look up projected names in the same preceding index. -/
 def Files.projectionIndex (files : Files) (available : FamilyMap)
     (external : Surface.Frame.Codes) (templates : Surface.Frame.DeclarationFamilies)
-    (literal : DeclarationIndex) (pending : Std.HashMap String (String × List String)) : ProjectionScopes :=
+    (literal : DeclarationIndex) (pending : Std.HashMap String (String × List Collection)) : ProjectionScopes :=
   if pending.isEmpty then {} else
     let seed : ProjectionScopes × Projections := ({},{})
     (files.importOrder.foldl (init:=seed) fun (scopes,earlier) component =>
@@ -563,12 +584,13 @@ def Files.projectionIndex (files : Files) (available : FamilyMap)
 def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {})
     (templates : Surface.Frame.DeclarationFamilies := {})
     (available : FamilyMap := files.availableFamilies.toOption.getD {}) : DeclarationScopes :=
-  let seed : DeclarationIndex × Std.HashMap String (String × List String) := ({},{})
+  let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
     let rows := Headers.groups src
     let hidden := Thunk.mk fun _ => Comments.hidden src
     let names := rows.toList.filterMap fun row =>
-      if staticCodes row.slice && !hidden.get.contains row.number then (lineTokens row.slice)[2]? else none
+      if !projectedCollection row.slice || hidden.get.contains row.number then none
+      else (lineTokens row.slice)[2]?.map (if staticCodes row.slice then Collection.codes else Collection.table)
     let pending := if names.isEmpty then pending else pending.insert file (src,names)
     (index.add file (files.earlyProvider file rows (fun _ => true)),pending)
   (literal,Thunk.mk fun _ => files.projectionIndex available external templates literal pending)
