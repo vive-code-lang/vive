@@ -237,6 +237,22 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         integerInto s (some d) v out
         return v
       return out
+    if Surface.Frame.extremum target then
+      let shapes := ctx.source.environment.shapes
+      if let some ty := ((← dst.mapM typeOf).join <|> expected).filter shapes.fixedInteger then
+        let [a,b] := args | throw "expected two operands"
+        let (x,y) ← a.pair b
+        let widen := fun (e : Input) (src : String) => do
+          let from_ ← typeOf src
+          unless shapes.extremumFits ty src from_ do throw "extremum operand outside the result domain"
+          if !from_.any shapes.fixedInteger then return src
+          let w ← temporary
+          integerInto e.term.site (some .word) w src
+          return w
+        let word ← builtin token.toSite target [← widen a x, ← widen b y] none
+        let out ← result dst ty
+        castInto token.toSite out word
+        return out
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
   match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with

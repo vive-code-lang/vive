@@ -1929,10 +1929,24 @@ mutual
               integerInto t.toSite (some d) result out
               return result
             return out
-          let #[x,y] ← operands args | problem t "min and max take two words"
-          let r ← resultPlace dest
+          let target := ((← dest.mapM placeType).join <|> expected).filter s.shapes.fixedInteger
+          let (x,y) ← if let some ty := target then do
+            let (x,y) ← pair a b
+            let widen := fun (e : Expr) (src : String) => do
+              let from_ ← placeType src
+              unless s.shapes.extremumFits ty src from_ do problem t s!"{t.text} operand does not fit {ty}"
+              if from_.any s.shapes.fixedInteger then promoteInteger e.site src "word" .word else pure src
+            pure (← widen a x, ← widen b y)
+          else do
+            let #[x,y] ← operands args | problem t "min and max take two words"
+            pure (x,y)
+          let r ← resultPlace (if target.isSome then none else dest)
           let (yes,no) := if t.text == "min" then (x,y) else (y,x)
           emit t.toSite ["select.lt",r,x,y,yes,no]
+          if let some ty := target then
+            let out ← dest.elim (freshSlot ty) pure
+            castInto t.toSite out r
+            return out
           return r
         let args ← operands args
         let r ← resultPlace dest

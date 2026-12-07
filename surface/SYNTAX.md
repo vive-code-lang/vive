@@ -1680,6 +1680,11 @@ to the range from −16 through 15. The literals inherit the type of
 `n`. You can also give the operands different integer types when
 one contains the full range of the other. See the [nested example](../core/tests/integration/integers/kernels.vive).
 
+For unsigned inputs, `min` and `max` yield a word by default. A typed
+destination can receive the selected value when it admits both input
+ranges. For instance, a loop with `best:u32` and `key:u16` can update
+`best = max(best key)`. An inner sum keeps its own arithmetic domain.
+
 In an ambient scope, `max(a,b)` selects the second floating value when
 `a < b`. For `min(a,b)`, the test is `b < a`. Both preserve the first
 operand's bits on a tie or unordered comparison. For example, `min(-0.0,0.0)`

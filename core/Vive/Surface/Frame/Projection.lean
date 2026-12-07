@@ -366,6 +366,11 @@ def RecordShapes.extremum? (shapes : RecordShapes) (ambient : Bool) (a b : Expr)
   guard (shapes.canBeNegative ty)
   return ty
 
+/-- Test the evaluated operand before word promotion erases its domain. -/
+def RecordShapes.extremumFits (shapes : RecordShapes) (target value : String) (source : Option String) : Bool :=
+  if let some n := value.toNat? then (shapes.integerDomain? target).any (·.contains n)
+  else !(source.any shapes.canBeNegative || shapes.integerFit source (some target) matches .checked)
+
 def residentStore (kind : String) : Bool :=
   kind == "buffer" || kind == "slots" || kind == "cell"
 

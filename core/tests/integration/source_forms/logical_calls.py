@@ -1746,6 +1746,35 @@ fn caller(data:bytes, mode) -> a b c
         assert result.returncode == 1 and message in result.stderr
 
 
+def check_unsigned_extrema(work):
+    source = """places: word
+private fn score x:u32 -> key:u32
+  if x == u32.max return 0
+  return x
+private fn advance edit x:u16 -> next:u8
+  x += 1
+  return u8(x)
+fn caller src:bytes seed -> peak low count
+  best := score(u32(seed))?
+  for raw in src.u32le
+    key := score(u32(raw))?
+    best = max(best key)
+  n := u16(seed & 127)
+  let prior:u16
+  prior = min(n, advance(edit n)?)
+  return best, prior, n
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD])
+    data = (c.c_uint8 * 8)(9, 0, 0, 0, 255, 255, 255, 255)
+    assert observe(fn, data, 8, 3) == (9, 3, 4)
+    assert observe(fn, data, 0, 20) == (20, 20, 21)
+    check_framed(work)
+    path = work / "bad.vive"
+    path.write_text(source.replace("max(best key)", "max(best seed)"))
+    bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True)
+    assert bad.returncode and b"does not fit u32" in bad.stderr
+
+
 def check_result_cells(work):
     fn = export(work, """places: word
 private fn order x y -> first last ! first last
@@ -2811,7 +2840,7 @@ def main():
         check_named_literal_rows, check_fragment_inputs, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
-        check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_tuple_columns, check_column_predicates, check_trailing_dimensions, check_opened_members,
+        check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
