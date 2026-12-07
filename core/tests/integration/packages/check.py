@@ -1324,7 +1324,8 @@ private fn local_value() -> out:word = 7
 private fn supplied() -> out:word = outside()?
 bind choose<i32> local_value
 bind choose<word> supplied
-fn observed() -> out:word = choose<{ty}>()?
+private fn through<P>() -> out:word = choose<P>()?
+fn observed() -> out:word = through<{ty}>()?
 """
     (app/"lib.vive").write_text(source.format(ty="i32"))
     invoke(app, cache, "emit", "-o", work/"selected")
