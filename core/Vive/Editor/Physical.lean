@@ -100,7 +100,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let tokens := fieldTokens doc t
       let mut fields := {}
       for f in r.fields do
-        unless r.canReadFieldFrom (some origin) f.name do continue
+        unless r.canReadFieldAt ⟨origin,some origin⟩ f.name do continue
         let some t := tokens[f.name]? | continue
         let sym := doc.symbol t .field (f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling)
         fields := fields.insert f.name {sym with typeName := recordName f.ty}

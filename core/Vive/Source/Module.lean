@@ -173,7 +173,7 @@ def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : D
   let locate := expanded.locate
   let template := (expanded.site? d.header.number).bind (·.file)
   {d with header := locate d.header, body := d.body.map locate,
-          localHeader := d.localHeader && (template.isNone || template == expanded.localFamilyFile)}
+          localHeader? := if template.isNone || template == expanded.localFamilyFile then d.localHeader? else none}
 
 def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)
     (types : Surface.Frame.TypeNames) (expanded : Except String (Option Surface.Frame.Expansion)) :

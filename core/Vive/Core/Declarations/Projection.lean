@@ -148,6 +148,7 @@ def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Boo
        if d.valueInputs.contains a.name then some true else none⟩ }
 
 private def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=
+  let origin := origin.map fun file => r.layoutAuthority ⟨file,some file⟩
   let fields := r.fields.filterMap fun f =>
     if r.canReadFieldFrom origin f.name then some ⟨f.name, f.ty⟩ else none
   { name := r.name, params := r.params, resource := r.isResource, hostOwned := r.isHostOwned,

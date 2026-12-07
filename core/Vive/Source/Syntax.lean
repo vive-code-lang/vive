@@ -114,7 +114,7 @@ def statement (words : List String) : Option String × List String :=
     lines; interpretation of a table row, frame field or instruction belongs
     to the declaration which owns it. -/
 structure Declaration where
-  localHeader : Bool := true
+  localHeader? : Option Bool := some true
   header : Line
   body : Array Line := #[]
   procedure : Option Procedure := none
@@ -145,7 +145,7 @@ def Declaration.words (d : Declaration) : List String :=
 def Declaration.isPrivate (d : Declaration) := d.header.words.head? == some "private"
 
 def Declaration.issuedIn (d : Declaration) (path : String) :=
-  if d.localHeader && d.header.file == some path then some path else none
+  if d.localHeader? == some true && d.header.file == some path then some path else none
 
 structure Module where
   file : Option String
