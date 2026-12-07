@@ -68,7 +68,8 @@ def destination (v : Variable) : Read Unit := do
   keyword v.name
 
 def issued (read : Read α) : Read α := do
-  keyword "VV_IEEE_EVAL" <|> keyword "VV_IEEE_TRAPPING"
+  keyword "VV_IEEE_EVAL" <|> keyword "VV_IEEE_TRAPPING" <|>
+    keyword "VV_IEEE_EVAL_WORD" <|> keyword "VV_IEEE_TRAPPING_WORD"
   paren read
 
 def operand (params : List Variable) (i : Nat) : Read Unit := do

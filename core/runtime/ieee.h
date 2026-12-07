@@ -125,13 +125,19 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
    order the operation after prior effects, and its result orders it
    before later effects. */
 #if defined(__GNUC__) && !defined(__clang__)
-#define VV_IEEE_EVAL(value) __extension__ ({ \
+#define VV_IEEE_EVAL_AS(reg, value) __extension__ ({ \
     __typeof__(+(value)) vv_operand = (value); \
-    __asm__ __volatile__("" : "+" VV_IEEE_REGISTER (vv_operand) : : "memory"); \
+    __asm__ __volatile__("" : "+" reg (vv_operand) : : "memory"); \
     vv_operand; \
 })
+#define VV_IEEE_EVAL(value) VV_IEEE_EVAL_AS(VV_IEEE_REGISTER, value)
+/* Comparisons and conversions to integers produce ordinary word results. */
+#define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL_AS("r", value)
+#define VV_IEEE_TRAPPING_WORD(value) VV_IEEE_EVAL_WORD(value)
 #else
 #define VV_IEEE_EVAL(value) VV_IEEE_CONSTANT(value)
+#define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL(value)
+#define VV_IEEE_TRAPPING_WORD(value) VV_IEEE_TRAPPING(value)
 #endif
 
 /* With traps unmasked, even a scalar operator can signal before its
