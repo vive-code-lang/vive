@@ -113,8 +113,7 @@ private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown
     groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
   return order.toList.filterMap groups.get?
 
-/-- A local copy of a public worker has one body. Keep each literal that
-    agrees at every call. Once a position disagrees, stop looking it up. -/
+/-- To use one local body, keep each literal that agrees at every call. Once a position disagrees, stop looking it up. -/
 private def CallIndex.uniform? (index : CallIndex) (q : CheckedProc) : Option Group := do
   let sites ← index.sites[q.decl.name]?
   let first :: rest := sites | none
@@ -220,7 +219,8 @@ def leafPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : 
     inputs and counting the reachable operations in the residual worker.
     Equal argument tuples share a body. With one context the original worker
     can specialize in place. Several private contexts share one callee-wide allowance
-    for additional instructions. Opaque calls retain the general body. -/
+    for additional instructions. A public copy can split only if the
+    variants cover every call and together fit one original body. -/
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
   if g.procs.length < 2 then return ⟨g,{}⟩
   let classes := localIndex g root
@@ -233,7 +233,9 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   for member : q in g.procs do
     let name := q.decl.name
     if q.code.size > work then continue
-    let entries := if q.decl.isPrivate then classes.groups q else (classes.uniform? q).toList
+    let entries := if q.decl.isPrivate then classes.groups q else match classes.uniform? q with
+      | some group => [group]
+      | none => classes.groups q true
     unless entries.any (!·.arguments.isEmpty) do continue
     let original := issued (q.reachable.toOption.getD [])
     let mut variants := #[]
@@ -242,13 +244,16 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       if q.code.size > work then break
       work := work - q.code.size
       if let some v := residual? q inputs group original then variants := variants.push v
+    let contexts := entries.length
+    let shared := contexts == 1
+    if !q.decl.isPrivate && !shared then
+      if variants.size != contexts || variants.foldl (fun n v => n + v.residual) 0 > original then continue
     let ranked := variants.qsort fun a b =>
       let gain := fun (v : Variant q) => v.group.count*(original-v.residual)
       gain a * b.residual > gain b * a.residual
     let mut budget := original
     for v in ranked do
       let count := v.group.count
-      let shared := entries.length == 1
       -- An additional specialized body consumes its full residual.
       let charge := if shared then 0 else v.residual
       if charge > budget then continue

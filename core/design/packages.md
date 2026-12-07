@@ -780,8 +780,15 @@ otherwise prevent the native compiler from inlining hot calls. This
 rule estimates cost from reachable instructions. It cannot predict
 every native inlining decision.
 
-The [planner](../Vive/Core/Optimize/ContextCalls.lean) visits each argument
-list once and stops looking up positions that disagree. The exported worker
+If no position agrees, the [planner](../Vive/Core/Optimize/ContextCalls.lean)
+groups the calls by their known arguments. For example, callers
+of the same arithmetic helper may ask for addition and subtraction.
+Vive splits the local worker only if every call is covered and
+the versions together fit the estimated cost of the general body.
+Each version can then participate in loop optimization. A call
+without any known input keeps the general body available.
+
+The exported worker
 accepts the full input domain. Native providers, callbacks and resident
 editors keep their own inputs and trust requirements.
 
