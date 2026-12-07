@@ -168,3 +168,15 @@ next_row: add row row 1
   jump rows
 done: return ok
 end
+
+private fn copy_owner(edit dst:mutbytes, src:&owner, count:word)
+  for i in ..count
+    dst[i] = src[i] & 255
+
+fn borrowed_words(edit dst:mutbytes, size count:word)
+  let src:owner
+  owner.new src size ?
+  using src
+  for i in ..size
+    src[i] = i +% 1
+  copy_owner(edit dst, &src, count)?

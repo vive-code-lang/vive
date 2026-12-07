@@ -28,6 +28,7 @@ def check_native(out):
         "fill_columns": [PTR, SIZE, WORD, WORD],
         "pointwise_pair": [PTR, SIZE, WORD],
         "row_pair": [PTR, SIZE, WORD],
+        "borrowed_words": [PTR, SIZE, WORD, WORD],
     }
     files = []
     for name in shapes:
@@ -77,6 +78,12 @@ def check_native(out):
                     expected[i] = (x & -x).bit_length() - 1 if x else 64
             got = functions[root](data, extent, n)
             assert (got, bytes(data)) == (count <= extent, expected), (root, n, extent)
+    for size, n, capacity in [(0, 0, 8), (16, 16, 16), (9, 15, 16), (16, 15, 7)]:
+        dest = (BYTE * 16)()
+        copied = min(size, n, capacity)
+        ok = functions["borrowed_words"](dest, capacity, size, n)
+        assert ok == (copied == n)
+        assert bytes(dest) == bytes(range(1, copied + 1)) + bytes(16 - copied)
     before = bytes(source)
     assert not functions["transpose_band"](source, 320, source, 320, 8, 8)
     assert bytes(source) == before

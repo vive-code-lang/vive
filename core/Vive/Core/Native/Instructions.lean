@@ -44,9 +44,12 @@ def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : St
     "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ byteString literal.data ++
       ", " ++ toString literal.data.size ++ " };"
 
+/-- The storage object of a value or a borrowed reference to that value. -/
+def Emitter.storagePlace (e : Emitter) (i : Nat) (ty := e.slots[i]!.ty) : String :=
+  if ty matches .ref _ then "(*" ++ e.place i ++ ")" else e.place i
+
 def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
-  if let .ref _ ← e.typeAt i then return "(*" ++ e.place i ++ ")"
-  return e.place i
+  return e.storagePlace i (← e.typeAt i)
 
 open Instructions
 

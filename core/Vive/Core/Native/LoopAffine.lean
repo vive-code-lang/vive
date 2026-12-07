@@ -50,7 +50,7 @@ private def affineActions (e : Emitter) (plan : Loops.Affine.Plan e.proc)
     return loop :: (← affineActions e plan stage cleanups sites tail)
 
 private def arrayBase (e : Emitter) (a : Access) : String :=
-  e.place a.view ++ ".data" ++ (a.address.base.map (fun i => " + " ++ e.place i)).getD "" ++
+  e.storagePlace a.view ++ ".data" ++ (a.address.base.map (fun i => " + " ++ e.place i)).getD "" ++
     (if a.address.offset == 0 then "" else s!" + UINT64_C({a.address.offset})")
 
 private def pointAddress (base : String) (a : Access) (row column : String) : String :=
@@ -114,8 +114,8 @@ private def affineBody (e : Emitter) (plan : Loops.Affine.Plan e.proc) (point : 
 
 def affineLoop (e : Emitter) (plan : Loops.Affine.Approved e.proc) (original : Statement)
     (cleanups : List (List Nat) := []) : Result Statement := do
-  let spelling : Spelling := ⟨e.place,(fun n => s!"UINT64_C({n})"),(fun v => s!"{e.place v}.len"),
-    fun x y => s!"!vv_byte_ranges_overlap({e.place x}.data, {e.place x}.len, {e.place y}.data, {e.place y}.len)"⟩
+  let spelling : Spelling := ⟨e.place,(fun n => s!"UINT64_C({n})"),(fun v => s!"{e.storagePlace v}.len"),
+    fun x y => s!"!vv_byte_ranges_overlap({e.storagePlace x}.data, {e.storagePlace x}.len, {e.storagePlace y}.data, {e.storagePlace y}.len)"⟩
   let mut pieces := []
   let mut finish := []
   let sites := GuardedAccess.point plan

@@ -80,6 +80,7 @@ theorem place (e : Emitter) (i : Nat) : ∃ ts p, ObjectCode (e.place i) ts p :=
 theorem contents {e : Emitter} (ok : e.contents slot_ = .ok view) : ∃ ts p, ObjectCode view ts p := by
   obtain ⟨ts,p,code⟩ := place e slot_
   obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok
+  unfold Emitter.storagePlace at ok
   split at ok <;> cases Except.ok.inj ok
   · exact ⟨_,_,code.indirect⟩
   · exact ⟨_,_,code⟩

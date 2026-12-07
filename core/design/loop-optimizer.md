@@ -411,6 +411,11 @@ cells at every step, even across views.
 Shifting the output into a later input cell preserves the ordered path,
 where each read can see the preceding store.
 
+[An affine loop reading a borrowed owner](../tests/integration/loop_affine/kernels.vive)
+uses the same descriptor for its extent check and its reads.
+If an input or destination is shorter than requested, the ordinary
+loop commits the valid prefix before it refuses.
+
 In [`converted_rows`](../tests/integration/typed_lanes/maps.vive),
 each row starts by reading a key. The planner can prove that the matrix
 fits without reading any keys. The key load stays in its original place,
