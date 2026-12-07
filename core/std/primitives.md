@@ -320,6 +320,35 @@ directions preserve every bit within the chosen width, including the
 sign of zero and the sign and payload of a NaN.
 [Round-trip proofs](../../proofs/lean/ViveProofs/Arithmetic/Order/Result.lean)
 
+### Find the smallest or largest number in a sequence
+
+For a reduction, keep only the best unsigned key. Convert each input
+once and decode the winner at the end.
+
+```vive
+import std/ieee_order.vive
+instantiate FloatNumberKey rank u32 f32.inf.bits
+
+fn minimum values:u32[] -> bits:word
+  let best:u32 = 0
+  for x in values
+    best = max(best, rank(x, u32.max)?)
+  if !best return f32.nan.bits
+  return f32_bits_from_sort_key((best ^ u32.max).bits)?
+```
+
+For a maximum, pass zero to `rank` and decode `best.bits` directly.
+In both directions, a NaN contributes zero. If the sequence is empty
+or contains only NaNs, the example returns a canonical NaN. Negative
+zero ranks immediately below positive zero.
+
+The family takes the name of the key function, the unsigned storage
+type and the encoding of positive infinity. For example, use
+`instantiate FloatNumberKey half u16 0x7c00` for binary16.
+The sign must occupy the top bit, and larger magnitudes than infinity
+must denote NaNs. Supply zero or the storage type's maximum as the
+second argument to the generated function.
+
 Inside a loop, `expand FloatSortKey key raw F` and
 `expand FloatSortBits raw key F` perform these operations in the caller.
 Each reads its input once and masks it to the width of `F`. Choose

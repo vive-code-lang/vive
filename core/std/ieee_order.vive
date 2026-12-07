@@ -60,3 +60,17 @@ static for F in [f32, f64]
 
   fn {F}_bits_from_sort_key key -> raw
     expand FloatSortBits ..
+
+# Maximum unsigned key wins. Invert the order for a minimum.
+family FloatNumberKey method U inf
+  fn method bits reverse:U -> key:U
+    static let top = U.bit_width - 1
+    static let low = U.msb_mask - 1
+    let magnitude flip missing:U
+    magnitude = bits & low
+    flip = (0 -% (bits >>% top) & low) | U.msb_mask
+    key = bits ^ flip ^ reverse
+    # Both magnitudes fit below the sign bit. The high bit of their
+    # difference therefore marks a NaN, whose key must lose either way.
+    missing = (inf -% magnitude) >>% top
+    key &= missing -% 1

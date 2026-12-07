@@ -96,6 +96,10 @@ def order(lib, width, infinity, quiet):
 
     key = getattr(lib, f'vive_f{width}_bits_sort_key')
     restore = getattr(lib, f'vive_f{width}_bits_from_sort_key')
+    rank = getattr(lib, f'vive_rank{width}')
+    lane = C.c_uint32 if width == 32 else C.c_uint64
+    rank.argtypes, rank.restype = [lane, lane, C.POINTER(lane)], C.c_bool
+    score = lane()
     for fn in (key, restore):
         fn.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
         fn.restype = C.c_bool
@@ -105,6 +109,9 @@ def order(lib, width, infinity, quiet):
         assert key(bits | noise, out) and previous < out.value < 2 * sign
         previous = out.value
         assert restore(previous | noise, out) and out.value == bits
+        for reverse in (0, 2 * sign - 1):
+            assert rank(bits, reverse, score)
+            assert score.value == (0 if (bits & (sign - 1)) > infinity else previous ^ reverse)
 
     def decode(bits):
         return struct.unpack('<f' if width == 32 else '<d', bits.to_bytes(width//8, 'little'))[0]
@@ -465,6 +472,13 @@ if __name__ == '__main__':
         cases = literals(out)
         for module in ('ieee_bits', 'ieee_order', 'float_int', 'compact_float_bits', 'binary16'):
             source = CORE/'std'/f'{module}.vive'
+            if module == 'ieee_order':
+                custom = out/'order.vive'
+                custom.write_text(source.read_text() + """
+instantiate FloatNumberKey rank32 u32 f32.inf.bits
+instantiate FloatNumberKey rank64 u64 f64.inf.bits
+""")
+                source = custom
             if module == 'compact_float_bits':
                 custom = out/'compact.vive'
                 custom.write_text(source.read_text() + """
