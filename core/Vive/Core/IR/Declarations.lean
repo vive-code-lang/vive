@@ -230,7 +230,7 @@ def Line.words (ln : Line) := ln.content.words
     Preserve the author’s name and location through private specialization. -/
 structure TableSpec where
   count : Nat
-  width : WordWidth
+  width : Option WordWidth
   sourceName : String := ""
   location : String := ""
   deriving Repr, Inhabited

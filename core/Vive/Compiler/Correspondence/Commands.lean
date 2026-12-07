@@ -93,6 +93,9 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
   let raw : Core.Line := {location := line.location,content := .text words}
   match words with
   | [] => return d
+  | ["tabulate",size] =>
+    let some count := size.toNat? | throw "invalid table extent"
+    return {d with tabulate := some {width := none,count,sourceName := d.name,location := line.location}}
   | ["tabulate",storage,size] =>
     let width ← Core.tableWidth storage
     let some count := size.toNat? | throw "invalid table extent"

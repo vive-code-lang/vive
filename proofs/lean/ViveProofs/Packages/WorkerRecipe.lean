@@ -17,6 +17,28 @@ def types (bodies : List Body) := bodies.flatMap fun b => b.decl.slots.map (·.t
 def handles (records : List Record) (bodies : List Body) :=
   (bodies.flatMap fun q => Foreign.hostOwners records q.decl).eraseDups
 
+open Vive.Analysis.Reachable
+
+def tableRoots (l : Placement) (o : RecipeOptions) (member : String) (order : List String) :=
+  (order.map (part l o member)).reverse.filterMap Part.initializer?
+
+def tableCalls (l : Placement) (n : String) : Result (List String) :=
+  .ok (l.dependencies l.workers.byName[n]!)
+
+theorem tableNames : l.initializerNames roots = reachableFromRoots roots (tableCalls l) := by
+  cases roots with
+  | nil => exact (result_of_scan (.finish)).symm
+  | cons _ _ => rfl
+
+theorem tableRoot (hit : n ∈ tableRoots l o member order) : n ∈ order := by
+  obtain ⟨entry,at_,selected⟩ := List.mem_filterMap.mp hit
+  obtain ⟨key,seen,rfl⟩ := List.mem_map.mp (List.mem_reverse.mp at_)
+  unfold Part.initializer? at selected
+  split at selected
+  · rw [←Option.some.inj selected,part,Contents.name]
+    exact seen
+  · contradiction
+
 structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r : Recipe) (uses : UnitReads)
     (order : List String) : Prop where
   closure : Contents.Closure l o (copies l o member) member order
@@ -38,7 +60,10 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
   effects : r.effects = (order.map (part l o member)).reverse.filterMap Contents.effect
   ownsEntry : uses.ownsEntry = (!l.boundaries.contains member && l.convention.fresh member &&
     (hostStateTypes l.workers.graph.records l.workers.byName[member]!.decl).isEmpty)
-  reads : ∀ n, n ∈ uses.bodies ↔ n ∈ (examined l o member).bodies ∨
+  tables : ∃ names, l.initializerNames (tableRoots l o member order) = .ok names ∧
+    r.initializers? = l.initializers? names
+  reads : ∀ n, n ∈ uses.bodies ↔
+    (n ∈ (examined l o member).bodies ∨ Reach (tableRoots l o member order) (tableCalls l) n) ∨
     ∃ k, Needed l o member k ∧ Contents.Read (part l o member k) n
   boundaries : ∀ n, n ∈ uses.boundaries ↔ Needed l o member n ∧ Cut l o member n
   prices : ∀ n, n ∈ uses.prices ↔ n ∈ (examined l o member).prices ∧ n ∉ uses.bodies
@@ -47,20 +72,25 @@ variable {l : Placement} {o : RecipeOptions} {m n : String} {r : Recipe} {uses :
 
 theorem built (ran : buildWorker l o m = .ok (r,uses)) : ∃ order, Certificate l o m r uses order := by
   obtain ⟨collected,run,more⟩ := Result.bind_ok ran
-  obtain ⟨records,have_,done⟩ := Result.bind_ok more
+  obtain ⟨records,have_,more⟩ := Result.bind_ok more
+  obtain ⟨names,tables,done⟩ := Result.bind_ok more
   change l.gather o (copies l o m) (examined l o m) m = .ok collected at run
   obtain ⟨order,paths,needed,rows⟩ := Contents.gathered run
+  rw [rows.tables] at tables
+  change l.initializerNames (tableRoots l o m order) = .ok names at tables
+  have reached := (reachableFromRoots_exact (tableNames ▸ tables)).2.1
   cases done
-  refine ⟨order,paths,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rows.bodies,have_,?_,?_,rows.effects,rfl,?_,?_,?_⟩
+  refine ⟨order,paths,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rows.bodies,have_,?_,?_,rows.effects,rfl,⟨names,tables,rfl⟩,?_,?_,?_⟩
   · intro row
     simp only [List.mem_filter,←Std.HashSet.mem_iff_contains,needed]
   · exact congrArg List.eraseDups rows.included
   · intro n
-    simp [rows.reads,paths.exact,part,exists_image]
+    change n ∈ (collected.value.reads.insertMany names).toList ↔ _
+    simp [Std.HashSet.mem_insertMany_list,rows.reads,paths.exact,reached,part,exists_image,or_left_comm,or_assoc,or_comm]
   · intro n
     simp [rows.contacts,paths.exact,exists_image,Contents.contact,←and_assoc]
   · intro n
-    change n ∈ (examined l o m).prices.toList.filter (!collected.value.reads.contains ·) ↔ _
+    change n ∈ (examined l o m).prices.toList.filter (!(collected.value.reads.insertMany names).contains ·) ↔ _
     simp [Std.HashSet.mem_iff_contains]
 
 namespace Certificate
@@ -79,6 +109,17 @@ theorem body {b : Body} : b ∈ r.bodies ↔ ∃ n, Needed l o m n ∧
     · simp [cut,part,Contents.signature cut]
     · simp [cut,part,Contents.opened cut]
   simp [h.bodies,h.closure.exact,choice]
+
+/-- Evaluation reads the original checked instructions at every reachable
+    procedure, including helpers separated from their native caller. -/
+theorem initializerBody {b : Body} :
+    b ∈ r.initializers?.toList.flatMap Initializers.bodies ↔
+      ∃ n, Reach (tableRoots l o m order) (tableCalls l) n ∧ Body.pack l.workers.byName[n]! = b := by
+  obtain ⟨names,walk,image⟩ := h.tables
+  have reached := (reachableFromRoots_exact (tableNames ▸ walk)).2.1
+  simp only [← reached]
+  rw [image,Placement.initializers?]
+  cases names <;> simp [List.mem_map, eq_comm (a:=b)]
 
 /-- Every disposer needed by a supplied method travels with the worker
     that emits it, even when the worker only calls that method. -/

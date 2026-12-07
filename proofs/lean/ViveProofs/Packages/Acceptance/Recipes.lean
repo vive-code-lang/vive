@@ -60,7 +60,13 @@ theorem worker_iff : (∃ row, buildWorker l o n = .ok row) ↔ Worker l o n := 
   have choice := storage (g := l.workers.graph) (stored scan)
   unfold buildWorker workerFrom
   unfold WorkerRecipe.copies WorkerRecipe.examined at scan
-  rw [after scan,made]
+  obtain ⟨names,closed⟩ := Contents.bounded l.workers.byName l.dependencies d.value.tables
+    (fun n => l.dependencies l.workers.byName[n]!) (fun _ _ h => h)
+  have read : l.initializerNames d.value.tables = .ok names := by rw [WorkerRecipe.tableNames]; exact closed
+  rw [after scan]
+  dsimp only
+  simp only [read,show (.ok names : Result _) = pure names from rfl,pure_bind]
+  rw [made]
   exact choice
 
 theorem wrapped (ran : l.inlineBodies e = .ok bs) :

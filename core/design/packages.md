@@ -313,6 +313,30 @@ can use the same two loops to build an index or call the generated
 functions. The [package example](../tests/integration/packages/mixed_check.py)
 reorders an imported table and exercises the rebuilt index.
 
+### Tabulate an indexed value
+
+A unary function can compute a table of its first results at build time.
+The count can be a decimal integer or the length of a code family.
+
+```vive
+codes Tile = Center Left Right Top Bottom
+struct Point x y:i16
+
+fn origin index:i32 -> :Point
+  tabulate Tile.len
+  return Point(i16(index) - 4, i16(index) + 2)
+```
+
+Reference runs the checked function for indices 0 through 4. Each run
+must succeed. The native worker reads the resulting immutable points
+at those indices and runs its usual body for other inputs, including
+negative indices. The result can be an integer, a boolean or a product
+of these values, including nested copyable records and fixed arrays.
+Helpers use these same types, can borrow them by shared reference
+and must supply a checked body.
+Editing a helper rebuilds the table. See the
+[initializer rules](../spec/SPEC.md#computed-tables) for index and evaluation bounds.
+
 ### Compute a shared byte array at build time
 
 Use `[data]` for fixed lookup tables that a Vive procedure can generate.
@@ -3002,7 +3026,7 @@ show the logical interface.
 | Archive content | What it allows |
 | --- | --- |
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |
-| Required checked definitions | Instantiate generics. Add `--body NAME` or `--body '*'` to include concrete bodies for Reference execution or import into a caller. |
+| Required checked definitions | Instantiate generics and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. Add `--body NAME` or `--body '*'` to include concrete bodies for Reference execution or import into a caller. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Preserve memory facts before and after a call. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
 

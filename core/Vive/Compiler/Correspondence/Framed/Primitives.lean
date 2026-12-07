@@ -131,6 +131,7 @@ private def invoke (site : Site) (op : Operation) (target : String) (edge : Cont
   modify fun s => {s with program := {s.program with windows := s.program.windows.push plan}}
 
 private def parts (op : String) (args : List String) : Read (List String) := do
+  if op == "tabulate" then return args.map (← read).source.environment.codes.extent
   if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args then
     let c ← read
     if c.source.body.logical.isSome then

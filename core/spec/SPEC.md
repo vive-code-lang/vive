@@ -1397,7 +1397,7 @@ provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape", [ "ambient" ] ] | "transfer", "nounwind" ;
 storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
-                  | "tabulate", table-width, NAT, NL
+                  | "tabulate", [table-width], NAT, NL
                   | "stage", "results", NL ;
 table-width = "u8" | "u16" | "u32" | "u64" ;
 table-row = table-entry, { table-entry }, NL ;
@@ -3907,9 +3907,21 @@ The declaration defines a nongeneric, in-place word procedure. `call name index 
 
 A procedure can request precomputed results with
 `tabulate u8|u16|u32|u64 count` before its first instruction or label.
-The decimal count ranges from 1 through 65,536. The initializer must be
-nongeneric, with one live word argument retained on both exits. Every
-reachable concrete helper must use only word slots.
+The decimal count ranges from 1 through 65,536. An explicit width
+requires a nongeneric initializer with one live word argument retained
+on both exits.
+
+The inferred form `tabulate count` uses the declared type of a fresh
+success result. Its nongeneric initializer has one live integer input
+whose domain contains every ordinal from zero through `count - 1`.
+If the input is retained, its value must be unchanged on each
+precomputed return.
+
+Both forms admit integers, booleans, copyable records and fixed arrays
+of these values throughout the concrete call graph. A helper can borrow
+an integral value by shared reference. The only input to the initializer
+is the index, and a table row cannot contain a reference. Both forms
+use the same count and fuel bounds.
 
 The [table emitter](../Vive/Core/Tabulate.lean) runs the initializer on
 each index from zero through `count - 1`. Each row starts with fresh
@@ -3920,7 +3932,7 @@ failing index. Accepted results become immutable C data. A call outside
 the tabulated domain runs the ordinary checked body. Reference runs the
 checked body for every input.
 
-`nativeC tables FILE` writes public literal and computed tables in declaration order as tab-separated names, word widths and unsigned decimal entries. Private tables are omitted. A refused computed initializer rejects the command before any table output. The listing uses the same checked values as native C data.
+`nativeC tables FILE` writes public literal and computed tables in declaration order as tab-separated names, word widths and unsigned decimal entries. For an inferred aggregate it lists one column per integral leaf, using field names and array indices in declaration order. Private tables are omitted. A refused computed initializer rejects the command before any table output. The listing uses the same checked values as native C data.
 
 #### Packed-byte maps
 

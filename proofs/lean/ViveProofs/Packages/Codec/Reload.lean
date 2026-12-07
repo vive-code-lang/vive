@@ -46,11 +46,21 @@ theorem image_fixed : Fixed image := by
   · apply Fixed.field slice_fixed.list; assumption
   · apply Fixed.field member_fixed.list; assumption
 
+theorem initializers_fixed : Fixed initializers := by
+  intro j x ok
+  unpack_read ok
+  unfold initializers
+  congr 1
+  apply Fixed.field body_fixed.list; assumption
+
 theorem recipe_fixed : Fixed recipe := by
   intro j x ok
   unpack_read ok
   unfold recipe
-  congr 1 <;> apply Fixed.field body_fixed.list <;> assumption
+  congr 1
+  · apply Fixed.field body_fixed.list; assumption
+  · apply Fixed.field body_fixed.list; assumption
+  · apply Fixed.field initializers_fixed.option; assumption
 
 open Vive.Compiler.Package (Recipe LinkRequest render)
 

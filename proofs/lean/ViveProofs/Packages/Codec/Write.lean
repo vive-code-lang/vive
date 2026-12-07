@@ -59,9 +59,19 @@ theorem write_image : SameJson image := by
   intro u
   unpack_writers
   simp only [image,write_header.list,write_slice.list,write_member.list]
+theorem write_initializers : SameJson initializers := by
+  intro t
+  unpack_writers
+  simp only [initializers,write_body.list]
+
 theorem write_recipe : SameJson recipe := by
   intro r
   unpack_writers
-  simp only [recipe,write_body.list]
+  have opt (v : Option Vive.Compiler.Package.Initializers) :
+      Lean.Json.opt "initializers" (v.map initializers) = Lean.Json.opt "initializers" v := by
+    cases v with
+    | none => rfl
+    | some t => exact congrArg (fun js => [("initializers",js)]) (write_initializers t)
+  simp only [recipe,write_body.list,opt]
 
 end ViveProofs.Packages.Codec

@@ -51,6 +51,9 @@ private partial def nominal (records : Std.HashMap String Record) (seen : Reache
   | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t => nominal records seen t
   | _ => seen
 
+def recordTerms (records : Std.HashMap String Record) (types : List Ty) :=
+  (types.foldl (nominal records) {}).records
+
 def inputs (records : Std.HashMap String Record) (callees : Std.HashMap String Proc) (without : Std.HashSet String)
     (d body : Proc) (code : Array Instr) (preserved : List CallFrame.Claim := []) : Inputs := Id.run do
   let mut calls := []
@@ -67,8 +70,7 @@ def inputs (records : Std.HashMap String Record) (callees : Std.HashMap String P
     else if ins matches .step (.set _ (.lit _)) .. then
       -- A layout query can depend on a record that occupies no frame slot.
       if let some args := (d.body[pc]?).bind (·.resolvedCall) then types := args ++ types
-  let reached := types.foldl (nominal records) {}
-  return ⟨d, code, body, calls, reached.records, preserved⟩
+  return ⟨d, code, body, calls, recordTerms records types, preserved⟩
 
 /-- A cache receives compiler inputs and returns a previous result for equal inputs. -/
 structure Memo where

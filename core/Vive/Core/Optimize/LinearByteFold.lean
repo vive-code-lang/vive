@@ -60,7 +60,7 @@ private def Source.kernel? (p : Checked) (read : ReadTable) (prepared : Prepared
     let proc ← p.findProc? name
     match proc.decl.tabulate with
     | some spec =>
-      guard (spec.count == 256)
+      guard (spec.width.isSome && spec.count == 256)
       let words ← (read name spec).toOption
       match prepared spec with
       | some known => known.forWords words

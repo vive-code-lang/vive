@@ -1312,6 +1312,11 @@ Here `task("Poll")` returns 1 and `task("done")` returns 2.
 Use a plain list of codes if you only need the member spellings.
 `nameof(Task i)` reads the name at index `i`.
 
+If each ordinal has a computed value, write the procedure for one
+ordinal and put `tabulate Task.len` before its first instruction.
+The [point example](../core/design/packages.md#tabulate-an-indexed-value)
+returns a record and generates its lookup table at build time.
+
 ### Derive a catalog
 
 Choose members by their attributes at compile time. This example uses

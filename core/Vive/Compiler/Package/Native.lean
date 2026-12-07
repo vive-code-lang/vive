@@ -99,6 +99,14 @@ def NativeProduct.files (p : NativeProduct) : NativeFiles :=
     entry.typeExtents ++ p.inline?.toList.flatMap (·.extentsAt entry.publicHeader.utf8ByteSize)
   ⟨p.code,p.header,p.remarks,p.prototype?.toList,extents⟩
 
+def Recipe.tables (recipe : Recipe) (graph : Checked) : PreparedTables :=
+  .forWorkers <| Thunk.mk fun _ =>
+    match recipe.initializers? with
+    | none => graph
+    | some init =>
+      let sigs := SSA.signatures (init.bodies.map (·.decl))
+      {records := init.records, procs := init.bodies.map (·.open sigs)}
+
 def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
@@ -151,7 +159,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-  let (unit,extents) ← l.renderWithTypes (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
+  let (unit,extents) ← l.renderWithTypes (tables := localRecipe.tables graph) (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
     (providerIncludes := includes headers layout recipe.inlineBodies) (inlineWorkers := inlineWorkers)
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
@@ -264,7 +272,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   -- A linked host needs no raw worker bridge when every path calls vv_exec.
   let bodies := if recipe.host && recipe.sharedFrame then {l with workerFrames := []} else l
   let policy : Native.InlinePolicy := if recipe.host then .host else .clones
-  let defs ← bodies.definitions (some ⟨root, policy⟩) (wrappers := wrappers)
+  let defs ← bodies.definitions (some ⟨root, policy⟩) (recipe.tables graph) (wrappers := wrappers)
     (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := inlineWorkers)
     (tableReads := fun n => tableReads[n]?) (provider := recipe.directEntry?) (frames := options.frames)
   let mut remarks := #[]

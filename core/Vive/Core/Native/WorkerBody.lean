@@ -2,7 +2,7 @@ import Vive.Core.BufferRepeat
 import Vive.Core.Native.Debug
 import Vive.Core.Native.LoopFma
 import Vive.Core.Native.LoopMemory
-import Vive.Core.Tabulate
+import Vive.Core.Native.Tabulation
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.Emitter
 import Vive.Core.Parallel.Site
@@ -45,14 +45,6 @@ namespace Native
 open Optimizer.Workers (SelectedFrame)
 
 open Instructions
-
-private def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List String) := do
-  if e.debugInfo.any (·.stepping) then return []
-  let some spec := e.proc.decl.tabulate | return []
-  let words ← tableWords e.proc.decl.name spec
-  let slot := e.place 0
-  return ["  " ++ tableDeclaration words spec.width,
-    "  if (" ++ slot ++ " < UINT64_C(" ++ toString spec.count ++ ")) { " ++ slot ++ " = table[" ++ slot ++ "]; return true; }"]
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"

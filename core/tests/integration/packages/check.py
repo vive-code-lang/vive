@@ -124,6 +124,86 @@ fn report(io:ref<Observer>, step:word)
         subprocess.run([exe], check=True)
 
 
+def typed_tables(work):
+    project = work / "tiles"
+    project.mkdir()
+    (project / "vive.toml").write_text("""[package]
+name = "tiles"
+version = "1"
+sources = ["geometry.vive", "regions.vive"]
+[exports]
+region = "vive_region"
+[native]
+separate = ["geometry.vive#origin"]
+""")
+    (project / "regions.vive").write_text("""imports geometry
+defaults word wrapping
+struct Region point:Point edges:u8[2] first:i64
+
+fn region index:i32 -> :Region
+  tabulate Tile.len
+  if index == 5 fail
+  let edges:u8[2] = ..0
+  edges[0] = u8(index & 7)
+  edges[1] = u8(index & 3)
+  return Region(origin(index)?, edges, i64.min)
+""")
+    class Point(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_int16), ("y", ctypes.c_int16)]
+
+    class Region(ctypes.Structure):
+        _fields_ = [("point", Point), ("edges", ctypes.c_uint8 * 2), ("first", ctypes.c_int64)]
+
+    geometry = project / "geometry.vive"
+    for shift in (8, 4):
+        geometry.write_text(f"""defaults word wrapping
+codes Tile = Center Left Right Top Bottom
+struct Point x y:i16
+
+fn origin index:i32 -> :Point
+  return Point(i16(index) - {shift}, i16(index) + 2)
+""")
+        lib = work / f"tile{shift}.so"
+        built = invoke(project, work/"cache", "build", "--kind", "shared", "-o", lib)
+        assert not built["imported_bodies"]["vive_region"], built
+        read = ctypes.CDLL(str(lib)).vive_region
+        read.argtypes, read.restype = [ctypes.c_int32,ctypes.POINTER(Region)], ctypes.c_bool
+        for i in range(-1,9):
+            row = Region()
+            assert read(i, ctypes.byref(row)) == (i != 5)
+            if i != 5:
+                assert (row.point.x,row.point.y) == (i-shift,i+2)
+                assert list(row.edges) == [i & 7,i & 3] and row.first == -(1 << 63)
+    # Evaluate through the archive even though the helper has its own native object.
+    invoke(project, work/"cache", "pack", "-o", work/"tiles.vpkg")
+    client = work / "tile_client"
+    client.mkdir()
+    (client / "vive.toml").write_text("""[package]
+name = "tile_client"
+version = "1"
+[dependencies]
+tiles = {artifact = "../tiles.vpkg"}
+[exports]
+extract = "vive_extract"
+""")
+    (client / "lib.vive").write_text("""fn extract(index:i32) -> x:i16
+  tabulate 4
+  tile := region(index)?
+  return tile.point.x
+""")
+    dll = work / "tile_client.so"
+    invoke(client, work/"cache", "build", "--kind", "shared", "-o", dll)
+    extract = ctypes.CDLL(str(dll)).vive_extract
+    extract.argtypes, extract.restype = [ctypes.c_int32, ctypes.POINTER(ctypes.c_int16)], ctypes.c_bool
+    x = ctypes.c_int16()
+    assert extract(1, ctypes.byref(x)) and x.value == -3
+    assert not extract(5, ctypes.byref(x)) and x.value == -3
+    # One more ordinal moves the refusal from ordinary execution into the initializer.
+    geometry.write_text(geometry.read_text().replace("Top Bottom", "Top Bottom Corner"))
+    error = invoke(project, work/"cache", "build", "--kind", "shared", "-o", lib, success=False)
+    assert "'region'[5]: initializer refused" in error, error
+
+
 def prepared_worker_calls(work):
     """Repeated calls with overlapping reads, fresh windows and a reentrant host."""
     app, cache = work / "visits", work / "visits-cache"
@@ -1778,6 +1858,7 @@ if __name__ == "__main__":
         ambient_calls(Path(directory))
         linked_fp_controls(Path(directory))
         prepared_worker_calls(Path(directory))
+        typed_tables(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))

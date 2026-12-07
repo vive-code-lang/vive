@@ -121,8 +121,10 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
   | "tabulate" :: config =>
     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
     unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
-    let [storage, count] := config | throw "expected 'tabulate u8|u16|u32|u64 count'"
-    let width ← tableWidth storage
+    let (width,count) ← match config with
+      | [count] => pure (none,count)
+      | [storage,count] => do pure (some (← tableWidth storage),count)
+      | _ => throw "expected 'tabulate [u8|u16|u32|u64] count'"
     let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
     return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
   | "locals" :: _ => throw "locals must precede instructions and labels"

@@ -1,4 +1,4 @@
-# Tabulated word procedures
+# Tabulated procedures
 
 A pure in-place word procedure can ask the native compiler to precompute the successful results for a finite input range. The compiler executes the checked body at each index and stores the results at the declared width.
 
@@ -10,7 +10,11 @@ private proc square in x:word ok = err =
 end
 ```
 
-For inputs 0 through 255 the native `square` uses a 256-entry read-only table. For larger inputs it runs the original procedure, including any refusal or fault. `u8`, `u16`, `u32` and `u64` select the table's physical storage. The compiler accepts 1 through 65,536 entries and reports the source procedure and row if evaluation refuses, faults, exceeds the per-row fuel budget or produces a value too wide for the table. It checks that every reachable helper uses only words, including generic helpers at their concrete type arguments. This excludes hidden allocation and mutation of external storage. The reference interpreter executes the original source.
+For inputs 0 through 255 the native `square` reads a constant array. For larger inputs it runs the original procedure, including any refusal or fault. `u8`, `u16`, `u32` and `u64` select the table's physical storage.
+
+For a procedure that returns a fresh value, omit the width. The compiler uses the result type, including nested records and arrays. See [the indexed point example](../../design/packages.md#tabulate-an-indexed-value).
+
+The compiler accepts 1 through 65,536 entries. It reports the source procedure and row if evaluation refuses, faults, exceeds the per-row fuel budget or produces a value too wide for the table. Each reachable helper can work with integral values and borrow them locally. No table input or result can reference external storage. The interpreter always runs the original procedure.
 
 When the values are already known, declare them directly:
 
@@ -31,8 +35,9 @@ From `core/` with the [Core tools](../README.md) built and GCC with ASan/UBSan i
 python3 bench/tabulate/check.py
 CC=gcc python3 bench/tabulate/native.py --sanitize
 python3 bench/tabulate/literals.py
+lake env lean --run bench/tabulate/Reference.lean
 ```
 
 The [source checks](check.py) exercise admission and diagnostics. The [native checks](native.py) compare emitted tables with the corresponding procedures, and the [literal checks](literals.py) exercise direct row declarations. Each script exits 0 after its comparisons.
 
-The separate [Lean initializer fixture](Reference.lean) includes a structurally hashed word. At `6110b259` its derived hash helper needs a `ref<word>` slot and the word-only tabulation check rejects it. Running `lake env lean --run bench/tabulate/Reference.lean` reproduces that diagnostic before its remaining assertions.
+The [Lean initializer fixture](Reference.lean) checks a derived hash that borrows its input, shared evaluation and the first failing row for each kind of error.

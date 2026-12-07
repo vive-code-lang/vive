@@ -182,6 +182,13 @@ def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Dec
 def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
   codes.direct[name]? <|> codes.indirect.bind (· name)
 
+/-- Storage directives count family members in declaration order. Sparse
+    numeric assignments do not enlarge the ordinal domain. -/
+def Codes.extent (codes : Codes) (operand : String) : String :=
+  if operand.endsWith ".len" then
+    (codes.group? (operand.dropRight 4)).elim operand (fun g => toString g.members.size)
+  else operand
+
 def NamedRows.merge? (a b : Option NamedRows) : Option NamedRows :=
   match a,b with
   | some x,some y => some (x.merge y)

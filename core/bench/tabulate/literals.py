@@ -55,10 +55,37 @@ def invalid(bins, source, text, line, reason):
     assert p.returncode and f"{source}:{line}:" in p.stderr and reason in p.stderr, p.stderr
 
 
+def computed_record(bins, source, build):
+    source.write_text("""codes Grade = Bronze Silver Gold
+record Offer enabled:bool credits:u8 derive copy forget
+
+fn offer rank:u8 -> :Offer
+  tabulate Grade.len
+  return Offer(rank != 0, rank * 21)
+
+fn credits i:word -> :word
+  let value = offer(u8(i))?
+  guard value.enabled
+  return word(value.credits)
+""")
+    rows = subprocess.check_output([bins / "nativeC", "tables", source], text=True)
+    assert rows.splitlines() == ["offer.enabled\t8\t0\t1\t1", "offer.credits\t8\t0\t21\t42"]
+    run = native(bins, source, "credits", build)
+    for i, expected in [(0, None), (2, 42), (3, 63), (13, None), (256, None)]:
+        result = run(i)
+        assert result == observe(bins, source, "credits", i) and result["result"] == expected
+    invalid(bins, source, source.read_text().replace("Grade.len", "257"), 5, "cannot represent all 257")
+    # A lookup writing only the fresh result would lose this edit.
+    source.write_text("fn bump edit n:u8 -> :u8\n  tabulate 3\n  n += 1\n  return n\n")
+    p = subprocess.run([bins / "nativeC", "tables", source], text=True, capture_output=True)
+    assert p.returncode and not p.stdout and "changes its retained index" in p.stderr
+
+
 def check(bins):
     with tempfile.TemporaryDirectory(prefix="vive-literal-tables-") as temp:
         d = Path(temp).resolve()
         src, lib = d / "client.vive", d / "data.vive"
+        computed_record(bins, src, d)
         lib.write_text("private table hidden u8\n  7\nend\n")
         assert not subprocess.check_output([bins / "nativeC", "tables", lib], text=True).strip()
         invalid(bins, src, "import data.vive\n" + wrapper("hidden"), 3, "is private")

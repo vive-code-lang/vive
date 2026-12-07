@@ -103,7 +103,29 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
     buildWorker r o root = .ok (v,u) := by
   obtain ⟨_,cert⟩ := WorkerRecipe.built original
   obtain ⟨rows,hit,done⟩ := Result.bind_ok original
-  obtain ⟨_,_,assigned⟩ := Result.bind_ok done
+  obtain ⟨_,_,then_⟩ := Result.bind_ok done
+  obtain ⟨names,scan,assigned⟩ := Result.bind_ok then_
+  change l.initializerNames rows.value.tables = .ok names at scan
+  have observed : names ⊆ u.bodies := by
+    have read := congrArg (fun row => row.2.bodies) (Except.ok.inj assigned)
+    change (rows.value.reads.insertMany names).toList = u.bodies at read
+    intro n mem
+    simp [←read,Std.HashSet.mem_insertMany_list,mem]
+  have nextScan : r.initializerNames rows.value.tables = .ok names := by
+    rw [WorkerRecipe.tableNames] at scan ⊢
+    apply reachableFromRoots_transport scan
+    intro n mem _ hit
+    have same := inputs.callees context (inputs.bodies _ (observed mem)) (keys_body (observed mem))
+    unfold source at same
+    unfold WorkerRecipe.tableCalls at hit ⊢
+    rw [←same]
+    exact hit
+  have initializer : l.initializers? names = r.initializers? names := by
+    have data : names.map (packed l) = names.map (packed r) :=
+      List.map_congr_left fun n mem => inputs.bodies n (observed mem)
+    unfold packed source at data
+    unfold Placement.initializers? Placement.catalog
+    rw [data,context.records]
   have used : rows.value.contacts.toList = u.boundaries :=
     congrArg (fun row => row.2.boundaries) (Except.ok.inj assigned)
   have lookup := tables.reads inputs (contacts := rows.value.contacts.toList) (member := some root)
@@ -134,7 +156,7 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
   rw [←original]
   unfold buildWorker workerFrom
   dsimp only
-  simp only [hit,next,prices,links,frames,lookup,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl,inputs.shared root (.inl (root_read original))]
+  simp only [hit,next,scan,nextScan,initializer,prices,links,frames,lookup,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl,inputs.shared root (.inl (root_read original))]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/

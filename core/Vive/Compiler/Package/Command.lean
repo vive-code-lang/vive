@@ -86,7 +86,8 @@ def renderRecipes (input : Json) (headers : ProviderHeaders) (policy : RenderPol
 def Recipe.reopened (r : Recipe) : Recipe :=
   let openBody := fun (b : Body) =>
     {b with decl := {b.decl with body := b.decl.body.map fun l => {l with content := .text l.words}}}
-  {r with bodies := r.bodies.map openBody, inlineBodies := r.inlineBodies.map openBody}
+  {r with bodies := r.bodies.map openBody, inlineBodies := r.inlineBodies.map openBody,
+          initializers? := r.initializers?.map fun c => {c with bodies := c.bodies.map openBody}}
 
 /-- A recipe with its own symbol takes precedence over request metadata. -/
 def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (NativeFiles × List (String × Nat)) :=
@@ -272,8 +273,8 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let paths : List String ← read input
       let profiles ← paths.mapM fun path => do
         let recipe : Recipe ← read path
-        let (_,l) ← IO.ofExcept recipe.prepare
-        let workers := l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)
+        let (graph,l) ← IO.ofExcept recipe.prepare
+        let workers := l.planWorkers ((recipe.tables graph).words l.graph) (fun _ => none)
         pure (recipe.symbol,JsonOutput.encode (LoopReport.packageProfiles workers))
       return ← IO.FS.writeFile output (JsonOutput.object profiles).compress
     | "emit" => return ← discard (emit input output)

@@ -14,6 +14,10 @@ open scoped Vive.Analysis.ResultOrder
 private def descriptor (words : Nat) : Layout :=
   Layout.array words (ObjectShape.scalar .word).layout
 
+/-- These records have an inline representation made from their declared fields. -/
+def inlineProduct (r : Record) : Bool :=
+  !(r.isHostOwned || r.isHostView || r.isScoped || r.isResource || !r.cases.isEmpty || !r.vtable.isEmpty)
+
 private abbrev Memo := Std.HashMap Ty Layout
 
 /-- Cache the geometry of each product instantiation in the query. A type
@@ -32,7 +36,7 @@ private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (La
   | .named name args =>
     if let some prev := done[t]? then return (prev,done)
     let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    if r.isHostOwned || r.isHostView || r.isScoped || r.isResource || !r.cases.isEmpty || !r.vtable.isEmpty then
+    unless inlineProduct r do
       throw s!"'{t.spelling}' has no supported inline layout"
     let mut memo := done
     let mut fields := []

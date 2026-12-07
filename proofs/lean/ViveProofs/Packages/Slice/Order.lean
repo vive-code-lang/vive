@@ -72,7 +72,7 @@ private theorem reads : @Placement.literalReads r = @Placement.literalReads l :=
 
 theorem worker : buildWorker r o = buildWorker l o := by
   funext n
-  unfold buildWorker workerFrom gatherParts Placement.unitRecords
+  unfold buildWorker workerFrom gatherParts Placement.unitRecords Placement.initializers? Placement.catalog Placement.initializerNames
   dsimp only
   have links : r.sourceLinks = l.sourceLinks := by
     unfold Placement.sourceLinks
@@ -80,7 +80,7 @@ theorem worker : buildWorker r o = buildWorker l o := by
   have uses : r.frameUses = l.frameUses := by
     unfold Placement.frameUses Placement.frameTarget? Placement.frameCaller?
     rw [h.facts,h.workers,h.retained,h.editors]
-  rw [uses,h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention,links,h.reads,h.boundaries n]
+  rw [uses,h.part,(h.importSet _ n).2,h.frames,h.dependencies,h.workers,h.convention,links,h.reads,h.boundaries n]
 
 theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by

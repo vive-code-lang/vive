@@ -7,6 +7,12 @@ import Vive.Core.Native.BoundWorkerPlan
 namespace Vive.Compiler.Package
 open Core Lean
 
+/-- Original checked code used only to compute a table. -/
+structure Initializers where
+  bodies : List Body
+  records : List Record
+  deriving ToJson, FromJson
+
 /-- A native object owns its entry and local callees. Calls to other objects
     use their declared worker ABI. -/
 structure Recipe where
@@ -33,6 +39,7 @@ structure Recipe where
   directCalls : List String := []
   literalReads : List (String × Native.TableShape) := []
   inlineBodies : List Body := []
+  initializers? : Option Initializers := none
   stateTypes : List Ty := []
   deriving ToJson, FromJson
 
@@ -168,7 +175,11 @@ private def indexedDefinitions (l : Placement) (o : RecipeOptions) :
     return ⟨l.definition o origin n,rfl⟩
   return ⟨fun origin n => (read origin n).val,funext fun origin => funext fun n => (read origin n).property⟩
 
+def Part.initializer? (part : Part) : Option String :=
+  if part.body.decl.tabulate.isSome && part.body.decl.nativeLeaf.isNone then some part.name else none
+
 structure UnitContent where
+  tables : List String := []
   bodies : Array Body := #[]
   effects : List (String × CallSummary) := []
   imports : List String := []
@@ -177,16 +188,17 @@ structure UnitContent where
 
 def UnitContent.add (out : UnitContent) (part : Part) : UnitContent :=
   let n := part.name
+  let tables := part.initializer?.toList ++ out.tables
   let bodies := out.bodies.push part.body
   let effects := match part.effects with
     | some summary => (n,summary) :: out.effects
     | none => out.effects
   match part.access with
   | .signature watch =>
-    {out with bodies, effects, contacts := out.contacts.insert n,
+    {out with tables, bodies, effects, contacts := out.contacts.insert n,
               reads := if watch then out.reads.insert n else out.reads}
   | .definition copied imports =>
-    {out with bodies, effects, reads := (out.reads.insert n).insertMany imports,
+    {out with tables, bodies, effects, reads := (out.reads.insert n).insertMany imports,
               imports := imports ++ (if copied then n :: out.imports else out.imports)}
 
 def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : Std.HashSet String × ImportReads :=
@@ -250,21 +262,42 @@ def Placement.literalReads (layout : Placement) (options : RecipeOptions) (conta
   let some table := literalWorker? layout.workers.byName[owner]! | return reads
   return (owner,Native.TableShape.ofTable table) :: reads
 
+/-- The fallback uses ordinary worker placement. The table reads the
+    checked instructions of every initializer and its callees, even if a
+    call has been inlined or placed in a separate native object. -/
+def Placement.initializerNames (l : Placement) (roots : List String) : Result (List String) :=
+  if roots.isEmpty then .ok []
+  else Analysis.Reachable.reachableFromRoots roots fun n => .ok (l.dependencies l.workers.byName[n]!)
+
+abbrev Placement.catalog (l : Placement) :=
+  deferredIndex fun _ => HostView.Schema.catalog l.workers.graph.records
+
+def Placement.initializers? (l : Placement) (names : List String)
+    (catalog := l.catalog) : Option Initializers :=
+  if names.isEmpty then none else
+    let bodies := names.map fun n => Body.pack l.workers.byName[n]!
+    let types := bodies.flatMap fun q => q.decl.slots.map (·.ty)
+    let records := Admission.recordTerms catalog.get types
+    some ⟨bodies,records⟩
+
 def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
-    (member : String) : Result (Recipe × UnitReads) := do
+    (catalog : Thunk (Std.HashMap String Record)) (member : String) : Result (Recipe × UnitReads) := do
   let (copies,examined) := layout.copies options.optimize member
   let collected ← gatherParts parts copies examined member
   let content := collected.value
   let bodies := content.bodies.toList
   let records ← layout.unitRecords (bodies.flatMap fun q => q.decl.slots.map (·.ty))
   let residents := layout.workers.graph.residentEdits.filter (collected.members.contains ·.1)
-  let prices := examined.prices.toList.filter (!content.reads.contains ·)
+  let initializers ← layout.initializerNames content.tables
+  let reads := content.reads.insertMany initializers
+  let prices := examined.prices.toList.filter (!reads.contains ·)
   let contacts := content.contacts.toList
   let direct := if options.optimize then layout.sourceLinks options.separate member contacts else (none,[])
   let recipe := {
     symbol := member, root := member, host := false, freshBanks := layout.convention.fresh member
     flags := layout.convention.flags.getD member 0
     stateTypes := (bodies.flatMap (fun q => Foreign.hostOwners records q.decl)).eraseDups
+    initializers? := layout.initializers? initializers catalog
     boundEntries := layout.framesFor member
     directEntry? := direct.1
     directCalls := direct.2
@@ -273,11 +306,11 @@ def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
   let ownsEntry := !layout.boundaries.contains member && recipe.freshBanks &&
     (hostStateTypes layout.workers.graph.records layout.workers.byName[member]!.decl).isEmpty
-  return (recipe, {bodies := content.reads.toList, boundaries := contacts, prices,
+  return (recipe, {bodies := reads.toList, boundaries := contacts, prices,
                    frames := layout.frameUses bodies direct.2, ownsEntry})
 
 abbrev buildWorker (layout : Placement) (options : RecipeOptions) :=
-  workerFrom layout options (layout.part options)
+  workerFrom layout options (layout.part options) layout.catalog
 
 def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slots _ | .buf _ | .ref (.slots _) | .ref (.buf _) => true
@@ -417,7 +450,7 @@ def Placement.builders (l : Placement) (o : RecipeOptions) : Produce String × P
   (buildWorker l o,buildHost l o)
 
 private def cachedBuilders (l : Placement) (o : RecipeOptions) : Produce String × Produce Export :=
-  let worker := workerFrom l o (l.partFrom o (indexedDefinitions l o).val)
+  let worker := workerFrom l o (l.partFrom o (indexedDefinitions l o).val) l.catalog
   (worker,hostFrom l o worker)
 
 @[csimp] private theorem builders_eq : Placement.builders = cachedBuilders := by

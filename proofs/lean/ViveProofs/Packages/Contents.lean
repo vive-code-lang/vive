@@ -23,6 +23,7 @@ def Read (item : Part) (n : String) : Prop := match item.access with
   | .definition _ included => n = item.name ∨ n ∈ included
 
 structure FromRows (base : Names) (items : List Part) (out : UnitContent) : Prop where
+  tables : out.tables = items.reverse.filterMap Part.initializer?
   bodies : out.bodies.toList = items.map Part.body
   effects : out.effects = items.reverse.filterMap effect
   included : out.imports = items.reverse.flatMap imports
@@ -36,6 +37,8 @@ private theorem later (p : Part → Prop) (part : Part) (xs : List Part) :
 theorem FromRows.add (h : FromRows base items out) (part : Part) :
     FromRows base (items ++ [part]) (out.add part) := by
   constructor
+  · cases e : part.access <;> cases t : part.initializer? <;>
+      simp [UnitContent.add,e,t,h.tables]
   · cases e : part.access <;> simp [UnitContent.add,e,h.bodies]
   · cases e : part.access <;> cases summary : part.effects <;>
       simp [UnitContent.add,e,summary,h.effects,effect]

@@ -37,8 +37,12 @@ theorem Inside.worker (flow : Follows l r) (off : o.optimize = false)
     (start : Kept r seed) (made : WorkerRecipe.Certificate l o seed v u order) : Inside r u := by
   intro n m
   rcases m with m|m
-  · rcases (made.reads n).mp m with pre | ⟨k,path,read⟩
+  · rcases (made.reads n).mp m with (pre | table) | ⟨k,path,read⟩
     · simp [WorkerRecipe.examined,Placement.copies,off] at pre
+    · clear m
+      induction table with
+      | root t => exact flow.worker off start ((made.closure.exact _).mp (WorkerRecipe.tableRoot t))
+      | step _ hit m ih => cases hit; exact flow _ ih _ m
     have eq : n = k := by
       rw [Receipts.shape] at read
       split at read
