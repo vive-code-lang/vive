@@ -57,6 +57,12 @@ A sparse match with constant successful results can include the
 default in the same [packed table](../../core/design/loop-optimizer.md).
 The source and native readers check the gaps and out-of-range keys.
 
+Read `T.bit_width`, `T.max` and other integer-valued
+properties in a static expression when a row binds `T` to
+a built-in scalar. Use `.bits` for the word representation
+of a signed or floating-point endpoint. Type aliases and
+generic parameters resolve later.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9224,3 +9230,5 @@ Interface review at `ad20fe0171d075e084ef04a587049550aad7dff5`: Typed Python byt
 Interface review at `21867af33e8ab6626a0e27d0140e83eacb364873`: A static binding checks an unsigned word in the current expansion. The reader preserves the complete sibling suffix, selected values, independent source origins and explicit wrapping operators.
 
 Interface review at `9c7b417f64c53b75c91a8cec2887e492977ed2b7`: A static condition uses the checked static word evaluator. Shared table widths govern missing keys and widened defaults. A deque preserves its circular index and restores owned slots through the same scoped operations. A Python binding can reuse the declared names of a code family.
+
+Interface review at `37ffff3f388ee6a3218f16110e1e04cc0210e13a`: Early constant expressions reuse the existing scalar member rules. The two conversion providers read precision from the type. The map and packed key traversals preserve signatures, digest order and owner custody.

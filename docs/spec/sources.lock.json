@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9c7b417f64c53b75c91a8cec2887e492977ed2b7",
+  "reviewed_commit": "37ffff3f388ee6a3218f16110e1e04cc0210e13a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19039,5 +19039,5 @@
       "path": "core/Vive/Core/Optimize/ResultTables/Widths.lean"
     }
   ],
-  "review_reason": "A static condition uses the checked static word evaluator. Shared table widths govern missing keys and widened defaults. A deque preserves its circular index and restores owned slots through the same scoped operations. A Python binding can reuse the declared names of a code family."
+  "review_reason": "Early constant expressions reuse the existing scalar member rules. The two conversion providers read precision from the type. The map and packed key traversals preserve signatures, digest order and owner custody."
 }
