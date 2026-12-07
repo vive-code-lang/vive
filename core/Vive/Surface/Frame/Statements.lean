@@ -564,8 +564,7 @@ private def dottedStore : Compile StoreForm := do
 
 mutual
   private partial def statement : Compile Unit := do
-    if (← get).cursor.values?.any (·.selected?.isSome) then
-      modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.procedureNames}}
+    refreshSelections
     let t ← peek
     let next := (← peekAt 1).text
     let logical := (← get).logical
@@ -720,7 +719,7 @@ mutual
       openPlace contents
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
     else if t.text == "{" then block
-    else if !(← structured? openedBlock) then
+    else if !(← structured? block itemBody) then
       if let some l := logical then
         let hyphenated := next == "-" && (← peekAt 1).column == t.endColumn
         if !hyphenated && (next == ";" || ["+","-%","-","+%","*","*%","/","%","&","^","|","<<",">>","<<%",">>%","==","!=","<","<=",">",">="].contains next) then
@@ -742,11 +741,11 @@ mutual
           modify fun s => {s with matchStack := {stack.head! with outsideArm := some t} :: stack.tail}
       statement
 
-  private partial def openedBlock (fields : List PlaceBinding) : Compile Unit := scopedBody do
+  private partial def itemBody (fields : List PlaceBinding) : Compile Unit := scopedBody do
     fields.forM namePlace
-    contents
+    filteredBody contents
 
-  private partial def block : Compile Unit := openedBlock []
+  private partial def block : Compile Unit := scopedBody contents
 end
 
 /-- Lexical elaboration names each operand and continuation before Core

@@ -141,10 +141,8 @@ def assignments (ctx : SyntaxContext) : List Flow → List String
       | .each _ header body =>
         let inside := assignments ctx body
         match rangeHead ctx header with
-        | .ok (binder,.collection item src) =>
-          let extra := src.companions.toList.filterMap fun (b,_) =>
-            if b.mode == .assign then some b.item.text else none
-          if src.mode == .assign then (item.getD binder).text :: extra ++ inside else extra ++ inside
+        | .ok (_,src) =>
+          src.inputs.binders.filterMap (fun b => if b.mode == .assign then some b.item.text else none) ++ inside
         | _ => inside
       | .scope body | .ambient body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
       | .repeatBody _ _ body | .loop _ _ body | .retry _ body
@@ -195,9 +193,10 @@ def interpret : List Flow → Read Unit
     | .choose site test yes no =>
       alternative site test (interpret yes) (if no.isEmpty then none else some (interpret no))
     | .loop site test body => repeating site test (interpret body)
-    | .each site header body => each site header fun fields => do
-      fields.forM namePlace
-      interpret body
+    | .each site header body => each site header fun src => do
+      src.inputs.fields.forM namePlace
+      if let some (site,test) := src.test then alternative site test (interpret body) none
+      else interpret body
     | .repeatBody site ending body => repeatBody site ending (interpret body)
     | .retry site body => retry site (interpret body)
     | .handler site body => handler site (scopedBody (interpret body))

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
-import Vive.Surface.Frame.Logical.Parameters
+import Vive.Surface.Frame.Logical.Traversal
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.CodeNames
@@ -2987,10 +2987,6 @@ private structure Traversal where
   limit : Expr
   bindItem : String → String → Compile Unit
 
-private def rangeStart (site : Site) : Compile Expr := do
-  if (← peek).text == ".." then return .literalAt site 0
-  syntaxP valueExpression
-
 private structure Elements where
   site : Site
   length : Expr
@@ -3056,15 +3052,12 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
 
 /-- The first collection sets the extent. Its companions use the same
     absolute index and keep their own selection checks. -/
-private def traversal? (ordinal : Option Token) (first : Logical.ItemBinder) (input : Expr)
-    (companions : Array (Logical.ItemBinder × Expr)) : Compile (Option Traversal) := do
-  let bounded ← accept "over"
+private def traversal? (inputs : Logical.TraversalHead) (input : Expr) : Compile (Option Traversal) := do
+  if inputs.extent matches .interval .. then return none
+  let {ordinal,first,companions,extent,..} := inputs
+  let bounded := extent.bounds?.isSome
   let some head ← elements? ordinal first input (bounded || !companions.isEmpty) | return none
-  let (start,limit) ← if bounded then do
-    let start ← rangeStart head.site
-    expect ".."
-    pure (start,← syntaxP valueExpression)
-  else pure (Expr.literalAt head.site 0,head.length)
+  let (start,limit) := extent.bounds?.getD (.literalAt head.site 0,head.length)
   let mut more := #[]
   for (item,src) in companions do
     let some next ← elements? ordinal item (← prepareSelection src) true
@@ -3075,25 +3068,41 @@ private def traversal? (ordinal : Option Token) (first : Logical.ItemBinder) (in
     for next in more do next.bindItem true visible counter
   return some ⟨start,limit,bindItem⟩
 
+/-- Emit the selected body and return the label for the alternative. -/
+private def conditionalBody (site : Site) (block : Compile Unit) : Compile String := do
+  let yes ← freshLabel
+  let no ← freshLabel
+  condition yes no
+  mark site yes
+  block
+  return no
+
+def refreshSelections : Compile Unit := do
+  if (← get).cursor.values?.any (·.selected?.isSome) then
+    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.procedureNames}}
+
+def filteredBody (body : Compile Unit) : Compile Unit := do
+  let key ← peek
+  if ← accept "where" then
+    refreshSelections
+    mark key.toSite (← conditionalBody key.toSite (scopedBody body))
+  else body
+
 /-- Parse a structured control statement. The supplied block reader owns lexical
     scope and can mix place operations and nested word control. -/
-partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile Bool := do
-  let block := enter []
+partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding → Compile Unit) : Compile Bool := do
   let tok ← peek
   let s := tok.toSite
   match tok.text with
   | "if" =>
     discard take
-    let yes ← freshLabel
-    let no ← freshLabel
-    condition yes no
-    mark s yes; block
+    let no ← conditionalBody s block
     if ← accept "else" then
       let fall ← fallsThrough
       let done_ ← freshLabel
       if fall then jump s done_
       mark s no
-      if (← peek).text == "if" then discard <| structured? enter else block
+      if (← peek).text == "if" then discard <| structured? block itemBody else block
       if fall then mark s done_
     else mark s no
   | "repeat" =>
@@ -3132,32 +3141,21 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
     mark s stop
   | "for" =>
     discard take
-    let ordinal ← if (← peekAt 1).text == "," then do
-      let index ← name
-      expect ","
-      pure (some index)
-    else pure none
-    let (first,rest) ← if (← get).logical.isSome then syntaxP Logical.traversalItems
-      else pure (({item := ← name} : Logical.ItemBinder),#[])
-    let binder := first.item
-    let fields := first.fields ++ rest.toList.flatMap (·.fields)
-    let mode := first.mode
-    let index := ordinal.getD binder
-    let item := ordinal.map fun _ => binder
-    expect "in"
-    let (source,companions) ← if rest.isEmpty then do pure (← rangeStart (← peek).toSite,#[])
-      else syntaxP (Logical.traversalSources first rest)
-    let source ← prepareSelection source
+    let inputs ← syntaxP (Logical.traversalHead (← get).logical.isSome)
+    let binder := inputs.first.item
+    let fields := inputs.fields
+    let mode := inputs.first.mode
+    let index := inputs.index
+    let source ← prepareSelection inputs.source
     let cut ← if clipped source then byteExtent? source else pure none
     let source ← if cut.isSome then pure (.name (source.site.token (← expressionValue source))) else pure source
-    let walk ← if item.isNone && (← peek).text == ".." then pure none
-      else traversal? ordinal first source companions
+    let walk ← traversal? inputs source
     if mode == .place && walk.isNone then problem binder "expected a collection for place binding"
     if mode == .assign && walk.isNone then problem binder "expected a collection for assignment"
     if !fields.isEmpty && walk.isNone then problem binder "expected a record collection item"
-    let hidden := item.isNone && walk.isSome
+    let hidden := inputs.ordinal.isNone && walk.isSome
     if let some (table,rowIndex) := (match source with
-        | .index (.field (.name t) field) _ row => if walk.isNone && field.text == "rows" then some (t,row) else none
+        | .index (.field (.name t) field) _ row => if walk.isNone && (inputs.extent matches .whole) && field.text == "rows" then some (t,row) else none
         | _ => none) then
       if (← nameType table.text).isSome then problem table "expected an immutable table"
       let some (.rows offsets) := (← get).tables[table.text]? | problem table "row iteration requires a table with offsets"
@@ -3177,17 +3175,16 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
               some (.index value), some (offsets,table.text)⟩}}
         mark s head; emit s ["lt",i,end_,"else",stop]
         emit s ["set",value,i]; emit s ["call",table.text,value,"?"]
-        loopBody stop advance block
+        loopBody stop advance (itemBody [])
         mark s advance; emit s ["add",i,i,"1"]; jump s head; mark s stop
       return true
     let source := walk.elim source (·.start)
     let lower ← expressionValue source
-    let indexed ← if walk.isSome then pure true else accept ".."
     let upper ← freshWord
-    let (first,view) ← if indexed then Observe.group do
-      let bound ← match walk with
-        | some w => pure w.limit
-        | none => syntaxP valueExpression
+    let bound := match inputs.extent with
+      | .interval stop => some stop
+      | _ => walk.map (·.limit)
+    let (first,view) ← if let some bound := bound then Observe.group do
       let first ← holdBefore source lower bound
       expressionTo upper bound
       pure (first,none)
@@ -3216,7 +3213,7 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
       if let some (kind,src) := view then emit s [kind ++ ".load",visible,src,i,"?"]
       else if !hidden then emit s ["set",visible,i]
       if let some w := walk then w.bindItem visible i
-      loopBody stop advance (enter fields)
+      loopBody stop advance (itemBody fields)
       mark s advance; emit s ["add",i,i,"1"]; jump s test
       mark s stop
   | "break" | "continue" =>

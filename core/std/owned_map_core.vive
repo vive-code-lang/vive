@@ -380,11 +380,10 @@ fn map_disjoint_close<K,V> take held:MapDisjoint<K,V>, take values:slots<V> -> m
   let original:Bucket<K,V>
   with move held as .. n
     guard keys.len == values.len
-    for i in ..n
-      if try slots.has(keys i) then slots.has values i ?
+    for i in ..n where try slots.has(keys i)
+      slots.has values i ?
     unpack map ..
-    for i in ..n
-      if !try slots.take(keys i ticket) continue
+    for i in ..n where try slots.take(keys i ticket)
       take:
       slots.take values i value else take
       unpack ticket pos tag key

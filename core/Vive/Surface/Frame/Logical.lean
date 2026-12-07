@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical.Traversal
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.CodeScope
@@ -74,7 +75,7 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
   let input := if qualified then codes.resolve path line else .ok line
   let line ← input
   let indented := stop+1 < tokens.size && tokens[stop]!.column > line[0]!.column
-  let emission ← emit path line indented
+  let emission ← emit path (placeFilterCall line) indented
   if emission.ending.opens && !indented then
     let first := line[0]!
     return ← failAt path first.toSite "S_SYNTAX"

@@ -25,9 +25,8 @@ fn byte_common_prefix a b:bytes -> count:word
   n = min(a.len, b.len)
   i = 0
   if n < 8
-    for pos in 0..n
-      if a[pos] != b[pos]
-        return pos
+    for pos in ..n where a[pos] != b[pos]
+      return pos
     return n
   diff = a.u64le[0] ^ b.u64le[0]
   guard !diff else mismatch

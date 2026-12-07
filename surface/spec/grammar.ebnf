@@ -434,7 +434,8 @@ logical-control = logical-inline | logical-alternate | ( fragment-call | lexical
                 | "static", "if", logical-value, NEWLINE, INDENT, logical-statements, DEDENT,
                   [ "static", "else", NEWLINE, INDENT, logical-statements, DEDENT ]
                 | "match", logical-value, [ "as", code-name ], NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
-logical-iteration = "for", CORE-NAME, "in", logical-interval
+logical-iteration = logical-traversal, [ "where", logical-condition ] ;
+logical-traversal = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], logical-item, "in", logical-value, [ "over", logical-interval ]
                   | "for", [ CORE-NAME, "," ], logical-item, logical-item, { logical-item }, "in",
                     collection-path, collection-path, { collection-path }, [ "over", logical-interval ] ;

@@ -12,8 +12,7 @@ fragment OpenInsertion first pos cell prior
     pos -= 1
 
 fragment InsertionSort first end pos cell item prior local i
-  for i in first..end
-    if i == first continue
+  for i in first..end where i != first
     pos = i
     item := cell
     expand OpenInsertion first pos cell prior

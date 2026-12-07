@@ -102,28 +102,25 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
     discard <| valueInto (at_ key) target
   return .indexed s length selectItem
 
-private def collection (site : Site) (binder : Token) (second : Option Token)
-    (r : CollectionRange) : Read Extent := do
-  let ordinal := second.map fun _ => binder
-  let first := {item := second.getD binder, mode := r.mode : Surface.Frame.Logical.ItemBinder}
-  match ← items ordinal first r.source (r.bounds.isSome || !r.companions.isEmpty) with
+private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := do
+  let {ordinal,first,source,companions,extent} := r.inputs
+  if let .interval hi := extent then return ← endpoints source hi
+  let bounds := extent.bounds?
+  if let .index (.field (.name t) field) _ row := source then
+    if bounds.isNone && field.text == "rows" then return ← Framed.table site t.text row
+  match ← items ordinal first source (bounds.isSome || !companions.isEmpty) with
   | .view src => view site src
   | .indexed startOf length readFirst =>
-    let (start,stop) := r.bounds.getD (.literalAt startOf 0,length)
+    let (start,stop) := bounds.getD (.literalAt startOf 0,length)
     let mut next := #[]
-    for (item,src) in r.companions do
+    for (item,src) in companions do
       let .indexed _ _ select ← items ordinal item src true | throw "missing companion collection"
       next := next.push select
     let loop ← endpoints start stop
     let readItems := fun visible counter => do
-      readFirst r.bounds.isSome visible counter
+      readFirst bounds.isSome visible counter
       for f in next do f true visible counter
-    return {loop with item := .indexed second.isNone readItems}
-
-private def Sequence.bounds (site : Site) (cursor : Token) : Sequence → Read Extent
-  | .range lo hi => endpoints lo hi
-  | .collection item src => Framed.collection site cursor item src
-  | .table name idx => Framed.table site name idx
+    return {loop with item := .indexed ordinal.isNone readItems}
 
 private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read Unit := do
   match item with
@@ -152,12 +149,12 @@ private def Extent.describe (e : Extent) (binder : Token) (visible i test delive
      | .view "bytes" base => some (.byte visible base)
      | .view _ base => some (.word visible base)}
 
-def each (site : Site) (header : Phrase) (body : List Surface.Frame.PlaceBinding → Read Unit) : Read Unit := do
+def each (site : Site) (header : Phrase) (body : RangeSource → Read Unit) : Read Unit := do
   let parser ← syntaxContext
   match h : rangeHead parser header with
   | .error reason => throw reason
   | .ok (binder, source) =>
-    let extent ← source.bounds site binder
+    let extent ← source.bounds site
     nested do
       let hidden := extent.item matches .indexed true _
       let visible ← if hidden then temporary else introduce binder.text "word"
@@ -174,10 +171,7 @@ def each (site : Site) (header : Phrase) (body : List Surface.Frame.PlaceBinding
       effect site "lt" [i, extent.stop] (.branch deliver exit_)
       mark site deliver
       extent.item.deliver site visible i
-      let fields := match source with
-        | .collection _ r => r.fields ++ r.companions.toList.flatMap (·.1.fields)
-        | _ => []
-      iteration step exit_ (body fields)
+      iteration step exit_ (body source)
       mark site step
       effect site "add" [i, i, "1"]
       goto site test

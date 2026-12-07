@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Resolution.Sites
 import ViveProofs.Parser.Layout.Transform
+import ViveProofs.Parser.Layout.Calls.Preservation
 
 /-! Each braced token from line expansion or a stack transition
     retains a site of its input stream. A line terminator originates
@@ -8,6 +9,37 @@ import ViveProofs.Parser.Layout.Transform
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout (Ending)
+
+open Vive.Surface.Frame.Logical (placeCalls placeFilterCall)
+
+private theorem filter_head (line : Array Token) (nonempty : 0 < line.size) :
+    0 < (placeFilterCall line).size ∧ (placeFilterCall line)[0]! = line[0]! := by
+  unfold placeFilterCall
+  split
+  · exact ⟨nonempty,rfl⟩
+  · rename_i k _
+    have left : 0 < (line.extract 0 (k+1)).size := by simp; omega
+    constructor
+    · simpa only [Array.size_append] using Nat.lt_of_lt_of_le left (Nat.le_add_right _ _)
+    · rw [getElem!_pos _ _ (by simp only [Array.size_append]; omega),Array.getElem_append_left left,
+          Array.getElem_extract,getElem!_pos line 0 nonempty]
+
+private theorem operation_sites (src : Sites p ts.toList) : Sites p (placeCalls ts).pop.toList := by
+  intro t mem
+  rw [Array.toList_pop] at mem
+  rcases (Calls.preservation ts).member ((List.dropLast_sublist _).subset mem) with old | ⟨i,fit,_,_,rfl⟩
+  · exact src _ old
+  · exact src.item fit
+
+private theorem filter_sites (line : Array Token) (src : Sites p line.toList) (ne : 0 < line.size) :
+    Sites p (placeFilterCall line).toList := by
+  unfold placeFilterCall
+  split
+  · exact src
+  · rw [Array.toList_append,Sites.append]
+    refine ⟨src.extract _ _, operation_sites ?_⟩
+    rw [Array.push_toList, Sites.append]
+    exact ⟨src.extract _ _, Sites.cons.mpr ⟨src.last ne,Sites.nil⟩⟩
 
 def Anchored (site : Site) : Ending → Prop
   | .complete => True
@@ -17,7 +49,8 @@ def Anchored (site : Site) : Ending → Prop
 theorem Printed.anchored (h : Printed path ts codes flag i j e) (live : i+1 < ts.size) :
     Anchored ts[i]!.toSite e.ending := by
   obtain ⟨hit,line,_,resolved,emit⟩ := h.expanded
-  have placed := (resolved.origin h.extent live).2
+  obtain ⟨ne,placed⟩ := resolved.origin h.extent live
+  have placed := (congrArg Token.toSite (filter_head line ne).2).trans placed
   have own := emit.anchored
   cases ending : e.ending with
   | complete => trivial
@@ -29,7 +62,8 @@ theorem Printed.anchored (h : Printed path ts codes flag i j e) (live : i+1 < ts
 theorem Printed.sites (h : Printed path ts codes flag i j e) (live : i+1 < ts.size) (src : Sites p ts.toList) :
     Sites p (spelling e) := by
   obtain ⟨_,line,_,resolved,row⟩ := h.expanded
-  have contents := row.sites (resolved.sites (src.extract _ _)) (resolved.origin h.extent live).1
+  have ne := (resolved.origin h.extent live).1
+  have contents := row.sites (filter_sites line (resolved.sites (src.extract _ _)) ne) (filter_head line ne).1
   have term := h.anchored live
   have first := src.item (i:=i) (by omega)
   unfold spelling

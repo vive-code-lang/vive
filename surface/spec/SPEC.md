@@ -675,6 +675,23 @@ the assigned value. The assignment follows the usual scope, type and edit rules.
 It may introduce an implicit place. An empty traversal leaves that place as it
 was, so a later read still requires a value on every incoming path.
 
+Append `where condition` after the inputs and any bounds to select
+iterations. The loop binds the current index and items first, including
+opened fields. It evaluates the condition once in that scope and runs
+the body when the condition succeeds. For example,
+
+```vive
+for i, row place cell in rows dst.u32le where row.active
+  cell = row.value
+```
+
+A skipped row still supplies its fresh items and assigns its `set` items.
+The `place` named `cell` in this example checks the destination only on
+a store. The condition has the same effects and refusal behavior as
+an ordinary `if`, including tested calls such as `where try find key value`.
+The keyword follows the complete traversal header, so an input, index
+or endpoint can itself be named `where`.
+
 A traversal can bind several items at the same index. Write one space-separated
 list of items and an equally long list of collection paths, as in
 `for size stride in shape strides`. An optional `i,` before the items names

@@ -2538,6 +2538,52 @@ fn caller n b limit
     assert result.returncode and "numeric range needs a single binder" in result.stderr
 
 
+def check_filtered_traversal(work):
+    fn = export(work, """defaults word wrapping
+struct State live
+struct Row state(live):State value
+signature Scan rows:Row[] edit where:mutbytes
+
+private update ..Scan -> n total ! n total
+  n total = ..0
+  for i, set row place cell in rows where.u16be where row.live
+    i = 0
+    if !row.value break
+    cell += row.value
+    n += 1
+    total += cell
+
+fn caller ..Scan -> n total done
+  if try update .. then done = 1
+  else done = 0
+""", [OUT, c.c_size_t, BYTE, c.c_size_t])
+    check_framed(work)
+    rows = (WORD * 8)(1, 7, 1, 9, 0, 5, 1, 0)
+    dst = (c.c_uint8 * 4)(0, 1, 1, 0)
+    assert observe(fn, rows, 4, dst, 4) == (2, 273, 1)
+    rows[4] = 1
+    assert observe(fn, rows, 4, dst, 4) == (2, 289, 0)
+    assert bytes(dst) == bytes.fromhex("00 0f 01 12")
+
+    tested = work / "tested"
+    tested.mkdir()
+    fn = export(tested, """places: word
+private choose n -> value
+  if !n fail
+  return n + 1
+fn caller a_1 a_2:bytes -> count total last ! count total last
+  count total last = ..0
+  static for k in [1 2]
+    for where in a_{k} where try choose where v
+      count += 1
+      total += v
+      last = v
+""", [BYTE, c.c_size_t] * 2)
+    check_framed(tested)
+    src = (c.c_uint8 * 3)(1, 0, 3)
+    assert observe(fn, src, 3, src, 2) == (3, 8, 2)
+
+
 def check_place_traversal(work):
     source = """places: word
 arithmetic wrapping
@@ -3540,7 +3586,7 @@ def main():
         check_default_inputs, check_default_results, check_repeated_result, check_computed_frame, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,
-        check_paired_traversal, check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
+        check_paired_traversal, check_filtered_traversal, check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,

@@ -766,14 +766,20 @@ value. An empty loop leaves `job` unchanged.
 
 To read corresponding items from several collections, give the item names
 and the collection paths in the same order. The first source sets the
-default extent. In this loop both inputs are read before the body. A zero
-sample skips the output access, even when `dst` ends before `samples`.
+default extent. Put `where` after the inputs and any bounds to run the
+body only when a condition holds.
 
 ```vive
 fn apply samples factors:word[] edit dst:mutview<word>
-  for sample factor place output in samples factors dst
-    if sample then output = sample *% factor
+  for sample factor place output in samples factors dst where sample
+    output = sample *% factor
 ```
+
+Both inputs are read before the condition. A zero sample skips the
+output access, even when `dst` ends before `samples`. If a zero should
+also skip the factor read, use `for sample place factor output` instead.
+The filter can use any condition you would put in an `if`, including
+`where try find key value` to bind a result for the body.
 
 Use `for i, sample factor in samples factors` to name the absolute index.
 Each reached read or write checks its own bounds. When a later item is
