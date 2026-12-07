@@ -31,13 +31,10 @@ theorem native_methods (accepted : checkBindings p mode finish imports memo excl
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   dsimp only at run
   split at run
-  · simp only [pure_bind] at run
+  all_goals
+    obtain ⟨_,_,run⟩ := Result.bind_ok run
     obtain ⟨xs,hit,_⟩ := Result.bind_ok run
     exact ⟨xs,hit⟩
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  obtain ⟨xs,hit,_⟩ := Result.bind_ok run
-  exact ⟨xs,hit⟩
 
 end Admission
 
