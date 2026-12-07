@@ -21,8 +21,10 @@ def expandRange (site : Token) (args : List α) (fields : List β)
 def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
   expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
 
+private def missingPlace (key : String) := s!"no visible place '{key}' to forward"
+
 private def requireVisible (site : Token) (key : String) : Compile Unit := do
-  unless (← get).cursor.hasPlace key do problem site s!"no visible place '{key}' to forward"
+  unless (← get).cursor.hasPlace key do problem site (missingPlace key)
 
 def requireRole (site : Token) (key : String) (live : Bool) : Compile Unit :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
@@ -37,17 +39,41 @@ def forwardActuals (site : Token) (args : List α) (fields : List (String × Boo
       requireRole site key (live || (← get).logical.isNone)
       return supply key
 
-/-- In `..row ..`, the record supplies the roles it declares. The trailing
-    marker permits the remaining names to come from the caller's scope. -/
-def operandSources? (range : Option OperandRange) (fields : Expr → Option ProductFields) :
-    Option (String → Option OperandRange) :=
-  if let some (.fields src true) := range then
-    (fields src).map fun product =>
-      let names := product.byName.get
-      fun key => if names.contains key then range else some .scope
-  else some (fun _ => range)
+/-- A stored field consumes the fallback marker. A nested selection
+    retains it until we know which place the caller has in scope. -/
+def operandSources? (range : Option OperandRange) (fields : Expr → Option RecordShape) :
+    Option (String → Option OperandRange) := do
+  let some (.fields src fallback) := range | return fun _ => range
+  let shape := fields src
+  let product := shape.bind RecordShape.product
+  guard (!fallback || product.isSome)
+  let selectors := (shape.map (·.selectors.byName.get)).getD {}
+  return fun key =>
+    match selectors[key]? with
+    | some parent => some (.fields (.field src (src.site.token parent)) fallback)
+    | none => if !fallback || product.any (·.byName.get.contains key) then some (.fields src false) else some .scope
 
-def State.sourceFields (s : State) := s.shapes.fieldsOf? (fun n => s.types[s.path n]?)
+private def sourceName? (src : Expr) : Option String :=
+  if let some t := src.bareName? then some t.text
+  else match src with
+    | .field base field => (sourceName? base).map (· ++ "." ++ field.text)
+    | _ => none
+
+/-- The caller's visible name may open the selected field itself.
+    Compare the resolved places before asking for an explicit choice. -/
+def suppliedOperand (s : State) (label : Token) : Option OperandRange → Except String Expr
+  | some (.fill e) => .ok e
+  | some (.fields parent fallback) => do
+    let value := Expr.field parent label
+    if fallback && s.cursor.hasPlace label.text then
+      let name := sourceName? value
+      if name.map s.path != some (s.path label.text) then
+        let selected := name.getD "selected field"
+        throw s!"ambiguous '{label.text}' between '{selected}' and local '{label.text}', supply a named operand"
+    return value
+  | _ => if s.cursor.hasPlace label.text then .ok (s.cursor.placeExpr label) else .error (missingPlace label.text)
+
+def State.sourceFields (s : State) := s.shapes.shapeOf? (fun n => s.types[s.path n]?)
 
 /-- A choice between two places cannot authorize a transfer. Leave its
     marker empty so the argument matcher requests an explicit move. -/
@@ -131,14 +157,11 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
       | problem site "a lexical fallback needs a known record source"
     placeOverrides omitted overrides key fun field => do
       let label := gap.site.token (key field)
-      let value ← match select (key field) with
-        | some (.fill e) => pure e
-        | some (.fields source _) => pure (.field source label)
-        | _ => do
-          requireVisible label label.text
-          pure ((← get).cursor.placeExpr label)
-      let marker := operandMode range (mode field value)
-      return if marker.isEmpty then value else .unary (gap.site.token marker) value
+      match suppliedOperand (← get) label (select (key field)) with
+      | .error reason => problem label reason
+      | .ok value =>
+        let marker := operandMode range (mode field value)
+        return if marker.isEmpty then value else .unary (gap.site.token marker) value
 
 /-- Places and literals can participate in full-frame forwarding. Modes
     and computations instead forward the logical inputs of the call. -/

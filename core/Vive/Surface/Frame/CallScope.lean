@@ -148,9 +148,9 @@ private def placeEvidence (shapes : RecordShapes) (lookup : String → Option St
     return if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">"
   | _ => none
 
-def RecordShapes.fieldsOf? (shapes : RecordShapes) (lookup : String → Option String)
-    (place : Expr) : Option ProductFields := do
-  (← shapes.referent? (← placeEvidence shapes lookup place)).product
+def RecordShapes.shapeOf? (shapes : RecordShapes) (lookup : String → Option String)
+    (place : Expr) : Option RecordShape := do
+  shapes.referent? (← placeEvidence shapes lookup place)
 
 /-- All tokens are already in the procedure inventory. Look up the
     selected spellings before installing a typed resolver. -/

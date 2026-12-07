@@ -935,6 +935,9 @@ group, spell that field `read:word`.
 To give a nested field a name on its parent, list it after the child name.
 For `struct Page bounds(start limit):Span tag:u8`, an edit to `page.limit`
 writes `page.bounds.limit`. The constructor takes a span and a tag.
+A call such as `resize(..page)` can take its `limit` from that nested field.
+If you also have a local `limit`, choose `resize(..page .., limit: page.limit)`
+or `resize(..page .., limit: limit)`.
 A package that imports `Page` sees the same field names. Removing
 a selection requires updating callers that use its short name.
 

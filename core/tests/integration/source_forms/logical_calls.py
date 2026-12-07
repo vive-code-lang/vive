@@ -1496,9 +1496,12 @@ fn lend(row:&Window) -> cell:&Cell@row = &row.first
 """)
     source = """import window.vive
 places: word
+struct Target limit:word
+private fn score limit marker n => limit + marker * n
+private fn from_row(row(limit):&Window, n) => score(..row ..)?
 private fn adjust(edit row(limit):Window, n)
   limit += n
-fn caller(n) -> value bound mark
+fn caller(n) -> value bound result
   row := Window(Bounds<Cell>(Cell(3), 7), 11)
   adjust(edit row, n)?
   let rows:Window[2]
@@ -1506,11 +1509,14 @@ fn caller(n) -> value bound mark
   rows[1].first.payload += n
   row = rows[1]
   copy := Window(..row)
+  target := Target(..copy)
   cell := lend(&copy)?
-  return cell.payload, copy.span.limit, row.marker
+  limit := n
+  both := from_row(&copy, n)? + score(..copy .., limit: limit)?
+  return cell.payload, target.limit, both
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 4) == (7, 11, 11)
+    assert observe(fn, 4) == (7, 11, 103)
     check_framed(work)
 
     bad = work / "bad.vive"
@@ -1518,8 +1524,10 @@ fn caller(n) -> value bound mark
         ("struct Bad span(first):Span first:word", "duplicate record field"),
         ("struct Bad a(first):Span b(first):Span", "duplicate record field"),
         ("struct Bad span(missing):Span", "no field 'missing'"),
-        ("struct Target limit:word\nfn ranges(row:&Window) -> x:Target = Target(..row)",
-         "has no field 'limit'"),
+        ("struct Target limit:word\nfn ranges(row:&Window, limit:word) -> x:Target = Target(..row ..)",
+         "ambiguous 'limit' between 'row.span.limit' and local 'limit'"),
+        ("struct Target payload:word\nfn ranges(row:&Window) -> x:Target = Target(..row)",
+         "has no field 'payload'"),
         ("fn conflict(edit row:Window) -> x:word\n"
          "  cell := lend(&row)?\n  row.span.first.payload = 0\n  return cell.payload",
          "overlaps a live loan"),

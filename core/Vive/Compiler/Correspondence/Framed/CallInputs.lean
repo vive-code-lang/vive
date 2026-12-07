@@ -14,14 +14,14 @@ structure Callee where
   signature : Callable
   receiver : Option (Expr × String) := none
   fieldNames : Surface.NamedPlaces
-  sourceFields : Expr → Option Surface.Frame.ProductFields
+  sourceFields : Expr → Option Surface.Frame.RecordShape
   forwardedMode : Source.Formal → Expr → String
   indexedMode : String := ""
 
 def sourceFields (ctx : Context) (s : Environment) :=
   let types := s.types
   let names := s.scope.names
-  ctx.source.environment.shapes.fieldsOf? (fun n => types[names.place n]?)
+  ctx.source.environment.shapes.shapeOf? (fun n => types[names.place n]?)
 
 private def resolved (ctx : Context) (s : Environment) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
@@ -90,7 +90,7 @@ private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
 def Input.inferred (names : Surface.NamedPlaces)
-    (fields : Expr → Option Surface.Frame.ProductFields) (given : List Input)
+    (fields : Expr → Option Surface.Frame.RecordShape) (given : List Input)
     (site : Surface.Site) (initializing := true) : Core.Result (String → (Expr → String) → Input) := do
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")

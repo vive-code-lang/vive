@@ -53,13 +53,10 @@ private theorem middle {named : α → Option (Token × α)}
   rw [values,names] at done
   exact ((expandRangeM_iff site _ fields _ _ seg).mp done).2
 
-def supplied (s : Cursor) (sources : String → Option OperandRange) (gap : Expr) (key : String)
+def supplied (s : State) (sources : String → Option OperandRange) (gap : Expr) (key : String)
     (mode : Expr → String) (initializing := true) : Option Expr := do
   let label := gap.site.token key
-  let value ← match sources key with
-    | some (.fill e) => some e
-    | some (.fields source _) => some (.field source label)
-    | _ => if s.hasPlace key then some (s.placeExpr label) else none
+  let value ← (suppliedOperand s label (sources key)).toOption
   let mode := operandMode (operandRange? gap initializing) (mode value)
   return if mode.isEmpty then value else .unary (gap.site.token mode) value
 
@@ -129,7 +126,7 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
     (ok : Reads (expandArguments site args fields key mode initializing) s out t) :
     t = s ∧ out.length = fields.length ∧ ∃ sources ys,
       operandSources? (operandRange? gap initializing) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
-      Aligned key (fun f => supplied s.cursor sources gap (key f) (mode f) initializing)
+      Aligned key (fun f => supplied s sources gap (key f) (mode f) initializing)
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
@@ -137,24 +134,18 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   obtain ⟨rfl,rfl⟩ := reads_get.mp get_
   split at fill <;> try exact (refused fill).elim
   rename_i sources find
-  let selected := fun (q : State) f => supplied q.cursor sources gap (key f) (mode f) initializing
+  let selected := fun (q : State) f => supplied q sources gap (key f) (mode f) initializing
   obtain ⟨rfl,order⟩ := aligned (pick := selected) fill (by
     intro f u x v h
     dsimp only at h
     unfold selected supplied
-    generalize sources (key f) = choice at h ⊢
-    rcases choice with _|(_|_|_)
-    all_goals first
-      | cases h; exact ⟨rfl,rfl⟩
-      | obtain ⟨_,_,allowed,h⟩ := (reads_bind ..).mp h
-        obtain ⟨_,_,get_,valid⟩ := (reads_bind ..).mp allowed
-        obtain ⟨rfl,rfl⟩ := reads_get.mp get_
-        split at valid <;> try exact (refused valid).elim
-        rename_i visible
-        change u.cursor.hasPlace (key f) = true at visible
-        cases valid
-        cases h
-        exact ⟨rfl,by simp [visible]⟩)
+    obtain ⟨_,_,get_,h⟩ := (reads_bind ..).mp h
+    obtain ⟨rfl,rfl⟩ := reads_get.mp get_
+    dsimp only
+    generalize suppliedOperand u (gap.site.token (key f)) (sources (key f)) = choice at h ⊢
+    cases choice with
+    | error _ => exact (refused h).elim
+    | ok _ => cases h; exact ⟨rfl,rfl⟩)
   refine ⟨rfl,?_,sources,_,find,eq,order⟩
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]

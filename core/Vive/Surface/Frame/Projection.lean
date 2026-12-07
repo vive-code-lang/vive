@@ -17,6 +17,8 @@ structure ProductFields where
 def ProductFields.ofList (rows : List (String × String)) : ProductFields :=
   ⟨rows, Thunk.mk fun _ => Std.HashMap.ofList rows⟩
 
+instance : Inhabited ProductFields := ⟨.ofList []⟩
+
 /-- An opaque product exposes only named projections. Only a complete
     product permits positional operations or enumeration of its fields. -/
 inductive VisibleFields where
@@ -31,7 +33,7 @@ def VisibleFields.lookup? (view : VisibleFields) (key : String) : Option String 
   | .readable fs | .product fs => fs.byName.get[key]?
 
 structure RecordShape where
-  selectors : List (String × String) := []
+  selectors : ProductFields := default
   parameters : List String
   visible : VisibleFields := .hidden
   alternatives : Std.HashMap String (List (String × String)) := {}
@@ -48,7 +50,7 @@ def RecordShape.product (shape : RecordShape) : Option ProductFields :=
   match shape.visible with | .product fs => some fs | _ => none
 
 def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String) :=
-  shape.selectors.foldl (fun acc field => acc.insert field.1) names
+  shape.selectors.ordered.foldl (fun acc field => acc.insert field.1) names
 
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
@@ -451,7 +453,7 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
   let some fs := fieldList members.productFields | return shapes
   let hostName := if kind == "host" then some name else none
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
-  return shapes.insert name {parameters := params, selectors := members.selectors, visible := .product (.ofList fs), hostName, anchored, forget, plainProduct}
+  return shapes.insert name {parameters := params, selectors := .ofList members.selectors, visible := .product (.ofList fs), hostName, anchored, forget, plainProduct}
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
 def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
@@ -522,7 +524,7 @@ def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option Record
   shapes.lookup? (← (shapes.dereference app).toOption).1
 
 def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option String := do
-  (← shapes.referent? ty).selectors.lookup field
+  (← shapes.referent? ty).selectors.byName.get[field]?
 
 /-- A projected place keeps its specialized field type through nested
     records and a shared reference to the enclosing object. -/
