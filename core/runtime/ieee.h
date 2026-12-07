@@ -120,6 +120,23 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_CONSTANT(value) (value)
 #endif
 
+/* Each computed result can affect the flags even if a later selection
+   discards it. Register inputs let the vectorizer retain every result
+   without materializing the complete group on the stack. */
+#if defined(VV_IEEE_FLOAT_REGISTER) && !defined(__clang__)
+#define VV_IEEE_OBSERVE_GROUP(group) do { \
+    typedef unsigned char vv_block __attribute__((vector_size(16))); \
+    if (sizeof(group) % sizeof(vv_block)) { VV_IEEE_OBSERVE(group); } \
+    else for (size_t vv_i = 0; vv_i < sizeof(group); vv_i += sizeof(vv_block)) { \
+        vv_block vv_bits; \
+        (memcpy)(&vv_bits, (const unsigned char *)&(group) + vv_i, sizeof(vv_bits)); \
+        __asm__ __volatile__("" : : VV_IEEE_FLOAT_REGISTER (vv_bits)); \
+    } \
+} while (0)
+#else
+#define VV_IEEE_OBSERVE_GROUP(group) VV_IEEE_OBSERVE(group)
+#endif
+
 /* GCC rounding-math merges arithmetic across calls, moves it across
    stores with traps enabled and discards it on refusal. Fresh inputs
    order the operation after prior effects, and its result orders it

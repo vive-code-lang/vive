@@ -172,7 +172,7 @@ static void encode(lane dst, uint64_t bits) {
 
 /* Compare every published byte and the floating status with the committed
    scalar prefix, including operations before a refusing store. */
-static void compare_row(integer_row *op, lane *a, lane *b, size_t inputs, size_t outputs, size_t end) {
+static int compare_row(integer_row *op, lane *a, lane *b, size_t inputs, size_t outputs, size_t end) {
     lane expected[LANES], dst[LANES];
     memset(expected, 42, sizeof(expected));
     memset(dst, 42, sizeof(dst));
@@ -197,6 +197,7 @@ static void compare_row(integer_row *op, lane *a, lane *b, size_t inputs, size_t
     /* The zero divisor is read before the short output refuses the last write. */
     if (!b && inputs == LANES) assert(flags & FE_DIVBYZERO);
     fesetenv(&original);
+    return flags;
 }
 
 void check_cost(void) {
@@ -218,8 +219,8 @@ void check_cost(void) {
         }
         /* The select hides the sum. Invalid must survive if the add ran. */
         encode(b[3], UINT64_C(0x7ff0000000000001));
-        compare_row(vive_row_filtered,a,b,LANES,LANES,LANES);
-        compare_row(vive_row_filtered,a,b,3,LANES,3);
+        assert(compare_row(vive_row_filtered,a,b,LANES,LANES,LANES) & FE_INVALID);
+        assert(!(compare_row(vive_row_filtered,a,b,3,LANES,3) & FE_INVALID));
     }
 
     for (unsigned i=0; i<LANES; ++i) {
