@@ -23,7 +23,6 @@ def adjacentItems (item : Rule) := item ⋅ many item
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
 abbrev formal := ref "template-parameter"
-abbrev simple := ref "template-scalar"
 abbrev fragmentToken := Rule.token "FRAGMENT-TOKEN"
 abbrev inputPart := ref "fragment-part"
 def brackets (l r : String) := literal l ⋅ many inputPart ⋅ literal r
@@ -71,8 +70,7 @@ def named : Rules := [
   ("template-head", head), ("template-head", ident ⋅ many formal),
   ("fragment-part", fragmentToken), ("fragment-part", brackets "(" ")"), ("fragment-part", brackets "[" "]"),
   ("fragment-part", brackets "{" "}"), ("fragment-input", adjacentItems inputPart), ("template-argument", ref "fragment-input"),
-  ("template-scalar", cell), ("template-scalar", ref "fragment-input"),
-  ("template-arguments", arguments), ("template-arguments", many simple),
+  ("template-arguments", arguments), ("template-arguments", many actual),
   (definitionName true, definition true), (definitionName false, definition false),
   (useName true, use true), (useName false, use false)]
 

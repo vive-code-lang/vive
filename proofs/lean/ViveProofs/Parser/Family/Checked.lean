@@ -80,9 +80,9 @@ private theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan b
 
 private theorem operands_end (params) : Ends (Frame.DeclarationFamily.operands params) := by
   intro base term
-  have one (p b f) : Total.After base (Frame.DeclarationFamily.operand f p b) := by
+  have one (b f) : Total.After base (Frame.DeclarationFamily.operand f b) := by
     have mark := valueSpan_end b term
-    have syntactic := argument_end p term
+    have syntactic := argument_end b term
     unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
     resolve syntactic
   have values (p sep fs) : Total.After base (Frame.DeclarationFamily.actuals p sep fs) := by

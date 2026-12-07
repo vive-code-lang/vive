@@ -105,10 +105,10 @@ theorem formals_end (kind) : Ends (Frame.DeclarationFamily.formals kind) := by
   unfold Frame.DeclarationFamily.formals
   resolve fields
 
-private theorem qualified (symbol : String) : Ends (Frame.Family.qualified symbol) := by
+private theorem qualified (symbol : String) (bare : Bool) : Ends (Frame.Family.qualified symbol bare) := by
   intro base term
-  have indexed : Total.After base (Frame.Family.indices symbol) := by
-    unfold Frame.Family.indices Frame.Family.index Parser.fieldLabel
+  have indexed : Total.After base (Frame.Family.indices symbol bare) := by
+    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Parser.fieldLabel
     have tail (n : String) := Total.After.referenceFields (base := base) term n
     have adv (n : String) : Advances (referenceFields n) := by
       intro s x t h
@@ -118,18 +118,18 @@ private theorem qualified (symbol : String) : Ends (Frame.Family.qualified symbo
   unfold Frame.Family.qualified
   resolve indexed
 
-private theorem value : Ends Frame.Family.value := by
+private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   intro base term
-  have label (n : String) := qualified n term
+  have label (n : String) := qualified n bare term
   unfold Frame.Family.value
   apply Total.After.bind _ _ Total.After.take
   intro t
   cases Vive.Core.ByteLiterals.decode t.text <;> resolve Total.After.referenceFields, label
 
-private theorem grouped (left right) (entry : Ends item) :
-    Ends (Frame.DeclarationFamily.grouped left right item) := by
+private theorem grouped (left right) (entry : Ends item) (bare := false) :
+    Ends (Frame.DeclarationFamily.grouped left right item bare) := by
   intro base term
-  have scalar := value term
+  have scalar := value bare term
   have seq := comma_end entry term
   unfold Frame.DeclarationFamily.grouped
   resolve seq, scalar, Total.After.expect
@@ -147,19 +147,16 @@ private theorem argumentRow : Ends Frame.DeclarationFamily.argumentRow := by
     unfold remaining at upper ⊢
     rw [span.tokens] at upper ⊢
     omega) term
-  have tuple := grouped "(" ")" value term
+  have tuple := grouped "(" ")" value false term
   unfold Frame.DeclarationFamily.argumentRow
   resolve cells, tuple
 
-theorem argument_end (packed := true) : Ends (Frame.DeclarationFamily.argument packed) := by
+theorem argument_end (bare := false) : Ends (Frame.DeclarationFamily.argument bare) := by
   intro base term s earlier
   unfold Total.Preserves Frame.DeclarationFamily.argument
   simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
   cases found : Frame.DeclarationFamily.composed? s.tokens s.pos with
-  | none =>
-    cases packed
-    · exact value term s earlier
-    · exact grouped "[" "]" argumentRow term s earlier
+  | none => exact grouped "[" "]" argumentRow bare term s earlier
   | some part =>
     rcases part with ⟨j,w⟩
     exact ⟨rfl,Nat.le_of_lt (composed found).progress⟩

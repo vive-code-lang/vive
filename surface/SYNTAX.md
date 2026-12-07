@@ -1025,10 +1025,12 @@ To number rows with several fields, write
 `static expand i, field factor in [lo 2, hi 4]`.
 
 You can pass the same rows to a family or fragment. For example,
-`expand VisitLabels(emit, row, ["begin" first, "end" last])`
+`expand VisitLabels emit row ["begin" first, "end" last]`
 supplies two rows with two values each. For one column, write
 `[first last]`. The loop that consumes the table checks each row’s
-width. See the [complete call](../core/tests/integration/packages/record-client.vive).
+width. In `expand VisitFields emit rows[i] [first last]`, the attached
+`[i]` selects a row and the space introduces the field list. See the
+[complete call](../core/tests/integration/packages/record-client.vive).
 
 If several loops use the same rows, declare a `static table` once.
 For example, the [string library](../core/std/utf8_search.vive) uses

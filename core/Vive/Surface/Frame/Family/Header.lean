@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.Family.Template
 
 /-! A static loop binds names or tuples from literals and visible declarations. -/
 namespace Vive.Surface.Frame
@@ -55,32 +56,39 @@ def index : Parse String := do
   unless indexSymbol i.text do discard (number i)
   return i.text
 
+/-- A space before a list starts the next bare template argument. -/
+def nextIndex (bare : Bool) : Parse Bool := do
+  if bare then
+    let s ← get
+    unless Template.adjacent s.tokens (s.pos-1) do return false
+  accept "["
+
 /-- An indexed place is substituted as written. Each use resolves the
     index in its own expression context. -/
-def indices (stem : String) : Parse String := do
+def indices (stem : String) (bare : Bool) : Parse String := do
   let mut path := stem
-  while ← accept "[" do
+  while ← nextIndex bare do
     let i ← index
     expect "]"
     path ← referenceFields (path ++ "[" ++ i ++ "]")
   return path
 
-def qualified (symbol : String) : Parse String := do
+def qualified (symbol : String) (bare : Bool) : Parse String := do
   if ← accept ":" then
     expect ":"
     let member ← take
     unless member.text == "*" || Identifier.valid member.text do
       syntaxError member "expected a code member name or '*'"
     return symbol ++ "::" ++ member.text
-  indices symbol
+  indices symbol bare
 
-def value : Parse String := do
+def value (bare := false) : Parse String := do
   let t ← take
   if t.text.startsWith "\"" then
     if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
     return t.text
   if placeName t.text then
-    qualified (← referenceFields t.text)
+    qualified (← referenceFields t.text) bare
   else if t.text.front.isDigit || (Codes.qualified? t.text).isSome then
     -- An enclosing static row may forward an already qualified code.
     return t.text

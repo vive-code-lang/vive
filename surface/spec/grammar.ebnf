@@ -113,8 +113,7 @@ fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 fragment-input = fragment-part, { fragment-part } ;
 fragment-part = FRAGMENT-TOKEN | "(", { fragment-part }, ")" | "[", { fragment-part }, "]"
               | "{", { fragment-part }, "}" ;
-template-scalar = family-constant | fragment-input ;
-template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { template-scalar } ;
+template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { template-argument } ;
 template-argument = family-constant | fragment-input | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.

@@ -41,7 +41,7 @@ private theorem key (q : Index s v t) (h : Stream s) : Single v := by
     exact (h.here.append (by decide : Single "::")).append h.advance.advance.advance.here
   · rw [←q.2.1]; exact h.here
 
-private theorem selections (q : Indices stem s v t) (head : Single stem) (h : Stream s) : Single v := by
+private theorem selections (q : Indices bare stem s v t) (head : Single stem) (h : Stream s) : Single v := by
   induction q with
   | done last =>
     simp [IndexStep] at last
@@ -53,13 +53,13 @@ private theorem selections (q : Indices stem s v t) (head : Single stem) (h : St
     have start := (h.advance.span p.span).advance
     exact ih (dotted fields start index) (start.span fields.span)
 
-private theorem qualified (q : Qualified stem s v t) (head : Single stem) (h : Stream s) : Single v := by
+private theorem qualified (q : Qualified bare stem s v t) (head : Single stem) (h : Stream s) : Single v := by
   unfold Qualified at q
   split at q
   · rw [←q.2.2.1]; exact (head.append (by decide : Single "::")).append h.advance.advance.here
   · exact selections q head h
 
-theorem value (v : Value s w t) (h : Stream s) : Single w := by
+theorem value (v : Value s w t bare) (h : Stream s) : Single w := by
   unfold Value at v
   dsimp only at v
   split at v
@@ -72,7 +72,7 @@ theorem value (v : Value s w t) (h : Stream s) : Single w := by
 private theorem grouped {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)
     (step : ∀ {s x t}, P s x t → Span s t ∧ s.pos < t.pos)
-    (left : Single l) (right : Single r) (h : Grouped l r P s v t) (input : Stream s) : Single v := by
+    (left : Single l) (right : Single r) (h : Grouped l r P s v t bare) (input : Stream s) : Single v := by
   unfold Grouped at h
   split at h
   · split at h
@@ -123,9 +123,7 @@ private theorem actual (v : Argument packed s w t) (h : Stream s) : Single w := 
     cases composed hit with
     | single name => exact joinedName h name
     | qualified first _ _ last => exact ((joinedName h first).append (by decide : Single "::")).append (joinedName h last)
-  · cases packed
-    · exact value v h
-    · exact grouped argumentRow ArgumentRow.span (by decide) (by decide) v h
+  · exact grouped argumentRow ArgumentRow.span (by decide) (by decide) v h
 
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)

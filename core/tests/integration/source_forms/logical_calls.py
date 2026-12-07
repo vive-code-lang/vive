@@ -281,7 +281,7 @@ def check_fragment_bodies(work):
   ..body
   slots.put xs {key} item ?
 fragment EditPair(xs, low, high) local {key}
-  expand Seed([1 {key}])
+  expand Seed [1 {key}]
   expand Update(xs, 0, low)
     expand Update(xs, {key}, high)
       ..body

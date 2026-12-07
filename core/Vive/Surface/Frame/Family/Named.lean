@@ -104,7 +104,7 @@ structure Use where
 
 /-- Read a literal table as one template argument. The static loop
     consuming it checks the shape of the rows against its binders. -/
-def grouped (left right : String) (item : Parse String) : Parse String := do
+def grouped (left right : String) (item : Parse String) (bare := false) : Parse String := do
   if ← accept left then
     if left == "[" && (← peek).text == right then
       expect right
@@ -112,7 +112,7 @@ def grouped (left right : String) (item : Parse String) : Parse String := do
     let xs ← Family.series item (accept ",")
     expect right
     return left ++ String.intercalate "," xs.toList ++ right
-  Family.value
+  Family.value bare
 
 /-- Keep the cells of a compact row apart until the consuming static
     header determines the number of columns. -/
@@ -151,12 +151,12 @@ def composed? (ts : Array Token) (i : Nat) : Option (Nat × String) := do
   guard (i+1 < j)
   return (j,head)
 
-def argument (packed := true) : Parse String := do
+def argument (bare := false) : Parse String := do
   let s ← get
   if let some (stop,name) := composed? s.tokens s.pos then
     set {s with pos := stop}
     return name
-  if packed then grouped "[" "]" argumentRow else Family.value
+  grouped "[" "]" argumentRow bare
 
 /-- Mark tokens in the resulting value, including the spaces retained
     between cells of a compact table row. -/
@@ -225,22 +225,22 @@ def Operand.capture? (x : Operand) : Option Capture :=
     some ⟨x.key,ts[x.begin_.pos]!.column-1,last.column-1+last.text.length⟩
   else none
 
-def spelling (capture paren bare : Bool) : Parse String :=
+def spelling (capture bare : Bool) : Parse String :=
   if capture then do
     valueSpan bare
     return ""
-  else argument paren
+  else argument bare
 
-def operand (f : TemplateFormal) (paren bare : Bool) : Parse Operand := do
+def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
-  let text ← spelling f.value paren bare
+  let text ← spelling f.value bare
   return ⟨f.key,text,start,← get,f.value⟩
 
 def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
   | [] => pure []
   | f::rest => do
     if sep then expect ","
-    let value ← operand f paren (!paren && !rest.isEmpty)
+    let value ← operand f (!paren && !rest.isEmpty)
     return value :: (← actuals paren paren rest)
 
 def operands (params : Array TemplateFormal) : Parse (List Operand) := do

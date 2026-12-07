@@ -1285,10 +1285,11 @@ block opened by the fragment. The [set-bit traversal](../SYNTAX.md#build-a-recor
 uses this to keep the loop body at the call site.
 
 A family or fragment argument can be an ordered table on one line.
-Use the same rows as in a static loop. In `expand VisitLabels(emit, row, ["begin" first, "end" last])`,
+Use the same rows as in a static loop. In `expand VisitLabels emit row ["begin" first, "end" last]`,
 a space separates the label and field, and a comma separates the two
 rows. With one column, `[first last]` supplies two rows. `[]` supplies
-zero rows. The first row determines whether every row uses
+zero rows. Between bare arguments a space before `[` introduces a table.
+An attached `[` indexes the preceding place. The first row determines whether every row uses
 parentheses. The consuming loop checks each row against its binders. A [package](../../core/design/packages.md#publish-source-templates)
 can expose named templates from selected files to consumers, including
 through a compiled archive. [Field operations](../SYNTAX.md#visit-and-copy-record-fields)
@@ -1664,8 +1665,7 @@ fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 fragment-input = fragment-part, { fragment-part } ;
 fragment-part = FRAGMENT-TOKEN | "(", { fragment-part }, ")" | "[", { fragment-part }, "]"
               | "{", { fragment-part }, "}" ;
-template-scalar = family-constant | fragment-input ;
-template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { template-scalar } ;
+template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { template-argument } ;
 template-argument = family-constant | fragment-input | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.

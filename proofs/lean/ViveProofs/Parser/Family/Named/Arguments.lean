@@ -9,16 +9,16 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Frame.DeclarationFamily (grouped argument)
 
-def Grouped (l r : String) (item : Reading String) (s : Cursor) (v : String) (t : Cursor) :=
+def Grouped (l r : String) (item : Reading String) (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   if (token s).text = l then
     if l = "[" ∧ (token (advance s)).text = r then
       l ++ r = v ∧ advance (advance s) = t
     else ∃ xs u, Series item (Probe true ",") (advance s) xs u ∧
       (token u).text = r ∧ l ++ String.intercalate "," xs ++ r = v ∧ advance u = t
-  else Value s v t
+  else Value s v t bare
 
 theorem grouped_iff (read : ∀ {s w t}, Reads parser s w t ↔ item s w t) :
-    Reads (grouped l r parser) s v t ↔ Grouped l r item s v t := by
+    Reads (grouped l r parser bare) s v t ↔ Grouped l r item s v t bare := by
   unfold grouped Grouped
   by_cases left : (token s).text = l
   · by_cases empty : l = "[" ∧ (token (advance s)).text = r
@@ -33,7 +33,7 @@ theorem grouped_iff (read : ∀ {s w t}, Reads parser s w t ↔ item s w t) :
         exact ⟨xs.toArray,u,hs,close,after_,eq⟩
   · simp [left,value_iff]
 
-theorem Grouped.span (h : Grouped l r item s v t)
+theorem Grouped.span (h : Grouped l r item s v t bare)
     (moves : ∀ {s w t}, item s w t → Span s t ∧ s.pos < t.pos) :
     Span s t ∧ s.pos < t.pos := by
   unfold Grouped at h
@@ -133,20 +133,17 @@ theorem ArgumentRow.span (h : ArgumentRow s v t) : Span s t ∧ s.pos < t.pos :=
   · obtain ⟨_,xs,_⟩ := h
     exact xs.span Value.span fun a => a.2 ▸ Span.refl
 
-def Argument (packed : Bool) (s : Cursor) (v : String) (t : Cursor) :=
+def Argument (bare : Bool) (s : Cursor) (v : String) (t : Cursor) :=
   match composed? s.tokens s.pos with
   | some (j,w) => w = v ∧ {s with pos := j} = t
-  | none => if packed then Grouped "[" "]" ArgumentRow s v t else Value s v t
+  | none => Grouped "[" "]" ArgumentRow s v t bare
 
 abbrev Actuals (packed : Bool) := RowCells (Argument packed) packed
 
 theorem argument_iff : Reads (argument packed) s v t ↔ Argument packed s v t := by
   simp only [argument,Argument,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
   cases composed? s.tokens s.pos with
-  | none =>
-    cases packed
-    · exact value_iff
-    · exact grouped_iff argumentRow_iff
+  | none => exact grouped_iff argumentRow_iff
   | some part =>
     rcases part with ⟨j,w⟩
     change (EStateM.Result.ok w {s with pos := j} : EStateM.Result String Cursor String) = .ok v t ↔ _
@@ -159,9 +156,7 @@ theorem Argument.progress (x : Argument packed s v t) : Span s t ∧ s.pos < t.p
     obtain ⟨_,rfl⟩ := x
     have forward := (composed part).progress
     exact ⟨⟨rfl,Nat.le_of_lt forward⟩,forward⟩
-  · cases packed
-    · exact Value.span x
-    · exact Grouped.span x ArgumentRow.span
+  · exact Grouped.span x ArgumentRow.span
 
 theorem Actuals.span (h : Actuals packed flag s xs t) : Span s t := by
   induction h with
@@ -242,26 +237,26 @@ theorem Capture.progress (h : Capture b s t) : Span s t ∧ s.pos < t.pos := by
   have eq := congrArg Cursor.pos h.2
   exact ⟨a, Nat.lt_of_le_of_ne a.forward (Ne.symm (eq ▸ ne))⟩
 
-def Spelling (capture paren bare : Bool) (s : Cursor) (text : String) (t : Cursor) :=
-  if capture then Capture bare s t ∧ text = "" else Argument paren s text t
+def Spelling (capture bare : Bool) (s : Cursor) (text : String) (t : Cursor) :=
+  if capture then Capture bare s t ∧ text = "" else Argument bare s text t
 
-theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c p b) s text t ↔ Spelling c p b s text t := by
+theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c b) s text t ↔ Spelling c b s text t := by
   cases c
   · exact argument_iff
   · simp [Frame.DeclarationFamily.spelling,Spelling,eq_comm,and_assoc,exists_and_left]
     intro _; exact ⟨fun ⟨_,v⟩ => capture_iff.mp v, fun h => ⟨(),capture_iff.mpr h⟩⟩
 
-def Selected (f : TemplateFormal) (p b : Bool) (s : Cursor) (x : Operand) (t : Cursor) :=
-  Spelling f.value p b s x.text t ∧ x = ⟨f.key,x.text,s,t,f.value⟩
+def Selected (f : TemplateFormal) (b : Bool) (s : Cursor) (x : Operand) (t : Cursor) :=
+  Spelling f.value b s x.text t ∧ x = ⟨f.key,x.text,s,t,f.value⟩
 
-theorem selected_iff : Reads (operand f p b) s x t ↔ Selected f p b s x t := by
+theorem selected_iff : Reads (operand f b) s x t ↔ Selected f b s x t := by
   simp only [operand,Selected,reads_bind,reads_get,reads_pure,spelling_iff,and_assoc,exists_and_left,
     exists_eq_left',exists_eq_left]
   constructor
   · rintro ⟨v,_,val,rfl,rfl⟩; exact ⟨val,rfl⟩
   · rintro ⟨val,eq⟩; exact ⟨x.text,t,val,eq.symm,rfl⟩
 
-theorem Selected.progress (h : Selected f p b s x t) : Span s t ∧ s.pos < t.pos := by
+theorem Selected.progress (h : Selected f b s x t) : Span s t ∧ s.pos < t.pos := by
   have q := h.1
   unfold Spelling at q
   split at q
@@ -270,7 +265,7 @@ theorem Selected.progress (h : Selected f p b s x t) : Span s t ∧ s.pos < t.po
 
 inductive Chosen (paren : Bool) : Bool → List TemplateFormal → Cursor → List Operand → Cursor → Prop
   | nil : Chosen paren sep [] s [] s
-  | cons (mark : Required sep "," s u) (item : Selected f paren (!paren && !rest.isEmpty) u x v)
+  | cons (mark : Required sep "," s u) (item : Selected f (!paren && !rest.isEmpty) u x v)
       (more : Chosen paren paren rest v xs t) : Chosen paren sep (f::rest) s (x::xs) t
 
 theorem Chosen.length (h : Chosen p sep params s xs t) : xs.length = params.length := by
