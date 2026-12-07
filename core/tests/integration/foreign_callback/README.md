@@ -86,6 +86,11 @@ The public proof checks the address guards against the supplied runtime header a
 
 ## Proofs for borrowed records and slices
 
+In `weighted`, the provider passes a pointer to the weights and a count.
+The trampoline passes a slice descriptor by value to the worker. Both
+refer to the same array. The [reader](../../../Vive/C/Callback/Borrowed/Layout.lean)
+checks both signatures.
+
 `Weighted.equivalent` reads the two member initializers, the weight array, the count and the callback call from the supplied `call_weigh` definition. It proves that the checked Vive client and its C export return the bias plus the row key times the first weight, modulo 2⁶⁴. A zero count makes the callback refuse before it reads an element. Here the host supplies key 7 and first weight 3, so the result is the bias plus 21. [Weighted theorem](../../../../proofs/lean/ViveProofs/Protocols/Callbacks/Borrowed/Weighted.lean)
 
 `Image.equivalent` also covers providers that choose each callback from earlier replies. The source and C executions agree on the complete callback history and the host’s final result. The proof models each reference by the field the worker reads and each slice by its original array, offset and extent. The host supplies live, initialized and stable borrowed objects for the duration of each call. [Dialogue theorem](../../../../proofs/lean/ViveProofs/Protocols/Callbacks/Borrowed/Transcript.lean)

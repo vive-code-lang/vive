@@ -27,7 +27,7 @@ def Names.outer (n : Names) := [n.receiver,result]
 
 def Names.inner (n : Names) : Kind → List Mode
   | .read => [n.receiver,⟨.ref n.ref n.observed,false⟩,result]
-  | .weigh => [n.receiver,⟨.ref n.ref (.record n.element),false⟩,⟨.slice,true⟩,result]
+  | .weigh => [n.receiver,⟨.ref n.ref (.record n.element),false⟩,⟨.slice,false⟩,result]
 
 def Names.exposed (n : Names) (k : Kind) : List FormalType :=
   ⟨n.element,true,true⟩ :: if k = .read then [] else [⟨"uint64_t",true,true⟩,sizeType]
