@@ -6,7 +6,7 @@ open Vive.Core Vive.Core.Loops
 private def word (name : String) (live := true) : Slot := {name, ty := .word, live}
 
 private def observed (left right : UInt64) (replace recur : Option UInt64 := none)
-    (external := false) (dispatch := false) : Option UInt64 := do
+    (external := false) (dispatch := false) (localOnly := false) : Option UInt64 := do
   let root : Proc := {(default : Proc) with
     name := "root", args := [word "control"], locals := [word "actual" false]
     yes := ["control"], no := ["control"]}
@@ -35,7 +35,7 @@ private def observed (left right : UInt64) (replace recur : Option UInt64 := non
     residentEdits := if external then [("resident",callback)] else []}
   let inputs := Inputs.build graph root.name (some {})
   let r ← (discover p).regions[0]?
-  (inputs.atHeader p r).lookup 0
+  (inputs.atHeader p r localOnly).lookup 0
 
 #guard observed 7 7 == some 7
 #guard observed 7 8 == none
@@ -46,6 +46,11 @@ private def observed (left right : UInt64) (replace recur : Option UInt64 := non
 #guard observed 7 7 (dispatch := true) == some 3
 #guard observed 8 8 (dispatch := true) == some 11
 #guard observed 7 8 (dispatch := true) == none
+
+-- Call sites disagree on the input. A local assignment can still make
+-- the value constant in a loop that calls the worker.
+#guard observed 7 8 (recur := some 1) (localOnly := true) == none
+#guard observed 7 8 (replace := some 91) (recur := some 1) (localOnly := true) == some 91
 
 /-- An unknown host input need not hide a closed call elsewhere in the root.
     Both successful result homes feed the same header value. -/
