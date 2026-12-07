@@ -50,11 +50,7 @@ private theorem shrink (ok : fits c.route.limit.bound x) (seen : t.sample = atom
   · exact assign full (integer (shifted_word val count false)) put
   · obtain ⟨_,v⟩ := Words.Narrow.literal ⟨_,val⟩ (small fit ok) k.toUInt64
     simp only [Core.IR.Bin.eval,smallShift count] at v
-    apply assign narrow _ put
-    rw [C.Views.value,v]
-    change some ((C.Scalar.CType.u64.convert ((x >>> k.toUInt64).toNat : Int)).toNat.toUInt64) = _
-    rw [Workers.word_cast]
-    exact congrArg some UInt64.ofNat_toNat
+    exact assign narrow (wordValue v) put
 
 omit a in
 def Retained (c : Check find w p) (t : Locals) (x : UInt64) :=

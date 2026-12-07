@@ -52,6 +52,24 @@ theorem extend (hit : k < l.bytes) : acc l f k ^^^ shifted l f k = acc l f (k+1)
   · rw [zero hit low]; simp
   · rw [pending (Nat.le_refl k) hit (by omega) (by omega)]; simp
 
+/-- All bytes in the decoded prefix fit below bit 32. -/
+theorem prefix32 (small : (if l.bigEndian then l.bytes else k) ≤ 4) :
+    (acc l f k).toNat < 2^32 := by
+  induction k with
+  | zero => simp [acc]
+  | succ k ih =>
+    rw [acc,UInt64.toNat_or]
+    apply Nat.or_lt_two_pow (ih (by split at small <;> simp_all <;> omega))
+    have bound : l.shiftAt k ≤ 24 := by
+      unfold ByteLayout.shiftAt
+      split at small <;> simp_all <;> omega
+    have top := Nat.pow_le_pow_right (n := 2) (by decide) bound
+    have byte_ : (f k).toUInt64.toNat ≤ 255 := by simpa using Nat.le_of_lt_succ (f k).toNat_lt
+    have fit := Nat.mul_le_mul byte_ top
+    rw [shifted,UInt64.toNat_shiftLeft,UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt bound (by decide)),
+      Nat.mod_eq_of_lt (by omega : l.shiftAt k < 64),Nat.shiftLeft_eq]
+    omega
+
 theorem assembled : acc l f l.bytes = assemble (lanes l) f := by
   unfold assemble lanes
   generalize l.bytes = k

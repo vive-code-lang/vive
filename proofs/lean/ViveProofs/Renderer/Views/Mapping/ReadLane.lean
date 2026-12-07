@@ -47,10 +47,18 @@ theorem oneRead (hit : k < p.source.bytes) (rb : j.input.load? m t.read = some (
   let z := {y with sample := atom (acc p.source f (k+1))}
   let a₁ := ByteCopy.loaded c.places a.toInputs x (b:=(f k).toUInt64) rfl
   have a₂ := integer (shifted_word a₁ (ByteIO.valid_shift _ hit) true)
-  have a₃ := integer (merged c a y hit seen rfl)
   have up := ByteCopy.writeElement c.places.element a.room x (shifted p.source f k)
   have set_ := ByteCopy.writeSample c.places.sample a.room y (acc p.source f (k+1))
+  have merge_ : Steps find w s ks 1 (c.route.label (readLane k+2)) y m (c.route.label (readLane k+3)) z m := by
+    rcases merge with full|⟨fit,narrow⟩
+    · exact assign full (integer (merged c a y hit seen rfl)) set_
+    · have l := sampled c a y (b := acc p.source f k) seen
+      have r := ByteCopy.loaded c.places a.toInputs y (b := shifted p.source f k) rfl
+      have v := Words.LowBits.modular (op := .xor) (Words.LowBits.cast l) (Words.LowBits.cast r) rfl
+      change Words.LowBits.Reads _ (combine32 c.route) (acc p.source f k ^^^ shifted p.source f k) at v
+      rw [extend hit] at v
+      exact assign narrow (wordValue (Words.LowBits.full v (prefix32 fit))) set_
   exact (loadLane c a t load_ rb).then_ <| (assign shift_ a₂ up).then_ <|
-    (assign merge a₃ set_).then_ (advanceRead c a z bump)
+    merge_.then_ (advanceRead c a z bump)
 
 end ViveProofs.Renderer.Views.Mapping

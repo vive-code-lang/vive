@@ -22,12 +22,26 @@ def store (p : Plan) (tmp : Place) (yes : String) : Block :=
 
 def combine (r : Route) (k : Nat) := if k=0 then operand r.temp else .binary .xor (operand r.sample) (operand r.temp)
 
+def combine32 (r : Route) : Expr :=
+  .binary .xor (Core.Native.ScalarC.Workers.small (operand r.sample))
+    (Core.Native.ScalarC.Workers.small (operand r.temp))
+
+/-- A big-endian prefix starts with the high byte. A little-endian prefix
+    can use a narrow XOR until it reaches the fifth byte. -/
+def mergeLane (w : Worker) (r : Route) (p : Plan) (i : Nat) :=
+  let step := w.fetch (r.label (readLane i + 2))
+  let next := r.label (readLane i + 3)
+  step = some (.assign r.sample (combine r i) next) ∨
+    ((if p.source.bigEndian then p.source.bytes else i+1) ≤ 4) ∧
+    step = some (.assign r.sample (combine32 r) next)
+instance : Decidable (mergeLane w r p i) := by unfold mergeLane; infer_instance
+
 def reads (w : Worker) (r : Route) (p : Plan) (i : Nat) :=
   let l := readLane i
   let pos := Place.name p.guard_.read
   w.fetch (r.label l) = some (load p r.temp (r.label (l+1))) ∧
   w.fetch (r.label (l+1)) = some (.assign r.temp (shift r.temp (p.source.shiftAt i) true) (r.label (l+2))) ∧
-  w.fetch (r.label (l+2)) = some (.assign r.sample (combine r i) (r.label (l+3))) ∧
+  mergeLane w r p i ∧
   w.fetch (r.label (l+3)) = some (.assign pos (bump pos) (r.label (readLane (i+1))))
 instance : Decidable (reads w r p i) := by unfold reads; infer_instance
 

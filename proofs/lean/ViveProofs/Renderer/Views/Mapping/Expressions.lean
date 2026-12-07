@@ -40,15 +40,16 @@ theorem low (v : UInt64) : v &&& 255 = v.toUInt8.toUInt64 := by
   rw [UInt64.toNat_and,show (255 : UInt64).toNat = 2^8-1 by rfl,Nat.and_two_pow_sub_one_eq_mod]
   simp
 
+theorem wordValue (h : Eval get e ty x.toNat) : C.Views.value get e = some (x : UInt64) := by
+  rw [C.Views.value,h]
+  simp [C.Views.toWord,Workers.word_cast]
+
 theorem octet (v : WordVal get (operand e) x) :
     C.Views.value get (Copy.octet e) = some x.toUInt8.toUInt64 := by
   have h : Eval get (Copy.octet e) .u32 x.toUInt8.toUInt64.toNat := by
     have result := Words.LowBits.mask v (literal 255) (.inr (by decide))
     rw [low x] at result
     exact result
-  rw [C.Views.value,h]
-  change some ((C.Scalar.CType.u64.convert (x.toUInt8.toUInt64.toNat : Int)).toNat.toUInt64) = _
-  rw [Workers.word_cast]
-  exact congrArg some UInt64.ofNat_toNat
+  exact wordValue h
 
 end ViveProofs.Renderer.Views.Mapping

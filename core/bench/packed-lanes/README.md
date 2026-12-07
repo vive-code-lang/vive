@@ -4,6 +4,13 @@ Consider a map that reads a two-byte element, shifts it right by eight bits and 
 
 The planner follows copies, masks and shifts on the checked success path. It guards the selector and extents before entering the fast path. Other selectors use the original mapper, including its modulo-64 shift semantics. The fast path keeps stores in source order, so writes to overlapping views affect subsequent reads as they do in the original loop.
 
+The [C reader](../../Vive/C/Views/Mapping/Rows.lean) checks when the
+scalar loop can combine bytes with a 32-bit XOR. The first four bytes
+of a little-endian value fit. A big-endian value starts with its high
+byte, so the complete field must fit in four bytes. The
+[prefix proof](../../../proofs/lean/ViveProofs/Renderer/Views/Mapping/Packing.lean)
+shows both forms preserve every decoded bit.
+
 The Core reference-machine proofs cover returning scalar paths with jumps and word assignments. The aligned selector picks a physical byte at every supported width and byte order. Preserving iteration order gives the same memory at every prefix, including overlapping views. Disjoint ranges also permit sampling the entire prefix from entry memory. C rendering and the host compiler remain trusted. [Reference proofs](../../Vive/Core/Optimize/Loops/ElementSemantics.lean)
 
 `selection.vive` includes the six layouts, effectful and near-miss mappers, and callers that close a resource on either return. `ValidatePlan.lean` changes the actual checked instructions one at a time. `Reference.lean` compares the Core interpreter with an independent per-element model, including allocation refusal and application-level partial writes. It also exercises `packed-row.vive`, the packed map used in the FFmpeg port study.

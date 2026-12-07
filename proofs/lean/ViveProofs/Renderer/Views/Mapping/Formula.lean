@@ -27,23 +27,18 @@ theorem operand {v : Input} (live : Agrees frame slots) (h : v.get vars frame = 
     obtain ⟨val,read,ok⟩ := live seen
     exact ⟨_,Renderer.Views.cell key read,ok⟩
 
-private theorem word {get : C.Scalar.Lookup} (got : Eval get e t x.toNat) :
-    C.Views.value get e = some x := by
-  rw [C.Views.value,got]
-  simp [toWord,Workers.word_cast]
-
 private theorem compute {get : C.Scalar.Lookup} {op : Operation} (ok : op.valid l r)
     (lhs : WordVal get a x) (rhs : WordVal get b y) (hx : Matches l x) (hy : Matches r y) :
     C.Views.value get (op.term a b) = some (op.bin.eval x y) := by
   cases op with
   | full f =>
     obtain ⟨_,h⟩ := Words.binary_exact f lhs rhs
-    exact word h
+    exact wordValue h
   | lowMask =>
     have left := UInt64.le_iff_toNat_le.mp hx.upper
     have right := UInt64.le_iff_toNat_le.mp hy.upper
     simp only [Operation.valid,Bool.or_eq_true,decide_eq_true_eq] at ok
-    exact word (Words.LowBits.mask lhs rhs (by omega))
+    exact wordValue (Words.LowBits.mask lhs rhs (by omega))
 
 theorem formula {v : Formula} (live : Agrees frame slots) (h : v.get vars frame = some known) :
     ∃ x, C.Views.value (lookup vars slots) v.term = some x ∧ Matches known x := by
