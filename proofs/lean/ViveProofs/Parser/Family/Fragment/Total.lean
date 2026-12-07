@@ -13,8 +13,20 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
+def candidateKeys (s : Vive.Surface.Frame.TemplateScope) :=
+  s.direct.keys ++ s.published.candidates.get.keys
+
+private theorem mem_keys {s : Vive.Surface.Frame.TemplateScope} (h : s.lookup? n = some d) : n ∈ candidateKeys s := by
+  by_cases hit : n ∈ s.direct
+  · simp [candidateKeys,hit]
+  have absent : s.direct[n]? = none := by simpa using hit
+  by_cases candidate : n ∈ s.published.candidates.get
+  · simp [candidateKeys,candidate]
+  · simp [Vive.Surface.Frame.TemplateScope.lookup?,absent,Vive.Surface.Frame.PublishedTemplates.lookup?,
+      Vive.Surface.Frame.PublishedTemplates.providers,Std.HashMap.getD_eq_fallback candidate] at h
+
 def available (fs : Context) (active : Active) :=
-  fs.families.keys.filter fun name => !(active.parents.map Prod.fst).contains name
+  (candidateKeys fs.families).filter fun name => !(active.parents.map Prod.fst).contains name
 
 private theorem next : available fs (Active.enter active r u) = (available fs active).filter (· != u.name) := by
   unfold available
@@ -24,9 +36,7 @@ private theorem next : available fs (Active.enter active r u) = (available fs ac
   simp [Active.enter,bne,BEq.beq,Bool.not_or]
 
 theorem Call.remaining (h : Call path fs r active u) : u.name ∈ available fs active := by
-  have member : u.name ∈ fs.families := by
-    rw [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,h.resolved.1]
-    rfl
+  have member := mem_keys h.resolved.1
   simp [available,member,h.2]
 
 theorem Call.smaller (h : Call path fs r active u) :

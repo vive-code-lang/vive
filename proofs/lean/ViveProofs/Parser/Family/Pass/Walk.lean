@@ -5,14 +5,14 @@ import ViveProofs.Parser.Family.Pass.Visit
     intervals cover the physical file in order. The emitted source
     is the concatenation of all event payloads. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies StaticBlock)
+open Vive.Surface.Frame (ExpandedRow TemplateScope StaticBlock)
 open Vive.Surface.Frame.FamilyPass
 open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
 
 namespace Pass
 
-inductive Walk (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies) :
+inductive Walk (path : String) (lines : Array String) (mask : Nat → Prop) (fs : TemplateScope) :
     State → List Event → State → Prop
   | here : Walk path lines mask fs s [] s
   | next (live : s.pos < lines.size) (step : Step path lines mask fs s e t)

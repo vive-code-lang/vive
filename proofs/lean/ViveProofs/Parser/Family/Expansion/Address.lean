@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Fragment.Source
     selected member at each nested fragment call, ending at the
     selected row and its placement in the final expansion. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies expandFamilies)
+open Vive.Surface.Frame (ExpandedRow TemplateScope expandFamilies)
 open Vive.Surface.Frame.FamilyPass (Prepared prepare)
 open Vive.Surface.Frame.FamilyFragment (execute finish)
 open Fragment (Tree Roots leaves packed)
@@ -45,7 +45,7 @@ theorem selected (rs : Array ExpandedRow) (order : Option (Array (Placement rs.s
   | none => by_cases h : i < rs.size <;> simp [render,pick,h,Placement.read,align]
   | some items => simp [render,pick]
 
-def Reached (file : Option String) (src : String) (deps : DeclarationFamilies) (i : Nat) (a : Address) (r : ExpandedRow)
+def Reached (file : Option String) (src : String) (deps : TemplateScope) (i : Nat) (a : Address) (r : ExpandedRow)
     (codes : Vive.Surface.Frame.Codes := {}) :=
   Directive.Requested src ∧ ∃ p ts, Trace (file.getD "<source>") src deps p ts codes ∧ Changed src p ∧
     ∃ order place, Vive.Surface.Frame.FamilyFragment.Body.place (file.getD "<source>") (leaves ts).toArray (Fragment.blocks p ts) = .ok order ∧

@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Composed.Emission
     and the exact rows it emits. The cause retains the selected
     definition or static block, including its parameters. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies StaticBlock)
+open Vive.Surface.Frame (ExpandedRow TemplateScope StaticBlock)
 open Vive.Surface.Frame.FamilyPass
 open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
@@ -50,7 +50,7 @@ theorem masked_eq (ok : Collection.Mask hidden mask) : hidden.contains = masked 
   apply Bool.eq_iff_iff.mpr
   simpa [masked] using ok i
 
-inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies) (s : State) :
+inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs : TemplateScope) (s : State) :
     Event → State → Prop where
   | hidden (at_ : route mask lines s.pos = .hidden) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.hidden,[copy lines s.pos]⟩

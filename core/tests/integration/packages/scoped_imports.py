@@ -179,6 +179,35 @@ fn lane_next() -> n:word = 2
     invoke(pkg, error="private to its module")
 
 
+def public_templates(work):
+    entry = "imports desk index\ninstantiate Answer run\n"
+    pkg = package(work, "templates", entry)
+    client = pkg / "lib.vive"
+    source = """family Answer name
+  fn name() -> value:word
+    expand Fill value
+fragment Fill dst
+  dst = 7
+"""
+    # A diamond has one provider. Hiding its last edge invalidates a warm read.
+    (pkg / "owner.vive").write_text(source)
+    (pkg / "desk.vive").write_text("pub import index.vive\n")
+    index = pkg / "index.vive"
+    index.write_text("pub imports owner\n")
+    assert invoke(pkg, "run", "--entry", "run")["result"] == 7
+    index.write_text("imports owner\n")
+    for cache in ("cache", "cold"):
+        invoke(pkg, cache=cache, error="unknown declaration family 'Answer'")
+    # The nested fragment resolves at the use site.
+    index.write_text("pub imports owner other\n")
+    (pkg / "other.vive").write_text("fragment Fill dst\n  dst = 8\n")
+    invoke(pkg, error="ambiguous declaration family 'Fill'")
+    client.write_text("imports other\n" + entry)
+    assert invoke(pkg, "run", "--entry", "run")["result"] == 8
+    client.write_text(entry + "fragment Fill dst\n  dst = 9\n")
+    assert invoke(pkg, "run", "--entry", "run")["result"] == 9
+
+
 def child_fields(work):
     decl = "struct Span start limit:word\nstruct Page bounds(start limit):Span tag:u8\n"
     lib = package(work, "viewshape", decl)
@@ -564,6 +593,7 @@ if __name__ == "__main__":
         callable_peer(Path(d))
         layout_origins(Path(d))
         public_imports(Path(d))
+        public_templates(Path(d))
         child_fields(Path(d))
         opened_types(Path(d))
         opened_families(Path(d))

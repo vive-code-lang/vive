@@ -387,6 +387,15 @@ Fully qualified names retain their ordinary transitive visibility.
 Re-exporting a file preserves each declaration's origin, private layout
 restrictions and native grants. It does not forward file-local bindings.
 
+The same public paths carry declaration families and fragments. A local
+definition takes precedence, followed by direct imports in their usual
+order. If these leave a name unbound, a single re-exported definition
+supplies it. Several paths to the same defining file count once. Using a
+name supplied by distinct re-exported files reports an ambiguity.
+Templates keep their source locations and expand in the caller’s scope.
+The package manifest still selects the files that publish templates to
+dependent packages.
+
 A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
 `calls lane: *` opens a procedure family for the file. For each unbound

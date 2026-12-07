@@ -56,22 +56,27 @@ theorem Provides.aligned (p : Provides files fs headers) (h : files.availableFam
     · rfl
     · contradiction
 
-def view (h : FrameInterface) (n : String) (d : Vive.Surface.Frame.DeclarationFamily) := h.families[n]? = some d
+def view (h : FrameInterface) (n : String) (d : Vive.Surface.Frame.DeclarationFamily) := h.templates.lookup? n = some d
 
 theorem imported {files : Files} (aligned : Aligned headers env) (loaded : files.availableFamilies = .ok env) :
-    view (FrameInterface.importProviders calls (files.dependencies.getD k []) headers origins paths) = Imported files k := by
+    view {FrameInterface.importProviders calls (files.dependencies.getD k []) headers origins paths
+       with published := files.publishedTemplates env (Thunk.mk fun _ => files.publicImports) k} = Scope.Visible files k := by
   funext n d
-  exact propext (Scope.imported_interface aligned loaded)
+  unfold view FrameInterface.templates Vive.Surface.Frame.TemplateScope.lookup?
+  dsimp only
+  rw [Scope.choose]
+  apply propext
+  simp only [Scope.Visible,Scope.Prefer,Scope.imported_interface aligned loaded,Scope.published_iff loaded]
 
 def Visible (files : Files) (names : List String) (headers : Headers) :=
-  ∀ k, headers[k]?.map view = if k ∈ names then some (Imported files k) else none
+  ∀ k, headers[k]?.map view = if k ∈ names then some (Scope.Visible files k) else none
 
 theorem Visible.exists_iff (h : Visible f names headers) : (∃ x, headers[k]? = some x) ↔ k ∈ names := by
   have eq := h k
   split at eq <;> cases found : headers[k]? <;> simp_all
 
 theorem Visible.lookup_iff (h : Visible f names headers) :
-    (headers.getD k {}).families[n]? = some d ↔ k ∈ names ∧ Imported f k n d := by
+    (headers.getD k {}).templates.lookup? n = some d ↔ k ∈ names ∧ Scope.Visible f k n d := by
   have eq := h k
   rw [HashMap.getD_eq_getD_getElem?]
   split at eq
@@ -79,11 +84,11 @@ theorem Visible.lookup_iff (h : Visible f names headers) :
     cases hit : headers[k]? <;> rw [hit] at eq
     · contradiction
     · rename_i x
-      have src : view x = Imported f k := Option.some.inj eq
+      have src : view x = Scope.Visible f k := Option.some.inj eq
       rw [←src]; simp [view,on]
   · rename_i off
     cases hit : headers[k]? <;> rw [hit] at eq
-    · simp [off]
+    · simp [off,FrameInterface.templates]
     · contradiction
 
 end Loader

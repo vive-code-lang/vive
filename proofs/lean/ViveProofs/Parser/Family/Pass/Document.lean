@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Output.Position
     the event covering a physical row and the event behind any
     selected row of its emitted text. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies StaticBlock)
+open Vive.Surface.Frame (ExpandedRow TemplateScope StaticBlock)
 open Vive.Surface.Frame.FamilyPass
 open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
@@ -16,7 +16,7 @@ namespace Pass
 open Vive.Source.Comments (templateRows)
 open CoreSyntax.Comments (Input Masked rows_iff hidden_rows)
 
-structure Document (path text : String) (deps : DeclarationFamilies) (p : Prepared)
+structure Document (path text : String) (deps : TemplateScope) (p : Prepared)
     (lines : Array String) (events : List Event) (last : State) (codes : Vive.Surface.Frame.Codes := {}) : Prop where
   input : Input text lines
   scope : Scope.Layers path text deps p.families
@@ -41,7 +41,7 @@ theorem Document.prepare (h : Document path text deps p lines es last codes) :
   rw [rows_iff.mpr h.input,(run_iff (mask text) (Nat.zero_le lines.size)).mpr ⟨es,h.walk,h.eof⟩]
   simp only [pure,Except.pure,←h.hidden,←h.expanded,←h.emitted,←h.collections]
 
-def Record (path text : String) (deps : DeclarationFamilies) (p : Prepared) (codes : Vive.Surface.Frame.Codes := {}) :=
+def Record (path text : String) (deps : TemplateScope) (p : Prepared) (codes : Vive.Surface.Frame.Codes := {}) :=
   ∃ lines es last, Document path text deps p lines es last codes
 
 theorem prepare_iff : prepare path text deps codes = .ok p ↔ Record path text deps p codes := by
@@ -84,7 +84,7 @@ theorem Document.covers (h : Document path text deps p lines es last codes) (liv
 theorem Document.elected {files : Vive.Source.Files}
     (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
     (loaded : files.availableFamilies = .ok inventory) :
-    p.families[name]? = some d ↔ Scope.Resolved files path text name d :=
+    p.families.lookup? name = some d ↔ Scope.Resolved files path text name d :=
   Scope.resolved_iff loaded (Scope.layers_iff.mpr h.scope)
 
 end Pass

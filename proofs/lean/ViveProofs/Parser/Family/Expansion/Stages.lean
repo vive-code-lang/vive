@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Pass.Determinism
     with a unique series of fragment trees. The returned text
     and origin array come from the same placement of leaves. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies expandFamilies)
+open Vive.Surface.Frame (ExpandedRow TemplateScope expandFamilies)
 open Vive.Surface.Frame.FamilyPass (Prepared prepare)
 open Vive.Surface.Frame.FamilyFragment (execute finish)
 open Fragment (Tree Roots leaves packed)
@@ -15,7 +15,7 @@ open Vive.Core.Result (bind_ok)
 
 namespace Expansion
 
-structure Trace (path src : String) (deps : DeclarationFamilies) (p : Prepared) (ts : List Tree)
+structure Trace (path src : String) (deps : TemplateScope) (p : Prepared) (ts : List Tree)
     (codes : Vive.Surface.Frame.Codes := {}) : Prop where
   declarations : Pass.Record path src deps p codes
   fragments : Roots path src p ts
@@ -79,7 +79,7 @@ theorem stages_iff : expandFamilies path src deps codes = .ok out ↔
     exact ⟨p,ts,t,t.run.symm.trans h⟩
   · rintro ⟨_,_,t,done⟩; exact t.run.trans done
 
-def Failure (path text : String) (deps : DeclarationFamilies) (msg : String)
+def Failure (path text : String) (deps : TemplateScope) (msg : String)
     (codes : Vive.Surface.Frame.Codes := {}) :=
   Pass.Refusal path text deps msg codes ∨
     (∃ p, Pass.Record path text deps p codes ∧ Fragment.Interrupted path text p msg) ∨
@@ -107,7 +107,7 @@ private theorem changed (h : Trace path src deps p ts codes) :
     (p.expanded || ts.any Tree.changed) = true ↔ Changed src p := by
   rw [Bool.or_eq_true,Fragment.Series.changed h.fragments]; rfl
 
-def Generated (path src : String) (deps : DeclarationFamilies) (rows : List ExpandedRow)
+def Generated (path src : String) (deps : TemplateScope) (rows : List ExpandedRow)
     (codes : Vive.Surface.Frame.Codes := {}) :=
   ∃ p ts, Trace path src deps p ts codes ∧ Changed src p ∧ ∃ order,
     place path (leaves ts).toArray (Fragment.blocks p ts) = .ok order ∧ (render (leaves ts).toArray order).toList = rows
@@ -128,7 +128,7 @@ theorem generated_iff : expandFamilies path src deps codes = .ok (some out) ↔
     rw [result,if_pos ((changed t).mpr yes),placed]
     rfl
 
-def Plain (path src : String) (deps : DeclarationFamilies)
+def Plain (path src : String) (deps : TemplateScope)
     (codes : Vive.Surface.Frame.Codes := {}) := ∃ p ts, Trace path src deps p ts codes ∧ ¬Changed src p
 
 theorem plain_iff : expandFamilies path src deps codes = .ok none ↔ Plain path src deps codes := by

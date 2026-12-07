@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Projection.Origin
     point to the declaration that requested them. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (Files Texts)
-open Vive.Surface.Frame (RowOrigin ExpandedRow DeclarationFamily DeclarationFamilies FamilyBody)
+open Vive.Surface.Frame (RowOrigin ExpandedRow DeclarationFamily TemplateScope FamilyBody)
 namespace Authorship
 open CoreSyntax.Comments (Input)
 open Vive.Surface.Frame.FamilyOutput (marker)
@@ -33,8 +33,8 @@ def Original (texts : Texts) (file : String) (r : ExpandedRow) :=
 
 def All (texts : Texts) (file : String) (rows : List ExpandedRow) := ∀ r ∈ rows, Original texts file r
 
-def Scope (texts : Texts) (fs : DeclarationFamilies) :=
-  ∀ (key : String) (d : DeclarationFamily), fs[key]? = some d → ∃ src, (d.file,src) ∈ texts ∧ Origin d.file src key d
+def Scope (texts : Texts) (fs : TemplateScope) :=
+  ∀ (key : String) (d : DeclarationFamily), fs.lookup? key = some d → ∃ src, (d.file,src) ∈ texts ∧ Origin d.file src key d
 
 theorem All.append (a : All src file xs) (b : All src file ys) : All src file (xs++ys) := List.forall_mem_append.mpr ⟨a,b⟩
 

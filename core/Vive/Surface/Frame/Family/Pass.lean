@@ -41,7 +41,7 @@ private def State.finish (s : State) (stop : Nat) (books : CodeProjection.Prefix
   let restored := rows.selectMode (s.pos+1) s.output.arithmetic
   ⟨stop,{restored with rows := s.output.rows ++ restored.rows},true,books⟩
 
-def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : DeclarationFamilies)
+def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : TemplateScope)
     (s : State) (sites := ColumnTypes.index lines) : Except String State := do
   let first := s.pos+1
   let line := lines[s.pos]!
@@ -78,7 +78,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
       return ⟨b.body.stop,rows.selectMode first out.arithmetic,true,s.books⟩
   | .literal => return ⟨first,out.add (original first line),s.expanded,s.books⟩
 
-def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : DeclarationFamilies)
+def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : TemplateScope)
     (s : State := {}) (sites := ColumnTypes.index lines) : Except String State := do
   if s.pos < lines.size then run path lines hidden families (← visit path lines hidden families s sites) sites else return s
 partial_fixpoint
@@ -88,7 +88,7 @@ partial_fixpoint
 def State.collections (path : String) (s : State) : DeclarationFamily.BookSource :=
   Thunk.mk fun _ => (s.books.advance path s.output.rows).map (·.codes)
 
-def prepare (path source : String) (imports : DeclarationFamilies)
+def prepare (path source : String) (imports : TemplateScope)
     (codes : Codes := {}) : Except String Prepared := do
   let (lines,hidden) := Source.Comments.templateRows source
   let families ← Collection.scope path lines hidden imports

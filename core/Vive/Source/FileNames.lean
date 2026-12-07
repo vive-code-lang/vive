@@ -33,7 +33,7 @@ def siblingFiles? (line : Nat) (public_ : Bool) (names : List String) : Option (
   else none
 
 /-- Discovery and declaration lowering agree on the files in a source row.
-    Visibility affects call names only. Each dependency keeps its origin. -/
+    Each dependency keeps its defining path when the caller re-exports it. -/
 def fileGroup? (r : Rows.Row) : Option (Array FileImport) :=
   match lineTokens r.slice with
   | "imports" :: names => siblingFiles? r.number false names

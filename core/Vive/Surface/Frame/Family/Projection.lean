@@ -112,7 +112,7 @@ def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=
 /-- Resolve one contribution after substituting its enclosing loop. Project
     the fragment's own loops over its physical rows, reporting a malformed
     body at its authored site. Generated members identify their invocation. -/
-def contribution (grouped : Bool) (path : String) (families : DeclarationFamilies) (codes : Codes)
+def contribution (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
     (row : ExpandedRow) : Except String (Array ExpandedRow) := do
   unless FamilyFragment.invokes row do return #[row]
   let prepared : FamilyPass.Prepared := ⟨families,{},false,#[row],Thunk.pure (.ok codes)⟩
@@ -121,7 +121,7 @@ def contribution (grouped : Bool) (path : String) (families : DeclarationFamilie
   let members_ ← (emit grouped codes path lines {} 2 (bodyRows lines 1) #[]).mapError (source.locateError (some path))
   return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
 
-def materialize (grouped : Bool) (path : String) (families : DeclarationFamilies) (codes : Codes)
+def materialize (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
     (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
   unless rows.any FamilyFragment.invokes do return rows
   rows.foldlM (fun out row => return out ++ (← contribution grouped path families codes row)) #[]
@@ -160,7 +160,7 @@ def published (raw : List String) :=
   if raw.head? == some "table" then "static" :: raw.dropLast else raw
 
 def expand (path : String) (lines : Array String) (pos : Nat)
-    (previous : Array ExpandedRow) (p : Prefix) (families : DeclarationFamilies) : Except String (Result pos lines.size) := do
+    (previous : Array ExpandedRow) (p : Prefix) (families : TemplateScope) : Except String (Result pos lines.size) := do
   let site := Site.atPosition (pos+1) 1
   let raw := rawHeader lines pos
   let layout := layoutOf raw

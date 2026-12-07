@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Scope.Resolution
     family declarations. The comment view replaces hidden characters
     by spaces and preserves the file's line breaks. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+open Vive.Surface.Frame (ExpandedRow DeclarationFamily TemplateScope)
 namespace Lines
 open Vive.Source.Comments (blank blanks)
 open Vive.Surface.Frame.FamilyBody (visible)
@@ -40,7 +40,7 @@ theorem definition (found : Collection.Origin path src key d) : Written d.body.t
   rw [←eq]
   exact body (resolved words) span
 
-def Providers (fs : DeclarationFamilies) := ∀ (name : String) (d : DeclarationFamily), fs[name]? = some d → Written d.body.toList
+def Providers (fs : TemplateScope) := ∀ (name : String) (d : DeclarationFamily), fs.lookup? name = some d → Written d.body.toList
 
 theorem empty : Providers {} := by intro n d h; simp at h
 

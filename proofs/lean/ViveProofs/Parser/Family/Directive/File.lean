@@ -44,7 +44,7 @@ theorem requested_iff : Vive.Source.Rows.any text familyHead ↔ Requested text 
 
 theorem expand (h : Requested text) : expandFrame file text families codes = (do
     let expanded ← expandFamilies (file.getD "<source>") text families codes
-    let localFamilyFile := file.filter fun path => !families.fold (fun conflict _ family => conflict || family.file == path) false
+    let localFamilyFile := file.filter fun path => !families.direct.fold (fun conflict _ family => conflict || family.file == path) false
     return expanded.map fun e => {e with localFamilyFile}) := by
   rw [expandFrame,if_pos (requested_iff.mpr h)]
 

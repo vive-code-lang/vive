@@ -118,13 +118,13 @@ def Intro (path : String) (words : List String) (number : Nat) (types : ColumnTy
       labels.toList ∧ intro_ = labels.map fun text => {header with text}
   else intro_ = #[header]
 
-def Contributions (grouped : Bool) (path : String) (fs : DeclarationFamilies) (codes : Codes) (lines : Array String)
+def Contributions (grouped : Bool) (path : String) (fs : TemplateScope) (codes : Codes) (lines : Array String)
     (margin : Nat) (source expanded : List ExpandedRow) :=
   ∃ bound raw : Array ExpandedRow, Rows grouped codes path lines {} none margin source bound.toList ∧
     materialize grouped path fs codes bound = .ok raw ∧ expanded = raw.toList
 
 def Expansion (path : String) (lines : Array String) (pos : Nat)
-    (previous : Array ExpandedRow) (fs : DeclarationFamilies) (books index : Prefix) (after_ : Nat) (out : List ExpandedRow) :=
+    (previous : Array ExpandedRow) (fs : TemplateScope) (books index : Prefix) (after_ : Nat) (out : List ExpandedRow) :=
   ∃ stop schema rest expanded, ∃ entries intro_ : Array ExpandedRow,
     let layout := layoutAt lines pos
     let attrs := attributes index.types schema layout

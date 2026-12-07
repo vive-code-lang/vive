@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Scope.Imports
+import ViveProofs.Parser.Family.Scope.Published
 
 /-! A lookup during source expansion selects the local definition
     when present, followed in priority by directly imported sources
-    in their saved dependency order. The member's definition still
+    in their saved dependency order and then a unique re-export. The member's definition still
     determines its home path, mode and original body. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (Files)
@@ -13,17 +13,17 @@ open Collection (Origin)
 namespace Scope
 
 def Resolved (files : Files) (file text name : String) (member : DeclarationFamily) :=
-  Prefer (Origin file text name) (Imported files file name) member
+  Prefer (Origin file text name) (Visible files file name) member
 
 theorem resolved_iff {files : Files} (table : files.availableFamilies = .ok inventory)
     (scope : prepare file text (files.importedFamilies inventory file) = .ok visible) :
-    visible[name]? = some d ↔ Resolved files file text name d := by
+    visible.lookup? name = some d ↔ Resolved files file text name d := by
   rw [(layers_iff.mp scope).lookup]
   simp only [Resolved,Prefer,imported_iff table]
 
 theorem Resolved.source (h : Resolved files file text name d) :
     (d.file = file ∧ Origin file text name d) ∨
-      (Empty (Origin file text name) ∧ d.file ∈ files.dependencies.getD file [] ∧
+      (Empty (Origin file text name) ∧ Accessible files file d.file ∧
         ∃ src, (d.file,src) ∈ files.texts ∧ Origin d.file src name d) := by
   rcases h with own | ⟨absent,imported⟩
   · exact .inl ⟨own.parameters.1,own⟩
@@ -35,7 +35,7 @@ theorem Resolved.authored (included : (file,text) ∈ files.texts) (h : Resolved
   · rw [same]; exact ⟨text,included,own⟩
   · exact origin
 
-theorem Resolved.direct (h : Resolved files file text name d) : d.file = file ∨ d.file ∈ files.dependencies.getD file [] := by
+theorem Resolved.accessible (h : Resolved files file text name d) : d.file = file ∨ Accessible files file d.file := by
   rcases h.source with own | imported
   · exact .inl own.1
   · exact .inr imported.2.1

@@ -99,7 +99,7 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
   let result ← selectionRows writer body (relativeRows body) u.bindings 0 (out.selectMode line f.arithmetic) none
   return result.selectMode line out.arithmetic
 
-def emit (codes : Codes) (path : String) (fs : DeclarationFamilies) (head : Substring)
+def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
     (body : FamilyBody) (env : Substitution.Bindings) (i : Nat) (out : Buffer) : Except String Buffer := do
   let row ← body.expandRow path i env
   if FamilyDirective.starts head "instantiate" then
@@ -109,7 +109,7 @@ def emit (codes : Codes) (path : String) (fs : DeclarationFamilies) (head : Subs
     if needsCollections use then namedSelection codes use number out else named use number out
   else return out.add row
 
-def instances (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
+def instances (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
     (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
   selections {codes,path,mask,put := emit codes path fs} b parent out
 

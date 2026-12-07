@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.File.Mixed
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Source (Line FrameSource FrameInterface frameHeaders prepareFrame expandFrame)
 open Vive.Source.Headers (State Context)
-open Vive.Surface.Frame (TypeNames Expansion DeclarationFamilies Codes)
+open Vive.Surface.Frame (TypeNames Expansion TemplateScope Codes)
 open Header (bind_iff)
 open Vive.Source.LocalNames (Scope)
 
@@ -104,7 +104,7 @@ def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
     calls := p.scope.calls.mapOrigins e.locate
     codes := p.scope.codes.mapOrigins (Vive.Source.locateDeclaration e)}}
 
-def Prepared (text : String) (file : Option String) (families : DeclarationFamilies) (exports : Bool)
+def Prepared (text : String) (file : Option String) (families : TemplateScope) (exports : Bool)
     (types : TypeNames) (p : FrameSource) (codes : Vive.Surface.Frame.Codes := {}) :=
   (expandFrame file text families codes = .ok none ∧ Bound text file exports types id p codes) ∨
     ∃ e raw, expandFrame file text families codes = .ok (some e) ∧ Bound e.source file exports types id raw codes ∧ mapped e raw = p

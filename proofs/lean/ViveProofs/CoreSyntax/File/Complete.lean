@@ -10,7 +10,7 @@ open Headers (Bound Prepared frameHeaders_iff prepareFrame_iff)
 open Header (bind_iff)
 
 def Seed (text : String) (file : Option String) (imports : FrameInterface) (p : FrameSource) :=
-  if needsFrameImports text then Prepared text file imports.families false {} p imports.codes else p = {}
+  if needsFrameImports text then Prepared text file imports.templates false {} p imports.codes else p = {}
 
 theorem Seed.ready (h : Seed text file imports p) : Ready text p := by
   unfold Seed at h
@@ -23,13 +23,13 @@ def Complete (text : String) (file : Option String) (imports : FrameInterface) (
 
 private theorem dispatch (text : String) (file : Option String) (imports : FrameInterface) :
     parseCore text file imports =
-      ((if needsFrameImports text then prepareFrame text file imports.families (codes := imports.codes) else pure {}) >>= fun p =>
+      ((if needsFrameImports text then prepareFrame text file imports.templates (codes := imports.codes) else pure {}) >>= fun p =>
         parseCore text file imports (some p)) := by
   simp only [parseCore,pure_bind]
   split <;> rfl
 
 private theorem seeded (text : String) (file : Option String) (imports : FrameInterface) :
-    (if needsFrameImports text then prepareFrame text file imports.families (codes := imports.codes) else pure {}) = .ok p ↔
+    (if needsFrameImports text then prepareFrame text file imports.templates (codes := imports.codes) else pure {}) = .ok p ↔
       Seed text file imports p := by
   unfold Seed
   split

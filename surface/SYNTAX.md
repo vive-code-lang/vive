@@ -1438,6 +1438,12 @@ For a relative path, write `pub import detail/steps.vive`. With
 ordinary `imports steps`, callers through `lane.vive` can still use
 the full name `lane_advance`. Private declarations stay private.
 
+You can publish families and fragments the same way. A local or directly
+imported template takes precedence. If two public paths lead to the same
+definition, you can use it once by name. If they lead to different definitions
+with the same name, import the one you want directly. The template expands
+in the caller's scope.
+
 ### Visit and copy record fields
 
 Inside a procedure, `static for field in Cursor` expands its body once

@@ -26,7 +26,7 @@ theorem Document.distinct (h : Document (Signature statements) path row lineNum 
   exact sig.distinct
 
 theorem Document.resolves (h : Document (Application source fs statements) path row lineNum out) :
-    fs[out.name]? = some out.family ∧ out.family.statements = statements := by
+    fs.lookup? out.name = some out.family ∧ out.family.statements = statements := by
   obtain ⟨_,_,_,⟨_,_,lookup,tag,_⟩,_⟩ := h
   exact ⟨lookup,tag⟩
 

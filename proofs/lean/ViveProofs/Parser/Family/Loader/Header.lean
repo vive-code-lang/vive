@@ -7,16 +7,16 @@ import ViveProofs.CoreSyntax.Headers.Frame
     mapping calls back through its generated origins. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (Files Texts FrameSource FrameInterface FamilyMap prepareFrame)
-open Vive.Surface.Frame (TypeNames Callables DeclarationFamilies)
+open Vive.Surface.Frame (TypeNames Callables TemplateScope)
 open Vive.Core.Result (bind_ok)
 namespace Loader
 open CoreSyntax.Headers (Bound mapped)
 open Fragment (packed joined)
 
-def Original (file : Option String) (text : String) (deps : DeclarationFamilies) (codes : Vive.Surface.Frame.Codes := {}) :=
+def Original (file : Option String) (text : String) (deps : TemplateScope) (codes : Vive.Surface.Frame.Codes := {}) :=
   ¬Directive.Requested text ∨ Expansion.Plain (file.getD "<source>") text deps codes
 
-inductive Ready (text : String) (file : Option String) (deps : DeclarationFamilies) (exports : Bool) (types : TypeNames) :
+inductive Ready (text : String) (file : Option String) (deps : TemplateScope) (exports : Bool) (types : TypeNames) :
     FrameSource → optParam Vive.Surface.Frame.Codes {} → Prop
   | authored (original : Original file text deps codes) (headers : Bound text file exports types id p codes) :
       Ready text file deps exports types p codes

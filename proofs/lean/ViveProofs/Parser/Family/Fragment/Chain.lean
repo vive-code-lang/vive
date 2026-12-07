@@ -113,8 +113,8 @@ theorem Chain.depth (h : Chain path fs a p hs r) : hs.length ≤ (available fs a
   | nil => exact Nat.zero_le _
   | next edge _ ih => exact (Nat.lt_of_le_of_lt ih edge.use.smaller)
 
-theorem Chain.bound (h : Chain path fs a p hs r) : hs.length ≤ fs.families.size := by
-  have max_ : (available fs a).length ≤ fs.families.keys.length := List.length_filter_le ..
+theorem Chain.bound (h : Chain path fs a p hs r) : hs.length ≤ (candidateKeys fs.families).length := by
+  have max_ : (available fs a).length ≤ (candidateKeys fs.families).length := List.length_filter_le ..
   simpa using Nat.le_trans h.depth max_
 
 theorem Chain.distinct (h : Chain path fs a p hs r) : (names hs).Nodup ∧ ∀ n ∈ names hs, n ∉ a.parents.map Prod.fst := by

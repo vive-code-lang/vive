@@ -73,10 +73,10 @@ def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : S
 partial_fixpoint
 
 /-- Local definitions shadow the importing environment. -/
-def scope (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (imports : DeclarationFamilies) :
-    Except String DeclarationFamilies := do
+def scope (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (imports : TemplateScope) :
+    Except String TemplateScope := do
   if lines.any (fun line => FamilyDirective.defines line.toSubstring) then
-    return imports.union (← run path lines hidden)
+    return imports.extend (← run path lines hidden)
   else return imports
 
 end Collection

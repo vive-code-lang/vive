@@ -88,7 +88,7 @@ def selectPaths (ts : Array Token) : Array Token :=
   else ts
 
 /-- Emit each row together with the template and columns it came from. -/
-def expandFamilies (path source : String) (imports : DeclarationFamilies := {})
+def expandFamilies (path source : String) (imports : TemplateScope := {})
     (codes : Codes := {}) : Except String (Option Expansion) := do
   FamilyFragment.finish path (← FamilyPass.prepare path source imports codes)
 

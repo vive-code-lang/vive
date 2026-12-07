@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Collection.Origin
     the masked file contains no named definition. Every local
     entry would itself have triggered that prepass. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (DeclarationFamilies declarationFamilies)
+open Vive.Surface.Frame (TemplateScope DeclarationFamilies declarationFamilies)
 open Vive.Surface.Frame.FamilyDirective (defines)
 open Vive.Source.Comments (templateRows)
 open CoreSyntax.Comments (Input rows_iff)
@@ -29,12 +29,12 @@ theorem own_of_origin (h : Origin file src key d) : Own src := by
   rw [getElem!_pos lines e.index pub.live] at tag
   exact ⟨lines,_,input,Array.getElem_mem pub.live,tag⟩
 
-def prepare (file src : String) (imports : DeclarationFamilies) :=
+def prepare (file src : String) (imports : TemplateScope) :=
   Vive.Surface.Frame.Collection.scope file (templateRows src).1 (templateRows src).2 imports
 
-inductive Layers (file src : String) (imports : DeclarationFamilies) : DeclarationFamilies → Prop
+inductive Layers (file src : String) (imports : TemplateScope) : TemplateScope → Prop
   | imported (no : ¬Own src) : Layers file src imports imports
-  | added (yes : Own src) (local_ : Collected file src defs) : Layers file src imports (imports.union defs)
+  | added (yes : Own src) (local_ : Collected file src defs) : Layers file src imports (imports.extend defs)
 
 theorem layers_iff : prepare file src deps = .ok env ↔ Layers file src deps env := by
   classical
@@ -42,7 +42,7 @@ theorem layers_iff : prepare file src deps = .ok env ↔ Layers file src deps en
   simp only [own_iff]
   by_cases own : Own src
   · rw [if_pos own]
-    change (declarationFamilies file src >>= fun defs => pure (deps.union defs)) = .ok env ↔ _
+    change (declarationFamilies file src >>= fun defs => pure (deps.extend defs)) = .ok env ↔ _
     constructor
     · intro got
       obtain ⟨defs,read,done⟩ := Vive.Core.Result.bind_ok got
@@ -57,15 +57,22 @@ theorem layers_iff : prepare file src deps = .ok env ↔ Layers file src deps en
     · rintro ⟨⟩; exact .imported own
     · intro h; cases h <;> first | rfl | contradiction
 
+private theorem extended (s : TemplateScope) (defs : DeclarationFamilies) (n : String) :
+    (s.extend defs).lookup? n = (defs[n]? <|> s.lookup? n) := by
+  unfold TemplateScope.lookup? TemplateScope.extend
+  dsimp only
+  rw [overlay]
+  cases defs[n]? <;> rfl
+
 theorem Layers.lookup (h : Layers file src deps env) :
-    env[n]? = some d ↔ Prefer (Origin file src n) (deps[n]? = some ·) d := by
+    env.lookup? n = some d ↔ Prefer (Origin file src n) (deps.lookup? n = some ·) d := by
   cases h with
   | imported none_ =>
     have no : Empty (Origin file src n) := fun _ h => none_ (own_of_origin h)
     simp [Prefer,no d,no]
   | added yes local_ =>
     have read := Collection.collected_iff.mpr local_
-    rw [overlay,choose]
+    rw [extended,choose]
     simp only [Prefer,Empty,Collection.lookup_iff read]
 
 theorem checked (file src imports) : Total.Result file (prepare file src imports) := by

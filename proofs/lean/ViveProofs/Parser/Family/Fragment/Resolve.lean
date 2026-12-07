@@ -77,7 +77,7 @@ theorem refused_iff : resolve path fs row active = .error msg ↔ Refused path f
   | error _ => simp [resolve,hit,Except.mapError,bind,Except.bind]
   | ok use => rw [infer_eq hit]; split <;> simp_all
 
-theorem Call.resolved (h : Call path fs row active u) : fs.families[u.name]? = some u.family ∧ u.family.statements := by
+theorem Call.resolved (h : Call path fs row active u) : fs.families.lookup? u.name = some u.family ∧ u.family.statements := by
   obtain ⟨raw,hit,rfl⟩ := h.1
   simpa using hit.resolves
 

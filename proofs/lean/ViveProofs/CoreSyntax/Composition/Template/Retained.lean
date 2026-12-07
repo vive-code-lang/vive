@@ -68,7 +68,7 @@ theorem Retained.window (r : Retained sg cg trees root name p b rs) :
 open Parser.Family.Fragment (blocks Ordinary positions ordinals)
 open Vive.Surface.Frame.FamilyFragment.Body renaming place → placeRows, render → placedRows
 
-def Emitted (path : String) (deps : Vive.Surface.Frame.DeclarationFamilies) (prep : Vive.Surface.Frame.FamilyPass.Prepared) (trees : List Tree)
+def Emitted (path : String) (deps : Vive.Surface.Frame.TemplateScope) (prep : Vive.Surface.Frame.FamilyPass.Prepared) (trees : List Tree)
     (out : Vive.Surface.Frame.Expansion) :=
   match blocks prep trees with
   | none => capturedRows (some path) deps (leaves trees) = out

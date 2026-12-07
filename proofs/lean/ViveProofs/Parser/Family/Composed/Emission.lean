@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Composed.Named
     its operands come from that rendered row and its emitted text
     comes from the selected definition. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
+open Vive.Surface.Frame (Codes StaticBlock FamilyBody TemplateScope ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
@@ -23,10 +23,10 @@ theorem applied_iff :
       ∃ rows, Applied codes u n s.arithmetic rows ∧ Output.Flow s rows t := by
   by_cases loops : Loops u <;> simp [loops_iff,Applied,loops,expanded_iff,Output.named_iff]
 
-def Invoked (path : String) (fs : DeclarationFamilies) (body : FamilyBody) (i : Nat) (r : ExpandedRow) (u : Use) :=
+def Invoked (path : String) (fs : TemplateScope) (body : FamilyBody) (i : Nat) (r : ExpandedRow) (u : Use) :=
   Declared.Document (Declared.Application (Declared.origin r) fs false) path r.text (line body i) u
 
-inductive Piece (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
+inductive Piece (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
     (body : FamilyBody) (env : ScopeMap) (i : Nat) (mode : ArithmeticMode) : List ExpandedRow → Prop
   | row (no : ¬Apply body mask i) (copy : Copy path body env i r) : Piece codes path fs mask body env i mode [r]
   | named (yes : Apply body mask i) (copy : Copy path body env i r) (app : Invoked path fs body i r u)
@@ -59,14 +59,14 @@ theorem emit_iff : emit codes path fs (directive body mask i) body env i s = .ok
       simp only [copy_iff.mpr copy,bind,Except.bind,if_pos (apply_iff.mpr yes),app,Except.mapError]
       exact applied_iff.mpr ⟨_,made,flow⟩
 
-def declarations (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool) : Rules where
+def declarations (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool) : Rules where
   writer := {codes,path,mask,put:=emit codes path fs}
   accepts := fun _ => True
   piece := Piece codes path fs mask
   check := by simp [pure,Except.pure]
   emit := emit_iff
 
-def Plan (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
+def Plan (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
     (b : StaticBlock) (prior : ArithmeticMode) (rows : List ExpandedRow) :=
   Trace (declarations codes path fs mask) (all b {}) prior rows
 
@@ -75,7 +75,7 @@ theorem instances_iff : instances codes path fs mask b env s = .ok t ↔
   change Vive.Surface.Frame.FamilyOutput.selections (declarations codes path fs mask).writer _ _ _ = _ ↔ _
   rw [all_eq,perform_iff]
 
-def Built (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool) (b : StaticBlock)
+def Built (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool) (b : StaticBlock)
     (mode : Vive.Source.ArithmeticMode) (out : Buffer) :=
   Plan codes path fs mask b mode out.rows.toList ∧ Output.current mode out.rows.toList out.arithmetic
 

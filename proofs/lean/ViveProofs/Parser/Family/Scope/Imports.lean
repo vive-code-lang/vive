@@ -38,8 +38,8 @@ private theorem adopt {files : Files} (table : files.availableFamilies = .ok env
   | none => simp
   | some defs => simp only [overlay,choose,Prefer,Empty,Option.some.injEq,exists_eq_left']
 
-theorem imported_iff {files : Files} (table : files.availableFamilies = .ok env) :
-    (files.importedFamilies env file)[n]? = some d ↔ Imported files file n d := by
+theorem direct_iff {files : Files} (table : files.availableFamilies = .ok env) :
+    (files.directFamilies env file)[n]? = some d ↔ Imported files file n d := by
   let deps := files.dependencies.getD file []
   have h := fold (xs:=deps) (f:=introduce env) (s:=({} : DeclarationFamilies)) (pick:=Offers files n)
     (lookup:=fun (m : DeclarationFamilies) d => m[n]? = some d) (adopt table n) (v:=d)

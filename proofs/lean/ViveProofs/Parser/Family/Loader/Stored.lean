@@ -4,8 +4,8 @@ import ViveProofs.Parser.Family.Lines.Projection.Imports
 import ViveProofs.Diagnostics.Captured.Binding
 
 /-! A newly installed frame comes from a retained input file
-    and its direct imports. Binding nominal identities preserves
-    both the text inventory and the dependency list. -/
+    and its template scope. Binding nominal identities preserves
+    the text inventory, direct imports and public routes. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (Files Texts FrameSource FrameInterface FamilyMap prepareFrame)
 open Vive.Surface.Frame (TypeNames Callables DeclarationFamilies)
@@ -19,8 +19,7 @@ private theorem available (h : Installed before after_) : after_.availableFamili
 
 private theorem imports (h : Installed before after_) :
     after_.importedFamilies table path = before.importedFamilies table path := by
-  unfold Files.importedFamilies
-  rw [h.2]
+  simp only [Files.importedFamilies,Files.directFamilies,Files.publishedTemplates,h.2.1,h.publicImports]
 
 def fileCodes (files : Files) (path : String) :=
   (files.bindFileNames.toOption.getD files).declarationCodes {} path
@@ -102,7 +101,7 @@ theorem requested {files : Files} {key : String} (binding : files.bindFrameImpor
 
 theorem imported_iff {files : Files} (binding : files.bindFrameImports focus seed symbol types = .ok result)
     (member : (file,src) ∈ files.texts) (req : Directive.Requested src) :
-    (result.frameImports.getD file {}).families[name]? = some d ↔ Scope.Imported files file name d := by
+    (result.frameImports.getD file {}).templates.lookup? name = some d ↔ Scope.Visible files file name d := by
   obtain ⟨linked,installed_,choice⟩ := bound binding
   have names := installed installed_
   rw [←names.1.1] at member

@@ -55,7 +55,7 @@ theorem piece (h : contribution grouped path fs codes parent = .ok rs) (mem : r 
   · cases h
     exact .inl (by simpa using mem)
 
-private def append (grouped : Bool) (path : String) (fs : DeclarationFamilies) (codes : Codes)
+private def append (grouped : Bool) (path : String) (fs : TemplateScope) (codes : Codes)
     (acc : Array ExpandedRow) (r : ExpandedRow) : Except String (Array ExpandedRow) := do
   return acc ++ (← contribution grouped path fs codes r)
 

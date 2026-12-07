@@ -22,11 +22,11 @@ def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s
   logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
-def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {})
+def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=
   if Rows.any source familyHead then do
     let expanded ← Surface.Frame.expandFamilies (file.getD "<source>") source families codes
-    let localFamilyFile := file.filter fun path => !families.fold (fun conflict _ family => conflict || family.file == path) false
+    let localFamilyFile := file.filter fun path => !families.direct.fold (fun conflict _ family => conflict || family.file == path) false
     return expanded.map fun e => {e with localFamilyFile}
   else pure none
 
@@ -38,14 +38,19 @@ structure FrameInterface where
   tables : Surface.Frame.Tables := {}
   codes : Surface.Frame.Codes := {}
   families : Surface.Frame.DeclarationFamilies := {}
+  published : Surface.Frame.PublishedTemplates := {}
   deriving Inhabited
+
+def FrameInterface.templates (env : FrameInterface) : Surface.Frame.TemplateScope :=
+  ⟨env.families,env.published⟩
 
 def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
   {calls := env.calls,
    codes := env.codes.includeDirect provider.codes,
    shapes := env.shapes.includeDirect provider.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
-   families := env.families.union provider.families}
+   families := env.families.union provider.families,
+   published := env.published}
 
 def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   let calls := env.calls.withLocals provider.calls
@@ -196,7 +201,7 @@ def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool
   return {parsed with expansion, scope := {parsed.scope with calls,codes}}
 
 def prepareFrame (source : String) (file : Option String)
-    (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false)
+    (families : Surface.Frame.TemplateScope) (exportsOnly := false)
     (types : Surface.Frame.TypeNames := {}) (codes : Surface.Frame.Codes := {}) : Except String FrameSource :=
   expandedHeaders source file exportsOnly types (expandFrame file source families codes) codes
 
@@ -233,7 +238,7 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
     (prepared? : Option FrameSource := none) : Except String Module := do
   let prepared ← match prepared? with
     | some p => pure p
-    | none => if needsFrameImports source then prepareFrame source file imports.families (codes := imports.codes) else pure {}
+    | none => if needsFrameImports source then prepareFrame source file imports.templates (codes := imports.codes) else pure {}
   if let some expanded := prepared.expansion then
     let (m,_) ← (coreBodies expanded.source file imports prepared false).mapError (expanded.locateError file)
     return {m with declarations := m.declarations.map (locateDeclaration expanded)}
@@ -416,7 +421,7 @@ def Files.availableFamilies (files : Files) : Except String FamilyMap :=
       return available.insert file (← Surface.Frame.declarationFamilies file src)
     else return available
 
-def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String)
+def Files.directFamilies (files : Files) (available : FamilyMap) (file : String)
     (external : Surface.Frame.DeclarationFamilies := {}) :
     Surface.Frame.DeclarationFamilies :=
   (files.dependencies.getD file []).foldl (init := external) fun families dep =>
@@ -554,12 +559,6 @@ def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : S
      let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths n) (earlier.get.lookupRows? paths n)
      Surface.Frame.NamedRows.merge? imported (external.namedRows? n)}
 
-def Files.projectedCodes (files : Files) (file src : String) (available : FamilyMap)
-    (templates : Surface.Frame.DeclarationFamilies) (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
-  match expandFrame file src (files.importedFamilies available file templates) codes with
-  | .ok (some e) => codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
-  | _ => {}
-
 /-- Dependency-first components of the captured file graph. -/
 def Files.importOrder (files : Files) : List (List String) :=
   let paths := (files.texts.map Prod.fst).toArray
@@ -567,13 +566,59 @@ def Files.importOrder (files : Files) : List (List String) :=
   let graph := paths.map fun file => (files.dependencies.getD file []).filterMap fun dep => ids[dep]?
   (ControlFlow.components? graph).get!.map fun group => group.map (paths[·]!)
 
+/-- Pair public import rows in a logical file with the resolved paths in the snapshot. -/
+def Files.publicEdges (files : Files) : Reachable.Imports := Id.run do
+  let mut edges : Reachable.Imports := {}
+  for (file,src) in files.texts do
+    let some deps := files.dependencies[file]? | continue
+    unless Rows.any src publicImport && (files.declaredModule? file).isNone do continue
+    for dep in fileImports src none, path in deps.reverse do
+      if dep.public_ then
+        edges := edges.alter file (fun paths => some (path :: paths.getD []))
+  return edges
+
+def Files.exportedFiles (files : Files) (root : String) : Reachable.Paths :=
+  Reachable.visit files.publicEdges {} [root]
+
+def Files.publicImports (files : Files) : PublicImports :=
+  let edges := files.publicEdges
+  if edges.isEmpty then {} else .ofOrder edges {files with dependencies := edges}.importOrder
+
+/-- Index each declaration once. A name absent from the local and direct
+    scopes visits only its candidate providers, using the same public edges
+    as a short procedure name. -/
+abbrev TemplateIndex := Std.HashMap String (List Surface.Frame.DeclarationFamily)
+
+def templateIndex (available : FamilyMap) : TemplateIndex :=
+  available.fold (fun byName _ defs =>
+    defs.fold (fun idx n d => idx.insert n (d :: idx.getD n [])) byName) {}
+
+def Files.publishedTemplates (files : Files) (available : FamilyMap)
+    (published : Thunk PublicImports := Thunk.mk fun _ => files.publicImports) :
+    String → Surface.Frame.PublishedTemplates :=
+  let candidates := Thunk.mk fun _ => templateIndex available
+  fun file =>
+    let deps := files.dependencies.getD file []
+    ⟨candidates,fun origin => origin != file && published.get.reexports deps origin⟩
+
+def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String)
+    (templates : Surface.Frame.DeclarationFamilies := {})
+    (published := files.publishedTemplates available) : Surface.Frame.TemplateScope :=
+  ⟨files.directFamilies available file templates, published file⟩
+
+def projectedCodes (file src : String) (families : Surface.Frame.TemplateScope)
+    (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
+  match expandFrame file src families codes with
+  | .ok (some e) => codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
+  | _ => {}
+
 abbrev ProjectionScopes := Std.HashMap String Projections
 abbrev DeclarationScopes := DeclarationIndex × Thunk ProjectionScopes
 
 /-- Every file in a cycle can use literal rows throughout that cycle.
     They all look up projected names in the same preceding index. -/
-def Files.projectionIndex (files : Files) (available : FamilyMap)
-    (external : Surface.Frame.Codes) (templates : Surface.Frame.DeclarationFamilies)
+def Files.projectionIndex (files : Files) (select : String → Surface.Frame.TemplateScope)
+    (external : Surface.Frame.Codes)
     (literal : DeclarationIndex) (pending : Std.HashMap String (String × List Collection)) : ProjectionScopes :=
   if pending.isEmpty then {} else
     let seed : ProjectionScopes × Projections := ({},{})
@@ -585,12 +630,13 @@ def Files.projectionIndex (files : Files) (available : FamilyMap)
         | some (src,names) =>
           let groups := Thunk.mk fun _ =>
             let codes := files.importCodes external file (Thunk.pure literal) (Thunk.pure earlier)
-            files.projectedCodes file src available templates codes
+            projectedCodes file src (select file) codes
           (scopes,names.foldl (fun all name => all.insert name (file,groups)) current)).1
 
 def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {})
     (templates : Surface.Frame.DeclarationFamilies := {})
-    (available : FamilyMap := files.availableFamilies.toOption.getD {}) : DeclarationScopes :=
+    (available : FamilyMap := files.availableFamilies.toOption.getD {})
+    (published := files.publishedTemplates available) : DeclarationScopes :=
   let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
     let rows := Headers.groups src
@@ -600,7 +646,7 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
       else (lineTokens row.slice)[2]?.map (if staticCodes row.slice then Collection.codes else Collection.table)
     let pending := if names.isEmpty then pending else pending.insert file (src,names)
     (index.add file (files.earlyProvider file rows (fun _ => true)),pending)
-  (literal,Thunk.mk fun _ => files.projectionIndex available external templates literal pending)
+  (literal,Thunk.mk fun _ => files.projectionIndex (files.importedFamilies available · templates published) external literal pending)
 
 /-- Only a name missing from the emitted prefix needs the imported rows. -/
 def Files.declarationCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
@@ -611,11 +657,12 @@ abbrev ExpandedTexts := List ((String × String) × Surface.Frame.Codes × Thunk
 
 /-- Share each physical input's expansion between the dimension and header passes. -/
 def Files.expansions (files : Files) (available : FamilyMap) (external : Surface.Frame.Codes := {})
-    (templates : Surface.Frame.DeclarationFamilies := {}) : ExpandedTexts :=
-  let index := Thunk.mk fun _ => files.declarationIndex external templates available
+    (templates : Surface.Frame.DeclarationFamilies := {})
+    (published := files.publishedTemplates available) : ExpandedTexts :=
+  let index := Thunk.mk fun _ => files.declarationIndex external templates available published
   files.texts.map fun (file,src) =>
     let imported := files.declarationCodes external file index
-    ((file,src), imported, Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file templates) imported)
+    ((file,src), imported, Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file templates published) imported)
 
 /-- Index only the code families named as dimensions. Ordinary signatures
     can then use the same lexical type bindings as imported constructors. -/
@@ -684,24 +731,6 @@ def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Fra
   let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
   {nominals with provider? := nominalProvider? seed scope.index scope.visible[file]?}
 
-/-- Pair public import rows with resolved paths as in snapshot replay. -/
-private def Files.publicEdges (files : Files) : Reachable.Imports := Id.run do
-  let mut edges : Reachable.Imports := {}
-  for (file,src) in files.texts do
-    let some deps := files.dependencies[file]? | continue
-    unless Rows.any src publicImport do continue
-    for dep in fileImports src (files.declaredModule? file), path in deps.reverse do
-      if dep.public_ then
-        edges := edges.alter file (fun paths => some (path :: paths.getD []))
-  return edges
-
-def Files.exportedFiles (files : Files) (root : String) : Reachable.Paths :=
-  Reachable.visit files.publicEdges {} [root]
-
-private def Files.publicImports (files : Files) : PublicImports :=
-  let edges := files.publicEdges
-  if edges.isEmpty then {} else .ofOrder edges {files with dependencies := edges}.importOrder
-
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
@@ -715,10 +744,11 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
   if callers.isEmpty then return files
   let available ← files.availableFamilies
-  let sources := files.expansions available codes templates
+  let publicImports := Thunk.mk fun _ => files.publicImports
+  let published := files.publishedTemplates available publicImports
+  let sources := files.expansions available codes templates published
   let dimensions := files.dimensions sources codes
   let imports := files.dependencies
-  let publicImports := Thunk.mk fun _ => files.publicImports
   let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles imports file)
   let scope := files.nominalScope sources scopes
   let nominalTypes := files.headerTypes scope seed types dimensions
@@ -783,7 +813,8 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
       {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths), selectedNames}}
     let env := {env with shapes := (peerLayouts[file]?).elim env.shapes env.shapes.includeDirect}
     let visibleRows := if rowOrigins.isEmpty then env.codes.inheritedRows? else rowOrigins.lookup? paths
-    imported := imported.insert file {env with codes := {env.codes with inheritedRows? := visibleRows}}
+    imported := imported.insert file
+      {env with published := published file, codes := {env.codes with inheritedRows? := visibleRows}}
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
     some ⟨nominalTypes, .ofList (sources.map fun ((file,_),groups,_) => (file,groups))⟩
     else none
@@ -816,10 +847,12 @@ def declarationHeaders (sources : Texts) (choices : Implementations) :
     if Rows.any src familyHead then some (System.FilePath.mk file) else none
   let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots sources choices
   let families ← IO.ofExcept files.availableFamilies
-  let index := Thunk.mk fun _ => files.declarationIndex {} {} families
+  let published := files.publishedTemplates families
+  let index := Thunk.mk fun _ => files.declarationIndex {} {} families published
   let mut result := {}
   for (file,src) in sources do
-    let h ← IO.ofExcept (prepareFrame src (some file) (files.importedFamilies families file) true (codes := files.declarationCodes {} file index))
+    let imports := files.importedFamilies families file {} published
+    let h ← IO.ofExcept (prepareFrame src (some file) imports true (codes := files.declarationCodes {} file index))
     result := result.insert file h.scope.calls
   return result
 

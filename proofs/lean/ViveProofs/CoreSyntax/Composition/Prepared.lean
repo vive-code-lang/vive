@@ -10,10 +10,10 @@ import ViveProofs.Parser.Family.Expansion.Source
     concrete storage syntax. -/
 namespace ViveProofs.CoreSyntax.Composition
 open Vive.Source (expandFrame)
-open Vive.Surface.Frame (Codes DeclarationFamilies Expansion)
+open Vive.Surface.Frame (Codes TemplateScope Expansion)
 open Vive.Core (Result TypeScope)
 
-def Preparation (path text : String) (deps : DeclarationFamilies) (out : Option Expansion) (codes : Codes := {}) :=
+def Preparation (path text : String) (deps : TemplateScope) (out : Option Expansion) (codes : Codes := {}) :=
   match out with
   | none => ¬ Parser.Family.Directive.Requested text ∨ Parser.Family.Expansion.Plain path text deps codes
   | some out => ∃ rs, Parser.Family.Expansion.File (some path) text deps rs codes ∧ Parser.Family.Expansion.capturedRows (some path) deps rs = out
@@ -25,7 +25,7 @@ theorem preparation_iff : expandFrame (some path) text deps codes = .ok out ↔ 
 
 def generated (source : String) (out : Option Expansion) := (out.map (·.source)).getD source
 
-structure Prepared (r : Reference s c) (path text : String) (deps : DeclarationFamilies) (types : TypeScope) (codes : Codes := {}) where
+structure Prepared (r : Reference s c) (path text : String) (deps : TemplateScope) (types : TypeScope) (codes : Codes := {}) where
   out : Option Expansion
   expansion : Preparation path text deps out codes
   certificate : Certificate r path (generated text out) ⟨types,.prepared⟩
@@ -43,7 +43,7 @@ theorem Prepared.compiler (cert : Prepared r path text deps types codes)
   rw [← cert.actual cached]
   exact cert.certificate.program
 
-def Reference.prepare (r : Reference s c) (path text : String) (deps : DeclarationFamilies := {}) (types : TypeScope := {})
+def Reference.prepare (r : Reference s c) (path text : String) (deps : TemplateScope := {}) (types : TypeScope := {})
     (codes : Codes := {}) :
     Result (Prepared r path text deps types codes) := do
   match ok : expandFrame (some path) text deps codes with

@@ -5,7 +5,7 @@ import ViveProofs.Parser.Family.Loader.Interface
 /-! The provider pass retains the last applicable physical source
     for each file name. A declared Surface module supplies its
     interface directly. Preparing a physical file uses its captured
-    direct imports and the local nominal type bindings. -/
+    template imports and the local nominal type bindings. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (Files Texts FrameSource FrameInterface FamilyMap prepareFrame)
 open Vive.Surface.Frame (TypeNames Callables DeclarationFamilies)
@@ -105,12 +105,12 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     obtain ⟨out,visit,h⟩ := bind_ok h
     have visible : Visible linked (callers linked focus seed) out := by
       intro key
-      have setup := assign visit (name:=Prod.fst) (key:=key) (want:=Scope.Imported linked key)
+      have setup := assign visit (name:=Prod.fst) (key:=key) (want:=Scope.Visible linked key)
         (seen:=fun table => table[key]?.map view) (by
           rintro ⟨file,paths⟩ table after_ step
           dsimp only at step
           cases Except.ok.inj step
-          refine ⟨_,rfl,assigned (project:=view) (value:=Scope.Imported linked) ?_⟩
+          refine ⟨_,rfl,assigned (project:=view) (value:=Scope.Visible linked) ?_⟩
           split <;> exact imported (providers.aligned loaded) loaded)
       let keys := callers linked focus seed
       let bindPath := fun file => (file,Thunk.mk fun _ => Vive.Source.reachableFiles linked.dependencies file)

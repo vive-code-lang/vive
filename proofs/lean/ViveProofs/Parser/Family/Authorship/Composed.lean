@@ -66,7 +66,7 @@ private theorem templateSource (h : Collection.Origin d.file text key d) : Captu
   have found := region body input
   simpa only [Captured,Padded,line,Composed.definition,rows,depth,body.1] using found
 
-theorem repeated (h : Composed.Expanded codes u n prior rows) (defs : Scope texts fs) (found : fs[u.name]? = some u.family)
+theorem repeated (h : Composed.Expanded codes u n prior rows) (defs : Scope texts fs) (found : fs.lookup? u.name = some u.family)
     (home : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
   obtain ⟨body_,_,walk,_,rfl⟩ := h
   obtain ⟨src,at_,origin⟩ := defs _ _ found

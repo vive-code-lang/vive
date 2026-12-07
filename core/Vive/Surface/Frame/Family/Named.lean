@@ -50,6 +50,40 @@ def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
+structure PublishedTemplates where
+  candidates : Thunk (Std.HashMap String (List DeclarationFamily)) := Thunk.pure {}
+  visible : String → Bool := fun _ => false
+
+instance : Inhabited PublishedTemplates := ⟨{}⟩
+
+def PublishedTemplates.providers (s : PublishedTemplates) (name : String) :=
+  (s.candidates.get.getD name []).filter (s.visible ·.file)
+
+/-- An explicit family binding wins over an inherited name. Public imports
+    contribute the original definitions, coalesced by provider file. -/
+structure TemplateScope where
+  direct : DeclarationFamilies := {}
+  published : PublishedTemplates := {}
+  deriving Inhabited
+
+instance : Coe DeclarationFamilies TemplateScope := ⟨fun direct => {direct}⟩
+
+def TemplateScope.extend (s : TemplateScope) (defs : DeclarationFamilies) :=
+  {s with direct := s.direct.union defs}
+
+def PublishedTemplates.lookup? (s : PublishedTemplates) (name : String) : Option DeclarationFamily :=
+  match s.providers name with
+  | [d] => some d
+  | _ => none
+
+def TemplateScope.lookup? (s : TemplateScope) (name : String) : Option DeclarationFamily :=
+  s.direct[name]? <|> s.published.lookup? name
+
+def TemplateScope.unknown (s : TemplateScope) (name : String) : String :=
+  match s.published.providers name with
+  | a :: b :: _ => s!"ambiguous declaration family '{name}' from '{a.file}' and '{b.file}'"
+  | _ => s!"unknown declaration family '{name}'"
+
 namespace DeclarationFamily
 
 def readLine (p : Parse α) (path line : String) (number : Nat) : Except String α := do
@@ -380,17 +414,17 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
   ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
     forwarded origin args, (args.filterMap Operand.capture?).toArray, Thunk.pure (.ok {})⟩
 
-def call (families : DeclarationFamilies) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
+def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
   expect (if statements then "expand" else "instantiate")
   let name ← identifier
-  let some family := families[name.text]? | syntaxError name s!"unknown declaration family '{name.text}'"
+  let some family := families.lookup? name.text | syntaxError name (families.unknown name.text)
   if family.statements != statements then syntaxError name "template used in the wrong context"
   return bound name.text family (← operands family.parameters origin) origin
 
-def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) :=
+def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
   readLine (call families statements) path line number
 
-def invoke (path : String) (r : ExpandedRow) (fs : DeclarationFamilies) (statements := true) :=
+def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements := true) :=
   let origin := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
   readLine (call fs statements origin) path r.text r.origin.number
 

@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Directive.File
     comes from a physical source row. Accepted generated text has
     the unique sequence of rows given by the two passes. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies expandFamilies)
+open Vive.Surface.Frame (ExpandedRow TemplateScope expandFamilies)
 open Vive.Surface.Frame.FamilyPass (Prepared prepare)
 open Vive.Surface.Frame.FamilyFragment (execute finish)
 open Fragment (Tree Roots leaves packed)
@@ -16,15 +16,15 @@ namespace Expansion
 open Vive.Source (expandFrame)
 open Directive (Requested)
 
-def File (file : Option String) (src : String) (deps : DeclarationFamilies) (rows : List ExpandedRow)
+def File (file : Option String) (src : String) (deps : TemplateScope) (rows : List ExpandedRow)
     (codes : Vive.Surface.Frame.Codes := {}) :=
   Requested src ∧ Generated (file.getD "<source>") src deps rows codes
 
-def mark (file : Option String) (deps : DeclarationFamilies) (e : Vive.Surface.Frame.Expansion) :=
-  let localFamilyFile := file.filter fun path => !deps.fold (fun conflict _ family => conflict || family.file == path) false
+def mark (file : Option String) (deps : TemplateScope) (e : Vive.Surface.Frame.Expansion) :=
+  let localFamilyFile := file.filter fun path => !deps.direct.fold (fun conflict _ family => conflict || family.file == path) false
   {e with localFamilyFile}
 
-def capturedRows (file : Option String) (deps : DeclarationFamilies) (rows : List ExpandedRow) := mark file deps (packed rows)
+def capturedRows (file : Option String) (deps : TemplateScope) (rows : List ExpandedRow) := mark file deps (packed rows)
 
 private theorem mark_ok (e : Except String (Option Vive.Surface.Frame.Expansion)) :
     (do return (← e).map (mark file deps)) = .ok (some out) ↔

@@ -68,7 +68,7 @@ private def Projected (ps : Projections) :=
 private def Routed (scopes : ProjectionScopes) := ∀ file, Projected (scopes.getD file {})
 
 private theorem projected (f : Files) :
-    Routed (f.projectionIndex available external templates headers_ pending) := by
+    Routed (f.projectionIndex select external headers_ pending) := by
   have initial : Routed {} ∧ Projected {} := by simp [Routed,Projected]
   unfold Files.projectionIndex
   split
@@ -100,8 +100,8 @@ private theorem projected (f : Files) :
       rw [Std.TreeMap.getElem?_insert] at hit
       split at hit
       · cases Option.some.inj hit
-        change Books (f.projectedCodes _ _ _ _ _)
-        unfold Files.projectedCodes
+        change Books (Vive.Source.projectedCodes _ _ _ _)
+        unfold Vive.Source.projectedCodes
         split
         · exact codeHeaders_books
         · exact init

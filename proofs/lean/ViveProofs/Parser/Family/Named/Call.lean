@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Named.Range
     The bindings associate corresponding positions in these lists. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
-open Frame (DeclarationFamilies)
+open Frame (TemplateScope)
 open Frame.DeclarationFamily (Use Operand bound call)
 
 namespace Declared
@@ -38,9 +38,9 @@ theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params origin) s 
 def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) :=
   ∃ xs, Supplied origin out.family.parameters s xs t ∧ out = bound out.name out.family xs origin
 
-def Application (origin : Option Frame.RowOrigin) (fs : DeclarationFamilies) (statements : Bool)
+def Application (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
     (s : Cursor) (out : Use) (t : Cursor) :=
-  Prefix (invocation statements) s ∧ (name s).text = out.name ∧ fs[out.name]? = some out.family ∧
+  Prefix (invocation statements) s ∧ (name s).text = out.name ∧ fs.lookup? out.name = some out.family ∧
     out.family.statements = statements ∧ Arguments origin (afterName s) out t
 
 abbrev UseSpec := Application none
@@ -48,7 +48,7 @@ abbrev UseSpec := Application none
 theorem call_under : Reads (call fs stmts origin) s out t ↔ Application origin fs stmts s out t := by
   unfold call Application Prefix invocation name afterName
   simp only [reads_bind,reads_expect,reads_identifier,and_assoc,exists_and_left,exists_eq_left']
-  cases lk : fs[(token (advance s)).text]? with
+  cases lk : fs.lookup? (token (advance s)).text with
   | none =>
     simp
     intro _ _ key hit
