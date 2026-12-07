@@ -9369,3 +9369,5 @@ Interface review at `5abcab43629eaab4245dec059f145b0ea02324af`: Preserve floatin
 Interface review at `f014b3630bc713e192a00f4a48597ce0293620d1`: Resolve literal domains and preserve effects during lowering
 
 Interface review at `f4174cd47141fffc6f279f68b4f22fe3fe813c4a`: Review ordered results, module grants and ordered stream folds
+
+Interface review at `7c0f85a5933afe0975b44c6790f7ff460b65e0ee`: Maintain private layout visibility during inspection and archive loading

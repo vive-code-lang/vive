@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f4174cd47141fffc6f279f68b4f22fe3fe813c4a",
+  "reviewed_commit": "7c0f85a5933afe0975b44c6790f7ff460b65e0ee",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19105,5 +19105,5 @@
       "path": "core/tests/integration/source_forms/ordered_value.vive"
     }
   ],
-  "review_reason": "Review ordered results, module grants and ordered stream folds"
+  "review_reason": "Maintain private layout visibility during inspection and archive loading"
 }
