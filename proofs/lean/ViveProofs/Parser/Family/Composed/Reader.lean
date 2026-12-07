@@ -27,27 +27,36 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
       obtain ⟨_,head,pre⟩ := explain _ one
       obtain ⟨_,tail,post⟩ := explain _ remaining
       exact ⟨_,.copy head pre.2 tail,pre.append post⟩
-  | rows body env i =>
+  | rows body env i prev =>
     rw [which] at h
     by_cases live : i < body.rows.size
-    · by_cases nested : Select body r.writer.mask i
-      · rw [nest_eq live nested] at h
-        obtain ⟨sub,read,more⟩ := bind_ok h
-        have child := (nested_iff live).mp read
-        have bounds := child.smaller live
-        obtain ⟨_,allowed,more⟩ := bind_ok more
+    · rw [step_eq live] at h
+      obtain ⟨step,read,more⟩ := bind_ok h
+      have chosen := (action_iff live).mp read
+      cases step with
+      | none =>
         obtain ⟨p,one,remaining⟩ := bind_ok more
-        let n := r.writer.site.getD (line body i)
-        have switch := Output.switch_flow p n s.arithmetic
-        obtain ⟨_,part,left⟩ := explain _ one
-        obtain ⟨_,tail,right⟩ := explain _ remaining
-        rw [Output.switch_mode] at tail
-        exact ⟨_,.nest live nested child (r.check.mp allowed) part left.2 tail,(left.append switch).append right⟩
-      · rw [plain_eq live nested] at h
-        obtain ⟨p,one,remaining⟩ := bind_ok h
         obtain ⟨_,part,left⟩ := r.emit.mp one
         obtain ⟨_,tail,right⟩ := explain _ remaining
-        exact ⟨_,.emit live nested part left.2 tail,left.append right⟩
+        exact ⟨_,.emit live chosen part left.2 tail,left.append right⟩
+      | some pair =>
+        obtain ⟨stop,op⟩ := pair
+        cases op with
+        | binding name value =>
+          obtain ⟨_,tail,right⟩ := explain _ more
+          exact ⟨_,.local_ live chosen tail,right⟩
+        | rows f test =>
+          obtain ⟨sub,read,more⟩ := bind_ok more
+          have child := nested_iff.mp read
+          have bounds := child.smaller (chosen.progress live)
+          obtain ⟨_,allowed,more⟩ := bind_ok more
+          obtain ⟨p,one,remaining⟩ := bind_ok more
+          let n := r.writer.site.getD (line body i)
+          have switch := Output.switch_flow p n s.arithmetic
+          obtain ⟨_,part,left⟩ := explain _ one
+          obtain ⟨_,tail,right⟩ := explain _ remaining
+          rw [Output.switch_mode] at tail
+          exact ⟨_,.nest live chosen child (r.check.mp allowed) part left.2 tail,(left.append switch).append right⟩
     · have done := Nat.le_of_not_gt live
       rw [end_eq done] at h
       cases h; exact ⟨[],.end_ done,Output.flow_iff.mp rfl⟩

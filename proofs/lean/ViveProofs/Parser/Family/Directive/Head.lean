@@ -75,8 +75,20 @@ private theorem pair_iff (h : Suffix src i (row ++ rest)) :
   · rintro ⟨tail,match_,word⟩
     exact ⟨_,⟨tail,match_,rfl⟩,(next_iff (remaining h match_.1) _).mpr word⟩
 
-theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i row) ↔ Selection row rest :=
-  pair_iff h
+theorem keyword_iff (h : Suffix src i (row ++ rest)) :
+    keyword? (window src i row) = some key ↔ Pair "static" key row rest := by
+  rw [←pair_iff h]
+  unfold keyword?
+  cases after (window src i row) "static" <;> simp
+
+theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i row) ↔ Selection row rest := by
+  simp only [selection,beq_iff_eq,keyword_iff h,Selection]
+
+def Control (row rest : List Char) :=
+  Selection row rest ∨ ∃ k, Pair "static" k row rest ∧ k ∈ ["let","if","else"]
+
+theorem control_iff (h : Suffix src i (row ++ rest)) : control (window src i row) ↔ Control row rest := by
+  simp only [Vive.Surface.Frame.FamilyDirective.control,Control,Selection,Vive.Surface.Frame.FamilyDirective.staged,Bool.or_eq_true,beq_iff_eq,anyWord,keyword_iff h,List.contains_iff_mem]
 
 theorem assembly_iff (h : Suffix src i (row ++ rest)) : assembly (window src i row) ↔ Assembly row rest :=
   pair_iff h

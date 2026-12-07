@@ -1611,6 +1611,13 @@ Inside a procedure, `static if expression` uses the same constant word rules as 
 
 At module scope a static family accepts symbol, word or quoted byte-string rows, substitutes whole parameters and explicit `{parameter}` fragments, and exposes the resulting ordinary declarations.
 
+At the declaration margin of a static loop or named family, `static let` and
+`static if` use the same expression rules and the preceding code families.
+Each arm has its own bindings and restores the incoming arithmetic mode on
+exit. A module loop can select which `instantiate` rows to emit. The body of
+a named family still excludes module directives. A deeper directive inside a
+procedure belongs to that procedure.
+
 ### Read and write packed fields
 
 In `bytes<L>` and `mutbytes<L>`, `L` is a fixed unsigned or floating
@@ -1833,7 +1840,10 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
    must yield f32 or f64 in the ambient declaration. *)
 (* A logical declaration can itself be a family instance or another static header with its body. *)
 template-declaration = logical-declaration | "private", "ambient", ambient-name, ambient-name, ".", ambient-operation, NEWLINE
-                     | provider-binding, ( "effect" | "nowait" ), template-effect-name, effect-target, [ ":", CORE-NAME ], NEWLINE ;
+                     | provider-binding, ( "effect" | "nowait" ), template-effect-name, effect-target, [ ":", CORE-NAME ], NEWLINE
+                     | "static", "let", family-parameter, "=", logical-value, NEWLINE
+                     | "static", "if", logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
+                       [ "static", "else", NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
 (* Each name takes the next integer starting from zero unless the author
    writes Name=value as one physical operand. A column schema introduces
    one name and its attributes per row. "end" occupies its own line. *)
@@ -1887,7 +1897,10 @@ code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute 
 code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
-                   | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ;
+                   | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
+                   | "static", "let", family-parameter, "=", logical-value, NEWLINE
+                   | "static", "if", logical-value, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT,
+                     [ "static", "else", NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
 arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
 family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE

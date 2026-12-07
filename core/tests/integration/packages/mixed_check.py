@@ -465,7 +465,17 @@ def filtered_catalog(tmp):
         static let span = nameof(Lane, lane)
         (lo_{member}_{span} hi_{member}_{span})
 
-fn last -> :word = Parts::hi_Scale_Pair
+family PairEnd name
+  static let position = Parts::hi_{name}_Pair
+  fn end_{name} -> :word = position
+
+static for key in Operation
+  static if Operation::{key}.lane == Lane::Pair
+    instantiate PairEnd key
+  static else
+    fn end_{key} -> :word = 0
+
+fn last -> :word = end_Scale()? + end_Move()?
 """)
     for mode, expected in (("Hidden", 2), ("Single", 3)):
         (book / 'lib.vive').write_text(f"""codes Lane = Hidden Single Pair=9

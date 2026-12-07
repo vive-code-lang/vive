@@ -23,36 +23,35 @@ def relocate (body : FamilyBody) (b : StaticBlock) : StaticBlock :=
     first := body.first+part.first,stop := body.first+part.stop,indent,
     rows := (body.rows.extract part.first part.stop).map (visible indent)}⟩
 
-def Child (codes : Codes) (path : String) (body : FamilyBody) (env : ScopeMap) (i : Nat) (sub : StaticBlock) :=
-  ∃ b, Block path (relative body) i b (some {codes, collection := fun k => env.getD k k}) ∧ relocate body b = sub
+def Child (body : FamilyBody) (first : Nat) (f : Vive.Surface.Frame.Family) (sub : StaticBlock) :=
+  ∃ part, Body (relative body) first part ∧ relocate body ⟨f,part⟩ = sub
 
 theorem located {r : Except String α} : r.mapError f = .ok x ↔ r = .ok x := by cases r <;> simp [Except.mapError]
 
-theorem nested_iff (live : i < body.rows.size) : nested codes path body env i = .ok sub ↔ Child codes path body env i sub := by
-  have hi : i < (relative body).size := by simpa [relative] using live
+theorem nested_iff : nested path body first f = .ok sub ↔ Child body first f sub := by
   constructor
   · intro h
-    obtain ⟨b,ok,eq⟩ := bind_ok h
-    exact ⟨b,(Block.read_iff hi).mp (located.mp ok),Except.ok.inj eq⟩
-  · rintro ⟨b,ok,rfl⟩
-    have read := (Block.read_iff hi).mpr ok
+    obtain ⟨part,ok,eq⟩ := bind_ok h
+    exact ⟨part,Body.read_iff.mp (located.mp ok),Except.ok.inj eq⟩
+  · rintro ⟨part,ok,rfl⟩
+    have read := (Body.read_iff (path:=path)).mpr ok
     unfold relative at read
-    simp only [nested,Vive.Surface.Frame.Family.Scope.inRows,read,Except.mapError,bind,Except.bind]
+    simp only [nested,read,Except.mapError,bind,Except.bind]
     rfl
 
-theorem Child.bounds (h : Child codes path body env i b) (live : i < body.rows.size) :
-    body.first+i < b.body.first ∧ b.body.first < b.body.stop ∧ b.body.stop ≤ body.first + body.rows.size ∧
+theorem Child.bounds (h : Child body first f b) :
+    body.first+first = b.body.first ∧ b.body.first < b.body.stop ∧ b.body.stop ≤ body.first + body.rows.size ∧
       b.body.rows.size = b.body.stop - b.body.first := by
   obtain ⟨s,read,rfl⟩ := h
-  obtain ⟨a,b_,c⟩ := read.bounds (by simpa [relative] using live)
+  obtain ⟨a,b_,c⟩ := read.bounds
   simp only [relative,Array.size_map] at c
   simp only [relocate,Array.size_map,Array.size_extract_of_le c]
   omega
 
-theorem Child.member (h : Child codes path body env i b) (live : i < body.rows.size) (item : j < b.body.rows.size) :
+theorem Child.member (h : Child body first f b) (item : j < b.body.rows.size) :
     ∃ h : b.body.first - body.first + j < body.rows.size,
       b.body.rows[j] = visible b.body.indent body.rows[b.body.first-body.first+j] := by
-  obtain ⟨begin_,_,stop,size⟩ := h.bounds live
+  obtain ⟨begin_,_,stop,size⟩ := h.bounds
   refine ⟨by omega,?_⟩
   obtain ⟨_,_,rfl⟩ := h
   simp [relocate,Nat.add_sub_cancel_left]

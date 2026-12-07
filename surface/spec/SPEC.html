@@ -1303,6 +1303,12 @@ The binding has the same scope as a numeric binding. This form also
 applies in assembly fragments and projected code rows.</p>
 <p>Inside a procedure, <code>static if expression</code> uses the same constant word rules as <code>static let</code>. An optional <code>static else</code> must be the next sibling at the same indentation. Both bodies are indented. A nonzero value selects the first body. Zero selects the <code>static else</code> body, if present. Only the selected statements enter the enclosing scope and undergo type checking. A plain <code>else</code> pairs with a run-time <code>if</code> after expansion. Boolean literals and comparisons yield zero or one.</p>
 <p>At module scope a static family accepts symbol, word or quoted byte-string rows, substitutes whole parameters and explicit <code>{parameter}</code> fragments, and exposes the resulting ordinary declarations.</p>
+<p>At the declaration margin of a static loop or named family, <code>static let</code> and
+<code>static if</code> use the same expression rules and the preceding code families.
+Each arm has its own bindings and restores the incoming arithmetic mode on
+exit. A module loop can select which <code>instantiate</code> rows to emit. The body of
+a named family still excludes module directives. A deeper directive inside a
+procedure belongs to that procedure.</p>
 <h3 id="read-and-write-packed-fields">Read and write packed fields</h3>
 <p>In <code>bytes&lt;L&gt;</code> and <code>mutbytes&lt;L&gt;</code>, <code>L</code> is a fixed unsigned or floating
 byte layout. For width <code>w</code> and byte extent <code>b</code>, <code>src.len</code> is the integer
@@ -1535,7 +1541,10 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
    must yield f32 or f64 in the ambient declaration. *)
 (* A logical declaration can itself be a family instance or another static header with its body. *)
 template-declaration = logical-declaration | &quot;private&quot;, &quot;ambient&quot;, ambient-name, ambient-name, &quot;.&quot;, ambient-operation, NEWLINE
-                     | provider-binding, ( &quot;effect&quot; | &quot;nowait&quot; ), template-effect-name, effect-target, [ &quot;:&quot;, CORE-NAME ], NEWLINE ;
+                     | provider-binding, ( &quot;effect&quot; | &quot;nowait&quot; ), template-effect-name, effect-target, [ &quot;:&quot;, CORE-NAME ], NEWLINE
+                     | &quot;static&quot;, &quot;let&quot;, family-parameter, &quot;=&quot;, logical-value, NEWLINE
+                     | &quot;static&quot;, &quot;if&quot;, logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
+                       [ &quot;static&quot;, &quot;else&quot;, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
 (* Each name takes the next integer starting from zero unless the author
    writes Name=value as one physical operand. A column schema introduces
    one name and its attributes per row. &quot;end&quot; occupies its own line. *)
@@ -1589,7 +1598,10 @@ code-entry = ( code-member | code-group ), { [ code-name, &quot;:&quot; ], code-
 code-group = &quot;(&quot;, code-member, { code-member }, &quot;)&quot; ;
 code-attribute = code-number | code-name | &quot;-&quot;, INT | [ &quot;-&quot; ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
-                   | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ;
+                   | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
+                   | &quot;static&quot;, &quot;let&quot;, family-parameter, &quot;=&quot;, logical-value, NEWLINE
+                   | &quot;static&quot;, &quot;if&quot;, logical-value, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT,
+                     [ &quot;static&quot;, &quot;else&quot;, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
 arithmetic-mode = ( &quot;checked&quot; | &quot;wrapping&quot; ), [ &quot;ambient&quot; ] ;
 family-member = logical-procedure | logical-provider | &quot;arithmetic&quot;, arithmetic-mode, NEWLINE
                     | &quot;places&quot;, ( &quot;:&quot;, frame-word | typed-groups ), NEWLINE

@@ -26,9 +26,17 @@ def nextWord (source : String) (stop pos : Nat) : Except String (Option String) 
 termination_by stop-pos
 decreasing_by have := i.property; omega
 
-def selection (row : Substring) :=
-  (after row "static").any fun tail =>
-    (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some "for"
+def keyword? (row : Substring) : Option String := do
+  let tail ← after row "static"
+  (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join
+
+def selection (row : Substring) := keyword? row == some "for"
+
+def staged (key : Option String) := key.any (["let", "if", "else"].contains ·)
+
+def control (row : Substring) :=
+  let key := keyword? row
+  key == some "for" || staged key
 
 def assembly (row : Substring) :=
   (after row "asm").any fun tail =>

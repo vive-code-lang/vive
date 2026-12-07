@@ -36,27 +36,29 @@ private theorem relative_pipe (pipe : Pipe row) (pad : Aligned row n) :
   rw [drop,eq]
   exact ⟨pipe,sz⟩
 
-theorem padded (h : Child codes path body env i sub) (parent : Padded body) : Padded sub.body := by
-  obtain ⟨b,⟨_,_,_,region⟩,rfl⟩ := h
+theorem padded (h : Child body first f sub) (parent : Padded body) : Padded sub.body := by
+  obtain ⟨part,region,rfl⟩ := h
+  have := region.1
+  subst first
   intro j bound pipe
-  have there : j < b.body.rows.size := by
+  have there : j < part.rows.size := by
     have hi := region.bounds.2.2
     rw [region.size]
     simp [relocate] at bound
     omega
   obtain ⟨pos,_,_,aligned⟩ := region.member there
-  have in_ : b.body.first+j < body.rows.size := by simpa [relative] using pos
-  let original := body.rows[b.body.first+j]
-  let n := body.indent + b.body.indent
-  have row : (relocate body b).body.rows[j] = visible n original := by simp [relocate,n,original]
+  have in_ : part.first+j < body.rows.size := by simpa [relative] using pos
+  let original := body.rows[part.first+j]
+  let n := body.indent + part.indent
+  have row : (relocate body ⟨f,part⟩).body.rows[j] = visible n original := by simp [relocate,n,original]
   rw [row] at pipe ⊢
   have eq := Assembly.visible_pipe pipe
   rw [eq] at pipe ⊢
   obtain ⟨rel,len⟩ := relative_pipe pipe (parent _ in_)
-  have fit : b.body.indent ≤ (spaces (original.drop body.indent)).length := by
+  have fit : part.indent ≤ (spaces (original.drop body.indent)).length := by
     simp only [relative,Array.getElem_map,Body.padding_eq] at aligned
     exact aligned rel.content
-  change body.indent + b.body.indent ≤ (spaces original).length
+  change body.indent + part.indent ≤ (spaces original).length
   omega
 
 end Authorship

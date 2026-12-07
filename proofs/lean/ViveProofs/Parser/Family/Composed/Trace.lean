@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Composed.Directive
 import ViveProofs.Parser.Family.Composed.Block
+import ViveProofs.Parser.Family.Projection.Rows
 import ViveProofs.Parser.Family.Output.Source
 import ViveProofs.Parser.Family.Composed.Binding
 
@@ -28,9 +29,42 @@ structure Rules where
   emit : ∀ {body env i s t}, writer.put (directive body writer.mask i) body env i s = .ok t ↔
     ∃ rows, piece body env i s.arithmetic rows ∧ Output.Flow s rows t
 
+def physical (body : FamilyBody) (i : Nat) : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
+
+def Action (w : Writer) (body : FamilyBody) (env : ScopeMap) (i : Nat)
+    (prev : Option Bool) (d : Option (Nat × Vive.Surface.Frame.FamilyAssembly.Directive)) :=
+  (Directive.Starts (margin body w.mask i) "static" ∧
+    Projection.Choice w.codes w.path body.rows (physical body i) env prev d) ∨
+  (¬Directive.Starts (margin body w.mask i) "static" ∧ d = none)
+
+theorem action_iff {w : Writer} (live : i < body.rows.size) :
+    w.action (directive body w.mask i) body env i prev = .ok d ↔ Action w body env i prev d := by
+  unfold Writer.action Action
+  rw [←start_iff]
+  split
+  next act =>
+    simp only [act,true_and,not_true_eq_false,false_and,or_false,located]
+    exact Projection.choice_iff live
+  next ordinary => simp [ordinary,eq_comm]
+
+theorem Action.chosen (h : Action w body env i prev (some op)) :
+    Projection.Choice w.codes w.path body.rows (physical body i) env prev (some op) := by
+  rcases h with ⟨_,chosen⟩ | ⟨_,impossible⟩
+  · exact chosen
+  · cases impossible
+
+theorem Action.progress (h : Action w body env i prev (some (first,op))) (live : i < body.rows.size) :
+    i < first := by
+  cases h.chosen with
+  | loop _ capture _ => exact (capture.range live).1
+  | staged => exact Nat.lt_succ_self _
+
+def sibling (body : FamilyBody) (i : Nat) (previous : Option Bool) :=
+  previous.filter fun _ => !Vive.Surface.Frame.FamilyBody.content body.rows[i]!
+
 inductive Task where
   | copies (b : StaticBlock) (env : ScopeMap) (values : List (Array String))
-  | rows (body : FamilyBody) (env : ScopeMap) (pos : Nat)
+  | rows (body : FamilyBody) (env : ScopeMap) (pos : Nat) (previous : Option Bool)
 
 def all (b : StaticBlock) (env : ScopeMap) := Task.copies b env b.family.rows.toList
 
@@ -38,28 +72,32 @@ def afterBlock (body : FamilyBody) (sub : StaticBlock) := sub.body.stop-body.fir
 
 inductive Trace (r : Rules) : Task → ArithmeticMode → List ExpandedRow → Prop
   | empty : Trace r (.copies b env []) prior []
-  | copy (item : Trace r (.rows b.body (extend b env v) 0) prior xs)
+  | copy (item : Trace r (.rows b.body (extend b env v) 0 none) prior xs)
       (final : current prior xs mid) (rest : Trace r (.copies b env vs) mid ys) :
       Trace r (.copies b env (v::vs)) prior (xs++ys)
-  | end_ (outside : i ≥ body.rows.size) : Trace r (.rows body env i) prior []
-  | emit (inside : i < body.rows.size) (plain : ¬Select body r.writer.mask i) (written : r.piece body env i prior xs)
-      (final : current prior xs mid) (rest : Trace r (.rows body env (i+1)) mid ys) :
-      Trace r (.rows body env i) prior (xs++ys)
-  | nest (inside : i < body.rows.size) (yes : Select body r.writer.mask i) (block : Child r.writer.codes r.writer.path body env i sub)
+  | end_ (outside : i ≥ body.rows.size) : Trace r (.rows body env i prev) prior []
+  | emit (inside : i < body.rows.size) (plain : Action r.writer body env i prev none) (written : r.piece body env i prior xs)
+      (final : current prior xs mid) (rest : Trace r (.rows body env (i+1) (sibling body i prev)) mid ys) :
+      Trace r (.rows body env i prev) prior (xs++ys)
+  | local_ (inside : i < body.rows.size) (read : Action r.writer body env i prev (some (stop,.binding name value)))
+      (rest : Trace r (.rows body (env.insert name value) (i+1) none) prior xs) :
+      Trace r (.rows body env i prev) prior xs
+  | nest (inside : i < body.rows.size) (yes : Action r.writer body env i prev (some (first,.rows f test)))
+      (block : Child body first f sub)
       (allowed : r.accepts sub.body)
       (inner : Trace r (all sub env) prior xs) (final : current prior xs mid)
-      (rest : Trace r (.rows body env (afterBlock body sub)) prior ys) :
-      Trace r (.rows body env i) prior ((xs ++ marks (r.writer.site.getD (line body i)) mid prior) ++ ys)
+      (rest : Trace r (.rows body env (afterBlock body sub) test) prior ys) :
+      Trace r (.rows body env i prev) prior ((xs ++ marks (r.writer.site.getD (line body i)) mid prior) ++ ys)
 
 /-- The remaining rows decrease on entry to a nested block.
     At equal size, starting or finishing a copy decreases the tuple count. -/
 def Task.measure : Task → Nat × Nat
   | .copies b _ vs => (b.body.rows.size,vs.length+1)
-  | .rows body _ i => (body.rows.size-i,0)
+  | .rows body _ i _ => (body.rows.size-i,0)
 
-theorem Child.smaller (h : Child codes path body env i sub) (inside : i < body.rows.size) :
+theorem Child.smaller (h : Child body first f sub) (start : i < first) :
     sub.body.rows.size < body.rows.size-i ∧ body.rows.size-afterBlock body sub < body.rows.size-i := by
-  have := h.bounds inside; unfold afterBlock; omega
+  have := h.bounds; unfold afterBlock; omega
 
 end Composed
 

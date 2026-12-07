@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Templates
-import ViveProofs.Parser.Family.Lines.Projection.Selection
+import ViveProofs.Parser.Family.Lines.Staged
 import ViveProofs.Parser.Family.Composed.Emission
 
 /-! A child uses its parent's physical source and its own lexical
@@ -23,19 +23,24 @@ private theorem added {v : Array String} (env : Environment parent) (values : Wr
 
 def Supplies : Task → Prop
   | .copies b env vs => Written b.body.rows.toList ∧ Environment env ∧ ∀ v ∈ vs, Written v.toList
-  | .rows b env _ => Written b.rows.toList ∧ Environment env
+  | .rows b env _ _ => Written b.rows.toList ∧ Environment env
 
-private theorem child (h : Child codes path b env i sub) (live : i < b.rows.size) (input : Written b.rows.toList)
-    (scope : Environment env) (books : Projection.Books codes) : Supplies (all sub env) := by
+private theorem values (read : Composed.Action w b env i prev (some (first,d)))
+    (scope : Environment env) (books : Projection.Books w.codes) : DirectiveValues d := by
+  cases read.chosen with
+  | loop _ _ use_ => exact Projection.selected use_ books scope
+  | staged _ use_ => exact directiveValues use_ scope (by intro xs eq; cases eq; exact books)
+
+private theorem child (h : Child b first f sub) (input : Written b.rows.toList)
+    (scope : Environment env) (valid : DirectiveValues (.rows f test)) : Supplies (all sub env) := by
   refine ⟨?_,scope,?_⟩
   · intro s mem
     obtain ⟨j,idx,rfl⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp mem)
-    obtain ⟨_,eq⟩ := h.member live idx
+    obtain ⟨_,eq⟩ := h.member idx
     rw [eq]
     exact kept (input _ (Array.mem_toList_iff.mpr (Array.getElem_mem _)))
-  · obtain ⟨root,src,rfl⟩ := h
-    obtain ⟨_,scan,_,header_,_⟩ := src.source_header (by simpa [Composed.relative] using live)
-    exact Projection.named_header header_ books (stream scan)
+  · obtain ⟨_,_,rfl⟩ := h
+    exact valid
 
 private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.Books r.writer.codes)
     (input : Supplies task) (written : ∀ {body env i prior xs}, r.piece body env i prior xs →
@@ -47,8 +52,12 @@ private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.
     obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs
     exact (first ⟨rows,added env one⟩).append (ih ⟨rows,env,tail⟩)
   | emit _ _ emitted _ _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
-  | nest live _ block_ _ _ _ _ inner ih =>
-    exact ((inner (child block_ live input.1 input.2 books)).append (marks _ _ _)).append (ih input)
+  | @local_ _ _ _ _ _ name value _ _ _ read _ ih =>
+    have valid := values read input.2 books
+    exact ih ⟨input.1, many (xs:= [(name,value)]) input.2 (List.forall_mem_cons.mpr ⟨valid,by simp⟩)⟩
+  | nest _ read block_ _ _ _ _ inner ih =>
+    have valid := values read input.2 books
+    exact ((inner (child block_ input.1 input.2 valid)).append (marks _ _ _)).append (ih input)
 
 theorem repeated (call : Declared.Document (Declared.Application origin fs false) path src n u)
     (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes u k mode rows) : OutputRows rows := by

@@ -28,13 +28,13 @@ private theorem region (part : Body lines first body) (input : Input src lines) 
 theorem Captured.site (h : Captured text body) (live : i < body.rows.size) : Site text (line body i) := by
   obtain ⟨raw,pos,_⟩ := h.2 i live; exact ⟨raw,pos⟩
 
-theorem Captured.nested (h : Captured text body) (live : i < body.rows.size) (child : Child codes path body env i b) :
+theorem Captured.nested (h : Captured text body) (child : Child body first f b) :
     Captured text b.body := by
   refine ⟨padded child h.1,?_⟩
   intro j inside
-  obtain ⟨at_,eq⟩ := child.member live inside
+  obtain ⟨at_,eq⟩ := child.member inside
   obtain ⟨raw,pos,len⟩ := h.2 _ at_
-  have hi := child.bounds live
+  have hi := child.bounds
   have loc : line body (b.body.first-body.first+j) = line b.body j := by unfold line; omega
   exact ⟨raw,loc ▸ pos,by rw [eq,Body.visible_length,len]⟩
 
@@ -57,8 +57,9 @@ private theorem trace (h : Composed.Trace r task prior rows) (source : Captured 
   | empty | end_ => simp [All]
   | copy _ _ _ left right => exact (left source).append (right source)
   | emit live _ one _ _ rest => exact (written source live one).append (rest source)
+  | local_ _ _ _ rest => exact rest source
   | nest live _ child _ _ _ _ inner rest =>
-    exact ((inner (source.nested live child)).append (restore (source.site live) _ _)).append (rest source)
+    exact ((inner (source.nested child)).append (restore (source.site live) _ _)).append (rest source)
 
 private theorem templateSource (h : Collection.Origin d.file text key d) : Captured text (Composed.definition d) := by
   obtain ⟨_,part,input,body,rows,depth,_⟩ := h.body

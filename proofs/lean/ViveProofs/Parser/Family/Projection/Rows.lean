@@ -49,7 +49,7 @@ inductive Choice (codes : Codes) (path : String) (lines : Array String) (row : E
 
 private theorem choice (h : action codes path lines r env prev = .ok d) (live : r.origin.number-1 < lines.size) :
     Choice codes path lines r env prev d := by
-  unfold action at h
+  unfold action FamilyDirective.staged at h
   dsimp only at h
   split at h
   next sel =>
@@ -67,6 +67,26 @@ private theorem choice (h : action codes path lines r env prev = .ok d) (live : 
       cases h
       exact .staged key (Staged.read_iff.mp use_)
     next plain => cases h; exact .plain other plain
+
+theorem choice_iff (live : row.origin.number-1 < lines.size) :
+    action codes path lines row env previous = .ok d ↔ Choice codes path lines row env previous d := by
+  refine ⟨fun h => choice h live,?_⟩
+  intro selected
+  cases selected with
+  | plain outside none_ =>
+    simp only [action,FamilyDirective.staged,if_neg outside,if_neg none_,pure_bind]; rfl
+  | loop key capture header_ =>
+    have ok := selected_iff.mpr header_
+    simp only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] at ok
+    simp only [action,key,↓reduceIte,(Block.capture_iff live).mpr capture,bind,Except.bind,ok]
+    rfl
+  | staged key use_ =>
+    have outside : ¬ (keyword? row == some "for") := by
+      intro h
+      rw [beq_iff_eq.mp h] at key
+      contradiction
+    simp only [action,FamilyDirective.staged,if_neg outside,if_pos key,Staged.read_iff.mpr use_,
+      bind,Except.bind,pure,Except.pure]
 
 mutual
   /-- Nesting extends the bindings only within the indented body. -/

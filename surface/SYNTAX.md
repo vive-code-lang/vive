@@ -1302,6 +1302,22 @@ instantiate Steps([(left, 2), (right, 5)])
 
 Pass a visible table name to use the same rows at several instances.
 
+A declaration loop can choose which families to instantiate. Here only
+`step_small` and `step_large` are generated.
+
+```vive
+family Step(name, amount)
+  fn step_{name}(n:word) -> result:word = n + amount
+
+static for name amount in [small 1, same 0, large 2]
+  static if amount
+    instantiate Step(name, amount)
+```
+
+You can also use `static else` and `static let` in the loop or at the
+declaration margin inside a family. Bindings and arithmetic mode changes
+inside an arm end at its dedent.
+
 Put the position before a comma to number the values in a table.
 For `static for lane, field in [lo, hi]`, the first body uses `lane`
 0 with `field` set to `lo`, and the second uses 1 with `hi`.

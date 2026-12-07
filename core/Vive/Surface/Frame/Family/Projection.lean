@@ -67,11 +67,10 @@ def members (row : ExpandedRow) : Array ExpandedRow :=
     ((CodeColumns.groupedRow line).map fun child =>
       {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number}}).toArray
 
-/-- A catalog can use the same local constants and conditions as an
-    instruction template. A loop header can also span several lines. -/
-def keyword? (row : ExpandedRow) : Option String := do
-  let rest ← FamilyDirective.after row.text.toSubstring.trimLeft "static"
-  (FamilyDirective.nextWord rest.str rest.stopPos.byteIdx rest.startPos.byteIdx).toOption.join
+/-- Catalogs and declaration bodies share a selector. A loop header can
+    span multiple physical rows. -/
+def keyword? (row : ExpandedRow) : Option String :=
+  FamilyDirective.keyword? row.text.toSubstring.trimLeft
 
 def action (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
     (env : Substitution.Bindings) (previous : Option Bool) : Except String (Option (Nat × FamilyAssembly.Directive)) := do
@@ -80,7 +79,7 @@ def action (codes : Codes) (path : String) (lines : Array String) (row : Expande
     let (ts, stop) ← StaticBlock.header path lines (row.origin.number-1)
     let f ← selectTokens codes path ts env
     return some (stop, .rows f none)
-  if key.any (["let", "if", "else"].contains ·) then
+  if FamilyDirective.staged key then
     let d ← FamilyAssembly.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous
     return some (row.origin.number, d)
   return none
