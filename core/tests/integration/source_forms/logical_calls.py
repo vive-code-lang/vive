@@ -1549,6 +1549,24 @@ fn caller val n -> pos result input
   return pos, bump(edit pos)?, pos
 """, [WORD])
     assert observe(fn, 5) == (5, 5, 6)
+    check_framed(work)
+
+
+def check_partial_tuple(work):
+    fn = export(work, """places: word
+private fn accept n -> next
+  guard n
+  return n + 1
+private fn revise edit x y z, n
+  x y z = z, accept(n)?, x
+fn caller n -> a b d
+  a b d = 1 2 3
+  if !try revise(a b d n) return
+  return d, b +% 2, a
+""", [WORD])
+    assert observe(fn, 0) == (1, 2, 3)
+    assert observe(fn, 4) == (1, 7, 3)
+    check_framed(work)
 
 
 def check_window_expressions(work):
@@ -2096,7 +2114,7 @@ def main():
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_ambient_mode, check_prefix_count,
-        check_traversal, check_return_order, check_window_expressions,
+        check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,

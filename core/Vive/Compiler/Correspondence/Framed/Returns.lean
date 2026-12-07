@@ -29,16 +29,11 @@ private def inspect (dst : String) (e : Expr) (later : Bool) : Read Held := do
   if let some (p, at_) := inspected then return ⟨dst, p, saved, at_⟩
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
 
-private def stage (site : Site) (destinations : List String) (exprs : List Expr) : Read (List Held) := do
-  if let some actual ← Tuple.propose destinations exprs then
-    let start ← checkpoint site
-    return (destinations.zip actual.val).map fun (dst, src) => ⟨dst,src,src,start⟩
-  let mut saved := #[]
-  let mut edits := exprs.countP mayWrite
-  for (dst, e) in destinations.zip exprs do
-    if mayWrite e then edits := edits - 1
-    saved := saved.push (← inspect dst e (edits > 0))
-  return saved.toList
+private def stage (destinations : List String) (exprs : List Expr) : Read (List Held) := do
+  let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
+    if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
+    inspect dst e later
+  return checked.val
 
 private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
   let write ← checkpoint site
@@ -62,7 +57,7 @@ private def single (scope : ExitScope) (dst : String) (e : Expr) : Read Returned
 private def publish (site : Site) (scope : ExitScope) (es : List Expr) (out : List String) : Read (List ReturnedPlace) :=
   match es,out with
   | [e],[dst] => do pure [← single scope dst e]
-  | _,_ => do (← stage site out es).mapM (Held.publish site)
+  | _,_ => do (← stage out es).mapM (Held.publish site)
 
 private def returned (site : Site) (ok : Bool) (es : List Expr) : Read (Returned ok es) := do
   let some exits := (← read).source.body.logical | throw "expected logical return"

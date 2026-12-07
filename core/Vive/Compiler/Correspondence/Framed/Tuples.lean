@@ -62,18 +62,31 @@ def simple : Surface.Expr → Read (Option String)
   | .boolean _ b => pure (some (if b then "1" else "0"))
   | .name t => do
     let src ← name t.text
-    if (← typeOf src) = some "word" then return some src
+    if (← get).types[src]? = some "word" then return some src
     return none
   | _ => pure none
 
-def propose (dst : List String) (args : List Surface.Expr) :
-    Read (Option {sources : List String // independent [] (dst.zip sources) = true}) := do
-  if !Vive.allDistinct dst then return none
-  let types ← dst.mapM typeOf
-  if types.any (Option.any (· != "word")) then return none
-  let values ← args.mapM simple
-  let some sources := values.mapM id | return none
-  if h : independent [] (dst.zip sources) then return some ⟨sources, h⟩
-  return none
+/-- Retain a word until publication when it survives evaluation of the
+    remaining operands. Each source, including any temporary created
+    while staging, must survive the preceding writes. -/
+def prepare (dst : List String) (args : List Surface.Expr) (source : α → String)
+    (stage : String → Surface.Expr → Bool → Option String → Read α) :
+    Read {values : List α // independent [] (dst.zip (values.map source)) = true} := do
+  let select := Vive.allDistinct dst
+  let mut writes := args.countP mayWrite
+  let mut written := []
+  let mut values := #[]
+  for (n,e) in dst.zip args do
+    if mayWrite e then writes := writes - 1
+    let later := writes > 0
+    let simpleWord := select && !((← typeOf n).any (· != "word")) &&
+      !(later && (e matches .name _))
+    let ready ← if simpleWord then simple e else pure none
+    let v ← stage n e later (ready.filter (!written.contains ·))
+    written := touched n (source v) written
+    values := values.push v
+  let saved := values.toList
+  if h : independent [] (dst.zip (saved.map source)) then return ⟨saved,h⟩
+  throw "tuple publication overwrites a staged operand"
 
 end Vive.Compiler.Correspondence.Framed.Tuple

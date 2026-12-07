@@ -164,57 +164,52 @@ private def returns (site : Site) : Compile Unit := do
     emit site (if moving then ["move",tmp,dst] else ["set",dst,tmp])
   emit site ["return",arm.text]
 
-/-- A literal or a scalar in disjoint storage already holds its value.
-    Preserve the usual tuple snapshot for expressions that can refuse or
-    read a destination overwritten earlier in the publication. -/
-private def independentScalars (destinations : List String) (es : List Expr) :
-    Compile (Option (Array String)) := do
-  if !Vive.allDistinct destinations then return none
-  let mut args := #[]
-  let mut written : Std.HashSet String := {}
-  for (dst,e) in destinations.zip es do
-    if (← get).types[dst]?.any (· != "word") then return none
-    let mut value := ""
-    match e with
-    | .name t =>
-      let src ← resolve t.text
-      if written.contains src || (← get).types[src]? != some "word" then return none
-      value := src
-    | .literal t n =>
-      if n > wordMax then problem (t.token "") "integer does not fit in a word"
-      value := toString n
-    | .unary { text := "..", .. } (.literal _ 0) => value := "0"
-    | .boolean _ v => value := if v then "1" else "0"
-    | _ => return none
-    args := args.push value
-    if value != dst then written := written.insert dst
-  return some args
+/-- A word that is still in its original place at publication can be
+    read directly. Preserve every earlier operand that a later expression
+    can edit and every word an earlier publication can overwrite. -/
+private def readyWord? (dst : String) (e : Expr) (later : Bool)
+    (published : Std.HashSet String) : Compile (Option String) := do
+  if (← placeType dst).any (· != "word") then return none
+  match e with
+  | .name t =>
+    let src ← resolve t.text
+    if later || published.contains src || (← get).types[src]? != some "word" then return none
+    return some src
+  | .literal t n =>
+    if n > wordMax then problem (t.token "") "integer does not fit in a word"
+    return some (toString n)
+  | .unary { text := "..", .. } (.literal _ 0) => return some "0"
+  | .boolean _ v => return some (if v then "1" else "0")
+  | _ => return none
 
-/-- Evaluate each return operand before publishing the tuple. A scalar
-    already in its output position can still need a snapshot. -/
+private def stageValues (destinations : List String) (values : List Expr)
+    (save : String → Expr → Bool → Compile String) : Compile (Array String) := do
+  let select := destinations.length > 1 && Vive.allDistinct destinations
+  let mut edits := values.countP mayEdit
+  let mut staged := #[]
+  let mut published := {}
+  for (dst,e) in destinations.zip values do
+    if mayEdit e then edits := edits - 1
+    let later := edits != 0
+    let held ← if select then readyWord? dst e later published else pure none
+    let src ← match held with
+      | some value => pure value
+      | none => save dst e later
+    staged := staged.push src
+    if src != dst then published := published.insert dst
+  return staged
+
 private def stageReturn (destinations : List String) (values : List Expr) :
     Compile (Array (String × String)) := Observe.group do
-  if destinations.length > 1 then
-    if let some args ← independentScalars destinations values then
-      return (destinations.zip args.toList).toArray
-  let mut staged := #[]
-  let mut edits := values.countP mayEdit
-  for (n,e) in destinations.zip values do
-    if mayEdit e then edits := edits - 1
+  let single := destinations.length == 1
+  let sources ← stageValues destinations values fun dst e later => do
     if let .name src := e then
-      if (← resolve src.text) == n then
-        let saved ← hold e n (edits > 0)
-        staged := staged.push (n,saved)
-        continue
-    let slot := (← get).calls.resultPlace ((← placeType n).getD "word")
-    if destinations.length == 1 || slot.direct then
-      expressionTo n e
-      staged := staged.push (n,n)
-    else
-      let tmp ← freshSlot slot.ty
-      expressionTo tmp e
-      staged := staged.push (n,tmp)
-  return staged
+      if (← resolve src.text) == dst then return ← hold e dst later
+    let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
+    let place ← if single || slot.direct then pure dst else freshSlot slot.ty
+    expressionTo place e
+    return place
+  return destinations.toArray.zip sources
 
 private def resultOperands (site : Token) (first : Expr) (names : List String) : Compile (Array Expr) := do
   let mut es := #[first]
@@ -273,14 +268,10 @@ private def tupleAssign : Compile Unit := do
   if declaration then return ← declareTuple names exprs
   if let #[n] := names then return ← expressionTo (← bindLocal n "word") exprs[0]!
   let destinations ← names.mapM fun n => writablePlace n
-  let mut values := #[]
-  if let some direct ← independentScalars destinations.toList exprs.toList then
-    values := direct
-  else
-    for (dst,e) in destinations.zip exprs do
-      let tmp ← freshSlot ((← placeType dst).getD "word")
-      expressionTo tmp e
-      values := values.push tmp
+  let values ← stageValues destinations.toList exprs.toList fun dst e _ => do
+    let tmp ← freshSlot ((← placeType dst).getD "word")
+    expressionTo tmp e
+    return tmp
   for (n,tmp) in names.toList.zip values.toList do
     let dst ← bindLocal n "word"
     let ty := (← placeType dst).getD "word"
