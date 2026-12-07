@@ -141,7 +141,12 @@ static for bank isa in Banks
   discard <| IO.ofExcept (pair.read "group" (imports ++ "fn run()\n  return\n"))
   if (reference.readDocument "imports ../path\n").isOk then throwError "expected sibling names"
   let orders := "../../core/std/byte_layouts.vive"
-  discard <| IO.ofExcept (pair.read orders (← IO.FS.readFile orders))
+  let declared ← IO.FS.readFile orders
+  discard <| IO.ofExcept (pair.read orders declared)
+  let verified := fun src => @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules orders src)
+  unless verified declared do throwError "expected every emitted order to use declared byte codecs"
+  if verified "static for width in [24 128]\n  layouts U{width} l:u{width}le\n" then
+    throwError "the second row has no 128-bit codec"
   let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
   let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
   if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"

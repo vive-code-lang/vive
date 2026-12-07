@@ -11,13 +11,21 @@ open Grammar (Rules Rule Derives Vocabulary)
 open Vive.Surface.Frame (StaticBlock ExpandedRow)
 open Grammar (Closed Sentence)
 
+/-- A physical layout entry is written as one word, `tag:codec`.
+    Both its template and each instantiated row derive the three terminals. -/
+private def terminals : List String → List String
+  | "layouts" :: name :: entries =>
+    ["layouts",name] ++ entries.flatMap (fun w => (w.splitOn ":").intersperse ":")
+  | ws => ws
+
 def stream (lines : List String) :=
-  (active false lines).flatMap (fun line => words false line ++ ["\n"])
+  (active false lines).flatMap (fun line => terminals (words false line) ++ ["\n"])
 
 def rule (p : Part) : Option String :=
   match words false p.head with
   | "table"::_ | "private"::"table"::_ => some "storage-table"
   | "map"::_ | "private"::"map"::_ => some "storage-map"
+  | "layouts"::_ => some "storage-layouts"
   | _ => none
 
 def Member (sg cg : Rules) (path : String) (b : StaticBlock) (p : Part) :=

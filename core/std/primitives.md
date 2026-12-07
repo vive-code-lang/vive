@@ -23,6 +23,10 @@ with `BE` for big-endian data. In a package, add `"byte_layouts"` to
 the `std` dependency's module list. If a sibling file declares the
 layout, import that file where you use its selectors.
 
+The library declares both names and byte orders in one `static for`.
+Each width supplies a type name such as `LE{width}` and the codec
+`u{width}le`. Every generated codec must be a supported byte layout.
+
 | Expression | Interpretation |
 | --- | --- |
 | `data.BE24[2]` | Read the third three-byte cell, starting at byte 6. |

@@ -468,11 +468,11 @@ dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 dimension-atom = INT | code-value | code-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = integer-type | range-type | array-type | object-view | "&", place-type
-           | place-path, [ "<", place-type, { ",", place-type }, ">" ] ;
+           | ( place-path | family-name ), [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
-place-name = CORE-NAME, [ place-parameters ] ;
+place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
 record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
                 [ "dispose", "c", CORE-NAME ] ;
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
