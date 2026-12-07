@@ -69,6 +69,13 @@ this slot only for the final test. Named values and cleanup order
 stay the same. In the native bridge, a refusing provider handles
 failure before publishing any success results.
 
+The [view fold](../../core/std/README.md#reduce-a-view-to-one-value)
+specializes a checked operation, an input type and a state type
+in the consuming module. Empty input returns the supplied seed.
+The first refusal stops the fold. The independent foreign-call
+reader checks the success and refusal branches separately, including
+an output returned only on refusal.
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9046,3 +9053,5 @@ Interface review at `b3f8aa460396de4e7364724be214636c6e890310`: Review header ou
 Interface review at `4178f8fe5a05bd18bd93033b6bbe67ba5cc8bcd3`: Review the scope proof, native cursor results, nested word widths, promoted rows and optional slot data
 
 Interface review at `b668ee374536cd8ca65104e55bbb839f3edfc1a3`: Review word condition lifetimes and foreign return publication
+
+Interface review at `b6a4db4398b5b6b2d08907f2e09403ca9946edd2`: Review typed view folds and both foreign-adapter exits against the independent routing theorem.

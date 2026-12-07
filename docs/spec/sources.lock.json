@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b668ee374536cd8ca65104e55bbb839f3edfc1a3",
+  "reviewed_commit": "b6a4db4398b5b6b2d08907f2e09403ca9946edd2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19000,5 +19000,5 @@
       "path": "proofs/lean/ViveProofs/Libraries/Authored/ByteFields/Prefix/Digits.lean"
     }
   ],
-  "review_reason": "Review word condition lifetimes and foreign return publication"
+  "review_reason": "Review typed view folds and both foreign-adapter exits against the independent routing theorem."
 }
