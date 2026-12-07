@@ -459,7 +459,10 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     let frame := variantFrame body.variant e
     let signature := match body.variant with
       | .ordinary => prototype
-      | .range => w.prototype .range "_range"
+      | .range =>
+        -- Native vectorization of an ordered loop uses the dispatcher's target.
+        let root := if body.uses .ordered then some ⟨e.proc.decl.name,InlinePolicy.clones⟩ else none
+        w.prototype .range "_range" (inlineRoot := root)
       | .checked => w.prototype .checked "_checked" true
       | .full => w.prototype .full "_full"
       | .finite => w.prototype .finite "_finite"
