@@ -139,6 +139,8 @@ private def keepOrdered (effects : EffectPlan) (plan : Lanes.Plan p) (stored : S
         plan.transfer.isNone && !plan.body.terms.any (fun t => t matches .select ..) do return false
   return ordered.any (·.coversAccesses proved)
 
+private def batches (count batch : Nat) := (count + batch - 1) / batch
+
 private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored := Id.run do
   let spanCount := plan.spans.length
   let selections := plan.streams.choices.size * 2
@@ -160,7 +162,7 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   let width := match extent with
     | .batch n _ => n
     | _ => min plan.groupWidth (plan.maskWidth?.getD plan.groupWidth)
-  let groups := (width + batch - 1) / batch
+  let groups := batches width batch
   -- Charge at least one memory operation per disjoint range, even if
   -- the arithmetic fits in a single group. Count the body only once.
   let extra := fun (s : Lanes.Span) =>
@@ -235,18 +237,23 @@ private def affineOffer {stored : StoredWord.Plan p} (plan : Affine.Approved p) 
 
 /-- Price the checked layout operation we actually hand to the backend.
     Every eight-lane tile has eight reads, three stages of eight interleaves
-    and eight writes. The two edge strips copy their remaining points. -/
+    and eight writes. Both strips use the same fixed row mapping as a
+    fitted lane copy, with one preflight for the complete rectangle. -/
 private def transposeOffer? (a : Affine.Plan p) (o : Offer p stored) : Option (Offer p stored) := do
   let .lit rows := a.rows | none
   let .lit cols := a.columns | none
-  let _ ← a.transposeCopy?
+  let copy ← a.transposeCopy?
   let n := rows.toNat
   let m := cols.toNat
   let area := n*m
   let blocks := (n/8) * (m/8)
   let tile : Work := {loads := 8, stores := 8, arithmetic := 24, branches := 1}
-  let edge : Work := {loads := 1, stores := 1, arithmetic := 2, branches := 1}
-  let work := tile.times blocks + edge.times (area - 64*blocks)
+  let batch := Lanes.cellBatch copy.input.width
+  let fullRows := n / 8 * 8
+  let edge : Work := {
+    loads := area - 64*blocks
+    stores := fullRows * batches (m % 8) batch + (n % 8) * batches m batch }
+  let work := tile.times blocks + edge
   return {o with cost := {o.cost with grouped := work, scalarGroup := {}, lanes := max 1 area}}
 
 structure Analysis (p : CheckedProc) where

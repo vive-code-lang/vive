@@ -210,10 +210,12 @@ def Plan.fitInputs (plan : Plan p) (stored : StoredWord.Plan p) (retained : Head
 
 /-- A transaction covers at most sixteen source bytes per stream by default.
     A profile can vary the commit boundary to trade guard work against replay. -/
+def cellBatch (bytes : Nat) : Nat := max 1 (16 / bytes)
+
 def Plan.naturalBatch (plan : Plan p) : Nat :=
   let written := plan.body.fields.foldl (fun n f => max n f.1.layout.bytes) 1
   let elem := plan.body.reads.foldl (fun n span => max n span.layout.bytes) written
-  max 1 (16 / elem)
+  cellBatch elem
 
 def Plan.groupWidth (plan : Plan p) : Nat :=
   plan.commitLanes.getD plan.naturalBatch

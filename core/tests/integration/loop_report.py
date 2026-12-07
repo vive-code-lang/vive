@@ -23,6 +23,13 @@ def report(binary, source, root, instance, target):
     return run.returncode, json.loads(run.stdout)
 
 
+def selected(binary, file, name):
+    status, data = report(binary, file, name, name, "c")
+    assert status == 0, data
+    return [o for p in data["profiles"] for o in p["plan"]["offers"]
+            if o["disposition"] == "selected"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=BIN)
@@ -63,14 +70,19 @@ def main():
     # A group's widely spaced reads touch different rows. Tiling the
     # rectangle can read and write contiguous runs in both directions.
     rgba = CORE.parent / "benchmarks/cases/ports/ffmpeg/video/transpose/rgba.vive"
-    status, image = report(binary, rgba, "transpose_rgba", "transpose_rgba", "c")
-    assert status == 0
-    assert any(o["disposition"] == "selected" and o.get("tiling", {}).get("shuffleTile")
-               for profile in image["profiles"] for o in profile["plan"]["offers"])
+    assert any(o.get("tiling", {}).get("shuffleTile") for o in selected(binary, rgba, "transpose_rgba"))
 
     # Clipping each row buys nothing once both whole-image checks dominate it.
     with TemporaryDirectory() as tmp:
         rows = Path(tmp) / "rows.vive"
+        # All rows are edge strips. A single rectangle preflight still wins.
+        rows.write_text("""defaults word wrapping
+fn permute src:bytes edit dst:mutbytes
+  for x in ..7
+    for y in ..13
+      dst.u32le[64*x + 4*y] = src.u32le[28*y + 4*x]
+""")
+        assert any(o["kind"] == "affine" for o in selected(binary, rows, "permute"))
         for guard in ("", "  guard src.len == 288, dst.len == 144"):
             rows.write_text(f"""defaults word wrapping
 private fn difference a b => a ^ b
@@ -82,10 +94,7 @@ fn combine src:bytes edit dst:mutbytes
       to = row * 48 + 4 * i
       dst.u32le[to] = difference(src.u32le[from], src.u32le[from + 48])?
 """)
-            status, data = report(binary, rows, "combine", "combine", "c")
-            assert status == 0
-            clipped = any(o["disposition"] == "selected" and o["kind"] == "lanes"
-                          for p in data["profiles"] for o in p["plan"]["offers"])
+            clipped = any(o["kind"] == "lanes" for o in selected(binary, rows, "combine"))
             assert clipped == (guard == "")
 
     source = CORE / "tests/integration/typed_lanes/maps.vive"

@@ -1015,6 +1015,9 @@ widely spaced rows costs four loads, even if the arithmetic can run
 in one group. An inner loop and a tiled rectangle use the same estimate
 when they compete for the same instructions. This affects the estimated
 runtime. Accessing more ranges does not itself enlarge the loop body.
+For a transpose, each incomplete row also has separate reads and
+contiguous writes. The rectangle pays for the extent checks once,
+even when it is too narrow to contain a complete tile.
 
 A known trip count and a stable descriptor can move repeated checks to the loop entry. A proven stride can separate writes and allow groups of iterations. A legal affine schedule can reorder a nest. A contiguous nest with a known outer trip and a single latch can also stay a C loop that Clang may unroll. The [historical implementation walkthrough](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/core/design/loop-optimizer.md#what-additional-loop-structure-buys) traces transfer, map, collection and affine cases at its recorded revision.
 
