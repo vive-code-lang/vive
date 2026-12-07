@@ -43,7 +43,7 @@ private def attach {source graph : Checked} (e : Emission r source name output) 
     then .ok ⟨e,graph,path,typed,cfg,im,passed,shape⟩ else .error "different source and worker signatures"
   else .error "different C argument passing modes"
 
-def inspect (e : Emission req source root output) (optimized : Thunk (Result Checked))
+def inspect (e : Emission req source root output) (optimized : Candidate)
     (types := Typing.certify source root) : Result (Artifact req source root output) := do
   let sym := e.header.wrapper.target
   let unit := e.product.unit
@@ -51,7 +51,7 @@ def inspect (e : Emission req source root output) (optimized : Thunk (Result Che
   if let .ok t := types then
     if let .ok im := reader source t.val then
       return ← attach e .direct ⟨_,t.property⟩ im
-  let chain ← composeWith source (← optimized.get) root sym unit reader
+  let chain ← composeWith source (← optimized.graph.get) root sym unit reader optimized.choices.get
   attach e (.optimized chain.optimization) ⟨_,chain.target.checked.typed⟩ chain.image
 
 end Vive.Compiler.Rendered.Views

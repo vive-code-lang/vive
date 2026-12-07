@@ -174,6 +174,22 @@ run_cmd
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "private fn last(frame:bytes) -> value:word = word(frame[frame.len - 1])
+fn marker(frame:bytes, tail:word) -> value:word
+  if tail return last(frame)?
+  return word(frame[0])
+fn head(frame:bytes) -> value:word = marker(frame, 0)?
+fn both(frame:bytes, tail:word) -> value:word
+  first := marker(frame, 0)?
+  return first + marker(frame, tail)?")
+  for root in ["head","marker","both"] do
+    let (graph,_) ← IO.ofExcept (input.prepareRoots root)
+    let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := input))
+    if (checked.graph.findProc? "last").isSome != (root != "head") then
+      throwError "incorrect specialization of public byte selector in {root}"
+
+run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
     "fn same(a b:view<i16>) -> ok:word = a == b")
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input "same")

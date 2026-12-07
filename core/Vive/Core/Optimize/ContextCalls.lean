@@ -111,12 +111,12 @@ private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown
     groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
   return order.toList.filterMap groups.get?
 
-private def privateIndex (g : Checked) (root : String) : CallIndex :=
+private def localIndex (g : Checked) (root : String) : CallIndex :=
   let byName := g.proceduresByName
   let pinned := g.procs.foldl (fun (names : Std.HashSet String) p =>
     if Parallel.hasGate p then names.insert p.decl.name else names) (Std.HashSet.ofList (g.openEntries root))
   .build g.procs fun name => !pinned.contains name && byName[name]?.any fun q =>
-    q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold
+    !q.decl.isMethod && q.decl.nativeLeaf.isNone && !q.decl.cold
 
 private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) :=
   let seed : SSA.Environment := Std.HashMap.ofList (args.map fun (i,n) => (SSA.Value.input i,n))
@@ -197,14 +197,14 @@ def leafPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : 
       guard (price ≤ budget && !code.any fun (op,_) => op matches .step (.call ..) ..)
   return scalar.getD price
 
-/-- Price a private calling context by constant-propagating its actual SSA
+/-- Price a local calling context by constant-propagating its actual SSA
     inputs and counting the reachable operations in the residual worker.
     Equal argument tuples share a body. With one context the original worker
-    can specialize in place. Several contexts share one callee-wide allowance
+    can specialize in place. Several private contexts share one callee-wide allowance
     for additional instructions. Opaque calls retain the general body. -/
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
   if g.procs.length < 2 then return ⟨g,{}⟩
-  let classes := privateIndex g root
+  let classes := localIndex g root
   let mut chosen : Std.HashMap String Choice := {}
   let mut replace : Std.HashMap String (Sourced g) := {}
   let mut redirect : Std.HashMap (String × Nat) String := {}
@@ -214,7 +214,10 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   for member : q in g.procs do
     let name := q.decl.name
     if q.code.size > work then continue
-    let entries := classes.groups q
+    -- A public helper can specialize inside this unit when every call
+    -- supplies the same tuple. Only private workers gain extra variants.
+    let entries := classes.groups q (!q.decl.isPrivate)
+    if !q.decl.isPrivate && entries.length != 1 then continue
     unless entries.any (!·.arguments.isEmpty) do continue
     let original := issued q
     let mut variants := #[]

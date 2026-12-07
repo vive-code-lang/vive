@@ -62,7 +62,7 @@ def renderedViews (catalog : Catalog) (input graph : Checked) (q : CheckedProc) 
   match Rendered.Views.emission request graph name units.external.get with
   | .error why => return unsupported graph name none why
   | .ok e =>
-    let target := Thunk.mk fun _ => units.lowering.get.map (·.graph)
+    let target := Rendered.Candidate.from units.lowering
     let lexical := Thunk.mk fun _ => (Correspondence.Lexical.Borrowed.certifyClient catalog input graph named name).toOption
     match Rendered.Views.inspect e target types with
     | .ok c => return describe c lexical.get

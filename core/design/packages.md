@@ -756,6 +756,13 @@ Editing the worker can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the
 shared worker.
 
+For a local copy of a public worker, Vive also checks whether all its callers
+in the current unit supply the same set of known word inputs. If those values
+remove work, the copy can omit the unreachable branches and their helpers.
+Exporting that worker separately keeps its full input domain. Native providers,
+callbacks and resident editors still accept their own inputs. This optimization
+leaves the package's import decisions and native trust requirements unchanged.
+
 When many cases pass the same values to different linked workers, the
 [emitter](../Vive/Core/Native/LinkedChoice.lean) can select a function
 pointer and prepare the arguments once. It uses a table when at least

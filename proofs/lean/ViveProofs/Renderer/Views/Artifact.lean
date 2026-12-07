@@ -20,8 +20,8 @@ def inspect (req : Request) (source : Checked) (root : String) (origin : Checked
   let e ← certify req source root origin profile
   let optimized := Thunk.mk fun _ => do
     let (selected,_) ← source.reachableNamed root
-    return (← req.prepare selected root).lowering.graph
-  Compiler.Rendered.Views.inspect e optimized
+    return (← req.prepare selected root).lowering
+  Compiler.Rendered.Views.inspect e (Compiler.Rendered.Candidate.from optimized)
 
 variable {result : Renderer.Optimization.Observation}
 variable {source graph : Checked} {root : String} {policy : RunPolicy} {m final : Memory} {values : Slots}
