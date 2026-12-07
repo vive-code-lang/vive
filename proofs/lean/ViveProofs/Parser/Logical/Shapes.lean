@@ -26,7 +26,7 @@ abbrev bound := ref "logical-bound"
 abbrev setItem := ref "logical-set-member"
 def binary := ref "binary-op" ⋅ pref
 def numeric := ref "numeric-op" ⋅ pref
-def interval := bound ⋅ literal ".." ⋅ bound
+def interval := bound ⋅ alt (literal "..") (literal "..=") ⋅ bound
 def member := literal "in" ⋅ alt (ref "logical-membership-set") interval
 def tail := alt binary member
 def expr := pref ⋅ many tail

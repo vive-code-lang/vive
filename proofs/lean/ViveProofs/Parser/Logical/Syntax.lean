@@ -55,8 +55,10 @@ private theorem member_syntax (read : Children g body child) (forms : Supplies g
   | range _ _ lo dots hi =>
     obtain ⟨a,left⟩ := read.chain 5 (by decide) scope lo
     obtain ⟨b,right⟩ := read.chain 5 (by decide) (scope.next a).advance hi
-    have tree := (left.bound forms).seq ((AngleSyntax.literal dots).seq (right.bound forms))
-    exact ⟨(a.trans .advance).trans b,tree.right⟩
+    refine ⟨(a.trans .advance).trans b, ((left.bound forms).seq (AngleSyntax.seq ?_ (right.bound forms))).right⟩
+    cases dots with
+    | inl h => exact (AngleSyntax.literal h).left
+    | inr h => exact (AngleSyntax.literal h).right
 
 private theorem right_syntax (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (positive : 0 < m) (active : m ≤ level s) (h : Right child lhs s x t) :

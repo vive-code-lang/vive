@@ -94,8 +94,9 @@ inductive Membership (child : ExprRule) (op : Token) (lhs : Expr) (s : Cursor) :
   | list (bracket : (token s).text = "[") (values : Elements lhs (advance s) xs t) :
       Membership child op lhs s (.call {op with text := "in []"} xs) t
   | range (plain : (token s).text.startsWith "\"" = false) (bound : (token s).text ≠ "[")
-      (low : child 5 s a u) (dots : (token u).text = "..") (high : child 5 (advance u) b t) :
-      Membership child op lhs s (.call {op with text := "in .."} #[lhs,a,b]) t
+      (low : child 5 s a u) (dots : (token u).text = ".." ∨ (token u).text = "..=")
+      (high : child 5 (advance u) b t) :
+      Membership child op lhs s (.call {op with text := "in " ++ (token u).text} #[lhs,a,b]) t
 
 theorem member_lifts {child other : ExprRule} (f : Lifts (child 5) (other 5) lo hi) (op lhs) :
     Lifts (Membership child op lhs) (Membership other op lhs) lo hi := by
@@ -116,13 +117,14 @@ private theorem run (op lhs) :
           unless ← accept "]" do args ← loop step args
           return .call {op with text := "in []"} args
         let low ← expression 5
-        expect ".."
+        let inclusive ← accept "..="
+        unless inclusive do expect ".."
         let high ← expression 5
-        return .call {op with text := "in .."} #[lhs,low,high])) ∧
+        return .call {op with text := if inclusive then "in ..=" else "in .."} #[lhs,low,high])) ∧
       (∀ xs s out t, Reads (step xs) s out t ↔ Element xs s out t) := by
   refine ⟨?_, ?_, ?_⟩
   rotate_left
-  · rw [membership]
+  · rw [Parser.membership]
     simp only [forIn_eq,bind_pure]
     exact rfl
   · intro xs s out t
@@ -154,15 +156,23 @@ theorem membership_iff : Reads (membership op lhs) s e t ↔ Membership ReadExpr
   constructor
   · rintro (⟨quote,rfl,rfl⟩ | ⟨plain,rest⟩)
     · exact .bytes quote
-    rcases rest with ⟨start,_,_,lo,dots,_,hi,rfl⟩ | ⟨bracket,rest⟩
-    · exact .range plain start lo dots hi
+    rcases rest with ⟨start,_,u,lo,rest⟩ | ⟨bracket,rest⟩
+    · rcases rest with ⟨_,dots,_,hi,rfl⟩ | ⟨dots,_,hi,rfl⟩
+      · rw [show "in .." = "in " ++ (token u).text by rw [dots]; rfl]
+        exact .range plain start lo (.inl dots) hi
+      · rw [show "in ..=" = "in " ++ (token u).text by rw [dots]; rfl]
+        exact .range plain start lo (.inr dots) hi
     rcases rest with ⟨start,_,items,rfl⟩ | ⟨stop,rfl,rfl⟩
     · exact .list bracket (.items start items)
     · exact .list bracket (.empty stop)
   · intro h
     cases h with
     | bytes quote => exact .inl ⟨quote,rfl,rfl⟩
-    | range plain start lo dots hi => exact .inr ⟨plain,.inl ⟨start,_,_,lo,dots,_,hi,rfl⟩⟩
+    | range plain start lo dots hi =>
+      refine .inr ⟨plain,.inl ⟨start,_,_,lo,?_⟩⟩
+      cases dots with
+      | inl h => exact .inl ⟨by rw [h]; decide,h,_,hi,by rw [h]; rfl⟩
+      | inr h => exact .inr ⟨h,_,hi,by rw [h]; rfl⟩
     | list bracket vals =>
       refine .inr ⟨by simpa [bracket] using unquoted,.inr ⟨bracket,?_⟩⟩
       cases vals with
