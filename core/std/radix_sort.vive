@@ -20,7 +20,7 @@ fragment InsertionSort first end pos cell item prior local i
       ..body
     if pos != i then cell = item
 
-fragment RadixOrder length index left right columns change local small rank column item prior less a b side low high previous ordered direction src dst next shift base limit mask bins scatter prefix j count i digit
+fragment RadixOrder length index left right columns change local diff boundaries runs bit tail distance polarity small rank column item prior less a b side previous ordered direction src dst next shift mask bins scatter prefix j count i digit
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to
   # every comparison, so switch to buckets sooner for multiple keys.
@@ -40,44 +40,48 @@ fragment RadixOrder length index left right columns change local small rank colu
   radix:
   side = 0
   static for column in columns
-    low high = 0 word.max
+    polarity = 0
     if !change
-      low high previous ordered = word.max ..0 1
+      boundaries previous ordered = ..0 1
       static for direction, src in [left right]
         if side == direction
           for index in ..length
             next = column(.., src)?
-            low high = min(low next), max(high next)
             ordered &= previous <= next
-            if index then change |= previous ^ next
+            if index
+              diff = previous ^ next
+              change |= diff
+              boundaries |= diff ^ (diff >> 1)
             previous = next
       if ordered then change = 0
+      # Adjacent bit positions with identical changes encode one bit
+      # of ordering. Keep the low end of each run. The two ends can
+      # be complements, so compare their values in any observed key
+      # to give the retained bit the high end's polarity.
+      change &= (boundaries << 1) | 1
+      runs = change & (boundaries ^ word.max)
+      while runs
+        ctz bit runs
+        tail = boundaries >> bit
+        ctz distance tail
+        polarity |= (previous ^ (previous >> distance)) & (1 << bit)
+        runs &= runs - 1
     while change
       ctz shift change
-      base = low >> shift
-      limit = (high >> shift) - base
       mask = (change >> shift) & 255
-      # Finish with one translated byte when all remaining high
-      # parts fit. Earlier digits keep their sparse varying bits.
-      if limit < 256
-        mask = 255
-        change = 0
-      else
-        limit = mask
-        base = 0
       let bins:word[256] = ..0
       static for direction, src dst in [left right, right left]
         if side == direction
           static for scatter in [0 1]
             if scatter
               prefix = 0
-              for j, count in bins over ..limit + 1
+              for j, count in bins over ..mask + 1
                 bins[j] = prefix
                 prefix += count
             for i in ..length
               index = i
               item := src
-              digit = ((column(.., item)? >> shift) - base) & mask
+              digit = ((column(.., item)? ^ polarity) >> shift) & mask
               index = bins[digit]
               bins[digit] = index + 1
               if scatter then dst = item
