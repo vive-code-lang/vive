@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Lines.Projection.Selection
+import ViveProofs.Parser.Family.Lines.Staged
 import ViveProofs.Parser.Family.Projection.Origin
 import ViveProofs.Parser.Family.Composed.Binding
 
@@ -14,8 +14,16 @@ open Parser.Family.Projection (Binds intro row_origin)
 open Diagnostics.Substitution (output)
 
 private theorem binds (books : Books codes) : Binds Environment codes path := by
-  intro r env f ok use_ vs hit
-  exact selectedColumns _ (selected use_ books ok vs hit) ok
+  intro lines r env prev stop d ok step
+  cases step with
+  | loop _ _ use_ =>
+    intro vs hit
+    exact selectedColumns _ (selected use_ books ok vs hit) ok
+  | staged _ use_ =>
+    have valid := directiveValues use_ ok (by intro xs eq; cases eq; exact books)
+    cases d with
+    | binding key value => exact many (xs:= [(key,value)]) ok (List.forall_mem_cons.mpr ⟨valid,by simp⟩)
+    | rows _ _ => exact fun vs hit => selectedColumns _ (valid vs hit) ok
 
 private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : intro path lines pos row) : Single row.text := by
   obtain ⟨types,data,rs,title_,mem⟩ := h

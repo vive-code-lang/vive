@@ -26,7 +26,7 @@ theorem physical_member (h : row ∈ bodyRows lines 1) :
 
 def Piece (path : String) (codes : Codes) (parent r : ExpandedRow) :=
   r = parent ∨ ∃ src : String, ∃ ys : List ExpandedRow,
-    Rows codes path (physical src) {} 2 (bodyRows (physical src) 1) ys ∧
+    Rows codes path (physical src) {} none 2 (bodyRows (physical src) 1) ys ∧
     ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
 
 private theorem mapped {e : Except String α} (h : e.mapError f = .ok x) : e = .ok x := by

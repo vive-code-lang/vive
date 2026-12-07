@@ -1168,6 +1168,26 @@ Here `task("Poll")` returns 1 and `task("done")` returns 2.
 Use a plain list of codes if you only need the member spellings.
 `nameof(Task i)` reads the name at index `i`.
 
+### Derive a catalog
+
+Choose members by their attributes at compile time. This example uses
+the `IOAction` and `Mode` tables above.
+
+```vive
+static codes Quick =
+  static for action in IOAction
+    static if IOAction::{action}.mode == Mode::Fast
+      action
+```
+
+`Quick` contains `Poll` and `Check`. If you change `Scan` to `Fast`,
+the compiler includes it too. Numbering starts at zero in the new
+family. To keep the original numbers, bind
+`static let wire = IOAction::{action}` and write `action=wire`.
+
+Use `static else` at the same indentation to emit a different row.
+The choice introduces no runtime branch or storage.
+
 ### Use local names for related types
 
 When several types in a file share a prefix, list the suffixes once.

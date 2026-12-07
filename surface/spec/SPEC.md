@@ -1335,6 +1335,15 @@ Give a column a default with `event:u8<Event> = Start` or `cost:u16=40`. A compl
 
 An indented `static codes` declaration takes the same header options and an optional column schema. It expands literal rows, statement fragments and nested `static for` loops in order. Each fragment sees the enclosing loop bindings. Its own loops and grouped names expand before sorting and lookup. A loop can bind members or tuples from the same families as a top-level declaration loop, or from an explicit list on its header line. Without columns, each expanded row uses ordinary code numbering. For example, `member=value` inside `static for member value in Color` copies each name and its assigned integer, including gaps. Use braces to combine a binding with part of a name, as in `Hue{kind}::{member}`. Tuple bindings use the same attribute representations as procedure loops. Families used to evaluate a tuple must already be visible in the file. Numeric references in emitted cells follow ordinary import rules.
 
+Use `static let`, `static if` and `static else` among projected rows
+with the same constant expressions as a procedure. A binding is in
+scope for the following rows of its block. An `else` belongs to the
+preceding `if` at the same indentation. Only the selected body emits
+rows or evaluates nested directives. The resulting members determine
+the ordinals, lookup and C header. A changed input can cause a previously
+excluded member to enter the catalog. These rules also apply when the
+input comes from a compiled package. [Derived catalog](../SYNTAX.md#derive-a-catalog)
+
 In a projected row, `(alias_{member} member)` names two entries with the same cells. The compiler substitutes the loop bindings and expands each group before sorting. Place `order by name` before the first member row, after any schema, to sort the expanded rows lexically by member name before the compiler assigns values. Duplicate names are errors. Name lookup, lookup by a byte column, static iteration and the C header all use this final order. [Combining code families](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
 Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. A logical procedure can index the column as `Family_column[row]` to borrow the selected literal as immutable `bytes`. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
@@ -1837,6 +1846,9 @@ column-line = code-column, { code-column }, NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
 projected-name = ( code-name | family-name ), [ "=", ( INT | code-name | family-name ) ] ;
 projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
+              | "static", "let", family-parameter, "=", logical-value, NEWLINE
+              | "static", "if", logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
+                [ "static", "else", NEWLINE, INDENT, projected-rows, DEDENT ]
               | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;

@@ -119,7 +119,7 @@ def Intro (path : String) (words : List String) (number : Nat) (types : ColumnTy
 
 def Contributions (path : String) (fs : DeclarationFamilies) (codes : Codes) (lines : Array String)
     (margin : Nat) (source expanded : List ExpandedRow) :=
-  ∃ bound raw : Array ExpandedRow, Rows codes path lines {} margin source bound.toList ∧
+  ∃ bound raw : Array ExpandedRow, Rows codes path lines {} none margin source bound.toList ∧
     materialize path fs codes bound = .ok raw ∧ expanded = raw.toList
 
 def Expansion (path : String) (lines : Array String) (pos : Nat)

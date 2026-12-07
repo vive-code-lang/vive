@@ -67,23 +67,43 @@ def members (row : ExpandedRow) : Array ExpandedRow :=
     ((CodeColumns.groupedRow line).map fun child =>
       {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number}}).toArray
 
+/-- A catalog can use the same local constants and conditions as an
+    instruction template. A loop header can also span several lines. -/
+def keyword? (row : ExpandedRow) : Option String := do
+  let rest ← FamilyDirective.after row.text.toSubstring.trimLeft "static"
+  (FamilyDirective.nextWord rest.str rest.stopPos.byteIdx rest.startPos.byteIdx).toOption.join
+
+def action (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
+    (env : Substitution.Bindings) (previous : Option Bool) : Except String (Option (Nat × FamilyAssembly.Directive)) := do
+  let key := keyword? row
+  if key == some "for" then
+    let (ts, stop) ← StaticBlock.header path lines (row.origin.number-1)
+    let f ← selectTokens codes path ts env
+    return some (stop, .rows f none)
+  if key.any (["let", "if", "else"].contains ·) then
+    let d ← FamilyAssembly.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous
+    return some (row.origin.number, d)
+  return none
+
 def emit (codes : Codes) (path : String) (lines : Array String) (env : Substitution.Bindings)
-    (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
+    (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none) :
+    Except String (Array ExpandedRow) := do
   let row :: tail := rows | return out
   let site := Site.atPosition row.origin.number (indent row+1)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
-  if FamilyDirective.selection row.text.toSubstring.trimLeft then
-    let (ts,stop) ← StaticBlock.header path lines (row.origin.number-1)
-    let f ← selectTokens codes path ts env
+  match ← action codes path lines row env previous with
+  | none =>
+    let bound := Substitution.instantiate row.origin row.text margin env "  "
+    emit codes path lines env margin tail (out ++ members bound)
+  | some (_, .binding name value) =>
+    emit codes path lines (env.insert name value) margin tail out
+  | some (stop, .rows f test) =>
     let rest := tail.dropWhile (·.origin.number ≤ stop)
     let (body,next) := rest.span (fun r => margin < indent r)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let out ← f.rows.foldlM (fun acc values =>
       emit codes path lines (env.insertMany (Substitution.columns f.names values)) (indent first) body acc) out
-    emit codes path lines env margin next out
-  else
-    let bound := Substitution.instantiate row.origin row.text margin env "  "
-    emit codes path lines env margin tail (out ++ members bound)
+    emit codes path lines env margin next out test
 partial_fixpoint
 
 def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=

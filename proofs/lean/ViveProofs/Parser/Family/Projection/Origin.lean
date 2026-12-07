@@ -14,8 +14,12 @@ open Vive.Surface.Frame.CodeProjection (indent members)
 open Vive.Surface.Frame.FamilyPass (original)
 namespace Projection
 
+def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyAssembly.Directive → Prop
+  | .binding key value => P (env.insert key value)
+  | .rows f _ => ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
+
 def Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) :=
-  ∀ r env f, P env → Selected codes path r env f → ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
+  ∀ lines r env prev stop d, P env → Choice codes path lines r env prev (some (stop,d)) → Preserves P env d
 
 def Captured (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
   ∃ row ∈ before, ∃ env, P env ∧ x ∈ (members (instantiate row.origin row.text (indent row) env "  ")).toList
@@ -23,20 +27,22 @@ def Captured (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
 theorem Captured.include_ (h : Captured xs P r) (all_ : ∀ x ∈ xs, x ∈ ys) : Captured ys P r := by
   obtain ⟨x,mem,proof⟩ := h; exact ⟨x,all_ _ mem,proof⟩
 
-theorem origin (plan : Rows codes path lines env margin xs ys) (ok : Binds P codes path) (valid : P env) (hit : x ∈ ys) :
+theorem origin (plan : Rows codes path lines env prev margin xs ys) (ok : Binds P codes path) (valid : P env) (hit : x ∈ ys) :
     Captured xs P x := by
-  let one := fun env m xs ys (_ : Rows codes path lines env m xs ys) => P env → x ∈ ys → Captured xs P x
+  let one := fun env prev m xs ys (_ : Rows codes path lines env prev m xs ys) => P env → x ∈ ys → Captured xs P x
   let many := fun env names m xs vs ys (_ : Copies codes path lines env names m xs vs ys) =>
     (∀ v ∈ vs, P (env.insertMany (Vive.Surface.Frame.Substitution.columns names v))) → x ∈ ys → Captured xs P x
-  refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ plan valid hit
+  refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ ?_ plan valid hit
   · intros; simp [one]
-  · intro r m env tail out aligned _ _ ih valid hit
+  · intro r m env prev tail out aligned _ _ ih valid hit
     rcases List.mem_append.mp hit with h|h
     · exact ⟨_,.head _,_,valid,by simpa only [aligned] using h⟩
     · exact (ih valid h).include_ (fun _ m => .tail _ m)
-  · intro r m ts stop env f tail first body next expanded out _ _ _ sel cut _ _ inner rest valid hit
+  · intro r m env prev stop key value tail out _ sel _ rest valid hit
+    exact (rest (ok _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ m)
+  · intro r m env prev stop f test tail first body next expanded out _ sel cut _ _ inner rest valid hit
     rcases List.mem_append.mp hit with h|h
-    · exact (inner (ok _ _ _ valid sel) h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_left _ v)))
+    · exact (inner (ok _ _ _ _ _ _ valid sel) h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_left _ v)))
     · exact (rest valid h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_right _ v)))
   · intros; simp [many]
   · intro env names values m body rows tail out _ _ left right valid hit

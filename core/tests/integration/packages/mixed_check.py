@@ -448,6 +448,38 @@ int main(void) {
     subprocess.run([tmp/'read'], check=True)
 
 
+def filtered_catalog(tmp):
+    """Changing an excluded member also changes the following members' ordinals."""
+    book, app, cache = (tmp / name for name in ("lanes", "operations", "lanes-cache"))
+    book.mkdir()
+    app.mkdir()
+    (book / 'vive.toml').write_text('[package]\nname="lanes"\nversion="1"\n')
+    manifest = '[package]\nname="operations"\nversion="1"\n[dependencies]\nlanes={path="../lanes"}\n'
+    (app / 'lib.vive').write_text("""static codes Parts =
+  static for member in Operation
+    static let lane = Operation::{member}.lane
+    static if lane == Lane::Single
+      member
+    static else
+      static if lane == Lane::Pair
+        static let span = nameof(Lane, lane)
+        (lo_{member}_{span} hi_{member}_{span})
+
+fn last -> :word = Parts::hi_Scale_Pair
+""")
+    for mode, expected in (("Hidden", 2), ("Single", 3)):
+        (book / 'lib.vive').write_text(f"""codes Lane = Hidden Single Pair=9
+codes Operation columns lane:u8<Lane>={mode}
+  Copy Single
+  Move
+  Scale Pair
+""")
+        command('pack', book, cache, '-o', tmp/'lanes.vpkg')
+        for dep in (manifest, manifest.replace('path="../lanes"', 'artifact="../lanes.vpkg"')):
+            (app / 'vive.toml').write_text(dep)
+            assert command('run', app, cache, '--entry', 'last') == {'status': 'ok', 'result': expected}
+
+
 def package_codes(tmp):
     """A C enum and Vive dispatch share ordinals even without provider bodies."""
     tags, app, cache = tmp/'tags', tmp/'dispatch', tmp/'dispatch-cache'
@@ -1090,6 +1122,7 @@ def main():
         open_edits(tmp)
         archived_lender(tmp)
         package_codes(tmp)
+        filtered_catalog(tmp)
         replacements(tmp)
         record_templates(tmp)
         literal_row_templates(tmp)
