@@ -1907,6 +1907,10 @@ fn receipt(q:Quote) -> amount
 The sum is still checked at 16 bits. On success it widens to a
 `word`. On overflow, `amount` still holds the fallback.
 
+When `enabled(x)` returns a boolean on success, write
+`let count:word = enabled(x)?` to receive zero or one. Aliases of
+either type work the same way.
+
 ### Compute with a type's bit layout
 
 Use a type’s properties to write a single operation for both float formats.

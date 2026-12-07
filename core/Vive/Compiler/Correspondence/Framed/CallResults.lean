@@ -341,9 +341,11 @@ def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destinat
     | some [.binding key _] => pure (some ((← get).scope.names.place key))
     | _ => return values
   let shapes := (← read).source.environment.shapes
-  let some (target,domain) ← c.signature.resultPromotion? shapes typeOf src dst expected | return values
+  let some (target,promotion) ← c.signature.resultPromotion? shapes typeOf src dst expected | return values
   let out ← result dst target
-  integerInto c.target.toSite (some domain) out src
+  match promotion with
+  | .integer domain => integerInto c.target.toSite (some domain) out src
+  | .boolWord => effect c.target.toSite "bool-word" [out, src]
   return [out]
 
 end Vive.Compiler.Correspondence.Framed

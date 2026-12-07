@@ -2793,8 +2793,10 @@ or a checked record constructor.
 [Integer example](../../core/tests/integration/integers/README.md)
 
 When a logical call returns one fresh integer on success, its consumer
-can widen the result. The call resolves its type arguments and finishes
-before the conversion. If it refuses, the consumer makes no assignment.
+can widen the result. A fresh boolean result can also supply a word,
+including through aliases. False yields zero and true yields one.
+The call resolves its type arguments and finishes before the conversion.
+If it refuses, the consumer makes no assignment.
 This rule does not apply to a returned input or a result shared by both exits.
 
 When two typed integer operands have different types, comparisons,

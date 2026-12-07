@@ -134,19 +134,26 @@ def successResults (c : Callable) := c.results true
 
 def failureResults (c : Callable) := c.results false
 
+/-- A total conversion of the delivered result at the caller. -/
+inductive Promotion
+  | integer (domain : Core.IntDomain)
+  | boolWord
+
 /-- Use the types of the resolved places. A type parameter can have the
     same spelling as an alias in the caller. A taken input or an output
     returned on refusal keeps its declared place on both exits. -/
 @[inline] def resultPromotion? {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
     (typeOf : String → m (Option String)) (src : String) (dst hint : Option String) :
-    m (Option (String × Core.IntDomain)) := do
+    m (Option (String × Promotion)) := do
   if dst == some src then return none
   let some exits := c.frame.logical | return none
   let [n] := exits.success | return none
   if exits.consumed.contains n || exits.failure.contains n then return none
   let some target ← dst.elim (pure hint) typeOf | return none
   let some actual ← typeOf src | return none
-  return (shapes.widening? actual target).map (target, ·)
+  if actual == target then return none
+  if shapes.boolean actual && shapes.isWord target then return some (target, .boolWord)
+  return (shapes.widening? actual target).map fun domain => (target, .integer domain)
 
 /-- Index selection can refuse before the call. Its refusal frame
     must therefore match the callee's, including any returned owners. -/

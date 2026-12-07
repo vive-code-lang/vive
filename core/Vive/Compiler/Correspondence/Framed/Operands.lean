@@ -409,7 +409,8 @@ def scalarType? (place : String) : Read (Option String) := do
 def publishValue (site : Site) (src dst : String) : Read Unit := do
   if src = dst then return
   let ty ← typeOf src
-  if ty == some "word" || (ty.any (← read).source.environment.shapes.boolean && (← typeOf dst) == some "word") then
+  let shapes := (← read).source.environment.shapes
+  if ty.any shapes.isWord || (ty.any shapes.boolean && (← typeOf dst).any shapes.isWord) then
     discard <| put site (some dst) src
   else effect site "move" [src, dst]
 

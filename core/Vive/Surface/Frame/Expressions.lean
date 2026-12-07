@@ -164,7 +164,8 @@ private def assignBoolean (s : Site) (dest : Option String) (v : Bool) : Compile
 private def publishResult (site : Site) (dst src : String) : Compile Unit := do
   if dst == src then return
   let ty ← placeType src
-  if ty == some "word" || (ty.any (← get).shapes.boolean && (← placeType dst) == some "word") then
+  let shapes := (← get).shapes
+  if ty.any shapes.isWord || (ty.any shapes.boolean && (← placeType dst).any shapes.isWord) then
     discard <| assignSlot site (some dst) src
   else emit site ["move",src,dst]
 
@@ -2259,9 +2260,11 @@ mutual
         published := published.set! pos dst
     if let #[result] := published then
       let dst := destinations[0]?
-      if let some (ty,domain) ← callee.resultPromotion? (← get).shapes placeType result dst expected then
+      if let some (ty,promotion) ← callee.resultPromotion? (← get).shapes placeType result dst expected then
         let out ← dst.elim (freshSlot ty) pure
-        integerInto t.toSite (some domain) out result
+        match promotion with
+        | .integer domain => integerInto t.toSite (some domain) out result
+        | .boolWord => emit t.toSite ["bool-word",out,result]
         return #[out]
     if dests.isSome then
       for (src,dst) in published.zip destinations do publishResult t.toSite dst src

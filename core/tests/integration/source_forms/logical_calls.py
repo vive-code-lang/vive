@@ -229,6 +229,8 @@ def check_alias_order(work):
     fn = export(work, """type Count = word
 type Ready = bool
 
+private fn enabled(flag:word) -> :Ready = flag != 0
+
 private fn bump(edit n:Count, edit ready:Ready) -> :word
   n = 8
   ready = !ready
@@ -239,7 +241,7 @@ private fn combine(n:Count, ok:Ready, delta:word) -> :word
   return n + delta
 
 fn caller(flag:word) -> result current changed:word
-  let n:Count = 1
+  let n:Count = enabled(flag)?
   let ready:Ready = flag != 0
   on fail return 0 n ready
   part := combine(n, ready, bump(edit n ready)?)?
