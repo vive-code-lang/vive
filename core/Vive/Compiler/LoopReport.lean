@@ -163,6 +163,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let fitted := v.fittedMap || v.fittedReduction
     let minimum := v.compactionWidth?.getD (if fitted then 1 else o.cost.lanes)
     let minimum := ((Vive.Core.Native.LoopLanes.maskReduction? v).map Prod.fst).getD minimum
+    let minimum := if v.extremumPrefix.isSome then v.groupWidth * Native.PrefixLanes.tiles else minimum
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       (v.physicalSpans view.admittedByteLoans).map (fun span => s!"{window span} covers the prefix")
     if !v.tables.isEmpty then
@@ -174,6 +175,13 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       (v.tableConflicts view.admittedByteLoans table).map fun dst =>
         s!"table {slot table} and {slot dst} are disjoint"
     for output in laneOutputs do guards := guards ++ output.guards slot
+    if let some scan := v.extremumPrefix then
+      let label := if scan.update.op == .greatest then "prefix maximum" else "prefix minimum"
+      guards := guards ++ ["the incoming key and invariant operands fit u32",
+        "native vector shuffles are available on a little-endian target"]
+      if (v.disjoint? view.admittedByteLoans scan.src.view scan.dst.view).isNone then
+        guards := guards ++ [s!"{slot scan.src.view} and {slot scan.dst.view} are disjoint"]
+      return {label, guards := some guards, laneOutputs}
     if v.body.ambient then
       guards := guards ++ ["the caller's floating controls allow grouped arithmetic"]
       let ranges := (v.body.terms.toList.filter (v.checkConversion ·)).filterMap fun

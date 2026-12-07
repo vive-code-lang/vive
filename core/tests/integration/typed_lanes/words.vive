@@ -1,4 +1,13 @@
 places: word
+
+fn running_peak src:bytes edit dst:mutbytes count seed flip =>
+  best = seed
+  for i in ..count
+    key = src.u32le[4 *% i] ^ flip
+    best = max(best key)
+    dst.u32le[4 *% i] = best ^ flip
+  best
+
 family Packed(name,bits)
   fn {name} edit dst:mutbytes a b
     d = lane.absdiff(a,b,bits)

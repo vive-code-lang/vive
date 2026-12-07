@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Operands
 import Vive.Core.Native.PackedLanes
+import Vive.Core.Native.PrefixLanes
 import Vive.Core.Native.SignedLanes
 import Vive.Core.Native.Scalar
 import Vive.Core.CByteIO
@@ -332,13 +333,16 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let paired := plan.paired?
   let move := plan.fieldMove? e.admittedByteLoans
   let packed := move matches some .paired
-  let reversed := move matches some (.descending _)
+  let reversed := plan.extremumPrefix.isSome || (move matches some (.descending _))
   if let some m := paired then
     lines := lines ++ m.cPrefix place arg
   else
     for span in plan.spans do
       let storage := if packed then span.paired else span
       lines := lines.push (storage.cClipPrefix arg (extent span.view) (reverse := reversed))
+  if let some scan := plan.extremumPrefix then
+    let some body := PrefixLanes.render? e plan scan arg place | return "{}"
+    return block (lines ++ body)
   if let some transfer := plan.bulkTransfer? move then
     let address := fun (s : Span) lane => s!"{place s.view}.data + {s.indexExpr arg lane}"
     let src := transfer.source

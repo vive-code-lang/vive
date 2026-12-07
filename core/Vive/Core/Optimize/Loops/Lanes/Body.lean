@@ -42,6 +42,45 @@ structure StreamReads where
   choices : Array ReadChoice := #[]
   byView : Std.HashMap Nat ReadChoice := {}
 
+/-- An inclusive extremum feeds the only store. Its independent input
+    precedes the update; its consumer has only the updated key and
+    invariant words. The native group guards the word inputs at entry. -/
+structure ExtremumPrefix where
+  site : Nat
+  update : Reduction
+  src : Span
+  dst : Span
+  stored : Value
+
+private def Body.extremumPrefix? (body : Body) (cursors : Array Nat)
+    (r : Reduction) (site : Nat) : Option ExtremumPrefix := do
+  guard (r.op == .greatest || r.op == .least)
+  let [src] := body.reads.toList | none
+  let [(dst,stored)] := body.fields.toList | none
+  guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient &&
+    src.layout == .u32le && (src.contiguous || src.descending) &&
+    dst.layout == .u32le && dst.contiguous &&
+    body.tests.all fun t => t.left == stored && t.acceptsUpper (UInt32.size-1))
+  let valid (terms : Array Bool) (before : Bool) : Value → Bool
+    | Value.literal x => decide (x.toNat < UInt32.size)
+    | .term j => terms[j]! && (before || decide (site ≤ j))
+    | .input slot => !cursors.contains slot && slot != r.slot
+  let mut terms := #[]
+  for (t,i) in body.terms.toList.zipIdx do
+    if t.changesFPStatus then return ← none
+    if i == site then
+      guard (valid terms true r.value)
+      terms := terms.push true
+    else
+      let before := decide (i < site)
+      let supported := match t with
+        | .read _ => before
+        | .binary .band .. | .binary .bor .. | .binary .xor .. | .select .. => true
+        | _ => false
+      terms := terms.push (supported && t.operands.all (valid terms before))
+  guard (valid terms false stored)
+  return ⟨site,r,src,dst,stored⟩
+
 /-- A lane plan enters at the source test and resumes it at the first
     unprocessed iteration. Grouped stores validate their predicates before
     committing. An ordered transfer leaves its last fitted lap to the source. -/
@@ -70,6 +109,7 @@ structure Plan (p : CheckedProc) where
   transfer_eq : transfer = body.transfer? counter reductions wordBounds
   fittedMap : Bool
   fitted_eq : fittedMap = body.fittedMap wordBounds
+  extremumPrefix : Option ExtremumPrefix := none
 
 /-- Predicates still requiring group validation within the clipped prefix. -/
 def Plan.pendingTests (plan : Plan p) : Array Test :=
@@ -465,16 +505,23 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   for i in [:lap.body.terms.size] do
     if lap.body.terms[i]!.changesFPStatus then guard terms[i]!
   let ok := fun | Value.input i => fixed i | .literal _ => true | .term k => terms[k]!
-  guard (writes.all (fun w => ok w.2) && reductions.all (fun r => ok r.value) &&
-    lap.body.tests.all (fun t => ok t.left && ok t.right) &&
-    lap.body.fields.all (fun (_,v) => ok v))
+  guard (writes.all (fun w => ok w.2) && reductions.all (fun r => ok r.value))
+  let scan : Option ExtremumPrefix ←
+    if lap.body.tests.all (fun t => ok t.left && ok t.right) &&
+        lap.body.fields.all (fun (_,v) => ok v) then pure none
+    else do
+      guard (writes.isEmpty && decision.isNone && !streams.fitsPresence && streams.choices.isEmpty)
+      let [r] := reductions.toList | none
+      let some (.term site) := lap.frame[r.slot]! | none
+      some <$> lap.body.extremumPrefix? cursors r site
   guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
   let tables ← body.tableExtents? bounds ty ok
   let plan : Plan p := ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
     cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,streams,⟨cmp,left,right,yes,no,h⟩,none,
-    body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl⟩
+    body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl,scan⟩
+  if scan.isSome then guard tables.isEmpty
   return (plan,decision)
 
 private def compileArm? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
@@ -702,7 +749,8 @@ def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
 /-- Ordered maps need no alias solve. Group validation and independent packed
     maps can avoid a runtime envelope test when custody proves separation. -/
 def Plan.needsBacking (plan : Plan p) : Bool :=
-  plan.transfer.isNone && !plan.body.stores.isEmpty && (!plan.fittedMap || plan.hasFloat || plan.stridedMapCandidate)
+  plan.transfer.isNone && !plan.body.stores.isEmpty &&
+    (!plan.fittedMap || plan.hasFloat || plan.extremumPrefix.isSome || plan.stridedMapCandidate)
 
 /-- An arbitrary table index can depend on a store from any earlier lap.
     An ordered or same-lane stream rule does not prove separation here. -/

@@ -274,6 +274,24 @@ For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/A
 
 The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infer a candidate width from narrow writes to full-width fields. It tests invariant inputs once and the actual fields as it reads them. A wider field resumes scalar execution at its read so that earlier writes stay visible. A refusal that rejoins the loop can bypass a test, so only a straight successful path qualifies.
 
+### Save every running minimum or maximum
+
+In [`running_peak`](../tests/integration/typed_lanes/words.vive),
+each output depends on the largest key seen so far. The
+[prefix planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) accepts
+one 32-bit stream of keys, one minimum or maximum and one output
+stream. Comparisons and bit operations can translate between the
+stored values and the keys. A reverse input uses the same algorithm.
+
+The [implementation](../Vive/Core/Native/PrefixLanes.lean) tests
+four groups together. If no key improves the previous result, it
+fills them with that result. Otherwise each lane combines values at
+distances 1, 2, 4 and so on. The last winner seeds the next group.
+The [prefix proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+show that both paths produce every result of the ordered fold.
+The native compiler chooses how to implement the shuffles.
+Overlapping streams, wide inputs and the tail use the checked loop.
+
 ## What a region can change
 
 In [`lookup_scale`](../tests/integration/typed_lanes/maps.vive), a four-bit

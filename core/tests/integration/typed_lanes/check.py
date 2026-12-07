@@ -565,6 +565,16 @@ def word_frames():
     import random
     rng = random.Random(17)
     full = 2**64 - 1
+    # A new peak at a group boundary, then a group whose peak never changes.
+    raw = [3] * 16 + [91, 4] * 17 + [100]
+    flipped = 1 << 31
+    src = struct.pack(f"<{len(raw)}I", *[n ^ flipped for n in raw])
+    peaks = list(accumulate(raw, max, initial=5))[1:]
+    out = struct.pack(f"<{len(raw)}I", *[n ^ flipped for n in peaks])
+    args = (len(raw), 5, flipped)
+    yield Frame("running_peak", (src,), bytes(len(src)), args, True, out, peaks[-1])
+    yield Frame("running_peak", (src,), bytes(len(src) - 1), args, False, out[:-4] + bytes(3))
+    yield Frame("running_peak", (src,), bytes(len(src)), (len(raw), full, flipped), False, bytes(len(src)))
     for name, k in (("bytes8", 8), ("halves4", 16), ("ints2", 32)):
         mask = (1 << k) - 1
 

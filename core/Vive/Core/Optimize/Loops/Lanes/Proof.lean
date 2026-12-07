@@ -686,3 +686,98 @@ theorem flush_xor32 (words : List UInt64) (initial : UInt64)
   exact (Combine.group_fold .xor words initial).symm
 
 end Vive.Core.Loops.Lanes
+
+namespace Vive.Core.Loops.Lanes.Prefix
+
+variable (op : Combine) (read : Nat → UInt64)
+
+private theorem assoc (h : op = .least ∨ op = .greatest) (x y z : UInt64) :
+    op.eval (op.eval x y) z = op.eval x (op.eval y z) := by
+  rcases h with rfl | rfl <;> apply UInt64.toNat_inj.mp
+  all_goals simp only [Combine.least_nat, Combine.greatest_nat, Nat.min_assoc, Nat.max_assoc]
+
+private theorem idem (h : op = .least ∨ op = .greatest) (x : UInt64) :
+    op.eval x x = x := by
+  rcases h with rfl | rfl <;> apply UInt64.toNat_inj.mp
+  all_goals simp
+
+private theorem neutral (x : UInt64) : op.eval x op.identity = x :=
+  (op.group_fold [] x).symm
+
+/-- Each compare/select contributes one value in source order. -/
+def ordered (seed : UInt64) : Nat → UInt64
+  | 0 => seed
+  | k+1 => op.eval (ordered seed k) (read k)
+
+/-- Evaluate the shuffle positions as emitted. Subtraction on indices
+    saturates at lane zero. -/
+def round : Nat → Nat → UInt64
+  | 0, j => read j
+  | r+1, j => op.eval (round r j) (round r (j - 2^r))
+
+private def ending : Nat → Nat → UInt64
+  | 0, _ => op.identity
+  | k+1, j => op.eval (ending k (j-1)) (read j)
+
+variable (h : op = .least ∨ op = .greatest)
+
+include h in
+private theorem splitWindow (a b j : Nat) :
+    ending op read (a + b) j = op.eval (ending op read a (j-b)) (ending op read b j) := by
+  induction b generalizing j with
+  | zero => simp [ending, neutral]
+  | succ b ih =>
+    have sub : j - 1 - b = j - (b + 1) := by omega
+    rw [Nat.add_succ, ending, ih, sub, assoc op h, ending]
+
+include h in
+private theorem round_window (r j : Nat) : round op read r j = ending op read (2^r) j := by
+  induction r generalizing j with
+  | zero =>
+    simp only [round, Nat.pow_zero, ending]
+    rw [op.comm, neutral]
+  | succ r ih =>
+    rw [round, ih, ih, op.comm, ← splitWindow op read h, Nat.pow_succ]
+    congr 1
+    omega
+
+include h in
+private theorem boundary (n : Nat) : ending op read (n+1) 0 = read 0 := by
+  induction n with
+  | zero => simp only [ending]; rw [op.comm, neutral]
+  | succ n ih => rw [ending, Nat.zero_sub, ih, idem op h]
+
+include h in
+private theorem covers (seed : UInt64) (k j : Nat) (fits : j < k) :
+    op.eval seed (ending op read k j) = ordered op read seed (j+1) := by
+  induction j generalizing k with
+  | zero =>
+    cases k with
+    | zero => omega
+    | succ k => rw [boundary op read h, ordered, ordered]
+  | succ j ih =>
+    cases k with
+    | zero => omega
+    | succ k =>
+      rw [ending, Nat.succ_sub_one, ← assoc op h, ih k (by omega)]
+      rfl
+
+include h in
+/-- Every prefix, including the last value carried to the following group,
+    equals the corresponding ordered fold. The suffix consumes the same
+    word in either execution. -/
+theorem carried (seed : UInt64) (r j : Nat) (fits : j < 2^r) :
+    op.eval (round op read r j) seed = ordered op read seed (j+1) := by
+  rw [op.comm, round_window op read h, covers op read h seed _ _ fits]
+
+/-- When comparing the incoming lanes with the carry yields no improvement,
+    there is one value for every prefix in the group. -/
+theorem unchanged (seed : UInt64) (n : Nat)
+    (noImprovement : ∀ i, i < n → op.eval seed (read i) = seed) :
+    ordered op read seed n = seed := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [ordered, ih (fun i hi => noImprovement i (by omega)), noImprovement n (by omega)]
+
+end Vive.Core.Loops.Lanes.Prefix
