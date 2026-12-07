@@ -101,9 +101,14 @@ private def directBits? (plan : Lanes.Plan p) : Option Nat := do
 /-- Prefer the whole scalar loop when it has no checks left to remove
     and grouping buys no narrower operation. A counted variant with a
     full preflight already exposes at least C's promoted arithmetic. -/
-private def keepOrdered (plan : Lanes.Plan p) (region : Region)
+private def keepOrdered (plan : Lanes.Plan p) (stored : StoredWord.Plan p) (region : Region)
     (ordered : Option (Ordered.Plan p)) (proved : Nat → Bool) : Bool := Id.run do
   if plan.expandedInstructions != 0 then return false
+  if let #[r] := plan.reductions then
+    if plan.fittedReduction && (r.op matches .least | .greatest) then
+      let scalarBits := if (stored.bound? region.header r.slot).any (· < UInt32.size) then 32 else 64
+      if scalarBits ≤ r.partialBits plan true then
+        return Ordered.allAccesses p region proved || ordered.any (·.coversAccesses proved)
   if let some bits := directBits? plan then
     if bits < 32 then return false
     if bits == 64 && Ordered.allAccesses p region proved then return true
@@ -272,7 +277,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       match Lanes.choice? effects p r f (inputWords r) stored retained with
       | none => pure ()
       | some (.inl candidate) =>
-        if keepOrdered candidate r schedule proved then continue
+        if keepOrdered candidate stored r schedule proved then continue
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1

@@ -41,19 +41,30 @@ inductive Term where
   deriving Inhabited, Repr
 
 inductive Combine where
-  | add | xor | bor | band
+  | add | xor | bor | band | least | greatest
   deriving BEq, Repr
 
-def Combine.binary : Combine → Bin
-  | .add => .add | .xor => .xor | .bor => .bor | .band => .band
+/-- Extrema use a comparison and selection in the checked program. -/
+@[inline] def Combine.apply (op : Combine) (binary : Bin → α) (less greater : α) : α :=
+  match op with
+  | .add => binary .add | .xor => binary .xor | .bor => binary .bor | .band => binary .band
+  | .least => less
+  | .greatest => greater
+
+def Combine.eval (op : Combine) (a b : UInt64) :=
+  op.apply (fun bin => bin.eval a b) (if a < b then a else b) (if a < b then b else a)
 
 def Combine.identity : Combine → UInt64
-  | .band => ~~~0
+  | .band | .least => ~~~0
   | _ => 0
 
 def Combine.packsFlags : Combine → Bool
   | .add | .xor | .bor => true
-  | .band => false
+  | .band | .least | .greatest => false
+
+def Combine.isBitwise : Combine → Bool
+  | .xor | .bor | .band => true
+  | _ => false
 
 structure Reduction where
   slot : Nat
@@ -142,6 +153,11 @@ def Test.isMinimum (test : Test) (yes no : Value) : Bool :=
   | .lt | .le =>
     if test.takeTrue then yes == test.left && no == test.right
     else yes == test.right && no == test.left
+
+def Test.extremum? (test : Test) (yes no : Value) : Option Combine :=
+  if test.isMinimum yes no then some .least
+  else if test.isMinimum no yes then some .greatest
+  else none
 
 /-- Binary32 arithmetic writes the 32 raw result bits into its Core home. -/
 def scalarCap : ScalarOp S W → Nat

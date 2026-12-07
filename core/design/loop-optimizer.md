@@ -328,6 +328,21 @@ distinct position, OR packs the flags and AND gives zero after two
 iterations. The [fold proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
 cover the initial word, partial width and distinct positions.
 
+[The mixed reduction](../tests/integration/typed_lanes/maps.vive)
+also records the smallest and largest unsigned values. The planner
+recognizes `min`, `max` and equivalent comparisons in either
+operand order. For a group of unsigned 16-bit values, the local
+minimum starts at 65,535 and the maximum at zero. The loop
+combines each completed partial with the full initial word. An
+empty input keeps that word, even if it is larger than 65,535.
+A refused access preserves the contributions of earlier elements.
+
+If the loop computes just one extremum and its accesses are already
+covered, the planner keeps the scalar loop when it can use the
+same width. The [proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+covers comparison order, ties and the initial value.
+Floating-point and signed comparisons have different ordering rules.
+
 For a plain AND or OR of loaded fields, a single check can already
 cover the entire loop. The planner keeps that check unless adjacent
 fields can use an accumulator narrower than the 32-bit C arithmetic

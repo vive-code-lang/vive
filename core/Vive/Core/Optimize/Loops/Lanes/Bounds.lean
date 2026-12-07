@@ -43,21 +43,9 @@ private theorem minimum_eval (test : Test) (yes no : Value) (fits : test.isMinim
       let a ← yes.eval? input values
       let b ← no.eval? input values
       return min a.toNat b.toNat) := by
-  rcases test with ⟨cmp,x,y,taken⟩
-  cases cmp <;> cases taken <;> simp [Test.isMinimum] at fits
-  all_goals
-    rcases fits with ⟨rfl,rfl⟩
-    cases hx : yes.eval? input values <;> cases hy : no.eval? input values <;>
-      simp [Term.eval?, Test.eval?, IR.Cmp.eval, hx, hy, Nat.min_def,
-        UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le]
-  all_goals
-    rename_i a b
-    by_cases h : a.toNat < b.toNat
-    · simp [h,Nat.le_of_lt h,hx]
-    · by_cases eq : a.toNat = b.toNat
-      · simp [eq,h,hx,hy]
-      · have gt : ¬a.toNat ≤ b.toNat := by omega
-        simp [h,gt,hy]
+  have matchResult : test.extremum? yes no = some .least := by simp [Test.extremum?,fits]
+  rw [test.extremum_eval yes no matchResult]
+  cases yes.eval? input values <;> cases no.eval? input values <;> simp
 
 /-- Every required span has a representable address at the current lane. -/
 def liveSpans (input : Inputs) (spans : List Span) : Prop :=

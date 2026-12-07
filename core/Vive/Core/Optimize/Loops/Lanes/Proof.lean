@@ -403,21 +403,83 @@ theorem narrow_right (cmp : IR.Cmp) (x y : UInt64) (cap : Nat) (fits : y.toNat �
     have different : x ≠ y := by rintro rfl; omega
     cases cmp <;> simp [IR.Cmp.eval, room, lt, le, different]
 
+@[simp] theorem Combine.least_nat (a b : UInt64) :
+    (Combine.least.eval a b).toNat = min a.toNat b.toNat := by
+  simp only [Combine.eval,Combine.apply,UInt64.lt_iff_toNat_lt]
+  split <;> omega
+
+@[simp] theorem Combine.greatest_nat (a b : UInt64) :
+    (Combine.greatest.eval a b).toNat = max a.toNat b.toNat := by
+  simp only [Combine.eval,Combine.apply,UInt64.lt_iff_toNat_lt]
+  split <;> omega
+
+private theorem select_extremum (test : Test) (yes no : Value) (reverse : Bool)
+    (fits : (if reverse then test.isMinimum no yes else test.isMinimum yes no) = true) :
+    (Term.select test yes no).eval? input values = (do
+      let a ← yes.eval? input values
+      let b ← no.eval? input values
+      return (if reverse then Combine.greatest else Combine.least).eval a b) := by
+  rcases test with ⟨cmp,x,y,taken⟩
+  cases reverse <;> cases cmp <;> cases taken <;> simp [Test.isMinimum] at fits
+  all_goals
+    rcases fits with ⟨rfl,rfl⟩
+    cases hx : yes.eval? input values <;> cases hy : no.eval? input values <;>
+      simp [Term.eval?,Test.eval?,IR.Cmp.eval,hx,hy,Combine.eval,Combine.apply,
+        UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le]
+  all_goals
+    split <;> (try split) <;> simp [hx,hy] <;> apply UInt64.toNat_inj.mp <;> omega
+
+/-- When comparison and arm order agree, selection is the corresponding
+    unsigned extremum. The two arms agree on ties. -/
+theorem Test.extremum_eval (test : Test) (yes no : Value) (fits : test.extremum? yes no = some op) :
+    (Term.select test yes no).eval? input values = (do
+      let a ← yes.eval? input values
+      let b ← no.eval? input values
+      return op.eval a b) := by
+  unfold Test.extremum? at fits
+  split at fits
+  next found =>
+    injection fits with eq
+    subst op
+    exact select_extremum test yes no false found
+  next other =>
+    split at fits
+    next found =>
+      injection fits with eq
+      subst op
+      exact select_extremum test yes no true found
+    next => cases fits
+
 private theorem Combine.left_identity (op : Combine) (x : UInt64) :
-    op.binary.eval op.identity x = x := by
-  cases op <;> simp [Combine.binary,Combine.identity,IR.Bin.eval]
+    op.eval op.identity x = x := by
+  cases op
+  case least | greatest =>
+    apply UInt64.toNat_inj.mp
+    simp only [Combine.least_nat,Combine.greatest_nat,Combine.identity,UInt64.toNat_not,UInt64.toNat_zero]
+    have size : x.toNat < UInt64.size := x.toNat_lt
+    omega
+  all_goals simp [Combine.eval,Combine.apply,Combine.identity,IR.Bin.eval]
+
+theorem Combine.comm (op : Combine) (a b : UInt64) : op.eval a b = op.eval b a := by
+  cases op
+  case least | greatest =>
+    apply UInt64.toNat_inj.mp
+    simp only [Combine.least_nat,Combine.greatest_nat,Nat.min_comm,Nat.max_comm]
+  all_goals
+    simp [Combine.eval,Combine.apply,IR.Bin.eval,UInt64.add_comm,UInt64.xor_comm,UInt64.or_comm,UInt64.and_comm]
 
 /-- Grouped accumulators begin at the identity and join the live word only on commit. -/
 theorem Combine.group_fold (op : Combine) (words : List UInt64) (initial : UInt64) :
-    words.foldl op.binary.eval initial = op.binary.eval initial (words.foldl op.binary.eval op.identity) := by
-  let combine := op.binary.eval
-  letI : Std.Associative combine := ⟨by
+    words.foldl op.eval initial = op.eval initial (words.foldl op.eval op.identity) := by
+  letI : Std.Associative op.eval := ⟨by
     intro a b c
-    cases op <;> simp [combine, Combine.binary, IR.Bin.eval, UInt64.add_assoc, UInt64.xor_assoc,
+    cases op
+    case least | greatest =>
+      apply UInt64.toNat_inj.mp
+      simp only [Combine.least_nat,Combine.greatest_nat,Nat.min_assoc,Nat.max_assoc]
+    all_goals simp [Combine.eval,Combine.apply,IR.Bin.eval, UInt64.add_assoc, UInt64.xor_assoc,
       UInt64.or_assoc, UInt64.and_assoc]⟩
-  have neutral : combine initial op.identity = initial := by
-    cases op <;> simp [combine, Combine.binary, Combine.identity, IR.Bin.eval]
-  change words.foldl combine initial = combine initial (words.foldl combine op.identity)
+  have neutral : op.eval initial op.identity = initial := by rw [op.comm,op.left_identity]
   conv => lhs; rw [← neutral]
   exact List.foldl_assoc
 
@@ -425,20 +487,20 @@ theorem Combine.group_fold (op : Combine) (words : List UInt64) (initial : UInt6
     gives the full and projected partials the same value. For zero laps
     the group driver skips the commit and keeps the entire live seed. -/
 theorem Combine.projected_fold (op : Combine) (project : UInt64 → UInt64)
-    (commutes : ∀ a b, project (op.binary.eval a b) = op.binary.eval (project a) (project b))
+    (commutes : ∀ a b, project (op.eval a b) = op.eval (project a) (project b))
     (words : List UInt64) (fits : ∀ w ∈ words, project w = w) (initial : UInt64) :
     (if words.isEmpty then initial else
-      op.binary.eval initial (words.foldl (fun a b => project (op.binary.eval a b)) (project op.identity))) =
-      words.foldl op.binary.eval initial := by
-  let step := fun a b => project (op.binary.eval a b)
+      op.eval initial (words.foldl (fun a b => project (op.eval a b)) (project op.identity))) =
+      words.foldl op.eval initial := by
+  let step := fun a b => project (op.eval a b)
   have rest (xs : List UInt64) (a : UInt64) (live : project a = a) (ok : ∀ x ∈ xs, project x = x) :
-      xs.foldl step a = xs.foldl op.binary.eval a := by
+      xs.foldl step a = xs.foldl op.eval a := by
     induction xs generalizing a with
     | nil => rfl
     | cons x xs ih =>
-      have fixed : project (op.binary.eval a x) = op.binary.eval a x := by
+      have fixed : project (op.eval a x) = op.eval a x := by
         rw [commutes,live,ok x (by simp)]
-      simp only [List.foldl_cons,show step a x = op.binary.eval a x from fixed]
+      simp only [List.foldl_cons,show step a x = op.eval a x from fixed]
       exact ih _ fixed fun v hv => ok v (by simp [hv])
   cases words with
   | nil => rfl
@@ -449,27 +511,43 @@ theorem Combine.projected_fold (op : Combine) (project : UInt64 → UInt64)
       rw [op.left_identity, fixed] at eq
       simp [step,←eq, fixed]
     rw [op.group_fold]
-    change op.binary.eval initial (xs.foldl step (step (project op.identity) x)) =
-      op.binary.eval initial (xs.foldl op.binary.eval (op.binary.eval op.identity x))
+    change op.eval initial (xs.foldl step (step (project op.identity) x)) =
+      op.eval initial (xs.foldl op.eval (op.eval op.identity x))
     rw [first,op.left_identity,rest xs x fixed (fun v hv => fits v (by simp [hv]))]
 
 /-- In a bitwise group, assignment to a narrower unsigned partial
     projects to its low bits. This also covers a general operand mask. -/
-theorem Combine.masked_fold (op : Combine) (bitwise : op ≠ .add) (mask : UInt64)
+theorem Combine.masked_fold (op : Combine) (bitwise : op.isBitwise) (mask : UInt64)
     (words : List UInt64) (fits : ∀ w ∈ words, w &&& mask = w) (initial : UInt64) :
     (if words.isEmpty then initial else
-      op.binary.eval initial (words.foldl (fun a b => op.binary.eval a b &&& mask) (op.identity &&& mask))) =
-      words.foldl op.binary.eval initial := by
+      op.eval initial (words.foldl (fun a b => op.eval a b &&& mask) (op.identity &&& mask))) =
+      words.foldl op.eval initial := by
   apply op.projected_fold (· &&& mask) _ words fits
   intro a b
-  cases op
-  · contradiction
+  cases op <;> try contradiction
   all_goals
     apply UInt64.toBitVec_inj.mp
     ext k hk
-    simp only [Combine.binary,IR.Bin.eval,UInt64.toBitVec_and,UInt64.toBitVec_or,UInt64.toBitVec_xor,
+    simp only [Combine.eval,Combine.apply,IR.Bin.eval,UInt64.toBitVec_and,UInt64.toBitVec_or,UInt64.toBitVec_xor,
       BitVec.getElem_and,BitVec.getElem_or,BitVec.getElem_xor]
     cases mask.toBitVec[k] <;> simp
+
+/-- A partial extremum is either a bounded term or its local identity.
+    Clamping the identity to the selected unsigned type commutes with
+    both extrema. The caller's initial word stays wide through the join. -/
+theorem Combine.extremum_fold (op : Combine) (extreme : op = .least ∨ op = .greatest)
+    (cap : UInt64) (words : List UInt64) (fits : ∀ w ∈ words, w ≤ cap) (initial : UInt64) :
+    let clip := Combine.least.eval cap
+    (if words.isEmpty then initial else
+      op.eval initial (words.foldl (fun a b => clip (op.eval a b)) (clip op.identity))) =
+      words.foldl op.eval initial := by
+  apply op.projected_fold (Combine.least.eval cap)
+  · intro a b
+    apply UInt64.toNat_inj.mp
+    rcases extreme with rfl | rfl <;> simp only [Combine.least_nat,Combine.greatest_nat] <;> omega
+  · intro x hx
+    apply UInt64.toNat_inj.mp
+    rw [Combine.least_nat,Nat.min_eq_right (UInt64.le_iff_toNat_le.mp (fits x hx))]
 
 /-- The word cap of a flag and distinct positions below the shift modulus
     suffice to establish the pairwise premise of disjoint_pack. -/
@@ -488,13 +566,13 @@ theorem flag_shifts_disjoint (a b i j : UInt64) (ha : a.toNat ≤ 1) (hb : b.toN
   omega
 
 private theorem Combine.disjoint (op : Combine) (packs : op.packsFlags) (a b : UInt64) (h : a &&& b = 0) :
-    op.binary.eval a b = a ||| b := by
+    op.eval a b = a ||| b := by
   have h' : a.toBitVec &&& b.toBitVec = 0 := congrArg UInt64.toBitVec h
   apply UInt64.toBitVec_inj.mp
   cases op with
   | add => exact BitVec.add_eq_or_of_and_eq_zero _ _ h'
   | bor => rfl
-  | band => contradiction
+  | band | least | greatest => contradiction
   | xor =>
     change a.toBitVec ^^^ b.toBitVec = a.toBitVec ||| b.toBitVec
     ext i hi
@@ -505,9 +583,9 @@ private theorem Combine.disjoint (op : Combine) (packs : op.packsFlags) (a b : U
 /-- Pack disjoint contributions even when the incoming word overlaps them. -/
 theorem Combine.disjoint_pack (op : Combine) (packs : op.packsFlags) (words : List UInt64) (initial : UInt64)
     (hd : words.Pairwise fun a b => a &&& b = 0) :
-    words.foldl op.binary.eval initial = op.binary.eval initial (words.foldl (· ||| ·) 0) := by
+    words.foldl op.eval initial = op.eval initial (words.foldl (· ||| ·) 0) := by
   have fold (xs : List UInt64) (hp : xs.Pairwise fun a b => a &&& b = 0) (acc : UInt64)
-      (ha : ∀ a ∈ xs, acc &&& a = 0) : xs.foldl op.binary.eval acc = xs.foldl (· ||| ·) acc := by
+      (ha : ∀ a ∈ xs, acc &&& a = 0) : xs.foldl op.eval acc = xs.foldl (· ||| ·) acc := by
     induction xs generalizing acc with
     | nil => rfl
     | cons x xs ih =>

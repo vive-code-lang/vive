@@ -65,18 +65,18 @@ def map_frames():
         if count == 33:
             yield Frame("indexed_sum", (src[:-1],), dst, (first, first + count), False, after[:-4] + dst[-4:])
 
-    seed = 0x11223344556680F3
     values = [0xF003, 0xC0A7, 0xB112] * 11
     packed = struct.pack(">33H", *values)
     for size, count in ((66, 0), (1, 33), (2, 1), (35, 33), (66, 33)):
-        common = seen = seed
-        total = 0
-        for value in values[:min(count, size // 2)]:
-            common &= value
-            seen |= value
-            total += value
-        yield Frame("collect_bits", (packed[:size],), bytes(24), (count, seed), True,
-                    struct.pack("<3Q", common, seen, total))
+        terms = values[:min(count, size // 2)]
+        for seed in (0x11223344556680F3, 0x8001):
+            common = seen = seed
+            for value in terms:
+                common &= value
+                seen |= value
+            low, high = min([seed, *terms]), max([seed, *terms])
+            yield Frame("collect_bits", (packed[:size],), bytes(40), (count, seed), True,
+                        struct.pack("<5Q", common, seen, sum(terms), low, high))
     yield Frame("intersect_flags", (bytes([1]) * 32,), b"!" * 8, (), True, bytes(8))
 
     src = bytes(range(256)) + b"!"

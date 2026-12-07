@@ -148,23 +148,28 @@ def storageBits (cap : Nat) :=
 def Reduction.partialBits (r : Reduction) (plan : Plan p) (fitted : Bool) :=
   let cap := r.upper plan
   match r.op with
-  | .xor | .bor | .band => storageBits cap
+  | .xor | .bor | .band | .least | .greatest => storageBits cap
   | .add =>
     let bits := storageBits (cap * plan.groupWidth)
     if fitted then max 32 bits else bits
 
-/-- A bitwise partial retains the operand width at every positive length. A narrow sum
+/-- An extremum or bitwise partial fits the operand width at every positive length. A narrow sum
 needs enough headroom for all contributions before flushing to the word. -/
 def Reduction.lapLimit? (r : Reduction) (plan : Plan p) (bits : Nat) : Option Nat :=
   let cap := r.upper plan
   if r.op == .add && bits < 64 && cap != 0 then some ((2^bits-1)/cap) else none
 
+private def combine? : Term → Option (Combine × Value × Value)
+  | .binary .add a b => some (.add,a,b)
+  | .binary .xor a b => some (.xor,a,b)
+  | .binary .bor a b => some (.bor,a,b)
+  | .binary .band a b => some (.band,a,b)
+  | .select t a b => (t.extremum? a b).map (fun op => (op,a,b))
+  | _ => none
+
 private def reduction? (body : Body) (slot : Nat) : Value → Option Reduction
   | .term k => do
-    let .binary op left right ← body.terms[k]? | none
-    let operation ← match op with
-      | .add => some Combine.add | .xor => some .xor
-      | .bor => some .bor | .band => some .band | _ => none
+    let (operation,left,right) ← combine? (← body.terms[k]?)
     if left == .input slot then return ⟨slot,operation,right⟩
     if right == .input slot then return ⟨slot,operation,left⟩
     none

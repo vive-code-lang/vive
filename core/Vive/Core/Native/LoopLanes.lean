@@ -10,6 +10,10 @@ namespace Vive.Core.Native.LoopLanes
 
 open Loops.Lanes
 
+private def combine (op : Combine) (a b : String) :=
+  op.apply (fun bin => C.binary bin a b)
+    s!"(({a}) < ({b}) ? ({a}) : ({b}))" s!"(({a}) < ({b}) ? ({b}) : ({a}))"
+
 inductive FlagFold where
   | pack (value : Value)
   | zero
@@ -25,7 +29,9 @@ def maskReduction? (plan : Plan p) : Option (Nat × FlagFold) := do
   let .term k := r.value | none
   let .binary .shl flag (.input cursor) ← plan.body.terms[k]? | none
   guard (cursor == plan.counter && plan.wordCap flag ≤ 1)
-  return (width.toNat, if r.op.packsFlags then .pack flag else .zero)
+  if r.op.packsFlags then return (width.toNat,.pack flag)
+  guard (r.op == .band)
+  return (width.toNat,.zero)
 
 /-- The driver and each group's commit must agree on its width and when
     stores become visible. -/
@@ -236,7 +242,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (_,.pack flag) := mask then
       lines := lines.push s!"        flags[lane] = {exprs.value plan flag};"
     else if mask.isNone then
-      lines := lines.push s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"
+      lines := lines.push s!"        part{r.slot} = {combine r.op (s!"part{r.slot}") (exprs.value plan r.value)};"
   lines := lines ++ final regular
   lines := lines ++ #["      }"]
   unless effects.observe.isEmpty do
@@ -264,7 +270,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (bits,_) := mask then
       lines := lines ++ #[s!"      uint{bits}_t part{r.slot};",
         s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
-    lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
+    lines := lines ++ #[s!"      {place r.slot} = {combine r.op (arg (.reg r.slot)) (s!"part{r.slot}")};"]
   return some lines
 
 def boundPlace (e : Emitter) (plan : Plan e.proc) (i : Nat) : String :=
