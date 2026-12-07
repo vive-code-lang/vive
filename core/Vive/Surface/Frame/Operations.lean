@@ -82,6 +82,13 @@ def operandMode (range : Option OperandRange) (marker : String) :=
   if range matches some (.fill _) then ""
   else if marker == "move" && (range matches some (.fields _ true)) then "" else marker
 
+/-- A constructor field, value parameter or fresh transfer supplies a
+    destination for typed zero. Other inputs keep the scalar literal. -/
+def filledValue (value : Expr) (byValue : Bool) (mode : String) : Expr :=
+  match value with
+  | .unary {text := "..", ..} atom => if byValue || mode == "move" then value else atom
+  | _ => value
+
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)
     (isRange : α → Bool) (named : α → Option (Token × α))
@@ -151,9 +158,10 @@ def hasResidentName (names : NamedPlaces) (args : List FrameActual) : Bool :=
     | _ => false
 
 def expandArguments (site : Token) (args : List Expr) (fields : List β)
-    (key : β → String) (mode : β → Expr → String := fun _ _ => "") (initializing := true) : Compile (List Expr) :=
+    (key : β → String) (mode : β → Expr → String := fun _ _ => "")
+    (byValue : β → Bool := fun _ => true) : Compile (List Expr) :=
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
-    let range := operandRange? gap initializing
+    let range := operandRange? gap
     let some select := operandSources? range (← get).sourceFields
       | problem site "a lexical fallback needs a known record source"
     placeOverrides omitted overrides key fun field => do
@@ -161,7 +169,9 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
       match suppliedOperand (← get) label (select (key field)) with
       | .error reason => problem label reason
       | .ok value =>
-        let marker := operandMode range (mode field value)
+        let requested := mode field value
+        let marker := operandMode range requested
+        let value := filledValue value (byValue field) requested
         return if marker.isEmpty then value else .unary (gap.site.token marker) value
 
 /-- Places and literals can participate in full-frame forwarding. Modes

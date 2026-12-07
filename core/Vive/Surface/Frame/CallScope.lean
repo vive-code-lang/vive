@@ -129,7 +129,7 @@ def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal
   ((if integerAtom e then hint.filter shapes.fixedInteger else none) <|> f.type).getD "word"
 
 def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool
-  | .call .. => true
+  | .call .. | .unary {text := "..", ..} (.literal _ 0) => true
   | .propagate _ e => c.needsContext f e
   | e => integerAtom e || (computedInput e && c.mode f == .take) ||
     ((decimalAtom? e).isSome && (c.inputHint f).all (fun ty => ty == "f32" || ty == "f64"))

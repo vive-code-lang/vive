@@ -1050,8 +1050,10 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 [Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. Core checks every operand against its specialized field.
 
 Surface groups of edited or moved places expand to separate ordered inputs.
-Surface can initialize a typed place or a range of constructor fields
-with `..0`. Plain values expand to scalar constants, `pack` and
+Surface can initialize a typed place, constructor fields or fresh
+`val` and `take` inputs with `..0`. Each fresh input has its own slot.
+If a later input refuses before the call, the caller drops staged owners.
+Plain values expand to scalar constants, `pack` and
 `array.fill`. An empty buffer or slot store uses its checked `init`
 operation with zero capacity. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.

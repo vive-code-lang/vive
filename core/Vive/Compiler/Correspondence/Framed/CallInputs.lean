@@ -87,31 +87,41 @@ private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
     let eval := if mode == "&" then input.borrow ref.site else input.eval
     {input.toInput with term,eval,indexReads := input.coordinates.map Input.wordInput}
 
+def numeral (t : Token) (n : Nat) : Term :=
+  let e := Expr.literal t n
+  scalar e fun dst => do
+    let ty := (← dst.mapM floatPlace?).join
+    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
+    put t.toSite dst (toString n)
+
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
 def Input.inferred (names : Surface.NamedPlaces)
     (fields : Expr → Option Surface.Frame.RecordShape) (given : List Input)
-    (site : Surface.Site) (initializing := true) : Core.Result (String → (Expr → String) → Input) := do
+    (site : Surface.Site) : Core.Result (String → (Expr → String) → Bool → Input) := do
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
-  let range := gap?.bind fun gap => Surface.Frame.operandRange? gap.term initializing
+  let range := gap?.bind fun gap => Surface.Frame.operandRange? gap.term
   let some select := Surface.Frame.operandSources? range fields | throw "a lexical fallback needs a known record source"
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
-  return fun key mode => Id.run do
+  return fun key mode byValue => Id.run do
     if let some value := named.lookup key then return value
     let place := fun e => Input.fromPlace e (Surface.Frame.operandMode range (mode e))
     if let some gap := gap? then
       match select key with
       | some (.fields parent _) => return place (.field parent (gap.term.site.token key))
-      | some (.fill value) => return {gap with term := value}
+      | some (.fill value) =>
+        let value := Surface.Frame.filledValue value byValue (mode value)
+        if let .literal t n := value then return (numeral t n).toInput
+        return {gap with term := value}
       | _ => pure ()
     return place (cursor.placeExpr (site.token key))
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  let field ← Input.inferred c.fieldNames c.sourceFields given c.target.toSite (initializing := false)
-  return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f))
+  let field ← Input.inferred c.fieldNames c.sourceFields given c.target.toSite
+  return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
 
 def Callee.supplied (c : Callee) (given : List Input) :=
   let positional := Input.positional given

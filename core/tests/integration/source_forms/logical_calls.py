@@ -1498,6 +1498,28 @@ fn caller(before after:word, edit log:mutbytes) -> a b c:word
         assert check.returncode == 1 and diagnostic in check.stderr, check.stderr
 
 
+def check_fresh_range_inputs(work):
+    fn = export(work, """record Pair left:word right:word derive copy forget
+private fn second<T>(val a:T, val b:T) -> row:T = b
+private fn count<T>(edit rows:slots<T>, take item:T, value:word) -> n:word
+  using on fail item
+  slots.reserve rows 1 ?
+  slots.put rows 0 item ?
+  return value
+fn caller(divisor:word) -> a:word b:word c:word
+  seed := Pair(4, 9)
+  row := second(seed, ..0)?
+  using rows:slots<buffer<Pair>> = ..0
+  n := count(edit rows, ..0, 7 / divisor)?
+  return row.left, rows[0].len, n
+""", [WORD])
+    check_framed(work)
+    assert observe(fn, 1) == (0, 0, 7)
+    values = [WORD(9) for _ in range(3)]
+    assert not fn(0, *(c.byref(v) for v in values))
+    assert all(v.value == 9 for v in values)
+
+
 def check_forwarded_scope(work):
     # A nested function can need a hidden capture when its argument shadows the root.
     source = """places: word
@@ -3384,7 +3406,7 @@ def main():
         check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
-        check_forwarded_scope, check_extraction, check_private_calls,
+        check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
         check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,

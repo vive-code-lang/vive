@@ -66,18 +66,9 @@ private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Rea
       else scalar (.binary op acc.term choice.term) (calculateTerms op acc choice)
   acc.eval dst
 
-private def number (t : Token) (n : Nat) : Term :=
-  let e := Expr.literal t n
-  scalar e fun dst => do
-    let ty := (← dst.mapM floatPlace?).join
-    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
-    put t.toSite dst (toString n)
-
 /-- Resolve scalar windows before classifying ordered arguments and loans.
     The original spelling remains attached to every sequence argument. -/
 def Term.callInput (arg : Term) : Read Input := do
-  if let .unary {text := "..", ..} (.literal t n) := arg.term then
-    return {(number t n).toInput with term := arg.term}
   let some resolve := arg.scalarWindow? | return arg.toInput
   let some value ← resolve | return arg.toInput
   if let .binary label@{text := ":", ..} key _ := arg.term then
@@ -100,9 +91,9 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
             indexReads := input.coordinates.map Input.wordInput}
   else if e.windowEnd?.isSome then scalar e fun _ => input.toInput.wordInput
-  else if t.text == ".." then scalar e fun dst => do
+  else if t.text == ".." then contextualScalar e fun expected dst => do
     let .literal site 0 := input.term | return ← input.eval dst
-    let some ty := (← dst.mapM typeOf).join | throw "..0 needs a destination type"
+    let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
     zero site.toSite (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
   else if t.text == "!" then negation e input
   else contextualScalar e fun expected dst => do
@@ -429,7 +420,7 @@ def term (e : Expr) : Term :=
     let x := term arg
     {scalarInput {term := e, eval := x.eval, produce? := x.produce?} with hint? := x.hint?, path? := x.path?}
   | .name n => named n
-  | .literal t n => number t n
+  | .literal t n => numeral t n
   | .boolean site b => scalar e fun dst => assignBool site dst b
   | .field arg key =>
     let parent := term arg

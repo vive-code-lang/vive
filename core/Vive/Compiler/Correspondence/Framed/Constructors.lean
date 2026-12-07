@@ -51,7 +51,7 @@ def construct (site : Site) (key : String) (args : List Input)
       let fields ← liftM ((← read).source.environment.shapes.fields ty tag)
       let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
         let field ← liftM <| Input.inferred (← get).scope.fieldNames (sourceFields (← read) (← get)) args gap.term.site
-        liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "")) Input.spelling)
+        liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "") true) Input.spelling)
         else pure args
       unless fields.length = args.length do throw "wrong number of constructor fields"
       pure (tag, args.zip (fields.map Prod.snd))

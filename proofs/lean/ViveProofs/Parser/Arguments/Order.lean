@@ -54,10 +54,12 @@ private theorem middle {named : α → Option (Token × α)}
   exact ((expandRangeM_iff site _ fields _ _ seg).mp done).2
 
 def supplied (s : State) (sources : String → Option OperandRange) (gap : Expr) (key : String)
-    (mode : Expr → String) (initializing := true) : Option Expr := do
+    (mode : Expr → String) (byValue := true) : Option Expr := do
   let label := gap.site.token key
   let value ← (suppliedOperand s label (sources key)).toOption
-  let mode := operandMode (operandRange? gap initializing) (mode value)
+  let requested := mode value
+  let mode := operandMode (operandRange? gap) requested
+  let value := filledValue value byValue requested
   return if mode.isEmpty then value else .unary (gap.site.token mode) value
 
 inductive Aligned (key : β → String) (supply : β → Option α) : List β → List (Token × α) → List α → Prop
@@ -123,10 +125,10 @@ private theorem aligned {pick : State → β → Option α}
     literal. Expansion itself leaves the compiler state unchanged. -/
 theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β → String) (mode : β → Expr → String)
     (seg : (positional args).span (!rangeArgument ·) = (pre,gap::post))
-    (ok : Reads (expandArguments site args fields key mode initializing) s out t) :
+    (ok : Reads (expandArguments site args fields key mode byValue) s out t) :
     t = s ∧ out.length = fields.length ∧ ∃ sources ys,
-      operandSources? (operandRange? gap initializing) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
-      Aligned key (fun f => supplied s sources gap (key f) (mode f) initializing)
+      operandSources? (operandRange? gap) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
+      Aligned key (fun f => supplied s sources gap (key f) (mode f) (byValue f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
@@ -134,7 +136,7 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   obtain ⟨rfl,rfl⟩ := reads_get.mp get_
   split at fill <;> try exact (refused fill).elim
   rename_i sources find
-  let selected := fun (q : State) f => supplied q sources gap (key f) (mode f) initializing
+  let selected := fun (q : State) f => supplied q sources gap (key f) (mode f) (byValue f)
   obtain ⟨rfl,order⟩ := aligned (pick := selected) fill (by
     intro f u x v h
     dsimp only at h

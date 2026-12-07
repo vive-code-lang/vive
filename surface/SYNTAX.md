@@ -210,8 +210,13 @@ compound operands, as in `count(..packet, limit: n + 1)?`.
 To pass the same literal to several inputs, write `..3` or `..0`.
 For a method with four scalar inputs, `pair.score(..3 5)?` means
 `pair.score(3, 3, 3, 5)?`. Vive checks each `3` against its own
-input type. Use a named argument to override a position. Spell out
-inputs that require an edit or move. See the [worked calls](../core/tests/integration/source_forms/logical_calls.py).
+input type. Use a named argument to override a position.
+
+For a `val` or `take` input, `..0` can construct a fresh value of
+the inferred type. Given `rows:slots<buffer<u8>>`, for example,
+`state_install(edit rows, ..0)?` installs an empty buffer in slot zero.
+If a later input refuses, the caller drops any fresh owners it staged.
+Spell out edits and moves of existing places. See the [worked calls](../core/tests/integration/source_forms/logical_calls.py).
 
 ### Read part of a call result
 
