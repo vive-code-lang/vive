@@ -18,7 +18,7 @@ def pathEnd (ts : Array Token) (i stop : Nat) : Nat :=
   if i+1 < stop && ts[i]!.text == "." && placeName ts[i+1]!.text then
     pathEnd ts (i+2) stop
   else if live : i < stop ∧ i < ts.size ∧ ts[i]!.text == "[" then
-    have next := Template.bracket_bounds ts i 0 live.2.1
+    have := Template.bracket_bounds ts i 0 live.2.1
     pathEnd ts (Template.bracketEnd ts i 0) stop
   else i
 termination_by stop-i
