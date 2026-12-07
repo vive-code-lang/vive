@@ -17,6 +17,10 @@ fn state_install<T>(edit handle:slots<T>, take item:T)
   drop(item)
   fail
 
+# Construct the first resident only when the handle is empty.
+fragment EnsureState handle value
+  if !handle.len then state_install(edit handle, .., item: value)?
+
 # A vacant index needs no read. Grow geometrically for adjacent keys; a
 # distant key sets the required capacity. Refusal returns the incoming item.
 fn state_store<T>(edit entries:slots<T>, index:word, take item:T) ! item

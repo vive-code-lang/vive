@@ -18,8 +18,7 @@ fn operate(edit q:Queue, push value:word) -> out:word
   return value
 
 fn queue(edit state:slots<Queue>, push value:word) -> out:word
-  if state.len == 0
-    state_install(edit state, new_queue()?)?
+  expand EnsureState state (new_queue()?)
   edit.call operate state 0 push value out ?
 
 fn pop(edit state:slots<Queue>) -> out:word = queue(edit state, 0, 0)?

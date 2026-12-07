@@ -1621,17 +1621,20 @@ queue. Use `Deque<word>` to store scalar values directly.
 
 ```vive
 fn queue(edit state:slots<Queue>, push value:word) -> out:word
-  if state.len == 0
-    state_install(edit state, new_queue()?)?
+  expand EnsureState state (new_queue()?)
   edit.call operate state 0 push value out ?
 ```
 
-The constructor runs before `state_install`, which consumes the new
-item. If allocation fails or slot zero is occupied, installation drops
-the new item and preserves any resident. A failed initialization can
-be retried. The editor retains the resident on both ordinary exits.
-Refusal keeps edits already made and leaves the caller’s scalar result
-pointers untouched.
+`EnsureState` is for handles that store a single item at slot zero.
+An empty handle calls `new_queue()` once. Later calls skip construction
+and reuse the queue. If the constructor refuses, the handle stays empty.
+If installation fails, `state_install` disposes of the new item. Either
+failure allows a retry. To install an item you already own, call
+`state_install(edit state, move item)?` directly. An occupied slot
+refuses the new item and keeps its resident.
+
+The editor retains the resident on both ordinary exits. Refusal keeps
+edits already made and leaves the caller’s scalar result pointers untouched.
 
 An empty store such as `slots.init state 0 ?` starts with no backing
 allocation. An empty `slots<T>` field in a record constructed with

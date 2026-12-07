@@ -2420,6 +2420,10 @@ are unchanged.</p>
 refuses an occupied or out-of-range index and returns the item to
 the caller. <code>state_insert</code> disposes of a refused item.</p>
 <p>The <code>slot_state</code> library supplies <code>state_install(edit state, item)</code> for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. <a href="../std/slot_state.vive">Library source</a> · <a href="../tests/integration/packages/queue">Queue client</a></p>
+<p>For a single-resident handle, <code>expand EnsureState state (make()?)</code>
+evaluates <code>make()?</code> and installs the result only when the handle is
+empty. An occupied handle skips the expression, including its effects
+and possible refusal.</p>
 <p>The generated C++ header provides a move-only <code>vive::slot_state</code> owner. Pass <code>get()</code> to the package exports. Destruction or <code>reset()</code> disposes of the handle. Moving transfers the handle and leaves the source reusable, and move assignment disposes of the previous destination. Keep the library loaded through the last disposal. <a href="../design/packages.md#keep-private-state-between-c-or-c-calls">C++ lifecycle</a></p>
 <p>With <code>VIVE_CPP_SPANS</code> in C++20, an ordinary flat export is available
 under its public name in <code>vive::borrowed</code>. When no parameter needs an

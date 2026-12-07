@@ -2702,6 +2702,11 @@ the caller. `state_insert` disposes of a refused item.
 
 The `slot_state` library supplies `state_install(edit state, item)` for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. [Library source](../std/slot_state.vive) · [Queue client](../tests/integration/packages/queue/)
 
+For a single-resident handle, `expand EnsureState state (make()?)`
+evaluates `make()?` and installs the result only when the handle is
+empty. An occupied handle skips the expression, including its effects
+and possible refusal.
+
 The generated C++ header provides a move-only `vive::slot_state` owner. Pass `get()` to the package exports. Destruction or `reset()` disposes of the handle. Moving transfers the handle and leaves the source reusable, and move assignment disposes of the previous destination. Keep the library loaded through the last disposal. [C++ lifecycle](../design/packages.md#keep-private-state-between-c-or-c-calls)
 
 With `VIVE_CPP_SPANS` in C++20, an ordinary flat export is available
