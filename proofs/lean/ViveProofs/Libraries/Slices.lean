@@ -4,9 +4,9 @@ import ViveProofs.Libraries.Slices.Inventory
 /-! # Shared slices and searches
 
 `Slices.certify files root` checks each retained specialization of
-the basic slice, matching and ordered search libraries.
+the basic slice, comparison, matching and ordered search libraries.
 `inventory?` compares the original public declaration order for
-`slice.vive`, `slice_match.vive` or `slice_search.vive` with the
+`slice.vive`, `slice_compare.vive`, `slice_match.vive` or `slice_search.vive` with the
 corresponding operations. `Inventory.specialized` connects each
 retained instance to the contract of its public name.
 `Certificate.inventory` lists the applicable procedures and
@@ -18,7 +18,7 @@ the two kinds of split, vector and sub-slice construction have their
 out-of-bounds outcomes. Splitting at either boundary keeps both
 original descriptors, including the empty region.
 
-For a declared key, `Match.contract` decides membership, prefix,
+For a declared key, `Match.contract` decides sequence equality, membership, prefix,
 suffix and sortedness. Stripping returns the corresponding anchored
 remainder exactly when the edge matches. Both descriptors can use
 overlapping intervals of the same array. Word comparison relates

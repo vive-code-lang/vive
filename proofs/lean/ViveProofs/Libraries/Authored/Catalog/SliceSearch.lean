@@ -43,6 +43,13 @@ def ordered := Keyed.make (rs := rs) (ty := ty) "Slices.OrderTest.run" input
     let g ← Slices.OrderTest.inspect rs p q ty
     return Keyed.worker g.witness.declared fun r => Keyed.decision (Slices.OrderTest.run g r.live)
 
+def same : Keyed.Model Pattern := fun k r =>
+  Keyed.decides r.policy r.mem (Slices.Ends.args r.view r.pattern) (Slices.Equal.Same k r.view r.pattern)
+def sameKeys := Keyed.make (rs := rs) (ty := ty) "Slices.Equal.Same" input
+  "bit iff lengths agree and corresponding structural keys agree" "total" frame same fun p q => do
+    let g ← Slices.Equal.inspect rs p q ty
+    return Keyed.worker g.edge.witness.declared fun r => Keyed.decision (Slices.Equal.run g r.live r.valid)
+
 def matchesEdge (side : Edge) : Keyed.Model Pattern := fun k r =>
   Keyed.decides r.policy r.mem (Slices.Ends.args r.view r.pattern) (side.Matches k r.view r.pattern)
 def checkEdge (side : Edge) := Keyed.make (rs := rs) (ty := ty) "Slices.Edge.Matches" input
@@ -104,6 +111,7 @@ def equal := relation "Slices.WordEquality.region" "two windows of words"
     return ⟨fun r => Keyed.decision (Slices.WordEquality.run g.down r.a r.b)⟩
 
 def registry : Registry
+  | "slice_equal",[t] => some (sameKeys rs t)
   | "slice_contains",[t] => some (member rs t)
   | "slice_is_sorted",[t] => some (ordered rs t)
   | "slice_starts_with",[t] => some (checkEdge rs t .front)

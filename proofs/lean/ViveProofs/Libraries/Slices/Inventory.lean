@@ -8,20 +8,23 @@ open Vive.Core Reference Library IndexedSort
 inductive Module where
   | slices
   | matching
+  | comparing
   | search
   deriving DecidableEq
 
 def Module.file : Module → String
   | .slices => "slice.vive"
   | .matching => "slice_match.vive"
+  | .comparing => "slice_compare.vive"
   | .search => "slice_search.vive"
 
 def Module.routines : Module → List Routine
   | .slices => Basic.all.map Routine.basic
-  | .matching => Match.all.map Routine.matching
+  | .matching => Match.matching.map Routine.matching
+  | .comparing => Match.comparing.map Routine.matching
   | .search => [.bound .lower,.bound .upper,.binary]
 
-theorem Module.total : Routine.all = slices.routines ++ matching.routines ++ search.routines := rfl
+theorem Module.total : Routine.all = slices.routines ++ matching.routines ++ comparing.routines ++ search.routines := rfl
 
 def declarations (p : Checked) (path : String) :=
   p.procs.filter fun q => q.decl.origin == path && !q.decl.isPrivate

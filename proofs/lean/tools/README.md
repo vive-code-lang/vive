@@ -87,7 +87,7 @@ A combined certificate that reaches any generated structural key worker also has
 
 The `specification.residentSelection` and `specification.residentSort` fields cover each retained rank selection and sorting worker, including specializations using a caller-supplied comparator. Each field inventories the worker names and physical signatures in the selected graph. Each successful record identifies the natural and comparator theorems and their respective assumptions about the window, typed residents and comparator behavior. The summary counts roots and worker occurrences by verdict. [Resident reader](CensusResident.lean)
 
-The `specification.sharedSlices` inventory covers retained workers from the public slice, slice-match and slice-search APIs. Each operation is checked against the selected implementation under its stated storage and comparator assumptions. The worker list gives instantiated signatures. [Slice reader](CensusSlices.lean)
+The `specification.sharedSlices` inventory lists the instantiated signatures of the retained workers from `slice`, `slice_compare`, `slice_match` and `slice_search`. For example, on valid views [`slice_equal`](../ViveProofs/Libraries/Slices/Equal.lean) preserves both descriptors and reports whether the lengths and corresponding structural keys agree. Check the storage and comparison assumptions in the [slice report](CensusSlices.lean) before applying a result.
 
 For `nativeWordDecisions` and `nativeTagDecisions`, the summary's `decisionSites` adds the site counts from each root’s native plan and groups them by verdict. A shared worker contributes its sites in each plan that includes it. The regular `claims` field counts roots.
 

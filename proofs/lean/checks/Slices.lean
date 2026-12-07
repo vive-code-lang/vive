@@ -12,7 +12,7 @@ run_cmd
     ("slice-match/workload.vive",["match_word"]),
     ("utf8-mutate/word_equal.vive",["word_equal"]),
     ("vector-dedup-by/trace.vive",["dedup_trace"])]
-  let modules : List Module := [.slices,.matching,.search]
+  let modules : List Module := [.slices,.matching,.comparing,.search]
   let mut verified := []
   let mut names := []
   for (path,roots) in cases do

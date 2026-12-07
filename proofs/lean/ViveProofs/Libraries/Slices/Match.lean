@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Slices.Ends
+import ViveProofs.Libraries.Slices.Equal
 import ViveProofs.Libraries.Slices.Words
 import ViveProofs.Libraries.Slices.Contains
 import ViveProofs.Libraries.Slices.Sorted
@@ -10,6 +10,7 @@ open Vive.Core Reference Library IndexedSort
 
 inductive Match where
   | equal
+  | same
   | contains
   | sorted
   | check (side : Edge)
@@ -20,6 +21,7 @@ namespace Match
 
 def name : Match → String
   | .equal => "slice_equal_words"
+  | .same => "slice_equal"
   | .contains => "slice_contains"
   | .sorted => "slice_is_sorted"
   | .check .front => "slice_starts_with"
@@ -27,15 +29,19 @@ def name : Match → String
   | .strip .front => "slice_strip_prefix"
   | .strip .back => "slice_strip_suffix"
 
-def all : List Match := [.equal,.contains,.check .front,.check .back,.strip .front,.strip .back,.sorted]
+def matching : List Match := [.equal,.contains,.check .front,.check .back,.strip .front,.strip .back]
+def comparing : List Match := [.sorted,.same]
+
+def all := matching ++ comparing
 
 theorem complete (op : Match) : op ∈ all := by
   cases op with
-  | check side | strip side => cases side <;> simp [all]
-  | _ => simp [all]
+  | check side | strip side => cases side <;> simp [all,matching,comparing]
+  | _ => simp [all,matching,comparing]
 
 def signature (ty : Ty) : Match → List Ty
   | .equal => [.slice .word,.slice .word,.word]
+  | .same => [.slice ty,.slice ty,.word]
   | .contains => [.slice ty,.ref ty,.word]
   | .sorted => [.slice ty,.word]
   | .check _ => [.slice ty,.slice ty,.word]
@@ -43,6 +49,7 @@ def signature (ty : Ty) : Match → List Ty
 
 def Implementation (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) : Match → Type
   | .equal => PLift (Body q WordEquality.code 0)
+  | .same => Equal.Worker rs p q ty
   | .contains => Contains.Worker rs p q ty
   | .sorted => OrderTest.Worker rs p q ty
   | .check side => Ends.Test side rs p q ty
@@ -51,6 +58,7 @@ def Implementation (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) 
 def inspect (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) :
     (op : Match) → Option (Implementation rs p q ty op)
   | .equal => body? q WordEquality.code 0
+  | .same => Equal.inspect rs p q ty
   | .contains => Contains.inspect rs p q ty
   | .sorted => OrderTest.inspect rs p q ty
   | .check side => Ends.test? side rs p q ty

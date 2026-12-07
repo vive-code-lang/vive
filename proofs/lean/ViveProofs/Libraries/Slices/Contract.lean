@@ -46,6 +46,8 @@ theorem WithKey.declared (h : WithKey rs ty use spec) (key : Declared rs use ty 
 def Match.contract (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) : Match → Prop
   | .equal => ∀ pol m a b, WordEquality.Words a → WordEquality.Words b →
     Decides p pol q m (WordEquality.args a b) (WordEquality.region a = WordEquality.region b)
+  | .same => WithKey rs ty .structural fun key => ∀ pol m (a b : View), a.Valid key → b.Valid key →
+    Decides p pol q m (Ends.args a b) (Equal.Same key a b)
   | .contains => WithKey rs ty .structural fun key => ∀ pol m (v : View) x, v.Valid key → key.Ready x →
     Decides p pol q m (Contains.args v x) (Contains.Member key v x)
   | .sorted => WithKey rs ty .ordering fun key => ∀ pol m (v : View), v.Valid key →
@@ -58,6 +60,7 @@ def Match.contract (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) 
 theorem Match.correct (op : Match) (g : op.Implementation rs p q ty) : op.contract rs p q ty := by
   cases op with
   | equal => exact fun _ _ _ _ => WordEquality.run g.down
+  | same => exact ⟨_,g.edge.witness.declared,fun _ _ _ _ => Equal.run g⟩
   | contains => exact ⟨_,g.witness.declared,fun _ _ _ _ a b => Contains.run g a b⟩
   | sorted => exact ⟨_,g.witness.declared,fun _ _ _ a => OrderTest.run g a⟩
   | check _ => exact ⟨_,g.worker.witness.declared,fun _ _ _ _ => Ends.Test.run g⟩
