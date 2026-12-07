@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3c277cb59e106a10f43cc26d914f4ddcc1ddcb32",
+  "reviewed_commit": "8626f5173bbab8e0aa41ee1b356f56a84ea59e3e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19238,7 +19238,10 @@
     },
     {
       "path": "core/std/slice_compare.vive"
+    },
+    {
+      "path": "core/tests/integration/native_assembly/lanes.vive"
     }
   ],
-  "review_reason": "Review filtered traversals, structural record comparisons, nested assembly templates and the borrowed bitmap and slice APIs. The new rules lower to existing Core operations. Shared workers, loop bounds, table storage and interleaved loads preserve checked refusal and arithmetic effects."
+  "review_reason": "Review the complete framed traversal, bitmap and slice sources. Check the shared declaration proofs and exercise a nonzero substitution in the nested assembly example."
 }

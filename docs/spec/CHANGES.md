@@ -9960,3 +9960,5 @@ Interface review at `3a462bb7f07c36ba427945071996e4165382e150`: Keep the full tr
 Interface review at `9df5a82887787fbddb909a1f6682f4663a2ce14c`: Review the input and result policies of ordered binary32 sums, the synchronous one-source callback and packed reads of complete records.
 
 Interface review at `3c277cb59e106a10f43cc26d914f4ddcc1ddcb32`: Review filtered traversals, structural record comparisons, nested assembly templates and the borrowed bitmap and slice APIs. The new rules lower to existing Core operations. Shared workers, loop bounds, table storage and interleaved loads preserve checked refusal and arithmetic effects.
+
+Interface review at `8626f5173bbab8e0aa41ee1b356f56a84ea59e3e`: Review the complete framed traversal, bitmap and slice sources. Check the shared declaration proofs and exercise a nonzero substitution in the nested assembly example.
