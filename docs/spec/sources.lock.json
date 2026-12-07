@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e48aebb7cf0776c9f804595d282d82864092e2de",
+  "reviewed_commit": "9f7244c68d3a078030125d687d4898a7eec46bac",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19033,5 +19033,5 @@
       "path": "core/Vive/Surface/Frame/LiteralWindow.lean"
     }
   ],
-  "review_reason": "Check both literal range forms and the actual copy limit. Share borrowed word iteration, native storage operands and bounded imports across fixed views."
+  "review_reason": "Local tuple publication preserves record types. A complete row supplies every declared code column."
 }

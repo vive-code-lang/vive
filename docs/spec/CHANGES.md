@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 461 / contract 474 — Share typed traversals and complete rows
+
+Existing callers keep their signatures and return values.
+
+A tuple assignment to existing locals can swap copyable records. Each
+value has its destination type and all reads precede publication.
+A complete positional row of a code family can override its defaults.
+Short rows keep their required cells and named overrides.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9153,3 +9162,5 @@ Interface review at `9bd161e2387a24e424e057ecb4feed569dc9f26e`: An independent r
 Interface review at `3f22c9ff0f30e8bb1cc39d58ab1b669c8e024d2e`: Use one code table for scalar and packed conversions. Bound dense matches, preserve scalar reads between rows and record the full Reference frame for carried exchanges.
 
 Interface review at `e48aebb7cf0776c9f804595d282d82864092e2de`: Check both literal range forms and the actual copy limit. Share borrowed word iteration, native storage operands and bounded imports across fixed views.
+
+Interface review at `9f7244c68d3a078030125d687d4898a7eec46bac`: Local tuple publication preserves record types. A complete row supplies every declared code column.
