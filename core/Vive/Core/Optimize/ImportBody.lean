@@ -49,7 +49,8 @@ private def scalarCost? (args : Array Slot) (op : Op) : Option Nat := do
 
 /-- Each extra result at the call boundary needs an address, a store and
     a read. Compare that cost with the longest reachable scalar path.
-    Forward edges let us visit each join once, regardless of the path count. -/
+    Separately price the code copied into each caller against passing the
+    frame. Forward edges let us count each reachable step once at a join. -/
 def scalarExpression (p : CheckedProc) : Bool := Id.run do
   if p.decl.cold || p.decl.nativeLeaf.isSome || p.code.isEmpty then return false
   let args := p.decl.args.toArray
@@ -57,6 +58,7 @@ def scalarExpression (p : CheckedProc) : Bool := Id.run do
   if count == 0 then return false
   let extra := count - 1
   let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra}
+  let mut space := Loops.Work.units {calls := 1, loads := args.size, stores := args.size}
   -- Zero denotes an unreachable instruction. Other entries hold cost + 1.
   let mut costs := (Array.replicate p.code.size 0).set! 0 1
   for h : pc in [:p.code.size] do
@@ -68,6 +70,8 @@ def scalarExpression (p : CheckedProc) : Bool := Id.run do
     | .ret true => continue
     | .jump target => targets := [target]
     | .step op yes no =>
+      if space == 0 then return false
+      space := space - 1
       if op matches .cmp .. | .boolEq .. then
         next := spent + 1
         targets := [yes,no]
