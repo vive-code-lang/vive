@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3a462bb7f07c36ba427945071996e4165382e150",
+  "reviewed_commit": "9df5a82887787fbddb909a1f6682f4663a2ce14c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19225,5 +19225,5 @@
       "path": "core/tests/integration/foreign_callback/loans.vive"
     }
   ],
-  "review_reason": "Keep the full trailing zero count for scalar word parameters and reuse a narrow binary producer through SSA copies."
+  "review_reason": "Review the input and result policies of ordered binary32 sums, the synchronous one-source callback and packed reads of complete records."
 }

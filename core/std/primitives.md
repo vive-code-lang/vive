@@ -365,10 +365,18 @@ For a floating-point variable `x`, pass `x.bits`. Call
 in any complete little-endian binary32 field. It ignores a trailing partial field.
 
 `f32_bits_flush(raw)` maps a subnormal to the zero of the same sign.
-Use [flushed binary32 arithmetic](../design/packages.md#flush-subnormal-operands-in-a-separately-rounded-product-and-sum)
-when a product and the subsequent sum must each round in the caller's
-mode and flush subnormals. The row interface shares one traversal
-between a software update and a scoped native callback.
+Choose the [binary32 operation](../design/packages.md#flush-subnormal-operands-in-a-separately-rounded-product-and-sum)
+that matches how the caller handles intermediate results.
+
+| Calculation | Scalar function | Reusable row |
+|---|---|---|
+| Add two values. Flush subnormal inputs and let the caller's mode govern the result. | `f32_add_flushed_inputs` | `FlushedAddRows` |
+| Multiply, then add. Round separately and flush subnormal inputs and both results. | `f32_bits_mul_then_add_flush` | `FlushedProductRows` |
+
+Write the traversal once. In the [pair sum](../tests/integration/packages/ambient/client.vive),
+the kernel chooses how to read each pair and where to store the sum.
+It calls the supplied addition in the same order with or without a
+scoped native callback.
 
 For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
 

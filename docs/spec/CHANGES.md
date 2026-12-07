@@ -4,6 +4,28 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 467 / contract 480 — Add rows of floating-point values in a specified order
+
+Use [`f32_add_flushed_inputs`](../../core/std/flushed_f32.vive) when
+subnormal inputs to a binary32 sum should act as signed zeros. The
+calling thread supplies the rounding mode and decides how to handle
+subnormal results. Existing arithmetic keeps its original rules.
+
+[`FlushedAddRows`](../../core/design/packages.md#flush-subnormal-operands-in-a-separately-rounded-product-and-sum)
+supplies that addition to a kernel over one source and one editable
+destination. The kernel chooses the order and grouping. If the host
+cannot supply the mode, Vive uses the software addition. Once the
+kernel runs, even a refused write ends the operation. Previous writes
+remain visible. [Worked pair sums](../../core/tests/integration/packages/ambient/client.vive)
+show how to supply the kernel and its stride (VC-004, VC-005, VC-013 and VC-016).
+
+For a loop reading every field of a packed record, the compiler can
+load adjacent records together and put each column in its own lanes.
+This preserves the original arithmetic order. Incomplete records,
+overlaps and short inputs still use the existing access rules.
+[Packed field examples](../../core/tests/integration/typed_lanes/maps.vive)
+cover mixed byte order. Existing callers need no changes.
+
 ## Draft 466 / contract 479 — Share collection algorithms and type their inputs
 
 ### Update vector calls
@@ -9906,3 +9928,5 @@ Interface review at `8254923138ebbd4f04b33ec63c947fa27fd1f643`: Expose resident 
 Interface review at `93916e26bca9b42842653fe6c9ff2dc1646cf721`: Review typed inputs and computed tables, child field selection, guarded templates, traversal over several collections, indexed loans and native callback contexts with the shared collection and numeric operations in both readers.
 
 Interface review at `3a462bb7f07c36ba427945071996e4165382e150`: Keep the full trailing zero count for scalar word parameters and reuse a narrow binary producer through SSA copies.
+
+Interface review at `9df5a82887787fbddb909a1f6682f4663a2ce14c`: Review the input and result policies of ordered binary32 sums, the synchronous one-source callback and packed reads of complete records.
