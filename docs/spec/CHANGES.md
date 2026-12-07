@@ -107,6 +107,22 @@ every argument. The byte transpose now shares its traversal across
 4, 8 and 16 columns. Only consuming list and deque iterators need
 to import the `IntoSequence` family.
 
+[A dynamic receiver](../../surface/spec/SPEC.md) can declare
+its methods inline. The interface and receiver then have the
+same name. A method can omit `fn` when its own name is
+unambiguous. Its receiver, modes and loans keep their normal
+checks (VC-005, VC-012).
+
+A type alias that selects an argument preserves its record fields or
+indexed view, including the defining module’s visibility rules.
+
+Header admission indexes inputs once for both exits and any
+default values. Word bounds flow along feasible edges. A sole
+forward input replaces its earlier contribution. In a grouped
+loop, clearing bits below one threshold preserves a higher
+comparison on the same masked word. The upper comparison can
+then reuse the original masked value (VC-001, VC-014, VC-019).
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9096,3 +9112,5 @@ Interface review at `9fdf33aaea87758864af854aca3590c651ecf871`: Unify iterator o
 Interface review at `ec53b12795204a1fd379c726c24eb777635b66ec`: Accept private procedure names at existing header sites, share vacant Python owners, and fit strided loops to each input view.
 
 Interface review at `e10ef8951c6ee06eca5253c0280fbf407c8c7e07`: Use the resolved scalar type for aliases and input defaults, share byte transpose tiles, and keep consuming iteration separate from direction tables.
+
+Interface review at `e722760484bc12e62a36d06f6a3881e107f75865`: Share dynamic interface declarations, index checked headers and reuse feasible word and ordered mask facts.

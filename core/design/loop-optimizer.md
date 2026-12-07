@@ -245,17 +245,21 @@ uses this rule for one of two results.
 
 The [word bounds table](../Vive/Core/StoredWord/Frame.lean)
 shares unchanged slot ranges between instructions. When a word
-changes, the solver copies the path to one small block. At a join
-it skips equal ranges. If an incoming edge has no upper bounds
-for a range of slots, the joined range has none either. Both
-normal and refusal edges follow this rule.
+changes, the solver copies the path to one small block. A sole
+forward predecessor replaces its earlier contribution. At a join
+the solver skips equal ranges, including shared arrays of bounds.
+If any predecessor lacks a bound for a slot, so does the join.
+Operations that can refuse contribute both exits.
 
 On a backward edge the solver widens a known upper bound only if
 it grows. For example, `base = x & 65532` stays at most 65,532
 throughout a loop. Adding `i & 3` still fits in an unsigned 16-bit
 field. Widening the unchanged bound to 65,535 would lose this fact.
 The [checker](../Vive/Core/StoredWordPlan.lean) checks the computed
-table against every original edge using ordinary joins.
+table against every feasible edge using ordinary joins.
+The [soundness proof](../Vive/Core/StoredWordBounds.lean) covers
+ordinary steps, task outcomes, refusal on call entry and both
+returns from a call.
 
 A word that stays fixed across a lane group can retain its checked
 upper bound at the loop header. The planner applies these bounds before

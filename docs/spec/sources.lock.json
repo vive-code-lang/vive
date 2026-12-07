@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e10ef8951c6ee06eca5253c0280fbf407c8c7e07",
+  "reviewed_commit": "e722760484bc12e62a36d06f6a3881e107f75865",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19006,5 +19006,5 @@
       "path": "core/std/into_sequence.vive"
     }
   ],
-  "review_reason": "Use the resolved scalar type for aliases and input defaults, share byte transpose tiles, and keep consuming iteration separate from direction tables."
+  "review_reason": "Share dynamic interface declarations, index checked headers and reuse feasible word and ordered mask facts."
 }

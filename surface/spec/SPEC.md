@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.460 / contract 473.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e10ef8951c6ee06eca5253c0280fbf407c8c7e07`.
+> **Paired edition 0.1-draft.460 / contract 473.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e722760484bc12e62a36d06f6a3881e107f75865`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2089,8 +2089,8 @@ braced-type = [ "mobile" ], record-header,
               "{", place-case, { ",", place-case }, [ "," ], "}"
             | "type", place-name, "=", place-type, ";"
             | dynamic-header, ( ";" | "{", [ dynamic-cases, [ "," | ";" ] ], "}" ) ;
-braced-interface = "interface", CORE-NAME, "{", { interface-member }, "}" ;
-interface-member = "type", CORE-NAME, ";" | "fn", CORE-NAME, [ progress ], braced-signature, ";" ;
+braced-interface = ( "interface" | "dynamic" ), CORE-NAME, "{", { interface-member }, "}" ;
+interface-member = "type", CORE-NAME, ";" | [ "fn" ], CORE-NAME, [ progress ], braced-signature, ";" ;
 braced-impl = "impl", [ place-parameters ], place-path, "for", place-type, "{", { impl-member }, "}" ;
 impl-member = "type", CORE-NAME, "=", place-type, ";" | CORE-NAME, "=", frame-word, ";" ;
 progress = "[", "deadlock_free", "]" ;
@@ -2126,8 +2126,8 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | ( frame-assignment | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
-indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,
-                     { ( "type", CORE-NAME | "fn", CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
+indented-interface = ( "interface" | "dynamic" ), CORE-NAME, NEWLINE, INDENT,
+                     { ( "type", CORE-NAME | [ "fn" ], CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = "impl", [ place-parameters ], place-path, "for", place-type, NEWLINE, INDENT,
                 { ( "type", CORE-NAME, "=", place-type | CORE-NAME, "=", frame-word ), NEWLINE }, DEDENT ;
 dynamic-header = "dynamic", CORE-NAME, "=", place-type ;
