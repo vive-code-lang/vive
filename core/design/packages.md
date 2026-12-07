@@ -2834,6 +2834,15 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
+An archive includes its dependencies' declarations. If another archive or
+source module in the same build supplies one of them, the declarations must
+agree, including where they were defined. For example, an older archive
+may define `Deque` in `owned_deque.vive`, while the installed library
+defines it in `deque_storage.vive`. On `duplicate visible declaration`,
+repack the affected archives with the same SDK as the consumer. Update any
+explicit revision pins and refresh `vive.lock` with `vive package lock`.
+Refreshing the lock alone leaves the archived definitions unchanged.
+
 The interface omits optional slot fields when they have no value.
 If you read it directly, use a lookup with a default, such as
 `slot.get("loanFrom")` in Python. The same applies to `secondView`,
