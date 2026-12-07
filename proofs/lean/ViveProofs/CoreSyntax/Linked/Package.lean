@@ -10,16 +10,12 @@ open Vive.Source (Module Declaration)
 open Vive.Core (Proc)
 open Vive.Frontend (Vocabulary Inputs SourceDeclarations packageDeclarations)
 
-private def vocabularyRow (d : Declaration) :=
-  ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains
-    (d.words.headD "")
+def imports (ms : List Module) := ms.map fun m => {m with declarations := m.declarations.filter Vocabulary.retains}
 
-def imports (ms : List Module) := ms.map fun m => {m with declarations := m.declarations.filter vocabularyRow}
-
-private theorem disjoint (tag : WorkerTag d) : vocabularyRow d = false := by
+private theorem disjoint (tag : WorkerTag d) : Vocabulary.retains d = false := by
   simp only [WorkerTag,List.mem_cons,List.not_mem_nil,or_false] at tag
-  unfold vocabularyRow
-  rcases tag with h | h | h | h | h | h | h <;> rw [h] <;> decide
+  simp only [Vocabulary.retains]
+  rcases tag with h | h | h | h | h | h | h <;> rw [h] <;> rfl
 
 structure PackagePlan (ms hs : List Module) (out : SourceDeclarations) where
   units : List Module

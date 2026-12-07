@@ -135,19 +135,23 @@ def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations 
 def declarations (modules : List Vive.Source.Module) : Result SourceDeclarations :=
   Frontend.Layouts.resolve modules >>= parseLinked
 
+/-- Declarations that travel with a package and participate in name
+    resolution in each importer. Procedure bodies stay with the provider. -/
+def Vocabulary.retains (d : Vive.Source.Declaration) : Bool :=
+  let tag := d.words.headD ""
+  if tag == "static" then d.words[1]? == some "table"
+  else ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains tag
+
 /-- Providers publish their resolved source vocabulary and frame headers. Their
     procedure bodies and method bindings have already passed Core admission. -/
 def packageDeclarations (modules imports : List Vive.Source.Module) :
     Result (SourceDeclarations × List Vive.Source.Module) := do
   let all ← Frontend.Layouts.resolve (modules ++ imports)
   let own := all.take modules.length
-  let vocabulary := fun (d : Vive.Source.Declaration) =>
-    d.words.take 2 == ["static","table"] ||
-    ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains (d.words.headD "")
   let imported := (all.drop modules.length).map fun m =>
-    {m with declarations := m.declarations.filter vocabulary}
+    {m with declarations := m.declarations.filter Vocabulary.retains}
   let header := fun (d : Vive.Source.Declaration) => do
-    if vocabulary d then return some d
+    if Vocabulary.retains d then return some d
     if let some ty := d.tableType? then
       if d.isPrivate then return none
       let line := {d.header with content := .text ["table",d.words[1]!,ty]}
