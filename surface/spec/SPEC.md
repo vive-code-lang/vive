@@ -1435,7 +1435,9 @@ Inside a logical procedure, `static let name = expression` binds one unsigned wo
 
 The initializer admits integer and Boolean literals, word operators and `if … then … else …`. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
 
-Inside a procedure, `static if flag` or `static if !flag` selects a block at elaboration. The flag must resolve to `true` or `false` after substitution. A condition can also compare two unsigned 64-bit word literals using `==`, `!=`, `<`, `<=`, `>` or `>=`. Both operands must resolve to decimal or hexadecimal literals after substitution. A false condition omits the body before type checking. The selected statements retain their scope and their original order. At module scope a static family accepts symbol, word or quoted byte-string rows, substitutes whole parameters and explicit `{parameter}` fragments, and exposes the resulting ordinary declarations.
+Inside a procedure, `static if expression` uses the same constant word rules as `static let`. Zero omits the body before type checking. Any other value selects the body, preserving the scope and order of its statements. Boolean literals and comparisons yield zero or one.
+
+At module scope a static family accepts symbol, word or quoted byte-string rows, substitutes whole parameters and explicit `{parameter}` fragments, and exposes the resulting ordinary declarations.
 
 ### Read and write packed fields
 
@@ -2019,12 +2021,9 @@ logical-control = logical-inline | logical-alternate | ( fragment-call | lexical
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
-                    | "static", "if", static-condition ),
+                    | "static", "if", logical-value ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
-static-condition = [ "!" ], ( "true" | "false" | CORE-NAME | family-name )
-                 | static-word, ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), static-word ;
-static-word = INT | CORE-NAME | family-name ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( [ "set" ], CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;

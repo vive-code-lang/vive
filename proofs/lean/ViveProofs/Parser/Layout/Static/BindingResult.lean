@@ -3,7 +3,7 @@ import ViveProofs.Parser.Layout.Static.Binding
 import ViveProofs.Parser.Total
 import ViveProofs.Parser.Total.Result
 
-/-! The captured initializer excludes the end marker. Each subexpression
+/-! The captured expression excludes the end marker. Each subexpression
     therefore supplies a terminated input to the ordinary value reader. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
@@ -104,6 +104,10 @@ private theorem valueResult (h : Plain ts) (site active) : Result path (value pa
 termination_by ts.size
 decreasing_by all_goals simp only [Array.size_extract]; omega
 
+theorem atLineResult (path ts site start) : Result path (Frame.StaticWord.atLine path ts site start) := by
+  unfold Frame.StaticWord.atLine
+  exact (valueResult (lineEnd_iff.mp rfl).plain _ _).bind (by intros; trivial)
+
 theorem bindingResult (path ts i) : Result path (Frame.StaticWord.read path ts i) := by
   let s : Cursor := {path,tokens:=ts,pos:=i+2}
   have head : After s binder := by
@@ -113,6 +117,6 @@ theorem bindingResult (path ts i) : Result path (Frame.StaticWord.read path ts i
   unfold Frame.StaticWord.read
   apply (Result.finish head.start).bind
   rintro ⟨key,t⟩ _
-  exact (valueResult (lineEnd_iff.mp rfl).plain _ _).bind (by intros; trivial)
+  exact (atLineResult ..).bind (by rintro ⟨_,_⟩ _; trivial)
 
 end ViveProofs.Parser.Layout.Static

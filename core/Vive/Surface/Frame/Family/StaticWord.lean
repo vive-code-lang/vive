@@ -57,11 +57,13 @@ def lineEnd (tokens : Array Token) (line i : Nat) : Nat :=
   else i
 termination_by tokens.size-i
 
+def atLine (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Int × Nat) := do
+  let stop := lineEnd tokens site.line start
+  return (← value path (tokens.extract start stop) site,stop)
+
 def read (path : String) (tokens : Array Token) (i : Nat) : Except String (String × String × Nat) := do
-  let site := tokens[i]!.toSite
   let (key,c) ← Pass.finish binder {path,tokens,pos := i+2}
-  let stop := lineEnd tokens site.line c.pos
-  let n ← value path (tokens.extract c.pos stop) site
+  let (n,stop) ← atLine path tokens tokens[i]!.toSite c.pos
   return (key,toString n,stop)
 
 end Vive.Surface.Frame.StaticWord

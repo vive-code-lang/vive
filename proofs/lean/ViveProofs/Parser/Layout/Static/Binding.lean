@@ -42,15 +42,24 @@ theorem lineEnd_iff : lineEnd ts n i = last ↔ Line ts n i last := by
       exact Nat.le_antisymm le (Nat.le_of_not_gt fun lt => more (used i (by omega) lt))
 termination_by ts.size-i
 
+def LineValue (path : String) (ts : Array Token) (site : Site) (start : Nat) (n : Int) (stop : Nat) :=
+  Line ts site.line start stop ∧ Value path (ts.extract start stop) site true n
+
+theorem atLine_iff :
+    Frame.StaticWord.atLine path ts site start = .ok (n,stop) ↔ LineValue path ts site start n stop := by
+  simp [Frame.StaticWord.atLine,bind_result,value_iff,LineValue,←lineEnd_iff,pure,Except.pure,and_assoc]
+  constructor
+  · rintro ⟨_,v,rfl,rfl⟩; exact ⟨rfl,v⟩
+  · rintro ⟨rfl,v⟩; exact ⟨_,v,rfl,rfl⟩
+
 def Binding (path : String) (ts : Array Token) (i : Nat) (key digits : String) (stop : Nat) :=
   ∃ t n, Family.Binder true {path,tokens:=ts,pos:=i+2} key t ∧ (token t).text = "=" ∧
-    Line ts ts[i]!.line (t.pos+1) stop ∧ Value path (ts.extract (t.pos+1) stop) ts[i]!.toSite true n ∧
-    digits = toString n
+    LineValue path ts ts[i]!.toSite (t.pos+1) n stop ∧ digits = toString n
 
 theorem Binding.progress (h : Binding path ts i key digits stop) : i < stop := by
   obtain ⟨t,_,name,_,run,_⟩ := h
   have pos : i+2 < t.pos := name.span.2
-  have := run.1
+  have := run.1.1
   omega
 
 private theorem binder_iff : Pass.finish binder s = .ok (key,u) ↔
@@ -64,12 +73,11 @@ private theorem binder_iff : Pass.finish binder s = .ok (key,u) ↔
 
 theorem binding_iff : Frame.StaticWord.read path ts i = .ok (key,digits,stop) ↔ Binding path ts i key digits stop := by
   unfold Frame.StaticWord.read Binding
-  simp only [bind_result,Prod.exists,binder_iff,value_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+  simp only [bind_result,Prod.exists,binder_iff,atLine_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
   constructor
-  · rintro ⟨_,_,⟨t,name,assign,rfl⟩,n,value,rfl,rfl,rfl⟩
-    exact ⟨t,n,name,assign,lineEnd_iff.mp rfl,value,rfl⟩
-  · rintro ⟨t,n,name,assign,range,value,rfl⟩
-    rw [←lineEnd_iff.mpr range] at value ⊢
-    exact ⟨key,advance t,⟨t,name,assign,rfl⟩,n,value,rfl,rfl,rfl⟩
+  · rintro ⟨_,_,⟨t,name,assign,rfl⟩,n,_,value,rfl,rfl,rfl⟩
+    exact ⟨t,n,name,assign,value,rfl⟩
+  · rintro ⟨t,n,name,assign,value,rfl⟩
+    exact ⟨key,advance t,⟨t,name,assign,rfl⟩,n,stop,value,rfl,rfl,rfl⟩
 
 end ViveProofs.Parser.Layout.Static

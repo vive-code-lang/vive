@@ -1168,9 +1168,9 @@ fn read_wide(data:bytes, width:word) -> value:word
   fail
 ```
 
-`static if` accepts a Boolean flag, its negation or a comparison of
-two word literals after substitution. The ordinary `if` above selects
-the read at run time.
+`static if` selects its body when the constant expression is nonzero.
+You can also write `static let wide = n > 1` followed by `static if wide`.
+The ordinary `if` above selects the read at run time.
 
 Use `static let` to calculate a word during expansion. You can
 use the result in generated names, loop limits and expressions.

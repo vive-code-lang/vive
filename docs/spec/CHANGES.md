@@ -44,9 +44,10 @@ operations. Programs that import `vector_transfer` can still use them.
 
 Use [`static let`](../../surface/SYNTAX.md) inside a procedure to
 derive an unsigned word while expanding the source. A binding lasts
-to the end of its block. Both conditional arms must parse. Only the
-chosen arm is evaluated. Arithmetic stays checked unless the operator
-explicitly wraps.
+to the end of its block. `static if` uses the same expression rules
+and selects its body for any nonzero word. Both conditional arms
+must parse. Only the chosen arm is evaluated. Arithmetic stays
+checked unless the operator explicitly wraps.
 
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 

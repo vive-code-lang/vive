@@ -358,11 +358,15 @@ instantiate\tF(probe,7)"
   let bound := "arithmetic wrapping
 fn probe() -> out:word
   static for k in [3]
-    static let k = if k == 3 then 2 * k + 1 else 1 / 0
-    static if true
+    static let small = k <= 4
+    static if !small
+      missing()
+    static let k = if small then 2 * k + 1 else 1 / 0
+    static if small
       static let k = 0 -% 1
       out = k
-    out = k
+    static if k & 6
+      out = k
   return out"
   for bad in [bound.replace "1 / 0" "3 +",bound.replace "0 -% 1" "0 - 1"] do
     if (Source.parse bad).isOk then throw (IO.userError "accepted invalid static initializer")

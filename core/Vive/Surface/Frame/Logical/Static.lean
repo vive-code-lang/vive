@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family
-import Vive.Surface.Bounds
 import Vive.Analysis.ResultOrder
 
 /-! Static directives select a contiguous indented body before
@@ -14,35 +13,13 @@ inductive Directive
   | condition (enabled : Bool)
   | family (selection : Family)
 
-def compareWords? (path : String) (tokens : Array Token) (i : Nat) : Option Bool := do
-  let a ← tokens[i+2]?
-  let rel ← tokens[i+3]?
-  let b ← tokens[i+4]?
-  guard (tokens[i]!.line == a.line && a.line == rel.line && a.line == b.line)
-  let cursor : Cursor := { path, tokens, pos := i }
-  let (x,_) ← (Pass.finish (number a) cursor).toOption
-  let c ← comparison? rel.text
-  let (y,_) ← (Pass.finish (number b) cursor).toOption
-  guard (x < UInt64.size && y < UInt64.size)
-  let x := x.toUInt64
-  let y := y.toUInt64
-  return (if c.swapped then c.op.eval y x else c.op.eval x y) != c.reversed
-
 def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
   if tokens[i+1]!.text == "let" then
     let (key,v,next) ← StaticWord.read path tokens i
     return (.family ⟨#[key],#[#[v]]⟩,next)
   if tokens[i+1]!.text == "if" then
-    let negated := tokens[i+2]!.text == "!"
-    let pos := i + (if negated then 3 else 2)
-    let t := tokens[pos]!
-    match t.text with
-    | "true" => return (.condition (!negated),pos+1)
-    | "false" => return (.condition negated,pos+1)
-    | _ =>
-      let some b := compareWords? path tokens i
-        | failAt path t.toSite "S_SYNTAX" "static if expects a Boolean flag or a comparison of word literals"
-      return (.condition b,i+5)
+    let (n,first) ← StaticWord.atLine path tokens tokens[i]!.toSite (i+2)
+    return (.condition (n != 0),first)
   else
     let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens,pos := i}
     return (.family f,c.pos)

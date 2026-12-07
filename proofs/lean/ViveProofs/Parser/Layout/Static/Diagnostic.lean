@@ -12,20 +12,6 @@ open Vive.Surface.Frame.Logical.Static (region)
 
 export Total (Result)
 
-/-- Both the optional negation and the selected flag token are inside
-    the array, including when the header stops at the final marker. -/
-theorem condition_bounds (term : EndMarker ts) (live : i+1 < ts.size) (kw : ts[i+1]!.text = "if") :
-    i+2 < ts.size ∧ FlagIndex ts i < ts.size := by
-  have available := term.before live (by simp [kw])
-  refine ⟨available,?_⟩
-  unfold FlagIndex
-  by_cases neg : Negated ts i
-  · rw [if_pos neg]
-    have bang : ts[i+2]!.text = "!" := beq_iff_eq.mp neg
-    exact term.before available (by simp [bang])
-  · rw [if_neg neg]
-    exact available
-
 private theorem family (term : EndMarker ts) :
     Result path (Pass.finish (Frame.familyHeader (some codes) splice) {path,tokens:=ts,pos:=i}) := by
   let s : Cursor := {path,tokens:=ts,pos:=i}
@@ -41,12 +27,7 @@ theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static
   · exact (bindingResult path ts i).bind (by rintro ⟨_,_,_⟩ _; trivial)
   simp only [pure_bind]
   split
-  · split
-    · trivial
-    · trivial
-    · split
-      · trivial
-      · exact Total.Result.syntaxError _ _
+  · exact (atLineResult ..).bind (by rintro ⟨_,_⟩ _; trivial)
   · exact (family term).bind (by rintro ⟨_,_⟩ _; trivial)
 
 theorem checked_region (path ts anchor first) : Result path (region path ts anchor first) := by
