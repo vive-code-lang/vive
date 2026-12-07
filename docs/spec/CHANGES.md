@@ -63,6 +63,11 @@ a built-in scalar. Use `.bits` for the word representation
 of a signed or floating-point endpoint. Type aliases and
 generic parameters resolve later.
 
+The [benchmark runner](../../benchmarks/README.md#compare-alternatives)
+accepts `--compiler-stdlib` when you prepare a fresh build. This
+compares the two toolchains with their own standard libraries.
+Omit the option for a control with identical explicit imports.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9232,3 +9237,5 @@ Interface review at `21867af33e8ab6626a0e27d0140e83eacb364873`: A static binding
 Interface review at `9c7b417f64c53b75c91a8cec2887e492977ed2b7`: A static condition uses the checked static word evaluator. Shared table widths govern missing keys and widened defaults. A deque preserves its circular index and restores owned slots through the same scoped operations. A Python binding can reuse the declared names of a code family.
 
 Interface review at `37ffff3f388ee6a3218f16110e1e04cc0210e13a`: Early constant expressions reuse the existing scalar member rules. The two conversion providers read precision from the type. The map and packed key traversals preserve signatures, digest order and owner custody.
+
+Interface review at `f34730ab33bd1904290c8a490ac3c32a636da39e`: Preserve the checks, slot releases and ordering of owned vectors, heaps and structural comparison. Compare each compiled interface using the libraries shipped with it.
