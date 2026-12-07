@@ -350,8 +350,11 @@ development wheel or source checkout for a custom compiler.
 
 Native reuse also depends on the C compiler and its file stamp, target,
 flags and provider inputs. Debug information and provider headers keep
-native objects tied to the SDK path. Moving a cache to another machine
-can save admission and planning even when the native objects must rebuild.
+native objects tied to the SDK path. With an explicit `-march=native`,
+`-mcpu=native` or `-mtune=native`, Vive reuses native builds only within
+the same boot session. It rebuilds them after a reboot or if the session
+cannot be identified. Moving a cache to another machine can still save
+admission and planning.
 
 `seed_from` can initialize a key from a checkout's ordinary cache.
 Omit `reuse_from` when using a key. Distinct keys keep independent histories.

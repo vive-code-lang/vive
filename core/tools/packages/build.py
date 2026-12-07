@@ -376,6 +376,17 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
     return dict(units=units, sources=sources)
 
 
+def boot_session():
+    try:
+        if sys.platform == "linux":
+            return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        if sys.platform == "darwin":
+            return subprocess.check_output(
+                ["/usr/sbin/sysctl", "-n", "kern.bootsessionuuid"], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def native_toolchain(args, sdk_headers, wheel):
     cc = shutil.which(args.cc)
     if not cc:
@@ -394,6 +405,10 @@ def native_toolchain(args, sdk_headers, wheel):
     native_config = [cc, stamp(cc), flag_key, platform.system(), platform.machine(),
                      os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
                      wheel or file_stamps(sorted((CORE / "runtime").glob("*.h")))]
+    # The same compiler and flags can target different CPUs on two hosts.
+    if any(f.partition("+")[0] in ("-march=native", "-mcpu=native", "-mtune=native")
+           for f in (*args.cflag, *args.ldflag)):
+        native_config.append(boot_session() or os.urandom(16).hex())
     return cc, native_flags, native_config
 
 
