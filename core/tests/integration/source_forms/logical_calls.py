@@ -2851,11 +2851,25 @@ fn caller(x) -> value a b
         assert bad.returncode and diagnostic in bad.stderr, bad.stderr
 
 
+def check_layout_queries(work):
+    fn = export(work, """struct Cell key:word mark:u8
+
+fn block_size<T>() -> n:word
+  size = sizeof<T>()
+  if size > alignof<T>() return size
+  return 0
+
+fn caller() -> compound scalar nested:word
+  return block_size<Cell>()?, block_size<u16>()?, block_size<array<u32,2>>()?
+""", [])
+    assert observe(fn) == (16, 0, 8)
+
+
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
         check_named_literal_rows, check_fragment_inputs, check_template_forwarding,
-        check_protected_forwarding, check_fragment_owners,
+        check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
@@ -2873,19 +2887,6 @@ def main():
         check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
-        fn = export(Path(directory), """struct Cell key:word mark:u8
-
-fn block_size<T>() -> n:word
-  size = sizeof<T>()
-  if size > alignof<T>() return size
-  return 0
-
-fn caller() -> compound scalar nested:word
-  return block_size<Cell>()?, block_size<u16>()?, block_size<array<u32,2>>()?
-""", [])
-        assert observe(fn) == (16, 0, 8)
-
-    with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word

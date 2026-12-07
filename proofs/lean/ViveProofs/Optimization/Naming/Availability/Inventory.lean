@@ -88,8 +88,8 @@ theorem producer (types : HasOperands (env p d plan) raw) (size : f.size = d.slo
   let g := env p d plan
   by_cases plain : Primitive raw
   · have h : Plain.localOp raw := by unfold Plain.localOp; split <;> first | contradiction | rfl
-    have s := evidence plain (ordinary (g:=g) plain hit) types size ok r (rets:=returned d (.step raw y n))
-      (clean:=Builder.cleanup d) (calls:=calls) (keep:=fun _ => []) (y:=y) (n:=n)
+    have s := evidence plain (ordinary (g:=g) plain hit) types size ok r (deferred:=deferredLiteral d)
+      (rets:=returned d (.step raw y n)) (clean:=Builder.cleanup d) (calls:=calls) (keep:=fun _ => []) (y:=y) (n:=n)
     exact s.covers (Plain.failure ((Plain.local_eq r raw).trans h)) size bound visit hit
   unfold Primitive at plain
   split at plain <;> try contradiction
