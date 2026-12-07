@@ -99,6 +99,7 @@ structure CheckedGraph (unit : Prepared) where
   growth : finiteNativeInstantiations unit.checked = .ok ()
   methods : unit.checked.methodInstances unit.checked.needsLogicalInstances = .ok instances
   callbacks : CallEnvironment.checkCallbacks unit.checked instances = .ok ()
+  bounds : specializes unit.checked → Requirements.checkInstances unit.checked instances = .ok ()
   route : if specializes unit.checked then
       AdmissionInstances.prepare unit.checked instances unit.sources = .ok (safety,visits,sources)
     else safety = unit.checked ∧ visits = instances ∧ sources = unit.sources
@@ -118,14 +119,16 @@ theorem checked_graph (done : checkBindings p mode finish imports memo excludes 
     obtain ⟨_,uses,run⟩ := bind_ok run
     obtain ⟨xs,methods,run⟩ := bind_ok run
     obtain ⟨_,callbacks,run⟩ := bind_ok run
-    refine ⟨⟨xs,unit.checked,xs,unit.sources,growth,methods,callbacks,by simp [specializes,route],uses⟩,?_⟩
+    refine ⟨⟨xs,unit.checked,xs,unit.sources,growth,methods,callbacks,
+      by simp [specializes,route], by simp [specializes,route], uses⟩,?_⟩
   case' true =>
     obtain ⟨xs,methods,run⟩ := bind_ok run
     obtain ⟨_,callbacks,run⟩ := bind_ok run
-    obtain ⟨_,_,run⟩ := bind_ok run
+    obtain ⟨_,bounds,run⟩ := bind_ok run
     obtain ⟨⟨s,v,src⟩,here,run⟩ := bind_ok run
     obtain ⟨_,uses,run⟩ := bind_ok run
-    refine ⟨⟨xs,s,v,src,growth,methods,callbacks,by simpa only [specializes,route,if_true] using here,uses⟩,?_⟩
+    refine ⟨⟨xs,s,v,src,growth,methods,callbacks,fun _ => bounds,
+      by simpa only [specializes,route,if_true] using here,uses⟩,?_⟩
   all_goals
     obtain ⟨table,inferred,run⟩ := bind_ok run
     obtain ⟨_,_,run⟩ := bind_ok run

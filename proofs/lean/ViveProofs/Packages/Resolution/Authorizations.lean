@@ -41,15 +41,9 @@ theorem checked_instances (ok : check raw = .ok p) (active : Admission.specializ
     (ran : p.methodInstances p.needsLogicalInstances = .ok xs) : Requirements.checkInstances p xs = .ok () := by
   obtain ⟨unit,prepared,rfl⟩ := check_prepared ok
   unfold check withChecked withCheckedBindings at ok
-  obtain ⟨_,pick,run⟩ := Result.bind_ok ok
-  cases Except.ok.inj (prepared.symm.trans pick)
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  unfold Admission.specializes at active
-  simp only [active,if_true,pure_bind,ran] at run
-  obtain ⟨_,got,run⟩ := Result.bind_ok run
-  cases Except.ok.inj got
-  obtain ⟨_,done,_⟩ := Result.bind_ok run
-  exact done
+  obtain ⟨g,_⟩ := Admission.checked_graph ok prepared
+  cases Except.ok.inj (g.methods.symm.trans ran)
+  exact g.bounds active
 
 def SatisfiesBounds (p : Checked) (q : CheckedProc) (i : ProcInstance) :=
   Requirements.checkArguments p.records q.decl (q.decl.params.zip i.types) = .ok ()
