@@ -38,13 +38,22 @@ def insertion? (q : CheckedProc) : Option Op := do
 /-- A pure result expression may inspect fields and lengths or compute an integer.
     A scalar field supplies an operand in either body. Like returning a
     register, selecting the field adds no calculation. -/
-private def scalarCost? (args : Array Slot) (op : Op) : Option Nat := do
+private def scalarCost? (args : Array Slot) (op : Op) (allowRefusal : Bool) : Option Nat := do
+  if op matches .cmp .. | .boolEq .. then return 1
   let dst ← match op with
     | .len d _ | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
-    | .scalar d (.integer ..) | .scalar d (.copy _) | .scalar d (.project ..) => some d
+    | .scalar d (.integer ..) | .scalar d (.octetOfWord _)
+    | .scalar d (.copy _) | .scalar d (.project ..) => some d
     | _ => none
   let formal := args[dst]?
-  guard (!op.mayFail && !formal.any (·.live))
+  guard (!formal.any (·.live))
+  if op.mayFail then
+    guard allowRefusal
+    match op with
+    | .scalar _ (.integer f ..) => guard (f.fn matches .cast | .add | .sub | .mul | .neg)
+    | .scalar _ (.octetOfWord _) => pure ()
+    | _ => none
+    return Loops.Work.units {arithmetic := 1, branches := 1}
   -- A literal in a fresh slot is available directly to the later
   -- comparison or result. Its placement adds no arithmetic.
   if op matches .scalar _ (.project ..) | .set _ (.lit _) then return 0
@@ -85,13 +94,9 @@ private def scalarBody (p : CheckedProc) (allowRefusal : Bool) : Bool := Id.run 
       continue
     | .jump target => targets := [target]
     | .step op yes no =>
-      if op matches .cmp .. | .boolEq .. then
-        cost := 1
-        targets := [yes,no]
-      else
-        let some charge := scalarCost? args op | return false
-        cost := charge
-        targets := [yes]
+      let some charge := scalarCost? args op allowRefusal | return false
+      cost := charge
+      targets := if op.mayFail then [yes,no] else [yes]
     | _ => return false
     let next := spent + cost
     if next > budget + 1 || cost > space then return false

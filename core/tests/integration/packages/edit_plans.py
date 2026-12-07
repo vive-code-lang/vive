@@ -245,6 +245,31 @@ fn first n =>
         assert bool(plan["imported_bodies"]["vive_first"]) == fixed
 
 
+def narrow_results(work):
+    (work / "vive.toml").write_text('[package]\nname="widths"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    body = """defaults word checked
+fn advance(n:u16) -> next:u16 = n + {step}
+fn compact n -> value:u8
+  u8.from_word value n ?
+fn first n -> out
+  next = advance(u16(n))?
+  return word(compact(word(next))?)
+fn other n -> out
+  next = advance(u16(n))?
+  return word(compact(word(next))?) + 1
+"""
+    for i, step in enumerate((1, 2, 1)):
+        (work / "lib.vive").write_text(body.format(step=step))
+        plan = build(work, i)
+        lib = ctypes.CDLL(plan["output"])
+        for name, extra in (("first", 0), ("other", 1)):
+            assert len(plan["imported_bodies"]["vive_" + name]) == 2
+            for n in (0, 253, 254, 255, 65534, 65535):
+                expected = (True, n + step + extra) if n + step <= 255 else (False, 99)
+                assert value(lib, name, n) == expected
+
+
 def tuple_results(work):
     (work / "vive.toml").write_text('[package]\nname="tuple"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
@@ -1021,6 +1046,8 @@ if __name__ == "__main__":
         fixed_windows(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-tuples-") as tmp:
         tuple_results(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-widths-") as tmp:
+        narrow_results(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-paths-") as tmp:
         scalar_paths(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-tests-") as tmp:

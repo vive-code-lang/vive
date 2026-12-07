@@ -885,6 +885,10 @@ supply an operand, as in `span.first + (span.count - 1) * span.step`.
 Reading a field, placing a word literal or returning a register adds
 no calculation. This lets a predicate such as `kind in [2 5 9]` share
 its definition with callers while charging each comparison.
+A checked cast or simple integer calculation costs one operation
+and one branch. For example, a helper returning `n + 1` for a
+`u16` can share a unit with each caller. At 65,535 the addition
+refuses, so the planner follows both outcomes and keeps the check.
 The estimate allows for a call and return. An indirect call passes
 each word or record input through an addressable slot. Count one store
 for each, and an address, store and read per additional result.
