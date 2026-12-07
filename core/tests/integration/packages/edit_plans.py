@@ -325,6 +325,9 @@ fn other val n -> out = choose(edit n)?
         ("result = 4", (True, 11), True),
         ("fail", (False, 99), True),
         ("n = 2\n    result = 4", (True, 6), False),
+        ("divmod result rem 80 n ?", (True, 18), True),
+        ("divmod result n 80 n ?", (True, 14), False),
+        ("divmod result rem 80 0 ?", (False, 99), True),
         ("result = 8", (True, 15), True),
     ]):
         (work / "lib.vive").write_text(source.format(arm=arm))
@@ -338,7 +341,7 @@ fn other val n -> out = choose(edit n)?
         assert files[user_file] == b"int host;"
         if i == 0:
             local = set(files)
-        # Only the editing arm needs the shared worker.
+        # The shared worker preserves writes to the live argument.
         assert len(files.keys() - local) == int(not inline)
 
 

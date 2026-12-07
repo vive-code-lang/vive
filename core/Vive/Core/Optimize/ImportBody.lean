@@ -41,6 +41,7 @@ def insertion? (q : CheckedProc) : Option Op := do
 private def scalarCost? (args : Array Slot) (op : Op) (allowRefusal : Bool) : Option Nat := do
   if op matches .cmp .. | .boolEq .. then return 1
   let dst ← match op with
+    | .divmod q r .. => if allowRefusal && !(args[r]?).any (·.live) then some q else none
     | .len d _ | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
     | .scalar d (.integer ..) | .scalar d (.octetOfWord _)
     | .scalar d (.copy _) | .scalar d (.project ..) => some d
@@ -51,7 +52,7 @@ private def scalarCost? (args : Array Slot) (op : Op) (allowRefusal : Bool) : Op
     guard allowRefusal
     match op with
     | .scalar _ (.integer f ..) => guard (f.fn matches .cast | .add | .sub | .mul | .neg)
-    | .scalar _ (.octetOfWord _) => pure ()
+    | .divmod .. | .scalar _ (.octetOfWord _) => pure ()
     | _ => none
     return Loops.Work.units {arithmetic := 1, branches := 1}
   -- A literal in a fresh slot is available directly to the later

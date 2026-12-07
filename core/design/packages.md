@@ -951,6 +951,10 @@ A checked cast or simple integer calculation costs one operation
 and one branch. For example, a helper returning `n + 1` for a
 `u16` can share a unit with each caller. At 65,535 the addition
 refuses, so the planner follows both outcomes and keeps the check.
+The same native rule accepts `divmod q r n d ?` when both destination
+slots are fresh. The planner charges one division and, if the divisor
+may be zero, one branch. A caller can use the quotient, the remainder
+or both directly. [Placement and refusal examples](../tests/integration/packages/edit_plans.py)
 The estimate allows for a call and return. An indirect call passes
 each word or record input through an addressable slot. Count one store
 for each, and an address, store and read per additional result.
