@@ -12,7 +12,7 @@ Choose a container by how the caller needs to access its elements. A shared look
 | Find a key and return its associated value | `HashMap<K,V>` | [Map API](map.md), [owned hash collections](owned-collections.md) |
 | Check membership or combine sets | `HashSet<K>` | [Set operations](owned-collections.md), [lazy set algebra](../bench/set-algebra/README.md) |
 | Visit entries in key order, including bounded ranges | `BTreeMap<K,V>`, `BTreeSet<K>` | [Ordered collections](btree.md), [borrowed iteration](borrowed-iteration.md) |
-| Repeatedly remove the highest priority | `BinaryHeap<T>` | [Heap implementation](binary_heap.vive), [heap client](../bench/algorithms/heap.vive) |
+| Repeatedly remove the highest priority | `BinaryHeap<T>` | [Heap storage](heap_storage.vive), [heap client](../bench/algorithms/heap.vive) |
 
 ## Move, edit, and recover a sequence
 
@@ -36,7 +36,7 @@ Reserve and shrink preserve residents as their slots move. Clear disposes of res
 
 ## Maintain a priority queue
 
-When its element type is mobile, `BinaryHeap<T>` can move into a [host owner](../design/packages.md#own-a-private-record-in-the-caller) or to a worker. The max-heap borrows priorities for comparisons and swaps complete elements. `heap_push` preserves the incoming item on refused allocation. `heap_pop` transfers the largest item and refuses on an empty heap. Each needs O(log n) comparisons. Build from a vector in O(n), borrow the root, or use a root guard to change its priority or remove it. A shared slice exposes heap order. Converting to a sorted vector yields ascending order. [Implementation](binary_heap.vive) · [Storage](../bench/heap-storage/README.md) · [Root edits](../bench/heap-peek-mut/README.md) · [Priority declarations](../bench/priority-algorithms/README.md)
+When its element type is mobile, `BinaryHeap<T>` can move into a [host owner](../design/packages.md#own-a-private-record-in-the-caller) or to a worker. The max-heap borrows priorities for comparisons and swaps complete elements. `heap_push` preserves the incoming item on refused allocation. `heap_pop` transfers the largest item and refuses on an empty heap. Each needs O(log n) comparisons. Build from a vector in O(n), borrow the root, or use a root guard to change its priority or remove it. A shared slice exposes heap order. Converting to a sorted vector yields ascending order. [Queue operations](heap_storage.vive) · [Traversal and conversion](binary_heap.vive) · [Storage](../bench/heap-storage/README.md) · [Root edits](../bench/heap-peek-mut/README.md) · [Priority declarations](../bench/priority-algorithms/README.md)
 
 Append retains both heaps on refusal. Drain transfers elements from either end of the backing and returns the original allocation. Retain restores heap order after the caller chooses what to remove. Shrinking preserves priority and backing order. [Append](../bench/heap-append/README.md) · [Drain](../bench/heap-drain/README.md) · [Retain](../bench/heap-retain/README.md) · [Shrink](../bench/sequence-shrink/README.md)
 

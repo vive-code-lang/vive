@@ -1,35 +1,14 @@
-imports indexed_heap owned_vector vector_into_iter vector_iter swap
-places: word
-places heap:BinaryHeap<T> cells:buffer<T> vec:Vector<T> item:T
+pub imports heap_storage
+imports indexed_heap vector_into_iter vector_iter swap
+
+instantiate HeapOperations
+arithmetic wrapping
 places scan:HeapRetain<T> guard:HeapPeekMut<T> edit:HeapRootEdit<T>
 places drain:HeapDrain<T> iter:HeapIter<T>@heap
 places inner:VectorIter<T>@cells
-signature View<T> heap:&BinaryHeap<T>
-signature Reader<T> edit heap:&BinaryHeap<T>
 signature Cursor<T> edit heap:&BinaryHeap<T> edit iter
-arithmetic wrapping
-
-# Every initialized cell belongs to the heap. Read loans compare residents
-# in place. Each swap transfers both complete owned values.
-private mobile record BinaryHeap<T> cells:buffer<T>
-
-fn heap_drop<T> take heap
-  drop heap
 
 namespace heap
-
-fn init<T> ?heap, cap -> heap
-  let cells
-  buffer.init cells cap ?
-  pack heap cells
-
-fn len:View -> n = heap.cells.len
-fn len_ref:View -> n = heap.cells.len
-fn is_empty:View -> empty = heap.cells.len == 0
-fn capacity_ref:View -> count = heap.cells.capacity
-
-# Iteration borrows the backing vector in heap order.
-fn as_slice:Reader -> view:slice<T>@heap = heap.cells[..]
 
 private record HeapIter<T> anchored BinaryHeap<T> via cells inner:VectorIter<T>
 
@@ -60,20 +39,6 @@ static for step _ in IterSteps
     with edit iter as ..
       invoke vector_iter_{step} cells inner item ?
 
-static for operation in [reserve reserve_exact]
-  fn operation<T> edit heap, additional
-    invoke vector_{operation} heap.cells additional ?
-
-# Preserving vector order also preserves the heap.
-fn shrink_to<T> edit heap minimum
-  invoke vector_shrink_to heap.cells minimum ?
-
-fn shrink_to_fit<T> edit heap
-  invoke shrink_to heap 0 ?
-
-fn clear<T> edit heap
-  invoke vector_clear heap.cells either
-
 # A drain owns the heap until the caller recovers its empty storage.
 resource HeapDrain<T> inner:VectorDrain<T>
 
@@ -94,60 +59,6 @@ static for operation in [finish_empty close]
     with move drain as ..
       cells := vector_drain_{operation}(move inner)?
       pack heap cells
-
-private sift_up<T> edit cells pos
-  order = 0
-  while pos != 0
-    parent = pos - 1 >> 1
-    invoke vector_order_at cells parent pos order ?
-    guard order == 0 else done
-    buffer.swap cells pos parent ?
-    pos = parent
-  done:
-
-fn push<T> edit heap take item ! item
-  with edit heap as ..
-    pos = cells.len
-    invoke vector_push cells item ?
-    # A successful push made pos resident. Each parent is earlier.
-    sift:
-    sift_up .. else sift
-
-fn pop<T> edit heap -> item
-  with edit heap as ..
-    n = cells.len
-    guard n != 0 else empty
-    n -= 1
-    buffer.swap cells 0 n else empty
-    buffer.take cells item else restore
-    order = pos = 0
-    parents = n >> 1
-    while pos < parents
-      child = pos + pos + 1
-      right = child + 1
-      guard right < n else sink
-      both:
-      invoke vector_order_at cells child right order else both
-      select.lt child order 1 right child
-      sink:
-      buffer.swap cells pos child else sink
-      pos = child
-    rise:
-    sift_up .. else rise
-    return
-    restore:
-    buffer.swap cells 0 n -> empty, empty
-    empty:
-    fail
-
-private sift<T> edit vec, base start stop
-  expand IndexedSift vec vector_compare_at buffer.swap
-
-private build_range<T> edit vec, first size
-  parent = size >> 1
-  while parent
-    parent -= 1
-    invoke sift vec first parent size ?
 
 # The prefix [0,left) is unvisited. Removing its last item can move
 # a survivor from the visited suffix into that position.
@@ -188,25 +99,6 @@ fn retain_close<T> take scan -> heap ! scan
   with move scan as ..
     if repair then build_range(edit cells, 0, cells.len)?
     pack heap cells
-
-private drain_range<T> edit vec first size
-  root = 0
-  while size > 1
-    size -= 1
-    at = first + size
-    buffer.swap vec first at ?
-    invoke sift vec first root size ?
-
-namespace
-
-fn vector_heap_sort_range<T> edit vec first, end
-  n = vec.len
-  guard first <= end, end <= n
-  size = end - first
-  heap_build_range .. ?
-  heap_drain_range .. ?
-
-namespace heap
 
 # Reserve before taking the first element so refusal preserves both heaps.
 private extend<T> edit base tail:buffer<T> edit n, m edit total
@@ -256,8 +148,6 @@ fn into_sorted_vector<T> take heap -> vec ! heap
     first = 0
     n = vec.len
     drain_range .. n ?
-
-fn peek:Reader -> item:&T@heap = &heap.cells[0]
 
 # A peek guard owns the heap until release, pop or an edit.
 resource HeapPeekMut<T> heap:BinaryHeap<T>

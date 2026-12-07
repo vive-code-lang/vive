@@ -1,4 +1,4 @@
-imports three_way_partition order_policy indexed_sort rearrange binary_heap
+imports three_way_partition order_policy indexed_sort rearrange heap_storage
 
 places: word
 signature edit: vec:Vector<T>
