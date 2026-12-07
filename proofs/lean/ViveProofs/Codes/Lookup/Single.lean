@@ -11,7 +11,7 @@ abbrev Built := Vive.Surface.Frame.CodeLookup.Single.Image
 
 def Columns (t : Layout p byLength) (b : Built) :=
   t.selectors.words = b.selectors.map Nat.toUInt64 ∧
-  t.rows.words = b.rows.map Nat.toUInt64 ∧ t.names.words = b.bytes.map Nat.toUInt64
+  t.rows.words = b.rows.map Nat.toUInt64 ∧ t.names.words = b.bytes.toArray.map Nat.toUInt64
 
 instance : Decidable (Columns t b) := by unfold Columns; infer_instance
 

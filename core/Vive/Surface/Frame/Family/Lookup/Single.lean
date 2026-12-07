@@ -20,11 +20,11 @@ structure Shape where
   lengthBits : Nat
   tagBits : Nat
   byLength : Bool := false
+  offsetBits : Nat := (longest-width).log2+1
 
 def Shape.shift (s : Shape) := 64 - s.slots.log2
 def Shape.dirShift (s : Shape) := 64 - s.directory.log2
 
-def Shape.offsetBits (s : Shape) := (s.longest-s.width).log2+1
 def Shape.offsetMask (s : Shape) := (1 <<< s.offsetBits)-1
 
 def Shape.row (s : Shape) (offset tag length : Nat) :=
@@ -42,6 +42,23 @@ def viable (slots free count : Nat) : Bool := Id.run do
     if remaining == 0 then return false
   return true
 
+/-- Reads beyond the index and the first offset per key. Once the
+    spelling words and remaining offset probes exceed both thresholds,
+    the estimate is sufficient for either placement. -/
+private def extraReads (names : Array Item) (slots words : Nat) := Id.run do
+  let enough := 2*names.size
+  if words > enough then return words
+  let mut counts := Array.replicate slots 0
+  let mut reads := words
+  for (key,_) in names do
+    let i := Packing.index (slots-1) key
+    let j := counts[i]! + 1
+    counts := counts.set! i j
+    if j > 1 then
+      reads := reads + j.log2
+      if reads > enough then return reads
+  return reads
+
 /-- The indexed worker reads the hash bytes and bucket endpoints, an
     offset per candidate, and all stored words of the matching name.
     In a balanced bucket, the j-th node by depth costs 1 + log₂ j
@@ -50,17 +67,15 @@ def viable (slots free count : Nat) : Bool := Id.run do
     directory byte, pair of windows, row and complete spelling. Selecting
     by length removes the initial byte read and overlaps the suffix read
     with the directory access. -/
-def layouts (names : Array Item) : Option (Nat × List Shape) := do
+def layouts (names : Array Item) : Option (Nat × Nat × List Shape) := do
   let n := names.size
   let slots := Packing.count n
   guard (slots > 1 && slots ≤ Core.TableSpec.maxCount)
-  let mut counts := Array.replicate slots 0
   let mut shortest := Core.TableSpec.maxCount
   let mut longest := 0
   let mut largest := 0
   let mut words := 0
   let mut bytes := 0
-  let mut offsets := 0
   for (key,tag) in names do
     guard (!key.isEmpty)
     bytes := bytes + key.size
@@ -69,28 +84,23 @@ def layouts (names : Array Item) : Option (Nat × List Shape) := do
     longest := max longest key.size
     largest := max largest tag
     words := words + (key.size + 7) / 8
-    let i := Packing.index (slots-1) key
-    let j := counts[i]! + 1
-    counts := counts.set! i j
-    offsets := offsets + 1 + j.log2
-  let reads := 2*n + offsets + words
-  guard (reads > 4*n)
-  let s : Shape := ⟨shortest,longest,min 4 (Literals.width shortest),slots,max 2 (slots/2),
-    longest.log2+1,largest.log2+1,false⟩
+  let s : Shape :=
+    { shortest, longest, width := min 4 (Literals.width shortest), slots, directory := max 2 (slots/2),
+      lengthBits := longest.log2+1, tagBits := largest.log2+1 }
   let bound := s.row (bytes-1) largest longest
   guard (bound < 2^64)
   let old := cellBytes (2^(8 * min 8 longest)-1) * words + cellBytes (8*words)*(n+1) +
     cellBytes largest*n + cellBytes n*(slots+1)
   let used := bytes + slots*cellBytes bound
   let budget := old - used
-  let sampled := if reads > 5*n && s.directory ≤ budget then [s] else []
+  let sampled := if s.directory ≤ budget then [s] else []
   let count := longest-shortest+1
   -- Price the final key and a bucket of average size halfway through
   -- the assignment before allocating the actual buckets.
   let average := n/count
   if count ≤ budget && viable slots (slots-n+1) 1 && viable slots (slots-(n-average)/2) average then
-    return (budget, {s with directory:=count,byLength:=true} :: sampled)
-  return (budget, sampled)
+    return (budget, words, {s with directory:=count,byLength:=true} :: sampled)
+  return (budget, words, sampled)
 
 def Shape.sample (s : Shape) (name : Array UInt8) (offset : Nat) :=
   let first := name[offset]!.toUInt64
@@ -107,19 +117,18 @@ def Shape.bucket (s : Shape) (key : Array UInt8) :=
 /-- Equal lengths use a single offset. Its low bits give the position
     within the key. The high bits supply more placements for short keys. -/
 def Shape.selector (s : Shape) (bits size trial : Nat) :=
-  if !s.byLength then trial else
+  if !s.byLength || bits == 0 then trial else
   let count := size-s.width+1
   (trial%count) ||| ((trial/count) <<< bits)
 
-def Shape.position (s : Shape) (shift : UInt64) (mask salt : Nat) (key : Array UInt8) :=
+private def Shape.term (s : Shape) (mask salt : Nat) (key : Array UInt8) :=
   let last := key.size-s.width
-  let v := if s.byLength then
-    s.sample key (salt &&& mask) + 8*s.sample key last + salt.toUInt64
+  if s.byLength then
+    s.sample key (salt &&& mask) + 8*s.sample key last
   else
     let left := s.sample key (last*(salt%16)/16)
     let right := s.sample key (last-last*(salt/16)/16)
-    left + 211*right + key.size.toUInt64 + salt.toUInt64
-  ((v*factor) >>> shift).toNat
+    left + 211*right + key.size.toUInt64
 
 /-- The two grids cover every byte when their step is at most the
     window width. For a longer key, check the possible samples once.
@@ -136,7 +145,60 @@ structure Image where
   shape : Shape
   selectors : Array Nat
   rows : Array Nat
-  bytes : Array Nat
+  spellings : Array Item
+
+@[specialize] private def assign? (names : Array Item) (s : Shape) (buckets order : Array (List Nat))
+    (term : Nat → Nat → UInt64) : Option Image := do
+  let bits := s.offsetBits
+  let shift := s.shift.toUInt64
+  let mut selectors := Array.replicate s.directory 0
+  -- Zero marks a committed slot. Each trial uses a new stamp so a
+  -- failed assignment leaves all its slots immediately available.
+  let mut stamp := 1
+  let mut marks := Array.replicate s.slots 1
+  let mut positions := Array.replicate names.size 0
+  for group in order do
+    for i in group do
+      let mut assigned := false
+      for trial in [:attempts] do
+        let salt := s.selector bits (i+s.shortest) trial
+        stamp := stamp+1
+        assigned := true
+        for index in buckets[i]! do
+          let v := term index salt + salt.toUInt64
+          let j := ((v*factor) >>> shift).toNat
+          if marks[j]! == 0 || marks[j]! == stamp then
+            assigned := false
+            break
+          marks := marks.set! j stamp
+          positions := positions.set! index j
+        if assigned then
+          for index in buckets[i]! do
+            marks := marks.set! positions[index]! 0
+          selectors := selectors.set! i salt
+          break
+      guard assigned
+  let mut offset := 0
+  let mut rows := Array.replicate s.slots 0
+  for i in [:names.size] do
+    let (key,tag) := names[i]!
+    rows := rows.set! positions[i]! (s.row offset tag key.size)
+    offset := offset + key.size
+  return ⟨s,selectors,rows,names⟩
+
+/-- Displacements cannot separate identical terms within one length. -/
+private def endpoints? (names : Array Item) (s : Shape) (buckets : Array (List Nat)) : Option (Array UInt64) := do
+  -- A single length already gives a constant selector and window.
+  guard (s.shortest != s.longest)
+  let terms := names.map fun (key,_) => s.term 0 0 key
+  for indices in buckets do
+    if indices.length < 2 then continue
+    let mut seen : Std.HashSet UInt64 := {}
+    for i in indices do
+      let h := terms[i]!
+      guard (!seen.contains h)
+      seen := seen.insert h
+  return terms
 
 /-- Assign the largest buckets first, using a counting sort. -/
 def place? (names : Array Item) (s : Shape) : Option Image := do
@@ -164,56 +226,33 @@ def place? (names : Array Item) (s : Shape) : Option Image := do
       if num > 0 then
         free := free - num*count
         guard (viable s.slots (free+count) count)
-  let bits := s.offsetBits
+    -- A fixed prefix overlaps both key reads with the directory access.
+    if let some terms := endpoints? names s buckets then
+      let fixed := {s with offsetBits:=0}
+      if let some image := assign? names fixed buckets order (fun i _ => terms[i]!) then return image
   let mask := s.offsetMask
-  let shift := s.shift.toUInt64
-  let mut selectors := Array.replicate s.directory 0
-  -- Zero marks a committed slot. Each trial uses a new stamp so a
-  -- failed assignment leaves all its slots immediately available.
-  let mut stamp := 1
-  let mut marks := Array.replicate s.slots 1
-  let mut positions := Array.replicate names.size 0
-  for group in order do
-    for i in group do
-      let mut assigned := false
-      for trial in [:attempts] do
-        let salt := s.selector bits (i+s.shortest) trial
-        stamp := stamp+1
-        assigned := true
-        for index in buckets[i]! do
-          let j := s.position shift mask salt names[index]!.1
-          if marks[j]! == 0 || marks[j]! == stamp then
-            assigned := false
-            break
-          marks := marks.set! j stamp
-          positions := positions.set! index j
-        if assigned then
-          for index in buckets[i]! do
-            marks := marks.set! positions[index]! 0
-          selectors := selectors.set! i salt
-          break
-      guard assigned
-  let mut bytes := #[]
-  let mut rows := Array.replicate s.slots 0
-  for i in [:names.size] do
-    let (key,tag) := names[i]!
-    rows := rows.set! positions[i]! (s.row bytes.size tag key.size)
-    for b in key do bytes := bytes.push b.toNat
-  return ⟨s,selectors,rows,bytes⟩
+  assign? names s buckets order (fun i salt => s.term mask salt names[i]!.1)
 
 def Image.selectorBound (t : Image) := t.selectors.foldl max 0
 
 def generate? (names : Array Item) : Option Image := do
-  let (budget, shapes) ← layouts names
+  let (budget, words, shapes) ← layouts names
+  let reads := Thunk.mk fun _ => extraReads names (Packing.count names.size) words
   shapes.findSome? fun shape => do
+    let cost := if shape.byLength then names.size else 2*names.size
+    guard (words > cost || reads.get > cost)
     let image ← place? names shape
     guard (shape.directory * cellBytes image.selectorBound ≤ budget)
     return image
 
+/-- Flatten the original spellings once for the table declaration. -/
+def Image.bytes (t : Image) :=
+  t.spellings.foldr (fun (key,_) tail => key.foldr (fun b xs => b.toNat :: xs) tail) []
+
 def Image.render (t : Image) (group : String) :=
   Packing.table group "selectors" t.selectors.toList t.selectorBound ++
   Packing.table group "rows" t.rows.toList (t.rows.foldl max 0) ++
-  Packing.table group "names" t.bytes.toList 255
+  Packing.table group "names" t.bytes 255
 
 def Shape.parameters (s : Shape) :=
   let layout := if s.width == 1 then "u8" else s!"u{8*s.width}le"
