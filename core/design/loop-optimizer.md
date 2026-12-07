@@ -625,9 +625,9 @@ Run `vive loops core/tests/integration/typed_lanes/maps.vive copy_cells`
 to see where each stream starts and how far it advances per iteration.
 In JSON, `unknownAffineAccesses` lists sites without an address in the
 initial analysis. Inspect the selected offer’s `variants` to see which
-addresses the entry guards recover. Each `products` row identifies the
-high-word instruction, the index into that variant’s `spans`, and the
-factor that converts its input to the stream’s address.
+addresses the entry guards recover. Each `fittedArithmetic` row gives
+the decision (`kind`), its instruction (`pc`), the index into `spans`
+(`span`) and the factor that scales the sum to an address (`unit`).
 
 A run of `n` four-byte cells starting at cell `first` fits when
 `4 * (first + n) <= len(dst)` in mathematical integers. That one
@@ -639,12 +639,13 @@ wrapping byte offsets, checked cell offsets and any earlier writes.
 The address alone cannot establish that the index fits. For instance,
 multiplying a 64-bit index by two discards its top bit. The
 [stream validator](../Vive/Core/Optimize/Elision/Stream.lean) checks a
-second equation for the index **at the multiplication**. On the fitted
-path, [`Approved.high_zero`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
-proves that the high word is zero. Every use, including a check for
-overflow, sees that value. If only the address is proved, the loop can
-still omit the access check and keep the original multiplication.
-The separate rule for addition assumes bounds on both addends.
+second equation for the index **at the multiplication**. For a checked
+sum, it checks both the sum and the tested addend **at the comparison**.
+On each admitted lap, [`Approved.fitted_arithmetic`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
+proves that the high word is zero (`highZero`) or that the sum is at
+least the base term (`aboveBase`) or the lap term (`aboveLap`). Every
+use of the high word sees the same value. When a rule fails validation,
+the optimizer can retain the other rule and the access proof.
 
 Some cell indices need no dynamic overflow test. For a word mask,
 `64 - clz(mask)` ranges from 0 to 64, so scaling a bit position below

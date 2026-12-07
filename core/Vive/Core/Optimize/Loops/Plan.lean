@@ -34,7 +34,7 @@ private def knownLaps (f : Facts p) : Option Nat := do
 private def preflightWork (c : Ordered.Counted) : Work :=
   {arithmetic := c.fit.size * 2 + c.motion.items.size, branches := c.fit.size + c.guards.length + 1}
 
-private def guardSavings (v : Ordered.Counted) := v.spans.size + v.arithmetic.tests.size + v.arithmetic.products.size
+private def guardSavings (v : Ordered.Counted) := v.spans.size + v.arithmetic.tests.size + v.arithmetic.facts.size
 private def guardPrice (v : Ordered.Counted) := v.fit.size + v.arithmetic.bounded.toNat + v.fields.inputs.length
 
 /-- Short copies use two endpoint transfers after a size dispatch. -/

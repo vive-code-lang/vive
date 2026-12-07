@@ -196,63 +196,80 @@ def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
 def records (p : CheckedProc) (rows : Table) (s : Span) :=
   (fieldAt p s).any (fun g => (rows.getD s.pc []).contains g)
 
-/-- The factor on an address can also bound a product at a different site.
-    Read that site's own operand before multiplying by the literal. -/
-structure Product where
+inductive FittedKind where
+  | high | aboveBase | aboveLap
+  deriving BEq, DecidableEq
+
+/-- Identify the fitted span and the factor applied to an unscaled sum. -/
+structure Fitted where
   field : Nat
   unit : Nat
+  kind : FittedKind
 
-def Product.input? (q : Product) (a b : Arg) : Option Arg :=
+def Fitted.input? (q : Fitted) (a b : Arg) : Option Arg :=
   match a, b with
   | .lit k, .reg i | .reg i, .lit k => if k.toNat ≤ q.unit then some (.reg i) else none
   | _, _ => none
 
-def Product.at? (q : Product) (p : CheckedProc) (pc : Nat) (spans : Array Span) : Option Equation := do
+def unscaled (arg base : Arg) (scale step : Nat) :=
+  equation (.arg arg) ((Form.literal 0).plus (.arg base) scale) step
+
+/-- Read the original inputs at the producer or comparison. The scaled
+    address alone does not determine the high bits of either operand. -/
+def Fitted.terms? (q : Fitted) (op : Op) (base : Arg) (scale step : Nat) : Option (List Equation) :=
+  match q.kind, op with
+  | .high, .bin .mulHi _ x y => (q.input? x y).map fun a => [unscaled a base scale step]
+  | .aboveBase, .cmp .le x y => some [unscaled x base scale 0, unscaled y base scale step]
+  | .aboveLap, .cmp .le x y => some [unscaled x base 0 step, unscaled y base scale step]
+  | _, _ => none
+
+def Fitted.at? (q : Fitted) (p : CheckedProc) (pc : Nat) (spans : Array Span) : Option (List Equation) := do
   let s ← spans[q.field]?
-  let .step (.bin .mulHi _ x y) .. ← p.code[pc]? | none
-  let arg ← q.input? x y
+  let .step op .. ← p.code[pc]? | none
   let scale := s.scale.toNat / q.unit
   let step := s.step.toNat / q.unit
   if 0 < q.unit ∧ s.scale = ↑(scale*q.unit) ∧ s.step = ↑(step*q.unit) ∧ s.offset = 0 then
-    some (equation (.arg arg) ((Form.literal 0).plus (.arg s.base) scale) step)
+    q.terms? op s.base scale step
   else none
 
-abbrev Products := List (Nat × Product)
+abbrev Arithmetic := List (Nat × Fitted)
 
-def Product.recorded (p : CheckedProc) (spans : Array Span) (rows : Table) (item : Nat × Product) :=
-  (item.2.at? p item.1 spans).any ((rows.getD item.1 []).contains ·)
+def Fitted.recorded (p : CheckedProc) (test : Nat) (spans : Array Span) (rows : Table) (item : Nat × Fitted) :=
+  item.1 != test && (item.2.at? p item.1 spans).any fun es => es.all ((rows.getD item.1 []).contains ·)
 
 structure Schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards) (spans : List Span)
-    (inputs : Frames) (products : Products := []) where
+    (inputs : Frames) (fitted : Arithmetic := []) where
   test : Test p t
   control : controls p t head members
   trace : Trace p head members given (spans.map (·.view)) inputs
   tested : test.counter ∈ trace.rows.getD t.test [] ∧ test.limit ∈ trace.rows.getD t.test []
   indexed : spans.all (records p trace.rows)
-  factors : products.all (Product.recorded p spans.toArray trace.rows)
+  factors : fitted.all (Fitted.recorded p t.test spans.toArray trace.rows)
 
 private def schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames) (control : controls p t head members) (products : Products) (flip : Bool) :
-    Option (Schedule p head members t given spans inputs products) := do
+    (spans : List Span) (inputs : Frames) (control : controls p t head members) (fitted : Arithmetic) (flip : Bool) :
+    Option (Schedule p head members t given spans inputs fitted) := do
   let test ← Test.read? p t flip
   let fields ← spans.mapM fun s => (fieldAt p s).map (s.pc,·)
-  let indexed := if products.isEmpty then #[] else spans.toArray
-  let extra ← products.mapM fun (pc,q) => (q.at? p pc indexed).map (pc,·)
+  let indexed := if fitted.isEmpty then #[] else spans.toArray
+  let demands ← fitted.foldlM (fun prior (pc,q) => do
+    let terms ← q.at? p pc indexed
+    return terms.foldl (fun ds g => (pc,g) :: ds) prior) fields
   let cert ← certify p head members given (spans.map (·.view))
-    ((t.test,test.counter) :: (t.test,test.limit) :: (extra ++ fields)) inputs
+    ((t.test,test.counter) :: (t.test,test.limit) :: demands) inputs
   if hit : test.counter ∈ cert.rows.getD t.test [] ∧ test.limit ∈ cert.rows.getD t.test [] ∧
-      spans.all (records p cert.rows) ∧ products.all (Product.recorded p indexed cert.rows) then
+      spans.all (records p cert.rows) ∧ fitted.all (Fitted.recorded p t.test indexed cert.rows) then
     return ⟨test,control,cert,⟨hit.1,hit.2.1⟩,hit.2.2.1,by
-      cases products with
+      cases fitted with
       | nil => rfl
       | cons _ _ => exact hit.2.2.2⟩
   none
 
 def check (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames) (products : Products := []) :
-    Option (Schedule p head members t given spans inputs products) :=
+    (spans : List Span) (inputs : Frames) (fitted : Arithmetic := []) :
+    Option (Schedule p head members t given spans inputs fitted) :=
   if control : controls p t head members then
-    let tryOrder := schedule p head members t given spans inputs control products
+    let tryOrder := schedule p head members t given spans inputs control fitted
     (tryOrder false).orElse fun _ => tryOrder true
   else none
 
@@ -262,17 +279,17 @@ def check (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Gua
 def zeroAt (slot : Nat) := (Form.literal 0).plus (.term (.word slot)) (-1)
 
 def Certified (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames := .opaque) (products : Products := []) : Prop :=
-  (spans = [] ∧ products = []) ∨ Nonempty (Schedule p head members t given spans inputs products) ∨
+    (spans : List Span) (inputs : Frames := .opaque) (fitted : Arithmetic := []) : Prop :=
+  (spans = [] ∧ fitted = []) ∨ Nonempty (Schedule p head members t given spans inputs fitted) ∨
     AtEntry p head members [zeroAt t.counter] ∧
-    Nonempty (Schedule p head members t ((t.counter,0) :: given) spans inputs products)
+    Nonempty (Schedule p head members t ((t.counter,0) :: given) spans inputs fitted)
 
 def validate (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames := .opaque) (products : Products := []) :
-    Option (PLift (Certified p head members t given spans inputs products)) := do
-  if empty : spans.isEmpty ∧ products.isEmpty then return ⟨.inl (by simpa using empty)⟩
-  if let some c := check p head members t given spans inputs products then return ⟨.inr (.inl ⟨c⟩)⟩
-  let c ← check p head members t ((t.counter,0) :: given) spans inputs products
+    (spans : List Span) (inputs : Frames := .opaque) (fitted : Arithmetic := []) :
+    Option (PLift (Certified p head members t given spans inputs fitted)) := do
+  if empty : spans.isEmpty ∧ fitted.isEmpty then return ⟨.inl (by simpa using empty)⟩
+  if let some c := check p head members t given spans inputs fitted then return ⟨.inr (.inl ⟨c⟩)⟩
+  let c ← check p head members t ((t.counter,0) :: given) spans inputs fitted
   let proof ← verifyEntry p head members [zeroAt t.counter]
   return ⟨.inr (.inr ⟨proof.down,⟨c⟩⟩)⟩
 

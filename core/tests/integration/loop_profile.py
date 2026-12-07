@@ -95,7 +95,8 @@ def guarded_cells():
     spans = variant['spans']
     assert {s['view']: (s['base'], s['scale'], s['step']) for s in spans} == {
         'src': ('%row', 8, 4), 'dst': ('%first', 4, 4)}
-    product, = variant['products']
+    product, = variant['fittedArithmetic']
+    assert product['kind'] == 'highZero'
     assert product['unit'] == 4 and spans[product['span']]['view'] == 'dst'
 
 

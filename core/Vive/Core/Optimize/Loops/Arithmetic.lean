@@ -106,30 +106,45 @@ private def Growth.visits (g : Growth) (bound : Nat) : Nat := Id.run do
     x := x*g.scale + g.bias
   return visits
 
-open Optimizer.Elision.Stream (Product)
+open Optimizer.Elision.Stream (Fitted)
 
 structure Plan where
   tests : Std.HashSet Nat := {}
   maxLaps : Nat := UInt64.size-1
-  products : Std.HashMap Nat Product := {}
+  facts : Std.HashMap Nat Fitted := {}
   deriving Inhabited
 
 def Plan.bounded (a : Plan) : Bool := a.maxLaps < top
 
-/-- Propose the original high-product site. Its own operand must
-    satisfy the stream equation before the renderer substitutes zero. -/
-private def product? (units : Std.HashMap SSA.Value Product) (test : SSA.WordFacts.Fits) :
-    Option (Nat × Product) := do
-  let .result pc _ true := test.result | none
+def Plan.highZero (a : Plan) (pc : Nat) : Bool :=
+  a.facts[pc]?.any (·.kind == .high)
+
+def Plan.taken (a : Plan) (pc : Nat) : Bool :=
+  a.tests.contains pc || a.facts[pc]?.any (·.kind != .high)
+
+structure Translation where
+  span : Span
+  sum : SSA.Value
+  lap : SSA.Value
+  unit : Nat
+
+/-- Propose the operands that need their own equations. The stream
+    checker reads the physical slots again at the corresponding site. -/
+private def fitted? (units : Std.HashMap SSA.Value (Nat × Translation))
+    (pc : Nat) (left : SSA.Word) (test : SSA.WordFacts.Fits) : Option (Nat × Fitted) := do
   match test.op, test.left, test.right with
+  | .add, _, _ =>
+    let (i,t) ← units[test.result]?
+    return (pc,⟨i,t.unit,if left.value? == some t.lap then .aboveLap else .aboveBase⟩)
   | .mul, .use v, .literal k | .mul, .literal k, .use v =>
-    let q ← units[v]?
-    guard (k.toNat ≤ q.unit)
-    return (pc,q)
+    let .result producer _ true := test.result | none
+    let (i,t) ← units[v]?
+    guard (k.toNat ≤ t.unit)
+    return (producer,⟨i,t.unit,.high⟩)
   | _, _, _ => none
 
 /-- Use fitted addresses before asking for a bound on a recurrence. -/
-def select (defs : Definitions p) (r : Region) (units : Std.HashMap SSA.Value Product) :
+def select (defs : Definitions p) (r : Region) (units : Std.HashMap SSA.Value (Nat × Translation)) :
     Plan := Id.run do
   let mut out : Plan := {}
   let mut memo : Memo := {}
@@ -138,11 +153,8 @@ def select (defs : Definitions p) (r : Region) (units : Std.HashMap SSA.Value Pr
     if pc == r.header || defs.decisions.contains pc then continue
     let .step (.cmp cmp a b) .. := p.graph.sites[pc]!.instruction | continue
     let some test := SSA.WordFacts.noWrap? p cmp a b | continue
-    if test.op matches .add && units.contains test.result then
-      out := {out with tests := out.tests.insert pc}
-      continue
-    if let some (site,q) := product? units test then
-      out := {out with products := out.products.insert site q}
+    if let some (site,q) := fitted? units pc a test then
+      out := {out with facts := out.facts.insert site q}
       continue
     let (x,m) := (project p r test.left).run memo
     let (y,m) := (project p r test.right).run m
@@ -172,18 +184,13 @@ private def factor (p : CheckedProc) (r : Region) (v : SSA.Value) : SSA.Value ×
   | .step (.bin .shl _ (.use w) (.literal k)) .. => return (w,Linear.signed ((1 : UInt64) <<< (k % 64)))
   | _ => return (v,1)
 
-structure Translation where
-  span : Span
-  sum : SSA.Value
-  unit : Nat
-
 /-- Recover `(base * scale + lap * step) * unit` for a zero-based cursor. -/
 def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
     Array Translation := Id.run do
   unless !t.postTest && t.phase == 0 && t.step == 1 && t.relation == .less do return #[]
   let some recu := f.recurrences.find? (·.home == t.counter) | return #[]
   unless recu.initial.all (·.2 == .literal 0) do return #[]
-  let base? : SSA.Word → SSA.Word → Option (Arg × Int × Int) := fun i b => do
+  let base? : SSA.Word → SSA.Word → Option (Arg × Int × Int × SSA.Value) := fun i b => do
     let .use cursor := i | none
     let (index,step) := factor p r cursor
     guard (index == recu.value)
@@ -193,7 +200,7 @@ def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
     | .param pc _ | .result pc .. => guard (!r.contains pc)
     | .input _ => pure ()
     | _ => none
-    return (← headerArg? p r base,scale,step)
+    return (← headerArg? p r base,scale,step,cursor)
   let unscaled := fun (s : Span) => s.scale == 1 && s.step == 1
   let address? := fun pc (a : Optimizer.Access) => do
     let .reg slot := a.index | none
@@ -201,11 +208,11 @@ def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
     let (sum,unit) := factor p r v
     let .result defPC _ true := sum | none
     let .step (.bin .add _ x y) .. := p.graph.sites[defPC]!.instruction | none
-    let (base,scale,step) ← base? x y <|> base? y x
+    let (base,scale,step,lap) ← base? x y <|> base? y x
     guard (unit > 0 && scale > 0 && step > 0)
     let s : Span := ⟨pc,a.owner,a.width,base,scale*unit,0,step*unit⟩
     guard (s.scale < (UInt64.size : Int) && (unscaled s || s.step == (a.width : Int)))
-    return (⟨s,sum,unit.toNat⟩ : Translation)
+    return (⟨s,sum,lap,unit.toNat⟩ : Translation)
   -- Version scaled streams together. A remaining indexed refusal in the
   -- hot lap can prevent native vectorization of the longer version.
   let (out,complete) := f.foldAccesses r ((#[] : Array Translation), true) fun (out,complete) pc a known =>

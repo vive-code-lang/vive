@@ -98,11 +98,11 @@ theorem Approved.translated (c : Approved p r) (member : span ∈ c.spans.toList
   simp [IR.Cmp.eval,UInt64.le_iff_toNat_le,IR.Bin.eval,exact_,Nat.mul_comm k.toNat,
     Nat.div_eq_of_lt (exact_ ▸ fits)]
 
-private theorem productOperand (q : Stream.Product) (hit : q.input? a b = some arg)
+private theorem productOperand (q : Stream.Fitted) (hit : q.input? a b = some arg)
     (left : readArg s a = .ok l) (right : readArg s b = .ok v) :
     ∃ x k, readArg s arg = .ok x ∧ k.toNat ≤ q.unit ∧
       ((l = x ∧ v = k) ∨ (l = k ∧ v = x)) := by
-  cases a <;> cases b <;> simp only [Stream.Product.input?] at hit <;> try contradiction
+  cases a <;> cases b <;> simp only [Stream.Fitted.input?] at hit <;> try contradiction
   all_goals split at hit <;> try contradiction
   all_goals cases hit
   · cases left
@@ -110,58 +110,93 @@ private theorem productOperand (q : Stream.Product) (hit : q.input? a b = some a
   · cases right
     exact ⟨_,_,left,by assumption,.inl ⟨rfl,rfl⟩⟩
 
-/-- The extra equation is recorded at the high-product instruction.
-    Later uses and comparisons still observe the original destination. -/
-theorem Approved.high_zero (c : Approved p r) (selected : c.arithmetic.products.contains pc)
-    (site : p.code[pc]? = some (.step (.bin .mulHi d a b) ok err))
+theorem fitted_decisions (a : Arithmetic.Plan) (pc : Nat) :
+    (a.highZero pc → a.facts.contains pc) ∧ (a.taken pc → a.tests.contains pc ∨ a.facts.contains pc) := by
+  by_cases hit : pc ∈ a.facts
+  · simp [Std.HashMap.mem_iff_contains.mp hit]
+  · have miss := Std.HashMap.getElem?_eq_none hit
+    simp [Arithmetic.Plan.highZero,Arithmetic.Plan.taken,miss]
+    exact Or.inl
+
+private theorem readUnscaled (base : readArg init b = .ok i) (read : readArg s arg = .ok x)
+    (verified : (Stream.unscaled arg b scale step).holds (values s) (values init) j) :
+    x = (scale*i.toNat).toUInt64 + (step*j).toUInt64 := by
+  have eq := Stream.equation_holds.mp verified
+  simp only [Form.eval_plus,Form.eval_literal,operand read,operand base,Int.zero_add] at eq
+  apply UInt64.toNat_inj.mp
+  simp only [UInt64.toNat_add,UInt64.toNat_ofNat']
+  have := x.toNat_lt
+  omega
+
+/-- The arithmetic decision refers to the instruction at this visit.
+    The rest of the procedure can still observe its original outputs. -/
+def FittedResult (s : Slots) : Op → Prop
+  | .bin .mulHi _ a b => ∀ x y, readArg s a = .ok x → readArg s b = .ok y → IR.Bin.mulHi.eval x y = 0
+  | .cmp .le a b => ∀ x y, readArg s a = .ok x → readArg s b = .ok y → IR.Cmp.le.eval x y
+  | _ => False
+
+theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.facts.contains pc)
+    (site : p.code[pc]? = some (.step op ok err))
     (shape : p.decl.slots.length ≤ init.size) (start : Entered p r.header (members r) policy init)
     (passed : Stream.Guarded c.guards init)
     (control : readArg init (.reg c.trip.counter) = .ok w) (stop : readArg init c.trip.limit = .ok z)
     (valid : ∀ span ∈ c.spans, Incoming.length init span.view < UInt64.size ∧ ∃ i, readArg init span.base = .ok i)
     (counted : c.trip.count? w.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
-    (path : Stream.Path (Stream.frame c.requires) p policy (members r) r.header init j pc s)
-    (left : readArg s a = .ok l) (right : readArg s b = .ok v) :
-    IR.Bin.mulHi.eval l v = 0 := by
+    (path : Stream.Path (Stream.frame c.requires) p policy (members r) r.header init j pc s) :
+    FittedResult s op := by
   have found := Std.HashMap.mem_iff_contains.mpr selected
-  let q := c.arithmetic.products[pc]
-  have used : (pc,q) ∈ c.arithmetic.products.toList :=
+  let q := c.arithmetic.facts[pc]
+  have used : (pc,q) ∈ c.arithmetic.facts.toList :=
     Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr Std.HashMap.getElem?_eq_some_getElem
   obtain ⟨_,ready,⟨sched⟩⟩ := c.projection.active (.inr (List.ne_nil_of_mem used)) shape start passed control
-  have visited := sched.visits shape ready control stop counted path (by
-    intro same; rw [same,sched.test.site] at site; cases site)
-  have record := List.all_eq_true.mp sched.factors _ used
-  simp only [Stream.Product.recorded,Array.toArray_toList,Stream.Product.at?,site] at record
+  obtain ⟨away,record⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp sched.factors _ used)
+  have visited := sched.visits shape ready control stop counted path (by simpa using away)
+  simp only [Array.toArray_toList,Stream.Fitted.at?,site] at record
   cases hit : c.spans[q.field]? with
   | none => simp [hit] at record
   | some span =>
-    cases input : q.input? a b with
-    | none => simp [hit,input] at record
-    | some arg =>
-      let scale := span.scale.toNat / q.unit
-      let step := span.step.toNat / q.unit
-      simp only [hit,input,bind,Option.bind] at record
-      split at record <;> try contradiction
-      rename_i supported
-      simp only [Option.any_some,List.contains_iff_mem] at record
-      obtain ⟨x,k,read,bound,order⟩ := productOperand q input left right
-      have member := Array.mem_of_getElem? hit
-      obtain ⟨size,i,base⟩ := valid span member
-      have verified := (sched.trace.facts shape ready path).2 _ record
-      have eq := Stream.equation_holds.mp verified
-      simp only [Form.eval_plus,Form.eval_literal,operand read,operand base,Int.zero_add] at eq
-      let lhs := (scale*i.toNat).toUInt64
-      let rhs := (step*j).toUInt64
-      have sum : x = lhs + rhs := by
-        apply UInt64.toNat_inj.mp
-        simp only [lhs,rhs,scale,step,UInt64.toNat_add,UInt64.toNat_ofNat']
-        have := x.toNat_lt
-        omega
-      have high := (c.translated (Array.mem_toList_iff.mpr member) shape start control stop base counted gate
+    simp only [hit,bind,Option.bind] at record
+    split at record <;> try contradiction
+    rename_i supported
+    let scale := span.scale.toNat / q.unit
+    let step := span.step.toNat / q.unit
+    have member := Array.mem_of_getElem? hit
+    obtain ⟨size,i,base⟩ := valid span member
+    let lhs := (scale*i.toNat).toUInt64
+    let rhs := (step*j).toUInt64
+    have both (k : UInt64) (bound : k.toNat ≤ q.unit) :=
+      c.translated (Array.mem_toList_iff.mpr member) shape start control stop base counted gate
         visited size supported.1 supported.2.1 supported.2.2.1 supported.2.2.2 (lhs:=lhs) (rhs:=rhs)
-        (by simp [lhs,scale,Nat.mod_le]) (by simp [rhs,step,Nat.mod_le]) bound).2.2.2
-      rcases order with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-      · rw [sum]; exact high.1
-      · rw [sum]; exact high.2
+        (by simp [lhs,scale,Nat.mod_le]) (by simp [rhs,step,Nat.mod_le]) bound
+    have read {arg x a b} (value : readArg s arg = .ok x)
+        (eq : Stream.unscaled arg span.base a b ∈ sched.trace.rows.getD pc []) :=
+      readUnscaled base value ((sched.trace.facts shape ready path).2 _ eq)
+    unfold Stream.Fitted.terms? at record
+    split at record <;> try contradiction
+    · rename_i d a b kind
+      intro l v left right
+      cases input : q.input? a b with
+      | none => simp [input] at record
+      | some arg =>
+        simp [input] at record
+        obtain ⟨x,k,value,bound,order⟩ := productOperand q input left right
+        have sum : x = lhs + rhs := read value record
+        have high := (both k bound).2.2.2
+        rcases order with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+        · rw [sum]; exact high.1
+        · rw [sum]; exact high.2
+    · intro l v left right
+      simp at record
+      have lo : l = lhs := by simpa [lhs,scale] using read left record.1
+      have sum : v = lhs + rhs := read right record.2
+      rw [lo,sum]
+      exact (both 0 (by simp)).2.1
+    · intro l v left right
+      simp at record
+      have lo : l = rhs := by simpa [rhs,step] using read left record.1
+      have sum : v = lhs + rhs := read right record.2
+      rw [lo,sum]
+      exact (both 0 (by simp)).2.2.1
 
 theorem Approved.access (c : Approved p r) (member : span ∈ c.spans.toList)
     (code : p.code[span.pc]?.bind Access.atInstr = some a)

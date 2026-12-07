@@ -206,8 +206,9 @@ private def regionContract (slot : Nat → String) (o : Offer p stored) : List (
       ("tripTest",encode v.trip.test),
       ("spans",encode (v.spans.map fun s => object (spanFields p slot s))),
       ("wordTests",encode (v.arithmetic.tests.toList.mergeSort (· < ·))),
-      ("products",encode ((v.arithmetic.products.toList.mergeSort (fun a b => a.1 < b.1)).map fun (pc,b) =>
-        object [("pc",encode pc),("span",encode b.field),("unit",encode b.unit)]))]))]
+      ("fittedArithmetic",encode ((v.arithmetic.facts.toList.mergeSort (fun a b => a.1 < b.1)).map fun (pc,b) =>
+        let kind := match b.kind with | .high => "highZero" | .aboveBase => "aboveBase" | .aboveLap => "aboveLap"
+        object [("kind",encode kind),("pc",encode pc),("span",encode b.field),("unit",encode b.unit)]))]))]
   | .linearFold f =>
     let exit := match f.exit with
       | .complete pc => object [("mode",encode "complete"),("target",encode pc)]

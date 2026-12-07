@@ -247,7 +247,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let block := fun pc : Nat => stem ++ toString pc
   let cached := fun i : Nat => stem ++ "word_" ++ toString i
   let step := fun pc op yes no gate =>
-    emitOp e cleanup pc op yes no mode gate (highZero := zeroHigh op pc yes c.arithmetic.products.contains)
+    emitOp e cleanup pc op yes no mode gate (highZero := zeroHigh op pc yes c.arithmetic.highZero)
   if c.motion.items.isEmpty then
     let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
       m.insert (label pc) (block pc)
@@ -256,7 +256,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
       let stmt ← match e.proc.code[pc]! with
         | .jump dst => pure (go dst)
         | .step op yes no =>
-          if c.arithmetic.tests.contains pc then pure (go yes)
+          if op matches .cmp .. && c.arithmetic.taken pc then pure (go yes)
           else step pc op yes no bounded[pc]?
         | _ => throw "terminal instruction in a counted loop"
       return Statement.mark (block pc) ++ " " ++ fieldProbe e c pc (stmt.mapJumps (fun name => names.getD name name))
@@ -299,7 +299,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
     else match e.proc.code[pc]! with
       | .jump dst => pure (Statement.jump (rename (label dst)))
       | .step op yes no => do
-        let original ← if c.arithmetic.tests.contains pc then pure (go yes) else if let some (i,item) := c.motion.at? pc then
+        let original ← if op matches .cmp .. && c.arithmetic.taken pc then pure (go yes) else if let some (i,item) := c.motion.at? pc then
           pure (Statement.text s!"{e.place item.dst} = {cached i}; " ++ go yes)
         else step pc op yes no sites[pc]?
         pure (original.mapJumps rename)

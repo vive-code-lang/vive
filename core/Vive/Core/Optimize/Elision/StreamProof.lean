@@ -307,7 +307,7 @@ private theorem test_active (test : Test p t) (step : RawStep p policy pc s dst 
     · exact ⟨a,b,left_,right_,h⟩
     · exact ⟨b,a,right_,left_,IR.WordRelation.flip_sound h⟩
 
-private theorem Schedule.before_last (c : Schedule p head members t given spans inputs products)
+private theorem Schedule.before_last (c : Schedule p head members t given spans inputs fitted)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (finalTest : ¬t.testHolds x.toNat z.toNat k)
@@ -340,7 +340,7 @@ private theorem Path.size (path : Path inputs p policy members head init j pc s)
 /-- An original comparison must be taken between successive visits.
     The last comparison cannot take the continuation, even if earlier
     words wrapped or side exits were interspersed. -/
-theorem Schedule.visits (c : Schedule p head members t given spans inputs products)
+theorem Schedule.visits (c : Schedule p head members t given spans inputs fitted)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (counted : t.count? x.toNat z.toNat = some count)
@@ -384,7 +384,7 @@ theorem Schedule.visits (c : Schedule p head members t given spans inputs produc
           simp [loops] at this
       · simpa [loops] using prior.1
 
-theorem Schedule.site (c : Schedule p head members t given spans inputs products) (member : span ∈ spans)
+theorem Schedule.site (c : Schedule p head members t given spans inputs fitted) (member : span ∈ spans)
     (code : p.code[span.pc]?.bind Access.atInstr = some a) :
     span.pc ≠ t.test ∧ a.owner = span.view ∧ a.width = span.width ∧
       atField span a ∈ c.trace.rows.getD span.pc [] := by
@@ -398,7 +398,7 @@ theorem Schedule.site (c : Schedule p head members t given spans inputs products
 
 /-- Extent and the complete source address agree with the stream.
     Substituting the native cursor therefore addresses the same element. -/
-theorem Schedule.address (c : Schedule p head members t given spans inputs products) (member : span ∈ spans)
+theorem Schedule.address (c : Schedule p head members t given spans inputs fitted) (member : span ∈ spans)
     (code : p.code[span.pc]?.bind Access.atInstr = some a)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
@@ -417,11 +417,11 @@ theorem Schedule.address (c : Schedule p head members t given spans inputs produ
   omega
 
 
-theorem Certified.active (cert : Certified p head members t given spans inputs products)
-    (used : spans ≠ [] ∨ products ≠ [])
+theorem Certified.active (cert : Certified p head members t given spans inputs fitted)
+    (used : spans ≠ [] ∨ fitted ≠ [])
     (shape : p.decl.slots.length ≤ init.size) (entered : Entered p head members policy init)
     (passed : Guarded given init) (control : readArg init (.reg t.counter) = .ok x) :
-    ∃ fixed, Guarded fixed init ∧ Nonempty (Schedule p head members t fixed spans inputs products) := by
+    ∃ fixed, Guarded fixed init ∧ Nonempty (Schedule p head members t fixed spans inputs fitted) := by
   rcases cert with ⟨empty,none⟩ | live | ⟨entry,live⟩
   · simp [empty,none] at used
   · exact ⟨_,passed,live⟩
@@ -438,7 +438,7 @@ theorem Certified.active (cert : Certified p head members t given spans inputs p
         simpa [List.lookup,beq_eq_false_iff_ne.mpr same] using hit
     exact ⟨_,both,live⟩
 
-theorem Certified.address (cert : Certified p head members t given spans inputs products) (member : span ∈ spans)
+theorem Certified.address (cert : Certified p head members t given spans inputs fitted) (member : span ∈ spans)
     (code : p.code[span.pc]?.bind Access.atInstr = some a)
     (shape : p.decl.slots.length ≤ init.size) (entered : Entered p head members policy init)
     (passed : Guarded given init)

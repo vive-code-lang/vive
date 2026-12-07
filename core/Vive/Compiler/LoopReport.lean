@@ -125,10 +125,11 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
              else s!"disjoint source and append windows for {slot src.view} and {slot dst}"]
           | .append dst, .fill _ => [s!"{slot dst} has capacity for the fitted prefix"]
           | .view _, _ => []
-        let checks := v.arithmetic.tests.size + v.arithmetic.products.size
+        let checks := v.arithmetic.tests.size + v.arithmetic.facts.size
         let width := if checks == 0 then [] else
           let suffix := if v.arithmetic.bounded then s!" for at most {v.arithmetic.maxLaps} laps" else ""
-          [s!"{checks} word overflow checks proved{suffix}"]
+          let unit := if checks == 1 then "check" else "checks"
+          [s!"omits {checks} word overflow {unit}{suffix}"]
         let operands := v.fields.inputs.map fun j => s!"{slot j} <= {v.fields.high}"
         let probes := v.fields.probes.toList.map fun (pc,probe) =>
           s!"{probe.fields.size} fields of {slot probe.root} <= {probe.high} or resume at ^{pc}"
