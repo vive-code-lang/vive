@@ -10,13 +10,7 @@ fn dot_i16 a b:bytes big:word -> sum:word
   guard n >= 2 else done
   last = n -% 2
   while at <= last
-    if !big
-      x = a.u16le[at]
-      y = b.u16le[at]
-      goto accumulate
-    x = a.u16be[at]
-    y = b.u16be[at]
-    accumulate:
+    x y := each [a b].u16(big)[at]
     sext x x 16
     sext y y 16
     total +%= x *% y
@@ -34,9 +28,7 @@ fn dot_update_i16 coefficients:mutbytes history changes:bytes scale big:word -> 
   count = size >> 1
   for i in 0..count
     at = i <<% 1
-    c = coefficients.u16(big)[at]
-    x = history.u16(big)[at]
-    delta = changes.u16(big)[at]
+    c x delta := each [coefficients history changes].u16(big)[at]
     sext c c 16
     sext x x 16
     total +%= c *% x

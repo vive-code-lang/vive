@@ -411,7 +411,9 @@ fn read_rgb(src:bytes, r g b:word) -> red green blue:f32
   red green blue = f32.from_bits(src.u32le[4 * each [r g b]])?
 ```
 
-This reads positions `r`, `g` and `b` in order. With two columns,
+This reads positions `r`, `g` and `b` in order. In the
+[dot product](../core/std/dot_product.vive), `each [a b].u16(big)[at]`
+reads two buffers at one position in the selected byte order. With two columns,
 `each [x y] + each [dx dy]` means `x + dx, y + dy`. Give each
 destination one cell in every column. A cell can be a name, a field
 like `point.x`, or an unsigned integer literal.
