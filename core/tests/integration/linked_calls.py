@@ -161,8 +161,11 @@ def main():
         service(FIXTURES / "banks.vive", [([], "ok", [33, 31])])
         service(CORE / "spec/examples/storage-scalar-slice-append.vive", [([], "ok", [1742])], observe=True)
         first = 1 << 63
-        service(CORE / "spec/examples/empty-hash-capacity.vive",
-                [(["--deny", str(first + 15), "0"], "err", [None])], observe=True)
+        # A scalar temporary takes the first private bank. Only denying
+        # the next bank should refuse the following call's allocation.
+        service(FIXTURES / "private-denial.vive",
+                [(["--deny", str(first), "0"], "ok", [42]),
+                 (["--deny", str(first + 1), "0"], "err", [42])], observe=True)
         nested = FIXTURES / "private-banks.vive"
         service(nested, [([], "ok", [13, 13, 13])], observe=True)
         # A refused conditional launch calls stamp directly from fallback.

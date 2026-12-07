@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private proc stamp in out?:word ok out err out
+  locals tmp:word
+  set tmp 42
+  set out tmp
+  return ok
+end
+
+private proc lease in value:word ok = err =
+  locals buf:owner
+  owner.from buf value ?
+  drop buf
+  return ok
+end
+
+proc main in value?:word ok value err value
+  call stamp value ?
+  call lease value ?
+  return ok
+end
