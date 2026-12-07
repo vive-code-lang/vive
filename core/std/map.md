@@ -6,6 +6,22 @@ lend a field of a row to a reader. The map owns the row throughout the read.
 Use `put` to replace it, `borrow_get` to inspect it, and `take_key` to remove it.
 [Surface interface](map.vive) · [Core storage and key rules](owned-collections.md) · [Word-to-word interface](../../surface/std/hashmap.vive)
 
+## Copy or borrow a value
+
+`std.map.get` copies a value and `std.map.borrow_get` lends the resident.
+In `owned_map_storage` these operations are `map_copy` and `map_get`. Both
+refuse when the key is absent. A count can be copied before editing the
+table again. A buffer owns its allocation, so borrow it to read a word
+while the table holds it.
+
+```vive
+fn count_for counts:&HashMap<word,word>, val key:word => counts.map_copy(&key)?
+
+fn first_word rows:&HashMap<word,buffer<word>>, val key:word =>
+  map_get rows key words ?
+  return words[0]
+```
+
 ## Try a text lookup
 
 From the repository root, build the compiler with the [pinned Lean toolchain](../README.md#try-it) and run the [text lookup example](../tests/integration/typed_modules/std_map.vive).

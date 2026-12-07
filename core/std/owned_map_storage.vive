@@ -261,6 +261,11 @@ fn get_key_value<K,V> ..KeyQuery -> key:&K@map, value:&V@map
 fn get<K,V> ..KeyQuery -> value:&V@map
   get_key_value .. ?
 
+# Copy the selected value without retaining a loan on the map.
+fn copy<K,V> ..KeyQuery -> value:V
+  hm_lookup .. ?
+  value = bucket.value
+
 # Querying an ordinary map requires the same digest as its resident key.
 fn get_key_value_by<P,K,V> ..ReadMap ..ByteSearch -> key:&K@map, value:&V@map
   hash = ByteQuery.digest<P,K>(..)?

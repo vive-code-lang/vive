@@ -82,10 +82,7 @@ fn update(first, delta) -> total
     key = 7
   else
     guard proposal == delta
-  view = &table
-  query = &key
-  invoke map_get<word,word> view query found ?
-  dup total found
+  total = map_copy(&table, &key)?
   drop table
 
 private record Pair tag:word payload:word derive copy forget
