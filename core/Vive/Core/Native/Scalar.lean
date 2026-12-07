@@ -61,6 +61,13 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
     let fn := if p == .binary32 then "fmaf(" else "fma("
     return fpBits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
+def orderedValue (x : String) := s!"VV_IEEE_EVAL({x})"
+
+def checkedScalar (place : α → String) (word : β → String) (op : ScalarOp α β)
+    (tag : α → String → String := fun _ p => p ++ ".tag") : String :=
+  if op.arithmetic then scalarExpression (orderedValue ∘ place) (orderedValue ∘ word) op tag
+  else scalarExpression place word op tag
+
 private inductive Truncation where | i32 | i64 | u32 | u64
 
 /-- Test representations so refusal cannot disturb the exception flags. The
@@ -76,7 +83,7 @@ private def truncateInteger (p : IEEE.Precision) (target : Truncation) (x : Stri
   let positive := p.integerLimit magnitudeBits
   let negative := sign + (if signed then positive + 2^(p.fractionBits - magnitudeBits) else p.integerLimit 0)
   return ([s!"  if ({x} >= UINT64_C({negative}) || ({x} >= UINT64_C({positive}) && {x} < UINT64_C({sign}))) return false;"],
-          cast ++ fpLoad p x)
+          cast ++ fpLoad p (orderedValue x))
 
 private def formulaCType (p : IEEE.Precision) : IEEE.FormulaResult → String
   | .number => (IEEE.InputKind.fp p).cType
@@ -97,7 +104,8 @@ private def expressionCallBody (p : IEEE.Precision) (first : IEEE.Expression)
   let params := if params.isEmpty then "void" else String.intercalate ", " params
   let scope := if policy == .strictCall then "VV_IEEE_CONTRACT_" else "VV_IEEE_NATIVE_"
   let call := symbol ++ "_fp_expr(" ++ String.intercalate ", " ((List.range kinds.size).map input) ++ ")"
-  let render := fun (e : IEEE.Expression) => e.render p arg (fpLiteral p)
+  let literal := if policy == .strictCall then orderedValue ∘ fpLiteral p else fpLiteral p
+  let render := fun (e : IEEE.Expression) => e.render p arg literal
   let resultTypes := firstType :: (← rest.mapM IEEE.Expression.resultType)
   let (resultType, fields, evaluate, publish) := if rest.isEmpty then
     (formulaCType p firstType, [], ["  return " ++ render first ++ ";"],
@@ -136,6 +144,10 @@ private def invalidNativeWord? (kind : IEEE.InputKind) (v : String) : Option Str
 /-- Operands and results are IEEE bit patterns. Check integer conversions before
     executing them; the host's rounding mode and sticky exceptions are observable. -/
 def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → String) : Result String := do
+  let raw := operand
+  let operand := match op with
+    | .expressionCall .. | .expressionGroup .. => raw
+    | _ => orderedValue ∘ raw
   let x := operand 0
   let kinds ← op.argumentKinds
   let input := fun i => match kinds[i]! with
@@ -143,16 +155,16 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     | kind => nativeWordOperand kind (operand i)
   let mut guards := []
   for i in [:kinds.size] do
-    if let some invalid := invalidNativeWord? kinds[i]! (operand i) then
+    if let some invalid := invalidNativeWord? kinds[i]! (raw i) then
       guards := s!"  if ({invalid}) return false;" :: guards
   let emit := fun (checks : List String) (expr : String) =>
     let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++
-      [s!"  *a{kinds.size} = {expr};", s!"  VV_IEEE_OBSERVE(*a{kinds.size});", "  return true;", "}"]
+      [s!"  *a{kinds.size} = {orderedValue expr};", "  return true;", "}"]
     if op matches .expression .. then
       String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
     else String.intercalate "\n" body
   let truncate := fun p target =>
-    let (checks, expr) := truncateInteger p target x
+    let (checks, expr) := truncateInteger p target (raw 0)
     emit checks expr
   match op with
   | .expressionCall p formula policy =>
@@ -161,11 +173,11 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     expressionCallBody p first (second :: rest) .nativeCall symbol prototype kinds input guards.reverse
   | .fromBinary16Bits _ | .toBinary16Bits _ =>
     let widen := op matches .fromBinary16Bits _
-    let checks := if widen then [s!"  if ({x} > UINT16_MAX) return false;"] else []
+    let checks := if widen then [s!"  if ({raw 0} > UINT16_MAX) return false;"] else []
     let expr := if widen then s!"vv_ieee_bits32((float)vv_ieee_f16({x}))"
                 else s!"vv_ieee_bits16((_Float16)vv_ieee_f32({x}))"
     return String.intercalate "\n" ([prototype ++ " {", "#if VV_IEEE_HAS_BINARY16"] ++ checks ++
-      [s!"  *a1 = {expr};", "  return true;", "#else", "  (void)a0; (void)a1; return false;", "#endif", "}"])
+      [s!"  *a1 = {orderedValue expr};", "  return true;", "#else", "  (void)a0; (void)a1; return false;", "#endif", "}"])
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
     return emit [] (fpBits p (fpCast p (input 0)))
   | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))
@@ -177,7 +189,7 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     let name := fun (i : Nat) => s!"x{i}"
     let inputs := kinds.toList.zipIdx.map fun (kind,i) =>
       s!"  const {kind.cType} {name i} = {input i};"
-    return emit inputs (formulaBits p (← formula.resultType) (formula.render p name (fpLiteral p)))
+    return emit inputs (formulaBits p (← formula.resultType) (formula.render p name (orderedValue ∘ fpLiteral p)))
   | .fma p => return emit [] (scalarExpression operand id (.fma p 0 1 2))
   | .sqrt p => return emit [] (scalarExpression operand id (.sqrt p 0))
   | .rint p =>

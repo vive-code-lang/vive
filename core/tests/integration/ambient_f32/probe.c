@@ -12,7 +12,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "vive_after_projection.c"
-static void trap_prefix(bool via_projection);
+enum trap_case { ambient_row, projected_row, indexed_cells };
+static void trap_prefix(enum trap_case test);
 #endif
 #if defined(__x86_64__)
 #include <xmmintrin.h>
@@ -26,6 +27,31 @@ void check_half(void);
 void binary_rows(void);
 bool vive_row_shift(uint8_t *, size_t, uint64_t, uint64_t);
 bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+
+bool vive_repeated_invalid(uint8_t *, size_t);
+bool vive_exact_cancellation(uint8_t *, size_t);
+
+static int prior_invalid;
+
+bool set_downward(uint64_t *next) {
+    prior_invalid = fetestexcept(FE_INVALID);
+    feclearexcept(FE_ALL_EXCEPT);
+    *next = 32;
+    return fesetround(FE_DOWNWARD) == 0;
+}
+
+static void repeated_rows(void) {
+    uint8_t out[256];
+    fenv_t saved;
+    feholdexcept(&saved);
+    assert(vive_repeated_invalid(out, sizeof(out)));
+    assert(prior_invalid && fetestexcept(FE_INVALID));
+    assert(fesetround(FE_TONEAREST) == 0);
+    assert(vive_exact_cancellation(out, sizeof(out)));
+    for (size_t i = 0; i < sizeof(out); ++i)
+        assert(out[i] == (i >= 128 && i % 4 == 3 ? 0x80 : 0));
+    fesetenv(&saved);
+}
 
 static float decode(uint32_t bits) {
     float x;
@@ -48,6 +74,7 @@ static bool reference(unsigned op, uint64_t a, uint32_t b, uint64_t *out) {
 }
 
 int main(void) {
+    repeated_rows();
     uint8_t row[33*4] = {0};
     /* Disjoint halves allow one full group of staged results. */
     assert(vive_row_shift(row, sizeof(row), 16*4, 16));
@@ -93,8 +120,9 @@ int main(void) {
     uint64_t untouched = 143;
     assert(!vive_evaluate(0, UINT64_C(1) << 32, 0, &untouched) && untouched == 143);
 #ifdef __GLIBC__
-    trap_prefix(false);
-    trap_prefix(true);
+    trap_prefix(ambient_row);
+    trap_prefix(projected_row);
+    trap_prefix(indexed_cells);
 #endif
 }
 
@@ -104,7 +132,7 @@ static uint64_t unmask_invalid(const void *size) {
     return *(const uint64_t *)size;
 }
 
-static void trap_prefix(bool via_projection) {
+static void trap_prefix(enum trap_case test) {
     /* Lane five traps on the addition in (+inf * -1) + inf. */
     uint8_t x[32*4] = {0}, y[32*4] = {[5*4+2] = 0x80, [5*4+3] = 0xbf};
     for (size_t i = 0; i < 32; ++i) x[4*i+3] = 0x80;
@@ -116,12 +144,16 @@ static void trap_prefix(bool via_projection) {
     assert(pid >= 0);
     if (!pid) {
         feclearexcept(FE_ALL_EXCEPT);
-        if (via_projection) {
+        if (test != ambient_row) {
             assert(fesetenv(FE_DFL_ENV) == 0);
             /* A Rust host accessor can change controls after entry admission. */
             const struct vv_host_api api = {.field_0_0 = unmask_invalid};
-            const uint64_t count = 32;
-            vive_after_projection(&api, &count, x, sizeof(x), y, sizeof(y), out, sizeof(x));
+            /* An odd count uses dynamically indexed cells. Its first product
+               traps on sNaN before the short second read can refuse. */
+            const bool cells = test == indexed_cells;
+            if (cells) x[5*4] = 1;
+            const uint64_t count = cells ? 31 : 32;
+            vive_after_projection(&api, &count, x, sizeof(x), y, cells ? 5*4 : sizeof(y), out, sizeof(x));
         } else {
             feenableexcept(FE_INVALID);
             vive_row_chain(x, sizeof(x), y, sizeof(y), out, sizeof(x), 32);

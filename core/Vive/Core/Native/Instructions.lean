@@ -373,9 +373,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if let .integer fn x y := instr then
       if let some plan := Integer.checkedPlan? fn then return plan.render (a x) (a y) (r i) (go no) ++ go yes
     let expression := match instr with
-      | .sqrt p src => squareRoot p (e.place src) (e.domainRoots.get.contains pc)
-      | _ => scalarExpression e.place e.arg instr (fun src => e.layout.tag e.slots[src]!.ty.referent)
-    let assign := r i ++ " = " ++ expression ++ ";"
+      | .sqrt p src => squareRoot p (orderedValue (e.place src)) (e.domainRoots.get.contains pc)
+      | _ => checkedScalar e.place e.arg instr (fun src => e.layout.tag e.slots[src]!.ty.referent)
+    let rhs := if instr.arithmetic then orderedValue expression else expression
+    let assign := r i ++ " = " ++ rhs ++ ";"
     if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then
       unless fitsBinary32 do return guarded (a x ++ " <= UINT32_MAX") assign

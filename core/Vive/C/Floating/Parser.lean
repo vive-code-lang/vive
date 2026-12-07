@@ -63,10 +63,19 @@ def operator : String → Option Scalar.Binary
   | "/" => some .div
   | _ => none
 
+/-- An evaluation barrier preserves the value and type of its operand. -/
+private def issued (read : Tokens → Option (α × Tokens)) : Tokens → Option (α × Tokens)
+  | .name "VV_IEEE_EVAL" :: .symbol "(" :: ts => do
+    let (x, .symbol ")" :: rest) ← read ts | none
+    return (x,rest)
+  | ts => read ts
+
+private def input := issued (Scalar.Parser.expression {})
+
 private def load : Tokens → Option (Precision × Expr × Tokens)
   | .name name :: .symbol "(" :: ts => do
     let p ← loadType name
-    let (x, .symbol ")" :: rest) ← Scalar.Parser.expression {} ts | none
+    let (x, .symbol ")" :: rest) ← input ts | none
     return (p, x, rest)
   | _ => none
 
@@ -85,7 +94,7 @@ private def calculation (p : Precision) (ts : Tokens) : Option (Calculation × T
   if let .symbol "(" :: .name ty :: .symbol ")" :: rest := ts then
     guard (castType ty = some p)
     if let some (q, x, tail) := load rest then return (.convert q x, tail)
-    let (x, tail) ← Scalar.Parser.expression {} rest
+    let (x, tail) ← input rest
     guard (castOperand x)
     return (.ofInt x, tail)
   if let .name name :: .symbol "(" :: rest := ts then
@@ -121,7 +130,7 @@ def branch : Tokens → Option (Option (Expr × String) × Tokens)
 def fragment (ts : Tokens) : Option (Fragment × Tokens) := do
   let (condition, ts) ← branch ts
   let (.outer dst, .symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
-  let (rhs, .symbol ";" :: ts) ← formula ts | none
+  let (rhs, .symbol ";" :: ts) ← issued formula ts | none
   let (label, rest) ← Scalar.Parser.jump ts
   return (⟨condition, dst, rhs, label⟩, rest)
 

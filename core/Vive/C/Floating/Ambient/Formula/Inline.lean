@@ -35,13 +35,11 @@ private def inlineValue (p : Precision) (inputs : List InputKind) : Read (Formul
 def inlineBody (p : Precision) : Read Function := do
   keyword "VV_IEEE_CONTRACT_BEGIN"
   let (f,vs) ← parameters
-  let some result := vs.getLast? | failure
   punct "{"
   let n := vs.length-1
   let gs ← checks vs n
   let inputs ← (List.range n).mapM (localInput vs)
-  let (shape,e) ← assignment vs n (inlineValue p inputs)
-  observe result
+  let (shape,e) ← assignment vs n (issued (inlineValue p inputs))
   finish
   keyword "VV_IEEE_CONTRACT_END"
   return ⟨f,vs,gs,⟨.expression,p,inputs,[e],[shape]⟩⟩

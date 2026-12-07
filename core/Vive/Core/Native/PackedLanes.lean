@@ -62,20 +62,76 @@ private def bitWidth (p : IEEE.Precision) : WordRep :=
 
 private def bits (p : IEEE.Precision) (value : String) := s!"(({ctype (bitWidth p)})({value}))"
 
+/-- A direct read depends on this group's base pointer, and an earlier
+    FP result already depends on its controls. Integer expressions can
+    fold back to constants even if their sources vary between groups. -/
+def needsMix (plan : Plan p) : Value → Bool
+  | .term i =>
+    let producer := plan.body.terms[i]!
+    !producer.changesFPStatus && !(producer matches .read .. | .gather ..)
+  | _ => false
+
+structure Inputs where
+  lines : Array String
+  source : Nat → String
+  word : Arg → String
+
+/-- Capture the incoming values used directly by floating operations:
+    constants, scalar slots and byte-view bases. Reading the pointer
+    leaves all byte accesses inside the admitted lane. -/
+def inputs (plan : Plan p) (place : Nat → String) (arg : Arg → String) (env : String)
+    (share : Bool) : Inputs := Id.run do
+  let address := fun i => place i ++ ".data"
+  unless plan.body.terms.any Term.changesFPStatus do return ⟨#[], address, arg⟩
+  let key := if share then "worker_env" else "vv_ieee_group()"
+  let mut lines := #[s!"      const uint64_t {env} = {key};"]
+  let mut captures : Std.HashMap String String := {}
+  let view := fun i =>
+    let mutable := plan.body.fields.any (·.1.view == i)
+    (if mutable then "uint8_t *const" else "const uint8_t *const", "VV_IEEE_CAPTURE", address i)
+  let slots := p.decl.slots.toArray
+  let value := fun (v : Value) =>
+    let ty := if plan.wordCap v < UInt32.size then "const uint32_t" else "const uint64_t"
+    match v with
+    | .literal n => some (ty,"VV_IEEE_CAPTURE",arg (.lit n))
+    | .input i =>
+      match slots[i]!.ty with
+      | .fp precision => some (s!"const uint{precision.width}_t",s!"VV_IEEE_CAPTURE{precision.width}",arg (.reg i))
+      | _ => some (ty,"VV_IEEE_CAPTURE",arg (.reg i))
+    | .term k => match plan.body.terms[k]! with
+      | .read s => some (view s.view)
+      | .gather i .. => some (view i)
+      | _ => none
+  for node in plan.body.terms do
+    unless node.changesFPStatus do continue
+    for operand in node.operands do
+      let some (ty,capture,source) := value operand | continue
+      unless captures.contains source do
+        let name := s!"{env}{captures.size}"
+        captures := captures.insert source name
+        lines := lines.push s!"      {ty} {name} = {capture}({env}, {source});"
+  let read := fun x => captures.getD x x
+  return ⟨lines, read ∘ address, read ∘ arg⟩
+
+private def floatingWord (plan : Plan p) (arg : Arg → String) (w : WordRep) (v : Value) :=
+  let x := inWidth plan arg w v
+  if needsMix plan v then s!"({x} ^ {literal w "packed_env"})" else x
+
 private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value Value) : Option String :=
-  let f := fun p v => s!"(({floatType p})({inWidth plan arg (bitWidth p) v}))"
+  let word := floatingWord plan arg
+  let f := fun p v => s!"(({floatType p})({word (bitWidth p) v}))"
   match op with
   | .ofWord .binary64 a => do
     let some repr := SignedLanes.binary64Input? (plan.wordCap a) | do
       guard plan.body.ambient
-      return bits .binary64 (convert (inWidth plan arg .word a) (floatType .binary64))
-    let v := inWidth plan arg repr a
+      return bits .binary64 (convert (word .word a) (floatType .binary64))
+    let v := word repr a
     let value := match repr with
       | .signed32 => s!"((vv_ieee_lane_i32){v})"
       | .unsigned32 => v
       | .word => s!"((vv_ieee_lane_i64){v})"
     return bits .binary64 (convert value (floatType .binary64))
-  | .ofWord .binary32 a => some (bits .binary32 (convert (inWidth plan arg .unsigned32 a) "vv_ieee_lane_floats"))
+  | .ofWord .binary32 a => some (bits .binary32 (convert (word .unsigned32 a) "vv_ieee_lane_floats"))
   | .neg .binary32 a => some s!"({inWidth plan arg .unsigned32 a} ^ UINT32_C(0x80000000))"
   | .convert p q a => some (bits q (convert (f p a) (floatType q)))
   | .sqrt p a =>
@@ -202,11 +258,12 @@ private def validTrunc32 (p : IEEE.Precision) (signed : Bool) (x : String) : Str
 /-- The fitted prefix covers every memory access. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
 def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (replay : Unit → Array String) : Option (String × Array String) := do
+    (replay : Unit → Array String) (share := false) : Option (String × Array String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let fields := plan.body.fields
   let outputs ← fields.mapM fun (dst,_) => streamType? dst
-  let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
+  let ⟨initial, source, floating⟩ := inputs plan place arg "packed_env" share
+  let address := fun (s : Span) => s!"{source s.view} + {s.indexExpr arg}"
   let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
   let used := plan.usedTerms false
   let foldsWord := needsWordLiteral plan used
@@ -218,12 +275,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   -- Keep scalar NaN payload selection when folding admits a new packed group.
   let checks := if direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
-  let mut body := #[]
+  let mut body := initial
   let mut fma := false
   let mut mayReplay := false
   let mut saveErrno := false
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
+    let arg := if node.changesFPStatus then floating else arg
     let n := s!"lv{i}"
     let width := representation plan (.term i)
     if let .fromInt32 p signed a := node then
@@ -232,7 +290,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
         let offset := if signed then signed32Offset x else x
         body := body.push s!"      replay |= {convert s!"({offset} > UINT32_MAX)" "vv_ieee_lane_u32"};"
         mayReplay := true
-      let raw := inWidth plan arg .unsigned32 a
+      let raw := floatingWord plan arg .unsigned32 a
       let x := if signed then s!"((vv_ieee_lane_i32){raw})" else raw
       let result := bits p (convert x (floatType p))
       -- A synthesized unsigned vector conversion can produce -0 under
@@ -242,10 +300,10 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       continue
     let trunc? := match node with
       | .truncInt32 p signed a =>
-        let x := inWidth plan arg (bitWidth p) a
+        let x := floatingWord plan arg (bitWidth p) a
         some (p, x, validTrunc32 p signed x, if signed then "vv_ieee_lane_i32" else "vv_ieee_lane_u32")
       | .truncWord p a =>
-        let x := inWidth plan arg (bitWidth p) a
+        let x := floatingWord plan arg (bitWidth p) a
         some (p, x, s!"({x} < {truncLimit p})", "vv_ieee_lane_i64")
       | _ => none
     if let some (p,x,valid,ty) := trunc? then
@@ -264,7 +322,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     if let .gather view layout index := node then
       let offset := s!"({inWidth plan arg .word index})[j]"
       body := body ++ #[s!"      {ctype width} {n};", "      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {"] ++
-        (readElement layout s!"{place view}.data + {offset}").toArray ++ #[s!"        {n}[j] = value;", "      }"]
+        (readElement layout s!"{source view} + {offset}").toArray ++ #[s!"        {n}[j] = value;", "      }"]
       continue
     if let .read src := node then
       let ty ← streamType? src
@@ -319,8 +377,8 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   return (target,lines)
 
 def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans admittedFP : Bool) (replay : Unit → Array String) : Option (String × String) := do
-  let (target,body) ← group? plan writes place arg replay
+    (admittedByteLoans admittedFP : Bool) (replay : Unit → Array String) (share := false) : Option (String × String) := do
+  let (target,body) ← group? plan writes place arg replay share
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
   -- A deterministic entry admits its controls before any source effect
   -- and restores them across foreign calls, including protected links.

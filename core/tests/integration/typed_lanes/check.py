@@ -571,7 +571,7 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         call.restype = ct.c_bool
         inputs = (*f.reads, f.dst)
         buffers = [ct.create_string_buffer(b"\xa9" + data + b"\xef") for data in inputs]
-        views = [arg for data, buf in zip(inputs, buffers) for arg in (ct.byref(buf, 1), len(data))]
+        views = [arg for data, buf in zip(inputs, buffers) for arg in (ct.byref(buf, 1) if data else None, len(data))]
         word = ct.c_uint64(0xfeed)
         ok = call(*views, *f.words, *([ct.byref(word)] if returns_word else []))
         assert ok == f.ok and word.value == (0xfeed if f.result is None else f.result), (f.name, f.words)

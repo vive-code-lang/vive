@@ -96,6 +96,85 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_OBSERVE(value) ((void)(value))
 #endif
 
+/* A C compiler may fold exact cancellation of literal inputs to positive
+   zero even under downward rounding. Keep constants opaque in a strict
+   expression. The arithmetic still uses the selected target's operators. */
+#if defined(__GNUC__)
+#if defined(__x86_64__)
+#define VV_IEEE_REGISTER "gx"
+#elif defined(__aarch64__)
+#define VV_IEEE_REGISTER "gw"
+#else
+#define VV_IEEE_REGISTER "g"
+#endif
+#define VV_IEEE_CONSTANT(value) __extension__ ({ \
+    __typeof__(+(value)) vv_operand = (value); \
+    if (__builtin_constant_p(value)) __asm__("" : "+" VV_IEEE_REGISTER (vv_operand)); \
+    vv_operand; \
+})
+#else
+#define VV_IEEE_CONSTANT(value) (value)
+#endif
+
+/* GCC rounding-math merges arithmetic across calls, moves it across
+   stores with traps enabled and discards it on refusal. Fresh inputs
+   order the operation after prior effects, and its result orders it
+   before later effects. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define VV_IEEE_EVAL(value) __extension__ ({ \
+    __typeof__(+(value)) vv_operand = (value); \
+    __asm__ __volatile__("" : "+" VV_IEEE_REGISTER (vv_operand) : : "memory"); \
+    vv_operand; \
+})
+#else
+#define VV_IEEE_EVAL(value) VV_IEEE_CONSTANT(value)
+#endif
+
+/* GCC must get a distinct tag after an external effect. Clang already
+   orders arithmetic across such calls but may fold an exact expression
+   with constant operands using the wrong FP controls. */
+static inline uint64_t vv_ieee_group(void) {
+    uint64_t zero = 0;
+#if defined(__clang__)
+    __asm__("" : "+r"(zero));
+#elif defined(__GNUC__)
+    __asm__ __volatile__("" : "+r"(zero) : : "memory");
+#endif
+    return zero;
+}
+
+/* A fresh tag identifies the current fitted group. A tied register
+   captures direct operands once at entry, without reading the bytes
+   behind a pointer. Computed integer operands can lose their incoming
+   dependencies during C optimization, so they consume the zero tag
+   as a bitmask. Both forms let the lane loop vectorize. */
+#if defined(__GNUC__)
+#define VV_IEEE_HOLD(reg, group, value) __extension__ ({ \
+    __typeof__((value) + 0) vv_operand = (value); \
+    __asm__("" : "+" reg (vv_operand) : "r"(group)); \
+    vv_operand; \
+})
+#define VV_IEEE_CAPTURE(group, value) VV_IEEE_HOLD("r", group, value)
+#define VV_IEEE_MIX(group, value) ((value) ^ (__typeof__(value))(group))
+#if defined(__x86_64__)
+#define VV_IEEE_FLOAT_REGISTER "v"
+#elif defined(__aarch64__)
+#define VV_IEEE_FLOAT_REGISTER "w"
+#endif
+#else
+#define VV_IEEE_CAPTURE(group, value) (value)
+#define VV_IEEE_MIX(group, value) (value)
+#endif
+
+/* Keep a uniform coefficient in a floating register for broadcast. */
+#ifdef VV_IEEE_FLOAT_REGISTER
+#define VV_IEEE_CAPTURE32(group, bits) vv_ieee_bits32(VV_IEEE_HOLD(VV_IEEE_FLOAT_REGISTER, group, vv_ieee_f32(bits)))
+#define VV_IEEE_CAPTURE64(group, bits) vv_ieee_bits64(VV_IEEE_HOLD(VV_IEEE_FLOAT_REGISTER, group, vv_ieee_f64(bits)))
+#else
+#define VV_IEEE_CAPTURE32 VV_IEEE_CAPTURE
+#define VV_IEEE_CAPTURE64 VV_IEEE_CAPTURE
+#endif
+
 /* Scope contraction to a single authored ambient expression. */
 #if defined(__clang__)
 #define VV_IEEE_CONTRACT_BEGIN _Pragma("STDC FP_CONTRACT DEFAULT")
@@ -109,7 +188,10 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #endif
 #define VV_IEEE_NATIVE_BEGIN VV_IEEE_STRICT_END
 #define VV_IEEE_NATIVE_END VV_IEEE_STRICT_BEGIN
-#if defined(__clang__) || defined(__GNUC__)
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 9
+/* Each native expression call runs in the environment at its call site. */
+#define VV_IEEE_NATIVE_LEAF __attribute__((noipa))
+#elif defined(__clang__) || defined(__GNUC__)
 #define VV_IEEE_NATIVE_LEAF __attribute__((noinline))
 #else
 #define VV_IEEE_NATIVE_LEAF

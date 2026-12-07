@@ -185,7 +185,12 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let mut latches : Std.HashMap Nat (Loops.Implementation e.proc e.storedWords) := {}
   let mut gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
   let mut spanSites : GuardedAccess.Sites e.proc e.elisions.descriptors := {}
-  let mut declarations := #[]
+  let floating := choice.chosen.any fun o => match o.implementation with
+    | .lanes plan => plan.body.terms.any (·.changesFPStatus)
+    | _ => false
+  let during := (e.effects.summary e.proc.decl.name).during
+  let share := floating && !(during.external || during.allocation || during.release)
+  let mut declarations := if share then #[Statement.text "  const uint64_t worker_env = vv_ieee_group();"] else #[]
   let mut rowGates : Std.HashMap Nat Statement := {}
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
@@ -296,7 +301,7 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         pure (gate ++ (← LoopOrdered.render e plans mode plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.lanes plan) => do
         let repeated ← RepeatedLanes.render e plan plans mode (choice.minimumTrips i)
-        pure (gate ++ repeated ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i)) ++ "\n" ++ original)
+        pure (gate ++ repeated ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i) share) ++ "\n" ++ original)
       | some (.exchange loop) =>
         pure (gate ++ e.exchangeRun loop ++ "\n" ++ original)
       | some (.splitLanes split) =>

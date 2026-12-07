@@ -107,11 +107,12 @@ private def active (p : Policy) : Read Adapter := do
   let up ← (widening params *> pure true) <|> pure false
   destination out
   punct "="
-  keyword (if up then "vv_ieee_bits32" else "vv_ieee_bits16")
-  paren do
-    Reader.cast (if up then "float" else "_Float16")
-    keyword (if up then "vv_ieee_f16" else "vv_ieee_f32")
-    paren (operand params 0)
+  issued do
+    keyword (if up then "vv_ieee_bits32" else "vv_ieee_bits16")
+    paren do
+      Reader.cast (if up then "float" else "_Float16")
+      keyword (if up then "vv_ieee_f16" else "vv_ieee_f32")
+      paren (operand params 0)
   punct ";"
   booleanReturn true
   punct "}"

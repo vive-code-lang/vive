@@ -49,7 +49,30 @@ host Row count:word
 fn after_projection(val info:Row, a b:bytes, edit dst:mutbytes)
   let count:word
   field count info Row.count
+  if count & 1
+    for i in ..count
+      let pair:f32[2] = ..0
+      j = i & 1
+      pair[j] = a.f32le[i <<% 2] * 1.0
+      pair[j ^ 1] = b.f32le[i <<% 2]
+      dst.f32le[i <<% 2] = pair[0] * pair[1]
+    return
   for i in ..count
     x := a.f32le[i <<% 2]
     y := b.f32le[i <<% 2]
     dst.f32le[i <<% 2] = x * y + x
+
+private foreign trusted nounwind proc switch_rounding c set_downward in next?:word ok = next err =
+
+static for name encoding in [repeated_invalid 0x7f800000, exact_cancellation 0x3f800000]
+  fn name(edit out:mutbytes)
+    guard 256 <= out.len
+    static for phase in ..2
+      if phase
+        let next:word
+        call switch_rounding next ?
+        guard next == 32
+      for i in ..32
+        x := f32.from_bits((i >> 5) ^ encoding)?
+        value := ambient_f32_sub(x, x)?
+        out.u32le[phase * 128 +% i *% 4] = value.bits

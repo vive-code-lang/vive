@@ -113,6 +113,7 @@ def term (scope : Scope) : Nat → Read Expression
     | .symbol token =>
       let some bits := Literal.read? scope.precision token | failure
       return .bits bits
+    | .name "VV_IEEE_EVAL" => paren child
     | .name x =>
       if let some (.fp p,i) := scope.variable? x then
         guard (p = scope.precision)

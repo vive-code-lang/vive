@@ -117,7 +117,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (count : String) (mask : Option (Nat × FlagFold) := none)
     (place : Nat → String := e.place) (schedule : Grouping := grouping plan)
     (paired : Bool := false) (move : Option FieldMove := none)
-    (wholeRows := false) (captureOver? : Option Nat := none) : Option (Array String) := Id.run do
+    (wholeRows := false) (captureOver? : Option Nat := none) (share := false) : Option (Array String) := Id.run do
   -- Keep the original branches unless the target preserves explicit
   -- selection of neutral operands before performing arithmetic.
   if plan.body.floatMode == .predicated then return none
@@ -128,19 +128,25 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let casts := effects.mayRefuse
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
+  let ⟨initial,source,captured⟩ := PackedLanes.inputs plan place arg "lane_env" (share && !casts)
+  lines := lines ++ initial
+  let mix := fun (x : String) => s!"VV_IEEE_MIX(lane_env, {x})"
   let exprs : Syntax := {
     zeros := C.countZeros,
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
     choose := fun c x y => s!"{c} ? {x} : {y}",
     narrow := fun width x => s!"(uint{width}_t)({x})",
-    read := fun layout view i => if layout == .u8 then s!"(uint64_t){place view}.data[{i}]"
-      else readValue layout s!"({place view}.data + {i})",
+    read := fun layout view i => if layout == .u8 then s!"(uint64_t){source view}[{i}]"
+      else readValue layout s!"({source view} + {i})",
     fromInt32 := fun p signed x =>
       scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
     truncWord := fun p x =>
       s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({x} < {PackedLanes.truncLimit p} ? {x} : 0)",
     scalar := fun op => scalarExpression id id op,
     extent, term := SignedLanes.word narrow }
+  let floating := { exprs with
+    word := captured
+    term := fun i => if PackedLanes.needsMix plan (.term i) then mix (exprs.term i) else exprs.term i }
   -- Keep one lap's fields adjacent. The commit loop visits them in
   -- source order, so native compilers can combine neighboring stores.
   let mut fields := #[]
@@ -188,7 +194,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
         | _ => none
       if let some (layout,view,index) := read? then
         if [2, 4, 8].contains layout.bytes then
-          let src := s!"{place view}.data + {index}"
+          let src := s!"{source view} + {index}"
           let field := match node with
             | .read s => if paired then s.paired.layout else layout
             | _ => layout
@@ -197,7 +203,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
           continue
       let bits := widths[i]?.getD minBits
       let caps := if node matches .select .. then choiceBounds.get else bounds
-      let some line := SignedLanes.bind? narrow exprs plan cap caps i node folded[i]! bits | return none
+      let args := if node.changesFPStatus then floating else exprs
+      let some line := SignedLanes.bind? narrow args plan cap caps i node folded[i]! bits | return none
       terms := terms.push line
     return some terms
   let final (ws : Array (Nat × Value)) := ws.map fun (i,v) =>
@@ -219,13 +226,13 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     let out := exprs.value plan v
     if let some (.descending t) := move then
       -- The streams are disjoint and the layouts match, even for partial words.
-      let address := fun (s : Span) => s!"{place s.view}.data + {exprs.index s (some "lane")}"
+      let address := fun (s : Span) => s!"{source s.view} + {exprs.index s (some "lane")}"
       lines := lines.push s!"        (memcpy)({address span}, {address t.source}, {span.layout.bytes});"
     else if span.layout == .u8 then
-      let dst := if fitted then s!"{place span.view}.data[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
+      let dst := if fitted then s!"{source span.view}[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
       lines := lines.push s!"        {dst} = (uint8_t){out};"
     else
-      let dst := if fitted then s!"{place span.view}.data + {exprs.index span (some "lane")}"
+      let dst := if fitted then s!"{source span.view} + {exprs.index span (some "lane")}"
         else s!"lane_bytes[lane] + {offset}"
       if fields.size > 1 then lines := lines.push "        {"
       if fitted && paired && span.layout != span.paired.layout then
@@ -256,11 +263,11 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if !fitted && !fields.isEmpty then
     let first := fields[0]!.1.1
     if fields.size == 1 && first.contiguous then
-      lines := lines.push s!"      (memcpy)({place first.view}.data + {exprs.index first none}, lane_bytes, sizeof lane_bytes);"
+      lines := lines.push s!"      (memcpy)({source first.view} + {exprs.index first none}, lane_bytes, sizeof lane_bytes);"
     else
       lines := lines.push (s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)" ++ " {")
       for ((span,_),offset) in fields do
-        lines := lines.push s!"        (memcpy)({place span.view}.data + {exprs.index span (some "lane")}, lane_bytes[lane] + {offset}, {span.layout.bytes});"
+        lines := lines.push s!"        (memcpy)({source span.view} + {exprs.index span (some "lane")}, lane_bytes[lane] + {offset}, {span.layout.bytes});"
       lines := lines.push "      }"
   for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
   for r in plan.reductions do
@@ -292,7 +299,7 @@ def bindChoices (e : Emitter) (plan : Plan e.proc) : Array String := Id.run do
 
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
-private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) : String := Id.run do
+private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) (share : Bool) : String := Id.run do
   let place := boundPlace e plan
   let arg := e.arg
   let idx := arg (.reg plan.counter)
@@ -346,7 +353,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let writes := if peel then #[] else if wide?.isNone then writes else
     writes.filter fun w => e.proc.occupiedAt plan.header w.1
   let body? := group? e plan writes count mask place (schedule := schedule) (paired := paired.isSome || packed)
-    (move := move) (captureOver? := if peel then none else wide?)
+    (move := move) (captureOver? := if peel then none else wide?) (share := share)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
   -- must instead resume at the original header after an exceptional group.
@@ -358,7 +365,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     if check then lines := lines.push "  if (lane_count && !vv_ieee_admitted()) lane_count = 0;"
     let replay := fun () => if effects.mayRefuse then #["        break;"] else
       (group? e plan writes "VV_IEEE_LANES" (place := place) (schedule := schedule)).getD #["        break;"]
-    if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans (e.admittedFP || check) replay then
+    if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans (e.admittedFP || check) replay share then
       -- Some casts require an explicit vector operation. On other
       -- targets fall through to the original checked loop.
       if body?.isNone then
@@ -404,9 +411,9 @@ private def enough (e : Emitter) (plan : Plan e.proc) (minimum : Nat) : String :
 
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
-def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) : String := Id.run do
+def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : String := Id.run do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let orderedBody := ordered e plan writes
+  let orderedBody := ordered e plan writes share
   let minimum := max minimum (plan.compactionWidth?.getD 0)
   let tests := if minimum ≤ 1 then [] else [enough e plan minimum]
   let tests := tests ++ plan.cGatherTests e.place e.arg e.admittedByteLoans

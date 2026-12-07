@@ -660,6 +660,26 @@ if the operand stays fixed. The same slot can supply a 32-bit value to
 one loop and a full word to another. A moving cursor needs a bound that
 covers its value in each lane.
 
+A checked floating instruction can set a sticky flag or trap even if
+the next access refuses. [Scalar emission](../Vive/Core/Native/Scalar.lean)
+makes the inputs and result observable to GCC at that instruction. This
+also orders it against stores. Clang uses constrained arithmetic and
+hides constant operands that could fold under the wrong rounding mode.
+An outlined ambient expression executes in its caller's controls.
+
+A fitted group [captures](../Vive/Core/Native/PackedLanes.lean) its
+scalar inputs and view bases before the lane loop. A fresh zero supplied
+by the [runtime](../runtime/ieee.h) distinguishes its evaluation from
+an earlier one across a provider call. It also prevents an identity
+such as `x * 1.0` from losing the invalid exception on a signaling NaN
+when the compiler simplifies the integer expression for `1.0`. All
+accesses to one view share its captured base. A worker whose transitive
+effects exclude providers, allocation and release can share the capture
+across groups. A speculative cast that can rewind status takes a new
+capture. The [row tests](../tests/integration/ambient_f32/probe.c) clear
+flags and change rounding between two fitted loops, and exercise a
+trapping product before a short second read.
+
 A packed floating-point map may need to replay operations to preserve
 exception flags or `errno`. It restores the state from before the group,
 executes that group in order, then resumes packed execution. A single

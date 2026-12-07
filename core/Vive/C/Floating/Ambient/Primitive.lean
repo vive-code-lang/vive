@@ -5,8 +5,8 @@ import Vive.C.Floating.Ambient.Reader
 # The parsed operation of an ambient numeric leaf
 
 Read the emitted function in order, including an optional integer
-guard, assignment through its result pointer, an observation of the
-written cell, and the successful return. The parser recovers the
+guard, an ordered computation, its result pointer and the successful
+return. The parser recovers the
 primitive from C operators, casts and helper symbols. It records the
 comparison constants from the guard separately.
 -/
@@ -67,9 +67,8 @@ private def instruction : Read Adapter := do
   let test ← guardCheck (operand vs 0) <|> pure .absent
   destination dst
   punct "="
-  let instr ← floating vs <|> comparison vs <|> truncate vs
+  let instr ← issued (floating vs <|> comparison vs <|> truncate vs)
   punct ";"
-  observe dst
   booleanReturn true
   punct "}"
   return ⟨f,vs,test,instr⟩

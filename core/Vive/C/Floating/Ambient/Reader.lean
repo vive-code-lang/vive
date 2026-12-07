@@ -67,9 +67,14 @@ def destination (v : Variable) : Read Unit := do
   punct "*"
   keyword v.name
 
+def issued (read : Read α) : Read α := do
+  keyword "VV_IEEE_EVAL"
+  paren read
+
 def operand (params : List Variable) (i : Nat) : Read Unit := do
   let some v := params[i]? | failure
-  if v.pointer then paren (destination v) else keyword v.name
+  let read := if v.pointer then paren (destination v) else keyword v.name
+  issued read <|> read
 
 def load (params : List Variable) (i : Nat) : Read Precision := do
   let p ← named Floating.Parser.loadType
@@ -130,11 +135,6 @@ def integerOutput : Read IntKind := do
   (do cast "int64_t"; cast "int32_t"; return .i32) <|>
   (do cast "int64_t"; return .i64) <|>
   (do cast "uint32_t"; return .u32) <|> pure .u64
-
-def observe (v : Variable) : Read Unit := do
-  keyword "VV_IEEE_OBSERVE"
-  paren (destination v)
-  punct ";"
 
 def parameters : Read (String × List Variable) := do
   keyword "static"
