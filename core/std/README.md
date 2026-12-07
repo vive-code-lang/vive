@@ -309,7 +309,8 @@ Give each search in the same scope its own probe name.
 
 Select the `splitmix64` module and use `bits = splitmix64_mix(state)?` to
 apply the 64-bit permutation. For a fixed-increment stream, advance the
-state by `0x9e3779b97f4a7c15` with wrapping addition before each call.
+state with `state +%= Golden::Step` before each call. The same constant
+(`0x9e3779b97f4a7c15`) serves as the multiplier for Fibonacci hashing.
 Starting at zero, the first advanced state produces `0xe220a8397b1dcdaf`.
 Structural keys and the word hash map share the permutation and supply their
 own input words. [Vive implementation](splitmix64.vive), [reference stream](https://prng.di.unimi.it/splitmix.c).

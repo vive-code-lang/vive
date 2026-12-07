@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+# The fixed increment of SplitMix64 and the multiplier for Fibonacci hashing.
+# Its value is floor(2^64 / φ), where φ is the golden ratio.
+codes Golden = Step=0x9e3779b97f4a7c15
+
 # Share the permutation with the two hash procedures. The final shift
 # is observable through the hash map's scratch argument.
 fragment SplitMix64 input mixed shifted

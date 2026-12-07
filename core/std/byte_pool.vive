@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports byte_io byte_index owned_vector swap
+imports byte_io byte_index owned_vector splitmix64 swap
 places: word
 arithmetic wrapping
 
@@ -14,7 +14,7 @@ fn byte_key_digest src:bytes =>
     return key | n
   key = src.u64le[n - 8] ^ n
   count = (n - 1) >> 3
-  factor = 0x9e3779b97f4a7c15
+  factor = Golden::Step
   for i in ..count
     mulhi high key factor
     key = (key *% factor) ^ high ^ src.u64le[8 * i]
