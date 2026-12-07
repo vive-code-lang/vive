@@ -218,7 +218,7 @@ input groups are skipped. The destination and source must be disjoint.
 | Move or edit values in a collection | [Vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), [ordered maps and sets](btree.md) |
 | Swap a field with another live value | [Generic swap](owned-vector.md#exchange-two-live-values) |
 | Walk a collection without copying it | [Borrowed iteration](borrowed-iteration.md), [slice operations](coverage/SLICE.md) |
-| Take items from either end and recover the rest | [List](list_into_iter.vive) and [deque](deque_into_iter.vive) share the six [consuming iterator operations](sequence_ends.vive) |
+| Take items from either end and recover the rest | [List](list_into_iter.vive) and [deque](deque_into_iter.vive) share the six [consuming iterator operations](into_sequence.vive) |
 | Iterate over keys or values and recover the remaining pairs | [B-tree](btree.vive) and [hash map](owned_hash_map.vive) share the rules for [key and value projections](map_projections.vive) |
 | Work with text, numbers, or bytes | [UTF-8 and UTF-16](coverage/TEXT.md), [byte buffers](owned-vector.md#copy-bytes-into-a-fresh-buffer), [numeric and byte primitives](primitives.md), [packed words](packed-words.md), [word collections](word-collections.md) |
 | Generate reproducible pseudorandom numbers | [Philox4x32-10](#generate-a-philox4x32-10-block), [SplitMix64](#mix-a-splitmix64-state-word) |

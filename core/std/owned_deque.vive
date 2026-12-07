@@ -1,4 +1,4 @@
-import sequence_ends.vive
+import iter_steps.vive
 import ordered_bound.vive
 # Occupied slots form a ring starting at head. A nonempty backing store has
 # capacity at most 2^63. The number of occupied slots is the logical length.

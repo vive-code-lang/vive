@@ -1,4 +1,4 @@
-imports owned_deque sequence_ends
+imports owned_deque into_sequence
 
 # The remaining interval is already a deque. Its original ring descriptor
 # holds the head, count, capacity and occupied slots across every step.

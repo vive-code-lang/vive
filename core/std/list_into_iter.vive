@@ -1,4 +1,4 @@
-imports linked_list sequence_ends
+imports linked_list into_sequence
 
 # The iterator owns the remaining nodes in their original arena.
 namespace list

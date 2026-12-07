@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import iter_steps.vive
-
-# Pop the front for forward iteration and the back for reverse iteration.
-static table SequenceEnds
-  front 1 first
-  back 0 last
-
 # Each iterator owns an unvisited sequence. On refusal the caller can
 # recover that sequence, including its backing and any mandatory items.
 family IntoSequence Iter Collection source

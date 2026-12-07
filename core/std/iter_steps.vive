@@ -1,3 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 static table IterSteps
   next 0, next_back 1
+
+# Pop the front for forward iteration and the back for reverse iteration.
+static table SequenceEnds
+  front 1 first
+  back 0 last
