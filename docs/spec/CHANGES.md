@@ -138,6 +138,13 @@ when the loop has no grouped implementation. This uses the current SSA
 values, including the values carried across backedges.
 [Lane inputs](../../core/design/loop-optimizer.md#proving-word-arithmetic-safe)
 
+Indexed numeric values support the same `.msb`, `.low` and `.high`
+selectors as local values. Record members still take precedence.
+
+A [table of constant results](../../core/design/loop-optimizer.md) may
+use an unsigned calculation when it reproduces every row. The original
+index bounds, defaults and decoding rules still apply.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9325,3 +9332,5 @@ Interface review at `55d4b48efd81f44eedcf7147c1cef271c411947c`: Review forwarded
 Interface review at `00a537264a0c0733666ccf86d1cbb4397455fa01`: Review single-scan template binding, typed result models, and observable arithmetic
 
 Interface review at `af3ea1dead8a3c37f5e673f97b0a2617ec16b193`: Review scalar trap publication and specialization of retained lane inputs
+
+Interface review at `11adc198bd8bc98fefb97f4dc7d25ae2ba91ff30`: Review scalar argument and result transfers, indexed selectors, and arithmetic table reads

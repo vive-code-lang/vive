@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "af3ea1dead8a3c37f5e673f97b0a2617ec16b193",
+  "reviewed_commit": "11adc198bd8bc98fefb97f4dc7d25ae2ba91ff30",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19061,7 +19061,10 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Parser/Family/Named/Range.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/Progression.lean"
     }
   ],
-  "review_reason": "Review scalar trap publication and specialization of retained lane inputs"
+  "review_reason": "Review scalar argument and result transfers, indexed selectors, and arithmetic table reads"
 }
