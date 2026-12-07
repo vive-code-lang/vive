@@ -158,7 +158,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
       let old := Expr.index base at_ position
       pure (Expr.binary op old e)
     else pure e
-    let v ← (format.bind (·.precision)).elim (word rhs) (floatPayload rhs)
+    let v ← (format.bind (·.precision)).elim (wordInput rhs) (floatPayload rhs)
     consumes [held]
     if let some dest := packed then
       let some layout := format | throw "unknown byte layout"

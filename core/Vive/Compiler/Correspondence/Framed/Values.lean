@@ -514,9 +514,8 @@ def floatPayload (e : Expr) (p : IEEE.Precision) : Read String := do
   return bits
 
 def packedPair (index e : Expr) (fmt : Option IEEE.Precision) : Read (String × String) := do
-  let some p := fmt | pair index e
   let held ← holdBefore index (← wordInput index) e
-  let v ← floatPayload e p
+  let v ← fmt.elim (wordInput e) (floatPayload e)
   consumes [held]
   return (held.saved,v)
 
