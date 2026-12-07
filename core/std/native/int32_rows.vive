@@ -31,50 +31,63 @@ private fn int32_masked mask =>
     return (control.u32le[0] & mask) == mask
   return 0
 
-# Wider bounds round up to powers of two in binary32. The upper
-# comparison keeps them and NaNs out of the integer conversion.
-family Int32Kernel(mode, size, lanes, feature)
-  private asm fn int32_{mode}_{size}_native edit dst, src delta first count total pitch
+static table Int32Shapes
+  1 16 avx512f, 2 16 avx512f, 4 16 avx512f, 8 8 avx512dq
+
+# Wider upper bounds round to powers of two. Comparing before conversion
+# also raises the same invalid/denormal flags as widening binary32.
+# For the promoted path integral rounding needs no extra significand bits.
+family Int32Kernel(key, read, fp, clamp, size, lanes, feature)
+  private asm fn int32_{key}_{size}_native edit dst, src delta first count total pitch
     target x86_64 cpu.{feature}
     expand Avx512Read(lanes)
-    |> .set .Lmode, {mode}
+    |> .set .Lread, {read}
+    |> .set .Lfp, {fp}
+    |> .set .Lclamp, {clamp}
+    |> .set .Lsigned, {key} & 1
     |> .set .Lwidth, {size}
     instructions x:%zmm0 max lo hi:%zmm[2..5] y:%zmm6
-      .set .Lsigned, .Lmode & 1
       .set .Lbits, 8*.Lwidth
-      .if .Lmode >= 4
-      .if .Lwidth == 8
+      .macro limits unit,bits,from,lower,upper
       vpternlogd $255, @max, @max, @max
-      vpsrlq $.Lsigned, @max, @max
-      mov $(0xdf000000*.Lsigned), %edx
-      vpbroadcastd %edx, @lo
-      mov $(0x5f800000-(.Lsigned<<23)), %edx
-      vpbroadcastd %edx, @hi
-      .if .Lmode >= 10
-      vcvtps2pd %ymm3, @lo
-      vcvtps2pd %ymm4, @hi
+      vpsll\unit $(.Lbits-1+64*(1-.Lsigned)), @max, @lo
+      vpsrl\unit $(\bits-.Lbits+.Lsigned), @max, @hi
+      .if .Lfp
+      vmovdqa32 @hi, @max
+      vcvt\from\()2ps @lo, \lower
+      vcvtu\from\()2ps {rn-sae}, @hi, \upper
+      .endif
+      .endm
+      .if !.Lread
+      .if .Lwidth < 8
+      limits d,32,dq,@lo,@hi
+      .else
+      limits q,64,qq,%ymm3,%ymm4
+      .endif
+      .endif
+      .purgem limits
+
+      .macro floating kind,output,input
+      .if .Lread
+      .if .Lsigned
+      vcvt\kind\()2ps @x, \output
+      .else
+      vcvtu\kind\()2ps @x, \output
       .endif
       .else
-      mov $(-.Lsigned<<(.Lbits-1)), %edx
-      vpbroadcastd %edx, @lo
-      mov $((1<<(.Lbits-.Lsigned))-1), %edx
-      vpbroadcastd %edx, @hi
-      .if .Lmode < 6
-      vmovdqa32 @hi, @max
-      vcvtdq2ps @lo, @lo
-      vcvtudq2ps {rn-sae}, @hi, @hi
+      vcmpps $17, @hi, @x, %k2
+      .if .Lfp == 64
+      vmaxps @lo, @x, @y{%k2}{z}
+      vrndscaleps $12, @y, @y
+      .else
+      vmaxps @lo, @x, @y
       .endif
-      .endif
-      .endif
-
-      .macro to_integer fmt,dst,input,mask
-      vcmp\fmt $17, @hi, @x, %k2
-      vmax\fmt @lo, @x, %zmm6\mask
       vmovdqa32 @max, @x
       .if .Lsigned
-      vcvt\fmt\()2\dst \input, @x{%k2}
+      vcvtps2\kind \input, @x{%k2}
       .else
-      vcvt\fmt\()2u\dst \input, @x{%k2}
+      vcvtps2u\kind \input, @x{%k2}
+      .endif
       .endif
       .endm
 
@@ -88,35 +101,28 @@ family Int32Kernel(mode, size, lanes, feature)
       vpsrld $(32-.Lbits), @x, @x
       .endif
       .endif
-      .if \unit == 8
-      .if .Lmode == 3
-      vcvtqq2ps @x, %ymm0
-      .elseif .Lmode == 2
-      vcvtuqq2ps @x, %ymm0
+      .if .Lfp
+      .if .Lwidth == 8
+      floating qq,%ymm0,%ymm6
       .else
+      floating dq,@x,@y
+      .endif
+      .elseif .Lread
+      .if \unit == 8
       vpmovqd @x, %ymm0
       .endif
-      .elseif .Lmode == 2
-      vcvtudq2ps @x, @x
-      .elseif .Lmode == 3
-      vcvtdq2ps @x, @x
-      .elseif .Lmode >= 10
-      vcvtps2pd %ymm0, @x
-      vrndscalepd $12, @x, @x
-      to_integer pd,qq,@y,{%k2}{z}
-      .elseif .Lmode == 4 || .Lmode == 5
-      .if \size == 8
-      to_integer ps,qq,%ymm6
-      .else
-      to_integer ps,dq,@y
-      .endif
-
-      .elseif .Lmode >= 8
+      .elseif .Lclamp
+      .if \size < 8 || !.Lsigned
       vpmaxsd @lo, @x, @x
-      .if \size != 4
-      vpminsd @hi, @x, @x
       .endif
-      .elseif .Lmode >= 6
+      .if \size < 4
+      vpminsd @hi, @x, @x
+      .elseif \size == 8
+      vpmovsxdq %ymm0, @x
+      .endif
+      .elseif \size == 8
+      vpmovzxdq %ymm0, @x
+      .else
       vpminud @hi, @x, @x
       .endif
       .if \size == 1
@@ -129,25 +135,20 @@ family Int32Kernel(mode, size, lanes, feature)
       vmovdqu64 @x, (%[dst],%rax,8)\mask
       .endif
       .endm
-      .if .Lmode < 4
+      .if .Lread
       transfer .Lwidth,4
       .else
       transfer 4,.Lwidth
       .endif
-      .purgem to_integer
+      .purgem floating
     expand Avx512Done
   end
 
-static for mode in [0 1 2 3 4 5 10 11]
-  instantiate Int32Kernel(mode, 8, 8, avx512dq)
-
-static for mode in ..10
-  static for size in [1 2 4]
-    instantiate Int32Kernel(mode, size, 16, avx512f)
-static for (_, mode) in Int32Map
-
-  instantiate Int32Line(integer, mode, 0)
-  instantiate Int32Line(ambient_integer, mode, 1)
+static for key, _ read fp clamp in Int32Rules
+  static for size lanes feature in Int32Shapes
+    instantiate Int32Kernel(key, read, fp, clamp, size, lanes, feature)
+  instantiate Int32Line(integer, 0, key, read, fp, clamp)
+  instantiate Int32Line(ambient_integer, 1, key, read, fp, clamp)
 
 instantiate Int32Layout(integer, [])
 instantiate Int32Layout(ambient_integer, [int32])
@@ -162,7 +163,8 @@ fn ambient_int32_inplace edit dst, width policy
 # The next group reads from the edited view after each group of up to
 # 16 reads and stores. Refuse before editing if the provider cannot load it.
 fn native_int32_load_inplace edit dst, count step width policy
-  guard count, width in [8 16 32], policy < Int32Map::saturate_f32_to_unsigned
+  expand Int32Load
+  guard count, width in [8 16 32], load
   guard width == 32 || step == (width >> 3)
   int32_ambient_integer_layout(edit dst, "", 1 count 0 step, .., 0 1)?
 

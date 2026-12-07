@@ -3,13 +3,19 @@ imports byte_layouts strided_range float_int
 places: word
 places dst:mutbytes src:bytes
 
-# Each conversion has a variable-width integer side and a 32-bit side.
-codes Int32Map =
-  unsigned_to_u32 signed_to_i32 unsigned_to_f32 signed_to_f32
-  saturate_f32_to_unsigned saturate_f32_to_signed
-  clamp_u32_to_unsigned clamp_u32_to_signed
-  clamp_i32_to_unsigned clamp_i32_to_signed
-  f32_via_f64_to_unsigned f32_via_f64_to_signed
+# Each pair selects unsigned or signed on the variable-width integer side.
+# Loads read that side. Stores read a dword and round or clamp it.
+codes Int32Rules columns load:u8=0 precision:u8=0 clamp_signed:u8=0
+  (unsigned_to_u32 signed_to_i32) load: 1
+  (unsigned_to_f32 signed_to_f32) load: 1 precision: 32
+  (saturate_f32_to_unsigned saturate_f32_to_signed) precision: 32
+  (clamp_u32_to_unsigned clamp_u32_to_signed)
+  (clamp_i32_to_unsigned clamp_i32_to_signed) clamp_signed: 1
+  (f32_via_f64_to_unsigned f32_via_f64_to_signed) precision: 64
+
+static codes Int32Map =
+  static for key in Int32Rules
+    key
 
 codes Int32Rounding = Ambient=4
 
@@ -43,116 +49,124 @@ fn clamp_integer_bits raw source_signed width signed =>
   lower = 0 -% (1 << (width -% 1))
   return max(raw, lower) & mask
 
-fragment Int32Cells name host mode size cell mask first delta
-  signed = mode & 1
-  width = 8 * size
-  for i in ..count
-    at = first +% i *% delta
-    if mode < 4
-      raw = src.cell[at]
-      if signed then raw = word_sign_extend(raw, width)?
-      static if host == 0
-        if mode >= 2 then raw = integer_to_f32_bits(..)?
-      static if host == 1
-        static for code cast in [2 wide_unsigned, 3 wide_signed]
-          static if mode == code
-            raw = (cast(raw)?).bits
-      dst.u32le[4 *% i] = raw.low
-    else
-      raw = if src.len then src.u32le[at] else dst.u32le[at]
-      if mode >= 10
-        static if host == 1
-          wide := integer_promote(f32.from_bits(raw)?)?
-          bits = ambient_integer_from_f64_bits(wide.bits, ..)?
-        static if host == 0
-          bits = integer_from_f32_bits(raw, ..)?
-        result = bits & mask
-      else if mode < 6
-        bits = {name}_from_f32_bits(raw, ..)?
-        result = bits & mask
-      else
-        source_signed = mode >= 8
-        if source_signed then raw = word_sign_extend(raw 32)?
-        result = clamp_integer_bits(..)?
-      dst.cell[size *% i] = result
-
-family Int32Line(name, mode, host)
-  private fn int32_{name}_{mode} edit dst, src size count offset step direction
+family Int32Line(name, host, key, read, fp, clamp)
+  private fn int32_{name}_{key} edit dst, src size count offset step direction
+    signed = key & 1
     static for (cell, n, mask) in LECells
       if size == n
-        unit = if mode < 4 then n else 4
-        if step == unit
-          expand Int32Cells(name, host, mode, n, cell, mask, 0, unit)
-        else
-          expand Int32Cells(name, host, mode, n, cell, mask, offset, step)
-        return
+        unit = if read then n else 4
+        width = 8 * n
+        static for first delta in [0 unit, 0 0, offset step]
+          if step == delta
+            for i in ..count
+              at = first +% i *% delta
+              if read
+                raw = src.cell[at]
+                if signed then raw = word_sign_extend(raw, width)?
+                if fp
+                  static if host == 0
+                    raw = integer_to_f32_bits(..)?
+                  static if host == 1
+                    if signed then raw = (wide_signed(raw)?).bits
+                    else raw = (wide_unsigned(raw)?).bits
+                dst.u32le[4 *% i] = raw.low
+              else
+                raw = if src.len then src.u32le[at] else dst.u32le[at]
+                if fp
+                  static if host == 0
+                    result = integer_from_f32_bits(raw, ..)?
+                  static if host == 1
+                    if fp == 64
+                      wide := integer_promote(f32.from_bits(raw)?)?
+                      result = ambient_integer_from_f64_bits(wide.bits, ..)?
+                    else
+                      result = ambient_integer_from_f32_bits(raw, ..)?
+                else
+                  if clamp then raw = word_sign_extend(raw 32)?
+                  result = clamp_integer_bits(raw clamp, ..)?
+                if !delta
+                  for j in ..count
+                    dst.cell[n *% j] = result & mask
+                  return
+                dst.cell[n *% i] = result & mask
+            return
     fail
+
+fragment Int32Load
+  load = 0
+  static for key, _ read _ _ in Int32Rules
+    if read && policy == key then load = 1
 
 family Int32Layout(name, Kernels)
   private fn int32_{name}_layout edit dst, src rows count pitch step width policy direction inplace
     if !rows || !count return
     guard width in [8 16 32 64]
     size = width >> 3
-    load = policy < Int32Map::saturate_f32_to_unsigned
+    expand Int32Load
     unit = if load then size else 4
     output = if load then 4 else size
     available = if inplace then dst.len else src.len
     expand PackedRectangle(rows, count, pitch, step, available, dst, unit, output)
-    static for (_, mode) in Int32Map
-      if policy == mode
+    first = offset +% origin
+    expand PackedProgression(rows, count, pitch, step)
+    static for key, _ read fp _ in Int32Rules
+      if policy == key
         static for provider in Kernels
-          first = offset +% origin
-          expand PackedProgression(rows, count, pitch, step)
           if i64_magnitude(advance)? <= i32.max / 15 && (advance == unit || !advance || available >= 4)
-            static if mode >= 10
-              if size == 8 && int32_masked(0x180)?
-                delta = advance <<% 3
-                if try {provider}_{mode}_8_native(.., count: columns) return
-            static for n shift limit in [1 4 10, 2 4 10, 4 4 10, 8 3 6]
-              static if mode < limit
-                if size == n && (n < 8 || (load && int32_masked(0x1000)?) || (!load && step == 4))
-                  delta = advance <<% shift
-                  if try {provider}_{mode}_{n}_native(.., count: columns) return
-        if inplace
-          guard !load
-          int32_{name}_{mode}(..)?
+            ready = 1
+            if fp == 64 then ready = int32_masked(0x180)?
+            else if size == 8 && fp
+              ready = if read then int32_masked(0x1000)? else step == 4
+            if ready
+              static for n lanes _ in Int32Shapes
+                if size == n
+                  delta = advance *% lanes
+                  if try {provider}_{key}_{n}_native(.., count: columns) return
+        guard !inplace || !read
+        if columns == total
+          int32_{name}_{key}(edit dst, src size total first advance direction)?
         else
           for row in ..rows
             at = origin +% row *% pitch
             out = row *% length
-            invoke int32_{name}_{mode} dst[out,length] src[at,span] .. ?
+            invoke int32_{name}_{key} dst[out,length] src[at,span] .. ?
         return
     fail
 
 fragment Int32Pack
-  guard width in [8 16 32], policy >= Int32Map::saturate_f32_to_unsigned, !(dst.len & 3)
+  expand Int32Load
+  guard width in [8 16 32], !load, !(dst.len & 3)
   count = dst.len >> 2
+
+fragment Int32Select want_load input_signed
+  precision = if floating then 32 else 0
+  signed_input = !floating && input_signed
+  static for key, _ read fp clamp in Int32Rules
+    if read == want_load && fp == precision && clamp == signed_input
+      return key | (signed != 0)
+  fail
 
 family Int32Rows(Providers)
   fn int32_read_map signed floating =>
-    return (signed != 0) | ((floating != 0) << 1)
+    expand Int32Select(1, 0)
 
   fn int32_write_map floating input_signed signed =>
-    pair = if floating then 4 else 6 + ((input_signed != 0) << 1)
-    return pair | (signed != 0)
+    expand Int32Select(0, input_signed)
 
-  # The source begins at its lowest byte, with signed row and cell strides.
-  fn convert_int32_rows edit dst, src rows count pitch step width policy direction
+  private fn int32_convert edit dst, src rows count pitch step width policy direction inplace
     if !rows || !count return
     static for provider in Providers
       if direction == Int32Rounding::Ambient
-        {provider}_int32_rows(..)?
+        int32_{provider}_integer_layout(.., direction: 0)?
         return
     guard direction <= IntegerRounding::Downward
-    int32_integer_layout(.., 0)?
+    int32_integer_layout(..)?
+
+  # The source begins at its lowest byte, with signed row and cell strides.
+  fn convert_int32_rows edit dst, src rows count pitch step width policy direction
+    int32_convert(.., 0)?
 
   # The input has one dword per cell. Narrowing writes the packed prefix.
   fn convert_int32_inplace edit dst, width policy direction
     expand Int32Pack
-    if !count return
-    static for provider in Providers
-      if direction == Int32Rounding::Ambient
-        {provider}_int32_inplace(..)?
-        return
-    guard direction <= IntegerRounding::Downward
-    int32_integer_layout(edit dst, "", 1 count 0 4, .., 1)?
+    int32_convert(edit dst, "", 1 count 0 4, .., 1)?

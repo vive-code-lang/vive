@@ -430,15 +430,20 @@ def int32_rows(work):
 
         src = struct.pack('<4I', 0xff800001, 0xff800000, 0x40200000, 0xc0600000) * 9
         for direction in (0, 4) if variant != 'checked' else (0,):
-            buf = C.create_string_buffer(src, len(src))
             expected = bytes((127, 128, 2, 252)) * 9
-            assert not pack(buf, len(buf)-1, 8, 5, direction) and buf.raw == src
-            assert pack(buf, len(buf), 8, 5, direction)
-            assert buf.raw == expected + src[len(expected):]
+            for policy in (5, 11):
+                buf = C.create_string_buffer(src, len(src))
+                assert not pack(buf, len(buf)-1, 8, policy, direction) and buf.raw == src
+                assert pack(buf, len(buf), 8, policy, direction)
+                assert buf.raw == expected + src[len(expected):]
 
             wide = C.create_string_buffer(36 * 8)
             assert rows(wide, len(wide), src, len(src), 4, 9, 36, 4, 64, 11, direction)
             assert wide.raw == struct.pack('<4q', (1 << 63) - 1, -(1 << 63), 2, -4)*9
+
+            ints = struct.pack('<3i', -(1 << 31), 7, (1 << 31)-1) * 12
+            assert rows(wide, len(wide), ints, len(ints), 1, 36, 0, 4, 64, 8, direction)
+            assert wide.raw == struct.pack('<3Q', 0, 7, (1 << 31)-1) * 12
 
         if variant != 'checked':
             alias = lib.vive_native_int32_load_inplace
