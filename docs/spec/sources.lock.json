@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "59f1e8f21644bc4dc883cd79e9031295164303e2",
+  "reviewed_commit": "1b6e989a833a58646563c4844846520a46d9d0f9",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19084,5 +19084,5 @@
       "path": "core/tests/integration/objects/ordered_fields.vive"
     }
   ],
-  "review_reason": "Review fixed-array construction, implicit loans, floating effects and matrix traversal"
+  "review_reason": "Review the floating group and remainder, deterministic F16 and BF16 traversal"
 }

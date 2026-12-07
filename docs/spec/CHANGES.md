@@ -81,7 +81,8 @@ Existing callers keep their signatures and return values.
 - Use [`LECell`](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
   to generate operations on a packed integer of a given byte width.
   Integer and half-precision row conversions share signed stride,
-  capacity and broadcast handling. Byte translation shares one short
+  capacity and broadcast handling. Contiguous BF16 rows expose the
+  fixed input step to the native compiler. Byte translation shares one short
   lookup across block sizes. The [native transpose](../../core/std/native/transpose.vive)
   generates register exchanges for both Arm and x86 from the same layout.
   It can also pack byte planes into consecutive records or split short
@@ -118,7 +119,9 @@ Existing callers keep their signatures and return values.
   and exception state across calls. An unmasked exception must leave
   earlier stores visible. Both ordinary and ambient computations keep
   their sticky flags when a later choice discards the value. A group can
-  share captured inputs while the controls stay unchanged.
+  share captured inputs while the controls stay unchanged. A total map
+  can finish the last few elements in order without repeating its bounds
+  checks.
 - Compare each compiler with its own standard library by passing
   [`--compiler-stdlib`](../../benchmarks/README.md#compare-alternatives)
   to the benchmark runner. Omit it for a comparison with fixed imports.
@@ -9322,3 +9325,5 @@ Interface review at `dcbb25a1a3a76d5f17e44d0ca48877c58475e32a`: Review named int
 Interface review at `188fa84408622315f49ebf10c17b1e25eb5a6690`: Review signature boundaries, ordered comparisons, word argument costs
 
 Interface review at `59f1e8f21644bc4dc883cd79e9031295164303e2`: Review fixed-array construction, implicit loans, floating effects and matrix traversal
+
+Interface review at `1b6e989a833a58646563c4844846520a46d9d0f9`: Review the floating group and remainder, deterministic F16 and BF16 traversal
