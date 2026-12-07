@@ -62,6 +62,18 @@ def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
   | .group stop ds =>
     ({s with interfaces := s.interfaces.insert r.number (stop.number,⟨stop.byte⟩,ds)},r.after.extent stop)
 
+/-- The same record fields are visible through source and archived headers.
+    An opaque anchored record still carries its type and loan origin. -/
+def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
+    Except String Surface.Frame.RecordShapes := do
+  let (_,_,words) := recordModifiers d.words
+  if d.isPrivate || words.head? == some "resource" then
+    if let kind :: raw :: fields := words then
+      if kind == "record" || kind == "resource" then
+        return ← shapes.importOpaque raw (recordMembers fields)
+    return shapes
+  return shapes.add d.words
+
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
   let (codes,group) ← Frame.CodeColumns.declare s.codes d
@@ -171,8 +183,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     if let some p := d.procedure then
       let (name,c) ← Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c ctx.exportedOnly
-    if !d.isPrivate then
-      shapes := shapes.add d.words
+    shapes ← importShape shapes d
   return ({s with calls,shapes},ds)
 
 /-- Each pair brackets one symbolic count, excluding the closing bracket. -/
@@ -328,7 +339,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   let product := (RowHead.after? product "mobile").getD product
   if ["record","type","resource","host"].any (fun k => RowHead.begins product [k]) then
     let d := ctx.types.declaration {header := ctx.line r}
-    let shapes := if d.isPrivate || d.words.head? == some "resource" then s.shapes else s.shapes.add d.words
+    let shapes ← importShape s.shapes d
     return {s with calls := s.calls.withType d,shapes}
   if starts ["table"] then return {s with tables := addTable s.tables (lineTokens slice)}
   if starts ["private","table"] && !ctx.exportedOnly then

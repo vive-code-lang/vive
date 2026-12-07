@@ -769,8 +769,9 @@ the two words keep their names and positions in the C layout. A leading
 marker applies to the whole group. For example, `read x y:word z:word`
 makes only `x` and `y` readable outside a private record's module.
 A client can write `rows[i].x` or `row.x` to read the field, including
-when each row has a generic type. This grants no permission to edit
-the field or to unpack the record.
+when each row has a generic type. Importing the declaration from
+another file or a compiled package gives the same read access.
+The field stays read-only and the record stays opaque.
 In `x read y:word`, `read` is the second field's name. At the start of a
 group, spell that field `read:word`.
 

@@ -190,6 +190,12 @@ fn read_pair(n:word) -> out:word
         if 'row.z' in source:
             assert 'private' in hidden.stderr + hidden.stdout
 
+    provider.write_text("""private mobile record Point<T> read x read y:T z:word derive copy forget
+fn pack(n:word) -> out:Point<word> = Point(n, 2, 0, 1)
+""")
+    path.write_text(client.replace('read_pair', 'read_index'))
+    run_cases(path, 'read_index', work, [(13, 28)])
+
 
 def forwarded_values(work):
     path = work / 'forward.vive'

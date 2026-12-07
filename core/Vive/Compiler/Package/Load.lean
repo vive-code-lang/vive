@@ -105,7 +105,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   for dep in deps do
     for file in dep.headers do
       for d in file.declarations do
-        shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
+        shapes ← IO.ofExcept (Source.Headers.importShape shapes d)
         codes ← IO.ofExcept (Surface.Frame.CodeColumns.addHeader codes d)
         if let ["table",name,_] := d.words then
           unless tables.contains name do tables := Source.Headers.addTable tables d.words
@@ -117,7 +117,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
     (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes templates retainReaderTypes)
   for (_,p) in prepared.frames do
-    for d in p.unit.declarations do shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
+    for d in p.unit.declarations do shapes ← IO.ofExcept (Source.Headers.importShape shapes d)
   let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
   let visibleShapes := fun (outer inner : Surface.Frame.RecordShapes) =>

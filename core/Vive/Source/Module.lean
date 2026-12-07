@@ -80,18 +80,6 @@ def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : Lis
     {env with codes := {env.codes with indirect := some indirect}}
   else env
 
-/-- The same record fields are visible through source and archived headers.
-    An opaque anchored record still carries its type and loan origin. -/
-def FrameInterface.importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
-    Except String Surface.Frame.RecordShapes := do
-  let (_,_,words) := recordModifiers d.words
-  if d.isPrivate || words.head? == some "resource" then
-    if let kind :: raw :: fields := words then
-      if kind == "record" || kind == "resource" then
-        return ← shapes.importOpaque raw (recordMembers fields)
-    return shapes
-  return shapes.add d.words
-
 /-- Already parsed module headers supply the same lexical information as the
     line-oriented declaration pass, including forward references. -/
 def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String FrameInterface := do
@@ -111,7 +99,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c exportedOnly
     if exportedOnly then
-      shapes ← FrameInterface.importShape shapes d
+      shapes ← Headers.importShape shapes d
       if d.isPrivate then continue
     else shapes := shapes.add d.words
     codes := (codes.includeTable d).includeVariant d.header
