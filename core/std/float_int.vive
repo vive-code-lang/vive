@@ -12,10 +12,11 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
     guard bits < 0x43f0000000000000  # 2^64
     exponent = bits >> 52
     significand = (bits & 0xfffffffffffff) | 0x10000000000000
-    # The biased exponent at 2^52 is 1023 + 52. Larger values are integral.
-    if exponent >= 1075 return significand << (exponent - 1075)
+    # At this biased exponent and above, the entire significand is integral.
+    static let integral = f64.exponent_bias + f64.fraction_bits
+    if exponent >= integral return significand << (exponent - integral)
     # For positive m, ceil(m / 2^k) = floor((m - 1) / 2^k) + 1.
-    return ((significand - up) >> (1075 - exponent)) + up
+    return ((significand - up) >> (integral - exponent)) + up
 
 # Explicit directions and saturating bounds operate on raw IEEE bits.
 codes IntegerRounding = NearestEven TowardZero Upward Downward

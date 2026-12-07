@@ -392,10 +392,41 @@ private asm fn machine_f64_floor_i64:ConvertBits
   | cvttsd2si %%xmm0, %[result]
 end
 
-static for precision in [f32, f64]
-  private ambient checked_{precision}_i32 precision.trunc_i32
-  private ambient checked_{precision}_i64 precision.trunc_i64
-  private ambient rounded_{precision} precision.rint
+static for F in [f32, f64]
+  private ambient checked_{F}_i32 F.trunc_i32
+  private ambient checked_{F}_i64 F.trunc_i64
+  private ambient rounded_{F} F.rint
+
+  # Decode the integer part of a finite nonnegative IEEE magnitude known to fit.
+  private fn integral_magnitude_{F} mag -> whole
+    static let unit = 1 << F.fraction_bits
+    static let integral = F.exponent_bias + F.fraction_bits
+    exponent = mag >> F.fraction_bits
+    if exponent < F.exponent_bias return 0
+    significand = (mag & (unit - 1)) | unit
+    if exponent < integral return significand >> (integral - exponent)
+    return significand << (exponent - integral)
+
+  # Round in the original precision. The remaining significand is an exact
+  # integer, so reconstruct it directly without a second floating conversion.
+  private fn software_rint_{F} value:F bits invalid -> result
+    static let mask = F.msb_mask - 1
+    sign = bits >> (F.bit_width - 1)
+    mag = bits & mask
+    limit = (F.exponent_bias + 63) << F.fraction_bits
+    if mag >= limit
+      if mag == limit && sign return i64.min.bits
+      if invalid & 1
+        invoke arm_signal_invalid 0 ?
+      if sign return i64.min.bits
+      return i64.max
+    if mag < ((F.exponent_bias + F.fraction_bits) << F.fraction_bits)
+      let rounded:F
+      invoke rounded_{F} value rounded ?
+      mag = rounded.bits & mask
+    whole = integral_magnitude_{F}(mag)?
+    if sign return 0 -% whole
+    return whole
 
 private ambient widen_rint f64.from_f32
 private ambient checked_f64_u32 f64.trunc_u32
@@ -411,38 +442,6 @@ static for precision width in [f32 i32, f32 i64, f64 i32, f64 i64]
     return
     portable:
     invoke checked_{precision}_{width} value result ?
-
-# Decode the integer part of a finite nonnegative IEEE magnitude known to fit.
-static for precision sign_bit frac bias in [
-  f32 31 f32.fraction_bits f32.exponent_bias,
-  f64 63 f64.fraction_bits f64.exponent_bias
-]
-  private fn integral_magnitude_{precision} mag -> whole
-    exponent = mag >> frac
-    if exponent < bias return 0
-    significand = (mag & ((1 << frac) - 1)) | (1 << frac)
-    if exponent < bias + frac return significand >> (bias + frac - exponent)
-    return significand << (exponent - (bias + frac))
-
-  # Round in the original precision. The remaining significand is an exact
-  # integer, so reconstruct it directly without a second floating conversion.
-  private fn software_rint_{precision} value:precision bits invalid -> result
-    sign = bits >> sign_bit
-    mag = bits & ((1 << sign_bit) - 1)
-    limit = (bias + 63) << frac
-    if mag >= limit
-      if mag == limit && sign return i64.min.bits
-      if invalid & 1
-        invoke arm_signal_invalid 0 ?
-      if sign return i64.min.bits
-      return i64.max
-    if mag < ((bias + frac) << frac)
-      let rounded:precision
-      invoke rounded_{precision} value rounded ?
-      mag = rounded.bits & ((1 << sign_bit) - 1)
-    whole = integral_magnitude_{precision}(mag)?
-    if sign return 0 -% whole
-    return whole
 
 fn native_f64_trunc_u32 value:f64 -> result
   bits = value.bits
