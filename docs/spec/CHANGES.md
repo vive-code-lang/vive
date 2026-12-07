@@ -83,6 +83,14 @@ Existing application source and native callers need no changes.
   scalar expression handles nonfinite operands in this case
   (VC-001, VC-014).
 
+### Compose declaration tables
+
+A nested declaration loop can select a code family or table from the
+same scope as its outer loop. In the [collection iterators](../../core/std/borrowed-iteration.md),
+one [table](../../core/std/iter_steps.vive) names the forward and
+backward operations. The B-tree uses both for keys and for values.
+The generated names and calling conventions stay the same (VC-015).
+
 ## Draft 458 / contract 471 — Grouped calls, byte layouts and numeric operations
 
 Existing callers need no changes. On a program with several errors,
@@ -8938,3 +8946,5 @@ Interface review at `16c0f205624309a9a130e2e37ab2b390268b0521`: Review equivalen
 Interface review at `189c3aeb7c996ead6786f12f84a18342196cb4b0`: Review imported field permissions and the scope of windows on an indexed element
 
 Interface review at `95ce17c952756a2d24f5abe730eda2cdb9b24040`: Review signed numeric rows, zero-valued word results, and read time for positional places
+
+Interface review at `0296c0cfbbff2e01c7a664b2eaf6fb073c6a91c8`: Review composition of imported row tables and all directional iterator declarations
