@@ -74,7 +74,7 @@ an existing Python reference.
 - [Transpose byte matrices](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
   in tiles. Short or overlapping output windows keep the
   original ordered traversal.
-- Lists and deques share [consuming iteration](../../core/std/sequence_ends.vive).
+- Lists and deques share [consuming iteration](../../core/std/into_sequence.vive).
   B-trees and hash maps share [key and value projections](../../core/std/map_projections.vive),
   including disposal of the companion and recovery of unused pairs.
 
@@ -99,6 +99,13 @@ Rectangular loops can advance each view at its own byte stride.
 The widest stream bounds the column arithmetic. Every row must
 fit its descriptor. If two views might overlap, the compiler
 checks their separation or uses the original ordered traversal.
+
+Literal and predicate typing follows transparent aliases, including
+an alias that selects its scalar type from a parameter. Integer
+defaults must fit the resolved type even when a caller supplies
+every argument. The byte transpose now shares its traversal across
+4, 8 and 16 columns. Only consuming list and deque iterators need
+to import the `IntoSequence` family.
 
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
@@ -9087,3 +9094,5 @@ Interface review at `7298c6361f088045c56d48d919c7a9e9284d5233`: Review the defau
 Interface review at `9fdf33aaea87758864af854aca3590c651ecf871`: Unify iterator ownership, allow partial open-domain statements, trace quiet payloads of selected streams and compare shared word bounds.
 
 Interface review at `ec53b12795204a1fd379c726c24eb777635b66ec`: Accept private procedure names at existing header sites, share vacant Python owners, and fit strided loops to each input view.
+
+Interface review at `e10ef8951c6ee06eca5253c0280fbf407c8c7e07`: Use the resolved scalar type for aliases and input defaults, share byte transpose tiles, and keep consuming iteration separate from direction tables.

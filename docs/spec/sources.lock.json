@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ec53b12795204a1fd379c726c24eb777635b66ec",
+  "reviewed_commit": "e10ef8951c6ee06eca5253c0280fbf407c8c7e07",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19003,8 +19003,8 @@
       "path": "core/std/map_projections.vive"
     },
     {
-      "path": "core/std/sequence_ends.vive"
+      "path": "core/std/into_sequence.vive"
     }
   ],
-  "review_reason": "Accept private procedure names at existing header sites, share vacant Python owners, and fit strided loops to each input view."
+  "review_reason": "Use the resolved scalar type for aliases and input defaults, share byte transpose tiles, and keep consuming iteration separate from direction tables."
 }
