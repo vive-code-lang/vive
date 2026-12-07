@@ -12,8 +12,8 @@ endpoints. Slot `k` names `rows[k - 1]`. Zero means no neighbor.
 For one order with at most 255 addressable slots, use `SlotLinkOf<u8>`
 and `SlotOrderOf<u8>`. A link then takes two bytes. Pick the same
 unsigned ID type for the link and both endpoints. You can still pass a
-word to `AppendSlot`. An ID too large for the order refuses before
-either neighbor changes.
+word to `AppendSlot`. If it does not fit the link's ID type, the append
+refuses before either neighbor changes.
 
 ```vive
 struct Cell queued:SlotLink held:SlotLinkOf<u8>
@@ -28,7 +28,7 @@ fn example()
   guard !queue.first, holds.first == 2
 ```
 
-Keep the rows at stable indices. Append a detached slot and unlink
+Each nonzero ID must name a row at a stable index. Append a detached slot and unlink
 only a member of the chosen order. Both operations refuse slot zero,
 even in wrapping arithmetic. Unlinking repairs its neighbors
 and leaves its own fields available to the caller. They do not prove
