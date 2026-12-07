@@ -172,18 +172,20 @@ def scalar_expressions(work):
     source = work / "lib.vive"
     body = """places: word
 proc wrap in x:word out?:word ok = out err =
-  locals y:word
+  locals y:word delta:word
   set y x
   {extra}
   shr y y 1
-  add out y {step}
+  set delta {step}
+  add out y delta
   return ok
 end
 fn scale x -> y = x *% {factor}
 fn first x -> y = wrap(x)? ^ scale(x)?
 fn other x -> y = wrap(x)? +% scale(x)?
 """
-    # A local copy changes eligibility without changing the loop import price.
+    # Naming the constant costs no arithmetic. An extra local copy crosses
+    # the expression budget. Editing the constant must still rebuild callers.
     for i, (extra, step, factor) in enumerate((("set y x", 2, 3), ("", 2, 3),
                                                 ("", 4, 3), ("", 4, 5), ("set y x", 4, 5))):
         source.write_text(body.format(extra=extra, step=step, factor=factor))

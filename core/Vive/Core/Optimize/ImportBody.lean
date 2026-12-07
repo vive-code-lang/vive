@@ -45,7 +45,9 @@ private def scalarCost? (args : Array Slot) (op : Op) : Option Nat := do
     | _ => none
   let formal := args[dst]?
   guard (!op.mayFail && !formal.any (·.live))
-  if op matches .scalar _ (.project ..) then return 0
+  -- A literal in a fresh slot is available directly to the later
+  -- comparison or result. Its placement adds no arithmetic.
+  if op matches .scalar _ (.project ..) | .set _ (.lit _) then return 0
   if formal.isSome && (op matches .set _ (.reg _) | .scalar _ (.copy _)) then return 0
   return 1
 
