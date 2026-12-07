@@ -35,10 +35,8 @@ private def decimalBits (p : IEEE.Precision) (atom : Bool) : Expr → Option (IE
 
 def decimal (site : Site) (e : Expr) (dst : Option String) (atom := false) : Read String := do
   let slot ← result dst "f64"
-  let precision ← match ← typeOf slot with
-    | some "f32" => pure IEEE.Precision.binary32
-    | some "f64" => pure IEEE.Precision.binary64
-    | _ => throw "decimal requires a floating place"
+  let some precision := (← typeOf slot).bind (← read).source.environment.shapes.floatPrecision?
+    | throw "decimal requires a floating place"
   let some bits := decimalBits precision atom e | throw "expected a closed decimal expression"
   effect site "fp.from_bits" [slot, toString bits.toNat]
   return slot

@@ -37,8 +37,13 @@ def observe(fn, *inputs):
 
 def check_default_inputs(work):
     fn = export(work, """places: word
-type Byte = u8
+type Second<A,B> = B
+type Byte = Second<i16,u8>
 struct Values detail:word
+
+private sample(flag:Second<u8,bool>, x:Second<u8,f32>) =>
+  guard flag
+  return x.bits
 
 private fn record_value(input, detail=0) =>
   input +% detail
@@ -47,6 +52,7 @@ private fn offset(x, delta:i16=-1, high low:Byte=0xff) =>
   x +% (delta.bits & 255) +% word(high) +% word(low)
 
 fn caller(input) -> a b c
+  guard sample(input == 2, -0.5)? == 0xbf000000
   detail = 9
   values := Values(7)
   first = record_value(input)? +% record_value(..)? +% record_value(input, ..values)?

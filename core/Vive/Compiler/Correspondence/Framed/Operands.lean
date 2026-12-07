@@ -182,18 +182,22 @@ def typeFor : Expr → Read String
     return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
 
+def boolPlace (place : String) : Read Bool := do
+  return (← typeOf place).any (← read).source.environment.shapes.boolean
+
 def put (site : Site) (target : Option String) (value : String) : Read String := do
   let some dst := target | return value
   let ty := (← typeOf dst).getD "word"
   let from_ := (← typeOf value).getD "word"
+  let shapes := (← read).source.environment.shapes
   let op := if ← fixed ty then "int.set"
-    else if ty != "bool" && from_ == "bool" then "bool-word"
+    else if shapes.boolean from_ && !shapes.boolean ty then "bool-word"
     else if from_ != "word" then "dup" else "set"
   effect site op [dst, value]
   return dst
 
 def boolWord (site : Site) (src : String) : Read String := do
-  if (← typeOf src) != some "bool" then return src
+  unless ← boolPlace src do return src
   let dst ← temporary
   effect site "bool-word" [dst, src]
   return dst
@@ -382,7 +386,7 @@ def scalarType? (place : String) : Read (Option String) := do
 def publishValue (site : Site) (src dst : String) : Read Unit := do
   if src = dst then return
   let ty ← typeOf src
-  if ty == some "word" || (ty == some "bool" && (← typeOf dst) == some "word") then
+  if ty == some "word" || (ty.any (← read).source.environment.shapes.boolean && (← typeOf dst) == some "word") then
     discard <| put site (some dst) src
     effect site "clear" [src]
   else effect site "move" [src, dst]

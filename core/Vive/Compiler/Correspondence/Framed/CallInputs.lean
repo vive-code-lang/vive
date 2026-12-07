@@ -151,7 +151,7 @@ private def pass (term : Input) (ty : String) (expected : Option String) : Read 
   if ← floating ty then
     if (Surface.Frame.decimalAtom? term.term).isSome || decimals (← read) term.term then
       return ← term.readAs (some (← temporary ty))
-  if !(term.term matches .name _) && (ty == "bool" || (← fixed ty)) then
+  if !(term.term matches .name _) && ((← read).source.environment.shapes.boolean ty || (← fixed ty)) then
     return ← term.readAs (some (← temporary ty))
   produce
 

@@ -63,7 +63,7 @@ def inputWords (xs : List Input) : Read (List String) := do
 
 def assignBool (site : Site) (dst : Option String) (b : Bool) : Read String := do
   if let some d := dst then
-    if (← typeOf d) == some "bool" then
+    if ← boolPlace d then
       effect site "bool-set" [d, toString b]
       return d
   put site dst (if b then "1" else "0")

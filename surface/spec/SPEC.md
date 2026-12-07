@@ -144,7 +144,11 @@ A physical module can define an indented logical procedure using `fn`. A paramet
 
 In parenthesized inputs, `=integer` gives every name in the group
 the same default. The group must hold ordinary or `val` integers
-and the literal must fit every declared type. Once a group has a
+and the literal must fit every resolved type. Transparent aliases
+preserve the underlying literal type even when a type argument
+chooses the integer width or floating-point precision. For example,
+given `type Id<T> = T`, an input `delta:Id<i8> = -1` has the same
+range as `delta:i8=-1`. Once a group has a
 default, all later input groups must have defaults. A positional
 logical call may omit any number of these trailing inputs.
 An explicit `..`, `..fields` or `..0` keeps its own argument

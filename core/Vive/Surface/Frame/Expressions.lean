@@ -92,10 +92,8 @@ private def constantBits (p : IEEE.Precision) (e : Expr) (atom := false) : Compi
 
 private def floatConstant (t : Token) (e : Expr) (dest : Option String) (atom := false) : Compile String := do
   let out ← match dest with | some x => pure x | none => freshSlot "f64"
-  let p ← match ← placeType out with
-    | some "f32" => pure IEEE.Precision.binary32
-    | some "f64" => pure IEEE.Precision.binary64
-    | _ => problem t "decimal literal requires f32 or f64"
+  let some p := (← placeType out).bind (← get).shapes.floatPrecision?
+    | problem t "decimal literal requires f32 or f64"
   let bits ← constantBits p e atom
   emit t.toSite ["fp.from_bits",out,toString bits.toNat]
   return out
@@ -122,7 +120,7 @@ inductive PredicateForm where
 /-- Only unrestricted integer representations admit int.bits.
     A range can receive both outcomes as literals if both fit. -/
 def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option PredicateForm := do
-  if ty == "bool" then return .literals
+  if shapes.boolean ty then return .literals
   guard (shapes.fixedInteger ty)
   let d ← shapes.integerDomain? ty
   if d.unrestricted then return .bits
@@ -143,7 +141,7 @@ def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr)
   !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
 
 private def isBoolean (dest : Option String) : Compile Bool := do
-  return (← dest.mapM placeType).join == some "bool"
+  return (← dest.mapM placeType).join.any (← get).shapes.boolean
 
 private def assignSlot (s : Site) (dest : Option String) (value : String) : Compile String := do
   let some out := dest | return value
@@ -151,7 +149,7 @@ private def assignSlot (s : Site) (dest : Option String) (value : String) : Comp
     emit s ["int.set",out,value]
     return out
   let ty := (← placeType value).getD "word"
-  let op ← if ty == "bool" && !(← isBoolean dest) then pure "bool-word"
+  let op ← if (← get).shapes.boolean ty && !(← isBoolean dest) then pure "bool-word"
     else if ty != "word" then pure "dup"
     else pure "set"
   emit s [op,out,value]
@@ -166,7 +164,7 @@ private def assignBoolean (s : Site) (dest : Option String) (v : Bool) : Compile
 private def publishResult (site : Site) (dst src : String) : Compile Unit := do
   if dst == src then return
   let ty ← placeType src
-  if ty == some "word" || (ty == some "bool" && (← placeType dst) == some "word") then
+  if ty == some "word" || (ty.any (← get).shapes.boolean && (← placeType dst) == some "word") then
     discard <| assignSlot site (some dst) src
     emit site ["clear",src]
   else emit site ["move",src,dst]
@@ -1449,7 +1447,7 @@ mutual
       bool at the use that needs its zero-or-one word representation. -/
   private partial def word (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
     let result ← value e dest expected
-    if dest.isSome || (← placeType result) != some "bool" then return result
+    if dest.isSome || !(← isBoolean (some result)) then return result
     let dst ← freshWord
     emit e.site ["bool-word",dst,result]
     return dst
@@ -1614,9 +1612,9 @@ mutual
       return dst
     if let some dst ← typedPredicate? e dest expected then return dst
     if let some t := decimalAtom? e then
-      let ty := (← dest.mapM placeType).join <|> expected
-      if t.isDecimal || ty == some "f32" || ty == some "f64" then
-        let out ← dest.elim (freshSlot (if ty == some "f32" then "f32" else "f64")) pure
+      let ty := ((← dest.mapM placeType).join <|> expected).bind (← get).shapes.floatName?
+      if t.isDecimal || ty.isSome then
+        let out ← dest.elim (freshSlot (ty.getD "f64")) pure
         return ← floatConstant t e (some out) true
     -- Only a read into a known integer type can widen. Arithmetic keeps
     -- its operand domain, and loans and edits retain their original place.
@@ -1986,8 +1984,8 @@ mutual
       if let some path ← sharedSequence? e t wordInput then return path
       if ← isFloatType t then
         if (decimalAtom? e).isSome || (← decimalOnly e) then return ← value e (some (← freshSlot t))
-      if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
-    if ty == some "bool" && !(e matches .name _) then return ← value e (some (← freshSlot "bool"))
+      if !(e matches .name _) && ((← get).shapes.boolean t || (← isFixedInteger t)) then
+        return ← value e (some (← freshSlot t))
     value e none expected
 
   private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination))

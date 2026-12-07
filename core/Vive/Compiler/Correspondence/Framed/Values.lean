@@ -68,7 +68,7 @@ private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Rea
 private def number (t : Token) (n : Nat) : Term :=
   let e := Expr.literal t n
   scalar e fun dst => do
-    let ty := (← dst.mapM typeOf).join
+    let ty := (← dst.mapM floatPlace?).join
     if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
     put t.toSite dst (toString n)
 
@@ -110,7 +110,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     | "move" => move t.toSite input.term dst
     | "-" =>
       if let some n := Surface.Frame.decimalAtom? e then
-        let ty := (← dst.mapM typeOf).join
+        let ty := (← dst.mapM floatPlace?).join
         if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst true
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
@@ -389,7 +389,7 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
     compareTerms e t cmp lhs.toInput rhs.toInput
   else
     let value := scalar e fun dst => do
-      if (← dst.mapM typeOf).join == some "bool" && t.text == "^" then
+      if t.text == "^" && (← dst.mapM boolPlace) == some true then
         let a ← holdBefore lhs.term (← lhs.eval none) rhs.term
         let b ← rhs.eval none
         consumes [a]

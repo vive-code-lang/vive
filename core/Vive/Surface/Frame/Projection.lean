@@ -124,11 +124,26 @@ private def RecordShape.bind (shape : RecordShape) (name : String) (args : List 
     | .product fs => VisibleFields.product <$> bindFields fs
   return {shape with visible, parameters := [], alternatives}
 
+/-- A transparent alias can name a scalar directly or select one of
+    its type arguments. Carry that parameter until an application
+    supplies its type. Only the selected argument needs inspection. -/
+private def RecordShapes.carrier? (shapes : RecordShapes) : Core.Ty → Option Core.Ty
+  | .named name args => do
+    let shape ← shapes.lookup? name
+    let carrier ← shape.scalarAlias
+    let .var k := carrier | return carrier
+    let arg ← (args.attach)[shape.parameters.idxOf k]?
+    shapes.carrier? arg.val
+  | t => if t.isScalar || (t matches .var _) then some t else none
+decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
+
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
-  let t ← (Core.parseTy [] ty).toOption
-  if t.isScalar then return t
-  let .named name _ := t | none
-  (shapes.lookup? name).bind (·.scalarAlias)
+  if let some t := Core.TypeExpr.builtinAtom ty then return ← (some t).filter (·.isScalar)
+  if !ty.endsWith ">" then
+    return ← ((shapes.lookup? ty).bind (·.scalarAlias)).filter (·.isScalar)
+  let head := ty.takeWhile (· != '<')
+  guard (head == "range" || ((shapes.lookup? head).bind (·.scalarAlias)).isSome)
+  shapes.carrier? (← (Core.parseTy [] ty).toOption)
 
 def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option Core.IntDomain :=
   (shapes.scalar? ty).bind Core.Ty.intDomain?
@@ -159,15 +174,16 @@ def encodingWindow? (part : EncodingPart) (ty : Core.Ty) : Option (Nat × Nat) :
     | .bits => (0,64)
 
 def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
-  if ty == "word" then wordAllowed
-  else (Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||
-    match (shapes.lookup? ty).bind (·.scalarAlias) with
-    | some .word => wordAllowed
-    | some (.integer _) | some .octet => true
-    | _ => false
+  match shapes.scalar? ty with
+  | some .word => wordAllowed
+  | some (.integer _) | some .octet => true
+  | _ => false
 
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
   shapes.isInteger ty false
+
+def RecordShapes.boolean (shapes : RecordShapes) (ty : String) :=
+  shapes.scalar? ty matches some .boolean
 
 /-- The same integer moves unchanged. A wider type preserves every
     value. Every other conversion needs a check. -/
@@ -208,11 +224,13 @@ def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
 def wordConstructor (name : String) (logical := true) :=
   name == "Word" || (name == "word" && logical)
 
+def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option IEEE.Precision :=
+  match shapes.scalar? ty with
+  | some (.fp p) => some p
+  | _ => none
+
 def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option String :=
-  if ty == "f32" || ty == "f64" then some ty
-  else match (shapes.lookup? ty).bind (·.scalarAlias) with
-    | some (.fp p) => some p.spelling
-    | _ => none
+  (shapes.floatPrecision? ty).map (·.spelling)
 
 /-- In call position, a declared procedure takes priority over a numeric type. -/
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
@@ -329,7 +347,7 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
     let .ok (target,args) := Core.typeApplication rhs | return shapes
     if let some item := shapes.indexed? rhs then
       return shapes.insert alias {parameters := params, indexed := some item}
-    if let some scalar := (Core.parseTy params rhs).toOption.filter (·.isScalar) then
+    if let some scalar := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
       return shapes.insert alias {parameters := params, scalarAlias := some scalar}
     let some shape := shapes.lookup? target | return shapes
     let .ok resolved := shape.bind target args | return shapes
