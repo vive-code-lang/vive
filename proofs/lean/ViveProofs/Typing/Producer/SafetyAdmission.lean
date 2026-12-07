@@ -39,30 +39,19 @@ private theorem prepared {p s : Checked} (loaded : AdmissionInstances.prepare p 
   simp only [h] at cnt
   simp only [List.length_append,List.length_map,len,cnt]
 
-private theorem scanned (accepted : Admission.checkBindings raw mode finish {} none ex = .ok value_)
-    (selected : Admission.prepareBindings raw mode {} none ex = .ok unit)
-    (stage : Admission.Safety unit s visits) : ScalarInputs.Scanned s ∧ Includes unit.checked s := by
-  obtain ⟨xs,read_,path⟩ := stage
-  by_cases active : Admission.specializes unit.checked
-  · simp only [active,if_true] at path
-    obtain ⟨ys,produced⟩ := path
-    obtain ⟨contains,aligned⟩ := prepared produced (by simpa using congrArg List.length (Admission.prepared_names selected))
-    unfold Admission.checkBindings at accepted
-    obtain ⟨_,made,accepted⟩ := bind_ok accepted
-    cases Except.ok.inj (made.symm.trans selected)
-    obtain ⟨_,_,accepted⟩ := bind_ok accepted
-    unfold Admission.specializes at active
-    simp only [active,if_true,pure_bind] at accepted
-    obtain ⟨_,orig,accepted⟩ := bind_ok accepted
-    cases Except.ok.inj (orig.symm.trans read_)
-    obtain ⟨_,_,scan⟩ := bind_ok accepted
-    obtain ⟨_,again,scan⟩ := bind_ok scan
-    cases Except.ok.inj (again.symm.trans produced)
-    obtain ⟨_,uses,_⟩ := bind_ok scan
-    exact ⟨⟨ys,aligned,ScalarInputs.checked_uses uses⟩,contains⟩
-  simp only [active,if_false] at path
+private theorem scanned (g : Admission.CheckedGraph unit)
+    (selected : Admission.prepareBindings raw mode {} none ex = .ok unit) :
+    ScalarInputs.Scanned g.safety ∧ Includes unit.checked g.safety := by
+  have len : unit.checked.procs.length = unit.sources.length :=
+    by simpa using congrArg List.length (Admission.prepared_names selected)
+  have uses := ScalarInputs.checked_uses g.uses
+  have path := g.route
+  split at path
+  · obtain ⟨contains,aligned⟩ := prepared path len
+    exact ⟨⟨g.sources,aligned,uses⟩,contains⟩
+  rw [path.1,path.2.2] at uses
   rw [path.1]
-  exact ⟨Admission.scanned selected accepted (Bool.eq_false_iff.mpr active),fun q m => ⟨q,m,rfl,id⟩⟩
+  exact ⟨⟨unit.sources,len,uses⟩,fun q m => ⟨q,m,rfl,id⟩⟩
 
 theorem disabled (records : s.records = p.records) (has : Includes p s)
     (off : Requirements.needsInference s = false) : Requirements.needsInference p = false := by
@@ -92,8 +81,8 @@ def AllChecks (unit : Admission.Prepared) :=
 
 private theorem allChecks (accepted : Admission.checkBindings raw mode finish {} none ex = .ok value_)
     (selected : Admission.prepareBindings raw mode {} none ex = .ok unit) : AllChecks unit := by
-  obtain ⟨s,visits,stage,infer_⟩ := Admission.authorized accepted selected
-  exact ⟨s,visits,stage,infer_,scanned accepted selected stage⟩
+  obtain ⟨g,_,done,_⟩ := Admission.checked_graph accepted selected
+  exact ⟨_,_,g.selection,g.authorized selected done,scanned g selected⟩
 
 theorem admission (ok : Vive.Core.check raw = .ok p) : ∃ unit, unit.checked = p ∧ AllChecks unit := by
   obtain ⟨unit,run,eq⟩ := check_prepared ok

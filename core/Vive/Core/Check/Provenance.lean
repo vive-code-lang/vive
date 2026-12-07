@@ -86,19 +86,58 @@ theorem prepared_records (done : prepareBindings p recheck imports memo excluded
   obtain ⟨source,locals,_,_,_,_,records,same,src,_,declared,_,image⟩ := prepared_batch done
   exact ⟨source,locals,same,src,by rw [image,Methods.inherit_records,ByteLiterals.intern_records]; exact declared⟩
 
+def specializes (p : Checked) := p.methods.preparesInstances || p.needsLogicalInstances
+
+/-- Which graph and input declarations were checked together? The original
+    graph and the graph augmented with concrete method instances share this
+    evidence. No second execution of any admission step is required. -/
+structure CheckedGraph (unit : Prepared) where
+  instances : List ProcInstance
+  safety : Checked
+  visits : List ProcInstance
+  sources : List Proc
+  growth : finiteNativeInstantiations unit.checked = .ok ()
+  methods : unit.checked.methodInstances unit.checked.needsLogicalInstances = .ok instances
+  route : if specializes unit.checked then
+      AdmissionInstances.prepare unit.checked instances unit.sources = .ok (safety,visits,sources)
+    else safety = unit.checked ∧ visits = instances ∧ sources = unit.sources
+  uses : ScalarInputs.checkUses safety sources = .ok ()
+
+theorem checked_graph (done : checkBindings p mode finish imports memo excludes = .ok result)
+    (ready : prepareBindings p mode imports memo excludes = .ok unit) :
+    ∃ (g : CheckedGraph unit) (table : Requirements.Table), Requirements.infer g.safety g.visits imports.requirements = .ok table ∧
+      Capabilities.check unit.checked = .ok () ∧
+      finish unit (if specializes unit.checked then some g.safety else none) table = result := by
+  obtain ⟨_,prepared,run⟩ := bind_ok done
+  cases Except.ok.inj (prepared.symm.trans ready)
+  obtain ⟨_,growth,run⟩ := bind_ok run
+  cases route : unit.checked.methods.preparesInstances || unit.checked.needsLogicalInstances
+  all_goals simp only [specializes,route,Bool.false_eq_true,if_false,if_true,pure_bind] at run ⊢
+  case' false =>
+    obtain ⟨_,uses,run⟩ := bind_ok run
+    obtain ⟨xs,methods,run⟩ := bind_ok run
+    refine ⟨⟨xs,unit.checked,xs,unit.sources,growth,methods,by simp [specializes,route],uses⟩,?_⟩
+  case' true =>
+    obtain ⟨xs,methods,run⟩ := bind_ok run
+    obtain ⟨_,_,run⟩ := bind_ok run
+    obtain ⟨⟨s,v,src⟩,here,run⟩ := bind_ok run
+    obtain ⟨_,uses,run⟩ := bind_ok run
+    refine ⟨⟨xs,s,v,src,growth,methods,by simpa only [specializes,route,if_true] using here,uses⟩,?_⟩
+  all_goals
+    obtain ⟨table,inferred,run⟩ := bind_ok run
+    obtain ⟨_,_,run⟩ := bind_ok run
+    obtain ⟨_,grant,last⟩ := bind_ok run
+    exact ⟨table,inferred,grant,Except.ok.inj last⟩
+
 /-- Final validation returns the same prepared unit to its consumer. -/
 theorem prepared_schedule
     (accepted : checkBindings p rechecking finish imports memo excludes = .ok result) :
     ∃ unit selected req, prepareBindings p rechecking imports memo excludes = .ok unit ∧
       Capabilities.check unit.checked = .ok () ∧
       finish unit selected req = result := by
-  unfold checkBindings at accepted
-  obtain ⟨unit, done, rest⟩ := bind_ok accepted
-  cases route : unit.checked.methods.preparesInstances || unit.checked.needsLogicalInstances
-  all_goals
-    simp only [route, Bool.false_eq_true, if_false, if_true, pure_bind] at rest
-    repeat' obtain ⟨_, grant, rest⟩ := bind_ok rest
-    exact ⟨unit, _, _, done, grant, Except.ok.inj rest⟩
+  obtain ⟨unit,done,_⟩ := bind_ok accepted
+  obtain ⟨_,_,_,grant,last⟩ := checked_graph accepted done
+  exact ⟨unit,_,_,done,grant,last⟩
 
 theorem prepared_output
     (accepted : checkBindings p rechecking finish imports memo excludes = .ok result) :

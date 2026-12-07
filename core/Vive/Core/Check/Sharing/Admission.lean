@@ -20,15 +20,13 @@ end ScalarInputs
 theorem Admission.scanned (prepared : prepareBindings p mode {} none except = .ok unit)
     (done : checkBindings p mode finish {} none except = .ok res)
     (plain : ScalarInputs.Direct unit.checked) : ScalarInputs.Scanned unit.checked := by
-  unfold checkBindings at done
-  obtain ⟨u,start,done⟩ := bind_ok done
-  cases Except.ok.inj (start.symm.trans prepared)
-  unfold ScalarInputs.Direct at plain
-  simp only [plain, Bool.false_eq_true,if_false] at done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,uses,_⟩ := bind_ok done
-  have len := congrArg List.length (prepared_names prepared)
-  exact ⟨unit.sources,by simpa using len,ScalarInputs.checked_uses uses⟩
+  obtain ⟨g,_⟩ := checked_graph done prepared
+  have path := g.route
+  have uses := ScalarInputs.checked_uses g.uses
+  change specializes unit.checked = false at plain
+  simp only [plain,Bool.false_eq_true,if_false] at path
+  rw [path.1,path.2.2] at uses
+  exact ⟨unit.sources,by simpa using congrArg List.length (prepared_names prepared),uses⟩
 
 theorem check_scanned (ok : check raw = .ok p) (plain : ScalarInputs.Direct p) : ScalarInputs.Scanned p := by
   obtain ⟨_,ready,rfl⟩ := check_prepared ok

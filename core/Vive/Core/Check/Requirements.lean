@@ -21,8 +21,6 @@ theorem AdmissionInstances.records {q : Checked} (run : prepare p inst src = .ok
 
 namespace Admission
 
-def specializes (p : Checked) := p.methods.preparesInstances || p.needsLogicalInstances
-
 def Safety (unit : Prepared) (safety : Checked) (visits : List ProcInstance) :=
   let p := unit.checked
   ∃ instances, p.methodInstances p.needsLogicalInstances = .ok instances ∧
@@ -51,54 +49,41 @@ theorem Safety.ordinary (h : Safety unit s visits) (ordinary : Ordinary unit.che
   simp only [Checked.methodInstances,ordinary.1,ordinary.2,List.isEmpty_nil,Bool.not_false,Bool.true_and,if_true] at hit
   exact ⟨src.1,src.2.trans (Except.ok.inj hit).symm⟩
 
+theorem CheckedGraph.selection (g : CheckedGraph unit) : Safety unit g.safety g.visits := by
+  refine ⟨g.instances,g.methods,?_⟩
+  have path := g.route
+  split at path
+  · rw [if_pos ‹_›]
+    exact ⟨g.sources,path⟩
+  · rw [if_neg ‹_›]
+    exact ⟨path.1,path.2.1⟩
+
 theorem checked_inference (ok : checkBindings p mode finish imports memo excludes = .ok result)
     (chosen : prepareBindings p mode imports memo excludes = .ok unit) :
     ∃ safety visits table, Safety unit safety visits ∧
       Requirements.infer safety visits imports.requirements = .ok table ∧
       finish unit (if specializes unit.checked then some safety else none) table = result := by
-  obtain ⟨_,prepared,run⟩ := Result.bind_ok ok
-  cases Except.ok.inj (prepared.symm.trans chosen)
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  let final := fun (safety : Checked) (visits : List ProcInstance) (selected : Option Checked) => do
-    let requirements ← Requirements.infer safety visits imports.requirements
-    checkTables unit.checked
-    Capabilities.check unit.checked
-    return finish unit selected requirements
-  have close safety visits selected (got : final safety visits selected = .ok result) :
-      ∃ table, Requirements.infer safety visits imports.requirements = .ok table ∧
-        finish unit selected table = result := by
-    obtain ⟨table,hit,go⟩ := Result.bind_ok got
-    obtain ⟨_,_,go⟩ := Result.bind_ok go
-    obtain ⟨_,_,eq⟩ := Result.bind_ok go
-    exact ⟨table,hit,Except.ok.inj eq⟩
-  by_cases active : unit.checked.methods.preparesInstances || unit.checked.needsLogicalInstances
-  · simp only [active,if_true,pure_bind] at run
-    obtain ⟨xs,methods,run⟩ := Result.bind_ok run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨⟨safety,visits,sources⟩,here,run⟩ := Result.bind_ok run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨table,infer_,last⟩ := close safety visits (some safety) run
-    exact ⟨_,_,table,⟨xs,methods,by simp only [specializes,active,if_true]; exact ⟨_,here⟩⟩,infer_,by simpa [specializes,active] using last⟩
-  simp only [active,if_false,pure_bind] at run
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  obtain ⟨xs,methods,run⟩ := Result.bind_ok run
-  obtain ⟨table,infer_,last⟩ := close unit.checked xs none run
-  exact ⟨unit.checked,xs,table,⟨xs,methods,by simp [specializes,active]⟩,infer_,by simpa [specializes,active] using last⟩
+  obtain ⟨g,table,hit,_,eq⟩ := checked_graph ok chosen
+  exact ⟨g.safety,g.visits,table,g.selection,hit,eq⟩
 
 def Authorized (p : Checked) (visits : List ProcInstance) (seed : List Requirements.Fact) :=
   ∃ table, Requirements.infer p visits seed = .ok table ∧
     (Requirements.needsInference p → ∃ r : Requirements.Inference p visits seed table,
       Typing.Contracts.Authorizes p.records r.duties)
 
+theorem CheckedGraph.authorized (g : CheckedGraph unit)
+    (chosen : prepareBindings p mode imports memo excludes = .ok unit)
+    (done : Requirements.infer g.safety g.visits imports.requirements = .ok table) :
+    Authorized g.safety g.visits imports.requirements := by
+  refine ⟨table,done,fun trigger => ?_⟩
+  obtain ⟨r⟩ := (Requirements.inference_iff trigger).mp done
+  exact ⟨r,r.authorized (by rw [g.selection.records]; exact prepared_nominals chosen)⟩
+
 theorem authorized (ok : checkBindings p mode finish imports memo excludes = .ok result)
     (chosen : prepareBindings p mode imports memo excludes = .ok unit) :
     ∃ safety visits, Safety unit safety visits ∧ Authorized safety visits imports.requirements := by
-  obtain ⟨safety,visits,table,stage,done,_⟩ := checked_inference ok chosen
-  refine ⟨safety,visits,stage,table,done,fun trigger => ?_⟩
-  obtain ⟨r⟩ := (Requirements.inference_iff trigger).mp done
-  exact ⟨r,r.authorized (by rw [stage.records]; exact prepared_nominals chosen)⟩
+  obtain ⟨g,_,done,_⟩ := checked_graph ok chosen
+  exact ⟨_,_,g.selection,g.authorized chosen done⟩
 
 end Admission
 

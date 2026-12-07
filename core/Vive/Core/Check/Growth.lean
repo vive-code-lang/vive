@@ -18,23 +18,14 @@ theorem prepared_nominals (read_ : prepareBindings p mode imports memo excluded 
 theorem native_growth (accepted : checkBindings p mode finish imports memo excluded = .ok result)
     (read_ : prepareBindings p mode imports memo excluded = .ok unit) :
     finiteNativeInstantiations unit.checked = .ok () := by
-  obtain ⟨_,prepared,run⟩ := Result.bind_ok accepted
-  cases Except.ok.inj (prepared.symm.trans read_)
-  obtain ⟨_,hit,_⟩ := Result.bind_ok run
-  exact hit
+  obtain ⟨g,_⟩ := checked_graph accepted read_
+  exact g.growth
 
 theorem native_methods (accepted : checkBindings p mode finish imports memo excluded = .ok result)
     (read_ : prepareBindings p mode imports memo excluded = .ok unit) :
     ∃ xs, unit.checked.methodInstances unit.checked.needsLogicalInstances = .ok xs := by
-  obtain ⟨_,prepared,run⟩ := Result.bind_ok accepted
-  cases Except.ok.inj (prepared.symm.trans read_)
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  dsimp only at run
-  split at run
-  all_goals
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨xs,hit,_⟩ := Result.bind_ok run
-    exact ⟨xs,hit⟩
+  obtain ⟨g,_⟩ := checked_graph accepted read_
+  exact ⟨_,g.methods⟩
 
 end Admission
 
