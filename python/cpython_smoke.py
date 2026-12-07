@@ -1,0 +1,127 @@
+"""Run with an installed SDK and the development headers for its CPython host."""
+import ctypes as c
+import gc
+import os
+from pathlib import Path
+import subprocess
+import sys
+import sysconfig
+import tempfile
+
+import vive
+
+
+def build(work):
+    fixture = Path(__file__).resolve().parent / "examples/cpython"
+    out = work / "staged"
+    report = vive.export_package(fixture, out, cache=work / "cache")
+    # Compile the ABI header as a separate caller with just the Vive headers.
+    cc = os.environ.get("CC", "cc")
+    subprocess.run([cc, "-x", "c", "-c", "-I", vive.runtime, "-I", out,
+                    "-o", work / "consumer.o", "-"], input=b'#include "package.h"\n', check=True)
+    flags = ["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else []
+    product = work / "objects.so"
+    subprocess.run([cc, "-shared", "-fPIC", "-I", sysconfig.get_path("include"), "-I", out / "runtime",
+                    "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
+                   check=True)
+    lib = c.PyDLL(str(product))
+    for name, arity in (("lookup", 3), ("assemble", 5), ("collect", 1), ("replace", 4)):
+        fn = getattr(lib, "vive_" + name)
+        fn.restype = c.c_bool
+        fn.argtypes = [c.c_uint64] * arity
+        if name != "replace":
+            fn.argtypes += [c.POINTER(c.c_uint64)]
+    return lib
+
+
+def result(fn, *inputs):
+    out = c.c_uint64()
+    if fn(*inputs, c.byref(out)):
+        value = c.cast(out.value, c.py_object).value
+        c.pythonapi.Py_DecRef(c.c_void_p(out.value))
+        return value
+
+
+def exercise(lib):
+    c.pythonapi.Py_DecRef.argtypes = [c.c_void_p]
+    c.pythonapi.Py_DecRef.restype = None
+    released = []
+
+    class Item:
+        def __init__(self, index):
+            self.index = index
+
+        def __del__(self):
+            released.append(self.index)
+
+    source = [Item(1)]
+
+    def remove(item):
+        assert source.pop() is item
+        return item
+
+    kept = result(lib.vive_lookup, id(source), id(0), id(remove))
+    assert kept.index == 1 and not released
+    kept.entry = Item(2)
+    copies = result(lib.vive_collect, id(kept))
+    assert all(obj is kept.entry for obj in copies) and len(copies) == 3
+    del kept
+    assert released == [1]
+    del copies
+    assert released == [1, 2]
+
+    target = [None]
+    assert lib.vive_replace(id(target), 0, id(Item), id(3))
+    try:
+        lib.vive_replace(id(target), 1, id(Item), id(4))
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("invalid index")
+    assert target.pop().index == 3 and released[-2:] == [4, 3]
+
+    def assemble(kind, count, attempts, fail=None):
+        released.clear()
+        index = 0
+        first = Item(0)
+
+        def item(_):
+            nonlocal index
+            gc.collect()
+            if index == fail:
+                raise LookupError("source")
+            if index and index < count:
+                assert not any(isinstance(r, (tuple, list)) and len(r) == count
+                               for r in gc.get_referrers(first))
+            value = Item(index) if index else first
+            index += 1
+            return value
+
+        try:
+            row = result(lib.vive_assemble, int(kind is tuple), count, attempts, id(item), id(None))
+        except LookupError as error:
+            assert error.args == ("source",) and index == fail
+        else:
+            assert fail is None
+            if count == attempts:
+                assert type(row) is kind and [v.index for v in row] == list(range(count))
+                if count:
+                    assert gc.is_tracked(row)
+            else:
+                assert row is None
+            del row
+        del first
+        gc.collect()
+        assert sorted(released) == list(range(max(1, index)))
+
+    for kind in (list, tuple):
+        assemble(kind, 0, 0)
+        assemble(kind, 3, 3)
+        assemble(kind, 3, 3, 2)
+        assemble(kind, 3, 2)
+        assemble(kind, 2, 3)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        exercise(build(Path(tmp)))

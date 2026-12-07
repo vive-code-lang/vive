@@ -1,0 +1,22 @@
+places: word
+
+fn lookup source key callback =>
+  using on fail item := py_item(source key)?
+  using result := py_call(callback item.handle)?
+  return py_detach(move item)?
+
+fn assemble tuple count attempts callback arg =>
+  using row := py_begin(count tuple)?
+  for index in ..attempts
+    row.put(py_call(callback arg)?)?
+  return py_detach(row.finish()?)?
+
+fn collect source =>
+  using row := py_begin(3 1)?
+  row.put(py_field(source "entry")?)?
+  row.repeat(0)?
+  row.repeat(0)?
+  return py_detach(row.finish()?)?
+
+fn replace list index callback arg
+  py_replace(list index, py_call(callback arg)?)?

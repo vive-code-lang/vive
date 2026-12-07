@@ -82,6 +82,8 @@ in the host's `native.headers` by its path from the SDK root, for example
 that provider in `native.trust`. Package emission copies each selected SDK
 package's headers beneath `runtime/packages/` and reports them as source inputs.
 The same include works in the relocated C bundle with its runtime include path.
+The [CPython package](../packages/cpython/README.md) uses this layout for
+owned objects and private tuple/list construction across Python callbacks.
 
 ### Read function signatures from a library
 

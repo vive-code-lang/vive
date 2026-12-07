@@ -1,0 +1,90 @@
+# CPython object ownership
+
+A native extension can use the `cpython` package to hold Python objects across
+callbacks and build lists or tuples from its own data. Use a 64-bit CPython
+3.10+ host with the GIL and development headers. Hold the GIL from entry through
+each disposal, including cleanup after an error.
+
+Add the dependency and the native grant to the host's `vive.toml`.
+
+```toml
+[dependencies]
+cpython = { sdk = true }
+
+[native]
+trust = ["cpython@1/objects.vive"]
+headers = { "cpython@1/objects.vive" = "packages/cpython/objects.h" }
+```
+
+The emitted C implementation uses `Python.h`. Supply its include directory
+when compiling the implementation, for example with the CMake target
+`Python::Module`. Package emission copies the helper header into the staged
+runtime. The ordinary declaration header uses word handles. Inlining a
+procedure with a Python provider brings its include into that caller.
+
+## Keep an object through a callback
+
+```vive
+places: word
+
+fn lookup source key callback =>
+  using on fail item := py_item(source key)?
+  using result := py_call(callback item.handle)?
+  return py_detach(move item)?
+```
+
+The input words represent pointers to live objects. The host keeps those
+arguments alive during the call. The lookup returns an owned `PyRef`, so the
+item survives a callback that removes it from `source`. If the call
+fails, `using on fail` releases the item and the caller handles the
+Python exception. On success, `py_detach` transfers that reference
+to the caller. `using` releases the result of the callback.
+
+| Operation | Reference ownership |
+| --- | --- |
+| `py_adopt(raw)` | Takes an existing new reference. `0` gives an empty owner that can be dropped. |
+| `py_retain(raw)?` | Acquires a reference to a live borrowed object. |
+| `ref.handle` | Borrows the pointer while the owner is alive. |
+| `py_detach(move ref)?` | Transfers the reference to the host, which takes responsibility for releasing it. |
+| `py_text(bytes)?` | Constructs a Unicode object from UTF-8. |
+| `py_item(object key)?`, `py_attr(object key)?` | Use a Python key and return an owned result. |
+| `py_field(object name)?` | Looks up an attribute by its UTF-8 name. |
+| `py_call(function argument)?` | Calls a Python function with one object and owns its result. |
+| `py_replace(list index, move item)?` | Transfers the item to `PyList_SetItem`, which consumes it on both success and refusal. |
+
+If an input is borrowed from a mutable container, retain it before an
+operation that can remove its last reference. A property lookup, item lookup,
+function call or finalizer can run Python. Keep an owner in a named scope
+while using its handle.
+
+## Publish a complete sequence
+
+```vive
+fn duplicates source =>
+  using row := py_begin(2 1)?
+  row.put(py_field(source "entry")?)?
+  row.repeat(0)?
+  return py_detach(row.finish()?)?
+```
+
+`py_begin(count tuple)?` allocates a private builder. Pass `1` for a tuple
+or `0` for a list. Each insertion fills the next empty slot.
+
+- `row.put(move value)?` consumes a `PyRef` on either exit.
+- `row.adopt(raw)?` takes an existing new reference on either exit.
+- `row.retain(raw)?` acquires the borrowed item for the sequence.
+- `row.repeat(index)?` shares an earlier item at the current position.
+
+`row.finish()?` transfers the completed sequence to a `PyRef` and empties
+the builder. An early finish leaves the partial builder in its caller's
+scope. Dropping it releases the populated prefix. During construction the
+collector cannot discover a row with empty slots through GC inspection.
+Allocation and provider failures preserve the Python exception. An invalid
+builder operation returns Vive refusal.
+
+Run the [sample client](../../../python/examples/cpython/lib.vive) with the
+[installed SDK](../../../python/README.md) and its matching CPython headers.
+
+```sh
+python -I python/cpython_smoke.py
+```

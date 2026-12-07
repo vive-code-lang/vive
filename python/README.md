@@ -6,6 +6,9 @@ installs the `vive` Python module, a compiler executable, the Core standard
 library and the native runtime. Checking and C generation work offline with
 the wheel alone. To compile a native library, install Clang and a linker.
 
+For a host that passes live Python objects to native Vive code, see
+[CPython object ownership](../core/packages/cpython/README.md).
+
 ## Install the compiler
 
 Choose a successful [wheel build](https://github.com/vive-code-lang/vive/actions/workflows/wheels.yml)

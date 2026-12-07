@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+# Hold the GIL through disposal. A handle is borrowed from its owner.
+private mobile record PyRef dispose c vive_cpython_release read handle:word
+extern c noescape retain object -> raw = Py_XNewRef(PyObject*) nonnull
+
+fn py_adopt raw -> :PyRef = .(raw)
+fn py_retain raw -> :PyRef = .(retain(raw)?)
+fn py_detach take ref:PyRef -> raw
+  unpack ref raw
+
+extern c noescape text data:bytes -> raw = PyUnicode_FromStringAndSize(const char*) nonnull
+fn py_text data:bytes -> :PyRef = .(text(data)?)
+
+static for name api in [item PyObject_GetItem, attr PyObject_GetAttr, call PyObject_CallOneArg]
+  extern c noescape get_{name} object arg -> raw = api(PyObject*, PyObject*) nonnull
+  fn py_{name} object arg -> :PyRef = .(get_{name}(object arg)?)
+
+fn py_field object, name:bytes -> :PyRef
+  using key := py_text(name)?
+  return py_attr(object key.handle)?
+
+# PyList_SetItem steals the new reference even when it raises.
+extern c noescape replace list index value = PyList_SetItem(PyObject*, _, PyObject*) zero
+fn py_replace list index take value:PyRef
+  raw = py_detach(move value)?
+  guard raw
+  replace(list index raw)?
+
+# The private partial sequence owns its populated prefix. Keeping it
+# untracked hides its empty slots from GC inspection during callbacks.
+private mobile record PyBuilder owner:PyRef count used:word
+places row:PyBuilder
+extern c noescape new_tuple count -> raw = PyTuple_New nonnull
+extern c noescape new_list count -> raw = PyList_New nonnull
+extern c noescape untrack raw = PyObject_GC_UnTrack(PyObject*) void
+extern c noescape track raw = PyObject_GC_Track(PyObject*) void
+extern c noescape put raw index value = vive_cpython_store(PyObject*, _, PyObject*) void
+extern c noescape prior raw index -> value = PySequence_Fast_GET_ITEM(PyObject*) nonnull
+
+fn py_begin count tuple -> row
+  raw = if tuple then new_tuple(count)? else new_list(count)?
+  if count then untrack(raw)?
+  row = .(py_adopt(raw)?, count 0)
+
+fn PyBuilder_put edit row take value:PyRef
+  if row.used >= row.count || !value.handle
+    drop value
+    fail
+  put(row.owner.handle row.used, py_detach(move value)?)?
+  row.used += 1
+
+fn PyBuilder_adopt edit row, raw
+  row.put(py_adopt(raw))?
+
+fn PyBuilder_retain edit row, raw
+  row.put(py_retain(raw)?)?
+
+fn PyBuilder_repeat edit row, index
+  guard index < row.used
+  row.retain(prior(row.owner.handle index)?)?
+
+fn PyBuilder_finish edit row -> owner:PyRef
+  guard row.owner.handle && row.used == row.count
+  if row.count then track(row.owner.handle)?
+  unpack row owner count used
+  row = .(py_adopt(0)?, 0 0)
