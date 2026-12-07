@@ -994,6 +994,7 @@ codes Timer columns cost mode
 
 `Poll` and `Check` take the default mode and have distinct row
 numbers 0 and 1. `Scan` overrides `mode` in its declared position.
+You can also write `Scan Slow 12` because it supplies every column in order.
 `io_action("Check")` returns 1. The `c` option exports every row
 through `VIVE_CODES_IO_ACTION`. To choose another macro name, write
 it after `c`. See [how to use the same rows in

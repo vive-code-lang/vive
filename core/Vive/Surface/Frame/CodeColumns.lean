@@ -150,10 +150,15 @@ def completeCells (body : Array Line) : Array Line :=
       let parsed := constants fields
       let schema := parsed.map Prod.fst
       let inputs := parsed.map CellInput.read
+      let count := inputs.length
       body.mapIdx fun i row =>
         if i == 0 then {row with content := .text ("columns" :: schema)}
         else match row.words with
-          | name :: cells => {row with content := .text (name :: interleave name inputs (cells.flatMap splitCell))}
+          | name :: cells =>
+            let cells := cells.flatMap splitCell
+            let full := cells.length == count && !cells.any (·.endsWith ":")
+            let values := if full then inputs.zipWith CellInput.literal cells else interleave name inputs cells
+            {row with content := .text (name :: values)}
           | [] => row
     else body
   | _ => body
