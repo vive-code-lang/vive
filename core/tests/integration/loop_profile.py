@@ -98,6 +98,9 @@ def guarded_cells():
     product, = variant['fittedArithmetic']
     assert product['kind'] == 'highZero'
     assert product['unit'] == 4 and spans[product['span']]['view'] == 'dst'
+    marked, = [o for o in plans(source, 'mark_cells', None) if o['disposition'] == 'selected']
+    run, = marked['variants']
+    assert {site['kind'] for site in run['fittedArithmetic']} == {'highZero'}
 
 
 if __name__=='__main__':

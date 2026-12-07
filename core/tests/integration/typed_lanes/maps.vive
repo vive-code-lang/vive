@@ -21,6 +21,15 @@ fn copy_cells(src:bytes, edit dst:mutbytes, row first n:word)
   for i in ..n
     dst.Pixel[first +% i] = src.u32le[(row <<% 3) +% (i <<% 2)]
 
+fn mark_cells(edit dst:mutbytes, first limit:word) -> :word
+  sum = 0
+  for i in first..limit
+    value = dst.Pixel[i]
+    if !value return sum
+    sum = sum *% 17 +% value
+    dst.Pixel[i] = value | 1
+  return sum
+
 fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     pos = 4 *% i

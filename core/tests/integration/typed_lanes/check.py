@@ -84,6 +84,13 @@ def map_frames():
         out[4 * first:4 * (first + moved)] = src[at:at + 4 * moved]
         yield Frame("copy_cells", (src,), dst, (row, first, n), moved == n, bytes(out))
 
+    cells = struct.pack("<4I", 6, 8, 10, 0)
+    marked = struct.pack("<4I", 6, 9, 11, 0)
+    for stop in (4, 5):
+        yield Frame("mark_cells", (), cells, (1, stop), True, marked, 8 * 17 + 10)
+    yield Frame("mark_cells", (), cells[:-1], (1, 4), False, marked[:-1])
+    yield Frame("mark_cells", (), cells, (1 << 62, (1 << 62) + 1), False, cells)
+
     # A scalar read can refuse between rows after full groups have committed.
     keys = struct.pack("<III", 0, 0x80000000, 31)
     for width, size in ((3, 12), (16, 12), (16, 11), (17, 12), (47, 12)):

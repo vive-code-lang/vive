@@ -111,7 +111,7 @@ def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool :
   unless f.trip == some c.trip do return false
   let spans := Std.HashMap.ofList (f.accesses.toList.map fun s => (s.pc,s))
   let derived := Thunk.mk fun _ => Std.HashMap.ofList
-    ((Arithmetic.translated p r f c.trip).toList.map fun t => (t.span.pc,t.span))
+    ((Arithmetic.translated p r f c.trip).toList.map fun t => (t.pc,t))
   let bases := if c.fit.windows.isEmpty then #[] else defs.entryBases r c.trip.limit c.spans
   for s in c.spans, i in [:c.spans.size] do
     unless spans[s.pc]? == some s || derived.get[s.pc]? == some s do return false
@@ -315,18 +315,12 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
     -- A fixed selector can leave a single call site after specialization.
     -- A new extent test splits it in two and can prevent native inlining.
     -- With only output streams the native compiler can still form a fill.
-    let splitCall := spans.isEmpty && !f.guards.isEmpty && extra.any (fun t => !t.span.writes p) &&
+    let splitCall := spans.isEmpty && !f.guards.isEmpty && extra.any (fun t => !t.writes p) &&
       r.members.any fun pc => p.code[pc]! matches .step (.call ..) ..
-    let extra := if splitCall then #[] else extra
-    let existing := Std.HashSet.ofList (spans.toList.map (·.pc))
-    let mut units : Std.HashMap SSA.Value (Nat × Arithmetic.Translation) := {}
-    for t in extra do
-      let s := t.span
-      if eligible s && !proved s.pc && !existing.contains s.pc then
-        unless units[t.sum]?.any (fun u => t.unit ≤ u.2.unit) do
-          units := units.insert t.sum (streams.size,t)
-        streams := streams.push s
-    arithmetic := Arithmetic.select defs r units
+    unless splitCall do
+      for s in extra do
+        if eligible s && !proved s.pc then streams := streams.push s
+    arithmetic := Arithmetic.select defs r streams
     let covered := fun pc => arithmetic.taken pc || defs.decisions.contains pc
     if let some (plan,tests) := FieldRanges.select? p r ranges covered then
       fields := plan

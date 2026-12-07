@@ -149,7 +149,8 @@ def select? (p : CheckedProc) (r : Region) (ctx : Thunk Context) (credited : Nat
           chosen := trial
         else high := mid
       plan := {plan with inputs := d.inputs.toList,high := ceiling low}
-  guard (score chosen > plan.cost)
-  return (plan,chosen)
+  let fresh := chosen.filter (!credited ·)
+  guard (fresh.size > plan.cost)
+  return (plan,fresh)
 
 end Vive.Core.Loops.FieldRanges

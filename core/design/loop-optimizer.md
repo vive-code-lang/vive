@@ -654,6 +654,10 @@ proves that the high word is zero (`highZero`) or that the sum is at
 least the base term (`aboveBase`) or the lap term (`aboveLap`). Every
 use of the high word sees the same value. When a rule fails validation,
 the optimizer can retain the other rule and the access proof.
+The same rule applies if the loop cursor begins at a cell chosen by the
+caller. In `mark_cells`, an early return can succeed before a short
+buffer runs out. The original loop handles that case when the whole
+requested interval does not fit.
 
 Some cell indices need no dynamic overflow test. For a word mask,
 `64 - clz(mask)` ranges from 0 to 64, so scaling a bit position below
