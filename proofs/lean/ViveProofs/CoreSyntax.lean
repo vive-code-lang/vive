@@ -124,8 +124,9 @@ the module reader’s transition at each of the three tokenized openers.
 `Embedded.ending_at_iff` and `Capture.interval` specify its balanced
 body, source positions, trailing trivia and closing Core row. Visible
 braces come from the selected production Surface lexical profile.
-`Embedded.Payload.frame_group` identifies the generated declarations
-and their exact positions after the preceding declarations.
+`Embedded.Payload.frame_group` locates the primary declaration and
+its retained helpers. Each omitted helper shares the header and
+instruction words of an earlier definition in the same scope.
 `Comments.mayOpenBlock_iff` specifies the byte search for `/*` as
 adjacent scalars. `Comments.continued_iff` counts LF boundaries within
 maximal lexical spans through the last continued row. `Comments.hidden_iff`

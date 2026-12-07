@@ -25,14 +25,14 @@ def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array 
 
 def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
   ∃ code stop group, Capture text row code stop ∧ Body ctx s row code group ∧
-    t = s.append group ∧ row.after.advance skip = stop
+    t = s.appendFrame group ∧ row.after.advance skip = stop
 
 def UsesBody (ctx : Context) (r : Row) :=
   ¬(headerAt ctx r).declaration.isTypedAssembly ∧ (headerAt ctx r).declaration.words.head? ≠ some "foreign"
 
 private theorem apply_body (ctx : Context) (s : State) (r : Row)
     (ordinary : UsesBody ctx r) (h : indented r = (code,stop)) :
-    ctx.logical r s = .ok (t,skip) ↔ ∃ group, Body ctx s r code group ∧ s.append group = t ∧ r.after.extent stop = skip := by
+    ctx.logical r s = .ok (t,skip) ↔ ∃ group, Body ctx s r code group ∧ s.appendFrame group = t ∧ r.after.extent stop = skip := by
   simp only [Body,UsesBody,headerAt] at *
   simp only [Context.logical,beq_iff_eq,ordinary.1,ordinary.2,Bool.false_eq_true,if_false,pure_bind,h,bind_iff,Layout.lower_iff,pure,Except.pure,
     Except.ok.injEq,Prod.mk.injEq]

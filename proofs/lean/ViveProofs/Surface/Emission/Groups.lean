@@ -13,8 +13,12 @@ open Vive.Source (Declaration)
 
 abbrev Batch := GeneratedHelpers × Array Declaration
 
+def Named (d : Declaration) (name : String) : Prop :=
+  (∃ p, d.procedure = some p ∧ p.name = name) ∨
+  (d.procedure = none ∧ ∃ op, d.header.words = ["private", "ambient", name, op])
+
 def Matches (seen : GeneratedHelpers) (scope : String) (d : Declaration) :=
-  ∃ p first, d.procedure = some p ∧ seen[(scope,p.name)]? = some first ∧ first.header.words = d.header.words ∧
+  ∃ name first, Named d name ∧ seen[(scope,name)]? = some first ∧ first.header.words = d.header.words ∧
     first.body.map (·.words) = d.body.map (·.words)
 
 def Preserved (m n : GeneratedHelpers) := ∀ (k : String × String) d, m[k]? = some d → n[k]? = some d
@@ -36,16 +40,25 @@ private theorem one (scope : String) (s : Batch) (d : Declaration) :
   unfold GeneratedHelpers.add
   dsimp only [Id.run,Bind.bind,Pure.pure]
   split
-  · rename_i p hp
+  · rename_i name hp
+    have named : Named d name := by
+      split at hp
+      · rename_i p proc
+        exact .inl ⟨p,proc,Option.some.inj hp⟩
+      · rename_i missing
+        split at hp
+        · rename_i n op words
+          exact .inr ⟨missing,op,(Option.some.inj hp) ▸ words⟩
+        · cases hp
     split
     · rename_i first found
       split
       · rename_i agree
         simp only [Bool.and_eq_true,beq_iff_eq] at agree
-        exact ⟨same,.inr ⟨rfl,p,first,hp,found,agree⟩⟩
+        exact ⟨same,.inr ⟨rfl,name,first,named,found,agree⟩⟩
       · exact ⟨same,.inl rfl⟩
     · rename_i miss
-      exact ⟨fresh (by cases h : s.1[(scope,p.name)]? <;> first | rfl | exact (miss _ h).elim) d,.inl rfl⟩
+      exact ⟨fresh (by cases h : s.1[(scope,name)]? <;> first | rfl | exact (miss _ h).elim) d,.inl rfl⟩
   · exact ⟨same,.inl rfl⟩
 
 structure Trace (scope : String) (xs : List Declaration) (initial final_ : Batch) : Prop where

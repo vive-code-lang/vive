@@ -3,6 +3,7 @@ import Vive.Source.Bodies
 import ViveProofs.CoreSyntax.Embedded.Capture
 import ViveProofs.CoreSyntax.File.Reader
 import ViveProofs.Grammar.Lexer.Scanning
+import ViveProofs.Surface.Emission.Groups
 
 /-! The module reader dispatches the exact braced span into its value
     or frame path. The retained frame contains the production tokens
@@ -22,7 +23,7 @@ inductive Opening : List String → Bool → Option String → Prop where
   | frame : Opening ["surface","frame","{"] true none
 
 def pushed (s : State) (group : Array Declaration) (payload : Vive.Source.Embedded) : State :=
-  {s.append group with blocks.current := none,embedded := payload}
+  {s.appendFrame group with blocks.current := none,embedded := payload}
 
 def Payload (ctx : Context) (r last : Row) (s : State) (d : Declaration) (mixed : Bool) (dest : Option String)
     (code : String) (result : State) : Prop :=
@@ -37,21 +38,23 @@ def Payload (ctx : Context) (r last : Row) (s : State) (d : Declaration) (mixed 
     ctx.requirePlain r.number last.number = .ok () ∧
       result = pushed s #[d] {s.embedded with values := s.embedded.values.push (s.blocks.result.declarations.size,dest,r.number,code)}
 
-/-- The module publishes the lowered frame and every generated
-    helper in order, at the original declaration count plus its
-    index within the returned group. -/
+/-- The primary and retained helpers keep their order and position in
+    the published group. Every omitted helper has a matching definition. -/
 theorem Payload.frame_group (run : Payload ctx r last s d true none code t) (emit : ctx.retain = false) :
     ∃ ts : Array Vive.Surface.Token, ∃ ds : Array Declaration,
       Grammar.Lexer.Scan true ctx.path (.atPosition r.number 1) code.toList (.ok ts.toList) ∧
       Vive.Surface.Frame.lower ctx.path ctx.file d (privateTokens ctx.sites ts) (shapes := s.blocks.shapes)
         (calls := ctx.calls) (tables := ctx.tables) = .ok ds ∧
-      t.blocks.result.declarations = s.blocks.result.declarations ++ ds ∧
-      ∀ i, t.blocks.result.declarations[s.blocks.result.declarations.size+i]? = ds[i]? := by
+      let group := s.helpers.collect ds
+      Surface.Emission.Trace "" (ds.extract 1 ds.size).toList (s.helpers,ds.extract 0 1) group ∧
+      t.helpers = group.1 ∧ t.blocks.result.declarations = s.blocks.result.declarations ++ group.2 ∧
+      ∀ i, t.blocks.result.declarations[s.blocks.result.declarations.size+i]? = group.2[i]? := by
   simp only [Payload,emit,Bool.false_eq_true,if_true,if_false] at run
   obtain ⟨ts,scan,ds,lower,rfl⟩ := run
-  refine ⟨ts,ds,scan,lower,rfl,?_⟩
+  refine ⟨ts,ds,scan,lower,Surface.Emission.sharing ..,rfl,rfl,?_⟩
+  let retained := (s.helpers.collect ds).2
   intro i
-  change (s.blocks.result.declarations ++ ds)[s.blocks.result.declarations.size+i]? = ds[i]?
+  change (s.blocks.result.declarations ++ retained)[s.blocks.result.declarations.size+i]? = retained[i]?
   rw [Array.getElem?_append_right (by omega), Nat.add_sub_cancel_left]
 
 private theorem shape (ctx : Context) (h : ctx.surface row s d = .ok out) :
