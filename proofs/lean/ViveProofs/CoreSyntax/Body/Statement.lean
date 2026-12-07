@@ -74,6 +74,8 @@ theorem appendStatement_emits (h : appendStatement resolve records p line = .ok 
     · cases h
     split at h
     · split at h
+      · split at h <;> cases h
+        exact .straight rfl (.nil _) rfl
       · obtain ⟨_,_,h⟩ := Result.bind_ok h
         split at h <;> cases h
         exact .straight rfl (.nil _) rfl

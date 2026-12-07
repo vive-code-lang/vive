@@ -57,6 +57,8 @@ theorem statement (start : Locals p) (h : appendStatement resolve records p line
     · cases h
     split at h
     · split at h
+      · split at h <;> cases h
+        exact start
       · obtain ⟨_,_,h⟩ := bind_ok h
         split at h <;> cases h
         exact start

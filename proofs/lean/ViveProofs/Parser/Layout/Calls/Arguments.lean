@@ -22,7 +22,7 @@ def Atom (ts : Array Token) (i : Nat) :=
   Symbol ts i ∨ ts[i]!.text.front.isDigit ∨ ts[i]!.text = ".." ∨ ts[i]!.text = "::" ∨ ts[i]!.text.startsWith "\"" ∨
     (ts[i]!.text = "&" ∧ i+1 < ts.size ∧ adjacent ts (i+1) ∧ Symbol ts (i+1))
 
-theorem atom_iff : atom ts i ↔ Atom ts i := by simp [atom,Atom,symbol_iff,or_assoc]
+theorem atom_iff : atom ts i ↔ Atom ts i := by simp [atom,Atom,symbol_iff,or_assoc,and_assoc]
 
 inductive Args (ts : Array Token) (limit : Nat) (call : Bool) : Bool → Nat → Nat → List Token → Prop where
   | last : Args ts limit call comma limit limit []
