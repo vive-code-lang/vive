@@ -883,8 +883,10 @@ fn reset cells, which:word
 The caller still supplies `reset(edit cells, which)?`. The body starts
 with the equivalent of `place cells[which](low)`. It saves the index
 at entry and checks the row when `low` is used. To select a different
-field, write `cells[which].high` in the header. To use the whole input
-without opening any fields, write its type explicitly.
+field, write `cells[which].high` in the header. A row in `slots<Cell>`
+may be vacant on entry. Filling it before reading `low` works, and an
+early return can skip the read entirely. To use the whole input without
+opening any fields, write its type explicitly.
 
 If `pair` has no type-specific `advance` method, `pair.advance(n)?`
 can call a function named `advance` in scope. Use the ordinary function

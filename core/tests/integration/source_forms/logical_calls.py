@@ -1144,6 +1144,29 @@ fn caller start -> left right seen
     check_framed(work)
 
 
+def check_slot_header(work):
+    fn = export(work, """places: word
+struct Cell value:word
+type Cells = slots<Cell>
+private fn read_slot edit cells[i].value:Cells, i mode:word =>
+  if !mode return 19
+  if mode == 2
+    slots.reserve cells 1 ?
+    item := Cell(40)
+    slots.put cells i item ?
+  value
+
+fn caller mode -> present found used
+  using cells:Cells = ..0
+  if try read_slot cells 0 mode v return 1, v, mode
+  return 0, 0, mode
+""", [WORD])
+    assert observe(fn, 0) == (1, 19, 0)
+    assert observe(fn, 1) == (0, 0, 1)
+    assert observe(fn, 2) == (1, 40, 2)
+    check_framed(work)
+
+
 def check_projected_capture(work):
     fn = export(work, """mobile record Holder values:word[2]
 fn caller(start:word) -> result:word
@@ -2966,7 +2989,8 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
-        check_indexed_methods, check_indexed_places, check_indexed_header, check_default_inputs, check_default_results, check_resident_windows, check_projected_capture,
+        check_indexed_methods, check_indexed_places, check_indexed_header, check_slot_header,
+        check_default_inputs, check_default_results, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
