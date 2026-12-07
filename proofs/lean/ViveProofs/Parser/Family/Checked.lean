@@ -78,8 +78,9 @@ private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.ope
   intro base term
   have one (b f) : Total.After base (Frame.DeclarationFamily.operand f b) := by
     have mark := valueSpan_end b term
+    have grouped := valueSpan_end false term
     have syntactic := argument_end b term
-    unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
+    unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling Frame.DeclarationFamily.textual
     resolve syntactic
   have values (p sep fs) : Total.After base (Frame.DeclarationFamily.actuals p sep fs) := by
     induction fs generalizing sep with

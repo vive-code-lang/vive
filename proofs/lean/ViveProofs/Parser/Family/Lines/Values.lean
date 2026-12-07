@@ -125,6 +125,21 @@ private theorem actual (v : Argument packed s w t) (h : Stream s) : Single w := 
     | qualified first _ _ last => exact ((joinedName h first).append (by decide : Single "::")).append (joinedName h last)
   · exact grouped argumentRow ArgumentRow.span (by decide) (by decide) v h
 
+private theorem textual (v : Declared.Textual bare s w t) (h : Stream s) : Single w := by
+  unfold Declared.Textual at v
+  split at v
+  · obtain ⟨_,_,_,_,rfl⟩ := v
+    unfold DeclarationFamily.tokenText
+    apply Written.join _ (by decide)
+    intro x hit
+    obtain ⟨i,_,rfl⟩ := List.mem_map.mp hit
+    have fresh := h.safe (t:={s with pos := i}) rfl
+    dsimp only
+    split
+    · exact (by decide : Single " ").append fresh
+    · exact fresh
+  · exact actual v h
+
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)
     (step : ∀ {s x t}, P s x t → Span s t ∧ s.pos < t.pos)
@@ -148,14 +163,14 @@ private theorem spelling (values : Declared.Chosen p sep fs s xs t) (h : Stream 
     unfold Declared.Spelling at term
     split at term
     · simpa [term.2] using (by decide : Single "")
-    · exact actual term here
+    · exact textual term here
 
 private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.map (·.text)) := by
   induction h with
   | empty => simp [Written]
   | more first _ ih =>
     obtain ⟨_,⟨ts,scan,t,v,_⟩,rfl⟩ := first
-    exact List.forall_mem_cons.mpr ⟨actual v (stream scan),ih⟩
+    exact List.forall_mem_cons.mpr ⟨textual v (stream scan),ih⟩
 
 private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
     Written (xs.map (·.text)) := by

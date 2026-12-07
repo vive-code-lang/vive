@@ -411,6 +411,40 @@ fn caller val n -> state result good
     check_framed(work)
 
 
+def check_grouped_input(work):
+    fn = export(work, """places: word
+struct Counter count:word
+private fn step edit counter:Counter -> result
+  counter.count += 1
+  guard counter.count != 3
+  return counter.count
+
+fragment Twice dst value local box
+  box := 10
+  dst = box * value + value
+fragment When(dst, value)
+  if !dst
+    expand Twice ..
+fragment Apply(dst, box, saved:expr)
+  expand When dst (step(edit box)? + saved)
+
+family Program(name, initial)
+  fn name start skip -> state result good
+    box := Counter(initial)
+    score := skip
+    on fail goto failed
+    expand Apply(score, box, box.count)
+    return box.count, score, 1
+    failed:
+    return box.count, score, 0
+instantiate Program(caller, (start))
+""", [WORD, WORD])
+    assert observe(fn, 2, 1) == (2, 1, 1)
+    assert observe(fn, 3, 0) == (5, 78, 1)
+    assert observe(fn, 1, 0) == (3, 0, 0)
+    check_framed(work)
+
+
 def check_template_forwarding(work):
     source = """places: word
 fragment Combine(score, scale, saved:word, left:expr, right:expr)
@@ -3334,7 +3368,7 @@ fn caller() -> compound scalar nested:word
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
-        check_named_literal_rows, check_fragment_inputs, check_template_forwarding,
+        check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,

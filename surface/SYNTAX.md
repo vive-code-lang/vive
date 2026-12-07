@@ -2051,6 +2051,11 @@ A forwarded `value` reads the caller’s plain `value`.
 
 ### Capture a value in a fragment
 
+To have a fragment guard an expression, leave the parameter unmarked
+and put the expression in parentheses. For example, `expand Set dst
+(next(edit counter)?)` evaluates the call each time the body reaches a
+use of the parameter. If the body skips every use, the counter is unchanged.
+
 Mark a parameter with `:expr` to evaluate its argument once. Each
 invocation gets a private place for the value. In `Head`, `using`
 holds the supplied owner until the caller leaves the scope.

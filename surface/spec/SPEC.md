@@ -1544,13 +1544,21 @@ in the enclosing scope. Within its indented body, a braced parameter
 shadows only the braced spelling of an outer parameter with the same
 name. Dedenting past the inner loop restores the enclosing scope.
 
+An unmarked family or fragment parameter substitutes its argument at each
+use. Enclose an expression in parentheses to supply it as one argument,
+as in `expand Set dst (next(edit counter)?)`. Substitution preserves the
+parentheses, token boundaries and private names, including through `..`.
+The expanded expression is parsed at its use and evaluated each time that
+use is reached. A skipped branch does not evaluate it. When the first
+argument is a grouped expression, use a parenthesized argument list,
+as in `expand SetFrom((next(edit counter)?), dst)`.
+
 A fragment parameter with an annotation receives one value in a private place.
 Use `:expr` for an inferred `:=` initializer. For `:T`, an unmarked
 parameter named `T` supplies the type. Otherwise `T` names a type in
 scope, even if a captured value has that name. Bind the value as
 an ordinary `let name:T = argument`. A named alias can denote a compound
-type. An unmarked parameter substitutes its argument at each use.
-Initialize all marked parameters in argument order before the first
+type. Initialize all marked parameters in argument order before the first
 statement or `..body`. Each use of the parameter in the fragment
 refers to that place. A refusal during initialization takes the
 caller’s current refusal continuation. Owner transfer, loans and
@@ -2034,10 +2042,10 @@ family-parameters = family-parameter, { family-parameter } | "(", family-names, 
                   | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
-(* Only a fragment formal with an annotation selects fragment-input.
+(* An unmarked template parameter accepts a parenthesized fragment-input
+   as text. An annotated fragment parameter captures one value expression.
    The name "expr" infers the type. Other names specify it. FRAGMENT-TOKEN
-   is a located mixed token except a bracket, ";" or end of input. The selected run
-   must form one value expression in the caller's scope after substitution. *)
+   is a located mixed token except a bracket, ";" or end of input. *)
 fragment-input = fragment-part, { fragment-part } ;
 fragment-part = FRAGMENT-TOKEN | "(", { fragment-part }, ")" | "[", { fragment-part }, "]"
               | "{", { fragment-part }, "}" ;

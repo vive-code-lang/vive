@@ -341,7 +341,16 @@ private theorem argument (valid : Schema g) (src : Input s)
   unfold Declared.Spelling at read
   split at read
   · exact (captured valid read.1).grant (valid.forms _ _ (by simp [named]))
-  · exact syntactic valid src read
+  · unfold Declared.Textual at read
+    split at read
+    · rename_i left
+      obtain ⟨u,inner,right,rfl,_⟩ := read
+      have pair := enclosed valid (s:=s) (u:=u)
+        (by simp [left,right,Vive.Surface.Frame.DeclarationFamily.partner?]) (trail valid inner.run)
+      have item : Syntax g (ref "fragment-input") s (advance u) :=
+        (pair.seq (Syntax.none (a:=inputPart))).grant (valid.forms _ _ (by simp [named,adjacentItems]))
+      exact item.grant (valid.forms _ _ (by simp [named]))
+    · exact syntactic valid src read
 
 private theorem extra (valid : Schema g) (src : Input s)
     (xs : Declared.Chosen true flag params s vs t) (yes : flag = true) :

@@ -7,20 +7,20 @@ import ViveProofs.Parser.Family.Named.Document
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Frame (TemplateFormal RowOrigin)
-open Frame.DeclarationFamily (Operand readLine argument supply binding provided layout fill readRange arguments)
+open Frame.DeclarationFamily (Operand readLine textual supply binding provided layout fill readRange arguments)
 
 namespace Declared
 
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
-  ∃ text, Document (Argument false) gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
+  ∃ text, Document (Textual false) gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
     x = {gap with key:=f.key, text, input:=f.input, supplied?:=some (binding origin f.key).2}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by
   unfold supply Inserted
   cases hb : binding origin f.key with
   | mk raw roles =>
-    simp only [←readLine_iff argument_iff]
-    cases got : readLine argument gap.begin_.path raw gap.site.line <;> simp [got,Except.toOption,eq_comm]
+    simp only [←readLine_iff textual_iff]
+    cases got : readLine textual gap.begin_.path raw gap.site.line <;> simp [got,Except.toOption,eq_comm]
 
 inductive Inserts (origin : Option RowOrigin) (gap : Operand) : List TemplateFormal → List Operand → Prop
   | empty : Inserts origin gap [] []

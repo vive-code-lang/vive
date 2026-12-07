@@ -8,7 +8,7 @@ import Vive.Source.AssemblyText
 
 /-! A family or fragment has an ordered, possibly empty parameter
     list. Its use selects the definition in scope and reads one
-    constant per parameter. -/
+    argument per parameter. -/
 namespace Vive.Surface.Frame
 
 /-- Look up a selector in the enclosing row before introducing the next row’s binders. -/
@@ -256,11 +256,26 @@ def Operand.capture? (x : Operand) : Option Capture :=
       x.supplied?.map (x.text,·),ty⟩
   else none
 
+/-- Keep each token and its adjacency. A single separating space also
+    preserves the offsets used by the private-name mark reader. -/
+def tokenText (s : Cursor) (stop : Nat) :=
+  String.intercalate "" ((List.range' s.pos (stop-s.pos)).map fun i =>
+    let t := atToken s.tokens i
+    if i > s.pos && t.column > s.tokens[i-1]!.endColumn then " " ++ t.text else t.text)
+
+/-- Parentheses carry syntax through substitution, including its grouping. -/
+def textual (bare := false) : Parse String := do
+  let s ← get
+  unless ← accept "(" do return ← argument bare
+  valueSpan false
+  expect ")"
+  return tokenText s (← get).pos
+
 def spelling (capture bare : Bool) : Parse String :=
   if capture then do
     valueSpan bare
     return ""
-  else argument bare
+  else textual bare
 
 def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
@@ -319,7 +334,7 @@ def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
     cell. Its authored extent is the marker, including for a capture. -/
 def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
   let (raw,roles) := binding origin f.key
-  let text ← (readLine argument gap.begin_.path raw gap.site.line).toOption
+  let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
   return {gap with key := f.key, text, input := f.input, supplied? := some roles}
 
 def provided (fields : List TemplateFormal) (i n : Nat) :=

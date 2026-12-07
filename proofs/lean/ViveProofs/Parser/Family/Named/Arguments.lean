@@ -237,12 +237,34 @@ theorem Capture.progress (h : Capture b s t) : Span s t ∧ s.pos < t.pos := by
   have eq := congrArg Cursor.pos h.2
   exact ⟨a, Nat.lt_of_le_of_ne a.forward (Ne.symm (eq ▸ ne))⟩
 
+def Textual (bare : Bool) (s : Cursor) (v : String) (t : Cursor) :=
+  if (token s).text = "(" then ∃ u,
+    Capture false (advance s) u ∧ (token u).text = ")" ∧ advance u = t ∧
+      Frame.DeclarationFamily.tokenText s t.pos = v
+  else Argument bare s v t
+
+theorem textual_iff : Reads (Frame.DeclarationFamily.textual bare) s v t ↔ Textual bare s v t := by
+  by_cases left : (token s).text = "("
+  · simp [Frame.DeclarationFamily.textual,Textual,left,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨_,u,x,r,rfl,eq⟩; exact ⟨u,capture_iff.mp x,r,rfl,eq⟩
+    · rintro ⟨u,x,r,rfl,eq⟩; exact ⟨(),u,capture_iff.mpr x,r,rfl,eq⟩
+  · simp [Frame.DeclarationFamily.textual,Textual,left,argument_iff,and_assoc,exists_and_left]
+
+theorem Textual.progress (h : Textual bare s v t) : Span s t ∧ s.pos < t.pos := by
+  unfold Textual at h
+  split at h
+  · obtain ⟨_,inside,_,rfl,_⟩ := h
+    exact ⟨(Span.advance.trans inside.progress.1).trans Span.advance,
+      Nat.lt_trans (Nat.lt_succ_self _) (Nat.lt_succ_of_lt inside.progress.2)⟩
+  · exact h.progress
+
 def Spelling (capture bare : Bool) (s : Cursor) (text : String) (t : Cursor) :=
-  if capture then Capture bare s t ∧ text = "" else Argument bare s text t
+  if capture then Capture bare s t ∧ text = "" else Textual bare s text t
 
 theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c b) s text t ↔ Spelling c b s text t := by
   cases c
-  · exact argument_iff
+  · exact textual_iff
   · simp [Frame.DeclarationFamily.spelling,Spelling,eq_comm,and_assoc,exists_and_left]
     intro _; exact ⟨fun ⟨_,v⟩ => capture_iff.mp v, fun h => ⟨(),capture_iff.mpr h⟩⟩
 
