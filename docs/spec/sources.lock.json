@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f1c3f8d234424c4c2ea58eb2163dc992f3e129fe",
+  "reviewed_commit": "184b6499ea1e9f287e21c6253e6437b014f12a59",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19103,7 +19103,13 @@
     },
     {
       "path": "core/tests/integration/source_forms/ordered_value.vive"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Family/Prepared.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Projection/Contribution.lean"
     }
   ],
-  "review_reason": "Admit by-value products at direct C calls and evaluate pure branches within a lap"
+  "review_reason": "Resolve named code attributes and propagate mandatory call guarantees through local helpers"
 }

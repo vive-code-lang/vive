@@ -11,10 +11,14 @@ and a fallback. Only the first matching value is evaluated.
 A generic call can infer the type of an integer literal from another
 operand or the result. The enclosing domain still checks its range.
 In a function or assembly template, `static else` selects the other
-arm of a compile-time condition.
+arm of a compile-time condition. A named code can supply one of its
+own columns, as in `Color::Blue.wire`. Projected code families expand
+member fragments before sorting, numbering and generating a lookup.
 
 An ordinary private record can let a named sibling open its layout.
-Both declarations must come from the stated files. The heap and deque
+Both declarations must come from the stated files. A checked promise
+that an imported function cannot refuse also applies to direct local
+calls that forward its only possible refusal. The heap and deque
 offer smaller storage modules, and explicit re-exports carry their
 provider's proof coverage. Unmodified installations of the same
 released compiler can share a package cache. Native CPU flags limit
@@ -9377,3 +9381,5 @@ Interface review at `7c0f85a5933afe0975b44c6790f7ff460b65e0ee`: Maintain private
 Interface review at `3b11776a71bf7367fed751a6a92a8accfaae72a4`: Review static alternatives, ordered results and layout visibility
 
 Interface review at `f1c3f8d234424c4c2ea58eb2163dc992f3e129fe`: Admit by-value products at direct C calls and evaluate pure branches within a lap
+
+Interface review at `184b6499ea1e9f287e21c6253e6437b014f12a59`: Resolve named code attributes and propagate mandatory call guarantees through local helpers
