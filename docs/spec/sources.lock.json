@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "34dc384c7452cdd0c24b0f519e9987f840dfb9ed",
+  "reviewed_commit": "eb4e4b4deeba5dc484beec2df3ee19f7f1ff3a46",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18932,7 +18932,13 @@
     },
     {
       "path": "core/Vive/Analysis/FrameJoin.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Terminal.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Terminal.lean"
     }
   ],
-  "review_reason": "Review grouped input ranges, nested views and local call assumptions"
+  "review_reason": "Review terminal expressions, empty products, logical call help and protection of native floating operations"
 }

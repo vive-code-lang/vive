@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.459 / contract 472.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `34dc384c7452cdd0c24b0f519e9987f840dfb9ed`.
+> **Paired edition 0.1-draft.459 / contract 472.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `eb4e4b4deeba5dc484beec2df3ee19f7f1ff3a46`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1775,6 +1775,9 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-value, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
+(* The final value belongs to an anonymous single-result declaration,
+   at the first statement's indentation. A named call or a control
+   transfer uses the ordinary statement syntax in that position. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
 code-default = "codes", ":", [ "*" ], code-import, { [ "," ], code-import }, NEWLINE ;
 code-import = code-name, [ ":", ":", "*" ] ;

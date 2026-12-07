@@ -6,6 +6,18 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
+- A procedure with one unnamed result can end in a value expression.
+  Use an explicit `return` for early exits. Statements retain their
+  meaning. Call hints show which inputs the procedure takes or edits
+  and which values it returns on either exit (VC-003–005).
+- `..0` can construct an ordinary nested record containing empty
+  buffers or slot stores. Earlier unnamed owners are released in
+  reverse order if a later field refuses (VC-001, VC-004).
+- The compiler uses a word’s bound at loop entry when choosing a
+  lane width. A native worker can reuse a verified floating-point
+  environment. A worker that calls a host accessor checks the controls
+  again before grouping strict operations (VC-001, VC-003).
+
 Existing application source and native callers need no changes.
 
 - Write `count(.. limit: n)?` to supply all the other inputs by name.
@@ -8861,3 +8873,5 @@ Interface review at `1d9890b8cc10ede7f8aad01015acde336b44c98b`: Review matching 
 Interface review at `831a13d8c04441fa1fa821f596133f866f4a84fa`: Review decoded byte prefixes and the signed ambient conversion proof
 
 Interface review at `34dc384c7452cdd0c24b0f519e9987f840dfb9ed`: Review grouped input ranges, nested views and local call assumptions
+
+Interface review at `eb4e4b4deeba5dc484beec2df3ee19f7f1ff3a46`: Review terminal expressions, empty products, logical call help and protection of native floating operations
