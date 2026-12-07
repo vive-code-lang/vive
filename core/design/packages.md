@@ -845,8 +845,9 @@ produce one or more fresh scalars and succeed on every path.
 For example, one helper can return both endpoints of a span.
 The planner prices the longest forward path once, counting each
 calculation or comparison. Returning a register adds no calculation.
-The estimate allows for a call and return, plus an address, store and
-read for each additional result. A function with many short branches
+The estimate allows for a call and return. A retained input word
+needs an addressable slot for an indirect call. Count one store per
+live word and an address, store and read for each additional result. A function with many short branches
 can still be large. The planner counts each reachable calculation and
 comparison once across the whole body. For this estimate it adds
 one read per input and a store for the first result to the same call

@@ -47,17 +47,19 @@ private def scalarCost? (args : Array Slot) (op : Op) : Option Nat := do
   if formal.isSome && (op matches .set _ (.reg _) | .scalar _ (.copy _)) then return 0
   return 1
 
-/-- Each extra result at the call boundary needs an address, a store and
-    a read. Compare that cost with the longest reachable scalar path.
-    Separately price the code copied into each caller against passing the
-    frame. Forward edges let us count each reachable step once at a join. -/
+/-- The indirect caller materializes each word input. Each additional
+    result needs an address, a store and a load. Compare the longest
+    scalar path with this cost. Including the callee's input loads and
+    first result store gives a budget for all copied work across arms.
+    Forward edges let us count each reachable step once at a join. -/
 def scalarExpression (p : CheckedProc) : Bool := Id.run do
   if p.decl.cold || p.decl.nativeLeaf.isSome || p.code.isEmpty then return false
   let args := p.decl.args.toArray
   let count := args.countP (!·.live)
   if count == 0 then return false
   let extra := count - 1
-  let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra}
+  let inputs := args.countP (fun slot => slot.live && slot.ty == .word)
+  let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra + inputs}
   let mut space := budget + Loops.Work.units {loads := args.size - count, stores := 1}
   -- Zero denotes an unreachable instruction. Other entries hold cost + 1.
   let mut costs := (Array.replicate p.code.size 0).set! 0 1

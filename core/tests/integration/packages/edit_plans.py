@@ -161,6 +161,7 @@ proc wrap in x:word out?:word ok = out err =
   locals y:word
   set y x
   {extra}
+  shr y y 1
   add out y {step}
   return ok
 end
@@ -174,8 +175,8 @@ fn other x -> y = wrap(x)? +% scale(x)?
         source.write_text(body.format(extra=extra, step=step, factor=factor))
         plan = build(work, f"scalar{i}")
         lib = ctypes.CDLL(plan["output"])
-        assert value(lib, "first", 7) == (True, (7 + step) ^ (7 * factor))
-        assert value(lib, "other", 7) == (True, (7 + step) + (7 * factor))
+        assert value(lib, "first", 7) == (True, (3 + step) ^ (7 * factor))
+        assert value(lib, "other", 7) == (True, (3 + step) + (7 * factor))
         assert len(plan["imported_bodies"]["vive_first"]) == (0 if extra else 1)
         if i == 3:
             assert len(plan["objects"]) == 1
