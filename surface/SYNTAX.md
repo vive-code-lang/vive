@@ -1400,12 +1400,14 @@ indented block. Its initializer uses checked unsigned arithmetic
 even in an `arithmetic wrapping` procedure. Write `+%`, for
 example, to request wrapping addition explicitly.
 
-When two branches expand the same long body with different constants,
-choose the input first. The [row conversions](../core/std/float16_rows_api.vive)
-use `static let read = if mode & 2 then 16 else 32`. The compiler
-expands and checks one body at the selected width. An ordinary
-`if` requires both bodies to be well-typed even if the optimizer
-can later remove one.
+When several variants share an algorithm, choose its parameters first.
+The [row conversions](../core/std/float16_rows_api.vive) bind
+`static let read = if mode & 2 then 16 else 32` once for each policy.
+The row and cell procedures both use that width. A wrapper with a known
+policy uses `static let id = mode` to call `float16_cells_{id}` directly.
+Only callers with a runtime policy expand a choice among the procedures.
+This saves checking a copy of every alternative for every policy.
+An ordinary `if` still requires both branches to be well-typed.
 
 In `static for name in Opcode`, use
 `static if Opcode::{name}.kind == Op::Copy` to select rows by an

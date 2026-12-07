@@ -12,39 +12,29 @@ codes Float16Map =
   f16_bits_to_f32_bits bf16_bits_to_f32_bits
   boxed_f16 f16_bits_to_quiet_f32_bits=10
 
-fragment Float16Dispatch Providers input mode advance start columns total pitch fill
+fragment Float16Native Providers input value advance start columns total pitch fill
   if !count return
-  static for cast value in Float16Map
-    if mode == value
-      static for provider in Providers
-        if i64_magnitude(advance)? <= i32.max / 15 && available >= 4
-          delta = advance <<% 4
-          if try {provider}_{value}_native(edit dst, input, delta, start, columns, total, pitch, fill) return
-      ..body
-      return
-  fail
+  static for provider in Providers
+    if i64_magnitude(advance)? <= i32.max / 15 && available >= 4
+      delta = advance <<% 4
+      if try {provider}_{value}_native(edit dst, input, delta, start, columns, total, pitch, fill) return
 
 fragment Float16Line Providers input mode step fill
-  expand Float16Dispatch .. step 0 count count 0 fill
-    float16_cells_{value}(edit dst, input, count, 0, step, fill)?
+  static let id = mode
+  expand Float16Native Providers input {id} step 0 count count 0 fill
+  float16_cells_{id}(edit dst, input, count, 0, step, fill)?
 
-fragment Float16InPlace Providers mode fill
+fragment Float16Words input
   guard !(dst.len & 3)
-  available count = dst.len, dst.len >> 2
-  expand Float16Line Providers "" mode 4 fill
-
-fragment Float16Widen Providers mode
-  guard !(dst.len & 3)
-  count available = dst.len >> 2, src.len
+  available count = input.len, dst.len >> 2
   if !count return
-  guard available >= (count - 1) * stride + 2
-  expand Float16Line Providers src mode stride 0
 
 family Float16Rows Providers
   static for cast mode in Float16Map
+    static let boxed = mode == Float16Map::boxed_f16
+    static let read = if mode & 2 then 16 else 32
+    static let write = if mode & 2 || boxed then 32 else 16
     private float16_cells_{mode} edit dst, src count offset step fill
-      static let read = if mode & 2 then 16 else 32
-      static let write = if mode & 2 || mode == 8 then 32 else 16
       # A unit step exposes contiguous BF16 bit conversions to the vectorizer.
       unit = read / 8
       static for bfloat, strides in [ZeroStep UnitStep]
@@ -53,20 +43,20 @@ family Float16Rows Providers
             if source.len
               expand PackedCells u{write}le strides
                 raw = source.u{read}le[at]
-                static if mode == 8
+                static if boxed
                   low = f32_bits_to_f16_bits(raw)?
                   bits = low | fill
                 static else
                   bits = cast(raw)?
 
     private float16_rows_{mode} edit dst, src rows count pitch step
-      unit = if mode & 2 then 2 else 4
-      size = if mode & 2 || mode == Float16Map::boxed_f16 then 4 else 2
+      unit = read / 8
+      size = write / 8
       available = src.len
       expand PackedTraversal ..
       fill = 0
-      expand Float16Dispatch Providers src mode advance first ..
-        expand PackedLines float16_cells_{value}
+      expand Float16Native Providers src mode advance first ..
+      expand PackedLines float16_cells_{mode}
 
   fn float16_map bfloat widen retain =>
     return (bfloat != 0) | ((widen != 0) << 1) | ((retain != 0) << 2)
@@ -82,14 +72,22 @@ family Float16Rows Providers
   # Widen the low halfword of every word. Narrowing packs halfwords
   # at the start of the input, preserving the bytes after that prefix.
   fn convert_float16_inplace edit dst, policy
-    expand Float16InPlace Providers policy 0
+    expand Float16Words dst
+    static for _ mode in Float16Map
+      if policy == mode
+        expand Float16Line Providers "" mode 4 0
+        return
+    fail
 
   fn f16_to_f32_words edit dst
-    expand Float16InPlace Providers Float16Map::f16_bits_to_f32_bits 0
+    expand Float16Words dst
+    expand Float16Line Providers "" Float16Map::f16_bits_to_f32_bits 4 0
 
   static for kind in [f32 canonical_f32 quiet_f32]
     fn f16_to_{kind}_row edit dst, src stride
-      expand Float16Widen Providers Float16Map::f16_bits_to_{kind}_bits
+      expand Float16Words src
+      guard available >= (count - 1) * stride + 2
+      expand Float16Line Providers src Float16Map::f16_bits_to_{kind}_bits stride 0
 
   fn f32_to_f16_row edit dst, src
     guard !(src.len & 3), dst.len == src.len >> 1
@@ -104,7 +102,8 @@ family Float16Rows Providers
   fn f32_to_f16_words_inplace edit dst, upper
     guard upper <= 65535
     high = upper <<% 16
-    expand Float16InPlace Providers Float16Map::boxed_f16 high
+    expand Float16Words dst
+    expand Float16Line Providers "" Float16Map::boxed_f16 4 high
 
   fn f16_pairs_to_canonical_f32_rows edit dst, src
     guard !(dst.len & 7), src.len == dst.len >> 1
