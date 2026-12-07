@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports byte_layouts strided_range float_int
+places: word
+places dst:mutbytes src:bytes
+
+# Each conversion has a variable-width integer side and a 32-bit side.
+codes Int32Map =
+  unsigned_to_u32 signed_to_i32 unsigned_to_f32 signed_to_f32
+  saturate_f32_to_unsigned saturate_f32_to_signed
+  clamp_u32_to_unsigned clamp_u32_to_signed
+  clamp_i32_to_unsigned clamp_i32_to_signed
+
+codes Int32Rounding = Ambient=4
+
+# Normalize the magnitude to one leading bit and 63 fractional bits,
+# then round its high 24 bits with the selected IntegerRounding mode.
+fn integer_to_f32_bits raw signed direction =>
+  negative = raw.msb & signed
+  value = if negative then 0 -% raw else raw
+  if !value return 0
+  clz shift value
+  fixed = value <<% shift
+  significand = fixed >> 40
+  rest = fixed.bits[..40]
+  midpoint = 1 << 39
+  away = if negative then IntegerRounding::Downward else IntegerRounding::Upward
+  if direction == IntegerRounding::NearestEven
+    carry = rest > midpoint || (rest == midpoint && significand.bits[0])
+  else
+    carry = rest != 0 && direction == away
+  exponent = (189 -% shift) <<% 23
+  return (negative <<% 31) | (exponent +% significand +% carry)
+
+instantiate SaturatingInteger integer_from_f32_bits f32 word false true
+
+# Narrow an integer supplied as a full unsigned or sign-extended word.
+fn clamp_integer_bits raw source_signed width signed =>
+  guard width && width <= 64
+  mask = word.max >> (64 -% width)
+  if !source_signed || !raw.msb return min(raw, mask >> signed)
+  if !signed return 0
+  lower = 0 -% (1 << (width -% 1))
+  return max(raw, lower) & mask
+
+fragment Int32Cells name host mode size cell mask first delta
+  signed = mode & 1
+  width = 8 * size
+  for i in ..count
+    at = first +% i *% delta
+    if mode < 4
+      raw = src.cell[at]
+      if signed then raw = word_sign_extend(raw, width)?
+      static if host == 0
+        if mode >= 2 then raw = integer_to_f32_bits(..)?
+      static if host == 1
+        static for code cast in [2 wide_unsigned, 3 wide_signed]
+          static if mode == code
+            raw = (cast(raw)?).bits
+      dst.u32le[4 *% i] = raw.low
+    else
+      raw = if src.len then src.u32le[at] else dst.u32le[at]
+      if mode < 6
+        bits = {name}_from_f32_bits(raw, ..)?
+        result = bits & mask
+      else
+        source_signed = mode >= 8
+        if source_signed then raw = word_sign_extend(raw 32)?
+        result = clamp_integer_bits(..)?
+      dst.cell[size *% i] = result
+
+family Int32Line(name, mode, host)
+  private fn int32_{name}_{mode} edit dst, src size count offset step direction
+    static for (cell, n, mask) in LECells
+      if size == n
+        unit = if mode < 4 then n else 4
+        if step == unit
+          expand Int32Cells(name, host, mode, n, cell, mask, 0, unit)
+        else
+          expand Int32Cells(name, host, mode, n, cell, mask, offset, step)
+        return
+    fail
+
+family Int32Layout(name, Kernels)
+  private fn int32_{name}_layout edit dst, src rows count pitch step width policy direction inplace
+    if !rows || !count return
+    guard width in [8 16 32 64]
+    size = width >> 3
+    load = policy < Int32Map::saturate_f32_to_unsigned
+    unit = if load then size else 4
+    output = if load then 4 else size
+    available = if inplace then dst.len else src.len
+    expand PackedRectangle(available, unit, output)
+    static for (_, mode) in Int32Map
+      if policy == mode
+        static for provider in Kernels
+          first = offset +% origin
+          expand PackedProgression(rows, count, pitch, step)
+          if i64_magnitude(advance)? <= i32.max / 15 && (advance == unit || !advance || available >= 4)
+            static for n shift limit in [1 4 10, 2 4 10, 4 4 10, 8 3 6]
+              static if mode < limit
+                if size == n && (n < 8 || (load && int32_inexact_masked()?) || (!load && step == 4))
+                  delta = advance <<% shift
+                  if try {provider}_{mode}_{n}_native(.., count: columns) return
+        if inplace
+          guard !load
+          int32_{name}_{mode}(..)?
+        else
+          for row in ..rows
+            at = origin +% row *% pitch
+            out = row *% length
+            invoke int32_{name}_{mode} dst[out,length] src[at,span] .. ?
+        return
+    fail
+
+fragment Int32Pack
+  guard width in [8 16 32], policy >= Int32Map::saturate_f32_to_unsigned, !(dst.len & 3)
+  count = dst.len >> 2
+
+family Int32Rows(Providers)
+  fn int32_read_map signed floating =>
+    return (signed != 0) | ((floating != 0) << 1)
+
+  fn int32_write_map floating input_signed signed =>
+    pair = if floating then 4 else 6 + ((input_signed != 0) << 1)
+    return pair | (signed != 0)
+
+  # The source begins at its lowest byte, with signed row and cell strides.
+  fn convert_int32_rows edit dst, src rows count pitch step width policy direction
+    if !rows || !count return
+    static for provider in Providers
+      if direction == Int32Rounding::Ambient
+        {provider}_int32_rows(..)?
+        return
+    guard direction <= IntegerRounding::Downward
+    int32_integer_layout(.., 0)?
+
+  # The input has one dword per cell. Narrowing writes the packed prefix.
+  fn convert_int32_inplace edit dst, width policy direction
+    expand Int32Pack
+    if !count return
+    static for provider in Providers
+      if direction == Int32Rounding::Ambient
+        {provider}_int32_inplace(..)?
+        return
+    guard direction <= IntegerRounding::Downward
+    int32_integer_layout(edit dst, "", 1 count 0 4, .., 1)?

@@ -40,10 +40,10 @@ fragment Float16Dispatch Providers input mode rows step pitch start fill
   static for (cast, value) in Float16Map
     if mode == value
       static for provider in Providers
-        if i64_magnitude(step)? <= i32.max / 15 && available >= 4
-          total = rows * count
-          delta = step <<% 4
-          if try {provider}_{value}_native(edit dst, input, delta, start, count, total, pitch, fill) return
+        expand PackedProgression(rows, count, pitch, step)
+        if i64_magnitude(advance)? <= i32.max / 15 && available >= 4
+          delta = advance <<% 4
+          if try {provider}_{value}_native(edit dst, input, delta, start, columns, total, pitch, fill) return
       ..body
       return
   fail
@@ -75,17 +75,14 @@ family Float16Rows(Providers)
     if !rows || !count return
     unit = if policy & 2 then 2 else 4
     size = if policy & 2 || policy == Float16Map::boxed_f16 then 4 else 2
-    offset width = byte_rows_envelope(unit count step)?
-    origin span = byte_rows_envelope(width rows pitch)?
-    length = count * size
     available = src.len
-    guard available >= span, dst.len >= rows * length
+    expand PackedRectangle(available, unit, size)
     first = origin +% offset
     expand Float16Dispatch(Providers, src, policy, rows, step, pitch, first, 0)
       for row in ..rows
         at = origin +% row *% pitch
         out = row *% length
-        invoke float16_cells_{value} dst[out,length] src[at,width] count offset step 0 ?
+        invoke float16_cells_{value} dst[out,length] src[at,span] count offset step 0 ?
 
   # Widen the low halfword of every word. Narrowing packs halfwords
   # at the start of the input, preserving the bytes after that prefix.

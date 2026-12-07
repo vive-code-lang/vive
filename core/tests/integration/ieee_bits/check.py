@@ -315,19 +315,25 @@ def binary16(lib):
     return cases
 
 
+def row_library(work, module, variant, foreign=False):
+    source = CORE/'std'/f'{module}.vive'
+    grants = [] if variant == 'checked' else ['--trust-asm-module', source]
+    if grants and foreign:
+        grants += ['--trust-foreign-module', source]
+    dest = work/variant
+    subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source, dest,
+                    '--public-prefix', 'vive_', *grants], check=True)
+    flags = ['-DVIVE_DISABLE_ASM'] if variant == 'portable' else []
+    target = work/f'{variant}.so'
+    subprocess.run([os.getenv('CC', 'cc'), '-shared', '-fPIC', '-O2', *flags, '-I', CORE/'runtime',
+                    *dest.glob('*.c'), '-o', target], check=True)
+    return C.CDLL(str(target))
+
+
 def binary16_rows(work, cases):
     for variant in ('native', 'portable', 'checked'):
         module = 'float16_rows' if variant == 'checked' else 'binary16_rows'
-        source = CORE/'std'/f'{module}.vive'
-        grants = [] if variant == 'checked' else ['--trust-asm-module', source]
-        dest = work/variant
-        subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source, dest,
-                        '--public-prefix', 'vive_', *grants], check=True)
-        flags = ['-DVIVE_DISABLE_ASM'] if variant == 'portable' else []
-        target = work/f'{variant}.so'
-        subprocess.run([os.getenv('CC', 'cc'), '-shared', '-fPIC', '-O2', *flags, '-I', CORE/'runtime',
-                        *dest.glob('*.c'), '-o', target], check=True)
-        lib = C.CDLL(str(target))
+        lib = row_library(work, module, variant)
 
         def row(fn, src, expected, *args):
             fn.argtypes = [C.c_void_p, C.c_size_t] * 2 + [C.c_uint64] * len(args)
@@ -394,6 +400,53 @@ def binary16_rows(work, cases):
             raw = b''.join(x.to_bytes(4, 'little') for x in values)
             buf = C.create_string_buffer(raw, len(raw))
             assert inplace(buf, len(buf), policy) and buf.raw == expected + raw[len(expected):]
+
+
+def int32_rows(work):
+    word = C.c_uint64
+    view = [C.c_void_p, C.c_size_t]
+    for variant in ('native', 'portable', 'checked'):
+        module = 'int32_rows' if variant == 'checked' else 'native/int32_rows'
+        lib = row_library(work, module, variant, foreign=True)
+        rows = lib.vive_convert_int32_rows
+        rows.argtypes, rows.restype = view * 2 + [word] * 7, C.c_bool
+        pack = lib.vive_convert_int32_inplace
+        pack.argtypes, pack.restype = view + [word] * 3, C.c_bool
+        # This qword sits one bit above a binary32 midpoint. The two signs
+        # round in opposite directions for the directed modes.
+        x = (1 << 54) + (1 << 30) + 1
+        src = struct.pack('<qq', -x, x)
+        dst = C.create_string_buffer(2 * 17 * 4)
+        for direction, (up, down) in enumerate(((1, 1), (0, 0), (1, 0), (0, 1), (1, 1))):
+            args = (2, 17, -8, 0, 64, 3, direction)
+            before = dst.raw
+            assert not rows(dst, len(dst), src, len(src)-1, *args) and dst.raw == before
+            success = rows(dst, len(dst), src, len(src), *args)
+            if variant == 'checked' and direction == 4:
+                assert not success and dst.raw == before
+            else:
+                assert success
+                assert dst.raw == struct.pack('<I', 0x5a800000 + up)*17 + struct.pack('<I', 0xda800000 + down)*17
+
+        src = struct.pack('<4I', 0xff800001, 0xff800000, 0x40200000, 0xc0600000) * 9
+        for direction in (0, 4) if variant != 'checked' else (0,):
+            buf = C.create_string_buffer(src, len(src))
+            expected = bytes((127, 128, 2, 252)) * 9
+            assert not pack(buf, len(buf)-1, 8, 5, direction) and buf.raw == src
+            assert pack(buf, len(buf), 8, 5, direction)
+            assert buf.raw == expected + src[len(expected):]
+
+        if variant != 'checked':
+            alias = lib.vive_native_int32_load_inplace
+            alias.argtypes, alias.restype = view + [word]*4, C.c_bool
+            raw = bytes(range(68))
+            buf = C.create_string_buffer(raw, len(raw))
+            assert not alias(buf, len(buf)-1, 17, 1, 8, 0) and buf.raw == raw
+            if alias(buf, len(buf), 17, 1, 8, 0):
+                # Byte 16 holds the fifth expanded cell after the first group.
+                assert buf.raw == struct.pack('<17I', *range(16), 4)
+            else:
+                assert buf.raw == raw
 
 
 if __name__ == '__main__':
@@ -465,5 +518,6 @@ instantiate RoundedInteger(rounded_field, f32, word, checked_bits, true)
         saturating_integer(lib)
         compact_float(lib)
         binary16_rows(out/'rows', binary16(lib))
+        int32_rows(out/'integers')
     print('IEEE order matched 144 pairs per precision. Ceiling and truncation matched 16,384 inputs each.')
     print('All binary16 encodings and both signs of each rounding boundary matched.')

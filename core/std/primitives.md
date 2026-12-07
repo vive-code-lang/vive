@@ -12,6 +12,7 @@
 | Find the remainder of two multiword integers | [Unsigned limb remainders](#unsigned-limb-remainders) |
 | Sort or classify floating-point encodings | [IEEE comparisons and sorting keys](#compare-floating-point-encodings) |
 | Convert stored numbers with a defined rounding rule | [Numeric conversions](#convert-numeric-encodings) |
+| Convert strided integer or float rows | [Integer and binary32](#convert-integer-and-binary32-rows) |
 | Match a native caller's rounding mode and exception behavior | [Ambient arithmetic](#use-the-host-floating-point-environment) and [formulas](#choose-a-native-formula) |
 
 ## Generate operations on little-endian integers
@@ -282,6 +283,24 @@ convert_float16_rows(edit canonical, src, 1, 1, 0, 4, Float16Map::f32_bits_to_f1
 The [conversion certificates](../../proofs/lean/checks/Numeric.lean) cover the scalar results for every input encoding. Choose `float16_rows` to use these operations without an assembly provider.
 
 The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the kernel's instructions and memory accesses. Its x86-64 provider uses AVX-512F with floating exceptions suppressed and checks each signed step against the gather index width. Other hosts and outlying strides use the scalar conversions. [Shared operations](float16_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/check.py)
+
+### Convert integer and binary32 rows
+
+In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It uses integer arithmetic and needs no grants. `convert_int32_rows(edit dst, src, rows, count, pitch, step, width, policy, direction)` reads little-endian fields into packed rows. The source starts at its lowest byte. Signed byte strides, broadcast and preflight have the same meaning as in `convert_float16_rows`. Width is 8, 16, 32 or 64 bits on the variable-width integer side. The other side always occupies four bytes.
+
+- `int32_read_map(signed, floating)` reads an integer of the given width. For integer output it sign-extends or zero-extends and keeps the low 32 bits. For floating output it rounds directly to binary32, including for 64-bit inputs.
+- `int32_write_map(floating, input_signed, signed)` reads binary32 or a signed or unsigned 32-bit integer. It rounds floating inputs and clamps the result to the output range. Infinities select their respective endpoints. NaNs select the upper endpoint.
+- `convert_int32_inplace(edit dst, width, policy, direction)` takes a write policy and width 8, 16 or 32. It packs a whole number of 32-bit cells into the prefix of `dst`, preserving the suffix.
+
+Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status. This example reads two rows of 17 signed halfwords in reverse column order and writes 34 binary32 values.
+
+```text
+convert_int32_rows(edit dst, src, 2, 17, 34, -2, 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)?
+```
+
+The [native module](native/int32_rows.vive) offers the same operations. Grant `std@1/native/int32_rows.vive` and `asm:std@1/native/int32_rows.vive` to use `Int32Rounding::Ambient` or its direct forms `ambient_int32_rows` and `ambient_int32_inplace` with the direction argument omitted. These apply the host's rounding and subnormal controls. They can set floating exception flags and trap. The x86 provider processes 16 smaller cells with AVX-512F or eight wide cells with AVX-512DQ. For 64-bit input with precision traps enabled, each conversion publishes its result in order. Other targets use the scalar host operations. A nonempty checked call refuses the ambient direction.
+
+`if try native_int32_load_inplace(edit dst, count, step, width, policy)` requests the native 16-cell read policy on the edited view. Use widths up to 32. Each group of at most 16 reads precedes its stores, so a later group can read bytes written by an earlier group. For short fields the stride must equal their size. Unavailable providers and insufficient capacity refuse before the first store. [Shared policies](int32_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/check.py)
 
 ### Convert BF16 encodings
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import float16_rows_api.vive
+imports strided_range float16_rows_api
+import native/avx512_rows.vive
 places: word
 places dst:mutbytes src:bytes
 
@@ -10,7 +11,7 @@ places dst:mutbytes src:bytes
 family HalfKernel(mode)
   private asm fn half_{mode}_native edit dst, src delta first count total pitch upper
     target x86_64 cpu.avx512f
-    clobber rax rcx rdx rsi rdi zmm[0..7] k1 k2
+    expand Avx512Read(16)
     |> .set .Lmode, {mode}
     instructions x offsets nan bias tmp index hi:%zmm[0..7]
       .set .Lwide, .Lmode & 2
@@ -18,16 +19,10 @@ family HalfKernel(mode)
       .set .Lbox, .Lmode == 8
       .set .Lpair, .Lmode == 14
       jmp 8f
-      0: .long 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
       7: .long 0x3ff,1,0xfc00,0x80000000,0x7fc00000,0x7f800000,0x7fff
-      8: mov %[src], %rsi
-      test %[src_len], %[src_len]
-      cmovz %[dst], %rsi
-      add %[first], %rsi
+      8:
       .if .Lpair
       lea (%[dst],%[count],4), %rdi
-      .else
-      mov %rsi, %rdi
       .endif
       .if .Lmode == 6
       vpbroadcastd 7b+20(%rip), @nan
@@ -39,7 +34,6 @@ family HalfKernel(mode)
       .elseif .Lbf && !.Lwide
       vpbroadcastd 7b+24(%rip), @bias
       .endif
-      xor %eax, %eax
       .macro convert full
       .if .Lwide
       .if .Lbf
@@ -87,40 +81,11 @@ family HalfKernel(mode)
       .endif
       .endif
       .endm
-      .macro group step,full,mask
+      .macro group unit,size,step,full,mask,read
       .if \step == 2 && \full && !.Lbf
       vmovdqu (%rsi), %ymm4
       .else
-      .if \step == 2
-      vpmovzxwd (%rsi), %zmm0\mask
-      .elseif \step == 4
-      .if !\full && .Lwide && !.Lpair
-      movzwl -4(%rsi,%rcx,4), %edx
-      vpbroadcastd %edx, @x
-      kshiftrw $1, %k1, %k2
-      vmovdqu32 (%rsi), @x{%k2}
-      .else
-      vmovdqu32 (%rsi), %zmm0\mask
-      .endif
-      .else
-      kmovw %k1, %k2
-      vpxord @x, @x, @x
-      .if .Lwide
-      lea -4(%[src],%[src_len]), %rdx
-      sub %rsi, %rdx
-      cmp $2147483647, %rdx
-      jg 12f
-      vpbroadcastd %edx, @index
-      vpminsd @index, @offsets, @index
-      vpgatherdd (%rsi,%zmm5), @x{%k2}
-      vpsubd @index, @offsets, @index
-      vpslld $3, @index, @index
-      vpsrlvd @index, @x, @x
-      jmp 13f
-      .endif
-      12: vpgatherdd (%rsi,%zmm1), @x{%k2}
-      13:
-      .endif
+      read_cell \unit,\step,\full,\read
       .if .Lpair
       vpsrld $16, @x, @hi
       .endif
@@ -143,51 +108,15 @@ family HalfKernel(mode)
       vmovdqu32 @x, (%rdi,%rax,4)\mask
       .endif
       .endm
-      .macro rows step
-      1: mov %[count], %rcx
-      kxnorw %k1, %k1, %k1
-      sub $16, %rcx
-      jbe 3f
-      2: group \step,1
-      add $16, %rax
-      add %[delta], %rsi
-      sub $16, %rcx
-      ja 2b
-      3: add $16, %rcx
-      vpbroadcastd %ecx, @index
-      vpcmpud $6, 0b(%rip), @index, %k1
-      group \step,0,{%k1}
-      add %rcx, %rax
-      .if !.Lpair
-      add %[pitch], %rdi
-      mov %rdi, %rsi
-      cmp %[total], %rax
-      jb 1b
-      .endif
-      jmp 9f
-      .endm
       .if .Lpair
-      rows 4
+      rows 4,4,4
+      .elseif .Lwide
+      transfer 2,4
       .else
-      cmp $64, %[delta]
-      jne 4f
-      rows 4
-      4:
-      .if .Lwide
-      cmp $32, %[delta]
-      jne 5f
-      rows 2
+      transfer 4,2
       .endif
-      5: mov %[delta], %rdx
-      sar $4, %rdx
-      vpbroadcastd %edx, @offsets
-      vpmulld 0b(%rip), @offsets, @offsets
-      rows 0
-      .endif
-      9:
-      .purgem rows
-      .purgem group
       .purgem convert
+    expand Avx512Done
   end
 
 static for (cast, mode) in Float16Map

@@ -14,6 +14,26 @@ fn byte_rows_envelope width count stride -> first span
   select.lt first stride i64.msb_mask 0 travel
   span = extent
 
+# Find the first element and reach along a nonempty signed axis.
+fragment AxisReach n stride start reach
+  magnitude = if stride.msb then 0 -% stride else stride
+  reach = (n -% 1) * magnitude
+  start = if stride.msb then reach else 0
+
+# Source starts at its lowest offset. Destination rows are packed.
+fragment PackedRectangle available unit size
+  expand AxisReach(count, step, offset, along)
+  expand AxisReach(rows, pitch, origin, across)
+  span = along + unit
+  length = count * size
+  guard available >= across + span, dst.len >= rows * length
+
+# Adjacent rows and single columns can be walked as one signed progression.
+fragment PackedProgression nrows n pitch step
+  total = nrows * n
+  advance = if n == 1 && nrows > 1 then pitch else step
+  columns = if n == 1 || pitch == n *% step then total else n
+
 # Enclose every element, including any gaps between them.
 fn byte_layout_envelope(width, shape strides:slice<i64>) -> first span
   guard shape.len == strides.len

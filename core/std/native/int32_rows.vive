@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../strided_range.vive
+import ../float_int.vive
+import ../int32_rows_api.vive
+import avx512_rows.vive
+places: word
+places dst:mutbytes src:bytes
+
+private ambient wide_signed f32.from_i64
+private ambient wide_unsigned f32.from_u64
+
+static for format in [f32 f64]
+  private ambient nearby_{format} format.native_expr nearbyint(x0)
+  private fn rounded_{format} raw =>
+    return (nearby_{format}(format.from_bits(raw)?)?).bits
+
+  instantiate RoundedInteger ambient_integer_from_{format}_bits format word rounded_{format} true
+
+# The 64-bit integer to float path processes scalars when precision
+# exceptions can trap. Each completed cell is then visible before a trap.
+private asm fn int32_read_control edit control:mutbytes
+  target x86_64
+  | stmxcsr (%[control])
+end
+
+private fn int32_inexact_masked =>
+  let control:u8[4] = ..0
+  if try int32_read_control control
+    return control.u32le[0] & 0x1000
+  return 0
+
+# Wider bounds round up to powers of two in binary32. The upper
+# comparison keeps them and NaNs out of the integer conversion.
+family Int32Kernel(mode, size, lanes, feature)
+  private asm fn int32_{mode}_{size}_native edit dst, src delta first count total pitch
+    target x86_64 cpu.{feature}
+    expand Avx512Read(lanes)
+    |> .set .Lmode, {mode}
+    |> .set .Lwidth, {size}
+    instructions x:%zmm0 max lo hi:%zmm[2..5] y:%zmm6
+      .set .Lsigned, .Lmode & 1
+      .set .Lbits, 8*.Lwidth
+      .if .Lmode >= 4
+      .if .Lwidth == 8
+      vpternlogd $255, @max, @max, @max
+      vpsrlq $.Lsigned, @max, @max
+      mov $(0xdf000000*.Lsigned), %edx
+      vpbroadcastd %edx, @lo
+      mov $(0x5f800000-(.Lsigned<<23)), %edx
+      vpbroadcastd %edx, @hi
+      .else
+      mov $(-.Lsigned<<(.Lbits-1)), %edx
+      vpbroadcastd %edx, @lo
+      mov $((1<<(.Lbits-.Lsigned))-1), %edx
+      vpbroadcastd %edx, @hi
+      .if .Lmode < 6
+      vmovdqa32 @hi, @max
+      vcvtdq2ps @lo, @lo
+      vcvtudq2ps {rn-sae}, @hi, @hi
+      .endif
+      .endif
+      .endif
+
+      .macro group unit,size,step,full,mask,read
+      read_cell \unit,\step,\full,\read,.Lsigned
+      .if \unit != \step && \unit < 4
+      vpslld $(32-.Lbits), @x, @x
+      .if .Lsigned
+      vpsrad $(32-.Lbits), @x, @x
+      .else
+      vpsrld $(32-.Lbits), @x, @x
+      .endif
+      .endif
+      .if \unit == 8
+      .if .Lmode == 3
+      vcvtqq2ps @x, %ymm0
+      .elseif .Lmode == 2
+      vcvtuqq2ps @x, %ymm0
+      .else
+      vpmovqd @x, %ymm0
+      .endif
+      .elseif .Lmode == 2
+      vcvtudq2ps @x, @x
+      .elseif .Lmode == 3
+      vcvtdq2ps @x, @x
+      .elseif .Lmode == 4 || .Lmode == 5
+      vcmpps $17, @hi, @x, %k2
+      vmaxps @lo, @x, @y
+      vmovdqa32 @max, @x
+      .if \size == 8
+      .if .Lsigned
+      vcvtps2qq %ymm6, @x{%k2}
+      .else
+      vcvtps2uqq %ymm6, @x{%k2}
+      .endif
+      .elseif .Lsigned
+      vcvtps2dq @y, @x{%k2}
+      .else
+      vcvtps2udq @y, @x{%k2}
+      .endif
+      .elseif .Lmode >= 8
+      vpmaxsd @lo, @x, @x
+      .if \size != 4
+      vpminsd @hi, @x, @x
+      .endif
+      .elseif .Lmode >= 6
+      vpminud @hi, @x, @x
+      .endif
+      .if \size == 1
+      vpmovdb @x, (%[dst],%rax)\mask
+      .elseif \size == 2
+      vpmovdw @x, (%[dst],%rax,2)\mask
+      .elseif \size == 4
+      vmovdqu32 @x, (%[dst],%rax,4)\mask
+      .else
+      vmovdqu64 @x, (%[dst],%rax,8)\mask
+      .endif
+      .endm
+      .if .Lmode < 4
+      transfer .Lwidth,4
+      .else
+      transfer 4,.Lwidth
+      .endif
+    expand Avx512Done
+  end
+
+static for mode in ..6
+  instantiate Int32Kernel(mode, 8, 8, avx512dq)
+
+static for (_, mode) in Int32Map
+  static for size in [1 2 4]
+    instantiate Int32Kernel(mode, size, 16, avx512f)
+
+  instantiate Int32Line(integer, mode, 0)
+  instantiate Int32Line(ambient_integer, mode, 1)
+
+instantiate Int32Layout(integer, [])
+instantiate Int32Layout(ambient_integer, [int32])
+
+fn ambient_int32_rows edit dst, src rows count pitch step width policy
+  int32_ambient_integer_layout(.., 0 0)?
+
+fn ambient_int32_inplace edit dst, width policy
+  expand Int32Pack
+  int32_ambient_integer_layout(edit dst, "", 1 count 0 4, .., 0 1)?
+
+# The next group reads from the edited view after each group of up to
+# 16 reads and stores. Refuse before editing if the provider cannot load it.
+fn native_int32_load_inplace edit dst, count step width policy
+  guard count, width in [8 16 32], policy < Int32Map::saturate_f32_to_unsigned
+  guard width == 32 || step == (width >> 3)
+  int32_ambient_integer_layout(edit dst, "", 1 count 0 step, .., 0 1)?
+
+instantiate Int32Rows([ambient])

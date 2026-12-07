@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Each group receives 16 dwords or eight qwords in zmm0. zmm1 holds
+# signed byte offsets and zmm5 is scratch. Step -1 selects a broadcast,
+# step 0 selects a gather and positive steps select contiguous loads.
+fragment Avx512Read lanes
+  |> .set .Llanes, {lanes}
+  clobber rax rcx rdx rsi rdi zmm[0..7] k1 k2
+  instructions x:%zmm0 offsets:%zmm1 index:%zmm5
+    jmp 8f
+    0: .long 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+    8: mov %[src], %rsi
+    test %[src_len], %[src_len]
+    cmovz %[dst], %rsi
+    add %[first], %rsi
+    mov %rsi, %rdi
+    xor %eax, %eax
+
+    .macro read_cell unit,step,full,mask,signed=0
+    .if \step == -1
+    .if \unit == 1
+    movzbl (%rsi), %edx
+    vpbroadcastd %edx, @x
+    .elseif \unit == 2
+    movzwl (%rsi), %edx
+    vpbroadcastd %edx, @x
+    .elseif \unit == 4
+    vpbroadcastd (%rsi), @x
+    .else
+    vpbroadcastq (%rsi), @x
+    .endif
+    .elseif \unit == 8
+
+    .if \step == 8
+    vmovdqu64 (%rsi), %zmm0\mask
+    .else
+    kmovw %k1, %k2
+    vpxord @x, @x, @x
+    vpgatherdq (%rsi,%ymm1), @x{%k2}
+    .endif
+    .elseif \step == 1
+    .if \signed
+    vpmovsxbd (%rsi), %zmm0\mask
+    .else
+    vpmovzxbd (%rsi), %zmm0\mask
+    .endif
+    .elseif \step == 2
+    .if \signed
+    vpmovsxwd (%rsi), %zmm0\mask
+    .else
+    vpmovzxwd (%rsi), %zmm0\mask
+    .endif
+    .elseif \step == 4
+    .if !\full && \unit < 4
+    .if \unit == 2
+    movzwl -4(%rsi,%rcx,4), %edx
+    .else
+    movzbl -4(%rsi,%rcx,4), %edx
+    .endif
+    vpbroadcastd %edx, @x
+    kshiftrw $1, %k1, %k2
+    vmovdqu32 (%rsi), @x{%k2}
+    .else
+    vmovdqu32 (%rsi), %zmm0\mask
+    .endif
+    .else
+    kmovw %k1, %k2
+    vpxord @x, @x, @x
+    .if \unit < 4
+    lea -4(%[src],%[src_len]), %rdx
+    sub %rsi, %rdx
+    cmp $2147483647, %rdx
+    jg 12f
+    vpbroadcastd %edx, @index
+    vpminsd @index, @offsets, @index
+    vpgatherdd (%rsi,%zmm5), @x{%k2}
+    vpsubd @index, @offsets, @index
+    vpslld $3, @index, @index
+    vpsrlvd @index, @x, @x
+    jmp 13f
+    .endif
+    12: vpgatherdd (%rsi,%zmm1), @x{%k2}
+    13:
+    .endif
+    .endm
+
+    .macro rows unit,size,step
+    1: mov %[count], %rcx
+    kxnorw %k1, %k1, %k1
+    .if .Llanes == 8
+    kshiftrw $8, %k1, %k1
+    .endif
+    sub $.Llanes, %rcx
+    jbe 3f
+    2:
+    .if .Llanes == 8
+    group \unit,\size,\step,1,{%k1},{%k1}{z}
+    .else
+    group \unit,\size,\step,1
+    .endif
+    add $.Llanes, %rax
+    add %[delta], %rsi
+    sub $.Llanes, %rcx
+    ja 2b
+    3: add $.Llanes, %rcx
+    vpbroadcastd %ecx, @index
+    vpcmpud $6, 0b(%rip), @index, %k1
+    group \unit,\size,\step,0,{%k1},{%k1}{z}
+    add %rcx, %rax
+    add %[pitch], %rdi
+    mov %rdi, %rsi
+    cmp %[total], %rax
+    jb 1b
+    jmp 9f
+    .endm
+
+    .macro transfer unit,size
+    .if \unit <= 4
+    cmp $(4*.Llanes), %[delta]
+    jne 4f
+    rows \unit,\size,4
+    4:
+    .endif
+    .if \unit != 4
+    cmp $(.Llanes*\unit), %[delta]
+    jne 5f
+    rows \unit,\size,\unit
+    .endif
+    5: test %[delta], %[delta]
+    jnz 14f
+    rows \unit,\size,-1
+    14: mov %[delta], %rdx
+    sar $(2 + .Llanes/8), %rdx
+    vpbroadcastd %edx, @offsets
+    vpmulld 0b(%rip), @offsets, @offsets
+    rows \unit,\size,0
+    .endm
+
+fragment Avx512Done
+  instructions
+    9:
+    .purgem group
+    .purgem rows
+    .purgem read_cell
+    .purgem transfer

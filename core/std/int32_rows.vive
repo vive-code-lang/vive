@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports strided_range int32_rows_api
+places: word
+places dst:mutbytes src:bytes
+
+static for (_, mode) in Int32Map
+  instantiate Int32Line(integer, mode, 0)
+instantiate Int32Layout(integer, [])
+instantiate Int32Rows([])
