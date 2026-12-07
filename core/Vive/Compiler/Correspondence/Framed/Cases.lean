@@ -67,17 +67,22 @@ private def prefilter (site : Site) (subject first otherwise_ : String) (arms : 
   let count := arms.countP (!·.isEmpty)
   if count ≤ 4 then return []
   let some ns := arms.flatten.mapM literal? | return []
-  let some base := bitmapBase? ns count | return []
+  let some ⟨(base,win),_⟩ := certifiedWindow? ns count | return []
   let idx ← if base == 0 then pure subject else do
     let i ← label
     effect site "sub" [i, subject, toString base]
     pure i
-  let bit ← label
-  effect site "lt" [idx, "64"] (.otherwise otherwise_)
-  effect site "shr" [bit, toString (bitmap ns base), idx]
-  effect site "and" [bit, bit, "1"]
-  effect site "eq" [bit, "0"] (.branch otherwise_ first)
-  return if base == 0 then [bit] else [idx, bit]
+  match win with
+  | .dense width =>
+    effect site "lt" [idx, toString width] (.branch first otherwise_)
+    return if base == 0 then [] else [idx]
+  | .sparse bits =>
+    let bit ← label
+    effect site "lt" [idx, "64"] (.otherwise otherwise_)
+    effect site "shr" [bit, toString bits, idx]
+    effect site "and" [bit, bit, "1"]
+    effect site "eq" [bit, "0"] (.branch otherwise_ first)
+    return if base == 0 then [bit] else [idx, bit]
 
 private def wordCases (site : Site) (subject : Expr) (family : Option String) (arms : List Arm) : Read Unit := do
   let x ← temporary

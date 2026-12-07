@@ -187,7 +187,9 @@ A chain of equality tests on one word can select several constant results in one
 [Surface](../Vive/Surface/Frame/Statements.lean) can reject a key
 before trying the arms of a literal match. A complete interval needs
 only a range test. If the interval has holes and fits in a word,
-a bit mask can reject the gaps. Dynamic patterns preserve their order.
+a bit mask can reject the gaps. The [Framed reader](../Vive/Compiler/Correspondence/Framed/Bitmap.lean)
+checks that either proposed test accepts exactly the written keys,
+including a window ending at the largest word. Dynamic patterns preserve their order.
 
 The lookup replaces decisions with a bound, a load, an optional hole test and extraction of the result fields. Six arms is a conservative starting point for that fixed work. A linear chain of six tests averages 3.5 comparisons on uniform hits and takes six on a miss. A uniform payload stays a membership test. Smaller chains still use the existing literal select and ordinary C branches. The window spans at most four cells per key, so even eight-byte rows use at most 32 bytes per matched key. The smallest fitting unsigned type stores each row. Zero represents a hole when needed, with an offset for a real zero payload. These are tuning choices for the producer.
 

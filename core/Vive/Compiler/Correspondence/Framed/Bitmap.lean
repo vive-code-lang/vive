@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Membership
+import Vive.Surface.Frame.LiteralWindow
 
 namespace Vive.Compiler.Correspondence.Framed
 
@@ -43,23 +44,34 @@ theorem bitmap_iff (keys : List Nat) (base x : Nat) (bx : x < 2^64)
       omega
     exact ⟨ok, (test ok).mpr hx⟩
 
-def bitmapBase? (keys : List Nat) (arms : Nat) : Option Nat :=
-  let base := if keys.all (· < 64) then 0 else keys.min?.getD 0
-  if arms > (if base == 0 then 4 else 5) ∧
-      ∀ k ∈ keys, base ≤ k ∧ k < base + 64 ∧ k < 2^64 then some base
-  else none
+open Surface.Frame (LiteralWindow)
 
-theorem selected_bitmap_iff (chosen : bitmapBase? keys arms = some base) (bx : x < 2^64) :
-    displacement base x < 64 ∧ (bitmap keys base).testBit (displacement base x % 64) = true ↔ x ∈ keys := by
-  apply bitmap_iff keys base x bx
-  unfold bitmapBase? at chosen
-  dsimp only at chosen
-  generalize (if keys.all (· < 64) then 0 else keys.min?.getD 0) = b at chosen
-  generalize (if b == 0 then 4 else 5) = threshold at chosen
-  split at chosen
-  · rename_i ok
-    cases chosen
-    exact ok.2
-  · contradiction
+def accepts : LiteralWindow → Nat → Prop
+  | .dense width, d => d < width
+  | .sparse bits, d => d < 64 ∧ bits.testBit (d % 64) = true
+
+private theorem full_bitmap (d n : Nat) (size : n ≤ 64) :
+    d < n ↔ d < 64 ∧ (2^n-1).testBit (d % 64) = true := by
+  simp only [Nat.testBit_two_pow_sub_one, decide_eq_true_eq]
+  omega
+
+/-- Independently check the proposed guard against the written keys.
+    The equivalence includes unsigned subtraction below the base. -/
+def certifiedWindow? (keys : List Nat) (arms : Nat) :
+    Option {p : Nat × LiteralWindow //
+      ∀ x, x < 2^64 → (accepts p.2 (displacement p.1 x) ↔ x ∈ keys)} := do
+  let (base,win) ← Surface.Frame.literalWindow? keys.toArray arms
+  if bounds : ∀ k ∈ keys, base ≤ k ∧ k < base + 64 ∧ k < 2^64 then
+    match win with
+    | .dense n =>
+      if h : n ≤ 64 ∧ bitmap keys base = 2^n-1 then
+        return ⟨(base,.dense n),fun x bx => by
+          exact (full_bitmap _ n h.1).trans (h.2 ▸ bitmap_iff keys base x bx bounds)⟩
+      else none
+    | .sparse bits =>
+      if h : bitmap keys base = bits then
+        return ⟨(base,.sparse bits),fun x bx => h ▸ bitmap_iff keys base x bx bounds⟩
+      else none
+  else none
 
 end Vive.Compiler.Correspondence.Framed

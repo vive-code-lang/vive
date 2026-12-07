@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions
+import Vive.Surface.Frame.LiteralWindow
 import Vive.Surface.Frame.Open
 import Vive.Surface.Frame.Closure
 import Vive.Surface.Frame.Logical.Calls
@@ -344,28 +345,18 @@ private def MatchContext.literal (ctx : MatchContext) (key : Token) : Compile Na
     arms. The unsigned span check prevents a wrapped shift from matching
     another group. Dynamic patterns keep their original evaluation order. -/
 private def matchGuard (site : Site) (entry : Nat) (ctx : MatchContext) : Compile Unit := do
-  if ctx.arms ≤ 4 then return
   let some keys := ctx.literals | return
+  let some (base,window) := literalWindow? keys ctx.arms | return
   let fallback := ctx.fallback.getD ctx.doneLabel
-  let some first := keys[0]? | return
-  let lo := keys.foldl min first
-  let hi := keys.foldl max first
-  if hi - lo ≥ 64 then return
-  let width := hi - lo + 1
-  let bits := keys.foldl (fun mask k => mask ||| (1 <<< (k-lo))) 0
-  let dense := bits + 1 == (1 <<< width)
-  let base := if dense || hi >= 64 then lo else 0
-  -- With holes, a nonzero base costs an extra subtraction before the bit test.
-  if !dense && base != 0 && ctx.arms ≤ 5 then return
   let offset ← if base == 0 then pure ctx.subject else freshWord
   let file := (← get).file
   let line := fun words => Source.Line.mk site.line words file site.column
   let mut guardLines := #[]
   if base != 0 then guardLines := guardLines.push (line ["sub",offset,ctx.subject,toString base])
-  if dense then
+  match window with
+  | .dense width =>
     guardLines := guardLines.push (line ["lt",offset,toString width,"->",ctx.nextLabel,fallback])
-  else
-    let mask := bits <<< (lo-base)
+  | .sparse mask =>
     let bit ← freshWord
     guardLines := guardLines ++ #[line ["lt",offset,"64","else",fallback],
       line ["shr",bit,toString mask,offset], line ["and",bit,bit,"1"],
