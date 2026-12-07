@@ -103,6 +103,23 @@ matching vacant output. A repeated destination still receives values
 in order. Package planning compares the longest scalar path with the
 estimated cost of the call and its added result transfers.
 
+In `instantiate` and `expand`, `..` supplies the intervening formal
+names between the explicitly supplied arguments. Each name is resolved
+in the caller. A forwarded capture keeps the same private scope and
+is evaluated once at the marker. [Examples](../../surface/SYNTAX.md#forward-template-arguments)
+
+Scalar keys share their read operations. Owners are compared up to the
+first difference or the end of one input. An equal prefix sorts before
+a longer key. The native scalar comparison and the independent readers
+preserve the existing order codes and hash stream. Package imports now
+account for copies on alternative paths as well as work on the longest
+path.
+
+The [owned vector](../../core/std/owned-vector.md#order-live-elements)
+offers a fresh comparison result and a smaller sorting import. Owned
+vectors, borrowed slices and views share indexed algorithms while
+retaining their own rules for moving, borrowing and choosing pivots.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9284,3 +9301,5 @@ Interface review at `ebb557548ed229a02e941dc39e5e89f591b8c092`: Ordered floating
 Interface review at `ac2d5dd51bad1986ddebc320bf045fa707bc5659`: Nested whole-frame calls to fixed local implementations use a shared admission pass. The propagated_quiet lemma connects every discharged edge to the resolved call predicate.
 
 Interface review at `507c409e94b668c09f6b0eaff2b60b768d7205f6`: Ordered literal instruction expansion retains exact column origins. Checked calls can initialize matching fresh outputs directly. The package planner costs multiple scalar returns along their longest path.
+
+Interface review at `55d4b48efd81f44eedcf7147c1cef271c411947c`: Review forwarded template operands, word and owner ordering and scalar leaf imports

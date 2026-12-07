@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "507c409e94b668c09f6b0eaff2b60b768d7205f6",
+  "reviewed_commit": "55d4b48efd81f44eedcf7147c1cef271c411947c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19043,7 +19043,25 @@
     },
     {
       "path": "core/Vive/Surface/Frame/Family/Assembly.lean"
+    },
+    {
+      "path": "core/std/vector_sort.vive"
+    },
+    {
+      "path": "core/std/indexed_heap.vive"
+    },
+    {
+      "path": "core/std/indexed_select.vive"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Range.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Named/Document.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Named/Range.lean"
     }
   ],
-  "review_reason": "Ordered literal instruction expansion retains exact column origins. Checked calls can initialize matching fresh outputs directly. The package planner costs multiple scalar returns along their longest path."
+  "review_reason": "Review forwarded template operands, word and owner ordering and scalar leaf imports"
 }
