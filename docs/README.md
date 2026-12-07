@@ -8,6 +8,7 @@
 
 - Look up a construct in the [Surface specification](../surface/spec/SPEC.md). For the rules that govern a lowered procedure, use the [Core specification](../core/spec/SPEC.md).
 - Find a reusable operation in the [Surface library](../surface/std/README.md) or the [Core library](../core/std/README.md).
+- [Reuse a declaration or algorithm](../surface/SYNTAX.md#reuse-a-declaration) when several procedures repeat the same calls, fields or traversal.
 - [Inspect a call](../core/design/checked-declarations.md#inspect-a-call) to see which inputs a procedure needs and what it returns on each outcome. [Edit its body](../surface/EDITING.md) or [set up the language server](../editors/vive/README.md).
 - Browse the [runnable examples](../examples/README.md). The [key-value server](../examples/durable-kv/README.md) includes a client and exercises recovery after a restart.
 

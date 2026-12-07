@@ -7,21 +7,24 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | If you keep writing… | Try |
 | --- | --- |
 | The same argument list at each call | [Forward by name](#forward-arguments-by-name) with `..` or `..row` |
+| The same integer at the end of most calls | [Give the input a default](#pass-positional-values) |
 | The same fields in different orders | [Read a named tuple](#bind-and-return-several-results) or [construct a record](#construct-records-from-named-inputs) |
 | The same parameter modes on several procedures | [Declare a shared signature](#share-a-signature-across-procedures) |
 | Casts at each field, argument or result | [Let the destination widen the value](#widen-a-value-and-keep-the-original-arithmetic) |
 | A separate mask or shift for each integer or float format | [Use the type’s bit layout](#compute-with-a-types-bit-layout) |
 | One operation for each field or case | [Visit the fields](#visit-and-copy-record-fields) or [generate match arms](#generate-match-arms) |
-| A list of variants at several declarations | [Name the rows](#share-rows-in-static-loops) once and select the columns each loop uses |
+| A list of variants at several declarations | [Name the rows](#share-rows-in-static-loops) and [generate declarations and calls from them](../core/design/packages.md#generate-declarations-and-calls-from-the-same-rows) |
 | Offsets, lengths and shifts for every field in a binary format | [Name the packed layout](#read-or-edit-packed-fields-in-place) and traverse a window of its fields |
 | The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
+| A C wrapper just to collect results through pointers | [Bind the header directly](../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header) with `out:` and `inout:` |
 
 Choose `..` when names describe the relationship. Keep an explicit list when
 order or membership is part of an external format.
 
 To reuse a whole algorithm, start with a [generic procedure](../core/std/swap.vive)
-when only the input types vary. A [family](../core/std/sha2_rounds.vive)
-can generate related procedures with different names, tables or operations.
+when only the input types vary. A family can also vary the operation.
+For example, [`ViewFold`](../core/std/README.md#reduce-a-view-to-one-value)
+walks a typed view and combines each item with the running result.
 Use a [fragment](../core/std/record_fields.vive) for statements that must
 work on the caller's own places. A fragment can evaluate an argument
 more than once if it uses that argument several times. Mark the input
