@@ -76,6 +76,16 @@ The first refusal stops the fold. The independent foreign-call
 reader checks the success and refusal branches separately, including
 an output returned only on refusal.
 
+A nested declaration or code projection can select a collection from
+an enclosing row. For example, `static for size in sizes` can visit
+different widths for each operation. If a global table shares its
+name with an outer row binder, rename the binder to keep selecting
+the global table. [Example](../../core/design/packages.md#share-a-private-helper-across-modules)
+
+The optional [CPython library](../../core/packages/cpython/README.md)
+can retain immutable Python storage and lend its bytes for the
+lifetime of the view. A mutable byte array is copied on request.
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9055,3 +9065,5 @@ Interface review at `4178f8fe5a05bd18bd93033b6bbe67ba5cc8bcd3`: Review the scope
 Interface review at `b668ee374536cd8ca65104e55bbb839f3edfc1a3`: Review word condition lifetimes and foreign return publication
 
 Interface review at `b6a4db4398b5b6b2d08907f2e09403ca9946edd2`: Review typed view folds and both foreign-adapter exits against the independent routing theorem.
+
+Interface review at `0f0f841dcb085ab1540710507c2e31c4878add0a`: Review static collection scope and the independent nested selection derivation. Check byte loans from retained Python objects.

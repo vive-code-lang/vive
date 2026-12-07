@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b6a4db4398b5b6b2d08907f2e09403ca9946edd2",
+  "reviewed_commit": "0f0f841dcb085ab1540710507c2e31c4878add0a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19000,5 +19000,5 @@
       "path": "proofs/lean/ViveProofs/Libraries/Authored/ByteFields/Prefix/Digits.lean"
     }
   ],
-  "review_reason": "Review typed view folds and both foreign-adapter exits against the independent routing theorem."
+  "review_reason": "Review static collection scope and the independent nested selection derivation. Check byte loans from retained Python objects."
 }
