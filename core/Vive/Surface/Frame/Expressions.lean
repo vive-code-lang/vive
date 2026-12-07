@@ -2129,17 +2129,16 @@ mutual
         let n ← d.locate (storage f).ty
         bound := bound.insert f.name n
         destinations := destinations.push n
+    let vacant := Callables.freshResults destinations.toList declared (← get).newlyDeclared
     for f in formals do
       if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
       else
         let place := storage f
-        -- Before any possible backedge, a just-declared local is vacant.
-        -- Bindings inferred from the call are declared after its inputs.
+        -- Formal results start vacant. Locals may be declared before or
+        -- after the inputs. A backedge can revisit either destination.
         let st ← get
         let dst := bound[f.name]?.filter fun n => place.direct ||
-          (destinations.size == 1 && !st.pastLabel &&
-           st.loopTargets.isEmpty && st.retryLabel.isNone &&
-           (declared.contains n || st.newlyDeclared.contains n) &&
+          (!st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone && vacant n &&
            st.types[n]?.any (calls.inlineResult place.ty))
         let tmp ← match dst with
           | some n => pure n

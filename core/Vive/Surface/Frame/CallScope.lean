@@ -371,13 +371,19 @@ def ViewReads.add (reads : ViewReads) (s : Callables) (c : Callable) (f : Source
 def viewStorage (s : Callables) (ty : String) : Bool :=
   (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _
 
-/-- Products, variants and arrays can move an entire payload at publication.
-    Compare anchored types by their full spelling since storageType? removes
-    the borrow origin. -/
+/-- Only equal storage can receive a result without conversion. Compare
+    anchored types by their full spelling to retain the borrow origin. -/
 def inlineResult (s : Callables) (ty dst : String) : Bool :=
-  (s.storageType? ty).any fun t =>
-    (t matches .named .. | .array ..) && (ty == dst ||
-      (!ty.contains '@' && !dst.contains '@' && s.storageType? dst == some t))
+  ty == dst || (!ty.contains '@' && !dst.contains '@' &&
+    (s.storageType? ty).any fun t => s.storageType? dst == some t)
+
+/-- Repeated destinations need ordered publication. Index vacancies once
+    for a tuple, as its bindings may be introduced on either side of the
+    argument evaluation. -/
+def freshResults (targets before after : List String) : String → Bool :=
+  if !Vive.allDistinct targets then fun _ => false
+  else if targets.length ≤ 1 then fun n => before.contains n || after.contains n
+  else (Std.HashSet.ofList (before ++ after)).contains
 
 structure ResultPlace where
   ty : String

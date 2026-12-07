@@ -265,10 +265,11 @@ For a generic constructor, give the result type once. With the
 [owned map](../core/std/owned_hash_map.vive), for example, write
 `let table:HashMap<word,word> = map_init(0)?`. If the arguments
 determine the result type, you can write `table := make_table(n)?`.
-When a newly declared local receives a single owned aggregate, the
-call can construct it in that local. Splitting the declaration and
-assignment or using a type alias preserves this choice. You still
-have to return, move or drop the owner on every exit that holds it.
+A helper can write several results directly into fresh locals or the
+caller’s vacant outputs. In [`observe`](../core/tests/integration/source_forms/logical_calls.vive),
+`pair(..)?` writes `first` and `second` on both exits. Splitting a
+declaration from its initializer or using a type alias preserves this
+choice. Return, move or drop each owner on every exit that holds it.
 
 Use `using` for an owner that should be dropped when you leave the
 block. To transfer a fresh owner straight to another procedure, put

@@ -119,7 +119,7 @@ structure State where
   nested : Bool := false
   reserved : Std.HashSet String := {}
   assignmentTargets : Option (Std.HashSet String) := none
-  newlyDeclared : List String := []
+  newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
   pastLabel : Bool := false
   loopTargets : List (String × String × Nat) := []
   failureLabel : String := ""

@@ -423,7 +423,12 @@ reads a copy under the ordinary indexed access rules and transfers
 that copy. It leaves `xs[i]` in place. Passing an existing local or
 owned field still requires `move`.
 
-A [constructor call](../SYNTAX.md#read-both-exits-of-a-procedure) can place its single owned aggregate directly in a fresh local of the same type. This works for a typed initializer, a declaration immediately followed by assignment, and an inferred binding. The destination must be vacant before the call. Outputs from a consumed input, conversions and paths that could revisit a declaration retain their existing staging rules. The two exits keep their declared ownership obligations.
+A [call](../SYNTAX.md#read-both-exits-of-a-procedure) can put results
+directly into distinct vacant places of the same types. These include
+the caller’s outputs at entry, a local just declared and an inferred
+binding. A consumed input returned on success, a type conversion,
+repeated destinations or a possible backedge still require staging.
+Both exits keep their declared ownership obligations.
 
 A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bump(edit b)?)?`, the second argument cannot edit `b` or `b.x` while `&b.x` is live. An edit confined to a disjoint sibling `b.y` is permitted. To read after a conflicting edit, perform the edit in a separate statement, retain its result and then call `inspect`. [Argument cases](../../core/tests/integration/source_forms/frame_places.py)
 

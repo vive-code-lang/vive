@@ -76,13 +76,12 @@ private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List De
     (callee.successResults.zip places).mapM fun (f, d) => do
       return (f.name, ← d.allocate (storage f).ty)
   let vacants := callee.frame.formals.filter (!·.live)
+  let vacant := Surface.Frame.Callables.freshResults ((destinations.getD []).map Prod.snd) declared (← get).newlyDeclared
   let fresh ← vacants.mapM fun f => do
     let place := storage f
     let env ← get
     let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
-      (callee.successResults.length == 1 && !env.pastLabel &&
-       env.scope.loop.isNone && env.scope.retry.isNone &&
-       (declared.contains n || env.newlyDeclared.contains n) &&
+      (!env.pastLabel && env.scope.loop.isNone && env.scope.retry.isNone && vacant n &&
        env.types[n]?.any (calls.inlineResult place.ty))
     return (f.name, ← result dst place.ty)
   return ⟨callee, inputs, fresh, destinations⟩
