@@ -120,6 +120,14 @@ offers a fresh comparison result and a smaller sorting import. Owned
 vectors, borrowed slices and views share indexed algorithms while
 retaining their own rules for moving, borrowing and choosing pivots.
 
+A comma delimits each trailing template argument in parentheses. In
+a bare call after `..`, parentheses keep a spaced expression together.
+The reader determines how many arguments follow the marker in one pass.
+
+The arithmetic helpers capture each operand once. A loaded word and
+either of its two halves can share a captured byte-view address. Other
+integer expressions keep the dependency on the active controls.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9303,3 +9311,5 @@ Interface review at `ac2d5dd51bad1986ddebc320bf045fa707bc5659`: Nested whole-fra
 Interface review at `507c409e94b668c09f6b0eaff2b60b768d7205f6`: Ordered literal instruction expansion retains exact column origins. Checked calls can initialize matching fresh outputs directly. The package planner costs multiple scalar returns along their longest path.
 
 Interface review at `55d4b48efd81f44eedcf7147c1cef271c411947c`: Review forwarded template operands, word and owner ordering and scalar leaf imports
+
+Interface review at `00a537264a0c0733666ccf86d1cbb4397455fa01`: Review single-scan template binding, typed result models, and observable arithmetic
