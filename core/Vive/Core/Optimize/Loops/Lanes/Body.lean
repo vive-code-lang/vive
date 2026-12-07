@@ -752,20 +752,20 @@ private def markTerm (used : Array Bool) : Value → Array Bool
   | .term i => used.set! i true
   | _ => used
 
-structure AmbientEffects where
+structure FloatingEffects where
   mayRefuse : Bool := false
   observe : Array Nat := #[]
 
-def AmbientEffects.staged (effects : AmbientEffects) : Bool :=
+def FloatingEffects.staged (effects : FloatingEffects) : Bool :=
   effects.mayRefuse || !effects.observe.isEmpty
 
 /-- A final store or an input to another status-changing operation is
     consumed each lap. A word expression may discard bits or select the
     other arm. A final register writeback observes only the last lap. -/
-def Plan.ambientEffects (plan : Plan p) : AmbientEffects := Id.run do
+def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
   let body := plan.body
-  unless body.ambient do return {}
-  let mut effects : AmbientEffects := {}
+  unless body.terms.any Term.changesFPStatus do return {}
+  let mut effects : FloatingEffects := {}
   let mut used := Array.replicate body.terms.size false
   let mut written : Std.HashSet Nat := {}
   for (span,value) in body.fields.toList.reverse do

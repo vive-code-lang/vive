@@ -64,6 +64,13 @@ A packed group performs the same operation on several independent loop iteration
 
 Each operation rounds separately and accumulates exception flags. A multiply followed by an add keeps both rounding steps. An arithmetic NaN can differ in sign and payload from a scalar result. A later bitwise operation can even turn it into a signaling NaN, changing the exceptions from the next arithmetic step. A chain can skip replay only when every intermediate mask preserves the quiet NaN class. To produce stable serialized bits, normalize the final NaN explicitly.
 
+If a loop adds two numbers and then discards the sum, a signaling
+NaN must still set the invalid flag. Under both ordinary and ambient
+arithmetic, the compiler keeps the result observable when later code
+could hide it. This includes a word mask, a conditional choice and
+a second store to the same view. An earlier refusal can prevent the
+addition from running. [Example](../../tests/integration/ambient_f32/wide.vive)
+
 A deterministic packed loop can reuse the admission at a direct C entry. In a package, each call to a worker requiring default controls propagates that requirement to its caller. The public wrapper checks it on each invocation, including each run of a prepared frame. Within a call, arithmetic changes status flags and preserves controls. A worker thread inherits its parent's controls at creation. Assembly and foreign calls restore controls before returning. A callback runs with its invocation's saved controls and restores the provider's controls afterwards. The storage allocator and disposer contracts also require preserving the floating environment. These rules carry the entry condition to each deterministic loop. [Package calls](../packages.md#use-the-callers-floating-point-rounding-mode) · [Callback adapter](../../Vive/Core/Native/Callback.lean) · [Storage provider contracts](../../spec/SPEC.md#object-layout-and-allocation)
 
 A Rust host accessor can unmask a trap during field projection, so a strict row using that binding checks controls again before packing. Internal adapters without an entry check retain the same local test. [Trap after projection](../../tests/integration/ambient_f32/probe.c)

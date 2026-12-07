@@ -162,7 +162,7 @@ void check_wide(void) {
 extern bool vive_row_cost(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 typedef bool integer_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
-extern integer_row vive_row_choice, vive_row_integer, vive_row_i32, vive_row_u32;
+extern integer_row vive_row_filtered, vive_row_choice, vive_row_integer, vive_row_i32, vive_row_u32;
 
 enum { LANES = 33 };
 typedef uint8_t lane[8];
@@ -210,6 +210,17 @@ void check_cost(void) {
     compare_row(NULL,a,NULL,33,33,33);
     compare_row(NULL,a,NULL,32,33,32);
     compare_row(NULL,a,NULL,33,32,32);
+
+    if (vv_ieee_admitted()) {
+        for (unsigned i=0; i<LANES; ++i) {
+            encode(a[i], raw64(1.0));
+            encode(b[i], raw64(1.0));
+        }
+        /* The select hides the sum. Invalid must survive if the add ran. */
+        encode(b[3], UINT64_C(0x7ff0000000000001));
+        compare_row(vive_row_filtered,a,b,LANES,LANES,LANES);
+        compare_row(vive_row_filtered,a,b,3,LANES,3);
+    }
 
     for (unsigned i=0; i<LANES; ++i) {
         encode(a[i], i);

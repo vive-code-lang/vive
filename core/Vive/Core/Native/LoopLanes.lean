@@ -39,11 +39,11 @@ structure Grouping where
   width : String
   direct : Bool
   tests : Array Test
-  effects : AmbientEffects
+  effects : FloatingEffects
   period : Option Nat
 
 def grouping (plan : Plan p) : Grouping :=
-  let effects := plan.ambientEffects
+  let effects := plan.floatingEffects
   let compact := plan.compactionWidth?
   let total := plan.fittedMap || plan.fittedReduction
   let direct := total && compact.isNone && !effects.staged
@@ -262,7 +262,9 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   else if validating then lines := lines.push "      if (!lane_ok) break;"
   if !fitted && !fields.isEmpty then
     let first := fields[0]!.1.1
-    if fields.size == 1 && first.contiguous then
+    -- When arithmetic needs a separate observer, leave the stores at
+    -- their element width so both live vectors can stay in registers.
+    if fields.size == 1 && first.contiguous && effects.observe.isEmpty then
       lines := lines.push s!"      (memcpy)({source first.view} + {exprs.index first none}, lane_bytes, sizeof lane_bytes);"
     else
       lines := lines.push (s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)" ++ " {")
@@ -375,6 +377,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let some body := body? | return "{}"
   if let some period := period? then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
+  let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"] else []
   if let some cap := limit then
     lines := lines ++ #["  while (lane_count) {",
       s!"      const uint64_t lane_batch = lane_count < UINT64_C({cap}) ? lane_count : UINT64_C({cap});"]
@@ -382,7 +385,6 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     let separate := if plan.stridedMapCandidate && paired.isNone then
       plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
       else []
-    let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"] else []
     let active := match mask with
       | some (bits,_) => s!"lane_count == {bits}"
       | none => if peel then "lane_count > 1" else "lane_count"
@@ -393,7 +395,6 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     -- Stage the group's stores alongside its floating results. This
     -- avoids an inner alias check between loads and direct stores.
     let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
-    let controls := if effects.staged then ["vv_ieee_ambient_lanes()"] else []
     let guard := String.intercalate " && " ([s!"lane_count >= {groupWidth}"] ++ controls ++ separate)
     lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {groupWidth})" ++ " {"]
   lines := lines ++ body
