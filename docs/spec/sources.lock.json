@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fb3c607b1dd59acd7add789dd469937409c11316",
+  "reviewed_commit": "cbbc3a37ca5eb54bcb5ae99d34a55fc146e9e40f",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19064,7 +19064,16 @@
     },
     {
       "path": "core/Vive/Core/Native/Progression.lean"
+    },
+    {
+      "path": "core/std/hash_buckets.vive"
+    },
+    {
+      "path": "core/std/owned_map_core.vive"
+    },
+    {
+      "path": "core/std/byte_index.vive"
     }
   ],
-  "review_reason": "Review namespace re-exports, staged assembly and typed row conversions"
+  "review_reason": "Review ByteIndex ownership, cell borrow effects, carried exchanges"
 }

@@ -56,11 +56,17 @@ Existing callers keep their signatures and return values.
   longer key. Order codes and hash streams are unchanged. Capacity and
   both shrink operations are available through `owned_vector` and
   `vector_transfer`.
+- Use [`owned_map_core`](../../core/std/owned_map_core.vive) for ordinary
+  hash maps. `owned_hash_map` also provides packed byte queries.
+  [`ByteIndex`](../../core/std/map.md#assign-ordinals-to-borrowed-byte-strings)
+  keeps one ordinal per spelling. Its builder consumes an initializer on
+  successful insertion. A hit or refused append returns it to the caller.
 - Use [`LECell`](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
   to generate operations on a packed integer of a given byte width.
   Integer and half-precision row conversions share signed stride,
   capacity and broadcast handling. Byte translation shares one short
-  lookup across block sizes.
+  lookup across block sizes. The [native transpose](../../core/std/native/transpose.vive)
+  generates register exchanges for both Arm and x86 from the same layout.
 - [CPython bindings](../../core/packages/cpython/README.md) can borrow
   exact byte strings and compact ASCII in place. `take_owner()` transfers
   the reference and empties the view. A code family can keep a tuple of
@@ -76,8 +82,12 @@ Existing callers keep their signatures and return values.
   that host and its dependents.
 - The [loop optimizer](../../core/design/loop-optimizer.md) can use a
   literal from one call site, a private constant-index array cell or
-  a proven separation between views. It preserves live values on both
+  a proven separation between views. A cell borrow preserves unrelated
+  view descriptors. It preserves live values on both
   exits and backedges. Shifted dependencies preserve source order.
+- An in-bounds shift can carry displaced elements into the next cell and
+  finish with one write to the carrier. Long runs retain the overlap-safe
+  move. Incomplete runs keep the original sequence of exchanges.
 - Literal results in a sparse match can include their default in the
   same table. The emitter can replace stored rows with unsigned arithmetic
   when it reproduces the entire table. The readers check bounds, holes,
@@ -9282,3 +9292,5 @@ Interface review at `af3ea1dead8a3c37f5e673f97b0a2617ec16b193`: Review scalar tr
 Interface review at `11adc198bd8bc98fefb97f4dc7d25ae2ba91ff30`: Review scalar argument and result transfers, indexed selectors, and arithmetic table reads
 
 Interface review at `fb3c607b1dd59acd7add789dd469937409c11316`: Review namespace re-exports, staged assembly and typed row conversions
+
+Interface review at `cbbc3a37ca5eb54bcb5ae99d34a55fc146e9e40f`: Review ByteIndex ownership, cell borrow effects, carried exchanges
