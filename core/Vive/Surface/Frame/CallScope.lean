@@ -7,6 +7,7 @@ import Vive.Source.Word
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax
 import Vive.Source.RecordSyntax
+import Vive.Source.StorageOps
 import Vive.Source.Visibility
 import Vive.Source.Reachable
 import Vive.Std.Manifest
@@ -624,10 +625,13 @@ private def receiverHeads (ty : String) : Except String (List String) := do
     return [name,(← Core.typeApplication pointee).1]
   return [name]
 
-/-- With a parameter named `buffer`, `buffer.init` is still an instruction. -/
-private def physicalNamespace (root : String) : Bool :=
-  Core.reservedTypeName root || Vive.Std.Library.all.any (·.name == root) ||
-    ["borrow","call","edit","fp","int","lock","ranges","read","select","split","table","type","value"].contains root
+/-- A storage receiver can call a free procedure unless the full name is
+    an instruction. Protocol and control namespaces keep their own rules. -/
+private def physicalName (root name : String) : Bool :=
+  Vive.Std.Library.all.any (·.name == root) ||
+    ["call","edit","lock","ranges","split","table","type"].contains root ||
+    ((Core.reservedTypeName root || ["borrow","fp","int","read","select","value"].contains root) &&
+      Source.StorageOp.isVerb name)
 
 /-- Try type-specific methods before the free procedure in the caller's scope. -/
 def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
@@ -652,7 +656,8 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (call : String) (expand : String → String) (typeOf findCall : String → m (Option String))
     (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option (Receiver × String)) := do
-  let root :: rest := (Source.Targets.name call).splitOn "." | return none
+  let stem := Source.Targets.name call
+  let root :: rest := stem.splitOn "." | return none
   if rest.isEmpty then return none
   let fields := rest.dropLast
   let key := ".".intercalate (root :: fields)
@@ -660,7 +665,7 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let path := expand key
   let fields := if path == key then fields else (path.splitOn ".").tail!
   let some ty ← typeOf path | return none
-  let allowFree := !physicalNamespace root && !s.package.any (·.qualifier root)
+  let allowFree := !s.package.any (·.qualifier root) && !physicalName root stem
   let some target ← s.methodTarget? ty method allowFree findCall observe | return none
   return some (⟨root,fields,ty⟩,target)
 

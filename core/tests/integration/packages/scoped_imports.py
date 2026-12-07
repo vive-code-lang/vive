@@ -363,11 +363,15 @@ impl Adjust for Counter<word>
             invoke(client, cache=cache, error="ambiguous method 'step'")
 
     (app / "lib.vive").write_text("""fn init(x:word) -> n:word = x
+private fn grow_to(edit data:buffer<u8>, size:word)
+  buffer.reserve data size ?
 fn run_stage(buffer:word) -> n:word
-  let data:buffer<u8>
-  buffer.init(data,buffer)?
-  n = data.capacity
-  drop(data)
+  let owner:buffer<u8>
+  buffer.init(owner,0)?
+  on fail drop(owner)
+  owner.grow_to(buffer)?
+  n = owner.capacity
+  drop owner
 """)
     assert invoke(app, *args)["result"] == 7
     (app / "lib.vive").write_text("""private fn retire(take c:Count)

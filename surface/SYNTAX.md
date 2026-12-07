@@ -976,8 +976,10 @@ opening any fields, write its type explicitly.
 
 If `pair` has no type-specific `advance` method, `pair.advance(n)?`
 can call a function named `advance` in scope. Use the ordinary function
-call if the receiver name also names a module or instruction namespace
-such as `buffer`. The function's first parameter determines how
+call if the receiver name also names a module or protocol. A storage
+name such as `buffer` can act as a receiver in `buffer.advance(n)?`.
+The exact instruction `buffer.init(data, n)?` keeps its meaning even
+with a free `init` in scope. The function's first parameter determines how
 it uses `pair`. A parameter `edit pair:Pair` requests exclusive access.
 The call has the same effect and loan checks as
 `advance(edit pair, n)?`. Write `pairs[i].advance(n)?` to edit one

@@ -1050,6 +1050,10 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 [Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. Core checks every operand against its specialized field.
 
 Surface groups of edited or moved places expand to separate ordered inputs.
+In a storage namespace the full instruction name has priority over a
+free procedure on a receiver. For example, `buffer.init(data, n)?`
+retains both physical operands even when a local is named `buffer`
+and a free procedure is named `init`.
 Surface can initialize a typed place, constructor fields or fresh
 `val` and `take` inputs with `..0`. Each fresh input has its own slot.
 If a later input refuses before the call, the caller drops staged owners.

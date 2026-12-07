@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.StorageOps
 import ViveProofs.CoreSyntax.StorageOp.Words
 import ViveProofs.CoreSyntax.Physical.Bytes.Layouts
 
@@ -19,11 +20,9 @@ instance : Decidable (Layout s) := by
 def laneWidths := ["8","16","32"]
 def widths := ["8","16","32","64"]
 
-inductive Role where
-  | name | place | word | integer | width | lane | truth | member | layout
-  deriving DecidableEq, Repr
+export Vive.Source.StorageOp (Role)
 
-def Role.valid : Role → String → Prop
+def _root_.Vive.Source.StorageOp.Role.valid : Role → String → Prop
   | .name, s => Name s
   | .word, s => Word s
   | .place, s => Place s
@@ -33,6 +32,10 @@ def Role.valid : Role → String → Prop
   | .truth, s => s ∈ ["true","false"]
   | .member, s => Member s
   | .layout, s => Layout s
+
+namespace Role
+export Vive.Source.StorageOp.Role (name place word integer width lane truth member layout valid)
+end Role
 
 instance : Decidable (Role.valid k s) := by cases k <;> simp only [Role.valid] <;> infer_instance
 

@@ -21,29 +21,26 @@ instance fitsDecision : Decidable (Fits ts rest ws) :=
     letI := fitsDecision (ts := ts) (rest := r) (ws := ws)
     inferInstanceAs (Decidable (t.valid w ∧ Fits ts r ws))
 
-structure Family where
-  name : String
-  others : List String
-  args : List Role
-  extra : Option Role
+export Vive.Source.StorageOp (Family)
 
-def Family.verbs (f : Family) := f.name::f.others
-
-def Family.accepts (f : Family) : List String → Prop
+def _root_.Vive.Source.StorageOp.Family.accepts (f : Family) : List String → Prop
   | [] => False
   | v::args => v ∈ f.verbs ∧ Fits f.args f.extra args
 
+namespace Family
+export Vive.Source.StorageOp.Family (verbs accepts)
+end Family
+
 instance : Decidable (Family.accepts f ws) := by cases ws <;> unfold Family.accepts <;> infer_instance
 
-structure Section where
-  label : String
-  first : Family
-  more : List Family
+export Vive.Source.StorageOp (Section)
 
-def Section.families (s : Section) := s.first :: s.more
-
-def Section.accepts (s : Section) (ws : List String) :=
+def _root_.Vive.Source.StorageOp.Section.accepts (s : Section) (ws : List String) :=
   ∃ f ∈ s.families, f.accepts ws
+
+namespace Section
+export Vive.Source.StorageOp.Section (families accepts)
+end Section
 
 instance : Decidable (Section.accepts s ws) := by unfold Section.accepts; infer_instance
 
