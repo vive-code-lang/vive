@@ -15,8 +15,12 @@ def handler (site : Site) (body : Read Unit) : Read Unit := do
   let body_ ← label
   goto site body_
   mark site rescue
+  -- A handler can jump forward and be entered again on refusal.
+  let past := (← get).pastLabel
+  modify fun s => {s with pastLabel := true}
   body
   if ← fallsThrough then decline site
+  modify fun s => {s with pastLabel := past}
   mark site body_
   install rescue
 

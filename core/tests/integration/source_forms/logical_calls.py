@@ -1780,11 +1780,20 @@ fn caller each:bytes active -> x y count
   x y = each [a.lo b.lo] +% each [a.hi b.hi]
   x y = each [y x]
   count = 0
+  if active == 2
+    on fail
+      first := step(count)?
+      count +%= step(first)?
+      goto again
+    again:
+    guard y <= count
+    return
   if !try revise(x y count active) return
 """, [BYTE, c.c_size_t, WORD])
     data = (c.c_uint8 * 2)(7, 13)
     assert observe(fn, data, 2, 0) == (16, 10, 1)
     assert observe(fn, data, 2, 1) == (1, 2, 2)
+    assert observe(fn, data, 2, 2) == (16, 10, 14)
     check_framed(work)
 
     source = work / "caller.vive"

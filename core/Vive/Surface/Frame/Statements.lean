@@ -251,8 +251,12 @@ private def recoveryHandler (site : Site) (body : Compile Unit) : Compile Unit :
   let after ← freshLabel
   emit site ["jump",after]
   emit site [handler ++ ":"]
+  -- A handler can jump forward and be entered again on refusal.
+  let past := (← get).pastLabel
+  modify fun s => {s with pastLabel := true}
   body
   if ← fallsThrough then emitFailure site
+  modify fun s => {s with pastLabel := past}
   emit site [after ++ ":"]
   installRecovery handler
 
