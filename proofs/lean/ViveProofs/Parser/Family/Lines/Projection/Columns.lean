@@ -95,7 +95,7 @@ theorem qualify_items (in_ : Raw d.body) (read : qualify d locate = .ok out) : I
   fun _ m => qualify_rows in_ read _ (List.mem_of_mem_drop m)
 
 private theorem block_rows {lines : Array String} (input : Written lines.toList) :
-    Raw (Lookup.rows path (lines.toList.drop (pos+1)) (pos+2)).toArray := by
+    Raw (Lookup.rows path (lines.toList.drop (pos+1)) (pos+2) layout).toArray := by
   intro r mem
   obtain ⟨⟨s,n⟩,in_,read⟩ := List.mem_filterMap.mp mem
   obtain ⟨j,index⟩ := List.mem_iff_getElem?.mp in_
@@ -106,29 +106,43 @@ private theorem block_rows {lines : Array String} (input : Written lines.toList)
   have text : Single s := by
     apply input
     apply List.mem_of_mem_drop (i:=pos+1)
-    rw [←List.takeWhile_append_dropWhile (l:=lines.toList.drop (pos+1)) (p:=fun x => !Codes.Lookup.ended x)]
+    rw [←List.takeWhile_append_dropWhile (l:=lines.toList.drop (pos+1)) (p:=fun x => !Codes.Lookup.boundary layout x)]
     exact List.mem_append_left _ kept
   change (do guard (!(Vive.Source.tokens s).isEmpty); pure (⟨pos+2+j,.text (Vive.Source.tokens s),some path,1⟩ : Line)) = some r at read
   cases ts : (Vive.Source.tokens s).isEmpty <;> simp [guard,ts] at read
   · cases read; exact words text
   · contradiction
 
+theorem catalog_raw {header : Line} {schema : List String} {body : Array Line} (fields : Written schema) (input : Raw body) :
+    Raw (Vive.Source.Headers.catalogRows header schema body) := by
+  unfold Vive.Source.Headers.catalogRows
+  split
+  · intro row mem
+    simp only [Array.toList_flatMap,List.mem_flatMap,Array.toList_map,List.mem_map,List.toList_toArray] at mem
+    obtain ⟨parent,fromRow,key,hit,rfl⟩ := mem
+    exact List.forall_mem_singleton.mpr (input _ fromRow _ hit)
+  · intro row mem
+    simp only [Array.toList_append,List.mem_append,List.mem_singleton] at mem
+    rcases mem with rfl | hit
+    · exact fields
+    · exact input _ hit
+
+theorem declaration_raw {header : Line} {get : Bool → Array Line} (form : FormWritten style)
+    (body : ∀ layout, Raw (get layout)) :
+    Raw (Vive.Source.Headers.catalogDeclaration style header get).body := by
+  cases style with
+  | block => exact body false
+  | row opts first rest => simpa [Vive.Source.Headers.catalogDeclaration,Raw,FormWritten] using form
+  | layout opts schema => exact catalog_raw form (body true)
+
 theorem capture (input : Written lines.toList) (header : Written ws) :
     Raw (Vive.Surface.Frame.CodeLookup.capture path lines pos ws types).body := by
   apply fill
   apply captured
-  unfold Vive.Surface.Frame.CodeLookup.vocabulary
-  cases read : Vive.Source.inlineCodeRow? ws with
-  | none =>
-    intro r mem
-    dsimp only at mem
-    rw [Lookup.members_eq] at mem
-    exact block_rows input _ mem
-  | some pair =>
-    obtain ⟨opts,ms⟩ := pair
-    have safe := inline_written header read
-    cases ms <;> simp [Raw]
-    exact safe
+  apply declaration_raw (form_written header)
+  intro layout r mem
+  rw [Lookup.members_eq] at mem
+  exact block_rows input _ mem
 
 end Projection
 

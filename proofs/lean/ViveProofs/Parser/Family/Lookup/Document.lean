@@ -19,22 +19,22 @@ private def line? (path : String) (p : String × Nat) : Option Source.Line := do
   guard (!words.isEmpty)
   return ⟨p.2,.text words,some path,1⟩
 
-def rows (path : String) (xs : List String) (first : Nat) : List Source.Line :=
-  ((xs.takeWhile (!Codes.Lookup.ended ·)).zipIdx first).filterMap (line? path)
+def rows (path : String) (xs : List String) (first : Nat) (layout := false) : List Source.Line :=
+  ((xs.takeWhile (!Codes.Lookup.boundary layout ·)).zipIdx first).filterMap (line? path)
 
 private theorem drop_pos {a : Array String} (h : pos < a.size) :
     a.toList.drop pos = a[pos] :: a.toList.drop (pos+1) := by
   simpa using (List.drop_eq_getElem_cons (l:=a.toList) h)
 
-theorem members_eq (path : String) (lines : Array String) (pos : Nat) (acc : Array Source.Line) :
-    (members path lines pos acc).toList = acc.toList ++ rows path (lines.toList.drop pos) (pos+1) := by
+theorem members_eq (path : String) (lines : Array String) (pos : Nat) (acc : Array Source.Line) (layout : Bool) :
+    (members path lines pos acc layout).toList = acc.toList ++ rows path (lines.toList.drop pos) (pos+1) layout := by
   rw [members]
   split
   · rename_i h
     rw [drop_pos h]
     dsimp only
-    change (if Codes.Lookup.ended lines[pos] then acc else _).toList = _
-    by_cases stop : Codes.Lookup.ended lines[pos]
+    change (if Codes.Lookup.boundary layout lines[pos] then acc else _).toList = _
+    by_cases stop : Codes.Lookup.boundary layout lines[pos]
     · simp [stop,rows]
     · rw [if_neg stop,members_eq]
       by_cases blank : (Source.tokens lines[pos]).isEmpty
@@ -44,7 +44,7 @@ theorem members_eq (path : String) (lines : Array String) (pos : Nat) (acc : Arr
     simp [empty,rows]
 termination_by lines.size-pos
 
-theorem rows_filled (hit : row ∈ rows path xs first) : row.words ≠ [] := by
+theorem rows_filled (hit : row ∈ rows path xs first layout) : row.words ≠ [] := by
   obtain ⟨⟨text,n⟩,_,read⟩ := List.mem_filterMap.mp hit
   unfold line? at read
   cases words : Source.tokens text with
@@ -56,11 +56,13 @@ def block (path : String) (lines : Array String) (pos : Nat)
   let words := Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)
   {header:=⟨pos+1,.text words,some path,1⟩,
    body:=Vive.Surface.Frame.CodeColumns.complete (ColumnTypes.capture types
-     (vocabulary path pos words fun _ => (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray))}
+     (vocabulary path pos words fun layout => (rows path (lines.toList.drop (pos+1)) (pos+2) layout).toArray))}
 
 theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)) types = block path lines pos types := by
-  have eq := congrArg List.toArray (members_eq path lines (pos+1) #[])
-  simp only [Array.toArray_toList,List.nil_append] at eq
+  have eq : (fun layout => members path lines (pos+1) #[] layout) =
+      (fun layout => (rows path (lines.toList.drop (pos+1)) (pos+2) layout).toArray) := by
+    funext layout
+    simpa using congrArg List.toArray (members_eq path lines (pos+1) #[] layout)
   unfold capture block
   dsimp only
   rw [eq]
@@ -108,19 +110,34 @@ private theorem capture_filled {src : Array Source.Line}
     split <;> first | exact old | exact List.cons_ne_nil _ _
   · exact all _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
 
-private theorem selected_filled (orig : ∀ row ∈ (body ()).toList, row.words ≠ [])
+theorem catalog_filled (orig : ∀ row ∈ body.toList, row.words ≠ [])
+    (hit : row ∈ (Source.Headers.catalogRows header schema body).toList) : row.words ≠ [] := by
+  unfold Source.Headers.catalogRows at hit
+  split at hit
+  · simp only [Array.toList_flatMap,List.mem_flatMap,Array.toList_map,List.mem_map,List.toList_toArray] at hit
+    obtain ⟨parent,_,item,_,rfl⟩ := hit
+    exact List.cons_ne_nil _ _
+  · rename_i filled
+    simp only [Array.toList_append,List.mem_append,List.mem_singleton] at hit
+    rcases hit with rfl | mem
+    · simpa using filled
+    · exact orig _ mem
+
+private theorem selected_filled (orig : ∀ layout row, row ∈ (body layout).toList → row.words ≠ [])
     (hit : row ∈ (vocabulary path pos words body).toList) : row.words ≠ [] := by
   unfold vocabulary at hit
-  cases e : Source.inlineCodeRow? words with
-  | none => rw [e] at hit; exact orig _ hit
-  | some pair =>
-    obtain ⟨opts,ms⟩ := pair
-    cases ms <;> simp [e] at hit
+  cases e : Source.catalog words with
+  | block => rw [e] at hit; exact orig false _ hit
+  | row opts first rest =>
+    simp [e,Source.Headers.catalogDeclaration] at hit
     subst row
     exact List.cons_ne_nil _ _
+  | layout opts schema =>
+    rw [e] at hit
+    exact catalog_filled (orig true) hit
 
 theorem block_filled (hit : row ∈ (block path lines pos types).body.toList) : row.words ≠ [] :=
-  complete_filled (fun _ mem => capture_filled (fun _ h => selected_filled (fun _ r => rows_filled r) h) mem) hit
+  complete_filled (fun _ mem => capture_filled (fun _ h => selected_filled (fun _ _ r => rows_filled r) h) mem) hit
 
 theorem document_eq (live : pos < (text.splitOn "\n").length) :
     block path (text.splitOn "\n").toArray pos = Codes.Lookup.document path text pos := by

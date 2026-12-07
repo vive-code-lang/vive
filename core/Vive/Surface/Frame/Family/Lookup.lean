@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Headers.Rows
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.ColumnTypes
@@ -23,28 +24,25 @@ def request (path : String) (number : Nat) (header : List String) : Except Strin
     failAt path (Site.atPosition number 1) "S_SYNTAX" "invalid lookup procedure name"
   return req
 
-def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Source.Line := #[]) :
+def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Source.Line := #[]) (layout := false) :
     Array Source.Line :=
   if live : pos < lines.size then
     let line := lines[pos]
     let words := Source.tokens line
-    if !line.front.isWhitespace && words == ["end"] then rows
+    if Source.codeBoundary layout line.toSubstring then rows
     else
       let acc := if words.isEmpty then rows else rows.push ⟨pos+1,.text words,some path,1⟩
-      members path lines (pos+1) acc
+      members path lines (pos+1) acc layout
   else rows
 termination_by lines.size-pos
 
-def vocabulary (path : String) (pos : Nat) (words : List String) (body : Unit → Array Source.Line) : Array Source.Line :=
-  match Source.inlineCodeRow? words with
-  | none => body ()
-  | some (_,[]) => #[]
-  | some (_,row) => #[⟨pos+1,.text row,some path,1⟩]
+def vocabulary (path : String) (pos : Nat) (words : List String) (body : Bool → Array Source.Line) : Array Source.Line :=
+  (Source.Headers.catalogDeclaration (Source.catalog words) ⟨pos+1,.text words,some path,1⟩ body).body
 
 def capture (path : String) (lines : Array String) (pos : Nat) (words : List String)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
   {header:=⟨pos+1,.text words,some path,1⟩,
-   body:=CodeColumns.complete (ColumnTypes.capture types (vocabulary path pos words fun _ => members path lines (pos+1)))}
+   body:=CodeColumns.complete (ColumnTypes.capture types (vocabulary path pos words fun layout => members path lines (pos+1) #[] layout))}
 
 abbrev Key := Array UInt8 × Nat
 

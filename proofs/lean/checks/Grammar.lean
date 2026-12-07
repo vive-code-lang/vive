@@ -92,9 +92,8 @@ run_cmd
   let plain := #["static for x y in [", "  a 3, b 7,", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "grouped pairs" plain 0 (by decide))
   discard <| IO.ofExcept (Grammar.recognize grammar "static-header" "counted rows" "static for i in ..3" .mixed)
-  let family := "codes Palette
+  let family := "codes Palette =
   Dark=7
-end
 fragment Write_dark(value)
   out = value
 fragment Select(op, group, member)
@@ -105,11 +104,9 @@ family Probe()
 instantiate Probe()"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
 
-  let columns := "codes Action
-  columns value:u16
+  let columns := "codes Action c lookup action_id columns value:u16
   Begin 40
   End 12
-end
 fn cost() -> total:word
   total = 0
   static for (member, value) in Action

@@ -62,16 +62,6 @@ def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
   | .group stop ds =>
     ({s with interfaces := s.interfaces.insert r.number (stop.number,⟨stop.byte⟩,ds)},r.after.extent stop)
 
-/-- Both forms hand the same declaration to column and member admission. -/
-def codeDeclaration (source : String) (after : Cursor) (header : Line) : Except String (Cursor × Declaration) :=
-  match inlineCodeRow? header.words with
-  | none => codeBody source after {header}
-  | some (_,[]) => header.problem "expected code names after '='"
-  | some (opts,members) =>
-    let row := {header with content := .text members}
-    let header := {header with content := .text opts}
-    .ok (after,{header,body := #[row]})
-
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
   let (codes,group) ← Frame.CodeColumns.declare s.codes d
@@ -202,10 +192,18 @@ def dimensionUses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat)
     | _ => pure ()
   return uses
 
+/-- Indexed headers keep their physical source interval even when
+    a catalog supplies its first row of fields on the header. -/
+structure HeaderRow extends Row where
+  within : slice.startPos.byteIdx ≤ slice.str.utf8ByteSize
+  ends : slice.stopPos.byteIdx = lineEnd slice.str slice.startPos.byteIdx
+
+instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl⟩⟩
+
 structure Dimensions where
   counts : Array (Array Token) := #[]
-  localCases : Array Row := #[]
-  groups : Array Row := #[]
+  localCases : Array HeaderRow := #[]
+  groups : Array HeaderRow := #[]
 
 private def scan (src : String) (requests : Bool)
     (expanded : Option (Unit → Option Dimensions) := none) : Dimensions := Id.run do
@@ -214,9 +212,9 @@ private def scan (src : String) (requests : Bool)
   let mut cursor : Cursor := {}
   let mut body := false
   let hidden := Thunk.mk fun _ => Comments.hidden src
-  while cursor.byte < src.utf8ByteSize do
-    let r := cursor.row src
-    cursor := r.after
+  while live : cursor.byte < src.utf8ByteSize do
+    let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl⟩
+    cursor := r.toRow.after
     let inside := procedureRow body r.slice
     if inside != body && !hidden.get.contains r.number then body := inside
     if !r.slice.front.isWhitespace then

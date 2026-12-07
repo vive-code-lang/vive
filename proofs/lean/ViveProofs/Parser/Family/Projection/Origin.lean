@@ -69,12 +69,23 @@ theorem row_origin (plan : Expansion path lines pos previous books index stop ys
   rw [List.mem_append] at m
   rcases m with pre|data
   · exact .inl ⟨_,_,_,title,pre⟩
-  simp only [Array.push_toList,Array.toList_append,List.mem_append,List.mem_singleton] at data
-  rcases data with (hd|entry)|end_
-  · have eq : x = schema := by
-      unfold headerRows at hd
-      split at hd <;> simpa using hd
-    exact .inr (.inr (.inl ⟨n,rest,eq.symm ▸ slice⟩))
+  have parts : (x = schema ∧ Schema (content lines pos n) schema rest) ∨
+      x ∈ entries.toList ∨ (n < lines.size ∧ x = endRow n) := by
+    unfold dataRows at data
+    by_cases layout : (layoutAt lines pos).isSome
+    · rw [if_pos layout] at data
+      exact .inr (.inl data)
+    · rw [if_neg layout] at data
+      simp only [Array.push_toList,Array.toList_append,List.mem_append,List.mem_singleton] at data
+      rcases data with (hd|entry)|end_
+      · have eq : x = schema := by
+          unfold headerRows at hd
+          split at hd <;> simpa using hd
+        exact .inl ⟨eq,slice⟩
+      · exact .inr (.inl entry)
+      · exact .inr (.inr ⟨by simpa [resume,layout] using live,end_⟩)
+  rcases parts with ⟨eq,_⟩ | entry | ⟨bound,end_⟩
+  · exact .inr (.inr (.inl ⟨n,rest,eq.symm ▸ slice⟩))
   · have here : x ∈ expanded := by
       split at order
       · exact order.1.mem_iff.mp entry
@@ -82,7 +93,7 @@ theorem row_origin (plan : Expansion path lines pos previous books index stop ys
     obtain ⟨r,found,env,scope,eq⟩ := origin rows ok valid here
     obtain ⟨i,hi,rfl⟩ := member (slice.candidate found)
     exact .inr (.inr (.inr ⟨i,hi,env,_,scope,eq⟩))
-  · exact .inr (.inl ⟨n,live,end_⟩)
+  · exact .inr (.inl ⟨n,bound,end_⟩)
 
 theorem intro_site (h : intro path lines pos row) : row.origin = {number:=pos+1} := by
   obtain ⟨types,data,rs,title,mem⟩ := h

@@ -437,7 +437,8 @@ def package_codes(tmp):
     # The two mutually importing readers both depend on an earlier projection.
     palette = tags/'palette.vive'
     colors = """static codes ColorDark c
-  columns key:bytes
+  columns
+    key:bytes
   static for (shade, key) in [(Blue, "sky"), (Black, "ink")]
     shade key
 end
@@ -458,11 +459,9 @@ columns:
   add n n 1
 signature: return ok
 end
-codes Channel c VIVE_CODES_CHANNEL lookup channel by label
-  columns kind = Large fallback label = "one"
+codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = "one"
   First kind: Small Other
   Second Other label: "\\xffA\\07"
-end
 table Calibration
   columns value:f32 group:u16
   -0.0 33
@@ -479,20 +478,16 @@ codes Sample c VIVE_CODES_SAMPLE
   Whole 18014399583223809 -16 "x"
 end
 codes BaseGroups = Light=17
-static codes Groups
+static codes Groups =
   static for group wire in BaseGroups
     group=wire
   Dark=3
-end
 columns: key:bytes group:u8<Groups> id:u8 label:bytes
 codes ColorLight
   columns key
   Yellow "bright"
 end
-static codes Index c lookup index_key by label
-  columns
-    group
-    id:u16 label
+static codes Index c lookup index_key by label columns group id:u16 label
   order by name
   /* Hidden directives
   static for member in Unknown
@@ -504,7 +499,6 @@ static codes Index c lookup index_key by label
   ]
     static for (member,text) in {book}
       member kind {book}::{member} text
-end
 static codes Tokens lookup token_key
   columns row:u16
   order by name

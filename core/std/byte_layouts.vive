@@ -6,10 +6,8 @@ layouts U48Order l:u48le b:u48be
 layouts U64Order l:u64le b:u64be
 
 # Packed little-endian cells, in order of increasing byte width.
-codes LECells
-  columns width:u8 mask:u64
+codes LECells columns width:u8 mask:u64
   u8 1 255
   u16le 2 65535
   u32le 4 0xffffffff
   u64le 8 0xffffffffffffffff
-end

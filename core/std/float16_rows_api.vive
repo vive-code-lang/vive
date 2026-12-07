@@ -5,13 +5,12 @@ places dst:mutbytes src:bytes
 
 # Policy names are the scalar conversions. Their low two bits select
 # BF16 and widening. Bit 2 keeps the NaN sign and the F16 payload.
-codes Float16Map
+codes Float16Map =
   f32_bits_to_f16_bits f32_bits_to_bf16_bits
   f16_bits_to_canonical_f32_bits bf16_bits_to_canonical_f32_bits
   f32_bits_to_raw_f16_bits f32_bits_to_signed_nan_bf16_bits
   f16_bits_to_f32_bits bf16_bits_to_f32_bits
   boxed_f16 f16_bits_to_quiet_f32_bits=10
-end
 
 fragment Float16Cells mode cast input first delta fill
   for i in ..count

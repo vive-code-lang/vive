@@ -44,7 +44,7 @@ private theorem overlay {env : Library} (old : Books env) (valid : Book g) (k : 
   · cases hit; exact valid
   · exact old _ _ hit
 
-theorem declaredRow (old : Books env) (input : Raw d.body ∨ d.body.size = 1) (h : declare env d = .ok (out,g)) : Books out := by
+theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok (out,g)) : Books out := by
   unfold declare Library.declare at h
   split at h <;> try contradiction
   obtain ⟨_,_,h⟩ := bind_ok h
@@ -57,17 +57,7 @@ theorem declaredRow (old : Books env) (input : Raw d.body ∨ d.body.size = 1) (
     refine ⟨good.names,?_⟩
     intro a eq
     cases eq
-    rcases input with raw | size
-    · exact ⟨_,rfl,raw⟩
-    have empty : (vocabulary d).body = #[] := by
-      apply Array.eq_empty_of_size_eq_zero
-      simp [vocabulary,attr,size]
-    rw [empty] at read
-    simp [CodeGroup.read,Line.problem] at read
-    cases read
-
-theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok (out,g)) : Books out :=
-  declaredRow old (.inl input) h
+    exact ⟨_,rfl,input⟩
 
 theorem Books.variant (old : Books env) (row : Line) : Books (env.includeVariant row) := by
   unfold Library.includeVariant
@@ -122,10 +112,12 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   split at step
   · cases step; exact inv.variant _
   split at step <;> try {cases step; exact inv}
+  have valid := capture (path:=path) (pos:=i) (types:=Thunk.pure next.types) safe (words (physical safe i))
+  generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.tokens lines[i]!) (Thunk.pure next.types) = d at step valid
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact declared inv (qualify_rows (located _ (capture safe (words (physical safe i)))) qual) dec
+  exact declared inv (qualify_rows (located expanded valid) qual) dec
 
 end Projection
 

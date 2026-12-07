@@ -47,15 +47,15 @@ private theorem line_words (h : Tokens s stop i ts) (line : LineBoundary s i sto
     · refine List.forall_mem_cons.mpr ?_
       exact ⟨by simp [Token.text,extract_empty start,Single],ih (later line (Nat.le_of_lt positive) extent.ordered.2)⟩
 
-theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d = .ok (stop,result)) :
+theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d layout = .ok (stop,result)) :
     Raw result.body := by
   rw [codeBody] at read
   split at read
   · rename_i inside
     let row := c.row text
     let ws := lineTokens row.slice
-    change (if CoreSyntax.Headers.marker row ws then .ok (row.after,d) else
-      codeBody text row.after (CoreSyntax.Headers.codeLine d row ws)) = .ok (stop,result) at read
+    change (if CoreSyntax.Headers.closing layout row ws then .ok ((if layout then c else row.after),d) else
+      codeBody text row.after (CoreSyntax.Headers.codeLine d row ws) layout) = .ok (stop,result) at read
     split at read
     · cases read; exact input
     · apply codeBody_rows _ read
@@ -71,69 +71,40 @@ theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d = .ok (stop
         rcases hx with hx | rfl
         · exact input _ hx
         · exact safe
-  · cases read
+  · split at read
+    · cases read; exact input
+    · cases read
 termination_by text.utf8ByteSize - c.byte
 decreasing_by
   have := Vive.Source.Rows.lineEnd_ge text c.byte
   simp only [row,Vive.Source.Rows.Cursor.row,Vive.Source.Rows.Row.after]
   omega
 
-/-- At this early index a code body either has physically bounded
-    member rows or comes entirely from the header. A single row
-    publishes only member names, which the group reader validates. -/
-theorem codeDeclaration_rows (read : Vive.Source.Headers.codeDeclaration text c line = .ok (stop,result)) :
-    Raw result.body ∨ result.body.size = 1 := by
+private theorem header_words (row : Vive.Source.Headers.HeaderRow) : Written (lineTokens row.slice) := by
+  obtain ⟨bound,ts,h,eq⟩ := (CoreSyntax.physicalLine_iff row.within).mp
+    ⟨row.ends.symm,rfl⟩
+  change ts.map (Token.text row.slice.str) = lineTokens row.slice at eq
+  exact eq ▸ line_words h bound
+
+theorem codeDeclaration_rows (input : Written line.words)
+    (read : Vive.Source.Headers.codeDeclaration text c line = .ok (stop,result)) : Raw result.body := by
   unfold Vive.Source.Headers.codeDeclaration at read
-  cases x : Vive.Source.inlineCodeRow? line.words with
-  | none =>
-    rw [x] at read
-    exact .inl (codeBody_rows (by simp [Raw]) read)
-  | some pair =>
-    obtain ⟨opts,ms⟩ := pair
-    cases ms <;> simp [x,Vive.Source.Line.problem] at read
-    rw [←read.2]
-    exact .inr rfl
-
-open Vive.Surface.Frame (ColumnTypes)
-open Vive.Surface.Frame.CodeColumns (expandMembers)
-
-private theorem expandedOne (rows : Array Vive.Source.Line) (single : rows.size = 1) :
-    (expandMembers rows).size = 1 := by
-  unfold expandMembers
-  split <;> try exact single
-  next fields head =>
-    split <;> try exact single
-    next grouped =>
-      rw [Bool.and_eq_true] at grouped
-      obtain ⟨i,live,label⟩ := Array.any_eq_true.mp grouped.2
-      have zero : i = 0 := by omega
-      subst i
-      rw [Array.getElem?_eq_getElem live] at head
-      have one : rows[0].words = "columns" :: fields := Option.some.inj head
-      simp [one] at label
-
-private theorem preparedRows (types : ColumnTypes) (input : Raw rows ∨ rows.size = 1) :
-    Raw (expandMembers (types.annotate rows)) ∨ (expandMembers (types.annotate rows)).size = 1 := by
-  rcases input with raw | single
-  · exact .inl (expandedMembers (annotated raw))
-  right
-  apply expandedOne
-  unfold ColumnTypes.annotate
-  split <;> simp [single]
+  dsimp only at read
+  split at read
+  · cases read
+    exact declaration_raw (form_written input) (by simp [Raw])
+  · simp only [pure_bind] at read
+    obtain ⟨⟨s,raw⟩,made,h'⟩ := Vive.Core.Result.bind_ok read
+    cases h'; exact declaration_raw (form_written input) (fun _ => codeBody_rows (by simp [Raw]) made)
 
 open Vive.Source (codeHeaders FrameInterface Files)
 open Vive.Core.Result (bind_ok forIn_inv)
 
 private theorem remapped (e : Option Vive.Surface.Frame.Expansion) (d : Vive.Source.Declaration)
-    (ok : Raw d.body ∨ d.body.size = 1) :
-    let rows := (e.elim d (Vive.Source.locateDeclaration · d)).body
-    Raw rows ∨ rows.size = 1 := by
+    (ok : Raw d.body) : Raw (e.elim d (Vive.Source.locateDeclaration · d)).body := by
   cases e with
   | none => exact ok
-  | some img =>
-    rcases ok with raw|one
-    · exact .inl (located img raw)
-    · exact .inr (by simpa [Vive.Source.locateDeclaration] using one)
+  | some img => exact located img ok
 
 theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   unfold codeHeaders
@@ -153,9 +124,10 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   split <;> try exact inv
   split <;> try exact inv
   rename_i read _ _ _ dec
-  refine declaredRow inv ?_ dec
+  refine declared inv ?_ dec
   apply remapped
-  exact preparedRows _ (codeDeclaration_rows read)
+  refine expandedMembers (annotated (codeDeclaration_rows ?_ read))
+  exact header_words rows[i]
 
 private theorem module_books {m : Vive.Source.Module}
     (raw : ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body)

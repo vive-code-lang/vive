@@ -125,20 +125,51 @@ def templateRows (source : String) :=
 
 end Comments
 
-/-- An equals sign between words introduces one inline row. Assignments
-    within a row belong to the member token (for example Idle=3). -/
-def codeParts (words : List String) := words.span (· != "=")
+/-- Split options from an inline vocabulary or an indented schema.
+    A lookup's own name and key column may themselves be named `columns`. -/
+private def optionCount (words : List String) : Nat :=
+  let c := match words.drop 2 with
+    | "c" :: symbol :: _ => if symbol.startsWith "VIVE_CODES_" then 4 else 3
+    | _ => 2
+  match words.drop c with
+    | "lookup" :: _ :: "by" :: _ :: _ => c+4
+    | "lookup" :: _ :: _ => c+2
+    | _ => c
 
-def inlineCodeRow? (words : List String) : Option (List String × List String) := do
-  guard (words.head? == some "codes")
-  let (head,rest) := codeParts words
-  let _ :: row := rest | none
-  return (head,row)
+def codeParts (words : List String) : List String × List String :=
+  let n := optionCount words
+  let tail := words.drop n
+  if tail.head? == some "columns" then (words.take n,tail)
+  else words.span (· != "=")
 
-def codeGroup (row : Substring) :=
-  (RowHead.begins row ["codes"] && (inlineCodeRow? (lineTokens row)).isNone) || staticCodes row
+inductive Catalog where
+  | block
+  | row (options : List String) (first : String) (rest : List String)
+  | layout (options schema : List String)
+
+def catalog (words : List String) : Catalog :=
+  match codeParts words with
+  | (opts, ["="]) => .layout opts []
+  | (opts, "=" :: first :: rest) => .row opts first rest
+  | (opts, fields@("columns" :: _ :: _)) => .layout opts fields
+  | _ => .block
+
+def Catalog.isInline : Catalog → Bool
+  | .row .. => true
+  | _ => false
+
+def Catalog.schema? : Catalog → Option (List String)
+  | .layout _ fields => some fields
+  | _ => none
+
+def codeGroup (row : Substring) : Bool := Id.run do
+  if staticCodes row then return (catalog (lineTokens row).tail!).schema?.isNone
+  return RowHead.begins row ["codes"] && (catalog (lineTokens row) matches .block)
 
 @[inline] def codeEnd (row : Substring) := !row.front.isWhitespace && lineTokens row == ["end"]
+
+@[inline] def codeBoundary (layout : Bool) (row : Substring) :=
+  if layout then Rows.topLevel row else codeEnd row
 
 /-- At the left margin, a member of a code family may look like an import. -/
 @[inline] def codeRegion (inside : Bool) (row : Substring) (masked := false) : Bool :=

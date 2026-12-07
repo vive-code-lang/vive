@@ -15,15 +15,13 @@ fn keep(val x:word) -> y:word
 namespace phantom
   */
   y = x
-codes\tKind c VIVE_CODES_KIND lookup decode
+codes\tKind c VIVE_CODES_KIND lookup decode =
+  columns end
   ITEM Ready=32 Prepared
   MultiwordState00A0 MultiwordState00B0=0xffffffffffffffff
-end
-codes IOChannel2Flags c lookup channel by label
-  columns flags:u8 label:bytes gain:f32 delay:f64
+codes IOChannel2Flags c lookup channel by label columns flags:u8 label:bytes gain:f32 delay:f64
   Input Kind::Ready \"in, (put)\" -0.0 -5e-324
   Output 2 \"\\xffout\\07\" 1.0 1e999
-end
 codes Field c lookup field = Empty Full=0xffffffffffffffff"
   let files : Vive.Source.Files := {texts := [("status.vive",text)]}
   let modules ← IO.ofExcept files.modules

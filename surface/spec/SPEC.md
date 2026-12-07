@@ -1592,11 +1592,17 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
    writes Name=value as one physical operand. A column schema introduces
    one name and its attributes per row. "end" occupies its own line. *)
 code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
-                   ( "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
+                   ( code-layout | "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
 static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
-                          [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
+                          [ "lookup", code-name, [ "by", code-name ] ], ( projected-layout | NEWLINE,
                           INDENT, [ "columns", projected-columns ],
-                          [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
+                          [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ) ;
+(* A catalog on the next row ends at dedent. An equals sign
+   introduces names. A column list introduces row attributes. *)
+code-layout = "=", NEWLINE, INDENT, code-rows, DEDENT
+            | "columns", column-line, INDENT, code-entries, DEDENT ;
+projected-layout = ( "=", NEWLINE | "columns", column-line ), INDENT,
+                   [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT ;
 projected-columns = column-line | NEWLINE, INDENT, column-line, { column-line }, DEDENT ;
 column-line = code-column, { code-column }, NEWLINE ;
 projected-rows = projected-row, { projected-row } ;

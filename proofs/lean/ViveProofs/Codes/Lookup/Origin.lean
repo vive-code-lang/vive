@@ -11,15 +11,17 @@ open Vive.Surface.Frame (CodeGroup)
 
 def ended (line : String) : Bool := !line.front.isWhitespace && Source.tokens line == ["end"]
 
+def boundary (layout : Bool) (line : String) := Source.codeBoundary layout line.toSubstring
+
 /-- Capture the original vocabulary block at a zero-based source row. -/
 def document (path text : String) (index : Nat) : Source.Declaration :=
   let lines := text.splitOn "\n"
   let types := Thunk.mk fun _ => Vive.Surface.Frame.ColumnTypes.preceding lines.toArray index
   let words := Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[index]!)
-  let body := ((lines.drop (index+1)).takeWhile (!ended ·)).zipIdx (index+2)
+  let body := fun (layout : Bool) => ((lines.drop (index+1)).takeWhile (!boundary layout ·)).zipIdx (index+2)
   {
     header := ⟨index+1, .text words, some path, 1⟩
-    body := Vive.Surface.Frame.CodeColumns.complete (Vive.Surface.Frame.ColumnTypes.capture types (Vive.Surface.Frame.CodeLookup.vocabulary path index words fun _ => (body.filterMap fun (raw,n) => do
+    body := Vive.Surface.Frame.CodeColumns.complete (Vive.Surface.Frame.ColumnTypes.capture types (Vive.Surface.Frame.CodeLookup.vocabulary path index words fun layout => ((body layout).filterMap fun (raw,n) => do
       let xs := Source.tokens raw
       guard (!xs.isEmpty)
       return ⟨n, .text xs, some path, 1⟩).toArray))
@@ -57,7 +59,8 @@ theorem header_iff {family name : String} : header? xs = some (family,name,field
   · rintro (rfl|⟨_,rfl⟩) <;> cases field <;> simp [header?,suffix]
 
 def closed (path text : String) (index : Nat) :=
-  (Source.inlineCodeRow? (document path text index).header.words).isSome ||
+  let words := (document path text index).header.words
+  !(Source.catalog words matches .block) ||
     ((text.splitOn "\n").drop (index+1)).any ended
 
 structure Origin (files : Source.Files) (q : CheckedProc) where

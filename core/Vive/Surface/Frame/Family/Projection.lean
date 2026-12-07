@@ -108,35 +108,41 @@ structure Result (pos size : Nat) where
   rows : Array ExpandedRow
   books : Prefix
 
+def rawHeader (lines : Array String) (pos : Nat) := (Source.tokens (lines[pos]?.getD "")).drop 1
+
 def expand (path : String) (lines : Array String) (pos : Nat)
     (previous : Array ExpandedRow) (p : Prefix) : Except String (Result pos lines.size) := do
   let site := Site.atPosition (pos+1) 1
-  let stop := FamilyBody.next lines (fun r => !r.front.isWhitespace && Source.tokens r == ["end"]) (pos+1)
-  if h : stop < lines.size then
-    let head := (Source.tokens lines[pos]!).drop 1
-    let header : ExpandedRow := ⟨String.intercalate " " head,{number:=pos+1}⟩
+  let raw := rawHeader lines pos
+  let layout := (Source.catalog raw).schema?
+  let endAt := fun s : String => Source.codeBoundary layout.isSome s.toSubstring
+  let stop := FamilyBody.next lines endAt (pos+1)
+  let next := if layout.isSome then stop else stop+1
+  if h : next ≤ lines.size then
+    let header : ExpandedRow := ⟨String.intercalate " " raw,{number:=pos+1}⟩
     let body := (lines.extract (pos+1) stop).toList.zipIdx (pos+2)
     let rows := body.filterMap fun (text,number) =>
       if !FamilyBody.content text then none else some ({text,origin:={number}} : ExpandedRow)
     let schema :: rest := collectColumns rows | failAt path site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous
-    let fields := index.types.words (Source.tokens schema.text)
+    let fields := index.types.words (layout.getD (Source.tokens schema.text))
     let attributes := fields.head? == some "columns"
     if attributes && !fields.tail.any (·.contains ':') then
       failAt path site "S_SYNTAX" "expected columns after static codes"
-    let body := if attributes then rest else rows
+    let body := if attributes && layout.isNone then rest else rows
     let sorted := body.head?.any fun row => Source.tokens row.text == ["order","by","name"]
     let expanded ← emit index.codes path lines {} (indent schema) (if sorted then body.drop 1 else body) #[]
     let entries := if sorted then byName expanded else expanded
     let columns := if attributes then #[schema] else #[]
-    let data := (columns ++ entries).push ⟨"end",{number:=stop+1}⟩
-    let intro_ ← if (head.drop 2).contains "lookup" then do
+    let data := if layout.isSome then entries else (columns ++ entries).push ⟨"end",{number:=stop+1}⟩
+    let intro_ ← if ((Source.codeParts raw).1.drop 2).contains "lookup" then do
       let src := #[header] ++ data
       let lookup ← (CodeLookup.expand path (src.map (·.text)) 0 (Thunk.pure index.types)).mapError ((Expansion.pack src).locateError (some path))
       pure (lookup.map fun text => {header with text})
       else pure #[header]
-    have := FamilyBody.next_ge lines (fun r => !r.front.isWhitespace && Source.tokens r == ["end"]) (pos+1)
-    return ⟨stop+1,by omega,intro_ ++ data,index⟩
+    have := FamilyBody.next_ge lines endAt (pos+1)
+    have progress : pos < next := by unfold next; split <;> omega
+    return ⟨next,⟨progress,h⟩,intro_ ++ data,index⟩
   else failAt path site "S_SYNTAX" "expected end after static codes"
 
 end Vive.Surface.Frame.CodeProjection

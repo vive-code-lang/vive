@@ -916,23 +916,25 @@ qualify individual values, as in `event in [Start, Event::Stop]`.
 
 ### Share column types across tables
 
+Write `codes Mode =` to put member names on indented rows. For a
+catalog with metadata, put `columns` after its C and lookup options.
+Both forms end at dedent or at the end of the file. They work with
+`static codes` too. A member named `end` or `columns` occupies an
+ordinary indented row. The block form with a separate `columns`
+line uses a closing `end`.
+
 Put shared types on a `columns:` line. Each table lists the columns
 it needs, in order, and can set a default for any of them.
 
 ```vive
-codes Mode
+codes Mode =
   Fast Slow
-end
 columns: mode:u8<Mode> cost:u16
-codes IOAction c lookup io_action
-  columns mode=Fast cost
+codes IOAction c lookup io_action columns mode=Fast cost
   (Poll Check) 4
   Scan mode: Slow 12
-end
-codes Timer
-  columns cost mode
+codes Timer columns cost mode
   Tick 1 Slow
-end
 ```
 
 `Poll` and `Check` take the default mode and have distinct row
