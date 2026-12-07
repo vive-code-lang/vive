@@ -7,6 +7,10 @@ namespace Vive.Surface.Frame.Logical
 
 def nameIndex (tokens : Array Token) := if tokens[0]?.any (fun t => ["private","policy"].contains t.text) then 2 else 1
 
+def startsSelector (next : Token) := ["(", "[", "."].contains next.text
+
+def opensInput (first next : Token) := first.text == ".." || startsSelector next
+
 namespace Direct
 
 def depth (before : Nat) (word : String) :=
@@ -75,14 +79,14 @@ def mode (word : String) := ["edit","val","take","?"].contains word
 
 def separator (g : Group) (prior t next : Token) :=
   let name := Identifier.valid t.text (!g.inputs)
-  let special := g.inputs && (mode t.text || t.text == ".." || (name && next.text == "("))
+  let special := g.inputs && (mode t.text || t.text == ".." || (name && startsSelector next))
   (!g.inputs || g.names) && g.nesting == 0 && t.column > prior.endColumn &&
-    ![":","&","@",".","|"].contains prior.text && ((g.closed && (name || t.text == "?")) || special)
+    ![":","&","@",".","|"].contains prior.text && ((g.closed && (name || t.text == "?" || t.text == "..")) || special)
 
 def consume (g : Group) (prior t : Token) : Group :=
   let nesting := nesting g.nesting t.text
   if nesting != 0 then {g with nesting}
-  else if t.text == ":" || t.text == ")" || prior.text == ".." then {g with nesting,closed := true}
+  else if t.text == ":" || t.text == ")" || t.text == "]" || prior.text == ".." then {g with nesting,closed := true}
   else if [",","->","!"].contains t.text then g.restart
   else
     let starts := !g.closed && (!mode t.text || mode prior.text)

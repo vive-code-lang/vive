@@ -244,6 +244,21 @@ uses its own body scope. The exported signature records each
 effective mode. An invocation supplies the same permission as
 if the header had spelled out `edit`. [Default declarations](../../proofs/lean/ViveProofs/Parser/Headers/Defaults.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
 
+A live input may select a nested or indexed [place](#forward-named-places-and-select-continuations).
+For example, `edit records[i].count:Rows` binds `count` and
+`edit records[i](count kind):Rows` binds two fields. The argument
+and its type describe the whole root `records`. Each index is a literal
+or a place available at entry. Its value is captured once. The
+projection checks the current row on each use, so an unused opening
+does not require the row to be present.
+
+An unannotated live input inherits the selection declared in
+`signature:` or `signature edit:`. A new selection replaces that
+default. A written type suppresses the inherited selection. An
+explicit mode changes the permission. An output or a vacant parameter
+inherits only the type. All names obey the usual scope and loan rules.
+See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
+
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.
 
 For a generic call with one success result used as an argument, a known parameter type of the enclosing call can fill in missing type arguments. For example, if `visit` expects a `view<Row>`, `visit(byte_view(data)?)?` infers `Row`. An unbound parameter of the enclosing call supplies no type. If the result type remains undetermined, give the inner call an explicit type argument or bind it to a typed place.

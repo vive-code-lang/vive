@@ -73,10 +73,10 @@ private theorem modified : Reads (modify declarationGroups) s u t ↔ declaratio
   exact reads_modify _
 
 def AddedDefaults (d : PlaceTypes) (edit : Bool) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
-  ∃ xs table, Groups ["<eof>"] .places {} (declarationGroups s) xs t ∧
+  ∃ xs table, Groups ["<eof>"] .roles {} (declarationGroups s) xs t ∧
     Extension d.named xs table ∧ addDefaults d xs table edit = out
 
-theorem named_defaults_iff : Reads (namedDefaults d edit) s out t ↔ AddedDefaults d edit s out t := by
+theorem named_defaults_iff : Reads (namedDefaults d .roles edit) s out t ↔ AddedDefaults d edit s out t := by
   simp [namedDefaults,AddedDefaults,modified,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨xs,_,groups,table,add,rfl,eq⟩; exact ⟨xs,groups,table,add,eq⟩

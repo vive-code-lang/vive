@@ -7,21 +7,11 @@ import Vive.Surface.Declarations.Headers
 namespace Vive.Surface.Frame.Logical
 open Parser (manyWhile commaList)
 
-/-- A whole input names all direct fields. A selector names just the
-    fields it lists, in source order. -/
-structure InputOpening where
-  site : Site
-  fields : List String
-  deriving Inhabited
-
-def InputOpening.bindings (o : InputOpening) (root : String) : List PlaceBinding :=
-  [⟨o.site.token root,root,.fields o.fields,[]⟩]
-
 structure Parameter where
   name : String
   ty : String
   mode : String := ""
-  opening? : Option InputOpening := none
+  opening? : Option PlaceBinding := none
   defaultValue? : Option Int := none
   deriving Inhabited
 
@@ -31,10 +21,10 @@ def symbol : Parse String := do
   return t.text
 
 inductive HeaderPart where
-  | places | inputs | results | suffix
+  | places | roles | inputs | results | suffix
 
 def parameterMode : HeaderPart → Parse String
-  | .places => pure ""
+  | .places | .roles => pure ""
   | .results | .suffix => do discard <| Surface.accept "?"; return ""
   | .inputs => do
     if ← Surface.accept "?" then return "out"
@@ -60,46 +50,59 @@ def annotation (stop : List String) : Parse (Option String) := do
 def inputMode (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) :=
   if (part matches .inputs) && mode.isEmpty && ty.isNone && defaults.editInputs.contains n then "edit" else mode
 
+def inheritedOpening (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) :=
+  if (part matches .inputs) && ty.isNone && mode != "out" then defaults.inputOpenings[n]? else none
+
 def parameter (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) : Parse Parameter := do
   let some t := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
-  return {name := n, ty := t, mode := inputMode part defaults mode ty n}
+  let opening? := inheritedOpening part defaults mode ty n
+  return {name := n, ty := t, mode := inputMode part defaults mode ty n, opening?}
 
 def openingFields : Parse (List String) := do
   if ← Surface.accept ".." then return []
   parameterNames [")"]
 
-private def directFields : Parse (List Token) := do
-  let mut fields := #[]
-  while ← Surface.accept "." do
-    fields := fields.push (← parseName)
-  return fields.toList
+def directFields : Parse (Array Token) :=
+  manyWhile (·.text == ".") (Surface.take *> parseName)
+
+def placeIndex : Parse Token := do
+  let t ← Surface.peek
+  if t.text.front.isDigit then
+    discard Surface.take
+    return {t with text := toString (← Surface.number t)}
+  parseName
+
+def indexedFields : Parse (Token × Array Token) := do
+  discard Surface.take
+  let i ← placeIndex
+  Surface.expect "]"
+  return (i, ← directFields)
+
+def placeNames (target : Token) (all : Bool) (rename last : Option Token) : Parse PlaceNames := do
+  if all then return .fields []
+  if let some name := rename then return .alias name
+  if ← Surface.accept "(" then
+    let fields ← openingFields
+    Surface.expect ")"
+    return .fields fields
+  if let some name := last then return .alias name
+  Surface.syntaxError target "expected a record field"
+
+/-- Both a signature and a local binding describe a path. Resolving
+    any subscript, including whether the slot is occupied, waits until use. -/
+def selection (target : Token) (all : Bool) (rename : Option Token) : Parse PlaceBinding := do
+  let fields ← directFields
+  let items ← manyWhile (·.text == "[") indexedFields
+  let last := (items.back?.map Prod.snd).getD fields
+  let names ← placeNames target all rename last.back?
+  let path := ".".intercalate (target.text :: fields.toList.map Token.text)
+  return ⟨target, path, names, items.toList.map fun (i,fs) => (i,fs.toList.map Token.text)⟩
 
 def placeBinding : Parse PlaceBinding := do
   let all ← Surface.accept ".."
   let first ← parseName
-  let explicit := !all && (← Surface.accept "=")
-  let target ← if explicit then parseName else pure first
-  let mut fields ← directFields
-  let path := ".".intercalate (target.text :: fields.map Token.text)
-  let mut items := #[]
-  while ← Surface.accept "[" do
-    let t ← Surface.peek
-    let i ← if t.text.front.isDigit then do
-        discard Surface.take
-        pure {t with text := toString (← Surface.number t)}
-      else parseName
-    Surface.expect "]"
-    fields ← directFields
-    items := items.push (i,fields.map Token.text)
-  let names : PlaceNames ← if all then pure (.fields [])
-    else if explicit then pure (.alias first)
-    else if ← Surface.accept "(" then do
-      let names ← openingFields
-      Surface.expect ")"
-      pure (.fields names)
-    else if let some n := fields.getLast? then pure (.alias n)
-    else Surface.syntaxError target "expected a record field"
-  return ⟨target,path,names,items.toList⟩
+  if !all && (← Surface.accept "=") then return ← selection (← parseName) false first
+  selection first all none
 
 def openingTarget : Parse (String × List String) := do
   if ← Surface.accept ".." then return (← symbol, [])
@@ -117,7 +120,7 @@ def openingBefore? (separator : String) : Parse (Option (Token × List PlaceBind
   let .ok (root,fields) cursor := openingTarget (← get) | return none
   unless cursor.tokens[cursor.pos]?.any (·.text == separator) do return none
   set cursor
-  return some (marker.toSite.token root, (InputOpening.mk marker.toSite fields).bindings root)
+  return some (marker.toSite.token root, [⟨marker.toSite.token root,root,.fields fields,[]⟩])
 
 structure ItemBinder where
   item : Token
@@ -132,12 +135,14 @@ def itemBinder : Parse ItemBinder := do
 
 /-- A selection inherits the named input's type when its annotation is
     absent. Named signatures have already been spliced. -/
-def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes) : Parse Parameter := do
+def openedParameter (stop : List String) (part : HeaderPart) (mode : String) (defaults : PlaceTypes) : Parse Parameter := do
   let marker ← Surface.peek
   if mode == "out" then Surface.syntaxError marker "cannot open a vacant parameter"
-  let (n, fields) ← openingTarget
-  let p ← parameter .inputs {defaults with defaultType := none} mode (← annotation stop) n
-  return {p with opening? := some ⟨marker.toSite, fields⟩}
+  let all ← Surface.accept ".."
+  let n ← symbol
+  let binding ← selection (marker.toSite.token n) all none
+  let p ← parameter part {defaults with defaultType := none} mode (← annotation stop) n
+  return {p with opening? := some binding}
 
 def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val"
 
@@ -156,14 +161,17 @@ def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Paramete
     Surface.syntaxError site s!"default {v} requires ordinary inputs"
   return ps.map fun p => {p with defaultValue? := some v}
 
-def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
-  let mode ← parameterMode part
-  if (part matches .inputs) && ((← Surface.peek).text == ".." || (← Surface.peekAt 1).text == "(") then
-    return [← openedParameter stop mode defaults]
+def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (mode : String) : Parse (List Parameter) := do
   let stop := if part matches .inputs then "=" :: stop else stop
   let names ← parameterNames stop
   let ty ← annotation stop
   readDefault part (← names.mapM (parameter part defaults mode ty))
+
+def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
+  let mode ← parameterMode part
+  if (part matches .inputs | .roles) && opensInput (← Surface.peek) (← Surface.peekAt 1) then
+    return [← openedParameter stop part mode defaults]
+  namesGroup stop part defaults mode
 
 open scoped Pass.Recursion in
 def parameters (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
@@ -178,27 +186,30 @@ def remember (types : Std.HashMap String String) (x : Parameter) : Parse (Std.Ha
   return types.insert x.name x.ty
 
 def addDefaults (known : PlaceTypes) (xs : List Parameter) (named : Std.HashMap String String) (edit : Bool) : PlaceTypes :=
-  if edit then
-    {known with named, editInputs := xs.foldl (fun s p => s.insert p.name) known.editInputs}
-  else {known with named}
+  let inputOpenings := xs.foldl (fun m p => match p.opening? with
+    | some binding => m.insert p.name binding
+    | none => m) known.inputOpenings
+  let editInputs := if edit then xs.foldl (fun s p => s.insert p.name) known.editInputs else known.editInputs
+  {known with named, editInputs, inputOpenings}
 
-def namedDefaults (known : PlaceTypes) (edit := false) : Parse PlaceTypes := do
+def namedDefaults (known : PlaceTypes) (part : HeaderPart) (edit := false) : Parse PlaceTypes := do
   modify declarationGroups
-  let xs ← parameters ["<eof>"] .places {}
-  return addDefaults known xs (← xs.foldlM remember known.named) edit
+  let xs ← parameters ["<eof>"] part {}
+  let named ← xs.foldlM remember known.named
+  return if part matches .roles then addDefaults known xs named edit else {known with named}
 
 def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "signature"
   let edit ← Surface.accept "edit"
   Surface.expect ":"
-  namedDefaults known edit
+  namedDefaults known .roles edit
 
 def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "places"
   if ← Surface.accept ":" then
     let ty ← typeWord ["<eof>"]
     return {known with defaultType := some ty}
-  namedDefaults known
+  namedDefaults known .places
 
 def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
   return (← Pass.finish (placeDefaults known) {path,tokens := ← lexFrame path text line}).1

@@ -128,7 +128,7 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
     resultDefaults := h.outputs.filterMap (·.defaultValue?)
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
-    openings := h.inputs.flatMap fun p => p.opening?.toList.flatMap (·.bindings p.name)
+    openings := h.inputs.filterMap (·.opening?)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 

@@ -1118,6 +1118,32 @@ fn caller(start:word) -> sum left right:word
     check_framed(work)
 
 
+def check_indexed_header(work):
+    fn = export(work, """places: word
+struct Cell low high:word
+signature edit: cells[which](low):Cell[2]
+signature Chosen cells edit which:word
+fn step ..Chosen
+  which ^= 1
+  low = 9
+
+private fn read cells[j].high:Cell[2], j:word => high
+
+fn caller start -> left right seen
+  let cells:Cell[2] = ..0
+  cells[1].high = 42
+  which = start
+  if try step(..)
+    return cells[0].low, cells[1].low, read(cells, which)?
+  return which, cells[0].low, cells[1].low
+""", [WORD])
+    assert observe(fn, 0) == (9, 0, 42)
+    assert observe(fn, 1) == (0, 9, 0)
+    # The refusal at the write keeps the edit that preceded it.
+    assert observe(fn, 3) == (2, 0, 0)
+    check_framed(work)
+
+
 def check_projected_capture(work):
     fn = export(work, """mobile record Holder values:word[2]
 fn caller(start:word) -> result:word
@@ -1413,6 +1439,7 @@ fn caller(n) -> first last accepted
         ("s(low):Span, low:word", "return high", "duplicate local 'low'"),
         ("s(absent):Span", "return 0", "unknown field 's.absent'"),
         ("s(low):&Span", "low = 1\n  return 0", "read-only"),
+        ("s[0](low):&slots<Span>", "low = 1\n  return 0", "exclusive slice parameter"),
         ("?..s:Span", "return 0", "vacant parameter"),
         ("..s:Span, low:word", "return high", "duplicate local 'low'"),
         ("s(low)", "return low", "missing type for 's'"),
@@ -2939,7 +2966,7 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
-        check_indexed_methods, check_indexed_places, check_default_inputs, check_default_results, check_resident_windows, check_projected_capture,
+        check_indexed_methods, check_indexed_places, check_indexed_header, check_default_inputs, check_default_results, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_partial_tuple, check_window_expressions,

@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Types.Declaration
     precisely the consumed places absent from the chosen completion. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface.Frame (LogicalExits)
-open Vive.Surface.Frame.Logical (Header Parameter InputOpening)
+open Vive.Surface.Frame.Logical (Header Parameter)
 open Vive.Source (ArithmeticMode)
 open Declarations (except_bind_ok)
 
@@ -22,7 +22,7 @@ def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) 
   let success := h.outputs.map Parameter.name
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, resultDefaults := h.outputs.filterMap (·.defaultValue?), failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
-    openings := h.inputs.flatMap fun x => x.opening?.toList.flatMap (·.bindings x.name)
+    openings := h.inputs.filterMap (·.opening?)
     readOnly := (h.inputs.filter (·.mode.isEmpty)).map Parameter.name, declaration := h.declaration.header }
 
 def Exits (h : Header) (mode : ArithmeticMode) (qualifier : String) (out : LogicalExits) :=
@@ -69,27 +69,20 @@ theorem Exits.clear_failure (h : Exits source m q out) :
   obtain ⟨_,_,rfl⟩ := h
   exact release_mem _ _
 
-/-- An opening binds the input's own place and keeps the written
-    selector in declaration order. An empty selector opens the record. -/
-theorem opening_binding (o : InputOpening) :
-    o.bindings root = [⟨o.site.token root,root,.fields o.fields,[]⟩] := rfl
-
-/-- The entry aliases refer to the same live inputs whose modes determine
-    read permission and cleanup on both exits. -/
+/-- The selected paths are bound only for live inputs. -/
 theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults source) :
-    b ∈ out.openings ↔ ∃ x ∈ source.inputs, x.mode ≠ "out" ∧
-      ∃ o, x.opening? = some o ∧ b ∈ o.bindings x.name := by
+    b ∈ out.openings ↔ ∃ x ∈ source.inputs, x.mode ≠ "out" ∧ x.opening? = some b := by
   obtain ⟨_,_,rfl⟩ := h
-  simp [completion,List.mem_flatMap]
+  simp only [completion,List.mem_filterMap]
   constructor
-  · rintro ⟨x,mem,site,mark,eq⟩
-    refine ⟨x,mem,?_,site,mark,eq⟩
+  · rintro ⟨x,mem,mark⟩
+    refine ⟨x,mem,?_,mark⟩
     obtain ⟨_,_,⟨empty,_⟩ | ⟨_,_,_,_,_,inputs,_⟩⟩ := valid
     · simp [empty] at mem
     rw [inputs] at mem
     exact bne_iff_ne.mp (List.mem_filter.mp mem).2
-  · rintro ⟨x,mem,_,site,mark,eq⟩
-    exact ⟨x,mem,site,mark,eq⟩
+  · rintro ⟨x,mem,_,mark⟩
+    exact ⟨x,mem,mark⟩
 
 theorem Exits.read_only (h : Exits source m q out) :
     n ∈ out.readOnly ↔ ∃ x ∈ source.inputs, x.mode.isEmpty ∧ x.name = n := by

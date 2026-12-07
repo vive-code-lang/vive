@@ -868,6 +868,24 @@ See how [UTF-8 search](../core/std/utf8_search.vive) names a string
 and its open view together. The same names work in a shorter
 signature such as `fn utf8_str_contains text view pattern needle -> found`.
 
+Use a [place selection](#name-a-place-and-choose-its-lifetime) in a
+header when the procedure works with one row of a larger collection.
+If several procedures need the same selection, put it in the role.
+
+```vive
+struct Cell low high:word
+signature edit: cells[which](low):Cell[2]
+
+fn reset cells, which:word
+  low = 0
+```
+
+The caller still supplies `reset(edit cells, which)?`. The body starts
+with the equivalent of `place cells[which](low)`. It saves the index
+at entry and checks the row when `low` is used. To select a different
+field, write `cells[which].high` in the header. To use the whole input
+without opening any fields, write its type explicitly.
+
 If `pair` has no type-specific `advance` method, `pair.advance(n)?`
 can call a function named `advance` in scope. Use the ordinary function
 call if the receiver name also names a module or instruction namespace

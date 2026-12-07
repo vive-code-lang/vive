@@ -57,9 +57,9 @@ private def inputs (defaults : Frame.PlaceTypes) : Parse (Token × Array Paramet
   while (← peek).text != ")" do
     let mode ← Frame.Logical.parameterMode .inputs
     let first ← peek
-    let (names,annotation) ← if first.text == ".." || (← peekAt 1).text == "(" then do
+    let (names,annotation) ← if Frame.Logical.opensInput first (← peekAt 1) then do
       let token ← if first.text == ".." then peekAt 1 else pure first
-      let p ← Frame.Logical.openedParameter [")"] mode defaults
+      let p ← Frame.Logical.openedParameter [")"] .inputs mode defaults
       pure (#[token],some p.ty)
     else do
       let mut names := #[← place]

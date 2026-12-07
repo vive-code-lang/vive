@@ -174,7 +174,18 @@ abbrev NamedPlaces := Std.HashMap String NamedPlace
 
 namespace Frame
 
+inductive PlaceNames where
+  | alias (name : Token)
+  | fields (names : List String) -- empty opens the whole record
+
+structure PlaceBinding where
+  target : Token
+  path : String
+  names : PlaceNames
+  items : List (Token × List String) := []
+
 structure PlaceTypes where
+  inputOpenings : Std.HashMap String PlaceBinding := {}
   named : Std.HashMap String String := {}
   defaultType : Option String := none
   editInputs : Std.HashSet String := {}

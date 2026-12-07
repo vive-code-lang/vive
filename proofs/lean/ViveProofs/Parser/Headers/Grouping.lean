@@ -10,11 +10,11 @@ abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
 def Boundary (st : Context) (prior t next : Token) :=
   (st.inputs = false ∨ st.names = true) ∧ st.nesting = 0 ∧ prior.endColumn < t.column ∧ prior.text ∉ [":","&","@",".","|"] ∧
-    ((st.closed ∧ (Grammar.Lexical.Name t.text (!st.inputs) ∨ t.text = "?")) ∨
-      (st.inputs ∧ (t.text ∈ ["edit","val","take","?",".."] ∨ (Grammar.Lexical.Name t.text (!st.inputs) ∧ next.text = "("))))
+    ((st.closed ∧ (Grammar.Lexical.Name t.text (!st.inputs) ∨ t.text = "?" ∨ t.text = "..")) ∨
+      (st.inputs ∧ (t.text ∈ ["edit","val","take","?",".."] ∨ (Grammar.Lexical.Name t.text (!st.inputs) ∧ next.text ∈ ["(", "[", "."]))))
 
 theorem separator_iff : separator st prior t next ↔ Boundary st prior t next := by
-  simp [separator,Boundary,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc,or_assoc]
+  simp [separator,Boundary,Vive.Surface.Frame.Logical.startsSelector,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc,or_assoc]
 
 def AfterLiteral (ts : Array Token) (i : Nat) (word : String) : Prop :=
   let j := i + if ts[i+1]?.any (·.text == "-") then 2 else 1

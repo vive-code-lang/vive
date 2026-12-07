@@ -88,7 +88,7 @@ def permitted : HeaderPart → String → Prop
 
 theorem mode.allowed (h : mode part s m t) : permitted part m := by
   cases part with
-  | places | results | suffix => exact h.1
+  | places | roles | results | suffix => exact h.1
   | inputs =>
     simp only [mode] at h
     split at h
@@ -111,8 +111,8 @@ private theorem permitting (h : permitted part m) :
 
 theorem Group.valid (h : Group stop part defaults s ps t) :
     ∀ x ∈ ps, Grammar.Lexical.Name x.name true ∧ permitted part x.mode := by
-  obtain ⟨_,_,m,⟨⟨rfl,_⟩,group⟩ | ⟨_,group⟩⟩ := h
-  · obtain ⟨_,⟨_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
+  obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
+  · obtain ⟨_,⟨_,_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
     exact List.forall_mem_singleton.mpr ⟨n.valid,permitting m.allowed⟩
   · obtain ⟨_,_,ns,_,_,xs,_,types,defaults⟩ := group
     have valid : ∀ x ∈ xs, Grammar.Lexical.Name x.name true ∧ permitted part x.mode := by

@@ -16,16 +16,6 @@ def parseName : Parse Token := do
   unless Identifier.valid s (allowHyphen := true) || privateName t.text do Surface.syntaxError t "expected a place or label name"
   return {t with text := s}
 
-inductive PlaceNames where
-  | alias (name : Token)
-  | fields (names : List String) -- empty opens the whole record
-
-structure PlaceBinding where
-  target : Token
-  path : String
-  names : PlaceNames
-  items : List (Token × List String) := []
-
 open scoped Vive.Surface.Pass.Recursion in
 /-- Collect one compound operand. Commas inside type arguments and windows
     belong to that operand. The lexer can produce >> for two closing angles. -/
