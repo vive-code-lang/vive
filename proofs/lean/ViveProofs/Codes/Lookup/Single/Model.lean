@@ -11,14 +11,14 @@ open Vive.Core Reference
 open Vive.Surface.Frame.CodeLookup.Packing (Item)
 open Vive.Surface.Frame.CodeLookup.Single (Shape factor)
 
-structure Layout (p : Checked) where
+structure Layout (p : Checked) (byLength : Bool) where
   shape : Shape
   factor : UInt64
   selectors : Table p
   rows : Table p
   names : Table p
 
-def Layout.window (t : Layout p) : ByteLayout :=
+def Layout.window (t : Layout p byLength) : ByteLayout :=
   if t.shape.width == 1 then .u8 else if t.shape.width == 2 then .u16le else .u32le
 
 def octets (xs : List UInt8) (pos : Nat) (l : ByteLayout) : UInt64 := Id.run do
@@ -47,33 +47,42 @@ theorem octets_eq (a : Input) (h : j+l.bytes ≤ a.len) :
 def read (xs : List UInt8) (pos : UInt64) (l : ByteLayout) :=
   if pos.toNat + l.bytes ≤ xs.length then some (octets xs pos.toNat l) else none
 
-def Layout.minLen (t : Layout p) := t.shape.shortest.toUInt64
-def Layout.maxLen (t : Layout p) := t.shape.longest.toUInt64
-def Layout.last (t : Layout p) (n : UInt64) := n - t.shape.width.toUInt64
-def Layout.bucket (t : Layout p) (n x : UInt64) := ((n+x)*t.factor) >>> (t.shape.dirShift.toUInt64 % 64)
+def Layout.minLen (t : Layout p byLength) := t.shape.shortest.toUInt64
+def Layout.maxLen (t : Layout p byLength) := t.shape.longest.toUInt64
+def Layout.last (t : Layout p byLength) (n : UInt64) := n - t.shape.width.toUInt64
+def Layout.bucket (t : Layout p byLength) (n x : UInt64) := ((n+x)*t.factor) >>> (t.shape.dirShift.toUInt64 % 64)
 def left (last salt : UInt64) := (last * (salt &&& 15)) >>> 4
 def right (last salt : UInt64) := last - ((last * (salt >>> 4)) >>> 4)
-def Layout.index (t : Layout p) (n salt x y : UInt64) := ((x+211*y+n+salt)*t.factor) >>> (t.shape.shift.toUInt64 % 64)
-def Layout.sizeMask (t : Layout p) := (2^t.shape.lengthBits-1).toUInt64
-def Layout.offsetShift (t : Layout p) := (t.shape.lengthBits+t.shape.tagBits).toUInt64
-def Layout.tagMask (t : Layout p) := (2^t.shape.tagBits-1).toUInt64
-def Layout.size (t : Layout p) (row : UInt64) := row &&& t.sizeMask
-def Layout.start (t : Layout p) (row : UInt64) := row >>> (t.offsetShift % 64)
-def Layout.tag (t : Layout p) (row : UInt64) := (row >>> (t.shape.lengthBits.toUInt64 % 64)) &&& t.tagMask
+def Layout.firstWindow (t : Layout p byLength) (last salt : UInt64) :=
+  if byLength then salt &&& t.shape.offsetMask.toUInt64 else left last salt
+def Layout.secondWindow (_t : Layout p byLength) (last salt : UInt64) :=
+  if byLength then last else right last salt
+def Layout.mix (_t : Layout p byLength) (n salt x y : UInt64) :=
+  if byLength then x + 8*y + salt else x + 211*y + n + salt
+def Layout.index (t : Layout p byLength) (n salt x y : UInt64) :=
+  (t.mix n salt x y*t.factor) >>> (t.shape.shift.toUInt64 % 64)
+def Layout.sizeMask (t : Layout p byLength) := (2^t.shape.lengthBits-1).toUInt64
+def Layout.offsetShift (t : Layout p byLength) := (t.shape.lengthBits+t.shape.tagBits).toUInt64
+def Layout.tagMask (t : Layout p byLength) := (2^t.shape.tagBits-1).toUInt64
+def Layout.size (t : Layout p byLength) (row : UInt64) := row &&& t.sizeMask
+def Layout.start (t : Layout p byLength) (row : UInt64) := row >>> (t.offsetShift % 64)
+def Layout.tag (t : Layout p byLength) (row : UInt64) := (row >>> (t.shape.lengthBits.toUInt64 % 64)) &&& t.tagMask
 
-def Layout.select? (t : Layout p) (xs : List UInt8) : Option UInt64 := do
+def Layout.select? (t : Layout p byLength) (xs : List UInt8) : Option UInt64 := do
   let n := xs.length.toUInt64
   unless (t.minLen ≤ n && n ≤ t.maxLen) do none
-  let x ← read xs (t.last n >>> 1) t.window
-  t.selectors.words[(t.bucket n x).toNat]?
+  if byLength then t.selectors.words[(n-t.minLen).toNat]?
+  else do
+    let x ← read xs (t.last n >>> 1) t.window
+    t.selectors.words[(t.bucket n x).toNat]?
 
-def Layout.probe? (t : Layout p) (xs : List UInt8) (salt : UInt64) : Option UInt64 := do
+def Layout.probe? (t : Layout p byLength) (xs : List UInt8) (salt : UInt64) : Option UInt64 := do
   let n := xs.length.toUInt64
-  let x ← read xs (left (t.last n) salt) t.window
-  let y ← read xs (right (t.last n) salt) t.window
+  let x ← read xs (t.firstWindow (t.last n) salt) t.window
+  let y ← read xs (t.secondWindow (t.last n) salt) t.window
   t.rows.words[(t.index n salt x y).toNat]?
 
-def Layout.suffix (t : Layout p) (row : UInt64) (xs : List UInt8) (i : Nat) :=
+def Layout.suffix (t : Layout p byLength) (row : UInt64) (xs : List UInt8) (i : Nat) :=
   ∀ j < xs.length, i ≤ j → t.names.words[(t.start row).toNat+j]? = some xs[j]!.toUInt64
 
 instance : Decidable (Layout.suffix t row xs i) := by
@@ -81,15 +90,15 @@ instance : Decidable (Layout.suffix t row xs i) := by
   apply decidable_of_iff (∀ j < bytes.size, i ≤ j → t.names.words[(t.start row).toNat+j]? = some bytes[j]!.toUInt64)
   simp [Layout.suffix,bytes,getElem!_def]
 
-def Layout.answer (t : Layout p) (row : UInt64) (xs : List UInt8) :=
+def Layout.answer (t : Layout p byLength) (row : UInt64) (xs : List UInt8) :=
   if (t.size row).toNat = xs.length ∧ t.suffix row xs 0 then some (t.tag row) else none
 
-def Layout.find? (t : Layout p) (xs : List UInt8) : Option UInt64 := do
+def Layout.find? (t : Layout p byLength) (xs : List UInt8) : Option UInt64 := do
   let salt ← t.select? xs
   let row ← t.probe? xs salt
   t.answer row xs
 
-def Layout.payload (t : Layout p) (row : UInt64) :=
+def Layout.payload (t : Layout p byLength) (row : UInt64) :=
   (List.range (t.size row).toNat).map fun j => t.names.words[(t.start row).toNat+j]!.toUInt8
 
 theorem Layout.payload_eq (len : (t.size row).toNat = xs.length) (matching : t.suffix row xs 0) :
@@ -104,12 +113,12 @@ theorem Layout.payload_eq (len : (t.size row).toNat = xs.length) (matching : t.s
     rw [getElem!_pos xs i hi] at cell
     simp [getElem!_def,cell]
 
-def Layout.bounded (t : Layout p) := ∀ row ∈ t.rows.words.toList,
+def Layout.bounded (t : Layout p byLength) := ∀ row ∈ t.rows.words.toList,
   (t.start row).toNat + (t.size row).toNat < UInt64.size
 
 instance : Decidable (Layout.bounded t) := by unfold Layout.bounded; infer_instance
 
-def Layout.agrees (t : Layout p) (keys : Array Item) (packed := Producer.generated keys) :=
+def Layout.agrees (t : Layout p byLength) (keys : Array Item) (packed := Producer.generated keys) :=
   t.minLen ≠ 0 ∧
   (∀ it ∈ keys.toList, t.find? it.1.toList = some it.2.toUInt64) ∧
   ∀ row ∈ t.rows.words.toList, (t.size row).toNat ≠ 0 →

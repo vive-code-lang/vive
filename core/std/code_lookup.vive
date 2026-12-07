@@ -44,20 +44,26 @@ family CodeLookup(operation, group, longest, mask)
     lo = mid + 1
     goto search
 
-# The directory selects two windows whose hash identifies one candidate.
+# The directory selects the windows whose hash identifies one candidate.
 # Check its complete length and bytes before publishing the tag.
-family CodeLookupSingle(operation, group, layout, factor, shortest, longest, width, dir_shift, shift, size_mask, start_shift, tag_shift, tag_mask)
+family CodeLookupSingle(operation, group, by_length, layout, factor, offset_mask, shortest, longest, width, dir_shift, shift, size_mask, start_shift, tag_shift, tag_mask)
   fn operation [wrapping] name:bytes -> tag:word
     let n last center bucket salt p q mix i row at stop cursor:word
     n = name.len
     guard shortest <= n, n <= longest
     last = n - width
-    center = n + name.{layout}[last >> 1]
-    bucket = (center * factor) >> dir_shift
-    salt = {group}_selectors[bucket]
-    p = (last * (salt & 15)) >> 4
-    q = last - ((last * (salt >> 4)) >> 4)
-    mix = name.{layout}[p] + 211 * name.{layout}[q] + n + salt
+    static if by_length
+      bucket = n - shortest
+      salt = {group}_selectors[bucket]
+      p = salt & offset_mask
+      mix = name.{layout}[p] + 8 * name.{layout}[last] + salt
+    static if !by_length
+      center = n + name.{layout}[last >> 1]
+      bucket = (center * factor) >> dir_shift
+      salt = {group}_selectors[bucket]
+      p = (last * (salt & 15)) >> 4
+      q = last - ((last * (salt >> 4)) >> 4)
+      mix = name.{layout}[p] + 211 * name.{layout}[q] + n + salt
     i = (mix * factor) >> shift
     row = {group}_rows[i]
     guard n == (row & size_mask)

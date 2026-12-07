@@ -142,7 +142,8 @@ private theorem selected (img : Vive.Surface.Frame.CodeLookup.Single.Image) (gro
 private theorem parameters (shape : Vive.Surface.Frame.CodeLookup.Single.Shape) : Written shape.parameters := by
   unfold Vive.Surface.Frame.CodeLookup.Single.Shape.parameters
   simp only [Written,List.forall_mem_cons]
-  refine ⟨?_,literal_word _,decimal_list _⟩
+  refine ⟨?_,?_,literal_word _,decimal_list _⟩
+  · split <;> decide
   split <;> repeat' first | exact number _ | apply Single.append | decide
 
 private theorem library (d : Library ks f) (bound : Written args) :

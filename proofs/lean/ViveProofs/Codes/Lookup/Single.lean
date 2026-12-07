@@ -9,14 +9,14 @@ open Vive.Surface.Frame.CodeLookup.Packing (Item)
 
 abbrev Built := Vive.Surface.Frame.CodeLookup.Single.Image
 
-def Columns (t : Layout p) (b : Built) :=
+def Columns (t : Layout p byLength) (b : Built) :=
   t.selectors.words = b.selectors.map Nat.toUInt64 ∧
   t.rows.words = b.rows.map Nat.toUInt64 ∧ t.names.words = b.bytes.map Nat.toUInt64
 
 instance : Decidable (Columns t b) := by unfold Columns; infer_instance
 
 structure Form (p : Checked) (q : CheckedProc) (keys : Array Item) (image : Built) where
-  kernel : Kernel p q
+  kernel : Kernel p q image.shape.byLength
   exact_ : Columns kernel.toLayout image
   admissible : Producer.Admissible keys
   capacity : Producer.Capacity keys
