@@ -255,7 +255,8 @@ parameter can supply the list or name. Both `expand WideLane(16, Divisors)`
 and `expand WideLane(16, [4 2])` supply rows to the same
 `static for part, divisor in steps` in the [lane example](../tests/integration/native_assembly/lanes.vive).
 `static if` includes its body
-for a nonzero word. `static let` binds a checked unsigned word for the
+for a nonzero word. For zero, it selects the optional `static else`
+block at the same margin. `static let` binds a checked unsigned word for the
 following siblings in its scope. A nested selector can use enclosing
 bindings. Put these directives alongside the `instructions` block.
 

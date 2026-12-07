@@ -41,7 +41,9 @@ private theorem checked (term : EndMarker ts) (prior : Prior codes path ts.size)
       obtain ⟨start,more,_⟩ := selected.bounds
       have skip := Nat.lt_of_lt_of_le start more
       cases kind with
-      | condition b =>
+      | condition test =>
+        apply (checked_choose ..).bind
+        intro b _
         cases b
         · exact follow live skip _ _
         · exact follow live start _ _

@@ -1304,7 +1304,7 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 
 A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. Inside an assembly leaf, an `instructions` header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An optional register role in that header, such as `instructions sum:%xmm0`, substitutes the literal register for a whole operand named `@sum` in the block. [Register roles](../../core/spec/SPEC.md#native-assembly) A bare parameter named `instructions` still substitutes as usual. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
 
-An `asm fragment` selects source rows before emitting instructions. At its margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` selects its block for a nonzero word, and `static let` binds a checked unsigned word for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` payload, bound `{name}` expressions interpolate while register roles and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
+An `asm fragment` selects source rows before emitting instructions. At its margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` and `static else` use the same condition and indentation rules as in a procedure. `static let` binds a checked unsigned word for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` payload, bound `{name}` expressions interpolate while register roles and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
 
 Families, fragments and static loops accept both `name` and `{name}`
 as parameters. A bare parameter replaces whole occurrences of `name`
@@ -1523,7 +1523,7 @@ result must fit a word. Use `i64.min.bits` or `f32.nan.bits` to read
 the encoding of a negative integer or a floating endpoint. Runtime
 places, type aliases and unbound generic parameters are outside this scope.
 
-Inside a procedure, `static if expression` uses the same constant word rules as `static let`. Zero omits the body before type checking. Any other value selects the body, preserving the scope and order of its statements. Boolean literals and comparisons yield zero or one.
+Inside a procedure, `static if expression` uses the same constant word rules as `static let`. An optional `static else` must be the next sibling at the same indentation. Both bodies are indented. A nonzero value selects the first body. Zero selects the `static else` body, if present. Only the selected statements enter the enclosing scope and undergo type checking. A plain `else` pairs with a run-time `if` after expansion. Boolean literals and comparisons yield zero or one.
 
 At module scope a static family accepts symbol, word or quoted byte-string rows, substitutes whole parameters and explicit `{parameter}` fragments, and exposes the resulting ordinary declarations.
 
@@ -2119,9 +2119,10 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
-                    | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
-                    | "static", "if", logical-value ),
+                    | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
+                | "static", "if", logical-value, NEWLINE, INDENT, logical-statements, DEDENT,
+                  [ "static", "else", NEWLINE, INDENT, logical-statements, DEDENT ]
                 | "match", logical-value, [ "as", code-name ], NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( [ "set" ], CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;

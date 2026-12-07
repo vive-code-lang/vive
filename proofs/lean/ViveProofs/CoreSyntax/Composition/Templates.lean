@@ -46,6 +46,7 @@ inductive Command
   | instructions
   | loop (source : String)
   | predicate (value : String)
+  | alternative
   | local_ (source : String)
   | call (source : String)
   | member (source : String)
@@ -56,12 +57,13 @@ def command (raw physical : String) : Command :=
   else match words true text with
     | "static"::"for"::_ => .loop text
     | "static"::"if"::_ => .predicate (((text.drop "static".length).trimLeft.drop "if".length).trimLeft)
+    | ["static","else"] => .alternative
     | "static"::"let"::_ => .local_ text
     | "expand"::_ => .call text
     | _ => if bodyMarker text then .local_ text else .member text
 
 def Syntax (sg cg : Rules) (path : String) : Command → Prop
-  | .instructions => True
+  | .instructions | .alternative => True
   | .loop s => Sentence sg "static-header" path s .mixed
   | .predicate s => Sentence sg "logical-value" path s .mixed
   | .local_ s => Sentence sg "logical-line" path s .logical
@@ -73,6 +75,7 @@ def syntax_ (c : Closed sg) (cg : Rules) (path : String) (k : Command) : Decidab
   · infer_instance
   · exact sentence c _ _ _ _
   · exact sentence c _ _ _ _
+  · infer_instance
   · exact sentence c _ _ _ _
   · exact sentence c _ _ _ _
   · infer_instance
@@ -84,23 +87,29 @@ def commands (source normalized : List String) :=
 
 def opens (k : Command) (depth : Nat) (tail : List (Nat × Command)) :=
   match k with
-  | .instructions | .predicate _ | .loop _ => true
+  | .instructions | .predicate _ | .alternative | .loop _ => true
   | .call _ => tail.head?.any (fun (x : Nat × Command) => decide (x.1 > depth))
   | _ => false
 
 /-- A selector requires a deeper block. An outdent resumes at the exact
-    width of a surrounding level. The initial block starts past column one. -/
-def nested (stack : List Nat) (opening : Bool) : List (Nat × Command) → Bool
+    width of a surrounding level. Each level keeps whether its most
+    recent command was a predicate, the only possible partner of an else. -/
+def nested (stack : List (Nat × Bool)) (opening : Bool) : List (Nat × Command) → Bool
   | [] => !opening
   | (n,k)::rest =>
-    if opening then n > stack.head! && nested (n::stack) (opens k n rest) rest
+    let current := (n,k matches .predicate _)
+    let other := k matches .alternative
+    if opening then
+      n > stack.head!.1 && !other && nested (current::stack) (opens k n rest) rest
     else
-      let levels := stack.dropWhile (· > n)
-      n != 0 && levels.head? == some n && nested levels (opens k n rest) rest
+      match stack.dropWhile (·.1 > n) with
+      | (depth,predicate)::parents =>
+        n != 0 && n == depth && (!other || predicate) && nested (current::parents) (opens k n rest) rest
+      | [] => false
 
 def Payload (sg cg : Rules) (path : String) (src lines : List String) :=
   let parts := commands src lines
-  src.length = lines.length ∧ nested [0] true parts ∧ ∀ p ∈ parts, Syntax sg cg path p.2
+  src.length = lines.length ∧ nested [(0,false)] true parts ∧ ∀ p ∈ parts, Syntax sg cg path p.2
 
 def payload (c : Closed sg) (cg : Rules) (path src lines) : Decidable (Payload sg cg path src lines) := by
   letI : DecidablePred (fun p : Nat × Command => Syntax sg cg path p.2) := fun p => syntax_ c cg path p.2

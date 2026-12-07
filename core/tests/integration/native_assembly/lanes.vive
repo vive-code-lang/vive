@@ -17,6 +17,8 @@ asm fragment WideLane(wide, steps)
   static for part, divisor in steps
     static let wide = wide / divisor
     static if part
+      | shlq $1, %[width]
+    static else
       ..body
     instructions
       addq ${wide}, %[width]
@@ -25,9 +27,8 @@ family LaneProbe(instruction, wide, registers)
   private asm fn lanes -> width:word
     target x86_64 cpu.avx512f cpu.avx512cd
     expand registers()
-    |> {instruction} $0, %[width]
     expand WideLane(wide, Divisors)
-      | shlq $1, %[width]
+      |> {instruction} $0, %[width]
     target x86_64 cpu.avx2
     expand NarrowLane(0)
   end

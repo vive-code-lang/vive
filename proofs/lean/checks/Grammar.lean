@@ -144,7 +144,9 @@ fn score a b:word -> total:word
                         , (5,
                            7)]
     static if x < y
-      out = x + y"
+      out = x + y
+    static else
+      out = x"
   discard <| IO.ofExcept (Vive.Source.parse continued)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "continued" continued .logical)
 

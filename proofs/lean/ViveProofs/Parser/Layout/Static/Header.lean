@@ -13,7 +13,9 @@ def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
   if ts[i+1]!.text = "let" then
     ∃ key digits, Binding path ts i key digits first ∧ kind = .family ⟨#[key],#[#[digits]]⟩
   else if ts[i+1]!.text = "if" then
-    ∃ n, LineValue path ts ts[i]!.toSite (i+2) n first ∧ kind = .condition (n != 0)
+    ∃ n, LineValue path ts ts[i]!.toSite (i+2) n first ∧ kind = .condition (some (n != 0))
+  else if ts[i+1]!.text = "else" then
+    kind = .condition none ∧ first = i+2
   else ∃ selection t, Family.Header (some codes) {path,tokens:=ts,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
     kind = .family selection ∧ first = t.pos
 
@@ -32,7 +34,11 @@ theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes pa
     constructor
     · rintro ⟨n,_,v,rfl,rfl⟩; exact ⟨n,v,rfl⟩
     · rintro ⟨n,v,rfl⟩; exact ⟨n,_,v,rfl,rfl⟩
-  · simp only [beq_iff_eq,cond,↓reduceIte,pure_bind]
+  simp only [beq_iff_eq,cond,↓reduceIte,pure_bind]
+  by_cases alt : ts[i+1]!.text = "else"
+  · simp only [if_pos alt,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+    simp only [eq_comm]
+  · simp only [if_neg alt]
     rw [bind_result]
     constructor
     · rintro ⟨⟨f,t⟩,got,eq⟩
@@ -48,12 +54,16 @@ theorem Header.progress (h : Header codes path ts i kind first) : i < first := b
   split at h
   · obtain ⟨_,v,_⟩ := h
     exact Nat.lt_of_lt_of_le (by omega) v.1.1
+  split at h
+  · rw [h.2]; omega
   · obtain ⟨_,t,got,_,rfl⟩ := h
     exact Nat.lt_of_lt_of_le (show i < i+5 by omega) got.span.2
 
 theorem Header.family (h : Header codes path ts i (.family f) first) (loop : ts[i+1]!.text ≠ "let") :
     ∃ t, Family.Header (some codes) {path,tokens:=ts,pos:=i} f t (ts[i+1]!.text == "expand") ∧ first = t.pos := by
   rw [Header,if_neg loop] at h
+  split at h
+  · simp at h
   split at h
   · simp at h
   · obtain ⟨s,t,got,eq,rfl⟩ := h

@@ -28,7 +28,20 @@ theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static
   simp only [pure_bind]
   split
   · exact (atLineResult ..).bind (by rintro ⟨_,_⟩ _; trivial)
+  split
+  · trivial
   · exact (family term).bind (by rintro ⟨_,_⟩ _; trivial)
+
+theorem checked_choose (path head i levels test) :
+    Result path (Frame.Logical.Static.choose path head i levels test) := by
+  cases test with
+  | some _ => trivial
+  | none =>
+    unfold Frame.Logical.Static.choose Frame.StaticWord.otherwise
+    dsimp only
+    split
+    · trivial
+    · exact Total.Result.syntaxError ..
 
 theorem checked_region (path ts anchor first) : Result path (region path ts anchor first) := by
   unfold region

@@ -42,9 +42,13 @@ private theorem selector (s : Scanned path line n ts) (h : Environment env) (sta
 
 private def Values : Directive → Prop
   | .binding _ v => Single v
-  | .rows f => ∀ vs ∈ f.rows.toList, Written vs.toList
+  | .rows f _ => ∀ vs ∈ f.rows.toList, Written vs.toList
 
-private theorem values (read : Staged.Request path line n env books d) (h : Environment env) (available : Projection.Available books) : Values d := by
+private theorem conditional (b : Bool) (test : Option Bool) :
+    Values (.rows (Vive.Surface.Frame.FamilyAssembly.whenEnabled b) test) := by
+  cases b <;> simp [Values,Vive.Surface.Frame.FamilyAssembly.whenEnabled,Written]
+
+private theorem values (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : Values d := by
   obtain ⟨_,scan,start⟩ := read
   unfold Staged.Starts at start
   split at start
@@ -53,8 +57,9 @@ private theorem values (read : Staged.Request path line n env books d) (h : Envi
     | ofNat x => exact number x
     | negSucc x => exact (by decide : Single "-").append (number (x+1))
   · obtain ⟨v,_,rfl⟩ := start
-    simp only [Values]
-    split <;> simp [Written]
+    exact conditional _ _
+  · obtain ⟨_,b,_,rfl⟩ := start
+    exact conditional _ _
   · obtain ⟨_,_,_,_,_,_,ready,⟨_,spec,_,_⟩,rfl⟩ := start
     exact Projection.named_header spec (supplied ready available) (selector scan h _)
   · contradiction
@@ -76,8 +81,8 @@ private theorem copies {u : Use} {f : α → Except String (List (Pick u))}
     obtain ⟨first,rest⟩ := List.forall_mem_cons.mp h
     exact join first (ih rest)
 
-private theorem chosen (u : Use) (available : Projection.Available u.books) (env : Vive.Surface.Frame.Substitution.Bindings) (i stop indent : Nat) :
-    Environment env → Ready (Staged.sequence u env i stop indent) := by
+private theorem chosen (u : Use) (available : Projection.Available u.books) (env : Vive.Surface.Frame.Substitution.Bindings) (i stop indent : Nat)
+    (previous : Option Bool) : Environment env → Ready (Staged.sequence u env i stop indent previous) := by
   fun_induction Staged.sequence
   all_goals rw [Staged.sequence]
   all_goals simp_all +zetaDelta only [dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
@@ -88,9 +93,9 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
     cases eq
     exact List.forall_mem_cons.mpr ⟨valid,by simp⟩
   case case3 => simp [Ready,pure,Except.pure]
-  case case2 env i stop indent live family line pad head ih1 ih2 ih3 =>
+  case case2 env i stop indent previous live family line pad head ih1 ih2 ih3 =>
     intro valid
-    cases hit : Vive.Surface.Frame.FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books with
+    cases hit : Vive.Surface.Frame.FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous with
     | error msg => intro ps eq; cases eq
     | ok d =>
       have good := values (Staged.read_iff.mp hit) valid available
@@ -98,11 +103,11 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
       | binding key value =>
         apply ih1 key value
         exact many (xs := [(key,value)]) valid (List.forall_mem_cons.mpr ⟨good,by simp⟩)
-      | rows f =>
+      | rows f test =>
         simp only [bind,Except.bind]
         split
         · intro ps eq; cases eq
-        · apply join _ (ih3 valid)
+        · apply join _ (ih3 test valid)
           apply copies
           intro row mem
           exact ih2 f row (selectedColumns _ (good row mem) valid)
@@ -115,7 +120,7 @@ theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.fam
     intro r mem
     obtain ⟨_,at_⟩ := List.mem_iff_getElem?.mp mem
     obtain ⟨p,hit,emits⟩ := lines.member at_
-    have valid := chosen u available _ _ _ _ bindings _ selected p (List.mem_of_getElem? hit)
+    have valid := chosen u available _ _ _ _ none bindings _ selected p (List.mem_of_getElem? hit)
     simp only [Staged.Emits] at emits
     split at emits
     · exact substitutedLiteral emits (template_.at_ _) padding_ valid

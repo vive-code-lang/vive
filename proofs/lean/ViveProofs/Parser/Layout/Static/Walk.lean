@@ -19,12 +19,13 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
         obtain ⟨start,continue_,_⟩ := s.bounds
         have skip := Nat.lt_of_lt_of_le start continue_
         cases kind with
-        | condition enabled =>
+        | condition test =>
+          obtain ⟨enabled,pick,rest⟩ := (bind_result _ _).mp rest
           cases enabled
           · obtain ⟨xs,tail,eq⟩ := (follow live skip _ _).mp rest
-            exact ⟨xs,.disabled s tail,eq⟩
+            exact ⟨xs,.disabled s (choose_iff.mp pick) tail,eq⟩
           · obtain ⟨xs,tail,eq⟩ := (follow live start _ _).mp rest
-            exact ⟨xs,.enabled s tail,eq⟩
+            exact ⟨xs,.enabled s (choose_iff.mp pick) tail,eq⟩
         | family f =>
           obtain ⟨mid,copies,after⟩ := (bind_result _ _).mp rest
           obtain ⟨chunks,items,emitted⟩ := (copies_iff (s.ready prior) f.rows).mp copies
@@ -45,11 +46,11 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
     | plain live no tail =>
       rw [plain live no]
       exact (follow live (Nat.lt_succ_self _) _ _).mpr ⟨_,tail,by simpa using eq⟩
-    | enabled s tail =>
-      exact s.resume ((follow s.live s.bounds.1 _ _).mpr ⟨_,tail,eq⟩)
-    | disabled s tail =>
+    | enabled s pick tail =>
+      exact s.resume ((bind_result _ _).mpr ⟨true,choose_iff.mpr pick,(follow s.live s.bounds.1 _ _).mpr ⟨_,tail,eq⟩⟩)
+    | disabled s pick tail =>
       have skip := Nat.lt_of_lt_of_le s.bounds.1 s.bounds.2.1
-      exact s.resume ((follow s.live skip _ _).mpr ⟨_,tail,eq⟩)
+      exact s.resume ((bind_result _ _).mpr ⟨false,choose_iff.mpr pick,(follow s.live skip _ _).mpr ⟨_,tail,eq⟩⟩)
     | @family _ _ f _ _ _ chunks _ s copies tail =>
       apply s.resume
       have skip := Nat.lt_of_lt_of_le s.bounds.1 s.bounds.2.1

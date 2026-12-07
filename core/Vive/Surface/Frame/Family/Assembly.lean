@@ -29,9 +29,12 @@ def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bi
 
 inductive Directive
   | binding (name value : String)
-  | rows (selection : Family)
+  | rows (selection : Family) (test : Option Bool)
 
-def read (path line : String) (number : Nat) (env : Substitution.Bindings) (books : DeclarationFamily.BookSource) : Except String Directive := do
+def whenEnabled (enabled : Bool) : Family := ⟨#[],if enabled then #[#[]] else #[]⟩
+
+def read (path line : String) (number : Nat) (env : Substitution.Bindings)
+    (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Directive := do
   let tokens := rowTemplate (← lexFrame path line number)
   let c : Cursor := {path,tokens,pos := 2}
   match tokens[1]!.text with
@@ -42,13 +45,17 @@ def read (path line : String) (number : Nat) (env : Substitution.Bindings) (book
   | "if" =>
     let condition := (bound env tokens 2).extract 2 (tokens.size-1)
     let n ← StaticWord.value path condition tokens[0]!.toSite
-    return .rows ⟨#[],if n == 0 then #[] else #[#[]]⟩
+    return .rows (whenEnabled (n != 0)) (some (n != 0))
+  | "else" =>
+    let _ ← Pass.finish (expect "<eof>") c
+    let enabled ← StaticWord.otherwise path tokens[0]!.toSite previous
+    return .rows (whenEnabled enabled) none
   | "for" =>
     let (_,c) ← Pass.finish (Family.binders true <* expect "in") c
     let ts := selectionTokens env tokens c.pos
     let scope ← selectionScope books env tokens[c.pos]!.text
     let (f,_) ← Pass.finish (familyHeader (some scope) <* expect "<eof>") {path,tokens := ts}
-    return .rows f
+    return .rows f none
   | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
 
 /-- Every output line selects one authored row under its local binding. -/
@@ -61,7 +68,7 @@ structure Pick (u : Use) where
 /-- Traverse the declared intervals in source order. An inactive body
     contributes no picks and evaluates no nested directive. -/
 def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
-    (out : Array (Pick u)) : Except String (Array (Pick u)) := do
+    (out : Array (Pick u)) (previous : Option Bool := none) : Except String (Array (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
     let family := u.family
     let line := family.body[i]!
@@ -71,10 +78,10 @@ def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
       let next := out.push ⟨⟨i,live.2⟩,min indent pad,bindings,Nat.min_le_right ..⟩
       plan u bindings (i+1) stop indent next
     else
-      match ← read family.file line number bindings u.books with
+      match ← read family.file line number bindings u.books previous with
       | .binding key value =>
         plan u (bindings.insert key value) (i+1) stop indent out
-      | .rows selection =>
+      | .rows selection test =>
         let first := FamilyBody.next family.body FamilyBody.content (i+1)
         let width := FamilyBody.padding (family.body[first]?.getD "")
         if first >= stop || width <= indent then
@@ -82,7 +89,7 @@ def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
         let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
         let next ← selection.rows.foldlM (init := out) fun acc row =>
           plan u (bindings.insertMany (Substitution.columns selection.names row)) first limit width acc
-        plan u bindings limit stop indent next
+        plan u bindings limit stop indent next test
   else return out
 termination_by u.family.body.size - i
 decreasing_by

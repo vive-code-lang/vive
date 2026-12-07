@@ -40,7 +40,7 @@ private theorem gather (f : Array β → α → Except String (Array β)) (g : �
   | nil => simp [copies,Except.map,before,pure,Except.pure]
   | cons x xs ih => exact join _ _ _ _ _ (step init x) ih
 
-def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) : Except String (List (Pick u)) := do
+def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (previous : Option Bool := none) : Except String (List (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
     let family := u.family
     let line := family.body[i]!
@@ -50,10 +50,10 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
       let p : Pick u := ⟨⟨i,live.2⟩,min indent pad,bindings,Nat.min_le_right ..⟩
       before [p] (sequence u bindings (i+1) stop indent)
     else
-      match ← read family.file line number bindings u.books with
+      match ← read family.file line number bindings u.books previous with
       | .binding key value =>
         sequence u (bindings.insert key value) (i+1) stop indent
-      | .rows selection =>
+      | .rows selection test =>
         let first := FamilyBody.next family.body FamilyBody.content (i+1)
         let width := FamilyBody.padding (family.body[first]?.getD "")
         if first >= stop || width <= indent then
@@ -61,7 +61,7 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
         let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
         let part := copies (fun row =>
           sequence u (bindings.insertMany (Substitution.columns selection.names row)) first limit width) selection.rows.toList
-        cat part (sequence u bindings limit stop indent)
+        cat part (sequence u bindings limit stop indent test)
   else return []
 termination_by u.family.body.size - i
 decreasing_by
@@ -76,24 +76,24 @@ private theorem prependOne (out : Array β) (x : β) (r : Rows β) :
     before (out.push x).toList r = before out.toList (before [x] r) := by
   cases r <;> simp [before,Except.map]
 
-theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) :
-    (plan u bindings i stop indent out).map Array.toList = before out.toList (sequence u bindings i stop indent) := by
+theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) (previous : Option Bool) :
+    (plan u bindings i stop indent out previous).map Array.toList = before out.toList (sequence u bindings i stop indent previous) := by
   fun_induction plan
   all_goals rw [plan,sequence]
   all_goals simp_all +zetaDelta only [dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
   case case1 => exact prependOne ..
   case case3 => simp [before,Except.map,pure,Except.pure]
-  case case2 env i stop indent out live family line pad head ih1 ih2 ih3 =>
-    cases hit : FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books with
+  case case2 env i stop indent out previous live family line pad head ih1 ih2 ih3 =>
+    cases hit : FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous with
     | error msg => rfl
     | ok d =>
       cases d with
       | binding key value => exact ih1 key value
-      | rows f =>
+      | rows f test =>
         simp only [bind,Except.bind,if_neg head]
         split
         · rfl
-        · exact join _ _ _ _ _ (gather _ _ (ih2 f) f.rows out) ih3
+        · exact join _ _ _ _ _ (gather _ _ (ih2 f) f.rows out) (ih3 test)
 
 def selection (u : Use) := sequence u u.bindings 0 u.family.body.size u.family.indent
 

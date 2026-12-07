@@ -43,7 +43,7 @@ theorem selectionScope_iff : selectionScope books env name = .ok scope ↔
   unfold Supply selectionScope
   split <;> simp [Layout.bind_result,pure,Except.pure]
 
-def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (d : Frame.FamilyAssembly.Directive) : Prop :=
+def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyAssembly.Directive) : Prop :=
   let start : Cursor := {path,tokens:=ts,pos:=2}
   match ts[1]!.text with
   | "let" =>
@@ -52,17 +52,19 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
       Directive.binding key digits = d
   | "if" =>
     ∃ n, Layout.Static.Value path ((bound env ts 2).extract 2 (ts.size-1)) ts[0]!.toSite true n ∧
-      Directive.rows ⟨#[],if n == 0 then #[] else #[#[]]⟩ = d
+      Directive.rows (whenEnabled (n != 0)) (some (n != 0)) = d
+  | "else" =>
+    (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Directive.rows (whenEnabled b) none = d
   | "for" =>
     ∃ head t codes f last, Delimited (Head true) "in" start head t ∧ Supply books env ts[t.pos]!.text codes ∧
       Delimited (Header (some (Frame.Family.Scope.inRows codes env))) "<eof>"
-        {path,tokens:=selectionTokens env ts t.pos} f last ∧ Directive.rows f = d
+        {path,tokens:=selectionTokens env ts t.pos} f last ∧ Directive.rows f none = d
   | _ => False
 
-def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (d : Frame.FamilyAssembly.Directive) : Prop :=
-  ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books d
+def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyAssembly.Directive) : Prop :=
+  ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books previous d
 
-theorem read_iff : Frame.FamilyAssembly.read path line n env books = .ok directive ↔ Request path line n env books directive := by
+theorem read_iff : Frame.FamilyAssembly.read path line n env books previous = .ok directive ↔ Request path line n env books previous directive := by
   unfold Frame.FamilyAssembly.read Request
   rw [Layout.bind_result]
   simp only [scanned_iff]
@@ -75,6 +77,7 @@ theorem read_iff : Frame.FamilyAssembly.read path line n env books = .ok directi
   all_goals simp only [Layout.bind_result,Prod.exists,selectionScope_iff,take_binder,take_head,take_family,
     Layout.Static.binding_iff,Layout.Static.value_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
   all_goals simp_all only [exists_and_left]
+  · simp [Layout.Static.otherwise_iff,finish_iff]
   constructor
   · rintro ⟨head,t,has,_,⟨codes,ok,rfl⟩,family⟩
     exact ⟨head,t,has,codes,ok,family⟩

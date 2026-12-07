@@ -2910,6 +2910,8 @@ fn caller(x) -> left right calls
       static if step > 0
         static if active
           target +%= step
+        static else
+          target -%= step
 """)
         (work / "offsets.vive").write_text("""import family.vive
 instantiate Offset(first, 2, false)
@@ -2922,7 +2924,7 @@ fn caller(x) -> low high original
   high = second_offset(x)?
   original = x
 """, [WORD])
-        assert observe(fn, 7) == (7, 12, 7)
+        assert observe(fn, 7) == (5, 12, 7)
 
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """codes Op

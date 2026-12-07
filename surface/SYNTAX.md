@@ -1231,6 +1231,9 @@ fn read_wide(data:bytes, width:word) -> value:word
 ```
 
 `static if` selects its body when the constant expression is nonzero.
+For the zero case, follow that body with `static else` at the same
+indentation as `static if`. A plain `else` still pairs with a run-time
+`if` in the selected statements.
 You can also write `static let wide = n > 1` followed by `static if wide`.
 The ordinary `if` above selects the read at run time.
 

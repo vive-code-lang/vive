@@ -80,4 +80,9 @@ theorem binding_iff : Frame.StaticWord.read path ts i = .ok (key,digits,stop) �
   · rintro ⟨t,n,name,assign,value,rfl⟩
     exact ⟨key,advance t,⟨t,name,assign,rfl⟩,n,stop,value,rfl,rfl,rfl⟩
 
+theorem otherwise_iff : Frame.StaticWord.otherwise path site prior = .ok b ↔ prior = some (!b) := by
+  cases prior with
+  | none => simp [Frame.StaticWord.otherwise,failAt]
+  | some previous => cases previous <;> cases b <;> simp [Frame.StaticWord.otherwise]
+
 end ViveProofs.Parser.Layout.Static

@@ -407,9 +407,10 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
-                    | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
-                    | "static", "if", logical-value ),
+                    | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
+                | "static", "if", logical-value, NEWLINE, INDENT, logical-statements, DEDENT,
+                  [ "static", "else", NEWLINE, INDENT, logical-statements, DEDENT ]
                 | "match", logical-value, [ "as", code-name ], NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( [ "set" ], CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;

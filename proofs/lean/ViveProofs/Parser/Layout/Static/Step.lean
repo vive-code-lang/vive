@@ -5,7 +5,7 @@ import ViveProofs.Parser.Layout.Static.Copies
     remainder of the walk. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Static (walk scope Directive Region Level area)
+open Vive.Surface.Frame.Logical.Static (walk scope Directive Region Level area choose)
 
 open Vive.Surface.Frame.Logical.Static (Expanded expand expandWithQueries walkWithQueries enclose)
 open Vive.Surface.Frame (rowTemplate bindRow)
@@ -60,19 +60,24 @@ private theorem project_bind (x : Except String α) (k : α → Except String Ex
     Expanded.tokens <$> (x >>= k) = (x >>= fun a => Expanded.tokens <$> k a) := by
   cases x <;> rfl
 
+theorem choose_iff : choose path head i levels test = .ok b ↔ Choice head i levels test b := by
+  cases test <;> simp [choose,Choice,otherwise_iff,Option.bind_eq_some]
+
 def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (levels : List Level)
     (acc : Array Token) (first : Nat) (body : Region) : Directive → Except String (Array Token)
-  | .condition true => walk codes path ts first (child ts i levels body) acc
-  | .condition false => walk codes path ts body.stop (scope ts i levels) acc
+  | .condition test => do
+    let enabled ← choose path ts[i]! i levels test
+    walk codes path ts (if enabled then first else body.stop) (child ts i levels body test) acc
   | .family f => do
     let next ← f.rows.foldlM (copy codes path (pattern ts i levels f first body)) acc
     walk codes path ts body.stop (scope ts i levels) next
 
 private def ordinary (ts : Array Token) (i : Nat) :=
-  ts[i]!.text != "static" || !["for","expand","if","let"].contains ts[i+1]!.text
+  ts[i]!.text != "static" || !(["for","expand","if","let"].contains ts[i+1]!.text || Frame.Logical.Static.alternative ts i)
 
 private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
-  by_cases key : ts[i]!.text = "static" <;> simp [ordinary,At,key]
+  by_cases key : ts[i]!.text = "static" <;>
+    simp [ordinary,Frame.Logical.Static.alternative,At,key,and_assoc,-Bool.not_and]
 
 private theorem unpack (codes path ts i levels acc) :
     walk codes path ts i levels acc =
@@ -95,7 +100,7 @@ private theorem unpack (codes path ts i levels acc) :
   congr 1
   funext body
   cases kind with
-  | condition flag => cases flag <;> rfl
+  | condition test => rw [project_bind]; rfl
   | family f =>
     let p := pattern ts i levels f first body
     let init : Expanded := ⟨acc,if ts[i+1]!.text == "let" then {} else codes.codes.observe ts[first-1]!.text {}⟩

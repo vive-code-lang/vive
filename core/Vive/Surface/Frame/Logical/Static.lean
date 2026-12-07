@@ -10,8 +10,13 @@ namespace Vive.Surface.Frame.Logical
 namespace Static
 
 inductive Directive
-  | condition (enabled : Bool)
+  | condition (test : Option Bool)
   | family (selection : Family)
+
+/-- A value named `static` may precede the `else` of an expression. -/
+def alternative (tokens : Array Token) (i : Nat) :=
+  tokens[i+1]!.text == "else" && tokens[i+1]!.line == tokens[i]!.line &&
+    (i == 0 || tokens[i-1]!.line != tokens[i]!.line)
 
 def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
   if tokens[i+1]!.text == "let" then
@@ -19,7 +24,9 @@ def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
     return (.family ⟨#[key],#[#[v]]⟩,next)
   if tokens[i+1]!.text == "if" then
     let (n,first) ← StaticWord.atLine path tokens tokens[i]!.toSite (i+2)
-    return (.condition (n != 0),first)
+    return (.condition (some (n != 0)),first)
+  else if tokens[i+1]!.text == "else" then
+    return (.condition none,i+2)
   else
     let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens,pos := i}
     return (.family f,c.pos)
@@ -49,6 +56,16 @@ def area (path : String) (tokens : Array Token) (i first : Nat) : Except String 
 structure Level where
   column : Nat
   removed : Nat
+  stop : Nat
+  test : Option Bool
+
+/-- An else can follow several closing levels. Only the if ending here
+    at its own column supplies a test. An else itself supplies none. -/
+def choose (path : String) (head : Token) (i : Nat) (levels : List Level) : Option Bool → Except String Bool
+  | some b => .ok b
+  | none =>
+    let level := levels.find? fun l => l.column == head.column && l.stop == i
+    StaticWord.otherwise path head.toSite (level.bind (·.test))
 
 def scope (tokens : Array Token) (i : Nat) (active : List Level) :=
   if i == 0 || tokens[i-1]!.line != tokens[i]!.line then
@@ -77,22 +94,22 @@ def expandWithQueries (tables : Family.Scope) (path : String) (tokens : Array To
 partial_fixpoint
 
 def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
-    (active : List Level) (out : Array Token) : Except String Expanded := do
+    (levels : List Level) (out : Array Token) : Except String Expanded := do
   if i+1 ≥ tokens.size then return {tokens := out.push tokens.back!}
   let head := tokens[i]!
-  let active := scope tokens i active
+  let active := scope tokens i levels
   let removed := (active.head?.map Level.removed).getD 0
   let anchor := {head with column := head.column-removed}
-  if head.text != "static" || !["for","expand","if","let"].contains tokens[i+1]!.text then
+  if head.text != "static" || !(["for","expand","if","let"].contains tokens[i+1]!.text || alternative tokens i) then
     walkWithQueries tables path tokens (i+1) active (out.push anchor)
   else
     let (kind,first) ← read tables path tokens i
     let body ← area path tokens i first
     match kind with
-    | .condition true =>
-      walkWithQueries tables path tokens first (⟨head.column,removed+body.shift⟩ :: active) out
-    | .condition false =>
-      walkWithQueries tables path tokens body.stop active out
+    | .condition test =>
+      let enabled ← choose path head i levels test
+      let level := Level.mk head.column (removed+body.shift) body.stop test
+      walkWithQueries tables path tokens (if enabled then first else body.stop) (level :: active) out
     | .family selection =>
       let template := rowTemplate (tokens.extract first body.stop)
       -- The final token of a named selection is the provider, after any

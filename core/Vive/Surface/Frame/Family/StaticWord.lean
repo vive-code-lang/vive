@@ -9,6 +9,10 @@ import Vive.Surface.IntegerConstant
     Expressions use the logical precedence and constant arithmetic rules. -/
 namespace Vive.Surface.Frame.StaticWord
 
+def otherwise (path : String) (site : Site) : Option Bool → Except String Bool
+  | some taken => .ok (!taken)
+  | none => failAt path site "S_SYNTAX" "static else needs a preceding static if at the same indentation"
+
 def checked (path : String) (site : Site) (v : Int) : Except String Int :=
   if 0 ≤ v && v < UInt64.size then .ok v
   else failAt path site "S_SYNTAX" "static value is outside word"

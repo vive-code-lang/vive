@@ -14,7 +14,8 @@ open Vive.Surface.Frame.Logical.Static (Level Region Directive scope)
 def HasStatic (ts : Array Token) := ∃ t ∈ ts.toList, t.text = "static"
 
 def At (ts : Array Token) (i : Nat) :=
-  ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "expand" ∨ ts[i+1]!.text = "if" ∨ ts[i+1]!.text = "let")
+  ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "expand" ∨ ts[i+1]!.text = "if" ∨ ts[i+1]!.text = "let" ∨
+    (ts[i+1]!.text = "else" ∧ ts[i+1]!.line = ts[i]!.line ∧ (i = 0 ∨ ts[i-1]!.line ≠ ts[i]!.line)))
 
 structure Selected (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (kind : Directive) (first : Nat) (body : Region) : Prop where
@@ -35,8 +36,14 @@ def removed (ts : Array Token) (i : Nat) (levels : List Level) :=
 def anchor (ts : Array Token) (i : Nat) (levels : List Level) :=
   {ts[i]! with column := ts[i]!.column - removed ts i levels}
 
-def child (ts : Array Token) (i : Nat) (levels : List Level) (body : Region) :=
-  Level.mk ts[i]!.column (removed ts i levels + body.shift) :: scope ts i levels
+def child (ts : Array Token) (i : Nat) (levels : List Level) (body : Region) (test : Option Bool) :=
+  Level.mk ts[i]!.column (removed ts i levels + body.shift) body.stop test :: scope ts i levels
+
+def Choice (head : Token) (i : Nat) (levels : List Level) (test : Option Bool) (enabled : Bool) :=
+  match test with
+  | some b => b = enabled
+  | none => ∃ level, levels.find? (fun (l : Level) => l.column == head.column && l.stop == i) = some level ∧
+      level.test = some (!enabled)
 
 structure Pattern where
   source : Array Token
@@ -79,11 +86,13 @@ inductive Walk (codes : Frame.Family.Scope) (path : String) : Array Token → Na
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
       (tail : Walk codes path ts (i+1) (scope ts i levels) xs) :
       Walk codes path ts i levels (anchor ts i levels :: xs)
-  | enabled (apply_ : Selected codes path ts i (.condition true) first body)
-      (tail : Walk codes path ts first (child ts i levels body) xs) :
+  | enabled (apply_ : Selected codes path ts i (.condition test) first body)
+      (yes : Choice ts[i]! i levels test true)
+      (tail : Walk codes path ts first (child ts i levels body test) xs) :
       Walk codes path ts i levels xs
-  | disabled (apply_ : Selected codes path ts i (.condition false) first body)
-      (tail : Walk codes path ts body.stop (scope ts i levels) xs) :
+  | disabled (apply_ : Selected codes path ts i (.condition test) first body)
+      (no : Choice ts[i]! i levels test false)
+      (tail : Walk codes path ts body.stop (child ts i levels body test) xs) :
       Walk codes path ts i levels xs
   | family (apply_ : Selected codes path ts i (.family f) first body)
       (copies : Copies codes path (pattern ts i levels f first body) f.rows.toList chunks)
