@@ -72,11 +72,9 @@ namespace Set
 
 def code (contains : String) : List Instr :=
   [.step (.unpack 0 [3]) 1 1,
-   .step (.call contains [] [3, 1, 2] []) 2 4,
+   .step (.call contains [] [3, 1, 2] []) 2 2,
    .step (.pack 0 [3]) 3 3,
-   .ret true,
-   .step (.pack 0 [3]) 5 5,
-   .ret false]
+   .ret true]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   contains : Target p

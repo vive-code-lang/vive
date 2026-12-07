@@ -15,11 +15,10 @@ open Resident.Stable (Indices)
 namespace ClearReuse
 
 def code (open_ drain reuse : String) : List Instr :=
-  [.step (.call open_ [] [0, 1] []) 1 4,
+  [.step (.call open_ [] [0, 1] []) 1 1,
    .step (.call drain [] [1] []) 2 2,
    .step (.call reuse [] [1, 0] []) 3 1,
-   .ret true,
-   .ret false]
+   .ret true]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   first : Target p

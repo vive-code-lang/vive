@@ -20,10 +20,9 @@ abbrev image (v : Arena) (s : Cursor) (x : Interval) := wrap (value v s x)
 namespace Create
 
 def code (worker : String) : List Instr :=
-  [.step (.call worker [] [0, 2] []) 1 3,
+  [.step (.call worker [] [0, 2] []) 1 1,
    .step (.pack 1 [2]) 2 2,
-   .ret true,
-   .ret false]
+   .ret true]
 
 def setCode (worker : String) : List Instr :=
   [.step (.unpack 0 [3]) 1 1,

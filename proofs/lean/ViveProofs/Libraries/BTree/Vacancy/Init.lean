@@ -16,19 +16,18 @@ namespace Init
 
 def code (alloc : String) : List Instr :=
   [.step (.select .lt 2 (.reg 1) (.lit 4) (.lit 4) (.reg 1)) 1 1,
-   .step (.call alloc [] [2, 3] []) 2 4,
-   .step (.move 3 0) 3 3,
+   .step (.call alloc [] [2, 0] []) 2 3,
    .ret true,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   target : Target p
-  body : Body q (code target.name) 2
+  body : Body q (code target.name) 1
   create : Allocation.Layout p target.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let t ← target p q 1
-  return ⟨t,(← body? q (code t.name) 2).down,← Allocation.inspect p t.proc⟩
+  return ⟨t,(← body? q (code t.name) 1).down,← Allocation.inspect p t.proc⟩
 
 abbrev capacity (n : Nat) := max n 4
 theorem fits (h : n < UInt64.size) : capacity n < UInt64.size := by
@@ -59,15 +58,13 @@ theorem worker (g : Layout p q) (size : n < UInt64.size) :
   obtain ⟨_,ok,mem,run_,state⟩ := Allocation.worker (pol:=pol) (m:=m) g.create (fits size)
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args n none)) m ok (args n (Allocation.value m k ok)) mem := by
     apply StructuralKeys.Owned.returns
-    refine Produces.start g.body (n:=4) (s:=u) ?_ rfl
+    refine Produces.start g.body (n:=3) (s:=u) ?_ rfl
     refine selectMax (g.body.site 0) size (show 4 < UInt64.size by decide) rfl rfl ?_
-    refine At.call g.target (g.body.site 1) (·.set 3 (Allocation.value m k ok)) run_ rfl
+    refine At.call g.target (g.body.site 1) (·.set 0 (Allocation.value m k ok)) run_ rfl
       (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
     cases ok
-    · exact At.finish (g.body.site 4) (args n none) rfl ⟨rfl,rfl,rfl⟩
-    · let val := Allocation.value m k true
-      refine At.advance (g.body.site 2) (ok:=true) (t:=(u.set 2 (reg k)).set 0 val) (after:=mem) rfl ?_
-      exact At.finish (g.body.site 3) (args n val) rfl ⟨rfl,rfl,rfl⟩
+    · exact At.finish (g.body.site 3) (args n none) rfl ⟨rfl,rfl,rfl⟩
+    · exact At.finish (g.body.site 2) (args n (Allocation.value m k true)) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,done_⟩ := proof
   exact ⟨cost,ok,mem,done_,state⟩
 

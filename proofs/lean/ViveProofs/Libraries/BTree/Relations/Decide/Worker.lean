@@ -18,14 +18,14 @@ include g
 private theorem sizes (s : Bank) : PC p pol q t w m 4 (bank t w s) := by
   refine testZero (g.body.site 4) t.a.fit rfl ?_ ?_
   · intro empty_
-    refine erase (g.body.site 27) rfl (At.jump (g.body.site 28) ?_)
+    refine erase (g.body.site 23) rfl (At.jump (g.body.site 24) ?_)
     exact At.rebase (yes g (Trees.empty (by omega)) (.emptyL empty_)) rfl
   intro nonzero
   have lo : 0 < t.a.n := by omega
   refine testZero (g.body.site 5) t.b.fit rfl ?_ ?_
   · intro empty_
     have eq : t.holds w 0 0 ↔ w = false := Trees.noRight lo (by omega)
-    refine erase (g.body.site 29) rfl (At.jump (g.body.site 30) ?_)
+    refine erase (g.body.site 25) rfl (At.jump (g.body.site 26) ?_)
     cases w
     · refine Merge.test (g.body.site 6) true rfl ?_
       exact At.rebase (yes g (eq.mpr rfl) (.emptyR empty_)) rfl
@@ -42,7 +42,7 @@ private theorem sizes (s : Bank) : PC p pol q t w m 4 (bank t w s) := by
         rw [sub_] at h
         have bound := Trees.cardinality t 0 0 h
         omega
-      refine erase (g.body.site 31) rfl (At.jump (g.body.site 32) ?_)
+      refine erase (g.body.site 27) rfl (At.jump (g.body.site 28) ?_)
       exact At.rebase (no g false_ (.cardinality lt sub_)) rfl
     · intro apart
       exact select t w g ⟨lo,hi,fun _ => apart⟩ s

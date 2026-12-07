@@ -25,28 +25,22 @@ theorem count (g : Count.Layout p q) (v : Arena) :
   refine At.clear (g.body.site 3) 2 rfl (At.jump (g.body.site 4) ?_)
   exact At.finish (g.body.site 2) #[ref (wrap v.object),reg v.n] rfl ⟨rfl,rfl,rfl⟩
 
-abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q Length.wrapper 1 (Count.Layout p)
-def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 0 Length.wrapper 1 (Count.inspect p)
+abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q Length.wrapper 0 (Count.Layout p)
+def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 0 Length.wrapper 0 (Count.inspect p)
 
 theorem worker (g : Layout p q) (v : Arena) :
     ∃ cost, Returns p pol cost (Machine.frame q #[ref (wrap v.object),none]) m true #[ref (wrap v.object),reg v.n] m := by
   obtain ⟨_,len⟩ := count (m:=m) (pol:=pol) g.inner v
-  apply StructuralKeys.Owned.returns
-  refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref (wrap v.object))) ?_ rfl
-  refine At.call g.target (g.body.site 0) (·.set 2 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-  refine At.write (g.body.site 1) 1 v.n.toUInt64 rfl ?_
-  refine At.clear (g.body.site 2) 2 rfl ?_
-  exact At.finish (g.body.site 3) #[ref (wrap v.object),reg v.n] rfl ⟨rfl,rfl,rfl⟩
+  exact Length.forward g.target g.body len
 
 end Size
 
 namespace IsEmpty
 
 def code (name : String) : List Instr :=
-  [.step (.call name [] [0, 2] []) 1 3,
+  [.step (.call name [] [0, 2] []) 1 1,
    .step (.select .eq 1 (.reg 2) (.lit 0) (.lit 1) (.lit 0)) 2 2,
-   .ret true,
-   .ret false]
+   .ret true]
 
 def body (set : Bool) (p : Checked) := if set then Size.Layout p else Length.Layout p
 def read (p : Checked) : (set : Bool) → (q : CheckedProc) → Option (body set p q)
