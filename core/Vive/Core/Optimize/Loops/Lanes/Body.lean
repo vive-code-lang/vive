@@ -403,11 +403,14 @@ private def selectsLoad (p : CheckedProc) (pc : Nat) : Bool :=
     (p.code[no]? matches some (.step (.byteLoad ..) ..))
   | _ => false
 
-/-- On a path-independent lap, one interpretation completes the ordinary
-    plan. If an entry test selects the path, check the other arm as well. -/
+/-- Fit each arm with the entry bounds before testing whether its stores
+    and floating-point effects can commit as a group. -/
 def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) (known : List (Nat × UInt64)) : Option (Plan p ⊕ Split p) := do
-  let arm := compileArm? effects p head members unitCursors known
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
+    (retained : HeaderBounds) : Option (Plan p ⊕ Split p) := do
+  let arm := fun selected => do
+    let (plan,condition) ← compileArm? effects p head members unitCursors known selected
+    return (plan.fitInputs stored retained,condition)
   if members.any (selectsLoad p) then
     if let some (plan,_) := arm none then return .inl plan
   let (yes,condition) ← arm (some true)

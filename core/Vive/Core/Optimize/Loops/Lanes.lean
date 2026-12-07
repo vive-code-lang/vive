@@ -19,7 +19,8 @@ private def accept (plan : Plan p) : Option Unit := do
   return ()
 
 def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
-    (known : List (Nat × UInt64)) : Option (Plan p ⊕ Split p) := do
+    (known : List (Nat × UInt64)) (stored : StoredWord.Plan p := none)
+    (retained : HeaderBounds := Thunk.pure none) : Option (Plan p ⊕ Split p) := do
   let cursors := facts.recurrences.filterMap fun recurrence =>
     if recurrence.step == 1 then some recurrence.home else none
   guard (!cursors.isEmpty)
@@ -28,7 +29,7 @@ def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : 
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. => true
     | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
     | _ => false)
-  let choice ← compileChoice? effects p region.header region.members cursors known
+  let choice ← compileChoice? effects p region.header region.members cursors known stored retained
   match choice with
   | .inl plan => accept plan
   | .inr s =>

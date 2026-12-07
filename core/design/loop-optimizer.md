@@ -199,7 +199,10 @@ lane first needs one. Later terms share that table.
 shows that each term gets the same bound as scanning every fitted span.
 
 A word that stays fixed across a lane group can retain its checked
-upper bound at the loop header. In [`xor_bytes`](../tests/integration/typed_lanes/maps.vive),
+upper bound at the loop header. The planner applies these bounds before
+choosing a width for each branch. In `subtract_broadcast`, for example,
+a 32-bit field read before the loop fits the same lane as a field read
+inside it. In [`xor_bytes`](../tests/integration/typed_lanes/maps.vive),
 masking the key once before the loop suffices to prove that every
 result fits in a byte. A helper can use the key if its call contract
 preserves that input. In `xor_indexes`, the key is the advancing

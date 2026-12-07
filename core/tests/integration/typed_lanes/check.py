@@ -105,6 +105,11 @@ def map_frames():
         yield Frame("subtract_rows", (src,), dst, words, True, bytes(len(dst)))
         yield Frame("subtract_rows", (src[:-1],), dst, words, False, bytes(len(dst) - 4) + dst[-4:])
 
+        offset = struct.pack(">f", 2**24)
+        shifted = struct.pack("<f", -2**25) * width
+        yield Frame("subtract_broadcast", (offset,), dst, (width,), True, shifted)
+        yield Frame("subtract_broadcast", (offset,), dst[:-1], (width,), False, shifted[:-4] + dst[-4:-1])
+
     src = bytes((37*i) % 256 for i in range(65))
     seed = 2**64 - 1
     for start in (0, 17):

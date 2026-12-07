@@ -66,6 +66,7 @@ def main():
         (TRANSFERS, "append_runs", "push_until", "typed range fill"),
         (TRANSFERS, "append_slice", "copy_until", "typed range copy"),
         (source, "sum_u32le", "sum_u32le", "fitted strided map"),
+        (source, "subtract_broadcast", "subtract_broadcast", "fitted floating-point map"),
         (source, "sum_u64le", "sum_u64le", "grouped lanes"),
     ]:
         status, data = report(binary, path, entry, proc, "c")

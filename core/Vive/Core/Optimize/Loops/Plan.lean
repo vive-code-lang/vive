@@ -251,11 +251,10 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views
-      match Lanes.choice? effects p r f (inputWords r) with
+      match Lanes.choice? effects p r f (inputWords r) stored retained with
       | none => pure ()
       | some (.inl candidate) =>
         if keepPreflight candidate schedule proved then continue
-        let candidate := candidate.fitInputs stored retained
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1
