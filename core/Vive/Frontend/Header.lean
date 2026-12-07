@@ -52,36 +52,45 @@ def liveOnExit (resolve : Resolve) (params : List String) (exit : Source.Exit)
   if let some type := kind then
     let (spelling, origins) ← annotation name type
     let ty ← resolve params spelling
-    if exit.fields.contains token && ty.isHostBorrow then throw "borrowed host values cannot escape as results"
+    if ty.isHostBorrow && exit.fields.contains token then throw "borrowed host values cannot escape as results"
     unless ty == arg.ty do throw s!"exit slot '{name}' has the wrong type"
     if let some source := origins then
       unless arg.origins = some source do throw s!"exit slot '{name}' has the wrong loan origin"
   return true
 
+abbrev Lookup := String → Option Slot
+
+/-- Both exits and the defaults use the same resolved argument types. -/
+def byName (args : List Slot) : Result Lookup := do
+  let slots := args.foldr (fun arg table => table.insert arg.name arg) ({} : Std.HashMap String Slot)
+  unless slots.size == args.length do throw "duplicate argument name"
+  return fun name => slots[name]?
+
 /-- Live names on this exit, in authored order. A vacant name is
     mentioned too and cannot appear twice. Grants are handled separately. -/
-def exitNames (resolve : Resolve) (params : List String) (args : List Slot)
+def exitNames (resolve : Resolve) (params : List String) (find : Lookup)
     (entry : List Source.Field) (exit : Source.Exit) : Result (List String) :=
-  collect (exit.tokens entry) [] []
+  collect (exit.tokens entry) {} []
 where
-  collect : List String → List String → List String → Result (List String)
+  collect : List String → Std.HashSet String → List String → Result (List String)
     | [], _, names => pure names.reverse
     | token :: more, mentioned, names => do
       if token.startsWith "@" then return ← collect more mentioned names
       let (name, kind) ← exitSlot token
-      let some arg := args.find? (·.name == name) | throw s!"unknown exit slot '{name}'"
-      if mentioned.contains name then throw s!"duplicate exit slot '{name}'"
+      let some arg := find name | throw s!"unknown exit slot '{name}'"
+      let (present, mentioned) := mentioned.containsThenInsert name
+      if present then throw s!"duplicate exit slot '{name}'"
       let live ← liveOnExit resolve params exit token name kind arg
-      collect more (name :: mentioned) (if live then name :: names else names)
+      collect more mentioned (if live then name :: names else names)
 
 /-- Resolve declared input names before testing literal ranges. A lifted
     closure may append captures after the defaulted inputs. -/
-def defaultFits (args : List Slot) (entry : String × Int) :=
-  ((args.find? (·.name == entry.1)).bind (·.ty.intDomain?)).any (·.contains entry.2)
+def defaultFits (find : Lookup) (entry : String × Int) :=
+  ((find entry.1).bind (·.ty.intDomain?)).any (·.contains entry.2)
 
-def checkDefaults (signature : Source.Signature) (args : List Slot) : Result Unit := do
+def checkDefaults (signature : Source.Signature) (find : Lookup) : Result Unit := do
   let some values := signature.logical.bind (·.defaults?) | return ()
-  if let some (name,n) := values.find? (!defaultFits args ·) then
+  if let some (name,n) := values.find? (!defaultFits find ·) then
     throw s!"default {n} for '{name}' requires an integer input in range"
 
 def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name : String)
@@ -90,10 +99,10 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
   let params := declaration.params
   let edits := Std.HashSet.ofList ((signature.logical.map (·.edits)).getD [])
   let args ← signature.formals.mapM (argument resolve params loc signature edits)
-  distinct "argument name" (args.map (·.name))
-  checkDefaults signature args
-  let yes ← exitNames resolve params args signature.entry signature.ok
-  let no ← exitNames resolve params args signature.entry signature.err
+  let find ← byName args
+  checkDefaults signature find
+  let yes ← exitNames resolve params find signature.entry signature.ok
+  let no ← exitNames resolve params find signature.entry signature.err
   let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)
   let capabilities ← Frontend.parseCapabilities imports signature
   return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,

@@ -47,17 +47,20 @@ def Outputs (resolve : Resolve) (params : List String) (args : List Slot)
     (entry : List Vive.Source.Field) (exit : Exit) (live : List String) : Prop :=
   ∃ slots, Mentions resolve params args exit (exit.tokens entry) slots ∧ published slots = live
 
+def findArg (args : List Slot) (name : String) := args.find? (·.name == name)
+
 private theorem grant_step (marker : token.startsWith "@") :
-    exitNames.collect resolve params args exit (token :: more) seen acc =
-      exitNames.collect resolve params args exit more seen acc := by
+    exitNames.collect resolve params (findArg args) exit (token :: more) seen acc =
+      exitNames.collect resolve params (findArg args) exit more seen acc := by
   rw [Vive.Frontend.Header.exitNames.collect.eq_2, if_pos marker]
-  cases exitNames.collect resolve params args exit more seen acc <;> rfl
+  cases exitNames.collect resolve params (findArg args) exit more seen acc <;> rfl
 
 private theorem step_iff (plain : token.startsWith "@" = false) :
-    exitNames.collect resolve params args exit (token :: more) seen acc = .ok out ↔
+    exitNames.collect resolve params (findArg args) exit (token :: more) seen acc = .ok out ↔
       ∃ name live, Mention resolve params args exit token name live ∧ name ∉ seen ∧
-        exitNames.collect resolve params args exit more (name :: seen) (if live then name :: acc else acc) = .ok out := by
+        exitNames.collect resolve params (findArg args) exit more (seen.insert name) (if live then name :: acc else acc) = .ok out := by
   rw [Vive.Frontend.Header.exitNames.collect.eq_2, if_neg (by simp [plain])]
+  simp only [findArg, Std.HashSet.containsThenInsert_fst, Std.HashSet.containsThenInsert_snd, ← Std.HashSet.mem_iff_contains]
   constructor
   · intro read
     simp only [pure_bind] at read
@@ -67,19 +70,19 @@ private theorem step_iff (plain : token.startsWith "@" = false) :
     | some arg =>
       by_cases fresh : name ∈ seen
       · simp [found, fresh, throw, bind, Except.bind] at after
-      simp only [found, List.contains_iff_mem, if_neg fresh, pure_bind] at after
+      simp only [found, if_neg fresh, pure_bind] at after
       obtain ⟨live,agrees,rest⟩ := Result.bind_ok after
       exact ⟨name,live,⟨kind,arg,exitSlot_iff.mp tokenShape,found,liveOnExit_iff.mp agrees⟩,fresh,rest⟩
   · rintro ⟨name,live,⟨kind,arg,tokenShape,found,agrees⟩,fresh,rest⟩
     simp [exitSlot_iff.mpr tokenShape, found, fresh, liveOnExit_iff.mpr agrees, bind, Except.bind, pure, Except.pure, rest]
 
-private def Fresh (seen : List String) (slots : Places) := ∀ n ∈ slots.map Prod.fst, n ∉ seen
+private def Fresh (seen : Std.HashSet String) (slots : Places) := ∀ n ∈ slots.map Prod.fst, n ∉ seen
 
 private theorem fresh_cons :
-    (name ∉ seen ∧ Fresh (name :: seen) slots) ↔
+    (name ∉ seen ∧ Fresh (seen.insert name) slots) ↔
       (name ∉ slots.map Prod.fst ∧ Fresh seen ((name,live) :: slots)) := by
   simp only [Fresh, List.map_cons, List.forall_mem_cons]
-  simp only [List.mem_cons, not_or]
+  simp only [Std.HashSet.mem_insert,beq_iff_eq,not_or]
   constructor
   · rintro ⟨fresh,rest⟩
     exact ⟨fun at_ => (rest name at_).1 rfl, fresh, fun n mem => (rest n mem).2⟩
@@ -91,7 +94,7 @@ private theorem published_cons (slots : Places) (acc : List String) (name : Stri
       (if live then name :: acc else acc).reverse ++ published slots := by
   cases live <;> simp [published]
 
-private theorem collect_sound (read : exitNames.collect resolve params args exit tokens seen acc = .ok out) :
+private theorem collect_sound (read : exitNames.collect resolve params (findArg args) exit tokens seen acc = .ok out) :
     ∃ slots, Mentions resolve params args exit tokens slots ∧ Fresh seen slots ∧
       acc.reverse ++ published slots = out := by
   induction tokens generalizing seen acc with
@@ -110,7 +113,7 @@ private theorem collect_sound (read : exitNames.collect resolve params args exit
 
 private theorem Mentions.collect (mentions : Mentions resolve params args exit tokens slots)
     (fresh : Fresh seen slots) :
-    exitNames.collect resolve params args exit tokens seen acc = .ok (acc.reverse ++ published slots) := by
+    exitNames.collect resolve params (findArg args) exit tokens seen acc = .ok (acc.reverse ++ published slots) := by
   induction mentions generalizing seen acc with
   | nil => simp [exitNames.collect, published, pure, Except.pure]
   | grant marker _ ih => rw [grant_step marker]; exact ih fresh
@@ -119,13 +122,13 @@ private theorem Mentions.collect (mentions : Mentions resolve params args exit t
     rw [published_cons]
     exact (step_iff plain).mpr ⟨_,_,specified,available,ih tail⟩
 
-theorem exitNames_iff : exitNames resolve params args entry exit = .ok names ↔
+theorem exitNames_iff : exitNames resolve params (findArg args) entry exit = .ok names ↔
     Outputs resolve params args entry exit names := by
   constructor
   · intro read
     obtain ⟨slots,m,_,result⟩ := collect_sound read
     exact ⟨slots,m,result⟩
   · rintro ⟨slots,m,rfl⟩
-    exact m.collect (seen := []) (acc := []) (by simp [Fresh])
+    exact m.collect (seen := {}) (acc := []) (by simp [Fresh])
 
 end ViveProofs.CoreSyntax.Resolved

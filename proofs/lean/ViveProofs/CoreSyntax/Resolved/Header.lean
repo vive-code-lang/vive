@@ -21,15 +21,54 @@ open Vive.Source (Signature Formal)
 open Vive.Frontend.Header (Resolve distinct)
 open CoreSyntax.Header (bind_iff)
 
-def Defaults (s : Signature) (args : List Slot) :=
-  ∀ row ∈ (s.logical.bind (·.defaults?)).getD [], Vive.Frontend.Header.defaultFits args row
+private def table (args : List Slot) :=
+  args.foldr (fun arg t => t.insert arg.name arg) ({} : Std.HashMap String Slot)
 
-theorem defaults_iff : Vive.Frontend.Header.checkDefaults s args = .ok () ↔ Defaults s args := by
+private theorem table_cons (s : Slot) (args : List Slot) :
+    table (s :: args) = (table args).insert s.name s := rfl
+
+private theorem slot_at (args : List Slot) (name : String) :
+    (table args)[name]? = findArg args name := by
+  induction args with
+  | nil => simp [table,findArg]
+  | cons x xs ih =>
+    by_cases same : x.name = name <;> simp [same,table_cons,Std.HashMap.getElem?_insert,ih,findArg,List.find?_cons]
+
+private theorem member (args : List Slot) (name : String) :
+    name ∈ table args ↔ name ∈ args.map (·.name) := by
+  induction args with
+  | nil => simp [table]
+  | cons x xs ih =>
+    simp only [table_cons,Std.HashMap.mem_insert,beq_iff_eq,ih,List.map_cons,List.mem_cons]
+    rw [eq_comm (a := x.name)]
+
+private theorem count (args : List Slot) :
+    (table args).size ≤ args.length ∧ ((table args).size = args.length ↔ (args.map (·.name)).Nodup) := by
+  induction args with
+  | nil => simp [table]
+  | cons x xs ih =>
+    rw [table_cons,Std.HashMap.size_insert]
+    simp only [List.length_cons,List.map_cons,List.nodup_cons,member]
+    split <;> simp_all <;> omega
+
+theorem byName_iff : Vive.Frontend.Header.byName args = .ok lookup ↔
+    (args.map (·.name)).Nodup ∧ findArg args = lookup := by
+  unfold Vive.Frontend.Header.byName
+  change (if (table args).size == args.length then Except.ok (fun name => (table args)[name]?)
+    else Except.error "duplicate argument name") = .ok lookup ↔ _
+  have eq := funext (slot_at args)
+  simp only [eq, beq_iff_eq,(count args).2]
+  split <;> simp_all
+
+def Defaults (s : Signature) (args : List Slot) :=
+  ∀ row ∈ (s.logical.bind (·.defaults?)).getD [], Vive.Frontend.Header.defaultFits (findArg args) row
+
+theorem defaults_iff : Vive.Frontend.Header.checkDefaults s (findArg args) = .ok () ↔ Defaults s args := by
   unfold Vive.Frontend.Header.checkDefaults Defaults
   cases s.logical.bind (·.defaults?) with
   | none => simp [pure, Except.pure]
   | some values =>
-    cases found : values.find? (!Vive.Frontend.Header.defaultFits args ·) with
+    cases found : values.find? (!Vive.Frontend.Header.defaultFits (findArg args) ·) with
     | none => simpa [found, pure, Except.pure] using List.find?_eq_none.mp found
     | some row =>
       simp only [found, throw, Option.getD_some, reduceCtorEq, false_iff]
@@ -63,10 +102,11 @@ theorem read_iff : Vive.Frontend.Header.read resolve imports loc file name priva
   unfold Vive.Frontend.Header.read
   simp only [bind_iff, pure, Except.pure, Except.ok.injEq]
   constructor
-  · rintro ⟨n,decl,args,inputs,⟨⟩,uniq,⟨⟩,fits,yes,ok,no,err,caps,grants,rfl⟩
-    exact ⟨n,decl,arguments_iff.mp inputs,defaults_iff.mp fits,distinct_iff.mp uniq,exitNames_iff.mp ok,exitNames_iff.mp err,grants,rfl⟩
+  · rintro ⟨n,decl,args,inputs,lookup,index,⟨⟩,fits,yes,ok,no,err,caps,grants,rfl⟩
+    obtain ⟨uniq,rfl⟩ := byName_iff.mp index
+    exact ⟨n,decl,arguments_iff.mp inputs,defaults_iff.mp fits,uniq,exitNames_iff.mp ok,exitNames_iff.mp err,grants,rfl⟩
   · rintro ⟨n,c⟩
-    exact ⟨n,c.declaration,p.args,arguments_iff.mpr c.inputs,(),distinct_iff.mpr c.unique,(),defaults_iff.mpr c.defaults,
+    exact ⟨n,c.declaration,p.args,arguments_iff.mpr c.inputs,_,byName_iff.mpr ⟨c.unique,rfl⟩,(),defaults_iff.mpr c.defaults,
       p.yes,exitNames_iff.mpr c.success,p.no,exitNames_iff.mpr c.refusal,p.capabilities,c.grants,c.result.symm⟩
 
 namespace Contract

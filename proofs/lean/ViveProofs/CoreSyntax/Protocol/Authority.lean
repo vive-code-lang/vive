@@ -36,8 +36,7 @@ private theorem pick_eq : pick libs args yes no = collect libs args yes no := by
   · rfl
 
 private theorem read (s : Signature) : parseCapabilities libs s = collect libs (incoming s) (outgoing s s.ok) (outgoing s s.err) := by
-  change pick libs (incoming s) (signs (s.exitFields s.ok)) (signs (s.exitFields s.err)) = _
-  rw [pick_eq,exit_fields,exit_fields]
+  exact pick_eq
 
 theorem capabilities_iff (s : Signature) : parseCapabilities libs s = .ok f ↔ Authority libs s f := by
   rw [read]

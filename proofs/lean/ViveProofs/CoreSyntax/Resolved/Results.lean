@@ -42,6 +42,7 @@ theorem liveOnExit_iff : liveOnExit resolve params exit token name kind arg = .o
     by_cases vacant : type = "vacant"
     · simp [liveOnExit, Occupied, vacant, pure, Except.pure, eq_comm]
     simp only [Occupied, if_neg vacant, Declared, ← annotation_iff (name := name)]
+    rw [and_comm (a := token ∈ exit.fields)]
     cases ann : annotation name type with
     | error e => simp [liveOnExit, vacant, ann, bind, Except.bind, pure, Except.pure]
     | ok pair =>
@@ -51,7 +52,7 @@ theorem liveOnExit_iff : liveOnExit resolve params exit token name kind arg = .o
       | ok ty =>
         by_cases same : ty = arg.ty
         · subst ty
-          by_cases external : token ∈ exit.fields ∧ arg.ty.isHostBorrow = true
+          by_cases external : arg.ty.isHostBorrow = true ∧ token ∈ exit.fields
           · simp [liveOnExit, vacant, ann, resolved, external, bind, Except.bind, pure, Except.pure, throw]
           · cases origin with
             | none =>
@@ -59,7 +60,7 @@ theorem liveOnExit_iff : liveOnExit resolve params exit token name kind arg = .o
             | some o =>
               by_cases valid : arg.origins = some o <;>
                 simp [liveOnExit, vacant, ann, resolved, external, valid, bind, Except.bind, pure, Except.pure, throw, and_assoc]
-        · by_cases external : token ∈ exit.fields ∧ ty.isHostBorrow = true <;>
+        · by_cases external : ty.isHostBorrow = true ∧ token ∈ exit.fields <;>
             simp [liveOnExit, vacant, ann, resolved, external, same, bind, Except.bind, pure, Except.pure, throw]
 
 end ViveProofs.CoreSyntax.Resolved
