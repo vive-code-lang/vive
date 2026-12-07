@@ -363,6 +363,17 @@ run_cmd
   if (Vive.C.Scalar.Ordered.Trips.inspect? skips).isSome then throwError "accepted a skipped endpoint"
   let reversed := header.replace "(down ? first : extent - first - width)" "(down ? extent - first - width : first)"
   if (Vive.C.Scalar.Ordered.Span.inspect? reversed).isSome then throwError "accepted reversed span directions"
+  let gcc : Vive.C.Views.Runtime.Environment := ⟨[("__GNUC__","13")],fun _ => true⟩
+  let portable : Vive.C.Views.Runtime.Environment := ⟨[],fun _ => false⟩
+  let accepts := fun env text => (Vive.C.Views.Runtime.active? env false text).isSome
+  let changed := header.replace "!!(test), 0, 1.0" "!(test), 0, 1.0"
+  unless accepts gcc header && accepts portable changed && !accepts gcc changed do
+    throwError "wrong active host guard"
+  if (Vive.C.Views.Runtime.inspect? false changed).isSome then throwError "accepted a reversed host guard"
+  let twice := header.replace "VV_IF_INVALID(test) if (test)" "VV_IF_INVALID(test) if ((test),(test))"
+  let shadow := header ++ "\n#define __builtin_expect_with_probability(t,x,p) (x)\n"
+  if accepts portable twice || accepts gcc shadow || accepts gcc (header ++ "\n#undef VV_IF_INVALID\n") then
+    throwError "accepted a duplicated, shadowed or missing host guard"
   for big in [false,true] do
     let order := if big then "4321" else "1234"
     let endian := [("__ORDER_LITTLE_ENDIAN__","1234"),("__ORDER_BIG_ENDIAN__","4321"),("__BYTE_ORDER__",order)]

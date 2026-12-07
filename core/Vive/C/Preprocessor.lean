@@ -150,10 +150,13 @@ private def Scan.step (p : Settings) (s : Scan) (text : String) : Option Scan :=
     | "include" => return {s with includes := (arg, s.defs) :: s.includes}
     | _ => none
 
+def sourceLines (header : String) : Option (List String) := do
+  let unspliced := (header.replace "\r\n" "\n").replace "\\\n" ""
+  return (String.mk (← strip unspliced.toList .code [])).splitOn "\n"
+
 /-- Process a header with the definitions active at its inclusion site. -/
 def selectFrom (p : Settings) (defines : Defines) (header : String) : Option Source := do
-  let unspliced := (header.replace "\r\n" "\n").replace "\\\n" ""
-  let lines := (String.mk (← strip unspliced.toList .code [])).splitOn "\n"
+  let lines ← sourceLines header
   let s ← lines.foldlM (Scan.step p) { defs := defines, names := defines.map Prod.fst }
   guard s.branches.isEmpty
   return ⟨s.defs, s.linesRev.reverse, s.names, s.includes.reverse⟩

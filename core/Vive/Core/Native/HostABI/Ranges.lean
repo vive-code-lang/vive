@@ -76,7 +76,9 @@ private def indexedChecks (regions : List Region) (results : List String) (slice
        "  " ++ reject s!"!vv_reader_apart(regions, {writers.length}, row)", "  }"]
 
 private def overlaps (a b : String) := "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
-private def rejectWhen (failure test : String) := "  if (" ++ test ++ ") return " ++ failure ++ ";"
+private def rejectWhen (failure : String) (profiled : Bool) (test : String) :=
+  let branch := if profiled then "VV_IF_INVALID(" else "if ("
+  "  " ++ branch ++ test ++ ") return " ++ failure ++ ";"
 
 private def openRange (reject : String → String) (name : String) (r : Region) :=
   ["  vv_addr_range " ++ name ++ ";", reject (r.invalidEndpoints name)]
@@ -85,43 +87,48 @@ private def checkPair (reject : String → String) (a b : String) :=
   reject ("vv_addr_ranges_overlap(" ++ a ++ ", " ++ b ++ ")")
 
 private structure InputRegions where
-  shape : List String
+  invalid : List String
   regions : List Region
+  setup : List String := []
+
+private def InputRegions.checks (input : InputRegions) (reject : String → String) :=
+  input.setup ++ input.invalid.map reject
 
 private def inputRegions (layout : Layout) (owned : Std.HashSet Ty) (minimum : Option (LoadRuns.EntryMinimum proc))
-    (reject : String → String) (s : Slot) (i : Nat) : InputRegions := Id.run do
+    (s : Slot) (i : Nat) : InputRegions := Id.run do
   let p := s!"p{i}"
   let n := s!"n{i}"
   let x := s!"x{i}"
-  let aligned := fun name ty => reject s!"(uintptr_t){name} % alignof({ty})"
+  let unaligned := fun name ty => s!"(uintptr_t){name} % alignof({ty})"
+  let input := fun invalid regions => {invalid,regions : InputRegions}
   if isState s.ty then
-    return ⟨[aligned x (stateCarrier s.ty)], [.object (!(s.ty matches .ref _)) x]⟩
+    return input [unaligned x (stateCarrier s.ty)] [.object (!(s.ty matches .ref _)) x]
   if Snapshot.reads owned s then
     let ty := layout.ctype s.ty.referent
     let value := x ++ ".value"
     let domain := x ++ ".domain"
-    return ⟨[aligned value ty, aligned domain s!"void (*)({ty} *)"],
-      [.object false value, .object false domain]⟩
+    return input [unaligned value ty, unaligned domain s!"void (*)({ty} *)"]
+      [.object false value, .object false domain]
   let address := if owned.contains s.ty then some (s.ty, true) else Object.address? s
   if let some (elem, writable) := address then
     let carrier := if owned.contains elem then Snapshot.carrier elem true else layout.ctype elem
-    return ⟨[aligned x carrier], [.object writable x]⟩
+    return input [unaligned x carrier] [.object writable x]
   match s.ty with
   | .view _ elem | .slice elem =>
-    return ⟨[], [.elements s.ty.isExclusiveView p n (layout.ctype elem)]⟩
+    return input [] [.elements s.ty.isExclusiveView p n (layout.ctype elem)]
   | .host (.record name) =>
     let root := Region.object false x
     if let some fp := layout.viewABI.cBinding?.bind (HostView.C.footprint? · layout.hostViews name x) then
-      return ⟨reject root.invalid :: fp.invalid.map reject, fp.ranges.map (.range false)⟩
-    return ⟨[], [root]⟩
+      return input (root.invalid :: fp.invalid) (fp.ranges.map (.range false))
+    return input [] [root]
   | .host (.slice _) =>
-    return ⟨[reject s!"{n} > SIZE_MAX / sizeof *{p}"], [.range false s!"{p}, {n} * sizeof *{p}"]⟩
+    return input [s!"{n} > SIZE_MAX / sizeof *{p}"] [.range false s!"{p}, {n} * sizeof *{p}"]
   | .span =>
     let (helper, bound) := match minimum.filter (·.source == i) with
       | some m => ("vv_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
       | none => ("vv_word_span_size", "")
-    return ⟨[s!"  size_t b{i};", reject s!"!{helper}({p}, {n}{bound}, &b{i})"], [.range false s!"{p}, b{i}"]⟩
-  | _ => return ⟨[], [.range (s.ty.byteCarrier == .mutbytes) s!"{p}, {n}"]⟩
+    return ⟨[s!"!{helper}({p}, {n}{bound}, &b{i})"], [.range false s!"{p}, b{i}"], [s!"  size_t b{i};"]⟩
+  | _ => return input [] [.range (s.ty.byteCarrier == .mutbytes) s!"{p}, {n}"]
 
 /-- The caller owns the supplied storage. Each result occupies a writable place,
     so it must be disjoint from every other result and every nonempty view. -/
@@ -129,11 +136,15 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
     (wordResults fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) (failure : String) : List String := Id.run do
   if views.isEmpty && results.length == 1 then return []
   let wordRange := fun n => (Region.object true n).extent
-  let reject := rejectWhen failure
-  let groups := views.map fun (s,i) => inputRegions layout owned minimum reject s i
-  let spanSizes := groups.flatMap (·.shape)
+  let groups := views.map fun (s,i) => inputRegions layout owned minimum s i
   let regions := groups.flatMap (·.regions)
   let readers := regions.countP (!·.writable)
+  -- A fixed input checked against a variable peer adds both shape and
+  -- alias branches. Compounding their miss estimates can make the
+  -- entire worker appear cold. Profile this preflight as one contract.
+  let mixed := readers < regions.length && regions.any Region.fixed && regions.any (!·.fixed)
+  let reject := rejectWhen failure mixed
+  let spanSizes := groups.flatMap (·.checks reject)
   let writers := regions.length - readers + results.length
   let pairs := pairCount readers writers
   let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
@@ -226,8 +237,8 @@ def bindRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Slot ×
     (same : Std.HashMap String String) : List String := Id.run do
   let outputs := "frame" :: results
   let clear := "  frame->owner = 0;"
-  let reject := rejectWhen "false"
-  let groups := views.map fun (s,i) => ((s,i), inputRegions layout owned minimum reject s i)
+  let reject := rejectWhen "false" false
+  let groups := views.map fun (s,i) => ((s,i), inputRegions layout owned minimum s i)
   let (mutable,shared) := groups.partition fun (_,g) => g.regions.any (·.writable)
   let writes := outputs.map (Region.object true) ++ mutable.flatMap (·.2.regions)
   let regions := groups.flatMap (·.2.regions)
@@ -250,13 +261,13 @@ def bindRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Slot ×
     if r.fixed then [reject r.invalid] else openRange reject (span r i) r
   let (fixed,dynamic) := mutable.partition fun (_,g) => g.regions.all (·.fixed)
   let ws := writes.zipIdx
-  let openWrites := dynamic.flatMap (·.2.shape) ++ (ws.filter (!·.1.fixed)).flatMap admit
-  let first := fixed.flatMap (·.2.shape) ++ (ByteRanges.guardRows (·.1.writable) ws.reverse).reverse.flatMap
+  let openWrites := dynamic.flatMap (·.2.checks reject) ++ (ws.filter (!·.1.fixed)).flatMap admit
+  let first := fixed.flatMap (·.2.checks reject) ++ (ByteRanges.guardRows (·.1.writable) ws.reverse).reverse.flatMap
     fun (w,prior) => (if w.1.fixed then admit w else []) ++ prior.map (check w)
   let each := shared.flatMap fun ((_,i),g) =>
     let ranges := (g.regions.zipIdx writes.length).flatMap fun r => admit r ++ ws.map (check r)
     ["  if (!reuse || !(" ++ same[s!"x{i}"]! ++ ")) {"] ++
-      (g.shape ++ ranges).map ("  " ++ ·) ++ ["  }"]
+      (g.checks reject ++ ranges).map ("  " ++ ·) ++ ["  }"]
   return ["  const bool reuse = " ++ String.intercalate " && " keep ++ ";", clear] ++
     openWrites ++ ["  if (!reuse) {"] ++ first.map ("  " ++ ·) ++ ["  }"] ++ each
 

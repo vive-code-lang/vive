@@ -520,6 +520,14 @@ static inline bool vv_byte_windows_fit(uint64_t len, uint64_t first, uint64_t wi
     return !travel.hi && travel.lo <= room;
 }
 
+/* Exports reject malformed host ranges before entering the worker. Keep
+   that worker hot across a sequence of such checks in GCC's cost model. */
+#if defined(__GNUC__) && __GNUC__ >= 9 && !defined(__clang__)
+#define VV_IF_INVALID(test) if (__builtin_expect_with_probability(!!(test), 0, 1.0))
+#else
+#define VV_IF_INVALID(test) if (test)
+#endif
+
 /* Byte capacity of a host range, including the last address. On flat
    targets unsigned negation gives UINTPTR_MAX - base + 1 for a live
    object and zero for null. */

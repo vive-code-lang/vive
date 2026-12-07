@@ -49,11 +49,39 @@ def dispatch (env : Environment) (src : Source) (big : Bool) : Option ByteIO.Wor
     | .identity => some ⟨alt.width,big,false⟩
     | .swapped => some ⟨alt.width,big,true⟩
 
+def plainGuard := "(test) if (test)"
+def hintedGuard := "(test) if (__builtin_expect_with_probability(!!(test), 0, 1.0))"
+
+/-- Readers without the target's full preprocessor environment check both
+    definitions. Include any later redefinition or undefinition. -/
+def guardDefinitions (header : String) : Option (List String) := do
+  let mut forms := []
+  for text in ← Preprocessor.sourceLines header do
+    let line := text.trim
+    if line.startsWith "#" then
+      let (directive,tail) := Preprocessor.identifier (line.drop 1).trimLeft
+      if directive == "define" || directive == "undef" then
+        let (key,expansion) := Preprocessor.identifier tail.trim
+        guard (key != "if" && key != "__builtin_expect_with_probability")
+        if key == "VV_IF_INVALID" then
+          guard (directive == "define")
+          forms := expansion :: forms
+  return forms.reverse
+
+/-- Both forms test the predicate once. The builtin returns its first
+    argument, whose truth value is unchanged by double negation. -/
+abbrev InvalidBranch (env : Environment) (src : Source) : Prop :=
+  src.macros.lookup "if" = none ∧
+  (src.macros.lookup "VV_IF_INVALID" = some plainGuard ∨
+   src.macros.lookup "VV_IF_INVALID" = some hintedGuard ∧
+   src.macros.lookup "__builtin_expect_with_probability" = none ∧ env.builtin "__builtin_expect_with_probability" = true)
+
 structure Active (env : Environment) (big : Bool) (header : String) where
   source : Source
   selected : env.select header = some source
   literal : source.macros.lookup "VV_LITERAL" = some "(T) (T)"
   address : source.macros.lookup "vv_arg_address" = some "(...) (&(__VA_ARGS__))"
+  invalid : InvalidBranch env source
   host : ByteIO.Host
   parsed : copies env source big = some host
 
@@ -61,12 +89,11 @@ def active? (env : Environment) (big : Bool) (header : String) : Option (Active 
   match selected : env.select header with
   | none => none
   | some src =>
-    if lit : src.macros.lookup "VV_LITERAL" = some "(T) (T)" then
-      if arg : src.macros.lookup "vv_arg_address" = some "(...) (&(__VA_ARGS__))" then
-        match parsed : copies env src big with
-        | some host => some ⟨src,selected,lit,arg,host,parsed⟩
-        | none => none
-      else none
+    if h : src.macros.lookup "VV_LITERAL" = some "(T) (T)" ∧
+        src.macros.lookup "vv_arg_address" = some "(...) (&(__VA_ARGS__))" ∧ InvalidBranch env src then
+      match parsed : copies env src big with
+      | some host => some ⟨src,selected,h.1,h.2.1,h.2.2,host,parsed⟩
+      | none => none
     else none
 
 end Vive.C.Views.Runtime

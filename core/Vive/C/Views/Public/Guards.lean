@@ -16,7 +16,7 @@ structure Reader where
   reject : Reject
   elements : Extent := fun _ => none
 
-def helpers := ["vv_byte_range_valid","vv_byte_ranges_overlap","vv_addr_range_open","vv_addr_ranges_overlap",
+def helpers := ["VV_IF_INVALID","vv_byte_range_valid","vv_byte_ranges_overlap","vv_addr_range_open","vv_addr_ranges_overlap",
   "vv_element_range_valid","vv_element_range_open"]
 
 private def Reader.valid (r : Reader) (name : String) (cached : Bool) (ts : Tokens) :
@@ -53,12 +53,14 @@ private def disjunction (r : Reader) (cache : Cache) : Nat → Tokens → Option
     | _ => none
 
 private def next (r : Reader) (cache : Cache) : Tokens → Option (Cache × List Nat × List Test × Tokens)
-  | .name "vv_addr_range" :: .name id :: .symbol ";" :: .name "if" :: .symbol "(" :: .symbol "!" ::
+  | .name "vv_addr_range" :: .name id :: .symbol ";" :: .name check :: .symbol "(" :: .symbol "!" ::
     .name op :: .symbol "(" :: .symbol "&" :: .name dest :: .symbol "," :: ts => do
+    guard (check == "if" || check == "VV_IF_INVALID")
     guard (Scalar.Lexer.identifier id && id == dest && (cache.lookup id).isNone)
     let (ids,v,.symbol ")" :: .symbol ")" :: tail) ← r.valid op true ts | none
     return ((id,v)::cache,ids,[⟨.valid v,true⟩],← r.reject tail)
-  | .name "if" :: .symbol "(" :: ts => do
+  | .name "if" :: .symbol "(" :: ts
+  | .name "VV_IF_INVALID" :: .symbol "(" :: ts => do
     let (ids,tests,tail) ← disjunction r cache ts.length ts
     return (cache,ids,tests,← r.reject tail)
   | _ => none

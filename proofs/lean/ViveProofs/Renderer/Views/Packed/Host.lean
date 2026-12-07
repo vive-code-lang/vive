@@ -25,12 +25,12 @@ open C.Views.Runtime (Environment Active active? copies dispatch word)
 variable {env : Environment} {big : Bool} (rt : Active env big text)
 
 theorem selected : active? env big text = some rt := by
-  obtain ⟨src,read,lit,arg,h,choice⟩ := rt
+  obtain ⟨src,read,lit,arg,invalid,h,choice⟩ := rt
   unfold active?
   split <;> rename_i selected
   · cases read.symm.trans selected
   · cases read.symm.trans selected
-    simp only [lit,arg,↓reduceDIte]
+    rw [dif_pos (And.intro lit (And.intro arg invalid))]
     split <;> rename_i picked
     · cases choice.symm.trans picked
       rfl

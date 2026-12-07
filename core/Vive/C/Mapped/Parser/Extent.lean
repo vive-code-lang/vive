@@ -80,7 +80,8 @@ theorem resolved {scope : Footprints} (match_ : resolve scope ts = some (r,tail)
 
 private def limits (reject : Views.Guards.Reject) : Nat → Tokens → Option (List Limit × Tokens)
   | 0,ts => some ([],ts)
-  | n+1,.name "if" :: .symbol "(" :: ts => do
+  | n+1,.name "if" :: .symbol "(" :: ts
+  | n+1,.name "VV_IF_INVALID" :: .symbol "(" :: ts => do
     let (t,.symbol ")" :: ts) ← limit ts | none
     let (more,rest) ← limits reject n (← reject ts)
     return (t::more,rest)

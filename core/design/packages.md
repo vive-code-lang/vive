@@ -2670,6 +2670,13 @@ borrowed row. Small signatures compare ranges directly. See the
 [separation proof](../Vive/Core/ByteRanges/Sorted.lean) and
 [binding cost study](../../benchmarks/studies/core/compiler_exports/README.md#host-binding-costs).
 
+If a fixed-size input object and a variable-length input range must
+be disjoint, the entry tells GCC to expect the host checks to pass.
+Otherwise the combined branch estimates can discourage vectorization
+of the worker. Every check still runs in its original order, and a
+failed check still returns before the worker runs. The hint says
+nothing about refusals inside the worker.
+
 Input values, handle types and faults are checked on every call.
 The caller supplies live storage for each invocation and can release
 it between calls. Use a separate call site for concurrent invocations.
