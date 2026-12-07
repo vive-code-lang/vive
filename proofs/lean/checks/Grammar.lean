@@ -115,6 +115,16 @@ fn cost() -> total:word
   discard <| IO.ofExcept (Vive.Source.parse columns)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "columns" columns .logical)
 
+  let measures := "static table Measures
+  a 3, (b, 7)
+  a 3
+fn score a b:word -> total:word
+  total = 0
+  static for value factor in Measures
+    total +%= value *% factor"
+  discard <| IO.ofExcept (Vive.Source.parse measures)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "shared literal rows" measures .logical)
+
   let continued := "fn probe() -> out:word
   static for (x, y) in [(2,3)
                         , (5,
