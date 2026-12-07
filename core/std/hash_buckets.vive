@@ -32,7 +32,7 @@ fragment ScanQuery
 fragment ReserveBucket
   n = cells.len
   cap = mask +% 1
-  if n < live_capacity(cap)?
+  if live_capacity(cap)? > n
     ..body
   n +%= 1
   buckets .. n ?
@@ -53,7 +53,7 @@ family HashBuckets prefix Cell
   # Choose the smallest power-of-two backing at or above cap that fits need.
   private buckets edit cap, need
     size:
-    if need <= live_capacity(cap)? return
+    if live_capacity(cap)? >= need return
     guard cap <= i64.max
     cap +%= cap
     cap = max(cap, 8)
