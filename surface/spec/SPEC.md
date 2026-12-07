@@ -144,6 +144,15 @@ A physical module can define an indented logical procedure using `fn`. A paramet
 
 A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. The typed form `fn identity n:word -> :word` also accepts an indented body or an expression introduced by `=`. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
 
+For an anonymous result, the last outermost line of an indented body
+may be a value. The line supplies the success role in the same way
+as an inline result. A name, literal, field, index, contextual
+constructor, parenthesized expression or operator expression can
+occupy this position. A line beginning with a call keeps its statement
+meaning. Use `return lookup(key)?` to publish a call's result. An
+early exit uses its explicit `return` or `fail`. Evaluation, refusal
+and cleanup follow the ordinary exit rules. [Located tail result](../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
+
 A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.

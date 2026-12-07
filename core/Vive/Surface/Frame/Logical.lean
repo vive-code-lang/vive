@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Updates
+import Vive.Surface.Frame.Logical.Terminal
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Codes
 
@@ -149,7 +150,7 @@ def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do
   let s := h.expression[0]!.toSite
   let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
-    else #[s.token "return"] ++ h.expression
+    else Terminal.result h.expression
   prepareBody path (body.push (s.token "<eof>")) tables h.codeNames
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
@@ -159,10 +160,13 @@ def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
       {t with text := privateSymbol t.text}
     else t
 
+def Header.indented (h : Header) (ts : Array Token) : Array Token :=
+  if h.outputs.any (·.name == anonymousResult) then Terminal.mark ts else ts
+
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
   let tokens ← lexFrame path source firstLine
-  if h.expression.isEmpty then prepareBody path (privateTokens sites tokens) tables h.codeNames
+  if h.expression.isEmpty then prepareBody path (h.indented (privateTokens sites tokens)) tables h.codeNames
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path tables

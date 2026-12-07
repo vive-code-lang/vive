@@ -132,6 +132,14 @@ proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
 <h3 id="declare-inputs-and-the-two-exits">Declare inputs and the two exits</h3>
 <p>A physical module can define an indented logical procedure using <code>fn</code>. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. <code>edit</code> allows an in-place update, <code>val</code> requests value transport and <code>take</code> consumes the place on success. The ordered list after <code>-&gt;</code> names the values returned on success. An output declared there is vacant on entry. A previously declared <code>take</code> parameter may also be returned.</p>
 <p>A logical procedure can publish one value without giving its destination a name. <code>fn identity n =&gt; n</code> uses the module’s <code>places:</code> default as the result type. An indented body can follow <code>=&gt;</code> on the next line. The typed form <code>fn identity n:word -&gt; :word</code> also accepts an indented body or an expression introduced by <code>=</code>. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in <code>if try identity(.., answer)</code>. The destination is vacant on entry and becomes live on success.</p>
+<p>For an anonymous result, the last outermost line of an indented body
+may be a value. The line supplies the success role in the same way
+as an inline result. A name, literal, field, index, contextual
+constructor, parenthesized expression or operator expression can
+occupy this position. A line beginning with a call keeps its statement
+meaning. Use <code>return lookup(key)?</code> to publish a call's result. An
+early exit uses its explicit <code>return</code> or <code>fail</code>. Evaluation, refusal
+and cleanup follow the ordinary exit rules. <a href="../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean">Located tail result</a> · <a href="../../core/tests/integration/source_forms/logical_calls.py">Executable cases</a></p>
 <p>A <code>?place:Type</code> parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after <code>!</code> names outputs or consumed inputs that must be live on refusal. A typed place after <code>!</code> introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.</p>
 <p>A lexical <code>signature name(...)</code> shares an interface among <code>fn name: signature</code> declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.</p>
 <p>In a braced module, end each named signature or <code>signature:</code> declaration
@@ -1512,6 +1520,9 @@ logical-procedure = [ &quot;private&quot; | &quot;policy&quot; ], &quot;fn&quot;
                     ( ( logical-signature | grouped-signature | logical-frame-states | &quot;:&quot;, CORE-NAME ),
                       ( &quot;=&quot;, logical-value, NEWLINE | logical-body )
                     | [ procedure-inputs ], &quot;=&gt;&quot;, ( logical-value, NEWLINE | logical-body ) ) ;
+(* The final value belongs to an anonymous single-result declaration,
+   at the first statement's indentation. A named call or a control
+   transfer uses the ordinary statement syntax in that position. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
 code-default = &quot;codes&quot;, &quot;:&quot;, [ &quot;*&quot; ], code-import, { [ &quot;,&quot; ], code-import }, NEWLINE ;
 code-import = code-name, [ &quot;:&quot;, &quot;:&quot;, &quot;*&quot; ] ;

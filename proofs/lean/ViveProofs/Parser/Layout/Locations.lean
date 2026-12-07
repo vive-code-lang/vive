@@ -49,7 +49,12 @@ theorem Body.physical_sites (trace : Body h path source firstLine codes sites to
   obtain ⟨raw,input,prepared⟩ := trace
   have locations := prepared.locations input.marker
   cases input with
-  | physical _ ts scan => exact ⟨ts.toList,scan,fromSites Marks.locations locations⟩
+  | physical _ ts scan marked =>
+    refine ⟨ts.toList,scan,fromSites (Marks.locations (sites:=sites)) ?_⟩
+    intro t mem
+    obtain ⟨u,src,line,ord,col⟩ := locations t mem
+    obtain ⟨v,loc,same⟩ := marked.sites.1 u src
+    exact ⟨v,loc,line.trans same.line,ord.trans same.ordinal,Nat.le_trans col same.column⟩
   | inline ne => contradiction
 
 theorem Body.inline_sites (trace : Body h path source firstLine codes sites tokens) (ne : h.expression.isEmpty ≠ true) :

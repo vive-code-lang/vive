@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
+import ViveProofs.Parser.Layout.Terminal
 import ViveProofs.Parser.Layout.Transform
 import ViveProofs.Parser.Layout.Marks
 import ViveProofs.Parser.Layout.Calls.Preservation
@@ -24,14 +25,18 @@ def inlineBody (h : Header) :=
 
 inductive Input (h : Header) (path source : String) (firstLine : Nat) (sites : Array Frame.RowOrigin) : Array Token → Prop
   | physical (whole : h.expression.isEmpty = true) (tokens : Array Token)
-      (read : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok tokens.toList)) :
-      Input h path source firstLine sites (privateTokens sites tokens)
+      (read : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok tokens.toList))
+      (marked : Terminal.Indented h (privateTokens sites tokens) raw) :
+      Input h path source firstLine sites raw
   | inline (whole : h.expression.isEmpty ≠ true) (trivia : Grammar.Lexer.Silent true source.toList) :
       Input h path source firstLine sites (inlineBody h).toArray
 
 theorem Input.marker (h : Input header path source firstLine sites raw) : EndMarker raw := by
   cases h with
-  | physical _ _ read => exact Marks.marker (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)).last
+  | physical _ _ read marked =>
+    unfold EndMarker
+    rw [marked.sites.2]
+    exact Marks.marker (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)).last
   | inline =>
     unfold EndMarker
     rw [←Array.getLast?_toList]
@@ -311,17 +316,18 @@ theorem body_iff (h : Header) : h.body path source firstLine codes sites = .ok r
   · simp only [Frame.Logical.Header.body,if_pos empty,bind_result,lexFrame,Grammar.Lexer.lexMixed_ok_iff,prepare_iff]
     constructor
     · rintro ⟨ts,read,prepared⟩
-      exact ⟨_,.physical empty ts read,prepared⟩
+      exact ⟨_,.physical empty ts read ((Terminal.indent_iff ..).mp rfl),prepared⟩
     · rintro ⟨ts,read,prepared⟩
       cases read with
-      | physical _ raw read => exact ⟨raw,read,prepared⟩
+      | physical _ raw read marked =>
+        exact ⟨raw,read,by rw [(Terminal.indent_iff ..).mpr marked]; exact prepared⟩
       | inline ne => contradiction
   · rw [inline_iff h empty]
     constructor
     · rintro ⟨trivia,done⟩; exact ⟨_,.inline empty trivia,done⟩
     · rintro ⟨ts,read,prepared⟩
       cases read with
-      | physical e _ _ => contradiction
+      | physical e _ _ _ => contradiction
       | inline _ trivia => exact ⟨trivia,prepared⟩
 
 /-- Association of the logical output names with the declaration

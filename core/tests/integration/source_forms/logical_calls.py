@@ -285,6 +285,39 @@ fn caller n -> a b c:word
         assert check.returncode == 1 and diagnostic in check.stderr, check.stderr
 
 
+def check_terminal_results(work):
+    source = """places: word
+struct Row first last
+private fn row first last -> :Row
+  .(..)
+private fn last take read:Row =>
+  using read
+  read.last
+private fn item data:bytes<u16le> pos =>
+  if !data.len fail
+  data[pos]
+fn caller data:bytes<u16le> pos -> a b c
+  if !try item data pos value return ..0
+  pair := row(pos value)?
+  return last(move pair)?, pos, 1
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD])
+    check_framed(work)
+    data = (c.c_uint8 * 5)(1, 2, 3, 4, 5)
+    assert observe(fn, data, len(data), 1) == (1027, 1, 1)
+    assert observe(fn, data, len(data), 2) == (0, 0, 0)
+    assert observe(fn, data, 0, 0) == (0, 0, 0)
+    for ty in ("f32", "f64"):
+        (work / "caller.vive").write_text(f"fn caller x y:{ty} -> :{ty}\n  (x + y)\n")
+        check_framed(work)
+    entry = "fn missing data:bytes<u16le> pos =>\n"
+    for body in ("  item(data pos)?", "  data.item(pos)?", "  if pos\n    data[pos]"):
+        file = work / "bad.vive"
+        file.write_text(source + entry + body + "\n")
+        bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", file], capture_output=True)
+        assert bad.returncode == 1, body
+
+
 def check_result_lifetimes(work):
     fn = export(work, """places: word
 record Item value:word
@@ -2164,7 +2197,7 @@ def main():
         check_fragment_inputs, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
-        check_anonymous_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
+        check_anonymous_results, check_terminal_results, check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,

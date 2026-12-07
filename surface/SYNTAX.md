@@ -284,16 +284,21 @@ An expression beginning with `=>` belongs to the function that
 computes it. To share the result type, write `signature Read(x) -> :word`
 and `fn peek: Read = x` under `places: word`.
 
+An indented function with one anonymous result can end with a value
+at the same indentation as its first statement. Use `return` for
+early exits and to publish the result of a call. A call on a line
+of its own follows the ordinary statement rules.
+
 ```vive
 places: word
 private fn half x => x >> 1
 
 private fn first samples:view<u32> -> :u32
-  return samples[0]
+  samples[0]
 
 fn half_first samples:view<u32> =>
   if try first(.., value) return half(value)?
-  return 0
+  0
 ```
 
 ### Bind and return several results
