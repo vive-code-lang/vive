@@ -401,6 +401,8 @@ def main : IO Unit := do
   let mut sites := 0
   let mut workers := 0
   for q in graph.procs do
+    -- A method gets its body when a concrete caller selects an implementation.
+    if q.decl.isMethod || !q.decl.params.isEmpty then continue
     let l ← IO.ofExcept (Lowering.prepare graph q.decl.name "" false)
     if ["update","wrapping","signed_less","flags_differ","unsigned","quotient","remainder","shift","magnitude",
       "negative","same_on_overflow"].contains q.decl.name then
