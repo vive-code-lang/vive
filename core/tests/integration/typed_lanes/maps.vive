@@ -15,6 +15,12 @@ fn finite_words(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     dst[i] = f32(src.u32le[4 *% i]).bits < f32.inf.bits
 
+type Pixel = bytes<u32le>
+
+fn copy_cells(src:bytes, edit dst:mutbytes, row first n:word)
+  for i in ..n
+    dst.Pixel[first +% i] = src.u32le[(row <<% 3) +% (i <<% 2)]
+
 fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     pos = 4 *% i

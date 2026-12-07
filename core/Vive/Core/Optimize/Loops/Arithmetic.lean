@@ -112,9 +112,17 @@ structure Plan where
 
 def Plan.bounded (a : Plan) : Bool := a.maxLaps < top
 
-/-- A sum that is itself fitted as an address cannot wrap. Other sums
-    and high-product tests ask the same question of the recurrence bound. -/
-def select (defs : Definitions p) (r : Region) (sums : Std.HashSet SSA.Value) :
+/-- A guarded address is a positive multiple of a nonnegative sum. Both
+    the sum and any smaller multiple fit whenever the address does. -/
+private def covered (units : Std.HashMap SSA.Value Nat) (test : SSA.WordFacts.Fits) : Bool :=
+  match test.op, test.left, test.right with
+  | .add, _, _ => units.contains test.result
+  | .mul, .use v, .literal k | .mul, .literal k, .use v =>
+    units[v]?.any (k.toNat ≤ ·)
+  | _, _, _ => false
+
+/-- Use fitted addresses before asking for a bound on a recurrence. -/
+def select (defs : Definitions p) (r : Region) (units : Std.HashMap SSA.Value Nat) :
     Plan := Id.run do
   let mut out : Plan := {}
   let mut memo : Memo := {}
@@ -123,7 +131,7 @@ def select (defs : Definitions p) (r : Region) (sums : Std.HashSet SSA.Value) :
     if pc == r.header || defs.decisions.contains pc then continue
     let .step (.cmp cmp a b) .. := p.graph.sites[pc]!.instruction | continue
     let some test := SSA.WordFacts.noWrap? p cmp a b | continue
-    if sums.contains test.result then
+    if covered units test then
       out := {out with tests := out.tests.insert pc}
       continue
     let (x,m) := (project p r test.left).run memo
@@ -143,30 +151,63 @@ def select (defs : Definitions p) (r : Region) (sums : Std.HashSet SSA.Value) :
       out := {tests := out.tests.insert pc, maxLaps := min out.maxLaps laps}
   return out
 
-/-- Project an invariant plus a zero-based induction into one stream.
-    Unlike a modular expression, its fitted endpoint proves both the
-    address and the addition that produced it. -/
+/-- Recover a constant factor applied to a slot during this lap. Before
+    entry, the stored product itself is already an invariant. -/
+private def factor (p : CheckedProc) (r : Region) (v : SSA.Value) : SSA.Value × Int := Id.run do
+  let .result pc _ true := v | return (v,1)
+  unless r.contains pc do return (v,1)
+  match p.graph.sites[pc]!.instruction with
+  | .step (.bin .mul _ (.literal k) (.use w)) ..
+  | .step (.bin .mul _ (.use w) (.literal k)) .. => return (w,Linear.signed k)
+  | .step (.bin .shl _ (.use w) (.literal k)) .. => return (w,Linear.signed ((1 : UInt64) <<< (k % 64)))
+  | _ => return (v,1)
+
+structure Translation where
+  span : Span
+  sum : SSA.Value
+  unit : Nat
+
+/-- Recover `(base * scale + lap * step) * unit` for a zero-based cursor. -/
 def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
-    Array (Span × SSA.Value) := Id.run do
+    Array Translation := Id.run do
   unless !t.postTest && t.phase == 0 && t.step == 1 && t.relation == .less do return #[]
   let some recu := f.recurrences.find? (·.home == t.counter) | return #[]
   unless recu.initial.all (·.2 == .literal 0) do return #[]
-  let base? : SSA.Word → SSA.Word → Option Arg := fun i b => do
-    let .use index := i | none
+  let base? : SSA.Word → SSA.Word → Option (Arg × Int × Int) := fun i b => do
+    let .use cursor := i | none
+    let (index,step) := factor p r cursor
     guard (index == recu.value)
-    let .use base := b | none
+    let .use start := b | none
+    let (base,scale) := factor p r start
     match base with
     | .param pc _ | .result pc .. => guard (!r.contains pc)
     | .input _ => pure ()
     | _ => none
-    headerArg? p r base
+    return (← headerArg? p r base,scale,step)
+  let unscaled := fun (s : Span) => s.scale == 1 && s.step == 1
+  let address? := fun pc (a : Optimizer.Access) => do
+    let .reg slot := a.index | none
+    let v ← p.graph.valueAt? pc slot
+    let (sum,unit) := factor p r v
+    let .result defPC _ true := sum | none
+    let .step (.bin .add _ x y) .. := p.graph.sites[defPC]!.instruction | none
+    let (base,scale,step) ← base? x y <|> base? y x
+    guard (unit > 0 && scale > 0 && step > 0)
+    let s : Span := ⟨pc,a.owner,a.width,base,scale*unit,0,step*unit⟩
+    guard (s.scale < (UInt64.size : Int) && (unscaled s || s.step == (a.width : Int)))
+    return (⟨s,sum,unit.toNat⟩ : Translation)
+  -- Version scaled streams together. A remaining indexed refusal in the
+  -- hot lap can prevent native vectorization of the longer version.
+  -- Both lists visit accesses in ascending instruction order.
+  let mut cursor := 0
+  let mut complete := true
   let mut out := #[]
   for pc in r.members do
     let some a := Optimizer.Access.atInstr p.code[pc]! | continue
-    let .reg slot := a.index | continue
-    let some v@(.result defPC _ true) := p.graph.valueAt? pc slot | continue
-    let .step (.bin .add _ x y) .. := p.graph.sites[defPC]!.instruction | continue
-    let some base := base? x y <|> base? y x | continue
-    out := out.push (⟨pc,a.owner,a.width,base,1,0,1⟩, v)
-  return out
+    let known := f.accesses[cursor]?.any (·.pc == pc)
+    if known then cursor := cursor + 1
+    if let some hit := address? pc a then out := out.push hit
+    else if !known then complete := false
+  if complete then return out
+  return out.filter (unscaled ·.span)
 end Vive.Core.Loops.Arithmetic

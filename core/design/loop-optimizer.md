@@ -619,6 +619,16 @@ writes two bytes at `i * pitch`. For a nonempty loop ending just before
 arithmetic. If it passes, each write fits and the high word of each
 multiplication is zero. The source reads have their own guard.
 
+For [`copy_cells`](../tests/integration/typed_lanes/maps.vive), the source
+starts at a byte offset and the destination starts at a cell index.
+A run of `n` four-byte cells starting at cell `first` fits when
+`4 * (first + n) <= len(dst)` in mathematical integers. That one
+test covers the cell index, its conversion to bytes and the width
+of each write. The optimizer uses the same reasoning for a scaled
+base plus a contiguous stride when it can account for all indexed
+accesses. If a range fails to fit, the original loop preserves
+wrapping byte offsets, checked cell offsets and any earlier writes.
+
 For a [series of byte windows](../tests/integration/typed_lanes/maps.vive),
 `mark_rows` uses the loop index to open each row. When the layout stays
 fixed, one test covers the first and last window, even with a negative

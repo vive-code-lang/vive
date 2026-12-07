@@ -75,6 +75,15 @@ def map_frames():
 
     yield Frame("finite_words", (b"\xff" * 64,), bytes(17), (17,), False, b"\x01" * 16 + b"\x00")
 
+    # The byte offset can wrap. The complete-cell offset must still fit.
+    src, dst = bytes(range(32)), b"!" * 32
+    for row, first, n, moved in [(1, 1, 6, 6), (1, 1, 7, 6), (0, 3, 6, 5),
+                                 (1 << 61, 0, 8, 8), (0, 1 << 62, 8, 0), (0, 1 << 62, 0, 0)]:
+        out = bytearray(dst)
+        at = 8 * row % (1 << 64)
+        out[4 * first:4 * (first + moved)] = src[at:at + 4 * moved]
+        yield Frame("copy_cells", (src,), dst, (row, first, n), moved == n, bytes(out))
+
     # A scalar read can refuse between rows after full groups have committed.
     keys = struct.pack("<III", 0, 0x80000000, 31)
     for width, size in ((3, 12), (16, 12), (16, 11), (17, 12), (47, 12)):

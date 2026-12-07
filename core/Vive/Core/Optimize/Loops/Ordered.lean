@@ -111,7 +111,7 @@ def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool :
   unless f.trip == some c.trip do return false
   let spans := Std.HashMap.ofList (f.accesses.toList.map fun s => (s.pc,s))
   let derived := Thunk.mk fun _ => Std.HashMap.ofList
-    ((Arithmetic.translated p r f c.trip).toList.map fun (s,_) => (s.pc,s))
+    ((Arithmetic.translated p r f c.trip).toList.map fun t => (t.span.pc,t.span))
   let bases := if c.fit.windows.isEmpty then #[] else defs.entryBases r c.trip.limit c.spans
   for s in c.spans, i in [:c.spans.size] do
     unless spans[s.pc]? == some s || derived.get[s.pc]? == some s do return false
@@ -299,12 +299,13 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   if bulk.isNone && trip.distance?.isSome && r.entries.all (·.target == r.header) then
     let extra := Arithmetic.translated p r f trip
     let existing := Std.HashSet.ofList (spans.toList.map (·.pc))
-    let mut sums := {}
-    for (s,v) in extra do
+    let mut units := {}
+    for t in extra do
+      let s := t.span
       if eligible s && !proved s.pc && !existing.contains s.pc then
         streams := streams.push s
-        sums := sums.insert v
-    arithmetic := Arithmetic.select defs r sums
+        units := units.insert t.sum (max t.unit (units.getD t.sum 0))
+    arithmetic := Arithmetic.select defs r units
     let covered := fun pc => arithmetic.tests.contains pc || defs.decisions.contains pc
     if let some (plan,tests) := FieldRanges.select? p r ranges covered then
       fields := plan
