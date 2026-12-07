@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports byte_io byte_index owned_vector swap
+places: word
+arithmetic wrapping
+
+# A short key fits beside its length tag. For a longer key, the last
+# eight bytes seed the fold, overlapping the preceding word on a partial
+# tail. Fold both halves of the product so high bytes reach the low bits.
+fn byte_key_digest src:bytes =>
+  n = src.len
+  if !n return 0
+  if n < 8
+    expand ByteSuffix src n key
+    return key | n
+  key = src.u64le[n - 8] ^ n
+  count = (n - 1) >> 3
+  factor = 0x9e3779b97f4a7c15
+  for i in ..count
+    mulhi high key factor
+    key = (key *% factor) ^ high ^ src.u64le[8 * i]
+  key
+
+# Byte keys and their values keep encounter order after the index is dropped.
+private mobile record ByteEntry<P> start size:word value:P
+private mobile record BytePool<P>
+  data:buffer<u8>
+  rows:buffer<ByteEntry<P>>
+
+fn byte_pool_new<P>() -> result:BytePool<P> = ..0
+
+type BytePoolIndex<P> = ByteIndex<BytePool<P>>
+
+fn byte_pool_index<P> reserve -> index:BytePoolIndex<P>
+  byte_index_init<BytePool<P>> .. ?
+
+fn byte_pool_len<P> pool:&BytePool<P> => pool.rows.len
+
+fn byte_pool_value<P> pool:&BytePool<P> id -> value:&P@pool = &pool.rows[id].value
+
+fn byte_pool_replace<P> edit pool:BytePool<P> id take value:P ! value
+  swap(edit pool.rows[id].value value)?
+  drop value
+
+fn byte_pool_key<P> pool:&BytePool<P> id -> key:u8[]@pool
+  ..row := &pool.rows[id]
+  return pool.data[start,size]
+
+private digest_key<P> edit policy:&BytePool<P> edit query:bytes -> hash
+  return byte_key_digest(query)?
+
+private same_key<P> edit policy:&BytePool<P> edit query:bytes edit held:&word -> same
+  dup i held
+  return byte_pool_key(policy, i)? == query
+
+impl ByteQuery for BytePool<P>
+  type Key = word
+  digest = digest_key<P>
+  matches = same_key<P>
+
+fn byte_pool_reserve<P> edit ..pool:BytePool<P> count size
+  rows.vector_reserve(count)?
+  data.vector_reserve(size)?
+
+# Reserve both buffers before publishing either length.
+private append_key<P> edit policy:BytePool<P> edit query:bytes val hash take initial:P ! initial
+  size = query.len
+  byte_pool_reserve(edit policy, 1, size)?
+  with edit policy as ..
+    start = data.len
+    data.vector_extend_bytes_reserved(query)?
+    row = ByteEntry<P>(start size, move initial)
+    if try buffer.put(rows row) return
+    unpack row start size initial
+    fail
+
+impl ByteBuilder for BytePool<P>
+  type Initial = P
+  append = append_key<P>
+
+# Keep the lookup with its ordered keys when both share a lifetime.
+private mobile record ByteTable<P>
+  index:BytePoolIndex<P>
+  pool:BytePool<P>
+
+fn byte_table_new<P>() -> result:ByteTable<P>
+  using on fail index := byte_pool_index<P>(0)?
+  return .(move index, ..0)
+
+fn byte_table_len<P> table:&ByteTable<P> => table.pool.rows.len
+
+fn byte_table_at<P> table(pool):&ByteTable<P> id -> key:u8[]@table, value:&P@table
+  row(start size) := &pool.rows[id]
+  return pool.data[start,size], &row.value
+
+fn byte_table_finish<P> take table:ByteTable<P> -> pool:BytePool<P>
+  unpack table index pool
+  drop index
+
+method byte_table_edit_value<P,A> in value:P args:A ok = err =
+
+private edit_payload<P,A> edit value:P, edit args:A
+  invoke byte_table_edit_value value args ?
+
+fn byte_table_edit<P,A> edit table:ByteTable<P> id, edit args:A
+  invoke edit_payload table.pool.rows[id].value args ?
+
+# Each hashed operation takes byte_key_digest of the exact query.
+# Intern keeps the first value. Refusal returns the initializer.
+signature PoolInput query:bytes
+signature HashedInput ..PoolInput val hash:word
+static for op Input in [intern PoolInput, intern_hashed HashedInput]
+  fn byte_pool_{op}<P> edit index:BytePoolIndex<P> edit policy:BytePool<P> ..Input take initial:P -> selected:word ! initial
+    invoke byte_index_{op} .. unused ?
+    drop unused
+
+  fn byte_table_{op}<P> edit ..table:ByteTable<P> ..Input take initial:P -> selected:word ! initial
+    invoke byte_pool_{op} index pool .. ?
+
+fn byte_table_get<P> table:&ByteTable<P> query:bytes -> value:&P@table
+  invoke byte_index_get table.index table.pool query id ?
+  value = &table.pool.rows[id].value
+
+fn byte_table_put<P> edit ..table:ByteTable<P> query:bytes take initial:P ! initial
+  invoke byte_index_intern index pool query initial id unused ?
+  match unused
+    Published => return
+    Retained(rest) =>
+      move rest initial
+      invoke byte_pool_replace pool id initial ?

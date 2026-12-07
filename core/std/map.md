@@ -166,6 +166,37 @@ check still runs on digest matches. The example retries a refused append with
 its original owned buffer and reuses a retained buffer after a hit.
 [Byte index](byte_index.vive) · [Example](../tests/integration/objects/name_index.vive)
 
+## Keep keys and typed payloads in encounter order
+
+`byte_table_new<P>()` builds an empty table. Its first insertion copies the
+spelling into an arena, keeps the payload and assigns ordinal zero. Successive
+new spellings receive consecutive ordinals. `byte_table_intern` returns the
+ordinal. On a hit it keeps the resident payload and disposes of the incoming
+one. `byte_table_put` replaces and disposes of the old payload on a hit. Both
+return the incoming payload on refusal. To reuse a digest, pass
+`byte_key_digest(key)` and the same key to `byte_table_intern_hashed`.
+
+`byte_table_get` borrows the payload by spelling. `byte_table_at` borrows the
+spelling and payload by ordinal. For an in-place edit, bind
+`byte_table_edit_value<P,A>` to a procedure taking the payload and an argument
+of type `A`. `byte_table_edit` lends that payload to the procedure. Both exits
+preserve its edits. The table owns its index and keys privately.
+
+`byte_table_finish` consumes the table, releases its index and returns the
+ordered `BytePool<P>`. Read its ordinals from zero to `byte_pool_len(pool)`
+(exclusive) with `byte_pool_key` and `byte_pool_value`. `byte_pool_replace`
+updates a payload at its original ordinal and disposes of the displaced value.
+
+If separate owners hold the index and pool during construction, start with
+`byte_pool_index<P>(capacity)` and `byte_pool_new<P>()`. Intern into the same
+pair for its entire lifetime. Each index entry names the row appended by that
+pair. When lookup ends, drop the index and keep the pool. To recover the
+initializer on a hit, use `byte_index_intern` with that pair. It returns
+`Retained(initial)` on a hit and `Published` on a miss. Reading and finishing
+preserve payloads, including linear values.
+
+[Byte pool](byte_pool.vive) · [Checked example](../tests/integration/objects/ordered_fields.vive)
+
 ## Iteration and draining
 
 For a shared scan, create a cursor with `iter(view,cursor)`. Use

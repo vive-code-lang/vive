@@ -221,6 +221,7 @@ column bit. This is a worked example of `asm fragment` and `static for`.
 | What you need | Where to start |
 | --- | --- |
 | Index borrowed names by encounter order | [Byte index](map.md#assign-ordinals-to-borrowed-byte-strings) |
+| Keep ordered byte keys and typed payloads | [Byte pool](map.md#keep-keys-and-typed-payloads-in-encounter-order) |
 | Look up a key and borrow a field | [Generic maps](map.md) |
 | Move or edit values in a collection | [Vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), [ordered maps and sets](btree.md) |
 | Swap a field with another live value | [Generic swap](owned-vector.md#exchange-two-live-values) |
