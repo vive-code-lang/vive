@@ -66,7 +66,8 @@ Choose the close operation according to what you need to recover.
 ## Use a hash map
 
 Import [`owned_map_storage`](owned_map_storage.vive) for lookup, insertion,
-removal, occupied entries and capacity management. [`owned_map_core`](owned_map_core.vive)
+removal, capacity management, occupied entries and `map_edit` callbacks.
+[`owned_map_core`](owned_map_core.vive)
 adds the entry choice, disjoint edits, iterators and drains. [`owned_hash_map`](owned_hash_map.vive)
 includes these operations and adds lookups and removals by packed byte string.
 To keep the payload in your own rows, use a
