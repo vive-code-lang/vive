@@ -2481,9 +2481,7 @@ an <code>i8</code> result. A local place named <code>T</code> takes precedence f
 <pre><code class="language-vive">type Score = range&lt;-40,100&gt;
 type WideScore = range&lt;-40,100,i32&gt;
 
-fn update(x:Score, delta:Score) -&gt; result:WideScore
-  next = x + delta
-  return next
+fn update(x delta:Score) -&gt; result:WideScore = x + delta
 </code></pre>
 <p><code>Score</code> fits in an <code>i8</code>. With inputs <code>90</code> and <code>10</code>, the intermediate
 <code>100</code> fits and the conversion publishes it in an <code>i32</code>. With <code>90</code> and
@@ -2492,11 +2490,13 @@ upper bound. The generated C entry checks its restricted arguments and
 publishes the result only on success.
 <a href="../../core/tests/integration/integers/kernels.vive">Source</a> ·
 <a href="../../core/tests/integration/integers/README.md">Integer operations and examples</a></p>
-<p>A read of an integer variable, field or indexed element can fill a
-known integer destination when its entire declared interval fits.
-This includes value arguments, constructor fields, results, word
-indices and truth tests. A wider destination does not change the
-domain of an arithmetic expression. A fresh inferred variable keeps
+<p>An integer read, arithmetic result or conversion can fill a known
+integer destination when the destination admits the entire source
+interval. This includes value arguments, constructor fields, results,
+word indices and truth tests. Arithmetic and any explicit conversion
+finish in their own domains before the value widens. For a byte <code>i</code>,
+<code>row[i + 1]</code> therefore refuses at 255 even if the row has 257 elements.
+<code>row[i +% 1]</code> reads element zero instead. A fresh inferred variable keeps
 the type of its initializer. An edit, transfer or loan retains its
 original type. For a conversion that can refuse, use an explicit cast
 or a checked record constructor.

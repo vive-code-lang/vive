@@ -322,8 +322,25 @@ private def checkProduct (s : Site) (x y : String) : Compile Unit := do
   emit s ["mulhi",high,x,y]
   emit s ["eq",high,"0","?"]
 
+/-- A typed operation owns its arithmetic domain. Publish a total
+    promotion only once the operation has produced a value. -/
+private def scalarResult (s : Site) (ty : String) (dest expected : Option String)
+    (write : String → Compile Unit) : Compile String := do
+  let target := ((← dest.mapM placeType).join <|> expected).getD ty
+  let fit := (← get).shapes.integerFit (some ty) (some target)
+  if let .wider d := fit then
+    let out ← dest.elim (freshSlot target) pure
+    let src ← freshSlot ty
+    write src
+    integerInto s (some d) out src
+    return out
+  let out ← (if fit matches .identity then dest else none).elim (freshSlot ty) pure
+  write out
+  if dest == some out then return out
+  assignSlot s dest out
+
 private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
-    (wordOnly := false) (test := false) : Compile String := do
+    (wordOnly := false) (test := false) (expected : Option String := none) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
     unless (← get).ambientArithmetic && (comparison? t.text).isSome do
@@ -345,10 +362,9 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
         | "<<" => pure "shift_left" | ">>" => pure "shift_right"
         | "<<%" => pure "shl" | ">>%" => pure "shr"
         | _ => problem t "expected an integer operator"
-      let dst ← match dest with | some n => pure n | none => freshSlot ty
       let opcode := "int." ++ fn
-      emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
-      return dst
+      return ← scalarResult s ty dest expected fun dst =>
+        emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
   -- Checked addition observes the sum before it can publish the assignment.
   let out ← if test then conditionWord else resultPlace (if op == "+" then none else dest)
   if let some cmp := comparison? op then
@@ -388,8 +404,9 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
   | _ => problem t "unknown word operator"
   return out
 
-private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String :=
-  Observe.calculate t x y (emitArithmetic t x y dest)
+private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
+    (expected : Option String := none) : Compile String :=
+  Observe.calculate t x y (emitArithmetic t x y dest (expected := expected))
 
 private inductive ViewAccess where
   | load | store
@@ -833,14 +850,12 @@ private def bitsConstructor? (target : String) : Compile (Option (String × Core
   return some (name,ty)
 
 private def fromRawBits (site : Site) (ty : String) (repr : Core.Ty)
-    (bits : String) (dest : Option String) : Compile String := do
-  let dst ← if (← dest.mapM placeType).join == some ty then pure dest.get! else freshSlot ty
-  match repr with
-  | .fp p => emit site (["fp.from_bits",dst,bits] ++ if p == .binary32 then ["?"] else [])
-  | .word => emit site ["set",dst,bits]
-  | _ => emit site ["int.bits",dst,bits]
-  if dest == some dst then return dst
-  return ← assignSlot site dest dst
+    (bits : String) (dest : Option String) (expected : Option String := none) : Compile String :=
+  scalarResult site ty dest expected fun dst =>
+    match repr with
+    | .fp p => emit site (["fp.from_bits",dst,bits] ++ if p == .binary32 then ["?"] else [])
+    | .word => emit site ["set",dst,bits]
+    | _ => emit site ["int.bits",dst,bits]
 
 private def packedRead (site : Site) (precision : Option IEEE.Precision)
     (dest : Option String) (read : String → Compile Unit) : Compile String := do
@@ -1529,10 +1544,10 @@ mutual
     emit e.site ["bool-word",dst,result]
     return dst
 
-  /-- Indexing, word intrinsics and truth tests already require a word.
-      A call or arithmetic expression keeps its own result type. -/
+  /-- Coordinates and word intrinsics take the completed value. Keep
+      each operation in its operand domain, then widen if every value fits. -/
   private partial def wordInput (e : Expr) : Compile String :=
-    word e none (if e matches .name .. | .field .. | .index .. then some "word" else none)
+    word e none (some "word")
 
   private partial def readPath (e : Expr) (path : IndexedPath) (dest : Option String) : Compile String := do
     let out ← match dest with | some d => pure d | none => freshSlot path.ty
@@ -1771,7 +1786,7 @@ mutual
         return r
       | "-" =>
         if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
-        return ← arithmetic op "0" x dest
+        return ← arithmetic op "0" x dest expected
       | _ => problem op "unknown unary word operator"
     | .binary op lhs rhs =>
       if op.text == "&&" || op.text == "||" then return ← materialize e dest
@@ -1786,7 +1801,7 @@ mutual
       let (y,x) ← if mixed then
           (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
         else pure (y,x)
-      Observe.calculate op x y (emitArithmetic op x y dest (test := test))
+      Observe.calculate op x y (emitArithmetic op x y dest (test := test) (expected := expected))
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
       if let some part := EncodingPart.ofName? field.text then
@@ -1934,7 +1949,7 @@ mutual
       if let some (ty,repr) ← bitsConstructor? t.text then
         let #[arg] := args | problem t "from_bits expects one word"
         let x ← if repr matches .fp .. then wordInput arg else word arg
-        return ← fromRawBits t.toSite ty repr x dest
+        return ← fromRawBits t.toSite ty repr x dest expected
       let t := {t with text := ← callTarget t.text}
       if args.isEmpty then
         let name := Source.Targets.name t.text
@@ -1961,20 +1976,13 @@ mutual
               let (x,y) ← pair a b dest
               let p := (← floatType? x).getD ty
               return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
-            let resultTy := ((← dest.mapM placeType).join <|> expected).getD ty
-            let wider := s.shapes.widening? ty resultTy
-            let out ← (if wider.isSome then none else dest).elim (freshSlot ty) pure
-            let (x,y) ← pair a b (some out)
-            let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
-            let p ← integerPredicate t.toSite "lt" x y
-            let (u,v) := if t.text == "min" then (x,y) else (y,x)
-            choose t.toSite (fun yes no => emit t.toSite ["eq",p,"1","->",yes,no])
-              (assignSlot t.toSite (some out) u) (assignSlot t.toSite (some out) v)
-            if let some d := wider then
-              let result ← dest.elim (freshSlot resultTy) pure
-              integerInto t.toSite (some d) result out
-              return result
-            return out
+            return ← scalarResult t.toSite ty dest expected fun out => do
+              let (x,y) ← pair a b (some out)
+              let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
+              let p ← integerPredicate t.toSite "lt" x y
+              let (u,v) := if t.text == "min" then (x,y) else (y,x)
+              choose t.toSite (fun yes no => emit t.toSite ["eq",p,"1","->",yes,no])
+                (assignSlot t.toSite (some out) u) (assignSlot t.toSite (some out) v)
           let target := (← dest.mapM placeType).join.filter s.shapes.fixedInteger
           let (x,y) ← if let some ty := target then do
             let (x,y) ← pair a b
@@ -2000,16 +2008,14 @@ mutual
         return r
       if let some ty ← numericConstructor? t.text then
         let #[arg] := args | problem t "numeric conversion expects one argument"
-        let dst ← if (← dest.mapM placeType).join == some ty then pure dest.get! else freshSlot ty
-        if ty == "f32" || ty == "f64" then
-          if (decimalAtom? arg).isSome then discard <| value arg (some dst)
-          else discard <| toFloat t.toSite ty (← word arg) (some dst)
-        else if arg matches .literal .. | .unary { text := "-", .. } (.literal ..) then
-          discard <| value arg (some dst)
-        else if (← typedPredicate? arg (some dst) none).isNone then
-          castInto t.toSite dst (← word arg)
-        if dest == some dst then return dst
-        return ← assignSlot t.toSite dest dst
+        return ← scalarResult t.toSite ty dest expected fun dst => do
+          if ty == "f32" || ty == "f64" then
+            if (decimalAtom? arg).isSome then discard <| value arg (some dst)
+            else discard <| toFloat t.toSite ty (← word arg) (some dst)
+          else if arg matches .literal .. | .unary { text := "-", .. } (.literal ..) then
+            discard <| value arg (some dst)
+          else if (← typedPredicate? arg (some dst) none).isNone then
+            castInto t.toSite dst (← word arg)
       if wordConstructor t.text (← get).logical.isSome then
         let #[a] := args | problem t "Word expects one operand"
         let call ← expressionCall? a

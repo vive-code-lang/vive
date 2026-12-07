@@ -1782,10 +1782,16 @@ domain unchanged. For equal bounds with different representations,
 arithmetic keeps the left operand’s type. Wrapping and bitwise
 operations still require an unrestricted result.
 
-Writing `i16(floor)` gives the same guarantee. In `i16(floor +% 1)`,
-the addition wraps at eight bits before widening. If two names
-denote the same restricted range, converting between them just
-copies the value. See the [integer examples](../core/tests/integration/integers/kernels.vive).
+If `result` is an `i16`, write `result = floor +% 1`. The addition
+wraps at eight bits before the result widens. Use `i16(floor) + 1`
+to add at sixteen bits instead.
+
+For a byte index `i`, `items[i + 1]` refuses at 255. Write
+`items[i +% 1]` to wrap to zero or `items[word(i) + 1]` to reach
+index 256. Each access still checks the bounds of `items`.
+
+If two names denote the same restricted range, converting between
+them just copies the value. See the [integer examples](../core/tests/integration/integers/kernels.vive).
 
 When `x` is a `u16`, `word(x)` is still at most 65,535.
 In `dst.u16le[i] = word(x)`, the optimizer can prove the value fits

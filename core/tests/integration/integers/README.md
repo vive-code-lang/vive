@@ -6,9 +6,7 @@ Use a range to say which values are legal. Add a width when an interface require
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
 
-fn update(x:Score, delta:Score) -> result:WideScore
-  next = x + delta
-  return next
+fn update(x delta:Score) -> result:WideScore = x + delta
 ```
 
 ## Observe a refused update

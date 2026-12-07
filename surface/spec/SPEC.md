@@ -2718,9 +2718,7 @@ an `i8` result. A local place named `T` takes precedence for field access.
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
 
-fn update(x:Score, delta:Score) -> result:WideScore
-  next = x + delta
-  return next
+fn update(x delta:Score) -> result:WideScore = x + delta
 ```
 
 `Score` fits in an `i8`. With inputs `90` and `10`, the intermediate
@@ -2731,11 +2729,13 @@ publishes the result only on success.
 [Source](../../core/tests/integration/integers/kernels.vive) ·
 [Integer operations and examples](../../core/tests/integration/integers/README.md)
 
-A read of an integer variable, field or indexed element can fill a
-known integer destination when its entire declared interval fits.
-This includes value arguments, constructor fields, results, word
-indices and truth tests. A wider destination does not change the
-domain of an arithmetic expression. A fresh inferred variable keeps
+An integer read, arithmetic result or conversion can fill a known
+integer destination when the destination admits the entire source
+interval. This includes value arguments, constructor fields, results,
+word indices and truth tests. Arithmetic and any explicit conversion
+finish in their own domains before the value widens. For a byte `i`,
+`row[i + 1]` therefore refuses at 255 even if the row has 257 elements.
+`row[i +% 1]` reads element zero instead. A fresh inferred variable keeps
 the type of its initializer. An edit, transfer or loan retains its
 original type. For a conversion that can refuse, use an explicit cast
 or a checked record constructor.

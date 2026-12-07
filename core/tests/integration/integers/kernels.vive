@@ -53,9 +53,7 @@ fn higher_score(a:Score, b:ResultScore) -> best:Score
   if b > a
     best = Score(b)
 
-fn update(x:Score, delta:Score) -> result:WideScore
-  next = x + delta
-  return next
+fn update(x delta:Score) -> result:WideScore = x + delta
 
 fn update_or_keep(x delta:Score) -> result:i64
   result = x
@@ -67,6 +65,14 @@ private fn read_at(data:bytes, i:u8) -> value:word = data[i]
 fn lookup(i:u8, enabled:u16) -> result:word
   guard enabled
   return read_at("XYZ", i)?
+
+private fn next_slot(i:u8) -> :u8 = i +% 1
+
+fn slot_value(i:u8, strict:word) -> result:word
+  let row:word[257] = ..0
+  row[i +% 1] = 9
+  if strict return row[i + 1]
+  return row[next_slot(i)?]
 
 private fn advance_step(edit step:i16) -> next:i16
   step += 1
@@ -122,7 +128,7 @@ fn combine_scores(x:Score, y:WideScore) -> result:WideScore
 fn advance_byte(x:i8, advance:word) -> result:i16
   result = x
   if advance != 0
-    result = i16(x +% 1)
+    result = x +% 1
 
 fn flags_differ(x:bool, y:bool) -> result:bool = x ^ y
 fn wrapping(x:u16, y:u16) -> result:u16 = x *% y
