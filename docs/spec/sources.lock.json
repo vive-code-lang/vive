@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "47c6eb255a9b17a3dc4c186a859ba8fa89988e96",
+  "reviewed_commit": "453855a4cdeeefcdc1e1eafa8f588788e173260b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19133,7 +19133,34 @@
     },
     {
       "path": "core/std/owned_map_storage.vive"
+    },
+    {
+      "path": "core/Vive/Core/Native/PrefixLanes.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/PredicateBranches.lean"
+    },
+    {
+      "path": "core/std/radix_sort.vive"
+    },
+    {
+      "path": "core/std/slot_pool.vive"
+    },
+    {
+      "path": "core/std/small_buffer.vive"
+    },
+    {
+      "path": "core/std/tests/collections/radix.vive"
+    },
+    {
+      "path": "core/tests/integration/linked_calls/private-denial.vive"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Headers/Fields.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Headers/Selection.lean"
     }
   ],
-  "review_reason": "Review typed inputs, indexed fields, collection algorithms, host results and bounds for grouped execution."
+  "review_reason": "Review the new typed collections, header and loop modules, and the independent private allocation test."
 }

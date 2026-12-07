@@ -9656,3 +9656,5 @@ Interface review at `7b801d226704c5c591de716c22a651737b5fd4c2`: Check a borrowed
 Interface review at `7fef11d2cfa23af026a5158d0587a289189b4024`: Reviewed static selection and layout-dependent specialization, indexed loans and updates, numeric host calls, mixed range guards and reusable collection traversal for VC-001 through VC-006, VC-011 through VC-015 and VC-019.
 
 Interface review at `47c6eb255a9b17a3dc4c186a859ba8fa89988e96`: Review typed inputs, indexed fields, collection algorithms, host results and bounds for grouped execution.
+
+Interface review at `453855a4cdeeefcdc1e1eafa8f588788e173260b`: Review the new typed collections, header and loop modules, and the independent private allocation test.
