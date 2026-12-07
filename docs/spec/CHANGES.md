@@ -4,6 +4,120 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 464 / contract 477 — Choose a width and reuse the algorithm
+
+### Keep the intended arithmetic
+
+When every value of an integer type fits the receiver, a completed
+calculation can widen on assignment, return, or use as an argument
+or index. With a byte `i` equal to 255, `rows[i + 1]` refuses,
+`rows[i +% 1]` selects row zero, and `rows[word(i) + 1]` requests
+row 256. Keep a cast before an operation when it should change the
+operation's width. Edits and loans still refer to the original place.
+The [coverage example](../../core/design/checked-declarations.md#check-proof-coverage)
+checks these distinctions (VC-001, VC-002, VC-003 and VC-015).
+
+A nested read can load one field even when an inner index contains
+several numeric conversions. The compiler saves the parent’s value if
+an edit can change it before the read. [Examples for typed views](../../core/tests/integration/object_views/README.md)
+show how this differs from lending a sequence to a call (VC-005 and VC-007).
+
+[Name a layout](../../core/std/primitives.md#index-whole-cells) when
+the index counts complete values. `buf.LE32[i]` reads four bytes
+starting at byte `4 * i`. The explicit `buf.u32le[at]` still counts
+bytes. A named layout uses the receiver's edit permission and checks
+the entire cell even when arithmetic in the procedure wraps (VC-005
+and VC-007).
+
+### Forward selected fields to a function or constructor
+
+Given `struct Page bounds(start limit):Span tag:u8`, a call to
+`resize(..page)` can supply `page.bounds.limit` by name. The stored
+fields of `Page` are still `bounds` and `tag`.
+
+**Source change.** If the caller also has a different place named
+`limit`, `resize(..page ..)` is now ambiguous. Use
+`resize(..page .., limit: limit)` to keep the local or
+`resize(..page .., limit: page.limit)` to use the nested field.
+This rule also covers record constructors. Existing direct fields keep
+precedence. [Forwarding](../../surface/SYNTAX.md#forward-arguments-by-name)
+does not change binary layouts, declaration order or mode requirements.
+
+[A signature](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+can open fields of a selected row. For example, with
+`signature edit: cells[row](low):Cell[2]` the body of
+`fn clear cells, row:word` can set `low = 0`. The caller lends the
+whole array. The body saves `row` once on entry, then checks the
+selected place at each read or write. This also lets a procedure
+populate a vacant slot before reading it.
+
+### Share a calculation or an edit
+
+- [Type a fragment input](../../surface/SYNTAX.md#capture-a-value-in-a-fragment)
+  to choose the width inside its body. `:expr` keeps the inferred type.
+  Both evaluate once, in argument order, before the body runs.
+- [Select fields through indexed places](../../surface/SYNTAX.md#visit-and-copy-record-fields)
+  in static rows. Each use evaluates the subscript at its own position.
+  Use `local hi mid` for private places or loop indices. An argument or
+  block from the caller keeps its original bindings. Use `local {hi}`
+  when only marked occurrences should name the private place.
+- [Construct a filled vector](../../core/std/owned-vector.md) with
+  `vector_filled(n, seed)?`. Use `rows.vector_grow_to(n, seed)?` to
+  grow to a known size. Existing items and spare capacity survive a
+  shorter request. `vector_extend_to` uses only reserved storage.
+- [Keep one row inline](../../core/std/owned-vector.md#build-a-short-output),
+  reserve space for larger outputs, and lend the live prefix for reading
+  or editing. If allocation fails, the previous rows remain available.
+- [Use compact identifiers](../../core/std/linked-list.md#keep-several-orders-over-the-same-rows)
+  with `SlotOrderOf<Id>` and `SlotLinkOf<Id>`. The word-sized
+  structs retain their C names. Use `JoinSlots` for a missing neighbor.
+  Append and unlink refuse ID zero even in wrapping arithmetic.
+- [Recycle row IDs](../../core/std/linked-list.md#reuse-stable-row-ids)
+  with `SlotPool Entry Id Prefix`. Prepare rows before a fallible edit,
+  then claim them in order. A recycled ID retains its payload and can
+  refer to a new item. Lend `rows[1..]` to use the same IDs in a slot order.
+- [Sort plain rows or row IDs](../../core/std/README.md#sort-rows-or-indices-by-one-or-more-keys)
+  with one or more integer keys. Equal keys keep their input order.
+  The caller supplies both the data and the scratch space.
+- [Collect C++ results](../../core/design/packages.md#collect-results-in-c20)
+  directly into one tuple. Floating-point bits and borrowed addresses
+  retain their representations. The C calling convention is unchanged.
+
+These interfaces follow the existing rules for evaluation, custody,
+libraries, host calls and traversal (VC-002, VC-004, VC-005, VC-011,
+VC-012, VC-013 and VC-014).
+
+### Keep small field calculations with their callers
+
+The [package planner](../../core/design/packages.md) can import
+a small integer function that reads one or more fields of a retained
+record argument. This applies to both values and references.
+It counts the calculations and comparisons on the longest path. A
+word literal contributes an operand, even when it has a local name.
+[Rebuild tests](../../core/tests/integration/packages/edit_plans.py)
+exercise changes in both directions across that budget.
+
+The [loop optimizer](../../core/design/loop-optimizer.md) can check a
+contiguous run of cells that starts inside a larger row. The same proof
+used to check its bounds can establish that a scaled offset fits at the
+multiplication or addition. Run `vive loops` with `--json` to see each
+decision and the address that justifies it. The optimizer and validator
+also share the 0–64 bound on leading and trailing zero counts. They preserve a comparison
+across a condition that selects one of two constants. In a packed
+map, it can reuse the largest of the binary32 exponents the source
+already computes to detect infinite values and NaNs. When a group
+needs scalar execution, it still preserves the order of writes and
+effects.
+
+A comparison can transfer an upper bound from one word to another
+on the selected edge. When both paths preserve that bound, the
+planner can skip a loop version whose only job would be to check a
+scaled index. For a loop that [writes every running minimum or
+maximum](../../core/design/loop-optimizer.md#save-every-running-minimum-or-maximum),
+the native compiler can combine adjacent keys in groups. It uses
+the original loop for an overlap or an incomplete group. The public
+calling convention and refusal rules stay the same.
+
 ## Draft 463 / contract 476 — Share algorithms across layouts and host types
 
 ### Rebuild layout-dependent providers
@@ -9540,3 +9654,5 @@ Interface review at `10e328fccbd6a813edb91e6d47433446401c11e7`: Distinguish type
 Interface review at `7b801d226704c5c591de716c22a651737b5fd4c2`: Check a borrowed callback against its generated worker signature and exercise explicit saved-word transfers.
 
 Interface review at `7fef11d2cfa23af026a5158d0587a289189b4024`: Reviewed static selection and layout-dependent specialization, indexed loans and updates, numeric host calls, mixed range guards and reusable collection traversal for VC-001 through VC-006, VC-011 through VC-015 and VC-019.
+
+Interface review at `47c6eb255a9b17a3dc4c186a859ba8fa89988e96`: Review typed inputs, indexed fields, collection algorithms, host results and bounds for grouped execution.

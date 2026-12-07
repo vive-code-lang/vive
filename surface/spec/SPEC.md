@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.463 / contract 476.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `7fef11d2cfa23af026a5158d0587a289189b4024`.
+> **Paired edition 0.1-draft.464 / contract 477.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `47c6eb255a9b17a3dc4c186a859ba8fa89988e96`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1950,7 +1950,9 @@ arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
 family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
-signature-declaration = "signature", ( [ "edit" ], ":", typed-groups | place-name, ( logical-signature | grouped-signature ) ) ;
+signature-declaration = "signature", ( [ "edit" ], ":", typed-role, { [ "," ], typed-role }
+                                  | place-name, ( logical-signature | grouped-signature ) ) ;
+typed-role = typed-names | place-selection, ":", frame-word ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
@@ -2159,8 +2161,7 @@ logical-output = output-names, [ ":", plain-frame-word ] ;
 output-names = [ "?" ], CORE-NAME, { CORE-NAME } ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
-opened-input = "..", CORE-NAME, ":", frame-word
-             | selected-place, [ ":", frame-word ] ;
+opened-input = place-selection, [ ":", frame-word ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
@@ -2284,8 +2285,8 @@ logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( [ "set" ], CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
-place-alias = alias-part, "=", alias-path | "..", alias-path
-            | alias-path, place-selector | alias-path, ".", alias-part ;
+place-alias = alias-part, "=", alias-path | place-selection ;
+place-selection = "..", alias-path | alias-path, place-selector | alias-path, ".", alias-part ;
 alias-path = alias-part, { ".", alias-part | "[", ( INT | alias-part ), "]" } ;
 alias-part = CORE-NAME | family-name ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;

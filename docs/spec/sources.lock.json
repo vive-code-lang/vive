@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7fef11d2cfa23af026a5158d0587a289189b4024",
+  "reviewed_commit": "47c6eb255a9b17a3dc4c186a859ba8fa89988e96",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19135,5 +19135,5 @@
       "path": "core/std/owned_map_storage.vive"
     }
   ],
-  "review_reason": "Reviewed static selection and layout-dependent specialization, indexed loans and updates, numeric host calls, mixed range guards and reusable collection traversal for VC-001 through VC-006, VC-011 through VC-015 and VC-019."
+  "review_reason": "Review typed inputs, indexed fields, collection algorithms, host results and bounds for grouped execution."
 }
