@@ -21,14 +21,25 @@ private theorem restore {x y : Line} (eq : metadata x = metadata y) (kind : x.co
 
 theorem Route.payload (r : Route s q i ln) :
     ∃ operands cleanup, let v := Transport.sent r.invocation operands cleanup
-      r.row = Refusal.rewrite {ln with content := .invoke v} ∧ r.edge = v.edge := by
+      let line := {ln with content := .invoke v}
+      r.row = Refusal.rewrite (if o.scope.closed.contains s.prepared.decl.name
+        then Admission.routedLine r.preparedPC line else line) ∧ r.edge = v.edge := by
   obtain ⟨row,index,note,inv,ops,clear,src,call_,edge⟩ := r.plan.written
   have eq := Option.some.inj (Except.ok.inj (src.symm.trans r.read))
   subst inv
   have written := restore note call_
   have key := r.site.resolved.1
-  have actual : s.resolver.decl.body[r.preparedPC]? = some (Refusal.rewrite row) := (Refusal.expanded _).original index
-  exact ⟨ops,clear,by rw [Option.some.inj (key.symm.trans actual),written],edge⟩
+  have site := o.scope.lineAt s.prepared r.preparedPC
+  rw [index] at site
+  let row' := if o.scope.closed.contains s.prepared.decl.name then Admission.routedLine r.preparedPC row else row
+  have hit : (o.scope.apply s.prepared).decl.body[r.preparedPC]? = some row' := by
+    by_cases h : o.scope.closed.contains s.prepared.decl.name <;>
+      simpa only [row',h,Bool.false_eq_true,↓reduceIte,Option.map,id] using site
+  have actual : s.resolver.decl.body[r.preparedPC]? = some (Refusal.rewrite row') := (Refusal.expanded _).original hit
+  refine ⟨ops,clear,?_,edge⟩
+  rw [Option.some.inj (key.symm.trans actual)]
+  dsimp only [row']
+  rw [written]
 
 /-- Propagation is the single continuation expanded to a shared refusal block. -/
 def OrdinaryExit (edge : Continuation) := edge ≠ .propagate
@@ -48,7 +59,13 @@ theorem Route.carried (r : Route s q i ln) (safe : OrdinaryExit r.invocation.edg
     ∃ operands cleanup, let v := Transport.sent r.invocation operands cleanup
       q.decl.body[r.pc]? = some {ln with content := .invoke v} ∧ r.edge = v.edge := by
   obtain ⟨args,cleanup,eq,edge⟩ := r.payload
-  rw [(safe.sent _ _).stable] at eq
+  have keep : Admission.routedLine r.preparedPC {ln with content := .invoke (Transport.sent r.invocation args cleanup)}
+      = {ln with content := .invoke (Transport.sent r.invocation args cleanup)} := by
+    have ok := safe.sent args cleanup
+    unfold Admission.routedLine
+    dsimp only
+    split <;> first | contradiction | rfl
+  rw [keep,ite_self,(safe.sent _ _).stable] at eq
   exact ⟨args,cleanup,r.output.1.trans (congrArg some eq),edge⟩
 
 theorem Route.claims (r : Route s q i ln) (safe : OrdinaryExit r.invocation.edge) :

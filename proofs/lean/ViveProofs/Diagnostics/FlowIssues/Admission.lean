@@ -42,13 +42,13 @@ theorem issue_iff (batch : Admission.Bodies) (b : Body)
     actual visitor and its source row. -/
 inductive Rejection (b : BoundBodies) (env : Imports) (d : Proc) (msg : String) : Prop where
   | resolve (ordinary : (d.nativeLeaf.isSome || d.isMethod) = false)
-      (err : Diagnostics.Bodies.Failure b.source b.calls b.methods d phase msg)
-  | flow (ok : resolveBody b.source b.calls b.methods d = .ok raw)
+      (err : Diagnostics.Bodies.Failure b.source (Diagnostics.Cache.calls b env) b.methods d phase msg)
+  | flow (ok : resolveBody b.source (Diagnostics.Cache.calls b env) b.methods d = .ok raw)
       (ordinary : ((prepared (b.batch env) raw).decl.nativeLeaf.isSome || (prepared (b.batch env) raw).decl.isMethod) = false)
       (err : Issue d (b.batch env) (prepared (b.batch env) raw) msg)
 
 private theorem worker (ready : bindBodies p concrete env memo = .ok b) (mem : d ∈ b.locals)
-    (read_ : resolveBody b.source b.calls b.methods d = .ok raw)
+    (read_ : resolveBody b.source (Diagnostics.Cache.calls b env) b.methods d = .ok raw)
     (normal : ((prepared (b.batch env) raw).decl.nativeLeaf.isSome || (prepared (b.batch env) raw).decl.isMethod) = false) :
     let w := prepared (b.batch env) raw
     ControlFlow.Aligned w.decl w.code := by
@@ -62,7 +62,7 @@ private theorem worker (ready : bindBodies p concrete env memo = .ok b) (mem : d
 
 theorem inspect_iff (ready : bindBodies p concrete env memo = .ok b) (mem : d ∈ b.locals) :
     Cache.inspect b env none excluded d = .error msg ↔ Rejection b env d msg := by
-  change Diagnostics.Bodies.inspect (b.batch env) b.calls b.methods excluded d = .error msg ↔ _
+  change Diagnostics.Bodies.inspect (b.batch env) (Diagnostics.Cache.calls b env) b.methods excluded d = .error msg ↔ _
   rw [Diagnostics.Bodies.inspect_error_iff]
   constructor
   · rintro (err|⟨raw,ok,normal,err⟩)

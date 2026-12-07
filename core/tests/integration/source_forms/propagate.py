@@ -25,6 +25,7 @@ static void release(void *p) { released += p != NULL; free(p); }
 #include "generated.c"
 int main(void) {
     uint64_t result = 105;
+    assert(vive_host(6, &result) && result == 13);
     assert(vive_host(0, &result) && result == 99 && acquired == 0);
     assert(vive_host(1, &result) && result == 17 && acquired == 1 && released == 1);
     assert(!vive_host(2, &result) && result == 17 && acquired == 2 && released == 2);
@@ -54,7 +55,7 @@ def main():
         work = Path(temp)
         path = work / "propagate.vive"
         path.write_text(SOURCE)
-        for mode, expected in [(0, 99), (1, 17), (2, None), (3, 99), (4, 12), (5, 99)]:
+        for mode, expected in [(0, 99), (1, 17), (2, None), (3, 99), (4, 12), (5, 99), (6, 13)]:
             run = subprocess.run([NATIVE, "reference", path, "host", str(mode)], text=True, capture_output=True)
             if expected is None:
                 line = SOURCE.splitlines().index("  fault") + 1
@@ -72,6 +73,8 @@ def main():
             ("owner.load result owned 0 else cleanup", "owner.load result owned 0 ?", "owner.load result owned 0 ?",
              "'owned' must be vacant when '?' returns err from procedure 'work'"),
             ("ok = result err =", "ok = result err = result", "call acquire mode owned ?", "'result' is not definitely live"),
+            ("return n +% 1", "guard n != 0\n  return n +% 1", "other := next_entry(n)?",
+             "'left' must be vacant"),
             ("move temp out", "move temp out ?", "move temp out ?", "infallible operation cannot branch"),
             ("return ok\nexplode:\n  fault", "return ok\nexplode:\n  lt mode 3 ?", "lt mode 3 ?", "falls off the end"),
         ]:
@@ -82,7 +85,7 @@ def main():
             assert run.returncode and f"{path}:{line}:" in run.stderr and error in run.stderr, run.stderr
         long_refusal_chain(path)
     print("propagated refusal through 16384 guards, owner transfer/drop, fault unwinding "
-          "and four source-located rejections passed")
+          "and five source-located rejections passed")
 
 
 if __name__ == "__main__":

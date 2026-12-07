@@ -98,7 +98,7 @@ theorem emitted_target {o : Admission.Origin} (made : o.Produces input mode excl
   exact ⟨q,read,(emitted_header agree).symm⟩
 
 theorem ordinary_target {o : Admission.Origin} (made : o.Produces input mode excluded p)
-    (found : o.scope.resolve origin n = .ok f) (ordinary : f.floatFamily = false) :
+    (found : o.calls.resolve origin n = .ok f) (ordinary : f.floatFamily = false) :
     ∃ q, p.findProc? f.name = some q ∧ header f = header q.decl := by
   obtain ⟨unit,hit,source,scope,_⟩ := made.bound
   rw [←scope] at found

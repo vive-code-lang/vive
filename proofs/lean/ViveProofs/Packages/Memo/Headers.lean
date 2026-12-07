@@ -59,9 +59,10 @@ theorem Issued.rows {rows : List Row} {ps : List CheckedProc} (good : Issued mem
     rows.map (·.member.signature) = locals ∧ rows.map (·.member.checked) = ps ∧
       ∀ row ∈ rows, Describes p.records row.member := by
   let batch := prepareBodies p locals scope methods imports
-  let read := fun (d : Proc) => (resolveBody p scope methods d).map (Body.elaborate batch.callees batch.withoutErr)
+  let calls := localCalls p locals scope methods imports
+  let read := fun (d : Proc) => (resolveBody p calls methods d).map (Body.elaborate batch.callees batch.withoutErr)
   have inputs : batch.resolved = locals.map read := by
-    simp only [batch,read,prepareBodies,List.map_map,Function.comp_def]
+    simp only [batch,read,prepareBodies,resolveBodies,calls,List.map_map,Function.comp_def]
   obtain ⟨rs,compiled,output⟩ := Result.bind_ok done
   obtain ⟨eq,ek⟩ := Prod.mk.inj (Except.ok.inj output)
   subst ps
@@ -72,7 +73,7 @@ theorem Issued.rows {rows : List Row} {ps : List CheckedProc} (good : Issued mem
   have row (d v) (yes : take (d,read d) = .ok v) :
       v.member.signature = d ∧ Describes p.records v.member := by
     change batch.cached memo d (read d) = .ok v at yes
-    cases src : resolveBody p scope methods d with
+    cases src : resolveBody p calls methods d with
     | error msg => simp [Bodies.cached,read,src,Except.map,bind,Except.bind] at yes
     | ok b =>
       simp only [read,src,Except.map] at yes

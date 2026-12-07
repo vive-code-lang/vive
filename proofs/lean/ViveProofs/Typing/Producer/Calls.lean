@@ -14,7 +14,7 @@ private theorem projected (d : Proc) : interface (Signature.frame d) = interface
   simp only [interface,Homes.cells,Proc.slots,Signature.frame,Admission.contract,List.map_append,List.map_map,Function.comp_def]
   rfl
 
-private theorem resolver (s : Path o) : interface s.resolver.decl = interface (expandRefusals s.prepared.decl) := by
+private theorem resolver (s : Path o) : interface s.resolver.decl = interface (expandRefusals (o.scope.apply s.prepared).decl) := by
   simp only [Path.resolver,Admission.resolution,interface,Homes.cells,Proc.slots,List.map_append,List.map_map,Function.comp_def]
   rfl
 
@@ -24,7 +24,12 @@ private theorem prepared_header {o : Admission.Origin} (s : Path o) (f : o.Frame
   simp only [projected] at h
   have pl := congrArg interface (Admission.placed_frame (d := s.resolver.decl)
     (plan := s.prepared.places) (scope := o.scope) (code := s.code))
-  have ex := congrArg interface (Admission.expanded_frame (d := s.prepared.decl))
+  have ex := congrArg interface (Admission.expanded_frame (d := (o.scope.apply s.prepared).decl))
+  have project (d : Proc) : interface (Admission.frameContract d) = interface d := by
+    simp only [interface, Homes.cells, Proc.slots, Admission.frameContract, Admission.contract]
+  simp only [project] at pl ex
+  change interface s.placed.decl = interface s.resolver.decl at pl
+  change interface (expandRefusals (o.scope.apply s.prepared).decl) = interface s.prepared.decl at ex
   exact h.trans (pl.trans ((resolver s).trans ex))
 
 /-- Every invocation held by the actual producer carries a derivation
@@ -43,7 +48,7 @@ theorem prepared_origin {o : Admission.Origin} (made : o.Produces input mode exc
   simpa [Homes.frame,env] using (cells.symm ▸ (show Homes.cells q.decl <+: Homes.cells q.decl by simp))
 
 private theorem destination {o : Admission.Origin} (made : o.Produces input mode excluded p)
-    (found : o.scope.resolve origin token = .ok req)
+    (found : o.scope.names.resolve origin token = .ok req)
     (choice : CallTyping.Destination o.source ms req rs f ts) :
     ∃ q, p.findProc? f.name = some q ∧ CallTyping.header f = CallTyping.header q.decl := by
   cases choice with

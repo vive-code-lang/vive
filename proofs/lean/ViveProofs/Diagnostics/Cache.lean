@@ -45,9 +45,11 @@ theorem cached_error_iff (batch : Admission.Bodies) (cache : Memo) (d : Proc) (r
       simp [obtainProc,old,bind,Except.bind,pure,Except.pure]
       cases cache.refine q _ <;> simp
 
+def calls (b : BoundBodies) (env : Imports) := localCalls b.source b.locals b.calls b.methods env
+
 def body (b : BoundBodies) (env : Imports) (d : Proc) : Result Body :=
   let batch := b.batch env
-  (resolveBody b.source b.calls b.methods d).map (Body.elaborate batch.callees batch.withoutErr)
+  (resolveBody b.source (calls b env) b.methods d).map (Body.elaborate batch.callees batch.withoutErr)
 
 def inspect (b : BoundBodies) (env : Imports) (memo : Option Memo) (excluded : Std.HashSet String) (d : Proc) :=
   let batch := b.batch env
@@ -57,7 +59,7 @@ def inspect (b : BoundBodies) (env : Imports) (memo : Option Memo) (excluded : S
 
 /-- Resolution errors reach the body's result under every cache,
     including a cache offering a previous successful procedure. -/
-theorem unmasked (b : BoundBodies) (err : resolveBody b.source b.calls b.methods d = .error msg) :
+theorem unmasked (b : BoundBodies) (err : resolveBody b.source (calls b env) b.methods d = .error msg) :
     inspect b env memo excluded d = .error msg := by
   cases memo <;> simp [inspect,body,err,Admission.Bodies.inspect,Admission.Bodies.cached,Except.map,bind,Except.bind]
 
@@ -74,7 +76,7 @@ private theorem project (xs : List α) (f : α → Result β) (g : β → γ) :
     cases f x <;> cases xs.mapM f <;> rfl
 
 theorem resolved (b : BoundBodies) (env : Imports) : (b.batch env).resolved = b.locals.map (body b env) := by
-  simp only [BoundBodies.batch,prepareBodies]
+  simp only [BoundBodies.batch,prepareBodies,resolveBodies]
   rw [List.map_map]
   rfl
 

@@ -86,6 +86,13 @@ fn pair(?low, val x, ?high) -> low high ! low high
 
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls.py) reads both outputs on each exit.
 
+You can keep `?` when a helper has no refusal path. In
+[`adjacent`](../core/tests/integration/source_forms/propagate.vive),
+`left` is already initialized when `next_entry(n)?` calls `advance(n)?`.
+The checker follows both calls to a wrapping addition. Adding a guard
+to `advance` would require the outer caller to handle refusal or delay
+initializing `left`.
+
 With either input spelling, write `-> low high:u8 count:word` for two
 bytes and a word. Use `! count code:u8 limit:word` to return the same
 count, a byte and a word on refusal. Each failure name denotes its own

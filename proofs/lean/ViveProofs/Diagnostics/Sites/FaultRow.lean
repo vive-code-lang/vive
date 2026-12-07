@@ -4,6 +4,7 @@ import ViveProofs.Diagnostics.Sites.Concrete
 /-! A fault instruction of the actual host graph has a source row
     in the rechecked input to location/operand allocation. -/
 namespace ViveProofs.Diagnostics.Sites
+attribute [local irreducible] Vive.Core.Admission.CallScope.apply
 open Vive.Core
 
 structure FaultRow (program : Checked) (root : String) (target : CheckedProc) (pc : Nat) where

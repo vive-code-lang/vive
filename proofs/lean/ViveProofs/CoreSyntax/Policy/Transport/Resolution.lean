@@ -39,12 +39,23 @@ variable {o : Admission.Origin} {s : Path o}
 theorem Prepared.decoded (h : Prepared s.prepared pc ln op edge) :
     ∃ line, metadata line = metadata ln ∧ StepAt s.resolver.decl s.code pc line op := by
   obtain ⟨row,at_,same⟩ := h.row
-  let line := Refusal.rewrite row
-  have keep := note row
-  have hit : s.resolver.decl.body[pc]? = some line := (Refusal.expanded _).original at_
+  have routed := o.scope.lineAt s.prepared pc
+  rw [at_] at routed
+  let row' := (if o.scope.closed.contains s.prepared.decl.name then Admission.routedLine pc else id) row
+  have note' : metadata row' = metadata row := by
+    unfold row'
+    split <;> try rfl
+    unfold Admission.routedLine
+    split <;> try rfl
+    split <;> rfl
+  let line := Refusal.rewrite row'
+  have keep := (note row').trans note'
+  have hit : s.resolver.decl.body[pc]? = some line := (Refusal.expanded _).original routed
   obtain ⟨ins,code,decoded⟩ := s.decoded.at_index hit
   have inv := Decode.resolveLine_iff.mpr decoded.1
-  have plan : s.resolver.prepared.callAt pc = some (op,edge) := h.plan
+  have plan := o.scope.callAt s.prepared pc
+  rw [h.plan] at plan
+  change s.resolver.prepared.callAt pc = _ at plan
   rw [plan] at inv
   obtain ⟨y,n,_,rfl⟩ := Decode.prepared_iff.mp inv
   exact ⟨line,keep.trans same,hit,y,n,code⟩

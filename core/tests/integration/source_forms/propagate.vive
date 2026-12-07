@@ -24,9 +24,25 @@ cleanup:
   drop owned
   return err
 end
+struct Entry number:word
+
+private fn adjacent(n:word) -> left right:Entry
+  left = Entry(n)
+  other := next_entry(n)?
+  right = Entry(other)
+
+private fn next_entry(n:word) -> value:word
+  value = advance(n)?
+
+private fn advance(n:word) -> value:word
+  return n +% 1
+
 fn host(mode:word) -> result:word
   on fail return 99
   if mode <= 3 return work(mode)?
+  if mode == 6
+    left right := adjacent(mode)?
+    return left.number +% right.number
   let first second:owner
   owner.from first 7 ?
   on fail drop(first)

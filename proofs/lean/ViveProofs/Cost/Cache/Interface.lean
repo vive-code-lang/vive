@@ -55,7 +55,7 @@ private theorem quiet_view (ms env rows_) : quietNames ms (frame (visible env)) 
   simp only [quietNames,frames,fixed]
 
 private theorem prepared_view (b : BoundBodies) (env : Imports) : b.batch (frame (visible env)) = b.batch env := by
-  simp only [BoundBodies.batch,prepareBodies,quiet_view]
+  simp only [BoundBodies.batch,prepareBodies,resolveBodies,localCalls,quiet_view]
 
 theorem prepared_eq (s : BoundBodies) (same : visible a = visible b) : s.batch a = s.batch b := by
   rw [←prepared_view s a,same,prepared_view]

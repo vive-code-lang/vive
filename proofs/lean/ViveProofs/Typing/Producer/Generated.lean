@@ -21,7 +21,7 @@ theorem Path.groups (s : Path o) (ok : o.Produces p concrete excluded checked)
   have prep := Homes.prepared src orig s.prepare
   have here : Homes.cells q.decl = Homes.cells s.placed.decl := Homes.retained made
   have eq : Homes.cells s.prepared.decl = Homes.frame (env checked q.decl plan).slots :=
-    ((Homes.placed_cells o.source o.scope s.prepared s.code).symm.trans here.symm)
+    ((Homes.placed_cells o.source o.scope (o.scope.apply s.prepared) s.code).symm.trans here.symm)
   have lookup : SameLookup o.source.records checked.records := by rw [ok.records]; exact ok.lookup
   have pos : s.dispatched.origin = q.decl.origin := by
     have same := congrArg Proc.origin made.signature_frame

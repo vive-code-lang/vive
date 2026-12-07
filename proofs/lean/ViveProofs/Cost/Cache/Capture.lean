@@ -66,7 +66,7 @@ private theorem captured (source_ : Genuine c saved read_) (keeps : Keeps f)
 
 private theorem named (h : body bound env d = .ok b) : b.decl.name = d.name := by
   unfold body at h
-  cases e : resolveBody bound.source bound.calls bound.methods d
+  cases e : resolveBody bound.source (Diagnostics.Cache.calls bound env) bound.methods d
   · rw [e] at h; contradiction
   next raw =>
     rw [e] at h

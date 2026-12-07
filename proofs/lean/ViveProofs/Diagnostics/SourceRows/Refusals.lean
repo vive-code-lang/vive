@@ -37,4 +37,17 @@ theorem expanded (d : Proc) : Carries d (expandRefusals d) := by
     · exact All.push.mpr ⟨rows d, source.new ⟨rfl,by simp [inserted,Line.words,Vive.Source.Instruction.words]⟩⟩
   · exact Carries.refl _
 
+theorem routing (s : Admission.CallScope) (b : Elaboration.Body) : Carries b.decl (s.apply b).decl := by
+  refine ⟨rfl,fun _ hit => ?_⟩
+  obtain ⟨pc,hit⟩ := Array.mem_iff_getElem?.mp hit
+  rw [s.lineAt] at hit
+  obtain ⟨line,src,rfl⟩ := Option.map_eq_some'.mp hit
+  apply Source.body pc src
+  split
+  · unfold Admission.routedLine
+    split <;> try exact .refl _
+    split <;> try exact .refl _
+    exact .new ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩
+  · exact .refl _
+
 end ViveProofs.Diagnostics.SourceRows

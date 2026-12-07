@@ -84,7 +84,7 @@ private theorem resolved_slots (ok : Admission.resolveBody p scope methods d = .
     obtain ⟨image,_,ok⟩ := Result.bind_ok ok
     obtain ⟨code,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
-    let r := Admission.resolution p scope image
+    let r := Admission.resolution p scope (scope.apply image)
     change (ValueInputs.bodyScope r.decl).slots.map slotKind =
       (PlaceOperands.lower image.places scope r.decl code).1.slots.map slotKind
     rw [place_slots,scope_slots]

@@ -474,6 +474,30 @@ fn clear_first(edit row:Row)
     assert set(before["objects"]).isdisjoint(added["objects"]), added
 
 
+def nested_outcomes(work):
+    (work / "vive.toml").write_text('[package]\nname="outcomes"\nversion="1"\n'
+                                    '[exports]\npair="vive_pair"\n')
+    (work / "lib.vive").write_text("""import step.vive
+places: word
+struct Span start stop
+fn advance input -> next = step(input)?
+fn pair input -> left right:Span
+  left = .(0 input)
+  right = .(input, advance(input)?)
+""")
+    step = work / "step.vive"
+    step.write_text("fn step(n:word) -> next:word = n +% 1\n")
+    _, before = emit(work, "warm")
+    # A refusal now reaches both callers. The first result
+    # already owns its storage, so the old successful plan cannot be reused.
+    step.write_text("fn step(n:word) -> next:word\n  guard n != 0\n  return n +% 1\n")
+    trial = subprocess.run([driver, "package", "emit", work, "--cache", work / "warm", "-o", work / "out"],
+                           capture_output=True)
+    assert trial.returncode and b"'left' must be vacant" in trial.stderr, trial.stderr
+    step.write_text("fn step(n:word) -> next:word = n +% 1\n")
+    assert emit(work, "warm")[1] == before
+
+
 def shared(work):
     manifest = work/"vive.toml"
     manifest.write_text('[package]\nname="edits"\nversion="1"\n[exports]\nmapped="vive_mapped"\n'
@@ -936,6 +960,8 @@ if __name__ == "__main__":
         supplied_branch(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-literal-") as tmp:
         literal_division(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-outcomes-") as tmp:
+        nested_outcomes(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))

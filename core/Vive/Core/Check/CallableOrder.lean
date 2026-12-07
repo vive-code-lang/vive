@@ -23,14 +23,15 @@ theorem batch_contracts (p : Program) (locals : List Proc)
       b.resolved.mapM (b.inspect excluded) = .ok procs) :
     procs.map (fun q => contract q.decl) = locals.map (declaredContract p.records) := by
   let batch := prepareBodies p locals scope methods imports
-  let process := fun (d : Proc) => (resolveBody p scope methods d).map (Body.elaborate batch.callees batch.withoutErr)
+  let calls := localCalls p locals scope methods imports
+  let process := fun (d : Proc) => (resolveBody p calls methods d).map (Body.elaborate batch.callees batch.withoutErr)
   have inputs : batch.resolved = locals.map process := by
-    simp only [batch,process,prepareBodies,List.map_map,Function.comp_def]
+    simp only [batch,process,prepareBodies,resolveBodies,calls,List.map_map,Function.comp_def]
   change batch.resolved.mapM _ = _ at done
   rw [inputs] at done
   apply map_projection done
   intro d q checked
-  cases eq : resolveBody p scope methods d with
+  cases eq : resolveBody p calls methods d with
   | error e => simp [process,eq,Bodies.inspect,bind,Except.bind,Except.map] at checked
   | ok b =>
     change batch.inspect excluded (process d) = .ok q at checked

@@ -34,7 +34,7 @@ theorem prepare_error_iff (p : Program) (recheck : Bool) (env : Imports) (memo :
 theorem first_of_resolution (order : b.locals = earlier ++ decl :: rest)
     (prior : earlier.mapM (Cache.inspect b env memo excluded) = .ok results)
     (local_ : (decl.nativeLeaf.isSome || decl.isMethod) = false)
-    (failure : Bodies.Failure b.source b.calls b.methods decl phase msg) :
+    (failure : Bodies.Failure b.source (Diagnostics.Cache.calls b env) b.methods decl phase msg) :
     First b env memo excluded earlier.length msg := by
   have bad := (Bodies.resolve_error_iff decl).mpr ⟨local_,phase,failure⟩
   unfold First
@@ -76,7 +76,7 @@ theorem fromFiles_instruction (capture : files.modules = .ok modules)
     (local_ : (d.nativeLeaf.isSome || d.isMethod) = false) (sent : Check.dispatch bound.calls d = .ok q)
     (matched : Check.matchCalls bound.source.records bound.calls q = .ok (worker,names))
     (prep : Check.Elaboration.prepare bound.source bound.calls bound.methods worker names = .ok body)
-    (err : Resolution.At (resolution bound.source bound.calls body) pc line built why msg) :
+    (err : Resolution.At (resolution bound.source bound.calls ((Diagnostics.Cache.calls bound {}).apply body)) pc line built why msg) :
     Vive.Compiler.fromFiles files configure = .error s!"{line.location}: {why}" := by
   rw [←err.reported]
   exact fromFiles capture decls config ready

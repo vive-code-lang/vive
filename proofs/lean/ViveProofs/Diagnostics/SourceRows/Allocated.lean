@@ -15,7 +15,7 @@ open Sites
 theorem resolver {o : Admission.Origin} (s : Path o) : Carries s.input s.resolver.decl := by
   have start := (dispatched s.dispatch).trans (matched s.match_)
   have ready := start.trans (prepared s.prepare)
-  have final := ready.trans (expanded s.prepared.decl)
+  have final := (ready.trans (routing o.scope s.prepared)).trans (expanded _)
   exact ⟨final.location,final.rows⟩
 
 private theorem transfer (slots : Array Slot) (site : String) (op : Op) :
@@ -54,8 +54,9 @@ theorem candidate (ok : Admission.resolveBody p scope methods d = .ok b) :
   obtain ⟨⟨worker,names⟩,patterns,ok⟩ := Result.bind_ok ok
   obtain ⟨prep,ready,ok⟩ := Result.bind_ok ok
   obtain ⟨code,read_,ok⟩ := Result.bind_ok ok
-  let r := Admission.resolution p scope prep
-  have old := (((dispatched send).trans (matched patterns)).trans (prepared ready)).trans (expanded prep.decl)
+  let r := Admission.resolution p scope (scope.apply prep)
+  have built := ((dispatched send).trans (matched patterns)).trans (prepared ready)
+  have old := (built.trans (routing scope prep)).trans (expanded _)
   have prior : Carries d r.decl := ⟨old.location,old.rows⟩
   let moved := PlaceOperands.lower prep.places scope r.decl code
   let body : Admission.Body := ⟨moved.1,moved.2,r.input,[]⟩

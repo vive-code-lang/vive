@@ -296,6 +296,14 @@ For example, the [loop regression](../tests/unit/CoreTyping.lean) initializes `s
 
 An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 
+A direct whole-frame call may propagate refusal with `?` even when
+the callee always succeeds on ordinary return. Admission follows chains
+of such calls among fixed local implementations. The
+[checker](../Vive/Core/Check/Bodies.lean) validates every inferred edge
+against the resolved callees before using it. Window checks, replaceable
+providers and recursive calls cannot establish this property. Faults
+still unwind the frame.
+
 A live input of type `ref<T>` can receive a place holding `T`. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses
 that reference. The checker tracks the resulting loan and its lifetime on

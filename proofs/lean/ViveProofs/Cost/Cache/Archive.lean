@@ -102,12 +102,12 @@ structure SameJob (a b : Job) : Prop where
   bound : a.bound = b.bound
   batch : a.batch = b.batch
 
-private theorem SameJob.body (eq : SameJob a b) (d : Proc) :
+private theorem SameJob.body (eq : SameJob a b) (loc : d ∈ a.bound.locals) :
     Diagnostics.Cache.body a.bound a.env d = Diagnostics.Cache.body b.bound b.env d := by
-  unfold Diagnostics.Cache.body
-  change (resolveBody _ _ _ d).map (Body.elaborate a.batch.callees a.batch.withoutErr) =
-    (resolveBody _ _ _ d).map (Body.elaborate b.batch.callees b.batch.withoutErr)
-  rw [eq.bound,eq.batch]
+  have same := congrArg Bodies.resolved eq.batch
+  change (a.bound.batch a.env).resolved = (b.bound.batch b.env).resolved at same
+  rw [Diagnostics.Cache.resolved,Diagnostics.Cache.resolved,← congrArg BoundBodies.locals eq.bound] at same
+  exact List.map_eq_map_iff.mp same d loc
 
 private theorem SameJob.change (eq : SameJob a b) (c : Complete a.bound a.env prev) :
     Complete b.bound b.env prev := by
@@ -115,7 +115,7 @@ private theorem SameJob.change (eq : SameJob a b) (c : Complete a.bound a.env pr
   obtain ⟨d,loc,q,ran,name,recorded⟩ := c pair mem
   change Recorded a.batch q _ at recorded
   rw [eq.batch] at recorded
-  exact ⟨d,eq.bound ▸ loc,q,by rw [←eq.body]; exact ran,name,recorded⟩
+  exact ⟨d,eq.bound ▸ loc,q,by rw [←eq.body loc]; exact ran,name,recorded⟩
 
 def Carries (r q : Request) := ∀ job, q.prepare = .ok job → ∃ old, r.prepare = .ok old ∧ SameJob old job
 

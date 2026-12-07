@@ -13,10 +13,12 @@ open Result
 
 structure Origin where
   source : Program
-  scope : ProcedureScope
+  calls : ProcedureScope
   raw : Checked
 
-def Origin.batch (o : Origin) := prepareBodies o.source o.source.procs o.scope o.raw.methods {}
+def Origin.batch (o : Origin) := prepareBodies o.source o.source.procs o.calls o.raw.methods {}
+
+def Origin.scope (o : Origin) : CallScope := localCalls o.source o.source.procs o.calls o.raw.methods {}
 
 /-- The intermediate program may include synthesized declarations.
     They and the record declarations are checked before every body is
@@ -28,7 +30,7 @@ structure Origin.Produces (o : Origin) (p : Program) (concrete : Bool) (excluded
   bodies : o.batch.resolved.mapM (o.batch.inspect excluded) = .ok o.raw.procs
   image : checked = Methods.inheritPromises (ByteLiterals.intern o.raw)
   bound : ∃ b : BoundBodies, bindBodies p concrete {} none = .ok b ∧ b.source = o.source ∧
-    b.calls = o.scope ∧ b.methods = o.raw.methods ∧ b.records = o.raw.records ∧ b.residentEdits = o.raw.residentEdits
+    b.calls = o.calls ∧ b.methods = o.raw.methods ∧ b.records = o.raw.records ∧ b.residentEdits = o.raw.residentEdits
 
 theorem prepared_bodies (done : prepareBindings p concrete {} none excluded = .ok unit) :
     ∃ o : Origin, o.Produces p concrete excluded unit.checked := by

@@ -19,11 +19,11 @@ structure Path (o : Admission.Origin) where
   prepared : Elaboration.Body
   prepare : Elaboration.prepare o.source o.scope o.raw.methods matched results = .ok prepared
   code : Array Instr
-  resolved : (Admission.resolution o.source o.scope prepared).code = .ok code
+  resolved : (Admission.resolution o.source o.scope (o.scope.apply prepared)).code = .ok code
 
 variable {o : Admission.Origin}
 
-def Path.resolver (s : Path o) := Admission.resolution o.source o.scope s.prepared
+def Path.resolver (s : Path o) := Admission.resolution o.source o.scope (o.scope.apply s.prepared)
 
 def Path.placement (s : Path o) := PlaceOperands.lower s.prepared.places o.scope s.resolver.decl s.code
 

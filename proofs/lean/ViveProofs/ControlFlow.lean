@@ -11,6 +11,27 @@ namespace ViveProofs.ControlFlow
 
 open Vive.Core Check
 
+private theorem routed {b : Elaboration.Body} (ok : Labelled b.decl) (s : Admission.CallScope) :
+    Labelled (s.apply b).decl := by
+  unfold Admission.CallScope.apply
+  dsimp only
+  split
+  · constructor
+    · simpa using ok.entry
+    intro x h
+    simp only [List.mem_append] at h
+    simp only [Array.size_mapIdx]
+    rcases h with left | right
+    · obtain ⟨⟨pc,op,edge⟩,_,has⟩ := List.mem_filterMap.mp left
+      dsimp only at has
+      split at has <;> try contradiction
+      split at has <;> try contradiction
+      cases Option.some.inj has
+      rename_i fits
+      exact of_decide_eq_true (Bool.and_eq_true_iff.mp fits).2
+    · exact ok.labels x right
+  · exact ok
+
 private theorem aligned_input (checked : checkDecl p d concrete = .ok ())
     (leaf : d.nativeLeaf = none) (normal : d.isMethod = false)
     (done : Admission.resolveBody p scope methods d = .ok out) :
@@ -24,8 +45,8 @@ private theorem aligned_input (checked : checkDecl p d concrete = .ok ())
   obtain ⟨⟨body,names⟩,matched,done⟩ := Result.bind_ok done
   obtain ⟨image,prep,done⟩ := Result.bind_ok done
   obtain ⟨code,resolved,done⟩ := Result.bind_ok done
-  have shape := resolution_aligned (prepared (patterns (dispatched start dispatch) matched) prep) resolved
-  refine ⟨image,code,resolved,shape,?_⟩
+  have shape := resolution_aligned (routed (prepared (patterns (dispatched start dispatch) matched) prep) scope) resolved
+  refine ⟨scope.apply image,code,resolved,shape,?_⟩
   cases Except.ok.inj done
   rfl
 

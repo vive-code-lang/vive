@@ -44,7 +44,8 @@ theorem decoded {s : Path o} (ins : s.code[i]? = some item) (row : s.resolver.de
     (copy : RetainsText item) : Ground (WordSlot s.resolver.input.slots) (raw line) := by
   obtain ⟨_,issue,source,_⟩ := s.decoded.at_index row
   cases Option.some.inj (issue.symm.trans ins)
-  change Decode.Resolution _ _ _ _ _ _ (s.prepared.callAt i) _ at source
+  change Decode.Resolution _ _ _ _ _ _ ((o.scope.apply s.prepared).callAt i) _ at source
+  rw [Admission.CallScope.callAt] at source
   cases call : s.prepared.callAt i
   · rw [call] at source
     rcases source with direct|⟨_,_,_,_,cut,load,_,_,_,rfl⟩
@@ -61,7 +62,8 @@ theorem grounded {s : Path o} (ins : s.code[i]? = some item) (row : s.resolver.d
     (ready : Ground (WordAt s.resolver.operands) line.words) : Plain item := by
   obtain ⟨_,issue,source,_⟩ := s.decoded.at_index row
   cases Option.some.inj (issue.symm.trans ins)
-  change Decode.Resolution _ _ _ _ _ _ (s.prepared.callAt i) _ at source
+  change Decode.Resolution _ _ _ _ _ _ ((o.scope.apply s.prepared).callAt i) _ at source
+  rw [Admission.CallScope.callAt] at source
   cases call : s.prepared.callAt i
   · rw [call] at source
     rcases source with direct|⟨_,words,_,_,cut,load,_,_,_,rfl⟩

@@ -11,6 +11,7 @@ import ViveProofs.Typing.Producer.Lifetimes
     the final visible frame have the same types at each slot number.
     A ticket’s named source follows the visible origin lookup. -/
 namespace ViveProofs.Typing.Producer
+attribute [local irreducible] Vive.Core.Admission.CallScope.apply
 open Vive.Core Vive.Core.Check Vive.Core.Typing Diagnostics.Sites
 open OperandScope (Resolved)
 variable {o : Admission.Origin} {s : Path o} {g : Env}
@@ -125,7 +126,8 @@ private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame 
   obtain ⟨bound,here⟩ := Array.getElem?_eq_some_iff.mp hit
   have issue := (s.decoded.row pc bound).1
   rw [here] at issue
-  change CoreSyntax.Decode.Resolution _ _ _ _ _ _ (s.prepared.callAt pc) _ at issue
+  change CoreSyntax.Decode.Resolution _ _ _ _ _ _ ((o.scope.apply s.prepared).callAt pc) _ at issue
+  rw [Admission.CallScope.callAt] at issue
   cases result : s.prepared.callAt pc <;> rw [result] at issue
   · rcases issue with control | ⟨_,_,_,_,_,typed,_,_,_,eq⟩
     · rw [choice control]

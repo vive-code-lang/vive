@@ -15,7 +15,7 @@ open Ebnf (Reference Accepts)
 
 def Regular (d : Proc) := (d.nativeLeaf.isSome || d.isMethod) = false
 
-structure Stages (p : Program) (s : ProcedureScope) (methods : MethodTable) (d : Proc) (out : Admission.Body) where
+structure Stages (p : Program) (s : Admission.CallScope) (methods : MethodTable) (d : Proc) (out : Admission.Body) where
   sent : Proc
   selected : Proc
   results : Check.MatchResults
@@ -24,9 +24,9 @@ structure Stages (p : Program) (s : ProcedureScope) (methods : MethodTable) (d :
   dispatch : Check.dispatch s d = .ok sent
   calls : Check.matchCalls p.records s sent = .ok (selected,results)
   prepare : Check.Elaboration.prepare p s methods selected results = .ok input
-  resolve : (resolution p s input).code = .ok code
-  placed : Check.PlaceOperands.lower input.places s (resolution p s input).decl code = (out.decl,out.code)
-  visible : out.scope = (resolution p s input).input
+  resolve : (resolution p s (s.apply input)).code = .ok code
+  placed : Check.PlaceOperands.lower input.places s (resolution p s (s.apply input)).decl code = (out.decl,out.code)
+  visible : out.scope = (resolution p s (s.apply input)).input
 
 theorem stages (plain : Regular d) (h : resolveBody p s methods d = .ok out) : Nonempty (Stages p s methods d out) := by
   unfold resolveBody at h
@@ -51,8 +51,30 @@ def Rows (g : Grammar.Rules) (b : Check.Elaboration.Body) :=
     Authored.Words ln.words → ln.literalTable = none → b.callAt pc = none → Accepts g Ebnf.StorageProc.op ln.words
 
 theorem Stages.rows (z : Stages p s methods d out) (r : Reference md) (env : NominalNames p.records) (start : Context d) :
-    Rows r.rules z.input :=
-  fun _ _ at_ => direct r env (z.context env.fields start) z.resolve at_
+    Rows r.rules z.input := by
+  have ctx := z.context env.fields start
+  have deployed : Context (s.apply z.input).decl := by
+    unfold Admission.CallScope.apply
+    dsimp only
+    split
+    · apply ctx.relabel (Addresses.append ?_ ctx.labels)
+      intro x mem token
+      obtain ⟨⟨pc,op,edge⟩,_,has⟩ := List.mem_filterMap.mp mem
+      dsimp only at has
+      split at has <;> try contradiction
+      split at has <;> try contradiction
+      cases Option.some.inj has
+      exact (Authored.spaced "after" (by unfold Authored.Bare; decide) ⟨_,rfl⟩ token).elim
+    · exact ctx
+  intro pc line at_ txt source plain none_
+  have site := s.lineAt z.input pc
+  have raw := s.callAt z.input pc
+  rw [at_] at site
+  rw [none_] at raw
+  apply direct r env deployed z.resolve _ txt source plain raw
+  by_cases fixed : s.closed.contains z.input.decl.name
+  · simpa only [fixed,if_true,Option.map,Admission.routedLine,txt] using site
+  · simpa only [if_neg fixed,Option.map,id] using site
 
 theorem Stages.worker (z : Stages raw.program s methods d out) (r : Reference md)
     (built : Vive.Frontend.declarations ms = .ok raw) (authored : Linked.AuthoredWorker ms v m orig d) :

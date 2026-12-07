@@ -12,7 +12,7 @@ open Signatures (OriginSite)
 /-- An initial loan may carry a caller-supplied declaration location
     on the slot itself. Record the exact slot and rejected root. -/
 inductive Explicit (b : BoundBodies) (env : Imports) (d : Proc) (msg loc : String) : Prop where
-  | loan (ok : resolveBody b.source b.calls b.methods d = .ok raw)
+  | loan (ok : resolveBody b.source (Diagnostics.Cache.calls b env) b.methods d = .ok raw)
       (bad : Invalid (prepared (b.batch env) raw).input msg) (site : bad.slot.location = some loc)
 
 private theorem entry_site (d : Proc) (s : Slot) (why : String) :

@@ -68,12 +68,12 @@ private theorem position {line : Line} {msg : String} (src : Source d line) (pre
   | header made => rw [made.location] at prefix_; exact .inl prefix_
   | body i row from_ => rw [from_.location] at prefix_; exact .inr ⟨i,_,row,prefix_⟩
 
-theorem resolution_site {line : Line} (sent : Check.dispatch scope d = .ok q)
+theorem resolution_site {scope : Admission.CallScope} {line : Line} (sent : Check.dispatch scope d = .ok q)
     (bound : matchCalls p.records scope q = .ok (worker,names))
     (ready : Elaboration.prepare p scope methods worker names = .ok prep)
-    (err : Resolution.At (resolution p scope prep) pc line built why msg) : Source d line := by
+    (err : Resolution.At (resolution p scope (scope.apply prep)) pc line built why msg) : Source d line := by
   have source := ((dispatched sent).trans (matched bound)).trans (prepared ready)
-  have final := source.trans (expanded prep.decl)
+  have final := (source.trans (routing scope prep)).trans (expanded _)
   exact final.rows line (Array.mem_of_getElem? err.first.found)
 
 theorem located (bad : Bodies.Failure p scope methods d phase msg) : Located d msg := by
@@ -107,7 +107,7 @@ theorem fromFiles (capture : files.modules = .ok modules) (decls : Vive.Frontend
     (config : configure ds.program = .ok p) (ready : bindBodies p false {} none = .ok bound)
     (order : bound.locals = earlier ++ d :: rest)
     (prior : earlier.mapM (Cache.inspect bound {} none {}) = .ok results)
-    (issue : resolveBody bound.source bound.calls bound.methods d = .error msg) :
+    (issue : resolveBody bound.source (Diagnostics.Cache.calls bound {}) bound.methods d = .error msg) :
     Located d msg ∧ Vive.Compiler.fromFiles files configure = .error msg := by
   obtain ⟨local_,phase,err⟩ := (Bodies.resolve_error_iff d).mp issue
   exact ⟨located err,Bindings.fromFiles capture decls config ready

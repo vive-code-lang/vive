@@ -41,7 +41,22 @@ private theorem refusals (h : Grounded d) : Grounded (expandRefusals d) := by
   exact fun l m => (body l m).mono (fun _ w => visible_iff.mpr (signature ▸ visible_iff.mp w))
 
 theorem resolved (h : Grounded s.prepared.decl) : Grounded s.resolver.decl := by
-  have base := refusals h
+  have fresh : Grounded (o.scope.apply s.prepared).decl := by
+    intro line mem
+    obtain ⟨pc,hit⟩ := Array.mem_iff_getElem?.mp mem
+    rw [o.scope.lineAt] at hit
+    obtain ⟨src,at_,rfl⟩ := Option.map_eq_some'.mp hit
+    have old : Ground (Visible (o.scope.apply s.prepared).decl) src.words :=
+      (h src (Array.mem_of_getElem? at_)).mono fun _ v => by
+        have valid := visible_iff.mp v
+        exact visible_iff.mpr valid
+    split
+    · unfold Admission.routedLine
+      split <;> try exact old
+      split <;> try exact old
+      exact Ground.plain (by simp [Line.words,Vive.Source.Instruction.words,heads])
+    · exact old
+  have base := refusals fresh
   apply base.same (next:=s.resolver.decl) _ rfl
   simp only [layout,Path.resolver,Admission.resolution,List.map_map,Function.comp_def]
   rfl

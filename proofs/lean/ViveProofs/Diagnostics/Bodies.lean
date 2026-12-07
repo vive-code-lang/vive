@@ -16,7 +16,7 @@ inductive Stage where
   | resolve
 
 /-- Each later phase consumes exactly the outputs of the earlier ones. -/
-inductive Failure (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) : Stage → String → Prop where
+inductive Failure (p : Program) (scope : CallScope) (methods : MethodTable) (d : Proc) : Stage → String → Prop where
   | dispatch (bad : Check.dispatch scope d = .error msg) : Failure p scope methods d .dispatch msg
   | patterns (sent : Check.dispatch scope d = .ok q) (bad : matchCalls p.records scope q = .error msg) :
     Failure p scope methods d .patterns msg
@@ -24,7 +24,7 @@ inductive Failure (p : Program) (scope : ProcedureScope) (methods : MethodTable)
     (bad : Preparation.Failure p scope methods worker names msg) : Failure p scope methods d .operands msg
   | resolve (sent : Check.dispatch scope d = .ok q) (bound : matchCalls p.records scope q = .ok (worker,names))
     (ready : Elaboration.prepare p scope methods worker names = .ok prep)
-    (bad : Resolution.At (resolution p scope prep) pc line built why msg) : Failure p scope methods d .resolve msg
+    (bad : Resolution.At (resolution p scope (scope.apply prep)) pc line built why msg) : Failure p scope methods d .resolve msg
 
 theorem resolve_error_iff (d : Proc) :
     resolveBody p scope methods d = .error msg ↔
@@ -56,7 +56,7 @@ theorem resolve_error_iff (d : Proc) :
             simp [ready] at bad
             exact ⟨_,.operands sent bound (Preparation.error_iff.mp (by rwa [bad] at ready))⟩
           | ok prep =>
-            cases read_ : (resolution p scope prep).code <;> simp [ready,read_,pure,Except.pure] at bad
+            cases read_ : (resolution p scope (scope.apply prep)).code <;> simp [ready,read_,pure,Except.pure] at bad
             rw [bad] at read_
             obtain ⟨_,_,_,_,cause⟩ := (Resolution.error_iff _).mp read_
             exact ⟨_,.resolve sent bound ready cause⟩
@@ -71,7 +71,7 @@ theorem resolve_error_iff (d : Proc) :
 
 /-- Inspect the resolved procedure using its batch's actual plan and
     quiet-callee set, including all declarations that follow it. -/
-def inspect (batch : Admission.Bodies) (scope : ProcedureScope) (methods : MethodTable)
+def inspect (batch : Admission.Bodies) (scope : CallScope) (methods : MethodTable)
     (excluded : Std.HashSet String) (d : Proc) :=
   batch.inspect excluded ((resolveBody batch.program scope methods d).map (Body.elaborate batch.callees batch.withoutErr))
 
@@ -83,19 +83,19 @@ private theorem compose (xs : List α) (f : α → β) (g : β → Result γ) :
     first failing procedure in the declared order. -/
 theorem error_iff (p : Program) (locals : List Proc) (scope : ProcedureScope) (methods : MethodTable) (imports : Imports) :
     let batch := prepareBodies p locals scope methods imports
-    batch.check locals none excluded = .error msg ↔ ∃ i, FirstError (inspect batch scope methods excluded) locals i msg := by
+    batch.check locals none excluded = .error msg ↔ ∃ i, FirstError (inspect batch (localCalls p locals scope methods imports) methods excluded) locals i msg := by
   dsimp only
   rw [←list_error_iff]
   let batch := prepareBodies p locals scope methods imports
-  have rows : batch.resolved.mapM (batch.inspect excluded) = locals.mapM (inspect batch scope methods excluded) := by
+  have rows : batch.resolved.mapM (batch.inspect excluded) = locals.mapM (inspect batch (localCalls p locals scope methods imports) methods excluded) := by
     change ((locals.map (resolveBody _ _ _)).map _).mapM _ = _
     simp only [compose]
     rfl
   change batch.check locals none excluded = _ ↔ locals.mapM _ = _
   simp only [Admission.Bodies.check,rows]
-  cases locals.mapM (inspect batch scope methods excluded) <;> simp [bind,Except.bind,pure,Except.pure]
+  cases locals.mapM (inspect batch (localCalls p locals scope methods imports) methods excluded) <;> simp [bind,Except.bind,pure,Except.pure]
 
-theorem inspect_error_iff (batch : Admission.Bodies) (scope : ProcedureScope) (methods : MethodTable)
+theorem inspect_error_iff (batch : Admission.Bodies) (scope : CallScope) (methods : MethodTable)
     (excluded : Std.HashSet String) (d : Proc) :
     inspect batch scope methods excluded d = .error msg ↔
       resolveBody batch.program scope methods d = .error msg ∨

@@ -47,7 +47,8 @@ theorem decoded {o : Admission.Origin} (s : Sites.Path o) {i : Nat}
   obtain ⟨_,lookup,done⟩ := (Resolution.code_result _ s.resolved).2 i ins at_
   cases Option.some.inj (lookup.symm.trans here)
   have form := ((Decode.instruction_iff _).mp done).1
-  change Decode.Resolution _ _ _ _ _ _ (s.prepared.callAt i) _ at form
+  change Decode.Resolution _ _ _ _ _ _ ((o.scope.apply s.prepared).callAt i) _ at form
+  rw [Admission.CallScope.callAt] at form
   cases call : s.prepared.callAt i with
   | none =>
     rw [call] at form

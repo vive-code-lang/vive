@@ -169,7 +169,7 @@ theorem Origin.Frame.signature_frame {o : Origin} (same : o.Frame q (o.candidate
   simp only [Signature.frame_contract] at right
   exact left.trans right
 
-theorem Origin.Frame.external {o : Origin} {scope : ProcedureScope} {methods : MethodTable} (shape : o.Frame q (o.candidate b)) (ran : resolveBody p scope methods d = .ok b) :
+theorem Origin.Frame.external {o : Origin} {scope : CallScope} {methods : MethodTable} (shape : o.Frame q (o.candidate b)) (ran : resolveBody p scope methods d = .ok b) :
     (q.decl.nativeLeaf.isSome || q.decl.isMethod) = (d.nativeLeaf.isSome || d.isMethod) := by
   let external_ := fun d : Proc => d.nativeLeaf.isSome || d.isMethod
   change external_ q.decl = external_ d

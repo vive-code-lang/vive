@@ -89,7 +89,8 @@ theorem resolve (hit : Admission.resolveBody p scope methods d = .ok b) :
   have origin : sent.origin = d.origin := by have h := congrArg Proc.origin sent_; exact h
   rw [origin,same sent_] at done
   cases Except.ok.inj hit
-  change Appends _ _ _ (cells (PlaceOperands.lower out.places scope (Admission.resolution p scope out).decl code).1)
+  change Appends _ _ _ (cells (PlaceOperands.lower (scope.apply out).places scope
+    (Admission.resolution p scope (scope.apply out)).decl code).1)
   rw [placed_cells]
   exact done
 

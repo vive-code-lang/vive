@@ -63,8 +63,9 @@ theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (preserved : Pre
     (done : (prepareBodies p ds scope methods inputs).check ds (some (packageMemo label saved f)) except = .ok (procs,rows))
     (inside : row ∈ rows) : Form row.member.checked.decl := by
   let batch := prepareBodies p ds scope methods inputs
-  let read := fun d => (resolveBody p scope methods d).map (Body.elaborate batch.callees batch.withoutErr)
-  have inputs_ : batch.resolved = ds.map read := by simp only [batch,read,prepareBodies,List.map_map,Function.comp_def]
+  let calls := localCalls p ds scope methods inputs
+  let read := fun d => (resolveBody p calls methods d).map (Body.elaborate batch.callees batch.withoutErr)
+  have inputs_ : batch.resolved = ds.map read := by simp only [batch,read,prepareBodies,resolveBodies,calls,List.map_map,Function.comp_def]
   obtain ⟨rs,compiled,output⟩ := bind_ok done
   obtain ⟨_,rfl⟩ := Prod.mk.inj (Except.ok.inj output)
   obtain ⟨⟨sig,pending⟩,hit,choice⟩ := mapM_produced compiled inside
@@ -73,7 +74,7 @@ theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (preserved : Pre
   rw [inputs_] at covered
   obtain ⟨d,m,rfl⟩ := List.mem_map.mp covered
   unfold read at choice
-  cases ok : resolveBody p scope methods d <;> simp only [ok,Except.map] at choice
+  cases ok : resolveBody p calls methods d <;> simp only [ok,Except.map] at choice
   · contradiction
   rw [cached_decl preserved choice]
   exact elaborated (resolved (valid d m) ok)

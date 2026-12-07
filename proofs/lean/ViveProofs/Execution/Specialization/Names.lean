@@ -54,6 +54,8 @@ private theorem unpool (s : Slot) : bindSlot (Admission.unpool s) = bindSlot s :
 private theorem framed (d : Proc) : bindings (Admission.frameDecl d).slots = bindings d.slots := by
   simp [bindings,Proc.slots,Admission.frameDecl,Admission.beforePromising,List.map_map,Function.comp_def,unpool]
 
+attribute [local irreducible] Admission.CallScope.apply
+
 theorem visible {o : Admission.Origin} {s : Diagnostics.Sites.Path o} (frame : o.Frame q s.candidate) (impl : Typing.body q) :
     bindings s.resolver.input.slots = bindings (ValueInputs.bodyScope q.decl).slots := by
   have equal := congrArg (fun d => bindings d.slots) (frame.visible s.read impl).symm

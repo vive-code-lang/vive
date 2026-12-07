@@ -196,7 +196,7 @@ theorem resolveBody_issued (hit : resolveBody p scope methods d = .ok b) :
   obtain ⟨⟨matched,results⟩,value,hit⟩ := bind_ok hit
   obtain ⟨prepared,ready,hit⟩ := bind_ok hit
   obtain ⟨code,_,hit⟩ := bind_ok hit
-  let expanded := expandRefusals prepared.decl
+  let expanded := expandRefusals (scope.apply prepared).decl
   let resolved := {expanded with
     args := expanded.args.map (Slot.resolveUses p.records)
     locals := expanded.locals.map (Slot.resolveUses p.records)}
@@ -208,7 +208,7 @@ theorem resolveBody_issued (hit : resolveBody p scope methods d = .ok b) :
     have status := congrArg (fun x : Proc => x.nativeLeaf.isSome || x.isMethod) same
     change (prepared.decl.nativeLeaf.isSome || prepared.decl.isMethod) = _ at status
     rw [status]; exact leaf
-  have expand : frameContract expanded = frameContract prepared.decl := expanded_frame
+  have expand : frameContract expanded = frameContract prepared.decl := expanded_frame (d := (scope.apply prepared).decl)
   have place := placed_frame (d := resolved) (scope := scope) (plan := prepared.places) (code := code)
   cases Except.ok.inj hit
   refine ⟨prepared.decl,added,same,?_,issued,?_⟩
@@ -235,9 +235,9 @@ theorem resolveBody_callback (run : resolveBody p scope methods d = .ok b) :
   obtain ⟨prepared,ready,run⟩ := bind_ok run
   obtain ⟨code,_,run⟩ := bind_ok run
   cases run
-  exact .inl ((callback_eq (placed_frame (d := (resolution p scope prepared).decl)
+  exact .inl ((callback_eq (placed_frame (d := (resolution p scope (scope.apply prepared)).decl)
     (scope := scope) (plan := prepared.places) (code := code))).trans
-    ((callback_eq (expanded_frame (d := prepared.decl))).trans
+    ((callback_eq (expanded_frame (d := (scope.apply prepared).decl))).trans
       ((prepared_header ready).1.trans ((matched_frame mat).1.callback.trans (callback_eq (dispatch_frame dispatch))))))
 
 private theorem declared_same (same : contract a = contract b) : declaredContract rs a = declaredContract rs b := by
