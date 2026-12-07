@@ -196,29 +196,63 @@ def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
 def records (p : CheckedProc) (rows : Table) (s : Span) :=
   (fieldAt p s).any (fun g => (rows.getD s.pc []).contains g)
 
+/-- The factor on an address can also bound a product at a different site.
+    Read that site's own operand before multiplying by the literal. -/
+structure Product where
+  field : Nat
+  unit : Nat
+
+def Product.input? (q : Product) (a b : Arg) : Option Arg :=
+  match a, b with
+  | .lit k, .reg i | .reg i, .lit k => if k.toNat ≤ q.unit then some (.reg i) else none
+  | _, _ => none
+
+def Product.at? (q : Product) (p : CheckedProc) (pc : Nat) (spans : Array Span) : Option Equation := do
+  let s ← spans[q.field]?
+  let .step (.bin .mulHi _ x y) .. ← p.code[pc]? | none
+  let arg ← q.input? x y
+  let scale := s.scale.toNat / q.unit
+  let step := s.step.toNat / q.unit
+  if 0 < q.unit ∧ s.scale = ↑(scale*q.unit) ∧ s.step = ↑(step*q.unit) ∧ s.offset = 0 then
+    some (equation (.arg arg) ((Form.literal 0).plus (.arg s.base) scale) step)
+  else none
+
+abbrev Products := List (Nat × Product)
+
+def Product.recorded (p : CheckedProc) (spans : Array Span) (rows : Table) (item : Nat × Product) :=
+  (item.2.at? p item.1 spans).any ((rows.getD item.1 []).contains ·)
+
 structure Schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards) (spans : List Span)
-    (inputs : Frames) where
+    (inputs : Frames) (products : Products := []) where
   test : Test p t
   control : controls p t head members
   trace : Trace p head members given (spans.map (·.view)) inputs
   tested : test.counter ∈ trace.rows.getD t.test [] ∧ test.limit ∈ trace.rows.getD t.test []
   indexed : spans.all (records p trace.rows)
+  factors : products.all (Product.recorded p spans.toArray trace.rows)
 
 private def schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames) (control : controls p t head members) (flip : Bool) :
-    Option (Schedule p head members t given spans inputs) := do
+    (spans : List Span) (inputs : Frames) (control : controls p t head members) (products : Products) (flip : Bool) :
+    Option (Schedule p head members t given spans inputs products) := do
   let test ← Test.read? p t flip
   let fields ← spans.mapM fun s => (fieldAt p s).map (s.pc,·)
+  let indexed := if products.isEmpty then #[] else spans.toArray
+  let extra ← products.mapM fun (pc,q) => (q.at? p pc indexed).map (pc,·)
   let cert ← certify p head members given (spans.map (·.view))
-    ((t.test,test.counter) :: (t.test,test.limit) :: fields) inputs
+    ((t.test,test.counter) :: (t.test,test.limit) :: (extra ++ fields)) inputs
   if hit : test.counter ∈ cert.rows.getD t.test [] ∧ test.limit ∈ cert.rows.getD t.test [] ∧
-      spans.all (records p cert.rows) then return ⟨test,control,cert,⟨hit.1,hit.2.1⟩,hit.2.2⟩
+      spans.all (records p cert.rows) ∧ products.all (Product.recorded p indexed cert.rows) then
+    return ⟨test,control,cert,⟨hit.1,hit.2.1⟩,hit.2.2.1,by
+      cases products with
+      | nil => rfl
+      | cons _ _ => exact hit.2.2.2⟩
   none
 
 def check (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames) : Option (Schedule p head members t given spans inputs) :=
+    (spans : List Span) (inputs : Frames) (products : Products := []) :
+    Option (Schedule p head members t given spans inputs products) :=
   if control : controls p t head members then
-    let tryOrder := schedule p head members t given spans inputs control
+    let tryOrder := schedule p head members t given spans inputs control products
     (tryOrder false).orElse fun _ => tryOrder true
   else none
 
@@ -228,16 +262,17 @@ def check (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Gua
 def zeroAt (slot : Nat) := (Form.literal 0).plus (.term (.word slot)) (-1)
 
 def Certified (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames := .opaque) : Prop :=
-  spans = [] ∨ Nonempty (Schedule p head members t given spans inputs) ∨
+    (spans : List Span) (inputs : Frames := .opaque) (products : Products := []) : Prop :=
+  (spans = [] ∧ products = []) ∨ Nonempty (Schedule p head members t given spans inputs products) ∨
     AtEntry p head members [zeroAt t.counter] ∧
-    Nonempty (Schedule p head members t ((t.counter,0) :: given) spans inputs)
+    Nonempty (Schedule p head members t ((t.counter,0) :: given) spans inputs products)
 
 def validate (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (inputs : Frames := .opaque) : Option (PLift (Certified p head members t given spans inputs)) := do
-  if empty : spans.isEmpty then return ⟨.inl (by simpa using empty)⟩
-  if let some c := check p head members t given spans inputs then return ⟨.inr (.inl ⟨c⟩)⟩
-  let c ← check p head members t ((t.counter,0) :: given) spans inputs
+    (spans : List Span) (inputs : Frames := .opaque) (products : Products := []) :
+    Option (PLift (Certified p head members t given spans inputs products)) := do
+  if empty : spans.isEmpty ∧ products.isEmpty then return ⟨.inl (by simpa using empty)⟩
+  if let some c := check p head members t given spans inputs products then return ⟨.inr (.inl ⟨c⟩)⟩
+  let c ← check p head members t ((t.counter,0) :: given) spans inputs products
   let proof ← verifyEntry p head members [zeroAt t.counter]
   return ⟨.inr (.inr ⟨proof.down,⟨c⟩⟩)⟩
 

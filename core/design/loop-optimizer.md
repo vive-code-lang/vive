@@ -621,6 +621,14 @@ multiplication is zero. The source reads have their own guard.
 
 For [`copy_cells`](../tests/integration/typed_lanes/maps.vive), the source
 starts at a byte offset and the destination starts at a cell index.
+Run `vive loops core/tests/integration/typed_lanes/maps.vive copy_cells`
+to see where each stream starts and how far it advances per iteration.
+In JSON, `unknownAffineAccesses` lists sites without an address in the
+initial analysis. Inspect the selected offer’s `variants` to see which
+addresses the entry guards recover. Each `products` row identifies the
+high-word instruction, the index into that variant’s `spans`, and the
+factor that converts its input to the stream’s address.
+
 A run of `n` four-byte cells starting at cell `first` fits when
 `4 * (first + n) <= len(dst)` in mathematical integers. That one
 test covers the cell index, its conversion to bytes and the width
@@ -628,11 +636,15 @@ of each write. The optimizer uses the same reasoning for a scaled
 base plus a contiguous stride when it can account for all indexed
 accesses. If a range fails to fit, the original loop preserves
 wrapping byte offsets, checked cell offsets and any earlier writes.
-[The endpoint lemma](../Vive/Core/Optimize/Elision/OrderedProof.lean)
-proves that the sum and scaled product fit given bounds on the
-operands from the base and loop index. The address certificate alone
-describes the final offset modulo the word size. It cannot establish
-which values went into the multiplication.
+The address alone cannot establish that the index fits. For instance,
+multiplying a 64-bit index by two discards its top bit. The
+[stream validator](../Vive/Core/Optimize/Elision/Stream.lean) checks a
+second equation for the index **at the multiplication**. On the fitted
+path, [`Approved.high_zero`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
+proves that the high word is zero. Every use, including a check for
+overflow, sees that value. If only the address is proved, the loop can
+still omit the access check and keep the original multiplication.
+The separate rule for addition assumes bounds on both addends.
 
 For a [series of byte windows](../tests/integration/typed_lanes/maps.vive),
 `mark_rows` uses the loop index to open each row. When the layout stays

@@ -307,7 +307,7 @@ private theorem test_active (test : Test p t) (step : RawStep p policy pc s dst 
     · exact ⟨a,b,left_,right_,h⟩
     · exact ⟨b,a,right_,left_,IR.WordRelation.flip_sound h⟩
 
-private theorem Schedule.before_last (c : Schedule p head members t given spans inputs)
+private theorem Schedule.before_last (c : Schedule p head members t given spans inputs products)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (finalTest : ¬t.testHolds x.toNat z.toNat k)
@@ -340,7 +340,7 @@ private theorem Path.size (path : Path inputs p policy members head init j pc s)
 /-- An original comparison must be taken between successive visits.
     The last comparison cannot take the continuation, even if earlier
     words wrapped or side exits were interspersed. -/
-theorem Schedule.visits (c : Schedule p head members t given spans inputs)
+theorem Schedule.visits (c : Schedule p head members t given spans inputs products)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (counted : t.count? x.toNat z.toNat = some count)
@@ -384,7 +384,7 @@ theorem Schedule.visits (c : Schedule p head members t given spans inputs)
           simp [loops] at this
       · simpa [loops] using prior.1
 
-theorem Schedule.site (c : Schedule p head members t given spans inputs) (member : span ∈ spans)
+theorem Schedule.site (c : Schedule p head members t given spans inputs products) (member : span ∈ spans)
     (code : p.code[span.pc]?.bind Access.atInstr = some a) :
     span.pc ≠ t.test ∧ a.owner = span.view ∧ a.width = span.width ∧
       atField span a ∈ c.trace.rows.getD span.pc [] := by
@@ -398,7 +398,7 @@ theorem Schedule.site (c : Schedule p head members t given spans inputs) (member
 
 /-- Extent and the complete source address agree with the stream.
     Substituting the native cursor therefore addresses the same element. -/
-theorem Schedule.address (c : Schedule p head members t given spans inputs) (member : span ∈ spans)
+theorem Schedule.address (c : Schedule p head members t given spans inputs products) (member : span ∈ spans)
     (code : p.code[span.pc]?.bind Access.atInstr = some a)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
@@ -417,19 +417,14 @@ theorem Schedule.address (c : Schedule p head members t given spans inputs) (mem
   omega
 
 
-theorem Certified.address (cert : Certified p head members t given spans inputs) (member : span ∈ spans)
-    (code : p.code[span.pc]?.bind Access.atInstr = some a)
+theorem Certified.active (cert : Certified p head members t given spans inputs products)
+    (used : spans ≠ [] ∨ products ≠ [])
     (shape : p.decl.slots.length ≤ init.size) (entered : Entered p head members policy init)
-    (passed : Guarded given init)
-    (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
-    (counted : t.count? x.toNat z.toNat = some count)
-    (base : readArg init span.base = .ok b)
-    (path : Path inputs p policy members head init j span.pc s) (index : readArg s a.index = .ok v) :
-    a.width = span.width ∧ j < count ∧ extent s a.owner = extent init span.view ∧
-      (v.toNat : Int) = span.index b.toNat j % 2^64 := by
-  rcases cert with none | ⟨⟨cert⟩⟩ | ⟨entry,⟨cert⟩⟩
-  · simp [none] at member
-  · exact ⟨(cert.site member code).2.2.1,cert.address member code shape passed control limit counted base path index⟩
+    (passed : Guarded given init) (control : readArg init (.reg t.counter) = .ok x) :
+    ∃ fixed, Guarded fixed init ∧ Nonempty (Schedule p head members t fixed spans inputs products) := by
+  rcases cert with ⟨empty,none⟩ | live | ⟨entry,live⟩
+  · simp [empty,none] at used
+  · exact ⟨_,passed,live⟩
   · have h := entry.holds shape entered (zeroAt t.counter) (by simp)
     simp only [zeroAt,Form.eval_plus,Form.eval_literal,Form.eval_term,values,Range.seen control] at h
     have zero : x = 0 := UInt64.toNat_inj.mp (show x.toNat = 0 by omega)
@@ -441,6 +436,19 @@ theorem Certified.address (cert : Certified p head members t given spans inputs)
         rwa [← hit,← zero]
       · apply passed
         simpa [List.lookup,beq_eq_false_iff_ne.mpr same] using hit
-    exact ⟨(cert.site member code).2.2.1,cert.address member code shape both control limit counted base path index⟩
+    exact ⟨_,both,live⟩
+
+theorem Certified.address (cert : Certified p head members t given spans inputs products) (member : span ∈ spans)
+    (code : p.code[span.pc]?.bind Access.atInstr = some a)
+    (shape : p.decl.slots.length ≤ init.size) (entered : Entered p head members policy init)
+    (passed : Guarded given init)
+    (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
+    (counted : t.count? x.toNat z.toNat = some count)
+    (base : readArg init span.base = .ok b)
+    (path : Path inputs p policy members head init j span.pc s) (index : readArg s a.index = .ok v) :
+    a.width = span.width ∧ j < count ∧ extent s a.owner = extent init span.view ∧
+      (v.toNat : Int) = span.index b.toNat j % 2^64 := by
+  obtain ⟨_,ready,⟨c⟩⟩ := cert.active (.inl (List.ne_nil_of_mem member)) shape entered passed control
+  exact ⟨(c.site member code).2.2.1,c.address member code shape ready control limit counted base path index⟩
 
 end Vive.Core.Optimizer.Elision.Stream

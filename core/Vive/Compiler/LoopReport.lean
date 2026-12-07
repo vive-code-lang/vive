@@ -57,10 +57,14 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
   let fixed := fun (values : List (Nat × UInt64)) => values.map fun (i,n) => s!"{slot i} = {n}"
   let extent := fun (s : Span) =>
     let unit := match (Optimizer.Access.atInstr w.proc.code[s.pc]!).map (·.kind) with
-      | some .words => "word(s)"
-      | some .bytes => "byte(s)"
-      | _ => "element(s)"
-    s!"{slot s.view} covers {s.width} {unit} per lap at ^{s.pc}"
+      | some .words => "word"
+      | some .bytes => "byte"
+      | _ => "element"
+    let units := if s.width == 1 then unit else unit ++ "s"
+    let base := if s.scale == 1 then arg s.base else s!"{s.scale} * {arg s.base}"
+    let start := if s.offset == 0 then base else
+      s!"{base} {if s.offset < 0 then "-" else "+"} {s.offset.natAbs}"
+    s!"{slot s.view} covers {s.width} {units} per lap at ^{s.pc} (start {start}, stride {s.step})"
   let recipe := fun label guards => ({label,guards} : Report.Recipe)
   match o.implementation with
   | .linearFold f =>
@@ -121,9 +125,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
              else s!"disjoint source and append windows for {slot src.view} and {slot dst}"]
           | .append dst, .fill _ => [s!"{slot dst} has capacity for the fitted prefix"]
           | .view _, _ => []
-        let width := if v.arithmetic.tests.isEmpty then [] else
+        let checks := v.arithmetic.tests.size + v.arithmetic.products.size
+        let width := if checks == 0 then [] else
           let suffix := if v.arithmetic.bounded then s!" for at most {v.arithmetic.maxLaps} laps" else ""
-          [s!"{v.arithmetic.tests.size} word overflow checks proved{suffix}"]
+          [s!"{checks} word overflow checks proved{suffix}"]
         let operands := v.fields.inputs.map fun j => s!"{slot j} <= {v.fields.high}"
         let probes := v.fields.probes.toList.map fun (pc,probe) =>
           s!"{probe.fields.size} fields of {slot probe.root} <= {probe.high} or resume at ^{pc}"

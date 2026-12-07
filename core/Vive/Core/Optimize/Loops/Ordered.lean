@@ -162,7 +162,7 @@ def Counted.parameters (c : Counted) :=
 structure Approved (p : CheckedProc) (r : Region) extends Counted where
   requires : List CallFrame.Claim
   projection : Optimizer.Elision.Stream.Certified p r.header (members r) trip guards spans.toList
-    (Optimizer.Elision.Stream.frame requires)
+    (Optimizer.Elision.Stream.frame requires) arithmetic.products.toList
   coverage : spans.toList.all (fit.protects p r trip)
   contiguous : bulk.all (Bulk.coveredBy spans)
   literals : toCounted.parameters
@@ -176,7 +176,7 @@ def Approved.supported (c : Approved p r) (local_ : Thunk CallFrame.Plan) :=
     cannot be proved, test the actual stream endpoints instead. -/
 private def individual (p : CheckedProc) (r : Region) (c : Counted) (requires : List CallFrame.Claim)
     (ok : Optimizer.Elision.Stream.Certified p r.header (members r) c.trip c.guards c.spans.toList
-      (Optimizer.Elision.Stream.frame requires))
+      (Optimizer.Elision.Stream.frame requires) c.arithmetic.products.toList)
     (contiguous : c.bulk.all (Bulk.coveredBy c.spans)) (literals : c.parameters) : Approved p r :=
   ⟨{c with fit := {separate := c.spans}},requires,ok,by
     apply List.all_eq_true.mpr
@@ -197,12 +197,12 @@ private def Counted.claims (c : Counted) (p : CheckedProc) (r : Region)
         if r.contains next && local_.get.contains key then claims := key :: claims
   return claims.eraseDups
 
-def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted)
+private def Counted.check? (p : CheckedProc) (r : Region) (c : Counted)
     (local_ : Thunk CallFrame.Plan := Thunk.mk fun _ => {}) : Option (Approved p r) := do
   if valid : c.bulk.all (Bulk.coveredBy c.spans) ∧ c.parameters then
     let accept := fun (claims : List CallFrame.Claim) => do
       let ok ← Optimizer.Elision.Stream.validate p r.header (members r) c.trip c.guards c.spans.toList
-        (Optimizer.Elision.Stream.frame claims)
+        (Optimizer.Elision.Stream.frame claims) c.arithmetic.products.toList
       if covered : c.spans.toList.all (c.fit.protects p r c.trip) then
         return Approved.mk c claims ok.down covered valid.1 valid.2
       return individual p r c claims ok.down valid.1 valid.2
@@ -210,6 +210,12 @@ def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted)
     let claims := c.claims p r local_
     if !claims.isEmpty then return ← accept claims
   none
+
+def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted)
+    (local_ : Thunk CallFrame.Plan := Thunk.mk fun _ => {}) : Option (Approved p r) :=
+  (c.check? p r local_).orElse fun _ =>
+    if c.arithmetic.products.isEmpty then none else
+    ({c with arithmetic.products := {}} : Counted).check? p r local_
 
 structure Shared (p : CheckedProc) (r : Region) extends Approved p r where
   single : Optimizer.Elision.Stream.singleEntry p r.header (members r)
@@ -256,7 +262,7 @@ def Plan.coversAccesses (plan : Plan p) (proved : Nat → Bool) : Bool :=
     helper on fitted and short inputs. All external entries refresh the fit. -/
 def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
   let .counted r #[c] := plan | none
-  guard (c.trip.step.natAbs == 1 && c.bulk.isNone && c.motion.items.isEmpty && c.arithmetic.tests.isEmpty)
+  guard (c.trip.step.natAbs == 1 && c.bulk.isNone && c.motion.items.isEmpty && c.arithmetic.tests.isEmpty && c.arithmetic.products.isEmpty)
   guard (r.entries.all (·.target == r.header) &&
     r.members.any fun pc => p.code[pc]! matches .step (.call ..) ..)
   guard (!c.spans.isEmpty && c.spans.all fun s =>
@@ -299,12 +305,13 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   if bulk.isNone && trip.distance?.isSome && r.entries.all (·.target == r.header) then
     let extra := Arithmetic.translated p r f trip
     let existing := Std.HashSet.ofList (spans.toList.map (·.pc))
-    let mut units := {}
+    let mut units : Std.HashMap SSA.Value Optimizer.Elision.Stream.Product := {}
     for t in extra do
       let s := t.span
       if eligible s && !proved s.pc && !existing.contains s.pc then
+        unless units[t.sum]?.any (fun u => t.unit ≤ u.unit) do
+          units := units.insert t.sum ⟨streams.size,t.unit⟩
         streams := streams.push s
-        units := units.insert t.sum (max t.unit (units.getD t.sum 0))
     arithmetic := Arithmetic.select defs r units
     let covered := fun pc => arithmetic.tests.contains pc || defs.decisions.contains pc
     if let some (plan,tests) := FieldRanges.select? p r ranges covered then

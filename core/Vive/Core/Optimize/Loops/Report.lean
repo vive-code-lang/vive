@@ -201,6 +201,13 @@ private def exitJSON (slot : Nat → String) (words : List Nat) (exit : Terminal
 private def regionContract (slot : Nat → String) (o : Offer p stored) : List (String × JsonOutput.Value) := Id.run do
   let replay := fun pc => object [("mode",encode "scalar"),("entry",encode pc)]
   match o.implementation with
+  | .ordered (.counted _ variants) =>
+    return [("variants", encode (variants.map fun v => object [
+      ("tripTest",encode v.trip.test),
+      ("spans",encode (v.spans.map fun s => object (spanFields p slot s))),
+      ("wordTests",encode (v.arithmetic.tests.toList.mergeSort (· < ·))),
+      ("products",encode ((v.arithmetic.products.toList.mergeSort (fun a b => a.1 < b.1)).map fun (pc,b) =>
+        object [("pc",encode pc),("span",encode b.field),("unit",encode b.unit)]))]))]
   | .linearFold f =>
     let exit := match f.exit with
       | .complete pc => object [("mode",encode "complete"),("target",encode pc)]
@@ -328,7 +335,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     if let some (pc,b) := e.barrier then lines := lines.push ("    ordering barrier " ++ siteText p pc b.describe)
     if !f.accesses.isEmpty then lines := lines.push ("    affine accesses " ++ pcList (f.accesses.map (·.pc)))
     let missing := missingSpans p r f
-    unless missing.isEmpty do lines := lines.push ("    unknown affine address at " ++ pcList missing)
+    unless missing.isEmpty do lines := lines.push ("    no affine span before specialization at " ++ pcList missing)
     for k in r.exits do
       let bindings := k.arguments.map fun (dst,src) => SSA.valueName slot dst ++ " <- " ++ SSA.valueName slot src
       lines := lines.push s!"    {SSA.edgeName k.edge} -> ^{k.target}{if bindings.isEmpty then "" else " (" ++ String.intercalate ", " bindings ++ ")"}"

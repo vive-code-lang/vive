@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.WordFacts
+import Vive.Core.Optimize.Elision.Stream
 
 namespace Vive.Core.Loops.Arithmetic
 
@@ -105,24 +106,30 @@ private def Growth.visits (g : Growth) (bound : Nat) : Nat := Id.run do
     x := x*g.scale + g.bias
   return visits
 
+open Optimizer.Elision.Stream (Product)
+
 structure Plan where
   tests : Std.HashSet Nat := {}
   maxLaps : Nat := UInt64.size-1
+  products : Std.HashMap Nat Product := {}
   deriving Inhabited
 
 def Plan.bounded (a : Plan) : Bool := a.maxLaps < top
 
-/-- A guarded address is a positive multiple of a nonnegative sum. Both
-    the sum and any smaller multiple fit whenever the address does. -/
-private def covered (units : Std.HashMap SSA.Value Nat) (test : SSA.WordFacts.Fits) : Bool :=
+/-- Propose the original high-product site. Its own operand must
+    satisfy the stream equation before the renderer substitutes zero. -/
+private def product? (units : Std.HashMap SSA.Value Product) (test : SSA.WordFacts.Fits) :
+    Option (Nat × Product) := do
+  let .result pc _ true := test.result | none
   match test.op, test.left, test.right with
-  | .add, _, _ => units.contains test.result
   | .mul, .use v, .literal k | .mul, .literal k, .use v =>
-    units[v]?.any (k.toNat ≤ ·)
-  | _, _, _ => false
+    let q ← units[v]?
+    guard (k.toNat ≤ q.unit)
+    return (pc,q)
+  | _, _, _ => none
 
 /-- Use fitted addresses before asking for a bound on a recurrence. -/
-def select (defs : Definitions p) (r : Region) (units : Std.HashMap SSA.Value Nat) :
+def select (defs : Definitions p) (r : Region) (units : Std.HashMap SSA.Value Product) :
     Plan := Id.run do
   let mut out : Plan := {}
   let mut memo : Memo := {}
@@ -131,8 +138,11 @@ def select (defs : Definitions p) (r : Region) (units : Std.HashMap SSA.Value Na
     if pc == r.header || defs.decisions.contains pc then continue
     let .step (.cmp cmp a b) .. := p.graph.sites[pc]!.instruction | continue
     let some test := SSA.WordFacts.noWrap? p cmp a b | continue
-    if covered units test then
+    if test.op matches .add && units.contains test.result then
       out := {out with tests := out.tests.insert pc}
+      continue
+    if let some (site,q) := product? units test then
+      out := {out with products := out.products.insert site q}
       continue
     let (x,m) := (project p r test.left).run memo
     let (y,m) := (project p r test.right).run m
@@ -148,7 +158,7 @@ def select (defs : Definitions p) (r : Region) (units : Std.HashMap SSA.Value Na
     let some g := growths[v]?.join | continue
     let laps := if u.scale == 0 then top else g.visits ((top-u.bias)/u.scale)
     if laps > 1 then
-      out := {tests := out.tests.insert pc, maxLaps := min out.maxLaps laps}
+      out := {out with tests := out.tests.insert pc, maxLaps := min out.maxLaps laps}
   return out
 
 /-- Recover a constant factor applied to a slot during this lap. Before

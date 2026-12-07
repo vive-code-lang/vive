@@ -1,5 +1,6 @@
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Backing
+import Vive.Core.Optimize.Elision.Stream
 
 open Vive.Core Vive.Core.Loops
 
@@ -142,3 +143,24 @@ private def ambientFallback (narrow : Bool) : Bool := Id.run do
 
 #guard ambientFallback true
 #guard ambientFallback false
+
+-- The extra high bit disappears in a wrapped two-byte address, but
+-- changes the high product. Only the unscaled equation distinguishes it.
+private def productFits (bias : UInt64) : Bool := Id.run do
+  let slots := [formal "bytes" .mutbytes, formal "start" .word, formal "count" .word]
+  let locals := ["i","word","high","offset"].map (fun n => formal n .word)
+  let p := proc "scaled" slots #[
+    .step (.set 3 (.lit 0)) 1 1,
+    .step (.cmp .lt (.reg 3) (.reg 2)) 2 8,
+    .step (.bin .add 4 (.reg 1) (.reg 3)) 3 3,
+    .step (.bin .add 4 (.reg 4) (.lit bias)) 4 4,
+    .step (.bin .mulHi 5 (.reg 4) (.lit 2)) 5 5,
+    .step (.bin .mul 6 (.lit 2) (.reg 4)) 6 6,
+    .step (.byteStore 0 (.reg 6) (.lit 1) .u16le) 7 8,
+    .step (.bin .add 3 (.reg 3) (.lit 1)) 1 1, .ret true] locals
+  let trip : Trip := ⟨1,3,1,0,.reg 2,.less,2,8,false,.upper⟩
+  let check := fun products => Optimizer.Elision.Stream.validate p 1 (.ofList [1,2,3,4,5,6,7]) trip []
+    [⟨6,0,2,.reg 1,2,0,2⟩] .opaque products
+  return (check []).isSome && (check [(4,⟨0,2⟩)]).isSome == (bias == 0)
+
+#guard productFits 0 && productFits 0x8000000000000000

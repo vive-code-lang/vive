@@ -351,9 +351,17 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
   return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
     " " ++ cond "status" yes no ++ " }"
 
+/-- A low product can fuse with its successor. Preserve the specialized
+    high word in either instruction order, both on a spine and in a CFG. -/
+@[inline] def Instructions.zeroHigh (op : Op) (here next : Nat) (proved : Nat → Bool) : Bool :=
+  match op with
+  | .bin .mulHi .. => proved here
+  | .bin .mul .. => proved next
+  | _ => false
+
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
-    (fitsBinary32 := false) (fittedWindow := false) : Result Statement := do
+    (fitsBinary32 := false) (fittedWindow := false) (highZero := false) : Result Statement := do
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := e.place
   let a := e.arg
@@ -413,9 +421,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         C.countZeros side ((e.storedWords.bound? pc slot).any (· < UInt32.size)) (a x)
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
+    if highZero && f matches .mulHi then return success (r i ++ " = " ++ a (.lit 0) ++ ";")
     let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
     if e.debugInfo.any (·.stepping) then return scalar ()
-    if let some pair := WordProducts.followedBy? e.proc f i x y yes then
+    if let some pair := (if highZero then none else WordProducts.followedBy? e.proc f i x y yes) then
       return "{ const vv_product_words product = vv_word_product(" ++ a x ++ ", " ++ a y ++ "); " ++
         r pair.high ++ " = product.hi; " ++ r pair.low ++ " = product.lo; " ++ go pair.finish ++ " }"
     -- These operations commute with truncation to the low 32 bits.

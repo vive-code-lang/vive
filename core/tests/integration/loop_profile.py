@@ -88,7 +88,19 @@ def replay_widths(directory):
     assert code[0] != code[1]
 
 
+def guarded_cells():
+    source = CORE/'tests/integration/typed_lanes/maps.vive'
+    chosen, = [o for o in plans(source, 'copy_cells', None) if o['disposition'] == 'selected']
+    variant, = chosen['variants']
+    spans = variant['spans']
+    assert {s['view']: (s['base'], s['scale'], s['step']) for s in spans} == {
+        'src': ('%row', 8, 4), 'dst': ('%first', 4, 4)}
+    product, = variant['products']
+    assert product['unit'] == 4 and spans[product['span']]['view'] == 'dst'
+
+
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
         main(Path(tmp))
         replay_widths(Path(tmp))
+        guarded_cells()
