@@ -575,7 +575,7 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
       | none => (s!"struct vive_row;\nextern int {worker.symbol}({workerParams slots.length});\n",worker.symbol)
     return decl ++ C.function prototype [.text ("  return " ++ target ++ "(" ++ String.intercalate ", " args ++ ");")]
   if let some (.ambient op) := e.proc.decl.nativeLeaf then
-    return ← ambientBody op (e.toModule.symbol e.proc.decl.name) prototype
+    return ← ambientBody e.admittedFP op (e.toModule.symbol e.proc.decl.name) prototype
       (fun i => if e.valueInputs.contains i then s!"a{i}" else s!"(*a{i})")
   if let some (.assembly variants) := e.proc.decl.nativeLeaf then
     return e.assemblyBody prototype variants

@@ -65,7 +65,7 @@ def operator : String → Option Scalar.Binary
 
 /-- An evaluation barrier preserves the value and type of its operand. -/
 private def issued (read : Tokens → Option (α × Tokens)) : Tokens → Option (α × Tokens)
-  | .name "VV_IEEE_EVAL" :: .symbol "(" :: ts => do
+  | .name "VV_IEEE_EVAL" :: .symbol "(" :: ts | .name "VV_IEEE_TRAPPING" :: .symbol "(" :: ts => do
     let (x, .symbol ")" :: rest) ← read ts | none
     return (x,rest)
   | ts => read ts

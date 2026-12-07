@@ -63,6 +63,9 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
 
 def orderedValue (x : String) := s!"VV_IEEE_EVAL({x})"
 
+def checkedResult (admitted : Bool) (x : String) :=
+  if admitted then orderedValue x else s!"VV_IEEE_TRAPPING({x})"
+
 def checkedScalar (place : α → String) (word : β → String) (op : ScalarOp α β)
     (tag : α → String → String := fun _ p => p ++ ".tag") : String :=
   if op.arithmetic then scalarExpression (orderedValue ∘ place) (orderedValue ∘ word) op tag
@@ -143,7 +146,7 @@ private def invalidNativeWord? (kind : IEEE.InputKind) (v : String) : Option Str
 
 /-- Operands and results are IEEE bit patterns. Check integer conversions before
     executing them; the host's rounding mode and sticky exceptions are observable. -/
-def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → String) : Result String := do
+def ambientBody (admitted : Bool) (op : AmbientOp) (symbol prototype : String) (operand : Nat → String) : Result String := do
   let raw := operand
   let operand := match op with
     | .expressionCall .. | .expressionGroup .. => raw
@@ -159,7 +162,7 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
       guards := s!"  if ({invalid}) return false;" :: guards
   let emit := fun (checks : List String) (expr : String) =>
     let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++
-      [s!"  *a{kinds.size} = {orderedValue expr};", "  return true;", "}"]
+      [s!"  *a{kinds.size} = {checkedResult admitted expr};", "  return true;", "}"]
     if op matches .expression .. then
       String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
     else String.intercalate "\n" body
@@ -177,7 +180,7 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     let expr := if widen then s!"vv_ieee_bits32((float)vv_ieee_f16({x}))"
                 else s!"vv_ieee_bits16((_Float16)vv_ieee_f32({x}))"
     return String.intercalate "\n" ([prototype ++ " {", "#if VV_IEEE_HAS_BINARY16"] ++ checks ++
-      [s!"  *a1 = {orderedValue expr};", "  return true;", "#else", "  (void)a0; (void)a1; return false;", "#endif", "}"])
+      [s!"  *a1 = {checkedResult (admitted || op.driverInline) expr};", "  return true;", "#else", "  (void)a0; (void)a1; return false;", "#endif", "}"])
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
     return emit [] (fpBits p (fpCast p (input 0)))
   | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))

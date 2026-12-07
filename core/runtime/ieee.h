@@ -134,6 +134,20 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_EVAL(value) VV_IEEE_CONSTANT(value)
 #endif
 
+/* With traps unmasked, even a scalar operator can signal before its
+   result is published. Clang can combine consecutive stores across
+   constrained FP operations. Preserve the prefix visible to a signal. */
+#if defined(__clang__)
+#define VV_IEEE_TRAPPING(value) __extension__ ({ \
+    __atomic_signal_fence(__ATOMIC_SEQ_CST); \
+    __typeof__(+(value)) vv_result = VV_IEEE_EVAL(value); \
+    __atomic_signal_fence(__ATOMIC_SEQ_CST); \
+    vv_result; \
+})
+#else
+#define VV_IEEE_TRAPPING(value) VV_IEEE_EVAL(value)
+#endif
+
 /* GCC must get a distinct tag after an external effect. Clang already
    orders arithmetic across such calls but may fold an exact expression
    with constant operands using the wrong FP controls. */

@@ -68,7 +68,14 @@ A deterministic packed loop can reuse the admission at a direct C entry. In a pa
 
 A Rust host accessor can unmask a trap during field projection, so a strict row using that binding checks controls again before packing. Internal adapters without an entry check retain the same local test. [Trap after projection](../../tests/integration/ambient_f32/probe.c)
 
-The ambient [binary32](../../std/ambient_f32.vive) and [binary64](../../std/ambient_f64.vive) operators use the same rules for chaining and replay in a complete group of independent iterations. Each module requires its own foreign grant. Each loop checks the current thread controls without changing them. On x86-64, masked exceptions permit the caller's rounding and subnormal modes. Other targets require the default controls for this optimization. With unmasked exceptions the original loop preserves the order of stores before a trap. Reachable deterministic arithmetic still requires default controls at entry. The [ambient comparison](../../tests/integration/ambient_f32/probe.c) repeats the row tests under all four rounding modes.
+The ambient [binary32](../../std/ambient_f32.vive) and [binary64](../../std/ambient_f64.vive) operators use the same rules for chaining and replay in a complete group of independent iterations. Each module requires its own foreign grant. Each loop checks the current thread controls without changing them. On x86-64, masked exceptions permit the caller's rounding and subnormal modes. Other targets require the default controls for this optimization. Reachable deterministic arithmetic still requires default controls at entry.
+
+When an ambient operation can trap, the scalar path keeps each earlier
+store visible to the signal handler. A failed operation does not publish
+its result. Clang uses signal fences around the scalar expression. The
+grouped path runs with traps masked. The [ambient test](../../tests/integration/ambient_f32/probe.c)
+checks which bytes were written at a trap and repeats row arithmetic under
+all four rounding modes.
 
 For a row of signed 32-bit integers, use `sext x raw 32` before `ambient_f32_from_i32(x)?`. The [range analysis](../../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean) proves that the operand fits, so the generated loop needs no per-element admission test. Both float precisions support signed and unsigned 32-bit conversions. The packed conversion from a full unsigned word to binary64 uses the exact range through 2⁵³.
 
