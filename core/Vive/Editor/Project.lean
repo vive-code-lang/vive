@@ -243,7 +243,8 @@ def privateHeaders (idx : Index) (img : PackageImage) : Index :=
 
 def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
     (a : Admitted) (disk : String) : Index := Id.run do
-  let mut idx : Index := {doc}
+  let calls := (a.sources.lexical.getD (label spec.request disk) {}).calls
+  let mut idx : Index := {doc,calls}
   let mut symbols := {}
   let all := deps ++ [img]
   for dep in all do

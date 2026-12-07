@@ -17,9 +17,19 @@ open Position (Spelling)
 
 def under (d : Document) (p : Pos) := (d.row (p.line+1)).find? fun t => contains (d.span (t,t)) p
 
+theorem retained {key name : String} (i : Index) (names : Symbols) (found : names[key]? = some s) :
+    (i.memberScope doc names name start)[key]? = some s := by
+  unfold Index.memberScope
+  simp only [Id.run]
+  repeat' first | assumption | split
+  by_cases same : "" = key
+  · subst key; simp [Std.HashMap.getElem?_insertIfNew,found,Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?]
+  · simp [Std.HashMap.getElem?_insertIfNew,same,found]
+
 def Chosen (i : Index) (p : Pos) (t : Token) (name : String) (loc : Range) (sym : Symbol) (hit : Range) :=
   (i.uses[loc.start]? = some sym ∧ loc = hit) ∨
-  (i.uses[loc.start]? = none ∧ Vive.Identifier.valid t.text ∧ Member i (i.scope p) name sym ∧
+  (i.uses[loc.start]? = none ∧ Vive.Identifier.valid t.text ∧
+    Member i (i.memberScope i.doc (i.scope p) name (i.doc.before loc.end).2) name sym ∧
     (⟨(i.doc.before loc.end).2,loc.end⟩ : Range) = hit)
 
 def Choice (i : Index) (p : Pos) (t : Token) (s : Symbol) (r : Range) :=

@@ -116,6 +116,17 @@ def session(work):
     ask(21, "hover", "read", 2, len(check))
     change("read", 2, header + check)
     ask(22, "completion", "read", 2, len(check))
+    provider = "fn borrow(row:bytes<Page>) -> same:bytes<Page>@row\n  return row[..]\n"
+    check = "  guard raw[..5].Packet.marker == 5\n"
+    select = "  return borrow(page)?."
+    change("read", 3, header + check + select + "samples[0]\n" + provider)
+    ask(23, "definition", "read", 3, len(select))
+    ask(24, "hover", "read", 2, check.index("marker"))
+    change("read", 4, header + check + select)
+    ask(25, "completion", "read", 3, len(select))
+    index = "  return page[0]."
+    change("read", 5, header + check + index)
+    ask(26, "completion", "read", 3, len(index))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -144,6 +155,11 @@ def session(work):
     assert "f32le at byte 4 * i" in values[20]["contents"]["value"], values[20]
     assert "u16le at byte 3" in values[21]["contents"]["value"], values[21]
     assert [s["label"] for s in values[22]] == ["raw.Packet.marker", "raw.Packet.samples"], values[22]
+    assert values[23] == values[19] and values[24]["contents"] == values[21]["contents"]
+    sample, = values[25]
+    assert sample["textEdit"] == dict(range=dict(start=at(3, len(select) - 1), end=at(3, len(select))),
+                                      newText=".samples")
+    assert not values[26], values[26]
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
     middle_reports = [r for r in reports if r["uri"] == doc("middle")["uri"]]
     assert any(r["version"] == 2 and r["diagnostics"][0]["range"]["start"] == at(3, col - 2)

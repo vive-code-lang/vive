@@ -9,13 +9,6 @@ namespace Vive.Editor
 open Lean.Lsp (Position Range)
 open Surface (Token)
 
-private def recordName : Core.Ty → String
-  | .ref t => recordName t
-  | .packedBytes _ (.packet id) => id.val
-  | .mutbytes => "bytes"
-  | .named n _ => n
-  | t => t.spelling
-
 /-- Frames have procedure-local places. The line-oriented and braced
     frontends both retain the declaration site and spellings of slots. -/
 def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index := Id.run do
@@ -77,8 +70,6 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx := index
   let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
-  let reachable := Thunk.mk fun _ =>
-    Source.reachableFiles (Std.HashMap.ofList (units.map fun u => (u.file.getD "",u.dependencies))) origin
   for unit in units do
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
@@ -98,7 +89,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let locals := if doc.path != index.doc.path then idx.locals else
           members.fold (fun bs _ field => bs.push ⟨field,field.range⟩) idx.locals
         let fields := idx.fields.insert id.val members
-        let local_ := visible == sourceName && (unit.file.any reachable.get.contains)
+        let local_ := visible == sourceName && idx.calls.namedPacket? visible == some (.packet id)
         let fields := if local_ then fields.insert "bytes" ((fields.getD "bytes" {}).insert visible s) else fields
         idx := {idx with fields,locals}
         continue
@@ -151,8 +142,9 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let idx : Index := {doc, files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
-  let infos ← IO.ofExcept (Surface.Driver.frameSignatureInfos input)
-  let idx := idx.headers docs infos
+  let calls ← IO.ofExcept (input.callScope doc.path)
+  let infos := calls.toList.toArray.map fun (name,c) => Surface.Driver.frameSignatureInfo calls name c
+  let idx := {idx with calls}.headers docs infos
   let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}

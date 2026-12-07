@@ -20,7 +20,8 @@ theorem Selection.typed (src : Selection i p s r) (tracked : (i.uses[src.source.
   · simp [unseen] at tracked
 
 theorem Selection.lexical (src : Selection i p s r) (untracked : i.uses[src.source.area.start]? = none) :
-    Vive.Identifier.valid src.token.text ∧ Member i (i.scope p) (name src.source) s := by
+    Vive.Identifier.valid src.token.text ∧ Member i
+      (i.memberScope i.doc (i.scope p) (name src.source) (i.doc.before src.source.area.end).2) (name src.source) s := by
   rcases src.origin with ⟨known,_⟩ | ⟨_,valid,member,_⟩
   · rw [known] at untracked;contradiction
   · exact ⟨valid,member⟩

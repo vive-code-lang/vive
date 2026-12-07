@@ -3,6 +3,7 @@ import Lean.Data.Lsp.LanguageFeatures
 import Init.System.Uri
 import Vive.Editor.Changes
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.CallScope
 
 namespace Vive.Editor
 
@@ -106,6 +107,7 @@ structure Index where
   globals : Symbols := {}
   bodies : Std.HashMap String Range := {}
   fields : Std.HashMap String Symbols := {}
+  calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   locals : Array Binding := #[]
   uses : Std.HashMap Position Symbol := {}
@@ -139,13 +141,65 @@ def Document.before (d : Document) (p : Position) : String × Position :=
   let name := prefix_.takeRightWhile referenceChar
   (name.toString,d.map.utf8PosToLspPos name.startPos)
 
+def recordName : Core.Ty → String
+  | .ref t => recordName t
+  | .packedBytes _ (.packet id) => id.val
+  | .mutbytes => "bytes"
+  | .named n _ => n
+  | t => t.spelling
+
+/-- Find the beginning of a same-line receiver. The Surface reader decides
+    whether the bracket is a cut or an index and checks the whole expression. -/
+private def Document.receiver? (doc : Document) (dot : Position) : Option Surface.Expr := do
+  let row := doc.row (dot.line + 1)
+  let column := (doc.map.toPosition (Document.offset doc.map dot)).column + 1
+  let stop ← row.findIdx? fun t => t.column == column && t.text == "."
+  let mut depth := 0
+  for k in [:stop] do
+    let j := stop-1-k
+    let text := row[j]!.text
+    if text == ")" || text == "]" then depth := depth + 1
+    else if depth > 0 then
+      if text == "(" || text == "[" then depth := depth - 1
+    else if text != "?" && text != "." then
+      guard (Identifier.valid text)
+      if j > 0 && row[j-1]!.text == "." then continue
+      let tokens := (row.extract j stop).push {row[stop]! with text := "<eof>"}
+      let (e,c) ← ((Surface.expression 1).finish {path := doc.path,tokens,logicalFrame := true}).toOption
+      guard (c.pos == stop-j)
+      return e
+  none
+
+private def Index.declared? (i : Index) (names : Symbols) : Surface.Expr → Option Core.Ty
+  | .name t => do
+    let s ← names[t.text]?
+    guard (s.kind == .variable)
+    i.calls.storageType? s.typeName
+  | .propagate _ e => i.declared? names e
+  | .call t _ => do
+    let some c ← (i.calls.lookup t.text).toOption | none
+    let [result] := c.successResults | none
+    guard c.typeParams.isEmpty
+    i.calls.storageType? (← result.type)
+  | _ => none
+
+/-- A dotted suffix following a cut or call has an empty leading component.
+    Supply its receiver only for this lookup, preserving lexical bindings. -/
+def Index.memberScope (i : Index) (doc : Document) (names : Symbols) (name : String) (start : Position) : Symbols := Id.run do
+  unless name.startsWith "." do return names
+  let some e := doc.receiver? start | return names
+  let declared := i.declared? names
+  let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)
+  let some ty := view.map Prod.snd <|> declared e | return names
+  return names.insertIfNew "" {name := "",kind := .variable,detail := "",typeName := recordName ty}
+
 def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
   let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
   let r := i.doc.span (t,t)
   if let some s := i.uses[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
-  let s ← i.lookup? (i.scope p) name
+  let s ← i.lookup? (i.memberScope i.doc (i.scope p) name start) name
   return (s,⟨start,r.end⟩)
 
 private def completionKind : SymbolKind → Nat
@@ -163,6 +217,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   let previous := previous.filter fun _ => i.error.isSome
   let mut names := previous.elim current fun old => (old.scope p).insertMany current
   if let _ :: parts@(_ :: _) := (stem.splitOn ".").reverse then
+    names := (previous.getD i).memberScope i.doc names stem start
     let owner := String.intercalate "." parts.reverse
     if let some s := i.lookup? names owner <|> previous.bind (·.lookup? names owner) then
       let fields := i.fields[s.typeName]? <|> previous.bind (·.fields[s.typeName]?)
