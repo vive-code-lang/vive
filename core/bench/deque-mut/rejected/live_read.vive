@@ -4,5 +4,6 @@ proc live_read in deq:Deque<word> ok = err =
   locals loan:ref<Deque<word>> iter:DequeIterMut<word>
   ref.local loan deq
   call deque_iter_mut<word> deq iter ?
+  drop loan
   fault
 end

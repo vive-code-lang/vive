@@ -77,10 +77,10 @@ def model(case,owned,denied):
 def observe(unit,source):
     for callee in ('filter_trace','read_tag'):
         symbol=run(['lean','--run',worker,source,'retained',callee]).strip()
-        pattern=r'^static inline (?:bool|int) '+symbol+r'\([^\n]+\) \{\n.*?^\}'
+        pattern=rf'\b{symbol}\([^()\n]+\) \{{\n.*?^\}}'
         body,=re.findall(pattern,unit,re.M|re.S)
         if callee=='read_tag':
-            altered=body.replace(') {\n',') {\n  probe(*a0);\n',1)
+            altered=body.replace(') {\n',') {\n  probe(a0);\n',1)
         else:
             altered=body.replace(') {\n',') {\n  start_filter(&a0->f0,a0->f1);\n',1)
             for answer in ('true','false'):

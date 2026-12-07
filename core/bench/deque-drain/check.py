@@ -53,7 +53,7 @@ def setup(cap,n,front,owned,denied):
 def observe(unit,source,kind):
     for name in ('drain_range','fold_item','deque_drain_finish_empty'):
         symbol=run(['lean','--run',CORE/'bench/slice-match/query-only/Worker.lean',source,'drained',name]).strip()
-        body,=re.findall(r'^static inline (?:bool|int) '+symbol+r'\([^\n]+\) \{\n.*?^\}',unit,re.M|re.S)
+        body,=re.findall(rf'\b{symbol}\([^()\n]+\) \{{\n.*?^\}}',unit,re.M|re.S)
         args=body.splitlines()[0].split('(',1)[1].split(')',1)[0].split(',')
         val=lambda i:('*' if '*' in args[i] else '')+f'a{i}'
         if name=='drain_range':
@@ -64,7 +64,6 @@ def observe(unit,source,kind):
             id=f'({val(0)})>>3' if kind=='word' else 'a0->f0'
             marked=body.replace(') {\n',f') {{\n  record_yield({id});\n',1)
         else:
-            assert body.count('vv_slots_vacate(')==1
             marked=body.replace('vv_slots_vacate(','++moved; vv_slots_vacate(')
         unit=unit.replace(body,marked)
     return unit

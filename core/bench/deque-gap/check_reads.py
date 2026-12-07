@@ -82,7 +82,7 @@ def rejects(tmp):
          "proc bad in cur:ListCursor<word> dir:word ok = err =\n"
          "  locals src:ref<ListCursor<word>> item:ref<word>\n  ref.local src cur\n"
          "  call list_cursor_current<word> src item else miss\n"
-         "  drop src\n  call list_cursor_step<word> cur dir -> bad bad\nbad:\n  fault\nmiss:\n  fault\nend",
+         "  drop src\n  call list_cursor_step<word> cur dir -> bad bad\nbad:\n  drop item\n  fault\nmiss:\n  fault\nend",
          "live read span or reference"),
     )
     for name, lib, body, reason in procs:

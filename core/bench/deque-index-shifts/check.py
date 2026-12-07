@@ -66,6 +66,7 @@ proc bad in q:Deque<word> index:word ok = err =
   ref.local loan q
   call deque_remove<word> q index item -> some missing
 some:
+  drop loan
   fault
 missing:
   fault

@@ -67,9 +67,9 @@ def negative(tmp):
              "  call deque_range<word> a start stop it else no_range\n")
     for source, message in (
         (other + "  call deque_iter_next<word> b it item else no_item", "different view"),
-        (local + "  call deque_pop_front<word> q moved else no_item", "live read span or reference"),
+        (local + "  call deque_pop_front<word> q moved else no_item\n  drop it", "live read span or reference"),
         (local + "  call deque_iter_next_back<word> root it item else no_item\n"
-                 "  drop it\n  drop root", "live read span or reference"),
+                 "  drop it\n  drop root\n  drop item", "live read span or reference"),
     ):
         path = tmp / "bad.vive"
         path.write_text(f"import {lib}\n{source}\n  fault\nno_range:\n  fault\nno_item:\n  fault\nend\n")
@@ -84,8 +84,8 @@ def check(tmp, sanitize):
     exported = sp.check_output([BIN / "nativeC", "export", SOURCE, "range_trace", "vive_range"], text=True)
     resolver = HERE.parent / "slice-match/query-only/Worker.lean"
     symbol = sp.check_output(["lean", "--run", resolver, SOURCE, "range_trace", "read_range_item"], text=True).strip()
-    signature = rf"(static inline bool {symbol}\(const vv_ref_[0-9]+ \*restrict a0,[^\n]*\) \{{)"
-    observed, insertions = re.subn(signature, r"\1\n  observe_returned(*a0);", exported)
+    signature = rf"(\b{symbol}\([^()\n]+\) \{{)"
+    observed, insertions = re.subn(signature, r"\1\n  observe_returned(a0);", exported)
     assert insertions == 1, symbol
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
     for name, code in [("normal", exported), ("observed", observed)]:

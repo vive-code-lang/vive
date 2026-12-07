@@ -52,6 +52,7 @@ proc bad in q:Deque<word> count:word ok = err =
   drop view
   call deque_rotate_left<word> q count -> bad bad
 bad:
+  drop item
   fault
 miss:
   fault

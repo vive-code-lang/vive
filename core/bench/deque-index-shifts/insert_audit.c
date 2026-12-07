@@ -23,13 +23,31 @@ static void occupy(vv_slots *slots, size_t pos) {
     vv_slots_occupy(slots, pos);
 }
 
-static void vacate(vv_slots *slots, size_t pos) {
+static void record_take(vv_slots *slots, size_t pos) {
     assert(slots->used[pos] && n_takes < 128);
     takes[n_takes].attempt = resident(slots, pos);
     takes[n_takes++].position = pos;
+}
+
+static void vacate(vv_slots *slots, size_t pos) {
+    record_take(slots, pos);
     vv_slots_vacate(slots, pos);
 }
 
+/* Wrapped growth lifts a contiguous run without individual takes. */
+static bool move_within(vv_slots *slots, uint64_t first, uint64_t stop, uint64_t dest, size_t stride) {
+    unsigned start = n_takes;
+    for (size_t i = first; i < stop; ++i) record_take(slots, i);
+    bool moved = vv_slots_move_within(slots, first, stop, dest, stride);
+    assert(moved);
+    for (size_t j = 0; j < stop - first; ++j) {
+        assert(vv_slots_has(slots, dest + j));
+        assert(resident(slots, dest + j) == takes[start + j].attempt);
+    }
+    return moved;
+}
+
+#define vv_slots_move_within move_within
 #define vv_slots_occupy occupy
 #define vv_slots_vacate vacate
 #include "unit.c"

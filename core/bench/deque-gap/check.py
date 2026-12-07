@@ -104,7 +104,7 @@ def rejects(tmp):
     cases = (
         ("held", "proc bad in slots:slots<word> ok = err =\n  locals ref:ref<word> next:word cut:word\n"
          "  slots.borrow ref slots 0 else miss\n  set next 8\n  set cut 1\n  call reserve_gap<word> slots next cut else bad\n"
-         "bad:\n  fault\nmiss:\n  fault\nend", "live read span or reference"),
+         "bad:\n  drop ref\n  fault\nmiss:\n  fault\nend", "live read span or reference"),
         ("pending", "resource Pending x:word\nproc bad in q:Deque<Pending> ok - err -\n"
          "  drop q\n  return ok\nend", "no implicit disposer"),
     )
