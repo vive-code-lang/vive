@@ -12,7 +12,7 @@ open Vive.Core.Result (bind_ok)
 def Selected (codes : Codes) (path : String) (row : ExpandedRow)
     (env : Substitution.Bindings) (f : Family) :=
   ∃ ts t, lexFrame path row.text row.origin.number = .ok ts ∧
-    Header (some { codes }) {path,tokens := (rowTemplate ts).map (fun x =>
+    Header (some {codes, collection := fun k => env.getD k k}) {path,tokens := (rowTemplate ts).map (fun x =>
       if x.text.contains '{' then {x with text := Substitution.text x.text env} else x)} f t ∧
     (token t).text = "<eof>"
 
@@ -28,7 +28,7 @@ theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path
   refine ⟨selected,?_⟩
   rintro ⟨ts,t,scan,header_,eof⟩
   have done := end_check.mpr ⟨t,header_iff.mpr header_,eof,rfl⟩
-  simp only [select,selectTokens,scan,bind,Except.bind,done]
+  simp only [select,selectTokens,Vive.Surface.Frame.Family.Scope.inRows,scan,bind,Except.bind,done]
   rfl
 
 mutual

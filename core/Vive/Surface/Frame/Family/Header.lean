@@ -18,6 +18,7 @@ namespace Family
 structure Scope where
   codes : Codes := {}
   fields? : String → Option (List (String × String)) := fun _ => none
+  collection : String → String := id
 
 def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
   fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]
@@ -228,7 +229,7 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
   if let some s := scope then
     unless (← peek).text == "[" do
       let group ← identifier
-      match s.rows group.text (tuple || arity > 1) arity with
+      match s.rows (s.collection group.text) (tuple || arity > 1) arity with
       | .ok rows => return rows
       | .error msg => syntaxError group msg
   literal arity

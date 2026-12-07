@@ -848,10 +848,18 @@ def literal_row_templates(tmp):
     (api / 'vive.toml').write_text('[package]\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n')
     table.write_text('''static table Factors
   left 2, left 3, right 5
+static table Single
+  left 1
+static table Main
+  score Factors
+static table Extra
+  scalar Single
+static table Groups
+  Main, Extra
 family Scorer name collection
   fn name val left:word -> result:word
     right := left +% 1
-    result = 0
+    result = Ordinal::name
     static for value factor in collection
       result +%= value *% factor
 ''')
@@ -864,7 +872,15 @@ rules={path="../rules"}
 [exports]
 score="vive_score"
 ''')
-    (app / 'lib.vive').write_text('instantiate Scorer score Factors\n')
+    (app / 'lib.vive').write_text('''static codes Ordinal
+  static for rows in Groups
+    static for name _ in rows
+      name
+end
+static for rows in Groups
+  static for name rows in rows
+    instantiate Scorer name rows
+''')
 
     def score():
         return command('run', app, cache, '--entry', 'score', '--inputs', '4')['result']
@@ -872,9 +888,11 @@ score="vive_score"
     assert score() == 45
     table.write_text(table.read_text().replace('left 3', 'right 3'))
     assert score() == 48
+    table.write_text(table.read_text().replace('Main, Extra', 'Extra, Main'))
+    assert score() == 49
     command('pack', api, cache, '-o', tmp / 'rules.vpkg')
     manifest.write_text(manifest.read_text().replace('path="../rules"', 'artifact="../rules.vpkg"'))
-    assert score() == 48
+    assert score() == 49
 
 
 def record_templates(tmp):

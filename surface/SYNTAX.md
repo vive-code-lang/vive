@@ -1085,11 +1085,11 @@ In `static for name backward in Utf8Splits`, the first copy binds
 The names in its cells resolve where the loop uses them. Put each
 row on its own line or separate rows with commas.
 
-You can also nest these loops when generating declarations. For
-example, a collection can list its projections in one table and
-its directions in another. The inner loop can select any table or
-code family visible to the outer loop. It runs once for each outer
-row, with the current bindings in scope.
+An outer row can select the table or code family for an inner loop.
+For example, if `static for mode sizes in Modes` binds `sizes` to
+`Wide`, then `static for width in sizes` visits the rows of `Wide`.
+You can use the same loops to generate procedures, assign codes
+and dispatch calls. [Worked example](../core/design/packages.md#share-a-private-helper-across-modules)
 
 Use `_` to skip a column in a static loop. For example,
 `static for (_, tag) in Color` visits the numeric codes without

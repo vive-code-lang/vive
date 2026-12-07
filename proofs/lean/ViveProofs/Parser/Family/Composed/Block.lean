@@ -23,12 +23,12 @@ def relocate (body : FamilyBody) (b : StaticBlock) : StaticBlock :=
     first := body.first+part.first,stop := body.first+part.stop,indent,
     rows := (body.rows.extract part.first part.stop).map (visible indent)}⟩
 
-def Child (codes : Codes) (path : String) (body : FamilyBody) (i : Nat) (sub : StaticBlock) :=
-  ∃ b, Block path (relative body) i b (some { codes }) ∧ relocate body b = sub
+def Child (codes : Codes) (path : String) (body : FamilyBody) (env : ScopeMap) (i : Nat) (sub : StaticBlock) :=
+  ∃ b, Block path (relative body) i b (some {codes, collection := fun k => env.getD k k}) ∧ relocate body b = sub
 
 theorem located {r : Except String α} : r.mapError f = .ok x ↔ r = .ok x := by cases r <;> simp [Except.mapError]
 
-theorem nested_iff (live : i < body.rows.size) : nested codes path body i = .ok sub ↔ Child codes path body i sub := by
+theorem nested_iff (live : i < body.rows.size) : nested codes path body env i = .ok sub ↔ Child codes path body env i sub := by
   have hi : i < (relative body).size := by simpa [relative] using live
   constructor
   · intro h
@@ -37,10 +37,10 @@ theorem nested_iff (live : i < body.rows.size) : nested codes path body i = .ok 
   · rintro ⟨b,ok,rfl⟩
     have read := (Block.read_iff hi).mpr ok
     unfold relative at read
-    simp only [nested,read,Except.mapError,bind,Except.bind]
+    simp only [nested,Vive.Surface.Frame.Family.Scope.inRows,read,Except.mapError,bind,Except.bind]
     rfl
 
-theorem Child.bounds (h : Child codes path body i b) (live : i < body.rows.size) :
+theorem Child.bounds (h : Child codes path body env i b) (live : i < body.rows.size) :
     body.first+i < b.body.first ∧ b.body.first < b.body.stop ∧ b.body.stop ≤ body.first + body.rows.size ∧
       b.body.rows.size = b.body.stop - b.body.first := by
   obtain ⟨s,read,rfl⟩ := h
@@ -49,7 +49,7 @@ theorem Child.bounds (h : Child codes path body i b) (live : i < body.rows.size)
   simp only [relocate,Array.size_map,Array.size_extract_of_le c]
   omega
 
-theorem Child.member (h : Child codes path body i b) (live : i < body.rows.size) (item : j < b.body.rows.size) :
+theorem Child.member (h : Child codes path body env i b) (live : i < body.rows.size) (item : j < b.body.rows.size) :
     ∃ h : b.body.first - body.first + j < body.rows.size,
       b.body.rows[j] = visible b.body.indent body.rows[b.body.first-body.first+j] := by
   obtain ⟨begin_,_,stop,size⟩ := h.bounds live

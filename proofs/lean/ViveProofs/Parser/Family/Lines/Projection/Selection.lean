@@ -48,7 +48,7 @@ private theorem rejoined (scan : Vive.Surface.lexFrame p src n = .ok ts) : ∀ x
   · rw [done] at bad; exact (by decide : Single "<eof>") bad
   · exact real.line _ bad rfl
 
-theorem named_header (h : Header (some { codes }) s f t) (books : Books codes) (input : Stream s) :
+theorem named_header (h : Header (some { codes, collection }) s f t) (books : Books codes) (input : Stream s) :
     ∀ vs ∈ f.rows.toList, Written vs.toList := by
   obtain ⟨_,_,b,_,_,head,_,tab,rfl⟩ := h
   apply positions b

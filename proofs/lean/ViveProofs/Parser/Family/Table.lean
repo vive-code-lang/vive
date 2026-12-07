@@ -112,7 +112,7 @@ theorem fieldRow_at (fs : List (String × String)) (indexed : Bool) (i : Nat) :
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
   let name := (token s).text
-  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ Contents scope name (tuple || arity > 1) arity rows
+  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ Contents scope (scope.collection name) (tuple || arity > 1) arity rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -127,7 +127,7 @@ theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table 
     · simp [ByName,bracket,literal_iff,and_assoc,exists_and_left]
     · simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
       simp [bracket,ByName,Literal,and_assoc,exists_and_left,←contents_iff]
-      cases env.rows (token s).text (tuple || n > 1) n <;> simp [eq_comm,and_comm]
+      cases env.rows (env.collection (token s).text) (tuple || n > 1) n <;> simp [eq_comm,and_comm]
 
 theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
   rcases h with lit | ⟨_,_,_,_,rfl,_⟩

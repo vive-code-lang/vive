@@ -28,7 +28,7 @@ private theorem region (part : Body lines first body) (input : Input src lines) 
 theorem Captured.site (h : Captured text body) (live : i < body.rows.size) : Site text (line body i) := by
   obtain ⟨raw,pos,_⟩ := h.2 i live; exact ⟨raw,pos⟩
 
-theorem Captured.nested (h : Captured text body) (live : i < body.rows.size) (child : Child codes path body i b) :
+theorem Captured.nested (h : Captured text body) (live : i < body.rows.size) (child : Child codes path body env i b) :
     Captured text b.body := by
   refine ⟨padded child h.1,?_⟩
   intro j inside

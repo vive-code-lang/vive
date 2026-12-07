@@ -269,16 +269,30 @@ order written. Use `import` for paths, protocols and named modules.
 
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import alone exposes public declarations. Use `templates` to publish a family across packages. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
-A declaration loop can instantiate a family for each row. This example declares `offset_left_1`, `offset_left_2`, `offset_right_1` and `offset_right_2`.
+An outer row can name the table of choices for its inner loop.
+Here `prefix` gets widths 1 and 2, and `suffix` gets widths 4 and 8.
 
-```text
-family Offset(name, amount)
-  fn name x:word -> offset:word = x +% amount
+```vive
+static table Short
+  1, 2
+static table Wide
+  4, 8
+static table Groups
+  prefix Short, suffix Wide
 
-static for group in [left, right]
-  static for amount in [1, 2]
-    instantiate Offset(offset_{group}_{amount}, amount)
+family Offset name amount
+  fn name x:word -> :word = x +% amount
+
+static for group sizes in Groups
+  static for size in sizes
+    instantiate Offset offset_{group}_{size} size
 ```
+
+This defines `offset_prefix_1`, `offset_prefix_2`, `offset_suffix_4`
+and `offset_suffix_8`. A `static codes` declaration or a procedure
+can use the same two loops to build an index or call the generated
+functions. The [package example](../tests/integration/packages/mixed_check.py)
+reorders an imported table and exercises the rebuilt index.
 
 ### Compute a shared byte array at build time
 

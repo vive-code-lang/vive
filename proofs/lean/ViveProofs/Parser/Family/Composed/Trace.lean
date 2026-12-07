@@ -32,7 +32,7 @@ inductive Trace (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask
   | emit (inside : i < body.rows.size) (plain : ¬Select body mask i) (written : Piece path fs mask body env i prior xs)
       (final : current prior xs mid) (rest : Trace codes path fs mask (.rows body env (i+1)) mid ys) :
       Trace codes path fs mask (.rows body env i) prior (xs++ys)
-  | nest (inside : i < body.rows.size) (yes : Select body mask i) (block : Child codes path body i sub)
+  | nest (inside : i < body.rows.size) (yes : Select body mask i) (block : Child codes path body env i sub)
       (inner : Trace codes path fs mask (all sub env) prior xs) (final : current prior xs mid)
       (rest : Trace codes path fs mask (.rows body env (afterBlock body sub)) prior ys) :
       Trace codes path fs mask (.rows body env i) prior ((xs ++ marks (line body i) mid prior) ++ ys)
@@ -46,7 +46,7 @@ def Task.measure : Task → Nat × Nat
   | .copies b _ vs => (b.body.rows.size,vs.length+1)
   | .rows body _ i => (body.rows.size-i,0)
 
-theorem Child.smaller (h : Child codes path body i sub) (inside : i < body.rows.size) :
+theorem Child.smaller (h : Child codes path body env i sub) (inside : i < body.rows.size) :
     sub.body.rows.size < body.rows.size-i ∧ body.rows.size-afterBlock body sub < body.rows.size-i := by
   have := h.bounds inside; unfold afterBlock; omega
 

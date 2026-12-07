@@ -38,7 +38,7 @@ theorem plain_eq (live : i < body.rows.size) (no : ¬Select body mask i) :
 
 theorem nest_eq (live : i < body.rows.size) (yes : Select body mask i) :
     perform codes path fs mask (.rows body env i) s = (do
-      let sub ← nested codes path body i
+      let sub ← nested codes path body env i
       let mid ← perform codes path fs mask (all sub env) s
       perform codes path fs mask (.rows body env (afterBlock body sub)) (mid.selectMode (line body i) s.arithmetic)) := by
   rw [perform,instanceRows,if_neg (Nat.not_le_of_lt live),pure_bind]

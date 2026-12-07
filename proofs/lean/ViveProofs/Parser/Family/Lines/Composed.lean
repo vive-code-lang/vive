@@ -34,7 +34,7 @@ def Supplies : Task → Prop
   | .copies b env vs => Written b.body.rows.toList ∧ Environment env ∧ ∀ v ∈ vs, Written v.toList
   | .rows b env _ => Written b.rows.toList ∧ Environment env
 
-private theorem child (h : Child codes path b i sub) (live : i < b.rows.size) (input : Written b.rows.toList)
+private theorem child (h : Child codes path b env i sub) (live : i < b.rows.size) (input : Written b.rows.toList)
     (scope : Environment env) (books : Projection.Books codes) : Supplies (all sub env) := by
   refine ⟨?_,scope,?_⟩
   · intro s mem
