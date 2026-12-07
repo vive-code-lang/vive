@@ -162,12 +162,12 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
   let cap := plan.operandCap e.storedWords
   let bounds := plan.wordBounds.get
-  let bindings? (used : Array Bool) : Option (Array String) := Id.run do
+  let bindings? (used : Array Bool) (ws : Array (Nat × Value)) : Option (Array String) := Id.run do
     let mut terms := #[]
-    let (used, folded) := SignedLanes.projections exprs plan cap used
+    let (live, folded) := SignedLanes.projections exprs plan cap used ws
     let widths := if fitted then laneWidths plan outputs used folded else #[]
     for (node,i) in plan.body.terms.toList.zipIdx do
-      unless used[i]! do continue
+      unless live[i]! do continue
       if let .fromInt32 _ signed x := node then
         if plan.checkConversion node then
           let value := exprs.value plan x
@@ -198,11 +198,11 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     | none => (#[],writes)
     | some fieldMax => writes.partition fun (_,v) => fieldMax < plan.wordCap v
   unless saved.isEmpty do
-    let some terms := bindings? (plan.body.liveTerms (saved.toList.map Prod.snd)) | return none
+    let some terms := bindings? (plan.body.liveTerms (saved.toList.map Prod.snd)) saved | return none
     lines := lines ++ #["      {",s!"        const uint64_t lane = {count} - 1;"] ++ terms ++ final saved ++ #["      }"]
   let used := if saved.isEmpty then plan.termsFor tests else
     plan.body.liveTerms (outputs.toList.map Prod.snd ++ regular.toList.map Prod.snd)
-  let some terms := bindings? used | return none
+  let some terms := bindings? used regular | return none
   lines := lines ++ iteration plan count schedule move wholeRows ++ terms
   for (term,i) in effects.observe.toList.zipIdx do
     lines := lines.push s!"        observed.bits[{i}][lane] = lv{term};"

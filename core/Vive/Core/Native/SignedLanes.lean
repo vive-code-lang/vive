@@ -88,8 +88,8 @@ private def masked? (cap : Value → Nat) (value mask : Value)
 
 /-- Fold low-word expressions into their observers. Keep terms that still
     have a full-word use, including the final values of a map. -/
-def projections (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array Bool) :
-    Array Bool × Array (Option String) := Id.run do
+def projections (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array Bool)
+    (writes : Array (Nat × Value)) : Array Bool × Array (Option String) := Id.run do
   let bounds := plan.wordBounds.get
   let mut selections := #[]
   let mut masks := #[]
@@ -114,7 +114,7 @@ def projections (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array
   -- Direct maps can publish the final lap separately. Staged groups
   -- need the full values each time a group succeeds.
   let perLap? := if !masks.isEmpty && plan.fittedMap then some uses else none
-  for (_,v) in plan.writebacks do uses := count uses v
+  for (_,v) in writes do uses := count uses v
   let mut live := used
   for (i,t,a,b) in selections do
     -- A sole narrow mask after the choice discards the high bits of either

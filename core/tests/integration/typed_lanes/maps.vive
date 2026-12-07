@@ -155,7 +155,10 @@ fn retain_shifted(edit data:mutbytes, offset count bias:word) -> result:word
   on fail return last
   for i in ..count
     pos = 2 *% i
-    v = data.u16le[pos] +% bias
+    x := data.u16le[pos]
+    v := bias +% x
+    sub := bias -% x
+    select.lt v x 128 v sub
     data.u16le[offset +% pos] = v & 65535
     last = v
   return last

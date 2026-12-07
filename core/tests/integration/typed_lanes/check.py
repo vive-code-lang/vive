@@ -270,6 +270,9 @@ def map_frames():
     data = bytes(34) + b"!"
     yield Frame("retain_shifted", (), data, (0, 0, 65537), True, data, 0)
     yield Frame("retain_shifted", (), data, (0, 18, 65537), True, bytes((1, 0)) * 17 + b"!", 65537)
+    # The last choice reads the original halfword before the in-place store.
+    yield Frame("retain_shifted", (), b"\x00\x01" * 17, (0, 17, 2**40 + 1), True,
+                b"\x01\xff" * 17, 2**40 - 255)
     # Each store supplies the next read. The last complete word is 16 + 65536.
     yield Frame("retain_shifted", (), data, (2, 18, 65537), True, struct.pack("<17H", *range(17)) + b"!", 65552)
     for n in (0, 17, 33):
