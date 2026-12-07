@@ -49,6 +49,14 @@ and selects its body for any nonzero word. Both conditional arms
 must parse. Only the chosen arm is evaluated. Arithmetic stays
 checked unless the operator explicitly wraps.
 
+[Python bindings](../../core/packages/cpython/README.md#reuse-the-names-of-a-code-family)
+can retain the names of a code family as a tuple and reuse them
+by tag. Each lookup returns an owned reference.
+
+A sparse match with constant successful results can include the
+default in the same [packed table](../../core/design/loop-optimizer.md).
+The source and native readers check the gaps and out-of-range keys.
+
 ## Draft 460 / contract 473 — Share typed reductions, named data and native interfaces
 
 Existing procedures keep their calling conventions. Three kinds
@@ -9214,3 +9222,5 @@ Interface review at `56461f6e4e2b6d1d1189fad1dc18e9276dee205a`: Integer interval
 Interface review at `ad20fe0171d075e084ef04a587049550aad7dff5`: Typed Python byte views expose their owner by read-only projection and transfer. Families can select declarations from nested static grids using their bound rows and the visible caller tables. Checked expansions restore the arithmetic mode and record definition and call sites separately. Reuse expansion for float and integer conversions and little-endian cell dispatch. Move vector contraction to the module that owns its storage.
 
 Interface review at `21867af33e8ab6626a0e27d0140e83eacb364873`: A static binding checks an unsigned word in the current expansion. The reader preserves the complete sibling suffix, selected values, independent source origins and explicit wrapping operators.
+
+Interface review at `9c7b417f64c53b75c91a8cec2887e492977ed2b7`: A static condition uses the checked static word evaluator. Shared table widths govern missing keys and widened defaults. A deque preserves its circular index and restores owned slots through the same scoped operations. A Python binding can reuse the declared names of a code family.

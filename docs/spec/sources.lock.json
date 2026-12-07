@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "21867af33e8ab6626a0e27d0140e83eacb364873",
+  "reviewed_commit": "9c7b417f64c53b75c91a8cec2887e492977ed2b7",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19034,7 +19034,10 @@
     },
     {
       "path": "core/Vive/Surface/Frame/Family/StaticWord.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ResultTables/Widths.lean"
     }
   ],
-  "review_reason": "A static binding checks an unsigned word in the current expansion. The reader preserves the complete sibling suffix, selected values, independent source origins and explicit wrapping operators."
+  "review_reason": "A static condition uses the checked static word evaluator. Shared table widths govern missing keys and widened defaults. A deque preserves its circular index and restores owned slots through the same scoped operations. A Python binding can reuse the declared names of a code family."
 }
