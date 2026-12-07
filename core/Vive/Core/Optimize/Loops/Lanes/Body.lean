@@ -116,6 +116,13 @@ private def Body.extremumPrefix? (body : Body) (cursors : Array Nat)
   guard (body.tests.all fun t => valid terms true t.left && t.acceptsUpper (upper t.left))
   return ⟨site,r,src,dst,stored⟩
 
+/-- The same extent is used for costing, separation and native emission. -/
+inductive MapExtent where
+  | separate
+  | clipped
+  | batch (width : Nat) (fromZero : Bool)
+  deriving BEq
+
 /-- A lane plan enters at the source test and resumes it at the first
     unprocessed iteration. Grouped stores validate their predicates before
     committing. An ordered transfer leaves its last fitted lap to the source. -/
@@ -140,6 +147,7 @@ structure Plan (p : CheckedProc) where
   testAt : ∃ cmp left right yes no,
     p.code[header]? = some (.step (.cmp cmp left right) yes no)
   commitLanes : Option Nat := none
+  mapExtent : MapExtent := .separate
   transfer : Option Transfer
   transfer_eq : transfer = body.transfer? counter reductions wordBounds
   fittedMap : Bool
@@ -559,7 +567,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let bounds := Thunk.mk fun _ => body.upperBounds
   let tables ← body.tableExtents? bounds ty ok
   let plan : Plan p := ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
-    cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,streams,⟨cmp,left,right,yes,no,h⟩,none,
+    cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,streams,⟨cmp,left,right,yes,no,h⟩,none,.separate,
     body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl,scan⟩
   if scan.isSome then guard tables.isEmpty
   return (plan,decision)
@@ -579,33 +587,6 @@ structure Split (p : CheckedProc) where
   test : Condition
   matchArm : Plan p
   otherArm : Plan p
-
-private def selectsLoad (p : CheckedProc) (pc : Nat) : Bool :=
-  match p.code[pc]? with
-  | some (.step (.cmp ..) yes no) =>
-    (p.code[yes]? matches some (.step (.byteLoad ..) ..)) &&
-    (p.code[no]? matches some (.step (.byteLoad ..) ..))
-  | _ => false
-
-/-- Fit each arm with the entry bounds before testing whether its stores
-    and floating-point effects can commit as a group. -/
-def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
-    (retained : HeaderBounds) : Option (Plan p ⊕ Split p) := do
-  let arm := fun selected => do
-    let (plan,condition) ← compileArm? effects p head members unitCursors known selected
-    let plan := plan.fitInputs stored retained
-    guard plan.validChoices
-    return (plan,condition)
-  if members.any (selectsLoad p) then
-    if let some (plan,_) := arm none then return .inl plan
-  let (yes,condition) ← arm (some true)
-  let some test := condition | return .inl yes
-  guard (yes.fittedMap || yes.extremumPrefix.isSome)
-  let (no,condition) ← arm (some false)
-  guard ((yes.fittedMap && no.fittedMap) || (yes.extremumPrefix.isSome && no.extremumPrefix.isSome))
-  guard (condition.any (test.agrees ·) && yes.naturalBatch == no.naturalBatch)
-  return .inr ⟨test,yes,no⟩
 
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
   (value.range plan.ranges.get.facts).upper
@@ -646,13 +627,17 @@ def Plan.splitsWords (plan : Plan p) : Bool := Id.run do
   return plan.body.reads.any (·.layout.bytes > 1) &&
     plan.body.stores.all (·.window.first.view == view)
 
-/-- Independent integer lanes can write a strided field only when successive
-    destinations are disjoint. Source/destination overlap is checked separately. -/
-def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
+private def Plan.integerMap (plan : Plan p) : Bool :=
   plan.body.stores.size == 1 && plan.fittedMap && plan.reductions.isEmpty && !plan.hasFloat &&
-    plan.body.stores.all (·.window.independentWrites) &&
-    (plan.body.stores.any (fun out => !out.window.first.unitByte) ||
-     plan.body.reads.any (fun src => !src.unitByte))
+    plan.body.stores.all (·.window.independentWrites)
+
+private def Plan.wideStreams (plan : Plan p) :=
+  plan.body.stores.any (fun out => !out.window.first.unitByte) ||
+    plan.body.reads.any (fun src => !src.unitByte)
+
+/-- Source/destination overlap is checked separately. -/
+def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
+  plan.integerMap && plan.wideStreams
 
 /-- Earlier stores end before later reads. Later stores may destroy earlier
     inputs, so the complete group's reads must precede its commit. -/
@@ -667,6 +652,50 @@ def Plan.compactionWidth? (plan : Plan p) : Option Nat := do
   let (dst,_) ← plan.body.singleStore?
   guard (plan.body.reads.any dst.compacts && plan.stridedMapCandidate)
   return 64 / dst.layout.bytes
+
+/-- At most one complete batch can run when the limit is below twice
+    the batch size. Test that batch directly and leave any tail to the
+    header. Longer maps can clip the exclusive endpoint in element units. -/
+private def Plan.chooseExtent (plan : Plan p) (stored : StoredWord.Plan p) : MapExtent := Id.run do
+  unless plan.transfer.isNone && plan.tables.isEmpty && plan.streams.choices.isEmpty &&
+      plan.integerMap && plan.compactionWidth?.isNone do return .separate
+  let upper := match plan.limit with
+    | .lit n => n.toNat
+    | arg => ((plan.storedBounds stored).map (·.upper arg)).getD StoredWord.wordMax
+  let width := min plan.groupWidth upper
+  let single := 1 < width && upper < 2 * width
+  unless single || plan.wideStreams do return .separate
+  unless plan.body.requiredSpans.all (fun s =>
+      s.cursor == plan.counter && s.contiguous && s.base.isNone && s.offset == 0 &&
+      [1,2,4,8].contains s.layout.bytes && p.occupiedAt plan.header s.view) do return .separate
+  return if single then .batch width (upper == width) else .clipped
+
+private def selectsLoad (p : CheckedProc) (pc : Nat) : Bool :=
+  match p.code[pc]? with
+  | some (.step (.cmp ..) yes no) =>
+    (p.code[yes]? matches some (.step (.byteLoad ..) ..)) &&
+    (p.code[no]? matches some (.step (.byteLoad ..) ..))
+  | _ => false
+
+/-- Fit each arm with the entry bounds before testing whether its stores
+    and floating-point effects can commit as a group. -/
+def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
+    (retained : HeaderBounds) : Option (Plan p ⊕ Split p) := do
+  let arm := fun selected => do
+    let (plan,condition) ← compileArm? effects p head members unitCursors known selected
+    let plan := plan.fitInputs stored retained
+    guard plan.validChoices
+    return ({plan with mapExtent := plan.chooseExtent stored},condition)
+  if members.any (selectsLoad p) then
+    if let some (plan,_) := arm none then return .inl plan
+  let (yes,condition) ← arm (some true)
+  let some test := condition | return .inl yes
+  guard (yes.fittedMap || yes.extremumPrefix.isSome)
+  let (no,condition) ← arm (some false)
+  guard ((yes.fittedMap && no.fittedMap) || (yes.extremumPrefix.isSome && no.extremumPrefix.isSome))
+  guard (condition.any (test.agrees ·) && yes.naturalBatch == no.naturalBatch)
+  return .inr ⟨test,yes,no⟩
 
 /-- A low field of an interleaved little-endian pair can use a full
     record load. Its address stays fixed while its physical extent grows. -/
@@ -801,7 +830,8 @@ def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
     maps can avoid a runtime envelope test when custody proves separation. -/
 def Plan.needsBacking (plan : Plan p) : Bool :=
   plan.transfer.isNone && !plan.body.stores.isEmpty &&
-    (!plan.fittedMap || plan.hasFloat || plan.extremumPrefix.isSome || plan.stridedMapCandidate || plan.splitsWords)
+    (!plan.fittedMap || plan.hasFloat || plan.extremumPrefix.isSome || plan.stridedMapCandidate ||
+      (plan.mapExtent matches .batch ..) || plan.splitsWords)
 
 /-- An arbitrary table index can depend on a store from any earlier lap.
     An ordered or same-lane stream rule does not prove separation here. -/
@@ -847,15 +877,6 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
   return (plan.sources output).map fun s =>
     let src := if paired then s.paired else s
     (src, rule src)
-
-/-- These pointwise integer maps run every lap of their clipped prefix,
-    including a final partial group. Bounds are in header-counter units. -/
-def Plan.coordinateMap (plan : Plan p) : Bool :=
-  plan.transfer.isNone && plan.tables.isEmpty && plan.streams.choices.isEmpty &&
-    plan.stridedMapCandidate && plan.compactionWidth?.isNone &&
-    plan.body.requiredSpans.all fun s =>
-      s.cursor == plan.counter && s.contiguous && s.base.isNone && s.offset == 0 &&
-      [1,2,4,8].contains s.layout.bytes && p.occupiedAt plan.header s.view
 
 /-- Grant the vectorizer independence only when the entire fitted prefix
     separates each output from every read and earlier output. -/

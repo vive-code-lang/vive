@@ -60,6 +60,8 @@ def map_frames():
         after = bytes(i << 4 if first <= i < 16 else 0 for i in range(17))
         ok = count == 14 or first > 16
         yield Frame("tint_through", (bytes(17),), bytes(17), (first, count), ok, after)
+    yield Frame("tint_through", (bytes(15),), bytes(17), (0, 15), False,
+                bytes(i << 4 for i in range(15)) + bytes(2))
 
     lanes = [(0x80000000, 0, 0), (0x40000000, 0x3f800000, 129), (0x3f000000, 0x3f800000, 127)] * 16
     lanes[17] = (0x7f800001, 0, 255)

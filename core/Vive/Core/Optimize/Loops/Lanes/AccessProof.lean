@@ -68,6 +68,23 @@ theorem clip_common_cursor (spans : List Span) (f : Preflight) (cursor stop : Na
     simp only [List.foldl_cons, clip]
     exact ih (fun t member => common t (by simp [member])) _
 
+/-- Checking the exclusive limit against each capacity admits the entire
+    requested range. This also covers an empty range. -/
+theorem clip_whole (spans : List Span) (f : Preflight) (cursor stop : Nat)
+    (fits : ∀ s ∈ spans, s.contiguous ∧ s.cursor = cursor ∧
+      stop ≤ (s.length f - s.origin f - s.offset) / s.scale) :
+    spans.foldl (fun n s => s.clip f n) (stop - (f.word cursor).toNat) =
+      stop - (f.word cursor).toNat := by
+  induction spans with
+  | nil => rfl
+  | cons s rest ih =>
+    obtain ⟨hc,eq,cap⟩ := fits s (by simp)
+    have whole : s.clip f (stop - (f.word cursor).toNat) = stop - (f.word cursor).toNat := by
+      simp only [Span.clip, hc, ↓reduceIte, Span.first, eq]
+      exact Nat.min_eq_left (Nat.sub_le_sub_right cap _)
+    rw [List.foldl_cons, whole]
+    exact ih (fun t member => fits t (by simp [member]))
+
 /-- The first excluded cursor fits in a word and lies inside this batch.
     Both the multiply and the subtraction on the clipping branch are exact. -/
 theorem Span.cut (s : Span) {i count last : Nat} (counted : 0 < count)

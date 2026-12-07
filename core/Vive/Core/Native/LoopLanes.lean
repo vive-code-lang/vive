@@ -309,6 +309,11 @@ def bindChoices (e : Emitter) (plan : Plan e.proc) : Array String := Id.run do
       selected "data" ++ ", " ++ selected "len" ++ "};")
   return lines
 
+private def enough (e : Emitter) (plan : Plan e.proc) (minimum : Nat) : String :=
+  let start := e.place plan.counter
+  let stop := e.arg plan.limit
+  s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"
+
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
 private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) (share : Bool) : String := Id.run do
@@ -319,26 +324,42 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let extent := fun view => s!"(uint64_t){place view}.len"
   let block := fun (body : Array String) => String.intercalate "\n" ("{" :: (body.push "}").toList)
   let distance := fun (limit : String) => s!"  uint64_t lane_count = {idx} < {limit} ? {limit} - {idx} : 0;"
-  let common := plan.coordinateMap
-  -- Represent an empty request by endpoint zero before clipping. From
-  -- a zero cursor the selected endpoint is simply the declared limit.
-  let mut lines := if common then #[s!"  uint64_t lane_limit = {idx} < {stop} ? {stop} : 0;"]
-                   else #[distance stop] ++ bindChoices e plan
+  let coverage := plan.mapExtent
   let paired := plan.paired?
   let move := plan.fieldMove? e.admittedByteLoans
   let packed := move matches some .paired
   let reversed := plan.extremumPrefix.isSome || (move matches some (.descending _))
-  if common then
+  let mut lines := #[]
+  if let .batch width fromZero := coverage then
+    let size := s!"UINT64_C({width})"
+    let last := if fromZero then size else s!"({idx} + {size})"
+    let fits := if !fromZero then enough e plan width
+      else if plan.limit == .lit width.toUInt64 then s!"{idx} == 0"
+      else s!"{idx} == 0 && {stop} == {size}"
+    let bounds := (Span.endpoints plan.spans).map fun s =>
+      s!"{last} <= ({s.cCapacity arg (extent s.view)})"
+    let apart := plan.cSeparationTests size place arg e.admittedByteLoans
+    let gate := String.intercalate " && " (fits :: bounds ++ apart)
+    -- Stage a complete group for one contiguous commit. A shorter
+    -- fixed range can write its cells without a partial record copy.
+    let batch := if width == plan.groupWidth then Batch.fixed width else .fitted size
+    let some body := group? e plan writes {grouping plan with batch} (place := place) (share := share)
+      | return "{}"
+    let advance := plan.cursors.map fun i => s!"      {place i} += {size};"
+    return "if (" ++ gate ++ ") " ++ block (body ++ advance)
+  if coverage == .clipped then
+    lines := #[s!"  uint64_t lane_limit = {idx} < {stop} ? {stop} : 0;"]
     for s in Span.endpoints plan.spans do
       let cap := s.cCapacity arg (extent s.view)
       lines := lines.push s!"  if (lane_limit > {cap}) lane_limit = {cap};"
     lines := lines.push (distance "lane_limit")
-  else if let some m := paired then
-    lines := lines ++ m.cPrefix place arg
   else
-    let spans := if packed then plan.spans.map Span.paired else plan.spans
-    for s in Span.endpoints spans do
-      lines := lines.push (s.cClipPrefix arg (extent s.view) (reverse := reversed))
+    lines := #[distance stop] ++ bindChoices e plan
+    if let some m := paired then lines := lines ++ m.cPrefix place arg
+    else
+      let spans := if packed then plan.spans.map Span.paired else plan.spans
+      for s in Span.endpoints spans do
+        lines := lines.push (s.cClipPrefix arg (extent s.view) (reverse := reversed))
   if let some scan := plan.extremumPrefix then
     let some body := PrefixLanes.render? e plan scan arg place | return "{}"
     return block (lines ++ body)
@@ -440,18 +461,16 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       lines := lines ++ direct rest
   return block lines
 
-private def enough (e : Emitter) (plan : Plan e.proc) (minimum : Nat) : String :=
-  let start := e.place plan.counter
-  let stop := e.arg plan.limit
-  s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"
-
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
 def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : String := Id.run do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let orderedBody := ordered e plan writes share
   let minimum := max minimum (plan.compactionWidth?.getD 0)
-  let tests := if minimum ≤ 1 then [] else [enough e plan minimum]
+  let covered := match plan.mapExtent with
+    | .batch n _ => n
+    | _ => 1
+  let tests := if minimum ≤ covered then [] else [enough e plan minimum]
   let tests := tests ++ plan.cGatherTests e.place e.arg e.admittedByteLoans
   let guardLength := fun (body : String) => if tests.isEmpty then body else
     "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"

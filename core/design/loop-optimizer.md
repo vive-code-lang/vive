@@ -749,6 +749,16 @@ shows that this gives exactly the same number of iterations as
 clipping separately to each input and output. A short view resumes
 the original checked loop at the first missing cell.
 
+If the loop can contain at most one complete group, the planner chooses
+a fixed size. For example, a loop over at most 17 bytes can process
+16 at once. The entry test checks that the loop and every view reach
+the end of that group. The compiler stages a complete group for one
+contiguous write and leaves the tail to the original loop. A failed
+entry test also takes the original loop, preserving every write before
+a refusal. [`clip_whole`](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
+proves that the capacity tests cover the requested group. The planner
+checks read/write separation independently.
+
 The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map
 can save a bounds check per remaining element. A short bulk copy can
