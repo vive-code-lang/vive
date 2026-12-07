@@ -1501,7 +1501,8 @@ separated by spaces or commas. Each expansion gets fresh names. A
 own lines. With `local {key}`, bare `key` retains its ordinary meaning.
 All parameters and locals must be distinct after removing braces.
 
-Bind a private place with `let`, `:=` or `using`. A `static for`,
+An implicit private assignment names one place across branches.
+`let`, `:=` and `using` introduce lexical bindings. A `static for`,
 `static expand` or `static let` can bind a private compile-time name.
 A nested expansion can receive a private name, including in an indexed
 place. The caller's arguments and block keep their own bindings.

@@ -9,17 +9,20 @@ open Surface.Frame
 structure Names where
   bindings : Std.HashMap String String := {}
   projections : Std.HashMap String String := {}
+  procedure : Std.HashMap String String := {}
 
-def names (s : State) : Names := ⟨s.bindings, s.projections⟩
+def names (s : State) : Names := ⟨s.bindings, s.projections, s.cursor.procedureNames⟩
+
+def Names.binding? (n : Names) (key : String) := boundPlace? n.bindings n.procedure key
 
 /-- A whole-name binding wins. For a qualified place whose full name
     is unbound, rename just its root. -/
 def Names.rename (n : Names) (word : String) : String :=
   let path := if word.contains '.' then match word.splitOn "." with
-    | root :: fields => n.bindings[root]?.map (fun r => ".".intercalate (r :: fields))
+    | root :: fields => (n.binding? root).map (fun r => ".".intercalate (r :: fields))
     | [] => none
   else none
-  (n.bindings[word]? <|> path).getD word
+  (n.binding? word <|> path).getD word
 
 /-- Each opened field supplies the physical root for the next field. -/
 def Names.fields (n : Names) (root : String) (fields : List String) : String :=
@@ -37,7 +40,7 @@ def Names.place (n : Names) (word : String) := n.project (n.rename word)
 /-- Opening the physical record still applies after resolving a short name. -/
 theorem Names.bound_place (n : Names) {name : String} (h : n.bindings[name]? = some path) :
     n.place name = n.project path := by
-  simp [Names.place, Names.rename, h]
+  simp [Names.place, Names.rename, Names.binding?, boundPlace?, h]
 
 theorem Names.opened_field (n : Names) (h : n.projections[root ++ "." ++ field]? = some slot) :
     n.fields root (field :: rest) = n.fields slot rest := by
@@ -154,8 +157,8 @@ theorem path_names (s : State) (word : String) :
   unfold State.path Names.place
   change (names s).project _ = _
   congr 1
-  simp only [names, Names.rename]
-  cases h : s.bindings[word]? with
+  simp only [names, Names.rename, Names.binding?, State.binding?]
+  cases h : boundPlace? s.bindings s.cursor.procedureNames word with
   | some x => rfl
   | none =>
     cases word.contains '.' with
@@ -163,7 +166,7 @@ theorem path_names (s : State) (word : String) :
     | true =>
       cases word.splitOn "." with
       | nil => rfl
-      | cons root rest => cases hb : s.bindings[root]? <;> simp [hb, Id.run]
+      | cons root rest => cases hb : boundPlace? s.bindings s.cursor.procedureNames root <;> simp [hb, Id.run]
 
 /-- A scoped field refers to its physical root, even if a lexical
     binding of the same spelling would rename that root. -/

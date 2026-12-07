@@ -207,6 +207,12 @@ def physicalArguments (callee : Callable) : Compile Bool := do
     i := i+1
   return false
 
+/-- A joined operand may start with a private root and still name a field
+    or index. Only the complete simple name can introduce a slot. -/
+def simpleDestination (dst : String) : Bool :=
+  Identifier.valid dst || (privateName dst &&
+    (dst.toSubstring.drop privateStem.length).all (fun c => c.isAlphanum || c == '_'))
+
 /-- Number of implicit word destinations in the logical operation spelling. -/
 def wordResults : String → Nat
   | "divmod" => 2
@@ -228,7 +234,7 @@ private def assignmentTargets (tokens : Array Token) : Std.HashSet String := Id.
       let mut j := i-1
       repeat
         let annotation := token (j-1) == ":" && tokens[j-1]!.line == tokens[j]!.line
-        if !Identifier.valid (token j) || [".","let"].contains (token (j-1)) || annotation then break
+        if !placeName (token j) || [".","let"].contains (token (j-1)) || annotation then break
         names := names.insert (token j)
         if j < 2 || token (j-1) != "," then break
         j := j-2
@@ -269,7 +275,7 @@ def visiblePlace? (key : String) : Compile (Option String) := do
   return some (← resolve key)
 
 private def needsPlace (key : String) : Compile Bool := do
-  unless Identifier.valid key do return false
+  unless simpleDestination key do return false
   let some dst ← visiblePlace? key | return true
   return (← placeType dst).isNone
 
@@ -509,7 +515,7 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
           for (dst,ty) in dsts.zip types do
             if ← needsPlace dst then discard <| bindOutput (start.toSite.token dst) ((← get).placeTypes.named.getD dst ty)
     for dst in args.take (wordResults op) do
-      if Identifier.valid dst && !(← get).cursor.hasPlace dst then
+      if simpleDestination dst && !(← get).cursor.hasPlace dst then
         discard <| bindLocal (start.toSite.token dst) "word"
   let raw ← if (Source.LayoutQuery.fromOp? op).isSome then do
       pure ((← get).calls.nominals.layoutOperands args)

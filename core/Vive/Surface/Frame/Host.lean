@@ -19,7 +19,7 @@ def RecordShapes.hostType? (shapes : RecordShapes) (ty : String) : Option Ty := 
 
 def hostPath? (e : Expr) : Compile (Option Host.Path) := do
   let st ← get
-  let lookup := fun n => st.types[st.bindings.getD n n]?.bind st.shapes.hostType?
+  let lookup := fun n => st.types[(st.binding? n).getD n]?.bind st.shapes.hostType?
   let field := fun recName member => do
     let some ty := st.shapes.hostField? recName member | throw s!"unknown host field {recName}.{member}"
     let some resolved := st.shapes.hostType? ty | throw s!"unsupported host field '{ty}'"

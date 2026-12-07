@@ -58,7 +58,7 @@ private def operation : Compile Unit := do
 
 private def declareAlias (seen : PlaceIndices) (b : PlaceBinding) : Compile PlaceIndices := do
   let s ← get
-  let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings
+  let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.procedureNames
   let base := s.path (selectedPath symbols b.path)
   let (indices,seen) ← b.capture seen s.path savePlaceIndex
   let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices with
@@ -299,7 +299,7 @@ private def assignLocals (first : Token) : Compile Unit := do
   unless declaration do expect "="
   let mut targets := #[first]
   if !declaration && (← get).logical.isSome then
-    while Identifier.valid (← peek).text && (← peekAt 1).text == "=" do
+    while placeName (← peek).text && (← peekAt 1).text == "=" do
       targets := targets.push (← name)
       expect "="
   let e ← prepareSelection (← syntaxP valueExpression)
@@ -570,7 +570,7 @@ private def dottedStore : Compile StoreForm := do
 mutual
   private partial def statement : Compile Unit := do
     if (← get).cursor.values?.any (·.selected?.isSome) then
-      modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings}}
+      modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.procedureNames}}
     let t ← peek
     let next := (← peekAt 1).text
     let logical := (← get).logical

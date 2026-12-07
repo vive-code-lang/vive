@@ -60,15 +60,16 @@ theorem Inline.nonempty (i : Inline ts deep pos) : 0 < (ts.extract (pos+1) ts.si
   omega
 
 def Alternate (ts : Array Token) (deep : Bool) :=
-  deep = false ∧ Has ts 0 "else" ∧ ∃ t, ts[1]? = some t ∧ t.text ≠ "if" ∧ Grammar.Lexical.Name t.text false
+  deep = false ∧ Has ts 0 "else" ∧ ∃ t, ts[1]? = some t ∧ t.text ≠ "if" ∧
+    (Grammar.Lexical.Name t.text false ∨ Frame.privateName t.text)
 
 def Child (ts : Array Token) (deep : Bool) (pos : Nat) :=
   (Alternate ts deep ∧ pos = 0) ∨ (¬Alternate ts deep ∧ Inline ts deep pos)
 
 theorem child_iff : Frame.Logical.Layout.inlineStatement? ts deep = some pos ↔ Child ts deep pos := by
-  have test : (!deep && word ts 0 "else" && ts[1]?.any (fun t => t.text != "if" && Vive.Identifier.valid t.text)) = true ↔
+  have test : (!deep && word ts 0 "else" && ts[1]?.any (fun t => t.text != "if" && Frame.placeName t.text)) = true ↔
       Alternate ts deep := by
-    cases h : ts[1]? <;> simp [Alternate,h,word_iff,Grammar.Lexical.name_iff,and_assoc]
+    cases h : ts[1]? <;> simp [Alternate,h,word_iff,Frame.placeName,Grammar.Lexical.name_iff,and_assoc]
   by_cases h : Alternate ts deep
   · simp only [Frame.Logical.Layout.inlineStatement?,test,h,if_true,Option.some.injEq,Child,true_and,not_true_eq_false,
       false_and,or_false]

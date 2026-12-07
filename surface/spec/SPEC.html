@@ -1223,7 +1223,8 @@ separated by spaces or commas. Each expansion gets fresh names. A
 <code>local key</code> declaration replaces <code>key</code> and <code>{key}</code> in the fragment's
 own lines. With <code>local {key}</code>, bare <code>key</code> retains its ordinary meaning.
 All parameters and locals must be distinct after removing braces.</p>
-<p>Bind a private place with <code>let</code>, <code>:=</code> or <code>using</code>. A <code>static for</code>,
+<p>An implicit private assignment names one place across branches.
+<code>let</code>, <code>:=</code> and <code>using</code> introduce lexical bindings. A <code>static for</code>,
 <code>static expand</code> or <code>static let</code> can bind a private compile-time name.
 A nested expansion can receive a private name, including in an indexed
 place. The caller's arguments and block keep their own bindings.

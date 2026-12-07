@@ -18,7 +18,7 @@ def routed (site : Site) (suffix : Suffix) (act : Continuation → Read Unit) : 
     act (.otherwise (← target.route))
 
 private def needsPlace (key : String) : Read Bool := do
-  unless Identifier.valid key do return false
+  unless Surface.Frame.simpleDestination key do return false
   unless (← get).hasPlace key do return true
   return (← nameType key).isNone
 
@@ -215,7 +215,7 @@ private def performIn (c : Context) (site : Site) (op : Operation) (edge : Conti
   if target = "ranges.call" then return ← issuePair false c site op edge
   if logical then
     for dst in op.operands.take (Surface.Frame.wordResults target) do
-      if Identifier.valid dst then discard <| ensure dst "word"
+      if Surface.Frame.simpleDestination dst then discard <| ensure dst "word"
   let xs ← parts target op.operands
   let args := arguments c (← get).scope.names target xs
   if logical && ["clear", "drop"].contains target && args.length > 1 then

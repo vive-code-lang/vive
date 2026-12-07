@@ -198,7 +198,7 @@ structure Cursor where
   recordHeads : Bool := false
   statementHeads : StatementHeads := {}
   placeNames : Std.HashSet String := {}
-  procedureNames : Std.HashSet String := {}
+  procedureNames : Std.HashMap String String := {}
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
   fieldNames : NamedPlaces := {}

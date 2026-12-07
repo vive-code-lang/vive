@@ -47,10 +47,10 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let mut captures : Array Capture := #[]
   let mut names : Std.HashMap String String := {}
   let mut outer : Std.HashSet String := {}
-  let visible := s.cursor.placeNames.union s.cursor.procedureNames
+  let visible := s.cursor.placeNames.insertMany s.cursor.procedureNames.keys
   for n in visible.toList.mergeSort do
     if scope.contains n || s.cursor.fieldNames.contains n then continue
-    let actual := s.bindings.getD n n
+    let actual := (s.binding? n).getD n
     let some ty := s.types[actual]? | continue
     let ty := if ty.isEmpty then "word" else ty
     types := types.insert n ty

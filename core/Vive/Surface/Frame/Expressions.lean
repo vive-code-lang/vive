@@ -706,7 +706,7 @@ private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
   let .field _ last := arg | problem site "nameof expects a declared record field"
   let some (root,fields) := placePath arg | problem site "nameof expects a named record place"
   let s ← get
-  let some ty := s.types[s.bindings.getD root.text root.text]? | problem root "unknown record place"
+  let some ty := s.types[(s.binding? root.text).getD root.text]? | problem root "unknown record place"
   if let .error why := s.shapes.project ty fields then problem last why
   return last.text
 

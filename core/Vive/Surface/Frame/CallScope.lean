@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Callable
+import Vive.Surface.Frame.Family.Private
 import Vive.Core.IR.Lanes
 import Vive.Core.Check.CallAccess
 import Vive.Source.Word
@@ -158,12 +159,17 @@ def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet Stri
   if keys.isEmpty then false
   else if keys.size ≤ names.size then keys.any names.contains else names.any keys.contains
 
+/-- Lexical bindings shadow procedure-wide slots. Ordinary implicit places
+    already have their physical spelling. -/
+def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) : Option String :=
+  lexical[key]? <|> if privateName key then procedure[key]? else none
+
 /-- Resolve child selections using the same place and index types as calls.
     The closure holds the lexical names visible when this statement starts. -/
 def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
-    (types bindings : Std.HashMap String String) : Option ValueNames :=
+    (types bindings : Std.HashMap String String) (procedure : Std.HashMap String String := {}) : Option ValueNames :=
   if shapes.selectedNames.isEmpty then symbols else
-    let find := fun root => shapes.placeType? types (bindings.getD root root)
+    let find := fun root => shapes.placeType? types ((boundPlace? bindings procedure root).getD root)
     let select := fun base name => do
       guard (shapes.selectedNames.contains name)
       (placeEvidence shapes find base).bind (shapes.selected? · name)

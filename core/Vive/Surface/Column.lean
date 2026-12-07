@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Lexer
-import Vive.Identifier
+import Vive.Surface.Frame.Family.Private
 
 /-! A finite column of authored values. Its closing bracket and all
     cells belong to the opening row. -/
@@ -16,10 +16,10 @@ def reserved (word : String) :=
   ["if","in","match","spawn","await","move","edit","take"].contains word
 
 def head (t : Token) :=
-  (Identifier.valid t.text && !reserved t.text) || (t.text.front.isDigit && !t.isDecimal)
+  (Frame.placeName t.text && !reserved t.text) || (t.text.front.isDigit && !t.isDecimal)
 
 def member (ts : Array Token) (start i : Nat) : Bool :=
-  ts[i]!.text == "." && start < i && Identifier.valid ts[start]!.text &&
+  ts[i]!.text == "." && start < i && Frame.placeName ts[start]!.text &&
     ts[i+1]?.any (fun t => t.line == ts[i]!.line && Identifier.valid t.text)
 
 def separated (ts : Array Token) (i : Nat) : Bool :=

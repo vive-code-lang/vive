@@ -348,13 +348,15 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
       placeNames := s.cursor.placeNames.insert name
       fieldNames := s.cursor.fieldNames.insert name target}}
 
+def State.binding? (s : State) (key : String) := boundPlace? s.bindings s.cursor.procedureNames key
+
 /-- Resolve the root once, then follow any fields opened in this scope. -/
 def State.path (s : State) (name : String) : String := Id.run do
   let bound := Id.run do
-    if let some n := s.bindings[name]? then return n
+    if let some n := s.binding? name then return n
     if name.contains '.' then
       if let root :: rest := name.splitOn "." then
-        if let some n := s.bindings[root]? then return ".".intercalate (n :: rest)
+        if let some n := s.binding? root then return ".".intercalate (n :: rest)
     return name
   if s.projections.isEmpty || !bound.contains '.' then return bound
   let root :: rest := bound.splitOn "." | return bound
@@ -390,11 +392,13 @@ def writablePlace (n : Token) (action := "assignment") : Compile String := do
 def bindLocal (n : Token) (ty : String) : Compile String := do
   let dst ← writablePlace n
   unless (← get).cursor.hasPlace n.text do
-    localSlot dst ty
+    let place ← if privateName n.text then fresh else pure dst
+    localSlot place ty
     modify fun s => {s with
-      newlyDeclared := dst :: s.newlyDeclared
+      newlyDeclared := place :: s.newlyDeclared
       scope := if s.nested then s.scope else s.scope.insert n.text
-      cursor := {s.cursor with procedureNames := s.cursor.procedureNames.insert n.text}}
+      cursor := {s.cursor with procedureNames := s.cursor.procedureNames.insert n.text place}}
+    return place
   return dst
 
 /-- Once a place is resolved, its physical root may be shadowed in the

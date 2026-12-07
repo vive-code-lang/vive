@@ -1280,6 +1280,29 @@ fn caller(n) -> result
     assert json.loads(result) == {"status": "ok", "result": 12}
     check_framed(work)
 
+    # Both branches share a private place. A lexical shadow ends before
+    # the tuple reads that place and a field of another private value.
+    fn = export(work, """places: word
+struct Field width
+private successor x => x + 1
+fragment Measure x a b local {width} row extra
+  row := Field(0)
+  clz row.width x
+  ctz {width} x
+  if x then invoke successor {width} extra ?
+  else {width} = extra = 0
+  if x
+    extra := 2
+    guard extra == 2
+  a b = successor(each [row.width extra])?
+fn caller extra -> first second original
+  expand Measure extra first second
+  return first, second, extra
+""", [WORD])
+    assert observe(fn, 0) == (65, 1, 0)
+    assert observe(fn, 8) == (61, 5, 8)
+    check_framed(work)
+
     # Inside a physical block only the marked occurrence is private.
     path.write_text("""fragment Bump(slot, n) local {value}
   let {value}:word;
