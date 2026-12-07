@@ -74,12 +74,10 @@ def sortCode (h : Helpers p) : List Instr :=
    .ret false]
 
 def leafBody (scale : String) : List Instr :=
-  [.step (.set 4 (.reg 0)) 1 1,
-   .step (.call scale [] [2] []) 2 7,
-   .step (.set 1 (.reg 2)) 3 3,
-   .step (.clear 2) 4 4,
-   .step (.bin .shl 3 (.lit 1) (.reg 1)) 5 5,
-   .step (.cmp .le (.reg 0) (.reg 3)) 6 7,
+  [.step (.set 3 (.reg 0)) 1 1,
+   .step (.call scale [] [1] []) 2 5,
+   .step (.bin .shl 2 (.lit 1) (.reg 1)) 3 3,
+   .step (.cmp .le (.reg 0) (.reg 2)) 4 5,
    .ret true,
    .ret false]
 
@@ -123,16 +121,13 @@ def insertionCode (h : Helpers p) : List Instr :=
    .ret false]
 
 def creditBody (scale : String) : List Instr :=
-  [.step (.set 7 (.reg 0)) 1 1,
-   .step (.call scale [] [3] []) 2 9,
-   .step (.set 2 (.reg 3)) 3 3,
-   .step (.clear 3) 4 4,
-   .step (.bin .shl 4 (.lit 1) (.reg 2)) 5 5,
-   .step (.bin .shr 5 (.reg 4) (.lit 1)) 6 6,
-   .step (.bin .shr 6 (.reg 0) (.reg 2)) 7 7,
-   .step (.bin .add 1 (.reg 5) (.reg 6)) 8 8,
-   .ret true,
-   .ret false]
+  [.step (.set 6 (.reg 0)) 1 1,
+   .step (.call scale [] [2] []) 2 2,
+   .step (.bin .shl 3 (.lit 1) (.reg 2)) 3 3,
+   .step (.bin .shr 4 (.reg 3) (.lit 1)) 4 4,
+   .step (.bin .shr 5 (.reg 0) (.reg 2)) 5 5,
+   .step (.bin .add 1 (.reg 4) (.reg 5)) 6 6,
+   .ret true]
 
 def creditCode (h : Helpers p) := creditBody h.scale.name
 
@@ -317,10 +312,10 @@ def siftCode (h : Helpers p) : List Instr :=
 structure Kernel (p : Checked) (q : CheckedProc) where
   h : Helpers p
   sort : Body q (sortCode h) 14
-  leaf : Body h.leaf.proc (leafCode h) 4
+  leaf : Body h.leaf.proc (leafCode h) 3
   scale : Body h.scale.proc scaleCode 0
   insertion : Body h.insertion.proc (insertionCode h) 11
-  credit : Body h.credit.proc (creditCode h) 6
+  credit : Body h.credit.proc (creditCode h) 5
   direction : Body h.direction.proc (directionCode h) 4
   quick : Body h.quick.proc (quickCode h) 13
   partition : Body h.partition.proc (partitionCode h) 12
@@ -331,10 +326,10 @@ structure Kernel (p : Checked) (q : CheckedProc) where
 def kernel? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel p q) := do
   let h ← helpers? p q
   let sort ← body? q (sortCode h) 14
-  let leaf ← body? h.leaf.proc (leafCode h) 4
+  let leaf ← body? h.leaf.proc (leafCode h) 3
   let scale ← body? h.scale.proc scaleCode 0
   let insertion ← body? h.insertion.proc (insertionCode h) 11
-  let credit ← body? h.credit.proc (creditCode h) 6
+  let credit ← body? h.credit.proc (creditCode h) 5
   let direction ← body? h.direction.proc (directionCode h) 4
   let quick ← body? h.quick.proc (quickCode h) 13
   let partition ← body? h.partition.proc (partitionCode h) 12
@@ -349,8 +344,8 @@ structure Tuning (p : Checked) where
   leaf : Target p
   credit : Target p
   scale : Target p
-  leaf_ : Body leaf.proc (leafBody scale.name) 4
-  credit_ : Body credit.proc (creditBody scale.name) 6
+  leaf_ : Body leaf.proc (leafBody scale.name) 3
+  credit_ : Body credit.proc (creditBody scale.name) 5
   scale_ : Body scale.proc scaleCode 0
 
 def Kernel.tuning (g : Kernel p q) : Tuning p :=

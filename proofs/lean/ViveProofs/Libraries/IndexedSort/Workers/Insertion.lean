@@ -31,16 +31,14 @@ theorem budget (width : i < UInt64.size) :
       (fun b out t => b = true ∧ out = args i (reg (credit i)) ∧ t = m) by
     obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := h
     exact ⟨fuel,ran⟩
-  refine Produces.start g.credit_ (s := Bank.empty.set 0 (reg i)) (n := 8) ?_ rfl
-  refine At.write (g.credit_.site 0) 7 i.toUInt64 rfl ?_
-  refine At.call g.scale (g.credit_.site 1) (·.put 3 4) (scale g) rfl (by exact Nat.le_refl 1) rfl ?_
-  refine At.write (g.credit_.site 2) 2 4 rfl ?_
-  refine At.clear (g.credit_.site 3) 3 rfl ?_
-  refine At.write (g.credit_.site 4) 4 16 rfl ?_
-  refine At.write (g.credit_.site 5) 5 8 rfl ?_
-  refine At.compute (g.credit_.site 6) 6 (shiftedFour width) rfl ?_
-  refine At.compute (g.credit_.site 7) 1 (add 8 (i/16)) rfl ?_
-  exact At.finish (g.credit_.site 8) (args i (reg (credit i))) rfl ⟨rfl,rfl,rfl⟩
+  refine Produces.start g.credit_ (s := Bank.empty.set 0 (reg i)) (n := 7) ?_ rfl
+  refine At.write (g.credit_.site 0) 6 i.toUInt64 rfl ?_
+  refine At.call g.scale (g.credit_.site 1) (·.put 2 4) (scale g) rfl (by exact Nat.le_refl 1) rfl ?_
+  refine At.write (g.credit_.site 2) 3 16 rfl ?_
+  refine At.write (g.credit_.site 3) 4 8 rfl ?_
+  refine At.compute (g.credit_.site 4) 5 (shiftedFour width) rfl ?_
+  refine At.compute (g.credit_.site 5) 1 (add 8 (i/16)) rfl ?_
+  exact At.finish (g.credit_.site 6) (args i (reg (credit i))) rfl ⟨rfl,rfl,rfl⟩
 
 theorem threshold (width : i < UInt64.size) :
     ∃ fuel, Returns p pol fuel (Machine.frame g.leaf.proc #[reg i]) m (decide (i ≤ 16)) #[reg i] m := by
@@ -48,18 +46,16 @@ theorem threshold (width : i < UInt64.size) :
       (fun b out t => b = decide (i ≤ 16) ∧ out = #[reg i] ∧ t = m) by
     obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := h
     exact ⟨fuel,ran⟩
-  refine Produces.start g.leaf_ (s := Bank.empty.set 0 (reg i)) (n := 5) ?_ rfl
-  refine At.write (g.leaf_.site 0) 4 i.toUInt64 rfl ?_
-  refine At.call g.scale (g.leaf_.site 1) (·.put 2 4) (scale g) rfl (by exact Nat.le_refl 1) rfl ?_
-  refine At.write (g.leaf_.site 2) 1 4 rfl ?_
-  refine At.clear (g.leaf_.site 3) 2 rfl ?_
-  refine At.write (g.leaf_.site 4) 3 16 rfl ?_
-  refine At.branch (g.leaf_.site 5) (i ≤ 16) ?_ ?_ ?_
+  refine Produces.start g.leaf_ (s := Bank.empty.set 0 (reg i)) (n := 4) ?_ rfl
+  refine At.write (g.leaf_.site 0) 3 i.toUInt64 rfl ?_
+  refine At.call g.scale (g.leaf_.site 1) (·.put 1 4) (scale g) rfl (by exact Nat.le_refl 1) rfl ?_
+  refine At.write (g.leaf_.site 2) 2 16 rfl ?_
+  refine At.branch (g.leaf_.site 3) (i ≤ 16) ?_ ?_ ?_
   · rw [←Library.cmp_le width (b := 16) (by decide)]; rfl
   · intro hi
-    exact At.finish (g.leaf_.site 6) #[reg i] rfl ⟨by simp [hi],rfl,rfl⟩
+    exact At.finish (g.leaf_.site 4) #[reg i] rfl ⟨by simp [hi],rfl,rfl⟩
   · intro lo
-    exact At.finish (g.leaf_.site 7) #[reg i] rfl ⟨by simp [lo],rfl,rfl⟩
+    exact At.finish (g.leaf_.site 5) #[reg i] rfl ⟨by simp [lo],rfl,rfl⟩
 
 theorem run (g : Kernel p q) (width : i < UInt64.size) :
     ∃ fuel, Returns p pol fuel (Machine.frame g.h.credit.proc (args i none)) m true (args i (reg (credit i))) m :=

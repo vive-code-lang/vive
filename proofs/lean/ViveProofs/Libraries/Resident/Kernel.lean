@@ -131,8 +131,8 @@ structure Engine (p : Checked) where
 
 private def readTuning [DecidableEq Instr] (p : Checked) (leaf credit : Target p) : Option (Tuning p) := do
   let scale ← target p credit.proc 1
-  let leaf_ ← body? leaf.proc (leafBody scale.name) 4
-  let credit_ ← body? credit.proc (creditBody scale.name) 6
+  let leaf_ ← body? leaf.proc (leafBody scale.name) 3
+  let credit_ ← body? credit.proc (creditBody scale.name) 5
   let scale_ ← body? scale.proc scaleCode 0
   return ⟨leaf,credit,scale,leaf_.down,credit_.down,scale_.down⟩
 
