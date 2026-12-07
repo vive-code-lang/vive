@@ -243,7 +243,8 @@ static for bank isa in Banks
   if (Vive.Compiler.fromSource (owner ++ logical.replace "edit " "")).isOk then
     throwError "inferred an edit for a logical declaration"
   let mut providers := 0
-  for path in ["../../core/std/sync.vive","../../core/tests/integration/open_interface/decoder.vive"] do
+  for path in ["../../core/std/sync.vive","../../core/tests/integration/open_interface/decoder.vive",
+               "../../core/tests/integration/foreign_callback/loans.vive"] do
     let snapshot ← Vive.Source.load path
     for unit in ← IO.ofExcept snapshot.modules do
       for d in unit.declarations do

@@ -14,6 +14,12 @@ open ViveProofs
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar ← IO.ofExcept (Grammar.read text)
+  let capture := "extern c noescape walk(src:bytes, edit dst:mutbytes) = scan via visit"
+  for (rule,profile,end_) in [("logical-provider",Grammar.Profile.logical,"\n"), ("braced-provider",.mixed,";")] do
+    let parse := fun args => Grammar.recognize grammar rule "callback" (capture ++ args ++ end_) profile
+    discard <| IO.ofExcept (parse "(src, dst)")
+    for bad in ["()", "(src,)", "(src, dst]"] do
+      if (parse bad).isOk then throwError "expected complete, nonempty callback captures"
   let predicates ← IO.FS.readFile "../../core/tests/integration/source_forms/column_predicates.vive"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "finite predicates" predicates .logical)
   let methods ← IO.FS.readFile "../../core/tests/integration/source_forms/column_methods.vive"
