@@ -61,13 +61,15 @@ private def smallerBlocks (cols lanes : Nat) : List Nat :=
   if cols > lanes then [] else
   (List.range (defaultBlock cols)).filter fun k => k != 0 && k &&& (k - 1) == 0
 
-/-- In a mixed layout, split on a column bit that leaves uniform byte order
-    on each side. The two masks must be disjoint copies shifted by one block. -/
+/-- Group adjacent columns only while a group has uniform byte order.
+    A mixed layout has such a split if the two masks are disjoint copies
+    shifted by one block. Otherwise deinterleave individual lanes. -/
 def firstBlock (cols lanes little big : Nat) : Nat :=
   let ordinary := defaultBlock cols
-  if little == 0 || big == 0 || little &&& big != 0 then ordinary else
-  ((smallerBlocks cols lanes).find? fun k =>
-    little <<< k == big || big <<< k == little).getD ordinary
+  if cols > lanes || little == 0 || big == 0 then ordinary else
+  if little &&& big != 0 then 1 else
+  ((ordinary :: smallerBlocks cols lanes).find? fun k =>
+    little <<< k == big || big <<< k == little).getD 1
 
 /-- Once each half of a record fills a pack, the two halves are
     independent squares. Transpose each by exchanging one bit of
