@@ -61,16 +61,16 @@ def Invocation.operation (i : Invocation) : Op := .call i.name i.types i.args i.
 
 /-- Exclusive-slice workers bind their calls in the original
     module before searching the assembled package graph. -/
-def localTarget (src : Frame.Source) (origin name : String) : Result String :=
+def localTarget (src : Frame.Source) (site : LayoutSite) (name : String) : Result String :=
   match src.slice? with
   | none => .ok name
-  | some projection => (projection.callee origin name).map Proc.name
+  | some projection => (projection.callee site name).map Proc.name
 
 /-- Resolve the lexical call, including inferred parameters and
     method bindings, using the positions in its typed frame. -/
 def namedCall (symbol : String) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) : Result Op := do
   let (name,spelled) ← src.invocation symbol
-  let target ← localTarget src p.script.frame.origin name
+  let target ← localTarget src p.script.frame.layoutSite name
   let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
   let frame := ValueInputs.bodyScope p.script.frame
@@ -85,7 +85,7 @@ abbrev Targets (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Pro
 
 theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) :
     ∃ name spelled target callee types, src.invocation plan.symbol = .ok (name,spelled) ∧
-      localTarget src p.script.frame.origin name = .ok target ∧
+      localTarget src p.script.frame.layoutSite name = .ok target ∧
       p.script.scope.resolve p.script.frame.origin target = .ok callee ∧
       let methods := p.context.linked.methods
       let frame := ValueInputs.bodyScope p.script.frame

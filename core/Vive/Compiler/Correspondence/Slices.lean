@@ -53,8 +53,8 @@ def Projection.resolve (p : Projection) (name : String) : Option String := do
 def Projection.specialize (p : Projection) (types : List Ty) :=
   Selection.decl p.worker ⟨p.worker.name,types⟩ p.worker.name
 
-def Projection.callee (p : Projection) (origin target : String) :=
-  p.scope.resolve origin (Vive.Source.Targets.name target)
+def Projection.callee (p : Projection) (site : LayoutSite) (target : String) :=
+  p.scope.resolveCall site (Vive.Source.Targets.name target)
 
 /-- Preserve symbolic labels at the start and end of every recorded
     expression when the child frame is expanded. Bind each generated
@@ -74,7 +74,7 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
     if (Vive.Source.LayoutQuery.fromOp? (line.words.headD "")).isSome then
       return {line with resolvedCall := line.resolvedCall.map instantiate}
     let "call" :: target :: args := line.words | return line
-    let callee ← p.callee d.origin target
+    let callee ← p.callee d.layoutSite target
     let ts := instantiate (line.resolvedCall.getD [])
     return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name
