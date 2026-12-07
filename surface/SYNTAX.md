@@ -839,6 +839,8 @@ To see the available call forms and live places in a file you're editing, [ask f
 
 ### Declare a record layout
 
+To split an implementation across two files, write `private record Row open in edit-row.vive value:word` in `row.vive`. Declarations in `edit-row.vive` can open `Row` after `imports row`. With `pub imports row`, a client of `edit-row.vive` gets the public operations of both files. A client that needs only the original operations can import `row.vive` directly. [Example](../core/tests/integration/packages/scoped_imports.py)
+
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,
 the two words keep their names and positions in the C layout. A leading

@@ -17,7 +17,7 @@ def Visiting (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Provider.O
   ∃ (earlier : List (Sample σ)) (later : List Index) (root : Reference.Value) (a : Attempt σ),
     earlier.map Sample.input ++ x::later = r.indices ∧ Samples p policy oracle worker (earlier++[a.sample x]) ∧
     Parent site p policy oracle worker (earlier.head?.getD (a.sample x)).visit root ∧
-    Selects p.graph.records worker.proc.decl.origin r.ty root (earlier.map Sample.step) a.ty (material a.raw) ∧
+    Selects p.graph.records worker.proc.decl.layoutSite r.ty root (earlier.map Sample.step) a.ty (material a.raw) ∧
     AtCell p policy oracle worker ks v x a
 
 variable {σ : Type} {p : Frame.Order.Program} {policy : RunPolicy} {oracle : Provider.Oracle σ}

@@ -57,12 +57,14 @@ theorem reached_iff (defs : Providers deps) (src : expandFrame key text deps cod
     (books : Projection.Books codes := by exact Projection.init) :
     Mapped e i r ↔ ∃ address, Reached key text deps i address r codes := by
   obtain ⟨rows,plan,rfl⟩ := Expansion.source_iff.mp src
+  change Mapped (packed rows) i r ↔ _
   rw [mapped_iff (file plan defs books),Expansion.reached_iff plan]
 
 theorem physical_iff (defs : Providers deps) (src : expandFrame key text deps codes = .ok (some e))
     (books : Projection.Books codes := by exact Projection.init) :
     Visited e i r ↔ (∃ address, Reached key text deps i address r codes) ∧ Active e i r := by
   obtain ⟨rows,plan,rfl⟩ := Expansion.source_iff.mp src
+  change Visited (packed rows) i r ↔ (∃ address, Reached key text deps i address r codes) ∧ Active (packed rows) i r
   rw [visited_iff (file plan defs books),Expansion.reached_iff plan]
 
 theorem address {i : Nat} (defs : Providers deps) (src : expandFrame key text deps codes = .ok (some e))

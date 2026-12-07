@@ -7,6 +7,7 @@ import ViveProofs.Parser.Family.Expansion.Source
     unbroken span of the ordinary leaves. Explicit block placement
     maps those leaves to the final text and source sites. -/
 namespace ViveProofs.CoreSyntax.Composition.Template
+open Parser.Family.Expansion (capturedRows)
 open Grammar (Rules Rule Derives Vocabulary)
 open Parser.Family.Pass (Document Event)
 open Parser.Family.Fragment (Tree leaves Roots packed)
@@ -66,20 +67,20 @@ theorem Retained.window (r : Retained sg cg trees root name p b rs) :
 open Parser.Family.Fragment (blocks Ordinary positions ordinals)
 open Vive.Surface.Frame.FamilyFragment.Body renaming place → placeRows, render → placedRows
 
-def Emitted (path : String) (prep : Vive.Surface.Frame.FamilyPass.Prepared) (trees : List Tree)
+def Emitted (path : String) (deps : Vive.Surface.Frame.DeclarationFamilies) (prep : Vive.Surface.Frame.FamilyPass.Prepared) (trees : List Tree)
     (out : Vive.Surface.Frame.Expansion) :=
   match blocks prep trees with
-  | none => packed (leaves trees) = out
+  | none => capturedRows (some path) deps (leaves trees) = out
   | some tree => ∃ items : Array (Vive.Surface.Frame.FamilyFragment.Body.Placement (leaves trees).toArray.size),
       placeRows path (leaves trees).toArray (some tree) = Except.ok (some items) ∧
-      (positions items).Perm (ordinals tree.toList) ∧ packed (placedRows (leaves trees).toArray (some items)).toList = out
+      (positions items).Perm (ordinals tree.toList) ∧ capturedRows (some path) deps (placedRows (leaves trees).toArray (some items)).toList = out
 
-theorem Emitted.ordinary (h : Emitted path prep trees out) (plain : Ordinary trees) : packed (leaves trees) = out := by
+theorem Emitted.ordinary (h : Emitted path deps prep trees out) (plain : Ordinary trees) : capturedRows (some path) deps (leaves trees) = out := by
   simpa [Emitted,plain.blocks] using h
 
 theorem Verified.expansion (h : Verified sg cg path text) (output : Vive.Source.expandFrame (some path) text deps = .ok (some out)) :
     ∃ prepared src es last trees, Parser.Family.Pass.Document path text deps prepared src es last ∧
-      Roots path text prepared trees ∧ Emitted path prepared trees out ∧
+      Roots path text prepared trees ∧ Emitted path deps prepared trees out ∧
       ∀ (k j i : Nat) e b p name, es[k]? = some e → e.cause = .selection b → (parts b)[i]? = some p →
         rule p = some name → j < b.family.rows.size →
         Retained sg cg trees (first es b k j i) name p b (interval e b j i p) := by

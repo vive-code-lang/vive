@@ -14,7 +14,7 @@ open File.Immediate (Here)
 structure Issued (g : Grammar.Rules) (ds : SourceDeclarations) (out : Checked) (path : String)
     (d : Declaration) (row : Row) : Prop where
   nominal : Physical.Nominal.Start d.header.words →
-    ∃ item ∈ out.records, ∃ scope, Physical.Nominal.Produced scope path (locatedLine path d.header) item ∧
+    ∃ item ∈ out.records, ∃ scope, Physical.Nominal.Produced scope path (Vive.Frontend.locatedHeader path d) item ∧
       Written g Nominal.nominal (written row ++ ["\n"])
   binding : d.header.words.head? = some "bind" →
     ∃ b ∈ ds.program.bindings, ∃ scope, Physical.Bindings.Binding scope path (locatedLine path d.header) b ∧

@@ -61,7 +61,7 @@ def Check.fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : Lis
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
   if r.isHostOwned then throw s!"opaque host type '{name}' cannot be packed or unpacked"
-  unless r.canOpenFrom (some d.decl.origin) do throw s!"record '{name}' is private to its module"
+  unless r.canOpenAt d.decl.layoutSite do throw s!"record '{name}' is private to its module"
   unless r.cases.isEmpty do throw s!"use a named case of variant '{name}'"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (d.index)
@@ -285,7 +285,7 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
             let size ← stride
             unless size < UInt64.size do throw "view stride exceeds a word"
             return .set (← dst dstName) (.lit size.toUInt64)
-    let (path,t) ← FieldProjection.resolve p.records d.decl.origin ty fields
+    let (path,t) ← FieldProjection.resolve p.records d.decl.layoutSite ty fields
     if op == "borrow.place" then return .borrow (← d.ref dstName t) src path
     Requirements.Property.duplicate.check p.records t
     return Op.readPlace (← d.typed dstName t) src t path
@@ -294,7 +294,7 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     return .borrow (← d.ref a (d.slot src).ty) src {}
   | ["ref.field", a, b, field] =>
     let src ← i b
-    let (index, ty) ← FieldProjection.field p.records d.decl.origin (← refElem d src) field
+    let (index, ty) ← FieldProjection.field p.records d.decl.layoutSite (← refElem d src) field
     return .borrow (← d.ref a ty) src ⟨true,[index]⟩
   | ["u8.from_word", a, b] => return .scalar (← d.typed a .octet) (.octetOfWord (← w b))
   | ["u8.to_word", a, b] => return .scalar (← dst a) (.wordOfOctet (← d.typed b .octet))

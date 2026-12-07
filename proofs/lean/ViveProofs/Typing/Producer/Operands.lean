@@ -34,9 +34,9 @@ private theorem arity (made : o.Frame q s.candidate) (impl : body q) :
   change (ValueInputs.bodyScope q.decl).args.length = s.resolver.input.args.length at eq
   simpa using eq.symm
 
-private theorem caller (made : o.Frame q s.candidate) (impl : body q) : s.resolver.input.origin = q.decl.origin := by
-  have eq := congrArg Proc.origin (made.visible s.read impl)
-  change (ValueInputs.bodyScope q.decl).origin = s.resolver.input.origin at eq
+private theorem caller (made : o.Frame q s.candidate) (impl : body q) : s.resolver.input.layoutSite = q.decl.layoutSite := by
+  have eq := congrArg Proc.layoutSite (made.visible s.read impl)
+  change (ValueInputs.bodyScope q.decl).layoutSite = s.resolver.input.layoutSite at eq
   rw [←eq]
   unfold ValueInputs.bodyScope
   split <;> rfl

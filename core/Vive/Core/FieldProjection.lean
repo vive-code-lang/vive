@@ -3,17 +3,17 @@ import Vive.Identifier
 
 namespace Vive.Core.FieldProjection
 
-def field (records : List Record) (origin : String) (ty : Ty) (name : String) : Result (Nat × Ty) := do
+def field (records : List Record) (origin : LayoutSite) (ty : Ty) (name : String) : Result (Nat × Ty) := do
   let .named recordName args := ty | throw "ref.field requires a reference to a record"
   let some r := findDecl? records Record.name recordName | throw s!"unknown record '{recordName}'"
   unless r.cases.isEmpty do throw s!"match a case of variant '{recordName}' before projecting its payload"
   if r.isHostOwned then throw s!"opaque host type '{recordName}' has no projected fields"
-  unless r.canReadFieldFrom (some origin) name do throw s!"record '{recordName}' is private to its module"
+  unless r.canReadFieldAt origin name do throw s!"record '{recordName}' is private to its module"
   let fields := r.fieldsAt args
   let some i := fields.findIdx? (·.name == name) | throw s!"'{recordName}' has no field '{name}'"
   return (i, fields[i]!.ty)
 
-def resolve (records : List Record) (origin : String) (base : Ty) (fields : List String) : Result (PlacePath × Ty) := do
+def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : List String) : Result (PlacePath × Ty) := do
   let (indirect,ty) := match base with | .ref t => (true,t) | t => (false,t)
   let (indices,t) ← fields.foldlM (init := ([],ty)) fun (indices,t) f => do
     let (i,child) ← field records origin t f

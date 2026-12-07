@@ -35,7 +35,7 @@ theorem Residence.Track.Touches.source {leaf : Nat} (change : (Address.track p q
 
 def Recovered (p : Frame.Order.Program) (s : Slots) (owner : Nat) (keys : List String) (value : Reference.Value) :=
   ∃ record, liveAt s owner = .ok record ∧ FieldLoan.Selects p.context.linked.records
-    (ValueInputs.bodyScope p.script.frame).origin (FieldLoan.typeOf p owner) keys record value
+    (ValueInputs.bodyScope p.script.frame).layoutSite (FieldLoan.typeOf p owner) keys record value
 
 def InvocationPlan.Reassembled (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (policy : RunPolicy) (reply : Slots) (pc : Nat) (state : Slots) (log : List Frame.Order.Event)

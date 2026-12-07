@@ -17,7 +17,7 @@ private theorem argumentCount (shape : Typing.Shape g (.unpack src fields))
   have same := shape.2
   rw [nominal] at same
   change ((g.record n).bind fun r => do
-    guard (r.cases.isEmpty && r.canOpenFrom (some g.caller.origin))
+    guard (r.cases.isEmpty && r.canOpenAt g.caller.layoutSite)
     return (r.fieldsAt args).map (·.ty)) = some (fields.map g.ty) at same
   rw [found] at same
   simp at same

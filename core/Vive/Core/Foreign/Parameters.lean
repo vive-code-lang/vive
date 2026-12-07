@@ -142,7 +142,7 @@ def tableParam (records : List Record) (slot : Ty × MethodMode) : Param :=
 def regionFields (d : Proc) (records : List Record) (address extent : String) : Result (Nat × Nat) := do
   let .named name [] := d.args.head!.ty.referent | throw "a native region needs a concrete allocation owner"
   let some r := records.find? (·.name == name) | throw s!"unknown allocation owner '{name}'"
-  unless r.isPrivate && r.origin == d.origin && !r.derives.contains .duplicate &&
+  unless r.isPrivate && r.origin == d.origin && r.peer.isNone && !r.derives.contains .duplicate &&
       r.anchor.isNone && r.pairedFields.isNone && r.cases.isEmpty do
     throw "a native region needs a private noncopyable record from its declaring module"
   if address == extent then throw "a region's address and count must be distinct fields"

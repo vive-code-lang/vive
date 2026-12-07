@@ -17,6 +17,41 @@ def writeMark (spell : α → List String) : Option α → List String
 theorem Mark.words (h : Mark spell input x tail) : input = writeMark spell x ++ tail := by
   cases h <;> rfl
 
+def peerWords (file : String) := ["open","in",file]
+
+def Sibling (file : String) := file.endsWith ".vive" && Vive.Identifier.valid (file.dropRight 5) true
+
+inductive Peer : List String → Option String → List String → Prop where
+  | permit (h : Sibling file) : Peer ("open" :: "in" :: file :: rest) (some file) rest
+  | plain (absent : ∀ file rest, Sibling file → words ≠ "open" :: "in" :: file :: rest) : Peer words none words
+
+theorem Peer.words (h : Peer src x rest) : src = writeMark peerWords x ++ rest := by
+  cases h <;> rfl
+
+theorem peer_iff : RecordMembers.peerFile words = (file,rest) ↔ Peer words file rest := by
+  constructor
+  · intro h
+    unfold RecordMembers.peerFile at h
+    split at h
+    · split at h
+      · cases h; exact .permit (by assumption)
+      · cases h
+        refine .plain ?_
+        intro file tail ok same
+        cases same
+        contradiction
+    · cases h; exact .plain (fun file tail _ => by apply_assumption)
+  · intro h
+    cases h with
+    | permit valid => simp [RecordMembers.peerFile,show _ && _ from valid]
+    | plain absent =>
+      unfold RecordMembers.peerFile
+      split
+      · split
+        · exact (absent _ _ (by assumption) rfl).elim
+        · rfl
+      · rfl
+
 def disposal (symbol : String) := ["dispose","c",symbol]
 
 def alignment (n : String) := ["align",n]

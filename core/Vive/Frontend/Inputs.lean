@@ -26,6 +26,9 @@ structure Inputs where
 def locatedLine (path : String) (ln : Vive.Source.Line) : Line :=
   { location := s!"{ln.file.getD path}:{ln.number}", content := ln.content }
 
+def locatedHeader (path : String) (d : Vive.Source.Declaration) : Line :=
+  {locatedLine path d.header with issuedIn := d.issuedIn path}
+
 namespace Inputs
 
 inductive Item where
@@ -39,7 +42,7 @@ inductive Item where
   | binding (line : Line)
 
 def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : RawProc :=
-  {header := locatedLine path d.header,name := p.name,sourceName? := d.sourceName?,sourceSlots := d.sourceSlots,
+  {header := locatedHeader path d,name := p.name,sourceName? := d.sourceName?,sourceSlots := d.sourceSlots,
    sig := [],frame := some p.frame,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
 
 def nominalHead : List String → Bool
@@ -88,7 +91,7 @@ def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
     let some p := d.procedure | throw s!"{loc}: expected a procedure signature"
     if d.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
     return .proc (ordinary path d p)
-  if nominalHead ln.words then return .record ln
+  if nominalHead ln.words then return .record (locatedHeader path d)
   match ln.words with
   | "frame" :: _ | "codes" :: _ :: _ | ["static","table",_] => return .skip
   | ["import", dep] => importItem loc dep

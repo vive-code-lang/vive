@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Linked.Source
     corresponding position in the inventory of original source headers. -/
 namespace ViveProofs.CoreSyntax.Physical.Nominal
 open Vive.Source (Module)
-open Vive.Frontend (RecordSource declarations locatedLine)
+open Vive.Frontend (RecordSource declarations locatedHeader)
 open Vive.Core (TypeScope Line Record)
 open Types (Each)
 open Linked (Plan)
@@ -34,7 +34,7 @@ private theorem compose {rows : List (String × Line)}
     cases rs with | cons r tail => exact .cons ⟨_,h,r⟩ (ih tail)
 
 theorem selected (r : String × Line) : r ∈ rows ms ↔ ∃ m ∈ ms, ∃ d ∈ m.declarations.toList,
-    Start d.header.words ∧ r = (m.file.getD "",locatedLine (m.file.getD "") d.header) := by
+    Start d.header.words ∧ r = (m.file.getD "",locatedHeader (m.file.getD "") d) := by
   simp only [rows,Linked.HeaderRows.source,List.mem_flatMap,List.mem_map,member]
   constructor
   · rintro ⟨m,unit,_,⟨d,src,h,rfl⟩,rfl⟩; exact ⟨m,unit,d,src,h,rfl⟩
@@ -56,7 +56,7 @@ theorem collection (h : declarations ms = .ok out) : ∃ scope, Collection scope
   exact ⟨v.types,plan ready⟩
 
 def Issued (scope : TypeScope) (ms : List Module) (r : Record) :=
-  ∃ m ∈ ms, ∃ d ∈ m.declarations.toList, Produced scope (m.file.getD "") (locatedLine (m.file.getD "") d.header) r
+  ∃ m ∈ ms, ∃ d ∈ m.declarations.toList, Produced scope (m.file.getD "") (locatedHeader (m.file.getD "") d) r
 
 theorem Collection.member_iff (c : Collection scope (rows ms) rs) : r ∈ rs ↔ Issued scope ms r := by
   constructor
@@ -65,7 +65,7 @@ theorem Collection.member_iff (c : Collection scope (rows ms) rs) : r ∈ rs ↔
     obtain ⟨m,unit,d,decl,_,rfl⟩ := (selected row).mp src
     exact ⟨m,unit,d,decl,read⟩
   · rintro ⟨m,unit,d,decl,read⟩
-    let row := (m.file.getD "",locatedLine (m.file.getD "") d.header)
+    let row := (m.file.getD "",locatedHeader (m.file.getD "") d)
     obtain ⟨_,src,_⟩ := show Produced _ _ _ _ from read
     obtain ⟨other,mem,ok⟩ := c.each.left ((selected row).mpr ⟨m,unit,d,decl,(header_iff.mpr src).1,rfl⟩)
     rwa [ok.unique read] at mem

@@ -181,11 +181,12 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     imports := s.imports,capabilities := ← Frontend.parseCapabilities s.imports s.signature
     deadlockFree := s.deadlockFree
     labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
-  let lines := (← s.expand origin lines).body
+  let expanded ← s.expand origin lines
+  let lines := expanded.body
   let starts := Std.HashSet.ofArray (o.calculations.map (·.start) ++
     o.reads.map (·.start) ++ o.reads.map (·.stop) ++ o.predicates.map (·.site))
   let stops := Std.HashSet.ofArray (o.calculations.map (·.stop))
-  let mut d := d
+  let mut d := {d with issuedIn := expanded.issuedIn origin}
   for i in [:lines.size+1] do
     if stops.contains i then d := {d with labels := (markAt false i,d.body.size) :: d.labels}
     if let some guards := matchGuards[i]? then d ← guards.foldlM (appendLine s input) d

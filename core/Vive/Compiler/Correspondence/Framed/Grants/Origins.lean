@@ -68,7 +68,7 @@ theorem IndexedValue.authored (z : IndexedValue scope e input p policy oracle wo
   exact List.mem_map_of_mem hit
 
 theorem IndexedValue.unique {item : Reference.Value} (z : IndexedValue scope e input p policy oracle worker now pc slot_ path raw) :
-    Indexed.Residents.Selects p.graph.records worker.proc.decl.origin z.route.ty (material z.selected.raw) z.selected.keys z.route.leaf item ↔
+    Indexed.Residents.Selects p.graph.records worker.proc.decl.layoutSite z.route.ty (material z.selected.raw) z.selected.keys z.route.leaf item ↔
       item = z.item :=
   ⟨fun other => (other.unique z.value.value).2,fun e => e.symm ▸ z.value.value⟩
 

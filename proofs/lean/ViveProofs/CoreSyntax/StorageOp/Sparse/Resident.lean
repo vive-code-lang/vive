@@ -11,7 +11,7 @@ open Vive.Core.Check (OperandScope)
 open SystemOp (Typed)
 
 def Open (scope : OperandScope) (r : Record) :=
-  r.canOpenFrom (some scope.decl.origin) ∧ ¬r.isHostOwned ∧ r.cases = []
+  r.canOpenAt scope.decl.layoutSite ∧ ¬r.isHostOwned ∧ r.cases = []
 
 def Resident (rs : List Record) (s : OperandScope) (source field item : String) (table k value : Nat) :=
   ∃ name args r f, Typed s source (.slots (.named name args)) table ∧ First rs Record.name name r ∧ Open s r ∧

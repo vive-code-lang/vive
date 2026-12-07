@@ -17,14 +17,14 @@ theorem apart (q : Query s dst i ks op) (v : Copy rs s dst i ks op') : False := 
 
 private theorem copy_iff (rs : List Record) (s : OperandScope) (dst : String) (i : Nat) (keys : List String) :
     (do
-      let (path,t) ← FieldProjection.resolve rs s.decl.origin (s.slot i).ty keys
+      let (path,t) ← FieldProjection.resolve rs s.decl.layoutSite (s.slot i).ty keys
       Requirements.Property.duplicate.check rs t
       return Op.readPlace (← s.typed dst t) i t path) = .ok op ↔ Copy rs s dst i keys op := by
   simp only [Copy,Args.one,bind_iff,typed_iff,pure,Except.pure,Except.ok.injEq,Prod.exists,
     Fields.route_iff,exists_and_right,requires_iff]
 
 private theorem noTag (route : Fields.Route rs origin ty ["tag"] path leaf) :
-    ty.tagAccess? (findDecl? rs Record.name) origin = none := by
+    ty.tagAccess? (findDecl? rs Record.name) origin.file = none := by
   have same : (Vive.Compiler.Correspondence.Framed.FieldLoan.owner ty).2 = ty.referent := by cases ty <;> rfl
   obtain ⟨_,fields⟩ := route
   rw [same] at fields
@@ -71,7 +71,9 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
         | some b =>
           have no : ¬ Copy rs s dst i ["tag"] op := by
             rintro ⟨_,_,route,_⟩
-            rw [noTag route] at picked
+            have impossible := noTag route
+            simp only [Proc.layoutSite] at impossible
+            rw [impossible] at picked
             cases picked
           simp [Query,←measure_iff,found,Stride,picked,no,bind_iff,typed_iff,Args.one,pure,Except.pure]
       simp only [beq_eq_false_iff_ne.mpr tag, Bool.false_eq_true, if_false, List.cons.injEq,tag,

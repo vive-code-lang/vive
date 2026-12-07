@@ -13,7 +13,7 @@ inductive Through (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Provi
   | current (seen : last.actual p policy oracle worker) :
       Through p policy oracle worker last leaf val last.visit leaf val last.input tail_
   | prior {s : Sample σ} (seen : s.actual p policy oracle worker) (before : Visit.Before p.graph policy oracle s.visit mid)
-      (pick : Picks p.graph.records worker.proc.decl.origin ty raw s.step child field)
+      (pick : Picks p.graph.records worker.proc.decl.layoutSite ty raw s.step child field)
       (tail_ : Through p policy oracle worker last leaf val mid child field i xs) :
       Through p policy oracle worker last leaf val s.visit ty raw s.input (i::xs)
 
@@ -29,7 +29,7 @@ theorem Through.split (taken : Through p policy oracle worker last leaf val v ty
     ∃ (earlier : List (Sample σ)) (later : List Index), (earlier.head?.getD last).visit = v ∧
       earlier.map Sample.input ++ last.input::later = first::rest ∧
       Samples p policy oracle worker (earlier++[last]) ∧
-      Selects p.graph.records worker.proc.decl.origin ty raw (earlier.map Sample.step) leaf val := by
+      Selects p.graph.records worker.proc.decl.layoutSite ty raw (earlier.map Sample.step) leaf val := by
   induction taken with
   | current seen => exact ⟨[],_,rfl,rfl,Samples.one seen,.done⟩
   | prior seen before pick _ ih =>

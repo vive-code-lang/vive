@@ -17,7 +17,7 @@ private theorem backing {g : Typing.Env} {names : List String} (width : names.le
   through bank fun _ indices => (ensures_pure _).mpr (.inr (show BankIndices _ _ from width ▸ indices))
 
 theorem Matched.resolve (m : Matched d g) (tickets : RootNames d g) (width : d.decl.slots.length = g.slots.size)
-    (origin : d.decl.origin = g.caller.origin) (lookup : SameLookup p.records g.records) :
+    (origin : d.decl.layoutSite = g.caller.layoutSite) (lookup : SameLookup p.records g.records) :
     Ensures (Resolved g) (resolveOp p d words) := by
   have size : (d.decl.slots.map (·.name)).length = g.slots.size := by simp [width]
   unfold resolveOp
@@ -29,7 +29,7 @@ theorem Matched.resolve (m : Matched d g) (tickets : RootNames d g) (width : d.d
 /-- Primitive operand types follow from successful lexical resolution
     and a single actual arrival at the source flow checker. -/
 theorem Matched.checked (m : Matched d g) (tickets : RootNames d g) (width : d.decl.slots.length = g.slots.size)
-    (origin : d.decl.origin = g.caller.origin) (lookup : SameLookup p.records g.records)
+    (origin : d.decl.layoutSite = g.caller.layoutSite) (lookup : SameLookup p.records g.records)
     (ok : resolveOp p d words = .ok op) {c : TransferScope} (ty : ∀ i, (c.slot i).ty = g.ty i)
     (args : c.decl.args.length = g.caller.args.length) (ran : transfer c pc held s op = .ok result) : Typing.HasOperands g op := by
   have source := m.resolve (words := words) tickets width origin lookup

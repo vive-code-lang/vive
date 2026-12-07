@@ -76,7 +76,7 @@ def Env.projectField (g : Env) (t : Ty) (j : Nat) : Option Ty := do
   let .named n args := t | none
   let r ← g.record n
   let f ← (r.fieldsAt args)[j]?
-  guard (r.cases.isEmpty && r.canReadFieldFrom (some g.caller.origin) f.name)
+  guard (r.cases.isEmpty && r.canReadFieldAt g.caller.layoutSite f.name)
   return f.ty
 
 /-- Projection follows the actual indices from the outer record inwards. -/
@@ -130,7 +130,7 @@ def Env.fields (g : Env) (t : Ty) : Option (List Ty) := do
   if let .array n elem := t then return List.replicate n elem
   let .named n args := t | none
   let r ← g.record n
-  guard (r.cases.isEmpty && r.canOpenFrom (some g.caller.origin))
+  guard (r.cases.isEmpty && r.canOpenAt g.caller.layoutSite)
   return (r.fieldsAt args).map (·.ty)
 
 def Env.payload (g : Env) (t : Ty) (tag : Nat) (opening borrowed : Bool) : Option (List Ty) := do

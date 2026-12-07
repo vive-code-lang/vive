@@ -45,7 +45,7 @@ def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
   let slot := fun name => (d.slots.find? (·.name == name)).map (·.ty)
   let ty := slot owner <|> do
     let (root,path) ← FieldProjection.path? owner
-    let (_,field) ← (FieldProjection.resolve records d.origin (← slot root) path).toOption
+    let (_,field) ← (FieldProjection.resolve records d.layoutSite (← slot root) path).toOption
     pure field
   match ty with
   | some (Ty.array count _) => .array count

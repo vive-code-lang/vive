@@ -15,7 +15,7 @@ open File (standalone written)
 
 def NominalSite (g : Rules) (text : String) (file : Option String) (m : Module) (item : Record) :=
   ∃ d ∈ m.declarations.toList, ∃ row scope, Here text file d row ∧
-    Physical.Nominal.Produced scope (m.file.getD "") (locatedLine (m.file.getD "") d.header) item ∧
+    Physical.Nominal.Produced scope (m.file.getD "") (Vive.Frontend.locatedHeader (m.file.getD "") d) item ∧
     Written g Nominal.nominal (written row ++ ["\n"])
 
 def BindingSite (g : Rules) (text : String) (file : Option String) (m : Module) (b : MethodBinding) :=

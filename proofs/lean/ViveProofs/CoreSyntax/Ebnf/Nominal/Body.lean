@@ -28,7 +28,7 @@ theorem items (r : Rules g) (a : Attributes scope raw m attrs_) (f : Fields scop
 theorem ordinary (r : Rules g) (h : NameForm name_ n ps) (cut : Members words m) (a : Attributes scope raw m attrs_)
     (f : Fields scope raw m.productFields [] fs rs) (ok : Symbols m.allocator) (drop : Disposer m.disposer) : Written g body (name_ :: (words ++ ["\n"])) := by
   rw [parts cut]
-  exact (declared h).seq ((r.attributes a ok drop).seq (r.items a f))
+  exact (declared h).seq ((r.attributes cut a ok drop).seq (r.items a f))
 
 theorem tagged (r : Rules g) (h : NameForm name_ n ps) (cut : Members words m) (a : Attributes scope raw m attrs_)
     (flag : raw.isVariant) (cs : Cases scope raw m.fields as) : Written g options (name_ :: (words ++ ["\n"])) := by

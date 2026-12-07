@@ -451,7 +451,7 @@ place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
 place-name = CORE-NAME, [ place-parameters ] ;
-record-layout = [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
+record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
                 [ "dispose", "c", CORE-NAME ] ;
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
 permissions = "derive", CORE-NAME, { CORE-NAME } ;

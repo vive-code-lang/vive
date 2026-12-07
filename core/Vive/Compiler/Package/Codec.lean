@@ -147,6 +147,7 @@ deriving instance ToJson, FromJson for Core.Effects.Flow
 deriving instance ToJson, FromJson for Core.WordTable
 instance : ToJson Core.Line where
   toJson x := Json.mkObj <|
+    Json.opt "issuedIn" x.issuedIn ++
     Json.opt "resolvedCall" x.resolvedCall ++
     Json.opt "literalTable" x.literalTable ++
     Json.opt "grantCut" x.grantCut ++
@@ -162,6 +163,7 @@ instance : FromJson Core.Line where
       location := ← j.getObjValAs? _ "location",
       content := .text (← j.getObjValAs? (List String) "words"),
       keySnapshot := (← j.getObjValAs? (Option Bool) "keySnapshot").getD false,
+      issuedIn := ← j.getObjValAs? _ "issuedIn",
       resolvedCall := ← j.getObjValAs? _ "resolvedCall",
       literalTable := ← j.getObjValAs? _ "literalTable",
       grantCut := ← j.getObjValAs? _ "grantCut",

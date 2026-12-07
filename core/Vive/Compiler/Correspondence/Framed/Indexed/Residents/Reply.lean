@@ -46,7 +46,7 @@ theorem Lookup.authored (proof : Located x p worker.proc r) (h : Lookup x p poli
   simp [Selection.samples,Subscripts.indices,h.selected.head,h.selected.tail_]
 
 theorem Lookup.value_iff (h : Lookup x p policy oracle worker ks v r sel it run) :
-    Selects p.graph.records worker.proc.decl.origin r.ty (material sel.raw) sel.keys r.leaf item ↔ item = it :=
+    Selects p.graph.records worker.proc.decl.layoutSite r.ty (material sel.raw) sel.keys r.leaf item ↔ item = it :=
   ⟨fun found => (found.unique h.selected.value).2,fun eq => eq.symm ▸ h.selected.value⟩
 
 theorem Lookup.published (h : Lookup x p policy oracle worker ks v r sel it run) :

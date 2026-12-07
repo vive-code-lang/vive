@@ -25,7 +25,7 @@ theorem Free.drop (h : Free xs) (n : Nat) : Free (xs.drop n) :=
 
 structure Extended (d r : Proc) : Prop where
   args : r.args = d.args
-  origin : r.origin = d.origin
+  origin : r.layoutSite = d.layoutSite
   family : r.floatFamily = d.floatFamily
   locals : ∃ extra, r.locals = d.locals ++ extra ∧ Free extra
 

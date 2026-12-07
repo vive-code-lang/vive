@@ -20,20 +20,52 @@ def File (file : Option String) (src : String) (deps : DeclarationFamilies) (row
     (codes : Vive.Surface.Frame.Codes := {}) :=
   Requested src ∧ Generated (file.getD "<source>") src deps rows codes
 
-theorem source_iff : expandFrame file src deps codes = .ok (some out) ↔ ∃ rows, File file src deps rows codes ∧ packed rows = out := by
+def mark (file : Option String) (deps : DeclarationFamilies) (e : Vive.Surface.Frame.Expansion) :=
+  let localFamilyFile := file.filter fun path => !deps.fold (fun conflict _ family => conflict || family.file == path) false
+  {e with localFamilyFile}
+
+def capturedRows (file : Option String) (deps : DeclarationFamilies) (rows : List ExpandedRow) := mark file deps (packed rows)
+
+private theorem mark_ok (e : Except String (Option Vive.Surface.Frame.Expansion)) :
+    (do return (← e).map (mark file deps)) = .ok (some out) ↔
+      ∃ x, e = .ok (some x) ∧ mark file deps x = out := by
+  cases e with
+  | error msg => simp [bind,Except.bind,pure,Except.pure,Functor.map,Except.map]
+  | ok x => cases x <;> simp [bind,Except.bind,pure,Except.pure,Functor.map,Except.map]
+
+private theorem mark_none (e : Except String (Option Vive.Surface.Frame.Expansion)) :
+    (do return (← e).map (mark file deps)) = .ok none ↔ e = .ok none := by
+  cases e with
+  | error msg => simp [bind,Except.bind,pure,Except.pure,Functor.map,Except.map]
+  | ok x => cases x <;> simp [bind,Except.bind,pure,Except.pure,Functor.map,Except.map]
+
+private theorem mark_error (e : Except String (Option Vive.Surface.Frame.Expansion)) :
+    (do return (← e).map (mark file deps)) = .error msg ↔ e = .error msg := by
+  cases e <;> simp [bind,Except.bind,pure,Except.pure,Functor.map,Except.map]
+
+theorem source_iff : expandFrame file src deps codes = .ok (some out) ↔ ∃ rows, File file src deps rows codes ∧ capturedRows file deps rows = out := by
   by_cases found : Requested src
-  · rw [Directive.expand found,generated_iff]
-    simp only [File,found,true_and]
+  · rw [Directive.expand found]
+    change (do return (← expandFamilies (file.getD "<source>") src deps codes).map (mark file deps)) = .ok (some out) ↔ _
+    rw [mark_ok]
+    simp only [generated_iff,File,found,true_and,capturedRows]
+    constructor
+    · rintro ⟨_,⟨rows,valid,rfl⟩,eq⟩; exact ⟨rows,valid,eq⟩
+    · rintro ⟨rows,valid,eq⟩; exact ⟨_,⟨rows,valid,rfl⟩,eq⟩
   · rw [Directive.direct found]; simp [File,found]
 
 theorem original_iff : expandFrame file src deps codes = .ok none ↔ ¬Requested src ∨ Plain (file.getD "<source>") src deps codes := by
   by_cases found : Requested src
-  · rw [Directive.expand found,plain_iff]; simp [found]
+  · rw [Directive.expand found]
+    change (do return (← expandFamilies (file.getD "<source>") src deps codes).map (mark file deps)) = .ok none ↔ _
+    rw [mark_none,plain_iff]; simp [found]
   · rw [Directive.direct found]; simp [found]
 
 theorem error_iff : expandFrame file src deps codes = .error msg ↔ Requested src ∧ Failure (file.getD "<source>") src deps msg codes := by
   by_cases found : Requested src
-  · rw [Directive.expand found,failure_iff]; simp [found]
+  · rw [Directive.expand found]
+    change (do return (← expandFamilies (file.getD "<source>") src deps codes).map (mark file deps)) = .error msg ↔ _
+    rw [mark_error,failure_iff]; simp [found]
   · rw [Directive.direct found]; simp [found]
 
 theorem File.unique (h : File file src deps rows codes) (k : File file src deps other codes) : rows = other := by
@@ -45,6 +77,7 @@ theorem File.unique (h : File file src deps rows codes) (k : File file src deps 
 theorem site_iff (file_ : File file src deps rows codes) (accepted : expandFrame file src deps codes = .ok (some out)) :
     out.site? (k+1) = some origin ↔ ∃ r, rows[k]? = some r ∧ r.origin = origin := by
   obtain ⟨xs,prepared,rfl⟩ := source_iff.mp accepted
+  change (packed xs).site? (k+1) = some origin ↔ _
   rw [file_.unique prepared,Fragment.site_iff]
 
 theorem Trace.remaining (h : Trace path src deps p ts codes) (mem : r ∈ leaves ts) (trigger : Fragment.Invokes r) :

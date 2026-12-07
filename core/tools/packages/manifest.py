@@ -12,6 +12,8 @@ import tomllib
 
 SDK_ROOT = Path(__file__).resolve().parents[2]
 STDLIB = SDK_ROOT / "std" / "vive.toml"
+# A declaration's origin is one package component followed by its resolved file.
+IDENTITY_ESCAPES = str.maketrans({"%": "%25", "@": "%40", "/": "%2F", "\\": "%5C"})
 
 
 def encode(value):
@@ -149,9 +151,9 @@ class Package:
     def data_symbols(self):
         return sorted([n, row["size"]] for p in (self, *self.dependencies) for n, row in p.data.items())
 
-    @property
+    @cached_property
     def identity(self):
-        return f"{self.name}@{self.version}"
+        return "@".join(str(s).translate(IDENTITY_ESCAPES) for s in (self.name, self.version))
 
     @cached_property
     def key(self):

@@ -70,6 +70,59 @@ end
     invoke(pkg, error="file imports must be written outside templates")
 
 
+def layout_peer(work):
+    name = "edit-row.vive"
+    header = f"private record Row open in {name} value:word\n"
+    create = "fn row_create(n:word) -> item:Row = Row(n)\n"
+    read = "fn row_read(item:&Row) -> answer:word = item.value\n"
+    pkg = package(work, "peers", """imports edit-row
+fn probe(n:word) -> answer:word
+  using item := row_create(n)?
+  advance(edit item)?
+  return row_read(&item)?
+""")
+    owner, peer = pkg / "row.vive", pkg / name
+    peer.write_text("pub imports row\nfn advance(edit item:Row)\n  with edit item as v\n    v += 1\n" + read)
+    owner.write_text(header + create)
+    assert invoke(pkg, "run", "--entry", "probe", "--inputs", "41")["result"] == 42
+    owner.write_text(header.replace(f" open in {name}", "") + create)
+    invoke(pkg, error="unknown record 'Row'")
+    owner.write_text(header + create)
+    assert invoke(pkg, "run", "--entry", "probe", "--inputs", "41")["result"] == 42
+    client = pkg / "lib.vive"
+    client.write_text("pub imports edit-row\n" + read.replace("row_read", "read_here"))
+    invoke(pkg, error="'Row' is private")
+    client.write_text("pub imports edit-row\n")
+    other = package(work, "outsider", "imports edit-row\n", pkg.name)
+    (other / name).write_text(read.replace("row_read", "read_here"))
+    invoke(other, error="'Row' is private")
+
+
+def layout_origins(work):
+    library = package(work, "layout", "import sub/owner.vive\n")
+    (library / "sub").mkdir()
+    client = package(work, "nested", "")
+    (client / "vive.toml").write_text('[package]\nname="layout"\nversion="1/sub"\n[dependencies]\nlayout="../layout"\n')
+    # A version suffix must never act as a directory in another package.
+    for file, grant in (("owner", ""), ("peer", "open in peer.vive ")):
+        (library / "sub/owner.vive").write_text(f"private record Row {grant}value:word\n")
+        (client / "lib.vive").write_text(f"imports {file}\n")
+        (client / f"{file}.vive").write_text("proc peek in row:ref<Row> x?:word ok row x err row\n"
+                                             "  read.place x row value\n  return ok\nend\n")
+        invoke(client, error="'Row' is private")
+    (library / "sub/owner.vive").write_text("record Row value:word\n")
+    invoke(client)
+    # A packed dependency retains the original owners inside its closure.
+    (library / "sub/owner.vive").write_text("private record Row open in peer.vive value:word\n")
+    relay = package(work, "relay", "fn marker() -> n:word = 1\n", library.name)
+    invoke(relay, "pack", "-o", str(work / "relay.vpkg"))
+    (client / "vive.toml").write_text('[package]\nname="layout"\nversion="1"\n[dependencies]\nrelay="../relay.vpkg"\n')
+    (client / "sub").mkdir()
+    (client / "peer.vive").rename(client / "sub/peer.vive")
+    (client / "lib.vive").write_text("import sub/peer.vive\n")
+    invoke(client, error="already contains package 'layout@1'")
+
+
 def public_imports(work):
     pkg = package(work, "steps", """imports facade
 namespace lane
@@ -458,6 +511,8 @@ end
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
         sibling_files(Path(d))
+        layout_peer(Path(d))
+        layout_origins(Path(d))
         public_imports(Path(d))
         child_fields(Path(d))
         opened_types(Path(d))

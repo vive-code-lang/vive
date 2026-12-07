@@ -149,7 +149,7 @@ theorem atLeaf (route : Opened p base names_ xs leaf) (present : liveAt s leaf =
 
 theorem atRoot (route : Opened p base names_ xs leaf) (v : Visible ⟨base,xs⟩ 0 s value) :
     ∃ record, liveAt s base = .ok record ∧
-      Selects p.context.linked.records (ValueInputs.bodyScope p.script.frame).origin (typeOf p base) names_ record value := by
+      Selects p.context.linked.records (ValueInputs.bodyScope p.script.frame).layoutSite (typeOf p base) names_ record value := by
   obtain ⟨top,get,fields⟩ := v
   exact ⟨top,by simpa [slotAt,storage] using get,route.layout.selects fields⟩
 end

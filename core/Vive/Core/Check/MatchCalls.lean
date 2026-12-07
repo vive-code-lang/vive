@@ -44,7 +44,7 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
         for (f,token) in formals.zip args do
           let ty ← if let some (root,path) := FieldProjection.path? token then do
             let base ← slotIndex frame root
-            let (_,t) ← FieldProjection.resolve records d.origin (slotAt frame base).ty path
+            let (_,t) ← FieldProjection.resolve records d.layoutSite (slotAt frame base).ty path
             pure (if f.ty matches .ref _ then .ref t else t)
           else if token.front.isDigit then pure Ty.word else do
             let (j,_) ← callActual frame token 0

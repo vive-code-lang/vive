@@ -81,22 +81,22 @@ theorem updated (xs : Array Slot) (n) (v) :
     · simp [bound,getElem?_neg xs n bound]
   · simp [eq]
 
-private theorem initialArg {b tmp : Builder} {d : Proc} (prior : Appends rs d.origin ys (frame b.slots) plan b.plan)
+private theorem initialArg {b tmp : Builder} {d : Proc} (prior : Appends rs d.layoutSite ys (frame b.slots) plan b.plan)
     (used : b.literal d site token = .ok (tmp,t))
     (placed : PlaceOperands.actual rs d site tmp.toBuilder base formal copy = .ok (places,n)) :
-    Appends rs d.origin ys (frame places.slots) plan places.plan :=
+    Appends rs d.layoutSite ys (frame places.slots) plan places.plan :=
   prior.trans ((literal used).trans (actual placed))
 
 set_option maxHeartbeats 800000 in
 theorem call (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) :
-    Appends p.records d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
+    Appends p.records d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
   obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected hit
   obtain ⟨callee,_,rest⟩ := bind_ok rest
   obtain ⟨tokens,_,rest⟩ := bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := bind_ok rest
-  let ready (next : Builder) := Appends p.records d.origin (frame b.slots) (frame next.slots) b.plan next.plan
+  let ready (next : Builder) := Appends p.records d.layoutSite (frame b.slots) (frame next.slots) b.plan next.plan
   have left : ready firstB := by
     apply forIn_inv first (fun st => ready st.1) (.refl _)
     rintro ⟨token,formal⟩ _ ⟨builder,targets⟩ _ prior ok
@@ -149,7 +149,7 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
     | contradiction
 
 theorem line (hit : prepareLine p scope methods d visible names b pc site = .ok out) :
-    Appends p.records d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
+    Appends p.records d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   unfold prepareLine at hit
   obtain ⟨inv,_,rest⟩ := bind_ok hit
   cases inv with
@@ -158,8 +158,8 @@ theorem line (hit : prepareLine p scope methods d visible names b pc site = .ok 
   | none =>
     obtain ⟨_,_,rest⟩ := bind_ok rest
     obtain ⟨⟨state,l⟩,inputs,rest⟩ := bind_ok rest
-    have first : Appends p.records d.origin (frame b.slots) (frame state.slots) b.plan state.plan := by
-      apply forIn_inv inputs (fun st => Appends p.records d.origin (frame b.slots) (frame st.1.slots) b.plan st.1.plan) (.refl _)
+    have first : Appends p.records d.layoutSite (frame b.slots) (frame state.slots) b.plan state.plan := by
+      apply forIn_inv inputs (fun st => Appends p.records d.layoutSite (frame b.slots) (frame st.1.slots) b.plan st.1.plan) (.refl _)
       intro i _ st _ before step
       obtain ⟨⟨builder,name⟩,lit,done⟩ := bind_ok step
       cases Except.ok.inj done
@@ -181,11 +181,11 @@ theorem visit {xs : List α} {step : (a : α) → a ∈ xs → σ → Result (Fo
     exact ih run ok (fun x h => push x (List.mem_cons_of_mem _ h))
 
 theorem lines (hit : prepareLines p scope methods d names = .ok (b,index)) :
-    Appends p.records d.origin (frame (ValueInputs.bodyScope d).slots.toArray) (frame b.slots) {} b.plan := by
+    Appends p.records d.layoutSite (frame (ValueInputs.bodyScope d).slots.toArray) (frame b.slots) {} b.plan := by
   unfold prepareLines foldLines at hit
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
   let initial := frame (ValueInputs.bodyScope d).slots.toArray
-  apply visit hit (fun st => Appends p.records d.origin initial (frame st.1.slots) {} st.1.plan) (.refl _)
+  apply visit hit (fun st => Appends p.records d.layoutSite initial (frame st.1.slots) {} st.1.plan) (.refl _)
   intro pos _ st _ ready step
   obtain ⟨_,run,step⟩ := bind_ok step
   obtain ⟨_,ok,run⟩ := bind_ok run

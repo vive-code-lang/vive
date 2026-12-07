@@ -38,7 +38,7 @@ private def next (p : Frame.Order.Program) (q : CheckedProc) (sites : Sites p q)
     let cell ← holdCell p q sites x stop src loan
     return ⟨⟨loan,row⟩,.whole whole cell.down⟩
   let some (.step (.borrow dst ..) ..) := p.read mid | throw s!"missing resident member at {mid}"
-  match h : FieldProjection.resolve p.graph.records q.decl.origin (.ref row) x.fields with
+  match h : FieldProjection.resolve p.graph.records q.decl.layoutSite (.ref row) x.fields with
   | .error e => throw e
   | .ok (path,ty) =>
     let cell ← holdCell p q sites x mid src loan
@@ -65,7 +65,7 @@ def traverse (p : Frame.Order.Program) (q : CheckedProc) (sites : Sites p q) (st
   | some row =>
     match rest with
     | [] =>
-      match h : FieldProjection.resolve p.graph.records q.decl.origin (.ref row) x.fields with
+      match h : FieldProjection.resolve p.graph.records q.decl.layoutSite (.ref row) x.fields with
       | .error e => .error e
       | .ok (path,t) => do
         let (loan,_) ← loanAt p x

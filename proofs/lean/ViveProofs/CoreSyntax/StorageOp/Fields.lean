@@ -13,10 +13,10 @@ open FieldLoan (Declared owner)
 theorem member_iff : FieldProjection.field rs origin ty key = .ok (i,next) ↔ Declared rs origin ty key i next :=
   ⟨Declared.of_lookup, Declared.lookup⟩
 
-def Route (rs : List Record) (origin : String) (ty : Ty) (keys : List String) (path : PlacePath) (target : Ty) :=
+def Route (rs : List Record) (origin : LayoutSite) (ty : Ty) (keys : List String) (path : PlacePath) (target : Ty) :=
   path.indirect = (owner ty).1 ∧ FieldLoan.Layout rs origin (owner ty).2 keys path.fieldsRev.reverse target
 
-private def step (rs : List Record) (origin : String) : List Nat × Ty → String → Result (List Nat × Ty) :=
+private def step (rs : List Record) (origin : LayoutSite) : List Nat × Ty → String → Result (List Nat × Ty) :=
   fun (rev,ty) k => do
     let (i,child) ← FieldProjection.field rs origin ty k
     return (i::rev,child)

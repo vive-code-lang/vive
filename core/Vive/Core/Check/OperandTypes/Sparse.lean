@@ -44,7 +44,7 @@ theorem Matched.destination (m : Matched d g) (tickets : RootNames d g) :
 
 private theorem member_type {g : Typing.Env} {k : Nat} (same : SameLookup records g.records)
     (known : findDecl? records Record.name n = some r)
-    (valid : (r.canOpenFrom (some g.caller.origin) ∧ r.isHostOwned = false) ∧ r.cases = [])
+    (valid : (r.canOpenAt g.caller.layoutSite ∧ r.isHostOwned = false) ∧ r.cases = [])
     (hit : (r.fieldsAt args).zipIdx.find? select = some (f,k)) :
     ((g.fields (.named n args)).bind (fun xs => xs[k]?)) = some f.ty := by
   have cell := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some hit)
@@ -52,7 +52,7 @@ private theorem member_type {g : Typing.Env} {k : Nat} (same : SameLookup record
   simp [Typing.Env.fields,Typing.Env.record,known,valid.1.1,valid.2,cell,guard,Option.bind]
 
 set_option maxHeartbeats 0 in
-theorem Matched.sparse (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.origin = g.caller.origin)
+theorem Matched.sparse (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.layoutSite = g.caller.layoutSite)
     (found : SameLookup records g.records) : Ensures (Typing.HasOperands g) (resolveSparseOp records d words) := by
   opcodeCases resolveSparseOp
   all_goals try simp only [bind_assoc,pure_bind]

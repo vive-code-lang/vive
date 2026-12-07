@@ -28,9 +28,23 @@ structure RecordMembers where
   alignment : Option String := none
   allocator : Option (String × String) := none
   disposer : Option String := none
+  peer : Option String := none
   deriving Inhabited
 
+def peerPath (origin filename : String) :=
+  match (System.FilePath.mk origin).parent with
+  | some dir => (dir / filename).toString
+  | none => filename
+
 namespace RecordMembers
+
+def peerFile (words : List String) : Option String × List String :=
+  match words with
+  | "open" :: "in" :: file :: fields =>
+    if file.endsWith ".vive" && Identifier.valid (file.dropRight 5) true then
+      (some file, fields)
+    else (none, words)
+  | _ => (none, words)
 
 def representation : List String → Bool × List String
   | "repr" :: "C" :: rest => (true, rest)
@@ -113,12 +127,13 @@ def productFields (m : RecordMembers) : List String :=
 end RecordMembers
 
 def recordMembers (source : List String) : RecordMembers :=
+  let (peer, source) := RecordMembers.peerFile source
   let (reprC, source) := RecordMembers.representation source
   let (alignment, source) := RecordMembers.align source
   let (allocator, source) := RecordMembers.allocate source
   let (disposer, source) := RecordMembers.dispose source
   let (anchor, viaField, paired, body) := RecordMembers.origins source
   let (fields, derives) := body.span (· != "derive")
-  ⟨anchor, viaField, paired, fields, derives, reprC, alignment, allocator, disposer⟩
+  ⟨anchor, viaField, paired, fields, derives, reprC, alignment, allocator, disposer, peer⟩
 
 end Vive.Source

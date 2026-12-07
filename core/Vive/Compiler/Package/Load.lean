@@ -92,8 +92,9 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     let ctx ← IO.ofExcept (info.names prepared.scope)
     let ctx := {ctx with privateNames := prepared.privateNames.getD info.disk {}}
     logical := logical.insert (← Surface.ModuleGraph.overlayPath (root / info.disk)).toString (info,ctx)
+  let home := r.identity ++ "/"
   let origin := fun (path : String) =>
-    if path.startsWith dir then r.identity ++ "/" ++ path.drop dir.length else path
+    if path.startsWith dir then home ++ path.drop dir.length else path
   let mut supplied := (overlay.getD {}).toList
   for (disk,text) in prepared.coreText do
     supplied := ((← Surface.ModuleGraph.overlayPath (root / disk)).toString,text) :: supplied
@@ -104,6 +105,9 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let mut tables : Surface.Frame.Tables := {}
   for dep in deps do
     for file in dep.headers do
+      -- A bundled dependency can contain modules beyond its manifest roots.
+      if file.file.any (·.startsWith home) then
+        throw (IO.userError s!"a dependency already contains package '{r.identity}'")
       for d in file.declarations do
         shapes ← IO.ofExcept (Source.Headers.importShape shapes d)
         codes ← IO.ofExcept (Surface.Frame.CodeColumns.addHeader codes d)

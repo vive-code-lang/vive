@@ -58,7 +58,7 @@ theorem Conforms.count (h : Conforms g ms records) : records.length = (rows ms).
 
 theorem Conforms.original (h : Conforms g ms records) (member : item ∈ records) :
     ∃ m ∈ ms, ∃ d ∈ m.declarations.toList, ∃ scope,
-      Physical.Nominal.Produced scope (m.file.getD "") (Vive.Frontend.locatedLine (m.file.getD "") d.header) item ∧
+      Physical.Nominal.Produced scope (m.file.getD "") (Vive.Frontend.locatedHeader (m.file.getD "") d) item ∧
       Written g nominal (d.header.words ++ ["\n"]) := by
   obtain ⟨scope,_,c,order⟩ := h.source
   obtain ⟨m,unit,d,row,raw,src,typed⟩ := c.member_iff.mp (order.subset member)

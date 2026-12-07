@@ -5,6 +5,7 @@ import ViveProofs.CoreSyntax.Composition.Template.Placement
     final expansion. The nested word derivation comes with
     the compiler's lexical column map for each emitted row. -/
 namespace ViveProofs.CoreSyntax.Composition.Template
+open Parser.Family.Expansion (capturedRows)
 open Parser.Family.Fragment (Tree leaves packed)
 open Parser.Family.Output (Located)
 
@@ -39,9 +40,9 @@ open Vive.Surface.Frame.FamilyFragment.Body (align)
 theorem Retained.placed_origin {k : Nat} (doc : Parser.Family.Pass.Document path text deps prep src es last)
     (event : es[k]? = some e) (select : e.cause = .selection b) (part : (parts b)[i]? = some p)
     (member_ : b.family.rows[j]? = some v) (kept : Retained sg cg trees root name p b (interval e b j i p))
-    (published : Emitted path prep trees out) (row : u < p.source.length) :
+    (published : Emitted path deps prep trees out) (row : u < p.source.length) :
     ∃ r, Located text b.body.rows[offset (parts b) i+u]! {number:=b.body.first+offset (parts b) i+u+1} r ∧
-      ∃ (ys : List Vive.Surface.Frame.ExpandedRow) (n width : Nat), packed ys = out ∧
+      ∃ (ys : List Vive.Surface.Frame.ExpandedRow) (n width : Nat), capturedRows (some path) deps ys = out ∧
         ys[n]? = some (align r width) ∧ out.site? (n+1) = some (align r width).origin := by
   obtain ⟨r,at_,_,site⟩ := kept.origin doc event select part member_ row
   have live : u < (interval e b j i p).length := by rwa [kept.length]

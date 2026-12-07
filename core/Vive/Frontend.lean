@@ -46,7 +46,7 @@ def decorate (raw : RawProc) (p : Proc) : Proc :=
   let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
   let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
   {p with
-    deadlockFree,
+    deadlockFree, issuedIn := raw.header.issuedIn,
     sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
     cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
 

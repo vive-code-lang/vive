@@ -15,7 +15,7 @@ theorem indexedField {fs : List Field} (index : fs.findIdx? (·.name == name) = 
   cases eq : fs[i]? <;> simp [eq] at hit
   exact ⟨_,rfl,hit⟩
 
-theorem field (lookup : SameLookup rs g.records) (origin : caller = g.caller.origin) :
+theorem field (lookup : SameLookup rs g.records) (origin : caller = g.caller.layoutSite) :
     Ensures (fun (j,t) => g.projectField ty j = some t) (FieldProjection.field rs caller ty name) := by
   unfold FieldProjection.field
   rw [origin,lookup]
@@ -25,7 +25,7 @@ theorem field (lookup : SameLookup rs g.records) (origin : caller = g.caller.ori
   apply (ensures_pure _).mpr
   simp [Typing.Env.projectField,Typing.Env.record,found,exists_,guard,List.isEmpty_iff.mp plain,name_,visible,getElem!_def]
 
-private theorem path (lookup : SameLookup rs g.records) (origin : caller = g.caller.origin)
+private theorem path (lookup : SameLookup rs g.records) (origin : caller = g.caller.layoutSite)
     (names : List String) (indices : List Nat) (base ty : Ty)
     (prior : indices.reverse.foldlM g.projectField base = some ty) :
     Ensures (fun (js,t) => js.reverse.foldlM g.projectField base = some t) (names.foldlM (init := (indices,ty)) fun (js,t) n => do
@@ -52,7 +52,7 @@ theorem indirect (hi : i < g.slots.size) (ty : g.ty i = .ref elem) :
   unfold Typing.Env.ty at ty
   simp [Typing.Env.project,existsSlot hi,ty,Ty.referent,guard]
 
-theorem projected (lookup : SameLookup rs g.records) (origin : caller = g.caller.origin) (hi : i < g.slots.size) :
+theorem projected (lookup : SameLookup rs g.records) (origin : caller = g.caller.layoutSite) (hi : i < g.slots.size) :
     Ensures (fun (q,t) => g.project i q = some t) (FieldProjection.resolve rs caller (g.ty i) names) := by
   unfold FieldProjection.resolve
   split

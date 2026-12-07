@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Physical.Nominal.Start
 namespace ViveProofs.CoreSyntax.Physical.Nominal
 open Vive.Core (Line)
 open Vive.Source (Module Declaration)
-open Vive.Frontend (Inputs parseModule locatedLine)
+open Vive.Frontend (Inputs parseModule locatedLine locatedHeader)
 open Vive.Frontend.Inputs (classify importItem nominalHead)
 open Linked (Projection)
 open Header (bind_iff)
@@ -18,7 +18,7 @@ private theorem other (h : importItem loc dep = .ok (.record ln)) : False := by
   · split at h <;> cases h
   · cases h
 
-theorem classify_iff : classify path d = .ok (.record ln) ↔ Start d.header.words ∧ locatedLine path d.header = ln := by
+theorem classify_iff : classify path d = .ok (.record ln) ↔ Start d.header.words ∧ locatedHeader path d = ln := by
   have words : (locatedLine path d.header).words = d.header.words := rfl
   constructor
   · intro h
@@ -50,7 +50,7 @@ private def collect : Projection Line where
   append_ _ _ i := by cases i <;> simp [Inputs.append,get]
 
 def pick (path : String) (d : Declaration) :=
-  if nominalHead d.header.words then some (locatedLine path d.header) else none
+  if nominalHead d.header.words then some (locatedHeader path d) else none
 
 def lines (m : Module) := m.declarations.toList.filterMap (pick (m.file.getD ""))
 
@@ -71,7 +71,7 @@ theorem inventory (h : parseModule m = .ok f) : get f = lines m := by
   exact rows
 
 theorem member : line ∈ lines m ↔ ∃ d ∈ m.declarations.toList,
-    Start d.header.words ∧ locatedLine (m.file.getD "") d.header = line := by
+    Start d.header.words ∧ locatedHeader (m.file.getD "") d = line := by
   simp [lines,List.mem_filterMap,pick,start_iff]
 
 private theorem preserved (h : Layouts.Matches Layouts.SameDecl ds es) :
@@ -79,7 +79,9 @@ private theorem preserved (h : Layouts.Matches Layouts.SameDecl ds es) :
   induction h with
   | nil => rfl
   | @cons a b _ _ hd _ ih =>
-    have eq : pick path b = pick path a := by rw [pick,hd.header,pick]
+    have eq : pick path b = pick path a := by
+      change pick path (Layouts.meta b) = pick path (Layouts.meta a)
+      rw [hd.info]
     cases src : pick path a <;> simp [src,eq,ih]
 
 theorem same (h : Layouts.SameUnit a b) : lines b = lines a := by

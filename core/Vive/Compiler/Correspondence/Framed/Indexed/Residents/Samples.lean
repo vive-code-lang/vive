@@ -15,7 +15,7 @@ variable {σ : Type} {p : Frame.Order.Program} {policy : RunPolicy} {oracle : Pr
 theorem Step.previous (step : Step p worker.proc x finish src row dst leaf)
     (element_ : element ty = some row) (width : Width worker) (now : at_.here p policy oracle worker finish) :
     ∃ old pos raw v, (Sample.mk x old pos).actual p policy oracle worker ∧ Visit.Before p.graph policy oracle old at_ ∧
-      liveAt old.slots src = .ok raw ∧ Picks p.graph.records worker.proc.decl.origin ty (material raw) (pos.toNat,x.fields) leaf v ∧
+      liveAt old.slots src = .ok raw ∧ Picks p.graph.records worker.proc.decl.layoutSite ty (material raw) (pos.toNat,x.fields) leaf v ∧
       liveAt at_.slots dst = .ok (.reference v) := by
   cases step with
   | whole empty cell =>
@@ -44,7 +44,7 @@ structure Resolved (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Prov
   occurred : Samples p policy oracle worker v.samples
   before : Visit.Before p.graph policy oracle v.first.visit result
   parent : liveAt v.first.visit.slots src = .ok v.raw
-  value : Selects p.graph.records worker.proc.decl.origin ty (material v.raw) v.keys leaf item
+  value : Selects p.graph.records worker.proc.decl.layoutSite ty (material v.raw) v.keys leaf item
 
 theorem Resolved.here {v : Selection σ} (path : Resolved p policy oracle worker v ty src first rest leaf item result) :
     v.first.visit.here p policy oracle worker first.value.ready := by

@@ -21,7 +21,7 @@ inductive Ready (text : String) (file : Option String) (deps : DeclarationFamili
   | authored (original : Original file text deps codes) (headers : Bound text file exports types id p) :
       Ready text file deps exports types p codes
   | generated (changed : Expansion.File file text deps rows codes) (headers : Bound (joined rows) file exports types id raw) :
-      Ready text file deps exports types (mapped (packed rows) raw) codes
+      Ready text file deps exports types (mapped (Expansion.capturedRows file deps rows) raw) codes
 
 theorem prepare_iff : prepareFrame text file deps exports types codes = .ok p ↔ Ready text file deps exports types p codes := by
   rw [CoreSyntax.Headers.prepareFrame_iff]
@@ -44,7 +44,7 @@ theorem Ready.expand (prep : Ready text file deps exports types p codes) :
   | generated changed => exact Expansion.source_iff.mpr ⟨_,changed,rfl⟩
 
 theorem Ready.selected (prep : Ready text file deps exports types p codes) (hit : p.expansion = some e) :
-    ∃ rows headers, Expansion.File file text deps rows codes ∧ packed rows = e ∧
+    ∃ rows headers, Expansion.File file text deps rows codes ∧ Expansion.capturedRows file deps rows = e ∧
       Bound (joined rows) file exports types id headers ∧ mapped e headers = p := by
   cases prep with
   | authored _ headers => simp [headers.unexpanded] at hit

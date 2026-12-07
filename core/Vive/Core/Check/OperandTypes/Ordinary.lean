@@ -117,7 +117,7 @@ macro "operandsOf" m:ident lookup:ident origin:ident : tactic => `(tactic| (
   all_goals apply Or.inl
   all_goals try split
 ))
-theorem Matched.keyOrWord (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.origin = g.caller.origin)
+theorem Matched.keyOrWord (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.layoutSite = g.caller.layoutSite)
     (lookup : SameLookup p.records g.records) :
     Ensures (Resolved g) (resolveKeyOrWordOp p d words) := by
   opcodeCases resolveKeyOrWordOp
@@ -129,7 +129,7 @@ theorem Matched.keyOrWord (m : Matched d g) (tickets : RootNames d g) (origin : 
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
-theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.origin = g.caller.origin)
+theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.layoutSite = g.caller.layoutSite)
     (lookup : SameLookup p.records g.records) :
     Ensures (Resolved g) (resolveOrdinaryOp p d words) := by
   opcodeCases resolveOrdinaryOp
@@ -153,7 +153,7 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
     operandsOf m lookup origin
     all_goals first
       | (apply property <;> assumption)
-      | (apply operands; exact ⟨by assumption, by rw [Typing.Env.record, ← lookup, ← origin]; assumption⟩)
+      | (apply operands; exact ⟨by assumption, by rw [Typing.Env.record, ← lookup, ← show d.decl.origin = g.caller.origin from congrArg LayoutSite.file origin]; assumption⟩)
       | apply checkRead
       | (apply operands; apply access)
       | (apply operands; assumption)

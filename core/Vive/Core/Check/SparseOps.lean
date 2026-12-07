@@ -59,7 +59,7 @@ def resolveSparseOp (records : List Record) (d : OperandScope) (words : List Str
     let table ← i a
     let .named n args ← slotsElem d table | throw "expected indexed records"
     let some r := findDecl? records Record.name n | throw s!"unknown record '{n}'"
-    unless r.canOpenFrom (some d.decl.origin) && !r.isHostOwned && r.cases.isEmpty do
+    unless r.canOpenAt d.decl.layoutSite && !r.isHostOwned && r.cases.isEmpty do
       throw s!"fields of '{n}' are not accessible here"
     let some (f,k) := (r.fieldsAt args).zipIdx.find? (·.1.name == field)
       | throw s!"unknown field '{field}' of '{n}'"

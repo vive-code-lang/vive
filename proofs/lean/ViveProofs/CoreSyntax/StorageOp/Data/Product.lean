@@ -13,13 +13,13 @@ open Vive.Core
 open Check (OperandScope fieldsFor resolveProduct unique_iff)
 open Header (bind_iff)
 
-inductive Schema (rs : List Record) (origin : String) : Ty → List Ty → Prop
+inductive Schema (rs : List Record) (origin : LayoutSite) : Ty → List Ty → Prop
   | array : Schema rs origin (.array n t) (List.replicate n t)
-  | record (hit : First rs Record.name name r) (access : Open origin r) (plain : r.cases = []) :
+  | record (hit : First rs Record.name name r) (access : Open (r.layoutAuthority origin) r) (plain : r.cases = []) :
       Schema rs origin (.named name args) ((r.fieldsAt args).map Field.ty)
 
 def Product (rs : List Record) (s : OperandScope) (i : Nat) (ws : List String) (ids : List Nat) :=
-  ∃ ts, Schema rs s.decl.origin (s.slot i).ty ts ∧ Assignment s ts ws ids ∧ (i::ids).Nodup
+  ∃ ts, Schema rs s.decl.layoutSite (s.slot i).ty ts ∧ Assignment s ts ws ids ∧ (i::ids).Nodup
 
 theorem fields_iff : fieldsFor p s i ws = .ok ids ↔ Product p.records s i ws ids := by
   unfold fieldsFor

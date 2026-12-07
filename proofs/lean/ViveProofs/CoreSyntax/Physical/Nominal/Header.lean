@@ -31,7 +31,7 @@ theorem name_iff : RecordSource.typeName input = .ok name ↔ TypeName input ∧
 def build (path : String) (ln : Line) (mods : Modifiers) (k : Kind) (n : String) (ps fs : List String) : RecordSource :=
   {location := ln.location, origin := path, name := n, params := ps, fields := fs,
    isPrivate := mods.isPrivate, isResource := k.word == "resource", isHostOwned := k.word == "opaque",
-   isHostView := k.word == "host", isVariant := k.word == "variant", openCases := mods.expose, mobile := mods.movable}
+   isHostView := k.word == "host", isVariant := k.word == "variant", openCases := mods.expose, mobile := mods.movable, issuedIn := ln.issuedIn}
 
 def NameForm (raw n : String) (ps : List String) :=
   Types.Declaration raw ⟨n,ps,[],[],false⟩ ∧ TypeName n

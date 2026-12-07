@@ -23,13 +23,13 @@ theorem Path.groups (s : Path o) (ok : o.Produces p concrete excluded checked)
   have eq : Homes.cells s.prepared.decl = Homes.frame (env checked q.decl plan).slots :=
     ((Homes.placed_cells o.source o.scope (o.scope.apply s.prepared) s.code).symm.trans here.symm)
   have lookup : SameLookup o.source.records checked.records := by rw [ok.records]; exact ok.lookup
-  have pos : s.dispatched.origin = q.decl.origin := by
-    have same := congrArg Proc.origin made.signature_frame
-    have head := congrArg Proc.origin (Admission.resolveBody_contract s.read)
-    have where_ : (Admission.declaredContract o.source.records s.input).origin = s.input.origin := by
+  have pos : s.dispatched.layoutSite = q.decl.layoutSite := by
+    have same := congrArg Proc.layoutSite made.signature_frame
+    have head := congrArg Proc.layoutSite (Admission.resolveBody_contract s.read)
+    have where_ : (Admission.declaredContract o.source.records s.input).layoutSite = s.input.layoutSite := by
       unfold Admission.declaredContract
       split <;> rfl
-    exact (congrArg Proc.origin (Admission.dispatch_frame s.dispatch)).trans (same.trans (head.trans where_)).symm
+    exact (congrArg Proc.layoutSite (Admission.dispatch_frame s.dispatch)).trans (same.trans (head.trans where_)).symm
   apply prep.groups (Homes.Agrees.from_cells lookup pos eq)
   simp [Homes.Groups]
 

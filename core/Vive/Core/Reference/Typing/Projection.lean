@@ -17,7 +17,7 @@ theorem field_layout (hit : Env.projectField g base i = some t) :
   obtain ⟨f, read, hit⟩ := Option.bind_eq_some.mp hit
   obtain ⟨_, accessible, value⟩ := Option.bind_eq_some.mp hit
   cases value
-  have allowed : r.cases.isEmpty ∧ r.canReadFieldFrom (some g.caller.origin) f.name := by
+  have allowed : r.cases.isEmpty ∧ r.canReadFieldAt g.caller.layoutSite f.name := by
     unfold guard at accessible
     split at accessible
     · exact Bool.and_eq_true_iff.mp (by assumption)
@@ -63,7 +63,7 @@ theorem product_layout (known : Env.fields g ty = some ts) : layout g.records ty
     obtain ⟨r, hit, known⟩ := Option.bind_eq_some.mp known
     obtain ⟨_, open_, done⟩ := Option.bind_eq_some.mp known
     cases done
-    have valid : r.cases.isEmpty ∧ r.canOpenFrom (some g.caller.origin) := by
+    have valid : r.cases.isEmpty ∧ r.canOpenAt g.caller.layoutSite := by
       unfold guard at open_
       split at open_
       · exact Bool.and_eq_true_iff.mp (by assumption)

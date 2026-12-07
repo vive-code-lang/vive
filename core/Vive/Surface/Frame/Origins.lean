@@ -65,9 +65,12 @@ def ExpandedRow.replace (row : ExpandedRow) (removed : Nat) (text : String) : Ex
 structure Expansion where
   source : String
   sites : Array RowOrigin
+  /-- Filename that can identify a locally defined family. Supplied templates
+      cannot assert this provenance by choosing the same diagnostic filename. -/
+  localFamilyFile : Option String := none
 
 def Expansion.pack (rows : Array ExpandedRow) : Expansion :=
-  ⟨String.intercalate "\n" ((rows.map (·.text)).toList), rows.map (·.origin)⟩
+  {source := String.intercalate "\n" ((rows.map (·.text)).toList), sites := rows.map (·.origin)}
 
 def Expansion.site? (e : Expansion) : Nat → Option RowOrigin
   | 0 => none

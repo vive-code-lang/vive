@@ -28,4 +28,17 @@ def Open (origin : String) (r : Record) := r.isHostOwned = false ∧ r.vtable = 
 theorem open_iff : (r : Record).canOpenFrom (some origin) ↔ Open origin r := by
   simp [Record.canOpenFrom,Open,and_assoc]
 
+-- An open from a different file requires the named peer and locally issued declarations at both ends.
+theorem peer_issued {r : Record} (hidden : r.isPrivate) (opened : (r : Record).canOpenAt site) (other : site.file ≠ r.origin) :
+    r.peer = some site.file ∧ site.issuedIn = some site.file ∧ r.issuedIn = some r.origin ∧
+    r.isResource = false ∧ r.isHostView = false ∧ r.cases = [] ∧ r.allocator = none ∧ r.disposer = none := by
+  have origin : r.layoutAuthority site = r.origin := by
+    simp [Record.canOpenAt,Record.canOpenFrom,hidden] at opened
+    exact opened.2
+  unfold Record.layoutAuthority at origin
+  split at origin
+  · rename_i granted
+    simpa [and_assoc] using granted
+  · exact (other origin).elim
+
 end ViveProofs.CoreSyntax.StorageOp.Data

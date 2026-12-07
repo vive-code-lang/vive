@@ -25,7 +25,7 @@ structure WorkerHeader (file : String) (d : Declaration) (q : Proc) : Prop where
   privacy : q.isPrivate = d.isPrivate
 
 private structure Pending (ln : Line) (hidden : Bool) (r : RawProc) : Prop where
-  header : r.header = ln
+  header : r.header = {ln with issuedIn := r.header.issuedIn}
   privacy : r.isPrivate = hidden
   name : r.byteMap.isSome ∨ r.tableWidth.isSome → Name r.name
 

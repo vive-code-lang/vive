@@ -16,7 +16,7 @@ open Vive.Core (Result TypeScope)
 def Preparation (path text : String) (deps : DeclarationFamilies) (out : Option Expansion) (codes : Codes := {}) :=
   match out with
   | none => ¬ Parser.Family.Directive.Requested text ∨ Parser.Family.Expansion.Plain path text deps codes
-  | some out => ∃ rs, Parser.Family.Expansion.File (some path) text deps rs codes ∧ Parser.Family.Fragment.packed rs = out
+  | some out => ∃ rs, Parser.Family.Expansion.File (some path) text deps rs codes ∧ Parser.Family.Expansion.capturedRows (some path) deps rs = out
 
 theorem preparation_iff : expandFrame (some path) text deps codes = .ok out ↔ Preparation path text deps out codes := by
   cases out with

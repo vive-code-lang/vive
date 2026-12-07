@@ -42,7 +42,10 @@ theorem requested_iff : Vive.Source.Rows.any text familyHead ↔ Requested text 
   · rintro ⟨rows,stop,doc,r,mem,hit⟩
     exact doc.any_iff.mpr ⟨r,mem,(trigger_iff (Stream.authored doc (Suffix.start text) r mem)).mpr hit⟩
 
-theorem expand (h : Requested text) : expandFrame file text families codes = expandFamilies (file.getD "<source>") text families codes := by
+theorem expand (h : Requested text) : expandFrame file text families codes = (do
+    let expanded ← expandFamilies (file.getD "<source>") text families codes
+    let localFamilyFile := file.filter fun path => !families.fold (fun conflict _ family => conflict || family.file == path) false
+    return expanded.map fun e => {e with localFamilyFile}) := by
   rw [expandFrame,if_pos (requested_iff.mpr h)]
 
 theorem direct (h : ¬Requested text) : expandFrame file text families codes = .ok none := by

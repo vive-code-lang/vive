@@ -77,7 +77,7 @@ private def simple (ctx : Context) (f : Frame) : List Json := Id.run do
       let some record := ctx.src.records.find? (·.name == name) | continue
       for field in record.fieldsAt args do
         if field.ty != elem then continue
-        let .ok (path,_) := FieldProjection.resolve ctx.src.records f.body.origin s.ty [field.name] | continue
+        let .ok (path,_) := FieldProjection.resolve ctx.src.records f.body.layoutSite s.ty [field.name] | continue
         options := options.push ("&" ++ n ++ "." ++ field.name, some (.borrow dst i path))
   return options.toList.filterMap fun (text,op) => do
     let state ← match op with

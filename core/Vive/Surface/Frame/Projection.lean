@@ -53,6 +53,7 @@ def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
 structure RecordShapes where
+  peerLayouts : List (String × List String) := []
   selectedNames : Std.HashSet String := {}
   direct : Std.HashMap String RecordShape := {}
   indirect : Option (String → Option RecordShape) := none

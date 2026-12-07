@@ -107,7 +107,7 @@ def Record.rootProjection? (r : Record) (records : List Record) : Option (Nat ×
   let field ← r.anchorField
   let .named name args ← r.anchor | none
   let root ← findRecord? records name
-  guard (root.canReadFieldFrom (some r.origin) field)
+  guard (root.canReadFieldAt r.layoutSite field)
   let fields := root.fieldsAt args
   let index ← fields.findIdx? (·.name == field)
   return (index, fields[index]!)

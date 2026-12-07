@@ -27,6 +27,7 @@ structure RecordSource where
   isVariant : Bool
   openCases : Bool
   mobile : Bool
+  issuedIn : Option String
 
 def RecordSource.header (origin : String) (ln : Line) : Result RecordSource := do
   let (isPrivate,mobile,words) := Vive.Source.recordModifiers ln.words
@@ -37,7 +38,7 @@ def RecordSource.header (origin : String) (ln : Line) : Result RecordSource := d
   let _ ← typeName name
   if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
     throw "an opaque host type is concrete and has no source fields"
-  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile⟩
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile, ln.issuedIn⟩
 
 namespace RecordSource
 
@@ -89,6 +90,9 @@ def readDerives (suffix : List String) : Result (List ValueUse) := do
 def attributes (resolve : Resolve) (r : RecordSource) (members : Vive.Source.RecordMembers) : Result Attributes := do
   if (r.isHostView || r.isHostOwned || r.isVariant) && (members.reprC || members.alignment.isSome || members.allocator.isSome || members.disposer.isSome) then
     throw "layout declarations apply to ordinary records"
+  if members.peer.isSome && (r.issuedIn != some r.origin || !r.isPrivate || r.isResource || r.isVariant || r.isHostView ||
+      r.isHostOwned || members.allocator.isSome || members.disposer.isSome) then
+    throw "only the declaring source of an ordinary private record can name a layout peer"
   let alignment ← members.alignment.mapM readAlignment
   let anchor ← members.anchor.mapM (resolve r.params)
   let anchorField ← members.viaField.mapM identifier
@@ -131,7 +135,8 @@ def product (r : RecordSource) (m : Vive.Source.RecordMembers) (a : Attributes)
     isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
     disposer := m.disposer,
     allocator := m.allocator.map (fun (allocate,release) => {allocate,release}),
-    alignment := a.alignment, reprC := m.reprC, readableFields := readable, mobile := r.mobile}
+    alignment := a.alignment, reprC := m.reprC, readableFields := readable, mobile := r.mobile,
+    issuedIn := r.issuedIn, peer := m.peer.map (Vive.Source.peerPath r.origin)}
 
 abbrev Arm := String × List Slot
 

@@ -40,9 +40,9 @@ theorem duplicate (src : j < g.slots.size) (out : g.ty j = .ref t ∨ g.ty j = t
   · rw [beq_iff_eq.mpr eq]; exact dereference src eq
   rw [beq_eq_false_iff_ne.mpr eq,direct src,out.resolve_left eq]
 
-theorem Matched.route (m : Matched d g) (lookup : SameLookup rs g.records) (origin : d.decl.origin = g.caller.origin) :
+theorem Matched.route (m : Matched d g) (lookup : SameLookup rs g.records) (origin : d.decl.layoutSite = g.caller.layoutSite) :
     Ensures (fun (path,t) => i < g.slots.size → g.project i path = some t)
-      (FieldProjection.resolve rs d.decl.origin (d.slot i).ty names) := by
+      (FieldProjection.resolve rs d.decl.layoutSite (d.slot i).ty names) := by
   rw [m.ty]
   unfold Ensures
   rintro ⟨q,t⟩ hit hi

@@ -35,7 +35,7 @@ inductive Route (p : Frame.Order.Program) : Ty → List String → List Nat → 
   | step (field : declared p (owner ty).2 key i sub) (next : Route p sub ks js out) :
       Route p ty (key::ks) (i::js) out
 
-private theorem viaLayout (field : Layout p.context.linked.records (ValueInputs.bodyScope p.script.frame).origin ty ks is_ t) :
+private theorem viaLayout (field : Layout p.context.linked.records (ValueInputs.bodyScope p.script.frame).layoutSite ty ks is_ t) :
     Route p ty ks is_ t := by
   induction field with
   | root => exact .root

@@ -11,7 +11,7 @@ open Header (bind_iff)
 open SystemOp (typed_iff word_iff)
 
 private theorem open_iff (s : Check.OperandScope) (r : Record) :
-    (r.canOpenFrom (some s.decl.origin) && !r.isHostOwned && r.cases.isEmpty) ↔ Open s r := by
+    (r.canOpenAt s.decl.layoutSite && !r.isHostOwned && r.cases.isEmpty) ↔ Open s r := by
   simp [Open,and_assoc]
 
 theorem exchange_iff : resolveSparseOp rs s ["slots.exchange_field",a,n,field,b] = .ok op ↔
@@ -24,7 +24,7 @@ theorem exchange_iff : resolveSparseOp rs s ["slots.exchange_field",a,n,field,b]
     rename_i name args
     split at more <;> try contradiction
     rename_i r chosen
-    by_cases yes : r.canOpenFrom (some s.decl.origin) && !r.isHostOwned && r.cases.isEmpty
+    by_cases yes : r.canOpenAt s.decl.layoutSite && !r.isHostOwned && r.cases.isEmpty
     case neg => simp only [if_neg yes] at more; cases more
     simp only [if_pos yes,pure_bind] at more
     split at more <;> try contradiction

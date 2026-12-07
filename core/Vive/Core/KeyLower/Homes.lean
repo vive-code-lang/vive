@@ -33,7 +33,7 @@ theorem Valid.substitution (h : Valid rs o xs) (lib : Records rs)
   exact Env.projectField_subst (fun _ _ h => lib _ (findDecl?_member h).1)
     (types base (List.mem_of_getElem? pos)) project bs
 
-def Located (rs : List Record) (d : Proc) := Free d.args ∧ Valid rs d.origin (cells d)
+def Located (rs : List Record) (d : Proc) := Free d.args ∧ Valid rs d.layoutSite (cells d)
 
 theorem Clean.located (h : Clean d) : Located rs d := ⟨h.1,h.valid⟩
 

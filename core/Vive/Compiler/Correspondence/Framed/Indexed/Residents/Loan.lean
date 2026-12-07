@@ -33,6 +33,6 @@ def element : Ty → Option Ty
   | _ => none
 
 abbrev Layout (p : Frame.Order.Program) (q : CheckedProc) (row : Ty) (names : List String) (path : Core.PlacePath) (leaf : Ty) :=
-  FieldProjection.resolve p.graph.records q.decl.origin (.ref row) names = .ok (path,leaf)
+  FieldProjection.resolve p.graph.records q.decl.layoutSite (.ref row) names = .ok (path,leaf)
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Residents

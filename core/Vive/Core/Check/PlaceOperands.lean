@@ -56,7 +56,7 @@ def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat)
   match named : parent.ty with
   | .named n args =>
     let some r := records.find? (·.name == n) | throw s!"unknown type '{n}'"
-    unless r.canOpenFrom (some d.origin) && r.cases.isEmpty do throw s!"'{n}' does not expose writable fields here"
+    unless r.canOpenAt d.layoutSite && r.cases.isEmpty do throw s!"'{n}' does not expose writable fields here"
     let fields := r.fieldsAt args
     let children := fields.zipIdx.map fun (f,j) =>
       let anchor := if (f.ty.scopeRoot? records).isNone then none
@@ -73,7 +73,7 @@ def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat)
 def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
     (fields : List String) : Result (Builder × Nat) :=
   fields.foldlM (init := (b,root)) fun (state,parent) field => do
-    let (i,_) ← FieldProjection.field rs d.origin state.slots[parent]!.ty field
+    let (i,_) ← FieldProjection.field rs d.layoutSite state.slots[parent]!.ty field
     let (state,children) ← state.expose rs d parent
     return (state,children[i]!)
 
@@ -105,12 +105,12 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   let mutable := !shared && (fields.foldlM (m := Option) (init := ty) fun t f => do
     let .named n args := t | none
     let r ← records.find? (·.name == n)
-    guard (r.canOpenFrom (some d.origin) && r.cases.isEmpty)
+    guard (r.canOpenAt d.layoutSite && r.cases.isEmpty)
     return (← (r.fieldsAt args).find? (·.name == f)).ty).isSome
   if mutable && !wantsRef && !byValue then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
-  let (_,t) ← FieldProjection.resolve records d.origin ty fields
+  let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields
   let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
   if wantsRef || readsSequence site token formal t then
     let slot : Slot := {name := temp, ty := .ref t, location := some site.location}

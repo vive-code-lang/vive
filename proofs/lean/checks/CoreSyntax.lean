@@ -19,6 +19,25 @@ private def body (m : Vive.Source.Module) := m.declarations.toList.flatMap (fun 
 
 private def bodyWords (path : String) : IO (List (List String)) := return body (← source path)
 
+private def peerModule (file family header : String) (injected : Bool) : Except String Vive.Source.Module := do
+  let source := s!"family {family}\n  {header}\n"
+  let use_ := s!"instantiate {family}\n"
+  if injected then
+    let families ← Vive.Surface.Frame.declarationFamilies file source
+    Vive.Source.parseCore use_ (some file) {families}
+  else Vive.Source.parseCore (source ++ use_) (some file)
+
+-- Supply identical family text and file labels through the source API.
+private def peerAccess (injectedOwner injectedPeer : Bool) : Except String Vive.Core.Checked := do
+  let owner ← peerModule "row.vive" "Owner" "private record Row open in edit-row.vive value:word" injectedOwner
+  let peer ← peerModule "edit-row.vive" "Peer" "fn read(row:&Row) -> value:word = row.value" injectedPeer
+  Vive.Compiler.check [owner,peer]
+
+run_cmd
+  discard <| IO.ofExcept (peerAccess false false)
+  if (peerAccess true false).isOk then throwError "an injected record named a layout peer"
+  if (peerAccess false true).isOk then throwError "an injected declaration opened the layout"
+
 run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
   let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"

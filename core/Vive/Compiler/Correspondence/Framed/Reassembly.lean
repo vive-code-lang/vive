@@ -149,7 +149,7 @@ theorem Valid.returned {origin : Nat} {status : Bool} (valid : h.Valid) (call : 
     (path : Continuation g h.proc policy (if status then yes else no) input_ before last out events)
     (ret : h.proc.code[last]? = some (.ret ok)) (output : h.published ok = true) :
     (∃ record, liveAt out h.place.base = .ok record ∧ FieldLoan.Selects p.context.linked.records
-        (ValueInputs.bodyScope p.script.frame).origin (FieldLoan.typeOf p h.place.base) keys record value) ∨
+        (ValueInputs.bodyScope p.script.frame).layoutSite (FieldLoan.typeOf p h.place.base) keys record value) ∨
       h.Interrupted g policy value (if status then yes else no) input_ before last out events := by
   rcases valid.proceeds ⟨_,initial call pass status,Place.atLeaf route reply⟩ size path with kept|changed
   · exact .inl (Place.atRoot route (valid.published kept ret output))

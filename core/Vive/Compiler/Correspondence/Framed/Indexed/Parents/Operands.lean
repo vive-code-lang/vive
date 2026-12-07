@@ -86,7 +86,7 @@ private theorem underlying (held : liveAt slots slot = .ok row) (arg : readRoot 
 
 def Field.selects (f : Field) (rs : List Record) (q : CheckedProc) (x : Fields.Query) (raw value : Reference.Value) :=
   let ty := Views.kind q f.copy.src
-  Residents.Field rs q.decl.origin (FieldLoan.owner ty).2 (inside ty raw) x.names (Views.kind q f.dst) value
+  Residents.Field rs q.decl.layoutSite (FieldLoan.owner ty).2 (inside ty raw) x.names (Views.kind q f.dst) value
 
 theorem Field.Located.readValue (site : Field.Located x p q f) (parent : liveAt slots f.copy.src = .ok raw)
     (get : readPlace slots f.copy.src f.copy.path = .ok value) :

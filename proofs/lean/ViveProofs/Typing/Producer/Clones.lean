@@ -42,7 +42,7 @@ def concrete (bs : Bindings) (s : Slot) := {s with ty := s.ty.subst bs}
 
 private theorem mapped (rec : Records p.records) (source : Materialized p proc) (bs : Bindings)
     (args : new.args = proc.decl.args.map (concrete bs)) (locals : Fresh (proc.decl.locals.map (concrete bs)) new.locals)
-    (origin : new.origin = proc.decl.origin) (plain : new.floatFamily = proc.decl.floatFamily) : Ready p.records new := by
+    (origin : new.layoutSite = proc.decl.layoutSite) (plain : new.floatFamily = proc.decl.floatFamily) : Ready p.records new := by
   refine ⟨⟨?_,?_⟩,plain.trans source.ready.2⟩
   · rw [args,free_map]; exact source.ready.1.1
   obtain ⟨tail,e,ready⟩ := locals

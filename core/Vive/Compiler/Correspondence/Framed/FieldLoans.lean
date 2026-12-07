@@ -7,9 +7,9 @@ import Vive.Compiler.Correspondence.Framed.Captured
 namespace Vive.Compiler.Correspondence.Framed.FieldLoan
 open Core Reference
 
-def Declared (rs : List Record) (origin : String) (ty : Ty) (key : String) (i : Nat) (next : Ty) :=
+def Declared (rs : List Record) (origin : LayoutSite) (ty : Ty) (key : String) (i : Nat) (next : Ty) :=
   ∃ tag args r f, ty = .named tag args ∧ findDecl? rs Record.name tag = some r ∧
-    r.cases.isEmpty = true ∧ r.isHostOwned = false ∧ r.canReadFieldFrom (some origin) key = true ∧
+    r.cases.isEmpty = true ∧ r.isHostOwned = false ∧ r.canReadFieldAt origin key = true ∧
     (r.fieldsAt args).findIdx? (·.name == key) = some i ∧
     (r.fieldsAt args)[i]? = some f ∧ f.name = key ∧ f.ty = next
 
@@ -30,7 +30,7 @@ theorem Declared.of_lookup (found : FieldProjection.field rs origin ty key = .ok
       case neg => simp [plain] at found; contradiction
       by_cases host : r.isHostOwned = false
       case neg => simp [plain,host] at found; contradiction
-      by_cases visible : r.canReadFieldFrom (some origin) key = true
+      by_cases visible : r.canReadFieldAt origin key = true
       case neg => simp [plain,host,visible] at found; contradiction
       cases index : (r.fieldsAt args).findIdx? (·.name == key) with
       | none => simp [plain,host,visible,index] at found
@@ -42,7 +42,7 @@ theorem Declared.of_lookup (found : FieldProjection.field rs origin ty key = .ok
     · contradiction
   · contradiction
 
-inductive Selects (rs : List Record) (origin : String) : Ty → List String → Reference.Value → Reference.Value → Prop
+inductive Selects (rs : List Record) (origin : LayoutSite) : Ty → List String → Reference.Value → Reference.Value → Prop
   | root : Selects rs origin ty [] leaf leaf
   | field (member : Declared rs origin ty key i child) (entry : values[i]? = some field)
       (tail_ : Selects rs origin child rest field selected) :
@@ -51,7 +51,7 @@ inductive Selects (rs : List Record) (origin : String) : Ty → List String → 
 section
 variable {fields : List String} {slot : Nat} {value root : Reference.Value} {path : Core.PlacePath}
 
-private def step (rs : List Record) (origin : String) : List Nat × Ty → String → Result (List Nat × Ty) :=
+private def step (rs : List Record) (origin : LayoutSite) : List Nat × Ty → String → Result (List Nat × Ty) :=
   fun (indices,t) f => do
     let (i,child) ← FieldProjection.field rs origin t f
     return (i::indices,child)
@@ -71,7 +71,7 @@ private theorem Selects.ordinal (found : Selects rs origin ty fields root value)
 
 def owner (ty : Ty) : Bool × Ty := match ty with | .ref t => (true,t) | t => (false,t)
 
-def Reads (rs : List Record) (origin : String) (ty : Ty) (fields : List String)
+def Reads (rs : List Record) (origin : LayoutSite) (ty : Ty) (fields : List String)
     (state : Slots) (slot : Nat) (value : Reference.Value) :=
   let base := if fields.isEmpty then (false,ty) else owner ty
   ∃ root, readRoot state slot base.1 = .ok root ∧ Selects rs origin base.2 fields root value
@@ -96,11 +96,11 @@ private theorem resolve (found : Selects rs origin (owner ty).2 fields root valu
 def inputPath (p : Frame.Order.Program) (root : Nat) (fields : List String) : Result Core.PlacePath :=
   if fields.isEmpty then .ok {} else
     let frame := ValueInputs.bodyScope p.script.frame
-    (FieldProjection.resolve p.context.linked.records frame.origin frame.slots[root]!.ty fields).map Prod.fst
+    (FieldProjection.resolve p.context.linked.records frame.layoutSite frame.slots[root]!.ty fields).map Prod.fst
 
 def InRecord (p : Frame.Order.Program) (s : Slots) (slot : Nat) (fields : List String) (value : Reference.Value) :=
   let frame := ValueInputs.bodyScope p.script.frame
-  Reads p.context.linked.records frame.origin frame.slots[slot]!.ty fields s slot value
+  Reads p.context.linked.records frame.layoutSite frame.slots[slot]!.ty fields s slot value
 
 theorem InRecord.read (found : InRecord p s slot fields value) (layout : inputPath p slot fields = .ok path) :
     readPlace s slot path = .ok value := by
@@ -119,7 +119,7 @@ theorem InRecord.read (found : InRecord p s slot fields value) (layout : inputPa
     rw [readPlace,indirect,get]
     exact done
 
-inductive Layout (rs : List Record) (origin : String) : Ty → List String → List Nat → Ty → Prop
+inductive Layout (rs : List Record) (origin : LayoutSite) : Ty → List String → List Nat → Ty → Prop
   | root : Layout rs origin ty [] [] ty
   | field (member : Declared rs origin ty key i child) (tail_ : Layout rs origin child keys js t) :
       Layout rs origin ty (key::keys) (i::js) t
@@ -186,13 +186,13 @@ theorem InRecord.of_read (h : inputPath p slot fields = .ok path) (load : readPl
     that partition. A closed product is read from its record value. -/
 def child? (p : Frame.Order.Program) (slot : Nat) (key : String) : Option Nat := do
   let frame := ValueInputs.bodyScope p.script.frame
-  let (i,t) ← (FieldProjection.field p.context.linked.records frame.origin frame.slots[slot]!.ty key).toOption
+  let (i,t) ← (FieldProjection.field p.context.linked.records frame.layoutSite frame.slots[slot]!.ty key).toOption
   frame.slots.findIdx? (fun s => decide (s.placeHome = some (slot,i) ∧ s.ty = t))
 
 theorem child_spec (picked : child? p slot key = some sub) :
     let frame := ValueInputs.bodyScope p.script.frame
     ∃ i s, frame.slots[sub]? = some s ∧ s.placeHome = some (slot,i) ∧
-      Declared p.context.linked.records frame.origin frame.slots[slot]!.ty key i s.ty := by
+      Declared p.context.linked.records frame.layoutSite frame.slots[slot]!.ty key i s.ty := by
   unfold child? at picked
   obtain ⟨⟨i,t⟩,hit,pos⟩ := Option.bind_eq_some.mp picked
   have from_ {a : Result (Nat × Ty)} (h : a.toOption = some (i,t)) : a = .ok (i,t) := by
@@ -272,7 +272,7 @@ structure Node where
   child : Nat
   deriving DecidableEq, Repr, Inhabited
 
-def declared (p : Frame.Order.Program) := Declared p.context.linked.records (ValueInputs.bodyScope p.script.frame).origin
+def declared (p : Frame.Order.Program) := Declared p.context.linked.records (ValueInputs.bodyScope p.script.frame).layoutSite
 
 inductive Opened (p : Frame.Order.Program) : Nat → List String → List Node → Nat → Prop
   | root : Opened p start [] [] start
@@ -316,7 +316,7 @@ theorem Opened.of_locate (full : locate p slot fields = .ok (leaf,{})) :
     ∃ route, Opened p slot fields route leaf := ⟨_,Opened.traced full⟩
 
 theorem Opened.layout (h : Opened p slot fields route leaf) :
-    Layout p.context.linked.records (ValueInputs.bodyScope p.script.frame).origin
+    Layout p.context.linked.records (ValueInputs.bodyScope p.script.frame).layoutSite
       (typeOf p slot) fields (route.map Node.ordinal) (typeOf p leaf) := by
   induction h with
   | root => exact .root

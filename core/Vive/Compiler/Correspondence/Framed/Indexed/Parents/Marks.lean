@@ -52,14 +52,14 @@ structure Field.Located (x : Fields.Query) (p : Frame.Order.Program) (q : Checke
   input : Capture.operand p.script x.input = .ok (.reg f.copy.src)
   output : Capture.operand p.script x.output = .ok (.reg f.dst)
   width : f.dst < q.decl.slots.length
-  path : FieldProjection.resolve p.graph.records q.decl.origin (Views.kind q f.copy.src) x.names = .ok (f.copy.path,Views.kind q f.dst)
+  path : FieldProjection.resolve p.graph.records q.decl.layoutSite (Views.kind q f.copy.src) x.names = .ok (f.copy.path,Views.kind q f.dst)
   read : Operations.Enabled p q f.pc f.mark.op
 
 def locateField (x : Fields.Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) :
     Result {f // Field.Located x p q f} :=
   match pos : Capture.lookup p.script x.ready, a : Capture.operand p.script x.input, b : Capture.operand p.script x.output with
   | .ok pc,.ok (.reg src),.ok (.reg dst) =>
-    match member : FieldProjection.resolve p.graph.records q.decl.origin (Views.kind q src) x.names with
+    match member : FieldProjection.resolve p.graph.records q.decl.layoutSite (Views.kind q src) x.names with
     | .ok (path,ty) => do
       if leaf : ty = Views.kind q dst ∧ dst < q.decl.slots.length then
         let f := Field.mk pc dst ⟨src,path⟩

@@ -70,7 +70,11 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
   if d.isPrivate || words.head? == some "resource" then
     if let kind :: raw :: fields := words then
       if kind == "record" || kind == "resource" then
-        return ← shapes.importOpaque raw (recordMembers fields)
+        let members := recordMembers fields
+        let shapes ← shapes.importOpaque raw members
+        if let some peer := members.peer then
+          return {shapes with peerLayouts := (peer,d.words) :: shapes.peerLayouts}
+        return shapes
     return shapes
   return shapes.add d.words
 

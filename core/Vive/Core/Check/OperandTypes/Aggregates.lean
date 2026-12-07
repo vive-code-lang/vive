@@ -48,7 +48,7 @@ private theorem member_types (keys : List Nat) (ts : List Field) (len : keys.len
     have later := ih xs (Nat.succ.inj len) (fun p h => all p (.tail _ h))
     simp only [List.map_cons,same,later]
 
-theorem Matched.fields (m : Matched d g) (rs : SameLookup p.records g.records) (home : d.decl.origin = g.caller.origin)
+theorem Matched.fields (m : Matched d g) (rs : SameLookup p.records g.records) (home : d.decl.layoutSite = g.caller.layoutSite)
     (bound : i < g.slots.size) (resolved : fieldsFor p d i names = .ok ids) :
     Members g (g.fields (g.ty i)) i ids := by
   simp only [fieldsFor,pure_bind] at resolved
@@ -88,7 +88,7 @@ theorem Matched.fields (m : Matched d g) (rs : SameLookup p.records g.records) (
   rw [←m.ty,eq,←member_types _ _ width all]
   simp [guard,Env.fields,layout rs found,List.isEmpty_iff.mp ordinary,visible]
 
-theorem Matched.product (m : Matched d g) (rs : SameLookup p.records g.records) (home : d.decl.origin = g.caller.origin)
+theorem Matched.product (m : Matched d g) (rs : SameLookup p.records g.records) (home : d.decl.layoutSite = g.caller.layoutSite)
     (resolved : resolveProduct p d opening name names = .ok op) : HasOperands g op := by
   obtain ⟨_,root,resolved⟩ := bind_ok resolved
   obtain ⟨_,fields,resolved⟩ := bind_ok resolved
@@ -111,13 +111,13 @@ private theorem payload {t : Ty} {opening : Bool}
     cases found
     simp_all [Env.payload,Ty.referent,borrowedMode,payloadType,guard]
 
-theorem Matched.variant (m : Matched d g) (rs : SameLookup p.records g.records) (home : d.decl.origin = g.caller.origin)
+theorem Matched.variant (m : Matched d g) (rs : SameLookup p.records g.records) (home : d.decl.layoutSite = g.caller.layoutSite)
     (resolved : resolveVariant p d opening name arm names = .ok op) : HasOperands g op := by
   obtain ⟨root,index,resolved⟩ := bind_ok resolved
   let t := g.ty root
   let borrowed := borrowedMode opening t
   simp only [pure_bind] at resolved
-  rw [m.ty,home] at resolved
+  rw [m.ty,show d.decl.origin = g.caller.origin from congrArg LayoutSite.file home] at resolved
   split at resolved <;> try contradiction
   rename_i n args eq
   obtain ⟨r,found,resolved⟩ := bind_ok resolved

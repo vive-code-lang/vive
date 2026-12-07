@@ -60,6 +60,9 @@ structure Record where
   mobile : Bool := false
   /-- Fields clients may project through a shared reference to a private record. -/
   readableFields : List String := []
+  /-- A sibling file explicitly authorized to use this product layout. -/
+  peer : Option String := none
+  issuedIn : Option String := none
   /-- An owned local record can require an exact shared view for its lifetime. -/
   anchor : Option Ty := none
   /-- A scoped wrapper owns the position for this specific field of its root. -/
@@ -94,6 +97,23 @@ def Record.canOpenFrom (r : Record) (origin : Option String) : Bool :=
 
 def Record.canReadFieldFrom (r : Record) (origin : Option String) (field : String) : Bool :=
   r.canOpenFrom origin || (!r.isHostOwned && r.readableFields.contains field)
+
+/-- A family can declare a callable in a file that did not author it.
+    An additional layout permission requires both identities to agree. -/
+structure LayoutSite where
+  file : String
+  issuedIn : Option String := none
+
+instance : Coe String LayoutSite := ⟨fun file => {file}⟩
+
+def Record.layoutSite (r : Record) : LayoutSite := ⟨r.origin,r.issuedIn⟩
+
+def Record.layoutAuthority (r : Record) (site : LayoutSite) :=
+  if r.peer == some site.file && site.issuedIn == some site.file && r.issuedIn == some r.origin && !r.isResource && !r.isHostView &&
+      r.cases.isEmpty && r.allocator.isNone && r.disposer.isNone then r.origin else site.file
+
+abbrev Record.canOpenAt (r : Record) (site : LayoutSite) := r.canOpenFrom (some (r.layoutAuthority site))
+abbrev Record.canReadFieldAt (r : Record) (site : LayoutSite) := r.canReadFieldFrom (some (r.layoutAuthority site))
 
 def Record.hasOrderProjection (r : Record) : Bool := r.fields.any (·.isOrderField)
 
@@ -197,6 +217,8 @@ structure Line where
   tailCall : Bool := false
   /-- Preserve the input home of a key snapshot during worker rechecking. -/
   keySnapshot : Bool := false
+  /-- Original file of an ordinary authored header. -/
+  issuedIn : Option String := none
   deriving Repr, Inhabited
 
 def Line.words (ln : Line) := ln.content.words
@@ -377,6 +399,8 @@ structure Proc where
   origin : String := ""
   /-- Public package identity when the implementation can move between source files. -/
   linkageOrigin : Option String := none
+  /-- Resolved file that wrote this declaration, kept across body relabeling. -/
+  issuedIn : Option String := none
   isPrivate : Bool := false
   keyParams : List String := []
   orderParams : List String := []
@@ -410,6 +434,8 @@ structure Proc where
   capabilities : IR.CapabilityFrame := {}
   cold : Bool := false
   deriving Repr, Inhabited
+
+def Proc.layoutSite (p : Proc) : LayoutSite := ⟨p.origin,p.issuedIn⟩
 
 def Proc.foreignSymbol (p : Proc) : Option String :=
   match p.nativeLeaf with

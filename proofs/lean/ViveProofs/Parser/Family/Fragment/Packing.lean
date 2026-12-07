@@ -14,7 +14,7 @@ open Vive.Surface.Frame (Expansion)
 
 def joined (rows : List ExpandedRow) : String := String.intercalate "\n" (rows.map ExpandedRow.text)
 
-def packed (rows : List ExpandedRow) : Expansion := ⟨joined rows,(rows.map ExpandedRow.origin).toArray⟩
+def packed (rows : List ExpandedRow) : Expansion := ⟨joined rows,(rows.map ExpandedRow.origin).toArray,none⟩
 
 theorem pack_eq (rows : Array ExpandedRow) : Expansion.pack rows = packed rows.toList := by
   unfold Expansion.pack packed joined

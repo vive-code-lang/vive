@@ -15,6 +15,7 @@ def WordField (r : Record) (i : Nat) (name : String) : Prop :=
 structure Allocation (d : Proc) (r : Record) (address extent : String) (i j : Nat) : Prop where
   owner : d.args.head!.ty.referent = .named r.name []
   origin : r.origin = d.origin
+  unshared : r.peer = none
   hidden : r.isPrivate
   noCopy : r.derives.contains .duplicate = false
   ordinary : r.anchor = none ∧ r.pairedFields = none ∧ r.cases = []
@@ -39,8 +40,8 @@ theorem allocation (ok : Foreign.regionFields d records address extent = .ok (i,
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj ok)
   have named : r.name = name := by simpa using List.find?_some found
   simp only [Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true',and_assoc] at guard
-  obtain ⟨hidden,origin,dup,properties⟩ := guard
-  refine ⟨r,List.mem_of_find?_eq_some found,by rw [named,ty],origin,hidden,dup,by simpa using properties,field ha,field hb,?_⟩
+  obtain ⟨hidden,origin,peer,dup,properties⟩ := guard
+  refine ⟨r,List.mem_of_find?_eq_some found,by rw [named,ty],origin,by simpa using peer,hidden,dup,by simpa using properties,field ha,field hb,?_⟩
   rintro rfl
   obtain ⟨_,first,_⟩ := field ha
   obtain ⟨_,second,_⟩ := field hb
@@ -50,6 +51,10 @@ theorem Allocation.open_origin (a : Allocation d r address extent i j) (open_ : 
     o = some d.origin := by
   simp [Record.canOpenFrom,a.hidden,a.origin] at open_
   exact open_.2
+
+theorem Allocation.open_site {site : LayoutSite} (a : Allocation d r address extent i j) (opened : r.canOpenAt site) :
+    site.file = d.origin := by
+  simpa [Record.layoutAuthority,a.unshared] using a.open_origin opened
 
 inductive Loan (records : List Record) : Ty → MethodMode → Ty → Prop where
   | edit : Loan records (.named n ts) .edit .mutbytes

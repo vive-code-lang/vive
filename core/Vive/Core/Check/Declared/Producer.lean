@@ -36,7 +36,7 @@ theorem bound (done : Admission.bindBodies p mode {} none = .ok unit) (initial :
   obtain ⟨src,mem,shape⟩ := t.owned hit
   exact published shape (ps src mem)
 
-theorem Clean.valid (ok : Clean d) : Valid rs d.origin (cells d) := by
+theorem Clean.valid (ok : Clean d) : Valid rs d.layoutSite (cells d) := by
   apply valid_plain
   simp only [cells,List.forall_mem_map]
   exact free_append.mpr ok

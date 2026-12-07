@@ -5,6 +5,7 @@ import ViveProofs.CoreSyntax.Composition.Template.Retained
     This includes roots before the first splice, whose positions
     are assigned lazily when the splice first opens. -/
 namespace ViveProofs.CoreSyntax.Composition.Template
+open Parser.Family.Expansion (capturedRows)
 open Parser.Family.Fragment (Tree leaves packed ordinals blocks pieces positions)
 open Vive.Surface.Frame.FamilyFragment.Body (Blocks Piece align start close line Placement)
 open Vive.Surface.Frame.FamilyBody (padding)
@@ -106,10 +107,10 @@ private theorem root_read {k : Nat} (hit : ts[k]? = some (.leaf r)) :
   rw [cut,List.getElem?_append_right (by omega)]
   simp [leaves]
 
-theorem Emitted.literal {k : Nat} (h : Emitted path prep trees out) (hit : trees[k]? = some (.leaf r)) :
-    ∃ (ys : List ExpandedRow) (i width : Nat), packed ys = out ∧ ys[i]? = some (align r width) ∧
+theorem Emitted.literal {k : Nat} (h : Emitted path deps prep trees out) (hit : trees[k]? = some (.leaf r)) :
+    ∃ (ys : List ExpandedRow) (i width : Nat), capturedRows (some path) deps ys = out ∧ ys[i]? = some (align r width) ∧
       out.site? (i+1) = some (align r width).origin := by
-  suffices point : ∃ (ys : List ExpandedRow) (i width : Nat), packed ys = out ∧ ys[i]? = some (align r width) by
+  suffices point : ∃ (ys : List ExpandedRow) (i width : Nat), capturedRows (some path) deps ys = out ∧ ys[i]? = some (align r width) by
     obtain ⟨ys,i,w,rfl,idx⟩ := point
     exact ⟨ys,i,w,rfl,idx,Parser.Family.Fragment.site_iff.mpr ⟨_,idx,rfl⟩⟩
   have source := root_read hit

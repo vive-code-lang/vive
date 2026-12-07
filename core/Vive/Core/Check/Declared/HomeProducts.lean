@@ -16,12 +16,12 @@ abbrev cell (s : Slot) : Cell := ⟨s.ty,s.placeHome,s.brand⟩
 abbrev Frame := List Cell
 abbrev frame (slots : Array Slot) := slots.toList.map cell
 
-structure Agrees (rs : List Record) (origin : String) (xs : Frame) (g : Env) : Prop where
+structure Agrees (rs : List Record) (origin : LayoutSite) (xs : Frame) (g : Env) : Prop where
   records : findDecl? rs Record.name = g.record
-  origin : origin = g.caller.origin
+  origin : origin = g.caller.layoutSite
   slots : ∀ {i c}, xs[i]? = some c → Typed g i c.1
 
-variable {origin : String} {xs ys : Frame} {i : Nat}
+variable {origin : LayoutSite} {xs ys : Frame} {i : Nat}
 
 theorem Agrees.prefix (h : Agrees rs origin ys g) (a : xs <+: ys) : Agrees rs origin xs g := by
   obtain ⟨tail,rfl⟩ := a
@@ -42,7 +42,7 @@ theorem Groups.operands (all : Groups g plan) (op_ : PlaceOperands.Planned plan 
 theorem Agrees.fresh (h : Agrees rs origin (xs ++ ys) g)
     (root : xs[i]?.map Cell.ty = some (.named n ts))
     (found : findDecl? rs Record.name n = some r)
-    (opened : (r.canOpenFrom (some origin) && r.cases.isEmpty) = true)
+    (opened : (r.canOpenAt origin && r.cases.isEmpty) = true)
     (fields : ys.map Cell.ty = (r.fieldsAt ts).map Field.ty) :
     Members g (g.fields (g.ty i)) i (List.range' xs.length ys.length) := by
   obtain ⟨c,hit,ty⟩ := Option.map_eq_some.mp root

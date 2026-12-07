@@ -24,7 +24,11 @@ def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=
-  if Rows.any source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source families codes else pure none
+  if Rows.any source familyHead then do
+    let expanded ← Surface.Frame.expandFamilies (file.getD "<source>") source families codes
+    let localFamilyFile := file.filter fun path => !families.fold (fun conflict _ family => conflict || family.file == path) false
+    return expanded.map fun e => {e with localFamilyFile}
+  else pure none
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
     call modes come from the same captured sources, including package replay. -/
@@ -167,7 +171,9 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
 /-- Map locations in expanded source back to the originating file or template. -/
 def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=
   let locate := expanded.locate
-  {d with header := locate d.header, body := d.body.map locate}
+  let template := (expanded.site? d.header.number).bind (·.file)
+  {d with header := locate d.header, body := d.body.map locate,
+          localHeader := d.localHeader && (template.isNone || template == expanded.localFamilyFile)}
 
 def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)
     (types : Surface.Frame.TypeNames) (expanded : Except String (Option Surface.Frame.Expansion)) :
@@ -698,6 +704,10 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     codeGroups := codeGroups.addProvider file provider
     shapes := provider.shapes.direct.fold (fun index name shape => index.insert name (file,shape)) shapes
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
+  let peerLayouts : Std.HashMap String Surface.Frame.RecordShapes := headers.fold (fun layouts file provider =>
+    provider.shapes.peerLayouts.foldl (fun views (peer,decl) =>
+      let target := peerPath file peer
+      views.insert target ((views.getD target {}).add decl)) layouts) {}
   publicCalls := publicCalls.bindAliases
   -- The header pass sees only the defining file. Attach any missing
   -- public alias shapes once the imports are known. Aliases and bodies
@@ -729,6 +739,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let env := FrameInterface.importProviders calls deps headers codeGroups paths
     let env := if shapes.isEmpty || deps.isEmpty then env else
       {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths), selectedNames}}
+    let env := {env with shapes := (peerLayouts[file]?).elim env.shapes env.shapes.includeDirect}
     let visibleRows := if rowOrigins.isEmpty then env.codes.inheritedRows? else rowOrigins.lookup? paths
     imported := imported.insert file {env with codes := {env.codes with inheritedRows? := visibleRows}}
   let readerTypes? := if retainReaderTypes then some nominalTypes else none

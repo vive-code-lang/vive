@@ -60,7 +60,7 @@ private def traverse (x : PathRead) (p : Frame.Order.Program) (q : CheckedProc) 
     let base ← Indexed.Residents.origin x p q sites first.value.ready
     let ty := (FieldLoan.owner (Indexed.Views.kind q base.val)).2
     let fields := (rest.getLast?.getD first).fields
-    let (_,leaf) ← FieldProjection.resolve p.graph.records q.decl.origin (Indexed.Views.kind q slot) fields
+    let (_,leaf) ← FieldProjection.resolve p.graph.records q.decl.layoutSite (Indexed.Views.kind q slot) fields
     let grant ← Indexed.Residents.traverse p q sites stop leaf ty base.val first rest
     if same : Coincides grant.val slot path then
       return ⟨first,rest,base.val,ty,leaf,grant.val,labels,coords,base.property,rfl,grant.property,same⟩
