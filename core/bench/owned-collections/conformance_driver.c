@@ -13,6 +13,7 @@ extern bool vive_cc_ring(uint64_t *);
 extern bool vive_cc_cluster(uint64_t *);
 extern bool vive_cc_set_probe(uint64_t *);
 extern bool vive_cc_set_reuse(uint64_t *);
+extern bool vive_cc_small_rows(uint64_t *);
 extern bool vive_cc_map_growth(uint64_t *);
 extern bool vive_cc_full_collision(uint64_t *);
 extern bool vive_cc_abandon(uint64_t *);
@@ -214,6 +215,7 @@ int main(void) {
     check_growth("cluster", vive_cc_cluster, 7, 7006, 6006, NULL);
     check_set_probe();
     check("set_reuse", vive_cc_set_reuse, 0, -1, 148);
+    check_growth("small_rows", vive_cc_small_rows, SIZE_MAX, 2, 1, NULL);
     check_growth("map_growth", vive_cc_map_growth, 14, 7056, 6042, map_order);
     check("abandon", vive_cc_abandon, 0, -1, 83);
     /* After the deque remainder (0) and missed query (5), the ticket frees

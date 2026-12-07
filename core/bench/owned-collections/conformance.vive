@@ -1,3 +1,4 @@
+import ../../std/small_buffer.vive
 import ../../std/owned_hash_set.vive
 import ../../std/owned_hash_map.vive
 import ../../std/owned_deque.vive
@@ -657,3 +658,32 @@ caller_only:
 failed:
   return err
 end
+
+struct Interval start width:word
+
+private check_prefix rows:&SmallBuffer<Interval> count:word
+  prefix := rows.small_items()?
+  guard prefix.len == count && prefix[0].start == 5 && prefix[0].width == 9
+  if count == 2 then guard prefix[1].start == 14 && prefix[1].width == 16
+
+fn small_rows() -> result:word
+  using rows:SmallBuffer<Interval> = ..0
+  rows.small_push_reserved(Interval(5 7))?
+  part := 2
+  expand EditSmall cells rows
+    cells[0].width += part
+  check_prefix(&rows, 1)?
+  if !try small_reserve rows 2
+    check_prefix(&rows, 1)?
+    return 1
+  rows.small_push_reserved(Interval(0 7))?
+  expand EditSmall cells rows
+    cells[1].start = cells[0].start + cells[0].width
+    cells[1].width += cells[0].width
+  check_prefix(&rows, 2)?
+  if !try small_reset rows 4
+    check_prefix(&rows, 2)?
+    return 1
+  empty := rows.small_items()?
+  guard !empty.len
+  return 2

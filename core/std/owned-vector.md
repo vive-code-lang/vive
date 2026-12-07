@@ -2,6 +2,36 @@
 
 Use `Vector<T>` for a contiguous sequence whose elements may own other allocations. Pushing transfers an element into the vector. Popping transfers the same element back to the caller. A shared lookup lends it in place. Import [owned_vector.vive](owned_vector.vive) to use these operations with a record of your own.
 
+## Build a short output
+
+[`SmallBuffer<T>`](small_buffer.vive) stores one plain row inline. A larger
+reservation allocates a buffer that later calls can reuse. Choose a
+copyable row type with a zero initializer. Keep the fields under the
+library's control.
+
+```vive
+import std/small_buffer.vive
+struct Interval start width:word
+
+fn finish() -> :word
+  using rows:SmallBuffer<Interval> = ..0
+  rows.small_push_reserved(Interval(5 8))?
+  expand EditSmall cells rows
+    cells[0].width += 1
+  prefix := rows.small_items()?
+  return prefix[0].width
+```
+
+`small_push_reserved` appends one row and refuses when full.
+`small_reserve` takes the total capacity you need and keeps the live rows.
+`small_reset` makes room and starts a new, empty sequence. If allocation
+fails, both operations leave the live rows unchanged.
+
+`small_items` lends the initialized prefix without copying it. Use
+`EditSmall` for a mutable view scoped to its body. The
+[allocation failure example](../bench/owned-collections/conformance.vive)
+edits rows on both sides of the first allocation.
+
 ## Start with a repeated value
 
 Use `buffer.repeat` to initialize a fresh buffer from one copyable value. The element type comes from the buffer. This example creates independently editable counters without a library import.

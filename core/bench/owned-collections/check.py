@@ -16,7 +16,7 @@ CORE = HERE.parents[1]
 SOURCE = HERE / "conformance.vive"
 EXAMPLE = CORE / "examples/owned-collections.vive"
 PROBES = {"forwarded_owner": 587, "identity": 73, "replacement": 4129, "full_collision": 1, "ring": 1034, "cluster": 7006, "set_probe": 577,
-          "set_reuse": 148, "map_growth": 7056, "abandon": 83, "example": 42}
+          "set_reuse": 148, "small_rows": 2, "map_growth": 7056, "abandon": 83, "example": 42}
 
 
 def source_proc(name):
@@ -175,7 +175,7 @@ def check_native(vive, native, tmp, sanitize):
             reference(vive, name, int(value), int(denied))
         else:
             assert int(value) == PROBES[name], row
-    required = {"ring", "map_growth", "set_probe"}
+    required = {"small_rows", "ring", "map_growth", "set_probe"}
     observed = {name for name, _ in faults}
     assert len(set(faults)) == len(faults) and required <= observed <= required | {"cluster"}, faults
     denials = ", ".join(f"{name}@{attempt}" for name, attempt in faults)
