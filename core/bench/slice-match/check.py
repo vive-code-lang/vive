@@ -60,6 +60,9 @@ def sample_cases():
 def refusals(tmp):
     imp = os.path.relpath(CORE/"std/slice_match.vive", tmp)
     bad = [
+        ("record Item order rank:word payload:word derive copy forget\n"
+         "proc bad in a:slice<Item> b:slice<Item> same?:word ok = same err =\n"
+         "  call slice_equal<Item> a b same else miss\n  return ok", "key bound"),
         ("proc bad in vec:Vector<word> ok = err =\n"
          "  locals data:slice<word> pat:slice<word> rest:slice<word> n:word\n"
          "  slice.open data vec 0 0 else no_data\n  slice.open pat vec 0 0 else no_pattern\n"

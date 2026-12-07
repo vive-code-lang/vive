@@ -9,17 +9,19 @@ fn slice_equal_words(edit data other:word[]) -> same
   slice.eq_words same data other
 
 fn slice_contains<T>(edit data:T[], edit needle:&T) -> found
-  let same
-  for item in &data
+  let item:&T, same
+  len = data.len
+  i = 0
+  next:
+  if i < len
+    slice.get item data i ?
     ref.eq same item needle
-    if same == 1 return 1
+    drop(item)
+    if same != 1
+      i +%= 1
+      goto next
+    return 1
   return 0
-
-private fn slice_edge_match<T> edit data pattern:T[] back -> same
-  size = pattern.len
-  if size > data.len return 0
-  first = if back then data.len -% size else 0
-  return slice_equal_from(data pattern first)?
 
 static for (kind, value) in [(starts, 0), (ends, 1)]
   fn slice_{kind}_with<T>(edit data pattern:T[]) -> same

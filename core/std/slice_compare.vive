@@ -2,24 +2,53 @@
 
 places: word
 
-# Callers establish the extent before borrowing the first pair.
-private slice_equal_from<T> open in slice_match.vive data other:T[] first:word =>
-  let equal
-  for i in ..other.len
-    a := &data[first +% i]
-    b := &other[i]
+private slice_edge_match<T> open in slice_match.vive edit data pattern:T[] back -> same
+  let a b:&T, equal
+  n = data.len
+  k = pattern.len
+  guard k <= n else absent
+  first = n -% k
+  select.eq first back 0 0 first
+  i = 0
+  while i < k
+    at = first +% i
+    slice.get a data at else invalid
+    slice.get b pattern i else release
     ref.eq equal a b
-    if !equal return 0
+    drop a, b
+    guard equal != 0 else absent
+    i +%= 1
   return 1
-
-# Compare entire views by the declared equality of their residents.
-fn slice_equal<T> data other:T[] => data.len == other.len && slice_equal_from(.., 0)?
+  absent:
+  return 0
+  release:
+  drop(a)
+  invalid:
+  fail
 
 fn slice_is_sorted<T>(edit data:T[]) -> sorted
-  let order
-  for i in 1..data.len
-    a := &data[i -% 1]
-    b := &data[i]
-    ref.cmp order a b
-    if order == 2 return 0
-  return 1
+  let previous item:&T, order
+  len = data.len
+  i = 1
+  next:
+  guard i < len else ordered
+  j = i -% 1
+  slice.get previous data j else invalid
+  slice.get item data i else release
+  ref.cmp order previous item
+  drop previous, item
+  if order != 2
+    i +%= 1
+    goto next
+    ordered:
+    return 1
+  return 0
+  release:
+  drop(previous)
+  invalid:
+  fail
+
+# Compare entire views by the structural equality of their residents.
+fn slice_equal<T> data other:T[] -> same
+  if data.len != other.len return 0
+  slice_edge_match data other 0 same?
