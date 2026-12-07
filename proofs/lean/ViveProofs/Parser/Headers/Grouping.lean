@@ -5,7 +5,7 @@ import ViveProofs.Parser.Headers.Start
     spaced, top-level boundary between groups. -/
 namespace ViveProofs.Parser.Headers.Direct
 open Vive.Surface (Token)
-open Vive.Surface.Frame.Logical.Direct (consume separator afterDefault? completes scan)
+open Vive.Surface.Frame.Logical.Direct (consume separator afterDefault? bodyMarker completes scan)
 abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
 def Boundary (st : Context) (prior t next : Token) :=
@@ -30,7 +30,7 @@ def End (st : Context) (ts : Array Token) (i : Nat) (t : Token) :=
       (st.inputs ∧ t.text ∈ ["->","!"]))
 
 theorem completes_iff : completes st ts i t.text ↔ End st ts i t := by
-  simp [completes,End,afterDefault_iff,and_assoc]
+  simp [completes,bodyMarker,End,afterDefault_iff,and_assoc]
 
 inductive Grouping (ts : Array Token) : Nat → Context → List Token → Nat → Prop
   | end_ (last : ts.size ≤ i+1) : Grouping ts i st [] i

@@ -94,9 +94,11 @@ def afterDefault? (ts : Array Token) (i : Nat) : Option String :=
   let j := i + if ts[i+1]?.any (·.text == "-") then 2 else 1
   if ts[j]?.any (·.text.front.isDigit) then ts[j+1]?.map (·.text) else none
 
+def bodyMarker (ts : Array Token) (i : Nat) (word : String) (results : Bool) :=
+  (word == "=" && (!results || afterDefault? ts i != some "!")) || word == "=>"
+
 def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
-  g.nesting == 0 && ((word == "=" && (g.inputs || afterDefault? ts i != some "!")) ||
-    word == "=>" || (g.inputs && ["->","!"].contains word))
+  g.nesting == 0 && (bodyMarker ts i word (!g.inputs) || (g.inputs && ["->","!"].contains word))
 
 def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array Token × Nat :=
   if h : i+1 < ts.size then

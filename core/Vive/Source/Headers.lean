@@ -250,7 +250,7 @@ def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := 
   let mut out := #[]
   let mut start := 0
   -- An index in an inline expression uses its lexical values.
-  let headerEnd := (Frame.Logical.bodyMarker? ts).getD ts.size
+  let headerEnd := (Frame.Logical.bodyMarker? ts (results := true)).getD ts.size
   for (i,stop) in dimensionUses ts headerEnd do
     let some value := env.bindings[Frame.Dimension.key (ts.extract i stop)]? | continue
     out := (out ++ ts.extract start i).push {ts[i]! with text := value}

@@ -4,11 +4,12 @@ import Vive.Surface.Frame.Logical.Provider
 
 namespace Vive.Surface.Frame.Logical
 
-/-- Skip defaults inside the parenthesized input list. -/
-def bodyMarker? (ts : Array Token) : Option Nat := Id.run do
+/-- Signature-only declarations reject any top-level initializer.
+    When reading types, include refusal slots after a result default. -/
+def bodyMarker? (ts : Array Token) (results := false) : Option Nat := Id.run do
   let mut depth := 0
   for t in ts, i in [:ts.size] do
-    if depth == 0 && (t.text == "=" || t.text == "=>") then return some i
+    if depth == 0 && Direct.bodyMarker ts i t.text results then return some i
     depth := Direct.nesting depth t.text
   return none
 

@@ -41,8 +41,11 @@ private fn next x =>
   guard x
   return x +% 1
 private fn full x -> key, note width = 0, x, 8
-private fn decode x -> value:word delta:i8=-2 ! offset:word reason:u8
-  if x == 0 fail 5, 6
+codes Packet
+  Header=5
+end
+private fn decode x -> value:word delta:i8=-2 ! offset:word reason:u8[Packet::Header + 1]
+  if x == 0 fail 5, ..0
   return x
 fn caller mode x -> key, note width=13
   if mode == 0 return next(x)?
@@ -56,7 +59,7 @@ fn caller mode x -> key, note width=13
   if mode == 5
     if try decode(x, value, delta, offset, reason)
       return value, delta.bits & 255, 0
-    return offset, reason, 1
+    return offset, reason.len, 1
   fail
 """, [WORD, WORD])
     assert observe(fn, 0, 4) == (5, 13, 13)
