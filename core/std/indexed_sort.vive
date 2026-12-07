@@ -11,10 +11,7 @@ fragment IndexedInsertion child compare swap
   if order == 0
     drop(order)
     if probing != 0
-      progress = i - base
-      available = order_repair_credit(progress)?
-      guard moved < available else stopped
-      drop(available)
+      guard order_repair_credit(i - base)? > moved else stopped
       moved += 1
     swap child j before ?
     j = before

@@ -21,7 +21,7 @@ private def entry (v : Region w) (data : Storage) (testing : Bool) (b : Bank) :=
   ((((w.child data b).set 4 (reg (v.pos 0))).set 5 (reg (v.pos v.n))).put 6 (flag testing)).set 7 none
 
 private def state (v : Region w) (data : Storage) (testing : Bool) (i used : Nat) (b : Bank) :=
-  ((((entry v data testing b).set 8 (reg (v.pos i))).set 9 (reg used)).set 12 none).set 15 none
+  (((entry v data testing b).set 8 (reg (v.pos i))).set 9 (reg used)).set 12 none
 
 private def inserting (v : Region w) (data : Storage) (testing : Bool) (i j used : Nat) (b : Bank) := (state v data testing i used b).set 10 (reg (v.pos j))
 
@@ -29,7 +29,7 @@ def result (v : Region w) (testing : Bool) (i j spent : Nat) (start : Storage) (
   ∃ status total last, after = m ∧ ok = status.ok ∧ out = args v last testing status.signal ∧ v.ready last ∧ (ok = false → w.mayRefuse) ∧
     Pass w.order v.n testing i j spent (v.read start) status (v.read last) total
 
-private abbrev PC (g : Engine p) (pol : RunPolicy) := At p pol g.insertion.proc 19
+private abbrev PC (g : Engine p) (pol : RunPolicy) := At p pol g.insertion.proc 18
 
 variable {v : Region w} {testing : Bool} (g : Engine p) (a : g.Accepts w) {i : Nat} (range : i < v.n)
 
@@ -54,12 +54,12 @@ private theorem interchange (ready : v.ready data) (pos : k+1 ≤ i) (budget : c
     (earlier : w.order.le (v.read data (k+1)) (v.read data k))
     (more : ∀ (t : Storage), v.ready t → charge testing used < UInt64.size → ∀ b,
       PC g pol 8 m (inserting v t testing i k (charge testing used) b) (result v testing i k (charge testing used) t m)) (b : Bank) :
-    PC g pol 21 m (moving v data testing i k (charge testing used) b) (result v testing i (k+1) used data m) := by
-  refine g.exchange (g.insertion_.site 21) ready.1 (i := v.pos (k+1)) (j := v.pos k)
+    PC g pol 19 m (moving v data testing i k (charge testing used) b) (result v testing i (k+1) used data m) := by
+  refine g.exchange (g.insertion_.site 19) ready.1 (i := v.pos (k+1)) (j := v.pos k)
     (v.member (by omega)) (v.member (by omega)) rfl (fun _ => rfl) ?_
   intro t live changed
   obtain ⟨valid,same⟩ := v.exchanged ready live changed
-  refine At.write (g.insertion_.site 22) 10 (v.pos k).toUInt64 rfl (At.jump (g.insertion_.site 23) ?_)
+  refine At.write (g.insertion_.site 20) 10 (v.pos k).toUInt64 rfl (At.jump (g.insertion_.site 21) ?_)
   apply At.weaken (At.rebase (more t valid budget) rfl)
   rintro ok out last ⟨status,total,ys,mem,tag,fields,live,permit,pass⟩
   rw [same] at pass
@@ -79,19 +79,17 @@ private theorem shift (ready : v.ready data) (pos : k+1 ≤ i) (budget : used < 
   refine At.advance (g.insertion_.site 13) (ok := false) (after := m) (t := moving v data true i k used b) rfl ?_
   refine At.compute (g.insertion_.site 14) 13 (v.distance i) rfl ?_
   obtain ⟨fuel,ran⟩ := Credit.budget (m := m) (pol := pol) g.tuning width
-  refine At.call g.tuning.credit (g.insertion_.site 15) (·.set 15 (reg (credit i))) ran rfl (by exact Nat.le_refl 2)
+  refine At.clear (g.insertion_.site 15) 14 rfl ?_
+  refine At.call g.tuning.credit (g.insertion_.site 16) (·.set 14 (reg (credit i))) ran rfl (by exact Nat.le_refl 2)
     (restore_set (by simp) rfl) ?_
-  refine At.write (g.insertion_.site 16) 14 (credit i).toUInt64 rfl ?_
-  refine At.clear (g.insertion_.site 17) 15 rfl ?_
-  refine At.lt (g.insertion_.site 18) budget bound rfl rfl ?_ ?_
+  refine At.lt (g.insertion_.site 17) budget bound rfl rfl ?_ ?_
   · intro can
-    refine At.drop (g.insertion_.site 19) (credit i).toUInt64 rfl rfl ?_
-    refine At.compute (g.insertion_.site 20) 9 (inc used) rfl ?_
+    refine At.compute (g.insertion_.site 18) 9 (inc used) rfl ?_
     have next : charge true used < UInt64.size := by change used+1 < UInt64.size; omega
     exact At.rebase (interchange g range ready pos next (fun _ => can) earlier more) rfl
   · intro halt
-    refine At.write (g.insertion_.site 28) 7 0 rfl ?_
-    exact At.finish (g.insertion_.site 29) (args v data true (word 0)) rfl
+    refine At.write (g.insertion_.site 26) 7 0 rfl ?_
+    exact At.finish (g.insertion_.site 27) (args v data true (word 0)) rfl
       ⟨.stopped,used,data,rfl,rfl,rfl,ready,by simp,.stopped rfl range earlier (by omega)⟩
 
 include a range in
@@ -118,14 +116,14 @@ private theorem inner (next : Next g pol v testing i m) {j used : Nat} {data : S
           exact At.rebase (shift g range ready pos budget compare more) rfl
         · intro later
           have compare := compare.right later
-          refine At.drop (g.insertion_.site 24) raw rfl rfl (At.jump (g.insertion_.site 25) ?_)
+          refine At.drop (g.insertion_.site 22) raw rfl rfl (At.jump (g.insertion_.site 23) ?_)
           apply At.rebase (advance g range next ready budget ?_) rfl
           intro p eq
           have : p = k := by omega
           subst p
           exact compare
       · intro denied
-        exact At.finish (g.insertion_.site 30) (args v data testing none) rfl ⟨.refused,used,data,rfl,rfl,rfl,ready,fun _ => denied,.refused range⟩
+        exact At.finish (g.insertion_.site 28) (args v data testing none) rfl ⟨.refused,used,data,rfl,rfl,rfl,ready,fun _ => denied,.refused range⟩
   · intro empty
     unfold Region.pos at empty
     exact At.rebase (advance g range next ready budget (by intro p h; omega)) rfl
@@ -142,8 +140,8 @@ private theorem loop {i : Nat} (fit : v.pos i < UInt64.size) (data : Storage) (u
     exact inner g a inside next (Nat.le_refl _) ready budget b
   · intro high
     unfold Region.pos at high
-    refine At.write (g.insertion_.site 26) 7 1 rfl ?_
-    exact At.finish (g.insertion_.site 27) (args v data testing (word 1)) rfl
+    refine At.write (g.insertion_.site 24) 7 1 rfl ?_
+    exact At.finish (g.insertion_.site 25) (args v data testing (word 1)) rfl
       ⟨.complete,used,data,rfl,rfl,rfl,ready,by simp,.done (by omega)⟩
 termination_by v.n-i
 decreasing_by omega
@@ -151,10 +149,10 @@ decreasing_by omega
 include a in
 theorem run (safe : v.pos 1 < UInt64.size) (ready : v.ready data) :
     Produces p pol (Machine.frame g.insertion.proc (args v data testing none)) m (result v testing 1 1 0 data m) := by
-  refine beginWorker g.insertion_ (n := 19) (s := entry v data testing Bank.empty) ?_ (by simp only [args,fields,Window.childArgs,Window.args,Array.toList_append]; rfl)
-  refine At.write (g.insertion_.site 0) 16 (v.pos 0).toUInt64 rfl ?_
-  refine At.write (g.insertion_.site 1) 17 (v.pos v.n).toUInt64 rfl ?_
-  refine At.write (g.insertion_.site 2) 18 (flag testing) rfl ?_
+  refine beginWorker g.insertion_ (n := 18) (s := entry v data testing Bank.empty) ?_ (by simp only [args,fields,Window.childArgs,Window.args,Array.toList_append]; rfl)
+  refine At.write (g.insertion_.site 0) 15 (v.pos 0).toUInt64 rfl ?_
+  refine At.write (g.insertion_.site 1) 16 (v.pos v.n).toUInt64 rfl ?_
+  refine At.write (g.insertion_.site 2) 17 (flag testing) rfl ?_
   refine At.write (g.insertion_.site 3) 8 (v.pos 0).toUInt64 rfl ?_
   refine At.write (g.insertion_.site 4) 9 0 rfl ?_
   refine At.compute (g.insertion_.site 5) 8 (v.after 0) rfl ?_
