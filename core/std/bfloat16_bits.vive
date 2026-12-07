@@ -4,7 +4,7 @@ places: word
 arithmetic wrapping
 
 # Embed the low 16 bits exactly, including signaling NaNs and their payloads.
-fn bf16_bits_to_f32_bits bits -> wide = bits.bits[..16] << 16
+fn bf16_bits_to_f32_bits bits -> wide = (bits & 65535) << 16
 
 # Numeric widening maps either sign of NaN to the same quiet binary32 NaN.
 fn bf16_bits_to_canonical_f32_bits bits -> wide
@@ -21,7 +21,8 @@ fn bf16_bits_to_f32_flush_bits bits -> wide
   select.lt wide f32.inf.bits mag f32.nan.bits clean
 
 fragment RoundBfloat bits rounded
-  rounded = (bits + 0x7fff + bits.bits[16]).low
+  odd = (bits & 65536) >> 16
+  rounded = (bits + 32767 + odd) & u32.max
 
 # Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
 fn f32_bits_to_bf16_bits bits -> narrow
@@ -43,19 +44,23 @@ fn f32_bits_to_bf16_flush_bits bits -> narrow
 # Complete rows have one dword for every halfword.
 fragment BfloatExtent wide narrow
   count = wide.len >> 2
-  guard !(wide.len & 3), narrow.len == count << 1
+  guard wide.len & 3 == 0, narrow.len == count << 1
 
 family BfloatWiden operation convert
   fn operation edit dst:mutbytes src:bytes
     expand BfloatExtent dst src
-    for i, bits in src.u16le
-      dst.u32le[4 * i] = convert(bits)?
+    for i in ..count
+      bits = src.u16le[i << 1]
+      wide = convert(bits)?
+      dst.u32le[i << 2] = wide
 
 family BfloatNarrow operation convert
   fn operation edit dst:mutbytes src:bytes
     expand BfloatExtent src dst
-    for i, bits in src.u32le
-      dst.u16le[2 * i] = convert(bits)?
+    for i in ..count
+      bits = src.u32le[i << 2]
+      narrow = convert(bits)?
+      dst.u16le[i << 1] = narrow
 
 static for kind in [f32 canonical_f32 f32_flush]
   instantiate BfloatWiden bf16_to_{kind}_row bf16_bits_to_{kind}_bits
@@ -71,5 +76,5 @@ fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
     magnitude := i32(bits & i32.max)
     if magnitude > largest then largest = magnitude
     expand RoundBfloat bits rounded
-    dst.u16le[2 * i] = rounded >> 16
+    dst.u16le[i << 1] = rounded >> 16
   guard largest < 0x7f7f8000

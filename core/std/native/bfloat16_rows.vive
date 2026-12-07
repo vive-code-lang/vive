@@ -3,27 +3,26 @@ import ../bfloat16_rows_api.vive
 places: word
 places dst:mutbytes, src low high:bytes
 
+fragment BfloatConstant bits reg
+  |> mov ${bits}, %%eax
+  |> vpbroadcastd %%eax, %%zmm{reg}
+
 # VFIXUPIMM selects the supplied quiet NaN for both NaN classes.
 # VCVTNEPS2BF16 rounds to nearest and flushes subnormal inputs.
 fragment BfloatControls
-  instructions
-    mov $0x7fc00000, %eax
-    vpbroadcastd %eax, %zmm0
-    mov $0x11111100, %eax
-    vpbroadcastd %eax, %zmm1
+  expand BfloatConstant 0x7fc00000 0
+  expand BfloatConstant 0x11111100 1
 
-fragment BfloatNaN(input, output)
-  instructions
-    |> vmovdqa32 %%zmm0, %%zmm{output}
-    |> vfixupimmps $0, %%zmm1, %%zmm{input}, %%zmm{output}
+fragment BfloatNaN input output
+  |> vmovdqa32 %%zmm0, %%zmm{output}
+  |> vfixupimmps $0, %%zmm1, %%zmm{input}, %%zmm{output}
 
 fragment BfloatPair
-  expand BfloatNaN(2, 4)
-  expand BfloatNaN(3, 5)
-  instructions
-    vcvtne2ps2bf16 %zmm4, %zmm5, %zmm4
+  expand BfloatNaN 2 4
+  expand BfloatNaN 3 5
+  | vcvtne2ps2bf16 %%zmm4, %%zmm5, %%zmm4
 
-private asm fn bfloat_row(edit dst, src)
+private asm fn bfloat_row edit dst, src
   target x86_64 cpu.avx512f cpu.avx512bf16
   clobber rax zmm[0..6]
   expand BfloatControls
@@ -40,23 +39,22 @@ private asm fn bfloat_row(edit dst, src)
     jb 1b
 end
 
-fn native_f32_to_bf16_flush_row(edit dst, src)
+fn native_f32_to_bf16_flush_row edit dst, src
   if src.len && !(src.len & 127) && dst.len == (src.len >> 1)
     if try bfloat_row(..) return
   f32_to_bf16_flush_row(..)?
 
-signature ReadWords(edit dst, src control)
-signature EditWords(edit dst, control)
+signature ReadWords edit dst, src control
+signature EditWords edit dst, control
 
-fragment StartWords(group)
+fragment WordBlocks group
   instructions
     xor %eax, %eax
     .p2align 5
     1:
     .irp off,0,64,128,192
     |> .if \off < {group}
-
-fragment NextWords(group)
+  ..body
   instructions
     .endif
     .endr
@@ -64,35 +62,30 @@ fragment NextWords(group)
     cmp %[dst_len], %rax
     jb 1b
 
-family WordLeaves(name, body, group)
-  private asm fn {name}_read:ReadWords
-    expand body(src, group)
-  end
+family WordLeaves name body group
+  static for mode input schema in [read src ReadWords, edit dst EditWords]
+    private asm fn {name}_{mode}:schema
+      expand body input group
+    end
 
-  private asm fn {name}_edit:EditWords
-    expand body(dst, group)
-  end
-
-fragment NarrowWords(source, group)
+fragment NarrowWords source group
   target x86_64 cpu.avx512f cpu.avx512bf16
   clobber rax zmm[0..5]
   expand BfloatControls
   instructions
     vpbroadcastd %k[control], %zmm2
-  expand StartWords(group)
-  instructions
+  expand WordBlocks group
     |> vmovdqu32 \off(%[{source}],%%rax), %%zmm3
-  expand BfloatNaN(3, 4)
-  instructions
-    vcvtneps2bf16 %zmm4, %ymm3
-    vpmovzxwd %ymm3, %zmm3
-    vpord %zmm3, %zmm2, %zmm3
-    vmovdqu32 %zmm3, \off(%[dst],%rax)
-  expand NextWords(group)
+    expand BfloatNaN 3 4
+    instructions
+      vcvtneps2bf16 %zmm4, %ymm3
+      vpmovzxwd %ymm3, %zmm3
+      vpord %zmm3, %zmm2, %zmm3
+      vmovdqu32 %zmm3, \off(%[dst],%rax)
 
 # Advance equally within the two rows. RAX walks the dense plane;
 # RCX advances by an additional pitch adjustment between rows.
-fragment StartPlanes
+fragment PlaneBlocks size gap
   instructions
     xor %eax, %eax
     xor %ecx, %ecx
@@ -100,8 +93,7 @@ fragment StartPlanes
     .p2align 5
     1:
     .irp skip,0,64
-
-fragment NextPlanes(size, gap)
+  ..body
   instructions
     .endr
     add $128, %rax
@@ -115,21 +107,20 @@ fragment NextPlanes(size, gap)
 
 # Two input planes can share a stride. The index vector interleaves
 # the two halves after the hardware conversion concatenates them.
-private asm fn interleave(edit dst, low high line skip)
+private asm fn interleave edit dst, low high line skip
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512bf16
   clobber rax rcx rdx zmm[0..7]
   expand BfloatControls
   instructions
     vmovdqu64 3f(%rip), %zmm6
-  expand StartPlanes
-  instructions
-    vmovdqu32 \skip(%[low],%rcx), %zmm2
-    vmovdqu32 \skip(%[high],%rcx), %zmm3
-  expand BfloatPair
-  instructions
-    vpermw %zmm4, %zmm6, %zmm4
-    vmovdqu32 %zmm4, \skip(%[dst],%rax)
-  expand NextPlanes(dst_len, skip)
+  expand PlaneBlocks dst_len skip
+    instructions
+      vmovdqu32 \skip(%[low],%rcx), %zmm2
+      vmovdqu32 \skip(%[high],%rcx), %zmm3
+    expand BfloatPair
+    instructions
+      vpermw %zmm4, %zmm6, %zmm4
+      vmovdqu32 %zmm4, \skip(%[dst],%rax)
   instructions
     jmp 4f
     .p2align 6
@@ -144,40 +135,33 @@ end
 
 fragment WidenControls
   expand BfloatControls
-  instructions
-    mov $0x7f800000, %eax
-    vpbroadcastd %eax, %zmm6
-    mov $0x80000000, %eax
-    vpbroadcastd %eax, %zmm7
-    mov $0xffff0000, %eax
-    vpbroadcastd %eax, %zmm8
+  expand BfloatConstant 0x7f800000 6
+  expand BfloatConstant 0x80000000 7
+  expand BfloatConstant 0xffff0000 8
 
 # Test the original exponent independently of NaN canonicalization.
 # Replacing a zero-exponent result with its sign also handles signed zero.
-fragment WidenBfloat(input, output)
-  instructions
-    |> vptestnmd %%zmm6, %%zmm{input}, %%k1
-  expand BfloatNaN(input, output)
-  instructions
-    |> vpandd %%zmm7, %%zmm{input}, %%zmm{output}%{%%k1%}
+fragment WidenBfloat input output
+  |> vptestnmd %%zmm6, %%zmm{input}, %%k1
+  expand BfloatNaN input output
+  |> vpandd %%zmm7, %%zmm{input}, %%zmm{output}%{%%k1%}
 
-fragment WidenWords(source, group)
+fragment WidenWords source group
   target x86_64 cpu.avx512f
   clobber rax zmm[0..3] zmm4 zmm[6..9] k1
   expand WidenControls
   instructions
     .macro pick_bfloat shift
-  expand StartWords(group)
-  instructions
-    .if \shift
-    |> vpslld $16, \off(%[{source}],%%rax), %%zmm2
-    .else
-    |> vpandd \off(%[{source}],%%rax), %%zmm8, %%zmm2
-    .endif
-  expand WidenBfloat(2, 4)
-  instructions
-    vmovdqu32 %zmm4, \off(%[dst],%rax)
-  expand NextWords(group)
+  expand WordBlocks group
+    instructions
+      .if \shift
+      |> vpslld $16, \off(%[{source}],%%rax), %%zmm2
+      .else
+      |> vpandd \off(%[{source}],%%rax), %%zmm8, %%zmm2
+      .endif
+    expand WidenBfloat 2 4
+    instructions
+      vmovdqu32 %zmm4, \off(%[dst],%rax)
   instructions
     .endm
     test %k[control], %k[control]
@@ -191,27 +175,31 @@ fragment WidenWords(source, group)
 
 # Interleaved halfwords widen into neighboring rows. Test the
 # original exponent and canonicalize NaNs on both projections.
-private asm fn split(edit dst, src line)
+private asm fn split edit dst, src line
   target x86_64 cpu.avx512f
   clobber rax rcx rdx rsi zmm[0..9] k1
   expand WidenControls
   instructions
     lea (%[dst],%[line]), %rsi
-  expand StartPlanes
-  instructions
-    vmovdqu32 \skip(%[src],%rax), %zmm2
-    vpandd %zmm8, %zmm2, %zmm3
-    vpslld $16, %zmm2, %zmm2
-  expand WidenBfloat(2, 4)
-  expand WidenBfloat(3, 5)
-  instructions
-    vmovdqu32 %zmm4, \skip(%[dst],%rcx)
-    vmovdqu32 %zmm5, \skip(%rsi,%rcx)
-  expand NextPlanes(src_len, line)
+  expand PlaneBlocks src_len line
+    instructions
+      vmovdqu32 \skip(%[src],%rax), %zmm2
+      vpandd %zmm8, %zmm2, %zmm3
+      vpslld $16, %zmm2, %zmm2
+    expand WidenBfloat 2 4
+    expand WidenBfloat 3 5
+    instructions
+      vmovdqu32 %zmm4, \skip(%[dst],%rcx)
+      vmovdqu32 %zmm5, \skip(%rsi,%rcx)
 end
 
-instantiate WordLeaves(box, NarrowWords, 256)
-instantiate WordLeaves(box_short, NarrowWords, 64)
-instantiate WordLeaves(pick, WidenWords, 256)
-instantiate WordLeaves(pick_short, WidenWords, 64)
-instantiate BfloatLayouts([(box,256), (box_short,64)], [(pick,256), (pick_short,64)], [(interleave,128)], [(split,128)])
+static table Boxes
+  box 256, box_short 64
+static table Picks
+  pick 256, pick_short 64
+
+static for variants kernel in [Boxes NarrowWords, Picks WidenWords]
+  static for name group in variants
+    instantiate WordLeaves name kernel group
+
+instantiate BfloatLayouts Boxes Picks [(interleave,128)] [(split,128)]

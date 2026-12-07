@@ -17,7 +17,8 @@ fragment Float16Cells mode cast input first delta fill
     at = first +% i *% delta
     raw = if mode & 2 then input.u16le[at] else input.u32le[at]
     static if mode == 8
-      bits = f32_bits_to_f16_bits(raw)? | fill
+      low = f32_bits_to_f16_bits(raw)?
+      bits = low | fill
     static if mode != 8
       bits = cast(raw)?
     if mode & 2 || mode == 8
@@ -114,8 +115,9 @@ family Float16Rows Providers
     if !count return
     static for provider in Providers
       if try {provider}_14_native(edit dst, src, 64, 0, count, count, 0, 0) return
-    for i, bits in src.u32le
+    for i in ..count
       at = i <<% 2
+      bits = src.u32le[at]
       low = f16_bits_to_canonical_f32_bits(bits)?
       high = f16_bits_to_canonical_f32_bits(bits >> 16)?
       dst.u32le[at] = low

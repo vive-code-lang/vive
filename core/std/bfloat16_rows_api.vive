@@ -12,9 +12,9 @@ fragment BoxBfloat source Providers mode
   guard !(dst.len & 3), upper <= 65535
   control = upper << 16
   expand BfloatGroup Providers mode
-  for i, x in source.u32le
-    bits = f32_bits_to_bf16_flush_bits(x)?
-    dst.u32le[4 *% i] = (bits | control).low
+  for i in ..(dst.len >> 2)
+    bits = f32_bits_to_bf16_flush_bits(source.u32le[4 *% i])?
+    dst.u32le[4 *% i] = (bits | control) & u32.max
 
 fragment SelectBfloat source Providers mode
   guard !(dst.len & 3), half <= 1
