@@ -403,10 +403,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     return some ("  " ++ layout.ctype s.ty ++ " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };")
   let descriptors := views.filterMap fun (s,i) => if loans.contains s!"x{i}" then none else describe s i
   let (bankInit,banks) := bankFrame args.length
-  let dispatch := !protectCancellation && form == .bound .dispatch
+  -- Dispatch validates the frame. Execution masks cancellation through publication.
+  let dispatch := form == .bound .dispatch
   let execute := form == .bound .execute
-  let shared := sharedFrame && !protectCancellation
-  let part := if dispatch || shared then BoundPart.dispatch else if execute then .execute else .whole
+  let part := if dispatch || sharedFrame then BoundPart.dispatch else if execute then .execute else .whole
   let invocation := workerCall module entry.name args banks form.prepared loans
   let state := frameBinding module entry part
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
@@ -464,7 +464,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         let used := Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>
           if isState s.ty || !checks.isEmpty then some s!"x{i}" else none
         let run := b.live ++ b.load used.contains ++ admit ++ state.prepare
-        snapshotStates ++ (if shared then "" else b.declaration storageDeclared) ++ bind ++ b.runSignature ++
+        snapshotStates ++ (if sharedFrame then "" else b.declaration storageDeclared) ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
         let head := if execute then definition entry false b.executeSignature
@@ -483,7 +483,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     start ++ String.intercalate "\n" (admit ranges ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
   let data := site.elim "" fun p => p.storage symbol false ++ "\n"
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
-  let code := if shared then
+  let code := if sharedFrame then
       let b := frame ()
       let decl := if form == .ordinary then b.declaration storageDeclared else ""
       snapshotStates ++ decl ++ head ++

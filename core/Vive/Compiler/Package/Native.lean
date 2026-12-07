@@ -177,7 +177,7 @@ def Recipe.splitFrames (r : Recipe) : List BoundEntry := Id.run do
   return r.boundEntries
 
 /-- A sole local host with fresh loans can share its split execution body.
-    Constructors and concurrent entries keep their existing host scope. -/
+    Constructors retain the host's disposer identity. -/
 def Recipe.sharedFrame (r : Recipe) : Bool :=
   match r.splitFrames with
   | [frame] => frame.exclusive

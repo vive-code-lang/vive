@@ -24,25 +24,30 @@ theorem local_parallel (q : CheckedProc) : Mask.concurrent q ↔ (Vive.Compiler.
   | none => simp [Packages.Environment.Provider,no_instruction]
   | some x => cases x <;> simp [Packages.Environment.Provider,no_instruction]
 
-/-- A compiled host recipe carries its exact protected worker call
+/-- A compiled host recipe carries its protected call or frame dispatch
     into the resulting separate C unit. Inlined header bodies have an
     admission excluding parallelism (Packages.Environment.stateless_iff). -/
 theorem packaged {r : Recipe} (host : r.host)
     (prepared : r.prepareUnit = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r headers = .ok product) :
-    ∃ q, graph.procedure r.root = .ok q ∧ Enclosed (l.toModule.symbol q.decl.name) product.code := by
+    ∃ q, graph.procedure r.root = .ok q ∧ ProtectedRoute r.symbol (l.toModule.symbol q.decl.name) product.code r.sharedFrame := by
   obtain ⟨_,_,q,_,h⟩ := ABI.Packages.assembled r host emitted
   cases Except.ok.inj (h.prepared.symm.trans prepared)
   have built := h.wrapper
   rw [needs] at built
-  exact ⟨q,h.selected,(host_issued built).context (definition_in_unit _ h.included)⟩
+  have present := definition_in_unit _ h.included
+  refine ⟨q,h.selected,?_⟩
+  rcases host_route built with enclosed|⟨split,b,target,forwarded⟩
+  · exact .inl (enclosed.context present)
+  · exact .inr ⟨split,b,target,forwarded.trans present⟩
 
 /-- Reusing range checks preserves the cancellation scope of the ordinary entry. -/
 theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,reborrow) ∈ r.companions)
     (prepared : r.prepareUnit = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r headers = .ok product) :
     ∃ q code, graph.procedure r.root = .ok q ∧
-      code ∈ product.unit.definitions ∧ Enclosed (l.toModule.symbol q.decl.name) code := by
+      code ∈ product.unit.definitions ∧ ProtectedRoute r.symbol (l.toModule.symbol q.decl.name) code
+        (if form.prepared then form == .bound .dispatch else r.sharedFrame) := by
   obtain ⟨_,_,q,_,h⟩ := ABI.Packages.assembled r host emitted
   cases Except.ok.inj (h.prepared.symm.trans prepared)
   obtain ⟨code,_,built,member⟩ := h.companion requested
@@ -54,6 +59,19 @@ theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,rebor
   · simp only [pure_bind] at built
     obtain ⟨_,issued,last⟩ := Result.bind_ok built
     cases last
-    exact host_issued issued
+    exact host_route issued
+
+/-- Each executor assigned to a separate worker protects its invocation and publication. -/
+theorem packaged_executor {r : Recipe} (worker : r.host = false) (requested : frame ∈ r.splitFrames)
+    (prepared : r.prepareUnit = .ok (graph,l)) (needs : Mask.required graph)
+    (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
+    ∃ q w, graph.procedure r.root = .ok q ∧
+      HostABI.exportWrapper l.toModule q frame.symbol true false false
+        (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
+      w.code ∈ product.unit.definitions ∧ Enclosed (l.toModule.symbol q.decl.name) w.code := by
+  obtain ⟨_,_,q,w,unit,found,built,present⟩ := ABI.Packages.execute_included r worker requested emitted
+  cases Except.ok.inj (unit.symm.trans prepared)
+  rw [needs] at built
+  exact ⟨q,w,found,built,present,host_issued built⟩
 
 end ViveProofs.Protocols.Native

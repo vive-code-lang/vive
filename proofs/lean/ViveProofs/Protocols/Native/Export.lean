@@ -30,9 +30,16 @@ theorem copied_issued
     exact copied_tail
   · simp [throw,bind,Except.bind] at built
 
-theorem host_issued
+open Diagnostics.Debug.Definition (Includes)
+
+/-- A split entry forwards its checked frame to this symbol’s executor. -/
+def ProtectedRoute (symbol worker code : String) (split : Bool) : Prop :=
+  Enclosed worker code ∨ split ∧ ∃ b : HostABI.BoundFrame, b.symbol = symbol ∧ Includes b.forward code
+
+theorem host_route
     (built : HostABI.exportWrapper m q symbol true embedded value workspace checks form reborrow sharedFrame storageDeclared = .ok w) :
-    Enclosed (m.symbol q.decl.name) w.code := by
+    ProtectedRoute symbol (m.symbol q.decl.name) w.code
+      (if form.prepared then form == .bound .dispatch else sharedFrame) := by
   unfold HostABI.exportWrapper at built
   repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built
   by_cases owner : q.decl.args.head?.any (fun s => s.live && s.ty == .owner)
@@ -41,15 +48,28 @@ theorem host_issued
     · simp only [blocked,if_true,throw,bind,Except.bind] at built
       cases built
     · simp only [blocked,if_false,pure_bind,bind_pure] at built
-      exact copied_issued built
+      exact .inl (copied_issued built)
   · simp only [owner,if_false] at built
     cases workspace
     · simp only [Bool.false_eq_true,if_false,pure_bind] at built
       repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built
-      simp only [Bool.not_true,Bool.and_false] at built
-      cases ready : form.prepared <;> simp only [ready,Bool.false_eq_true,↓reduceIte] at built <;>
-        cases built <;> exact ordinary_tail _ _
+      cases ready : form.prepared
+      · cases sharedFrame <;> simp only [ready,Bool.false_eq_true,↓reduceIte] at built ⊢ <;> cases built
+        · exact .inl (ordinary_tail _ _)
+        · exact .inr ⟨rfl,_,rfl,(Includes.refl _).before _⟩
+      · cases dispatch : form == .bound .dispatch <;>
+          simp only [ready,dispatch,Bool.false_eq_true,↓reduceIte] at built ⊢ <;> cases built
+        · exact .inl (ordinary_tail _ _)
+        · exact .inr ⟨rfl,_,rfl,(Includes.refl _).before _⟩
     · change Except.error _ = .ok w at built
       cases built
+
+theorem host_issued
+    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks form reborrow false storageDeclared = .ok w)
+    (direct : (form == .bound .dispatch) = false := by rfl) :
+    Enclosed (m.symbol q.decl.name) w.code := by
+  rcases host_route built with guarded|⟨split,_⟩
+  · exact guarded
+  · simp [direct] at split
 
 end ViveProofs.Protocols.Native

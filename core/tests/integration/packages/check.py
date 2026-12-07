@@ -299,6 +299,54 @@ fn first(data:bytes) -> value:word
         assert value.value == expected(seq[:1], 1, 2, 3, 4, 5, 6)
 
 
+def masked_calls(work):
+    """A nested foreign call needs protection even when both frames are reused."""
+    app = work / "masked"
+    app.mkdir()
+    (app / "vive.toml").write_text("""[package]
+name = "masked"
+version = "1"
+[exports]
+walk = "vive_walk"
+length = "vive_length"
+[native]
+trust = ["masked@1/lib.vive"]
+local = ["vive_walk"]
+separate = ["lib.vive#sample"]
+call_sites = ["vive_walk"]
+[native.reborrow]
+vive_walk = ["weights"]
+""")
+    (app / "lib.vive").write_text("""private fn read_weight(weights:bytes, index:word) -> n:word
+  return word(weights[index])
+
+extern c threadsafe noescape ambient visit(weights:bytes, index:word) -> n:word = visit_weight via read_weight(weights)
+
+private fn sample(weights:bytes, index a b c d e scale:word) -> n:word
+  x = visit(..)?
+  y := f32.from_bits(scale)?
+  z := y + y
+  return x + a + b + c + d + e + z.bits
+
+fn walk(edit dst:buffer<u8>, weights:bytes, count scale:word) -> total:word
+  sum = dst.len
+  for index in ..count
+    x = sample(weights index count count count count count scale)?
+    sum += x
+  return sum
+
+fn length(dst:ref<buffer<u8>>) -> size:word = dst.len
+""")
+    lib, exe = app / "calls.a", app / "calls"
+    invoke(app, work / "cache", "build", "--profile", "release", "--kind", "static",
+           "--header", app / "calls.h", "-o", lib)
+    symbols = subprocess.check_output(["nm", lib])
+    assert b"vv_exec_vive_walk" in symbols and b"vv_exec_args_" in symbols
+    subprocess.run(["c++", "-std=c++20", "-pthread", "-I", app, "-I", ROOT / "core/runtime",
+                    HERE / "masked.cc", lib, "-lm", "-o", exe], check=True)
+    subprocess.run([exe], check=True)
+
+
 def readers(path, order, width):
     lib = ctypes.CDLL(str(path))
     for name in ("direct", "guarded"):
@@ -1855,6 +1903,7 @@ if __name__ == "__main__":
         published_scalar_expression(Path(directory))
         static_bytes(Path(directory))
         inline_exports(Path(directory))
+        masked_calls(Path(directory))
         ambient_calls(Path(directory))
         linked_fp_controls(Path(directory))
         prepared_worker_calls(Path(directory))

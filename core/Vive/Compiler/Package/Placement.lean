@@ -364,11 +364,11 @@ def Workers.addBoundEntry (w : Workers) (entries : Std.HashMap String (List Boun
     | none => entries
     | some n => entries.insert n (frame :: entries.getD n [])
 
-/-- An archive supplies only its declared ABI. Concurrent calls stay
-    inside the host's cancellation scope. -/
+/-- An archive supplies only its declared ABI. A source worker can
+    provide the execution side of a bound call, including its cancellation scope. -/
 def Placement.framesFor (l : Placement) (n : String) : List BoundEntry :=
   let frames := l.boundEntries.getD n []
-  if frames.isEmpty || l.workers.byName[n]!.decl.nativeLeaf.isSome || (l.convention.flags.getD n 0).testBit 2 then []
+  if frames.isEmpty || l.workers.byName[n]!.decl.nativeLeaf.isSome then []
   else frames
 
 def Placement.prepare (program : Checked) (exports : List Export) (trusted : List String)

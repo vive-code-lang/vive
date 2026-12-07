@@ -2824,8 +2824,13 @@ When a separate source worker handles the call, the host can pass it
 the bound frame and the current by-value inputs. The worker reads
 borrowed addresses from the frame. The host checks every handle before
 installing any missing disposer. Repeating a valid binding requires no
-disposer writes. Prebuilt workers use their published ABI. Calls that
-require cancellation protection stay inside the host’s protected scope.
+disposer writes. Prebuilt workers use their published ABI.
+
+A thread-safe foreign call can require cancellation protection even
+several calls below the entry. The executor disables cancellation
+before invoking the worker and restores the caller's state after
+cleanup and publication. Repeated calls inside this scope can reuse a
+prepared frame. See the [scoped callback test](../tests/integration/packages/masked.cc).
 
 Call `reset()` before releasing or resizing the storage and bind again
 before the next call. The frame cannot detect a moved or resized buffer.
@@ -2971,7 +2976,7 @@ with `VIVE_CPP_SPANS`. Reset the frame before switching which arguments
 you watch or ending the lifetime of the fixed storage.
 
 Lean proves [why shrinking ranges preserves separation](../Vive/Core/ByteRanges/AddressWord.lean)
-and [where each requested entry encloses the worker call](../../proofs/lean/ViveProofs/Protocols/Native/Package.lean)
+and [where the entry or its separate executor protects the worker call](../../proofs/lean/ViveProofs/Protocols/Native/Package.lean)
 when the worker requires a cancellation scope. These proofs assume
 live host storage and correct execution by the native toolchain.
 

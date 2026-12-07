@@ -186,7 +186,7 @@ theorem policy (shared : Slice.Equivalent l.convention.bankRoots r.convention.ba
     (binding_key next small.reused m k).symm
   have frame := frames l.workers r.workers es n matched {} {} rfl
   refine ⟨?_,f,env,?_⟩
-  · simp only [Placement.framesFor,old.boundEntries,next.boundEntries,decl,env,frame]
+  · simp only [Placement.framesFor,old.boundEntries,next.boundEntries,decl,frame]
   · simp only [Convention.runtime,Convention.banked,f,env]
 
 include mono in

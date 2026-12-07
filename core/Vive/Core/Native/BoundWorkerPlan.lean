@@ -13,9 +13,10 @@ abbrev Frames := Std.HashMap String Positions
 /-- Price the inter-unit direct ABI, which passes each position as one
     scalar, reference or slot pointer. A multi-word view is one pointer
     to its descriptor. Above eight carriers, both the six-register SysV
-    and eight-register AArch64 integer conventions use the stack. -/
+    and eight-register AArch64 integer conventions use the stack.
+    Internal calls inherit the host's cancellation scope. -/
 def eligible (worker : LinkedWorker) (arity : Nat) :=
-  arity > 8 && !worker.mayFault && !worker.banks && !worker.parallel && !inheritedControls worker
+  arity > 8 && !worker.mayFault && !worker.banks && !inheritedControls worker
 
 structure Caller where
   proc : CheckedProc
