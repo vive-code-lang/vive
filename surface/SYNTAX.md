@@ -913,7 +913,10 @@ modules’ public operations. They cannot open `Row` or call `adjust`
 directly. A sibling that uses `imports` keeps the public operations of
 `row.vive` out of its own exports.
 
-[See the access checks.](../core/tests/integration/packages/scoped_imports.py)
+[Hash map storage](../core/std/owned_map_storage.vive) uses the same
+grants for its bucket, entry and lookup. Importing
+[the larger module](../core/std/owned_map_core.vive) also gives
+callers cursors and disjoint edits. [Access checks](../core/tests/integration/packages/scoped_imports.py)
 
 ### Declare a record layout
 

@@ -65,13 +65,14 @@ Choose the close operation according to what you need to recover.
 
 ## Use a hash map
 
-Import [`owned_map_core`](owned_map_core.vive) for ordinary keys and
-custom queries. [`owned_hash_map`](owned_hash_map.vive) includes these
-same operations and adds lookups and removals by packed byte string.
+Import [`owned_map_storage`](owned_map_storage.vive) for lookup, insertion,
+removal, occupied entries and capacity management. [`owned_map_core`](owned_map_core.vive)
+adds the entry choice, disjoint edits, iterators and drains. [`owned_hash_map`](owned_hash_map.vive)
+includes these operations and adds lookups and removals by packed byte string.
 To keep the payload in your own rows, use a
 [byte index](map.md#assign-ordinals-to-borrowed-byte-strings).
 
-`map_init` reserves space for a number of live bindings in `HashMap<K,V>`. Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Map implementation](owned_map_core.vive)
+`map_init` reserves space for a number of live bindings in `HashMap<K,V>`. Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Storage operations](owned_map_storage.vive)
 
 | Operation | Existing key | Missing key |
 | --- | --- | --- |
