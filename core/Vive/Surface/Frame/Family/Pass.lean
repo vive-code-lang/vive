@@ -58,12 +58,16 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     let books ← s.books.advance path out.rows
     let family ← CodeProjection.select books.codes path (original first line) {}
     let body ← FamilyBody.read path lines first
-    let rows ← FamilyOutput.instances path families hidden.contains ⟨family,body⟩ {} {arithmetic:=out.arithmetic}
+    let rows ← FamilyOutput.instances books.codes path families hidden.contains ⟨family,body⟩ {} {arithmetic:=out.arithmetic}
     let restored := rows.selectMode first out.arithmetic
     return ⟨body.stop,{restored with rows := out.rows ++ restored.rows},true,books⟩
   | .selection =>
     let b ← StaticBlock.read path lines s.pos
-    return ⟨b.body.stop,← FamilyOutput.dispatch path families hidden.contains b out,true,s.books⟩
+    if FamilyOutput.composed hidden.contains b then
+      let books ← s.books.advance path out.rows
+      let rows ← FamilyOutput.instances books.codes path families hidden.contains b {} {arithmetic:=out.arithmetic}
+      return ⟨b.body.stop,{rows with rows := out.rows ++ rows.rows},true,books⟩
+    else return ⟨b.body.stop,← FamilyOutput.selected path b out,true,s.books⟩
   | .literal => return ⟨first,out.add (original first line),s.expanded,s.books⟩
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : DeclarationFamilies)

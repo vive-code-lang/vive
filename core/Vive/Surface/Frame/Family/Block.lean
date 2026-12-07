@@ -100,9 +100,10 @@ def header (path : String) (lines : Array String) (start : Nat) : Except String 
   let text := String.intercalate "\n" (lines.extract start (stop+1)).toList
   return (← lexFrame path text number,stop+1)
 
-def read (path : String) (lines : Array String) (start : Nat) : Except String StaticBlock := do
+def read (path : String) (lines : Array String) (start : Nat)
+    (scope : Option Family.Scope := none) : Except String StaticBlock := do
   let (tokens,first) ← header path lines start
-  let (f,_) ← Pass.finish (familyHeader none <* Surface.expect "<eof>") {path,tokens}
+  let (f,_) ← Pass.finish (familyHeader scope <* Surface.expect "<eof>") {path,tokens}
   return ⟨f,← FamilyBody.read path lines first⟩
 
 end StaticBlock

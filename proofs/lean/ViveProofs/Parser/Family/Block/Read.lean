@@ -8,12 +8,14 @@ import ViveProofs.Parser.Family.Whole
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-def Block (path : String) (lines : Array String) (start : Nat) (b : Frame.StaticBlock) :=
-  ∃ ts, Block.Capture path lines start ts b.body.first ∧ Whole (Header none) path ts b.family ∧ Body lines b.body.first b.body
+def Block (path : String) (lines : Array String) (start : Nat) (b : Frame.StaticBlock)
+    (scope : Option Frame.Family.Scope := none) :=
+  ∃ ts, Block.Capture path lines start ts b.body.first ∧ Whole (Header scope) path ts b.family ∧ Body lines b.body.first b.body
 
 namespace Block
 
-theorem read_iff (live : start < lines.size) : Frame.StaticBlock.read path lines start = .ok b ↔ Block path lines start b := by
+theorem read_iff (live : start < lines.size) :
+    Frame.StaticBlock.read path lines start scope = .ok b ↔ Block path lines start b scope := by
   unfold Frame.StaticBlock.read
   constructor
   · intro success
@@ -23,7 +25,7 @@ theorem read_iff (live : start < lines.size) : Frame.StaticBlock.read path lines
       obtain ⟨ts,first⟩ := pair
       have cap := (capture_iff live).mp got
       have term := (cap.scan live).terminal
-      cases read : Pass.finish (Frame.familyHeader none <* expect "<eof>") {path,tokens:=ts} with
+      cases read : Pass.finish (Frame.familyHeader scope <* expect "<eof>") {path,tokens:=ts} with
       | error => simp [got,read,bind,Except.bind] at success
       | ok picked =>
         obtain ⟨f,t⟩ := picked
@@ -41,17 +43,17 @@ theorem read_iff (live : start < lines.size) : Frame.StaticBlock.read path lines
     simp only [(capture_iff live).mpr cap,read,(Body.read_iff (path:=path)).mpr region,bind,Except.bind]
     rfl
 
-theorem bounds (h : Block path lines start b) (live : start < lines.size) :
+theorem bounds (h : Block path lines start b scope) (live : start < lines.size) :
     start < b.body.first ∧ b.body.first < b.body.stop ∧ b.body.stop ≤ lines.size := by
   obtain ⟨_,cap,_,body⟩ := h
   exact ⟨(cap.range live).1,body.bounds.2⟩
 
-theorem width (h : Block path lines start b) (row : xs ∈ b.family.rows.toList) : xs.size = b.family.names.size := by
+theorem width (h : Block path lines start b scope) (row : xs ∈ b.family.rows.toList) : xs.size = b.family.names.size := by
   obtain ⟨_,_,⟨_,header,_⟩,_⟩ := h
   exact header.width row
 
-theorem source_header (h : Block path lines start b) (live : start < lines.size) :
-    ∃ ts, Scanned path (source lines start b.body.first) (start+1) ts ∧ Whole (Header none) path ts b.family := by
+theorem source_header (h : Block path lines start b scope) (live : start < lines.size) :
+    ∃ ts, Scanned path (source lines start b.body.first) (start+1) ts ∧ Whole (Header scope) path ts b.family := by
   obtain ⟨ts,cap,header,_⟩ := h
   exact ⟨ts,cap.scan live,header⟩
 

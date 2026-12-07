@@ -212,7 +212,10 @@ def package_generated_peer(tmp):
     (project/'vive.toml').write_text('[package]\nname="neighbors"\nversion="1"\n'
         '[[module]]\nname="math"\ncore=["ops.vive"]\n'
         '[[module]]\nname="user"\ncore=["user.vive"]\n[exports]\n"user.score"="vive_score"\n')
-    (project/'family.vive').write_text("""arithmetic wrapping
+    provider = project/'family.vive'
+    provider.write_text("""arithmetic wrapping
+static table Offsets
+  left delta, right 7
 family Pair(name, step)
   places: word
   fn {name}_pair(?second, x, ?first) -> first second
@@ -225,7 +228,7 @@ static for side delta in [next 1, skip 2]
   /*
   instantiate Hidden()
   */
-  static for (pos, step) in [(left, delta), (right, 7)]
+  static for pos step in Offsets
     instantiate Pair({side}_{pos}, step)
 """)
     user = project/'user.vive'
@@ -242,6 +245,10 @@ fn score(x) -> out
         return command('run', project, tmp/'neighbors-cache', '--entry', 'user.score', '--inputs', '3')
 
     assert score() == {'status': 'ok', 'result': 34}
+    original = provider.read_text()
+    provider.write_text(original.replace('left delta', 'left 2'))
+    assert score() == {'status': 'ok', 'result': 35}
+    provider.write_text(original)
     user.write_text(user.read_text().replace('calls m.lane_next:', 'calls m.lane_skip:'))
     assert score() == {'status': 'ok', 'result': 35}
 

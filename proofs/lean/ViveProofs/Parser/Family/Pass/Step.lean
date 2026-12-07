@@ -71,7 +71,7 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       (indexed : s.books.advance path s.output.rows = .ok books)
       (family : Projection.Selected books.codes path (copy lines s.pos) {} f)
       (body : Body lines (s.pos+1) part)
-      (made : Composed.Built path fs (masked mask) ⟨f,part⟩ s.output.arithmetic buf) :
+      (made : Composed.Built books.codes path fs (masked mask) ⟨f,part⟩ s.output.arithmetic buf) :
       Step path lines mask fs s ⟨s.pos,part.stop,.iteration,(buf.selectMode (s.pos+1) s.output.arithmetic).rows.toList⟩
         ⟨part.stop,(let done := buf.selectMode (s.pos+1) s.output.arithmetic
           {done with rows := s.output.rows ++ done.rows}),true,books⟩
@@ -81,9 +81,10 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       Step path lines mask fs s ⟨s.pos,b.body.stop,.selection b,rows⟩ ⟨b.body.stop,buf,true,s.books⟩
   | instances (at_ : route mask lines s.pos = .selection)
       (block : Block path lines s.pos b) (nested : Composed.Needed (masked mask) b)
-      (made : Composed.Built path fs (masked mask) b s.output.arithmetic buf) :
+      (indexed : s.books.advance path s.output.rows = .ok books)
+      (made : Composed.Built books.codes path fs (masked mask) b s.output.arithmetic buf) :
       Step path lines mask fs s ⟨s.pos,b.body.stop,.instances b,buf.rows.toList⟩
-        ⟨b.body.stop,{buf with rows := s.output.rows ++ buf.rows},true,s.books⟩
+        ⟨b.body.stop,{buf with rows := s.output.rows ++ buf.rows},true,books⟩
   | literal (at_ : route mask lines s.pos = .literal) (state : Output.Flow s.output [copy lines s.pos] b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.literal,[copy lines s.pos]⟩ ⟨s.pos+1,b,s.expanded,s.books⟩
 

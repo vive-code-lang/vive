@@ -41,9 +41,10 @@ theorem Series.closing (h : Series r sep s xs t) : ∃ u, sep u false t := by
 
 def ClosedAt (t : Cursor) := ∃ word, Closing word t ∧ word ≠ "<eof>"
 
-theorem Header.ends (h : Header none s f t) : ClosedAt t := by
-  obtain ⟨_,_,_,v,_,_,_,tb,_⟩ := h
-  rcases tb with count | ⟨_,lit | ⟨_,impossible,_⟩⟩
+theorem Header.ends (h : Header scope s f t)
+    (plain : scope.isSome → s.hasPlace "<eof>" = false := by simp) : ClosedAt t := by
+  obtain ⟨_,_,_,v,_,head,_,tb,_⟩ := h
+  rcases tb with count | ⟨_,lit | ⟨_,rfl,_,named,rfl,_⟩⟩
   · obtain ⟨_,_,n,digit,high,_,rfl⟩ := count
     refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
     intro bad
@@ -57,7 +58,11 @@ theorem Header.ends (h : Header none s f t) : ClosedAt t := by
     next =>
       obtain ⟨u,end_⟩ := values.closing
       exact separator_end end_
-  · cases impossible
+  · refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
+    intro bad
+    have same := (Span.advance.trans .advance).trans (head.span.1.trans .advance)
+    have no : validName "<eof>" = false := by decide +kernel
+    simp [Named,bad,no,same.names,plain rfl] at named
 
 def Whole {α} (syntax_ : Reading α) (path : String) (ts : Array Token) (value : α) :=
   ∃ t, syntax_ {path,tokens:=ts} value t ∧ t.pos+1=ts.size
@@ -74,7 +79,7 @@ theorem end_check {p : Parse α} :
 
 theorem whole_closed {p : Parse α} {spec : Reading α}
     (read : ∀ {s x t}, Reads p s x t ↔ spec s x t)
-    (ends_ : ∀ {s t}, spec s v t → Span s t ∧ ClosedAt t)
+    (ends_ : ∀ {t}, spec {path,tokens:=ts} v t → Span {path,tokens:=ts} t ∧ ClosedAt t)
     (term : Terminal ts) :
     (∃ u, Pass.finish (p <* expect "<eof>") {path,tokens:=ts} = .ok (v,u)) ↔ Whole spec path ts v := by
   simp only [end_check,read]
@@ -94,8 +99,8 @@ theorem whole_iff {p : Parse α} {spec : Reading α} {word : String}
   whole_closed read (fun h => ⟨(ends_ h).1,word,(ends_ h).2,plain⟩) term
 
 theorem whole_header (term : Terminal ts) :
-    (∃ u, Pass.finish (Frame.familyHeader none <* expect "<eof>") {path,tokens:=ts} = .ok (f,u)) ↔
-      Whole (Header none) path ts f :=
-  whole_closed header_iff (fun h => ⟨h.span.1,h.ends⟩) term
+    (∃ u, Pass.finish (Frame.familyHeader scope <* expect "<eof>") {path,tokens:=ts} = .ok (f,u)) ↔
+      Whole (Header scope) path ts f :=
+  whole_closed header_iff (fun h => ⟨h.span.1,h.ends (by simp [Cursor.hasPlace])⟩) term
 
 end ViveProofs.Parser.Family

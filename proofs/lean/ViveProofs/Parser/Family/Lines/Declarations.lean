@@ -34,9 +34,9 @@ theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Writt
     have values := Projection.selected family books empty
     dsimp only
     rw [(Output.switch_flow ..).1]
-    exact (composed built.1 defs ⟨body input part,empty,values⟩).append (marks _ _ _)
+    exact (composed built.1 defs books ⟨body input part,empty,values⟩).append (marks _ _ _)
   | selection _ src _ emit _ => exact selection src input emit
-  | instances _ src _ made => exact instances src input defs made.1
+  | instances _ src _ index made => exact instances src input defs (Projection.advance ok.1 ok.2 index) made.1
 
 private theorem forward (h : Pass.Step path lines mask fs s e t) (input : Written lines.toList)
     (defs : Providers fs) (old : Clean s) : Clean t := by
@@ -44,7 +44,7 @@ private theorem forward (h : Pass.Step path lines mask fs s e t) (input : Writte
   · rw [h.written]; exact old.1.append (step h input defs old)
   cases h with
   | project _ made => exact (Projection.file (Parser.Family.Projection.expanded made) input old.1 old.2).2
-  | iteration _ index _ _ _ => exact Projection.advance old.1 old.2 index
+  | iteration _ index _ _ _ | instances _ _ _ index _ => exact Projection.advance old.1 old.2 index
   | _ => exact old.2
 
 private theorem walk (h : Pass.Walk path lines mask fs s events t) (input : Written lines.toList)

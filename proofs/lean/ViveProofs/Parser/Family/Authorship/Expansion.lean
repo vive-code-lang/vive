@@ -31,7 +31,7 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
   | lookup _ exp => exact lookup exp src read live
   | instance_ _ call emit _ => exact named emit defs call.resolves.1 src ⟨raw,where_⟩
   | selection _ region _ emit _ => exact selection emit region read src
-  | instances _ region _ built =>
+  | instances _ region _ _ built =>
     obtain ⟨_,_,_,part⟩ := region
     exact composed built.1 part read defs src
   | iteration _ _ _ part built =>

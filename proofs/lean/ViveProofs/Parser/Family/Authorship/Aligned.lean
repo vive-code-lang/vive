@@ -36,7 +36,7 @@ private theorem relative_pipe (pipe : Pipe row) (pad : Aligned row n) :
   rw [drop,eq]
   exact ⟨pipe,sz⟩
 
-theorem padded (h : Child path body i sub) (parent : Padded body) : Padded sub.body := by
+theorem padded (h : Child codes path body i sub) (parent : Padded body) : Padded sub.body := by
   obtain ⟨b,⟨_,_,_,region⟩,rfl⟩ := h
   intro j bound pipe
   have there : j < b.body.rows.size := by

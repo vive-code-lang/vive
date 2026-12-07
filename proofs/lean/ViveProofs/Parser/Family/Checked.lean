@@ -41,12 +41,12 @@ private theorem capture (path lines i) : Result path (Frame.StaticBlock.header p
     · exact (Result.lexFrame ..).bind (by intros; trivial)
   · trivial
 
-theorem Block.checked (live : i < lines.size) : Result path (Frame.StaticBlock.read path lines i) := by
+theorem Block.checked (live : i < lines.size) : Result path (Frame.StaticBlock.read path lines i scope) := by
   unfold Frame.StaticBlock.read
   refine (capture ..).bind ?_
   rintro ⟨ts,at_⟩ h
   have term := ((Block.capture_iff live).mp h).scan live |>.terminal
-  exact (finished (ends none) term).bind fun _ _ => (Body.checked ..).bind (by intros; trivial)
+  exact (finished (ends scope) term).bind fun _ _ => (Body.checked ..).bind (by intros; trivial)
 
 namespace Declared
 

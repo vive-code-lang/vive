@@ -29,7 +29,7 @@ private theorem same_cause (h : Step path lines mask fs s e t) (k : Step path li
     off ((select a b).symm ▸ on)
   cases h <;> cases k <;> try {rfl}
   case selection.instances | instances.selection => exfalso; apply exclusive <;> assumption
-  all_goals simp_all
+  all_goals simp_all only [reduceCtorEq] <;> congr 1
   all_goals first | apply lookup <;> assumption | apply named <;> assumption | apply select <;> assumption
 
 theorem Step.unique {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask)

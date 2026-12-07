@@ -28,7 +28,7 @@ private theorem region (part : Body lines first body) (input : Input src lines) 
 theorem Captured.site (h : Captured text body) (live : i < body.rows.size) : Site text (line body i) := by
   obtain ⟨raw,pos,_⟩ := h.2 i live; exact ⟨raw,pos⟩
 
-theorem Captured.nested (h : Captured text body) (live : i < body.rows.size) (child : Child path body i b) :
+theorem Captured.nested (h : Captured text body) (live : i < body.rows.size) (child : Child codes path body i b) :
     Captured text b.body := by
   refine ⟨padded child h.1,?_⟩
   intro j inside
@@ -59,7 +59,7 @@ def template : Task → FamilyBody
   | .copies b .. => b.body
   | .rows body .. => body
 
-private theorem trace (h : Composed.Trace path fs mask task prior rows)
+private theorem trace (h : Composed.Trace codes path fs mask task prior rows)
     (source : Captured text (template task)) (defs : Scope texts fs) (home : (path,text) ∈ texts) : All texts path rows := by
   induction h with
   | empty | end_ => simp [All]
@@ -68,7 +68,7 @@ private theorem trace (h : Composed.Trace path fs mask task prior rows)
   | nest live _ child _ _ _ inner rest =>
     exact ((inner (source.nested live child)).append (marks home (source.site live) _ _)).append (rest source)
 
-theorem composed (h : Composed.Plan path fs mask b prior rows) (parent : Body lines i b.body)
+theorem composed (h : Composed.Plan codes path fs mask b prior rows) (parent : Body lines i b.body)
     (input : Input text lines) (defs : Scope texts fs) (home : (path,text) ∈ texts) : All texts path rows :=
   trace h (region parent input) defs home
 

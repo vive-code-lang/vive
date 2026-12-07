@@ -17,10 +17,10 @@ def composed (mask : Nat → Bool) (b : StaticBlock) : Bool := Id.run do
   return false
 
 /-- Read relative to the declaration margin, retaining the enclosing physical rows. -/
-def nested (path : String) (body : FamilyBody) (i : Nat) : Except String StaticBlock := do
+def nested (codes : Codes) (path : String) (body : FamilyBody) (i : Nat) : Except String StaticBlock := do
   let lines := body.rows.map (·.drop body.indent)
   let origin := fun n => some ({number := body.first+n, changes := [⟨0,body.indent,0⟩]} : RowOrigin)
-  let b ← (StaticBlock.read path lines i).mapError (LocatedMessage.locate origin (some path))
+  let b ← (StaticBlock.read path lines i (some { codes })).mapError (LocatedMessage.locate origin (some path))
   let indent := body.indent + b.body.indent
   return ⟨b.family,{
     first := body.first+b.body.first,stop := body.first+b.body.stop,indent,
@@ -37,34 +37,27 @@ def emit (path : String) (fs : DeclarationFamilies) (head : Substring)
   else return out.add row
 
 mutual
-  def instances (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
+  def instances (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
       (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
     b.family.rows.foldlM (init := out) fun s row =>
       let values := row.map fun v => parent.getD v v
       let env := parent.insertMany (Substitution.columns b.family.names values)
-      instanceRows path fs mask b.body env 0 s
+      instanceRows codes path fs mask b.body env 0 s
   partial_fixpoint
 
-  def instanceRows (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
+  def instanceRows (codes : Codes) (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
       (body : FamilyBody) (env : Substitution.Bindings) (i : Nat) (out : Buffer) : Except String Buffer := do
     if i ≥ body.rows.size then return out
     let head := directive body mask i
     let number := body.first+i+1
     if FamilyDirective.selection head then
-      let sub ← nested path body i
-      let result ← instances path fs mask sub env out
-      instanceRows path fs mask body env (sub.body.stop-body.first) (result.selectMode number out.arithmetic)
+      let sub ← nested codes path body i
+      let result ← instances codes path fs mask sub env out
+      instanceRows codes path fs mask body env (sub.body.stop-body.first) (result.selectMode number out.arithmetic)
     else
       let next ← emit path fs head body env i out
-      instanceRows path fs mask body env (i+1) next
+      instanceRows codes path fs mask body env (i+1) next
   partial_fixpoint
 end
-
-def dispatch (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
-    (b : StaticBlock) (out : Buffer) : Except String Buffer := do
-  if composed mask b then
-    let rows ← instances path fs mask b {} { arithmetic := out.arithmetic }
-    return { rows with rows := out.rows ++ rows.rows }
-  else selected path b out
 
 end Vive.Surface.Frame.FamilyOutput

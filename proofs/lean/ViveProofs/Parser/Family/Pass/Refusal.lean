@@ -13,11 +13,15 @@ open Vive.Core.Result (bind_ok)
 namespace Pass
 open Vive.Surface.Frame.CodeLookup (expand)
 open Vive.Surface.Frame.DeclarationFamily (application)
-open Vive.Surface.Frame.FamilyOutput (named dispatch)
+open Vive.Surface.Frame.FamilyOutput (named selected instances)
 
 theorem bind_failed {read : Except ε α} {f : α → Except ε β} :
     (read >>= f) = .error msg ↔ read = .error msg ∨ ∃ x, read = .ok x ∧ f x = .error msg := by
   cases read <;> simp [bind,Except.bind]
+
+private theorem branch_failed {q : Bool} {a b : Except ε α} :
+    (if q then a else b) = .error msg ↔ (q ∧ a = .error msg) ∨ (¬q ∧ b = .error msg) := by
+  cases q <;> simp
 
 def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies)
     (s : State) (msg : String) : Prop :=
@@ -30,10 +34,14 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : D
       s.books.advance path s.output.rows = .error msg ∨ ∃ books, s.books.advance path s.output.rows = .ok books ∧
         let read := Vive.Surface.Frame.CodeProjection.select books.codes path (original n row) {}
         read = .error msg ∨ ∃ f, read = .ok f ∧ (Vive.Surface.Frame.FamilyBody.read path lines n = .error msg ∨
-          ∃ b, Body lines n b ∧ Vive.Surface.Frame.FamilyOutput.instances path fs (masked mask) ⟨f,b⟩ {}
+          ∃ b, Body lines n b ∧ instances books.codes path fs (masked mask) ⟨f,b⟩ {}
             {arithmetic:=s.output.arithmetic} = .error msg)
   | .selection => StaticBlock.read path lines s.pos = .error msg ∨
-      ∃ b, Block path lines s.pos b ∧ dispatch path fs (masked mask) b s.output = .error msg
+      ∃ b, Block path lines s.pos b ∧
+        ((Composed.Needed (masked mask) b ∧ (s.books.advance path s.output.rows = .error msg ∨
+          ∃ books, s.books.advance path s.output.rows = .ok books ∧
+            instances books.codes path fs (masked mask) b {} {arithmetic:=s.output.arithmetic} = .error msg)) ∨
+        (¬ Composed.Needed (masked mask) b ∧ selected path b s.output = .error msg))
   | .instance_ => application path row n fs = .error msg ∨
       ∃ u, Declared.Document (Declared.UseSpec fs false) path row n u ∧ named u n s.output = .error msg
   | _ => False
@@ -42,7 +50,8 @@ theorem problem_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.siz
     visit path lines hidden fs s = .error msg ↔ Problem path lines mask fs s msg := by
   simp only [Problem,visit,route_eq ok]
   cases route mask lines s.pos <;>
-    simp [masked_eq ok,bind_failed,Declared.application_iff,Block.read_iff live,Body.read_iff,pure,Except.pure]
+    simp [masked_eq ok,bind_failed,Declared.application_iff,Block.read_iff live,Body.read_iff,pure,Except.pure,
+      branch_failed,Composed.needed_iff]
 
 def Failed (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies)
     (s : State) (msg : String) :=
