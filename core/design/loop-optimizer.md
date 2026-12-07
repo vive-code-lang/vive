@@ -404,6 +404,14 @@ replacement for every NaN. The packed operation and its scalar replay
 use the same selected descriptor.
 [Quiet-mask proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean)
 
+A word map can reuse a masked field across two thresholds. For example,
+flushing a subnormal clears bits only below the smallest normal magnitude.
+A subsequent NaN test on the same magnitude can use the original mask.
+The [word inequality](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean)
+covers any bit clearing below the lower cutoff. Other uses still see
+the filtered value, including comparisons below that cutoff.
+[`threshold_mask`](../tests/integration/typed_lanes/maps.vive)
+
 A low-bit mask can also narrow the arithmetic leading to it. In
 `(x +% bias) & 255`, adding the low 32 bits of each operand gives
 the same output byte even if the full sum wraps. The

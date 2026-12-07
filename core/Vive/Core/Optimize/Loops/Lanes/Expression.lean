@@ -308,6 +308,17 @@ private def Body.negates (body : Body) (value base : Value) : Bool :=
     | _ => false
   | _ => false
 
+/-- Clearing bits only below a lower threshold preserves an upper
+    comparison on the same masked source. Reuse its original mask. -/
+private def Body.beforeLowerMask? (body : Body) (test : Test) : Option Test := do
+  let ⟨.lt,.literal high,.term after,_⟩ := test | none
+  let .binary .band (.term filtered) (.literal mask) ← body.terms[after]? | none
+  let .select ⟨.lt,.term before,.literal low,true⟩ (.term clear) raw ← body.terms[filtered]? | none
+  let .binary .band original (.literal firstMask) ← body.terms[before]? | none
+  let .binary .band source _ ← body.terms[clear]? | none
+  guard (original == raw && source == raw && firstMask == mask && low ≤ high)
+  return {test with right := .term before}
+
 /-- Add one symbolic operation. Constant and identity copies retain
     their source value and need no node in the lane program. -/
 def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
@@ -317,6 +328,7 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
   | .select t yes no =>
     if yes == no then return (lap, yes)
     if let some taken := t.constant? then return (lap, if taken then yes else no)
+    if let some before := lap.body.beforeLowerMask? t then term := .select before yes no
     if t.isMinimum yes no then
       if lap.body.negates no yes then term := .magnitude yes
       else if lap.body.negates yes no then term := .magnitude no

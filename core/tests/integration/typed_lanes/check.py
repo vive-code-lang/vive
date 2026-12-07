@@ -292,6 +292,9 @@ def map_frames():
     yield Frame("selected_sum", (a * 33, b * 33), bytes(132), (0,), True, canonical * 33)
     one, two, three = (struct.pack("<f", x) for x in (1, 2, 3))
     yield Frame("selected_sum", (b"", two * 17), one * 33, (1,), False, three * 17 + one * 16)
+    cleaned = [x & 128 if (x & 127) < 23 else x for x in range(256)]
+    after = bytes((0 if (x & 127) > 63 else x) ^ ((x & 127) > 17) for x in cleaned)
+    yield Frame("threshold_mask", (bytes(range(256)),), bytes(256), (), True, after)
     key, bits = 2**64 - 17, 0x80000075
     mapped = bytes((((((x + key) * key - key) & bits) + key) & 255) for x in range(33))
     yield Frame("nested_masks", (bytes(range(33)),), dst, (key, bits), True, mapped)

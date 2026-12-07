@@ -149,6 +149,18 @@ fn selected_sum(src other:bytes, edit dst:mutbytes, held:word)
     select.lt bits f32.inf.bits magnitude f32.nan.bits bits
     dst.u32le[at] = bits
 
+fn threshold_mask(src:bytes, edit dst:mutbytes)
+  for i in ..dst.len
+    bits := src[i]
+    magnitude := bits & 127
+    sign := bits & 128
+    let clean value tag:word
+    select.lt clean magnitude 23 sign bits
+    magnitude = clean & 127
+    select.lt value 63 magnitude 0 clean
+    select.lt tag 17 magnitude 1 0
+    dst[i] = value ^ tag
+
 fn nested_masks(src:bytes, edit dst:mutbytes, key bits:word)
   guard src.len == dst.len
   mask := bits & 0xffffffff

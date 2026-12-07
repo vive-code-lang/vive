@@ -177,6 +177,20 @@ theorem quiet_band (word m : UInt64)
     quietMask p &&& (word &&& m) = quietMask p := by
   rw [← UInt64.and_assoc, quiet, keeps]
 
+/-- Clearing bits below a lower threshold leaves a higher comparison
+    on the same masked field unchanged. -/
+theorem lower_mask_preserves_upper (raw keep mask low high : UInt64) (order : low ≤ high) :
+    high < ((if raw &&& mask < low then raw &&& keep else raw) &&& mask) ↔ high < raw &&& mask := by
+  by_cases small : raw &&& mask < low
+  · have bound : (raw &&& keep) &&& mask ≤ raw &&& mask := by
+      rw [UInt64.and_comm raw keep, UInt64.and_assoc]
+      exact UInt64.and_le_right
+    have old : raw &&& mask ≤ high := Nat.le_trans (Nat.le_of_lt small) order
+    have current : (raw &&& keep) &&& mask ≤ high := Nat.le_trans bound old
+    simp only [if_pos small]
+    exact iff_of_false (Nat.not_lt.mpr current) (Nat.not_lt.mpr old)
+  · simp [small]
+
 /-- The exponent and quiet bit give a lower bound on a masked quiet NaN. -/
 theorem quiet_mask_lower (word m : UInt64) (quiet : quietMask p &&& word = quietMask p) :
     quietMask p &&& m ≤ word &&& m := by
