@@ -728,9 +728,12 @@ can commit the whole group even when a result is infinite or NaN.
 
 At the loop header the checked frame says which scalars can carry
 values from one iteration to the next. The lane planner retains those
-scalars, the formals and any addressable places. It omits writebacks
-of temporary values that are dead there. Refusal conditions, stores
-and floating-point effects remain observable.
+scalars, the formals and any addressable places. When the loop writes
+memory, it omits writebacks of temporary values that are dead at the
+header. Read-only scans and reductions retain the entire scalar frame
+at the end of each group. The independent C checker compares every
+slot for these loops. Refusal conditions, stores and floating-point
+effects remain observable.
 
 A counted loop can carry several independent floating-point accumulators.
 For example, `ordered_sums` reads three streams and adds each sample to

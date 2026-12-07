@@ -368,8 +368,11 @@ private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
   let mut cursors := #[]
   let mut reductions := #[]
   let mut writes := #[]
+  -- A scan or reduction publishes the full scalar frame. A memory map
+  -- needs only the live scalar homes when it advances to the next group.
+  let fullFrame := lap.body.stores.isEmpty
   for i in [:initial.size] do
-    if initial[i]!.isNone || lap.frame[i]! == initial[i]! then continue
+    if (!fullFrame && initial[i]!.isNone) || lap.frame[i]! == initial[i]! then continue
     let some v := lap.frame[i]! | continue
     if increment lap.body i v then cursors := cursors.push i
     else if let some r := reduction? lap.body i v then reductions := reductions.push r
