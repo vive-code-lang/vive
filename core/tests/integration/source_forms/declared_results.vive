@@ -1,8 +1,13 @@
+codes Form
+  Brief=1
+end
+
 fn decode(tag:word) -> kind:word width flags:word=0
   on fail return 5
   guard tag < 8
-  if tag == 1 return 6
-  return 7, 32, 1
+  match tag as Form
+    Brief => 6
+    _ => 7, 32, 1
 
 fn pair(tag:word) -> kind:word, width:word = 4, tag
-fn small() -> kind:word, width:word=3 = 4
+fn small(tag:word) -> kind:word, width:word=3 = if tag then tag, 1 else 4
