@@ -103,8 +103,14 @@ private def directBits? (plan : Lanes.Plan p) : Option Nat := do
 private def retainStream (effects : EffectPlan) (p : Lanes.Plan proc) (region : Region)
     (ordered : Option (Ordered.Plan proc)) (proved : Nat → Bool) : Bool := Id.run do
   let spans := p.body.requiredSpans
-  unless spans.any (fun s => s.base.any (fun b => b.scale != 1 || b.divisor != 1)) do return false
-  if Ordered.allAccesses proc region proved || ordered.any (·.coversAccesses proved) then
+  let origins := spans.foldl (fun (vs : Std.HashSet Nat) s =>
+    if s.base.any (fun b => b.scale != 1 || b.divisor != 1) then vs.insert s.view else vs) {}
+  if origins.isEmpty then return false
+  -- Price capture against the accesses it can improve. An unresolved
+  -- lookup in a different view does not justify clipping these streams.
+  let covered := fun pc => (Optimizer.Access.atInstr proc.code[pc]!).all fun a =>
+    !origins.contains a.owner || proved pc
+  if region.members.all covered || ordered.any (·.coversAccesses covered) then
     if p.expandedInstructions == 0 then return true
     -- Caller bounds cover its accesses. Expanding a call on a view may
     -- expose more accesses, but a scalar helper cannot introduce any.

@@ -752,8 +752,10 @@ stays fixed. The planner records its divisor and scale alongside
 the advancing term. [`Capture.apply_value`](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
 shows why the invariant product keeps its low word. Tests for
 checked multiplication still apply. If the caller's bounds or a
-preflight cover each access, the original loop needs no extra work
-to find the end of each row. It can keep this schedule across calls
+preflight cover each view with a scaled origin, the original loop
+needs no extra work to find the end of those rows. This holds even
+when a lookup in another view still needs its own check. The planner
+keeps that check. It can keep this schedule across calls
 to scalar helpers. A helper that takes a view can introduce accesses
 outside the caller's proof. The planner also keeps the original loop when
 a scaled read and write would test the same view against itself.

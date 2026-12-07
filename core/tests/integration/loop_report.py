@@ -72,7 +72,6 @@ def main():
     rgba = CORE.parent / "benchmarks/cases/ports/ffmpeg/video/transpose/rgba.vive"
     assert any(o.get("tiling", {}).get("shuffleTile") for o in selected(binary, rgba, "transpose_rgba"))
 
-    # Clipping each row buys nothing once both whole-image checks dominate it.
     with TemporaryDirectory() as tmp:
         rows = Path(tmp) / "rows.vive"
         # All rows are edge strips. A single rectangle preflight still wins.
@@ -83,16 +82,19 @@ fn permute src:bytes edit dst:mutbytes
       dst.u32le[64*x + 4*y] = src.u32le[28*y + 4*x]
 """)
         assert any(o["kind"] == "affine" for o in selected(binary, rows, "permute"))
-        for guard in ("", "  guard src.len == 288, dst.len == 144"):
+        # A separate indirect lookup does not invalidate the row bounds.
+        for guard in ("", "  guard src.len == 288, dst.len == 144, lut.len == 256"):
             rows.write_text(f"""defaults word wrapping
 private fn difference a b => a ^ b
-fn combine src:bytes edit dst:mutbytes
+fn combine src lut:bytes edit dst:mutbytes
 {guard}
   for row in ..3
     for i in ..12
       from = row * 96 + 4 * i
       to = row * 48 + 4 * i
-      dst.u32le[to] = difference(src.u32le[from], src.u32le[from + 48])?
+      value = src.u32le[from]
+      key = (value >> 24) | ((value & 255) != 0)
+      dst.u32le[to] = difference(lut[key], src.u32le[from + 48])?
 """)
             clipped = any(o["kind"] == "lanes" for o in selected(binary, rows, "combine"))
             assert clipped == (guard == "")
