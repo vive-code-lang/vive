@@ -82,6 +82,13 @@ written, GCC observes the destination through a read-only compiler
 operand. This keeps the arithmetic live even when an enclosing caller
 discards the whole row. The operand executes no load.
 
+The row can stand in for per-element results only where the compiler
+proves that each write survives. A single stream must have
+[disjoint records on successive iterations](../../Vive/Core/Optimize/Loops/Lanes/Access.lean).
+Only fields before every later write in the same record qualify. For
+repeated indices, possibly overwritten fields or multiple output
+streams, the worker observes intermediate results individually.
+
 A deterministic packed loop can reuse the admission at a direct C entry. In a package, each call to a worker requiring default controls propagates that requirement to its caller. The public wrapper checks it on each invocation, including each run of a prepared frame. Within a call, arithmetic changes status flags and preserves controls. A worker thread inherits its parent's controls at creation. Assembly and foreign calls restore controls before returning. A callback runs with its invocation's saved controls and restores the provider's controls afterwards. The storage allocator and disposer contracts also require preserving the floating environment. These rules carry the entry condition to each deterministic loop. [Package calls](../packages.md#use-the-callers-floating-point-rounding-mode) · [Callback adapter](../../Vive/Core/Native/Callback.lean) · [Storage provider contracts](../../spec/SPEC.md#object-layout-and-allocation)
 
 A Rust host accessor can unmask a trap during field projection, so a strict row using that binding checks controls again before packing. Internal adapters without an entry check retain the same local test. [Trap after projection](../../tests/integration/ambient_f32/probe.c)

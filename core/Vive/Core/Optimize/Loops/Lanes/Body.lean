@@ -767,11 +767,14 @@ def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
   unless body.terms.any Term.changesFPStatus do return {}
   let mut effects : FloatingEffects := {}
   let mut used := Array.replicate body.terms.size false
-  let mut written : Std.HashSet Nat := {}
-  for (span,value) in body.fields.toList.reverse do
-    -- A later store to this view might overwrite the result.
-    unless written.contains span.view do used := markTerm used value
-    written := written.insert span.view
+  -- A single independent stream keeps each iteration's writes live until
+  -- publication. In a record, skip fields that later writes might cover.
+  if let #[store] := body.stores then
+    if store.window.independentWrites then
+      let mut first := store.window.last.endOffset
+      for (span,value) in store.fields.toList.reverse do
+        if span.endOffset ≤ first then used := markTerm used value
+        first := min first span.offset
   for n in [:body.terms.size] do
     let i := body.terms.size - 1 - n
     let node := body.terms[i]!
