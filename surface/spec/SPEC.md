@@ -802,7 +802,9 @@ With a known destination type, `..0` can also initialize the whole
 place. For example, `let rows:array<Sample,4> = ..0` has the same
 element values as initializing a `Sample` and using `array.fill`.
 In either form, `..0` descends into fixed arrays and visible
-records with `derive forget`. Each integer domain must contain zero.
+records whose fields can each be initialized this way. A record with
+a custom allocator or disposer needs an explicit constructor.
+Each integer domain must contain zero.
 Booleans receive `false` and floats receive positive zero. An array
 copies one initialized element. For a `buffer<T>` or `slots<T>`, the
 initializer creates a fresh empty store with the ordinary checked

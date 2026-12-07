@@ -7,6 +7,19 @@ import Vive.Compiler.Correspondence.Framed.CallInputs
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
 
+private def stageFields (build : Read (List String)) : Read (List String) := do
+  let enclosing := (← get).scope
+  let operands ← build
+  modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
+                          scope.retry := enclosing.retry}
+  return operands
+
+private def retainField (s : Site) (ty out : String) : Read String := do
+  let ctx ← read
+  unless (ctx.calls.storageType? ty).any ctx.source.environment.shapes.forgettable do
+    register s ["drop",out] false
+  return out
+
 def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := none) : Read String := do
   let out ← if let some name := dst then pure name else temporary layout.ty
   match layout with
@@ -16,18 +29,18 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
   | .scalar .. => effect s "int.set" [out,"0"]
   | .store _ kind => effect s (kind ++ ".init") [out,"0"] .propagate
   | .array _ elem => effect s "array.fill" [out,← zero s elem]
-  | .record _ members => effect s "pack" (out :: (← members.mapM fun child => zero s child))
+  | .record _ members =>
+    let fields ← stageFields <| members.mapM fun child => do
+      retainField s child.ty (← zero s child)
+    effect s "pack" (out :: fields)
   return out
 termination_by sizeOf layout
 
-private def payload (arg : Input) (ty : String) (later checked : Bool) : Read String := do
+private def payload (arg : Input) (ty : String) (checked : Bool) : Read String := do
   if let some src := Surface.Frame.movedField? arg.term then return ← name src.text
   let out ← temporary ty
   discard <| arg.payload out checked
-  let ctx ← read
-  if later && !(ctx.calls.storageType? ty).any ctx.source.environment.shapes.forgettable then
-    register arg.term.site ["drop",out] false
-  return out
+  retainField arg.term.site ty out
 
 def construct (site : Site) (key : String) (args : List Input)
     (expected dst : Option String) (checked := false) : Read String := do
@@ -39,13 +52,8 @@ def construct (site : Site) (key : String) (args : List Input)
     liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "")) Input.spelling)
     else pure args
   unless fields.length = args.length do throw "wrong number of constructor fields"
-  let enclosing := (← get).scope
-  let count := args.length
-  let places ← (args.zip fields).zipIdx.mapM fun ((arg, f), i) =>
-    payload arg f.2 (i+1 < count) (checked && tag.isNone)
-  -- Packing ends the temporary obligations. Later refusals see the enclosing owners.
-  modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
-                          scope.retry := enclosing.retry}
+  let places ← stageFields <| (args.zip fields).mapM fun (arg, f) =>
+    payload arg f.2 (checked && tag.isNone)
   let moves := args.any fun arg => (Surface.Frame.movedField? arg.term).isSome
   let target := Surface.Frame.constructorDestination? ty expected dst moves
   let x ← target.elim (temporary ty) pure

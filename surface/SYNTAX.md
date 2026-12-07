@@ -407,8 +407,10 @@ then `let batch:Batch<Sample<word>> = Batch(2, ..0, 4)` initializes
 all four rows. When the destination already has a type, write
 `let rows:array<Sample<word>,4> = ..0` or assign `rows = ..0`.
 For a buffer or slot store, the same fill creates a fresh empty store.
-You can mix it with an explicit constructor for a field that needs a
-particular initial value.
+This works through visible record fields. Each nested buffer or slot
+store starts empty. Give a record with a custom disposer or allocator
+its own explicit constructor. If a later field refuses, earlier fresh
+owners are released in reverse order.
 
 ```vive
 record Stream cursor:word pending:buffer<u8> rows:slots<word>

@@ -69,9 +69,14 @@ def check_headers(work):
     app.mkdir()
     (lib/'lib.vive').write_text("""private record Ticket dispose c release_ticket id:word
 record Cell allocator c get_storage put_storage value:word
+private record Cache<T> items:buffer<T> pages:slots<T>
+private record Envelope ticket:Ticket cache:Cache<Ticket> tag:u8
 fn consume(id:word)
   ticket := Ticket(id)
   drop ticket
+fn initialize(id:word)
+  let row:Envelope = .(Ticket(id), ..0, u8(id))
+  drop row
 fn reserve(edit rows:buffer<Cell>)
   buffer.reserve rows 1 ?
 """)
@@ -102,6 +107,7 @@ sources=[]
 tickets={artifact="../tickets.vpkg"}
 [exports]
 consume="vive_consume"
+initialize="vive_initialize"
 reserve="vive_reserve"
 """ + grant + 'inline=["vive_consume"]\n'
     (app/'providers.h').write_text('#pragma once\n' + provider)
@@ -117,7 +123,9 @@ int main() {
     vv_buffer_state rows{};
     if (!vive_reserve(&rows)) return 1;
     vv_buffer_state_dispose(&rows);
-    return !vive_consume(2) || !(vive_consume)(3) || released != 5;
+    if (!vive_consume(2) || !(vive_consume)(3) || released != 5) return 1;
+  // The final field refuses after the ticket and its empty cache are live.
+  return !vive_initialize(7) || vive_initialize(256) || released != 268;
 }
 """)
         subprocess.run(['c++', '-std=c++17', '-I', CORE/'runtime', '-I', app,

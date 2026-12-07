@@ -27,6 +27,7 @@ structure RecordShape where
   indexed : Option (String × String) := none
   anchored : Bool := false
   forget : Bool := false
+  plainProduct : Bool := false
   deriving Inhabited
 
 def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String) :=
@@ -299,7 +300,8 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
     return shapes.insert name {parameters := params, alternatives := cases, anchored, forget}
   let some fs := fieldList members.productFields | return shapes
   let hostName := if kind == "host" then some name else none
-  return shapes.insert name {parameters := params, selectors := members.selectors, product := some (.ofList fs), hostName, anchored, forget}
+  let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
+  return shapes.insert name {parameters := params, selectors := members.selectors, product := some (.ofList fs), hostName, anchored, forget, plainProduct}
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
 def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
@@ -359,7 +361,7 @@ where
     if let some (kind,elem) := shape.indexed then
       if kind == "array" then return .array ty (← inside elem)
       if kind == "buffer" || kind == "slots" then return .store ty kind
-    unless shape.forget && shape.hostName.isNone do throw s!"..0 cannot create an owning field of type '{ty}'"
+    unless shape.plainProduct || (shape.forget && shape.hostName.isNone) do throw s!"..0 cannot create an owning field of type '{ty}'"
     let some fields := shape.product | throw s!"..0 needs visible product fields for '{ty}'"
     return .record ty (← fields.ordered.mapM fun f => inside f.2)
 

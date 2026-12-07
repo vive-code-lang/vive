@@ -1179,6 +1179,20 @@ private def inferResultStorage (residents : Array Resident) (t : Token) (c : Cal
   | .ok resolved => pure resolved
   | .error why => problem t s!"{t.text}: {why}"
 
+/-- A later operand can refuse while earlier unnamed fields are live.
+    Packing transfers them all and ends their temporary cleanup. -/
+private def stageFields (build : Compile (List String)) : Compile (List String) := do
+  let enclosing := (← get).closing
+  let operands ← build
+  modify fun s => {s with closing := enclosing}
+  return operands
+
+private def retainField (s : Site) (ty value : String) : Compile String := do
+  let ctx ← get
+  unless (ctx.calls.storageType? ty).any ctx.shapes.forgettable do
+    closeOnExit s ["drop",value] false
+  return value
+
 private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := none) : Compile String := do
   let out ← if let some dst := dest then pure dst else freshSlot layout.ty
   match layout with
@@ -1191,7 +1205,10 @@ private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option Str
     emit s init
   | .store _ kind => emit s [kind ++ ".init",out,"0","?"]
   | .array _ child => emit s ["array.fill",out,← zeroField s child]
-  | .record _ members => emit s (["pack",out] ++ (← members.mapM fun child => zeroField s child))
+  | .record _ members =>
+    let operands ← stageFields <| members.mapM fun child => do
+      retainField s child.ty (← zeroField s child)
+    emit s (["pack",out] ++ operands)
   return out
 
 def movedField? : Expr → Option Token
@@ -1216,29 +1233,18 @@ private def construct? (evalField : Expr → String → Bool → Compile String)
   let args ← if args.any rangeArgument then expandArguments t args.toList fields (·.1)
     else pure args.toList
   unless args.length == fields.length do problem t "wrong number of record fields"
-  let enclosing := (← get).closing
-  let count := args.length
-  let mut operands := #[]
-  let mut moves := false
-  for ((_,fieldType),arg) in fields.zip args do
-    if let some src := movedField? arg then
-      moves := true
-      operands := operands.push (← resolve src.text)
-      continue
+  let operands ← stageFields <| (fields.zip args).mapM fun ((_,fieldType),arg) => do
+    if let some src := movedField? arg then return ← resolve src.text
     let field ← freshSlot fieldType
     discard <| evalField arg field (checked && tag.isNone)
-    -- An unnamed owner is ours until all fields are ready for packing.
-    if operands.size + 1 < count then
-      unless ((← get).calls.storageType? fieldType).any shapes.forgettable do
-        closeOnExit arg.site ["drop",field] false
-    operands := operands.push field
-  modify fun s => {s with closing := enclosing}
+    retainField arg.site fieldType field
+  let moves := args.any fun arg => (movedField? arg).isSome
   let target := constructorDestination? ty expected dest moves
   let result ← target.elim (freshSlot ty) pure
   let head := match tag with
     | none => ["pack",result]
     | some name => ["inject",result,name]
-  emit t.toSite (head ++ operands.toList)
+  emit t.toSite (head ++ operands)
   let some dst := dest | return some result
   if result != dst then emit t.toSite ["move",result,dst]
   return some dst
