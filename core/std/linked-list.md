@@ -2,6 +2,37 @@
 
 Use `LinkedList<T>` when you need to insert or remove elements around a moving position. A cursor follows links in either direction and can edit a node without searching from the head again. For indexed access, see the [owned vector](owned-vector.md). Import [linked_list.vive](linked_list.vive) for the list, its cursors and shared or mutable iteration. Import [list_into_iter.vive](list_into_iter.vive) to consume it.
 
+## Keep several orders over the same rows
+
+If you already own the rows, use [slot links](slot_links.vive) to
+order them without moving the payloads or allocating nodes. Declare a
+`SlotLink` field for each order and a separate `SlotOrder` for its two
+endpoints. Slot `k` names `rows[k - 1]`. Zero means no neighbor.
+
+```vive
+struct Cell queued held:SlotLink
+
+fn example()
+  let rows:Cell[3] = ..0
+  queue := SlotOrder(..0)
+  holds := SlotOrder(..0)
+  expand AppendSlot rows queued queue 2
+  expand AppendSlot rows held holds 2
+  expand UnlinkSlot(rows, queued, queue, queue.first)
+  guard !queue.first, holds.first == 2
+```
+
+Keep the rows at stable indices. Append a detached slot and unlink
+only a member of the chosen order. Unlinking repairs its neighbors
+and leaves its own fields available to the caller. They do not prove
+membership. The [complete example](tests/collections/orders.vive)
+also removes an interior slot, empties the queue and reuses a slot.
+
+Use the lower-level `JoinSlots rows member chain left right` to link
+two neighbors. A zero on either side updates the corresponding endpoint.
+It reads both IDs before writing either link. The caller maintains
+membership and keeps the order separate from the row storage.
+
 ## Run two traversals
 
 After [building Core](../README.md#try-it), run these commands from `core/`. The first argument to `list_iterate_run` is the number of two-word payloads. The second chooses the traversal.
