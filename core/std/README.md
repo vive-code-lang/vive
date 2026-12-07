@@ -164,6 +164,15 @@ for `count` pixels. The first `count` bytes of the result hold the
 first channel, and so on. The [installed example](../../python/smoke.py)
 combines this operation with a lookup table.
 
+To pack those planes back into pixels, swap the row and column counts
+and both pitches. Call
+`transpose_matrix(edit pixels, channels, 4, count, 4, count, 1)?`.
+The native provider can pack 2, 3, 4 or 8 byte planes into consecutive
+records. Set `sp` to the distance in bytes between the starts of the
+planes, including any padding. For two or three byte channels, the
+same traversal can separate pixels when a native block does not fit.
+A single packed row or column copies contiguously for all four cell sizes.
+
 The native operation also separates packed records of 3, 6 or 12
 columns up to 12 bytes per record. For example, twelve byte columns
 and three four-byte columns use the same 12-byte input stride. The

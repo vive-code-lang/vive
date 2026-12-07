@@ -265,10 +265,6 @@ static for size op isa entry in [
 
 private packed_columns:Matrix
   total = rows * size
-  if sp == size && columns == 1
-    for i in ..total
-      dst[i] = src[i]
-    return
   length = rows * sp
   guard length <= src.len, !(length & 127)
   static for width in [1, 2, 4, 8]
@@ -591,17 +587,44 @@ static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
     expand ByteStripArm span lane
   end
 
+# complete_matrix checks the packed extent n * parts and the planar
+# extent (parts - 1) * pitch + n, so neither offset can wrap.
+fragment BytePlanes n parts pitch
+  for i in ..n
+    static for p in ..parts
+      pixel = i *% parts +% p
+      plane = p *% pitch +% i
+      ..body
+
 private complete_matrix:Matrix
   total = rows * size
   stride = columns * size
   guard dp >= total
   guard (rows - 1) * sp + stride <= src.len
   guard (columns - 1) * dp + total <= dst.len
+  # One packed row or column is a contiguous copy.
+  if (rows == 1 && dp == size) || (columns == 1 && sp == size)
+    for i in ..max(total, stride)
+      dst[i] = src[i]
+    return
   if columns % 3 == 0 && sp == stride && total >= 16
     if try triple_columns(..) return
   if columns <= 4
     if try packed_columns(..) return
   if size == 1
+    if dp == rows
+      static for parts in [2, 3, 4, 8]
+        if rows == parts
+          expand BytePlanes columns parts sp
+            dst[pixel] = src[plane]
+          return
+    # Below four columns the strip kernels cannot separate byte fields.
+    if sp == columns
+      static for parts in [2, 3]
+        if columns == parts
+          expand BytePlanes rows parts dp
+            dst[plane] = src[pixel]
+          return
     guard rows >= 16
     side = 16
     height = 256

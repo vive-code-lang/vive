@@ -1083,12 +1083,17 @@ fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
                         assert call(lib.vive_transpose, dp * active, data[:n], dp, sp, 64, active, width) == expected
         packed = ((3, 1), (3, 2), (3, 4), (6, 1), (6, 2), (8, 1), (12, 1))
         shapes = [(cols, width, 32 // width + 1, cols * width) for cols, width in packed]
+        # Pack byte planes with an odd number of pixels and source padding.
+        shapes.extend((37, 1, planes, 41) for planes in (2, 3, 4, 8))
+        shapes.extend((37, width, 1, 0) for width in (1, 2, 4, 8))
+        # Split pairs and triples shorter than a full native block.
+        shapes.extend(((2, 1, 37, 2), (3, 1, 11, 3)))
         # Padded input and incomplete tiles on both edges.
         shapes.extend((cols, 1, 273, cols + 6) for cols in (7, 15, 23))
         for cols, width, rows, sp in shapes:
             used = rows * width
             last = (rows - 1) * sp + cols * width
-            for dp in (used + 3, used - 1):
+            for dp in (used, used + 3, used - 1):
                 end = dp * (cols - 1) + used
                 for n, z in ((last, end), (last - 1, end), (last, end - 1)):
                     expected = columns(data[:n], z, width, sp, dp, rows, cols)
