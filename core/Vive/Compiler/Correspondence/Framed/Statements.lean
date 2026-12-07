@@ -96,6 +96,37 @@ private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.
 
 def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do discard <| declareAlias {} b
 
+private structure OctetTarget where
+  row : Selected
+  count : Nat
+  coordinates : List String
+
+/-- Save all selecting coordinates before evaluating the field subscript.
+    The read side of a compound assignment uses the identical row. -/
+private def holdArray (base : Expr) : Read (Expr × Option OctetTarget) := do
+  let .field src tag := base | return (base,none)
+  let some p ← selected? src | return (base,none)
+  let some (.array count .octet) := (← read).calls.storageType? p.ty | throw "expected an indexed octet array"
+  request p.root .edit
+  let coords ← p.path.coordinates.mapM fun e => do
+    let x ← hold e (← wordInput e) true
+    return (x.saved,← savedIndex e x.saved)
+  let some old := p.path.atIndices (coords.reverse.map Prod.snd) | throw "missing indexed receiver"
+  return (.field old.val.rebuild tag,some ⟨p,count,coords.map Prod.fst⟩)
+
+private def writeArray (site : Site) (origin : WrittenStore) (base : Expr) (dest : OctetTarget)
+    (offset fmt value : String) : Read Unit := do
+  if dest.row.view then
+    let .field src _ := base | throw "expected a selected byte layout"
+    let loc := src.site
+    let view := Expr.window src loc (.literalAt loc 0) (.name (loc.token ".."))
+    let out ← temporary "mutbytes"
+    discard <| Framed.value (.unary (loc.token "edit") view) (some out)
+    effect site "bytes.write" [out,offset,fmt,value] .propagate
+    effect loc "drop" [out]
+  else
+    publishOctets site origin dest.row dest.coordinates "0" (toString dest.count) offset fmt value
+
 private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   let target := requested origin.target
   let e := origin.value
@@ -117,7 +148,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
         let slot ← value (.unary (range.site.token "edit") range) (some (← temporary "mutbytes"))
         pure (Expr.field (.name (range.site.token slot)) key, some range.site)
       | _ => pure (base,none)
-    let (root, fields) ← address base
+    let (base,packed) ← holdArray base
     let format := Surface.Frame.PackedLayout.access? base
     let held ← holdBefore offset (← wordInput offset) e
     let i ← byteOffset at_ held.saved width
@@ -129,6 +160,10 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
     else pure e
     let v ← (format.bind (·.precision)).elim (word rhs) (floatPayload rhs)
     consumes [held]
+    if let some dest := packed then
+      let some layout := format | throw "unknown byte layout"
+      return ← writeArray site origin base dest i layout.raw v
+    let (root,fields) ← address base
     if fields.isEmpty then
       effect site ((← carrier root) ++ ".store") [root, i, v] .propagate
     else

@@ -1206,6 +1206,35 @@ fn caller(start:word) -> sum left right:word
     check_framed(work)
 
 
+def check_nested_cursor(work):
+    fn = export(work, """places: word
+private step edit pos, col =>
+  pos += 1
+  return col
+
+private pick rows:slots<buffer<word>> edit pos, col => rows[pos][step(..)?]
+
+fn caller start col -> ok pos value
+  using rows:slots<buffer<word>> = ..0
+  slots.reserve rows 2 ?
+  v = 81
+  let data:buffer<word> = ..0
+  using on fail data
+    buffer.reserve data 1 ?
+    buffer.put data v ?
+    slots.put rows 0 data ?
+  pos = start
+  if try pick(rows pos col found)
+    return 1 pos found
+  return 0 pos 0
+""", [WORD, WORD])
+    assert observe(fn, 0, 0) == (1, 1, 81)
+    # An inner refusal keeps the edit. A vacant outer slot skips it.
+    assert observe(fn, 0, 1) == (0, 1, 0)
+    assert observe(fn, 1, 0) == (0, 1, 0)
+    check_framed(work)
+
+
 def check_indexed_header(work):
     fn = export(work, """places: word
 struct Cell low high:word
@@ -1271,6 +1300,7 @@ fn caller offset -> success value visits
 """, [WORD])
     assert observe(fn, 4) == (1, 0x06040207, 0x20604)
     assert observe(fn, 5) == (0, 0x06040207, 0x20000)
+    check_framed(work)
 
 
 def check_slot_header(work):
@@ -3294,7 +3324,8 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
-        check_indexed_methods, check_indexed_places, check_indexed_header, check_indexed_octets, check_slot_header,
+        check_indexed_methods, check_indexed_places, check_indexed_header,
+        check_indexed_octets, check_nested_cursor, check_slot_header,
         check_default_inputs, check_default_results, check_repeated_result, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,

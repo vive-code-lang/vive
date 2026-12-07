@@ -941,6 +941,14 @@ An inline array supports `batch.entries[i].row.on = batch.entries[j].row.on`. Th
 
 A logical buffer element supports the same field paths through a checked callback. In `groups[index].samples[i] = mark_group(edit groups, edit index)?` the two indices are evaluated before the call. The editor opens the current resident at the saved index, checks the inner index and writes the selected sample. Other changes the call made to the group persist. On a read, evaluating an inner index that edits the group uses a snapshot of the enclosing array. A stored buffer field can be reached through its owning record. [Buffer examples](../../core/tests/integration/objects/storage.vive) · [Callback rules](../../core/spec/SPEC.md#vc-004)
 
+An inner index that edits only separate scalar places can read the
+original storage, including a noncopyable resident. In
+`rows[pos][step(edit pos)?]`, the first lookup selects a row before
+`step` can change `pos`. If that lookup refuses, `step` does not run.
+If the second lookup refuses, the edit to `pos` remains. The same
+rule covers a packed read from an array of octets. When a later edit
+may replace the selected value, a snapshot requires copy permission.
+
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
 Selected operands can include windows of the same element. In

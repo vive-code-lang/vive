@@ -10,28 +10,42 @@ def Callables.abstractInput (s : Callables) (ty : String) : Bool :=
 
 /-- An abstract value may be an owner. Snapshot it only across an edit
     to its own place, so unrelated effects never require a copy. -/
-abbrev InputEdits := Std.HashMap String Nat
+abbrev InputEdits := Std.HashMap (Option String) Nat
 
 namespace InputEdits
 
-private def place? (path : String → String) (e : Expr) : Option String := do
-  let (.name t,fields) := fieldPath e | none
-  return path (".".intercalate (t.text :: fields))
+/-- A hidden edit can select just one element or window. For aliasing
+    with that selection, retain the name of its enclosing object. -/
+private def owner? : Expr → Option Token
+  | .name t => some t
+  | .field x _ | .window x .. | .index x .. => owner? x
+  | _ => none
+
+private def place? (path : String → String) (e : Expr) : Option String :=
+  match fieldPath e with
+  | (.name t,fields) => some (path (".".intercalate (t.text :: fields)))
+  | (base,_) => (owner? base).map fun t => path t.text
 
 def targets (path : String → String) (c : Callable) (args : List Expr)
-    (captures : List (String × CallMode)) : List String := Id.run do
+    (captures : List (String × CallMode)) : List (Option String) := Id.run do
   let mut out := []
   for (f,arg) in c.inputs.zip args do
     if c.mode f matches .edit | .take | .frame then
       let place := match arg with
         | .unary t e => if t.text == "edit" || t.text == "move" then e else arg
         | _ => arg
-      if let some n := place? path place then out := n :: out
+      out := place? path place :: out
   for (n,mode) in captures do
-    if mode matches .edit | .take | .frame then out := n :: out
+    if mode matches .edit | .take | .frame then out := some n :: out
   return out
 
-private def visit {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List String))
+/-- After local, receiver and declared calls have been ruled out, a
+    numeric constructor affects only the operands the visitor walks. -/
+def unresolved (shapes : RecordShapes) (t : Token) (args : Array Expr) : List (Option String) :=
+  let cast := Id.run (shapes.numericConstructor? (fun _ => pure false) t.text true)
+  if args.size == 1 && cast.isSome then [] else [none]
+
+private def visit {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List (Option String)))
     (index : Nat) (edits : InputEdits) (e : Expr) : m InputEdits := do
   match e with
   | .call t args =>
@@ -39,7 +53,7 @@ private def visit {m} [Monad m] (path : String → String) (call : Token → Arr
     for arg in args.attach do out ← visit path call index out arg.val
     return out
   | .unary t a =>
-    let out := if t.text == "move" then (place? path a).elim edits (fun n => edits.insert n index) else edits
+    let out := if t.text == "move" then edits.insert (place? path a) index else edits
     visit path call index out a
   | .propagate _ a | .field a _ => visit path call index edits a
   | .index a _ b | .binary _ a b => visit path call index (← visit path call index edits a) b
@@ -48,9 +62,24 @@ private def visit {m} [Monad m] (path : String → String) (call : Token → Arr
 termination_by sizeOf e
 decreasing_by all_goals first | (have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega) | (simp_wf; omega)
 
+/-- A distinct scalar slot is independent of the array. A borrowed
+    alias can reach the same bytes under another root, so keep the
+    snapshot unless the edited slot has independent value storage. -/
+def affects {m} [Monad m] (path : String → String) (scalar : String → Bool)
+    (call : Token → Array Expr → m (List (Option String))) (source index : Expr) : m Bool := do
+  let some place := place? path source | return true
+  let edits ← visit path call 0 {} index
+  let root := (place.splitOn ".").head!
+  return edits.toList.any fun (target,_) =>
+    match target with
+    | none => true
+    | some place =>
+      let key := (place.splitOn ".").head!
+      key == root || !scalar key
+
 /-- Resolve hidden and forwarded operands in a nested call. The outer
     call's own edits and transfers happen at dispatch. -/
-def collect {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List String))
+def collect {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List (Option String)))
     (args : Array Expr) : m InputEdits := do
   let mut edits : InputEdits := {}
   for i in [1:args.size] do

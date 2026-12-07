@@ -137,7 +137,7 @@ def read (run : Compile Unit) : Compile Unit := do
   let annotation ← if ← accept ":" then some <$> wordsUntil ["="] else pure none
   expect "="
   let moveAll ← accept "move"
-  let ⟨stem,worker,target⟩ := parent.workerName "closure" (toString parent.helpers.size)
+  let ⟨stem,worker,target⟩ := parent.workerName .closure (toString parent.helpers.size)
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
   let env ← annotation.mapM (Environment.resolve site · stem parent.calls.parameters)
   let h ← match env, (← peekAt 1).text with

@@ -1814,6 +1814,11 @@ read selects the array before evaluating `j`. If computing `j`
 could replace the array, Vive may have to save it. Compute the index
 first if you want to read the updated array.
 
+If `next` edits only a separate scalar cursor, you can write
+`rows[i].data.Samples[next(edit cursor)?]` without copying the
+array. This also works for typed elements in nested storage, as in
+`rows[i][next(edit cursor)?]` where each row owns a buffer.
+
 Use `f32le`, `f32be`, `f64le` or `f64be` for encoded floating-point
 fields. For example, `dst.f32le[j] = src.f32be[i]` swaps byte order
 while preserving signed zero and every NaN payload. To work with

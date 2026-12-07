@@ -12,10 +12,12 @@ def address (e : Expr) : Read (String × List String) := do
   let root :: fields := (← name (".".intercalate parts)).splitOn "." | throw "missing address"
   return (root, fields)
 
-private def declaredType? (e : Expr) : Read (Option Core.Ty) := do
-  let some path := components e | return none
-  let ty ← nameType (".".intercalate path)
-  return ty.bind (← read).calls.storageType?
+def declaredType? (e : Expr) : Read (Option Core.Ty) := do
+  let calls := (← read).calls
+  if let some path := components e then
+    return (← nameType (".".intercalate path)).bind calls.storageType?
+  let some p ← selected? e | return none
+  return calls.storageType? p.ty
 
 def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
   return (← declaredType? e).bind Core.Ty.packedFormat?

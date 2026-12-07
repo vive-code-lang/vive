@@ -267,7 +267,7 @@ private def EditCall.Relay.worker (r : EditCall.Relay) : Read String := do
   let words := (r.command child .propagate).instruction.words
   let identity := "\n".intercalate (words ++ r.signature.formals.map (fun f => f.type.getD "word"))
   let suffix := "call_" ++ toString (← get).helperCount
-  let (w,created) ← internAs "exchange" suffix identity
+  let (w,created) ← internAs .exchange suffix identity
   if created then
     modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath child)}
   return w.target

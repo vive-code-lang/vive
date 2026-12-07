@@ -180,7 +180,7 @@ private def ambient (site : Site) (ty op : String) (args : List String) (output 
     (dest : Option String := none) : Compile String := do
   unless ty == "f32" || ty == "f64" do
     problem (site.token op) "ambient operators require concrete f32 or f64 operands"
-  let worker ← internWorker "ambient" (ty ++ "_" ++ op) fun name st => do
+  let worker ← internWorker .ambient (ty ++ "_" ++ op) fun name st => do
     let header := ["private","ambient",name.stem,ty ++ "." ++ op]
     return {header := ⟨site.line,.text header,st.file,site.column⟩}
   let result ← resultSlot site output
@@ -985,12 +985,13 @@ private def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) :
     problem t s!"{t.text} expects {inputs.length} inputs"
   return args
 
-private def editedOperands (t : Token) (args : Array Expr) : Compile (List String) := do
-  let some call ← resolveCall? t args | return []
+private def editedOperands (t : Token) (args : Array Expr) : Compile (List (Option String)) := do
+  let some call ← resolveCall? t args
+    | return InputEdits.unresolved (← get).shapes t args
   -- An intrinsic can use the spelling of a worker with a different
   -- signature. Only a valid application can edit its named inputs.
   let s ← get
-  let .ok inputs _ := call.operands s | return []
+  let .ok inputs _ := call.operands s | return [none]
   let captures := (s.localCalls[call.target.text]?.map (·.actuals)).getD []
   return InputEdits.targets s.path call.callee inputs.toList captures
 
@@ -1251,7 +1252,7 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
       | some target => .text (["edit.call",target] ++ args ++ ["?"])
     let identity := String.intercalate "\n" (action.words ++ slots.map (fun f => f.type.getD "word"))
     let suffix := "call_" ++ toString (← get).helpers.size
-    let worker ← internWorker "exchange" suffix (identity := identity) fun name parent => do
+    let worker ← internWorker .exchange suffix (identity := identity) fun name parent => do
       let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
       let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
       return Source.Declaration.worker site name.declaration sig body
@@ -1390,13 +1391,20 @@ private def editsInput (e : Expr) : Compile Bool := do
     hasCall target
   if s.logical.isSome then s.shapes.editsInput e callTarget bound else pure (mayEdit e)
 
+private def editsStorage (src index : Expr) : Compile Bool := do
+  unless ← editsInput index do return false
+  let s ← get
+  let scalar := fun name => (s.shapes.placeType? s.types name).any s.isScalar
+  InputEdits.affects s.path scalar editedOperands src index
+
 /-- An operand before the last possible edit must be read early.
     Index zero has no predecessor, so it also represents no later edits. -/
-@[inline] private def lastInputEdit (xs : Array α) (input : α → Expr) : Compile Nat := do
+@[inline] private def lastInputEdit (xs : Array α) (input : α → Expr)
+    (edits : Expr → Compile Bool := editsInput) : Compile Nat := do
   for h : j in [1:xs.size] do
     have : 1 ≤ j ∧ j < xs.size := ⟨h.1, h.2.1⟩
     let i := xs.size - j
-    if ← editsInput (input xs[i]) then return i
+    if ← edits (input xs[i]) then return i
   return 0
 
 /-- A move into a temporary vacates only its source. Keeping unrelated
@@ -1545,7 +1553,7 @@ mutual
       (access : String → String → Compile Unit) : Compile Unit := do
     let source := ((← byteProjection? base).map Prod.fst).getD base
     if let some ty@(.array _ .octet) ← declaredByteType? source then
-      if (← editsInput index) then
+      if ← editsStorage source index then
         let snapshot ← value source (some (← freshSlot ty.spelling))
         withPackedView (.name (base.site.token snapshot)) false access
         emit base.site ["clear",snapshot]
@@ -1568,9 +1576,9 @@ mutual
 
   private partial def readPath (e : Expr) (path : IndexedPath) (dest : Option String) : Compile String := do
     let out ← match dest with | some d => pure d | none => freshSlot path.ty
-    -- An effectful inner index sees the already-read outer element. Do
-    -- not hold a loan across the effect or reload the row after it.
-    if (← lastInputEdit path.steps IndexedStep.index) == 0 then
+    -- Each loan checks its outer coordinate before the next index runs.
+    -- Copy the parent only if a later index could replace its storage.
+    if (← lastInputEdit path.steps IndexedStep.index (editsStorage e)) == 0 then
       if path.steps[0]?.any (·.kind == "view") then
         let place ← resolvePlace (e.site.token "[") path.base
         let root := String.intercalate "." (place.root :: place.fields)
@@ -2219,7 +2227,7 @@ mutual
           if let some ty := (← placeType v).filter (← get).calls.abstractInput then
             let edits ← changes.elim (InputEdits.collect (← get).path editedOperands args) pure
             changes := some edits
-            if i < edits.getD v 0 then snap? := some ty
+            if i < edits.getD (some v) 0 then snap? := some ty
         let value ← if needed || snap?.isSome then Observe.read v do
           let tmp ← freshSlot (snap?.getD "word")
           emit arg.site [if needed then "set" else "dup",tmp,v]
@@ -2601,10 +2609,8 @@ private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
         some <$> residentEditor t ty next rest packed?
       else pure none
     | [] => pure none
-  let parts := (first :: tail).map fun step => String.intercalate "." step.fields
-  let suffix := String.intercalate "_" ((first.elem :: parts).map Identifier.component)
-  let kind := packed?.elim "exchange" ("write_" ++ ·)
-  internWorker kind suffix fun name parent => do
+  let suffix := editorKey first.elem ((first :: tail).map (·.fields)) packed?
+  internWorker .exchange suffix fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let slot := fun name ty => Source.Field.slot {name, type := some ty, live := true}
     let names := (List.range tail.length).map fun i => "index" ++ toString i

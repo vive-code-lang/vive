@@ -95,15 +95,14 @@ private theorem fieldRead_recorded (ok : ((fieldRead site p base dst fields).run
   cases eq
   exact ⟨q.val,by simp,congrArg PlacePath.rebuild q.property.1,q.property.2⟩
 
-private def selectedRead (site : Site) (p : Selected) (base : Term)
+private def selectedRead (edits : Expr → Bool) (site : Site) (p : Selected) (base : Term)
     (index : Option Input) (coordinates : Array Input) (target : Option String) : Read String := do
-  let ctx ← read
   let some step := p.steps.back? | throw "missing subscript"
   if singleIndex p step then
     let some pos := index | throw "missing coordinate"
     return ← singleCell step site base pos target p.ty
   let out ← result target p.ty
-  if snapshotNeeded ctx.editsInput coordinates then
+  if snapshotNeeded edits coordinates then
     if let some pos := index then return ← snapshotCell step site base pos out
     fieldRead site p base out step.fields
   else readPath site p coordinates out
@@ -155,7 +154,10 @@ def projectWindow (site : Site) (window : Input) (ty : Core.Ty) (dst : Option St
 
 private def packedWindow (window : Input) : Read (String × String) := do
   let some ty := (← read).calls.storageType? (← window.typeHint) | throw "unknown packed window"
-  let (carrier,op) := Surface.Frame.Callables.packedCarrier ty false
+  let raw ← match window.term with
+    | .window src .. => do pure ((← selected? src).isSome)
+    | _ => pure false
+  let (carrier,op) := Surface.Frame.Callables.packedCarrier (if raw then .bytes else ty) false
   return (← window.eval (some (← temporary carrier)),op)
 
 private def extent (site : Site) (window : Input) (ty : Core.Ty) (stride : Bool)
@@ -177,9 +179,55 @@ private def readWindow (site : Site) (window : Input) (fmt : Surface.Frame.Packe
     effect site op [bits,src,← position,fmt.raw] .propagate
     effect window.term.site "drop" [src]
 
-private def readField (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
+/-- The spelling of the implicit full range ends in [..]. Keep its selected
+    coordinates on the normal window path to tie both the loan and extent to
+    the same row. -/
+private def wholeArray (origin : Expr) (p : Selected) (positions : Array Input) : Input := Id.run do
+  let site := origin.site
+  let start := Expr.literalAt site 0
+  let count := Expr.name (site.token "..")
+  let w : WindowRead := {
+    parent := origin
+    receiver := loanPath site p positions
+    start, count, readStart := pure "0"
+    readCount := throw "missing full array extent"
+    acquire := fun _ => throw "expected a selected physical array"
+    indexReads := positions.map Input.wordInput }
+  return {term := .window origin site start count, eval := w.open site false,
+          hint? := some (fun _ => pure "bytes"), window? := some w}
+
+/-- Evaluate a selected value before a subscript which can mutate its row.
+    Snapshot the declared field with the usual typed selection reader. -/
+private def readSnapshot (edits : Expr → Bool) (site : Site) (src : Expr) (selector : Term) (ty : Core.Ty)
+    (fmt : Surface.Frame.PackedLayout) (position : Read String) (dst : Option String) : Read String :=
+  packedRead site fmt.precision dst fun bits => do
+    let item ← temporary ty.spelling
+    if src matches .field .. then
+      if let some p ← selected? src then
+        discard <| selectedRead edits src.site p selector none selector.coordinates (some item)
+      else discard <| projection src (some item)
+    else
+      discard <| (selector.element?.getD selector.toInput).eval (some item)
+    let wire := Expr.field (.name (src.site.token item)) (site.token fmt.raw)
+    withPackedPlace wire false fun root op => do
+      effect site op [bits,root,← position,fmt.raw] .propagate
+    effect site "clear" [item]
+
+private def readField (affects : Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   let root := base.element?.getD base.toInput
+  if let some (src,ty) ← byteProjection? base.term then
+    if let some array@(.array _ .octet) ← declaredType? src then
+      let whole := (← selected? src).map fun p => wholeArray src p base.coordinates
+      if let some pos := index then
+        let (wire,width) ← byteAccess base.term
+        if let some fmt := Surface.Frame.PackedLayout.access? wire then
+          let position := do byteOffset e.site (← pos.wordInput) width
+          if affects src pos.term then return ← readSnapshot (affects src) e.site src base array fmt position dst
+          if let some w := whole then return ← readWindow e.site w fmt position dst
+      if let .field _ key := e then
+        if key.text == "len" || key.text == "stride" then
+          if let some w := whole then return ← extent e.site w ty (key.text == "stride") dst
   if let .field _ key := e then
     if root.term matches .window .. then
       if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
@@ -215,11 +263,11 @@ private def readField (e : Expr) (base : Term) (index : Option Input) (coordinat
       return ← readWindow e.site root fmt (do byteOffset e.site (← pos.wordInput) width) dst
   load e.site base.term pos.wordInput dst
 
-private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
+private def readPlace (affects : Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
-  if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
-  readField e base index coordinates dst
+  if let some p ← selected? e then return ← selectedRead (affects e) e.site p base index coordinates dst
+  readField affects e base index coordinates dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
   if let some path := components e then return ← namedSequence path
@@ -230,19 +278,24 @@ def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePl
   if !sequence p.ty || p.view || snapshotNeeded mayWrite positions then return none
   return some (← loanPath e.site p positions)
 
-def selection (e : Expr) (base : Term) (index : Option Input) : Term :=
+/-- Resolve subscript effects in the lexical scope at the start of the read. -/
+abbrev IndexEffects := Context → Environment → Expr → Expr → Bool
+
+def selectionWith (affects : IndexEffects) (e : Expr) (base : Term) (index : Option Input) : Term :=
   let coordinates := index.elim base.coordinates base.coordinates.push
   let whole := if index.isSome then none else some (base.element?.getD base.toInput)
-  {scalar e (readPlace e base index coordinates) with coordinates, element? := whole,sequence? := some (sequencePlace e coordinates)}
+  let eval (dst : Option String) : Read String := fun ctx s =>
+    ((readPlace (affects ctx s) e base index coordinates dst).run ctx).run s
+  {scalar e eval with coordinates, element? := whole,sequence? := some (sequencePlace e coordinates)}
 
 def CapturedLookup (e : Expr) (snapshot : Bool) (dst : String) (s : Environment) :=
   ∃ q ∈ s.program.lookups.toList, q.expr = e ∧ q.snapshot = snapshot ∧ q.output = dst
 
 private theorem selected_recorded (base : Term) (pos : Input) {p : Selected} (last : p.steps.back? = some step)
-    (category : singleIndex p step || snapshotNeeded ctx.editsInput coordinates)
-    (ran : ((selectedRead site p base (some pos) coordinates target).run ctx).run state = .ok (dst,out)) :
+    (category : singleIndex p step || snapshotNeeded edits coordinates)
+    (ran : ((selectedRead edits site p base (some pos) coordinates target).run ctx).run state = .ok (dst,out)) :
     CapturedLookup (.index base.term site pos.term) (!singleIndex p step) dst out := by
-  simp only [selectedRead,ReaderT.run_bind,show (read : Read Context).run ctx = pure ctx by rfl,pure_bind] at ran
+  unfold selectedRead at ran
   rw [last] at ran
   unfold singleIndex at *
   cases h : p.steps.size == 1 && step.fields.isEmpty
@@ -263,36 +316,43 @@ private theorem selected_recorded (base : Term) (pos : Input) {p : Selected} (la
     obtain ⟨⟨_,_⟩,_,tail_⟩ := Core.Result.bind_ok tail_
     exact readCell_recorded pos tail_
 
-theorem selection_recorded (base : Term) (pos : Input)
+private theorem read_step {f : Read α} {k : α → Read β}
+    (h : (f.run ctx).run s = .ok (v,t)) :
+    ((f >>= k).run ctx).run s = ((k v).run ctx).run t := by
+  simp only [ReaderT.run_bind,StateT.run_bind,h]
+  rfl
+
+private theorem selection_run {affects : IndexEffects} (base : Term) (pos : Option Input)
+    (host : ((hostPath? e).run ctx).run state = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
+    (ran : (((selectionWith affects e base pos).eval target).run ctx).run state = .ok (dst,out)) :
+    ((selectedRead (affects ctx state e) e.site p base pos
+      (pos.elim base.coordinates base.coordinates.push) target).run ctx).run ready = .ok (dst,out) := by
+  simp only [selectionWith,scalar,scalarInput,ReaderT.run,StateT.run] at ran
+  change ((readPlace (affects ctx state) e base pos
+    (pos.elim base.coordinates base.coordinates.push) target).run ctx).run state = .ok (dst,out) at ran
+  simpa only [readPlace,pure_bind,bind_pure,read_step host,read_step typed] using ran
+
+theorem selection_recorded {affects : IndexEffects} (base : Term) (pos : Input)
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
-    (category : singleIndex p step || snapshotNeeded ctx.editsInput (base.coordinates.push pos))
-    (ran : (((selection e base (some pos)).eval target).run ctx).run state = .ok (dst,out)) :
+    (category : singleIndex p step || snapshotNeeded (affects ctx state e) (base.coordinates.push pos))
+    (ran : (((selectionWith affects e base (some pos)).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedLookup (.index base.term e.site pos.term) (!singleIndex p step) dst out := by
-  change ((readPlace e base (some pos) (base.coordinates.push pos) target).run ctx).run state = _ at ran
-  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
-  cases Except.ok.inj (host.symm.trans seen)
-  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
-  cases Except.ok.inj (typed.symm.trans place)
-  dsimp only at tail_
-  simp only [bind_pure] at tail_
-  exact selected_recorded base pos last category tail_
+  have selected := selection_run base (some pos) host typed ran
+  exact selected_recorded base pos last category selected
 
-theorem selection_path (base : Term) (pos : Option Input)
+theorem selection_path {affects : IndexEffects} (base : Term) (pos : Option Input)
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded ctx.editsInput (selection e base pos).coordinates = false)
-    (ran : (((selection e base pos).eval target).run ctx).run state = .ok (dst,out)) :
+    (quiet : snapshotNeeded (affects ctx state e) (selectionWith affects e base pos).coordinates = false)
+    (ran : (((selectionWith affects e base pos).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedPath p.view e dst out := by
-  change ((readPlace e base pos (selection e base pos).coordinates target).run ctx).run state = _ at ran
-  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
-  cases Except.ok.inj (host.symm.trans seen)
-  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
-  cases Except.ok.inj (typed.symm.trans place)
-  dsimp only at tail_
+  have tail_ := selection_run base pos host typed ran
+  simp only [selectionWith] at quiet
   simp only [bind_pure,selectedRead,last,nested,Bool.false_eq_true,↓reduceIte] at tail_
   obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
   simp only [quiet,Bool.false_eq_true,↓reduceIte,bind_pure] at u
@@ -302,20 +362,16 @@ theorem selection_path (base : Term) (pos : Option Input)
   rw [PlacePath.exact (selected_source typed)] at found
   exact found
 
-theorem selection_field (base : Term)
+theorem selection_field {affects : IndexEffects} (base : Term)
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded ctx.editsInput (selection e base none).coordinates = true)
-    (ran : (((selection e base none).eval target).run ctx).run state = .ok (dst,out)) :
+    (quiet : snapshotNeeded (affects ctx state e) (selectionWith affects e base none).coordinates = true)
+    (ran : (((selectionWith affects e base none).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedField e dst out := by
-  change ((readPlace e base none (selection e base none).coordinates target).run ctx).run state = _ at ran
-  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
-  cases Except.ok.inj (host.symm.trans seen)
-  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
-  cases Except.ok.inj (typed.symm.trans place)
-  dsimp only at tail_
+  have tail_ := selection_run base none host typed ran
+  simp only [selectionWith] at quiet
   simp only [bind_pure,selectedRead,last,nested,Bool.false_eq_true,↓reduceIte] at tail_
   obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
   simp only [quiet,Bool.false_eq_true,↓reduceIte,bind_pure] at u
@@ -325,14 +381,14 @@ theorem selection_field (base : Term)
   rw [PlacePath.exact (selected_source typed)] at found
   exact found
 
-theorem selection_view (base : Term) (pos : Option Input)
+theorem selection_view {affects : IndexEffects} (base : Term) (pos : Option Input)
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
     (last : p.steps.back? = some step)
     (nested : singleIndex p step = false)
-    (quiet : snapshotNeeded ctx.editsInput (selection e base pos).coordinates = false)
+    (quiet : snapshotNeeded (affects ctx state e) (selectionWith affects e base pos).coordinates = false)
     (view : p.steps[0]?.any (·.kind == "view"))
-    (ran : (((selection e base pos).eval target).run ctx).run state = .ok (dst,out)) :
+    (ran : (((selectionWith affects e base pos).eval target).run ctx).run state = .ok (dst,out)) :
     CapturedView e dst out := by
   simpa [Selected.view,view] using selection_path base pos host typed last nested quiet ran
 
@@ -377,18 +433,46 @@ private def exchange (site : Site) (value root : String) : List (Subscript × St
     effect site (step.kind ++ ".exchange") [root,i,item] .propagate
     if item != value then effect site "clear" [item]
 
-/-- Body of a resident edit, in the lexical context of its assignment.
-    Its arguments are the borrowed row, the remaining coordinates and
-    the replacement. The replacement slot receives the old value. -/
-private def editor (site : Site) (writing : EditorSource) (first : Subscript)
+/-- The same route either exchanges a typed value or edits the bytes of
+    its selected array. The latter's command plan is tied to the original
+    assignment, including the selector used to recover its format. -/
+private inductive WriteSource where
+  | exchange (assignment : EditorSource)
+  | octets (assignment : WrittenStore) (fmt : String)
+
+private def WriteSource.child : WriteSource → Read WriteSource
+  | .exchange s =>
+    let i := s.outer.val + 1
+    if h : i < s.path.coordinates.length then pure (.exchange {s with outer := ⟨i,h⟩})
+    else throw "missing resident coordinate"
+  | s => pure s
+
+private def WriteSource.frame (row ty : String) (n : Nat) : WriteSource →
+    List String × List (String × String) × FrameOrigin
+  | .exchange s => (s.arguments,s.slots row ty,.resident s row ty)
+  | .octets s _ =>
+    let coords := (List.range n).map fun i => "index" ++ toString i
+    let args := coords ++ ["start","count","offset"]
+    let slots := [("row",row)] ++ (args ++ ["value"]).map (·,"word")
+    let sig : Source.Signature :=
+      {entry := slots.map (Source.Field.slot ∘ EditorSource.formal),ok := ⟨true,[]⟩,err := ⟨true,[]⟩}
+    (args,slots,.octets s sig)
+
+private def editor (site : Site) (writing : WriteSource) (first : Subscript)
     (tail : List Subscript) (ty : String) (next : Option Surface.Frame.WorkerName) : Read Program := do
-  let indices := writing.arguments
-  let slots := writing.slots first.element ty
+  let (indices,slots,origin) := writing.frame first.element ty tail.length
   let place := ".".intercalate ("row" :: first.fields)
   let body : Read Unit := do
     match next with
     | some w => effect site "edit.call" ([w.target, place] ++ indices ++ ["value"]) .propagate
-    | none => exchange site "value" place (tail.zip indices)
+    | none =>
+      match writing with
+      | .exchange _ => exchange site "value" place (tail.zip indices)
+      | .octets _ fmt =>
+        let window ← temporary "mutbytes"
+        effect site "view.open" [window,place,"start","count"] .propagate
+        effect site "bytes.write" [window,"offset",fmt,"value"] .propagate
+        effect site "drop" [window]
     append site (.finish true)
     if (← get).propagated then
       mark site "(ordinary refusal)"
@@ -396,35 +480,45 @@ private def editor (site : Site) (writing : EditorSource) (first : Subscript)
   let from_ := (← get).program.scopePath
   let start : Environment := {types := Std.HashMap.ofList slots}
   let (_,out) ← liftM ((body.run (← read)).run start)
-  return {out.program with scopePath := from_, origin := .resident writing first.element ty}
+  return {out.program with scopePath := from_, origin}
 
-private def residentWorker (site : Site) (writing : EditorSource) (ty : String)
+private def residentWorker (site : Site) (writing : WriteSource) (ty : String)
     (first : Subscript) (tail : List Subscript) : Read Surface.Frame.WorkerName := do
   let next ← match tail with
     | [] => pure none
     | step :: rest =>
-      if Surface.Frame.residentExchange step.kind (!step.fields.isEmpty || !rest.isEmpty) then
-        let i := writing.outer.val + 1
-        if h : i < writing.path.coordinates.length then
-          some <$> residentWorker site {writing with outer := ⟨i,h⟩} ty step rest
-        else throw "missing resident coordinate"
+      if Surface.Frame.residentExchange step.kind ((writing matches .octets ..) || !step.fields.isEmpty || !rest.isEmpty) then
+        some <$> residentWorker site (← writing.child) ty step rest
       else pure none
-  let selectors := (first :: tail).map (fun step => ".".intercalate step.fields)
-  let key := "_".intercalate ((first.element :: selectors).map Identifier.component)
-  let (w,created) ← intern "exchange" key
+  let fmt := match writing with | .octets _ f => some f | .exchange _ => none
+  let key := Surface.Frame.editorKey first.element ((first :: tail).map (·.fields)) fmt
+  let (w,created) ← intern .exchange key
   if created then
     let body ← editor site writing first tail ty next
     modify fun s => {s with workers := s.workers.push (w.declaration,body)}
   return w
 
-private def edit (site : Site) (first : Subscript) (tail : List Subscript) (p : Selected)
-    (coords : List Surface.Frame.ScalarRead) (value : String) (origin : ResidentSource) : Read Unit := do
-  let w ← residentWorker site ⟨origin,⟨0,origin.indexed⟩⟩ p.ty first tail
+private def callEditor (site : Site) (w : Surface.Frame.WorkerName) (p : Selected)
+    (coords : List String) (value : String) : Read Unit := do
   let args ← coords.mapM fun x => do
     let dst ← temporary
-    effect site "set" [dst,x.saved]
+    effect site "set" [dst,x]
     return dst
   effect site "edit.call" ([w.target,p.root] ++ args ++ [value]) .propagate
+
+private def edit (site : Site) (first : Subscript) (tail : List Subscript) (p : Selected)
+    (coords : List Surface.Frame.ScalarRead) (value : String) (origin : ResidentSource) : Read Unit := do
+  let w ← residentWorker site (.exchange ⟨origin,⟨0,origin.indexed⟩⟩) p.ty first tail
+  callEditor site w p (coords.map (·.saved)) value
+
+def publishOctets (site : Site) (origin : WrittenStore) (p : Selected) (coords : List String)
+    (start count offset fmt value : String) : Read Unit := do
+  let first :: rest := p.steps.toList | throw "missing indexed row"
+  let saved ← temporary
+  effect site "set" [saved,value]
+  let w ← residentWorker site (.octets origin fmt) "word" first rest
+  callEditor site w p (coords ++ [start,count,offset]) saved
+  effect site "clear" [saved]
 
 /-- Confirm lexical lookup of a saved operand before using it as syntax. -/
 def savedIndex (e : Expr) (slot : String) : Read Expr := do

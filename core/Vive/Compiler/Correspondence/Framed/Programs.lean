@@ -117,7 +117,7 @@ structure Environment where
   pending : Array (Array (String × Close) × Option String) := #[]
   uses : Requests := {}
   workers : Array (String × Program) := #[]
-  generated : Std.HashMap (String × String) Surface.Frame.WorkerName := {}
+  generated : Surface.Frame.WorkerNames := {}
   helperCount : Nat := 0
   nextChild : Nat := 0
   program : Program := {}
@@ -141,7 +141,7 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
           {types, scope, newlyDeclared := (declared.filter (!·.live)).map (·.name)
            implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
 
-def Context.workerName (ctx : Context) (kind suffix : String) : Surface.Frame.WorkerName :=
+def Context.workerName (ctx : Context) (kind : Surface.Frame.WorkerKind) (suffix : String) : Surface.Frame.WorkerName :=
   let state : Surface.Frame.State := {
     procedure := ctx.source.declaration.procedure.get!.name
     cursor := {path := ctx.origin,tokens := #[]}, signature := ctx.source.signature, file := none
@@ -150,14 +150,14 @@ def Context.workerName (ctx : Context) (kind suffix : String) : Surface.Frame.Wo
 
 /-- Repeated uses of a path or ambient operation name one worker.
     The ordinal is shared with later local function declarations. -/
-def internAs (kind suffix identity : String) : Read (Surface.Frame.WorkerName × Bool) := do
+def internAs (kind : Surface.Frame.WorkerKind) (suffix identity : String) : Read (Surface.Frame.WorkerName × Bool) := do
   let key := (kind,identity)
   if let some w := (← get).generated[key]? then return (w,false)
   let w := (← read).workerName kind suffix
   modify fun s => {s with generated := s.generated.insert key w, helperCount := s.helperCount+1}
   return (w,true)
 
-def intern (kind suffix : String) := internAs kind suffix suffix
+def intern (kind : Surface.Frame.WorkerKind) (suffix : String) := internAs kind suffix suffix
 
 def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
   unless (← get).uses.outer.isEmpty do

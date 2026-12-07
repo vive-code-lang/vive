@@ -97,10 +97,27 @@ structure ObservedBody where
 structure ObservedFrame extends Observed where
   workers : Std.HashMap String ObservedBody := {}
 
+/-- The kind determines how a generated worker is found in its lexical
+    parent. All resident edits, including packed writes, are exchanges. -/
+inductive WorkerKind where
+  | closure | ambient | exchange
+  deriving BEq, Hashable
+
+def WorkerKind.label : WorkerKind → String
+  | .closure => "closure"
+  | .ambient => "ambient"
+  | .exchange => "exchange"
+
+def editorKey (row : String) (fields : List (List String)) (packed : Option String) : String :=
+  let key := "_".intercalate ((row :: fields.map (".".intercalate ·)).map Identifier.component)
+  packed.elim key fun fmt => "octets_" ++ fmt ++ "_" ++ key
+
 structure WorkerName where
   stem : String
   declaration : String
   target : String
+
+abbrev WorkerNames := Std.HashMap (WorkerKind × String) WorkerName
 
 structure State where
   observed : Option ObservedFrame := none
@@ -108,7 +125,7 @@ structure State where
   ambientArithmetic : Bool := false
   localCalls : Std.HashMap String LocalCall := {}
   helpers : Array Source.Declaration := #[]
-  generated : Std.HashMap (String × String) WorkerName := {}
+  generated : WorkerNames := {}
   outer : Std.HashSet String := {}
   captures : Std.HashMap String CallMode := {}
   placeTypes : PlaceTypes := {}
@@ -159,11 +176,11 @@ def State.checkMembers (s : State) : Except String Unit := do
         s!"bare code '{name}' also names a place in this frame. Use '::{name}' or rename the place"
 
 /-- Prefix shared by worker generation and lookup of its lexical parent. -/
-def workerPrefix (kind base : String) := "_" ++ kind ++ "_" ++ Identifier.component base ++ "_"
+def workerPrefix (kind : WorkerKind) (base : String) := "_" ++ kind.label ++ "_" ++ Identifier.component base ++ "_"
 
 /-- Lift a worker in its caller's type scope. The declaration retains the
     bounds on parameters and the call supplies just their names. -/
-def State.workerName (s : State) (kind suffix : String) : WorkerName := Id.run do
+def State.workerName (s : State) (kind : WorkerKind) (suffix : String) : WorkerName := Id.run do
   let name := s.procedure.takeWhile (· != '<')
   let mut stem := workerPrefix kind name ++ suffix
   while s.calls.contains stem do stem := stem ++ "_"
@@ -172,7 +189,7 @@ def State.workerName (s : State) (kind suffix : String) : WorkerName := Id.run d
   return ⟨stem, stem ++ s.procedure.drop name.length, target⟩
 
 /-- Repeated uses of a lowered operation share one private declaration. -/
-def internWorker (kind suffix : String)
+def internWorker (kind : WorkerKind) (suffix : String)
     (make : WorkerName → State → Except String Source.Declaration) (identity := suffix) : Compile WorkerName := do
   let s ← get
   let key := (kind,identity)

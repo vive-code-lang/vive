@@ -62,8 +62,8 @@ def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := 
     coordinates and storage using the same readers as explicit inputs. -/
 private def placeTerm (e : Expr) : Term :=
   match e with
-  | .field base _ => selection e (placeTerm base) none
-  | .index base _ pos => selection e (placeTerm base) (some (placeTerm pos).toInput)
+  | .field base _ => selectionWith (fun ctx _ _ => ctx.editsInput) e (placeTerm base) none
+  | .index base _ pos => selectionWith (fun ctx _ _ => ctx.editsInput) e (placeTerm base) (some (placeTerm pos).toInput)
   | .literal t n => scalar e fun dst => put t.toSite dst (toString n)
   | .unary {text := "-", ..} (.literal t n) => scalar e fun dst => put t.toSite dst ("-" ++ toString n)
   | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
@@ -145,11 +145,22 @@ theorem Callee.arguments_iff (c : Callee) {formals : List Input} :
     rw [forwarded_iff.mpr h]
     rfl
 
-private def editedOperands (t : Token) (args : Array Expr) : Read (List String) := do
-  let some c ← callee? t args[0]? | return []
-  let .ok (_,inputs) := c.arguments (args.toList.map (Input.fromPlace · "")) | return []
+private def editedOperands (t : Token) (args : Array Expr) : Read (List (Option String)) := do
+  let some c ← callee? t args[0]?
+    | return InputEdits.unresolved (← read).source.environment.shapes t args
+  let .ok (_,inputs) := c.arguments (args.toList.map (Input.fromPlace · "")) | return [none]
   let captures := ((← read).localCalls[c.target.text]?.map (·.actuals)).getD []
   return InputEdits.targets (← get).scope.names.place c.signature (inputs.map Input.term) captures
+
+/-- An unresolved edit may alias the receiver. Resolve the names without
+    advancing the reader past the point where the parent is selected. -/
+def Context.editsStorage (ctx : Context) (s : Environment) (src index : Expr) : Bool :=
+  if !ctx.editsInput index then false else
+  let scalar := fun name => (ctx.source.environment.shapes.placeType? s.types name).any ctx.isScalar
+  let edits := InputEdits.affects s.scope.names.place scalar editedOperands src index
+  ((edits.run ctx).run' s).toOption.getD true
+
+abbrev selection := selectionWith Context.editsStorage
 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.readAs none expected
@@ -199,7 +210,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
     else pure none
   let capture ← if generic && later then
-    pure (decide (i < (← liftM changes.get).getD value 0))
+    pure (decide (i < (← liftM changes.get).getD (some value) 0))
     else pure false
   if copy || capture then
     let start := (← get).program.commands.size

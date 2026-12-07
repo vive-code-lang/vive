@@ -40,14 +40,22 @@ abbrev Retains (r : EditCall.Relay) (q : CheckedProc) :=
     q.decl.liveOnExit true x = ((x.live && !r.callee.frame.logical.get!.consumed.contains x.name) ||
       r.callee.frame.logical.get!.success.contains x.name) ∧ q.decl.liveOnExit false x = x.live
 
+/-- The byte writer is checked against its independently read opening, write,
+    and close (or the next editor). Every operand is retained on either exit. -/
+abbrev RetainsOctets (sig : Source.Signature) (q : CheckedProc) :=
+  q.decl.args.map (fun x => (x.name,x.live)) = sig.formals.map (fun x => (x.name,x.live)) ∧
+  ∀ x ∈ q.decl.args, q.decl.liveOnExit true x = x.live ∧ q.decl.liveOnExit false x = x.live
+
 def Recognized (p : Checked) (q : CheckedProc) : FrameOrigin → Prop
   | .resident s .. => Valid s p q
+  | .octets _ sig => RetainsOctets sig q
   | .relay r => Retains r q
   | _ => True
 
 def certify (p : Checked) (q : CheckedProc) : (o : FrameOrigin) → Result (PLift (Recognized p q o))
   | .resident s .. => editor s p q
   | .authored => .ok ⟨True.intro⟩
+  | .octets _ sig => if h : RetainsOctets sig q then .ok ⟨h⟩ else .error "different octet editor frame"
   | .relay r => if h : Retains r q then .ok ⟨h⟩ else .error "different resident forwarding frame"
   | .adapter _ => .ok ⟨True.intro⟩
   | .lifted .. => .ok ⟨True.intro⟩

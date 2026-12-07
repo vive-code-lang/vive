@@ -96,7 +96,7 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
 /-- Restrict resident-worker replay to the parent encoded by its
     generated name. Package linkage may qualify the lexical spelling. -/
 def exchangeOwner (target : Proc) (parent : Source.Procedure) : Bool :=
-  let stem := Surface.Frame.workerPrefix "exchange" (parent.name.takeWhile (· != '<'))
+  let stem := Surface.Frame.workerPrefix .exchange (parent.name.takeWhile (· != '<'))
   target.name.startsWith stem || (target.sourceName.splitOn stem).length > 1
 
 def mayLift (target : Proc) (source : Frame.Source) :=
