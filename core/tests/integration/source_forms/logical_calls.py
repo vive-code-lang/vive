@@ -2090,9 +2090,8 @@ fn caller [wrapping] (row:Block, start stop) -> n steps sum
   visits := start
   on fail return 0, visits, 0
   used := measured(row.samples[tick(edit visits)?..stop], tick(edit visits)?)?
-  cells := row.samples
-  invoke measured(cells[stop..], 0, tail) ?
-  for x in cells[stop..]
+  invoke measured(row.samples[stop..], 0, tail) ?
+  for x in row.samples[stop..]
     tail += x
   return used, visits, tail
 """

@@ -132,7 +132,7 @@ fn caller(data:slice<word>) -> n:word = count(data)?
   dst[0] = src[0]
 fn duplicate(edit data:array<u8,5>)
   copy_field(data[0,2], edit data[2,2])?
-  copy_field(data[1..3], edit data[3..5])?
+  invoke copy_field(data[1..3], edit data[3..5]) ?
 """
     probe = root / 'loans.vive'
     for text, accepted in ((fields, True), (escape, True), (window, True),

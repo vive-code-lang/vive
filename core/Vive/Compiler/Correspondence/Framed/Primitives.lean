@@ -74,10 +74,12 @@ def actuals (op : Operation) (target : String) : Read (Actuals op) := do
     if let some callee := signature then freshResults callee args
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
-def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand) :=
+def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
+    (parent? : Option Surface.Expr := none) :=
+  let base := fun n => parent?.getD (.name (site.token n))
   let expr : Surface.Expr := match arg with
-    | .place n => .name (site.token n)
-    | .window n i count => .window (.name (site.token n)) site i count
+    | .place n => base n
+    | .window n i count => .window (base n) site i count
     | .resident e => e
   let marker := (c.signature.mode f).argument
   let marked := if marker.isEmpty then expr else .unary (site.token marker) expr

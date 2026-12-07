@@ -24,6 +24,21 @@ private def issue (callee : Callee) (site : Surface.Site) (given : List Input) (
 private def localWindow (calls : Surface.Frame.Callables) (formal : Source.Formal) :=
   calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..)
 
+/-- A byte member opens a full descriptor before the cut. An inline
+    array lends storage through an element grant even to a byte formal. -/
+private def grantedParent? (site : Surface.Site) (arg : Surface.Frame.CallOperand) : Read (Option Expr) := do
+  let root ← match arg with
+    | .place n | .window n .. => pure n
+    | .resident .. => return none
+  if root.contains '.' then
+    let field :: path := (root.splitOn ".").reverse | return none
+    let e := Expr.field (.name (site.token (".".intercalate path.reverse))) (site.token field)
+    if (← byteProjection? e).isSome then return some e
+  if arg matches .window .. then
+    let ty := (← nameType root).bind (← read).calls.storageType?
+    if ty.any (fun t => t.referent matches .array ..) then return some (.name (site.token root))
+  return none
+
 /-- The caller names vacant positions as well as inputs. -/
 private def positionalWindow (site : Surface.Site) (op : Operation) (args : List Surface.Frame.CallOperand)
     (edge : Core.Check.Continuation) : Read Bool := do
@@ -34,14 +49,15 @@ private def positionalWindow (site : Surface.Site) (op : Operation) (args : List
   unless explicit && c.receiver.isNone do return false
   let xs ← liftM (forwarded args (fs.map fun f => .place f.name) Windows.key)
   let calls := (← read).calls
-  let slots := fs.zip xs
-  let typed := slots.any fun (f,x) =>
-    (x matches .window ..) && localWindow calls f
-  unless fs.length == xs.length && typed do return false
+  unless fs.length == xs.length do return false
+  let slots ← (fs.zip xs).mapM fun (f,x) => do
+    let parent? ← if f.live then grantedParent? site x else pure none
+    return (f,x,parent?)
+  unless slots.any (fun (f,x,r) => r.isSome || ((x matches .window ..) && localWindow calls f)) do return false
   let mut inputs := #[]
   let mut outputs := #[]
-  for (f,x) in slots do
-    if f.live then inputs := inputs.push (c.inputAt site f x)
+  for (f,x,parent?) in slots do
+    if f.live then inputs := inputs.push (c.inputAt site f x parent?)
     else
       let .place key := x | throw "expected a result place"
       outputs := outputs.push (f.name,key)
@@ -52,7 +68,9 @@ private def positionalWindow (site : Surface.Site) (op : Operation) (args : List
     descriptor. Its supplied coordinates and grant belong to the
     positional invocation, including when the caller tests its exit. -/
 def localWindowCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
-  let some written := op.windows? | return false
+  let explicit := (op.policy matches .invoke) && op.selections?.isNone &&
+    op.operands.any (fun key => key != ".." && key.contains '.')
+  let some written := op.windows? <|> (if explicit then some (op.operands.map .place) else none) | return false
   let scope ← syntaxContext
   unless scope.logical && (op.policy matches .invoke | .infer) do return false
   if ← positionalWindow site op written edge then return true

@@ -153,9 +153,10 @@ def Lexical (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (
 
 /-- A format projection opens the full byte extent before either cut
     is evaluated. Without cuts the descriptor itself is the argument. -/
-def projected (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
+def projected (p : Frame.Order.Program) (q : CheckedProc) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
     (slot dst : Nat) (mode : Option Method) : Bool := Id.run do
   if (byteRoot? p.script scope expr x).isNone then return !(mode matches some (.window _))
+  if (Check.slotAt p.script.frame dst).ty != (Check.slotAt q.decl dst).ty then return false
   let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD x.first
   let .ok lo := Capture.lookup p.script start | return false
   let some (.step (.len n src) next _) := p.read lo | return false
