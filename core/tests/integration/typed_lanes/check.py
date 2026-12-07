@@ -56,6 +56,15 @@ def sobel_frames():
 
 
 def map_frames():
+    for first, count in ((0, 0), (0, 32), (0, 33), (1 << 62, 32), (1 << 62, 33)):
+        src = struct.pack("<f", 1.5) * count
+        dst = struct.pack("<f", 2.0) * count
+        after = struct.pack("<f", 3.5) * count
+        high = (first >> 62) if count else (1 << 64) - 1
+        yield Frame("indexed_sum", (src,), dst, (first, first + count), True, after, high)
+        if count == 33:
+            yield Frame("indexed_sum", (src[:-1],), dst, (first, first + count), False, after[:-4] + dst[-4:])
+
     seed = 0x11223344556680F3
     values = [0xF003, 0xC0A7, 0xB112] * 11
     packed = struct.pack(">33H", *values)

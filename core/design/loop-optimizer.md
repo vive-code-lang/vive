@@ -213,6 +213,16 @@ lane first needs one. Later terms share that table.
 [`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
 shows that each term gets the same bound as scanning every fitted span.
 
+The final lane can leave a pure binary word result for the scalar suffix.
+If the packed emitter lacks the operation, [`Body.fitted_zero`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+allows it to use a literal when the fitted upper bound is zero. For direct
+floating arithmetic with equal strides, the packed group can publish this
+zero along with its final result. The new groups replay nonfinite arithmetic
+to preserve the scalar instruction’s choice of NaN payload. In
+[`indexed_sum`](../tests/integration/typed_lanes/maps.vive), the high word of
+the four-byte offset survives the loop. At index $2^{62}$ the low word wraps
+to zero, so only the scalar loop can publish the correct high word of one.
+
 A successful read at `n - 1` before an ascending traversal of
 `0 .. n` establishes that `n` fits the view. [For example,
 `fill_prefix`](../tests/integration/objects/packets.vive) reads the last

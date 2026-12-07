@@ -237,6 +237,15 @@ theorem Body.prepared_bound (body : Body) (prepared : body.prepare? input = some
   have got := (Option.filter_eq_some.mp prepared).1
   exact v.bound_of_eval (body.values_bounded got) observed
 
+/-- A retained word with a zero upper bound is exactly zero on every
+    active lane, including the one that supplies the final writeback. -/
+theorem Body.fitted_zero (body : Body) (physical : liveSpans input body.fittedSpans)
+    (computed : body.values? input = some values) (observed : (Value.term i).eval? input values = some w)
+    (bound : StoredWord.argBound (body.upperBounds body.fittedSpans) (.reg i) = 0) : w = 0 := by
+  have cap := (Value.term i).bound_of_eval (body.values_bounded computed _ physical) observed
+  simp only [Value.boundArg, bound] at cap
+  exact UInt64.toNat_inj.mp (Nat.le_zero.mp cap)
+
 /-- A fitted table extent covers every byte of the selected field. -/
 theorem gather_fitted (bound : Bounded values bounds) (index : Value)
     (observed : index.eval? input values = some w)

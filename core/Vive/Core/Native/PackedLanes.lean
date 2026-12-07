@@ -87,12 +87,22 @@ private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value V
   | .fma p a b c => some (bits p s!"__builtin_elementwise_fma({f p a}, {f p b}, {f p c})")
   | _ => none
 
+private def supportsBinary (r : WordRep) (op : Bin) (b : Value) : Bool :=
+  match op with
+  | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true
+  | .ashr .u32 => (b matches .literal 0) && r == .signed32
+  | _ => false
+
+private def needsWordLiteral (plan : Plan p) (used : Array Bool) : Bool := Id.run do
+  for i in [:plan.body.terms.size] do
+    if let .binary op _ b := plan.body.terms[i]! then
+      if used[i]! && !supportsBinary (representation plan (.term i)) op b then return true
+  return false
+
 private def binary (plan : Plan p) (arg : Arg → String) (r : WordRep) (op : Bin) (a b : Value) : Option String := do
+  guard (supportsBinary r op b)
   -- Sign extension already lives in the signed32 representation.
-  if (op matches .ashr .u32) && (b matches .literal 0) && r == .signed32 then
-    return inWidth plan arg .unsigned32 a
-  let supported : Bool := match op with | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true | _ => false
-  guard supported
+  if op matches .ashr .u32 then return inWidth plan arg .unsigned32 a
   let atWidth := inWidth plan arg
   let leftShift := op matches .shl
   let rightShift := op matches .shr
@@ -197,8 +207,16 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   let fields := plan.body.fields
   let outputs ← fields.mapM fun (dst,_) => streamType? dst
   let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
+  let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
   let used := plan.usedTerms false
-  let checks := if plan.body.directBinary then none else some (plan.body.nonfiniteChecks used)
+  let foldsWord := needsWordLiteral plan used
+  let direct := plan.body.directBinary
+  if foldsWord then
+    guard direct
+    let first := fields[0]!.1
+    guard (plan.spans.all (first.sameStride ·))
+  -- Keep scalar NaN payload selection when folding admits a new packed group.
+  let checks := if direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let mut body := #[]
   let mut fma := false
@@ -255,7 +273,11 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       body := body ++ byteOrder src raw
       body := body.push s!"      const {ctype width} {n} = {convert raw (ctype width)};"
       continue
-    let rhs ← expression plan place arg width node
+    let rhs ← expression plan place arg width node <|> do
+      -- A fitted zero bound includes the final lane used for writeback.
+      guard (node matches .binary ..)
+      guard (StoredWord.argBound fitted.get (.reg i) == 0)
+      return literal width "0"
     body := body.push s!"      const {ctype width} {n} = {rhs};"
     if let .scalar op := node then
       saveErrno := saveErrno || maySetErrno op
