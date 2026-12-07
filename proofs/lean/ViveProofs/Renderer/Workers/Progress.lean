@@ -104,7 +104,7 @@ theorem progress_point (proved : ScalarC.Workers.Point q w pcs pc)
   | plainInteger ty _ _ =>
     obtain ⟨_,_,_,_,left,right⟩ := ty
     exact integer_progress typed ready live hit left right
-  | @table i v yes no t var ty _ _ _ =>
+  | @table i v yes no t _ var ty _ _ _ =>
     have read := ready.reads typed hit
     have need := (read.2.1 (.update,i) (.head _)).1.1
     obtain ⟨k,src,_⟩ := live.word var ty (ready.supplied _ need (live.bound var))

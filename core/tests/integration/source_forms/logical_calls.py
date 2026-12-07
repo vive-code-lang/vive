@@ -2902,6 +2902,34 @@ fn caller(x select_check) -> low high rest
             assert not fn(0, checked, *(c.byref(WORD()) for _ in range(3)))
 
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private table wrapped u64
+  18446744073709551612 18446744073709551615 2 5 8 11 14 17
+end
+private table varying u8
+  3 5 7 9 11 14 15 17
+end
+fn reverse i =>
+  if i == 0 return 8
+  if i == 1 return 7
+  if i == 2 return 6
+  if i == 3 return 5
+  if i == 4 return 4
+  if i == 5 return 3
+  if i == 6 return 2
+  fail
+fn caller i -> first second third
+  x = wrapped[i]
+  y = varying[i]
+  z = reverse(i)?
+  return x y z
+""", [WORD])
+        for i, value in enumerate((3, 5, 7, 9, 11, 14, 15)):
+            assert observe(fn, i) == ((3 * i - 4) % 2**64, value, 8 - i)
+        for i in (7, 8, 2**64 - 1):
+            assert not fn(i, *(c.byref(WORD()) for _ in range(3)))
+
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         fixtures = Path(__file__).with_name("table_rows")
         (work / "data.vive").write_text((fixtures / "data.vive").read_text())

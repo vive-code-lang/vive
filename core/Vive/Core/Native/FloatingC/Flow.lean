@@ -27,10 +27,10 @@ open ScalarC.Workers (Formula compare)
 def assignment (dst : Variable) (e : Expr) (yes : Nat) : Block :=
   .transfer ⟨none, dst.place, .integer e, C.label yes⟩
 
-def tabulation (v : Variable) (t : WordTable) (yes no : Nat) : Vive.C.Floating.Fragment :=
+def tabulation (v : Variable) (t : WordTable) (yes no : Nat) (stored : Bool) : Vive.C.Floating.Fragment :=
   let read := Vive.C.Scalar.Expr.load (.outer v.place)
   ⟨some (ScalarC.Workers.outside read t.words.size, Vive.C.label no),v.place,
-    .integer (.index (ScalarC.Workers.table t) read),Vive.C.label yes⟩
+    .integer (ScalarC.Workers.entry t read stored),Vive.C.label yes⟩
 
 def branch (cmp : Cmp) (a b : Expr) (yes no : Nat) : Block :=
   .control (some (compare cmp a b, C.label yes)) (C.label no)
@@ -87,7 +87,7 @@ inductive Rule (proc : CheckedProc) (vars : Places) : Instr → Block → Prop w
       Rule proc vars (.step (.divmod q r x y) yes no)
         (.compound (ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) a b (vars q) (vars r) (C.label yes) (C.label no)))
   | table (place : vars i = some var) (word : var.ty = .u64) (size : t.words.size < 2^64) :
-      Rule proc vars (.step (.lookup i t) yes no) (.transfer (tabulation var t yes no))
+      Rule proc vars (.step (.lookup i t) yes no) (.transfer (tabulation var t yes no stored))
   | fp (named : Named vars op) (floating : op.floating) (place : vars dst = some out) (type_ : resultType op = some out.ty)
       (same : Match (homes vars) dst op (C.label yes) (C.label no) statement) :
       Rule proc vars (.step (.scalar dst op) yes no) (.transfer statement)
@@ -148,8 +148,10 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
   | .step (.bin op dst u v) y z, b => assign? lo vars (.binary op u v) dst y z b
   | .step (.lookup slot table) y n, b => do
     let ⟨v,place⟩ ← (vars slot).attach
-    if h : v.ty = .u64 ∧ table.words.size < 2^64 ∧ Block.transfer (tabulation v table y n) = b then
-      return ⟨h.2.2 ▸ Rule.table place h.1 h.2.1⟩
+    if h : v.ty = .u64 ∧ table.words.size < 2^64 ∧ ∃ stored, Block.transfer (tabulation v table y n stored) = b then
+      return ⟨by
+        obtain ⟨ty,size,_,rfl⟩ := h
+        exact Rule.table place ty size⟩
     else none
   | .step (.divmod q r x y) yes no, b => do
     let ⟨l, left⟩ ← ((homes vars).arg x).attach

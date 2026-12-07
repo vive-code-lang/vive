@@ -201,9 +201,9 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
       have first_ := saving cells (apart _) first (a/b)
       have second_ := saving first_ (apart _) second (a%b)
       exact proceed regular here.narrow fetch on_yes (.ordinary ran) ⟨covered _ on_yes,after,second_⟩
-  | @table idx var t yes no place word size =>
+  | @table idx var t yes no stored place word size =>
     obtain ⟨k,read_,after⟩ := tabulated c.typed here.physical fetch
-    have done := tabulation_exec (yes:=yes) (no:=no) platform cells place word size read_
+    have done := tabulation_exec (stored:=stored) (yes:=yes) (no:=no) platform cells place word size read_
     simp only [Worker.step,target,done]
     cases found : t.words[k.toNat]? with
     | none =>

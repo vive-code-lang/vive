@@ -20,3 +20,12 @@ run_cmd
   let wider ← IO.ofExcept (ViveProofs.Tables.certify altered "values")
   if (check wider.entry.source original.entry.proc).isOk then
     throwError "accepted a worker at a different declared width"
+
+  let data := "table values u64\n  18446744073709551614 1 4\nend\n"
+  let files ← Vive.Source.load path [(path.toString,data)]
+  let table ← IO.ofExcept (ViveProofs.Tables.certify files "values")
+  let image := (← IO.ofExcept table.emit).worker.image
+  let wrong := image.definition.text.replace "UINT64_C(3) *" "UINT64_C(4) *"
+  let some parsed := Vive.C.Scalar.Parser.parseWorker wrong | throwError "expected a valid word calculation"
+  if (Vive.Core.Native.ScalarC.Workers.certify image.proc parsed).isOk then
+    throwError "accepted the wrong step for a wrapping table"

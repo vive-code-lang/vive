@@ -133,8 +133,9 @@ private def productCase : IO Unit := do
 
 private def resultTable : IO Unit := do
   let offsets : List (Nat × Nat × Nat) := [(0,0,0),(1,1,8),(3,2,5),(4,3,1),(5,1,4),(9,2,6)]
-  let cases : List (Nat × Option (Nat × Nat)) := [(40,none),(1,some (11,48)),(2^64-10,some (5,14))]
-  for (base,otherwise?) in cases do
+  let linear := (List.range 8).map (fun i => (i,i,i))
+  let cases := [(40,offsets,none),(1,offsets,some (11,48)),(2^64-10,offsets,some (5,14)),(0,linear,none)]
+  for (base,offsets,otherwise?) in cases do
     let rows := offsets.map fun (k,x,y) => (base+k,x,y)
     let arms := rows.map fun (k,x,y) => s!"    {k} => return {x}, {y}\n"
     let fallback := otherwise?.elim "fail" fun (x,y) => s!"return {x}, {y}"
@@ -155,7 +156,8 @@ private def resultTable : IO Unit := do
         | throw (IO.userError s!"missing packed result for {key}")
       unless ok == found.isSome && (dest 1).bind Cell.contents == some (Int.ofNat x) && (dest 2).bind Cell.contents == some (Int.ofNat y) do
         throw (IO.userError s!"incorrect result for {key}")
-    let change := if otherwise?.isSome then ("vv_word_min","vv_word_max")
+    let change := if base == 0 then (" * row"," + row")
+      else if otherwise?.isSome then ("vv_word_min","vv_word_max")
       else ("row = row - UINT64_C(1)","row = row + UINT64_C(1)")
     for (before,after) in [change,("return true;", "return false;")] do
       let wrong := checked.unit.definitions.map (·.replace before after)

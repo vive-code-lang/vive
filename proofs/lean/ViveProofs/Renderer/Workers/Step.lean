@@ -105,8 +105,8 @@ theorem matched_point (typed : Typing.WellTyped graph root notes) (ready : Ready
   | plainInteger ty c ok =>
     obtain ⟨_,exec,done⟩ := plain_step ty c ok live sep hit ran
     simpa only [exec] using done
-  | table var ty size ok err =>
-    obtain ⟨_,exec,done⟩ := table_step var ty size ok err live sep hit ran
+  | @table _ _ _ _ _ stored var ty size ok err =>
+    obtain ⟨_,exec,done⟩ := table_step (stored:=stored) var ty size ok err live sep hit ran
     simpa only [exec] using done
   | @copy _ _ _ move x y yes _ op left right same ok =>
     obtain ⟨_,get,rfl⟩ := copy_source op hit ran

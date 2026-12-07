@@ -15,6 +15,7 @@ open Renderer.Workers
 open ScalarC.Workers (binding outside)
 open ScalarC.Results (row literal offset code writes adjust payload bounded fragment Sized)
 
+variable {stored : Bool}
 variable {w : Worker} {get : Lookup} {addr : Address} {store temps : Store} {x : Expr} {slots : Slots}
 variable {p : Plan} {f : Vive.Core.ResultTables.Field} {v key base i : UInt64}
 
@@ -156,7 +157,7 @@ private theorem run (size : Sized p) (var : binding w p.slot = some src) (typed 
     (outputs : writes w p.fields = some body) (read : readArg slots (.reg p.slot) = .ok key)
     (live : Aligned w addr store slots) (sep : Distinct w addr) :
     let goal := p.outcome key
-    ∃ dest, (fragment p src body).exec addr store = some ⟨Vive.C.label goal.1,dest⟩ ∧
+    ∃ dest, (fragment p src body stored).exec addr store = some ⟨Vive.C.label goal.1,dest⟩ ∧
       Aligned w addr dest (writeAll slots goal.2) := by
   let init := State.enter [.u64] store
   have free : init.locals 0 = some ⟨.u64,none,true⟩ := rfl
@@ -173,18 +174,19 @@ private theorem run (size : Sized p) (var : binding w p.slot = some src) (typed 
     exact ⟨store,rfl,live⟩
   | some n =>
     have enough := (Array.getElem?_eq_some_iff.mp hit).1
-    obtain ⟨after,found,second⟩ := capture ok (table_value (current (addr:=addr) (store:=store) ok) hit)
+    obtain ⟨_,val⟩ := entry_value stored (current (addr:=addr) (store:=store) ok) hit
+    obtain ⟨after,found,second⟩ := capture ok val
     simp only [enough,decide_true,Bool.not_true,Bool.false_eq_true,↓reduceIte,execute_cons,second,Option.elim_some]
     exact decoded outputs found live sep
 
-theorem c_step (fetch : w.fetch (Vive.C.label pc) = some (.transfer (fragment p src body)))
+theorem c_step (fetch : w.fetch (Vive.C.label pc) = some (.transfer (fragment p src body stored)))
     (size : Sized p) (var : binding w p.slot = some src) (typed : src.ty = .u64)
     (outputs : writes w p.fields = some body) (read : readArg slots (.reg p.slot) = .ok key)
     (live : Aligned w w.address store slots) (sep : Distinct w w.address) :
     let goal := p.outcome key
     ∃ dest, Program.step defs w ⟨Vive.C.label pc,store⟩ stack = .running w ⟨Vive.C.label goal.1,dest⟩ stack ∧
       Aligned w w.address dest (writeAll slots goal.2) := by
-  obtain ⟨dest,go,done⟩ := run size var typed outputs read live sep
+  obtain ⟨dest,go,done⟩ := run (stored:=stored) size var typed outputs read live sep
   exact ⟨dest,by simp only [Program.step,fetch,go],done⟩
 
 end ViveProofs.Renderer.ResultTables

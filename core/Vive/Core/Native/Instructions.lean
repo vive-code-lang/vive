@@ -1,3 +1,4 @@
+import Vive.Core.Native.Progression
 import Vive.Core.Native.Scan
 import Vive.Core.Native.Mask
 import Vive.Core.Native.Scalar
@@ -129,6 +130,10 @@ def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) (na
   return header ++ "[] = {\n" ++
     String.intercalate ",\n" rows.toList ++ "\n  };"
 
+private def progression? (words : Array UInt64) (index : String) : Option String := do
+  let p ← Progression.infer? words
+  return s!"UINT64_C({p.first}) + UINT64_C({p.step}) * {index}"
+
 def Emitter.resultTable? (e : Emitter) (pc : Nat) : Option ResultTables.Plan := do
   let picked ← e.resultTables.get.get? pc
   guard (picked.table.fields.all fun c => !e.discardedDivResults.contains c.slot)
@@ -137,13 +142,15 @@ def Emitter.resultTable? (e : Emitter) (pc : Nat) : Option ResultTables.Plan := 
 def Instructions.resultTable (e : Emitter) (t : ResultTables.Plan) : Statement := Id.run do
   let key := e.arg (.reg t.slot)
   let ix := if t.base == 0 then key else key ++ " - " ++ e.arg (.lit t.base)
-  let mut out : Statement := Statement.text ("{\n  " ++ tableDeclaration t.data.words t.data.width ++
-    "\n  uint64_t row;")
+  let word := progression? t.data.words "row"
+  let mut out : Statement := Statement.text "{"
+  if word.isNone then out := out ++ "\n  " ++ tableDeclaration t.data.words t.data.width
+  out := out ++ "\n  uint64_t row;"
   if t.total then
     out := out ++ "\n  row = vv_word_min(" ++ ix ++ ", " ++ e.arg (.lit (UInt64.ofNat t.last)) ++ ");"
   else
     out := out ++ "\n  row = " ++ ix ++ ";\n  if (!(row < UINT64_C(" ++ toString t.data.words.size ++ "))) " ++ go t.miss
-  out := out ++ "\n  row = table[row];"
+  out := out ++ "\n  row = " ++ word.getD "table[row]" ++ ";"
   if t.holes then out := out ++ "\n  if (row == UINT64_C(0)) " ++ go t.miss
   if t.bias then out := out ++ "\n  row = row - UINT64_C(1);"
   for c in t.fields do
@@ -480,10 +487,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>
     let i := r index
-    let access := fun name => guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")")
-      (i ++ " = " ++ name ++ "[" ++ i ++ "];")
-    if let some (name,_) := e.literalBytes e.proc.decl.name then return access name
-    return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++ access "table" ++ "\n}"
+    let access := fun value => guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")")
+      (i ++ " = " ++ value ++ ";")
+    if let some (name,_) := e.literalBytes e.proc.decl.name then return access (name ++ "[" ++ i ++ "]")
+    if let some word := progression? t.words i then return access word
+    return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++ access ("table[" ++ i ++ "]") ++ "\n}"
   | .move src dst =>
     let ty ← e.typeAt src
     return success ((e.placeMove ty src dst).render e.layout)

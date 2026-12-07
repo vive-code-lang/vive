@@ -16,6 +16,7 @@ open Native.FloatingC.Flow (Places homes tabulation)
 open Vive.C.Floating (Worker Fragment Platform)
 open Vive.C.Scalar (Variable Address Store)
 open Native.ScalarC.Workers (outside table)
+variable {stored : Bool}
 variable {q : CheckedProc} {i pc : Nat} {t : WordTable} {slots : Slots}
   {vs : Places} {addr : Address} {store : Store} {var : Variable}
 
@@ -49,9 +50,9 @@ theorem tabulated (typed : Typing.WellTyped p root notes) (here : AtPhysicalFram
 
 theorem tabulation_exec (host : Platform) (state : Space vs addr store slots) (place : vs i = some var)
     (word : var.ty = .u64) (size : t.words.size < 2^64) (read_ : readArg slots (.reg i) = .ok k) :
-    (tabulation var t yes no).exec host addr store =
+    (tabulation var t yes no stored).exec host addr store =
       some (exit addr store var.place (Vive.C.label yes) (Vive.C.label no) (t.words[k.toNat]?.map Reference.Value.word)) := by
-  let block := tabulation var t yes no
+  let block := tabulation var t yes no stored
   obtain ⟨cell,hit,kind,write⟩ := state.allocated place
   apply Performs.exec (block := block) _ hit (kind.trans word) write
   have pos : (homes vs).arg (.reg i) = some (.load (.outer var.place)) := by
@@ -69,6 +70,7 @@ theorem tabulation_exec (host : Platform) (state : Space vs addr store slots) (p
     exact .refuse (by simpa [outside_] using next)
   | some value =>
     have inside := (Array.getElem?_eq_some_iff.mp found).1
-    exact .assign (by simpa [inside] using next) (Workers.table_value key found) rfl
+    obtain ⟨_,cell⟩ := Workers.entry_value stored key found
+    exact .assign (by simpa [inside] using next) cell rfl
 
 end ViveProofs.Renderer.Floating.Flow

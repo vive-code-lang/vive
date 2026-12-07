@@ -43,7 +43,7 @@ inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) :
       Rule proc site w pcs (.step (.drop i) yes no) (jump yes)
   | clear (ok : yes ∈ pcs) : Rule proc site w pcs (.step (.clear dst) yes no) (jump yes)
   | table (found : binding w i = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
-      (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule proc site w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no))
+      (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule proc site w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no stored))
 
 private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (b : Block) (yes no : Nat) :
     Option (PLift (Rule proc site w pcs (.step i yes no) b)) :=
@@ -83,8 +83,11 @@ def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i
   | .step (.lookup i t) yes no,.transfer actual =>
     match found : binding w i with
     | some v =>
-      if h : v.ty = .u64 ∧ t.words.size < 2^64 ∧ yes ∈ pcs ∧ no ∈ pcs ∧ lookup v t yes no = actual then
-        some ⟨h.2.2.2.2 ▸ Rule.table found h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
+      if h : v.ty = .u64 ∧ t.words.size < 2^64 ∧ yes ∈ pcs ∧ no ∈ pcs ∧
+          ∃ stored, lookup v t yes no stored = actual then
+        some ⟨by
+          obtain ⟨ty,size,y,n,_,rfl⟩ := h
+          exact Rule.table found ty size y n⟩
       else none
     | none => none
   | i,b =>

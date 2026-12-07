@@ -38,8 +38,8 @@ def payload (p : Plan) (body : List Action) :=
 def bounded (p : Plan) (body : List Action) :=
   if p.total then body else Action.branch (outside row p.data.words.size) (C.label p.miss) :: body
 
-def fragment (p : Plan) (src : Variable) (body : List Action) : Fragment :=
-  let load := Action.assign (.temp 0) (.index (Workers.table p.data) row)
+def fragment (p : Plan) (src : Variable) (body : List Action) (stored : Bool) : Fragment :=
+  let load := Action.assign (.temp 0) (Workers.entry p.data row stored)
   ⟨[.u64],.assign (.temp 0) (position (.load (.outer src.place)) p) ::
     bounded p (load :: payload p body),C.label p.hit⟩
 
@@ -69,7 +69,7 @@ def arrive? (q : CheckedProc) (w : Worker) (pcs : List Nat) : Find (Arrives q w 
 inductive Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) : Block → Prop where
   | lookup (exact : Claim q pc p (Arrives q w pcs)) (size : Sized p)
       (input : binding w p.slot = some src) (word : src.ty = .u64)
-      (outputs : writes w p.fields = some body) : Point q w pcs pc (.transfer (fragment p src body))
+      (outputs : writes w p.fields = some body) : Point q w pcs pc (.transfer (fragment p src body stored))
 
 def check (plans : Index q) (w : Worker) (pcs : List Nat) (pc : Nat) (b : Block) :
     Option (PLift (Point q w pcs pc b)) := do
@@ -77,9 +77,11 @@ def check (plans : Index q) (w : Worker) (pcs : List Nat) (pc : Nat) (b : Block)
   let p := picked.table
   match src : binding w p.slot, dst : writes w p.fields with
   | some key, some body =>
-    if h : Sized p ∧ key.ty = .u64 ∧ .transfer (fragment p key body) = b then
+    if h : Sized p ∧ key.ty = .u64 ∧ ∃ stored, .transfer (fragment p key body stored) = b then
       let claimed ← inspect? q (arrive? q w pcs) pc p
-      return ⟨h.2.2 ▸ Point.lookup claimed.down h.1 src h.2.1 dst⟩
+      return ⟨by
+        obtain ⟨size,word,_,rfl⟩ := h
+        exact Point.lookup claimed.down size src word dst⟩
     else none
   | _,_ => none
 
