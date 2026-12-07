@@ -60,15 +60,19 @@ private def pair (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat)
     throw "different grant coordinate order"
   | _,_ => .error "missing grant bounds"
 
-/-- Byte products use the layout of the descriptor passed to the callee.
-    Both element reads are finished before either conversion. A reused
-    product must be the same checked multiplication of the same stable cut. -/
+/-- The immediate receiver supplies the cut's units. A layout projection
+    precedes the cut. Lending octet storage preserves byte coordinates. -/
 def stride (q : CheckedProc) (slot : Nat) :=
   (Check.slotAt q.decl slot).ty.packedFormat?.elim 1 (·.layout.bytes)
+
+def cutStride (q : CheckedProc) (owner descriptor : Nat) (method : Option Method) :=
+  stride q (if method matches some (.window ..) then descriptor else owner)
 
 def byteTerms (width : Nat) (es : Option (Surface.Expr × Surface.Expr)) :=
   es.map fun (a,n) => (Windows.byteCount width a,Windows.byteCount width n)
 
+/-- Both element reads finish before either conversion. A reused
+    product must be the same checked multiplication of the same stable cut. -/
 def byteProduct (p : Frame.Order.Program) (width : Nat) (cut bytes : Snapshot) : Bool :=
   if bytes.value != bytes.saved then false else
   match cut.saved,bytes.value with

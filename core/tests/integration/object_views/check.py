@@ -151,6 +151,9 @@ fn duplicate(edit data:array<u8,5>)
         probe.write_text(text)
         chk = subprocess.run([VIVE, 'check', probe], capture_output=True, text=True)
         assert chk.returncode == (0 if accepted else 1), (text, chk.stderr)
+        if text == packed:
+            proof = json.loads(subprocess.check_output([VIVE, 'coverage', probe, 'duplicate']))
+            assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
 
 
 def main():

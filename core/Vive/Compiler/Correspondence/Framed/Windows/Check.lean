@@ -25,12 +25,12 @@ def samples (xs : List Binding) := xs.flatMap fun b => [b.start,b.count]
 /-- The issued byte coordinates must be the checked extent of the written
     cut in the descriptor's units. Ordinary byte windows need no products. -/
 def Binding.Extent (b : Binding) (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) :=
-  Grants.Extent p q pc (Grants.stride q b.parent) (some b.view.written.2) (some ⟨b.start,b.count⟩)
+  Grants.Extent p q pc (Grants.stride q b.carrier.owner) (some b.view.written.2) (some ⟨b.start,b.count⟩)
 
 private def Binding.checkExtent (b : Binding) (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat)
     (first : b.view.start.Known p.script b.start) (count : b.view.count.Known p.script b.count)
     (seen : b.start.Valid p q pc ∧ b.count.Valid p q pc) : Result (PLift (b.Extent p q pc)) := do
-  let width := Grants.stride q b.parent
+  let width := Grants.stride q b.carrier.owner
   if plain : width = 1 ∧ b.view.cut.bytes?.isNone ∧ b.start.ready ≤ b.count.first then
     have same := Option.isNone_iff_eq_none.mp plain.2.1
     have a : b.view.cut.start.Known p.script b.start := by simpa [View.start,Cut.extent,same] using first

@@ -1708,6 +1708,7 @@ fn next(edit i) -> n
   n = i
   i +%= 1
 fn width(xs:slice<word>) -> n = xs.len
+fn marked(xs:slice<word>, offset) -> n = xs.len + offset
 fn write(edit dst:mutbytes, n)
   dst[0] = n
 fn caller(edit dst:mutbytes) -> a b c
@@ -1715,6 +1716,8 @@ fn caller(edit dst:mutbytes) -> a b c
   i := 0
   n := width(rows[next(edit i)?].pair[..])?
   part := width(rows[0].pair[..next(edit i)?])?
+  j := 0
+  guard marked(rows[next(edit j)?].pair[j..], next(edit j)?)? == 2, j == 2
   pair := rows[0].pair[..]
   invoke width pair[0,part] used ?
   invoke write(edit dst[..],n)?

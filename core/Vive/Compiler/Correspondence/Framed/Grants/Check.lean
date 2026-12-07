@@ -71,9 +71,21 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   opened : projected p plan.arguments.scope e x slot descriptor method
   actual : inv.Argument plan.signature x.formal pos descriptor
   route : Carrier p.graph q slot path descriptor method
-  request : Extent p q inv.pc (stride q descriptor) (range? e) window
+  request : Extent p q inv.pc (cutStride q slot descriptor method) (range? e) window
   scope : scopedLoan p.graph q inv pos slot descriptor method window
   form : accepts method window pos inv
+
+/-- A slice or view opening may use the original operand when the copy
+    is redundant. Check that operand's lifetime through the call too. -/
+private def delivered (s : Frame.Script) (method : Option Method) (request : Grant) : Grant :=
+  let actual (c : Windows.Coordinate) (wanted : Arg) :=
+    if c.saved != c.value && (Capture.operand s c.value).toOption == some wanted then
+      {c with saved := c.value, copied := c.ready}
+    else c
+  match method, request.bounds? with
+  | some (.slice i n), some (a,b) | some (.view i n _), some (a,b) =>
+    {request with bounds? := some (actual a i,actual b n)}
+  | _, _ => request
 
 def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc)
     (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
@@ -82,8 +94,8 @@ def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
   | .ok (pos,dst) =>
-    let ⟨window,req⟩ ← bounds p q inv.pc (stride q dst) e request
     let some ⟨method,issued⟩ := carrier p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
+    let ⟨window,req⟩ ← bounds p q inv.pc (cutStride q slot dst method) e (delivered p.script method request)
     if scope : scopedLoan p.graph q inv pos slot dst method window ∧ projected p plan.arguments.scope e x slot dst method then
       if form : Suitable inv ∧ Lexical p.script plan.arguments.scope e x ∧ accepts method window pos inv then
         return ⟨slot,path,method,pos,dst,window,nested.down,form.1,form.2.1,source,scope.2,Invocation.position h,issued,req,scope.1,form.2.2⟩
