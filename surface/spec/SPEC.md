@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.464 / contract 477.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `453855a4cdeeefcdc1e1eafa8f588788e173260b`.
+> **Paired edition 0.1-draft.464 / contract 477.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ce2828137862bf0d4087028db0eb1dd4e5e499e9`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2316,11 +2316,11 @@ dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 dimension-atom = INT | code-value | code-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = integer-type | range-type | array-type | object-view | "&", place-type
-           | place-path, [ "<", place-type, { ",", place-type }, ">" ] ;
+           | ( place-path | family-name ), [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
-place-name = CORE-NAME, [ place-parameters ] ;
+place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
 record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
                 [ "dispose", "c", CORE-NAME ] ;
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;

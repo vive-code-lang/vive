@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "453855a4cdeeefcdc1e1eafa8f588788e173260b",
+  "reviewed_commit": "ce2828137862bf0d4087028db0eb1dd4e5e499e9",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19162,5 +19162,5 @@
       "path": "proofs/lean/ViveProofs/Parser/Headers/Selection.lean"
     }
   ],
-  "review_reason": "Review the new typed collections, header and loop modules, and the independent private allocation test."
+  "review_reason": "Check each declared byte order after family expansion and each map transition after the scalar capacity call."
 }

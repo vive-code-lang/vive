@@ -9658,3 +9658,5 @@ Interface review at `7fef11d2cfa23af026a5158d0587a289189b4024`: Reviewed static 
 Interface review at `47c6eb255a9b17a3dc4c186a859ba8fa89988e96`: Review typed inputs, indexed fields, collection algorithms, host results and bounds for grouped execution.
 
 Interface review at `453855a4cdeeefcdc1e1eafa8f588788e173260b`: Review the new typed collections, header and loop modules, and the independent private allocation test.
+
+Interface review at `ce2828137862bf0d4087028db0eb1dd4e5e499e9`: Check each declared byte order after family expansion and each map transition after the scalar capacity call.
