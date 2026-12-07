@@ -1617,7 +1617,9 @@ For a float, this is its sign bit. Use `x.low` and `x.high` to
 split the stored representation into equal halves. For a word,
 `x.high` is `x >> 32` and `x.low` is `x & u32.max`. For an
 `i8` holding −2, the stored bits are `0xfe`, so `x.high` is 15
-and `x.low` is 14. All three selectors return words.
+and `x.low` is 14. The same rule applies to `cells[i].high` when
+`cells[i]` is an `i8`. A record field named `high` takes precedence.
+All three numeric selectors return words.
 You can bind both halves by name. For example, `high low := ..d`
 gives two local words in the [long division routine](../core/std/word_product.vive).
 

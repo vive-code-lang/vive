@@ -528,7 +528,7 @@ def RecordShapes.residentField? (shapes : RecordShapes) (ty : String) (path : Li
   match shapes.project ty path with
   | .ok field => .ok (some field)
   | .error msg =>
-    if path.getLast?.any descriptorField || path.getLast? == some "bits" then .ok none
+    if path.getLast?.any (fun name => descriptorField name || (EncodingPart.ofName? name).isSome) then .ok none
     else .error msg
 
 def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do

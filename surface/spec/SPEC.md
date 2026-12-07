@@ -2664,7 +2664,7 @@ A scalar with a concrete representation of width `w` also supports
 `x.msb`, `x.low`, and `x.high`. They select bit `w - 1`, the low
 `w / 2` bits, and the high `w / 2` bits, respectively. Each result
 is a word. The width comes from the checked receiver type, including
-the result of a call. A record with any of these member names reads
+an indexed element or the result of a call. A record with these names reads
 its declared field. In a signed integer, the selected bits belong
 to the original stored value, before sign extension. In a float,
 `x.msb` is the sign bit, including on zero and NaN.

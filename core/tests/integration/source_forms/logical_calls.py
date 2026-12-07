@@ -2256,7 +2256,10 @@ fn caller(raw:word) -> small single wide
   sign = (next(edit calls, raw)?).msb
   guard calls == 1
   x := Small.from_bits(raw)
-  let row:Row = Row(x.low, (echo(x)?).high, sign)
+  let cells:array<Small,1> = ..0
+  cells[0] = x
+  guard cells[0].msb == sign && cells[0].high == (echo(x)?).high
+  let row:Row = Row(cells[0].low, cells[0].high, sign)
   packed = (row.msb << 8) | (row.high << 4) | row.low
   f := f32.from_bits(raw.low)
   scalar = (f.msb << 32) | (f.high << 16) | f.low
