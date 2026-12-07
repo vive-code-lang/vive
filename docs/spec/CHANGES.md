@@ -18,6 +18,12 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   environment. A worker that calls a host accessor checks the controls
   again before grouping strict operations (VC-001, VC-003).
 
+- Declare `signature edit: table:Map` once if several procedures
+  update the same kind of table. In an input list, `table` alone
+  inherits both the type and the edit. An explicit type or passing
+  mode takes precedence. Calls still show transfers and edits, and
+  the editor shows the effective signature (VC-004, VC-005).
+
 Existing application source and native callers need no changes.
 
 - Write `count(.. limit: n)?` to supply all the other inputs by name.
@@ -8875,3 +8881,5 @@ Interface review at `831a13d8c04441fa1fa821f596133f866f4a84fa`: Review decoded b
 Interface review at `34dc384c7452cdd0c24b0f519e9987f840dfb9ed`: Review grouped input ranges, nested views and local call assumptions
 
 Interface review at `eb4e4b4deeba5dc484beec2df3ee19f7f1ff3a46`: Review terminal expressions, empty products, logical call help and protection of native floating operations
+
+Interface review at `516c83da6c9353cf1eff6e21d15917e1475fcd44`: Review shared editable inputs and the call boundary used to lower public and linked workers
