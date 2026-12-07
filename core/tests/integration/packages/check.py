@@ -331,7 +331,7 @@ int main(void) {
     # The archive retains generic bodies for specialization by either caller.
     assert all(name == copy for bodies in binary["imported_bodies"].values() for name in bodies)
     assert not any("wire_5f_read" in name for name in binary["objects"])
-    thin, lib = build("thin", "--thinlto")
+    thin, lib = build("thin", "--thinlto", "--cc", "clang")
     readers(lib, "little", 4)
     for name in ("guarded", "direct"):
         invoke(source/name,cache,"pack","-o",work/(name+".vpkg"))
