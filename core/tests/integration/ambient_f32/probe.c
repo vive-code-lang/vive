@@ -12,7 +12,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "vive_after_projection.c"
-enum trap_case { ambient_row, magnitude, projected_row, indexed_cells };
+enum trap_case { ambient_row, magnitude, called_magnitude, projected_row, indexed_cells };
 static void trap_prefix(enum trap_case test);
 #endif
 #if defined(__x86_64__)
@@ -27,6 +27,7 @@ void check_half(void);
 void binary_rows(void);
 bool vive_row_shift(uint8_t *, size_t, uint64_t, uint64_t);
 bool vive_row_magnitude(uint8_t *, size_t, uint64_t);
+bool vive_row_called_magnitude(uint8_t *, size_t, uint64_t);
 bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
 bool vive_repeated_invalid(uint8_t *, size_t);
@@ -123,6 +124,7 @@ int main(void) {
 #ifdef __GLIBC__
     trap_prefix(ambient_row);
     trap_prefix(magnitude);
+    trap_prefix(called_magnitude);
     trap_prefix(projected_row);
     trap_prefix(indexed_cells);
 #endif
@@ -142,7 +144,8 @@ static void trap_prefix(enum trap_case test) {
     x[5*4+3] = 0x7f;
     uint8_t *out = mmap(NULL, sizeof(x), PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_SHARED, -1, 0);
     assert(out != MAP_FAILED);
-    if (test == magnitude) {
+    const bool in_place = test == magnitude || test == called_magnitude;
+    if (in_place) {
         /* The first five stores clear the sign of -0 before a signaling NaN. */
         x[5*4] = 1;
         memcpy(out, x, sizeof(x));
@@ -151,9 +154,9 @@ static void trap_prefix(enum trap_case test) {
     assert(pid >= 0);
     if (!pid) {
         feclearexcept(FE_ALL_EXCEPT);
-        if (test == magnitude) {
+        if (in_place) {
             feenableexcept(FE_INVALID);
-            vive_row_magnitude(out, 32, 0);
+            (test == magnitude ? vive_row_magnitude : vive_row_called_magnitude)(out, 32, 0);
         } else if (test != ambient_row) {
             assert(fesetenv(FE_DFL_ENV) == 0);
             /* A Rust host accessor can change controls after entry admission. */
@@ -172,7 +175,7 @@ static void trap_prefix(enum trap_case test) {
     }
     int status;
     assert(waitpid(pid, &status, 0) == pid && WIFSIGNALED(status) && WTERMSIG(status) == SIGFPE);
-    if (test == magnitude) memset(x, 0, 5*4);
+    if (in_place) memset(x, 0, 5*4);
     else memset(x+5*4, 0, sizeof(x)-5*4);
     assert(memcmp(out, x, sizeof(x)) == 0);
     munmap(out, sizeof(x));

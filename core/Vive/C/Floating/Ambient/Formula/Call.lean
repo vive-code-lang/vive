@@ -28,7 +28,9 @@ private def invoke (fn : Helper) (vs : List Variable) : Read Unit := do
 private def publish (p : Precision) (fn : Helper) (vs : List Variable) : Read Unit := do
   let n := fn.inputs.length
   match fn.result with
-  | .scalar k => assignment vs n (encoded p k (invoke fn vs))
+  | .scalar k =>
+    let value := encoded p k (invoke fn vs)
+    assignment vs n (issued value <|> value)
   | .aggregate tag kinds =>
     keyword "const"
     structureType tag

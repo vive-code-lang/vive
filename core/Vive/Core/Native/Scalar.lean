@@ -98,7 +98,7 @@ private def formulaBits (p : IEEE.Precision) (kind : IEEE.FormulaResult) (value 
 
 /-- Each native expression runs at the scalar ABI of its inputs. Grouped
     results share a call, so a driver can select paired math-library routines. -/
-private def expressionCallBody (p : IEEE.Precision) (first : IEEE.Expression)
+private def expressionCallBody (admitted : Bool) (p : IEEE.Precision) (first : IEEE.Expression)
     (rest : List IEEE.Expression) (policy : ExpressionPolicy) (symbol prototype : String)
     (kinds : Array IEEE.InputKind) (input : Nat → String) (guards : List String) : Result String := do
   let firstType ← first.resultType
@@ -111,8 +111,10 @@ private def expressionCallBody (p : IEEE.Precision) (first : IEEE.Expression)
   let render := fun (e : IEEE.Expression) => e.render p arg literal
   let resultTypes := firstType :: (← rest.mapM IEEE.Expression.resultType)
   let (resultType, fields, evaluate, publish) := if rest.isEmpty then
+    let bits := formulaBits p firstType call
+    let value := if !admitted && policy == .strictCall then checkedResult false bits else bits
     (formulaCType p firstType, [], ["  return " ++ render first ++ ";"],
-     [s!"  *a{kinds.size} = {formulaBits p firstType call};"])
+     [s!"  *a{kinds.size} = {value};"])
   else Id.run do
     let aggregate := "struct " ++ symbol ++ "_fp_results"
     let formulas := (first :: rest).zipIdx
@@ -171,9 +173,9 @@ def ambientBody (admitted : Bool) (op : AmbientOp) (symbol prototype : String) (
     emit checks expr
   match op with
   | .expressionCall p formula policy =>
-    expressionCallBody p formula [] policy symbol prototype kinds input guards.reverse
+    expressionCallBody admitted p formula [] policy symbol prototype kinds input guards.reverse
   | .expressionGroup p first second rest =>
-    expressionCallBody p first (second :: rest) .nativeCall symbol prototype kinds input guards.reverse
+    expressionCallBody admitted p first (second :: rest) .nativeCall symbol prototype kinds input guards.reverse
   | .fromBinary16Bits _ | .toBinary16Bits _ =>
     let widen := op matches .fromBinary16Bits _
     let checks := if widen then [s!"  if ({raw 0} > UINT16_MAX) return false;"] else []

@@ -19,7 +19,7 @@ def main():
             ("operations", "evaluate", [CORE / "std/ambient_f32.vive"]),
             *(("rows", "row_" + op, [CORE / "std/ambient_f32.vive"]) for op in ("add", "sub", "mul", "div", "magnitude", "chain", "shift")),
             *(("rows", root, [CORE / "std/ambient_f32.vive", HERE / "rows.vive"])
-              for root in ("repeated_invalid", "exact_cancellation")),
+              for root in ("repeated_invalid", "exact_cancellation", "row_called_magnitude")),
             ("half", "half_bits", [HERE / "half.vive"]),
             ("wide", "evaluate64", [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive", HERE / "wide.vive"]),
             ("wide", "row_ratio", [CORE / "std/ambient_f64.vive"]),

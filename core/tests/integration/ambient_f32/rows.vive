@@ -15,13 +15,16 @@ static for operation in [add, sub, mul, div]
       value = ambient_f32_{operation}(x, y)?
       out.u32le[offset] = value.bits
 
-fn row_magnitude(edit out:mutbytes, bias:word)
-  guard out.len == 32
-  y := f32.from_bits(bias)?
-  for i in 0..8
-    x := f32.from_bits(out.u32le[4 * i])?
-    value := ambient_f32_add(x, y)?
-    out.u32le[4 * i] = value.bits & i32.max
+private ambient sum_call f32.call_expr x0 + x1
+
+static for kind add in [magnitude ambient_f32_add, called_magnitude sum_call]
+  fn row_{kind}(edit out:mutbytes, bias:word)
+    guard out.len == 32
+    y := f32.from_bits(bias)?
+    for i in 0..8
+      x := f32.from_bits(out.u32le[4 * i])?
+      value := {add}(x, y)?
+      out.u32le[4 * i] = value.bits & i32.max
 
 fn row_chain(a:bytes, b:bytes, edit out:mutbytes, val count:word)
   let x y product value:f32
