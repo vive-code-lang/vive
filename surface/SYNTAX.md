@@ -8,14 +8,18 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | --- | --- |
 | The same argument list at each call | [Forward by name](#forward-arguments-by-name) with `..` or `..row` |
 | The same integer at the end of most calls | [Give the input a default](#pass-positional-values) |
+| The same trailing values in every return | [Give the result group a default](#give-success-results-a-default) |
+| Several early returns for one value | [Write the conditions in order](#return-one-value) and end with the fallback |
 | The same fields in different orders | [Read a named tuple](#bind-and-return-several-results) or [construct a record](#construct-records-from-named-inputs) |
 | The same parameter modes on several procedures | [Declare a shared signature](#share-a-signature-across-procedures) |
 | Casts at each field, argument or result | [Let the destination widen the value](#widen-a-value-and-keep-the-original-arithmetic) |
 | A separate mask or shift for each integer or float format | [Use the type’s bit layout](#compute-with-a-types-bit-layout) |
 | One operation for each field or case | [Visit the fields](#visit-and-copy-record-fields) or [generate match arms](#generate-match-arms) |
 | A list of variants at several declarations | [Name the rows](#share-rows-in-static-loops) and [generate declarations and calls from them](../core/design/packages.md#generate-declarations-and-calls-from-the-same-rows) |
+| A lookup for each named code | [Read a column on the member](#share-column-types-across-tables) with `IOAction::Scan.cost` |
 | Offsets, lengths and shifts for every field in a binary format | [Name the packed layout](#read-or-edit-packed-fields-in-place) and traverse a window of its fields |
 | The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
+| A callback that takes or returns a struct | [Pass a public C product by value](../core/design/packages.md#call-a-c-function-supplied-at-runtime) |
 | A C wrapper just to collect results through pointers | [Bind the header directly](../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header) with `out:` and `inout:` |
 
 Choose `..` when names describe the relationship. Keep an explicit list when
