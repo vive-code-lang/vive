@@ -50,6 +50,9 @@ def divKnown (quot : Bool) (a b : Known) : Known :=
   if quot then interval (a.low / b.high) (a.high / max b.low 1)
   else interval 0 (min a.high (b.high - 1))
 
+def countKnown (side : BitEnd) (a : Known) : Known :=
+  if a.low == a.high then literal (side.count a.low) else interval 0 64
+
 def Known.refine (base : Known) (relation : IR.WordRelation) (n : UInt64) : Known := Id.run do
   let low := max base.low.toNat (relation.lowerBound n.toNat)
   let high := min base.high.toNat (relation.upperBound n.toNat)

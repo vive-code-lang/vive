@@ -545,6 +545,17 @@ other: mulhi high 3 index
   return ok
 end
 
+# A zero mask has width zero. Its last bit index, width - 1, wraps.
+proc scale_bits in mask:word first?:word last?:word ok = first last err =
+  locals n:word
+  clz n mask
+  sub n 64 n
+  mulhi first n 7
+  sub n n 1
+  mulhi last n 7
+  return ok
+end
+
 proc branch_choice in x:word y:word out?:word ok = out err =
   locals key:word
   select.lt key x y 0x100000000 3

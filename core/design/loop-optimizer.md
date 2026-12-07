@@ -646,6 +646,13 @@ overflow, sees that value. If only the address is proved, the loop can
 still omit the access check and keep the original multiplication.
 The separate rule for addition assumes bounds on both addends.
 
+Some cell indices need no dynamic overflow test. For a word mask,
+`64 - clz(mask)` ranges from 0 to 64, so scaling a bit position below
+that limit by a small cell width always fits. Both `clz` and `ctz`
+return 64 for the empty mask. Subtracting one from the width in that
+case can wrap. The SSA optimizer and the translation validator share
+the [bit-count rule](../Vive/Core/SSA/WordFacts/Transfer.lean).
+
 For a [series of byte windows](../tests/integration/typed_lanes/maps.vive),
 `mark_rows` uses the loop index to open each row. When the layout stays
 fixed, one test covers the first and last window, even with a negative

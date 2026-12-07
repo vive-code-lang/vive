@@ -74,14 +74,15 @@ def main (args : List String) : IO Unit := do
     let some worker := compiled.procedures.find? (·.proc.decl.name == name) | throw (IO.userError name)
     let compares := worker.proc.code.filter fun i => i matches .step (.cmp ..) ..
     unless compares.size == 1 do throw (IO.userError s!"{name}: joined equal words still compared")
-  let graph ← IO.ofExcept (lowerKeys source "scale_edge")
-  let compiled ← IO.ofExcept (Optimizer.run graph "scale_edge")
-  let scale ← IO.ofExcept (compiled.graph.procedure "scale_edge")
-  unless scale.code.any (· matches .step (.set _ (.lit 0)) ..) &&
-      (scale.code.filter (· matches .step (.bin .mulHi ..) ..)).size == 1 do
-    throw (IO.userError "the product must still be computed outside the bound")
-  let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph "scale_edge"
-    | throw (IO.userError "unproved high word on a guarded edge")
+  for name in ["scale_edge", "scale_bits"] do
+    let graph ← IO.ofExcept (lowerKeys source name)
+    let compiled ← IO.ofExcept (Optimizer.run graph name)
+    let scale ← IO.ofExcept (compiled.graph.procedure name)
+    unless scale.code.any (· matches .step (.set _ (.lit 0)) ..) &&
+        (scale.code.filter (· matches .step (.bin .mulHi ..) ..)).size == 1 do
+      throw (IO.userError s!"{name} must still compute the high word outside the bound")
+    let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
+      | throw (IO.userError s!"unproved high word in {name}")
   let graph ← IO.ofExcept (lowerKeys source "header_field")
   let compiled ← IO.ofExcept (Optimizer.run graph "header_field")
   let some header := compiled.procedures.find? (·.proc.decl.name == "header_field") | throw (IO.userError "header")

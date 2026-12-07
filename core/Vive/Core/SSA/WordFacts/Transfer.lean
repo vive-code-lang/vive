@@ -41,6 +41,14 @@ theorem divmod (p : Matches a x) (q : Matches b y) (positive : 0 < y) (quot : Bo
   · exact remainder p q positive
   · exact quotient p q positive
 
+theorem counted (side : BitEnd) (p : Matches a x) : Matches (countKnown side a) (side.count x) := by
+  unfold countKnown
+  split
+  · rename_i eq
+    rw [exact_of_eq p (beq_iff_eq.mp eq)]
+    exact exact_value _
+  · exact within UInt64.zero_le (side.count_le x)
+
 theorem comparison (p : Matches a x) (q : Matches b y) (hit : compare? cmp a b = some take) : cmp.eval x y = take :=
   cmp.onIntervals_sound p.lower p.upper q.lower q.upper hit
 

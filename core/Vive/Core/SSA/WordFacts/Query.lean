@@ -23,6 +23,7 @@ def edgeFact (c : Context) (e : Edge) (v : Value) (r : Known) := match e with
     (read : (w : Word) → (_ : w ∈ operands op := by repeat first | exact List.Mem.head _ | apply List.Mem.tail) → StateM σ Known) : StateM σ Known := do
   match op with
   | .set _ x => read x
+  | .countZeros side _ x => return countKnown side (← read x)
   | .scalar _ (.wordOfOctet _) => return interval 0 255
   | .divmod q _ x y =>
     let a ← read x
