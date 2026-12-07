@@ -75,7 +75,7 @@ theorem dynamic_iff (scan : Headers.Scanned (file.getD "<source>") first text ts
     (name : (token (head (start file first ts))).text = "dynamic") :
     let s := start file first ts
     indented file text first scope = .ok ds ↔ ∃ t,
-      Interfaces.Dynamic file (Interfaces.marks (visibility s)) (advance (head s)) ds t ∧ t.pos+1 = s.tokens.size := by
+      Interfaces.Dynamic scope file (Interfaces.marks (visibility s)) (advance (head s)) ds t ∧ t.pos+1 = s.tokens.size := by
   simpa [Interfaces.Form,name] using complete_iff (scope := scope) (ds := ds) scan
 
 end ViveProofs.Parser.Frames.Indented

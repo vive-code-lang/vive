@@ -58,16 +58,23 @@ theorem Interfaces.Group.close (h : Interfaces.Group commas r s xs t) : Closing 
   obtain ⟨_,_,_,right,rfl⟩ := h
   exact .brace right
 
+theorem Interfaces.Protocol.close (h : Interfaces.Protocol scope file vis s ds t) : Closing t := by
+  obtain ⟨_,_,_,_,g,_⟩ := h
+  exact g.close
+
 theorem Interfaces.Form.close (h : Interfaces.Form scope file priv s ds t) : Closing t := by
   unfold Interfaces.Form at h
   split at h
-  · obtain ⟨_,_,_,_,g,_⟩ := h
-    exact g.close
+  · exact h.close
   · obtain ⟨_,⟨_,_,_,_,_,_,_,_,_,_,_,g,_⟩,_⟩ := h
     exact g.close
-  · obtain ⟨_,_,_,_,_,_,_,_,g | ⟨stop,_,rfl⟩,_⟩ := h
-    · exact g.close
-    · exact .semi stop
+  · unfold Interfaces.Dynamic at h
+    split at h
+    · obtain ⟨_,methods,_⟩ := h
+      exact methods.close
+    · obtain ⟨_,_,_,_,_,_,_,_,g | ⟨stop,_,rfl⟩,_⟩ := h
+      · exact g.close
+      · exact .semi stop
   · contradiction
 
 namespace Entries
