@@ -351,6 +351,28 @@ private fn shade(edit tags:mutbytes)
   for j in 0..tags.len
     tags[j] = 7
 
+private fill_field(edit data:mutview<u32>, i:word)
+  data[0] = u32(81)
+  if i == 1
+    fault()
+  data[i] = u32(93)
+
+fn field_windows(edit raw:mutbytes, row i:word) -> result:word
+  let packets:mutview<Packet>
+  view.open packets raw 0 2 ?
+  values := edit packets[row].data[..]
+  values[1] = u32(8)
+  shade(edit packets[row].tags[..])?
+  fill_field(edit packets[row].data[..], i)?
+  data := packets[row].data[..]
+  return word(data[i])
+
+fn field_snapshot(edit raw:mutbytes, row i:word) -> result:word
+  let packets:mutview<Packet>
+  view.open packets raw 0 2 ?
+  fill_field(edit packets[row].data, i)?
+  return 0
+
 private fn mark_packet(edit packet:Packet, i n:word)
   mark(edit packet.data, edit packet.tags, i)?
   marked(packet.data, packet.tags, i)?

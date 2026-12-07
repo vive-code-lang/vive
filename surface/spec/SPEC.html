@@ -753,6 +753,16 @@ unavailable in parallel, isolated and permission-limited calls.
 <a href="../../core/tests/integration/objects/packets.vive">Two stores and both exits</a>
 · <a href="../../core/tests/integration/objects/storage.vive">Single-store correspondence</a></p>
 <p>After evaluating the arguments, private workers open the residents in order of first selection with <a href="../../core/spec/SPEC.html#editing-and-forwarding-a-mutable-child"><code>edit.call</code></a>. A failed selection restores the earlier residents without calling the callee. Once the callee runs, each resident retains its edits on either ordinary exit. Other inputs may be taken on success if refusal returns them. Fresh outputs are available only on success.</p>
+<p>When <code>rows</code> is a typed view and <code>data</code> is a fixed array of <code>T</code>,
+<code>rows[i].data[..]</code> borrows the array in place. The inferred type is
+<code>view&lt;T&gt;</code>, or <code>mutview&lt;T&gt;</code> with <code>edit</code> and a mutable parent.
+An array of <code>u8</code> also accepts a declared <code>bytes</code> or <code>mutbytes</code> destination.
+Each subscript in the path is evaluated once, from left to right.
+Core checks and opens each projection at that point, before evaluating
+the next subscript or call argument. A write through the window remains
+visible on refusal and fault. A bare <code>edit rows[i].data</code> uses the row
+snapshot and has no writeback on fault.
+<a href="../../core/tests/integration/object_views/access.vive">Both forms and their exits</a></p>
 <p>A <code>cell&lt;T&gt;</code> has a single resident. <code>&amp;box[0]</code> lends it and
 <code>visit(edit box[0])?</code> edits it. An index other than zero refuses.
 Both ordinary exits preserve the allocation and any edits already made.

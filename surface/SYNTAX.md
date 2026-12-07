@@ -2118,8 +2118,20 @@ An inline array can lend a copyable, forgettable item even to a
 worker that can fault. In the [pin example](../core/tests/integration/allocators/pins.vive),
 an invalid index leaves the pin with the caller. A refusal keeps
 the edit and returns the pin. A fault unwinds the pin in the worker.
-A mutable view uses a checked snapshot and writes it back only on
-ordinary return.
+
+When `packets` is a `mutview<Packet>` and `data` is a fixed array,
+use `[..]` to lend the array in place.
+
+```vive
+values := edit packets[row].data[..]
+values[1] = u32(8)
+fill_field(edit packets[row].data[..], i)?
+```
+
+In the [field window example](../core/tests/integration/object_views/access.vive),
+each write to the window survives a later refusal or fault. Omit
+`[..]` in the call to edit a checked copy of the row. Vive writes
+the copy back on success or refusal and discards it on a fault.
 
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 

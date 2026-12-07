@@ -716,10 +716,28 @@ private partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
   let some ty ← liftM (shapes.residentField? elem fields) | return none
   return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}
 
+/-- A full window on a fixed array selected from an object view lends
+    the original field. Bare indexed edits use a resident snapshot. -/
+private structure ArrayWindow where
+  path : IndexedPath
+  elem : Core.Ty
+
+private def arrayWindow? (e : Expr) : Compile (Option ArrayWindow) := do
+  let arg := match e with | .unary { text := "edit", .. } a => a | _ => e
+  let .window parent _ (.literal _ 0) (.name { text := "..", .. }) := arg | return none
+  let some path ← indexedPath? parent | return none
+  unless path.steps[0]?.any (·.kind == "view") do return none
+  let some (.array _ elem) := (← get).calls.storageType? path.ty | return none
+  return some ⟨path,elem⟩
+
+private inductive IndexedAction where
+  | read | write | project (mutable : Bool)
+
 /-- Borrow each fixed array along the path, or a singleton for a final
     field. Core checks the enclosing representation before the projection. -/
 private def accessView (site : Site) (root target : String) (steps : Array IndexedStep)
-    (index : Nat → Expr → Compile String) (write : Bool) (value : String) : Compile Unit := do
+    (index : Nat → Expr → Compile String) (access : IndexedAction) (value : String) : Compile Unit := do
+  let write := access matches .write | .project true
   let mut place := root
   let mut idx := "0"
   let mut loans := []
@@ -727,16 +745,40 @@ private def accessView (site : Site) (root target : String) (steps : Array Index
     let step := steps[i]
     idx ← index i step.index
     let next := steps[i+1]?
-    if next.isSome || !step.fields.isEmpty then
+    let last := next.isNone && (access matches .project _)
+    if last || next.isSome || !step.fields.isEmpty then
       let ty := (next.map (·.elem)).getD target
-      let view ← freshSlot ((if write then "mutview<" else "view<") ++ ty ++ ">")
+      let view ← if last then pure value else freshSlot ((if write then "mutview<" else "view<") ++ ty ++ ">")
       emit site (["view.project",view,place,idx] ++ step.fields ++ ["?"])
+      if last then return
       loans := view :: loans
       place := view
       idx := "0"
   if write then emit site ["view.write",place,idx,value,"?"]
   else emit site ["view.read",value,place,idx,"?"]
   for loan in loans do emit site ["drop",loan]
+
+private def ArrayWindow.openView (window : ArrayWindow) (site : Site) (index : Expr → Compile String)
+    (edit : Bool) (dest hint : Option String) : Compile String := do
+  let target := ((← dest.mapM placeType).join <|> hint).bind (← get).calls.storageType?
+  let mutable := edit || target.any Core.Ty.isExclusiveView
+  let ty := if window.elem == .octet && target.any (·.isByteView) then
+      (if mutable then Core.Ty.mutbytes else .bytes)
+    else .view mutable window.elem
+  if dest.isSome && target.any (·.byteCarrier != ty) then
+    problem (site.token "[") s!"expected a {ty.spelling} window"
+  let out ← dest.elim (freshSlot ty.spelling) pure
+  let place ← resolvePlace (site.token "[") window.path.base
+  captureUse place.root (if mutable then .edit else .read)
+  accessView site (".".intercalate (place.root :: place.fields)) window.elem.spelling window.path.steps
+    (fun _ i => index i) (.project mutable) out
+  return out
+
+private def windowOperand? (t : Token) (callee : Callable) (formal : Source.Formal)
+    (mode : String) (e : Expr) (index : Expr → Compile String) : Compile (Option String) := do
+  let some w ← arrayWindow? e | return none
+  discard <| callInputPlace? t callee formal e.site w.path.base mode
+  return some (← w.openView e.site index (mode == "edit") none formal.type)
 
 /-- These descriptors yield a value or a byte window instead of an element address. -/
 private def elementRead? (kind elem : String) : Option String :=
@@ -989,6 +1031,8 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
   match e with
   | .propagate _ v => return ← bindingType v
   | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
+    if let some w ← arrayWindow? e then
+      return (Core.Ty.view (e matches .unary ..) w.elem).spelling
     let some (_,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..)
       | problem (site.token "[") "expected a contiguous sequence"
     return ty
@@ -1498,7 +1542,7 @@ mutual
       if path.steps[0]?.any (·.kind == "view") then
         let place ← resolvePlace (e.site.token "[") path.base
         let root := String.intercalate "." (place.root :: place.fields)
-        accessView e.site root path.ty path.steps (fun _ idx => wordInput idx) false out
+        accessView e.site root path.ty path.steps (fun _ idx => wordInput idx) .read out
       else
         let (place,loans) ← residentPlace e path wordInput
         if place.fields.isEmpty then emit e.site ["dup",out,place.root]
@@ -1675,6 +1719,8 @@ mutual
       let token := site.token "["
       unless (← get).cursor.logicalFrame do problem token "expected a window with offset and count"
       let target ← dest.elim (pure none) placeType
+      if let some w ← arrayWindow? e then
+        return ← w.openView site wordInput (e matches .unary ..) dest expected
       let parent ← cutSource parent (e matches .unary ..) target
       let some (op,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..) target
         | problem token "expected a contiguous sequence and compatible window access"
@@ -2077,6 +2123,11 @@ mutual
         let range := if bits then none else some arg
         let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
         let sibling := indexed && mode.isEmpty && (range matches some (.window ..)) && args.any (editsWindow arg)
+        if let some view ← windowOperand? t callee f mode arg wordInput then
+          names := names.insert f.name view
+          if mayEdit arg then saved := {}
+          i := i+1
+          continue
         if (indexed && mode == "edit") || sibling then
           let (next,bounds) ← residents.add wordInput t callee f arg mode (i < last) saved
           residents := next
@@ -2364,6 +2415,10 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
       let c := callee?.get!
       let f := formals[actuals.size]!
       let marker := (c.mode f).argument
+      if let some view ← windowOperand? target c f marker e wordInput then
+        actuals := actuals.push view
+        if mayEdit e then saved := {}
+        continue
       let sibling := (e matches .window ..) && marker.isEmpty &&
         (formals.toList.zip args).any fun (other,input) => c.mode other == .edit && match input.value with
           | .resident row => siblingWindows e row
@@ -2576,7 +2631,7 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) : Compile
     return (indices,value)
   expect ";"
   if steps[0]?.any (·.kind == "view") then
-    accessView t.toSite root target steps (fun i _ => pure indices[i]!) true value
+    accessView t.toSite root target steps (fun i _ => pure indices[i]!) .write value
     emit t.toSite ["clear",value]
     return
   if ← storeResident t root path indices value then return

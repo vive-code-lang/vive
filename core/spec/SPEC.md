@@ -1116,6 +1116,9 @@ For a resident array or buffer of `u8`, `view.open` can open a byte window direc
 
 `view.project dst src index fields... ?` borrows a checked projection of one typed view element. The field path may be empty, or identify a nested field. An inline array field supplies a view of its elements. A single field supplies a one-element view. For example, `view.project entries rows i entries ?` opens the array and `view.project stamp entries j stamp ?` opens one field at its own index zero. Opening checks the index and the complete source element, including restricted siblings. The loan is anchored to the original backing. A mutable child requires a mutable source. The projection borrows its region in place and needs no copy permission. [Source examples](../tests/integration/object_views/access.vive) · [Typing, containment and access](../Vive/Core/Typing/Projection.lean)
 
+[An array window in Surface](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)
+uses this projection for each subscript in `rows[i].data[..]`.
+
 A live `mutview<T>` can lend a shared `view<T>` of the same element type to a call. A fresh destination requires the exact result type. `view.project` can also expose the selected field as `bytes` or `mutbytes` in native object order. The selected object, including nested arrays and records, must have zero padding and admit every bit pattern. The source element is checked in full, including restricted siblings. A mutable byte loan requires a mutable source and retains the original parent.
 
 #### Object layout and allocation

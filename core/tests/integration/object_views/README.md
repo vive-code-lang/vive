@@ -128,6 +128,11 @@ occupies element zero. A mutable projection requires a mutable parent.
 Opening the projection checks the index and any restricted values in the
 parent. It requires no copy permission on the parent.
 
+In [`field_windows`](access.vive), `edit packets[row].data[..]` loans
+the array in place. In `field_snapshot`, the bare `edit packets[row].data`
+uses a copy of the row. Both retain changes on refusal. Only the window
+retains changes on a fault.
+
 To lend the bytes of a range of rows, give `view.open` a byte destination.
 Both coordinates count **elements**. The resulting length counts **bytes**.
 For example, with `rows:mutview<u32>`, this lends bytes 8 through 19.

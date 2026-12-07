@@ -40,6 +40,16 @@ def byte_probe(dll, name, result_type, *inputs):
 def inline_arrays(dll, root):
     edit = byte_probe(dll, 'packet_edit', c.c_uint64, c.c_uint64, c.c_uint64)
     before = bytes(range(16))
+    windows = byte_probe(dll, 'field_windows', c.c_uint64, c.c_uint64, c.c_uint64)
+    initial = before * 2
+    changed = before + struct.pack('=II', 81, 8)
+    tail = bytes([7, 7]) + before[14:]
+    windows(initial, (1, 2), 93, changed + struct.pack('=I', 93) + tail)
+    windows(initial, (2, 0), None, initial)
+    windows(initial, (1, 3), None, changed + before[8:12] + tail)
+    windows(initial, (1, 1), None, changed + before[8:12] + tail, fault=True)
+    snapshot = byte_probe(dll, 'field_snapshot', c.c_uint64, c.c_uint64, c.c_uint64)
+    snapshot(initial, (1, 1), None, initial, fault=True)
     window = byte_probe(dll, 'byte_windows', c.c_uint64, c.c_uint64, c.c_uint64)
     window(b'', (0, 0), 0, b'')
     data = bytes(range(32))
@@ -162,7 +172,7 @@ def main():
         names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
-                 'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
+                 'broadcast', 'field_windows', 'field_snapshot', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
                  'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading', 'mark_readings')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
