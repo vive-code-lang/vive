@@ -61,31 +61,29 @@ family Int32Layout(name, ambient, Kernels)
       static for cell n mask in LECells
         if size == n
           width = 8 * n
-          unit = if read then n else 4
-          if read
+          static if read
+            unit = n
             expand PackedCells u32le UnitStep
               raw = src.cell[at]
               if signed then raw = word_sign_extend(raw, width)?
-              if fp
-                static if !ambient
-                  raw = integer_to_f32_bits(..)?
-                static if ambient
-                  if signed then raw = (wide_signed(raw)?).bits
-                  else raw = (wide_unsigned(raw)?).bits
+              static if fp && !ambient
+                raw = integer_to_f32_bits(..)?
+              static if fp && ambient
+                if signed then raw = (wide_signed(raw)?).bits
+                else raw = (wide_unsigned(raw)?).bits
               bits = raw.low
-          else
+          static if !read
+            unit = 4
             expand PackedCells cell UnitStep
               raw = if src.len then src.u32le[at] else dst.u32le[at]
-              if fp
-                static if !ambient
-                  result = integer_from_f32_bits(raw, ..)?
-                static if ambient
-                  if fp == 64
-                    wide := integer_promote(f32.from_bits(raw)?)?
-                    result = ambient_integer_from_f64_bits(wide.bits, ..)?
-                  else
-                    result = ambient_integer_from_f32_bits(raw, ..)?
-              else
+              static if fp && !ambient
+                result = integer_from_f32_bits(raw, ..)?
+              static if ambient && fp == 64
+                wide := integer_promote(f32.from_bits(raw)?)?
+                result = ambient_integer_from_f64_bits(wide.bits, ..)?
+              static if ambient && fp == 32
+                result = ambient_integer_from_f32_bits(raw, ..)?
+              static if !fp
                 if clamp then raw = word_sign_extend(raw 32)?
                 result = clamp_integer_bits(raw clamp, ..)?
               bits = result & mask
