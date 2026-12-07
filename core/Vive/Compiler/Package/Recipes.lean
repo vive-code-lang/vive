@@ -41,6 +41,8 @@ structure UnitReads where
   boundaries : List String
   prices : List String := []
   frames : List (String × List Nat) := []
+  /-- This sole host owns its worker independently of the shape of the body. -/
+  ownsEntry : Bool := false
   deriving ToJson
 
 structure LinkPlan where
@@ -273,7 +275,10 @@ def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
     literalReads := layout.literalReads options contacts (some member)
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
-  return (recipe,⟨content.reads.toList,contacts,prices,layout.frameUses bodies direct.2⟩)
+  let ownsEntry := !layout.boundaries.contains member && recipe.freshBanks &&
+    (hostStateTypes layout.workers.graph.records layout.workers.byName[member]!.decl).isEmpty
+  return (recipe, {bodies := content.reads.toList, boundaries := contacts, prices,
+                   frames := layout.frameUses bodies direct.2, ownsEntry})
 
 abbrev buildWorker (layout : Placement) (options : RecipeOptions) :=
   workerFrom layout options (layout.part options)

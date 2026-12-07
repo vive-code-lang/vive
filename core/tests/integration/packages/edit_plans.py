@@ -540,6 +540,7 @@ end
     source.write_text(keys.replace("value.hash out n", "value.hash out n\n  add out out 1", 1))
     partial = build(work, "one-key")
     assert partial["plan_workers"] < full["plan_workers"]
+    assert emit(work, "cache")[1] == emit(work, "clean")[1]
     assert value(ctypes.CDLL(partial["output"]), "keyed", 10) == (True, value(keyed, "keyed", 10)[1] + 1)
     source.write_text(leaf.replace("call read<word> n copied out ?", "call Other n out ?", 1))
     lib = ctypes.CDLL(build(work, "shared-leaf")["output"])

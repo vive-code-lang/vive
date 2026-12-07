@@ -178,6 +178,7 @@ structure Wrapper (l : Placement) (e : Export) (r : Recipe) (uses : UnitReads) :
   residents : r.residents = headerResidents l.workers.graph.residentEdits (r.inlineBodies.map (·.decl.name))
   imports : r.imports = []
   effects : r.effects = if (wrapper l e).decl.nativeLeaf.isSome then [(root l e,(l.facts.read (root l e)).effects)] else []
+  ownsEntry : uses.ownsEntry = false
   reads : uses.bodies = if e.headerInline then r.inlineBodies.map (·.decl.name)
     else if l.boundaries.contains (root l e) then [] else [root l e]
   boundaries : uses.boundaries = (if l.boundaries.contains (root l e) then [root l e] else []) ++ headerLinks r.inlineBodies
@@ -218,7 +219,7 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     · simp only [h,Bool.false_eq_true,↓reduceIte,wrapper,root,body,procedure]
       cases l.boundaries.contains (l.workers.exportRoot entry) <;> rfl
     · simp only [h,Bool.false_eq_true,↓reduceIte]
-      refine ⟨?_,rfl,rfl,?_,?_,?_,rfl⟩ <;>
+      refine ⟨?_,rfl,rfl,?_,rfl,?_,?_,rfl⟩ <;>
         simp only [wrapper,root,body,procedure] <;> cases l.boundaries.contains (l.workers.exportRoot entry) <;> rfl
   · simp only [pure_bind] at ran
     obtain ⟨⟨w,u⟩,ok,done⟩ := Result.bind_ok ran

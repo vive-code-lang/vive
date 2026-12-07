@@ -36,6 +36,8 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
   residents : ∀ row, row ∈ r.residents ↔ row ∈ l.workers.graph.residentEdits ∧ Needed l o member row.1
   imports : r.imports = ((order.map (part l o member)).reverse.flatMap Contents.imports).eraseDups
   effects : r.effects = (order.map (part l o member)).reverse.filterMap Contents.effect
+  ownsEntry : uses.ownsEntry = (!l.boundaries.contains member && l.convention.fresh member &&
+    (hostStateTypes l.workers.graph.records l.workers.byName[member]!.decl).isEmpty)
   reads : ∀ n, n ∈ uses.bodies ↔ n ∈ (examined l o member).bodies ∨
     ∃ k, Needed l o member k ∧ Contents.Read (part l o member k) n
   boundaries : ∀ n, n ∈ uses.boundaries ↔ Needed l o member n ∧ Cut l o member n
@@ -49,7 +51,7 @@ theorem built (ran : buildWorker l o m = .ok (r,uses)) : ∃ order, Certificate 
   change l.gather o (copies l o m) (examined l o m) m = .ok collected at run
   obtain ⟨order,paths,needed,rows⟩ := Contents.gathered run
   cases done
-  refine ⟨order,paths,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rows.bodies,have_,?_,?_,rows.effects,?_,?_,?_⟩
+  refine ⟨order,paths,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rows.bodies,have_,?_,?_,rows.effects,rfl,?_,?_,?_⟩
   · intro row
     simp only [List.mem_filter,←Std.HashSet.mem_iff_contains,needed]
   · exact congrArg List.eraseDups rows.included

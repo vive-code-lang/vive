@@ -2975,7 +2975,9 @@ For a replan, the driver streams the selected checked bodies from the
 cache. Derived equality, ordering and hashing workers have names based
 on their operation and concrete type. Editing a map user can therefore
 reuse its key workers without loading unrelated exports to recover
-their names. The staging report counts the workers visited across plans
+their names. A host that needs no shared disposer or saved stack can
+keep a single-callee body even when an edit adds work after the call.
+The staging report counts the workers visited across plans
 in `plan_workers`. Lean sends the driver an ordered list of native recipes
 and a shared table of record and worker definitions. Two workers with the
 same symbol can have different bodies. They share a table entry only if

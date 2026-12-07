@@ -92,6 +92,22 @@ theorem separate_iff (m : e ∈ es) :
 
 variable {l : Placement} {o : RecipeOptions}
 
+/-- A host marked this way still fits when forwarding or other hosts change. -/
+theorem ownsEntry_fits (h : HostRecipe.Certificate l o e r uses)
+    (visible : e.host) (owned : uses.ownsEntry) : Fits l.workers l.convention es e := by
+  have contents := h.contents
+  by_cases live : l.hostDefinition e
+  · rw [if_pos live] at contents
+    obtain ⟨_,_,cert,_⟩ := contents
+    simp only [Placement.hostDefinition,Bool.and_eq_true,Bool.not_eq_true'] at live
+    rw [cert.ownsEntry] at owned
+    simp only [Bool.and_eq_true,List.isEmpty_iff] at owned
+    refine ⟨visible,.inr ⟨live.1.1,owned.1.2,?_⟩⟩
+    have empty : state l.workers (l.workers.exportRoot e) = [] := owned.2
+    simp [Independent,empty]
+  · rw [if_neg live] at contents
+    simp [contents.ownsEntry] at owned
+
 def Alone (l : Placement) (es : List Export) (objects : Layout.Links) (e : Export) :=
   Fits l.workers l.convention es e ∧ Sole l.workers es objects (HostRecipe.root l e)
 

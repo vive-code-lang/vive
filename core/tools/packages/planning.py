@@ -198,11 +198,18 @@ def refresh(old, changed, compile_plan, previous_fact, inline):
         results.append(result)
         done.update(pending)
         pending = set()
+        # A sole host can retain its worker after an edit changes its
+        # forwarding shape. Both plans must establish independent ownership.
+        owned = {old["units"][symbol]["root"] for symbol, uses in result["uses"]
+                 if uses["ownsEntry"] and old["units"][symbol]["uses"]["ownsEntry"]}
         for n, row in result["nodes"]:
             before = nodes.get(n)
             if before == row:
                 continue
-            if before is None or dict(before, price=row["price"]) != row:
+            if before is None:
+                return None
+            entry = row["directEntry"] if n in owned else before["directEntry"]
+            if dict(before, price=row["price"], directEntry=entry) != row:
                 return None
             nodes[n] = row
             pending.update(prices[n] - done)
