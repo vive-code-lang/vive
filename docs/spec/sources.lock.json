@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3f22c9ff0f30e8bb1cc39d58ab1b669c8e024d2e",
+  "reviewed_commit": "e48aebb7cf0776c9f804595d282d82864092e2de",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19028,7 +19028,10 @@
     },
     {
       "path": "core/Vive/Core/Optimize/ExchangeRuns.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/LiteralWindow.lean"
     }
   ],
-  "review_reason": "Use one code table for scalar and packed conversions. Bound dense matches, preserve scalar reads between rows and record the full Reference frame for carried exchanges."
+  "review_reason": "Check both literal range forms and the actual copy limit. Share borrowed word iteration, native storage operands and bounded imports across fixed views."
 }

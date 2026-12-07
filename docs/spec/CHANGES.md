@@ -139,6 +139,23 @@ a complete interval of a buffer or fixed array. An incomplete
 interval retains the original exchanges through the first failing
 index (VC-005, VC-014, VC-019).
 
+In an affine loop, extent checks and ordinary reads now
+use the same descriptor when the source is a borrowed owner.
+The scalar traversal preserves earlier writes on refusal.
+Floating-point status includes only completed work when a later
+row fails (VC-005, VC-019).
+
+`for value in src` now reads a word allocation or its shared
+reference, including aliases. The allocation stays in place
+(VC-005, VC-012).
+
+For a small [separately compiled helper](../../core/design/packages.md),
+the caller can make a fixed view length visible inside a loop.
+The native compiler sees the actual length for each call. If
+the maximum possible expansion exceeds the remaining budget,
+the helper stays separate. The public interface stays the
+same (VC-012, VC-019).
+
 ## Draft 459 / contract 472 — Compose typed views and share library calls
 
 Existing procedures and native callers need no changes. If a package lock
@@ -9134,3 +9151,5 @@ Interface review at `e722760484bc12e62a36d06f6a3881e107f75865`: Share dynamic in
 Interface review at `9bd161e2387a24e424e057ecb4feed569dc9f26e`: An independent reader validates packed literal results, continuations and empty keys. A method with an inline receiver ends at its contract boundary.
 
 Interface review at `3f22c9ff0f30e8bb1cc39d58ab1b669c8e024d2e`: Use one code table for scalar and packed conversions. Bound dense matches, preserve scalar reads between rows and record the full Reference frame for carried exchanges.
+
+Interface review at `e48aebb7cf0776c9f804595d282d82864092e2de`: Check both literal range forms and the actual copy limit. Share borrowed word iteration, native storage operands and bounded imports across fixed views.
