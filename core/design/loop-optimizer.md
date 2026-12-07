@@ -130,9 +130,23 @@ retain the check. Comparisons restrict which inputs can vary. When a
 computed test depends on an input, the search follows the test's SSA
 definitions and excludes that input from independent trials.
 
-Only the original question survives a failed search. Each attempt
-discards its intermediate failures, and a new proof clears earlier
-misses. Input trials can turn down an optimization. To remove a check,
+For a list of packed fields, an earlier read of the same view at a
+larger offset can prove that a later read fits. An earlier read of a
+different view gives no upper bound on its length. Without an entry
+assumption, the search stops as soon as it needs such an upper bound.
+It also stops when subtraction leaves a negative constant and no loop
+hints can alter it. This avoids walking back through the same earlier
+reads for each field.
+
+A successful search keeps the tightest bound shared by all the
+incoming edges. Later demands on the same linear expression reuse
+that bound. Only the original question survives a failed search. If
+an edge goes back, new proofs clear those failures because a search
+around a loop can depend on a provisional assumption.
+
+The [rules](../Vive/Core/Optimize/Elision/Walk.lean) prove the
+restrictions on constants and extent coefficients. Input trials
+can turn down an optimization. To remove a check,
 the validator must still establish every required fact on every incoming
 edge in the [checked frame](../Vive/Core/Optimize/Elision/Flow.lean).
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)

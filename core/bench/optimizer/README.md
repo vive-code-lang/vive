@@ -58,6 +58,18 @@ reads the length and rules out one value for each index. Each guard
 still admits inputs past the end. Use these cases to measure how
 much work the solver does before it leaves an access checked.
 
+For a mix of required and redundant checks on two independent views, run
+
+```sh
+python3 bench/optimizer/scaling/run.py --cases update-fields --sizes 8 32 96 256
+```
+
+This case visits a shuffled list of fields three times. It checks all
+source values against a ceiling, compares them with the destination,
+then updates the destination. A read can prove that a later access fits
+in the same view. It says nothing about another view’s length. The
+generator repeats the inline rows so older compilers can read the same input.
+
 ## Reproduce
 
 From `core/`, run the differential fixture with Python 3 and Clang. The optional sanitizer command uses GCC with its address and undefined-behavior runtimes.

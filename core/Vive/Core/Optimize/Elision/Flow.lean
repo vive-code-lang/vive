@@ -286,9 +286,16 @@ private def Sample.low (s : Sample) (k : Int) :=
   let v := if s.right ≤ s.left then s.nearby else s.right
   min (k*s.left.toNat) (k*v.toNat)
 
-/-- Trial values can only decline a search. Every proposed omission
+/-- Impossible residuals and trial values can only decline a search. Every proposed omission
     still needs independently checked predecessor rows. -/
 private def Search.refuted (c : Search) (pc : Nat) (g : Form) : Bool := Id.run do
+  if c.scope.entry.isEmpty then
+    -- With no terms to cancel or hinted factors, a constant travels
+    -- unchanged to entry. Descriptor rules supply only lower bounds.
+    -- Subtracting them cannot cancel a negative extent coefficient.
+    -- See Rule.factors_literal and Rule.instruction_sizes.
+    if g.terms.isEmpty then return c.hints.isEmpty && g.offset < 0
+    if g.terms.any (fun (v,k) => (v matches .size _) && k < 0) then return true
   let (.word i,k) :: rest := g.terms | return false
   let trials := c.trials.get
   let some x := trials.word? pc i | return false
@@ -308,6 +315,33 @@ private def Search.refuted (c : Search) (pc : Nat) (g : Form) : Bool := Id.run d
     the weakest missed offset. Positive evidence always takes priority. -/
 private abbrev Misses := Std.TreeMap (Nat × Terms) Int
 
+/-- Retain the strongest established offset for a shared linear part.
+    A later, weaker demand can reuse it without walking the path again. -/
+private def Row.offer (row : Row) (g : Form) :=
+  g :: row.filter fun f => f.terms != g.terms
+
+/-- Keep the tightest direct evidence shared by incoming edges.
+    A later access to the same field can then skip the walk to the
+    first sufficient read. The closure check validates any surplus. -/
+private def carry (rows : Rows) (pc : Nat) (incoming : List (Nat × Edge)) (goal : Form) : Rows := Id.run do
+  let tightest := fun (off : Int) (f : Form) =>
+    if f.offset < off && f.terms == goal.terms then f.offset else off
+  let mut common := none
+  for (src,e) in incoming do
+    let some w := e.writes | return rows
+    unless goal.untouched w do return rows
+    let prior := (rows.getD src []).foldl tightest goal.offset
+    let bound := e.rules.foldl (fun off r =>
+      if r.after.terms.isEmpty && r.after.offset == 0 && r.needs.obvious then
+        tightest off r.before
+      else off) prior
+    if bound == goal.offset then return rows
+    common := some (max (common.getD bound) bound)
+  let some offset := common | return rows
+  let g := {goal with offset}
+  let local_ := rows.getD pc []
+  return if local_.entails g then rows else rows.insert pc (local_.offer g)
+
 private partial def derive (c : Search) (active : List (Nat × List Variable)) (rows : Rows)
     (pc : Nat) (goal : Form) : StateM Misses (Option Rows) := do
   let known := rows.getD pc []
@@ -321,7 +355,7 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
     let header := (pc,goal.terms.map Prod.fst)
     if active.contains header then return none
     active := header :: active
-  let mut found := rows.insert pc (goal :: known)
+  let mut found := rows.insert pc (known.offer goal)
   for (src,edge) in c.incoming[pc]! do
     let mut result := none
     for needs in edge.alternatives goal (c.hints.getD src []) do
@@ -336,6 +370,7 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
       modify (·.insert key goal.offset)
       return none
     found := next
+  if pc != c.scope.start && !goal.terms.isEmpty then found := carry found pc c.incoming[pc]! goal
   return some found
 
 def verify (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
@@ -355,7 +390,11 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
   for pc in pcs do
     if let some g := p.code[pc]?.bind goal then
       match (derive c [] rows pc g).run' roots with
-      | some more => rows := more; roots := {}
+      | some more =>
+        rows := more
+        -- Only a cycle can use a provisional fact from its own path.
+        -- On forward edges an earlier failure is independent of that path.
+        if !c.headers.isEmpty then roots := {}
       | none => roots := roots.insert (pc,g.terms) g.offset
   verify p inputs scope hints rows
 

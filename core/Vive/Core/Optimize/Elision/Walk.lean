@@ -19,6 +19,35 @@ theorem Row.consequence (trueAt : Row.Holds row s) (used : row.entails g) : 0 �
     rw [same] at prior
     omega
 
+namespace Rule
+
+private theorem size_plus (f g : Form) (scale : Int) (h : ∀ i k, (.size i,k) ∉ g.terms) :
+    (.size i,k) ∈ (f.plus g scale).terms ↔ (.size i,k) ∈ f.terms := by
+  unfold Form.plus; split
+  · rfl
+  · exact Terms.size_add_words _ _ _ h
+
+private theorem size_arg (x : Arg) : (.size i,k) ∉ (Form.arg x).terms := by
+  cases x <;> simp [Form.arg,Form.term,Form.literal]
+
+/-- Every extent in an instruction inequality occurs with coefficient one. -/
+theorem instruction_sizes (slots : Nat) (op : Op) (ok : Bool) :
+    ∀ r ∈ instruction slots op ok, ∀ f ∈ [r.before,r.after,r.needs], ∀ i k,
+      (.size i,k) ∈ f.terms → k = 1 := by
+  unfold instruction arithmetic compare
+  repeat' split
+  all_goals
+    simp [List.forall_mem_cons,lo,hi,mul,add,order,strict,Form.within,
+      size_plus,size_arg,Form.literal,Form.term]
+
+theorem factors_literal (r : Rule) (n : Int) :
+    r.factors (.literal n) [] = [] := by
+  have empty (xs : Terms) : xs.filterMap (fun _ => (none : Option Nat)) = [] := by simp
+  simp [empty,factors,Form.literal,Form.coeff]
+  rfl
+
+end Rule
+
 private theorem Edge.sound (step : Edge.applies e s t) (hit : needs ∈ e.alternatives goal hints)
     (all : Row.Holds needs s) : 0 ≤ goal.eval (values t) := by
   unfold alternatives at hit

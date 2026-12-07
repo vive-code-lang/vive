@@ -13,7 +13,7 @@ import time
 
 CORE = Path(__file__).resolve().parents[3]
 INDEPENDENT = ("unrelated", "displaced", "scaled", "excluded")
-GENERATED = ("straight", "same", "join", "unknown", "distinct-join", *INDEPENDENT, "local-rows", "imported-rows")
+GENERATED = ("straight", "same", "join", "unknown", "distinct-join", *INDEPENDENT, "local-rows", "imported-rows", "update-fields")
 ORDINARY = {
     "walk": [CORE / "bench/ordinary/walk.vive"],
     "tree": [CORE / "bench/native/tree.vive"],
@@ -60,7 +60,29 @@ def unrelated(kind, n, work):
     return ["export", source, "read", "vive_read"]
 
 
+def update_fields(n, work):
+    """Check selected fields, compare two views and then write the new values."""
+    order = list(range(n))
+    random.Random(37).shuffle(order)
+    formats = ("u16be", "u24le", "u32le", "u48be", "u64le")
+    rows = ", ".join(f"{formats[i % len(formats)]} {i * 8}" for i in order)
+    source = work / "update.vive"
+    source.write_text(f"""fn update(edit dst:mutbytes, src:bytes, ceiling:word) -> :word
+  static for layout pos in [{rows}]
+    guard src.layout[pos] <= ceiling
+  changes := 0
+  static for layout pos in [{rows}]
+    changes |= src.layout[pos] ^ dst.layout[pos]
+  static for layout pos in [{rows}]
+    dst.layout[pos] = src.layout[pos]
+  return changes
+""")
+    return ["export", source, "update", "vive_update"]
+
+
 def generate(kind, n, work):
+    if kind == "update-fields":
+        return update_fields(n, work)
     if kind in INDEPENDENT:
         return unrelated(kind, n, work)
     if kind in ("local-rows", "imported-rows"):

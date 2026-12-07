@@ -60,6 +60,28 @@ theorem eval_add (s : Values) (xs ys : Terms) (k : Int) :
     simp only [add,ih,eval_insert,eval,Int.mul_assoc,Int.mul_add]
     omega
 
+private theorem size_insert_word (xs : Terms) :
+    (.size i,k) ∈ insert (.word j) v xs ↔ (.size i,k) ∈ xs := by
+  induction xs with
+  | nil => simp [insert]
+  | cons pair tail ih =>
+    obtain ⟨x,c⟩ := pair
+    simp only [insert]
+    split
+    · subst x; split <;> simp
+    · split <;> simp [ih]
+
+theorem size_add_words (ys : Terms) (scale : Int) (xs : Terms)
+    (words : ∀ i k, (.size i,k) ∉ xs) :
+    (.size i,k) ∈ add ys scale xs ↔ (.size i,k) ∈ ys := by
+  induction xs generalizing ys with
+  | nil => rfl
+  | cons pair xs ih =>
+    obtain ⟨v,c⟩ := pair
+    cases v with
+    | size j => exact (words j c (by simp)).elim
+    | word j => simp at words; rw [add,ih _ words,size_insert_word]
+
 end Terms
 
 structure Form where
