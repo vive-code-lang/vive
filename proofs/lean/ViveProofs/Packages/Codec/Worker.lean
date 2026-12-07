@@ -49,6 +49,7 @@ record_codec IR.GrantCut
 payload_codec IR.GrantCut
 record_codec IR.CapabilityFrame
 variant_codec IR.WordWidth
+payload_codec IR.WordWidth
 
 record_codec Effects.Permit
 variant_codec Effects.Policy
