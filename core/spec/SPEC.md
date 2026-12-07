@@ -3929,8 +3929,16 @@ interpreter state and 100,000 instructions of fuel. Refusal, fault,
 fuel exhaustion or a value too wide for the chosen layout rejects
 emission. The diagnostic names the initializer, source location and
 failing index. Accepted results become immutable C data. A call outside
-the tabulated domain runs the ordinary checked body. Reference runs the
-checked body for every input.
+the tabulated domain has the behavior of the ordinary checked body.
+Reference runs that body for every input.
+
+A package can share one inferred table among workers and inline host
+calls. If the table covers every bit pattern of the unsigned input,
+there is no miss. For a word input, the compiler can also
+[prove](../Vive/Core/Reference/TableDomain.lean) that every miss reaches
+ordinary refusal with the input intact, the result vacant and memory
+unchanged. In that case the native worker may refuse directly. Other
+misses, including negative signed inputs, still run the checked body.
 
 `nativeC tables FILE` writes public literal and computed tables in declaration order as tab-separated names, word widths and unsigned decimal entries. For an inferred aggregate it lists one column per integral leaf, using field names and array indices in declaration order. Private tables are omitted. A refused computed initializer rejects the command before any table output. The listing uses the same checked values as native C data.
 

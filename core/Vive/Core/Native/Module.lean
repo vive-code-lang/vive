@@ -14,6 +14,17 @@ inductive CallBoundary where
   | host
   | worker (strict : Bool)
 
+/-- The provider owns the prefix of computed results. When complete,
+    every remaining ordinal produces ordinary refusal. -/
+structure RowImage where
+  count : Nat
+  complete : Bool := false
+  internal : Bool := false
+  deriving Inhabited
+
+def RowImage.symbol (image : RowImage) (name : String) :=
+  s!"vv_rows_{image.count}_{name}"
+
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
   effects : EffectPlan
@@ -24,6 +35,7 @@ structure Module where
   procedureIds : Std.HashMap String Nat
   debugInfo : Option DebugInfo := none
   localSymbols : Array String := #[]
+  rowImage? : String → Option RowImage := fun _ => none
   faulty : List String
   widths : List WordWidth
   lanes : List (IR.LaneOp × IR.LaneWidth)

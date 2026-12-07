@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
 import Vive.Core.Tabulate
+import Vive.Core.TableDomain
 
 namespace Vive.Core.Native
 
@@ -30,27 +31,51 @@ private partial def rowLiteral (shape : IntegralShape) (words : Array UInt64) (s
       next := stop
     return ("{{" ++ String.intercalate "," fields.reverse ++ "}}", next)
 
+private def rows (layout : Layout) (records : List Record) (ty : Ty)
+    (symbol : String) (words : Array UInt64) (count : Nat) : Result String := do
+  let some shape := IntegralShape.ofType? records ty | throw "expected integral table result"
+  let mut items := []
+  let mut start := 0
+  for _ in [:count] do
+    let (text,next) := rowLiteral shape words start
+    items := text :: items
+    start := next
+  let objects := String.intercalate ",\n" items.reverse
+  return "const " ++ layout.ctype ty ++ " " ++ symbol ++ "[] = {\n" ++ objects ++ "\n};"
+
+def RowImage.declaration (image : RowImage) (name ctype : String) :=
+  "#ifdef __cplusplus\nextern \"C\"\n#else\nextern\n#endif\nconst " ++ ctype ++ " " ++ image.symbol name ++ "[];"
+
+def RowImage.definition (image : RowImage) (m : Module) (proc : Proc) (tableWords : TableReader) : Result String := do
+  let some spec := proc.tabulate | throw "missing table initializer"
+  let ty := proc.args[1]!.ty
+  let name := proc.name
+  let data ← rows m.layout m.graph.records ty (image.symbol name) (← tableWords name spec) image.count
+  return if image.internal then "static " ++ data else image.declaration name (m.layout.ctype ty) ++ "\n" ++ data
+
+def Emitter.tablePrefix (e : Emitter) (target symbol : String) (count : Nat) (complete := false) :=
+  let ty := e.proc.decl.args[0]!.ty
+  let ordinal := e.place 0
+  let hit := target ++ " = " ++ symbol ++ "[" ++ ordinal ++ "]; return true;"
+  if TableDomain.coversStorage ty count then "  " ++ hit else
+    -- A negative signed ordinal must reach the original checked body.
+    let key := if ty.intDomain?.any (·.rep.signed) then "(uint64_t)" ++ ordinal else ordinal
+    let miss := if complete then "\n  return false;" else ""
+    "  if (" ++ key ++ " < UINT64_C(" ++ toString count ++ ")) { " ++ hit ++ " }" ++ miss
+
 def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List String) := do
   if e.debugInfo.any (·.stepping) then return []
   let some spec := e.proc.decl.tabulate | return []
-  let words ← tableWords e.proc.decl.name spec
-  let ordinal := e.place 0
+  let name := e.proc.decl.name
+  let target := "(*" ++ e.formal 1 ++ ")"
+  if let some image := e.rowImage? name then
+    return [e.tablePrefix target (image.symbol name) image.count]
+  let words ← tableWords name spec
   let (decl,target) ← match spec.width with
-    | some width => pure (Instructions.tableDeclaration words width,ordinal)
+    | some width => pure (Instructions.tableDeclaration words width,e.place 0)
     | none => do
-      let ty := e.proc.decl.args[1]!.ty
-      let some shape := IntegralShape.ofType? e.graph.records ty | throw "expected integral table result"
-      let mut rows := []
-      let mut start := 0
-      for _ in [:spec.count] do
-        let (text,next) := rowLiteral shape words start
-        rows := text :: rows
-        start := next
-      let objects := String.intercalate ",\n" rows.reverse
-      pure ("static const " ++ e.layout.ctype ty ++ " table[] = {\n" ++ objects ++ "\n};", "(*" ++ e.formal 1 ++ ")")
-  -- A negative signed ordinal must reach the original checked body.
-  let key := if e.proc.decl.args[0]!.ty.intDomain?.any (·.rep.signed) then "(uint64_t)" ++ ordinal else ordinal
-  return ["  " ++ decl, "  if (" ++ key ++ " < UINT64_C(" ++ toString spec.count ++ ")) { " ++
-    target ++ " = table[" ++ ordinal ++ "]; return true; }"]
+      let decl ← rows e.layout e.graph.records e.proc.decl.args[1]!.ty "table" words spec.count
+      pure ("static " ++ decl, target)
+  return ["  " ++ decl, e.tablePrefix target "table" spec.count]
 
 end Vive.Core.Native

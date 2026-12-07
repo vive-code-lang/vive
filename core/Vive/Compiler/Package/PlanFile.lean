@@ -15,12 +15,18 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
         if Native.inheritedControls w.toLinkedWorker then fpCalls := fpCalls.insert w.symbol
   -- Both the compiled and inline layouts can select providers from this inventory.
   let storage := (r.records.filter StorageProvider.has).map Record.origin
-  return Json.mkObj [
+  let out := Json.mkObj [
     ("symbol",toJson r.symbol), ("root",toJson r.root), ("host",toJson r.host),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
     ("strict",toJson (r.flags.testBit 1)), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),
     ("fpCalls",toJson fpCalls.toList.mergeSort), ("calls",toJson calls.toList.mergeSort)]
+  if r.rowImages.isEmpty then return out
+  let candidates := Std.HashSet.ofList <| r.bodies.filterMap fun b =>
+    if b.decl.tabulate.isSome && b.decl.nativeLeaf.isNone then some b.decl.name else none
+  let rows := r.rowImages.map fun (n,image) =>
+    Json.arr #[toJson (image.symbol n), toJson (candidates.contains n), toJson (!r.inlineBodies.isEmpty)]
+  return out.setObjVal! "rows" (toJson rows)
 
 namespace PlanFile
 

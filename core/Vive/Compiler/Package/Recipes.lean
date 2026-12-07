@@ -38,6 +38,7 @@ structure Recipe where
   directEntry? : Option LinkedWorker := none
   directCalls : List String := []
   literalReads : List (String × Native.TableShape) := []
+  rowImages : List (String × Native.RowImage) := []
   inlineBodies : List Body := []
   initializers? : Option Initializers := none
   stateTypes : List Ty := []
@@ -262,6 +263,10 @@ def Placement.literalReads (layout : Placement) (options : RecipeOptions) (conta
   let some table := literalWorker? layout.workers.byName[owner]! | return reads
   return (owner,Native.TableShape.ofTable table) :: reads
 
+private def Placement.rowImages (layout : Placement) (bodies : List Body) :=
+  if layout.images.isEmpty then [] else
+    bodies.filterMap fun b => layout.images[b.decl.name]?.map (b.decl.name,·)
+
 /-- The fallback uses ordinary worker placement. The table reads the
     checked instructions of every initializer and its callees, even if a
     call has been inlined or placed in a separate native object. -/
@@ -301,6 +306,7 @@ def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
     boundEntries := layout.framesFor member
     directEntry? := direct.1
     directCalls := direct.2
+    rowImages := layout.rowImages bodies
     literalReads := layout.literalReads options contacts (some member)
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
@@ -418,6 +424,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
     stateTypes := headerStores records wrapper.decl inlineBodies
     bodies, records, inlineBodies
+    rowImages := layout.rowImages (if entry.headerInline then inlineBodies else bodies)
     literalReads := if direct then [] else layout.literalReads options [root]
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}
@@ -489,8 +496,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {})
     (debugDirs? : Option (List (String × String)) := none) (closed := false)
     (selection : Option Selection := none) (separate : Std.HashSet String := {}) : Result LinkPlan := do
-  let layout ← Placement.prepare program exports trusted summaries objects archiveWorkers closed selection separate
-  layout.link exports ⟨summaries,optimize,debugDirs?,separate⟩
+  let options : RecipeOptions := ⟨summaries,optimize,debugDirs?,separate⟩
+  let layout ← Placement.prepare program exports trusted summaries objects archiveWorkers closed selection separate options.inlineCalls
+  layout.link exports options
 
 structure LinkRequest where
   packages : List String

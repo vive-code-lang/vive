@@ -651,6 +651,9 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
   let mut scans := []
   let mut packed := #[]
   for w in workers do
+    let name := w.proc.decl.name
+    if let some image := (w.rowImage? name).filter (!·.internal) then
+      literals := literals.push (image.declaration name (w.layout.ctype w.proc.decl.args[1]!.ty))
     if w.libraryScans then
       if w.finiteCaller.isSome then scans := .finite :: scans
       for ins in w.proc.code do
@@ -683,7 +686,10 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let name := e.proc.decl.name
-    let body ← match tableReads name with
+    let body ← if let some image := (e.rowImage? name).filter (·.complete) then
+      let fast := e.toEmitter.tablePrefix ("(*" ++ e.formal 1 ++ ")") (image.symbol name) image.count true
+      pure (C.function prototype ((e.bound.parameters ++ [fast]).map Statement.text))
+    else match tableReads name with
       | some shape =>
         let decl := if locations.contains name then "" else shape.declaration name ++ "\n"
         pure (decl ++ tableGetter e.toEmitter prototype (shape.symbol name) shape.count)

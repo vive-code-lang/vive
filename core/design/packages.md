@@ -334,8 +334,31 @@ negative indices. The result can be an integer, a boolean or a product
 of these values, including nested copyable records and fixed arrays.
 Helpers use these same types, can borrow them by shared reference
 and must supply a checked body.
-Editing a helper rebuilds the table. See the
-[initializer rules](../spec/SPEC.md#computed-tables) for index and evaluation bounds.
+
+An inline export can read the same table as the compiled worker. The
+package defines the array once. Include the generated header and link
+its matching library, even when every call is inlined.
+
+For example, a procedure can take a byte and return a record for each
+possible input.
+
+```vive
+struct Parts high low:u8
+
+fn split code:u8 -> :Parts
+  tabulate 256
+  return Parts(code >> 4, code & 15)
+```
+
+Every `u8` indexes a row, so the caller can load it directly. Editing
+the computation rebuilds the array. If the interface stays the same,
+the caller can keep its compiled code. For a partial table such as
+`origin`, the generated header may also contain the ordinary body.
+Changing that body can require recompiling the caller.
+
+See the [initializer rules](../spec/SPEC.md#computed-tables) for index
+and evaluation bounds and the [package tests](../tests/integration/packages/check.py)
+for direct and indirect C++ calls across an edit.
 
 ### Compute a shared byte array at build time
 

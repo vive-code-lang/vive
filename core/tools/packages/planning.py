@@ -85,6 +85,25 @@ def worker_frames(units):
     return plans
 
 
+def computed_rows(plan, units):
+    """One emitted definition owns the data for all compiled and header copies."""
+    readers, providers, public = defaultdict(set), {}, set()
+    for obj in plan:
+        for name in obj.get("members", [obj["symbol"]]):
+            for data, supplied, header in units[name].get("rows", ()):
+                readers[data].add(name)
+                if supplied:
+                    providers.setdefault(data, name)
+                if header:
+                    public.add(data)
+    bindings = defaultdict(dict)
+    for data, provider in providers.items():
+        internal = len(readers[data]) == 1 and data not in public
+        for reader in readers[data]:
+            bindings[reader][data] = (provider, internal)
+    return bindings, sorted(public & providers.keys())
+
+
 def objects(link):
     """Keep planning and dependencies per entry, even for a shared disposer."""
     owners, parents = {}, {}

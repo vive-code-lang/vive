@@ -1354,7 +1354,7 @@ or constructor named `maskof` takes precedence.
 
 In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A value named `Family` takes precedence.
 
-The [computed table directive](../../core/spec/SPEC.md#computed-tables) accepts a decimal count or `Family.len`. In this directive the family name is resolved at compile time. `tabulate Family.len` evaluates the procedure for consecutive indices starting at zero. It takes the table element type from the fresh result. Outside that interval the procedure runs its ordinary body.
+The [computed table directive](../../core/spec/SPEC.md#computed-tables) accepts a decimal count or `Family.len`. In this directive the family name is resolved at compile time. `tabulate Family.len` evaluates the procedure for consecutive indices starting at zero. It takes the table element type from the fresh result. Outside that interval the ordinary body determines the outcome. [Inline C and C++ callers](../../core/design/packages.md#tabulate-an-indexed-value) can share the compiled table.
 
 In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
 

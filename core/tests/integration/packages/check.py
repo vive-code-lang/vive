@@ -124,6 +124,63 @@ fn report(io:ref<Observer>, step:word)
         subprocess.run([exe], check=True)
 
 
+def table_domain(work):
+    """An edited lookup can begin succeeding beyond the precomputed prefix."""
+    project = work / "palette"
+    project.mkdir()
+    (project / "vive.toml").write_text("""[package]
+name = "palette"
+version = "1"
+sources = ["levels.vive", "colors.vive"]
+[[exports]]
+prefix = "vive_"
+procedures = ["shade", "alternate"]
+inline = true
+""")
+    (project / "colors.vive").write_text("""imports levels
+defaults word wrapping
+struct Swatch bits:word[2] value:u8
+fn palette_row i -> :Swatch
+  tabulate 2
+  let bits:word[2] = ..0
+  bits[i >> 6] = 1 << (i & 63)
+  value = Level_value[i]
+  .(..)?
+fn shade i -> :Swatch
+  return palette_row(i)?
+fn alternate i:u8 -> :Swatch
+  tabulate 256
+  return palette_row(word(i) & 1)?
+""")
+    client = work / "colors.cc"
+    client.write_text("""#include "palette.h"
+int main(int argc, char**) {
+  uint64_t ordinals[] = {0, 1, 2, 3, 127, 128, UINT64_MAX};
+  for (auto i : ordinals) {
+    const bool live = i < 2 || (i == 2 && argc > 1);
+    const uint64_t want = live ? 3 + 2*i : 99;
+    vv_obj_Swatch row{};
+    row.field_value = 99;
+    if (vive_shade(i, &row) != live || row.field_value != want) return 1;
+    if ((vive_shade)(i, &row) != live || row.field_value != want) return 2;
+  }
+  for (unsigned i=0; i<256; ++i) {
+    vv_obj_Swatch row{};
+    if (!vive_alternate(i, &row) || row.field_value != 3 + 2*(i & 1)) return 3;
+  }
+}
+""")
+    cache, library, exe = work/"data-cache", work/"palette.so", work/"read-palette"
+    for extra in (False, True, False):
+        levels = "codes Level columns value:u8\n  Dark 3\n  Light 5\n"
+        (project/"levels.vive").write_text(levels + ("  White 7\n" if extra else ""))
+        invoke(project, cache, "build", "--kind", "shared", "--profile", "release",
+               "--header", work/"palette.h", "-o", library)
+        subprocess.run([shutil.which("clang++") or "c++", "-Werror", "-O2", "-std=c++20", "-I", ROOT/"core"/"runtime",
+                        client, library, "-o", exe], check=True)
+        subprocess.run([exe, *(["white"] if extra else [])], check=True)
+
+
 def typed_tables(work):
     project = work / "tiles"
     project.mkdir()
@@ -1908,6 +1965,7 @@ if __name__ == "__main__":
         linked_fp_controls(Path(directory))
         prepared_worker_calls(Path(directory))
         typed_tables(Path(directory))
+        table_domain(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))

@@ -123,6 +123,7 @@ def WorkerIndex.rename (index : WorkerIndex) (g : Checked) : Checked :=
 structure Workers where
   graph : Checked
   byName : Std.HashMap String CheckedProc
+  byName_eq : ∀ n, byName[n]? = graph.findProc? n
   index : WorkerIndex
   named : List (ProcInstance × String)
 
@@ -136,7 +137,7 @@ def Workers.prepare (p : Checked) (roots trusted : List String) (archive : Std.H
   let origins := WorkerOrigins.build p named providers
   let index := WorkerIndex.build g origins.resolve archive
   let graph := index.rename g
-  return ⟨graph,graph.proceduresByName,index,named⟩
+  return ⟨graph,graph.proceduresByName,graph.proceduresByName_eq,index,named⟩
 
 def Workers.root (workers : Workers) (n : String) := workers.index.concrete[n]!
 

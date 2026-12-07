@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Workers
+import Vive.Core.TableDomain
 import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Refinements
 import Vive.Core.Native
@@ -12,7 +13,7 @@ import Vive.Compiler.Package.Objects
 namespace Vive.Compiler.Package
 open Core Lean
 
-deriving instance ToJson, FromJson for Native.TableShape
+deriving instance ToJson, FromJson for Native.TableShape, Native.RowImage
 
 structure Export where
   name : String
@@ -72,6 +73,7 @@ structure Boundary where
   flags : Nat
   neverRefuses : Bool
   literal? : Option Native.TableShape := none
+  rowImage? : Option Native.RowImage := none
   scalarWorker : Bool := false
   deriving ToJson
 
@@ -326,11 +328,19 @@ def literalWorker? (p : CheckedProc) : Option WordTable := do
   let .ret false := p.code[2]! | none
   return words
 
-def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) (scalar : Bool) : Boundary :=
+/-- A computed C value can be shared across its source copies. -/
+private def rowSource? (g : Checked) (find : TableDomain.Lookup g) (q : CheckedProc) : Option (String × Native.RowImage) := do
+  let spec ← q.decl.tabulate
+  guard (spec.inferred && q.decl.linkageOrigin.isNone && q.decl.nativeLeaf.isNone && plainValue g q.decl.args[1]!.ty)
+  let ty := q.decl.args[0]!.ty
+  let complete := TableDomain.coversStorage ty spec.count || (ty == .word && (TableDomain.outside? find q spec.count).isSome)
+  return (q.decl.name,{count := spec.count, complete})
+
+def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) (scalar : Bool) (image? : Option Native.RowImage := none) : Boundary :=
   let wrapper := if (suppliedLeaf records q.decl).isSome then q else opaqueBody q (worker ())
   {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code,
    literal? := (literalWorker? q).map Native.TableShape.ofTable,
-   scalarWorker := scalar}
+   rowImage? := image?, scalarWorker := scalar}
 
 structure Placement where
   localRoots : Std.HashSet String
@@ -344,6 +354,7 @@ structure Placement where
   closed : Bool
   mask : Option (Std.HashSet String)
   boundaries : Std.HashSet String
+  images : Std.HashMap String Native.RowImage
   entries : List String
   nodes : List (String × Node)
   prices : Std.HashMap String (Option Nat)
@@ -374,13 +385,13 @@ def Placement.framesFor (l : Placement) (n : String) : List BoundEntry :=
 def Placement.prepare (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary) (objects : Std.HashMap String (List String))
     (archive : Std.HashSet String) (closed : Bool) (selection : Option Selection)
-    (separate : Std.HashSet String) : Result Placement := do
+    (separate : Std.HashSet String) (shareRows : Bool := true) : Result Placement := do
   let workers ← Workers.prepare program (rootsFor selection exports) trusted archive
   let mask := Selection.mask selection
   workers.checkHosts exports mask
   let g := workers.graph
   let byName := workers.byName
-  let ctx := ScalarInputs.Forwarding.indexed g
+  let ctx := ScalarInputs.Forwarding.indexed g (Thunk.pure byName)
   let input := InputPlan.analyze g
   let effects := EffectPlan.build g input {
     lookup := fun n k => (summaries[n]?).getD (CallSummary.unknown k)
@@ -402,10 +413,13 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
     (⟨n, retained, scalarPermissions g byName[n]! retained ctx, faulty.contains n,
       convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 4, flags.testBit 2,
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, orderedGrants (grants.getD n [])⟩ : LinkedWorker)
-  let facts := WorkerFacts.build g fun n =>
-    boundary g.records byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n) (head.scalar n)
   let headers := workers.headerWorkers residents exports
-  let entries := candidates workers convention (Package.dependencies residents) exports objects closed selection headers
+  let deps := Package.dependencies residents
+  let entries := candidates workers convention deps exports objects closed selection headers
+  let find : TableDomain.Lookup g := fun n => ⟨byName[n]?, (workers.byName_eq n).symm⟩
+  let images := if standalone && shareRows then Std.HashMap.ofList (g.procs.filterMap (rowSource? g find)) else {}
+  let facts := WorkerFacts.build g fun n =>
+    boundary g.records byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n) (head.scalar n) images[n]?
   -- An incremental request can name hosts outside the selected graph.
   let localRoots := exports.filterMap fun e =>
     if e.localBodies then workers.index.concrete[e.name]? else none
@@ -416,7 +430,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   -- requested roots without scanning the boundaries on the default path.
   let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
     (prices.getD n none).isSome && !convention.banked n
-  return { workers, convention, closed, editors := residents, retained := input, mask, facts, boundaries, prices
+  return { workers, convention, closed, editors := residents, retained := input, mask, facts, boundaries, images, prices
            localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, boundEntries
            entries := entries.filter (wanted mask), nodes }
 

@@ -644,6 +644,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     plan, linked = planning.linked_plan(link, installed, emit_only)
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
     layouts = planning.worker_frames(link["units"])
+    row_owners, public_rows = planning.computed_rows(plan, link["units"])
     objects, tasks, object_keys = [], [], []
     positions = []
     dependencies = {}
@@ -656,6 +657,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         members = unit.get("members", [name])
         protect = [n for n in members if n in protected]
         frames = sorted({item for n in members if n in layouts for item in layouts[n].items()})
+        rows = sorted({item for n in members if n in row_owners for item in row_owners[n].items()})
         # Inlining an existing definition cannot change placement. Only its
         # consumers need a new rendering, even in a multi-entry object.
         requested = local_definitions(members, link, inline_workers, inline_in)
@@ -664,6 +666,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             inputs.append(requested)
         if frames:
             inputs.append({"frames": frames})
+        if rows:
+            inputs.append({"rows": rows})
         key = encode(inputs)
         previous = store.json("recipe", key, {})
         if bindings and not emit_only:
@@ -689,13 +693,13 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
                                     for n in unit["members"]) + "]"
         else:
             recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
-        if protect or requested or frames:
-            policy = {"protect": protect, "inlineWorkers": requested, "frames": frames}
+        if protect or requested or frames or rows:
+            policy = {"protect": protect, "inlineWorkers": requested, "frames": frames, "rows": rows}
             recipe = '{"policy":' + encode(policy) + ',"recipe":' + recipe + '}'
         # A plain recipe can reuse the last scoped plan. Keep the disk
         # product for grouped or wrapped recipes and for other processes.
         if recent:
-            positions.append(None if "members" in unit or protect or requested or frames else recent.get(name))
+            positions.append(None if "members" in unit or protect or requested or frames or rows else recent.get(name))
         obj.with_suffix(".input").write_text(recipe)
         tasks.append(i)
 
@@ -892,6 +896,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
                 public = [*data.versions, *data.owner_tables, *(e["symbol"] for e in exports)]
                 public.extend("vv_link_" + e["symbol"] for e in exports
                               if e["headerInline"] and link["units"][e["symbol"]]["states"])
+                public.extend(public_rows)
                 public.extend("vv_site_" + e["symbol"] for e in exports if e["callSite"])
                 public.extend(prefix + e["symbol"] for e in exports if e["boundCall"] is not None
                               for prefix in ("vv_bind_", "vv_run_"))
