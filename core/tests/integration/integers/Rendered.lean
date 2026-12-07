@@ -154,7 +154,8 @@ private def specializedCase : IO Unit := do
       "fn outer(edit n)\n  spend(" ++ toString flag ++ ", edit n)?\n"
     let raw ← Vive.Compiler.fromSource text
     let (g,_) ← raw.prepareRoots "outer"
-    let l ← Lowering.prepare g "outer" "" false
+    -- Keep the branch in the worker so the interval checker must justify it.
+    let l ← Lowering.prepare g "outer" "" false (options := { contexts := false })
     let verified ← Vive.Compiler.Rendered.Groups.verify g l "outer"
     return (g,l,verified.unit,verified.chain.image.root.worker)
   let run := fun (l : Lowering) (u : Vive.C.TranslationUnit) (w : Worker) =>
