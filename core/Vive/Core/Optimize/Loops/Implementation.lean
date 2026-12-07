@@ -41,6 +41,7 @@ inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
   | version (plan : Optimizer.Version p)
   | copy (plan : BoundedCopy.Site p)
   | repeatStore {head : Nat} (plan : RepeatedStores.Loop p head)
+  | exchange {head : Nat} (plan : ExchangeRuns.Loop p head)
   | move {head : Nat} (plan : ByteMoveRuns.Loop p head)
   | countShifts {head : Nat} (plan : ShiftRuns.Loop p head)
   | scan (plan : Optimizer.PrefixScan p)
@@ -63,7 +64,7 @@ def Implementation.kind : Implementation p stored → Kind
   | .version _ => .version
   | .copy _ => .copy
   | .repeatStore _ => .repeatStore
-  | .move _ => .move
+  | .move _ | .exchange _ => .move
   | .countShifts _ => .countShifts
   | .scan (.masked _) => .byteRun
   | .finiteFma _ => .finiteFma

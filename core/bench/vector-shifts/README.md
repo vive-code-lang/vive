@@ -4,7 +4,7 @@
 
 `vector_insert_reserved` walks forward from the insertion point. Each exchange installs the incoming item and carries the displaced resident to the next slot. A final `buffer.put` appends the last resident to the reserved space. Ordered removal uses `compact.open` at the requested index and `compact.next` to transfer the selected owner to the caller. `compact_finish` moves the unread suffix into the vacancy and closes the cursor. Swap removal exchanges the selected and final slots, then takes the final owner. The Lean array model proves conservation for the specified edits. The native traces exercise the library procedures. [Library source](../../std/owned_vector.vive) · [Compaction](../../std/compaction.vive) · [Array model](../../Vive/Core/IndexedBuffer.lean)
 
-The first two commands replay the original checker expectations. At Core `6110b259`, the sanitizer run stops at `borrow_insert` because the expected diagnostic is absent. Run from `core/` with the built tools to inspect that client and the separate loop and aggregate probes.
+Run these checks from `core/` with the built tools. The borrower in the refusal test keeps its loan through the insertion call.
 
 ```sh
 CC=clang python3 bench/vector-shifts/check.py
@@ -15,8 +15,20 @@ CC=clang python3 bench/vector-shifts/aggregate.py --sanitize
 
 The 710 schedules cover empty, full and spare-capacity vectors, front, middle and end positions, out-of-range words, refused allocation, and retry. A test allocator forces every successful resize to relocate. The oracle checks the original allocation of each returned or drained two-word resource, release order and exactly-once settlement. The reference interpreter executes 68 of the same cases. Five scalar cases use equal index and payload values in distinct call slots, and five invalid programs exercise the checker.
 
-The native emitter compiles the ordinary checked exchange/swap loops. Record and descriptor fields exchange individually, so a large aggregate temporary need not spill to the stack. The 30 nested-aggregate cases verify differing buffer/sparse lengths, capacities, resident identities, self-swaps and disposal. The previous adjacent-loop recognizer substituted a C bulk-move algorithm and has been removed. The 2,226 direct-loop cases still compare the final permutation, outcome and loop words with an independent oracle; 77 also run through the reference interpreter. Empty loops, short ranges, cursor/bound aliases, changed strides and entry into a loop body are included. Historical performance with the removed recognizer is not current-source performance. These are executable checks, not a native-refinement theorem.
+The native planner recognizes the ascending carried exchange in the checked loop.
+For a complete nonempty interval it emits an overlapping move and publishes the
+last resident in the carrier. The [Reference history theorem](../../Vive/Core/Optimize/ExchangeRuns.lean)
+identifies all the resulting slots. Individual swaps and exchanges transfer record
+and descriptor fields separately. The 30 nested-aggregate cases verify differing
+buffer and sparse storage lengths, capacities, resident identities, self-swaps and
+disposal. The 2,226 direct-loop cases compare the final permutation, outcome
+and loop words with an independent oracle. Of these, 77 also run through the
+reference interpreter. They cover empty loops, short ranges, cursor and bound
+aliases, changed strides and entry into a loop body.
 
+The proofs describe the Reference machine. The native tests also check
+physical allocation identities. The measurements below apply to the
+revisions named in their reports.
 
 [Field-wise lowering and native removal](fieldwise/README.md) recover most of the regression with actual Vive source and a general compiler improvement. Ordered edits remain 3–7% above Rust in that cohort. The earlier [ordinary-source report](source-loops/README.md) records the regression exposed by removing the C replacement; the [library-loop report](library-loops/README.md) uses the historical replacement.
 

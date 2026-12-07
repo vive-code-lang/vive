@@ -767,6 +767,8 @@ static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size
     (memcpy)(dst + n - width, src + n - width, width);
 }
 
+enum { VV_SMALL_COPY_BYTES = 64 };
+
 /* Use fixed endpoints for short sequences and small byte extents.
    The element size is constant and count * element is representable. */
 static inline void vv_copy_disjoint_elements(void *target, const void *source,
@@ -774,7 +776,7 @@ static inline void vv_copy_disjoint_elements(void *target, const void *source,
     uint8_t *dst = (uint8_t *)target;
     const uint8_t *src = (const uint8_t *)source;
     size_t n = count * element;
-    if (count > 16 && n > 64) (memcpy)(dst, src, n);
+    if (count > 16 && n > VV_SMALL_COPY_BYTES) (memcpy)(dst, src, n);
     else if (count > 32) vv_copy_ends(dst, src, n, 32 * element);
     else if (count > 16) vv_copy_ends(dst, src, n, 16 * element);
     else if (count >= 8) vv_copy_ends(dst, src, n, 8 * element);

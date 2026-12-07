@@ -27,7 +27,8 @@ def Offer.kind (o : Offer p stored) := o.implementation.kind
     scalar tail, a replay and all subsequent scalar backedges use the original
     header without retrying the same speculative guard. -/
 def Offer.entersFrom (o : Offer p stored) (source : Option Nat) : Bool :=
-  (o.kind matches .ordered | .span | .lanes | .affine | .channels | .short) && source.all fun pc => !o.members.contains pc
+  ((o.kind matches .ordered | .span | .lanes | .affine | .channels | .short) ||
+    (o.implementation matches .exchange _)) && source.all fun pc => !o.members.contains pc
 
 inductive Disposition where
   | selected | unavailable | cost | budget | overlap

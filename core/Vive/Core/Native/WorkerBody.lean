@@ -106,6 +106,34 @@ private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (sc
     s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
   return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " } " ++ scalar
 
+/-- Rotate the carrier through a complete interval. Its last resident goes
+    back into the carrier while the overlapping move advances the prefix. -/
+private def Emitter.exchangeRun (e : Emitter) (run : ExchangeRuns.Loop p head) : Statement := Id.run do
+  let storage := e.place run.store
+  let some (len,ty) := (match (e.slots[run.store]!).ty with
+    | .buf t => some (storage ++ ".len",t)
+    | .array n t => some (toString n,t)
+    | _ => none) | return ""
+  let pos := e.place run.cursor
+  let limit := e.arg run.limit
+  let item := e.place run.item
+  let tyName := e.layout.ctype ty
+  let first := e.layout.typedCell ty storage pos
+  let copy := e.layout.transfer ty
+  let finish : Statement := s!"{pos} = {limit}; " ++ go run.finish
+  let work : List Statement := [
+    s!"{tyName} *p = &({first});",
+    s!"const size_t n = {limit} - {pos} - 1;",
+    s!"{tyName} tmp;",
+    "if (!n) {",
+    copy "tmp" "*p", copy "*p" item, copy item "tmp", finish, "}",
+    "if (n * sizeof(*p) > VV_SMALL_COPY_BYTES) {",
+    copy "tmp" item, copy item "p[n]",
+    "(memmove)(p+1, p, n * sizeof(*p));",
+    copy "*p" "tmp", finish, "}"]
+  return "if (" ++ pos ++ " >= " ++ limit ++ ") " ++ go run.finish ++
+    " if (" ++ limit ++ " <= " ++ len ++ ") { " ++ Statement.join " " work ++ " }"
+
 private def Emitter.ordinaryReturn (e : Emitter) (ok : Bool) : Statement :=
   let publish := e.placeResults.filterMap fun i => do
     let s := e.proc.decl.args[i]!
@@ -269,6 +297,8 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | some (.lanes plan) => do
         let repeated ← RepeatedLanes.render e plan plans mode (choice.minimumTrips i)
         pure (gate ++ repeated ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i)) ++ "\n" ++ original)
+      | some (.exchange loop) =>
+        pure (gate ++ e.exchangeRun loop ++ "\n" ++ original)
       | some (.splitLanes split) =>
         pure (gate ++ Statement.text (LoopLanes.renderSplit e split (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.channels plan) => do

@@ -30,6 +30,7 @@ private def patternOffers (info : Info p) (stored : StoredWord.Plan p) (patterns
     let (implementation,cost) : Implementation p stored × Cost := match row with
       | .repeatStore l => (.repeatStore l, {scalar := {stores := 1, branches := 1}, grouped := {stores := 1}, lanes := 8})
       | .countShifts l => (.countShifts l, {scalar := {arithmetic := 2, branches := 1}, entry := {arithmetic := 1}})
+      | .exchange l => (.exchange l, {scalar := {loads := 1, stores := 1, branches := 1}, entry := {calls := 1}})
       | .moveBytes l => (.move l, {scalar := {loads := 1, stores := 1, branches := 1}, entry := {calls := 1}})
     offers := offers.push (offer info pc implementation cost)
   let scan := fun pc kind =>

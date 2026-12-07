@@ -3,6 +3,7 @@ import Vive.Core.Optimize.RepeatedStores
 import Vive.Core.Optimize.ShiftRuns
 import Vive.Core.Optimize.BoundedCopy
 import Vive.Core.Optimize.ByteMoveRuns
+import Vive.Core.Optimize.ExchangeRuns
 import Vive.Core.Optimize.BytePredicateRun
 import Vive.Core.Optimize.BytePredicates
 import Vive.Core.Optimize.PackedPredicate
@@ -11,10 +12,11 @@ import Vive.Core.Optimize.TableScans
 
 namespace Vive.Core.Optimizer
 
-/-- Mutually exclusive rewrites selected at a store or zero-test instruction. -/
+/-- Mutually exclusive rewrites selected at a store or loop test. -/
 inductive LoopRewrite (p : CheckedProc) (pc : Nat) where
   | repeatStore (loop : RepeatedStores.Loop p pc)
   | countShifts (loop : ShiftRuns.Loop p pc)
+  | exchange (loop : ExchangeRuns.Loop p pc)
   | moveBytes (loop : ByteMoveRuns.Loop p pc)
 
 /-- Three lowerings of a matching byte prefix. The masked path enters at the
@@ -49,6 +51,8 @@ def Patterns.analyze (p : CheckedProc) (sites : Array Nat) : Patterns p := Id.ru
       if ins matches .step (.cmp .lt ..) .. then
         if let some packed := PackedPredicate.plan? p pc then
           patterns := {patterns with packedRuns := patterns.packedRuns.insert pc packed}
+        if let some exchange := ExchangeRuns.find? p pc then
+          patterns := {patterns with loops := patterns.loops.insert pc (.exchange exchange)}
         if let some copy := BoundedCopy.find? p pc then
           patterns := {patterns with copies := patterns.copies.push ⟨pc,copy⟩}
       if let some scan := EqualFields.prefix? p pc yes then
