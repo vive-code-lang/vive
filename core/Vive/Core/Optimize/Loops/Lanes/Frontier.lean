@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Expression
+import Vive.IEEE
 
 namespace Vive.Core.Loops.Lanes
 
@@ -55,6 +56,13 @@ def Term.binary32 := Term.binaryAt .binary32
 def quietMask : IEEE.Precision → UInt64
   | .binary32 => 0x7fc00000
   | .binary64 => 0x7ff8000000000000
+
+/-- A masked threshold above infinity may change only the NaN encoding. -/
+def changesOnlyNaNs (p : IEEE.Precision) (mask limit replacement : Nat) : Bool :=
+  let sign := 2 ^ (p.width - 1)
+  let infinity := (IEEE.infinity p false).toNat
+  decide (mask < sign ∧ infinity ≤ limit ∧ replacement < 2 ^ p.width ∧
+    infinity < replacement % sign)
 
 /-- A same-precision arithmetic result. An intervening mask must either
     preserve the quiet NaN class or forward the entire quiet NaN word. -/

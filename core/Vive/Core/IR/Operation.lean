@@ -99,15 +99,18 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
+/-- Precision of the result when evaluation can change IEEE status. -/
+@[inline] def ScalarOp.arithmeticPrecision? : ScalarOp S W → Option IEEE.Precision
+  | .ofWord p _ | .convert _ p _ | .sqrt p _ | .binary p .. | .fma p .. => some p
+  | .integer .. | .copy .. | .project .. | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool ..
+  | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => none
+
+def ScalarOp.arithmetic (op : ScalarOp S W) : Bool := op.arithmeticPrecision?.isSome
+
 /-- The IEEE scalar instructions, including bit interchange and sign change. -/
 def ScalarOp.floating : ScalarOp S W → Bool
-  | .fromBits .. | .bits .. | .ofWord .. | .convert .. | .neg .. | .sqrt .. | .binary .. | .fma .. => true
-  | _ => false
-
-def ScalarOp.arithmetic : ScalarOp S W → Bool
-  | .integer .. | .copy .. | .project .. | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
-  | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => false
-  | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
+  | .fromBits .. | .bits .. | .neg .. => true
+  | op => op.arithmetic
 
 /-- A byte-backed typed view never exposes a typed pointer into its region. -/
 inductive ObjectOp (Slot Word : Type) where

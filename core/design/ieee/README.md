@@ -82,6 +82,15 @@ written, GCC observes the destination through a read-only compiler
 operand. This keeps the arithmetic live even when an enclosing caller
 discards the whole row. The operand executes no load.
 
+A mask that keeps all possible bits can use that same observation.
+So can a choice that tests this result, returns it for every number,
+and replaces only a NaN with another NaN. That includes normalization
+to a canonical NaN. A filter that can discard a number still needs
+the separate arithmetic observation.
+[`changesOnlyNaNs_sound`](../../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean)
+proves the classification on binary32 and binary64 words. The native
+compiler is trusted to preserve the flags.
+
 The row can stand in for per-element results only where the compiler
 proves that each write survives. A single stream must have
 [disjoint records on successive iterations](../../Vive/Core/Optimize/Loops/Lanes/Access.lean).

@@ -375,13 +375,25 @@ private def Body.tableExtents? (body : Body) (bounds : Thunk StoredWord.Bounds)
 def Plan.hasFloat (plan : Plan p) : Bool :=
   plan.body.terms.any fun t => (t matches .scalar _) || t.checkedConversion
 
-/-- If n is a quiet arithmetic NaN, this select overwrites its sign
-    and payload. Other possible sources remain observable. -/
+/-- One unconditional test of a word's bits. Payload selection and
+    floating status ask different questions about the same test. -/
+private structure MaskedChoice where
+  term : Nat
+  mask : UInt64
+  limit : UInt64
+  replacement : UInt64
+  other : Value
+
+private def Body.maskedChoice? (body : Body) (t : Term) : Option MaskedChoice := do
+  let .select ⟨.lt, .literal limit, .term m, true⟩ (.literal replacement) other := t | none
+  let .binary .band (.term term) (.literal mask) ← body.terms[m]? | none
+  return { term, mask, limit, replacement, other }
+
+/-- Does the choice replace every possible quiet arithmetic NaN? -/
 private def Body.overwritesNaN? (body : Body) (precision : IEEE.Precision) (t : Term) : Option Nat := do
-  let .select ⟨.lt,.literal k,.term m,true⟩ (.literal _) _ := t | none
-  let .binary .band (.term n) (.literal mask) ← body.terms[m]? | none
-  guard (k < (quietMask precision &&& mask) && (body.binaryInput? precision n).isSome)
-  return n
+  let r ← body.maskedChoice? t
+  guard (r.limit < (quietMask precision &&& r.mask) && (body.binaryInput? precision r.term).isSome)
+  return r.term
 
 /-- An arithmetic NaN can carry either operand's payload. Follow its
     uses up to the stores and frame writebacks. In a direct binary chain
@@ -759,6 +771,20 @@ structure FloatingEffects where
 def FloatingEffects.staged (effects : FloatingEffects) : Bool :=
   effects.mayRefuse || !effects.observe.isEmpty
 
+/-- Demand survives a mask that drops no bits, or a selection that preserves
+    every number and rewrites only the representation of NaN. The latter
+    has to examine this very arithmetic result to choose its output. -/
+private def Plan.visibleOperand? (plan : Plan p) (node : Term) : Option Value := do
+  if let .binary .band a (.literal mask) := node then
+    guard ((mask &&& (mask + 1)) == 0 && plan.wordCap a ≤ mask.toNat)
+    return a
+  let choice ← plan.body.maskedChoice? node
+  guard (choice.other == .term choice.term)
+  let .scalar op ← plan.body.terms[choice.term]? | none
+  let fmt ← op.arithmeticPrecision?
+  guard (changesOnlyNaNs fmt choice.mask.toNat choice.limit.toNat choice.replacement.toNat)
+  return .term choice.term
+
 /-- A final store or an input to another status-changing operation is
     consumed each lap. A word expression may discard bits or select the
     other arm. A final register writeback observes only the last lap. -/
@@ -782,6 +808,8 @@ def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
       if plan.checkConversion node then effects := {effects with mayRefuse := true}
       unless used[i]! do effects := {effects with observe := effects.observe.push i}
       used := node.operands.foldl markTerm used
+    else if used[i]! then
+      if let some v := plan.visibleOperand? node then used := markTerm used v
   return effects
 
 /-- Close a set of expression roots over their operands and floating effects. -/

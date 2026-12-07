@@ -177,6 +177,29 @@ theorem quiet_band (word m : UInt64)
     quietMask p &&& (word &&& m) = quietMask p := by
   rw [← UInt64.and_assoc, quiet, keeps]
 
+private theorem nan_above_infinity (p : IEEE.Precision) (bits : IEEE.Raw p)
+    (higher : (IEEE.infinity p false).toNat < bits.toNat % 2 ^ (p.width - 1)) :
+    (IEEE.decode p bits).isNaN := by
+  have inf : (IEEE.infinity p false).toNat = p.special * p.unit := by cases p <;> decide
+  rw [inf] at higher
+  have parts : bits.toNat / p.unit % 2^p.exponentBits = p.special ∧ bits.toNat % p.unit ≠ 0 := by
+    cases p <;> simp [IEEE.Precision.width,IEEE.Precision.exponentBits,IEEE.Precision.fractionBits,
+      IEEE.Precision.special,IEEE.Precision.unit] at higher ⊢ <;> omega
+  simp [IEEE.decode,parts.1,parts.2,IEEE.Number.isNaN]
+
+/-- Every encoding except NaN survives the selection unchanged, including
+    signed zero and infinity. The replacement is itself a representable NaN. -/
+theorem changesOnlyNaNs_sound (bits : IEEE.Raw p) (h : changesOnlyNaNs p mask limit replacement) :
+    replacement < 2 ^ p.width ∧
+      (limit < bits.toNat &&& mask →
+        (IEEE.decode p bits).isNaN ∧ (IEEE.decode p (BitVec.ofNat p.width replacement)).isNaN) := by
+  obtain ⟨low,threshold,fits,nan⟩ := of_decide_eq_true h
+  refine ⟨fits,fun test => ⟨nan_above_infinity p bits ?_,nan_above_infinity p _ ?_⟩⟩
+  · have small : bits.toNat &&& mask < 2 ^ (p.width - 1) := Nat.lt_of_le_of_lt Nat.and_le_right low
+    rw [← Nat.mod_eq_of_lt small,Nat.and_mod_two_pow] at test
+    exact Nat.lt_of_le_of_lt threshold (Nat.lt_of_lt_of_le test (Nat.and_le_left ..))
+  · simpa only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt fits] using nan
+
 /-- Clearing bits below a lower threshold leaves a higher comparison
     on the same masked field unchanged. -/
 theorem lower_mask_preserves_upper (raw keep mask low high : UInt64) (order : low ≤ high) :
@@ -284,7 +307,7 @@ theorem Body.directBinary_sound (body : Body) {i : Nat} {term : Term}
       rcases parents kept.2 k mem with free | ⟨binary,_⟩
       · exact free
       · obtain ⟨op,x,y,shape⟩ := binary_shape t binary
-        simp [shape,Term.changesFPStatus,ScalarOp.arithmetic] at kept
+        simp [shape,Term.changesFPStatus,ScalarOp.arithmetic,ScalarOp.arithmeticPrecision?] at kept
     · exact before j kept
 
 end Vive.Core.Loops.Lanes
