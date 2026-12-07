@@ -5,7 +5,7 @@ places: word
 private mobile record PyRef dispose c vive_cpython_release read handle:word
 extern c noescape retain object -> raw = Py_XNewRef(PyObject*) nonnull
 
-fn py_adopt raw -> :PyRef = .(raw)
+fn py_adopt(raw=0) -> :PyRef = .(raw)
 fn py_retain raw -> :PyRef = .(retain(raw)?)
 fn py_detach take ref:PyRef -> raw
   unpack ref raw
@@ -99,4 +99,4 @@ fn PyBuilder_finish edit row -> owner:PyRef
   guard row.owner.handle && row.used == row.count
   if row.count then track(row.owner.handle)?
   unpack row owner count used
-  row = .(py_adopt(0)?, 0 0)
+  row = .(py_adopt()?, 0 0)

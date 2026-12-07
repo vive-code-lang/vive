@@ -42,7 +42,8 @@ to the caller. `using` releases the result of the callback.
 
 | Operation | Reference ownership |
 | --- | --- |
-| `py_adopt(raw)` | Takes an existing new reference. `0` gives an empty owner that can be dropped. |
+| `py_adopt(raw)` | Takes ownership of an existing new reference. |
+| `py_adopt()` | Creates a vacant owner with handle `0` and no Python reference to release. |
 | `py_retain(raw)?` | Acquires a reference to a live borrowed object. |
 | `ref.handle` | Borrows the pointer while the owner is alive. |
 | `py_detach(move ref)?` | Transfers the reference to the host, which takes responsibility for releasing it. |
