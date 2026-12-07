@@ -544,3 +544,51 @@ fits: mulhi high index 3
 other: mulhi high 3 index
   return ok
 end
+
+proc branch_choice in x:word y:word out?:word ok = out err =
+  locals key:word
+  select.lt key x y 0x100000000 3
+  jump test
+test: eq key 3 -> low high
+low: set out x
+  return ok
+high: set out y
+  return ok
+end
+
+proc saved_choice in x:word y:word key?:word out?:word ok = key out err =
+  select.lt key x y 0x100000000 3
+  eq key 3 -> low high
+low: set out x
+  return ok
+high: set out y
+  return ok
+end
+
+proc four_bytes in data:bytes enough?:word ok = enough err =
+  locals length:word
+  bytes.len length data
+  select.eq enough length 4 1 0
+  return ok
+end
+
+proc writable_width in data:mutbytes out?:word ok = out err =
+  locals enough:word
+  call four_bytes data enough ?
+  eq enough 1 -> read refused
+read: bytes.load out data 3 ?
+  return ok
+refused: return err
+end
+
+proc supplied_choice in x:word y:word out?:word ok = out err =
+  locals key:word large:word small:word
+  set large 0x100000000
+  set small 3
+  select.lt key x y large small
+  eq key small -> low high
+low: set out x
+  return ok
+high: set out y
+  return ok
+end

@@ -48,17 +48,19 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
       obtain ⟨_,_,step,rest,visible⟩ := fork.run l (ready _ saved) agree
       rw [step,performed (f := g) r rfl]
       exact .ok (.later rest (.pair body local_ (reached.jump r) visible saved))
-    | @expanded i j plan reads matched =>
+    | @expanded i j plan safe reads matched =>
       have known := (ready _ saved .nil)
       obtain ⟨_,slots⟩ := known.typed
       obtain ⟨out,ran⟩ := slots.runs (policy := policy) (mem := m) reads
-      obtain ⟨entered,stack,_,open_,path⟩ := plan.replay (stack := ks) l slots.size.symm ran
+      obtain ⟨entered,stack,_,actual,open_,path,replay⟩ := plan.replay (stack := ks) l slots.size.symm known ran
       let post := After.mk (if out.ok then plan.yes else plan.no) out.slots out.mem
       have done : perform (.step plan.action plan.yes plan.no) policy s m = .ok post := by
         simp only [perform,ran,post,Except.map]
       have both := matched.step (policy := policy) (mem := m) known agree
       rw [done] at both
       obtain ⟨_,target,frames⟩ := both.result
+      obtain ⟨yes,no⟩ := safe
+      have frames := replay.agree (by dsimp only [post]; split <;> assumption) known frames
       rw [open_, performed (f := g) r matched.right, target]
       exact .ok (.later path (.pair body local_ (reached.performed r target) frames saved))
     | @call ts xs w from_ into transfer =>
@@ -104,7 +106,7 @@ private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts
     rcases one with ⟨rfl,_⟩|rfl
     · have := same.left; contradiction
     · have := same.right; contradiction
-  | expanded plan _ step =>
+  | expanded plan _ _ step =>
     rcases one with ⟨hit,foreign⟩|rfl
     · cases hit
       have no : external p name = false := plan.internal

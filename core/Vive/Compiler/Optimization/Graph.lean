@@ -106,7 +106,9 @@ theorem Reached.performed (prior : Reached p a b pc) (site : b.code[pc]? = some 
 
 inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (workers : List Worker) (mask : Hidden) (positions : Positions) (views : Sites) (pc : Nat) : Instr → Instr → Prop where
   | local_ (step : Local mask positions (views pc) i j) : Rule exit graph proc workers mask positions views pc i j
-  | expanded (plan : Expansion graph proc (views pc).shape.get.size i)
+  | expanded (plan : Expansion graph proc (views pc) i)
+      (safe : Omission.Safe plan.omitted (views pc) (positions plan.yes) ∧
+              Omission.Safe plan.omitted (views pc) (positions plan.no))
       (reads : Composition.Ready (views pc).records (views pc).shape.get plan.action)
       (step : Local mask positions (views pc) (.step plan.action plan.yes plan.no) j) :
       Rule exit graph proc workers mask positions views pc i j

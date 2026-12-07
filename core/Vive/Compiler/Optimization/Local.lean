@@ -131,7 +131,7 @@ def inactive : Fact → Bool
   | _ => false
 
 open FrameOccupancy.Composition in
-private theorem inert (h : Fact.Holds records args value f) (safe : inactive f) : Hidden.Inert value := by
+theorem inert_of_inactive (h : Fact.Holds records args value f) (safe : inactive f) : Hidden.Inert value := by
   cases f <;> try contradiction
   case vacant => rw [h]; rfl
   case possible =>
@@ -157,7 +157,7 @@ theorem Local.skip (h : Removed m (next y) facts d) (ord : ordinary (.step op y 
   obtain ⟨v,clean,run⟩ := write (policy := policy) (mem := mem) known
   obtain ⟨_,typed⟩ := known.typed
   simp only [perform,run,Except.map,↓reduceIte]
-  exact .done (eq.omit h.1 h.2.1 clean (inert (typed.slot d) h.2.2))
+  exact .done (eq.omit h.1 h.2.1 clean (inert_of_inactive (typed.slot d) h.2.2))
 
 theorem Local.assign (removed : Removed m (next y) shape d) (ready : FrameOccupancy.Composition.WordOperand shape.shape.get x) :
     Local m next shape (.step (.set d x) y n) (.jump y) := by

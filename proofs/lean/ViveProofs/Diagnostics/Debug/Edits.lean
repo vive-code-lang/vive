@@ -113,11 +113,28 @@ theorem cells (q : CheckedProc) (inputs : InputPlan) :
   · exact .refl _
   · exact cellApplied ..
 
+private theorem branchInstall (code : Array Instr) (bs : List PredicateBranches.Branch) :
+    SourcePC code (PredicateBranches.install code bs) := by
+  induction bs generalizing code with
+  | nil => exact .refl _
+  | cons b rest ih => exact SourcePC.step.trans (ih _)
+
+theorem predicates (q : CheckedProc) inputs : SourcePC q.code (PredicateBranches.lower q inputs).code := by
+  unfold PredicateBranches.lower
+  dsimp only
+  split
+  · exact .refl _
+  · exact (branchInstall _ _).trans (SourcePC.allocated ..)
+
 theorem rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : SourcePC q.code out.code := by
   let b := if opts.borrows then Borrows.lower q inputs (fun name => (eff.summary name).readOnly) else q
   have hb : SourcePC q.code b.code := by unfold b; split <;> first | exact borrowed .. | exact .refl _
-  let c := if opts.constants then constants b inputs else b
-  have hc : SourcePC q.code c.code := by unfold c; split <;> first | exact hb.trans (propagated ..) | exact hb
+  let c := if opts.constants then PredicateBranches.lower (constants b inputs) (inputs.getD · []) else b
+  have hc : SourcePC q.code c.code := by
+    unfold c
+    split
+    · exact (hb.trans (propagated ..)).trans (predicates ..)
+    · exact hb
   change (if stage == .input then pure q else if stage == .borrows then pure b else
     if stage == .constants then pure c else
     if opts.accesses then simplifyAccesses (lowerAccesses (FixedScalars.lower c (inputs.getD · [])) inputs eff) inputs eff else prune c) = _ at ran

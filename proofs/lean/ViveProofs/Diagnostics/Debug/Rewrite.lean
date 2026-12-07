@@ -58,11 +58,21 @@ theorem Preserves.cells (q : CheckedProc) (inputs : InputPlan) :
   dsimp only [Id.run,bind,pure,Id.instMonad]
   repeat' first | exact .self | exact ⟨rfl,.built _ _ _ _⟩ | split
 
+theorem Preserves.predicates (q : CheckedProc) (retained : String → List Nat) :
+    Preserves q (PredicateBranches.lower q retained) := by
+  unfold PredicateBranches.lower
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  repeat' first | exact .self | exact .built _ _ _ | split
+
 theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : Preserves q out := by
   let b := if opts.borrows then Borrows.lower q inputs (fun name => (eff.summary name).readOnly) else q
   have hb : Preserves q b := by unfold b; split <;> first | exact .borrowed _ _ | exact .self
-  let c := if opts.constants then constants b inputs else b
-  have hc : Preserves q c := by unfold c; split <;> first | exact hb.trans (.propagated _ _) | exact hb
+  let c := if opts.constants then PredicateBranches.lower (constants b inputs) (inputs.getD · []) else b
+  have hc : Preserves q c := by
+    unfold c
+    split
+    · exact (hb.trans (.propagated _ _)).trans (.predicates _ _)
+    · exact hb
   change (if stage == .input then pure q else if stage == .borrows then pure b else
     if stage == .constants then pure c else
     if opts.accesses then simplifyAccesses (lowerAccesses (FixedScalars.lower c (inputs.getD · [])) inputs eff) inputs eff else prune c) = _ at ran

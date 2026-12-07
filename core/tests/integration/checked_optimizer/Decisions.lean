@@ -1,17 +1,20 @@
 import Vive.Compiler.Load
 import Vive.Compiler.Optimization.Lowering
 import Vive.Core.KeyLower
+import Vive.Core.Optimize.ImportBody
 import Vive.Core.Optimize.Pipeline
 import Vive.Core.Run
 
 open Vive.Core
 
-@[noinline] private def bounds (source : Checked) (name : String) : Result (List Bool) := do
-  let graph ← lowerKeys source name
+@[noinline] private def elisions (graph : Checked) (name : String) : Result (List Bool) := do
   let compiled ← Optimizer.run graph name
   let some worker := compiled.procedures.find? (·.proc.decl.name == name) | throw name
   return worker.proc.code.toList.zipIdx.filterMap fun (ins,pc) =>
     (Optimizer.Access.atInstr ins).map fun _ => worker.inBounds pc
+
+private def bounds (source : Checked) (name : String) : Result (List Bool) := do
+  elisions (← lowerKeys source name) name
 
 private def projections (path : System.FilePath) : IO Unit := do
   let source ← Vive.Compiler.load path
@@ -25,10 +28,31 @@ private def projections (path : System.FilePath) : IO Unit := do
       | _ => false
     unless redirected == shared do throw (IO.userError s!"unexpected snapshot loan in {name}")
 
+private def predicates (source : Checked) : IO Unit := do
+  let name := "writable_width"
+  let graph ← IO.ofExcept <| lowerKeys source name
+  let sources := Optimizer.ImportBody.Sources.build graph (Std.HashMap.ofList <| graph.procs.map fun q => (q.decl.name,q))
+  let procs := graph.procs.map fun q => if q.decl.name == name then (Optimizer.ImportBody.atCalls sources q).1 else q
+  let imported := {graph with procs}
+  let compiled ← IO.ofExcept (Optimizer.run imported name)
+  let .ok _ := Vive.Compiler.Optimization.inspectGraph imported compiled.graph name
+    | throw (IO.userError "unproved branch after a writable length query")
+  unless (← IO.ofExcept <| elisions imported name) == [true] do
+    throw (IO.userError "predicate on the writable root did not establish its byte extent")
+  for (name,stored) in [("supplied_choice",false),("branch_choice",false),("saved_choice",true)] do
+    let graph ← IO.ofExcept (lowerKeys source name)
+    let compiled ← IO.ofExcept (Optimizer.run graph name)
+    let proc ← IO.ofExcept (compiled.graph.procedure name)
+    unless proc.code.any (· matches .step (.select ..) ..) == stored do
+      throw (IO.userError s!"unexpected retained choice in {name}")
+    let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
+      | throw (IO.userError s!"unproved branch after literal choice in {name}")
+
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a Core fixture")
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
   let source ← Vive.Compiler.load path
+  predicates source
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),

@@ -905,8 +905,14 @@ the expression into the caller’s checked body. The compiler tracks
 the value through copies. A helper that always succeeds can also
 return to a block shared by the call’s success and failure edges.
 
-For example, a helper can mask or
-replace certain encodings from a 16-bit field before the caller writes
+For example, a small predicate can take `bytes` and return whether
+the length is four. A caller can use it with `mutbytes`. When the
+only use of the result is a comparison with a constant, the caller
+can branch directly on the length. The bounds analysis can then use
+that condition on the selected path. [Example](../tests/integration/checked_optimizer/accesses.vive)
+
+A helper can also mask or replace certain encodings from a 16-bit
+field before the caller writes
 a 16-bit field. The store still checks that the result fits unless range
 analysis proves it. If the helper writes its result only at the end,
 it can write directly to the caller’s destination without overwriting

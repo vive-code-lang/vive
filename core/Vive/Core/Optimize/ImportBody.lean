@@ -211,12 +211,19 @@ private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc
       continue
     let insert := insertion? q
     unless insert.isSome || portable q do continue
-    unless args.Nodup && (args.zip q.decl.args).all (fun (i,s) => (Check.slotAt caller.decl i).ty == s.ty) do continue
+    unless args.Nodup do continue
+    let accepts (lengths : Bool) := (args.zip q.decl.args).all fun (i,s) =>
+      let ty := (Check.slotAt caller.decl i).ty
+      ty == s.ty || (lengths && s.live && ty == .mutbytes && s.ty == .bytes)
     if let some op := insert then
+      unless accepts false do continue
       code := code.set! pc (.step (remap op args.toArray) yes no)
       imported := n :: imported
       continue
     let queries := demands q pc args.toArray
+    -- Only the total scalar-expression path can borrow a writable byte
+    -- view for a retained length input. Access imports keep exact types.
+    unless accepts queries.isEmpty do continue
     -- An interior byte access can pay for a larger leaf. Without one,
     -- only a small total expression used by a check or comparison is eligible.
     if queries.isEmpty then

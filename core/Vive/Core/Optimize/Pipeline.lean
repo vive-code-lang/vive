@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
+import Vive.Core.Optimize.PredicateBranches
 import Vive.Core.Optimize.IncomingArity
 import Vive.Core.Optimize.Options
 import Vive.Core.Optimize.ContextCalls
@@ -154,7 +155,7 @@ def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan)
   if stage == .input then return q
   let q := if o.borrows then Borrows.lower q inputs (fun name => (effects.summary name).readOnly) else q
   if stage == .borrows then return q
-  let q := if o.constants then constants q inputs else q
+  let q := if o.constants then PredicateBranches.lower (constants q inputs) (inputs.getD · []) else q
   if stage == .constants then return q
   if o.accesses then
     let q := FixedScalars.lower q (inputs.getD · [])

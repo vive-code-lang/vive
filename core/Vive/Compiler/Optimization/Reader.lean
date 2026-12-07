@@ -21,13 +21,15 @@ private def checkEach {P : α → Prop} (xs : List α)
     let rest ← checkEach xs check
     return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
 
-private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph proc (views pc).shape.get.size i)
+private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph proc (views pc) i)
     (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (j : Instr) :
     Option (PLift (Rule exit graph proc workers mask positions views pc i j)) := do
   let facts := views pc
   if ready : Composition.Ready facts.records facts.shape.get plan.action then
     let step ← checkPlaces mask positions facts (.step plan.action plan.yes plan.no) j
-    return ⟨.expanded plan ready step.down⟩
+    if safe : Omission.Safe plan.omitted facts (positions plan.yes) ∧
+        Omission.Safe plan.omitted facts (positions plan.no) then
+      return ⟨.expanded plan safe ready step.down⟩
   none
 
 private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
@@ -59,6 +61,12 @@ private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints)
     let j : Instr := .step (.select op d a b t f) yes no
     let sel ← LiteralBranches.assignments? proc y n
     checkExpansion views pc (.literals (fn := fn) (a := x) (b := z) sel) exit workers mask positions j
+  | .step (.select cmp d x y a b) next alt,j => do
+    let i : Instr := .step (.select cmp d x y a b) next alt
+    if j matches .step (.cmp ..) .. | .jump _ then
+      if let some plan := Expansion.predicate? graph proc facts cmp d x y a b next alt then
+        if let some h := checkExpansion views pc plan exit workers mask positions j then return h
+    (checkPlaces mask positions facts i j).map fun step => ⟨.local_ step.down⟩
   | .step (.cmp fn x z) y n,.jump dst => do
     if let some h := checkPlaces mask positions facts (.step (.cmp fn x z) y n) (.jump dst) then
       return ⟨.local_ h.down⟩
@@ -70,6 +78,7 @@ private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints)
 
 private def erased : Instr → Instr → Option Nat
   | .step (.set d _) ..,.jump _ | .step (.bin _ d ..) ..,.jump _ | .step (.select _ d ..) ..,.jump _
+  | .step (.select _ d ..) ..,.step (.cmp ..) ..
   | .step (.countZeros _ d _) ..,.jump _ | .step (.borrow d ..) ..,.jump _ | .step (.load d ..) ..,.jump _
   | .step (.scalar d (.project ..)) ..,.jump _ | .step (.scalar d (.copy _)) ..,.jump _ => some d
   | _,_ => none
@@ -87,7 +96,8 @@ ordinary instruction checks its own consequences in the proposed table. -/
     let i := b.code[pc]!
     let after := match i with
       | .step op .. => update m op
-      | _ => omitted[pc]!.foldl (fun held d => held.insert d) m
+      | _ => m
+    let after := omitted[pc]!.foldl (fun held d => held.insert d) after
     match i with
     | .step (.divmod q r ..) y n => [(y,Hidden.reveal (Hidden.reveal m q) r),(n,m)]
     | .step (.load d ..) y n | .step (.byteLoad d ..) y n => [(y,Hidden.reveal m d),(n,m)]
