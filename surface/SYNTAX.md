@@ -1101,6 +1101,23 @@ The `places:` default supplies the type for the last group on each
 `count` are words, and `tag` is a byte. You could also write
 `struct Cursor start count:word tag:u8` on one line.
 
+When a static table already lists the fields in layout order, use its
+first column directly. For example, the [pixel encoder](../core/examples/byte_pixels.vive)
+uses the same names to declare the record and to pack each channel.
+
+```vive
+static table Fields
+  red 5 3, green 2 3, blue 0 2
+
+struct Pixel ..Fields:u8
+```
+
+This declares `red green blue:u8`. A code family supplies its labels
+in declaration order, even when their numeric values are out of order.
+Use an earlier or imported collection and give the group an explicit
+type. Each label must be a field name unique within the struct.
+Changing the row order changes the C layout and positional constructor.
+
 `struct Cursor` requests the layout and permissions of
 `record Cursor repr C ... derive copy forget`. Use `record` when
 the fields own resources or the product needs different permissions.

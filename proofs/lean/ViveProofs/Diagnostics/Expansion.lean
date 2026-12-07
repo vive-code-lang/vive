@@ -30,7 +30,7 @@ theorem declaration_line (e : Expansion) (decl : Declaration) (i : Nat) :
     header parser rejects a generated token, the reported location
     comes from that token's source-map entry. -/
 theorem header (expanded : expandFrame file raw families codes = .ok (some e))
-    (bad : frameHeaders e.source file exports types = Vive.Surface.failAt (file.getD "<source>") at_ code why)
+    (bad : frameHeaders e.source file exports types id codes = Vive.Surface.failAt (file.getD "<source>") at_ code why)
     (site : e.site? at_.line = some orig) :
     prepareFrame raw file families exports types codes =
       Vive.Surface.failAt ((orig.file <|> file).getD "<source>")

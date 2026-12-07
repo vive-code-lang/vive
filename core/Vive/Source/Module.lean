@@ -165,11 +165,12 @@ def FrameSource.localScope (s : FrameSource) : FrameInterface :=
   else {s.scope with codes := s.privateCases.includeDirect s.scope.codes}
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
-    (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
+    (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id)
+    (imported : Surface.Frame.Codes := {}) : Except String FrameSource := do
   let hidden := Comments.hidden source
   let localNames ← LocalNames.read file source hidden types
   let types := types.insertMany localNames.types
-  let ctx : Headers.Context := {file,exportedOnly,types,locate,hidden}
+  let ctx : Headers.Context := {file,exportedOnly,types,locate,hidden,imported}
   let out ← Rows.foldM source ctx.step {} {}
   let s := out.scope
   let calls := {s.calls with nominals := localNames.types, localTargets := localNames.targets}
@@ -185,11 +186,11 @@ def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : D
           localHeader? := if template.isNone || template == expanded.localFamilyFile then d.localHeader? else none}
 
 def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)
-    (types : Surface.Frame.TypeNames) (expanded : Except String (Option Surface.Frame.Expansion)) :
-    Except String FrameSource := do
+    (types : Surface.Frame.TypeNames) (expanded : Except String (Option Surface.Frame.Expansion))
+    (imported : Surface.Frame.Codes) : Except String FrameSource := do
   let expansion ← expanded
-  let some e := expansion | return ← frameHeaders source file exportsOnly types
-  let parsed ← (frameHeaders e.source file exportsOnly types).mapError (e.locateError file)
+  let some e := expansion | return ← frameHeaders source file exportsOnly types id imported
+  let parsed ← (frameHeaders e.source file exportsOnly types id imported).mapError (e.locateError file)
   let calls := parsed.scope.calls.mapOrigins e.locate
   let codes := parsed.scope.codes.mapOrigins (locateDeclaration e)
   return {parsed with expansion, scope := {parsed.scope with calls,codes}}
@@ -197,7 +198,7 @@ def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool
 def prepareFrame (source : String) (file : Option String)
     (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false)
     (types : Surface.Frame.TypeNames := {}) (codes : Surface.Frame.Codes := {}) : Except String FrameSource :=
-  expandedHeaders source file exportsOnly types (expandFrame file source families codes)
+  expandedHeaders source file exportsOnly types (expandFrame file source families codes) codes
 
 def hasEmbedded (src : String) :=
   Rows.any src Braced.starts
@@ -225,14 +226,14 @@ def coreBodies (source : String) (file : Option String) (imports : FrameInterfac
 
 /-- Recover Surface blocks while they still carry tokens or authored text. -/
 def embeddedBodies (source file : String) (scope : FrameInterface) : Except String (Module × Embedded) := do
-  let prepared ← frameHeaders source (some file) false scope.calls.nominals
+  let prepared ← frameHeaders source (some file) false scope.calls.nominals id scope.codes
   coreBodies source (some file) scope prepared true
 
 def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
     (prepared? : Option FrameSource := none) : Except String Module := do
   let prepared ← match prepared? with
     | some p => pure p
-    | none => if needsFrameImports source then prepareFrame source file imports.families else pure {}
+    | none => if needsFrameImports source then prepareFrame source file imports.families (codes := imports.codes) else pure {}
   if let some expanded := prepared.expansion then
     let (m,_) ← (coreBodies expanded.source file imports prepared false).mapError (expanded.locateError file)
     return {m with declarations := m.declarations.map (locateDeclaration expanded)}
@@ -243,6 +244,12 @@ def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO
     throw <| IO.userError ((site.map (· ++ ": ") |>.getD "") ++ s!"cannot load {path}: {e}")
 
 abbrev Texts := List (String × String)
+
+/-- Replaying an edited header needs the original imports. The body scope
+    also includes local tables whose expanded line numbers may differ. -/
+structure ReaderInputs where
+  types : String → Surface.Frame.TypeNames
+  imports : Std.HashMap String Surface.Frame.Codes
 
 structure Files where
   texts : Texts := []
@@ -258,8 +265,8 @@ structure Files where
   surfaceCaptures : Std.HashMap String Surface.ModuleCapture := {}
   lexicalTexts : Std.HashMap String String := {}
   preparedFrames : Std.HashMap String FrameSource := {}
-  /-- Retain the original nominal resolver only for source replacement trials. -/
-  readerTypes? : Option (String → Surface.Frame.TypeNames) := none
+  /-- Retain the original header scope only for source replacement trials. -/
+  readerInputs? : Option ReaderInputs := none
   frameImports : Std.HashMap String FrameInterface := {}
   publicCalls : Surface.Frame.Callables := {}
 
@@ -600,15 +607,15 @@ def Files.declarationCodes (files : Files) (external : Surface.Frame.Codes) (fil
     (index : Thunk DeclarationScopes := Thunk.mk fun _ => files.declarationIndex external) : Surface.Frame.Codes :=
   files.importCodes external file (index.map Prod.fst) (index.map fun i => i.2.get.getD file {})
 
-abbrev ExpandedTexts := List ((String × String) × Thunk (Except String (Option Surface.Frame.Expansion)))
+abbrev ExpandedTexts := List ((String × String) × Surface.Frame.Codes × Thunk (Except String (Option Surface.Frame.Expansion)))
 
 /-- Share each physical input's expansion between the dimension and header passes. -/
 def Files.expansions (files : Files) (available : FamilyMap) (external : Surface.Frame.Codes := {})
     (templates : Surface.Frame.DeclarationFamilies := {}) : ExpandedTexts :=
   let index := Thunk.mk fun _ => files.declarationIndex external templates available
   files.texts.map fun (file,src) =>
-    ((file,src), Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file templates)
-      (files.declarationCodes external file index))
+    let imported := files.declarationCodes external file index
+    ((file,src), imported, Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file templates) imported)
 
 /-- Index only the code families named as dimensions. Ordinary signatures
     can then use the same lexical type bindings as imported constructors. -/
@@ -617,7 +624,7 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
   let mut providers := #[]
   let mut requests := #[]
   let mut families : Std.HashSet String := {}
-  for ((file,src),expanded) in sources do
+  for ((file,src),_,expanded) in sources do
     let dims := Headers.dimensions src fun _ => expanded.get.toOption.join.map (·.source)
     if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups,expanded)
     if dims.counts.isEmpty then continue
@@ -645,7 +652,7 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
 private def Files.nominalIndex (files : Files) (sources : ExpandedTexts) :
     Std.HashMap String (List String) := Id.run do
   let mut index : Std.HashMap String (List String) := {}
-  for ((file,src),expanded) in sources do
+  for ((file,src),_,expanded) in sources do
     let names := if let some m := files.declaredModule? file then
         m.declarations.filterMap Surface.Frame.TypeNames.declared?
       else
@@ -720,12 +727,12 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let mut headers : Std.HashMap String FrameInterface := {}
   let mut codeGroups : CodeOrigins := {}
   let mut shapes : Origins Surface.Frame.RecordShape := {}
-  for ((file,src),expanded) in sources do
+  for ((file,src),imported,expanded) in sources do
     let mut provider : FrameInterface := {}
     if let some m := files.declaredModule? file then
       provider ← FrameInterface.ofModule m true
     else
-      let prepared ← expandedHeaders src (some file) false (nominalTypes file) expanded.get
+      let prepared ← expandedHeaders src (some file) false (nominalTypes file) expanded.get imported
       provider := prepared.scope
       preparedFrames := preparedFrames.insert file prepared
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
@@ -777,8 +784,10 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let env := {env with shapes := (peerLayouts[file]?).elim env.shapes env.shapes.includeDirect}
     let visibleRows := if rowOrigins.isEmpty then env.codes.inheritedRows? else rowOrigins.lookup? paths
     imported := imported.insert file {env with codes := {env.codes with inheritedRows? := visibleRows}}
-  let readerTypes? := if retainReaderTypes then some nominalTypes else none
-  return {files with frameImports := imported, preparedFrames, publicCalls, readerTypes?}
+  let readerInputs? : Option ReaderInputs := if retainReaderTypes then
+    some ⟨nominalTypes, .ofList (sources.map fun ((file,_),groups,_) => (file,groups))⟩
+    else none
+  return {files with frameImports := imported, preparedFrames, publicCalls, readerInputs?}
 
 def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
     (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Files := do

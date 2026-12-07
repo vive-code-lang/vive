@@ -853,7 +853,9 @@ fn choose(flag:word) -> out:word
   let x:word
   x = flag
   return x
-record Bounds first last:word derive copy forget
+static table BoundsFields
+  first, last
+struct Bounds ..BoundsFields:word
 private type Row = Bounds
 signature: row:&Row
 signature Filter mask:word
@@ -905,6 +907,8 @@ def literal_row_templates(tmp):
   left 2
   static for key coefficient in [left 3, right 5]
     (key, coefficient)
+static table Shape
+  left 7, right 0
 static table Single
   left 1
 static table Main
@@ -929,6 +933,7 @@ version="1"
 rules={path="../rules"}
 [exports]
 score="vive_score"
+position="vive_position"
 ''')
     (app / 'lib.vive').write_text('''static codes Ordinal
   static for rows in Groups
@@ -938,11 +943,24 @@ end
 static for rows in Groups
   static for name rows in rows
     instantiate Scorer name rows
+codes Tail = last=6 endmark=2
+struct Pair
+  ..Shape:word
+  ..Tail:u8
+fn position -> :word
+  p := Pair(10 20 3 4)
+  return p.right + p.last
 ''')
 
     def score():
         return command('run', app, cache, '--entry', 'score', '--inputs', '4')['result']
 
+    def position():
+        return command('run', app, cache, '--entry', 'position')['result']
+
+    assert position() == 23
+    table.write_text(table.read_text().replace('left 7, right 0', 'right 0, left 7'))
+    assert position() == 13
     assert score() == 45
     table.write_text(table.read_text().replace('left 3', 'right 3'))
     assert score() == 48
@@ -950,7 +968,7 @@ static for rows in Groups
     assert score() == 49
     command('pack', api, cache, '-o', tmp / 'rules.vpkg')
     manifest.write_text(manifest.read_text().replace('path="../rules"', 'artifact="../rules.vpkg"'))
-    assert score() == 49
+    assert score() == 49 and position() == 13
 
 
 def record_templates(tmp):

@@ -44,7 +44,7 @@ theorem localNames_original (raw : needsFrameImports text = false) :
   rfl
 
 theorem Original.ofHeaders (raw : needsFrameImports text = false)
-    (bound : ViveProofs.CoreSyntax.Headers.Bound text file exports types locate p) : Original (some p) := by
+    (bound : ViveProofs.CoreSyntax.Headers.Bound text file exports types locate p codes) : Original (some p) := by
   refine ⟨?_,?_,?_⟩
   · obtain ⟨_,_,_,_,rfl⟩ := bound
     rfl

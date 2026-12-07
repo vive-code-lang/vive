@@ -18,9 +18,9 @@ def Original (file : Option String) (text : String) (deps : DeclarationFamilies)
 
 inductive Ready (text : String) (file : Option String) (deps : DeclarationFamilies) (exports : Bool) (types : TypeNames) :
     FrameSource → optParam Vive.Surface.Frame.Codes {} → Prop
-  | authored (original : Original file text deps codes) (headers : Bound text file exports types id p) :
+  | authored (original : Original file text deps codes) (headers : Bound text file exports types id p codes) :
       Ready text file deps exports types p codes
-  | generated (changed : Expansion.File file text deps rows codes) (headers : Bound (joined rows) file exports types id raw) :
+  | generated (changed : Expansion.File file text deps rows codes) (headers : Bound (joined rows) file exports types id raw codes) :
       Ready text file deps exports types (mapped (Expansion.capturedRows file deps rows) raw) codes
 
 theorem prepare_iff : prepareFrame text file deps exports types codes = .ok p ↔ Ready text file deps exports types p codes := by
@@ -45,7 +45,7 @@ theorem Ready.expand (prep : Ready text file deps exports types p codes) :
 
 theorem Ready.selected (prep : Ready text file deps exports types p codes) (hit : p.expansion = some e) :
     ∃ rows headers, Expansion.File file text deps rows codes ∧ Expansion.capturedRows file deps rows = e ∧
-      Bound (joined rows) file exports types id headers ∧ mapped e headers = p := by
+      Bound (joined rows) file exports types id headers codes ∧ mapped e headers = p := by
   cases prep with
   | authored _ headers => simp [headers.unexpanded] at hit
   | generated site hd => cases hit; exact ⟨_,_,site,rfl,hd,rfl⟩

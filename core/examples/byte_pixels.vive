@@ -7,7 +7,7 @@ static table Masks =
     static let mask = (1 << bits) - 1
     (channel, shift, mask)
 
-struct Pixel red green blue:u8
+struct Pixel ..Fields:u8
 
 fn pixel code:u8 -> :Pixel
   tabulate 256

@@ -136,14 +136,15 @@ private def reader (ctx : Source.Headers.Context) (s : Source.Headers.Scope) : H
     let (_, .logical h) ← (ctx.logical names row).toOption | none
     return h
 
-private def readers (ctx : Source.Bodies.Context) (types : Option (String → Surface.Frame.TypeNames))
+private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.ReaderInputs)
     (prepared : Source.FrameSource) (source : String) (plans : Plan) : Except String (Std.HashMap Nat HeaderReader) := do
-  let some types := types | return {}
+  let some inputs := inputs | return {}
   let requested := fun n => (proposals plans ctx.path (ctx.sites[n-1]?.getD {number := n})).isSome
   unless ctx.headers.toList.any (fun (n,_) => requested n) do return {}
-  let types := (types ctx.path).insertMany prepared.localNames.types
+  let types := (inputs.types ctx.path).insertMany prepared.localNames.types
+  let imported := inputs.imports.getD ctx.path {}
   let headers : Source.Headers.Context := {file := ctx.file, exportedOnly := false, types, locate := id,
-                                            hidden := Source.Comments.hidden source}
+                                            hidden := Source.Comments.hidden source, imported}
   let (_,parsers) ← Source.Rows.foldM source (fun row (state,parsers) => do
     let (state,skip) ← headers.step row state
     let parsers := if ctx.headers.contains row.number && requested row.number then
@@ -200,11 +201,11 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
   return reads
 
 private def readFile (path source : String) (imports : Source.FrameInterface) (prepared : Source.FrameSource)
-    (plans : Plan) (types : Option (String → Surface.Frame.TypeNames)) : Except String Reads := do
+    (plans : Plan) (inputs : Option Source.ReaderInputs) : Except String Reads := do
   if !plans.contains path && !prepared.expansion.any (fun e => e.sites.any (fun s => s.file.any plans.contains)) then return {}
   let inputText := prepared.expansion.map (·.source) |>.getD source
   let ctx := Source.bodyContext (some path) imports prepared false
-  let parsers ← readers ctx types prepared inputText plans
+  let parsers ← readers ctx inputs prepared inputText plans
   let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := imports.shapes}}
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
@@ -224,7 +225,7 @@ def readReplacements (files : Source.Files) (texts : Std.HashMap String String) 
   for (path,src) in files.texts do
     let some prepared := files.preparedFrames[path]? | continue
     let imports := files.frameImports.getD path {}
-    tasks := tasks.push (Task.spawn fun _ => readFile path src imports prepared plans files.readerTypes?)
+    tasks := tasks.push (Task.spawn fun _ => readFile path src imports prepared plans files.readerInputs?)
   let mut reads : Reads := {}
   for t in tasks do
     for (id,same) in ← t.get do reads := reads.insert id (same && reads.getD id true)

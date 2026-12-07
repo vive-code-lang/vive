@@ -26,6 +26,10 @@ run_cmd
     discard <| IO.ofExcept (parse "*")
     for bad in ["* first", "first *", ""] do
       if (parse bad).isOk then throwError "expected a lone * or a nonempty list of field names"
+  for decl in ["struct Pixel ..Channels:u8", "struct Pixel\n  read order ..Channels:u8 tag:u32"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-type-decl" "field group" decl .logical)
+  if (Grammar.recognize grammar "logical-type-decl" "missing group type" "struct Pixel ..Channels" .logical).isOk then
+    throwError "expected an explicit type for a collection of fields"
   let predicates ← IO.FS.readFile "../../core/tests/integration/source_forms/column_predicates.vive"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "finite predicates" predicates .logical)
   let methods ← IO.FS.readFile "../../core/tests/integration/source_forms/column_methods.vive"

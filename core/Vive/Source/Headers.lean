@@ -26,6 +26,7 @@ structure Context where
   types : Frame.TypeNames
   locate : Line → Line
   hidden : Std.HashSet Nat
+  imported : Frame.Codes := {}
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
@@ -109,10 +110,38 @@ def productHead (row : Substring) : Bool := Id.run do
 def indentedHead (row : Substring) :=
   staticTable row || Frame.Interface.starts row || productHead row
 
+/-- Spread a table's first column or a code family's labels in source order.
+    Publish typed fields so a label such as `read` cannot become a marker. -/
+private def structFields (line : Line) (codes : Frame.Codes) (words : List String) : Except String (List String) := do
+  unless words.any (·.startsWith "..") do return words
+  let mut out := #[]
+  let mut flags := #[]
+  let mut first := true
+  for word in words do
+    if word.startsWith ".." then
+      let name := (word.drop 2).takeWhile (· != ':')
+      let suffix := word.drop (2 + name.length)
+      unless Identifier.valid name && suffix.length > 1 do line.problem "expected ..Collection:Type"
+      let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
+      let rows ← (({codes} : Frame.Family.Scope).rows name false arity).mapError (line.location ++ ": " ++ ·)
+      if rows.isEmpty then line.problem s!"expected fields from '{name}'"
+      for i in [:rows.size] do
+        let key := rows[i]![0]?.getD ""
+        unless Identifier.valid key true do line.problem s!"expected a field name in '{name}', found '{key}'"
+        if i > 0 then out := out ++ flags
+        out := out.push (key ++ suffix)
+    else out := out.push word
+    if word.contains ':' then
+      flags := #[]
+      first := true
+    else if first && RecordMembers.isMarker word then flags := flags.push word
+    else first := false
+  return out.toList
+
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
-def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String) :
-    Except String Declaration := do
+def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
+    (codes : Frame.Codes := {}) : Except String Declaration := do
   let start := ({number := first - 1} : Cursor).row text
   let header : Line := ⟨first,lineTokens start.slice,file,1⟩
   let (_,_,head) := recordModifiers header.words
@@ -129,6 +158,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     if word == "derive" then return ((state.1,words),{})
     if declarationWord word then
       line.problem "expected fields, indent only members of the product"
+    let words ← if head.head? == some "struct" then structFields line codes words else pure words
     let words := complete words
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
@@ -143,6 +173,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
       header.problem "put struct fields on the header or in an indented block"
     let layout := rest.take (rest.length - inlineFields.length)
     let modifier := header.words.take (header.words.length - head.length)
+    let inlineFields ← structFields header codes inlineFields
     let product := Frame.Nominal.structWords modifier name (layout ++ complete inlineFields ++ fields.toList)
     return {header := {header with content := .text (Frame.TypeNames.dataNotation product)}}
   return {header := {header with content := .text (Frame.TypeNames.dataNotation (header.words ++ fields.toList ++ traits))}}
@@ -166,7 +197,11 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     return ({s with codes := s.codes.includeTable d},#[d])
   let ds ← if Frame.Interface.starts row then
       Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩
-    else pure #[← indentedProduct ctx.file text first s.defaults.defaultType]
+    else
+      let codes := {s.codes with
+        inheritedRows? := ctx.imported.namedRows?
+        indirect := some fun n => s.privateCases.group? n <|> ctx.imported.group? n}
+      pure #[← indentedProduct ctx.file text first s.defaults.defaultType codes]
   if Frame.variantHead row then return (ctx.variant s ds[0]!.header, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls

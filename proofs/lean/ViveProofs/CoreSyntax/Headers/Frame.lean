@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.File.Mixed
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Source (Line FrameSource FrameInterface frameHeaders prepareFrame expandFrame)
 open Vive.Source.Headers (State Context)
-open Vive.Surface.Frame (TypeNames Expansion DeclarationFamilies)
+open Vive.Surface.Frame (TypeNames Expansion DeclarationFamilies Codes)
 open Header (bind_iff)
 open Vive.Source.LocalNames (Scope)
 
@@ -52,8 +52,9 @@ theorem competingTypes (s : TypeNames) (opened : s.prefixes = [a,b]) (unbound : 
     (different : x ≠ y) : s.lookup? name = none := by
   simp [Id.run, TypeNames.lookup?, opened, unbound, first, second, different]
 
-def start (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line) (localNames : Scope) : Context :=
-  ⟨file,exports,types.insertMany localNames.types,locate,Vive.Source.Comments.hidden text⟩
+def start (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line)
+    (localNames : Scope) (codes : Codes) : Context :=
+  ⟨file,exports,types.insertMany localNames.types,locate,Vive.Source.Comments.hidden text,codes⟩
 
 def frame (out : State) (localNames : Scope) : FrameSource :=
   let s := out.scope
@@ -62,28 +63,29 @@ def frame (out : State) (localNames : Scope) : FrameSource :=
    privateCases := s.privateCases,
    scope := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
 
-def Bound (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line) (p : FrameSource) :=
+def Bound (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line)
+    (p : FrameSource) (codes : Codes) :=
   ∃ localNames, Vive.Source.LocalNames.read file text (Vive.Source.Comments.hidden text) types = .ok localNames ∧
-    ∃ out, Collection text (start text file exports types locate localNames) out ∧ frame out localNames = p
+    ∃ out, Collection text (start text file exports types locate localNames codes) out ∧ frame out localNames = p
 
 theorem frameHeaders_iff :
-    frameHeaders text file exports types locate = .ok p ↔ Bound text file exports types locate p := by
+    frameHeaders text file exports types locate codes = .ok p ↔ Bound text file exports types locate p codes := by
   unfold frameHeaders Bound start frame
   simp only [bind_iff,pure,Except.pure,Except.ok.injEq,collect_iff]
 
 /-- Header collection keeps the parsed rows. Only the subsequent origin mapping
     attaches an expansion to the frame. -/
-theorem Bound.unexpanded (b : Bound text file exports types locate p) : p.expansion = none := by
+theorem Bound.unexpanded (b : Bound text file exports types locate p codes) : p.expansion = none := by
   obtain ⟨_,_,_,_,rfl⟩ := b
   rfl
 
-theorem Bound.recorded (b : Bound text file exports types locate p) :
-    Recorded text (start text file exports types locate p.localNames) p.headers p.interfaces := by
+theorem Bound.recorded (b : Bound text file exports types locate p codes) :
+    Recorded text (start text file exports types locate p.localNames codes) p.headers p.interfaces := by
   obtain ⟨_,_,out,walk,rfl⟩ := b
   exact walk.recorded
 
-theorem Bound.logical_origin (b : Bound text file exports types locate p) (hit : p.headers[n]? = some h) :
-    let ctx := start text file exports types locate p.localNames
+theorem Bound.logical_origin (b : Bound text file exports types locate p codes) (hit : p.headers[n]? = some h) :
+    let ctx := start text file exports types locate p.localNames codes
     exports = false ∧ ¬Comments.Masked text n ∧ ∃ r s overlay raw,
       (Vive.Source.Rows.all text)[n-1]? = some r ∧ r.number = n ∧ Vive.Source.Bodies.logicalHead r.slice ∧
         Read ctx s r overlay raw ∧ renamed ctx s raw = h := by
@@ -93,7 +95,7 @@ theorem Bound.logical_origin (b : Bound text file exports types locate p) (hit :
   exact ⟨private_, fun masked => visible ((ignored_iff rfl).mpr (.inr (.inr masked))),
     r,s,ov,raw,index,rfl,head,read,eq⟩
 
-theorem Bound.ready (b : Bound text file exports types locate p) : File.Ready text p := by
+theorem Bound.ready (b : Bound text file exports types locate p codes) : File.Ready text p := by
   obtain ⟨_,_,out,walk,rfl⟩ := b
   exact walk.recorded.aligned
 
@@ -104,8 +106,8 @@ def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
 
 def Prepared (text : String) (file : Option String) (families : DeclarationFamilies) (exports : Bool)
     (types : TypeNames) (p : FrameSource) (codes : Vive.Surface.Frame.Codes := {}) :=
-  (expandFrame file text families codes = .ok none ∧ Bound text file exports types id p) ∨
-    ∃ e raw, expandFrame file text families codes = .ok (some e) ∧ Bound e.source file exports types id raw ∧ mapped e raw = p
+  (expandFrame file text families codes = .ok none ∧ Bound text file exports types id p codes) ∨
+    ∃ e raw, expandFrame file text families codes = .ok (some e) ∧ Bound e.source file exports types id raw codes ∧ mapped e raw = p
 
 theorem prepareFrame_iff :
     prepareFrame text file families exports types codes = .ok p ↔ Prepared text file families exports types p codes := by
@@ -118,12 +120,12 @@ theorem prepareFrame_iff :
     | some e =>
       simp only [bind_iff,pure,Except.pure,Except.ok.injEq]
       simp [mapped,exists_and_left]
-      cases frameHeaders e.source file exports types <;> simp [Except.mapError,bind,Except.bind]
+      cases frameHeaders e.source file exports types id codes <;> simp [Except.mapError,bind,Except.bind]
 
 def input (text : String) (p : FrameSource) := (p.expansion.map (·.source)).getD text
 
 theorem Prepared.recorded (prep : Prepared text file families exports types p codes) :
-    Recorded (input text p) (start (input text p) file exports types id p.localNames) p.headers p.interfaces := by
+    Recorded (input text p) (start (input text p) file exports types id p.localNames codes) p.headers p.interfaces := by
   rcases prep with ⟨_,bound⟩ | ⟨e,raw,_,bound,rfl⟩
   · simpa only [input,bound.unexpanded,Option.map_none,Option.getD_none] using bound.recorded
   · exact bound.recorded

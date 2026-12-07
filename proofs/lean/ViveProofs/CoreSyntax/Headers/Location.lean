@@ -71,7 +71,7 @@ private theorem single {i : Nat} (hit : (all text)[i]? = some r) : '\n' ∉ r.sl
 def SourcePoint (text : String) (file : Option String) (n : Nat) (line : Line) :=
   ∃ r, (all text)[n-1]? = some r ∧ r.number = n ∧ Point (file.getD "<source>") file n r.slice.toString line
 
-theorem Bound.point (b : Bound text file exports types locate p) (hit : p.headers[n]? = some h) :
+theorem Bound.point (b : Bound text file exports types locate p codes) (hit : p.headers[n]? = some h) :
     SourcePoint text file n h.declaration.header := by
   obtain ⟨_,_,r,_,_,_,index,num,_,read,rfl⟩ := b.logical_origin hit
   have point := read.point (single index)

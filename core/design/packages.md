@@ -326,11 +326,15 @@ static table Masks =
   static for channel shift bits in Fields
     static let mask = (1 << bits) - 1
     (channel, shift, mask)
+
+struct Pixel ..Fields:u8
 ```
 
-This expands to three rows with masks 7, 7 and 3. The schema takes
-no runtime storage. Run `vive run core/examples/byte_pixels.vive demo`
-from the repository root to decode and re-encode 213.
+`Masks` has three rows with masks 7, 7 and 3. `Pixel` takes its
+field names from the first column of `Fields`, so changing the order
+also changes the native record layout. The schema takes no runtime
+storage. Run `vive run core/examples/byte_pixels.vive demo` from the
+repository root to decode and re-encode 213.
 
 ### Tabulate an indexed value
 
