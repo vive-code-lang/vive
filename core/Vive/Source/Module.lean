@@ -84,11 +84,11 @@ def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : Lis
     An opaque anchored record still carries its type and loan origin. -/
 def FrameInterface.importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
     Except String Surface.Frame.RecordShapes := do
-  if d.isPrivate || d.words.head? == some "resource" then
-    if let "record" :: raw :: fields := d.words then
-      if (recordMembers fields).anchor.isSome then
-        let (name,parameters) ← Core.declaredName raw
-        return shapes.insert name {parameters,anchored := true}
+  let (_,_,words) := recordModifiers d.words
+  if d.isPrivate || words.head? == some "resource" then
+    if let kind :: raw :: fields := words then
+      if kind == "record" || kind == "resource" then
+        return ← shapes.importOpaque raw (recordMembers fields)
     return shapes
   return shapes.add d.words
 

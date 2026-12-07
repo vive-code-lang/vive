@@ -764,6 +764,9 @@ can share one type. In `record Cursor repr C start count:word tag:u8`,
 the two words keep their names and positions in the C layout. A leading
 marker applies to the whole group. For example, `read x y:word z:word`
 makes only `x` and `y` readable outside a private record's module.
+A client can write `rows[i].x` or `row.x` to read the field, including
+when each row has a generic type. This grants no permission to edit
+the field or to unpack the record.
 In `x read y:word`, `read` is the second field's name. At the start of a
 group, spell that field `read:word`.
 

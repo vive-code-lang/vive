@@ -169,19 +169,26 @@ fn total(n:word) -> sum:word
     run_cases(path, 'total', work, [(13, 16), (2**64 - 1, 2)])
 
     provider.write_text("""frame module triples;
-private record Point derive copy forget { read x read y:word; z:word; }
-fn pack(n:word) -> out:Point { return Point(n, 2, 0, 1); }
+private mobile record Point<T> derive copy forget { read x read y:T; z:word; }
+fn pack(n:word) -> out:Point<word> { return Point(n, 2, 0, 1); }
 """)
     client = """import triples.vive
 fn read_pair(n:word) -> out:word
   row = pack(n)?
-  return row.x +% row.read +% row.y
+  let rows:Point<word>[1]
+  array.fill rows row
+  return row.x +% rows[0].x +% row.read +% row.y
 """
     path.write_text(client)
-    run_cases(path, 'read_pair', work, [(13, 15)])
-    path.write_text(client.replace('row.y', 'row.z'))
-    hidden = subprocess.run([BIN/'vive', 'check', path], capture_output=True, text=True)
-    assert hidden.returncode and 'private' in hidden.stderr + hidden.stdout
+    run_cases(path, 'read_pair', work, [(13, 28)])
+    for source in (client.replace('row.y', 'row.z'),
+                   client.replace('rows[0].x', 'rows[0].z'),
+                   client.replace('  return row.x', '  rows[0].x = 3\n  return row.x')):
+        path.write_text(source)
+        hidden = subprocess.run([BIN / 'vive', 'check', path], capture_output=True, text=True)
+        assert hidden.returncode, source
+        if 'row.z' in source:
+            assert 'private' in hidden.stderr + hidden.stdout
 
 
 def forwarded_values(work):

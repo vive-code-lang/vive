@@ -17,10 +17,23 @@ structure ProductFields where
 def ProductFields.ofList (rows : List (String × String)) : ProductFields :=
   ⟨rows, Thunk.mk fun _ => Std.HashMap.ofList rows⟩
 
+/-- An opaque product exposes only named projections. Only a complete
+    product permits positional operations or enumeration of its fields. -/
+inductive VisibleFields where
+  | hidden
+  | readable (names : ProductFields)
+  | product (all : ProductFields)
+  deriving Inhabited
+
+def VisibleFields.lookup? (view : VisibleFields) (key : String) : Option String :=
+  match view with
+  | .hidden => none
+  | .readable fs | .product fs => fs.byName.get[key]?
+
 structure RecordShape where
   selectors : List (String × String) := []
   parameters : List String
-  product : Option ProductFields := none
+  visible : VisibleFields := .hidden
   alternatives : Std.HashMap String (List (String × String)) := {}
   hostName : Option String := none
   scalarAlias : Option Core.Ty := none
@@ -29,6 +42,9 @@ structure RecordShape where
   forget : Bool := false
   plainProduct : Bool := false
   deriving Inhabited
+
+def RecordShape.product (shape : RecordShape) : Option ProductFields :=
+  match shape.visible with | .product fs => some fs | _ => none
 
 def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String) :=
   shape.selectors.foldl (fun acc field => acc.insert field.1) names
@@ -55,13 +71,29 @@ def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordSh
 def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
   {scope with direct := scope.direct.insertMany provider.direct.toList, selectedNames := scope.selectedNames.insertMany provider.selectedNames}
 
-private def fieldList (tokens : List String) : Option (List (String × String)) := do
+private def fieldList (tokens : List String) (readableOnly := false) : Option (List (String × String)) := do
   let mut shape := #[]
+  let mut readable := false
   for field in tokens do
-    if Source.RecordMembers.isMarker field then continue
+    if Source.RecordMembers.isMarker field then
+      if field == "read" then readable := true
+      continue
     let [key,ty] := field.splitOn ":" | none
-    shape := shape.push (key,ty)
+    if !readableOnly || readable then shape := shape.push (key,ty)
+    readable := false
   return shape.toList
+
+/-- A client can project explicitly readable fields without receiving the
+    ordered product used for construction and positional unpacking. -/
+def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : Source.RecordMembers) :
+    Except String RecordShapes := do
+  let anchored := members.anchor.isSome
+  let readable := if members.fields.contains "read" then
+    (fieldList members.productFields true).getD [] else []
+  if !anchored && readable.isEmpty then return shapes
+  let (name,parameters) ← Core.typeApplication raw
+  let visible := if readable.isEmpty then VisibleFields.hidden else .readable (.ofList readable)
+  return shapes.insert name {parameters,anchored,visible}
 
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
   if (Core.decimalInt? ty).isSome then return ty
@@ -81,8 +113,12 @@ private def RecordShape.bind (shape : RecordShape) (args : List String) :
     return (n, ← specializeType bindings ty)
   let mut alternatives := {}
   for (tag,fs) in shape.alternatives do alternatives := alternatives.insert tag (← fields fs)
-  let product ← shape.product.mapM fun members => ProductFields.ofList <$> fields members.ordered
-  return {shape with product, parameters := [], alternatives}
+  let bindFields := fun (fs : ProductFields) => ProductFields.ofList <$> fields fs.ordered
+  let visible ← match shape.visible with
+    | .hidden => pure VisibleFields.hidden
+    | .readable fs => VisibleFields.readable <$> bindFields fs
+    | .product fs => VisibleFields.product <$> bindFields fs
+  return {shape with visible, parameters := [], alternatives}
 
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
   let t ← (Core.parseTy [] ty).toOption
@@ -301,7 +337,7 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
   let some fs := fieldList members.productFields | return shapes
   let hostName := if kind == "host" then some name else none
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
-  return shapes.insert name {parameters := params, selectors := members.selectors, product := some (.ofList fs), hostName, anchored, forget, plainProduct}
+  return shapes.insert name {parameters := params, selectors := members.selectors, visible := .product (.ofList fs), hostName, anchored, forget, plainProduct}
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
 def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
@@ -310,7 +346,7 @@ def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String
 def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
   let shape ← shapes.lookup? ty
   guard shape.hostName.isSome
-  (← shape.product).byName.get[field]?
+  shape.visible.lookup? field
 
 private def RecordShapes.applied (shapes : RecordShapes) (ty : String) :
     Except String (String × RecordShape × List (String × String)) := do
@@ -382,7 +418,7 @@ def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List Stri
   let record := if kind == "ref" then args.head! else ty
   path.foldlM (init := record) fun parent field => do
     let (_,shape,bindings) ← shapes.applied parent
-    let some child := shape.product.bind (fun fs => fs.byName.get[field]?) | throw s!"unknown field '{field}'"
+    let some child := shape.visible.lookup? field | throw s!"unknown field '{field}'"
     if bindings.isEmpty then return child
     specializeType bindings child
 
