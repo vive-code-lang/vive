@@ -25,10 +25,10 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let place := LoopLanes.boundPlace e plan
   let schedule := LoopLanes.grouping plan
-  -- A staged row must use the inner loop's complete groups and remainder.
-  unless schedule.direct do return ""
+  unless plan.fittedMap && !schedule.effects.mayRefuse do return ""
   let scalar := fun batch => LoopLanes.group? e plan writes batch (place := place) (paired := true) (wholeRows := true)
-  let some group := scalar {schedule with batch := .fitted "columns"} | return ""
+  let rowPlan := if schedule.direct then {schedule with batch := .fitted "columns"} else schedule
+  let some group := scalar rowPlan | return ""
   let row := e.place m.row
   let dst := m.pair.dst
   let bytes := fun (s : Span) => s!"columns * UINT64_C({s.scale})"
@@ -64,17 +64,22 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
       let same := if s.sameStride dst then s!"{one} == {two} || " else ""
       let current := s!"{same}!vv_byte_ranges_overlap({one}, {bytes s}, {two}, {bytes dst})"
       apart := apart.push s!"({all} || ({pitch} == pitch && ({current})))"
-  -- Keep explicit packed conversions for complete groups. A partial
-  -- final group on those targets uses the existing clipped row loop.
+  -- A fitted range consumes a whole row. A fixed batch repeats only
+  -- when it divides the row. Otherwise the clipped inner loop handles
+  -- full batches and its own tail with the same status observations.
   let advance := fun (n : String) => plan.cursors.map fun i => s!"      {e.place i} += {n};"
-  let mut exact := #[]
-  let mut lines := group ++ advance "columns"
+  let groups := fun (width : String) (body : Array String) =>
+    #["      do {"] ++ body ++ advance width ++
+      #["      } while (" ++ e.place plan.counter ++ " < columns);"]
+  let width := rowPlan.batch.extent
+  let mut exact := if rowPlan.direct then #[] else #[s!"  if (columns % {width} == 0)"]
+  let mut lines := if rowPlan.direct then group ++ advance width else groups width group
   if plan.hasFloat then
-    let some replay := scalar schedule.replay | return ""
+    let some replay := if rowPlan.direct then scalar schedule.replay else some group | return ""
     let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => replay) | return ""
-    exact := #["#if " ++ target, "  if (columns % VV_IEEE_LANES == 0)", "#endif"]
-    lines := #["#if " ++ target, "      do {"] ++ packed ++ advance "VV_IEEE_LANES" ++
-      #["      } while (" ++ e.place plan.counter ++ " < columns);", "#else"] ++ lines ++ #["#endif"]
+    if rowPlan.direct then
+      exact := #["#if " ++ target, "  if (columns % VV_IEEE_LANES == 0)", "#endif"]
+    lines := #["#if " ++ target] ++ groups "VV_IEEE_LANES" packed ++ #["#else"] ++ lines ++ #["#endif"]
   let preamble := #[s!"if ({row} < {e.arg m.rows} && {e.arg plan.limit} >= UINT64_C({max 1 minimum})) " ++ "{",
     s!"  const uint64_t rows = {e.arg m.rows}, columns = {e.arg plan.limit}, pitch = {e.arg m.pitch};"] ++ LoopLanes.bindChoices e plan ++ exact ++ #[
     "  if (" ++ String.intercalate " &&\n      " (fits ++ apart).toList ++ ") {",

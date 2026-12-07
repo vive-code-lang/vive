@@ -77,7 +77,9 @@ array to the stack. For a total map, each remaining iteration fits
 inside the validated range. Its arithmetic can preserve status directly
 before storing the selected value. A staged row uses the same fixed
 extent for loads, saved results and publication. Only a directly
-published row can take a dynamic number of columns. Once the range is
+published row can take a dynamic number of columns. Complete groups
+can reuse the outer pitch and bounds checks. For an incomplete row
+the inner traversal handles the remainder. Once the range is
 written, GCC observes the destination through a read-only compiler
 operand. This keeps the arithmetic live even when an enclosing caller
 discards the whole row. The operand executes no load.
