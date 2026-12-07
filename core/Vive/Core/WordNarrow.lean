@@ -383,21 +383,21 @@ private def analyze (callee : Callees) (proc : CheckedProc) :=
   | none => empty callee proc
   | some g => analyzeUses callee proc g
 
-private def Preserves (proc : CheckedProc) (safe : Array Bool) : Prop :=
-  safe.size = proc.decl.args.length ∧ ∃ c : Plan unknown proc,
-    ∀ j, safe[j]? = some true → allowed proc (j :: c.slots) unknown j = true
+private def Preserves (callee : Callees) (proc : CheckedProc) (safe : Array Bool) : Prop :=
+  safe.size = proc.decl.args.length ∧ ∃ c : Plan callee proc,
+    ∀ j, safe[j]? = some true → allowed proc (j :: c.slots) callee j = true
 
 /-- No formal bounds are assumed for the local analysis. Each candidate
     may additionally rely on its own incoming value being narrow. -/
-private def arguments (proc : CheckedProc) : Option {safe // Preserves proc safe} := do
+private def arguments (callee : Callees) (proc : CheckedProc) : Option {safe // Preserves callee proc safe} := do
   guard (proc.decl.nativeLeaf.isNone && !proc.code.isEmpty)
-  let g ← index proc unknown
-  let c := analyzeUses unknown proc g
+  let g ← index proc callee
+  let c := analyzeUses callee proc g
   let candidate := fun j i => decide (i = j) || c.selected.contains i
   let safe := Array.ofFn fun j : Fin proc.decl.args.length =>
     (g.definitions[j.val]?.getD []).all (keepsWrite (candidate j.val) j.val)
   if ok : proc.code.all (fun
-      | .step op .. => validates candidate (fun j => safe[j]?.getD false) op
+      | .step op .. => validates candidate (fun j => safe[j]?.getD false) (writes callee op)
       | _ => true) then
     return ⟨safe,by
       refine ⟨by simp [safe],c,?_⟩
@@ -413,64 +413,65 @@ private def arguments (proc : CheckedProc) : Option {safe // Preserves proc safe
       exact validated valid (by simp [mark])⟩
   else none
 
-abbrev Summaries := Thunk (Std.HashMap String (Thunk (Option (Array Bool))))
+private abbrev Table := Std.HashMap String (Thunk (Option (Array Bool)))
 
-private def summary (q : CheckedProc) := (arguments q).map Subtype.val
+abbrev Summaries := Thunk Table
 
-/-- The first request builds the name index. Each named callee is
-    inspected at most once, even across callers. -/
+private def Table.lookup (table : Table) : Callees :=
+  fun name => table[name]?.bind (·.get)
+
+private def summary (calls : Callees) (q : CheckedProc) :=
+  (arguments calls q).map Subtype.val
+
+private def dependencies (table : Table) (calls : List (String × List Ty)) : Table :=
+  calls.foldr (fun call kept => match table[call.1]? with
+    | some row => kept.insert call.1 row
+    | none => kept) {}
+
+private def addSummary (defs : Std.HashMap String CheckedProc) (q : CheckedProc) (later : Table) :=
+  let name := q.decl.name
+  let deps := dependencies later (q.graph.flow.get.toOption.map (·.calls) |>.getD [])
+  later.insert name (Thunk.mk fun _ => defs[name]?.bind (summary deps.lookup))
+
+/-- Each worker is analyzed on demand. Its thunk retains only the already
+    indexed callees from its own call list. Back edges carry no bounds.
+    The declaration index preserves first-match lookup. -/
 def summaries (p : Checked) : Summaries := Thunk.mk fun _ =>
-  p.procs.foldr (fun q index => index.insert q.decl.name (Thunk.mk fun _ => summary q)) {}
+  p.procs.foldr (addSummary p.proceduresByName) {}
 
-private def Summaries.lookup (index : Summaries) : Callees :=
-  fun name => index.get[name]?.bind (·.get)
+private def Summaries.lookup (index : Summaries) : Callees := index.get.lookup
 
-private theorem lookup_eq (p : Checked) (name : String) :
-    (summaries p).lookup name = (p.procs.find? (·.decl.name == name)).bind summary := by
-  unfold summaries Summaries.lookup
-  simp only [Thunk.get]
-  induction p.procs with
-  | nil => simp
-  | cons q qs ih =>
-    by_cases h : q.decl.name = name <;> simp [Std.HashMap.getElem?_insert,h,ih]
+private def Stable (p : Checked) (q : CheckedProc) (safe : Array Bool) : Prop :=
+  safe.size = q.decl.args.length ∧
+  ∀ {policy argv pc slots j}, History p policy q (entrySlots q argv) pc slots →
+    argv.size = q.decl.args.length → safe[j]? = some true →
+    At (entrySlots q argv) j → At slots j
 
-private theorem protected_history (trace : History p policy proc start pc s)
-    (c : Plan unknown proc) (closed : allowed proc (j :: c.slots) unknown j = true)
-    (input : Holds start (j :: c.slots)) : Holds s (j :: c.slots) := by
-  induction trace with
-  | entry => exact input
-  | jump _ _ ih => exact ih c closed input
-  | op _ atPC raw ih =>
-    have prev := ih c closed input
-    intro i mark
-    rcases List.mem_cons.mp mark with rfl | m
-    · exact op_preserves prev mark (by simpa using at_pc closed atPC) raw
-    · exact op_preserves (fun k h => prev k (List.mem_cons_of_mem _ h)) m
-        (by simpa using at_pc (c.closed i m) atPC) raw
-  | windowRefused _ _ _ ih => exact ih c closed input
-  | @call _ _ _ _ _ _ actual _ _ _ _ _ _ _ _ _ prior atPC _ found body ret ih _ =>
-    intro i mark w read
-    have away : i ∉ actual := by
-      rcases List.mem_cons.mp mark with rfl | m
-      · simpa [keeps] using at_pc closed atPC
-      · simpa [keeps] using at_pc (c.closed i m) atPC
-    rw [Range.call_other _ _ _ i away] at read
-    exact ih c closed input i mark w read
+/-- A summary for a name describes every reachable prefix of its declared worker. -/
+private def Sound (p : Checked) (f : Callees) :=
+  ∀ {name q safe}, p.procs.find? (·.decl.name == name) = some q → f name = some safe → Stable p q safe
+
+/-- A formal may rely on itself and the locals. Each local uses only the locals. -/
+private def Closed (proc : CheckedProc) (f : Callees) (narrow : List Nat) :=
+  ∀ i ∈ narrow, ∃ inputs, i ∈ inputs ∧ inputs ⊆ narrow ∧ allowed proc inputs f i = true
 
 private theorem history (trace : History p policy proc start pc s)
-    (closed : ∀ i ∈ narrow, allowed proc narrow (summaries p).lookup i = true)
+    (sound : Sound p f) (closed : Closed proc f narrow)
     (input : Holds start narrow) : Holds s narrow := by
   induction trace with
   | entry => exact input
   | jump _ _ ih => exact ih closed input
   | op _ atPC raw ih =>
-    exact fun i mark => op_preserves (ih closed input) mark
-      (by simpa only [ordinary_writes raw] using at_pc (closed i mark) atPC) raw
+    intro i mark
+    obtain ⟨_,here,within,allowed⟩ := closed i mark
+    exact op_preserves (fun k m => ih closed input k (within m)) here
+      (by simpa only [ordinary_writes raw] using at_pc allowed atPC) raw
   | windowRefused _ _ _ ih => exact ih closed input
   | @call outer _ _ slots name _ actual windows _ _ _ _ q _ returned _ prior atPC prepared found body ret ih _ =>
     have priorH := ih closed input
     intro i mark w read
-    have ok := at_pc (closed i mark) atPC
+    obtain ⟨_,_,_,allowed⟩ := closed i mark
+    have ok := at_pc allowed atPC
     by_cases passed : i ∉ actual
     · rw [Range.call_other _ _ _ i passed] at read
       exact priorH i mark w read
@@ -480,23 +481,23 @@ private theorem history (trace : History p policy proc start pc s)
     | nil =>
       simp only [SlotTransfer.prepare,Except.ok.injEq,Option.some.injEq,Prod.mk.injEq] at prepared
       obtain ⟨rfl,rfl⟩ := prepared
-      simp only [writes, lookup_eq, found, Option.bind_some, summary] at ok
-      cases result : arguments q with
-      | none => simp [summary,result,keeps,passed] at ok
+      simp only [writes] at ok
+      cases result : f name with
+      | none => simp [result,keeps,passed] at ok
       | some safe =>
-        by_cases unequal : safe.val.size ≠ actual.length
-        · simp [summary,result,unequal,keeps,passed] at ok
+        by_cases unequal : safe.size ≠ actual.length
+        · simp [result,unequal,keeps,passed] at ok
         have arity := Classical.not_not.mp unequal
-        have miss : i ∉ losses actual safe.val := by simpa [summary,result,arity,keeps] using ok
-        obtain ⟨size,c,stable⟩ := safe.property
+        have miss : i ∉ losses actual safe := by simpa [result,arity,keeps] using ok
+        obtain ⟨size,stable⟩ := sound found result
         have inside : i < slots.size := by
           simpa [restoreArgs_size,moveArgs_size] using (Array.getElem?_eq_some_iff.mp read).1
         obtain ⟨j,pos,restored⟩ := SlotTransfer.received (out := returned) passed inside
         have valid : j < actual.length := (List.getElem?_eq_some_iff.mp pos).1
-        have marked : safe.val[j]? = some true := by
-          have inRange : j < safe.val.size := by omega
-          rw [getElem?_pos safe.val j inRange]
-          by_cases h : safe.val[j] = true
+        have marked : safe[j]? = some true := by
+          have inRange : j < safe.size := by omega
+          rw [getElem?_pos safe j inRange]
+          by_cases h : safe[j] = true
           · rw [h]
           exfalso
           apply miss
@@ -505,16 +506,60 @@ private theorem history (trace : History p policy proc start pc s)
           rw [body.frame_size]
           simp [entrySlots]
           omega
-        have start : Holds (entrySlots q (SlotTransfer.actuals slots actual)) (j :: c.slots) := by
-          intro k h v seen
-          rcases List.mem_cons.mp h with rfl | member
-          · rw [SlotTransfer.entered_slot pos inside] at seen
-            exact priorH i mark _ seen
-          · have loc := c.localSlot k member
-            exact False.elim (entry_local_not_word q _ k (by simp; omega) _ seen)
+        have initial : At (entrySlots q (SlotTransfer.actuals slots actual)) j := by
+          intro v seen
+          rw [SlotTransfer.entered_slot pos inside] at seen
+          exact priorH i mark _ seen
         change (SlotTransfer.restored slots actual returned)[i]? = _ at read
         rw [restored room] at read
-        exact protected_history body c (stable j marked) start j (by simp) w read
+        exact stable body (by simp; omega) marked initial w read
+
+private theorem summary_sound (h : Sound p f) (result : summary f q = some safe) : Stable p q safe := by
+  unfold summary at result
+  obtain ⟨cert,_,rfl⟩ := Option.map_eq_some'.mp result
+  obtain ⟨size,c,ok⟩ := cert.property
+  refine ⟨size,?_⟩
+  intro policy argv pc slots j trace arity mark incoming
+  have closed : Closed q f (j :: c.slots) := by
+    intro i hit
+    rcases List.mem_cons.mp hit with rfl | m
+    · exact ⟨_,hit,fun _ e => e,ok _ mark⟩
+    · exact ⟨c.slots,m,fun _ e => List.mem_cons_of_mem _ e,c.closed i m⟩
+  have initial : Holds (entrySlots q argv) (j :: c.slots) := by
+    intro i hit
+    rcases List.mem_cons.mp hit with rfl | m
+    · exact incoming
+    · have loc := c.localSlot i m
+      exact fun _ seen => False.elim (entry_local_not_word q _ i (by omega) _ seen)
+  exact history trace h closed initial j (by simp)
+
+private theorem dependencies_sound {table : Table} (h : Sound p table.lookup) (calls) :
+    Sound p (dependencies table calls).lookup := by
+  intro name proc safe found got
+  apply h found
+  induction calls with
+  | nil => simp [dependencies,Table.lookup] at got
+  | cons call calls ih =>
+    cases row : table[call.1]? with
+    | none => apply ih; simpa [dependencies,row] using got
+    | some v =>
+      by_cases same : call.1 = name
+      · subst name; simpa [Table.lookup,dependencies,row,Std.HashMap.getElem?_insert] using got
+      · apply ih; simpa [Table.lookup,dependencies,row,same,Std.HashMap.getElem?_insert] using got
+
+private theorem summaries_sound (p : Checked) : Sound p (summaries p).lookup := by
+  change Sound p (p.procs.foldr (addSummary p.proceduresByName) {}).lookup
+  generalize p.procs = qs
+  induction qs with
+  | nil => simp [Sound,Table.lookup]
+  | cons q qs ih =>
+    intro name proc safe found got
+    simp only [List.foldr_cons,addSummary,Table.lookup,Std.HashMap.getElem?_insert] at got
+    by_cases same : q.decl.name = name
+    · simp [same,Thunk.get,Checked.proceduresByName_eq,found] at got
+      exact summary_sound (dependencies_sound ih _) got
+    · apply ih found
+      simpa [Table.lookup,same] using got
 
 /-- Unsigned extrema and bitwise operations that update one of their operands. -/
 def accumulator? : Instr → Option Nat
@@ -556,7 +601,9 @@ theorem reference_shift (reach : Reachable p policy root args initial proc pc s)
     intro j hj w seen
     have localSlot := (plan (summaries p).lookup proc).localSlot j hj
     exact False.elim (entry_local_not_word proc argv j (by omega) w seen)
-  have fit := arg_fits (history trace (plan (summaries p).lookup proc).closed start)
+  have closed : Closed proc (summaries p).lookup (plan (summaries p).lookup proc).slots :=
+    fun i m => ⟨_,m,fun _ e => e,(plan (summaries p).lookup proc).closed i m⟩
+  have fit := arg_fits (history trace (summaries_sound p) closed start)
     (by simpa [arg,List.contains_iff_mem] using selected : arg (plan (summaries p).lookup proc).slots.contains (.reg i) = true) read
   dsimp only at hit
   split at hit <;> rename_i count <;> cases Option.some.inj hit
