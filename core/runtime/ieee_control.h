@@ -31,11 +31,11 @@ static inline bool vv_ieee_admitted(void) {
 static inline bool vv_ieee_ambient_lanes(void) {
     return (_mm_getcsr() & 0x1f80u) == 0x1f80u && vv_ieee_x87(0x003f);
 }
-static inline void vv_ieee_restore(vv_ieee_control c) {
-    unsigned now = _mm_getcsr();
+/* Restore changed controls while retaining the callback's exception flags. */
+static __attribute__((cold)) void vv_ieee_repair(vv_ieee_control c, unsigned now, uint16_t cw) {
     if ((now ^ c.mxcsr) & ~0x3fu)
         _mm_setcsr((c.mxcsr & ~0x3fu) | (now & 0x3fu));
-    if (vv_ieee_cw() == c.cw) return;
+    if (cw == c.cw) return;
     /* FNSTENV masks pending exceptions and preserves their sticky flags.
        A callback can return to unmasked controls. Do not wait after FLDCW. */
     unsigned char environment[28];
@@ -43,6 +43,12 @@ static inline void vv_ieee_restore(vv_ieee_control c) {
                  : "=&m"(environment) : "m"(c.cw) : "memory" : done);
 done:
     return;
+}
+static inline void vv_ieee_restore(vv_ieee_control c) {
+    unsigned now = _mm_getcsr();
+    uint16_t cw = vv_ieee_cw();
+    if (((now ^ c.mxcsr) & ~0x3fu) | (cw ^ c.cw))
+        vv_ieee_repair(c, now, cw);
 }
 /* A speculative group can raise sticky flags before choosing scalar replay. */
 typedef unsigned vv_ieee_status;
