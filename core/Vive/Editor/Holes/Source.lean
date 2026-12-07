@@ -5,6 +5,7 @@ import Vive.Source.Module
 namespace Vive.Editor.Holes
 
 open Surface (Token)
+open Surface.Frame.Logical (implicitHeader explicitHeader)
 open Lean.Lsp (Range TextEdit)
 
 inductive Kind where
@@ -36,10 +37,11 @@ def discover (doc : Document) : Except String (Array Hole) := do
   let mut names : Std.HashSet String := {}
   for (a,i) in tokens.zipIdx do
     let some b := tokens[i+1]? | continue
+    let logical := a.text == "fn" || implicitHeader tokens i
     if depth == 0 && Identifier.valid b.text &&
-        (["fn","proc"].contains a.text || (!braced && a.text == "implements")) then
+        (logical || a.text == "proc" || (!braced && a.text == "implements")) then
       frame := true
-      raw := !braced && a.text != "fn"
+      raw := !braced && !logical
     if a.text == "{" then depth := depth+1
     if a.text == "}" then depth := depth-1
     if braced && depth == 0 && [";","}"].contains a.text then frame := false
@@ -72,7 +74,7 @@ def discover (doc : Document) : Except String (Array Hole) := do
           else suspension
         pure (Kind.exit (prior.text == "return"),prior,last,text)
       else if same && !raw && prior.text == "=" then do
-        if depth == 0 && row.any (·.text == "fn") then
+        if depth == 0 && (braced || (explicitHeader row).any (·.text == "fn")) then
           if braced then
             let some semi := next | throw s!"{name}: missing ';'"
             pure (.exit true,prior,semi, "{ " ++ suspension ++ "; }")

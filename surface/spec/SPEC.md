@@ -152,6 +152,8 @@ expansion rules. A physical invocation and the native interface
 still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.
 
+A private logical procedure can start with `private` and its name. For instance, `private identity n => n` declares the same procedure as `private fn identity n => n`. Use the explicit `fn` if the name starts with a declaration keyword such as `table`, or with a quoted token. The same rule applies in braced modules.
+
 A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. The typed form `fn identity n:word -> :word` also accepts an indented body or an expression introduced by `=`. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
 
 For an anonymous result, the last outermost line of an indented body
@@ -1860,7 +1862,9 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block
                 | CORE-NAME, ":=", logical-value, ";" | frame-operation ;
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
-logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
+(* After "private" alone the name begins with an identifier outside the declaration keywords. *)
+logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
+logical-procedure = logical-introducer, frame-word, [ "cold" ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-value, NEWLINE | logical-body )
@@ -2072,7 +2076,7 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl | signature-declaration, ";" ;
 braced-signature = logical-signature | grouped-signature | ":", CORE-NAME ;
-braced-function = "fn", place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
+braced-function = logical-introducer, place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"
             | "packed", CORE-NAME, "{", packed-field, ";", { packed-field, ";" }, "}"

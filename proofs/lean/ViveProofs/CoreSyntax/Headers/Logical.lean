@@ -15,7 +15,7 @@ open Header (bind_iff)
 
 abbrev LogicalHeader := Vive.Surface.Frame.Logical.Header
 
-def isPrivate (r : Row) := Vive.Source.RowHead.begins r.slice ["private","fn"]
+def isPrivate (r : Row) := Vive.Source.Bodies.privateHead r.slice
 
 def Authored (ctx : Context) (s : Scope) (r : Row) (overlay : Overlays) (h : LogicalHeader) :=
   (do
@@ -58,7 +58,7 @@ def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Calla
 def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   if ctx.exportedOnly && isPrivate r then
     ∃ tokens, lexFrame ctx.path r.slice.toString r.number = .ok tokens ∧
-      t = {s with calls := s.calls.hide (s.qualifier ++ tokens[2]!.text) (ctx.line r)} ∧ entry = .skip
+      t = {s with calls := s.calls.hide (s.qualifier ++ (Vive.Surface.Frame.Logical.explicitHeader tokens)[2]!.text) (ctx.line r)} ∧ entry = .skip
   else
     ∃ ov raw name c, Read ctx s r ov raw ∧
       let h := renamed ctx s raw

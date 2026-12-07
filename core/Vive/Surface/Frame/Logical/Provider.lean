@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.HeaderKinds
 import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Syntax.Lists
 import Vive.Core.IR.CCall
@@ -138,9 +139,19 @@ structure Prepared where
   mode : Option ArithmeticMode := none
   column : Nat := 0
 
+def implicitHeader (tokens : Array Token) (pos : Nat := 0) :=
+  tokens[pos]?.any (·.text == "private") && tokens[pos+1]?.any (fun t => Source.Bodies.implicitName t.text)
+
+/-- Use the authored modifier's site for the implicit marker. The
+    caller's name, grouped arguments and expression keep their sites. -/
+def explicitHeader (tokens : Array Token) :=
+  if implicitHeader tokens then
+    #[tokens[0]!,tokens[0]!.toSite.token "fn"] ++ tokens.extract 1 tokens.size
+  else tokens
+
 def prepareHeader (path : String) (input : Array Token) : Except String Prepared := do
   let exported := input[0]?.any (·.text == "pub")
-  let tokens := if exported then input.extract 1 input.size else input
+  let tokens := if exported then input.extract 1 input.size else explicitHeader input
   if tokens[0]?.any (·.text == "extern") then
     let read := if tokens[1]?.any (·.text == "region") then readRegion else readProvider
     let (ts,provider) ← read path tokens exported

@@ -40,7 +40,7 @@ private theorem quoted_path (name : String) : name.startsWith "\"" ↔ ∃ rest,
 
 theorem placeDeclaration_iff (ts : Array Token) (i : Nat) (scalar : Bool) :
     placeDeclaration ts i scalar ↔ Place ts i scalar := by
-  unfold placeDeclaration placeHead Vive.Surface.Frame.recordHead Place RecordHead PhysicalProc
+  unfold placeDeclaration placeHead Vive.Surface.Frame.placeKeywords Vive.Surface.Frame.Interface.keywords Vive.Surface.Frame.recordHead Place RecordHead PhysicalProc
   have look (j) : (ts[j]?.map (·.text)).getD "" = spelling ts j := rfl
   simp only [head_eq,←spelling_bang,look]
   generalize spelling ts (keywordAt ts i) = h

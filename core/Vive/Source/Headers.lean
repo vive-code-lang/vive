@@ -81,17 +81,6 @@ def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String 
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
   return ({s with codes,tables},#[← Frame.CodeColumns.header group d ctx.locate])
 
-def physicalHeads :=
-  [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-   ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
-   ["frame"],["method"],["private","method"],["import","proc"]]
-
-/-- At the start of a field row, write these names with explicit types
-    so an indented declaration cannot become a group of bare names. -/
-def declarationWord (name : String) :=
-  physicalHeads.any (fun ks => ks.head? == some name) ||
-    ["map","bind","mobile","sealed","opaque","signature","fn","places","struct"].contains name
-
 /-- Read both forms of a struct here so its implied permissions follow
     the complete field list. An ordinary product opens a block only
     when its header has no fields or permissions. -/
@@ -303,15 +292,15 @@ def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overl
   match ctx.header s r s.privateTypes with
   | .ok h => return (s.privateTypes,h)
   | .error e =>
-    unless s.privateTypes.isEmpty && RowHead.begins r.slice ["private","fn"] do throw e
+    unless s.privateTypes.isEmpty && Bodies.privateHead r.slice do throw e
     -- The first incomplete private header requests evidence from typed callers.
     let privateTypes ← PrivateTypes.infer ctx.path r.slice.str
     return (privateTypes,← ctx.header s r privateTypes)
 
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   -- An importer needs only the private procedure's name and location.
-  if ctx.exportedOnly && RowHead.begins r.slice ["private","fn"] then
-    let tokens ← Surface.lexFrame ctx.path r.slice.toString r.number
+  if ctx.exportedOnly && Bodies.privateHead r.slice then
+    let tokens := Frame.Logical.explicitHeader (← Surface.lexFrame ctx.path r.slice.toString r.number)
     return ({s with calls := s.calls.hide (s.qualifier ++ tokens[2]!.text) (ctx.line r)},.skip)
   let (privateTypes,h) ← ctx.resolve s r
   let h := {h with declaration := ctx.types.declaration h.declaration, codeNames := s.codeNames}
@@ -355,7 +344,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if Bodies.isSignatureDefault slice || starts ["signature"] then
     let headers ← Frame.Logical.signatureScope ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r)
     return {s with signatures := headers.signatures, defaults := headers.defaults}
-  if starts ["private","ambient"] then
+  if starts Bodies.ambientWords then
     let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | return s
     let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{ctx.path}:{r.number}: {msg}"
     let frame ← Signature.parse (← Ambient.signature op)

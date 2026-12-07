@@ -9,6 +9,7 @@ namespace Vive.Editor.Edits
 
 open Lean (Json toJson fromJson?)
 open Surface (Token)
+open Surface.Frame.Logical (explicitHeader)
 
 structure Input where
   file : String
@@ -33,6 +34,12 @@ private def valueRange (doc : Surface.Authoring.Document) (d : Surface.Decl) : D
   {name := d.name.text, start := offset doc d.span.1,
    body := (d.bodySpan.map fun b => offset doc b.1).getD stop, stop}
 
+private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token × Token × Token) := do
+  let row := explicitHeader (tokens.extract start (start+3))
+  let first ← row[0]?
+  let i := if ["pub","private","policy"].contains first.text then 1 else 0
+  return (first,← row[i]?,← row[i+1]?)
+
 /-- For a braced frame the lexer knows which delimiters belong to code.
     Keep visibility modifiers, which precede the physical header's site. -/
 private def frameRanges (doc : Document) (chars : Surface.Authoring.Document) :
@@ -47,13 +54,10 @@ private def frameRanges (doc : Document) (chars : Surface.Authoring.Document) :
     if t.text == "{" then depth := depth + 1
     if t.text == "}" then depth := depth - 1
     unless depth == 0 && (t.text == "}" || t.text == ";") do continue
-    let first := tokens[start]!
-    let head := if ["pub","private","policy"].contains first.text then start+1 else start
-    if let some block := body then
-      let tag := tokens[head]!
+    if let (some (first,tag,name),some block) := (declarationHead tokens start,body) then
       if ["fn","proc"].contains tag.text then
         ranges := ranges.insert tag.toSite.key {
-          name := tokens[head+1]!.text, start := offset chars first, body := offset chars block,
+          name := name.text, start := offset chars first, body := offset chars block,
           stop := offset chars t + 1 }
     start := i+1
     body := none
@@ -65,11 +69,8 @@ private def lineRanges (doc : Document) (chars : Surface.Authoring.Document) :
   let last := fun i => chars.starts[i]! + (lines[i]!.dropRightWhile (· == '\r')).length
   let mut ranges := {}
   for (row,i) in doc.rows.zipIdx do
-    let some t := row[0]? | continue
+    let some (t,head,name) := declarationHead row 0 | continue
     if t.column != 1 then continue
-    let h := if ["private","policy"].contains t.text then 1 else 0
-    let some head := row[h]? | continue
-    let some name := row[h+1]? | continue
     unless ["fn","proc","implements"].contains head.text do continue
     let mut body := chars.starts[i+1]?.getD (last i)
     let mut stop := last i

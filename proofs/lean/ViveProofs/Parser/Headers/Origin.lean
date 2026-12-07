@@ -43,6 +43,12 @@ theorem Tokens.site (h : Tokens path file ts table defaults qualifier out) (star
   exact ⟨posted.site.1.trans where_, (posted.site.2.1.trans row).trans (congrArg Site.line site),
     (posted.site.2.2.trans col).trans (congrArg Site.column site)⟩
 
+@[simp] theorem explicit_first (ts : Array Token) : (Vive.Surface.Frame.Logical.explicitHeader ts)[0]? = ts[0]? := by
+  unfold Vive.Surface.Frame.Logical.explicitHeader
+  by_cases live : 0 < ts.size
+  · split <;> simp [Array.getElem?_append,live,getElem!_pos ts 0 live]
+  · simp [Vive.Surface.Frame.Logical.implicitHeader,getElem?_neg ts 0 live]
+
 def Initial (ts : Array Token) (x : Token) :=
   (ts[0]? = some x ∧ x.text ≠ "pub") ∨ (Direct.word ts 0 = some "pub" ∧ ts[1]? = some x)
 

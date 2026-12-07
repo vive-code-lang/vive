@@ -80,6 +80,8 @@ def declarations (file : Option String) (vis : String) (mobile : Bool) : Parse (
   return [← readEntry file vis mobile]
 
 def readBatch (file : Option String) (ordinary : Bool) : Parse (List Entry) := do
+  let c ← get
+  if Logical.implicitHeader c.tokens c.pos then return [← logicalEntry file []]
   let vis ← visibility ordinary
   let mobile ← Surface.accept "mobile"
   declarations file vis mobile

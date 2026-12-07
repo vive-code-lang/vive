@@ -119,7 +119,7 @@ def packages(directory):
     plan = batch.inspect(client, ['go', 'read'])
     plan['edits']['../provider/lib.vive::read']['declaration'] = 'fn read(x y:word) -> z:word = x + y'
     plan['edits']['lib.vive::go']['body'] = '= both()?'
-    plan['edits']['lib.vive::both'] = dict(expect=None, declaration='private fn both() -> x:word = read(4,5)?')
+    plan['edits']['lib.vive::both'] = dict(expect=None, declaration='private both() -> x:word = read(4,5)?')
     plan['checks'] = [case('go', [], 9)]
     result = batch.apply(client, plan)
     assert result['changed_calls']['lib.vive::go']['after'] == ['lib.vive::both']

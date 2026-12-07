@@ -80,7 +80,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   -- ordinary path. Typed eligible nodes are kept as possible graph anchors.
   let ordinary := Frame.Logical.header path (some path) line text signatures defaults
   if ordinary.isOk && !collectTyped then return none
-  let (tokens,_,_) ← Frame.Logical.arithmeticHeader path (← lexFrame path text line)
+  let tokens := (← Frame.Logical.prepareHeader path (← lexFrame path text line)).tokens
   if tokens[3]?.any (fun t => [":","%"].contains t.text) || tokens[4]?.any (·.text == "%") then
     return none
   let tokens ← Frame.Logical.InputGroup.expand path signatures defaults tokens
@@ -112,9 +112,6 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
     live := live.push i
   return some ⟨name,line,all,live⟩
 
-private def logical (words : List String) : Bool :=
-  words.head? == some "fn" || words.take 2 == ["private","fn"] || words.take 2 == ["policy","fn"]
-
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
 private def headers (path : String) (spans : Comments.Spans) (collectTyped := false) :
@@ -129,8 +126,9 @@ private def headers (path : String) (spans : Comments.Spans) (collectTyped := fa
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy"].contains words.head! then words.drop 1 else words
-    if ["fn","proc"].contains (raw.head!) then
-      if let some name := raw[1]? then
+    let short := Bodies.shortHead text.toSubstring
+    if short || ["fn","proc"].contains (raw.head!) then
+      if let some name := raw[if short then 0 else 1]? then
         let bare := ((name.splitOn "<").head!.splitOn ":").head!
         let bare := Frame.symbolText ((Site.atPosition line 1).token bare)
         if names.contains bare then ambiguous := ambiguous.insert bare
@@ -140,7 +138,7 @@ private def headers (path : String) (spans : Comments.Spans) (collectTyped := fa
     else if words.head? == some "signature" then
       let (name,sig) ← Frame.Logical.signature path line text defaults signatures
       signatures := signatures.insert name sig
-    else if words.take 2 == ["private","fn"] then
+    else if Bodies.privateHead text.toSubstring then
       if let some h ← selected path text line signatures defaults collectTyped then out := out.push h
   return (out,names,ambiguous)
 
@@ -277,7 +275,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     if top text && (siblings || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
-    if top text && logical words then
+    if top text && Bodies.functionHead text.toSubstring then
       helper := byLine[line]?
       caller := false
       known := {}

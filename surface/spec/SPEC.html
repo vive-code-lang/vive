@@ -140,6 +140,7 @@ An explicit <code>..</code>, <code>..fields</code> or <code>..0</code> keeps its
 expansion rules. A physical invocation and the native interface
 still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.</p>
+<p>A private logical procedure can start with <code>private</code> and its name. For instance, <code>private identity n =&gt; n</code> declares the same procedure as <code>private fn identity n =&gt; n</code>. Use the explicit <code>fn</code> if the name starts with a declaration keyword such as <code>table</code>, or with a quoted token. The same rule applies in braced modules.</p>
 <p>A logical procedure can publish one value without giving its destination a name. <code>fn identity n =&gt; n</code> uses the module’s <code>places:</code> default as the result type. An indented body can follow <code>=&gt;</code> on the next line. The typed form <code>fn identity n:word -&gt; :word</code> also accepts an indented body or an expression introduced by <code>=</code>. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in <code>if try identity(.., answer)</code>. The destination is vacant on entry and becomes live on success.</p>
 <p>For an anonymous result, the last outermost line of an indented body
 may be a value. The line supplies the success role in the same way
@@ -1594,7 +1595,9 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
                 | &quot;goto&quot;, CORE-NAME, &quot;;&quot; | CORE-NAME, &quot;:&quot; | frame-block
                 | CORE-NAME, &quot;:=&quot;, logical-value, &quot;;&quot; | frame-operation ;
 frame-guard = &quot;guard&quot;, logical-values, [ &quot;else&quot;, CORE-NAME | &quot;-&gt;&quot;, CORE-NAME, &quot;,&quot;, CORE-NAME ], &quot;;&quot; ;
-logical-procedure = [ &quot;private&quot; | &quot;policy&quot; ], &quot;fn&quot;, frame-word, [ &quot;cold&quot; ], [ progress ],
+(* After &quot;private&quot; alone the name begins with an identifier outside the declaration keywords. *)
+logical-introducer = [ &quot;private&quot; | &quot;policy&quot; ], &quot;fn&quot; | &quot;private&quot; ;
+logical-procedure = logical-introducer, frame-word, [ &quot;cold&quot; ], [ progress ],
                     [ &quot;[&quot;, arithmetic-mode, &quot;]&quot; ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | &quot;:&quot;, CORE-NAME ),
                       ( &quot;=&quot;, logical-value, NEWLINE | logical-body )
@@ -1806,7 +1809,7 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
 braced-declaration = [ &quot;pub&quot; ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, &quot;;&quot; | braced-impl | signature-declaration, &quot;;&quot; ;
 braced-signature = logical-signature | grouped-signature | &quot;:&quot;, CORE-NAME ;
-braced-function = &quot;fn&quot;, place-name, [ progress ], braced-signature, ( frame-block | &quot;=&quot;, logical-value, &quot;;&quot; ) ;
+braced-function = logical-introducer, place-name, [ progress ], braced-signature, ( frame-block | &quot;=&quot;, logical-value, &quot;;&quot; ) ;
 braced-type = [ &quot;mobile&quot; ], record-header,
               [ permissions ], &quot;{&quot;, { record-field, &quot;;&quot; }, &quot;}&quot;
             | &quot;packed&quot;, CORE-NAME, &quot;{&quot;, packed-field, &quot;;&quot;, { packed-field, &quot;;&quot; }, &quot;}&quot;

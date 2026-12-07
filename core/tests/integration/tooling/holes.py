@@ -79,7 +79,7 @@ fn loan(x:ref<Pair>,y:ref<Pair>) -> result:ref<word>@x
     path.write_text("""fn pass<T>(take x:T, flag:word) -> y:T ! x
   if flag fail x
   return move x
-fn choose(take x:owner, flag:word) -> y:owner ! x = ??send
+private choose(take x:owner, flag:word) -> y:owner ! x = ??send
 """)
     hole, = query(path)
     text = "pass(move x, flag)?"
@@ -87,6 +87,11 @@ fn choose(take x:owner, flag:word) -> y:owner ! x = ??send
     assert call["types"] == ["owner"]
     assert call["bindings"][0]["err"] and not call["bindings"][0]["ok"]
     assert not query(path, send=text)
+
+    path.write_text("frame module keys; private choose(value:word) -> result:word = ??item;")
+    hole, = query(path)
+    assert "value" in options(hole)
+    assert not query(path, item="value")
 
     path.write_text("""fn duplicate<T>(x:T) -> y:T
   dup(y, x)

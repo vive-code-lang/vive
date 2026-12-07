@@ -121,19 +121,29 @@ theorem Mobile.span (h : Mobile s b t) : Span s t := by
   · exact .refl
 
 def DeclarationsBatch (file : Option String) (ordinary : Bool) (s : Cursor) (xs : List Entry) (t : Cursor) :=
-  ∃ vis u, Visibility ordinary s vis u ∧ ∃ b v, Mobile u b v ∧ Group file vis b v xs t
+  if Frame.Logical.implicitHeader s.tokens s.pos then ∃ x, Logical file [] s x t ∧ [x] = xs
+  else ∃ vis u, Visibility ordinary s vis u ∧ ∃ b v, Mobile u b v ∧ Group file vis b v xs t
 
 theorem batch_iff (ok : Terminated s.tokens) : Reads (Frame.readBatch file ordinary) s xs t ↔ DeclarationsBatch file ordinary s xs t := by
-  simp only [Frame.readBatch,reads_bind,visibility_iff,mobile_iff,DeclarationsBatch]
+  by_cases short : Frame.Logical.implicitHeader s.tokens s.pos
+  · simp [Frame.readBatch,DeclarationsBatch,short,logical_iff,and_assoc,exists_and_left]
+  simp only [Frame.readBatch,DeclarationsBatch,reads_bind,reads_get,short,Bool.false_eq_true,↓reduceIte,
+    pure_bind,visibility_iff,mobile_iff,and_assoc,exists_and_left,exists_eq_left']
   refine exists_congr fun vis => exists_congr fun u => and_congr_right fun vh =>
     exists_congr fun b => exists_congr fun v => and_congr_right fun mh => ?_
   exact group_iff ((vh.span.trans mh.span).tokens.symm ▸ ok)
 
 theorem DeclarationsBatch.span (h : DeclarationsBatch file ordinary s xs t) : Span s t := by
+  unfold DeclarationsBatch at h
+  split at h
+  · obtain ⟨_,g,_⟩ := h; exact g.span
   obtain ⟨_,_,v,_,_,b,d⟩ := h
   exact (v.span.trans b.span).trans d.span
 
 theorem DeclarationsBatch.nonempty (h : DeclarationsBatch file ordinary s xs t) : xs ≠ [] := by
+  unfold DeclarationsBatch at h
+  split at h
+  · obtain ⟨_,_,rfl⟩ := h; simp
   obtain ⟨_,_,_,_,_,_,g⟩ := h
   exact g.nonempty
 

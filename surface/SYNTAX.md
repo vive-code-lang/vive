@@ -101,7 +101,7 @@ fields become the two inputs of the tested call.
 ```vive
 places: word
 struct Point x y:word
-private fn ordered x y
+private ordered x y
   guard x < y
 fn width low high -> size
   p := Point(low high)
@@ -114,6 +114,10 @@ fn width low high -> size
 the caller returns 0. Use a comma around a mode or an expression,
 as in `update(edit buffer, start stop, x + 1)?`. In `max(x -y, 0)`
 the subtraction forms one argument.
+
+`private ordered` declares a helper visible in this module.
+`private fn ordered` means the same thing. Keep `fn` when generating
+a name that might itself be a declaration keyword such as `table`.
 
 A parenthesized signature can give its trailing integer inputs a
 literal default. In `fn fault(kind:word, detail:word=0)`, a call to

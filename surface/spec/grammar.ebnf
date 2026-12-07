@@ -256,7 +256,9 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block
                 | CORE-NAME, ":=", logical-value, ";" | frame-operation ;
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
-logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
+(* After "private" alone the name begins with an identifier outside the declaration keywords. *)
+logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
+logical-procedure = logical-introducer, frame-word, [ "cold" ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-value, NEWLINE | logical-body )
@@ -468,7 +470,7 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl | signature-declaration, ";" ;
 braced-signature = logical-signature | grouped-signature | ":", CORE-NAME ;
-braced-function = "fn", place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
+braced-function = logical-introducer, place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"
             | "packed", CORE-NAME, "{", packed-field, ";", { packed-field, ";" }, "}"

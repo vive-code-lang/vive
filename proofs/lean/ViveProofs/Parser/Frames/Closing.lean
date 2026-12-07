@@ -102,6 +102,9 @@ theorem Batch.close (h : Batch file value s xs t) : Closing t := by
   split at h
   · obtain ⟨_,_,_,_,_,stop,_,rfl⟩ := h
     exact .semi stop
+  unfold DeclarationsBatch at h
+  split at h
+  · obtain ⟨_,g,_⟩ := h; exact g.close
   obtain ⟨_,_,_,_,_,_,g⟩ := h
   cases g with
   | interface_ _ ds => exact ds.close

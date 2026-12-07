@@ -70,13 +70,15 @@ run_cmd
 
   unless decide (Parser.Layout.Emission.Update.Declared grammar) do
     throwError "the logical update shape and numeric operator table must match the parser"
-  let alias := "fn probe x:word -> out:word
+  let alias := "private probe x:word -> out:word
   let total:word
   total = x
   static for n in [al]
     tot{n} +%= 1
   out = total"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "alias" alias .logical)
+  let framed := "frame module keys; private choose(value:word) -> result:word = value;"
+  discard <| IO.ofExcept (Grammar.recognize grammar "frame-module" "private name" framed .mixed)
   for source in ["p.stamp += 1","xs[i].counter +%= 1"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "update" source .logical)
   for invalid in ["out === 1","xs[i] &&= true"] do

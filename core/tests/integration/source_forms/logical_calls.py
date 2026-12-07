@@ -62,7 +62,7 @@ def check_selected_window(work):
 type Wire = bytes<f32be>
 struct Step value:word
 
-private fn step edit cut -> result:Step
+private step edit cut -> result:Step
   cut += 1
   return Step(cut)
 private fn measure(left:Wire, a, right:Wire, b) -> code
@@ -93,7 +93,7 @@ private fn advance edit clock -> c:Cell<u8>
   return .(u8(clock))
 
 private fn digits a b c -> total = 100 * a + 10 * b + c
-private fn saved<T>(value:T) -> c:Cell<T> = .(value)
+private saved<T>(value:T) -> c:Cell<T> = .(value)
 private fn lend data:bytes -> part:bytes@data = data[..]
 private fn borrow p:&Packet -> row:&Packet@p = &p
 private fn octet c:&Cell<u8> -> value:u8 = c.low
@@ -166,7 +166,7 @@ fragment AddMeasures score collection
   static for _ value scale in collection
     score +%= value *% scale
 family Metric name collection
-  private fn name left right:word -> score:word
+  private name left right:word -> score:word
     score = 0
     expand AddMeasures score collection
 """)
