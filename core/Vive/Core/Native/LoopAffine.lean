@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Debug
+import Vive.Core.Native.PackedTranspose
 import Vive.Core.Optimize.Loops.Affine.Lower
 
 namespace Vive.Core.Native
@@ -59,8 +60,6 @@ private def pointAddress (base : String) (a : Access) (row column : String) : St
 private def packedSymbol (e : Emitter) (entry : Nat) : String :=
   e.helperSymbols (s!"transpose_{e.procedureId e.proc.decl.name}_{entry}")
 
-/-- Zip groups of 1, 2, 4, … lanes across pairs of rows. Each stage moves one
-    axis bit into the lane index. The final registers are in bit-reversed column order. -/
 private def packedTile (copy : Transpose) (lanes : Nat) : String := Id.run do
   let width := copy.input.width
   let input := pointAddress "src" copy.input "aff_row_start" "aff_column_start"
@@ -71,18 +70,9 @@ private def packedTile (copy : Transpose) (lanes : Nat) : String := Id.run do
     let dest := reg 0 row
     lines := lines.push s!"pack {dest}; (memcpy)(&{dest}, {input} + UINT64_C({row * copy.input.address.column}), sizeof(pack));"
   let levels := Nat.log2 lanes
-  for stage in [:levels] do
-    let bit := 2^stage
-    for row in [:lanes] do
-      let side := row &&& bit
-      let low := row - side
-      let mask := (List.range lanes).map fun lane =>
-        let group := lane / (2*bit) * bit + lane % bit
-        let half := if side == 0 then 0 else lanes / 2
-        toString (group + half + (if lane &&& bit == 0 then 0 else lanes))
-      lines := lines.push s!"pack {reg (stage+1) row} = __builtin_shufflevector({reg stage low}, {reg stage (low+bit)}, {String.intercalate ", " mask});"
+  lines := lines ++ PackedTranspose.zip lanes reg
   for row in [:lanes] do
-    let column := (List.range levels).foldl (fun index b => 2*index + ((row >>> b) &&& 1)) 0
+    let column := PackedTranspose.column levels row
     lines := lines.push s!"(memcpy)({output} + UINT64_C({row * copy.output.address.row}), &{reg levels column}, sizeof(pack));"
   return String.intercalate "\n" lines.toList
 

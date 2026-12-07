@@ -726,6 +726,18 @@ exceptional value need not slow the rest of the row.
 [Independent binary32 arithmetic](ieee/README.md#independent-packed-arithmetic)
 can commit the whole group even when a result is infinite or NaN.
 
+A counted loop can carry several independent floating-point accumulators.
+For example, `ordered_sums` reads three streams and adds each sample to
+its own sum. The GNU C schedule checks the entire input range, transposes
+a tile of samples into columns, and applies each column in order. It fills
+a short pack by repeating one active lane and reads the final samples
+individually. A NaN in any sum replays the original counted loop before
+publishing results, preserving scalar payload selection. The schedule
+requires masked exceptions and the ordinary floating-point controls.
+[Matcher and lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[scheduled updates](../Vive/Core/Native/StreamFold.lean),
+[three-stream example](../tests/integration/typed_lanes/maps.vive)
+
 ## What additional loop structure buys
 
 A known trip count and a stable descriptor can move repeated checks to the loop entry. A proven stride can separate writes and allow groups of iterations. A legal affine schedule can reorder a nest. A contiguous nest with a known outer trip and a single latch can also stay a C loop that Clang may unroll. The [historical implementation walkthrough](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/core/design/loop-optimizer.md#what-additional-loop-structure-buys) traces transfer, map, collection and affine cases at its recorded revision.

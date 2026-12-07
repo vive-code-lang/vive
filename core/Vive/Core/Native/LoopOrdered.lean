@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.StreamFold
 import Vive.Core.Optimize.Loops.Ordered
 import Vive.Core.Native.ByteAccess
 import Vive.Core.Native.Instructions
@@ -237,7 +238,7 @@ private def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat
 
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (region : Region) (c : Approved e.proc region) (holds : c.supported e.elisions.descriptors)
-    (version minimum : Nat) : Result Statement := do
+    (version minimum : Nat) (fold : List Statement) : Result Statement := do
   let t := c.trip
   if let some bulk := c.bulk then
     return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {",
@@ -258,7 +259,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         | _ => throw "terminal instruction in a counted loop"
       return Statement.mark (block pc) ++ " " ++ fieldProbe e c pc (stmt.mapJumps (fun name => names.getD name name))
     let decl := if minimum > 1 || c.arithmetic.bounded || !c.fit.separate.isEmpty then "{ uint64_t laps;" else "{"
-    return Statement.join "\n" ([Statement.text decl, "if (" ++ countedGuard e c minimum false ++ ") {",
+    return Statement.join "\n" ([Statement.text decl, "if (" ++ countedGuard e c minimum false ++ ") {"] ++ fold ++ [
       Statement.jump (block region.header)] ++ body.toList ++ (["}", "}"] : List Statement))
   let next := stem ++ "next"
   let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
@@ -284,6 +285,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
     sites := GuardedAccess.stream sites c holds field (some position)
   let mut body : Array Statement := #[
     "{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {"]
+  body := body ++ fold.toArray
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
   for (item,i) in c.motion.items.toList.zipIdx do
     body := body.push s!"uint64_t {cached i} = {initialWord e cached item.init};"
@@ -358,8 +360,9 @@ def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
   | .objects _ transfer _ => pure (transferObjects e transfer)
   | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do
+    let fold := ((Loops.StreamFold.select? e.effects e.proc region).map (StreamFold.render e)).toList
     let code ← variants.toList.zipIdx.mapM fun (c,i) =>
-      if holds : c.supported e.elisions.descriptors then emitCounted e cleanup mode region c holds i minimum
+      if holds : c.supported e.elisions.descriptors then emitCounted e cleanup mode region c holds i minimum (if i == 0 then fold else [])
       else pure (Statement.text "")
     return Statement.join "\n" code
 

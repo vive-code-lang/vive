@@ -11,6 +11,15 @@ fn converted_rows(keys:bytes, edit dst:mutbytes, rows width pitch:word)
       fp.of_word value raw
       dst.u32le[index] = value.bits ^ key
 
+fn ordered_sums(a b c:bytes, edit dst:mutbytes, n:word)
+  static expand src in [a b c]
+    sum_{src} := src.f32le[0]
+  for i in 1..n
+    static for src in [a b c]
+      sum_{src} += src.f32le[4 *% i]
+  static for j, src in [a b c]
+    dst.f32le[4 *% j] = sum_{src}
+
 fn subtract_broadcast(src:bytes, edit dst:mutbytes, n:word)
   offset = src.u32be[0]
   for i in ..n

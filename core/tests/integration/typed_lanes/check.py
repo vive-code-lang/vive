@@ -140,6 +140,17 @@ def map_frames():
     # The next product overflows, so only the first cell is written.
     yield Frame("lookup_after", (keys, cells), initial, (2**62 - 1,), False, selected[:4] + initial[4:])
 
+    # Three streams and a partial last tile. The middle +1 rounds away
+    # before cancellation, and no inactive lane changes the negative zero.
+    a = struct.pack("<7f", 2**24, 1, -2**24, 2, 3, 4, 5)
+    b = struct.pack("<f", -0.0) * 7
+    c = struct.pack("<7f", *range(7))
+    dst = bytes([173]) * 12
+    expected = struct.pack("<3f", 14, -0.0, 21)
+    yield Frame("ordered_sums", (a, b, c), dst, (7,), True, expected)
+    yield Frame("ordered_sums", (a, b, c[:-1]), dst, (7,), False, dst)
+    yield Frame("ordered_sums", (a, b, c), dst[:9], (7,), False, expected[:8] + dst[8:9])
+
     # The first subtraction rounds back to -2**24. The negative
     # last input of the second row must stop before the missing third.
     for width in (15, 16, 17):

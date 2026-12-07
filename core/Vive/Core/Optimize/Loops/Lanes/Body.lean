@@ -283,8 +283,18 @@ private def Lap.streamReads? (lap : Lap) (p : CheckedProc) (head : Nat)
     byView := byView.insert c.view c
   return { fitsPresence := !present.isEmpty && !endpoint, choices, byView }
 
+def Lap.enter (slots : Array Slot) (unitCursors : Array Nat) (known : List (Nat × UInt64))
+    (size : Nat) : Lap := Id.run do
+  let mut initial : Array (Option Value) := slots.mapIdx fun i s => if s.ty.isScalar then some (Value.input i) else none
+  for (i,n) in known do
+    if initial[i]? matches some (some (Value.input _)) then initial := initial.set! i (some (.literal n))
+  let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
+  -- Bound the expanded callees across the whole lap, including repeated
+  -- visits to the same acyclic helper from distinct call sites.
+  return ⟨{},initial,views,unitCursors,64 + 4 * size⟩
+
 /-- Follow one lap and retain each checked exit in source order. -/
-private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
+def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat)
     (arm : Option Bool) : Option (Lap × Option Condition × StreamReads) := do
   let mut endpoint := false
@@ -440,13 +450,8 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     prefixCursor? unitCursors relation.flip right left
   let slots := p.decl.slots.toArray
   let ty := fun (i : Nat) => slots[i]!.ty
-  let mut initial : Array (Option Value) := slots.mapIdx fun i s => if s.ty.isScalar then some (Value.input i) else none
-  for (i,n) in known do
-    if initial[i]? matches some (some (Value.input _)) then initial := initial.set! i (some (.literal n))
-  let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
-  -- Bound the expanded callees across the whole lap, including repeated
-  -- visits to the same acyclic helper from distinct call sites.
-  let start : Lap := ⟨{},initial,views,unitCursors,64 + 4 * members.size⟩
+  let start := Lap.enter slots unitCursors known members.size
+  let initial := start.frame
   let (lap,decision,streams) ← start.run? effects p ty inside members.size head first arm
   for t in decision.toList ++ (streams.choices.map ReadChoice.test).toList do
     let stable : Arg → Bool
