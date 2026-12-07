@@ -192,6 +192,36 @@ fn both(frame:bytes, tail:word) -> value:word
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "proc pick in x:word ok x err x
+  eq x 0 else skip
+  add x x 1
+skip: return ok
+end
+
+proc direct in a?:word ok a err a
+  set a 1
+  call pick a -> done done
+done:
+  return ok
+end
+
+proc joined in a?:word b?:word ok a b err a b
+  set a 1
+  set b 0
+  call pick a -> visit done
+visit:
+  parallel pick a | pick b -> done done done done done
+done:
+  return ok
+end")
+  for root in ["direct","joined"] do
+    let (graph,_) ← IO.ofExcept (input.prepareRoots root)
+    let plan := Vive.Core.ContextCalls.prepare graph root {}
+    if plan.choices.contains "pick" != (root == "direct") then
+      throwError "incorrect specialization of the shared worker in {root}"
+
+run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
     "fn same(a b:view<i16>) -> ok:word = a == b")
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input "same")
