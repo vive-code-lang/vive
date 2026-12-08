@@ -43,6 +43,12 @@ private theorem retained {flag : Bool} (wrap : (if flag then assemblyHeader ts h
   · cases wrap
     exact ⟨site,has⟩
 
+private theorem boundHeader (s : Vive.Source.Headers.Scope) (d : Vive.Source.Declaration) :
+    (s.bindProvider d).header = d.header := by
+  simp only [Vive.Source.Headers.Scope.bindProvider, Id.run, pure]
+  repeat' split
+  all_goals rfl
+
 theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.toList) :
     Point ctx.path ctx.file r.number r.slice.toString (renamed ctx s raw).declaration.header := by
   obtain ⟨ts,read,header⟩ := bind_ok h.1
@@ -59,7 +65,7 @@ theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.to
   have origin := parsed.point scan one (fun x before => first (same x before))
   obtain ⟨p,has,_⟩ := parsed.procedure
   obtain ⟨first,proc⟩ := retained wrap origin has
-  simp only [renamed,TypeNames.declaration,proc]
+  simp only [renamed,boundHeader,TypeNames.declaration,proc]
   split
   · exact first
   exact ⟨first.file,first.number,first.spelling⟩
