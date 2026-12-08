@@ -3,6 +3,19 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.CallPlacement
 
+private def afterJumps? (p : CheckedProc) (pc : Nat) : Option Instr :=
+  (p.followJumps? pc).bind fun i => p.code[i]?
+
+/-- Both continuations return the status of the call, following unconditional jumps. -/
+def propagates (p : CheckedProc) (yes no : Nat) : Bool :=
+  (afterJumps? p yes matches some (.ret true)) && (afterJumps? p no matches some (.ret false))
+
+/-- A single call after any jumps at entry. Both exits forward their status. -/
+def directForwardTarget? (p : CheckedProc) : Option String := do
+  let .step (.call target ..) yes no ← afterJumps? p 0 | none
+  guard (propagates p yes no)
+  return target
+
 /-- An adapter passes its frame to one callee. A resident editor can also
     split a record, lend a place and restore it on either exit. -/
 def forwardTarget? (p : CheckedProc) (resident := false) : Option String := Id.run do

@@ -34,9 +34,9 @@ theorem independent {a b x y width : Nat} (left : a < width) (right : b < width)
     Nat.mod_eq_of_lt left,Nat.mod_eq_of_lt right] using h
 
 private def increment (p : CheckedProc) (start : Nat) (home : Nat) (amount : Arg) : Option Nat := do
-  let .step (.bin .add dst x y) next _ := p.code[← followJumps? p start]! | none
+  let .step (.bin .add dst x y) next _ := p.code[← p.followJumps? start]! | none
   guard (dst == home && ((x == .reg home && y == amount) || (y == .reg home && x == amount)))
-  followJumps? p next
+  p.followJumps? next
 
 private def bound (inputs : Nat → Nat) (terms : Array Nat) : Value → Nat
   | .literal n => n.toNat | .input i => inputs i | .term k => terms[k]!
@@ -101,7 +101,7 @@ private structure Nest where
 private def geometry (p : CheckedProc) (outer inner : Region) : Option Nest := do
   let #[latch] := outer.latches | none
   let .step (.cmp .lt (.reg channel) stride) first finish := p.code[latch]! | none
-  let start ← followJumps? p first
+  let start ← p.followJumps? first
   guard (start == outer.header && !outer.contains finish)
   let (test,idx,stop,step,next) ← inner.members.findSome? fun pc => match p.code[pc]! with
     | .step (.cmp .lt (.reg i) stop) step next =>
@@ -127,7 +127,7 @@ private def initializers (p : CheckedProc) (outer inner : Region) (nest : Nest) 
     else
       let .lit n := x | none
       seeds := (d,n) :: seeds
-    pc ← followJumps? p to_
+    pc ← p.followJumps? to_
   guard (entered && pc == inner.header)
   return seeds
 
@@ -147,7 +147,7 @@ private def point (effects : EffectPlan) (p : CheckedProc) (inner : Region) (nes
       | .byteLoad .. | .byteStore .. | .set .. | .bin .. | .select .. | .drop .. | .clear .. | .move .. =>
         lap.primitive (fun i => slots[i]!.ty) op
       | _ => none
-    pc ← followJumps? p yes
+    pc ← p.followJumps? yes
   guard (pc == nest.test && !lap.body.readsAfterStore && lap.body.windows.isEmpty)
   return lap
 

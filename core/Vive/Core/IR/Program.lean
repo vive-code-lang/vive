@@ -35,6 +35,13 @@ def CheckedProc.occupied (p : CheckedProc) := p.occupancy.map Occupancy.mask
 /-- The checked frame allocation, shared by executable semantics and native targets. -/
 @[inline] def CheckedProc.code (p : CheckedProc) := p.graph.frame
 
+/-- Find the next instruction, declining cycles of unconditional jumps. -/
+def CheckedProc.followJumps? (p : CheckedProc) (pc : Nat) : Option Nat := Id.run do
+  let mut next := pc
+  for _ in [:p.code.size] do
+    if let .jump i := p.code[next]! then next := i else return some next
+  return none
+
 structure Checked where
   records : List Record
   procs : List CheckedProc

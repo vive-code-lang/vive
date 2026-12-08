@@ -3,13 +3,6 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.Loops
 
-/-- Find the next instruction, declining cycles of unconditional jumps. -/
-def followJumps? (p : CheckedProc) (pc : Nat) : Option Nat := Id.run do
-  let mut next := pc
-  for _ in [:p.code.size] do
-    if let .jump i := p.code[next]! then next := i else return some next
-  return none
-
 /-- A typed assignment preserves its source when the representations
     agree and the destination has no narrower value constraint. -/
 def copiedOperand? : ScalarInstr → Option Arg

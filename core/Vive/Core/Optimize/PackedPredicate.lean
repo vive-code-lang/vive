@@ -87,19 +87,19 @@ structure Plan extends Address where
 def Plan.lanes (p : Plan) := 64 / p.layout.bytes
 
 private def bumps (p : CheckedProc) (head cursor pc : Nat) : Bool := Id.run do
-  let some bump := Loops.followJumps? p pc | return false
+  let some bump := p.followJumps? pc | return false
   let some next := ByteScan.bump? p cursor bump | return false
-  return Loops.followJumps? p next == some head
+  return p.followJumps? next == some head
 
 private def takeTest? (p : CheckedProc) (head cursor finish : Nat) (limit : Arg)
     (setup : List Calculation) (view field : Nat) (offset : Arg) (layout : ByteLayout)
     (next short : Nat) : Option Plan := do
   guard (layout.bytes matches 2 | 4 | 8)
-  let pc ← Loops.followJumps? p next
+  let pc ← p.followJumps? next
   -- A plain equality scan already has competing copy and search plans.
   let .step (.bin .band masked (.reg slot) (.lit mask)) next _ ← p.code[pc]? | none
   guard (slot == field)
-  let (t,yes,no) ← ByteScan.testAt? p (← Loops.followJumps? p next) masked
+  let (t,yes,no) ← ByteScan.testAt? p (← p.followJumps? next) masked
   let .lit bound := t.bound | none
   let onTrue := bumps p head cursor no
   guard (onTrue != bumps p head cursor yes)

@@ -29,14 +29,14 @@ private structure Read where
   temporary : Bool
 
 private def operand? (p : CheckedProc) (head pc i : Nat) : Option Read := do
-  let pc ← followJumps? p pc
+  let pc ← p.followJumps? pc
   match ← p.code[pc]? with
   | .step (.object (.read val src (.reg j) _)) store _ =>
     guard (i == j)
     return ⟨.copy src,val,store,true⟩
   | .step (.borrowCell loan src (.reg j)) read _ =>
-    let .step (.scalar val (.project via ⟨true,[]⟩)) endLoan _ ← p.code[← followJumps? p read]? | none
-    let .step (.drop discarded) store _ ← p.code[← followJumps? p endLoan]? | none
+    let .step (.scalar val (.project via ⟨true,[]⟩)) endLoan _ ← p.code[← p.followJumps? read]? | none
+    let .step (.drop discarded) store _ ← p.code[← p.followJumps? endLoan]? | none
     guard (i == j && via == loan && discarded == loan && !p.occupiedAt head loan)
     return ⟨.copy src,val,store,true⟩
   | .step (.scalar val op) store _ => return ⟨.fill (← copiedOperand? op),val,store,true⟩
@@ -51,22 +51,22 @@ private def lengthAt? (p : CheckedProc) (pc : Nat) : Option (Nat × Nat × Nat) 
 
 private def indexedOutput? (p : CheckedProc) (head i finish : Nat) (src : Read) :
     Option (ObjectOutput × Ty × ObjectShape) := do
-  let .step (.object (.write view (.reg j) value shape)) next _ ← p.code[← followJumps? p src.store]? | none
+  let .step (.object (.write view (.reg j) value shape)) next _ ← p.code[← p.followJumps? src.store]? | none
   guard (j == i && src.value == value && p.occupiedAt head view)
   let .view true elem := (← p.decl.slots[view]?).ty | none
   let next ← if !src.temporary then pure next else do
-    let .step (.clear discarded) advance _ ← p.code[← followJumps? p next]? | none
+    let .step (.clear discarded) advance _ ← p.code[← p.followJumps? next]? | none
     guard (discarded == value)
     pure advance
-  let step ← WordUpdate.read? p (← followJumps? p next)
-  guard (step.slot == i && step.delta == 1 && (← followJumps? p step.yes) == head)
+  let step ← WordUpdate.read? p (← p.followJumps? next)
+  guard (step.slot == i && step.delta == 1 && (← p.followJumps? step.yes) == head)
   return (.indexed view i finish,elem,shape)
 
 private def appendOutput? (p : CheckedProc) (head buf : Nat) (lastIndex : Option Nat) (src : Read) :
     Option (ObjectOutput × Ty × ObjectShape) := do
-  let .step (.put owner value) next _ ← p.code[← followJumps? p src.store]? | none
+  let .step (.put owner value) next _ ← p.code[← p.followJumps? src.store]? | none
   guard (buf == owner && value == src.value && src.temporary &&
-    (← followJumps? p next) == head && p.occupiedAt head buf)
+    (← p.followJumps? next) == head && p.occupiedAt head buf)
   let .buf elem := (← p.decl.slots[buf]?).ty | none
   guard elem.isScalar
   return (.append buf lastIndex,elem,.scalar elem)
@@ -75,9 +75,9 @@ private def appendOutput? (p : CheckedProc) (head buf : Nat) (lastIndex : Option
     must end before the store and temporary values must die before the latch. -/
 def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
   let length := lengthAt? p head
-  let test ← if let some (_,_,pc) := length then followJumps? p pc else pure head
+  let test ← if let some (_,_,pc) := length then p.followJumps? pc else pure head
   let .step (.cmp .lt (.reg i) limit) body finish ← p.code[test]? | none
-  let body ← followJumps? p body
+  let body ← p.followJumps? body
   -- A second read of the same length can leave a named index live on exit.
   let (index,read) ← match length,lengthAt? p body with
     | some (_,buf,_), some (j,owner,next) => do
