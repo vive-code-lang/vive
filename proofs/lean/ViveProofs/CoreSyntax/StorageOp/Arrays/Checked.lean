@@ -24,7 +24,8 @@ theorem checked_iff (h : Active arrayOps key) :
     ←array_length_iff (p := p),←slice_open_iff (p := p),←slice_length_iff (p := p),←slice_get_iff (p := p),
     ←slice_equal_iff (p := p)]
   all_goals try rfl
-  all_goals simp only [Find,Args.three,bind_iff,typed_iff,pure,Except.pure,Except.ok.injEq,exists_and_left]
+  all_goals simp only [Find,Args.three,Table,bind_iff,typed_iff,pure_bind,refused_bind,forbid,Types.each_iff,
+    Bool.or_eq_true,decide_eq_true_eq,not_or,Nat.not_lt,pure,Except.pure,Except.ok.injEq,exists_and_left,and_assoc,true_and,exists_const]
   all_goals rfl
 
 theorem tagged (h : Meaning rs s ws op) : Tagged arrayOps ws := by

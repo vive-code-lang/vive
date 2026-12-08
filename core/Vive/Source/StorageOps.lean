@@ -119,6 +119,7 @@ def arrayOps : Section where
   more := [
     family "view.project" [] [.place,.place,.word] (some .name),
     family "view.len" ["array.len","array.fill","slice.len","slice.view"] [.place,.place],
+    family "slice.table" [] [.place,.place] (some .place),
     family "view.read" ["array.get","slice.get"] [.place,.place,.word],
     family "view.write" ["array.exchange","slice.exchange"] [.place,.word,.place],
     family "slice.find_byte" ["slice.rfind_byte","slice.equal","slice.eq_words"] [.place,.place,.place],
