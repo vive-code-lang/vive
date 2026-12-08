@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.475 / contract 488.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1301db22da3d89c3a49c4519a7f422c4494802f3`.
+> **Paired edition 0.1-draft.476 / contract 489.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3f8ae8726766a8c49c324d2faa4f9be366079510`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2312,6 +2312,7 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
                     | [ "pub" ], "imports", CORE-NAME, { CORE-NAME }, NEWLINE
                     | "pub", "import", frame-word, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
+                    | "namespace", CORE-NAME, "for", CORE-NAME, NEWLINE
                     | "namespace", "types", IDENT, NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT

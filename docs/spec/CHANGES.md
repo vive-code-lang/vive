@@ -4,6 +4,77 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 476 / contract 489 — Reuse operations across records and libraries
+
+Full procedure names and host layouts stay valid. Repack a library to
+publish new receiver names or include typed operations forwarded from a
+provider. Clients can then link using the archive alone.
+
+**Writing procedures**
+
+- With [`namespace vector for Vector`](../../surface/SYNTAX.md#call-a-method-on-a-place),
+  a caller can write `queue.push(move item)?`. A type-specific method
+  or a visible free `push` takes precedence. Use the full name if two
+  libraries offer the same shorthand (VC-004, VC-012).
+- A call alone in a [match arm](../../surface/SYNTAX.md#continue-after-a-call-in-a-match)
+  returns from the procedure. Write `=> invoke save(edit item)?` to
+  continue after the match. A one-line `guard` also continues on
+  success. If a call in a loop introduces a scalar result, the name
+  starts vacant on every visit, even with a fallback assignment (VC-012).
+- A [fragment](../../surface/SYNTAX.md#capture-a-value-in-a-fragment) can
+  keep its bindings private with `local ..`. Local functions resolve
+  in their lexical scope and can use `=>` for one default-typed result.
+  A [family](../../surface/SYNTAX.md#choose-arithmetic-defaults) can
+  supply arithmetic defaults. Write `defaults ..Counters word checked`
+  to override its mode (VC-001, VC-012, VC-015).
+
+**Owning and borrowing collections**
+
+- A [private product](../../surface/SYNTAX.md#construct-records-from-named-inputs)
+  can declare `derive zero(mask: word.max)`. A typed `..0` initializes
+  the mask and recursively constructs the other fields, even in a module
+  that cannot see them. Ordinary field defaults stay independent (VC-004).
+- [`WithSlot`](../../core/design/packages.md#keep-private-state-between-c-or-c-calls)
+  restores an edited resident on fall-through or propagated refusal.
+  An explicit `fail` skips refusal handlers. Use `guard` when they
+  must run (VC-004, VC-005).
+- [`UpdateMapValue`](../../core/std/owned-collections.md#edit-one-binding-or-several)
+  retains edits to an existing value on refusal and inserts a fresh value
+  only on success. Use [`ids.intern_row(move key, edit rows, move initial)?`](../../core/std/owned-collections.md#use-a-hash-map)
+  for an append-only index. A repeated key keeps its row. Refusal returns
+  both offers without assigning an ID (VC-004, VC-005).
+- [`all_bits_valid<T>()`](../../core/tests/integration/objects/README.md#measure-storage-without-creating-it)
+  reports whether every field bit pattern of a C object is valid.
+  Byte loans must also account for padding. [Borrowed sorts](../../core/tests/integration/object_views/README.md)
+  can repair longer runs if each read is guaranteed to succeed (VC-005).
+- [`instantiate StableRadixFields order Row [time station]`](../../core/std/README.md#sort-rows-or-indices-by-one-or-more-keys)
+  sorts stably by station, then time, using each field’s integer ordering.
+  [Floating-point order keys](../../core/std/primitives.md) let callers choose
+  where NaNs sort and treat both zeros as equal. [`uleb64_prefix`](../../core/std/serialization.md#binary-frames)
+  classifies short, overflowing and redundant encodings (VC-001, VC-014).
+
+**Native callers and optimization**
+
+- Use [`VIVE_CODE_TABLES`](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+  to enumerate public code families and their members from C or C++.
+  [Place workers together](../../core/design/packages.md#compile-a-host-export-with-its-callees)
+  to share private callees. Use `separate` to keep a worker on the external ABI.
+  Inline entries can initialize empty local stores. A small literal
+  constructor can share the caller’s compilation unit (VC-013).
+- Use [`instructions .. low high:%zmm[2..4]`](../../core/spec/SPEC.md#native-assembly)
+  to bind register names. [Prefetch](../../core/std/native/prefetch.vive)
+  requires a separate grant. [Transpose](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
+  can extract a prefix of each packed record in blocks (VC-013).
+- [Core](../../core/design/loop-optimizer.md) carries disjointness through
+  returned loans, selects read widths before loops and shares repeated
+  field encodings. It can narrow bounded casts and combine pure Boolean
+  comparisons. [Ambient unsigned conversion](../../core/design/ieee/README.md)
+  rounds a full word to binary64 under the caller’s rounding mode (VC-001, VC-003).
+  When a constant travels through several calls, the proof records which
+  callers supplied it. The emitted-C proof covers only some optimized
+  reads, fills and masks. Check the scalar export with
+  `vive coverage FILE ENTRY --without loop-lowering` (VC-016).
+
 ## Draft 475 / contract 488 — Shared layouts, templates and host results
 
 Existing host signatures and data layouts are unchanged. Check [published templates](../../core/design/packages.md#publish-source-templates) on upgrade. Each selected file now publishes the templates it re-exports. If two definitions share a name, make an implementation dependency private or give one definition a distinct name (VC-012, VC-015). Repack older archives if they share the [vector initializer](../../core/std/owned-vector.md#start-with-a-repeated-value) with a new source dependency. It now lives in its own module.
@@ -10297,3 +10368,5 @@ Interface review at `cd68e65bf47f2a505222514618c422e83b014cc8`: Reviewed draft 4
 Interface review at `f39d22b8431ebb6f0fc94c26a07910a12e579931`: Reviewed returned loans, template selection, scalar sets, checked memory traversals and native host interfaces.
 
 Interface review at `1301db22da3d89c3a49c4519a7f422c4494802f3`: Reviewed draft 475 signed set examples and numeric template scope. The binary64 ceiling and truncation keep their proved formulas.
+
+Interface review at `3f8ae8726766a8c49c324d2faa4f9be366079510`: Reviewed draft 476 source scope, receiver calls, empty values, match continuations, type queries, checked transfers, stable merge, native precision and their paired examples.
