@@ -33,10 +33,8 @@ def code (shift : String) : List Instr :=
    .step (.pack 5 [14, 15, 7, 8]) 19 19,
    .step (.pack 0 [4, 5, 6]) 20 20,
    .ret false,
-   .step (.endLoans [22]) 22 22,
-   .jump 7,
-   .step (.endLoans [22]) 24 24,
-   .jump 18]
+   .step (.endLoans [22]) 7 7,
+   .step (.endLoans [22]) 18 18]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   shift : Target p

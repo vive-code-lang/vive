@@ -15,7 +15,7 @@ namespace Skew
 def code (peek find take skip : String) : List Instr :=
   [.step (.set 8 (.lit 0)) 1 1,
    .step (.call peek [] [0, 2, 8, 6] []) 2 11,
-   .step (.call find [] [1, 6, 7] []) 12 14,
+   .step (.call find [] [1, 6, 7] []) 12 13,
    .step (.set 9 (.lit 1)) 4 4,
    .jump 6,
    .step (.set 9 (.lit 0)) 6 6,
@@ -25,10 +25,8 @@ def code (peek find take skip : String) : List Instr :=
    .step (.call skip [] [0, 2, 4] []) 10 11,
    .jump 1,
    .ret false,
-   .step (.endLoans [6, 7]) 13 13,
-   .jump 3,
-   .step (.endLoans [6]) 15 15,
-   .jump 5]
+   .step (.endLoans [6, 7]) 3 3,
+   .step (.endLoans [6]) 5 5]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   peek : Target p
@@ -88,11 +86,11 @@ theorem read (t : Trees) (g : Layout p q t.a.projection) (ok : Prepared t.a 0 a 
     refine At.call g.find (g.body.site 2) (·.set 7 (member t.b.toStore hit)) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     cases hit with
     | none =>
-      refine At.clear (g.body.site 14) 6 rfl (At.jump (g.body.site 15) ?_)
+      refine At.clear (g.body.site 13) 6 rfl ?_
       refine At.write (g.body.site 5) 9 0 rfl ?_
       exact At.rebase (go false h live) rfl
     | some j =>
-      refine At.advance (g.body.site 12) (ok:=true) (t:=pos t w i a s) (after:=m) rfl (At.jump (g.body.site 13) ?_)
+      refine At.advance (g.body.site 12) (ok:=true) (t:=pos t w i a s) (after:=m) rfl ?_
       refine At.write (g.body.site 3) 9 1 rfl (At.jump (g.body.site 4) ?_)
       exact go true h live s
   · simp only [Side.key,visit,live,↓reduceIte,Option.isSome_none,Bool.false_eq_true]

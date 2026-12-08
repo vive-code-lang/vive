@@ -19,11 +19,10 @@ def actuals (bound : Bool) := if bound then [6,1,2,3,5] else [4,1,3]
 def code (bound : Bool) (get : String) : List Instr :=
   let i := out bound
   [.step (.borrow (i+2) 0 ⟨true,[0]⟩) 1 1,
-   .step (.call get [] (actuals bound) []) 2 6,
-   .step (.borrow i (i+1) ⟨true,[0]⟩) 3 3,
-   .jump 8,.ret true,.ret false,
-   .step (.endLoans [i+2]) 7 7,.jump 5,
-   .step (.endLoans [i+1,i+2]) 9 9,.jump 4]
+   .step (.call get [] (actuals bound) []) 2 5,
+   .step (.borrow i (i+1) ⟨true,[0]⟩) 6 6,.ret true,.ret false,
+   .step (.endLoans [i+2]) 4 4,
+   .step (.endLoans [i+1,i+2]) 3 3]
 
 def Impl (p : Checked) (q : CheckedProc) (proj : StructuralKeys.Plan) : Bool → Type
   | true => Bound.Layout p q proj
@@ -68,13 +67,13 @@ private theorem project {v : Arena} {flags : Flags} {rank : Option Nat} (g : Lay
     (by cases flags <;> apply Nat.le_refl) (restore_set (by cases flags <;> simp [actuals,out,i]) (by cases flags <;> rfl)) ?_
   cases rank with
   | none =>
-    refine At.advance (g.body.site 6) (ok:=true) (t:=s) (after:=m) (by cases flags <;> rfl) (At.jump (g.body.site 7) ?_)
-    exact At.finish (g.body.site 5) (args v needle flags none) (by cases flags <;> rfl) ⟨rfl,rfl,rfl⟩
+    refine At.advance (g.body.site 5) (ok:=true) (t:=s) (after:=m) (by cases flags <;> rfl) ?_
+    exact At.finish (g.body.site 4) (args v needle flags none) (by cases flags <;> rfl) ⟨rfl,rfl,rfl⟩
   | some j =>
     let k := ref (v.key j)
-    refine At.borrow (g.body.site 2) (v.key j) (by cases flags <;> rfl) (At.jump (g.body.site 3) ?_)
-    refine At.advance (g.body.site 8) (ok:=true) (t:=slots v needle flags k) (after:=m) (by cases flags <;> rfl) (At.jump (g.body.site 9) ?_)
-    exact At.finish (g.body.site 4) (args v needle flags k) (by cases flags <;> rfl) ⟨rfl,rfl,rfl⟩
+    refine At.borrow (g.body.site 2) (v.key j) (by cases flags <;> rfl) ?_
+    refine At.advance (g.body.site 6) (ok:=true) (t:=slots v needle flags k) (after:=m) (by cases flags <;> rfl) ?_
+    exact At.finish (g.body.site 3) (args v needle flags k) (by cases flags <;> rfl) ⟨rfl,rfl,rfl⟩
 
 theorem get {v : Arena} (g : Layout p q v.projection false) (x : Lookup v) (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v x.needle none none)) m x.rank.isSome

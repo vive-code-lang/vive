@@ -17,16 +17,14 @@ def code (find : String) : List Instr :=
    .step (.set 13 (.lit 0)) 3 3,
    .step (.set 14 (.lit 0)) 4 4,
    .step (.borrow 3 1 ⟨false,[]⟩) 5 5,
-   .step (.call find [] [4, 5, 3, 7, 12, 13, 14] []) 11 13,
+   .step (.call find [] [4, 5, 3, 7, 12, 13, 14] []) 11 12,
    .step (.set 2 (.lit 1)) 7 7,
    .jump 9,
    .step (.set 2 (.lit 0)) 9 9,
    .step (.pack 0 [4, 5, 6, 7, 8, 9, 10, 11]) 10 10,
    .ret true,
-   .step (.endLoans [3]) 12 12,
-   .jump 6,
-   .step (.endLoans [3]) 14 14,
-   .jump 8]
+   .step (.endLoans [3]) 6 6,
+   .step (.endLoans [3]) 8 8]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   find : Target p
@@ -59,11 +57,11 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
   refine At.call g.find (g.body.site 5) (fun s => ((s.set 12 (reg a)).set 13 (reg i)).put 14 hit) ran rfl
     (by exact Nat.le_refl 7) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
   cases b
-  · refine At.clear (g.body.site 13) 3 rfl (At.jump (g.body.site 14) ?_)
+  · refine At.clear (g.body.site 12) 3 rfl ?_
     refine At.write (g.body.site 8) 2 0 rfl ?_
     refine Records.pack (g.body.site 9) (Replace.original v) rfl ?_
     exact At.finish (g.body.site 10) (args x (word 0)) rfl ⟨rfl,rfl,rfl⟩
-  · refine At.clear (g.body.site 11) 3 rfl (At.jump (g.body.site 12) ?_)
+  · refine At.clear (g.body.site 11) 3 rfl ?_
     refine At.write (g.body.site 6) 2 1 rfl (At.jump (g.body.site 7) ?_)
     refine Records.pack (g.body.site 9) (Replace.original v) rfl ?_
     exact At.finish (g.body.site 10) (args x (word 1)) rfl ⟨rfl,rfl,rfl⟩

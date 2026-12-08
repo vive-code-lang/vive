@@ -57,8 +57,7 @@ def code (take : String) : List Instr :=
   [.step (.call take [] [0, 1, 2, 3] []) 3 2,
    .ret true,
    .ret false,
-   .step (.endLoans [3]) 4 4,
-   .jump 1]
+   .step (.endLoans [3]) 1 1]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   take : Target p
@@ -84,7 +83,7 @@ theorem worker (g : Layout p q) (h : Prepared v 0 s i) (lt : i < v.n) :
     refine At.call g.take (g.body.site 0)
       (fun u => ((u.set 1 (own v (i+1) t)).set 2 (reg (count_ v (i+1)))).set 3 (ref (v.key i))) step rfl
       (by exact Nat.le_refl 4) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
-    refine At.clear (g.body.site 3) 3 rfl (At.jump (g.body.site 4) ?_)
+    refine At.clear (g.body.site 3) 3 rfl ?_
     exact At.finish (g.body.site 1) (args v (i+1) t) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨_,ran⟩ := proof
   exact ⟨_,t,ran,ok,same⟩

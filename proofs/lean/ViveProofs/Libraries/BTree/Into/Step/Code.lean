@@ -25,7 +25,7 @@ def code (start_ step : String) : List Instr :=
    .step (.cmp .eq (.reg 12) (.reg 13)) 7 8,
    .step (.call start_ [] [3, 6, 12, 7, 1] []) 8 19,
    .step (.set 14 (.lit 0)) 9 9,
-   .step (.call step [] [3, 6, 12, 1, 14] []) 21 23,
+   .step (.call step [] [3, 6, 12, 1, 14] []) 20 21,
    .step (.stake 5 (.reg 14) 2) 11 17,
    .step (.cmp .eq (.reg 1) (.lit 0)) 12 14,
    .step (.set 9 (.reg 12)) 13 13,
@@ -35,12 +35,9 @@ def code (start_ step : String) : List Instr :=
    .ret true,
    .step (.pack 0 [4, 5, 6, 7, 8, 9, 10]) 18 18,
    .ret false,
-   .step (.endLoans [3]) 20 20,
-   .jump 17,
-   .step (.endLoans [3]) 22 22,
-   .jump 10,
-   .step (.endLoans [3]) 24 24,
-   .jump 17]
+   .step (.endLoans [3]) 17 17,
+   .step (.endLoans [3]) 10 10,
+   .step (.endLoans [3]) 17 17]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   open_ : Target p

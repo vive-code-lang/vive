@@ -48,7 +48,7 @@ private theorem begin_ (u : Bank) :
     have bound := cut.1
     have here : rest x.reverse 0 v.n = k := by simp [rest,empty,show k = 0 by omega]
     refine testZero (i:=v.root) (w.body.site 5) (by rw [zero.1]; decide) rfl (fun _ => ?_) (fun no => (no zero.1).elim)
-    refine At.clear (w.body.site 43) 7 rfl (At.jump (w.body.site 44) ?_)
+    refine At.clear (w.body.site 43) 7 rfl ?_
     exact At.rebase (goal start (here ▸ made.toPreparedAt)) rfl
   · have small : v.root < UInt64.size := by
       cases t with

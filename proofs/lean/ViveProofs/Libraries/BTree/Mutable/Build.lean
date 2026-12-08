@@ -16,18 +16,15 @@ def code (target attach : String) : List Instr :=
    .step (.set 9 (.lit 1)) 2 2,
    .step (.borrow 7 0 ⟨false,[]⟩) 3 3,
    .step (.call target [] [7, 8, 2, 4] []) 4 10,
-   .step (.call target [] [7, 9, 3, 5] []) 12 14,
+   .step (.call target [] [7, 9, 3, 5] []) 11 12,
    .step (.pack 6 [2, 3, 4, 5]) 6 6,
    .step (.call attach [] [0, 6, 1] []) 7 7,
    .ret true,
    .step (.drop 2) 9 9,
    .ret false,
-   .step (.endLoans [7]) 11 11,
-   .jump 9,
-   .step (.endLoans [7]) 13 13,
-   .jump 5,
-   .step (.endLoans [7]) 15 15,
-   .jump 8]
+   .step (.endLoans [7]) 9 9,
+   .step (.endLoans [7]) 5 5,
+   .step (.endLoans [7]) 8 8]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   side : Target p
@@ -75,7 +72,7 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
       (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
     cases front with
     | none =>
-      refine At.clear (g.body.site 10) 7 rfl (At.jump (g.body.site 11) ?_)
+      refine At.clear (g.body.site 10) 7 rfl ?_
       exact At.finish (g.body.site 9) (args v none) rfl ⟨none,rfl,rfl,miss low⟩
     | some s =>
       obtain ⟨_,back,mem,run_,high⟩ := Start.worker (m:=mid) (pol:=pol) g.sideJob v 1 tree
@@ -83,7 +80,7 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
         (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
       cases back with
       | none =>
-        refine At.clear (g.body.site 14) 7 rfl (At.jump (g.body.site 15) ?_)
+        refine At.clear (g.body.site 12) 7 rfl ?_
         refine Range.drop (g.body.site 8) s rfl ?_
         exact At.finish (g.body.site 9) (args v none) rfl ⟨none,rfl,rfl,undo low high⟩
       | some t =>
@@ -95,7 +92,7 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
           simp [val,l,r,image,pair]
         obtain ⟨_,attach⟩ := Attach.worker (m:=mem) (pol:=pol) g.attachJob v val
         let new := Attach.output v val
-        refine At.clear (g.body.site 12) 7 rfl (At.jump (g.body.site 13) ?_)
+        refine At.clear (g.body.site 11) 7 rfl ?_
         refine Records.pack (g.body.site 5) [s.value,t.value,.word a.toUInt64,.word b.toUInt64] rfl ?_
         refine At.call g.attach (g.body.site 6) (fun u => ((u.set 0 none).set 6 none).set 1 (some new)) attach rfl
           (by exact Nat.le_refl 3) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_

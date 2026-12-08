@@ -35,13 +35,11 @@ namespace Handle
 def code : List Instr :=
   [.step (.bin .sub 3 (.reg 1) (.lit 1)) 1 1,
    .step (.borrow 4 0 ⟨true,[1]⟩) 2 2,
-   .step (.borrowCell 2 4 (.reg 3)) 5 7,
+   .step (.borrowCell 2 4 (.reg 3)) 5 6,
    .ret true,
    .ret false,
-   .step (.endLoans [4]) 6 6,
-   .jump 3,
-   .step (.endLoans [4]) 8 8,
-   .jump 4]
+   .step (.endLoans [4]) 3 3,
+   .step (.endLoans [4]) 4 4]
 
 def args (v : Arena) (i : Nat) (out : Option Value) := #[ref v.object,reg (handle v.toStore i),out]
 
@@ -54,7 +52,7 @@ theorem worker {v : Arena} (b : Body q code 2) (low : i < v.n) :
   refine At.borrow (b.site 1) v.entries rfl ?_
   refine v.toStore.borrow (b.site 2) low (.inl rfl) rfl ?_
   let after := (s.set 2 (ref (v.pair i))).set 3 (reg (v.slot i))
-  refine At.advance (b.site 5) (t:=after) (ok:=true) (after:=m) rfl (At.jump (b.site 6) ?_)
+  refine At.advance (b.site 5) (t:=after) (ok:=true) (after:=m) rfl ?_
   exact At.finish (b.site 3) (args v i (ref (v.pair i))) rfl ⟨rfl,rfl,rfl⟩
 
 end Handle

@@ -48,7 +48,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
       refine At.borrow (g.body.site 5) v.object rfl ?_
       refine At.call g.shift (g.body.site 6) (slots v y out) ran rfl (by exact Nat.le_refl 6)
         (restore_four (by simp) (by simp) (by simp) (by simp) rfl) ?_
-      refine At.clear (g.body.site 21) 22 rfl (At.jump (g.body.site 22) ?_)
+      refine At.clear (g.body.site 21) 22 rfl ?_
       refine Records.unpack (g.body.site 7) (Replace.original v) rfl ?_
       refine Replace.take v live (g.body.site 8) rfl rfl ?_
       refine Records.pack (g.body.site 9) (Replace.fields v (Replace.hole v i)) rfl ?_

@@ -27,8 +27,7 @@ def code (get step : String) : List Instr :=
    .ret true,
    .step (.pack 1 [4, 5, 6]) 8 8,
    .ret false,
-   .step (.endLoans [3]) 10 10,
-   .jump 5]
+   .step (.endLoans [3]) 5 5]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   get : Target p
@@ -89,7 +88,7 @@ private theorem present (ready : Prepared v r s k) (hit : visit v r k = some i) 
     refine At.borrow (g.body.site 3) v.table rfl ?_
     refine At.call g.take (g.body.site 4) (fun b => (b.set 4 (some t.value)).set 5 (reg (handleAt v r j))) step rfl
       (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
-    refine At.clear (g.body.site 9) 3 rfl (At.jump (g.body.site 10) ?_)
+    refine At.clear (g.body.site 9) 3 rfl ?_
     refine At.advance (g.body.site 5) (ok:=true) (t:=(state v r j t).set 2 val) (after:=m) rfl ?_
     exact At.finish (g.body.site 6) (args v r j t val) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,proof⟩ := ran

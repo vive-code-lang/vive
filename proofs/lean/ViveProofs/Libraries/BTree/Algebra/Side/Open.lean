@@ -18,19 +18,15 @@ def code (start_ empty_ : String) : List Instr :=
   [.step (.borrow 4 0 ⟨true,[0]⟩) 1 1,
    .step (.cmp .eq (.reg 1) (.lit 0)) 5 2,
    .step (.set 5 (.lit 0)) 3 3,
-   .step (.call start_ [] [4, 5, 3] []) 4 10,
+   .step (.call start_ [] [4, 5, 3] []) 4 9,
    .jump 6,
-   .step (.call empty_ [] [4, 3] []) 6 12,
-   .step (.pack 2 [3]) 7 7,
-   .jump 14,
+   .step (.call empty_ [] [4, 3] []) 6 10,
+   .step (.pack 2 [3]) 11 11,
    .ret true,
    .ret false,
-   .step (.endLoans [4]) 11 11,
-   .jump 9,
-   .step (.endLoans [4]) 13 13,
-   .jump 9,
-   .step (.endLoans [4]) 15 15,
-   .jump 8]
+   .step (.endLoans [4]) 8 8,
+   .step (.endLoans [4]) 8 8,
+   .step (.endLoans [4]) 7 7]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   start_ : Target p
@@ -59,9 +55,9 @@ private theorem finish (g : Layout p q pr) (k : Bool) (d : Tape) (u : Bank)
     (got : Acquired v 0 (at_ v k) pol (width v k z) m (some d) mem) :
     At p pol q 6 6 mem ((((u.set 0 (Shared.loan v)).put 1 (number k)).set 3 (some (path v (at_ v k) d))).set 4 (ref v.object))
       (post v k m pol z) := by
-  refine Records.pack (g.body.site 6) [path v (at_ v k) d] rfl (At.jump (g.body.site 7) ?_)
-  refine At.clear (g.body.site 14) 4 rfl (At.jump (g.body.site 15) ?_)
-  exact At.finish (g.body.site 8) (args v k (some d)) rfl ⟨_,rfl,rfl,got⟩
+  refine Records.pack (g.body.site 6) [path v (at_ v k) d] rfl ?_
+  refine At.clear (g.body.site 11) 4 rfl ?_
+  exact At.finish (g.body.site 7) (args v k (some d)) rfl ⟨_,rfl,rfl,got⟩
 
 theorem worker (g : Layout p q pr) (h : Shape v z) (k : Bool) :
     ∃ n d mem, Returns p pol n (Machine.frame q (args v k none)) m d.isSome (args v k d) mem ∧
@@ -82,8 +78,8 @@ theorem worker (g : Layout p q pr) (h : Shape v z) (k : Bool) :
         (restore_set (by simp) rfl) ?_
       cases a with
       | none =>
-        refine At.clear (g.body.site 10) 4 rfl (At.jump (g.body.site 11) ?_)
-        exact At.finish (g.body.site 9) (args v true none) rfl ⟨_,rfl,rfl,got⟩
+        refine At.clear (g.body.site 9) 4 rfl ?_
+        exact At.finish (g.body.site 8) (args v true none) rfl ⟨_,rfl,rfl,got⟩
       | some d =>
         exact At.jump (g.body.site 4) (At.rebase (fun u => finish g true d u got) rfl)
   obtain ⟨n,_,_,mem,ran,d,rfl,rfl,got⟩ := proof

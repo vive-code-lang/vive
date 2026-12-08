@@ -14,42 +14,36 @@ open Traversal
 namespace Join
 
 def code (cmp : String) : List Instr :=
-  [.step (.cmp .eq (.reg 3) (.lit 0)) 19 1,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 19 2,
-   .step (.cmp .eq (.reg 3) (.reg 4)) 16 3,
+  [.step (.cmp .eq (.reg 3) (.lit 0)) 18 1,
+   .step (.cmp .eq (.reg 4) (.lit 0)) 18 2,
+   .step (.cmp .eq (.reg 3) (.reg 4)) 15 3,
    .step (.borrow 11 0 ⟨true,[1]⟩) 4 4,
    .step (.bin .sub 12 (.reg 3) (.lit 1)) 5 5,
-   .step (.borrowCell 6 11 (.reg 12)) 6 28,
+   .step (.borrowCell 6 11 (.reg 12)) 6 26,
    .step (.bin .sub 12 (.reg 4) (.lit 1)) 7 7,
-   .step (.borrowCell 7 11 (.reg 12)) 8 23,
+   .step (.borrowCell 7 11 (.reg 12)) 8 22,
    .step (.borrow 8 6 ⟨true,[0]⟩) 9 9,
    .step (.borrow 9 7 ⟨true,[0]⟩) 10 10,
    .step (.set 10 (.lit 1)) 11 11,
-   .step (.call cmp [] [8, 9, 10] []) 30 30,
+   .step (.call cmp [] [8, 9, 10] []) 27 27,
    .step (.drop 7) 13 13,
-   .step (.drop 6) 14 14,
-   .jump 32,
-   .step (.cmp .eq (.reg 10) (.lit 2)) 19 16,
-   .step (.set 13 (.reg 3)) 17 17,
-   .step (.set 14 (.reg 4)) 18 18,
-   .jump 21,
-   .step (.set 13 (.lit 0)) 20 20,
-   .step (.set 14 (.lit 0)) 21 21,
-   .step (.pack 5 [1, 2, 13, 14]) 22 22,
+   .step (.drop 6) 28 28,
+   .step (.cmp .eq (.reg 10) (.lit 2)) 18 15,
+   .step (.set 13 (.reg 3)) 16 16,
+   .step (.set 14 (.reg 4)) 17 17,
+   .jump 20,
+   .step (.set 13 (.lit 0)) 19 19,
+   .step (.set 14 (.lit 0)) 20 20,
+   .step (.pack 5 [1, 2, 13, 14]) 21 21,
    .ret true,
-   .step (.drop 6) 24 24,
-   .jump 34,
-   .step (.drop 1) 26 26,
-   .step (.drop 2) 27 27,
+   .step (.drop 6) 29 29,
+   .step (.drop 1) 24 24,
+   .step (.drop 2) 25 25,
    .ret false,
-   .step (.endLoans [11]) 29 29,
-   .jump 25,
-   .step (.endLoans [8, 9]) 31 31,
-   .jump 12,
-   .step (.endLoans [11]) 33 33,
-   .jump 15,
-   .step (.endLoans [11]) 35 35,
-   .jump 25]
+   .step (.endLoans [11]) 23 23,
+   .step (.endLoans [8, 9]) 12 12,
+   .step (.endLoans [11]) 14 14,
+   .step (.endLoans [11]) 23 23]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   cmp : Target p
@@ -80,23 +74,23 @@ variable {p : Checked} {pol : RunPolicy} {m : Memory} {q : CheckedProc} {v : Are
   (w : Layout p q v.projection)
 include w
 
-private theorem pack (u : Bank) : PC p pol q m v x s 21 (head_ v x s u) := by
+private theorem pack (u : Bank) : PC p pol q m v x s 20 (head_ v x s u) := by
   let t := (((((bank v x s u).set 1 none).set 2 none).set 13 none).set 14 none).set 5 (some (image v x s))
-  refine At.advance (w.body.site 21) (ok:=true) (t:=t) (after:=m) rfl ?_
-  exact At.finish (w.body.site 22) (output v x s) rfl ⟨rfl,rfl,rfl⟩
+  refine At.advance (w.body.site 20) (ok:=true) (t:=t) (after:=m) rfl ?_
+  exact At.finish (w.body.site 21) (output v x s) rfl ⟨rfl,rfl,rfl⟩
 
-theorem empty_ (empty : ¬x.live) (u : Bank) : PC p pol q m v x s 19 (bank v x s u) := by
+theorem empty_ (empty : ¬x.live) (u : Bank) : PC p pol q m v x s 18 (bank v x s u) := by
   have z d : (0 : UInt64) = (ticket v x d).toUInt64 := by simp [ticket,Interval.pick,empty]
-  refine At.compute (w.body.site 19) 13 (z false) rfl ?_
-  refine At.compute (w.body.site 20) 14 (z true) rfl ?_
+  refine At.compute (w.body.site 18) 13 (z false) rfl ?_
+  refine At.compute (w.body.site 19) 14 (z true) rfl ?_
   exact pack w u
 
-theorem full (valid : x.hi ≤ v.n) (nonempty : x.live) (u : Bank) : PC p pol q m v x s 16 (bank v x s u) := by
+theorem full (valid : x.hi ≤ v.n) (nonempty : x.live) (u : Bank) : PC p pol q m v x s 15 (bank v x s u) := by
   have l : left v x = ticket v x false := held valid nonempty false
   have r : right v x = ticket v x true := held valid nonempty true
-  refine At.compute (w.body.site 16) 13 (congrArg Nat.toUInt64 l) rfl ?_
-  refine At.compute (w.body.site 17) 14 (congrArg Nat.toUInt64 r) rfl ?_
-  exact At.jump (w.body.site 18) (pack w u)
+  refine At.compute (w.body.site 15) 13 (congrArg Nat.toUInt64 l) rfl ?_
+  refine At.compute (w.body.site 16) 14 (congrArg Nat.toUInt64 r) rfl ?_
+  exact At.jump (w.body.site 17) (pack w u)
 
 end Join
 

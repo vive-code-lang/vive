@@ -29,17 +29,17 @@ private theorem less (go : Compare p q pol m t w (i+1) j) (cmp : t.tieRank i j 0
     PC p q pol m t w i j a b 11 ((pair_ t w i j a b s).put 10 0) := by
   have eq : t.holds w i j ↔ w = false ∧ t.holds w (i+1) j := Trees.less cmp ca.bound
   refine test (g.body.site 11) true rfl ?_
-  refine At.clear (g.body.site 37) 8 rfl (At.jump (g.body.site 38) ?_)
+  refine At.clear (g.body.site 35) 8 rfl ?_
   refine wanted (g.body.site 12) w rfl ?_ ?_
   · intro yes
     have no : ¬t.holds w i j := fun h => Bool.noConfusion (yes.symm.trans (eq.mp h).1)
-    refine At.clear (g.body.site 41) 9 rfl (At.jump (g.body.site 42) (At.jump (g.body.site 18) ?_))
+    refine At.clear (g.body.site 37) 9 rfl (At.jump (g.body.site 18) ?_)
     exact At.rebase (finishFalse g no (i+1) (j+1)) rfl
   intro disjoint
   have tail_ : t.holds w i j ↔ t.holds w (i+1) j := ⟨fun h => (eq.mp h).2,fun h => eq.mpr ⟨disjoint,h⟩⟩
   refine testZero (g.body.site 13) (left_fit t.a (i+1)) rfl ?_ ?_
   · intro zero_
-    refine At.clear (g.body.site 43) 9 rfl (At.jump (g.body.site 44) (At.jump (g.body.site 17) ?_))
+    refine At.clear (g.body.site 38) 9 rfl (At.jump (g.body.site 17) ?_)
     exact At.rebase (finishTrue g (tail_.mpr (Trees.empty (spent_of zero_))) (i+1) (j+1)) rfl
   intro pos
   have lt := live_of pos
@@ -55,9 +55,9 @@ private theorem both (go : Entry p q pol m t w (i+1) (j+1)) (cmp : t.tieRank i j
     PC p q pol m t w i j a b 11 ((pair_ t w i j a b s).put 10 1) := by
   have eq : t.holds w i j ↔ w = true ∧ t.holds w (i+1) (j+1) := Trees.both (Trees.equal_ cmp) ca.bound cb.bound
   refine test (g.body.site 11) false rfl ?_
-  refine At.clear (g.body.site 39) 9 rfl (At.jump (g.body.site 40) ?_)
+  refine At.clear (g.body.site 36) 9 rfl ?_
   refine test (g.body.site 19) true rfl ?_
-  refine At.clear (g.body.site 47) 8 rfl (At.jump (g.body.site 48) ?_)
+  refine At.clear (g.body.site 40) 8 rfl ?_
   refine wanted (g.body.site 21) w rfl ?_ ?_
   · intro yes
     have tail_ : t.holds w i j ↔ t.holds w (i+1) (j+1) := ⟨fun h => (eq.mp h).2,fun h => eq.mpr ⟨yes,h⟩⟩
@@ -69,7 +69,7 @@ private theorem both (go : Entry p q pol m t w (i+1) (j+1)) (cmp : t.tieRank i j
 private theorem more (go : Need p q pol m t w i (j+1)) (cmp : t.tieRank i j 2) (s : Bank) :
     PC p q pol m t w i j a b 11 ((pair_ t w i j a b s).put 10 2) := by
   refine test (g.body.site 11) false rfl ?_
-  refine At.clear (g.body.site 39) 9 rfl (At.jump (g.body.site 40) ?_)
+  refine At.clear (g.body.site 36) 9 rfl ?_
   refine test (g.body.site 19) false rfl (At.jump (g.body.site 20) ?_)
   refine At.weaken (At.rebase (go a b ca cb) rfl) ?_
   exact fun _ _ _ => transport (Trees.greater cmp cb.bound) (.refl _) (.refl _)

@@ -14,13 +14,11 @@ open Traversal
 namespace Read
 
 def code (next : String) : List Instr :=
-  [.step (.call next [] [0, 1, 3] []) 1 4,
-   .step (.borrow 2 3 ⟨true,[0]⟩) 2 2,
-   .jump 5,
+  [.step (.call next [] [0, 1, 3] []) 1 3,
+   .step (.borrow 2 3 ⟨true,[0]⟩) 4 4,
    .ret true,
    .ret false,
-   .step (.endLoans [3]) 6 6,
-   .jump 3]
+   .step (.endLoans [3]) 2 2]
 
 abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 1 (Cursor.Next.Layout p)
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 0 code 1 (Cursor.Next.inspect p)
@@ -41,9 +39,9 @@ theorem worker (g : Layout p q) (ok : Prepared v 0 s i) (active : i < v.n) :
     refine Produces.start g.body (n:=4) (s:=Cursor.state v 0 i s) ?_ rfl
     refine At.call g.target (g.body.site 0) (fun b => (b.set 1 (some u)).set 3 (ref (v.pair i))) run_ rfl
       (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
-    refine At.borrow (g.body.site 1) (v.key i) rfl (At.jump (g.body.site 2) ?_)
-    refine At.clear (g.body.site 5) 3 rfl (At.jump (g.body.site 6) ?_)
-    exact At.finish (g.body.site 3) (Cursor.args v 0 (i+1) t (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
+    refine At.borrow (g.body.site 1) (v.key i) rfl ?_
+    refine At.clear (g.body.site 4) 3 rfl ?_
+    exact At.finish (g.body.site 2) (Cursor.args v 0 (i+1) t (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,ran⟩ := proof
   exact ⟨cost,t,ran,ready,same⟩
 

@@ -17,20 +17,17 @@ def code (side rank : String) : List Instr :=
    .step (.call side [] [0, 2, 7, 5] []) 2 8,
    .step (.call side [] [1, 3, 7, 6] []) 3 12,
    .step (.set 4 (.lit 1)) 4 4,
-   .step (.call rank [] [5, 6, 4] []) 14 14,
+   .step (.call rank [] [5, 6, 4] []) 13 13,
    .ret true,
    .step (.set 4 (.lit 3)) 7 7,
    .ret true,
-   .step (.call side [] [1, 3, 7, 6] []) 16 11,
+   .step (.call side [] [1, 3, 7, 6] []) 14 11,
    .step (.set 4 (.lit 4)) 10 10,
    .ret true,
    .ret false,
-   .step (.endLoans [5]) 13 13,
-   .jump 6,
-   .step (.endLoans [5, 6]) 15 15,
-   .jump 5,
-   .step (.endLoans [6]) 17 17,
-   .jump 9]
+   .step (.endLoans [5]) 6 6,
+   .step (.endLoans [5, 6]) 5 5,
+   .step (.endLoans [6]) 9 9]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   side : Target p
@@ -97,21 +94,21 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (l : Prepared t.a 0 a
         obtain ⟨_,tag,cmp,rank⟩ := g.rankJob pol m (t.a.key i) (t.b.key j) (t.a.valid _ hi) (by rw [t.order];exact t.b.valid _ hj)
         refine At.write (g.body.site 3) 4 1 rfl ?_
         refine At.call g.rank (g.body.site 4) (·.put 4 tag) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
-        refine At.advance (g.body.site 14) (ok:=true) (t:=(init t i j a b tag).put 7 0) (after:=m) rfl (At.jump (g.body.site 15) ?_)
+        refine At.advance (g.body.site 13) (ok:=true) (t:=(init t i j a b tag).put 7 0) (after:=m) rfl ?_
         refine At.finish (g.body.site 5) (args t i j a b tag) rfl ?_
         rcases rank.values with rfl|rfl|rfl
         · exact ⟨.less,rfl,rfl,rfl,hi,hj,rank⟩
         · exact ⟨.same,rfl,rfl,rfl,hi,hj,rank⟩
         · exact ⟨.more,rfl,rfl,rfl,hi,hj,rank⟩
       · simp only [y,hj,decide_false,Bool.false_eq_true,↓reduceIte]
-        refine At.clear (g.body.site 12) 5 rfl (At.jump (g.body.site 13) ?_)
+        refine At.clear (g.body.site 12) 5 rfl ?_
         refine At.write (g.body.site 6) 4 3 rfl ?_
         exact At.finish (g.body.site 7) (args t i j a b 3) rfl ⟨.left,rfl,rfl,rfl,hi,by omega⟩
     · simp only [x,hi,decide_false,Bool.false_eq_true,↓reduceIte]
       refine At.call g.side (g.body.site 8) (·.set 6 y) right_ rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
       by_cases hj : j < t.b.n
       · simp only [y,hj,decide_true,↓reduceIte]
-        refine At.clear (g.body.site 16) 6 rfl (At.jump (g.body.site 17) ?_)
+        refine At.clear (g.body.site 14) 6 rfl ?_
         refine At.write (g.body.site 9) 4 4 rfl ?_
         exact At.finish (g.body.site 10) (args t i j a b 4) rfl ⟨.right,rfl,rfl,rfl,by omega,hj⟩
       · simp only [y,hj,decide_false,Bool.false_eq_true,↓reduceIte]

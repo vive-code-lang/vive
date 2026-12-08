@@ -44,15 +44,12 @@ def code (arity : Nat) (worker : String) : List Instr :=
   let parent := if arity = 2 then 4 else pos+2
   let item := if arity = 2 then 5 else pos+1
   [.step (.borrow parent 0 ⟨true,[0]⟩) 1 1,
-   .step (.call worker [] (parent :: List.range' 1 arity ++ [item]) []) 2 6,
-   .step (.pack pos [item]) 3 3,
-   .jump 8,
+   .step (.call worker [] (parent :: List.range' 1 arity ++ [item]) []) 2 5,
+   .step (.pack pos [item]) 6 6,
    .ret true,
    .ret false,
-   .step (.endLoans [parent]) 7 7,
-   .jump 5,
-   .step (.endLoans [parent]) 9 9,
-   .jump 4]
+   .step (.endLoans [parent]) 4 4,
+   .step (.endLoans [parent]) 3 3]
 
 theorem lift {x : Inputs} {u : Option Value} (get : Target p) (w : Body q (code x.arity get.name) 2)
     (run_ : Returns p pol fuel (Machine.frame get.proc (x.args obj none)) m u.isSome (x.args obj u) mem) :
@@ -66,12 +63,12 @@ theorem lift {x : Inputs} {u : Option Value} (get : Target p) (w : Body q (code 
     (restore_set (by cases x <;> simp [item,Inputs.arity]) (by cases x <;> rfl)) ?_
   cases u with
   | none =>
-    refine At.clear (w.site 6) parent (by cases x <;> rfl) (At.jump (w.site 7) ?_)
-    exact At.finish (w.site 5) (x.args (wrap obj) none) (by cases x <;> rfl) ⟨rfl,rfl,rfl⟩
+    refine At.clear (w.site 5) parent (by cases x <;> rfl) ?_
+    exact At.finish (w.site 4) (x.args (wrap obj) none) (by cases x <;> rfl) ⟨rfl,rfl,rfl⟩
   | some v =>
-    refine Records.pack (w.site 2) [v] (by cases x <;> rfl) (At.jump (w.site 3) ?_)
-    refine At.clear (w.site 8) parent (by cases x <;> rfl) (At.jump (w.site 9) ?_)
-    exact At.finish (w.site 4) (x.args (wrap obj) (some (wrap v))) (by cases x <;> rfl) ⟨rfl,rfl,rfl⟩
+    refine Records.pack (w.site 2) [v] (by cases x <;> rfl) ?_
+    refine At.clear (w.site 6) parent (by cases x <;> rfl) ?_
+    exact At.finish (w.site 3) (x.args (wrap obj) (some (wrap v))) (by cases x <;> rfl) ⟨rfl,rfl,rfl⟩
 
 end Lift
 

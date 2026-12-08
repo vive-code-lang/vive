@@ -60,7 +60,7 @@ theorem leaf (marker : t.child 0 = 0) (stop : ∀ i, i ≤ t.count → t.left i 
   refine At.compute (w.body.site 29) 16 (add a 10) rfl ?_
   refine v.load (w.body.site 30) (t.links (Nat.zero_le _)) marker rfl rfl ?_
   refine At.zero (w.body.site 31) 0 rfl (fun _ => ?_) (by simp)
-  refine At.clear (w.body.site 57) 7 rfl (At.jump (w.body.site 58) ?_)
+  refine At.clear (w.body.site 50) 7 rfl ?_
   exact At.rebase (end_ s (cursor ▸ pos.toPreparedAt)) rfl
 
 include w in

@@ -21,22 +21,16 @@ def code (front front_back : String) : List Instr :=
    .step (.borrow 6 0 ⟨true,[0]⟩) 2 2,
    .step (.unpack 1 [4]) 3 3,
    .step (.cmp .eq (.reg 2) (.lit 0)) 4 5,
-   .step (.call front [] [6, 4, 5] []) 6 11,
-   .step (.call front_back [] [6, 4, 5] []) 6 11,
-   .step (.borrow 3 5 ⟨true,[0]⟩) 7 7,
-   .jump 14,
-   .step (.pack 1 [4]) 9 9,
-   .jump 16,
-   .ret true,
+   .step (.call front [] [6, 4, 5] []) 6 9,
+   .step (.call front_back [] [6, 4, 5] []) 6 9,
+   .step (.borrow 3 5 ⟨true,[0]⟩) 11 11,
    .step (.pack 1 [4]) 12 12,
-   .jump 18,
+   .ret true,
+   .step (.pack 1 [4]) 13 13,
    .ret false,
-   .step (.endLoans [5]) 15 15,
-   .jump 8,
-   .step (.endLoans [6]) 17 17,
-   .jump 10,
-   .step (.endLoans [6]) 19 19,
-   .jump 13]
+   .step (.endLoans [5]) 7 7,
+   .step (.endLoans [6]) 8 8,
+   .step (.endLoans [6]) 10 10]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   pick : Bool → Target p
@@ -62,7 +56,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
   obtain ⟨_,out,run_,rest⟩ := Iter.Reader.worker (m:=m) (pol:=pol) (g.inner b) ok
   let y := x.next b
   let u := Iter.image v y out
-  have site : q.code[if !b then 4 else 5]? = some (.step (.call (g.pick b).name [] [6,4,5] []) 6 11) := by
+  have site : q.code[if !b then 4 else 5]? = some (.step (.call (g.pick b).name [] [6,4,5] []) 6 9) := by
     cases b <;> first | exact g.body.site 4 | exact g.body.site 5
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m (useful x) (args v y out b (item v x b)) m := by
     let init := ((Bank.empty.set 0 (loan v)).set 1 (some (wrap (Iter.image v x s)))).put 2 (dir b)
@@ -78,15 +72,15 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     by_cases live : x.live
     · simp only [useful,Range.pair,binding,item,member,Interval.pick,live,decide_true,↓reduceIte,Option.map_some]
       let val := v.key (x.rank b)
-      refine At.borrow (g.body.site 6) val rfl (At.jump (g.body.site 7) ?_)
-      refine At.clear (g.body.site 14) 5 rfl (At.jump (g.body.site 15) ?_)
-      refine Records.pack (g.body.site 8) [u] rfl (At.jump (g.body.site 9) ?_)
-      refine At.clear (g.body.site 16) 6 rfl (At.jump (g.body.site 17) ?_)
-      exact At.finish (g.body.site 10) (args v y out b (ref val)) rfl ⟨rfl,rfl,rfl⟩
+      refine At.borrow (g.body.site 6) val rfl ?_
+      refine At.clear (g.body.site 11) 5 rfl ?_
+      refine Records.pack (g.body.site 7) [u] rfl ?_
+      refine At.clear (g.body.site 12) 6 rfl ?_
+      exact At.finish (g.body.site 8) (args v y out b (ref val)) rfl ⟨rfl,rfl,rfl⟩
     · simp only [useful,Range.pair,binding,item,member,Interval.pick,live,decide_false,Bool.false_eq_true,↓reduceIte,Option.map_none]
-      refine Records.pack (g.body.site 11) [u] rfl (At.jump (g.body.site 12) ?_)
-      refine At.clear (g.body.site 18) 6 rfl (At.jump (g.body.site 19) ?_)
-      exact At.finish (g.body.site 13) (args v y out b none) rfl ⟨rfl,rfl,rfl⟩
+      refine Records.pack (g.body.site 9) [u] rfl ?_
+      refine At.clear (g.body.site 13) 6 rfl ?_
+      exact At.finish (g.body.site 10) (args v y out b none) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,ran⟩ := proof
   exact ⟨cost,out,ran,rest⟩
 

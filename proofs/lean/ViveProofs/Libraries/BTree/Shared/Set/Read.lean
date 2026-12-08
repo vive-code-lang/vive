@@ -14,21 +14,15 @@ namespace SetRead
 def code (next : String) : List Instr :=
   [.step (.borrow 5 0 ⟨true,[0]⟩) 1 1,
    .step (.unpack 1 [3]) 2 2,
-   .step (.call next [] [5, 3, 4] []) 3 8,
-   .step (.borrow 2 4 ⟨true,[0]⟩) 4 4,
-   .jump 11,
-   .step (.pack 1 [3]) 6 6,
-   .jump 13,
-   .ret true,
+   .step (.call next [] [5, 3, 4] []) 3 6,
+   .step (.borrow 2 4 ⟨true,[0]⟩) 8 8,
    .step (.pack 1 [3]) 9 9,
-   .jump 15,
+   .ret true,
+   .step (.pack 1 [3]) 10 10,
    .ret false,
-   .step (.endLoans [4]) 12 12,
-   .jump 5,
-   .step (.endLoans [5]) 14 14,
-   .jump 7,
-   .step (.endLoans [5]) 16 16,
-   .jump 10]
+   .step (.endLoans [4]) 4 4,
+   .step (.endLoans [5]) 5 5,
+   .step (.endLoans [5]) 7 7]
 
 def args (v : Arena) (cur : Value) (out : Option Value) := #[loan v,some (wrap cur),out]
 
@@ -45,15 +39,15 @@ theorem lift (v : Arena) (get : Target p) (w : Body q (code get.name) 3)
     (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
   cases rank with
   | none =>
-    refine Records.pack (w.site 8) [t] rfl (At.jump (w.site 9) ?_)
-    refine At.clear (w.site 15) 5 rfl (At.jump (w.site 16) ?_)
-    exact At.finish (w.site 10) (args v t none) rfl ⟨rfl,rfl,rfl⟩
+    refine Records.pack (w.site 6) [t] rfl ?_
+    refine At.clear (w.site 10) 5 rfl ?_
+    exact At.finish (w.site 7) (args v t none) rfl ⟨rfl,rfl,rfl⟩
   | some i =>
-    refine At.borrow (w.site 3) (v.key i) rfl (At.jump (w.site 4) ?_)
-    refine At.clear (w.site 11) 4 rfl (At.jump (w.site 12) ?_)
-    refine Records.pack (w.site 5) [t] rfl (At.jump (w.site 6) ?_)
-    refine At.clear (w.site 13) 5 rfl (At.jump (w.site 14) ?_)
-    exact At.finish (w.site 7) (args v t (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
+    refine At.borrow (w.site 3) (v.key i) rfl ?_
+    refine At.clear (w.site 8) 4 rfl ?_
+    refine Records.pack (w.site 4) [t] rfl ?_
+    refine At.clear (w.site 9) 5 rfl ?_
+    exact At.finish (w.site 5) (args v t (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
 
 end SetRead
 

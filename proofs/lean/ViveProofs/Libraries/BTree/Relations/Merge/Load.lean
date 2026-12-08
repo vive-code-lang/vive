@@ -43,7 +43,7 @@ theorem right (g : Layout p q t.a.projection) (go : Compare p q pol m t w i j) :
   refine testZero (g.body.site 6) (left_fit t.b j) rfl ?_ ?_
   · intro zero_
     have yes : t.holds w i j ↔ w = false := Trees.noRight ca.bound (spent_of zero_)
-    refine At.clear (g.body.site 33) 8 rfl (At.jump (g.body.site 34) ?_)
+    refine At.clear (g.body.site 33) 8 rfl ?_
     refine wanted (g.body.site 22) w rfl ?_ ?_
     · intro h
       exact At.rebase (finishFalse g (fun hh => Bool.noConfusion (h.symm.trans (yes.mp hh))) (i+1) j) rfl

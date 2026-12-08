@@ -52,15 +52,13 @@ namespace SelectKey
 
 def code (first last : String) : List Instr :=
   [.step (.cmp .eq (.reg 1) (.lit 0)) 1 3,
-   .step (.call first [] [0, 3] []) 2 7,
+   .step (.call first [] [0, 3] []) 2 6,
    .jump 4,
-   .step (.call last [] [0, 3] []) 4 7,
-   .step (.borrow 2 3 ⟨true,[0]⟩) 5 5,
-   .jump 8,
+   .step (.call last [] [0, 3] []) 4 6,
+   .step (.borrow 2 3 ⟨true,[0]⟩) 7 7,
    .ret true,
    .ret false,
-   .step (.endLoans [3]) 9 9,
-   .jump 6]
+   .step (.endLoans [3]) 5 5]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   first : Target p
@@ -81,15 +79,15 @@ def post (v : Arena) (last : Bool) (rank : Option Nat) (m : Memory) : Post := fu
   ok = rank.isSome ∧ slots = args v last (member v.toStore rank) ∧ after=m
 
 private theorem afterPair (g : Layout p q) (v : Arena) (last : Bool) (k : Option Nat) :
-    At p pol q 4 (if k.isSome then (if last then 4 else 2) else 7) m ((start v last).set 3 (binding v.toStore k))
+    At p pol q 4 (if k.isSome then (if last then 4 else 2) else 6) m ((start v last).set 3 (binding v.toStore k))
       (post v last k m) := by
   cases k with
-  | none => exact At.finish (g.body.site 7) (args v last none) rfl ⟨rfl,rfl,rfl⟩
+  | none => exact At.finish (g.body.site 6) (args v last none) rfl ⟨rfl,rfl,rfl⟩
   | some i =>
     have result : At p pol q 4 4 m ((start v last).set 3 (ref (v.pair i))) (post v last (some i) m) := by
-      refine At.borrow (g.body.site 4) (v.key i) rfl (At.jump (g.body.site 5) ?_)
-      refine At.advance (g.body.site 8) (ok:=true) (t:=(start v last).set 2 (ref (v.key i))) (after:=m) rfl (At.jump (g.body.site 9) ?_)
-      exact At.finish (g.body.site 6) (args v last (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
+      refine At.borrow (g.body.site 4) (v.key i) rfl ?_
+      refine At.advance (g.body.site 7) (ok:=true) (t:=(start v last).set 2 (ref (v.key i))) (after:=m) rfl ?_
+      exact At.finish (g.body.site 5) (args v last (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
     cases last with
     | true => exact result
     | false => exact At.jump (g.body.site 2) result

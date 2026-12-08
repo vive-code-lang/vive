@@ -17,9 +17,9 @@ variable {p : Checked} {pol : RunPolicy} {m : Memory} {q : CheckedProc} {v : Are
 include w bounds first_ last
 
 private theorem check_ (cmp : Rank v.order (v.key x.lo) (v.key (x.hi-1)) c) (u : Bank) :
-    PC p pol q m v x s 15 ((bank v x s u).put 10 c) := by
+    PC p pol q m v x s 14 ((bank v x s u).put 10 c) := by
   have back : x.hi-1 < v.n := by omega
-  refine At.eq (w.body.site 15) c rfl ?_ ?_
+  refine At.eq (w.body.site 14) c rfl ?_ ?_
   · intro gt
     have no : ¬x.live := by
       intro low
@@ -49,10 +49,10 @@ private theorem compare (u : Bank) : PC p pol q m v x s 3 (bank v x s u) := by
   refine At.write (w.body.site 10) 10 1 rfl ?_
   refine At.call w.cmp (w.body.site 11) (·.put 10 code) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
   let after_ := (((((((bank v x s u).set 11 (ref v.entries)).set 6 (ref (v.pair x.lo))).set 7 (ref (v.pair (x.hi-1)))).set 8 none).set 9 none).put 10 code).set 12 (reg (v.slot (x.hi-1)))
-  refine At.advance (w.body.site 30) (t:=after_) (after:=m) (ok:=true) rfl (At.jump (w.body.site 31) ?_)
+  refine At.advance (w.body.site 27) (t:=after_) (after:=m) (ok:=true) rfl ?_
   refine Resident.dropRef (w.body.site 12) (v.pair (x.hi-1)) rfl ?_
-  refine Resident.dropRef (w.body.site 13) (v.pair x.lo) rfl (At.jump (w.body.site 14) ?_)
-  refine At.clear (w.body.site 32) 11 rfl (At.jump (w.body.site 33) ?_)
+  refine Resident.dropRef (w.body.site 13) (v.pair x.lo) rfl ?_
+  refine At.clear (w.body.site 28) 11 rfl ?_
   exact At.rebase (check_ w bounds first_ last order) rfl
 
 omit first_ last in

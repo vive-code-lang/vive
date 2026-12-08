@@ -16,7 +16,7 @@ def code (start_ read_ pick : String) : List Instr :=
    .step (.call start_ [] [0, 8, 5] []) 2 17,
    .step (.cmp .eq (.reg 2) (.lit 0)) 13 3,
    .step (.call read_ [] [0, 5, 6] []) 4 16,
-   .step (.call pick [] [1, 6, 7] []) 18 20,
+   .step (.call pick [] [1, 6, 7] []) 18 19,
    .step (.set 9 (.lit 1)) 6 6,
    .jump 8,
    .step (.set 9 (.lit 0)) 8 8,
@@ -30,10 +30,8 @@ def code (start_ read_ pick : String) : List Instr :=
    .ret true,
    .step (.drop 5) 17 17,
    .ret false,
-   .step (.endLoans [6, 7]) 19 19,
-   .jump 5,
-   .step (.endLoans [6]) 21 21,
-   .jump 7]
+   .step (.endLoans [6, 7]) 5 5,
+   .step (.endLoans [6]) 7 7]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   start_ : Target p
@@ -75,11 +73,11 @@ theorem read (g : Layout p q t.a.projection) (h : Prepared t.a 0 c i) (lt : i < 
     (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
   cases found with
   | none =>
-    refine At.clear (g.body.site 20) 6 rfl (At.jump (g.body.site 21) ?_)
+    refine At.clear (g.body.site 19) 6 rfl ?_
     refine At.write (g.body.site 7) 9 0 rfl ?_
     exact At.rebase (follow false d hit ok same) rfl
   | some j =>
-    refine At.advance (g.body.site 18) (ok:=true) (t:=slot t w i (i+1) d s) (after:=m) rfl (At.jump (g.body.site 19) ?_)
+    refine At.advance (g.body.site 18) (ok:=true) (t:=slot t w i (i+1) d s) (after:=m) rfl ?_
     refine At.write (g.body.site 5) 9 1 rfl (At.jump (g.body.site 6) ?_)
     exact follow true d hit ok same s
 

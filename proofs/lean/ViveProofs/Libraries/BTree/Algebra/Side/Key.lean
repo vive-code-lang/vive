@@ -24,23 +24,17 @@ def code (peek step : String) : List Instr :=
   [.step (.borrow 6 0 ⟨true,[0]⟩) 1 1,
    .step (.unpack 1 [4]) 2 2,
    .step (.cmp .eq (.reg 2) (.lit 0)) 3 5,
-   .step (.call peek [] [6, 4, 5] []) 4 11,
+   .step (.call peek [] [6, 4, 5] []) 4 9,
    .jump 6,
-   .step (.call step [] [6, 4, 5] []) 6 11,
-   .step (.borrow 3 5 ⟨true,[0]⟩) 7 7,
-   .jump 14,
-   .step (.pack 1 [4]) 9 9,
-   .jump 16,
-   .ret true,
+   .step (.call step [] [6, 4, 5] []) 6 9,
+   .step (.borrow 3 5 ⟨true,[0]⟩) 11 11,
    .step (.pack 1 [4]) 12 12,
-   .jump 18,
+   .ret true,
+   .step (.pack 1 [4]) 13 13,
    .ret false,
-   .step (.endLoans [5]) 15 15,
-   .jump 8,
-   .step (.endLoans [6]) 17 17,
-   .jump 10,
-   .step (.endLoans [6]) 19 19,
-   .jump 13]
+   .step (.endLoans [5]) 7 7,
+   .step (.endLoans [6]) 8 8,
+   .step (.endLoans [6]) 10 10]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   peek : Target p
@@ -74,21 +68,21 @@ private theorem finish (g : Layout p q) (v : Arena) (i : Nat) (s d : Tape) (k : 
     (h : Prepared v 0 d (successor v i k)) (same : s.path.Same d.path) (held : k = false → d = s) :
     let rank := visit v 0 i
     let val := path v (successor v i k) d
-    At p pol q 7 (if rank.isSome then 6 else 11) m (next_ v k val rank) (post v i s k m) := by
+    At p pol q 7 (if rank.isSome then 6 else 9) m (next_ v k val rank) (post v i s k m) := by
   let j := successor v i k
   let val := path v j d
   dsimp only
   cases eq : visit v 0 i with
   | none =>
-    refine Records.pack (g.body.site 11) [val] rfl (At.jump (g.body.site 12) ?_)
-    refine At.clear (g.body.site 18) 6 rfl (At.jump (g.body.site 19) ?_)
-    exact At.finish (g.body.site 13) (args v j d k none) rfl ⟨d,by rw [eq];rfl,by unfold key;rw [eq];rfl,rfl,h,same,held⟩
+    refine Records.pack (g.body.site 9) [val] rfl ?_
+    refine At.clear (g.body.site 13) 6 rfl ?_
+    exact At.finish (g.body.site 10) (args v j d k none) rfl ⟨d,by rw [eq];rfl,by unfold key;rw [eq];rfl,rfl,h,same,held⟩
   | some x =>
-    refine At.borrow (g.body.site 6) (v.key x) rfl (At.jump (g.body.site 7) ?_)
-    refine At.clear (g.body.site 14) 5 rfl (At.jump (g.body.site 15) ?_)
-    refine Records.pack (g.body.site 8) [val] rfl (At.jump (g.body.site 9) ?_)
-    refine At.clear (g.body.site 16) 6 rfl (At.jump (g.body.site 17) ?_)
-    exact At.finish (g.body.site 10) (args v j d k (ref (v.key x))) rfl ⟨d,by rw [eq];rfl,by unfold key;rw [eq];rfl,rfl,h,same,held⟩
+    refine At.borrow (g.body.site 6) (v.key x) rfl ?_
+    refine At.clear (g.body.site 11) 5 rfl ?_
+    refine Records.pack (g.body.site 7) [val] rfl ?_
+    refine At.clear (g.body.site 12) 6 rfl ?_
+    exact At.finish (g.body.site 8) (args v j d k (ref (v.key x))) rfl ⟨d,by rw [eq];rfl,by unfold key;rw [eq];rfl,rfl,h,same,held⟩
 
 theorem worker (g : Layout p q) (h : Prepared v 0 s i) (k : Bool) :
     Produces p pol (Machine.frame q (args v i s k none)) m (post v i s k m) := by

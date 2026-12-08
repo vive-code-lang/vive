@@ -57,11 +57,9 @@ def code (size : String) : List Instr :=
   [.step (.borrow 4 0 ⟨true,[0]⟩) 1 1,
    .step (.unpack 1 [3]) 2 2,
    .step (.call size [] [4, 3, 2] []) 3 3,
-   .step (.pack 1 [3]) 4 4,
-   .jump 6,
+   .step (.pack 1 [3]) 5 5,
    .ret true,
-   .step (.endLoans [4]) 7 7,
-   .jump 5]
+   .step (.endLoans [4]) 4 4]
 
 abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 2 (fun t => PLift (Body t Iter.Count.code 0))
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 2 code 2 (fun t => body? t Iter.Count.code 0)
@@ -75,9 +73,9 @@ theorem worker (g : Layout p q) (v : Arena) (x : Interval) (s : Paths) :
   refine At.borrow (g.body.site 0) v.object rfl ?_
   refine Records.unpack (g.body.site 1) [val] rfl ?_
   refine At.call g.target (g.body.site 2) (·.set 2 (reg x.length)) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
-  refine Records.pack (g.body.site 3) [val] rfl (At.jump (g.body.site 4) ?_)
-  refine At.clear (g.body.site 6) 4 rfl (At.jump (g.body.site 7) ?_)
-  exact At.finish (g.body.site 5) (args v x s (reg x.length)) rfl ⟨rfl,rfl,rfl⟩
+  refine Records.pack (g.body.site 3) [val] rfl ?_
+  refine At.clear (g.body.site 5) 4 rfl ?_
+  exact At.finish (g.body.site 4) (args v x s (reg x.length)) rfl ⟨rfl,rfl,rfl⟩
 
 end Count
 

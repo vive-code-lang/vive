@@ -25,8 +25,7 @@ def code (count : String) : List Instr :=
    .step (.call count [] [4, 3] []) 4 4,
    .step (.pack 2 [0, 1, 3]) 3 3,
    .ret true,
-   .step (.endLoans [4]) 5 5,
-   .jump 2]
+   .step (.endLoans [4]) 2 2]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   count : Target p
@@ -50,7 +49,7 @@ theorem worker (g : Layout p q) (v : Arena) (pos : Value) :
   refine Produces.start g.body (n:=5) (s:=a) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
   refine At.call g.count (g.body.site 1) (·.set 3 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-  refine At.clear (g.body.site 4) 4 rfl (At.jump (g.body.site 5) ?_)
+  refine At.clear (g.body.site 4) 4 rfl ?_
   refine Records.pack (g.body.site 2) [v.object,pos,.word v.n.toUInt64] rfl ?_
   exact At.finish (g.body.site 3) #[none,none,some (output v pos)] rfl ⟨rfl,rfl,rfl⟩
 

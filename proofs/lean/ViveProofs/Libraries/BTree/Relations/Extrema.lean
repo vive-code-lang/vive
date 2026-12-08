@@ -16,13 +16,11 @@ def code (pick rank : String) : List Instr :=
   [.step (.call pick [] [0, 1, 5] []) 1 5,
    .step (.call pick [] [2, 3, 6] []) 2 6,
    .step (.set 4 (.lit 1)) 3 3,
-   .step (.call rank [] [5, 6, 4] []) 8 8,
+   .step (.call rank [] [5, 6, 4] []) 7 7,
    .ret true,
    .ret false,
-   .step (.endLoans [5]) 7 7,
-   .jump 5,
-   .step (.endLoans [5, 6]) 9 9,
-   .jump 4]
+   .step (.endLoans [5]) 5 5,
+   .step (.endLoans [5, 6]) 4 4]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   pick : Target p
@@ -70,7 +68,7 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (ha : 0 < t.a.n) (hb 
     refine At.call g.pick (g.body.site 1) (·.set 6 (ref b)) r rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     refine At.write (g.body.site 2) 4 1 rfl ?_
     refine At.call g.rank (g.body.site 3) (·.put 4 tag) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
-    refine At.advance (g.body.site 8) (ok:=true) (t:=bank.put 4 tag) (after:=m) rfl (At.jump (g.body.site 9) ?_)
+    refine At.advance (g.body.site 7) (ok:=true) (t:=bank.put 4 tag) (after:=m) rfl ?_
     exact At.finish (g.body.site 4) (args t i j (word tag)) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨n,ran⟩ := proof
   exact ⟨n,tag,ran,rank⟩

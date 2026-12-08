@@ -18,8 +18,7 @@ def code (cmp : String) : List Instr :=
    .step (.drop 6) 6 6,
    .ret true,
    .ret false,
-   .step (.endLoans [7]) 9 9,
-   .jump 5]
+   .step (.endLoans [7]) 5 5]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   cmp : Target p
@@ -50,7 +49,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.R
     refine At.borrow (g.body.site 2) (v.key i) rfl ?_
     refine At.write (g.body.site 3) 5 1 rfl ?_
     refine At.call g.cmp (g.body.site 4) (·.put 5 rank) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
-    refine At.clear (g.body.site 8) 7 rfl (At.jump (g.body.site 9) ?_)
+    refine At.clear (g.body.site 8) 7 rfl ?_
     refine Resident.dropRef (g.body.site 5) (v.pair i) rfl ?_
     exact At.finish (g.body.site 6) (args v needle a (v.slot i).toUInt64 rank) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨fuel,ran⟩ := proof

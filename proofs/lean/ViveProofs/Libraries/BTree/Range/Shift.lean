@@ -16,15 +16,13 @@ def code (advance : String) : List Instr :=
    .step (.borrow 6 0 ⟨true,[0]⟩) 2 2,
    .step (.cmp .eq (.reg 5) (.lit 0)) 3 4,
    .step (.call advance [] [6, 1, 5, 3] []) 9 9,
-   .step (.call advance [] [6, 2, 5, 4] []) 11 11,
+   .step (.call advance [] [6, 2, 5, 4] []) 10 10,
    .ret true,
    .step (.set 3 (.lit 0)) 7 7,
    .step (.set 4 (.lit 0)) 8 8,
    .ret true,
-   .step (.endLoans [6]) 10 10,
-   .jump 5,
-   .step (.endLoans [6]) 12 12,
-   .jump 5]
+   .step (.endLoans [6]) 5 5,
+   .step (.endLoans [6]) 5 5]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   advance : Target p
@@ -94,7 +92,7 @@ private theorem proceed (lt : x.lo+1 < x.hi) :
     refine At.zero (g.body.site 2) 0 rfl (fun _ => ?_) (fun no => (no rfl).elim)
     refine At.call g.advance (g.body.site 3) (fun u => (u.set 1 (some t.value)).set 3 (reg (ticket v y false))) run_ rfl
       (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
-    refine At.clear (g.body.site 9) 6 rfl (At.jump (g.body.site 10) ?_)
+    refine At.clear (g.body.site 9) 6 rfl ?_
     refine At.finish (g.body.site 5) (args v y next false) ?_ finished
     unfold args y
     rw [keep]
@@ -103,7 +101,7 @@ private theorem proceed (lt : x.lo+1 < x.hi) :
     refine At.zero (g.body.site 2) 1 rfl (fun no => (by contradiction)) (fun _ => ?_)
     refine At.call g.advance (g.body.site 4) (fun u => (u.set 2 (some t.value)).set 4 (reg (ticket v y true))) run_ rfl
       (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
-    refine At.clear (g.body.site 11) 6 rfl (At.jump (g.body.site 12) ?_)
+    refine At.clear (g.body.site 10) 6 rfl ?_
     refine At.finish (g.body.site 5) (args v y next true) ?_ finished
     unfold args y
     rw [keep]

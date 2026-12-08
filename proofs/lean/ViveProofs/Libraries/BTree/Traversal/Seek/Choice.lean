@@ -58,7 +58,7 @@ theorem equal (lt : i < t.count) (tie : v.Tied x.needle (t.rank i)) (u : Bank) :
     have here : at_ x.reverse (t.rank i) = k := by
       rw [where_]
       by_cases fwd : x.reverse=0 <;> simp [at_,Query.equalLeft,inclusive,fwd]
-    refine At.clear (w.body.site 49) 7 rfl (At.jump (w.body.site 50) ?_)
+    refine At.clear (w.body.site 46) 7 rfl ?_
     refine push w (a:=a) (w.body.site 18) i room pos.ready.fits rfl rfl (At.jump (w.body.site 19) ?_)
     exact At.rebase (end_ _ (here ▸ ok)) rfl
   · intro strict

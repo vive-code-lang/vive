@@ -14,10 +14,10 @@ namespace Set
 def code (choose : String) (last : Bool) : List Instr :=
   [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,
    .step (.set 3 (.lit (flag last))) 2 2,
-   .step (.call choose [] [2,3,1] []) 5 7,
+   .step (.call choose [] [2,3,1] []) 5 6,
    .ret true,.ret false,
-   .step (.endLoans [2]) 6 6,.jump 3,
-   .step (.endLoans [2]) 8 8,.jump 4]
+   .step (.endLoans [2]) 3 3,
+   .step (.endLoans [2]) 4 4]
 
 structure Layout (p : Checked) (q : CheckedProc) (last : Bool) where
   target_ : Target p
@@ -43,10 +43,10 @@ theorem worker (g : Layout p q last) (v : Arena) (valid : Valid v) :
   let done := (s.put 3 (flag last)).set 1 (key v last)
   cases (rank v last).isSome with
   | true =>
-    refine At.advance (g.body.site 5) (ok:=true) (t:=done) (after:=m) rfl (At.jump (g.body.site 6) ?_)
+    refine At.advance (g.body.site 5) (ok:=true) (t:=done) (after:=m) rfl ?_
     exact At.finish (g.body.site 3) (args v (key v last)) rfl ⟨rfl,rfl,rfl⟩
   | false =>
-    refine At.advance (g.body.site 7) (ok:=true) (t:=done) (after:=m) rfl (At.jump (g.body.site 8) ?_)
+    refine At.advance (g.body.site 6) (ok:=true) (t:=done) (after:=m) rfl ?_
     exact At.finish (g.body.site 4) (args v (key v last)) rfl ⟨rfl,rfl,rfl⟩
 
 end Set

@@ -22,7 +22,7 @@ theorem count (g : Count.Layout p q) (v : Arena) :
   refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref (wrap v.object))) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
   refine At.call g.target (g.body.site 1) (·.set 1 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-  refine At.clear (g.body.site 3) 2 rfl (At.jump (g.body.site 4) ?_)
+  refine At.clear (g.body.site 3) 2 rfl ?_
   exact At.finish (g.body.site 2) #[ref (wrap v.object),reg v.n] rfl ⟨rfl,rfl,rfl⟩
 
 abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q Length.wrapper 0 (Count.Layout p)
