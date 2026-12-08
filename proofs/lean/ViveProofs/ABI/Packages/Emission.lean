@@ -57,6 +57,43 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
       List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_,member,rfl⟩)
     exact ⟨code,header,companion,List.mem_append_right _ (Exports.wrapper_included _ rendered code included)⟩
 
+/-- Each opened worker uses its own bound frames and declared reborrow indices. -/
+theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
+    (selected : member ∈ r :: others) (request : frame ∈ member.splitFrames)
+    (emitted : Vive.Compiler.Package.renderUnit r g l types headers policy {} others = .ok product) :
+    ∃ q w, g.procedure member.root = .ok q ∧
+      Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g) false false
+        (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
+      w.code ∈ product.unit.definitions := by
+  unfold Vive.Compiler.Package.renderUnit at emitted
+  cases hp : policy.protect.contains r.symbol <;>
+    simp only [worker,hp,Std.HashSet.contains_empty,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted <;>
+    split at emitted <;> split at emitted
+  all_goals
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨output,generated,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨wrappers,inGroup,made⟩ := Requirements.mapM_member generated selected
+    obtain ⟨_,_,made⟩ := Result.bind_ok made
+    first
+    | have _ : policy.protect.contains r.symbol = true := hp
+      obtain ⟨_,_,made⟩ := Result.bind_ok made
+    | skip
+    obtain ⟨_,frames,done⟩ := Result.bind_ok made
+    cases done
+    obtain ⟨code,mem,built⟩ := Requirements.mapM_member frames request
+    obtain ⟨q,read,built⟩ := Result.bind_ok built
+    obtain ⟨w,emit,present⟩ := Result.bind_ok built
+    cases present
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,defs,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,last⟩ := Result.bind_ok emitted
+    cases last
+    have inside : w.code ∈ output.flatten :=
+      List.mem_flatten.mpr ⟨_,inGroup,List.mem_append_right _ mem⟩
+    exact ⟨q,w,read,emit,List.mem_append_right _ (Exports.wrapper_included _ defs _ inside)⟩
+
 /-- Each bound entry assigned to a worker unit contributes the execute
     wrapper of the selected procedure with the requested loan indices. -/
 theorem execute_included (r : Recipe) (worker : r.host = false)
@@ -68,30 +105,8 @@ theorem execute_included (r : Recipe) (worker : r.host = false)
   unfold Vive.Compiler.Package.render at emitted
   obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-  unfold Vive.Compiler.Package.renderUnit at emitted
-  cases hp : policy.protect.contains r.symbol <;>
-    simp only [worker,hp,Std.HashSet.contains_empty,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted <;>
-    split at emitted <;> split at emitted
-  all_goals
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    first
-    | have _ : policy.protect.contains r.symbol = true := hp
-      obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    | skip
-    obtain ⟨_,made,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨code,mem,selected⟩ := Requirements.mapM_member made request
-    obtain ⟨q,read,selected⟩ := Result.bind_ok selected
-    obtain ⟨w,emit,present⟩ := Result.bind_ok selected
-    cases present
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,defs,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨_,_,last⟩ := Result.bind_ok emitted
-    cases last
-    have included := Exports.wrapper_included _ defs _ (List.mem_append_right _ mem)
-    exact ⟨g,l,q,w,prepared,read,emit,List.mem_append_right _ included⟩
+  obtain ⟨q,w,facts⟩ := execute_in_unit r r worker (List.mem_cons_self ..) request emitted
+  exact ⟨g,l,q,w,prepared,facts⟩
 
 /-- A successful host emission includes the external wrapper as one
 definition of the exact unit used to render the returned text. -/

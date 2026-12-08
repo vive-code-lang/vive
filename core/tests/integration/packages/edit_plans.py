@@ -1203,6 +1203,45 @@ fn blend edit dst:mutbytes code a b c d e f
     assert not blend(dst, 1, 1, *range(6)) and dst.raw == b"\x01\x0f"
 
 
+def grouped_workers(work):
+    manifest, source = work / "vive.toml", work / "lib.vive"
+    config = ('[package]\nname="readers"\nversion="1"\n'
+              '[[exports]]\nprocedures="first indexed"\n'
+              '[native]\nlocal=["lib.vive#first indexed"]\n')
+    body = """places: word
+fn first src:bytes i -> n
+  n = fetch(src, 0)?
+  return i +% n
+fn indexed src:bytes i -> n = fetch(src, i)?
+private fetch src:bytes i -> n = src.u8[i] ^ {mask}
+"""
+    manifest.write_text(config)
+    source.write_text(body.format(mask=0))
+    _, before = emit(work, "warm")
+    manifest.write_text(config + 'together=["lib.vive#first indexed"]\n')
+    for mask in (0, 7):
+        source.write_text(body.format(mask=mask))
+        planned, files = emit(work, "warm")
+        if not mask:
+            assert not planned and len(files) == len(before) - 1
+        assert files == emit(work, f"cold{mask}")[1]
+        assert files["package.h"] == before["package.h"]
+        lib = ctypes.CDLL(build(work, f"group{mask}")["output"])
+        word = ctypes.c_uint64
+        for fn in (lib.vive_first, lib.vive_indexed):
+            fn.restype = ctypes.c_bool
+            fn.argtypes = (ctypes.c_char_p, ctypes.c_size_t, word, ctypes.POINTER(word))
+        result = word()
+        assert lib.vive_first(b"AB", 2, 1, result) and result.value == (65 ^ mask) + 1
+        assert lib.vive_indexed(b"AB", 2, 1, result) and result.value == 66 ^ mask
+        assert not lib.vive_indexed(b"AB", 2, 2, result)
+    # Editing one entry moves the shared helper without replanning its other caller.
+    source.write_text(body.format(mask=7).replace("return i +% n", "extra := i +% 1\n  return extra +% n"))
+    assert emit(work, "warm")[1] == emit(work, "shifted")[1]
+    manifest.write_text(config)
+    assert emit(work, "warm")[1] == emit(work, "ungrouped")[1]
+
+
 def shared_targets(work):
     (work / "vive.toml").write_text('[package]\nname="targets"\nversion="1"\n'
                                     '[exports]\nanswer="vive_program"\n[bin]\nanswer="answer"\n')
@@ -1220,6 +1259,8 @@ def shared_targets(work):
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive-grouped-") as tmp:
+        grouped_workers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-service-") as tmp:
         service_edits(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:

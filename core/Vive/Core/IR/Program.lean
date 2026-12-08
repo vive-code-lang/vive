@@ -42,6 +42,8 @@ structure Checked where
   methods : MethodTable := []
   /-- Private resident workers issued by exclusive-slice lowering. -/
   residentEdits : List (String × ResidentCall) := []
+  /-- Additional independent entries of one native translation unit. -/
+  coEntries : List String := []
   deriving Repr, Inhabited
 
 /-- Find the first named declaration in source order. The concrete name projection

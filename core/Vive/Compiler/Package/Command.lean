@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.PlanFile
+import Vive.Compiler.Package.Together
 import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.Reference
@@ -111,6 +111,7 @@ private structure EmitJob where
   input : String
   output : String
   position : Option Nat
+  together : Option (List Nat)
   policy : Option RenderPolicy
   deriving FromJson
 
@@ -139,6 +140,19 @@ def emit (input output : String) (headers : ProviderHeaders := {}) (signatures :
   writeNative output product
   let types := if signatures then product.prototypes.map fun p => (p.symbol,p.types) else []
   return ⟨offsets,types,product.typeExtents⟩
+
+private def emitTogether (job : EmitJob) (headers : ProviderHeaders)
+    (positions : List Nat) (recent : Array Recipe) : IO Emission := do
+  let policy := job.policy.getD {}
+  let cached := if positions.isEmpty then none else positions.mapM (recent[·]?)
+  let entries ← match cached with
+    | some entries => pure entries
+    | none => read (α := List Recipe) job.input
+  let (r,others) ← IO.ofExcept (workerGroup entries policy)
+  let r := if cached.isSome then r.reopened else r
+  let product ← IO.ofExcept (renderWorkers r others headers policy)
+  writeNative job.output product
+  return ⟨[],[],[]⟩
 
 structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
@@ -285,7 +299,9 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let recipes := match previous with
         | some (path,rs) => if r.previous == some path then rs else #[]
         | none => #[]
-      let jobs ← r.jobs.mapM fun job =>
+      let jobs ← r.jobs.mapM fun job => do
+        if let some positions := job.together then
+          return ← IO.asTask (emitTogether job headers positions recipes)
         let recent := job.position.bind (recipes[·]?)
         IO.asTask (emit job.input job.output headers r.signatures recent (job.policy.getD {}))
       let emitted ← (jobs.map Task.get).mapM IO.ofExcept

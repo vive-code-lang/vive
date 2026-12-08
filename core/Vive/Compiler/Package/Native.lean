@@ -111,11 +111,11 @@ def Recipe.tables (recipe : Recipe) (graph : Checked) : PreparedTables :=
     already contains its initializer. A sole reader can keep it private. -/
 abbrev RowOwners := Std.HashMap String (String × Bool)
 
-def Recipe.prepare (recipe : Recipe) (names := "vv_") (owners : RowOwners := {}) : Result (Checked × Native.Lowering) := do
+def Recipe.prepare (recipe : Recipe) (names := "vv_") (owners : RowOwners := {}) (coEntries : List String := []) : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
     records := recipe.records, procs := recipe.bodies.map (·.open sigs),
-    residentEdits := if recipe.inlineBodies.isEmpty then recipe.residents else []}
+    coEntries, residentEdits := if recipe.inlineBodies.isEmpty then recipe.residents else []}
   let root := recipe.root
   let effects := Std.HashMap.ofList recipe.effects
   let options : Optimizer.Options := if recipe.optimize then {} else
@@ -133,9 +133,9 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") (owners : RowOwners := {})
 
 /-- Keep a table provider reachable but stop before its initializer.
     Recipes retain the full checked graph for evaluation and edits. -/
-def Recipe.runtimeMembers (r : Recipe) (done : String → Bool) (edges : String → List String) :
+def Recipe.runtimeMembers (r : Recipe) (done : String → Bool) (edges : String → List String) (coEntries : List String := []) :
     Result (Std.HashSet String) := do
-  let live ← Analysis.Reachable.foldFromRoots [r.root] id
+  let live ← Analysis.Reachable.foldFromRoots (r.root :: coEntries) id
     (fun n => .ok (if done n then [] else edges n)) (fun _ _ => ()) ()
   return live.members
 
@@ -144,7 +144,7 @@ private def Recipe.emitted (r : Recipe) (l : Native.Lowering) : Result Native.Lo
   if !r.rowImages.any (fun row => done row.1) then return l
   let procs := l.graph.procs.toArray
   let edges := dependencies (.ofList l.graph.residentEdits)
-  let live ← r.runtimeMembers done fun n => edges procs[l.procedureIds[n]!]!
+  let live ← r.runtimeMembers done (fun n => edges procs[l.procedureIds[n]!]!) l.graph.coEntries
   return {l with workerFrames := l.workerFrames.filter (live.contains ·.proc.decl.name)}
 
 /-- Native emission choices within an already planned object. -/
@@ -257,7 +257,8 @@ def UnitDeclarations.wordHelpers (s : UnitDeclarations) (l : Native.Lowering) :=
   ({l with widths,lanes} : Native.Lowering).wordHelpers
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
-    (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) (seen : UnitDeclarations := {}) : Result NativeProduct := do
+    (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) (seen : UnitDeclarations := {})
+    (others : List Recipe := []) : Result NativeProduct := do
   let inlineWorkers := options.inlineWorkers.getD recipe.symbol {}
   let protect := options.protect.contains recipe.symbol
   let root := recipe.root
@@ -283,24 +284,28 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let embedded ← recipe.inlineHost? headers options
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
-    let workers ← workerExports recipe l
-    let extra ← match guarded with | some scope => workerExports recipe scope true | none => pure []
-    let frames ← recipe.splitFrames.mapM fun frame => do
-      let q ← graph.procedure root
-      let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol concurrent false false
-        (form := .bound .execute) (reborrow := frame.reborrow) (storageDeclared := seen.frames.contains frame.symbol)
-      return w.code
-    pure (workers ++ extra ++ frames, none, none)
+    let output ← (recipe :: others).mapM fun recipe => do
+      let root := recipe.root
+      let workers ← workerExports recipe l
+      let extra ← match guarded with | some scope => workerExports recipe scope true | none => pure []
+      let frames ← recipe.splitFrames.mapM fun frame => do
+        let q ← graph.procedure root
+        let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol concurrent false false
+          (form := .bound .execute) (reborrow := frame.reborrow) (storageDeclared := seen.frames.contains frame.symbol)
+        return w.code
+      return workers ++ extra ++ frames
+    pure (output.flatten, none, none)
   let tableReads := Std.HashMap.ofList recipe.literalReads
   let definitions ← (if recipe.host then pure [] else
     if tableReads.contains root then (graph.procedure root).map fun q =>
       (literalWorker? q).toList.map (Native.tableDefinition root)
     else pure [])
   let tables := recipe.tables graph
+  let owns := (graph.entryIndex symbol).contains
   let mut definitions := definitions
   for (name,image) in recipe.rowImages do
     if let some (owner,internal) := options.rows[image.symbol name]? then
-      if owner == symbol then
+      if owns owner then
         let proc := (← graph.procedure name).decl
         definitions := (← ({image with internal}).definition l.toModule proc (tables.words graph)) :: definitions
   let direct := Std.HashSet.ofList recipe.directCalls
@@ -322,8 +327,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
 
 /-- Finish the unit's layout before building any wrapper. A temporary
     owned only by the inline body also needs a disposer in this unit. -/
-def Recipe.prepareUnit (recipe : Recipe) (policy : RenderPolicy) : Result (Checked × Native.Lowering) := do
-  let (graph,l) ← recipe.prepare (owners := policy.rows)
+def Recipe.prepareUnit (recipe : Recipe) (policy : RenderPolicy) (coEntries : List String := []) : Result (Checked × Native.Lowering) := do
+  let (graph,l) ← recipe.prepare (owners := policy.rows) (coEntries := coEntries)
   let layout ← if recipe.inlineBodies.isEmpty || recipe.stateTypes.all l.layout.types.contains then
     pure l.layout
   else do
@@ -336,6 +341,13 @@ def render (recipe : Recipe) (headers : ProviderHeaders := {}) (options : Render
   let (graph,l) ← recipe.prepareUnit options
   let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
   renderUnit recipe graph l types headers options
+
+/-- All entries are open optimizer roots and receive their original worker ABI. -/
+def renderWorkers (recipe : Recipe) (others : List Recipe) (headers : ProviderHeaders)
+    (options : RenderPolicy) : Result NativeFiles := do
+  let (graph,l) ← recipe.prepareUnit options (others.map (·.root))
+  let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
+  return (← renderUnit recipe graph l types headers options {} others).files
 
 /-- Within one checked link, the local drop function identifies a retained
     store. Share its layout and definition, keeping each entry's admission,

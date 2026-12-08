@@ -98,6 +98,22 @@ def worker_selectors(entries):
             yield entry
 
 
+def worker_groups(path, entries):
+    if not isinstance(entries, list) or not all(isinstance(e, str) for e in entries):
+        raise ValueError(f"{path}: native.together expects an array of source worker groups")
+    groups, used = [], set()
+    for entry in entries:
+        group = list(worker_selectors([entry]))
+        if len(group) < 2:
+            raise ValueError(f"{path}: native.together expects file#first second")
+        for worker in group:
+            if worker in used:
+                raise ValueError(f"{path}: repeated native.together worker {worker}")
+            used.add(worker)
+        groups.append(group)
+    return groups
+
+
 def export_groups(path, entries, native):
     """Expand named procedures and aliases into the ordinary public symbol plan."""
     placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites", "bound_calls")}
@@ -177,6 +193,7 @@ class Package:
     inline_in: dict = field(default_factory=dict)
     local: list = field(default_factory=list)
     separate: list = field(default_factory=list)
+    together: list = field(default_factory=list)
     headers: dict = field(default_factory=dict)
     split_headers: bool = False
     source_members: list = field(default_factory=list)
@@ -253,6 +270,7 @@ def resolve(root, requested):
                       **placement, reborrow=selection_table(native, "reborrow", "export symbols", "input names"),
                       inline_in=selection_table(native, "inline_in", "source procedures", "worker names"),
                       separate=native.get("separate", []),
+                      together=worker_groups(path, native.get("together", [])),
                       headers=provider_headers(native),
                       split_headers=native.get("split_headers", False),
                       source_members=info.get("sourceMembers", []) if binary else [],

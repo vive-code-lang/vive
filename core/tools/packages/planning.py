@@ -114,6 +114,30 @@ def computed_rows(plan, units):
     return bindings, sorted(public & providers.keys())
 
 
+def joined_unit(first, group):
+    return dict(first, members=[u["symbol"] for u in group],
+                revision=[[u["symbol"], u["revision"]] for u in group],
+                runtime=any(u["runtime"] for u in group),
+                calls=sorted({n for u in group for n in u["calls"]}))
+
+
+def worker_groups(plan, together):
+    """Only combine live workers. Admission and refresh still track each member."""
+    units = {u["symbol"]: u for u in plan}
+    for names in together:
+        group = [units[n] for n in names if n in units]
+        if len(group) < 2:
+            continue
+        if any(u["host"] or u["states"] or "members" in u for u in group):
+            raise ValueError("native.together cannot move a host or a shared disposer")
+        first = group[0]
+        units[first["symbol"]] = dict(joined_unit(first, group), together=True,
+                                      imports=sorted({n for u in group for n in u["imports"]}))
+        for unit in group[1:]:
+            del units[unit["symbol"]]
+    return list(units.values())
+
+
 def objects(link):
     """Keep planning and dependencies per entry, even for a shared disposer."""
     owners, parents = {}, {}
@@ -142,10 +166,7 @@ def objects(link):
         if len(group) == 1:
             yield first
         else:
-            yield dict(first, members=[u["symbol"] for u in group],
-                       revision=[[u["symbol"], u["revision"]] for u in group],
-                       runtime=any(u["runtime"] for u in group),
-                       calls=sorted({n for u in group for n in u["calls"]}))
+            yield joined_unit(first, group)
 
 
 def linked_plan(link, installed, *, pack):

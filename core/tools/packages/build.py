@@ -293,11 +293,12 @@ def placement(root, images, local, inline, packages):
     units = local | shared
     scoped = {key: [n if "#" in n else key.partition("#")[0] + "#" + n for n in names]
               for key, names in root.inline_in.items()}
-    local_keys = units | inline | scoped.keys()
+    grouped = {key for group in root.together for key in group}
+    local_keys = units | inline | scoped.keys() | grouped
     callees = {target for names in scoped.values() for target in names}
     selectors = local_keys | callees
     if not selectors and not sources:
-        return [], {}, set(), {}
+        return [], {}, set(), {}, []
     found = {}
 
     def resolve(pkg, wanted):
@@ -325,7 +326,7 @@ def placement(root, images, local, inline, packages):
             resolve(pkg, imported)
     if missing := selectors - found.keys():
         key = min(missing)
-        for option, keys in (("inline_in", scoped.keys() | callees), ("inline", inline), ("separate", shared), ("local", local)):
+        for option, keys in (("inline_in", scoped.keys() | callees), ("inline", inline), ("separate", shared), ("local", local), ("together", grouped)):
             if key in keys:
                 raise ValueError(f"{root.path}: unknown native.{option} worker {key}")
     for origin, names in sources.items():
@@ -342,7 +343,10 @@ def placement(root, images, local, inline, packages):
         return {found[k]["symbol"] for k in keys}
 
     by_root = {found[k]["symbol"]: symbols(names) for k, names in scoped.items()}
-    return [found[key] for key in sorted(units)], sources, symbols(inline), by_root
+    together = [[found[k]["symbol"] for k in group] for group in root.together]
+    if conflict := grouped & shared:
+        raise ValueError(f"{root.path}: native.together conflicts with native.separate for {min(conflict)}")
+    return [found[key] for key in sorted(units)], sources, symbols(inline), by_root, together
 
 
 def local_definitions(members, link, selected, by_root):
@@ -580,7 +584,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     local = set(root.local) - workers
     selected = {key for key in root.inline if "#" in key}
     inline = set(root.inline) - selected
-    worker_roots, separate, inline_workers, inline_in = placement(
+    worker_roots, separate, inline_workers, inline_in, together = placement(
         root, images, set() if args.program or args.action == "pack" else workers, selected, packages)
     worker_roots.extend(archive_relocations(packages, images, installed))
     if args.profile != "release":
@@ -678,6 +682,10 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if inline_workers or inline_in:
         selection.append({"inlineWorkers": sorted(inline_workers),
                           "inlineIn": {k: sorted(ns) for k, ns in inline_in.items()}})
+    if args.program or args.action in ("pack", "loops") or args.profile != "release":
+        together = []
+    if together:
+        selection.append({"together": together})
     last = store.json("selection", output_key)
     if args.action not in ("pack", "loops") and not args.emit_dir and valid_plan and last == selection:
         if not root.headers or not headers_changed(store.json("header-inputs", output_key, {})):
@@ -732,6 +740,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             raise ValueError(f"{root.path}: unknown export {args.entry!r}")
         return loop_report(link, plan, plan_key, entries.get(args.entry), packages, images, linked, store, work, compiler,
                            root.identity, separate), None
+    if together:
+        plan = planning.worker_groups(plan, together)
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
     layouts = planning.worker_frames(link["units"])
     row_owners, public_rows = planning.computed_rows(plan, link["units"])
@@ -753,6 +763,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         requested = local_definitions(members, link, inline_workers, inline_in)
         inputs = [name, native_config, GENERATED_INPUT, bindings, *protect]
         named = named_products(owners, members, link["units"])
+        if unit.get("together"):
+            inputs.append({"together": members})
         if named:
             inputs.append({"sourceMembers": named})
         if requested:
@@ -793,6 +805,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         if protect or requested or frames or rows or named:
             job["policy"] = dict(protect=protect, inlineWorkers=requested, frames=frames, rows=rows,
                                  sourceMembers=named)
+        if unit.get("together"):
+            job["together"] = [recent[n] for n in members] if all(n in recent for n in members) else []
         if "members" not in unit and name in recent:
             job["position"] = recent[name]
         tasks[i] = job

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Entries
 import Vive.Core.Optimize.Loops.Storage.Transaction
 
 namespace Vive.Core.Loops.Storage
@@ -118,11 +119,12 @@ def Issuance.reason? : Issuance → Option String
   | .mutation proc pc => some s!"{proc} packs the collection at PC {pc} without a recognized link update"
 
 def assess (graph : Checked) (g : Program) (root : String) (s : Schema) : Issuance := Id.run do
-  let some entry := g[root]? | return .openRepresentation
   let .named name _ := s.record | return .openRepresentation
   unless (graph.records.find? (·.name == name)).any (fun r => r.isPrivate && !r.isHostOwned) do return .openRepresentation
-  if let some a := entry.body.decl.args.find? (fun a => a.live && !closedInput graph.records s.record (graph.records.length+8) a.ty) then
-    return .input root a.name
+  for name in graph.unitEntries root do
+    let some entry := g[name]? | return .openRepresentation
+    if let some a := entry.body.decl.args.find? (fun a => a.live && !closedInput graph.records s.record (graph.records.length+8) a.ty) then
+      return .input name a.name
   if let some p := graph.procs.find? (fun p =>
       (p.decl.nativeLeaf.isSome && !p.decl.args.all (·.ty.isScalar)) ||
       p.code.any (fun i => i matches .step (.bank ..) .. | .step (.protocol ..) ..)) then

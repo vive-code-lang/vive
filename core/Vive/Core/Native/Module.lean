@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Entries
 import Vive.Core.CLayout.Types
 import Vive.Core.DebugInfo
 import Vive.Core.Native.Frames
@@ -86,7 +87,7 @@ def Module.helperSymbols (m : Module) : String → String :=
     host-owned element keeps its existing physical layout. -/
 private def intervalStores (graph : Checked) (root : String) (layout : Layout) : Result (List Ty) := do
   if layout.recursiveDrops then return []
-  let some entry := graph.findProc? root | return []
+  if (graph.findProc? root).isNone then return []
   let mut stores := []
   for p in graph.procs do
     -- Relocation only after successful growth is an amortized cold use.
@@ -101,7 +102,8 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
         if let .slots ty := slots.get[i]!.ty then
           if !stores.contains ty && !layout.layoutAllocator ty && !relocation.get then stores := ty :: stores
   if stores.isEmpty then return []
-  let externals := entry :: graph.procs.filter (·.decl.nativeLeaf.isSome)
+  let isEntry := (graph.entryIndex root).contains
+  let externals := graph.procs.filter fun p => p.decl.nativeLeaf.isSome || isEntry p.decl.name
   let actuals := externals.flatMap fun p => p.decl.args.map (·.ty)
   let exposed ← exposedSlotTypes graph actuals.eraseDups
   return stores.filter (!exposed.contains ·)

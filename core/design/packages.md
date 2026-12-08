@@ -1297,6 +1297,29 @@ receives the original place. Packed callers keep the archive ABI.
 No public C export is added. Both forms of `separate` leave header
 inlining to the `inline` policy.
 
+To let two workers share local callees and still let the C compiler inline
+those calls, group their source names in `together`.
+
+```toml
+[native]
+local = ["read.vive#first indexed"]
+together = ["read.vive#first indexed"]
+```
+
+Each string groups workers from one source file. In release library builds,
+the first live worker names the object. `together` does not export a worker
+or cause an unused worker to be linked. Public wrappers and the grants for
+each entry stay independent. The group must agree on floating-point and
+inlining policy and on the definitions it imports. Leave workers with an
+explicit separate ABI or a shared disposer in their own objects. Each
+name can occur in just one group. Programs and package archives keep their
+usual placement.
+
+Use this when local callers share substantial work and are built with the
+same native flags. The shared object can reduce code size. Editing either
+worker rebuilds that object, and the C compiler can choose different call
+sites to inline. Compare the hot paths on the intended target.
+
 At a loop call to a worker with many arguments, the compiler can prepare
 a private frame once per caller activation. It holds retained input values
 and addresses of slots, including mutable outputs. Each invocation supplies

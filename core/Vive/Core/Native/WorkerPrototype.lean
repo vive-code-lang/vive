@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.Entries
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.HostABI.Adapters
 import Vive.Core.Native.Operands
@@ -130,7 +131,7 @@ def SelectedWorkers.requestedInlines (ws : SelectedWorkers) (names : Std.HashSet
 /-- Single-use private callees can inherit a target or a fixed view extent
     without duplicating a body. Expose a fixed extent before the native
     compiler simplifies loop exits, even in a build without target clones. -/
-private def inlineChildren (workers : List WorkerPlan) (root : InlineRoot) :
+private def inlineChildren (workers : List WorkerPlan) (roots : List String) (isEntry : String → Bool) :
     Std.HashMap String InlineRoot := Id.run do
   if workers.tail.isEmpty then return {}
   let mut edges : Std.HashMap String (List Nat × List (String × Array Bool)) := {}
@@ -155,13 +156,13 @@ private def inlineChildren (workers : List WorkerPlan) (root : InlineRoot) :
       | _ => pure ()
     if let some (name,_) := d.callback then shared := shared.insert name
     if let some spec := d.byteMap then shared := shared.insert spec.mapper
-    if (d.name == root.name || d.isPrivate) && w.canSpecialize then
+    if (isEntry d.name || d.isPrivate) && w.canSpecialize then
       -- Loop versions can repeat one checked call at several native sites.
       edges := edges.insert d.name (lengths,if w.loops.offers.isEmpty then calls else [])
   if let some w := workers.head? then
     for (name,edit) in w.graph.residentEdits do shared := (shared.insert name).insert edit.target
   let mut chosen : Std.HashMap String InlineRoot := {}
-  let mut pending := [(root.name,#[])]
+  let mut pending := roots.map (fun n => (n,#[]))
   while true do
     let (name,fixed) :: rest := pending | break
     pending := rest
@@ -174,17 +175,19 @@ private def inlineChildren (workers : List WorkerPlan) (root : InlineRoot) :
 
 def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot)
     (inlineWorkers : Std.HashSet String := {}) : List (WorkerPlan × String) :=
-  let inlineRoot := inlineRoot.filter fun root => !workers.any fun w =>
-    w.runsBody && w.proc.code.any fun | .step (.call name ..) .. => name == root.name | _ => false
+  let graph := workers.head?.elim default (·.graph)
+  let isEntry := (graph.entryIndex (inlineRoot.elim "" (·.name))).contains
+  let inlineRoot := inlineRoot.filter fun _ => !workers.any fun w =>
+    w.runsBody && w.proc.code.any fun | .step (.call name ..) .. => isEntry name | _ => false
   let children := match inlineRoot with
-    | some root => inlineChildren workers root
+    | some root => inlineChildren workers (graph.unitEntries root.name) isEntry
     | none => {}
   workers.map fun e =>
     let name := e.proc.decl.name
     let inlineEntry := if !inlineWorkers.isEmpty && inlineWorkers.contains name then
       some {name, policy := .always}
     else inlineRoot.bind fun root =>
-      if root.name == name then
+      if isEntry name then
         if e.proc.decl.nativeLeaf.isNone &&
             (!root.requestsClones || (!e.banked && !e.frames.privateBanks.contains name)) then some root else none
       else children[name]?.filter fun child => root.requestsClones || !child.requestsClones

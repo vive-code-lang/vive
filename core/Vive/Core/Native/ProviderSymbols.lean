@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Entries
 import Vive.Core.Foreign
 import Vive.Core.Native.HostABI
 import Vive.Core.Native.Prepare
@@ -62,6 +63,7 @@ private def runtimeFunctions : List String :=
 /-- Prototypes must be usable alongside the selected C declarations. -/
 def Lowering.providerRule (l : Lowering) (exported : String) : String → Result Unit :=
   let p := l.graph
+  let isEntry := (p.entryIndex exported).contains
   let namePrefix := l.layout.namePrefix
   let generated := Thunk.mk fun _ => l.workerFrames.zip (p.procs.map (l.symbol ·.decl.name))
   let usesIeeeRuntime := Thunk.mk fun _ => l.usesIeeeRuntime
@@ -69,7 +71,7 @@ def Lowering.providerRule (l : Lowering) (exported : String) : String → Result
   fun symbol => do
     if symbol.startsWith "pthread_" && p.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
       throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
-    if symbol == exported then
+    if isEntry symbol then
       throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
     if fpRuntimeSymbol symbol && usesIeeeRuntime.get then
       throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"

@@ -160,7 +160,9 @@ theorem available {l : Lowering} (h : l.providerRule sym name = .ok ()) :
   rename_i _ denied _ _ occupied
   constructor
   · intro eq
-    exact denied (beq_iff_eq.mpr eq)
+    apply denied
+    unfold Checked.entryIndex
+    split <;> simp [Checked.unitEntries,eq,Std.HashSet.contains_ofList]
   · intro mem
     have found : (Std.HashSet.ofList l.layout.typeNames).contains name = true := by
       rw [Std.HashSet.contains_ofList,List.contains_iff_mem]
