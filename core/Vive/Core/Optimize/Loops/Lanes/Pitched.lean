@@ -146,11 +146,11 @@ private def Plan.exitTest? (plan : Plan p) : Option Nat := do
 
 /-- The first loop copies a complete row into its destination. -/
 def Plan.nextRows? (plan : Plan p) : Option Nat := do
-  guard plan.transfer.isSome
+  guard plan.body.copiedFields?.isSome
   nextLoop? p (← plan.exitTest?) 1
 
 private def Plan.simpleRow (plan : Plan p) :=
-  plan.fittedMap && plan.reductions.isEmpty && plan.writebacks.isEmpty &&
+  plan.fittedRow && plan.reductions.isEmpty && plan.writebacks.isEmpty &&
     plan.cursors == #[plan.counter] && plan.streams.choices.isEmpty && plan.body.windows.isEmpty &&
     plan.body.terms.all fun t => t matches .binary .. | .select .. | .read .. | .scalar (.binary ..)
 
@@ -217,7 +217,7 @@ def Plan.seededTile? (seed update : Plan p) (parent : Nat) : Option (SeededTile 
     seed.simpleRow && update.simpleRow && !seed.body.ambient && !update.body.ambient)
   let (outer,lap) ← update.rowLoop? parent
   guard (outer.tests.isEmpty)
-  let ⟨origin,initial⟩ ← seed.transfer
+  let ⟨origin,initial⟩ ← seed.body.copiedFields?
   match matched : update.rowOperands? with
   | some ⟨dst,src,q,op⟩ =>
     let layout := if q == .binary32 then ByteLayout.u32le else .u64le

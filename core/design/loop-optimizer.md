@@ -1155,6 +1155,15 @@ floating-point controls before reading the seed. Input order within each
 column stays the same for either sign of pitch. The last two register
 groups can overlap within a row because they compute the same result and
 flags on the duplicate cells.
+
+The [planner](../Vive/Core/Optimize/Loops/Plan.lean) starts at a selected
+copy and looks for the update inside the following row loop. The update
+can use checked arithmetic. If a row fits, the sum of its byte offset and
+the scaled column index fits too. The [address proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+justifies dropping that overflow test in the combined loop. Without the
+final NaN selection, each loop keeps its own schedule so the arithmetic
+can preserve observable payloads.
+
 [Shape and window](../Vive/Core/Optimize/Loops/Lanes/Pitched.lean),
 [lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
 [masked NaN proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean),

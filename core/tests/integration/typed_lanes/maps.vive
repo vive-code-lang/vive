@@ -99,17 +99,17 @@ fn ordered_sums [wrapping] (a b c d e:bytes, edit dst:mutbytes, n:word)
 fn seeded_sums [wrapping] (a b c d:bytes, edit dst:mutbytes, n:word)
   expand WriteSums [aa a, bb b, cc c, dd d]
 
-fn normalized_columns [wrapping] (src:bytes, edit dst:mutbytes, start scale rows:word)
+fn normalized_columns(src:bytes, edit dst:mutbytes, start scale rows:word)
   length = dst.len
   let row:bytes
   bytes.window row src start length scale rows 0 ?
   size = row.len / 4
   expand ColumnSums 32 dst src size rows start scale
   for i in ..size
-    bits = dst.u32le[4 *% i]
+    bits = dst.u32le[4 * i]
     magnitude = bits & i32.max
     select.lt value f32.inf.bits magnitude f32.nan.bits bits
-    dst.u32le[4 *% i] = value
+    dst.u32le[4 * i] = value
 
 fn subtract_broadcast(src:bytes, edit dst:mutbytes, n:word)
   offset = src.u32be[0]

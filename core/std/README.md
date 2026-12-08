@@ -421,24 +421,30 @@ Use `ColumnSums` from `view_fold` for one ordered floating-point
 sum per column. Pass the cell width in bits (`32` or `64`), both
 views, the column and row counts, the first byte offset and the
 distance in bytes between rows. Negative distances use a two's
-complement word.
+complement word. This example publishes each NaN in canonical form.
 
 ```vive
+import std/view_fold.vive
+import std/ieee_bits.vive
+
 fn sum_columns(src:bytes, edit dst:mutbytes, start pitch rows:word)
   let row:bytes
   length = dst.LE32.len * 4
   bytes.window row src start length pitch rows 0 ?
   columns = row.LE32.len
   expand ColumnSums 32 dst src columns rows start pitch
+  for i, bits in dst.LE32 over ..columns
+    dst.LE32[i] = f32_bits_canonical(bits)
 ```
 
-The window checks all rows before the first write. Each column
-starts with its first sample's bits. Later rows add in input order.
-The caller decides whether to canonicalize NaNs. Like `RowSums`,
-the fragment reads the seed even when the row count is zero.
+The window checks all rows before the first write. Each sum starts
+with its first sample and adds later samples in row order. Omit
+the last loop to publish the original result bits. If the caller
+allows an empty matrix, decide what to return before asking for
+row zero. Both `ColumnSums` and `FoldColumns` start with that row.
 
-For another operation, replace the last line with a `FoldColumns`
-body. It copies the seed row, then binds each later row's byte
+For another operation, replace the sum and the last loop with a
+`FoldColumns` body. It copies the seed row, then binds each later row's byte
 offset and each column's index. For example, take a column maximum
 over unsigned words.
 

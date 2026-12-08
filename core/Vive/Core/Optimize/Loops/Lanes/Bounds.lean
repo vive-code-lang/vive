@@ -67,27 +67,31 @@ private theorem minimum_eval (test : Test) (yes no : Value) (fits : test.isMinim
 def liveSpans (input : Inputs) (spans : List Span) : Prop :=
   ∀ s ∈ spans, (s.address? input).isSome
 
+private theorem Span.index_bound (s : Span) (live : (s.address? input).isSome) :
+    ∃ origin cursor, s.base.elim (some 0) (fun t => Capture.read? t input.word) = some origin ∧
+      input.word s.cursor = some cursor ∧ s.indexAt origin.toNat cursor.toNat < UInt64.size := by
+  obtain ⟨_,hit⟩ := Option.isSome_iff_exists.mp live
+  simp only [Span.address?,Option.bind_eq_bind,Option.pure_def,Option.bind_eq_some] at hit
+  obtain ⟨view,_,origin,base,cursor,slot,_,extent,_⟩ := hit
+  refine ⟨origin,cursor,base,slot,?_⟩
+  by_cases ok : s.indexAt origin.toNat cursor.toNat < UInt64.size
+  · exact ok
+  · simp [ok,guard] at extent
+
 private theorem Span.cursorCap_fits (s : Span) (live : (s.address? input).isSome)
     (word : input.word i = some w) : w.toNat ≤ s.cursorCap i := by
   unfold Span.cursorCap
   split
   · rename_i scale
     simp only [Bool.and_eq_true,beq_iff_eq] at scale
-    unfold Span.address? at live
-    cases view : (Reference.readByteView input.slots s.view).toOption with
-    | none => simp [view] at live
-    | some v =>
-      cases base : s.base.elim (some 0) (fun t => Capture.read? t input.word) with
-      | none => simp [view,base] at live
-      | some origin =>
-        by_cases inside : s.indexAt origin.toNat w.toNat < UInt64.size
-        · simp only [Span.indexAt,scale.2,Nat.div_one] at inside
-          apply (Nat.le_div_iff_mul_le s.scaleFits.1).mpr
-          rw [Nat.mul_comm]
-          dsimp [StoredWord.wordMax, UInt64.size] at *
-          omega
-        · simp [view,base,scale.1,word,inside,guard] at live
-          contradiction
+    obtain ⟨origin,_,_,slot,inside⟩ := s.index_bound live
+    simp only [scale.1,word,Option.some.injEq] at slot
+    rw [← slot] at inside
+    simp only [Span.indexAt,scale.2,Nat.div_one] at inside
+    apply (Nat.le_div_iff_mul_le s.scaleFits.1).mpr
+    rw [Nat.mul_comm]
+    dsimp [StoredWord.wordMax, UInt64.size] at *
+    omega
   · exact extent_bound w
 
 private theorem Value.capIn_of_eval (v : Value) (fits : liveSpans input spans)
@@ -337,11 +341,11 @@ private theorem fold_keeps (nodes : List Term) (h : v.eval? input values = some 
     | none => simp [List.foldlM,ht] at computed
     | some a => exact ih (Value.eval_push h a) (by simpa [List.foldlM,ht] using computed)
 
-/-- Appending later term results preserves both operands and the recorded sum. -/
-private theorem fold_add (nodes : List Term)
+/-- Appending later term results preserves both operands and their result. -/
+private theorem fold_binary (nodes : List Term)
     (computed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out)
-    (atIndex : nodes[i]? = some (.binary .add x y)) :
-    ∃ a b, x.eval? input out = some a ∧ y.eval? input out = some b ∧ out[values.size + i]? = some (a+b) := by
+    (atIndex : nodes[i]? = some (.binary op x y)) :
+    ∃ a b, x.eval? input out = some a ∧ y.eval? input out = some b ∧ out[values.size + i]? = some (op.eval a b) := by
   induction nodes generalizing i values with
   | nil => simp at atIndex
   | cons t ts ih =>
@@ -356,7 +360,7 @@ private theorem fold_add (nodes : List Term)
       | zero =>
         cases Option.some.inj atIndex
         cases hx : x.eval? input values <;> cases hy : y.eval? input values <;>
-          simp [Term.eval?,IR.Bin.eval,hx,hy] at ht
+          simp [Term.eval?,hx,hy] at ht
         subst w
         refine ⟨_,_,fold_keeps ts (Value.eval_push hx _) computed,fold_keeps ts (Value.eval_push hy _) computed,?_⟩
         exact fold_keeps (v := .term values.size) ts (by simp [Value.eval?]) computed
@@ -376,6 +380,76 @@ private theorem Test.addends_spec (test : Test) (body : Body) (h : test.addends?
     obtain ⟨rfl,rfl⟩ := h
     first | exact ⟨i,_,t,hl,.inl rfl⟩ | exact ⟨i,_,t,hl,.inr rfl⟩
 
+private theorem Body.factor_read (body : Body) (computed : body.values? input = some values)
+    (factor : body.factor? v = some c) (observed : v.eval? input values = some w) :
+    Capture.read? c input.word = some w := by
+  cases v with
+  | literal k => simp [Body.factor?] at factor
+  | input slot =>
+    simp only [Body.factor?,Option.some.injEq] at factor
+    subst c
+    change input.word slot = some w at observed
+    simp [Capture.read?,Capture.apply,observed]
+  | term i =>
+    simp only [Body.factor?] at factor
+    split at factor <;> try contradiction
+    all_goals
+      rename_i slot k hit
+      cases Option.some.inj factor
+      rw [Body.values?,← Array.foldlM_toList] at computed
+      obtain ⟨a,b,ha,hb,hv⟩ := fold_binary body.terms.toList computed (by simpa using hit)
+      change values[i]? = some w at observed
+      simp_all [Capture.read?,Capture.apply,Value.eval?,IR.Bin.eval,UInt64.mul_comm]
+
+private theorem Span.address_add (s : Span) (live : (s.address? input).isSome)
+    (base : s.base = some a) (origin : Capture.read? a input.word = some x)
+    (step : Capture.read? ⟨s.cursor,s.scale,s.divisor⟩ input.word = some y) :
+    x.toNat + y.toNat < UInt64.size := by
+  obtain ⟨_,z,h,word,inside⟩ := s.index_bound live
+  simp [base,origin] at h
+  rw [← h] at inside
+  simp [Capture.read?,word] at step
+  subst y
+  simp only [Span.indexAt,Nat.mul_comm s.scale] at inside
+  have div_ : s.divisor < 2^64 := s.divisorFits.2
+  have scale : s.scale < 2^64 := s.scaleFits.2
+  simp only [Capture.apply,UInt64.toNat_mul,UInt64.toNat_div,UInt64.toNat_ofNat',
+    Nat.mod_eq_of_lt div_,Nat.mod_eq_of_lt scale]
+  omega
+
+private theorem Body.addressSum_lt (body : Body) (physical : liveSpans input spans)
+    (computed : body.values? input = some values) (h : body.addressSum x y spans)
+    (hx : x.eval? input values = some a) (hy : y.eval? input values = some b) :
+    a.toNat + b.toNat < UInt64.size := by
+  cases xk : body.factor? x <;> cases yk : body.factor? y <;>
+    simp [Body.addressSum,xk,yk] at h
+  have left := body.factor_read computed xk hx
+  have right := body.factor_read computed yk hy
+  obtain ⟨s,hs,⟨base,step⟩ | ⟨base,step⟩⟩ := h
+  · rw [← step] at right
+    exact s.address_add (physical s hs) base left right
+  · rw [← step] at left
+    rw [Nat.add_comm]
+    exact s.address_add (physical s hs) base right left
+
+private theorem Test.addends_pass (test : Test) (body : Body)
+    (computed : body.values? input = some values) (h : test.addends? body = some (x,y))
+    (nowrap : ∀ a b, x.eval? input values = some a → y.eval? input values = some b →
+      a.toNat + b.toNat < UInt64.size) (got : test.eval? input values = some answer) : answer = true := by
+  obtain ⟨i,lo,node,lower,edge⟩ := test.addends_spec body h
+  rw [Body.values?,← Array.foldlM_toList] at computed
+  obtain ⟨a,b,hx,hy,hi⟩ := fold_binary body.terms.toList computed (by simpa using node)
+  have result : (Value.term i).eval? input values = some (a+b) := by simpa [Value.eval?,IR.Bin.eval] using hi
+  have exactAdd : (a+b).toNat = a.toNat + b.toNat := by rw [UInt64.toNat_add,Nat.mod_eq_of_lt (nowrap _ _ hx hy)]
+  have fits : ∃ w, lo.eval? input values = some w ∧ w.toNat ≤ (a+b).toNat := by
+    rcases lower with rfl | rfl
+    · exact ⟨a,hx,by rw [exactAdd]; omega⟩
+    · exact ⟨b,hy,by rw [exactAdd]; omega⟩
+  obtain ⟨v,hv,le⟩ := fits
+  rcases edge with rfl | rfl
+  · simpa [Test.eval?,hv,result,IR.Cmp.eval,UInt64.le_iff_toNat_le.mpr le] using got.symm
+  · simpa [Test.eval?,hv,result,IR.Cmp.eval,mt UInt64.lt_iff_toNat_lt.mp (Nat.not_lt_of_le le)] using got.symm
+
 private theorem Test.fittedMap_passes (test : Test) (body : Body) (bound : Bounded values bounds)
     (computed : body.values? input = some values) (fit : test.fittedMap body bounds = true)
     (got : test.eval? input values = some answer) : answer = true := by
@@ -386,20 +460,9 @@ private theorem Test.fittedMap_passes (test : Test) (body : Body) (bound : Bound
   | some pair =>
     obtain ⟨x,y⟩ := pair
     simp [h,Option.any] at sum
-    obtain ⟨i,lo,node,lower,edge⟩ := test.addends_spec body h
-    rw [Body.values?,← Array.foldlM_toList] at computed
-    obtain ⟨a,b,hx,hy,hi⟩ := fold_add body.terms.toList computed (by simpa using node)
-    have result : (Value.term i).eval? input values = some (a+b) := by simpa [Value.eval?] using hi
-    have nonwrap := Nat.lt_of_le_of_lt (Nat.add_le_add (x.bound_of_eval bound hx) (y.bound_of_eval bound hy)) sum
-    have exactAdd : (a+b).toNat = a.toNat + b.toNat := by rw [UInt64.toNat_add,Nat.mod_eq_of_lt nonwrap]
-    have fits : ∃ w, lo.eval? input values = some w ∧ w.toNat ≤ (a+b).toNat := by
-      rcases lower with rfl | rfl
-      · exact ⟨a,hx,by rw [exactAdd]; omega⟩
-      · exact ⟨b,hy,by rw [exactAdd]; omega⟩
-    obtain ⟨v,hv,le⟩ := fits
-    rcases edge with rfl | rfl
-    · simpa [Test.eval?,hv,result,IR.Cmp.eval,UInt64.le_iff_toNat_le.mpr le] using got.symm
-    · simpa [Test.eval?,hv,result,IR.Cmp.eval,mt UInt64.lt_iff_toNat_lt.mp (Nat.not_lt_of_le le)] using got.symm
+    apply test.addends_pass body computed h _ got
+    intro a b hx hy
+    exact Nat.lt_of_le_of_lt (Nat.add_le_add (x.bound_of_eval bound hx) (y.bound_of_eval bound hy)) sum
 
 /-- Only spans with nonwrapping addresses bound the arithmetic used
     to reach a cell. In particular a reverse transfer supplies no bound. -/
@@ -430,6 +493,20 @@ theorem Plan.omitted_test (plan : Plan p) (member : test ∈ plan.body.tests)
   · rw [plan.bounds_eq] at ordinary
     exact test.fittedMap_passes plan.body (plan.body.values_bounded computed) computed ordinary got
   · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fitted got
+
+theorem Plan.fittedRow_test (plan : Plan p) (fit : plan.fittedRow = true) (member : test ∈ plan.body.tests)
+    (physical : liveSpans input plan.body.fittedSpans)
+    (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer) :
+    answer = true := by
+  by_cases pending : test ∈ plan.pendingTests
+  · have covers := (Array.all_eq_true_iff_forall_mem.mp (Bool.and_eq_true_iff.mp fit).2) test pending
+    cases h : test.addends? plan.body with
+    | none => simp [h] at covers
+    | some pair =>
+      obtain ⟨x,y⟩ := pair
+      simp [h,Option.any] at covers
+      exact test.addends_pass plan.body computed h (fun _ _ hx hy => plan.body.addressSum_lt physical computed covers hx hy) got
+  · exact plan.omitted_test member pending physical computed got
 
 open Reference in
 private theorem Plan.inputUpper_of (plan : Plan p)

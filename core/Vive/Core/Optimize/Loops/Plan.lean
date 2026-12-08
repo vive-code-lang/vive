@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Recipes
 import Vive.Core.Optimize.Loops.Ordered
 import Vive.Core.Optimize.Loops.Lanes
+import Vive.Core.Optimize.Loops.Lanes.Pitched
 import Vive.Core.Optimize.Loops.Channels
 import Vive.Core.Optimize.Loops.Affine
 import Vive.Core.Optimize.Loops.Storage
@@ -408,6 +409,35 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     info, facts, entryBounds, wordTests, storage := storagePlan, offers, peeled := recipes.peeled
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
     affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }
+
+structure ColumnSeries (seed : Lanes.Plan p) where
+  update : Lanes.Plan p
+  tile : Lanes.SeededTile seed update
+  finish : Lanes.TileFinish
+
+/-- Look only below the row header that follows a selected copy. A checked
+    update can be safe across the fitted series even when its isolated
+    floating-point loop has no lane offer. Require the selected final map. -/
+def Plans.columns? (plans : Plans p stored) (effects : EffectPlan) (choice : Selection p stored)
+    (seed : Lanes.Plan p) : Option (ColumnSeries seed) := do
+  let parent ← seed.nextRows?
+  guard (!choice.covered parent)
+  let rows ← plans.info.atHeader? parent
+  for h in rows.children do
+    let update? := match choice.implementationAt? h with
+      | some (.lanes plan) => some plan
+      | _ => do
+        let inner ← plans.info.atHeader? h
+        guard (inner.members.any fun pc => p.code[pc]! matches .step (.scalar _ (.binary ..)) ..)
+        let f ← plans.facts[plans.info.directOwners[h]!]?
+        Lanes.compile? effects p h inner.members (Lanes.unitCursors f)
+    let some update := update? | continue
+    let some tile := seed.seededTile? update parent | continue
+    let some last := tile.nextMap? | continue
+    let some (.lanes next) := choice.implementationAt? last | continue
+    let some finish := tile.finish? next | continue
+    return ⟨update,tile,finish⟩
+  none
 
 /-- An ordinary nested loop can keep its checked side exits inside a C
     loop. A constant outer trip lets LLVM specialize inner bounds. Match

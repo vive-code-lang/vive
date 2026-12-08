@@ -171,6 +171,13 @@ def Plan.pendingTests (plan : Plan p) : Array Test :=
     let fitted := Thunk.mk fun _ => body.upperBounds body.fittedSpans
     body.tests.filter fun t => !(t.fittedMap body plan.wordBounds.get || t.fittedMap body fitted.get)
 
+/-- Once each row span fits, a remaining checked sum of its scaled
+    coordinates cannot overflow. -/
+def Plan.fittedRow (plan : Plan p) : Bool :=
+  !plan.body.readsAfterStore &&
+    plan.pendingTests.all fun test => (test.addends? plan.body).any fun (x,y) =>
+      plan.body.addressSum x y plan.body.fittedSpans
+
 /-- A changed home cannot carry its header bound to later ordinals. -/
 def Plan.stableInput (plan : Plan p) (i : Nat) : Bool :=
   !plan.cursors.contains i && !plan.writebacks.any (·.1 == i) && !plan.reductions.any (·.slot == i)

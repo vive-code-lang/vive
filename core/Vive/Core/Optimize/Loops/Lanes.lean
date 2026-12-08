@@ -18,11 +18,13 @@ private def accept (plan : Plan p) : Option Unit := do
     guard (plan.fittedMap && plan.reductions.isEmpty)
   return ()
 
+def unitCursors (facts : Facts p) : Array Nat :=
+  facts.recurrences.filterMap fun r => if r.step == 1 then some r.home else none
+
 def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
     (known : List (Nat × UInt64)) (stored : StoredWord.Plan p := none)
     (retained : HeaderBounds := Thunk.pure none) : Option (Plan p ⊕ Split p) := do
-  let cursors := facts.recurrences.filterMap fun recurrence =>
-    if recurrence.step == 1 then some recurrence.home else none
+  let cursors := unitCursors facts
   guard (!cursors.isEmpty)
   let slots := Thunk.mk fun _ => p.decl.slots.toArray
   guard (region.members.any fun pc => match p.code[pc]! with

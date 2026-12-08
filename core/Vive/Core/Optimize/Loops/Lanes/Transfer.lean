@@ -43,6 +43,24 @@ def Test.addends? (test : Test) (body : Body) : Option (Value × Value) := do
   guard (lower == x || lower == y)
   return (x,y)
 
+/-- An input coordinate, possibly scaled by a cell width. -/
+def Body.factor? (body : Body) : Value → Option Capture
+  | .input slot => some ⟨slot,1,1⟩
+  | .term i => match body.terms[i]? with
+    | some (.binary .mul (.input slot) (.literal k))
+    | some (.binary .mul (.literal k) (.input slot)) => some ⟨slot,k.toNat,1⟩
+    | _ => none
+  | _ => none
+
+/-- A representable byte address bounds the sum of its two coordinates
+    together, even when their separate upper bounds would overflow. -/
+def Body.addressSum (body : Body) (x y : Value) (spans : List Span) : Bool :=
+  match body.factor? x, body.factor? y with
+  | some a, some b => spans.any fun s =>
+    let step : Capture := ⟨s.cursor,s.scale,s.divisor⟩
+    (s.base == some a && step == b) || (s.base == some b && step == a)
+  | _, _ => false
+
 def Test.fittedMap (test : Test) (body : Body) (bounds : StoredWord.Bounds) : Bool :=
   test.fitted bounds || (test.addends? body).any fun (x,y) =>
     StoredWord.argBound bounds (x.boundArg bounds) + StoredWord.argBound bounds (y.boundArg bounds) < UInt64.size
@@ -51,17 +69,22 @@ private def Test.fittedTransfer (test : Test) (body : Body) (bounds : StoredWord
     (t : Transfer) (counter : Nat) : Bool :=
   test.fitted bounds || (test.addends? body).any fun (x,y) => t.exactSum counter x y
 
+/-- The stored value comes from one contiguous input of the same layout. -/
+def Body.copiedFields? (body : Body) : Option Transfer := do
+  let (dst,.term k) ← body.singleStore? | none
+  let .read src ← body.terms[k]? | none
+  guard (!body.readsAfterStore && body.reads == #[src] &&
+    src.layout == dst.layout && src.contiguous && dst.contiguous)
+  guard (!body.terms.any Term.changesFPStatus)
+  return ⟨src,dst⟩
+
 /-- `compileLap` has resolved copies, established that each span origin
     stays fixed, and certified the unit cursors. Replaying the last fitted
     lap then reconstructs every scalar writeback from the live backing. -/
 def Body.transfer? (body : Body) (counter : Nat) (reductions : Array Reduction)
     (bounds : Thunk StoredWord.Bounds) : Option Transfer := do
-  let (dst,.term k) ← body.singleStore? | none
-  let .read src ← body.terms[k]? | none
-  guard (reductions.isEmpty && !body.readsAfterStore && body.reads == #[src] &&
-    src.layout == dst.layout && src.contiguous && dst.contiguous)
-  guard (!body.terms.any Term.changesFPStatus)
-  let transfer := Transfer.mk src dst
+  guard reductions.isEmpty
+  let transfer ← body.copiedFields?
   guard (body.tests.all fun test => test.fittedTransfer body bounds.get transfer counter)
   return transfer
 

@@ -178,14 +178,6 @@ structure WorkerCode where
 
 private def entryGate (pc : Nat) := label pc ++ "_entry"
 
-private def columnSeeds (choice : Loops.Selection p w) : Std.HashMap Nat (Loops.Lanes.Plan p) :=
-  choice.chosen.foldl (init := {}) fun seeds offer =>
-    match offer.implementation with
-    | .lanes seed => match seed.nextRows? with
-      | some head => seeds.insert head seed
-      | none => seeds
-    | _ => seeds
-
 def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (plans : List (List Nat)) (mode : Optimizer.Body)
     (choice : Loops.Selection e.proc e.storedWords) : Result WorkerCode := do
@@ -200,23 +192,18 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let during := (e.effects.summary e.proc.decl.name).during
   let share := floating && !(during.external || during.allocation || during.release)
   let mut declarations := if share then #[Statement.text "  const uint64_t worker_env = vv_ieee_group();"] else #[]
-  let copies := if floating then columnSeeds choice else {}
   let mut rowGates : Std.HashMap Nat Statement := {}
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
     match o.implementation with
     | .lanes plan =>
+      if let some series := e.loops.columns? e.effects choice plan then
+        rowGates := rowGates.insert plan.header
+          (RepeatedLanes.seededTile e plan series.update series.tile series.finish)
       let info := e.loops.info
       let parent := (info.atHeader? plan.header).bind fun r => r.parent.bind info.atHeader?
       if let some r := parent then
         unless choice.covered r.header do
-          if let some seed := copies[r.header]? then
-            if let some m := seed.seededTile? plan r.header then
-              let finish := m.nextMap?.bind fun h => match choice.implementationAt? h with
-                | some (.lanes next) => m.finish? next
-                | _ => none
-              if let some exit := finish then
-                rowGates := rowGates.insert seed.header (RepeatedLanes.seededTile e seed plan m exit)
           if let some m := plan.pitched? r.header then
             let body ← RepeatedLanes.pitched e plan m plans mode (choice.minimumTrips o.entry)
             rowGates := rowGates.insert m.header body
