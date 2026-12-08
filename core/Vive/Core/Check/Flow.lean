@@ -223,6 +223,48 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
       return (no,child c input op onNo) :: work
     return work
 
+/-- Project the result before the pair is allocated. Specializing the
+    ordinary transfer of scalar assignments lets a unique frame update
+    in place, without a second implementation of their checks. -/
+private def successState (scope : TransferScope) (pc : Nat) (s : Live) : Op → Result Live
+  | op@(.set ..) | op@(.bin ..) | op@(.scalar ..) | op@(.countZeros ..) | op@(.select ..) =>
+    (inline (transfer scope pc (fun _ => false) s op)).map Prod.fst
+  | op => (transfer scope pc (fun _ => false) s op).map Prod.fst
+
+private theorem successState_eq : successState scope pc s op =
+    (transfer scope pc (fun _ => false) s op).map Prod.fst := by
+  unfold successState
+  split <;> rfl
+
+/-- Only loan tracking and refusal edges need the previous frame. Calls
+    retain the full check, including the join with a failed preflight. -/
+private def singleExit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
+  if c.loanStates then return ← emit c pc input rest
+  let .step op yes _ := c.code[pc]! | emit c pc input rest
+  if (op matches .call ..) || c.possible pc op then return ← emit c pc input rest
+  let ⟨s,occupancy,cleanup,loans⟩ := input
+  access c pc s loans op
+  let next ← c.scope.decl.atInstruction pc (successState c.scope pc s op)
+  return (yes,child c ⟨next,occupancy,cleanup,loans⟩ op next) :: rest
+
+@[csimp] private theorem emit_singleExit : emit = singleExit := by
+  funext c pc input rest
+  cases input
+  unfold singleExit
+  cases loans : c.loanStates <;> simp only [loans,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure]
+  split <;> try rfl
+  rename_i op yes no step
+  split <;> try rfl
+  rename_i noncall
+  cases certain : c.possible pc op <;> simp only [Bool.false_or,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure]
+  simp only [emit,step,outcomes,successState_eq,loans,certain,Bool.false_eq_true,↓reduceIte]
+  generalize access _ _ _ _ _ = read
+  generalize transfer _ _ _ _ _ = moved
+  cases read <;> cases moved <;> simp only [child,loans,Bool.false_eq_true,↓reduceIte] <;> try rfl
+  split
+  · exact (noncall _ _ _ _ rfl).elim
+  · rfl
+
 open Analysis.Worklist
 
 /-- Process transient inputs while their issuer is current and finish
