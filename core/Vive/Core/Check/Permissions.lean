@@ -9,8 +9,7 @@ namespace Vive.Core
 
 theorem Check.SameLookup.uses {rs ts : List Record} (h : SameLookup rs ts) (t : Ty) (k : ValueUse) :
     t.useParams rs k = t.useParams ts k := by
-  have same (s) : rs.find? (·.name == s) = ts.find? (·.name == s) := by
-    simpa only [findDecl?_eq] using congrFun h s
+  have same := congrFun h
   unfold Ty.useParams
   split
   · congr 1

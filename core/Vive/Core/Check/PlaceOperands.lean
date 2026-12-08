@@ -223,7 +223,7 @@ private def transfers (plan : Plan) (scope : ProcedureScope) (d : Proc) : Instr 
   | .ret ok => d.args.zipIdx.filterMap fun (s,i) =>
     if plan.products.any (·.parent == i) && d.liveOnExit ok s then some ⟨i,true,false,false⟩ else none
   | .step (.call name _ args _) .. => Id.run do
-    let some target := (scope.procs.find? (·.name == name)) | return []
+    let some target := findDecl? scope.procs Proc.name name | return []
     return (args.zip target.args).filterMap fun (i,s) =>
       if plan.products.any (·.parent == i) then some ⟨i,s.live,target.liveOnExit true s,target.liveOnExit false s⟩
       else none

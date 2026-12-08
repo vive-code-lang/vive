@@ -9,7 +9,7 @@ namespace Vive.Core.Native
 
 
 def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
-  let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown procedure: " ++ name)
+  let some proc := p.findProc? name | throw ("unknown procedure: " ++ name)
   return proc
 
 def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do

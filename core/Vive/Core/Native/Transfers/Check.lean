@@ -82,7 +82,7 @@ structure Call (c : Certificate l) (e : Emitter) (name : String)
 private theorem resolved (got : lookupProc p n = .ok q) : p.findProc? n = some q := by
   simp only [lookupProc] at got
   split at got
-  · cases got; rwa [Checked.findProc?_eq]
+  · cases got; assumption
   · contradiction
 
 theorem Certificate.call (c : Certificate l) (frame : f ∈ l.workerFrames) {pc : Nat}
@@ -119,9 +119,7 @@ theorem rendered : e.callActuals name q.decl.args xs ws = .ok (renderArguments e
   rw [Emitter.callActuals,site.lowering]; rfl
 
 theorem lookup : lookupProc e.graph name = .ok q := by
-  have found := site.resolved
-  rw [Checked.findProc?_eq] at found
-  simp [lookupProc,site.graph,found,pure,Except.pure]
+  simp only [lookupProc,site.graph,site.resolved,pure,Except.pure]
 
 theorem emitted : Instructions.emitOp e cleanups pc (.call name ts xs ws) y z mode gate narrow =
     e.invoke cleanups pc y z q name xs ws (renderArguments e plan) := by

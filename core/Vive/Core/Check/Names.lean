@@ -66,10 +66,6 @@ theorem Check.unique_iff {α : Type} [BEq α] [Hashable α] [LawfulBEq α] [Lawf
   rw [← allDistinct_iff]
   cases allDistinct xs <;> simp [pure,Except.pure]
 
-theorem findDecl?_eq (xs : List α) (name : α → String) (n : String) :
-    findDecl? xs name n = xs.find? (fun x => name x == n) :=
-  List.findM?_id _ _
-
 variable {α : Type} {xs ys : List α} {name : α → String}
 
 theorem findDecl?_member (hit : findDecl? xs name n = some x) : x ∈ xs ∧ name x = n := by

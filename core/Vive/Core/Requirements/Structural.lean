@@ -43,7 +43,7 @@ def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option
   | .var name => some (.done [name])
   | .array _ t | .cell t | .buf t | .slots t => some (.element t)
   | .named name args => do
-    let r ← rs.find? (·.name == name)
+    let r ← findDecl? rs Record.name name
     let explicit := match access with
       | .transfer => r.mobile
       | .share => r.derives.contains .share
@@ -60,7 +60,7 @@ def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option
     | .var n => some (.done [n])
     | .array _ e => some (.element e)
     | .named name args => do
-      let r ← records.find? (·.name == name)
+      let r ← findDecl? records Record.name name
       guard (r.derives.contains use && !r.isResource && !r.isHostOwned &&
         r.anchor.isNone && r.pairedFields.isNone)
       return .fields (r.fieldsAt args)
@@ -74,7 +74,7 @@ def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
     | .destination _ | .destinations _ => none
     | .array _ e | .cell e | .buf e | .slots e | .compact e => some (.element e)
     | .named name args => do
-      let r ← rs.find? (·.name == name)
+      let r ← findDecl? rs Record.name name
       if r.isResource then none else if r.isHostOwned then do
         discard r.hostBinding
         return .done []

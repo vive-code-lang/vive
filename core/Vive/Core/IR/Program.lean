@@ -46,11 +46,6 @@ structure Checked where
   coEntries : List String := []
   deriving Repr, Inhabited
 
-/-- Find the first named declaration in source order. The concrete name projection
-    specializes into the list walk. -/
-@[inline] def findDecl? (decls : List α) (nameOf : α → String) (name : String) : Option α :=
-  decls.findM? (m := Id) fun decl => nameOf decl == name
-
 /-- The first procedure with this name in declaration order. -/
 def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc :=
   findDecl? p.procs (·.decl.name) name
