@@ -66,7 +66,7 @@ def renderedHost (input graph : Checked) (q : CheckedProc) (units : Products) : 
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone &&
     d.args.any (fun a => a.live && a.ty.isHostBorrow))
-  let spec : Rendered.Request := {symbol := "vive_entry"}
+  let spec := units.request
   let check := do
     let raw := units.external.get
     if raw.toOption.any (C.Preprocessor.Projection.sensitive ∘ C.Export.unit) then

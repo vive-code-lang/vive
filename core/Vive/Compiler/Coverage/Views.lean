@@ -58,7 +58,7 @@ def renderedViews (catalog : Catalog) (input graph : Checked) (q : CheckedProc) 
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone && (Native.ViewC.shape q).isSome)
   let name := d.name
-  let request : Rendered.Request := {symbol := "vive_entry"}
+  let request := units.request
   match Rendered.Views.emission request graph name units.external.get with
   | .error why => return unsupported graph name none why
   | .ok e =>

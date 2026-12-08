@@ -241,6 +241,20 @@ before the result widens to a word.
 | `--typing` | One typing decision for the linked declarations, including open generics. Read `typing.status`. |
 | `DIRECTORY --recursive` | Tracked `.vive` files as independent inputs. With `--typing`, one declaration decision per file. `--report PATH` saves one JSON line per file including failures. Query projects separately when a file needs package context. |
 | `FILE PROCEDURE --waits` | Interaction progress for the named concrete entry. |
+| `FILE PROCEDURE --without PASS` | Check the selected public C export. Repeat `--without PASS` to disable more passes. The report lists the symbol, disabled passes and applicable `renderedExport`, `renderedViews` or `renderedHost` claims. |
+
+For a loop whose optimized C is outside the reader’s vocabulary, check
+the scalar export with the same flags you use to emit it.
+
+```sh
+file=core/tests/integration/typed_lanes/maps.vive
+./dev coverage "$file" payload_width --without loop-lowering
+core/.lake/build/bin/nativeC export "$file" payload_width vive_entry --without loop-lowering
+```
+
+This checks the default external ABI and symbol `vive_entry` with the
+listed passes disabled. Run the ordinary query for the source and graph
+claims and the default export.
 
 Use `--core-library PROVIDER` with a standalone Surface client to select
 its Core provider. It works with a named entry, `--entries` and `--typing`.

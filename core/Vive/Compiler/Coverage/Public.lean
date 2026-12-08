@@ -12,18 +12,19 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
 
-/-- Public proof queries share one default export and the lowering used
-by the native inventory. The verifier compares the text itself with the
-candidate graph. -/
+def publicRequest : Rendered.Request := {symbol := "vive_entry"}
+
+/-- Share the export and its candidate lowering under one optimizer selection. -/
 structure Products where
   lowering : Thunk (Result Native.Lowering)
   external : Thunk (Result C.Export)
+  request : Rendered.Request := publicRequest
 
-def publicRequest : Rendered.Request := {symbol := "vive_entry"}
-
-def products (input graph : Checked) (root : String) : Products := {
-  lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (boundary := .host),
-  external := Thunk.mk fun _ => publicRequest.emit input root }
+def products (input graph : Checked) (root : String) (options : Optimizer.Options := {}) : Products :=
+  let request := {publicRequest with options.optimizer := options}
+  { lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (boundary := .host) (options := options)
+    external := Thunk.mk fun _ => request.emit input root
+    request }
 
 private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (method : Option Variant) : Value :=
   let fused := mode.width > 1
@@ -58,7 +59,7 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
     (units := products input graph q.decl.name) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone)
-  if let some r := objectExport? graph q units.external then return r
+  if let some r := objectExport? graph q units.external units.request then return r
   if let some r := aggregateExport? graph q units.lowering units.external then return r
   let width := d.args.countP (!·.live)
   if width != 1 && d.args.all (fun a => a.ty == .word) then

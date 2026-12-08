@@ -43,7 +43,7 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
   counted body (if mode != .plain then ("profiles",encode (2 : Nat)) :: entries else entries)
 
 /-- Public C wrappers for a graph using typed objects. -/
-def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Export)) : Option Value := do
+def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Export)) (req : Rendered.Request) : Option Value := do
   let objects := Native.ObjectC.applicable g
   guard (objects || g.procs.any fun f => f.code.any fun ins => match ins with
     | .step (.equalViews ..) .. => true
@@ -52,7 +52,6 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
   let name := q.decl.name
   let missing (why : String) := if objects && q.decl.args.any (fun i => i.ty.isByteView || (i.ty matches .view ..))
     then some (unsupported g name none why) else none
-  let req : Rendered.Request := {symbol := "vive_entry"}
   let .ok callable := req.prepare g name | missing "missing public lowering"
   let raw := product.get
   if closedStorage g q then

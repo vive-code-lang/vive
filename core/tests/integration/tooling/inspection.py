@@ -99,6 +99,13 @@ def forward_inputs():
 
 
 def check():
+    scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
+                   "payload_width", "--without", "loop-lowering")
+    row, = scalar["exports"]
+    assert scalar["symbol"] == "vive_entry" and scalar["without"] == ["loop-lowering"], scalar
+    view = row["proofs"]["renderedViews"]
+    assert view["status"] == "proved" and view["counts"]["workers"] == 2, view
+
     forward_inputs()
     library_protocols()
     provider_clients()
