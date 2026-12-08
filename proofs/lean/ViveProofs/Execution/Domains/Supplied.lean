@@ -14,6 +14,14 @@ theorem State.host (h : State g s) (forms : RecordForms g.records) (shape : Host
     (run : runOp policy s m (.host op) = .ok out) : Values g.records g.slots out.slots := by
   obtain ⟨⟨_,_⟩,read,done⟩ := Result.bind_ok run
   cases op
+  case table d home rows =>
+    obtain ⟨_,cells,rfl⟩ := HostTable.issued run
+    apply h.values.put
+    rw [shape.1]
+    refine .mk True.intro (.slice ?_ (by simp))
+    intro v member
+    obtain ⟨i,hit,held⟩ := Result.mapM_produced cells (by simpa using member)
+    exact (shape.2.2 i hit) ▸ h.read held
   case textEq => cases done; exact h.values
   case field d i name member j =>
     obtain ⟨ts,prod,idx⟩ := Typed.host_field_layout forms shape

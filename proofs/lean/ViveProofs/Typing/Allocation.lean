@@ -44,7 +44,9 @@ theorem Allocates.key (h : Allocates before after) (key : Key op) {pc : Nat}
 theorem loanSource_eq (r : ReadMap) (op : Op) (ty : Ty := .word) :
     Vive.Core.Typing.loanSource (r.operation op) ty = Vive.Core.Typing.loanSource op ty := by
   cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o | caseOf _ _ _ o => cases o <;> rfl
+  case' destination o | object o | host o | protocol o | bank o | caseOf _ _ _ o => cases o <;> try rfl
+  simp [ReadMap.operation, Operation.mapOperands, Operation.traverse, Id.run, List.mapM_id,
+    show r.operand .address = id from rfl, ReadMap.operand]
 
 /-- The allocated instruction retains the address of the backing slot.
     This also applies to a loan into an inline copy of an array. -/
