@@ -538,10 +538,11 @@ def map_frames():
                 True, bytes((1, 0)) * 17 + struct.pack("<17H", *range(2, 19)))
     source = struct.pack("<17I", *(i | (i+17) << 16 for i in range(17)))
     halves = struct.pack("<34H", *range(34))
-    for name in ("split_halves", "split_views"):
-        yield Frame(name, (source,), bytes(68), (34, 17), True, halves)
-        yield Frame(name, (source,), bytes(67), (34, 17), False, halves[:66] + bytes(1))
-    yield Frame("split_views", (source,), bytes(12), (6, 3), True, struct.pack("<6H", 0, 1, 2, 17, 18, 19))
+    for name, args in (("split_halves", (34, 17)), ("split_views", (34, 0, 17))):
+        yield Frame(name, (source,), bytes(68), args, True, halves)
+        yield Frame(name, (source,), bytes(67), args, False, halves[:66] + bytes(1))
+    yield Frame("split_views", (source,), bytes(12), (6, 0, 3), True, struct.pack("<6H", 0, 1, 2, 17, 18, 19))
+    yield Frame("split_views", (source,), bytes(15), (8, 1, 4), False, struct.pack("<7HB", 0, 1, 2, 3, 0, 18, 19, 0))
     # A later lap can read the other plane. A short second write
     # retains the first write of that same lap.
     for start, count, size in ((0, 32, 256), (0, 40, 320), (0, 32, 198),

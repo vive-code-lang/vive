@@ -256,9 +256,24 @@ private def countedGuard (e : Emitter) (c : Counted) (minimum : Nat) (needsCount
 private def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
   Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c minimum ++ ";\n}")
 
+/-- Each outstanding access is a cell at the same ordinal. Its capacity
+    is independent of the requested limit, even at a partial last cell. -/
+private def clips (c : Counted) : Bool :=
+  c.trip.step == 1 && c.trip.distance?.isSome && !c.arithmetic.bounded &&
+    c.fields.inputs.isEmpty && c.guards.isEmpty && c.spans.all (counterCell c.trip.counter)
+
+private def clippedGuard (e : Emitter) (c : Counted) : Array Statement := Id.run do
+  let first := e.place c.trip.counter
+  let mut start : Array Statement := #[Statement.text ("{ uint64_t stop = " ++ e.arg c.trip.limit ++ ";")]
+  for s in c.spans do
+    let cap := s!"{e.place s.view}.len / {word s.width}"
+    start := start.push s!"if (stop > {cap}) stop = {cap};"
+  start := start.push s!"uint64_t laps = stop > {first} ? stop - {first} : 0;"
+  return start.push "if (laps) {"
+
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (region : Region) (c : Approved e.proc region) (holds : c.supported e.elisions.descriptors)
-    (version minimum : Nat) (fold : List Statement) (independent := false) : Result Statement := do
+    (version minimum : Nat) (fold : List Statement) (split : Option (PLift (clips c)) := none) : Result Statement := do
   let t := c.trip
   if let some bulk := c.bulk then
     return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {",
@@ -305,13 +320,13 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         positions := positions.insert key name
         pure name
     sites := GuardedAccess.stream sites c holds field (some position)
-  let mut body : Array Statement := #[
+  let mut body : Array Statement := if split.isSome then clippedGuard e c else #[
     "{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {"]
   body := body ++ fold.toArray
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
   for (item,i) in c.motion.items.toList.zipIdx do
     body := body.push s!"uint64_t {cached i} = {initialWord e cached item.init};"
-  if independent then body := body ++ (LoopLanes.independence true).map Statement.text
+  if split.isSome then body := body ++ (LoopLanes.independence true).map Statement.text
   body := body ++ #[Statement.text "for (uint64_t lap = 0; lap < laps; ++lap) {", Statement.jump (block region.header)]
   for pc in region.members do
     let stmt ← if pc == t.test then do
@@ -332,7 +347,8 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
       body := body.push (name ++ (if s.step < 0 then " -= " else " += ") ++ word s.step.natAbs ++ ";")
   for (item,i) in c.motion.items.toList.zipIdx do
     if item.delta != 0 then body := body.push s!"{cached i} += {word item.delta.toNat};"
-  return Statement.join "\n" (body.toList ++ ([ "}", go t.exit, "}", "}"] : List Statement))
+  let finish := if split.isSome then Statement.text "" else go t.exit
+  return Statement.join "\n" (body.toList ++ ([ "}", finish, "}", "}"] : List Statement))
 
 private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (region : Region) (motion : Motion.Plan) : Result Statement := do
@@ -399,8 +415,8 @@ def alternatives (choice : Selection p stored) : Std.HashMap Nat Nat := Id.run d
       best := best.insert o.entry i
   return best
 
-/-- Keep the counted worker when it tests every unresolved access for the
-    whole split. Only its fitted loop receives the independence directives. -/
+/-- Share one counted loop for the full range and a shortened prefix.
+    The original header handles the first incomplete row. -/
 def planes? (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (choice : Selection e.proc e.storedWords) (alternatives : Thunk (Std.HashMap Nat Nat))
     (plan : Lanes.Plan e.proc) : Option (Result Statement) := do
@@ -411,9 +427,8 @@ def planes? (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
   guard (offer.cost.trips.isNone && c.bulk.isNone && !c.motion.items.isEmpty &&
     ordered.coversAccesses (fun pc => e.inBounds pc mode))
   guard (plan.independentPlanes e.admittedByteLoans)
-  if h : c.supported e.elisions.descriptors then
-    let minimum := (offer.cost.quote choice.prices).breakEven.getD 0
-    return emitCounted e cleanup mode r c h 0 minimum [] true
+  if h : c.supported e.elisions.descriptors ∧ clips c then
+    return emitCounted e cleanup mode r c h.1 0 0 [] (some ⟨h.2⟩)
   else none
 
 end Vive.Core.Native.LoopOrdered

@@ -58,6 +58,23 @@ theorem Window.covers_counter (w : Window) {first lap step offset width limit ex
   simp only [Nat.mul_add,Nat.zero_mul,Nat.add_zero] at h
   omega
 
+/-- This access takes one complete cell at the current loop coordinate. -/
+def counterCell (counter : Nat) (s : Span) : Bool :=
+  decide (s.base = .reg counter ∧ 0 < s.width ∧ s.scale = (s.width : Int) ∧
+    s.step = s.scale ∧ s.offset = 0)
+
+/-- Clipping the limit never moves the origin of a counter cell. -/
+theorem counterCell_bound (s : Span) {counter first lap stop extent : Nat}
+    (cell : counterCell counter s) (active : lap < stop - first)
+    (fits : stop ≤ extent / s.width) :
+    0 ≤ s.index first lap ∧ s.index first lap + s.width ≤ (extent : Int) := by
+  obtain ⟨_,_,scale,step,offset⟩ := of_decide_eq_true cell
+  have bound := Window.covers_counter ⟨s.view,0,s.width⟩ (first := first)
+    (lap := lap) (step := s.width) (width := s.width) (offset := 0) (limit := stop)
+    (extent := extent) (by omega) (by simp) (by simp) ⟨by simp, Or.inr fits⟩
+  simp only [Span.index,step,scale,offset,← Int.natCast_mul]
+  omega
+
 structure Preflight where
   windows : Array Window := #[]
   separate : Array Span := #[]
