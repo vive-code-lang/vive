@@ -112,6 +112,7 @@ structure Input where
   checked? : Option (String → Read String) := none
   hint? : Option (Bool → Read String) := none
   resultPath? : Option (ResultPath Input) := none
+  borrowed? : Option Input := none
 
 def Input.typeHint (x : Input) (producer := false) : Read String :=
   x.hint?.elim (typeFor x.term) (· producer)

@@ -362,7 +362,7 @@ def promoteInteger (site : Surface.Site) (src ty : String) (domain : Core.IntDom
 
 private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
   let .window base _ first count := e | return arg
-  let arg := if arg.term matches .unary .. then Input.fromPlace base "" else arg
+  let arg := arg.borrowed?.getD arg
   let parent : Read SequencePlace := do
     if let some sequence := arg.sequence? then
       if let some src ← sequence then return src

@@ -472,7 +472,8 @@ def term (e : Expr) : Term :=
       windowTerm (.window value.term site i n) value.term value site i n first count
   | .unary t arg =>
     let parent := term arg
-    let ordinary := unaryTerm e t arg parent
+    let shared := if t.text == "&" then some parent.toInput else none
+    let ordinary := {unaryTerm e t arg parent with borrowed? := shared}
     let base := if t.text == "&" || (t.text == "edit" && clipped arg) then parent else ordinary
     extendPath ordinary base fun value => unaryTerm (.unary t value.term) t value.term value
   | .binary t lhs rhs =>

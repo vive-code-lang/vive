@@ -1839,7 +1839,10 @@ private step edit pos, col =>
   pos += 1
   return col
 
-private pick rows:slots<buffer<word>> edit pos, col => rows[pos][step(..)?]
+private read_first row:word[] => row[0]
+private pick rows:slots<buffer<word>> edit pos, col =>
+  if col >= 2 return read_first(&rows[step(edit pos, col - 2)?])?
+  return rows[pos][step(..)?]
 
 fn caller start col -> ok pos value
   using rows:slots<buffer<word>> = ..0
@@ -1859,6 +1862,9 @@ fn caller start col -> ok pos value
     # An inner refusal keeps the edit. A vacant outer slot skips it.
     assert observe(fn, 0, 1) == (0, 1, 0)
     assert observe(fn, 1, 0) == (0, 1, 0)
+    # A marked buffer argument evaluates the supplied index once.
+    assert observe(fn, 0, 2) == (1, 1, 81)
+    assert observe(fn, 0, 3) == (0, 1, 0)
     check_framed(work)
 
 
