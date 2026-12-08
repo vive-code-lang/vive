@@ -14,12 +14,19 @@ MASK = (1 << 32) - 1
 WORD = (1 << 64) - 1
 NAMES = ("rolling", "fields", "counts", "upper", "wide_paths", "bits32", "bits64", "mixed32",
          "accumulate", "observe_high", "union_masks", "peak_quotient", "tag_bits", "limit_masks", "window_peaks",
-         "range_masks", "guarded_masks")
+         "range_masks", "guarded_masks", "mask_peak")
 
 PRODUCTS = ("signed_product","product_bypass","product_call","product_literal")
 
 
 def result(name, data, seed, mode):
+    if name == "mask_peak":
+        key = 0x3f800000 | (mode & 0x7fffff)
+        peak = seed & MASK
+        for i in range(0, len(data) - 3, 4):
+            bits = int.from_bytes(data[i:i + 4], "little")
+            peak = max(peak, bits ^ key)
+        return peak + 1
     if name == "window_peaks":
         width, start = len(data) // 2, mode % 4
         if start + 2 * width > len(data):

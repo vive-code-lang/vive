@@ -343,8 +343,8 @@ def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
   ⟨branch a.declarations b.declarations, branch a.first b.first, a.blocks.zipWith branch b.blocks,
     branch a.auxiliary b.auxiliary⟩
 
-/-- A bounded loop accumulator can use a 32-bit local even if the procedure
-    borrows a window. Reserve the operands of calls and loans on both exits. -/
+/-- Reserve the named operands of calls, loans and IEEE scalar operations.
+    Other bounded loop accumulators can use 32-bit locals. -/
 def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat :=
   if e.debugInfo.isSome || e.narrowWords.isEmpty || e.loops.info.regions.isEmpty ||
       e.proc.decl.nativeLeaf.isSome then e.lowWords else
@@ -353,8 +353,11 @@ def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat :=
       let reserved := e.proc.code.foldl reserve {}
       e.lowWords.insertMany (ids.filter fun i => !reserved.contains i)
 where
-  exposes (op : Op) := op matches .call .. | .openWindow .. | .endLoans .. |
-    .openSlice .. | .openSpan .. | .borrow .. | .borrowCell ..
+  exposes : Op → Bool
+    | .scalar _ expr => expr.floating
+    | .call .. | .openWindow .. | .endLoans .. | .openSlice .. | .openSpan .. |
+      .borrow .. | .borrowCell .. => true
+    | _ => false
   reserve (ids : Std.HashSet Nat) : Instr → Std.HashSet Nat
     | .step op .. =>
       if exposes op then op.foldOperands ids (fun s _ i => s.insert i)
