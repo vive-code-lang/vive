@@ -14,13 +14,13 @@ fragment FloatSortBits raw key F
   expand RankEncoding raw (key & F.bit_mask) F.msb_mask F.bit_mask F.msb_mask
 
 family BinaryOrder fp sign mask
-  # Reflect negatives about zero. Both zeros have key sign. NaNs sort
-  # above every number on the left and below every number on the right.
-  private fn {fp}_ordered_key raw unordered -> key
+  # Order numbers by unsigned keys. NaNs receive unordered. Both zeros
+  # have key sign unless distinct_zeros places -0 immediately below +0.
+  fn {fp}_bits_compare_key(raw unordered, distinct_zeros=0) -> key
     bits = raw & mask
     magnitude = bits & (sign -% 1)
     positive = bits ^ sign
-    negative = (0 -% bits) & mask
+    negative = (0 -% bits -% (distinct_zeros != 0)) & mask
     select.le normal sign bits negative positive
     select.lt key fp.inf.bits magnitude unordered normal
 
@@ -35,20 +35,15 @@ family BinaryOrder fp sign mask
   # With these keys, a <= b holds exactly when b < a is false.
   static for order first second taken other in [lt a b 1 0, le b a 0 1]
     fn {fp}_bits_{order} left right -> yes
-      a b := {fp}_ordered_key(each [left right], each [mask 0])?
+      a b := {fp}_bits_compare_key(each [left right], each [mask 0])?
       select.lt yes first second taken other
-
-  private fn {fp}_number_key bits unordered -> key
-    magnitude = bits & (sign -% 1)
-    expand RankEncoding ordered .. sign mask
-    select.lt key fp.inf.bits magnitude unordered ordered
 
   # Give NaN the largest key for min and the smallest for max.
   # If both inputs are NaNs, return the canonical one.
   static for kind sentinel first second in [min mask x y, max 0 y x]
     fn {fp}_bits_{kind}_number left right -> bits
       a b := each [left right] & mask
-      x y := {fp}_number_key(each [a b], sentinel)?
+      x y := {fp}_bits_compare_key(each [a b], sentinel 1)?
       select.eq other y sentinel fp.nan.bits b
       select.lt bits first second a other
 

@@ -49,15 +49,19 @@ private theorem negative_first (x y pos neg : Term) :
     (if (x.eval env).toNat < (y.eval env).toNat then pos.eval env else neg.eval env).toNat
   simp only [← Nat.not_lt,ite_not]
 
-theorem ordered_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
-    natural env (Terms.orderedKey p x u) = key p false v (natural env u) := by
-  simp only [Terms.orderedKey, negative_first, lt_term, inf_eval, mag_source h eq, nan_test h, key,
+theorem compare_key (h : Valid p v) (eq : natural env x = encoding p v) (u d : Term) :
+    natural env (Terms.compareKey p x u d) = key p (decide (natural env d ≠ 0)) v (natural env u) := by
+  simp only [Terms.compareKey, negative_first, lt_term, inf_eval, mag_source h eq, nan_test h, key,
     xor_eval, sign_eval, eq, sign_test h]
   split
   · rfl
   cases sign : v.negative
   · simp [index, sign, positive h sign]
   · simp [index, sign, negative h eq sign]
+
+theorem ordered_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
+    natural env (Terms.orderedKey p x u) = key p false v (natural env u) :=
+  compare_key h eq u (.lit 0)
 
 theorem rank_eval (h : Valid p v) (eq : natural env x = encoding p v) :
     natural env (Terms.rank p x) = index p true v := by
@@ -83,6 +87,8 @@ theorem unrank_eval (p : Precision) (x : Term) :
 
 theorem number_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
     natural env (Terms.numberKey p x u) = key p true v (natural env u) := by
-  simp only [Terms.numberKey, lt_term, inf_eval, mag_source h eq, nan_test h, key, rank_eval h eq]
+  have bits : natural env (Terms.bits p x) = encoding p v := by
+    rw [bits_eval, eq, Nat.mod_eq_of_lt (Floating.encoding_lt h)]
+  exact compare_key h bits u (.lit 1)
 
 end ViveProofs.Arithmetic.Order

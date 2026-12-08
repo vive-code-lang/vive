@@ -62,6 +62,10 @@ def finiteRow (alias_ : Bool) := rule "Numbers.Rows.Finite.output_map" windows
   preserves "number of binary32 fields" Rows.Finite.spec
   (if alias_ then Rows.Alias.forward? Rows.Finite.read? else Rows.Finite.read?)
 private def order (p : Precision) : String → Option Rule
+  | "compare_key" => some (rule "Arithmetic.Order.comparisonKey" "raw encoding, NaN sentinel and zero policy"
+      "NaNs return the supplied sentinel. Signed zeros share a key unless a nonzero policy ranks -0 just below +0"
+      total frame timed (numeric Arithmetic.Order.keyInputs (result (Arithmetic.Order.comparisonKey p)))
+      (numeric? (Arithmetic.Order.compareKey_law p)))
   | "sort_key" => some (scalar "Arithmetic.Order.rank"
       "distinct unsigned rank for each encoding, including signed zeros and NaN payloads" (Arithmetic.Order.rank_law p))
   | "from_sort_key" => some (scalar "Arithmetic.Order.unrank"

@@ -121,6 +121,8 @@ open Vive.Compiler.Correspondence.Conversion.Order in
 run_cmd do
   let files ← Vive.Source.load "../../core/std/ieee_order.vive"
   for (prefix_, p) in [("f32", Vive.IEEE.Precision.binary32), ("f64", .binary64)] do
+    let key := prefix_ ++ "_bits_compare_key"
+    discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files key {symbol := "vive_" ++ key} (compareKey p))
     for (suffix_, op) in [("eq", Operation.eq), ("lt", .lt), ("le", .le), ("min_number", .min), ("max_number", .max)] do
       let name := prefix_ ++ "_bits_" ++ suffix_
       let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
@@ -128,7 +130,7 @@ run_cmd do
     for (suffix_, spec) in [("sort_key", sortKey p), ("from_sort_key", fromSortKey p)] do
       let name := prefix_ ++ "_bits_" ++ suffix_
       discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name {symbol := "vive_" ++ name} spec)
-  IO.println "Certified IEEE comparisons, number extrema and reversible ranks on fourteen emitted public C functions."
+  IO.println "Certified IEEE comparison keys, predicates, number extrema and reversible ranks on sixteen emitted public C functions."
 
 private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Source.Files :=
   let ty := p.spelling

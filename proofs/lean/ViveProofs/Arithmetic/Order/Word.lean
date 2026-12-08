@@ -99,13 +99,15 @@ theorem bor_eq (h : Valid p v) (t : Valid p w) (a : natural env x = encoding p v
   rw [mag_eval, union, a, b, show (encoding p v ||| encoding p w) % signWeight p =
     (encoding p v % signWeight p) ||| (encoding p w % signWeight p) from Nat.or_mod_two_pow, mod_sign h, mod_sign t, or_zero]
 
-theorem negative (h : Valid p v) (eq : natural env x = encoding p v) (neg : v.negative = true) :
-    natural env (Terms.bits p (.bin .sub (.lit 0) x)) = signWeight p - magnitude p v := by
-  have w : natural env (.bin .sub (.lit 0) x) = (2^64 - natural env x) % 2^64 := by
-    change (0 - x.eval env).toNat = _
-    simp [UInt64.toNat_sub, natural]
-  rw [bits_eval, w, eq, whole, if_pos neg]
+theorem negative (h : Valid p v) (eq : natural env x = encoding p v) (neg : v.negative = true) (d : Term) :
+    natural env (Terms.bits p (.bin .sub (.bin .sub (.lit 0) x) (Terms.eq d (.lit 0) (.lit 0) (.lit 1)))) =
+      signWeight p - magnitude p v - (if natural env d = 0 then 0 else 1) := by
+  have sub (a b : Term) : natural env (.bin .sub a b) = (2^64 - natural env b + natural env a) % 2^64 :=
+    UInt64.toNat_sub ..
+  rw [bits_eval, sub, sub, eq_term, eq, whole, if_pos neg]
   have small := magnitude_lt h
-  cases p <;> simp only [signWeight, Precision.width, Precision.exponentBits, Precision.fractionBits] at small ⊢ <;> omega
+  simp only [show natural env (.lit 0) = 0 from rfl, show natural env (.lit 1) = 1 from rfl]
+  cases p <;> simp only [signWeight, Precision.width, Precision.exponentBits, Precision.fractionBits] at small ⊢ <;>
+    split <;> omega
 
 end ViveProofs.Arithmetic.Order

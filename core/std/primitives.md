@@ -483,7 +483,18 @@ leaves `[2, 0]` in a two-limb destination. No scratch allocation is needed.
 
 Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_eq`, `f32_bits_lt` and `f32_bits_le` return 0 or 1. Both zeros compare equal. Any NaN makes the predicate false. `f32_bits_min_number` and `f32_bits_max_number` return the numeric operand if exactly one operand is NaN, including a signaling NaN. Two NaNs give the canonical positive quiet NaN. For opposite zeros the minimum is negative and the maximum positive.
 
-The `f32_bits_` functions use only the low 32 bits. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
+The `f32_bits_` functions read only the low 32 bits of each floating encoding. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
+
+For one key per number, use `f32_bits_compare_key(raw, 0xffffffff)?`.
+It places all NaNs last and ties the two zeros. A third argument of
+`1` orders `-0` just before `+0`. Use the same zero policy for all
+keys in a comparison because it also shifts the negative ranks.
+
+The second argument is the key for any NaN. Both precisions return
+that whole word unchanged. Use `0` to place NaNs first, or
+`f32.bit_mask` or `f64.bit_mask` to place them last. Other values
+can tie a number. Keep the original value alongside the key if you
+need to recover its exact bits.
 
 For sorting, `key = f32_bits_sort_key(raw)?` gives each encoding a
 distinct unsigned rank. Negative NaNs precede negative infinity,

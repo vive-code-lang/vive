@@ -14,49 +14,53 @@ open Arithmetic.Conversion (program unary single pair Law WordLaw PairLaw)
 variable {p : Checked} {q : CheckedProc} {s : Schema}
 abbrev Correct (s : Schema) (fn : UInt64→Value) :=
   s.input=.word ∧ ∀ x,s.tree.eval (inputs (unary (.word x)))=some (fn x)
-def proof (verified : Verified p q s) (retain : Kept p q s 0) (h : Correct s fn) :
-    Adapter.Implementation (one fn) p q where
-  cost := ⟨0+verified.program.fuel,0⟩
-  executes r := by
-    let v := r.input
-    let valid := Arithmetic.Conversion.supply_words (rs:=p.records) verified.interface h.1 (single v)
-    have eq : s.tree.eval (inputs (Arithmetic.Conversion.words (single v)))=some (fn v) := h.2 v
-    obtain ⟨ok,slots,ran,returned⟩ := program (extra:=0) (policy:=r.policy) (m:=r.mem) verified.program valid
-    rw [eq] at returned
-    have yes : ok=true := returned.1
-    subst ok
-    have first := kept retain valid (by rw [eq];rfl) ran
-    exact ⟨slots,ran,pref1 first (returned.2 rfl)⟩
-def unary? (h : Correct s fn) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (one fn) p q) := do
-  let cert ← s.program? p q
-  let retain ← inspect p q s 0
-  return proof cert retain h
 def result (f : α→Nat) (x : α) := Value.word (f x).toUInt64
 private theorem delivered {schema : Schema n} {args : α → Vector UInt64 n} {f : α→Nat}
     (h : Law schema args f) (x : α) :
     schema.tree.eval (inputs (Arithmetic.Conversion.words (args x)))=some (result f x) := by
   obtain ⟨v,ok,eq⟩ := h.value x
   simpa [result,←eq] using ok
+def numeric (args : α → Vector UInt64 n) (f : α → Value) (r : Request α) :=
+  call r (args r.input).toList (f r.input)
+
+private def read? {s : Schema n} {args : α → Vector UInt64 n} (carrier : s.input = .word)
+    (value : ∀ x, s.tree.eval (inputs (Arithmetic.Conversion.words (args x))) = some (f x))
+    (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (numeric args f) p q) := do
+  let v ← s.program? p q
+  if retains : ∀ i ∈ List.range n, (inspect p q s i).isSome then
+    return ⟨⟨0+v.program.fuel,0⟩, by
+      intro r
+      let xs := (args r.input).toList
+      have len : xs.length = n := by simp [xs]
+      have eq : Arithmetic.Conversion.words (args r.input) = (xs.map word ++ [none]).toArray := by
+        simp [Arithmetic.Conversion.words, Arithmetic.Conversion.tuple, xs, Function.comp_def]
+      have valid := Arithmetic.Conversion.supply_words (rs:=p.records) v.interface carrier (args r.input)
+      obtain ⟨ok,slots,ran,out⟩ := program (extra:=0) (policy:=r.policy) (m:=r.mem) v.program valid
+      have h := value r.input
+      rw [h] at out
+      have yes : ok=true := out.1
+      subst ok
+      refine ⟨slots, ?_, prefWords ?_ ?_⟩
+      · rw [eq] at ran
+        exact ran
+      · intro i bound
+        have keep := (inspect p q s i).get (retains i (List.mem_range.mpr (len ▸ bound)))
+        rw [← eq]
+        exact kept keep valid (by rw [h]; rfl) ran
+      · rw [len]
+        exact out.2 rfl⟩
+  none
+
+def numeric? {s : Schema n} {args : α → Vector UInt64 n} (law : Law s args f) :=
+  read? law.input (delivered law)
+
+def unary? (h : Correct s fn) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (one fn) p q) :=
+  read? (args:=single) h.1 h.2 p q
+
 def one? (h : WordLaw s f) := unary? (fn:=result f) ⟨h.input,delivered h⟩
 def both (f : UInt64→UInt64→Nat) (a b : UInt64) := Value.word (f a b).toUInt64
-def binary {s : Schema 2} (v : Verified p q s) (a : Kept p q s 0) (b : Kept p q s 1) (h : PairLaw s f) :
-    Adapter.Implementation (two (both f)) p q where
-  cost := ⟨0+v.program.fuel,0⟩
-  executes r := by
-    let valid := Arithmetic.Conversion.supply_words (rs:=p.records) v.interface h.input (pair r.input)
-    obtain ⟨ok,slots,ran,returned⟩ := program (extra:=0) (policy:=r.policy) (m:=r.mem) v.program valid
-    have h := delivered h r.input
-    rw [h] at returned
-    have yes : ok=true := returned.1
-    subst ok
-    have first := kept a valid (by rw [h];rfl) ran
-    have second := kept b valid (by rw [h];rfl) ran
-    exact ⟨slots,ran,pref2 first second (returned.2 rfl)⟩
-def two? {s : Schema 2} (h : PairLaw s f) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (two (both f)) p q) := do
-  let v ← s.program? p q
-  let a ← inspect p q s 0
-  let b ← inspect p q s 1
-  return binary v a b h
+def two? {s : Schema 2} (h : PairLaw s f) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (two (both f)) p q) :=
+  numeric? h p q
 def signedResult (p : Vive.IEEE.Precision) (x : UInt64) := Value.fp p (Arithmetic.Floating.signedConvert p x)
 theorem signedLaw (p : Vive.IEEE.Precision) : Correct (signed p) (signedResult p) :=
   ⟨rfl,fun x=>by rw [Arithmetic.Conversion.signed_expression,Arithmetic.Conversion.unary_word];rfl⟩

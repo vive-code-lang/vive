@@ -49,32 +49,22 @@ theorem kept (h : Kept p q s i) (valid : Inputs p.records q.decl args)
 private theorem get? {xs : Slots} {i : Nat} {v : Value} (h : xs[i]! =some v) : xs.toList[i]?=some (some v) := by
   rw [CallInventory.value_eq_join] at h
   rw [Array.getElem?_toList];exact Option.join_eq_some.mp h
-theorem pref1 {xs : Slots} {v w : Value} (a : xs[0]! =some v) (b : xs[1]! =some w) :
-    Prefix #[some v,some w] xs := by
-  have av := get? a; have bw := get? b
-  change xs.toList.take 2=[some v,some w]
-  generalize xs.toList=l at *
-  cases l
-  · contradiction
-  · rename_i x ls
-    cases ls
-    · contradiction
-    · simp_all
+theorem prefWords {xs : Slots} {args : List UInt64} {v : Value}
+    (arg : ∀ i, i < args.length → xs[i]! = word (inputs (args.map word ++ [none]).toArray i))
+    (out : xs[args.length]! = some v) : Prefix (args.map word ++ [some v]).toArray xs := by
+  unfold Prefix
+  apply List.ext_getElem?
+  intro i
+  by_cases before : i < args.length
+  · have a := get? (arg i before)
+    simp [inputs, List.getElem?_append, before] at a
+    simp [List.getElem?_take, List.getElem?_append, before, show i < args.length + 1 by omega, a]
+  · have b := get? out
+    by_cases same : i = args.length
+    · subst i; simp [List.getElem?_take, b]
+    · have large : ¬ i < args.length + 1 := by omega
+      simp [List.getElem?_take, large, Nat.le_of_not_gt large]
 
-theorem pref2 {xs : Slots} {u v w : Value} (a : xs[0]! =some u) (b : xs[1]! =some v) (c : xs[2]! =some w) :
-    Prefix #[some u,some v,some w] xs := by
-  have au := get? a; have bv := get? b; have cw := get? c
-  change xs.toList.take 3=[some u,some v,some w]
-  generalize xs.toList=l at *
-  cases l
-  · contradiction
-  · rename_i x ls
-    cases ls
-    · contradiction
-    · rename_i y ls
-      cases ls
-      · contradiction
-      · simp_all
 structure Request (α : Type) where
   input : α
   policy : RunPolicy

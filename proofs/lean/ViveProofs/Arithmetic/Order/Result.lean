@@ -6,7 +6,7 @@ import ViveProofs.Arithmetic.Conversion.Library
 # The numerical result of the selected IEEE order library
 
 Comparisons read two word carriers. A sort key ranks one encoding.
-The symbolic reader resolves its private key calls in the actual
+The symbolic reader resolves the shared key calls in the actual
 selected graph. `comparison_law` identifies the result with the
 exact numerical relation or extremum on the extracted inputs.
 `comparison_result` gives the successful, memory-preserving
@@ -17,6 +17,18 @@ namespace ViveProofs.Arithmetic.Order
 
 open Vive.IEEE (Precision)
 open Conversion (File PairLaw Delivered pair)
+
+abbrev compareKey := Vive.Compiler.Correspondence.Conversion.Order.compareKey
+
+def keyInputs (x : UInt64 × UInt64 × UInt64) := #v[x.1,x.2.1,x.2.2]
+
+/-- Extract the low encoding bits. The sentinel and zero policy use the complete words. -/
+def comparisonKey (p : Precision) (x : UInt64 × UInt64 × UInt64) :=
+  key p (decide (x.2.2.toNat ≠ 0)) (operand p x.1) x.2.1.toNat
+
+theorem compareKey_law (p : Precision) : Conversion.Law (compareKey p) keyInputs (comparisonKey p) := by
+  refine ⟨rfl, rfl, fun x => ⟨_, rfl, ?_⟩⟩
+  apply compare_key (Floating.unpack_valid ..) (source_eval p (.input 0))
 
 abbrev comparison := Vive.Compiler.Correspondence.Conversion.Order.schema
 

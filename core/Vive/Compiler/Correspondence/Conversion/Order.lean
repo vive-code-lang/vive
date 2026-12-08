@@ -5,7 +5,7 @@ import Vive.Compiler.Correspondence.Conversion.Schema
 # Result expressions of the binary32 and binary64 comparison families
 
 These terms capture the selections in the ordinary workers and
-their private key helpers. The comparison keys reflect negative
+their shared key helper. The comparison keys reflect negative
 magnitudes about zero. Extrema use a key that places negative zero
 one step below positive zero. Sentinels for unordered inputs vary
 with their operand positions and the requested operation.
@@ -39,9 +39,10 @@ def magnitude (p : Precision) (x : Term) := Term.bin .band x (.bin .sub (sign p)
 def lt (x y yes no : Term) := Term.choose (Test.ofCmp .lt x y) yes no
 def eq (x y yes no : Term) := Term.choose (Test.ofCmp .eq x y) yes no
 
-def orderedKey (p : Precision) (x u : Term) :=
+def compareKey (p : Precision) (x u distinct : Term) :=
   let pos := Term.bin .xor x (sign p)
-  let neg := bits p (.bin .sub (.lit 0) x)
+  let adjust := eq distinct (.lit 0) (.lit 0) (.lit 1)
+  let neg := bits p (.bin .sub (.bin .sub (.lit 0) x) adjust)
   lt (infinity p) (magnitude p x) u (Term.choose (Test.ofCmp .le (sign p) x) neg pos)
 
 def rank (p : Precision) (x : Term) :=
@@ -50,8 +51,8 @@ def rank (p : Precision) (x : Term) :=
 def unrank (p : Precision) (x : Term) :=
   Term.bin .xor x (lt x (sign p) (mask p) (sign p))
 
-def numberKey (p : Precision) (x u : Term) :=
-  lt (infinity p) (magnitude p x) u (rank p x)
+def orderedKey (p : Precision) (x u : Term) := compareKey p x u (.lit 0)
+def numberKey (p : Precision) (x u : Term) := compareKey p (bits p x) u (.lit 1)
 
 def equal (p : Precision) (x y : Term) :=
   let both := magnitude p (.bin .bor x y)
@@ -78,6 +79,9 @@ def formula (p : Precision) (x y : Term) : Operation → Term
   | .max => extremum p true x y
 
 end Terms
+
+def compareKey (p : Precision) : Schema 3 :=
+  ⟨.word, .word, .accept (.word (Terms.compareKey p (Terms.bits p (.input 0)) (.input 1) (.input 2)))⟩
 
 def sortKey (p : Precision) : Schema :=
   ⟨.word, .word, .accept (.word (Terms.rank p (Terms.bits p (.input 0))))⟩
