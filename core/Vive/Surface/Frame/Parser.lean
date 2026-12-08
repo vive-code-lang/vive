@@ -33,7 +33,7 @@ structure LogicalExits where
   failure : List String
   clearSuccess : List String
   clearFailure : List String
-  readOnly : List String
+  readOnly : Std.HashSet String
   declaration : Source.Line
   openings : List PlaceBinding := []
   deriving Inhabited

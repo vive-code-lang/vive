@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Types.Declaration
     precisely the consumed places absent from the chosen completion. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface.Frame (LogicalExits)
-open Vive.Surface.Frame.Logical (Header Parameter)
+open Vive.Surface.Frame.Logical (Header Parameter Schema)
 open Vive.Source (ArithmeticMode)
 open Declarations (except_bind_ok)
 
@@ -23,7 +23,7 @@ def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) 
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, resultDefaults := h.outputs.filterMap (·.defaultValue?), failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
     openings := h.inputs.filterMap (·.opening?)
-    readOnly := (h.inputs.filter (·.mode.isEmpty)).map Parameter.name, declaration := h.declaration.header }
+    readOnly := Schema.readOnlyNames h.inputs, declaration := h.declaration.header }
 
 def Exits (h : Header) (mode : ArithmeticMode) (qualifier : String) (out : LogicalExits) :=
   ∃ param, FloatParameter h.declaration.procedure.get!.name param ∧ completion h mode qualifier param = out
@@ -87,7 +87,8 @@ theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults sourc
 theorem Exits.read_only (h : Exits source m q out) :
     n ∈ out.readOnly ↔ ∃ x ∈ source.inputs, x.mode.isEmpty ∧ x.name = n := by
   obtain ⟨_,_,rfl⟩ := h
-  simp [completion,List.mem_map,and_assoc]
+  rw [Std.HashSet.mem_iff_contains]
+  simp [completion,Schema.readOnlyNames,Std.HashSet.contains_ofList,List.mem_map,and_assoc]
 
 /-- A live input that the caller keeps implicit is absent from both
     explicit result sets and from the cleanup list on either exit. -/

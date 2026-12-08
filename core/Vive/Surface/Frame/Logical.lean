@@ -130,7 +130,7 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
     openings := h.inputs.filterMap (·.opening?)
-    readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
+    readOnly := Schema.readOnlyNames h.inputs
   }
 
 def CodeScope.forHeader (codes : Codes) (types : TypeNames) (h : Header) :=

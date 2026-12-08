@@ -51,7 +51,7 @@ def ReadOnly (p : Ports) (f : Signature) (i : Nat) :=
 
 theorem readOnly_iff (p : Ports) (d : PlaceTypes) (f : Signature) :
     i ∈ ((p.schema d).enrich f).requiredReadOnly ↔ ReadOnly p f i := by
-  simp [Schema.enrich,Std.HashSet.contains_ofList,ReadOnly,List.mem_filterMap,Prod.exists,input_marker,and_assoc]
+  simp [Schema.enrich,Schema.readOnlyNames,Std.HashSet.contains_ofList,ReadOnly,List.mem_filterMap,Prod.exists,input_marker,and_assoc]
 
 theorem retains_formals (p : Ports) (d : PlaceTypes) (f : Signature) :
     let r := (p.schema d).enrich f
