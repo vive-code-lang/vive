@@ -75,7 +75,7 @@ theorem element_iff : actual.elementLoan? formal records = some (extent,t) ↔ E
 /-- A shared projection retains the existing octets of the sequence. -/
 def grant (src dst : Nat) (actual formal : Ty) (materialized : Op) : Op :=
   if (formal = .bytes ∨ formal = .view false .octet) ∧
-      (actual matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet)) then
+      (actual matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet) | .buf .octet | .array _ .octet) then
     .host (.shareBytes dst src)
   else materialized
 
