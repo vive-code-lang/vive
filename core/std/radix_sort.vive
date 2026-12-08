@@ -19,6 +19,19 @@ fragment InsertionSort first end pos cell item prior local i
       ..body
     if pos != i then cell = item
 
+# Insert into sorted rows[first..end] using a spare cell at end. Capture
+# item before shifting and break on ties to retain input order.
+fragment InsertSorted rows end item:expr prior first=0 local pos
+  pos = end
+  expand OpenInsertion first pos rows[pos] prior
+    ..body
+  rows[pos] = item
+
+# Sort a live prefix with the same insertion rule.
+fragment SortBy rows end item prior first=0 local pos
+  expand InsertionSort first end pos rows[pos] item prior
+    ..body
+
 fragment RadixProbe length index left columns change local .. item prior
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to

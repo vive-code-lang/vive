@@ -431,10 +431,28 @@ sorting. If a checked read, write or projection refuses,
 earlier edits remain visible. For an owner whose residents cannot be
 copied, use [the stable vector sort](stable_sort.vive).
 
-[Examples](tests/collections/radix.vive) include sorting one interval with
-`InsertionSort`. Its body can `break` when the preceding item is
-already in order. `OpenInsertion` shifts items the same way, leaving
-you a position where you can store a new item.
+For a short sequence of copyable rows, `SortBy` sorts the first
+`count` rows in place. To keep them sorted as they arrive, use
+`InsertSorted` with a spare cell at `rows[count]`.
+
+```vive
+expand SortBy rows count current prior
+  if prior.id <= current.id break
+
+expand InsertSorted rows count next prior
+  if prior.id <= next.id break
+count += 1
+```
+
+Break on equal keys to preserve their order. Both fragments accept
+an optional final start index. Insertion evaluates the item once
+before shifting any rows, so its fields can come from the same
+array. Earlier shifts survive if a comparison refuses.
+
+One insertion takes at most `count` shifts. Sorting a long sequence
+this way can take quadratic time. [More examples](tests/collections/radix.vive)
+use `InsertionSort` to sort a single field without moving its row.
+`OpenInsertion` lets you fill the vacated position yourself.
 
 ### Borrow temporary rows
 
