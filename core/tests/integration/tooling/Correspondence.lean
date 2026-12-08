@@ -437,7 +437,7 @@ private def testTargets : Result Unit := do
 -- octet-loan cleanup. Each cleanup edge keeps its original tick.
 private def testPlatformClock : IO Unit := do
   let std ← Compiler.Package.admitSources
-    {identity := "std@1",directory := "std",sources := ["os.vive"]} [] []
+    {identity := "std@1",directory := "std",sources := ["os.vive","byte_io.vive"]} [] []
   let platform ← Compiler.Package.admitSources
     {identity := "ostest@1",directory := "tests/integration/packages/platform",sources := ["lib.vive"]}
     [std.product.image] []
