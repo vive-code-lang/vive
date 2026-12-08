@@ -5,9 +5,13 @@ import Vive.C.Objects.Bulk.Execution
 namespace ViveProofs.Renderer.Objects.Bulk
 open Vive.C.Objects Bulk Machine
 
+def LimitAt (s : Slots) (v : UInt64) : Vive.Core.Arg → Prop
+  | .lit n => n = v
+  | .reg t => s[t]? = some (some (.number v))
+
 structure Progress (p : Counter c g) (j : Job) (s : Slots) (i : UInt64) : Prop where
   cursor : s[p.cursor]? = some (some (.number i))
-  bound : s[p.bound]? = some (some (.number j.stop))
+  bound : LimitAt s j.stop p.bound
   dst : s[p.dst]? = some (some (.descriptor j.dst))
   temp : p.temp < s.size
 

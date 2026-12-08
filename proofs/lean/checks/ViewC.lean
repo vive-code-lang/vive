@@ -368,6 +368,20 @@ run_cmd
     let wrong := {raw with unit := {raw.unit with definitions}}
     if (read (.ok wrong)).isOk then throwError "accepted {name} at twice the element width"
 
+  let name := "fill_window"
+  let graph ← IO.ofExcept (Objects.specialize r input name)
+  let worker ← IO.ofExcept (r.prepare graph name)
+  let raw ← IO.ofExcept (r.emit input name)
+  let read := ObjectCopies.readArtifact graph worker.lowering name r.symbol
+  let _ ← IO.ofExcept (read (.ok raw))
+  for (before,after) in [
+      ("value = UINT64_C(2781021977)", "value = UINT64_C(1)"),
+      ("j * sizeof(value)", "j + sizeof(value)"),
+      ("SIZE_MAX / sizeof(uint32_t)", "SIZE_MAX / sizeof(uint16_t)")] do
+    let definitions := raw.unit.definitions.map (·.replace before after)
+    if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+      throwError "accepted a modified literal fill at {before}"
+
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
   for (version,localEntry) in [("201402L",false),("201703L",true)] do

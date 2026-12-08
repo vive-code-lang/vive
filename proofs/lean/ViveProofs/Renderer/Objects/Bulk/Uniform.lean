@@ -60,12 +60,7 @@ theorem FillReady.shortcut (h : FillReady p f) : Shortcut c g base [p.temp] f.sl
   obtain ⟨j,same,width,pos,val,buf,source,size,image,fits⟩ := h
   have seed : (env c.worker.vars f.slots base).bytes g.src (Storage.named p.ty) = some buf := by
     simp [p.object_,Inputs.bytes,env,aggregate,Machine.get,p.sHome,source]
-  have job : g.fillJob c.worker.vars f.slots base = some j := by
-    have idx := pos.index base
-    unfold Bulk.load at idx
-    simp only [Gate.fillJob,pos.output,idx,pos.stop base,bind,Option.bind,pure,← width]
-    cases j
-    simp_all
+  have job := pos.fillJob (base := base) same width
   intro fold label
   simp only [Gate.enter,p.fill,Gate.fillEnter,seed,job,bind,Option.bind,pure]
   cases accept : j.fillByte fold buf with

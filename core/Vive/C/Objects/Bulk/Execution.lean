@@ -14,7 +14,8 @@ def Gate.job (g : Gate) (vars : Machine.Vars) (cells : Slots) (base : Bases) : O
 /-- Interpret the helper and its enclosing branch. A declined copy leaves
     storage intact and falls through to the next physical label. -/
 def Gate.enter (g : Gate) (vars : Machine.Vars) (fold : Bool) (base : Bases) (f : Frame) : Option Frame := do
-  if let some ty := g.fill then return ← g.fillEnter ty fold vars base f
+  if let some (.literal kind seed) := g.fill then return ← g.fixedEnter kind seed vars base f
+  if let some (.slot ty) := g.fill then return ← g.fillEnter ty fold vars base f
   let j ← g.job vars f.slots base
   if j.accepts base then
     return ⟨g.finish, ← Machine.put vars f.slots g.index j.stop.toNat, j.prefix f.heap j.count⟩

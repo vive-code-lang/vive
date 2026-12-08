@@ -358,10 +358,14 @@ structure Decision (p : CheckedProc) where
 
 def select (program : Checked) (p : CheckedProc) (r : Region)
     (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) (proved : Nat → Bool)
-    (ranges : Thunk SSA.WordFacts.Context) (descriptors : Thunk CallFrame.Plan) : Decision p := Id.run do
+    (ranges : Thunk SSA.WordFacts.Context) (descriptors : Thunk CallFrame.Plan) (trips : Option Nat) : Decision p := Id.run do
   if let some map := elements? program p r.header then return {offer := some (.elements r map)}
   match accepted : objectTransfer? p r.header with
-  | some transfer => return {offer := some (.objects r transfer accepted)}
+  | some transfer =>
+    -- Native compilers already unroll short fixed stores. A preflight
+    -- on an indexed literal fill pays off once the whole run is known.
+    let indexedFill := (transfer.destination matches .indexed ..) && (transfer.input matches .fill (.lit _))
+    if !indexedFill || trips.any (· ≥ 16) then return {offer := some (.objects r transfer accepted)}
   | none => pure ()
   unless scalarRegion p r do return {}
   let motion := fun (m : Motion.Plan) => if m.items.isEmpty then none else some (Plan.motion (p := p) r m)

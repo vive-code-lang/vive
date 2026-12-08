@@ -100,10 +100,7 @@ def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
     guard (p.occupiedAt head source)
     let ty := (← slots[source]?).ty
     guard (ty == .slice elem || ty == .view false elem || ty == .view true elem)
-  -- For indexed constant stores the native optimizer already sees the
-  -- contiguous range. A separate fill guard and fallback penalize small
-  -- ranges. With put we also remove the length update on each iteration.
-  | .fill (.lit _) => guard length.isSome
+  | .fill (.lit _) => pure ()
   | .fill (.reg item) => guard (item != i && p.occupiedAt head item && (← slots[item]?).ty == elem)
   if plain : shape.bytePlain then return ⟨src.input,dst,limit,elem,shape,plain⟩
   else none

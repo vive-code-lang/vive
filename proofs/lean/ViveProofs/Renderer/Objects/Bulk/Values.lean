@@ -35,10 +35,29 @@ theorem Progress.iRead (at_ : Progress p j s i) :
     (Bulk.load g.index).eval (lookup c.worker.vars s) = some ⟨.u64,i.toNat⟩ :=
   scalarRead p.indexDirect p.iHome p.iWord at_.cursor
 
+private theorem limitRead (code : Limit vars e bound) (found : LimitAt s i bound) :
+    e.eval (lookup vars s) = some ⟨.u64,i.toNat⟩ := by
+  cases code with
+  | literal v =>
+    cases found
+    have high : (i.toNat : Int) ≤ CType.u64.upper := by
+      have := i.toNat_lt
+      change (i.toNat : Int) ≤ 18446744073709551615
+      omega
+    simp [Expr.eval,high]
+  | named direct home ty => exact scalarRead direct home ty found
+
 theorem Progress.lRead (at_ : Progress p j s i) :
-    g.limit.eval (lookup c.worker.vars s) = some ⟨.u64,j.stop.toNat⟩ := by
-  rw [p.limitEq]
-  exact scalarRead p.limitDirect p.lHome p.lWord at_.bound
+    g.limit.eval (lookup c.worker.vars s) = some ⟨.u64,j.stop.toNat⟩ :=
+  limitRead p.limit at_.bound
+
+private theorem limitStable (found : LimitAt s i bound) (home : a < s.size) (ne : bound ≠ .reg a) :
+    LimitAt (s.set! a (some d)) i bound := by
+  cases bound with
+  | lit _ => exact found
+  | reg b =>
+    have diff : a ≠ b := Ne.symm (by simpa using ne)
+    simpa [LimitAt,Array.set!_eq_setIfInBounds,Array.setIfInBounds,home,diff] using found
 
 theorem Progress.index (at_ : Progress p j s i) (base) :
     (env c.worker.vars s base).word (Bulk.load g.index) = some i :=
@@ -63,11 +82,13 @@ theorem Progress.assign (at_ : Progress p j s i) (n : UInt64) :
   simp [guard,put,p.iWord,Machine.set,p.iHome,at_.live,Machine.converted,convert_word,word_cast]
 
 theorem Progress.changed (at_ : Progress p j s i) (x : Datum) (home : t < s.size)
-    (distinct : t ≠ p.cursor ∧ t ≠ p.bound ∧ t ≠ p.dst) :
+    (distinct : t ≠ p.cursor ∧ p.bound ≠ .reg t ∧ t ≠ p.dst) :
     Progress p j (s.set! t (some x)) i := by
   obtain ⟨ti,tl,td⟩ := distinct
+  have same := limitStable (d := x) at_.bound home tl
   constructor <;> simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,home,ti,tl,td,
-    at_.temp,at_.cursor,at_.bound,at_.dst]
+    at_.temp,at_.cursor,at_.dst]
+  simpa [Array.set!_eq_setIfInBounds,Array.setIfInBounds,home] using same
 
 theorem Progress.read (at_ : Progress p j s i) (x : Datum) :
     Progress p j (s.set! p.temp (some x)) i := by
@@ -77,8 +98,10 @@ theorem Progress.read (at_ : Progress p j s i) (x : Datum) :
 theorem Progress.next (at_ : Progress p j s i) (n : UInt64) :
     Progress p j (s.set! p.cursor (some (.number n))) n := by
   obtain ⟨_,il,_,id_,_⟩ := p.fresh
+  have same := limitStable (d := .number n) at_.bound at_.live il
   constructor <;> simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,at_.live,il,id_,
-    at_.temp,at_.bound,at_.dst]
+    at_.temp,at_.dst]
+  simpa [Array.set!_eq_setIfInBounds,Array.setIfInBounds,at_.live] using same
 
 theorem Progress.branch (at_ : Progress p j s i) :
     (g.branch p.start).eval c.worker.vars s m base =
@@ -113,5 +136,13 @@ theorem Progress.job (at_ : Progress p j s j.first) (src : s[p.src]? = some (som
   have hit := at_.index base
   unfold Bulk.load at hit
   simp [Gate.job,hit,at_.stop,descriptorAt p.sHome src,at_.output,←width]
+
+theorem Progress.fillJob (pos : Progress p j s j.first) (same : j.src = j.dst)
+    (width : j.width = g.width) : g.fillJob c.worker.vars s base = some j := by
+  have idx := pos.index base
+  unfold Bulk.load at idx
+  simp only [Gate.fillJob,pos.output,idx,pos.stop base,bind,Option.bind,pure,←width]
+  cases j
+  simp_all
 
 end ViveProofs.Renderer.Objects.Bulk

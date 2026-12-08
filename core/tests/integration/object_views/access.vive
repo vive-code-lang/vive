@@ -315,6 +315,10 @@ fn copy_span(dst:mutview<u32>, src:view<u32>, count:word)
   for i in 0..count
     output[i] = input[i]
 
+fn fill_window(dst:mutview<u32>)
+  for i in 1..19
+    dst[i] = 0xa5c30719
+
 fn fill_pairs(dst:mutview<Pair>, first stop:word)
   let item:Pair
   item = Pair(0xabababab,0xabababab)

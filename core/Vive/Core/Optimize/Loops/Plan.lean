@@ -373,7 +373,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
-      let ordered := Ordered.select graph p r f defs source proved entry.ranges descriptors
+      let ordered := Ordered.select graph p r f defs source proved entry.ranges descriptors known
       for pc in ordered.proved do wordTests := wordTests.insert pc
       let schedule := ordered.offer.bind (·.validated? replay)
       if let some candidate := schedule then

@@ -213,10 +213,15 @@ private def transferObjects (e : Emitter) (c : ObjectTransfer) : Statement := Id
     let test := s!"vv_try_copy_range({target}, {src}.data, {src}.len, {args})"
     return Statement.join "\n" (guarded test finish)
   | .fill item =>
-    let ty := e.layout.ctype c.element
+    let init := s!"const {e.layout.ctype c.element} value = {e.arg item};"
+    -- The original store uses memcpy so the caller need not align the view.
+    -- Prove the whole byte extent fits before forming any addresses.
+    if item matches .lit _ then
+      let test := s!"{i} < {limit} && {limit} <= {dst}.len && {limit} <= SIZE_MAX / sizeof({e.layout.ctype c.element})"
+      let fill := s!"for (size_t j = {i}; j < {limit}; ++j) memcpy({dst}.data + j * sizeof(value), &value, sizeof(value));"
+      return Statement.join "\n" (guarded test (Statement.text init :: Statement.text fill :: finish))
     let test := s!"vv_try_fill_range({target}, &value, {args})"
-    return Statement.join "\n" ([Statement.text ("{ const " ++ ty ++ s!" value = {e.arg item};")] ++
-      guarded test finish ++ [Statement.text "}"])
+    return Statement.join "\n" ([Statement.text ("{ " ++ init)] ++ guarded test finish ++ [Statement.text "}"])
 
 private def windowGuard (e : Emitter) (limit : Arg) (w : Ordered.Window) : String := Id.run do
   let len := e.place w.view ++ ".len"

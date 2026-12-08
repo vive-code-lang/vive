@@ -196,7 +196,7 @@ def main():
         root = Path(tmp)
         names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'history_read', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'middle_key', 'order_ties', 'mirror', 'snapshot', 'copy_frames',
-                 'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
+                 'edit_pairs', 'copy_pairs', 'fill_pairs', 'fill_window', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'shift_packet', 'field_windows', 'field_snapshot', 'mark_split', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload', 'spread_rows',
                  'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading', 'mark_readings')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
@@ -389,6 +389,13 @@ def main():
             assert pairs(dst, ndst, rows, nsrc, 1, 4) == complete
             final_pair = [7, 8] if complete else [0, 0]
             assert list(dst) == [0, 0, 3, 4, 5, 6, *final_pair, 0, 0]
+        window = dll.vive_fill_window
+        window.argtypes, window.restype = [ptr, size], c.c_bool
+        for capacity in (17, 20):
+            dst = (c.c_uint32 * 20)(*range(20))
+            assert window(dst, capacity) == (capacity >= 19)
+            stop = min(capacity, 19)
+            assert list(dst) == [0] + [0xa5c30719] * (stop - 1) + list(range(stop, 20))
         fill = dll.vive_fill_pairs
         fill.argtypes, fill.restype = [ptr, size, word, word], c.c_bool
         for stop in (5, 6):

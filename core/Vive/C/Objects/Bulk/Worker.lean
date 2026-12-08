@@ -16,9 +16,18 @@ def load (p : Place) : Expr := .load (.outer p)
 def Gate.branch (g : Gate) (start : String) : Block :=
   .branch (.binary .lt (load g.index) g.limit) start g.finish
 
+/-- A cold loop can read its exclusive stop from a slot or from
+    the literal that also appears in the fast body's preflight. -/
+inductive Limit (vars : Machine.Vars) : Expr → Core.Arg → Prop where
+  | literal (v : UInt64) : Limit vars (.literal .u64 v.toNat) (.lit v)
+  | named (direct : ¬ (p matches .field ..)) (home : Machine.index vars p = some i)
+      (kind : Machine.numeric vars p = some .u64) : Limit vars (load p) (.reg i)
+
 structure Counter (c : Code) (g : Gate) where
-  (limit tmp : Place)
-  (cursor bound temp src dst : Nat)
+  tmp : Place
+  bound : Core.Arg
+  limit : Limit c.worker.vars g.limit bound
+  (cursor temp src dst : Nat)
   (start store inc back failWrite : String)
   shape : Core.ObjectShape
   printable : ObjectC.Printable shape
@@ -26,18 +35,14 @@ structure Counter (c : Code) (g : Gate) where
   width : shape.layout.size = g.width
   positive : 0 < g.width
   indexDirect : ¬ (g.index matches .field ..)
-  limitDirect : ¬ (limit matches .field ..)
   tempDirect : ¬ (tmp matches .field ..)
-  limitEq : g.limit = load limit
   iHome : Machine.index c.worker.vars g.index = some cursor
-  lHome : Machine.index c.worker.vars limit = some bound
   tHome : Machine.index c.worker.vars tmp = some temp
   sHome : Machine.index c.worker.vars g.src = some src
   dHome : Machine.index c.worker.vars g.dst = some dst
   iWord : Machine.numeric c.worker.vars g.index = some .u64
-  lWord : Machine.numeric c.worker.vars limit = some .u64
   tKind : Machine.numeric c.worker.vars tmp = (ObjectC.stage shape).map Machine.ctype
-  fresh : cursor ≠ temp ∧ cursor ≠ bound ∧ cursor ≠ src ∧ cursor ≠ dst ∧ temp ≠ bound ∧ temp ≠ src ∧ temp ≠ dst
+  fresh : cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧ bound ≠ .reg temp ∧ temp ≠ src ∧ temp ≠ dst
   privateTmp : c.worker.params.length ≤ temp
   first : Group.lookup c g.header = some (.atom (g.branch start))
   write : Reaches c (.atom (.object (.write tmp ⟨⟨g.dst,load g.index⟩,failWrite⟩ g.width (ObjectC.stage shape) (ObjectC.block shape).moves inc))) store
@@ -59,27 +64,55 @@ structure SliceCycle (c : Code) (g : Gate) extends Counter c g where
   object_ : Storage.named ty = none
   aggregate : ObjectC.stage shape = none
   privateRef : c.worker.params.length ≤ ref
-  distinct : ref ≠ cursor ∧ ref ≠ bound ∧ ref ≠ dst ∧ ref ≠ src ∧ ref ≠ temp
+  distinct : ref ≠ cursor ∧ bound ≠ .reg ref ∧ ref ≠ dst ∧ ref ≠ src ∧ ref ≠ temp
   refRead : Reaches c (.local_ (.sequence (.item ref ⟨⟨src,false,0,"vv_slice"⟩,none,g.width,ty⟩
     (load g.index) next failRead))) start
   read : Reaches c (.local_ (.copy temp ⟨ref,true,0,ty⟩ g.width none store)) next
 
 structure Fill (c : Code) (g : Gate) extends Counter c g where
   ty : String
-  fill : g.fill = some ty
+  fill : g.fill = some (.slot ty)
   object_ : Storage.named ty = none
   aggregate : ObjectC.stage shape = none
   read : Reaches c (.local_ (.copy temp ⟨src,false,0,ty⟩ g.width none store)) start
+
+/-- A closed initializer in the original label can contain narrowing
+    casts. Evaluate those casts in their written order. -/
+def initializer : Expr → Option Scalar.Number
+  | .literal ty n => if 0 ≤ n ∧ n ≤ ty.upper then some ⟨ty,n⟩ else none
+  | .cast ty e => (initializer e).map (fun n => Scalar.converted ty n.val)
+  | _ => none
+
+/-- The cold write stages the value stored in its private scalar,
+    which may have a different representation from the C literal. -/
+def storedBytes (kind : Storage) (n : Scalar.Number) : ByteArray :=
+  let ty := Machine.ctype kind
+  let bits := Core.intWord (ty.convert n.val)
+  kind.assign ⟨ty,ty.convert bits.toNat⟩
+
+structure Fixed (c : Code) (g : Gate) extends Counter c g where
+  kind : Storage
+  (seed value : Scalar.Number)
+  expr : Expr
+  fill : g.fill = some (.literal kind seed)
+  assign : Reaches c (.atom (.assign tmp expr store)) start
+  output : ObjectC.stage shape = some kind
+  moves : (ObjectC.block shape).moves = Copies.whole g.width
+  eval : initializer expr = some value
+  same : storedBytes kind value = kind.assign seed
+  size : (kind.assign seed).size = g.width
 
 inductive Loop (c : Code) (g : Gate)
   | copy (p : Cycle c g)
   | slice (p : SliceCycle c g)
   | fill (p : Fill c g)
+  | fixed (p : Fixed c g)
 
 def Loop.counter : Loop c g → Counter c g
   | .copy p => p.toCounter
   | .slice p => p.toCounter
   | .fill p => p.toCounter
+  | .fixed p => p.toCounter
 
 def Loop.temps : Loop c g → List Nat
   | .slice p => [p.temp,p.ref]

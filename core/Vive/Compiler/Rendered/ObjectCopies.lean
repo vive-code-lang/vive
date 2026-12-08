@@ -10,16 +10,21 @@ abbrev Held (c : ObjectWorkers.Certificate p l root u) (pc i : Nat) (k : Kind) :
   c.link.image.scope.kind i = k ∧ i < c.link.image.scope.vars.length ∧
     Typing.occupied (Reference.Typed.context c.link.target.notes c.link.image.proc pc).frame[i]!
 
+abbrev HeldBound (c : ObjectWorkers.Certificate p l root u) (pc : Nat) : Arg → Prop
+  | .reg i => Held c pc i (.number wide)
+  | .lit _ => True
+instance : Decidable (HeldBound c pc b) := by cases b <;> unfold HeldBound <;> infer_instance
+
 def input : Bulk.Loop w g → Kind
   | .fill p => .object p.shape
-  | .copy _ => .view g.width
+  | .copy _ | .fixed _ => .view g.width
   | .slice p => .external p.src p.shape
 
 abbrev Layout (c : ObjectWorkers.Certificate p l root u) (loop : Bulk.Loop c.link.image.worker g) :=
   let b := loop.counter
   (∀ i ∈ loop.temps, i < c.link.image.scope.vars.length) ∧
   ∀ pc : Fin c.link.image.proc.code.size, C.label pc = g.header →
-    Held c pc b.cursor (.number wide) ∧ Held c pc b.bound (.number wide) ∧
+    Held c pc b.cursor (.number wide) ∧ HeldBound c pc b.bound ∧
     Held c pc b.src (input loop) ∧ Held c pc b.dst (.view g.width)
 
 def copies : ObjectProfiles.Relation := fun {_ l root} unit c =>

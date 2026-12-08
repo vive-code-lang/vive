@@ -24,9 +24,20 @@ private def follow (c : Code) (l : String) (wanted : Group.Statement) :=
 
 private abbrev direct (p : Place) := ¬ (p matches .field ..)
 
+private def readLimit (vars : Machine.Vars) : (e : Expr) → Option {b // Limit vars e b}
+  | .literal .u64 n =>
+    if same : (n.toNat.toUInt64.toNat : Int) = n then
+      some ⟨.lit n.toNat.toUInt64,by simpa only [same] using Limit.literal (vars := vars) n.toNat.toUInt64⟩
+    else none
+  | .load (.outer p) =>
+    match home : Machine.index vars p with
+    | none => none
+    | some i => if h : direct p ∧ Machine.numeric vars p = some .u64 then some ⟨.reg i,.named h.1 home h.2⟩ else none
+  | _ => none
+
 /-- The different element sources share the same ordered store and backedge. -/
-private def certify (c : Code) (g : Gate) (shape : Core.ObjectShape) (limit tmp : Place)
-    (start store inc back failWrite : String) (cursor bound temp src dst : Nat)
+private def certify (c : Code) (g : Gate) (shape : Core.ObjectShape) (tmp : Place)
+    (start store inc back failWrite : String) (cursor temp src dst : Nat)
     (write : {b // Reaches c b store}) (increment : {b // Reaches c b inc}) : Option (Counter c g) := do
   let wrote ← expect write (.atom (.object (.write tmp ⟨⟨g.dst,load g.index⟩,failWrite⟩
     g.width (ObjectC.stage shape) (ObjectC.block shape).moves inc)))
@@ -34,29 +45,38 @@ private def certify (c : Code) (g : Gate) (shape : Core.ObjectShape) (limit tmp 
   let again ← follow c back (.atom (g.branch start))
   let done ← follow c g.finish (.atom (.ret true))
   let vs := c.worker.vars
+  let ⟨bound,limit⟩ ← readLimit vs g.limit
   if valid : (ObjectC.Printable shape ∧ shape.bytePlain ∧ shape.layout.size = g.width) ∧
-      (0 < g.width ∧ Machine.index vs g.index = some cursor ∧ Machine.index vs limit = some bound) ∧
+      (0 < g.width ∧ Machine.index vs g.index = some cursor) ∧
       (Machine.index vs tmp = some temp ∧ Machine.index vs g.src = some src ∧ Machine.index vs g.dst = some dst) ∧
-      (direct g.index ∧ direct limit ∧ direct tmp) ∧
-      (g.limit = load limit ∧ Machine.numeric vs g.index = some .u64 ∧ Machine.numeric vs limit = some .u64) ∧
+      (direct g.index ∧ direct tmp) ∧
+      Machine.numeric vs g.index = some .u64 ∧
       (Machine.numeric vs tmp = (ObjectC.stage shape).map Machine.ctype ∧
-        (cursor ≠ temp ∧ cursor ≠ bound ∧ cursor ≠ src ∧ cursor ≠ dst ∧
-         temp ≠ bound ∧ temp ≠ src ∧ temp ≠ dst) ∧ c.worker.params.length ≤ temp) ∧
+        (cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧
+         bound ≠ .reg temp ∧ temp ≠ src ∧ temp ≠ dst) ∧ c.worker.params.length ≤ temp) ∧
       Group.lookup c g.header = some (.atom (g.branch start)) then
     return by
-      rcases valid with ⟨⟨printable,plain,width⟩,⟨positive,iHome,lHome⟩,⟨tHome,sHome,dHome⟩,
-        ⟨indexDirect,limitDirect,tempDirect⟩,⟨limitEq,iWord,lWord⟩,⟨tKind,fresh,privateTmp⟩,first⟩
+      rcases valid with ⟨⟨printable,plain,width⟩,⟨positive,iHome⟩,⟨tHome,sHome,dHome⟩,
+        ⟨indexDirect,tempDirect⟩,iWord,⟨tKind,fresh,privateTmp⟩,first⟩
       exact {
         limit,tmp,cursor,bound,temp,src,dst,start,store,inc,back,failWrite,
-        shape,printable,plain,width,positive,indexDirect,limitDirect,tempDirect,limitEq,
-        iHome,lHome,tHome,sHome,dHome,iWord,lWord,tKind,fresh,privateTmp,first,
+        shape,printable,plain,width,positive,indexDirect,tempDirect,
+        iHome,tHome,sHome,dHome,iWord,tKind,fresh,privateTmp,first,
         write := wrote.down,advance := advanced.down,again := again.down,done := done.down}
   else none
 
 private def source (p : Counter c g) : Option (Loop c g) := do
   let row ← seek c p.start c.blocks.length
   match fill : g.fill with
-  | some ty =>
+  | some (.literal kind seed) =>
+    let .atom (.assign _ expr _) := row.val | none
+    let hit ← expect row (.atom (.assign p.tmp expr p.store))
+    let value ← initializer expr
+    if h : ObjectC.stage p.shape = some kind ∧ (ObjectC.block p.shape).moves = Copies.whole g.width ∧
+        initializer expr = some value ∧ (storedBytes kind value).data = (kind.assign seed).data ∧ (kind.assign seed).size = g.width then
+      return .fixed ⟨p,kind,seed,value,expr,fill,hit.down,h.1,h.2.1,h.2.2.1,congrArg ByteArray.mk h.2.2.2.1,h.2.2.2.2⟩
+    none
+  | some (.slot ty) =>
     if valid : Storage.named ty = none ∧ ObjectC.stage p.shape = none then
       let hit ← expect row (.local_ (.copy p.temp ⟨p.src,false,0,ty⟩ g.width none p.store))
       return .fill ⟨p,ty,fill,valid.1,valid.2,hit.down⟩
@@ -65,7 +85,7 @@ private def source (p : Counter c g) : Option (Loop c g) := do
     if let .local_ (.sequence (.item ref e _ next no)) := row.val then
       let ty := e.element
       if valid : Storage.named ty = none ∧ ObjectC.stage p.shape = none ∧ c.worker.params.length ≤ ref ∧
-          ref ≠ p.cursor ∧ ref ≠ p.bound ∧ ref ≠ p.dst ∧ ref ≠ p.src ∧ ref ≠ p.temp then
+          ref ≠ p.cursor ∧ p.bound ≠ .reg ref ∧ ref ≠ p.dst ∧ ref ≠ p.src ∧ ref ≠ p.temp then
         let hit ← expect row (.local_ (.sequence (.item ref ⟨⟨p.src,false,0,"vv_slice"⟩,none,g.width,ty⟩
           (load g.index) next no)))
         let copied ← follow c next (.local_ (.copy p.temp ⟨ref,true,0,ty⟩ g.width none p.store))
@@ -78,14 +98,13 @@ private def source (p : Counter c g) : Option (Loop c g) := do
       return .copy ⟨p,fill,a.failure,mode,hit.down⟩
 
 def readCycle (c : Code) (g : Gate) (given : Nat → Option Core.ObjectShape) : Option (Loop c g) := do
-  let .load (.outer limit) := g.limit | none
   let some (.atom (.branch _ start _)) := Group.lookup c g.header | none
   let read ← seek c start c.blocks.length
   let value ← match read.val with
     | .local_ (.sequence (.item _ _ _ next _)) => (seek c next c.blocks.length).map Subtype.val
     | value => some value
   let store ← match value with
-    | .atom (.object (.read _ _ _ _ _ next)) | .local_ (.copy _ _ _ _ next) => some next
+    | .atom (.assign _ _ next) | .atom (.object (.read _ _ _ _ _ next)) | .local_ (.copy _ _ _ _ next) => some next
     | _ => none
   let write ← seek c store c.blocks.length
   let .atom (.object (.write tmp b _ ty _ inc)) := write.val | none
@@ -95,8 +114,8 @@ def readCycle (c : Code) (g : Gate) (given : Nat → Option Core.ObjectShape) : 
     | _ => given temp
   let increment ← seek c inc c.blocks.length
   let .atom (.assign _ _ back) := increment.val | none
-  let counter ← certify c g shape limit tmp start store inc back b.failure
-    (← Machine.index c.worker.vars g.index) (← Machine.index c.worker.vars limit)
+  let counter ← certify c g shape tmp start store inc back b.failure
+    (← Machine.index c.worker.vars g.index)
     temp (← Machine.index c.worker.vars g.src)
     (← Machine.index c.worker.vars g.dst) write increment
   source counter
