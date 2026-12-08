@@ -1438,8 +1438,10 @@ outer handler returns 99. If the guard refuses, cleanup releases the
 second owner, then the first. Each handler runs with the preceding
 handler active. Falling through its body or propagating a refusal from
 it continues to that preceding handler, or to the procedure's refusal
-exit when the chain ends. An explicit transfer chooses its own
-continuation. The success path above releases both owners and returns
+exit when the chain ends. An explicit `fail` skips the handler chain
+and exits the procedure, running the [scoped drops](#scoped-disposal).
+Use a `guard` when a failed condition should run the handlers.
+The success path above releases both owners and returns
 12. Core checks the live places along each of these edges.
 [Allocation and cleanup fixture](../../core/tests/integration/source_forms/propagate.vive)
 

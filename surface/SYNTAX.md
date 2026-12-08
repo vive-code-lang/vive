@@ -2059,6 +2059,14 @@ that reaches this handler releases the pin. On success, move it into
 the result or consume it in the block. Use `using on fail pin` to
 mark a place that already holds the pin.
 
+A successful call can return a nonzero diagnostic. For an editable
+word `issue`, write `issue = read_status(input)?` followed by
+`guard !issue`. The handlers run if the call refuses or returns a
+nonzero code. With `if issue then fail` the nonzero case exits the
+procedure immediately. It closes `using` scopes but skips `on fail`
+and `using on fail` handlers. A handle stored as a plain integer has
+no automatic disposer.
+
 For a fresh owner that goes straight into storage, write
 `vector_push(edit items, claim(page)?)?`. If the push returns the pin
 on refusal, Vive drops it. Pass a named `move pin` to keep that pin
