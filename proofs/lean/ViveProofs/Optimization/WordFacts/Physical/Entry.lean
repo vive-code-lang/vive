@@ -30,7 +30,9 @@ private theorem direct_value (h : direct c v) : Origin c v x := by
     rw [hit] at h
     change (!relevant op) = true at h
     unfold Calculates
-    split <;> first | contradiction | trivial
+    split <;> first | contradiction | trivial | skip
+    intro converted
+    simp [relevant,converted] at h
   · split <;> simp_all
 
 private def unguarded (c : Context) (e : Edge) (key : SSA.Value) := match e with

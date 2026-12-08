@@ -15,6 +15,7 @@ def exitOf (ok : Bool) : Exit := if ok then .success else .refusal
 def relevant : Operation α β → Bool
   | .set .. | .countZeros .. | .scalar _ (.wordOfOctet _) | .bin .. | .divmod .. | .select ..
   | .byteLoad .. | .octetLoad .. | .cmp .. | .move .. | .scalar _ (.copy _) => true
+  | .scalar _ (.integer f _ _) => f.transfersToWord true
   | _ => false
 
 theorem lowering {site : Site} (src : site.instruction = .step op y n) : site.lower = .step (lowers site op) y n := by simp [Site.lower,src,lowers]
@@ -23,7 +24,7 @@ theorem lowered {site : Site} (src : site.instruction = .step op y n) (frame : s
 
 private theorem remains (h : relevant op) : relevant (lowers site op) := by
   unfold relevant at h
-  split at h <;> first | contradiction | rfl
+  split at h <;> first | contradiction | exact h
 
 open Vive.Compiler.Optimization.Flow (survives keeps scheduled)
 

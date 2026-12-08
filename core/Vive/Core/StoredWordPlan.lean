@@ -83,8 +83,7 @@ def learned (facts : Frame) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
     let b := Frame.upper facts no
     some (d, if selectsMin cmp x y yes no then min a b else max a b)
   | .scalar d (.integer op _ _) =>
-    if (op.fn matches .set | .cast | .bits) && !op.src.signed && op.dst == .word
-    then some (d,op.src.upper.toNat) else none
+    if op.transfersToWord ok then some (d,op.src.upper.toNat) else none
   | .byteLoad d _ _ layout => if ok then some (d,layout.maxValue.toNat) else none
   | _ => none
 

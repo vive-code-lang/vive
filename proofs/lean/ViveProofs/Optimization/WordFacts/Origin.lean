@@ -24,6 +24,7 @@ def Calculates (read : Words) (dst : Nat) (op : WordOp) (z : UInt64) : Prop :=
   | .set _ w => read w z
   | .countZeros side _ a => ∃ x, read a x ∧ z = side.count x
   | .scalar _ (.wordOfOctet _) => z ≤ 255
+  | .scalar _ (.integer f _ _) => f.transfersToWord true → z ≤ f.src.upper.toNat.toUInt64
   | .divmod q _ a b => ∃ x y, read a x ∧ read b y ∧ 0 < y ∧ z = if dst == q.home then x/y else x%y
   | .bin f _ a b => ∃ x y, read a x ∧ read b y ∧ z = f.eval x y
   | .select f _ a b u v => ∃ x y, read a x ∧ read b y ∧ Picked read a b (if f.eval x y then u else v) x y z

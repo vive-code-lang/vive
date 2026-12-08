@@ -75,7 +75,7 @@ def main (args : List String) : IO Unit := do
     let some worker := compiled.procedures.find? (·.proc.decl.name == name) | throw (IO.userError name)
     let compares := worker.proc.code.filter fun i => i matches .step (.cmp ..) ..
     unless compares.size == 1 do throw (IO.userError s!"{name}: joined equal words still compared")
-  for name in ["scale_edge", "scale_bits"] do
+  for name in ["scale_edge", "scale_bits", "scale_cast"] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let compiled ← IO.ofExcept (Optimizer.run graph name)
     let scale ← IO.ofExcept (compiled.graph.procedure name)

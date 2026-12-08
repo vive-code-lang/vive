@@ -51,6 +51,8 @@ def learn (fs : Row) (op : Op) (ok : Bool) : Row :=
   | .set d a => [(d,get a)]
   | .countZeros side d a => [(d,countKnown side (get a))]
   | .scalar d (.wordOfOctet _) => [(d,SSA.WordFacts.interval 0 255)]
+  | .scalar d (.integer f _ _) =>
+    if f.transfersToWord ok then [(d,SSA.WordFacts.interval 0 f.src.upper.toNat.toUInt64)] else []
   | .byteLoad d _ _ layout => if ok then [(d,SSA.WordFacts.interval 0 layout.maxValue)] else []
   | .bin f d a b => [(d,binKnown f (get a) (get b))]
   | .select c d a b l r => [(d,select fs c a b l r)]
@@ -96,6 +98,14 @@ theorem learned (h : Holds fs s) (raw : runOp policy s m op = .ok out) : Holds (
   case divmod => exact learned_div raw h
   case scalar d op =>
     cases op <;> try exact empty _
+    case integer f a b =>
+      simp only [learn]
+      split
+      · rename_i converted
+        intro p in_ z hit
+        cases List.mem_singleton.mp in_
+        exact SSA.WordFacts.within UInt64.zero_le (StoredWord.transfer_value raw hit converted)
+      · exact empty _
     case wordOfOctet i =>
       obtain ⟨_,val,out_⟩ := Result.bind_ok raw
       obtain ⟨v,slot,val⟩ := Result.bind_ok val

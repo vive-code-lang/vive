@@ -564,6 +564,17 @@ proc scale_bits in mask:word first?:word last?:word ok = first last err =
   return ok
 end
 
+# Only the successful cast replaces the previous full-width input.
+proc scale_cast in n:i32 factor:u32 prior:word high?:word ok = high err =
+  locals scale:word
+  int.bits scale factor
+  int.cast prior n else unconverted
+  mulhi high prior scale
+  return ok
+unconverted: mulhi high prior scale
+  return ok
+end
+
 proc branch_choice in x:word y:word out?:word ok = out err =
   locals key:word
   select.lt key x y 0x100000000 3

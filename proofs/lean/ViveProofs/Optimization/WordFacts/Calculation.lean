@@ -58,6 +58,10 @@ theorem operation_sound {op : WordOp} {read : (w : Word) → w ∈ Memo.operands
     rintro _ ⟨x,src,rfl⟩
     exact counted _ (af x src)
   · exact Ensures.pure_ narrow
+  · apply Ensures.pure_
+    split
+    · exact fun _ h => within UInt64.zero_le (h ‹_›)
+    · exact anything
   · apply (h _ _).then_
     intro f af
     apply (h _ _).then_

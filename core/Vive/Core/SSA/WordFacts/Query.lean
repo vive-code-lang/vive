@@ -25,6 +25,8 @@ def edgeFact (c : Context) (e : Edge) (v : Value) (r : Known) := match e with
   | .set _ x => read x
   | .countZeros side _ x => return countKnown side (← read x)
   | .scalar _ (.wordOfOctet _) => return interval 0 255
+  | .scalar _ (.integer f _ _) =>
+    return if f.transfersToWord true then interval 0 f.src.upper.toNat.toUInt64 else {}
   | .divmod q _ x y =>
     let a ← read x
     let b ← read y

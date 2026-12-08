@@ -98,6 +98,12 @@ structure IntOp where
   dst : IntDomain
   deriving Repr, Inhabited
 
+/-- A signed value fits the unsigned interval only after a successful cast.
+    Unsigned transfers to word cannot refuse. -/
+def IntOp.transfersToWord (op : IntOp) (ok : Bool) : Bool :=
+  (op.fn matches .set | .cast | .bits) &&
+    (!op.src.signed || (ok && op.fn matches .cast)) && op.dst == .word
+
 def intWord (x : Int) : UInt64 := (x % 2^64).toNat.toUInt64
 
 def IntOp.eval (op : IntOp) (x y : UInt64) : Option UInt64 := do

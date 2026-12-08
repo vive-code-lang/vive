@@ -143,6 +143,18 @@ private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
   binBound_sound (arg_bound valid ra) (arg_bound valid rb)
     (fun _ e => by subst a; exact Except.ok.inj ra) (fun _ e => by subst b; exact Except.ok.inj rb)
 
+/-- A successful cast to word preserves the nonnegative source value. -/
+theorem word_cast_bound (src : IntRep) (hit : (IntOp.mk .cast src .word).eval x y = some w) :
+    (w.toNat : Int) = src.decode x ∧ w.toNat ≤ src.upper.toNat := by
+  have bound := Reference.ObjectCodec.decoded src x
+  simp +decide [IntOp.eval,IntFn.checked] at hit
+  obtain ⟨fits,rfl⟩ := hit
+  simp only [IntDomain.contains,Bool.and_eq_true,decide_eq_true_eq] at fits
+  rw [IntRep.decode_intWord _ _ fits]
+  have := intWord_mod (src.decode x)
+  change 0 ≤ src.decode x ∧ src.decode x ≤ 2^64 - 1 at fits
+  omega
+
 private theorem unsigned_transfer (fn : IntFn) (hf : fn matches .set | .cast | .bits)
     (src : IntRep) (hs : src.signed = false)
     (x y : UInt64) :
@@ -257,17 +269,24 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
     cases inst <;> try contradiction
     case integer op a b =>
       obtain ⟨fn,src,dst⟩ := op
-      simp [learned] at chosen
+      simp [learned,IntOp.transfersToWord] at chosen
       obtain ⟨⟨⟨hf,hs⟩,hd⟩,rfl,rfl⟩ := chosen
       subst dst
       obtain ⟨value,run,done⟩ := Result.bind_ok raw
       obtain ⟨x,_,run⟩ := Result.bind_ok run
       obtain ⟨y,_,run⟩ := Result.bind_ok run
-      obtain ⟨result,bound⟩ := unsigned_transfer fn hf src hs x y
-      simp [result, pure, Except.pure] at run
-      subst value
-      cases done
-      exact Nat.le_trans (Range.set_word_le _ _) bound
+      rcases hs with unsigned | ⟨ok,cast⟩
+      · obtain ⟨result,bound⟩ := unsigned_transfer fn hf src unsigned x y
+        simp [result, pure, Except.pure] at run
+        subst value
+        cases done
+        exact Nat.le_trans (Range.set_word_le _ _) bound
+      · have : fn = .cast := by cases fn <;> first | contradiction | rfl
+        subst fn
+        cases h : (IntOp.mk .cast src .word).eval x y <;> simp [h,pure,Except.pure] at run
+        all_goals subst value; cases done
+        · contradiction
+        exact Nat.le_trans (Range.set_word_le _ _) (word_cast_bound src h).2
   case byteLoad d src idx layout =>
     obtain ⟨v,_,next⟩ := Result.bind_ok raw
     obtain ⟨off,_,done⟩ := Result.bind_ok next
@@ -282,6 +301,20 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
 theorem learned_initial (raw : runOp policy s m op = .ok out)
     (chosen : learned (.unknown 0) op out.ok = some (slot,w)) : Range.word out.slots slot ≤ w :=
   learned_sound (by intro i code h; simp [Frame.get?] at h) raw chosen
+
+theorem transfer_value (raw : runOp policy s m (.scalar d (.integer f a b)) = .ok out)
+    (hit : readArg out.slots (.reg d) = .ok z) (converted : f.transfersToWord out.ok) :
+    z ≤ f.src.upper.toNat.toUInt64 := by
+  have bound := learned_initial raw (slot := d) (w := f.src.upper.toNat)
+    (by simp [learned,converted])
+  rw [Range.seen hit] at bound
+  rw [UInt64.le_iff_toNat_le]
+  have fits : f.src.upper.toNat < 2 ^ 64 := by
+    obtain ⟨sg,w⟩ := f.src
+    cases sg <;> cases w <;> decide
+  change _ ≤ f.src.upper.toNat % 2^64
+  rw [Nat.mod_eq_of_lt fits]
+  exact bound
 
 private theorem forget_valid (slots : List Nat) (outside : ∀ i code, facts.get? i = some code →
     i ∉ slots → Range.word t i ≤ decode code) : Valid (forget facts slots) t := by
