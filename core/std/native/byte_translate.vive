@@ -24,13 +24,10 @@ asm fragment LookupBlock partial n load key store value
   static if n == 2
     vptestmw @bit6, @first, %k1
     vptestmw @bit7, @first, %k2
-    vmovdqa64 @first, @second
-    vmovdqa64 @first, @third
-    vmovdqa64 @first, @fourth
-    vpermi2w %zmm1, %zmm0, @first
-    vpermi2w %zmm3, %zmm2, @second
-    vpermi2w %zmm5, %zmm4, @third
-    vpermi2w %zmm7, %zmm6, @fourth
+    static for reg in [second third fourth]
+      vmovdqa64 @first, @{reg}
+    static for reg left right in [first 0 1, second 2 3, third 4 5, fourth 6 7]
+      vpermi2w %zmm{right}, %zmm{left}, @{reg}
     vpblendmw @second, @first, @first{%k1}
     vpblendmw @fourth, @third, @third{%k1}
     vpblendmw @third, @first, @first{%k2}
@@ -45,43 +42,6 @@ asm fragment LookupBlock partial n load key store value
   static else
     {store} %{value}, (%[dst],%rax,{n})
 
-# Set a bit at count modulo the block width to obtain the mask
-# of its short prefix. Subsequent blocks use all 64 output bytes.
-asm fragment LookupLoop grid count n load key store value
-  static if n < 4
-    static for i in ..8
-      static if i < 4*n
-        vmovdqu64 64*{i}(%[table]), %zmm{i}
-  static if n == 2
-    mov $64, %eax
-    vpbroadcastw %eax, @bit6
-    mov $128, %eax
-    vpbroadcastw %eax, @bit7
-  5: xor %eax, %eax
-  xor %ecx, %ecx
-  static for width fmt reg move arg in [1 q rcx kmovq rcx, 2 k ecx kmovd ecx, 4 w cx kmovw ecx]
-    static if width == n
-      bts %{fmt}[{count}], %{reg}
-      dec %{reg}
-      jz 1f
-      {move} %{arg}, %k3
-  expand LookupBlock 1 {n} {load} {key} {store} {value}
-  cmp $(64/{n}), %[{count}]
-  jb 4f
-  mov %[{count}], %rax
-  and $(64/{n}-1), %eax
-  1:
-  expand LookupBlock 0 {n} {load} {key} {store} {value}
-  add $(64/{n}), %rax
-  cmp %[{count}], %rax
-  jb 1b
-  4:
-  static if grid
-    add %[pitch], %[src]
-    lea (%[dst],%[count],{n}), %[dst]
-    dec %[rows]
-    jnz 5b
-
 asm fragment Translate grid count n load key store value
   static if n == 1
     target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
@@ -95,7 +55,52 @@ asm fragment Translate grid count n load key store value
   static if grid
     operand scratch rows src dst
   instructions low high:%zmm[4..6] first second third fourth bit6 bit7:%zmm[8..14]
-    expand LookupLoop {grid} {count} {n} {load} {key} {store} {value}
+    static let banks = if n == 4 then 0 else 4 * n
+    static for i in ..banks
+      vmovdqu64 64*{i}(%[table]), %zmm{i}
+    static if n == 2
+      mov $64, %eax
+      vpbroadcastw %eax, @bit6
+      mov $128, %eax
+      vpbroadcastw %eax, @bit7
+    # The masked prefix leaves whole 64-byte blocks. For a grid,
+    # ecx and k3 hold its length and mask across rows.
+    xor %eax, %eax
+    static if grid
+      mov %k[{count}], %ecx
+      and $(64/{n}-1), %ecx
+      bts %rcx, %rax
+      dec %rax
+      static if n == 4
+        kmovw %eax, %k3
+      static else
+        kmovq %rax, %k3
+      5: mov %ecx, %eax
+      test %ecx, %ecx
+      jz 1f
+    static else
+      xor %ecx, %ecx
+      bts %q[{count}], %rcx
+      dec %rcx
+      jz 1f
+      kmovq %rcx, %k3
+    expand LookupBlock 1 ..
+    cmp $(64/{n}), %[{count}]
+    jb 4f
+    static if !grid
+      mov %[{count}], %rax
+      and $(64/{n}-1), %eax
+    1:
+    expand LookupBlock 0 ..
+    add $(64/{n}), %rax
+    cmp %[{count}], %rax
+    jb 1b
+    4:
+    static if grid
+      add %[pitch], %[src]
+      lea (%[dst],%[count],{n}), %[dst]
+      dec %[rows]
+      jnz 5b
 
 private asm fn translate_blocks:ByteTable
   expand Translate 0 src_len 1 vmovdqu8 zmm4 vmovdqu8 zmm4
@@ -139,7 +144,7 @@ signature TranslateRows ..ByteTable rows count pitch:word
 
 static for kind n load key store value in VectorRows
   private asm fn translate_{kind}:TranslateRows
-    expand Translate 1 count n load key store value
+    expand Translate 1 count ..
   end
 
 # Check every source row, output row and table cell before the assembly
