@@ -285,6 +285,16 @@ static for (name, changing) in [(optional_payload, 0), (alternating_payload, 1)]
       dst[i] = value & 255
       if changing then mode ^= 1
 
+private fn payload_word(src:bytes, i narrow:word) -> value:word
+  if narrow then value = src.u16le[2 *% i] <<% 16
+  else value = src.u32le[4 *% i]
+
+static for (name, changing) in [(payload_width, 0), (alternating_width, 1)]
+  fn name(src:bytes, edit dst:mutbytes, val narrow:word)
+    for i in ..(dst.len / 4)
+      dst.u32le[4 *% i] = payload_word(src i narrow)?
+      if changing then narrow ^= 1
+
 fn selected_inputs(src other:bytes, edit dst:mutbytes, left right pitch offset:word)
   for row in ..2
     first := row *% 34

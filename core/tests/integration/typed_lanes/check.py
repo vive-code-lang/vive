@@ -520,6 +520,13 @@ def map_frames():
     yield Frame("optional_payload", (src, b""), dst, (9,), True, bytes([12]) * 33)
     yield Frame("optional_payload", (src, extra), dst, (6,), False, bytes([137]) * 17 + dst[17:])
     yield Frame("alternating_payload", (src, extra), dst, (6,), False, bytes((137, 10)) * 9 + dst[18:])
+    cells = bytes(range(68))
+    halves = [bytes(2) + cells[i:i + 2] for i in range(0, 34, 2)]
+    yield Frame("payload_width", (cells[:34],), bytes(68), (1,), True, b"".join(halves))
+    yield Frame("payload_width", (cells[:-1],), bytes(68), (0,), False, cells[:64] + bytes(4))
+    mixed = [halves[i // 4] if i % 8 else cells[i:i + 4] for i in range(0, 68, 4)]
+    yield Frame("alternating_width", (cells,), bytes(68), (0,), True, b"".join(mixed))
+
     yield Frame("selected_inputs", (b"", bytes((2, 0)) * 17), bytes(68), (1, 0, 0, 0),
                 True, bytes((3, 0)) * 34)
     yield Frame("selected_inputs", (bytes(47), b""), bytes(68), (0, 2, 34, 0),

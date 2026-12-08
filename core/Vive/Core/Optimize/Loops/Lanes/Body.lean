@@ -451,7 +451,14 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
         present := present.push (← t.equalExtent? lap.body (.literal 0))
         pc := other
     | .step (.call name _ actuals windows) next _ =>
-      lap ← Helpers.expand effects name lap actuals windows (allowAmbient := true)
+      if let some expanded := Helpers.expand effects name lap actuals windows (allowAmbient := true) then
+        lap := expanded
+      else
+        let (nextLap,test) ← Helpers.expandEntry? effects name lap actuals windows (← arm)
+        let condition ← Condition.ofTest? test
+        guard (decision.all (condition.agrees ·))
+        decision := some condition
+        lap := nextLap
       pc := next
     | .step op next _ =>
       lap ← (onCell.bind fun f => f lap op) <|> lap.primitive ty op

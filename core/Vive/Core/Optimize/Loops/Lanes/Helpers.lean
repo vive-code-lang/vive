@@ -190,7 +190,7 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
   return state
 
 private partial def enter (context : Context) (stack : List String) (active : Option Test)
-    (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) : Option Lap := do
+    (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) (first : Nat := 0) : Option Lap := do
   guard (caller.mapperSteps != 0)
   let slots := p.decl.slots.toArray
   guard (args.length == p.decl.args.length)
@@ -249,7 +249,7 @@ private partial def enter (context : Context) (stack : List String) (active : Op
   else
     let context := if context.allowAmbient && !(context.effects.summary p.decl.name).during.fpEnvironment
       then {context with allowAmbient := false} else context
-    state ← walk context stack p slots post active 0 p.code.size state
+    state ← walk context stack p slots post active first p.code.size state
   let mut result := resume caller state
   for (actual,formal) in args.zipIdx do
     if slots[formal]!.ty.isScalar then
@@ -274,6 +274,20 @@ def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Na
     (windows : List CallWindow := []) (allowAmbient := false) : Option Lap := do
   let context : Context := {effects, allowAmbient}
   enter context [name] none (← context.procedure? name) caller args windows
+
+/-- Translate a helper's entry comparison to caller operands. The lane
+    planner checks their stability before selecting a successor for the loop. -/
+def expandEntry? (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat)
+    (windows : List CallWindow) (take : Bool) : Option (Lap × Test) := do
+  let context : Context := {effects, allowAmbient := true}
+  let reader ← context.procedure? name
+  let .step (.cmp cmp x y) yes no ← reader.code[0]? | none
+  let actual : Arg → Option Value
+    | .lit v => some (.literal v)
+    | .reg i => args[i]?.bind (fun a => caller.read (.reg a))
+  let test : Test := ⟨cmp, ← actual x, ← actual y, true⟩
+  let state ← enter context [name] none reader caller args windows (if take then yes else no)
+  return (state, test)
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results
     use the checked success frame, including vacant formals. The fixed budget

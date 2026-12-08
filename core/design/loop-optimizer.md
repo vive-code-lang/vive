@@ -356,6 +356,26 @@ publishes just the prefix before the failure. The first dynamic
 branch builds a graph of the reachable instructions of that
 iteration. Later branches reuse its joins.
 
+In [`payload_width`](../tests/integration/typed_lanes/maps.vive),
+each call to `payload_word` starts by choosing a two- or four-byte
+read. The planner maps that comparison to the caller's arguments.
+If it cannot combine the reads in one iteration, it tries each
+successor separately. Both iterations must preserve the operands
+and agree on the comparison. The call still admits its windows in
+source order. If the read layouts differ, the caller can pick the
+loop once and check the span required by that arm.
+
+With just 67 bytes for 17 four-byte reads, the caller falls back to
+the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/check.py).
+`alternating_width` changes the flag after each write, so it tests
+the flag on each iteration.
+
+For `payload_width`, the graph proofs still apply. The independent
+C reader certifies the scalar schedule in the size and unoptimized
+profiles. Its `renderedViews` claim does not yet cover the optimized
+two-layout schedule. The [coverage report](checked-declarations.md#check-proof-coverage)
+distinguishes these profiles.
+
 For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/Arithmetic.lean) bounds each required expression by `a*x + b` in mathematical integers. It takes the largest initial value and covers every backedge. Folding a byte into `r*x + byte` needs the bound `r*x + 255`. A proof covering all trips applies to the original loop. If the proof covers only a limited number of trips, an ordered version tests that limit on entry. Longer inputs run the checked loop, where leading zeros can still produce a valid result. Inspect the number of proved tests and the trip limit in the report.
 
 The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infer a candidate width from narrow writes to full-width fields. It tests invariant inputs once and the actual fields as it reads them. A wider field resumes scalar execution at its read so that earlier writes stay visible. A refusal that rejoins the loop can bypass a test, so only a straight successful path qualifies.
