@@ -19,17 +19,19 @@
 ## Index whole cells
 
 Import [byte_layouts.vive](byte_layouts.vive) for the little-endian
-names `LE16`, `LE24`, `LE32`, `LE48` and `LE64`. Use the same widths
-with `BE` for big-endian data. In a package, add `"byte_layouts"` to
+integer layouts `LE16`, `LE24`, `LE32`, `LE48` and `LE64`, and the
+floating-point layouts `LEF32` and `LEF64`. Use the `BE` prefix for
+big-endian data. In a package, add `"byte_layouts"` to
 the `std` dependency's module list. If a sibling file declares the
 layout, import that file where you use its selectors.
 
-The library declares both names and byte orders in one `static for`.
+The library declares the byte orders with `static for`.
 Each width supplies a type name such as `LE{width}` and the codec
 `u{width}le`. Every generated codec must be a supported byte layout.
 
 | Expression | Interpretation |
 | --- | --- |
+| `data.LEF32[2]` | Read the third binary32 value, starting at byte 8. |
 | `data.BE24[2]` | Read the third three-byte cell, starting at byte 6. |
 | `data.u24be[2]` | Read three bytes starting at byte 2. |
 | `data.BE24[2,5]` | Borrow five complete cells starting at cell 2. |

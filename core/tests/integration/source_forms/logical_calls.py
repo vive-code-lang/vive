@@ -4113,7 +4113,9 @@ fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
 
 
 def check_packed_floats(work):
-    fn = export(work, """places: word
+    (work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
+    fn = export(work, """import byte_layouts.vive
+places: word
 struct Record f32le:array<word,2>
 private fn next(edit i) -> at
   at = i
@@ -4128,7 +4130,7 @@ fn caller(edit data:mutbytes, order raw wide) -> a b c
   let fields:Record = ..0
   fields.f32le[1] = i
   seen = fields.f32le[1]
-  for x in data.f32le
+  for x in data.LEF32
     seen ^= x.bits
   again := data.f32le[1]
   return again.bits, second.bits, seen

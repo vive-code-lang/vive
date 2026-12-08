@@ -4,6 +4,10 @@ static for width in [16 24 32 48 64]
   type BE{width} = bytes<u{width}be>
   layouts U{width}Order l:u{width}le b:u{width}be
 
+static for width in [32 64]
+  type LEF{width} = bytes<f{width}le>
+  type BEF{width} = bytes<f{width}be>
+
 # Packed little-endian cells, in order of increasing byte width.
 codes LECells columns width:u8 mask:u64
   u8 1 255
