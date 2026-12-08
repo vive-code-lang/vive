@@ -203,6 +203,12 @@ ring assumptions. `scheduler.status` is `unsupported` because the
 scheduler's word and owner slots cannot represent `ref<Deque<T>>`.
 The same entry can have different verdicts for different questions.
 
+For an ordinary generic with a refusal-free default, `bodies` also
+includes its exact overrides. Checking their exits tells the reader
+whether a caller always receives a result. For example, `map_reserve`
+uses a different bucket placement for word keys. Both placements
+return a position on every path.
+
 **Exit 0 means the query ran.** Read each result you rely on. Full reports
 include `theorems`, `claims` and the applicable `assumptions`. On
 `unsupported`, `firstUnsupported` gives the reason and, when available,

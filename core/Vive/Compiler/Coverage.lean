@@ -121,12 +121,16 @@ private def scheduler (graph : Checked) (root : String) : Value :=
        if executable then ["Modeled main accounts for heap allocations on unwind and settles granted protocols on return"] else [])
       ["Standard primitive and interference laws", "Represented entry and valid initial world"]
 
-/-- Abstract declarations have no selected concrete instance. Visit direct
-    checked bodies, retaining the method table so open dispatch stays visible. -/
+/-- Admission can rule out refusal at a generic call only when the default
+    and all overrides have fixed exits. Keep those bodies for replay. -/
 private def direct (graph : Checked) (name : String) : Result Checked := do
   let names ← Analysis.Reachable.reachableFromRoots [name] fun n => do
     let q ← graph.procedure n
-    return (← q.callSites).map Prod.fst
+    let calls := (← q.callSites).map Prod.fst
+    let some bindings := graph.methods.lookup n | return calls
+    if bindings.hasDefault && q.decl.fixedExit q.code then
+      return calls ++ bindings.targets.map Prod.snd
+    return calls
   return {graph with procs := ← names.mapM graph.procedure}
 
 inductive Evidence where

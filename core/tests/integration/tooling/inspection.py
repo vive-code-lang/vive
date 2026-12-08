@@ -189,6 +189,9 @@ fn enclosing() -> n
         assert all(scoped["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "byteAuthority")), scoped
     table, = query("coverage", "tests/integration/typed_modules/frame.vive", "insert_or_default")["exports"]
     assert all(table["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "scheduledBounds")), table
+    # Rehash calls a generic placement function with a separate word-key override.
+    reserve, = query("coverage", "std/owned_hash_map.vive", "map_reserve")["exports"]
+    assert reserve["proofs"]["typing"]["status"] == "proved", reserve
     sliced, = query("coverage", "bench/owned-octets/joined-slice.vive")["exports"]
     assert sliced["proofs"]["scheduledReturn"]["status"] == "proved"
 
