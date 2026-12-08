@@ -1161,8 +1161,10 @@ Deciding before the first floating operation eliminates the group’s
 flag snapshot.
 
 The ordinary C emitter uses the same integer tests for a fitted map.
-It checks separation over the full prefix so that its stores preserve
-the operands it tested. Once a full group fits, it can continue through
+Only dependencies of those tests run during preflight. Floating operations
+that set flags run after the group passes. The emitter checks separation
+over the full prefix so that stores preserve the tested operands.
+Once a full group fits, it can continue through
 a shorter final group. Each iteration observes the truncated values in
 a fixed buffer of `VV_IEEE_GROUP` lanes, including values used only
 for their floating effects. The tests check flags and the output prefix

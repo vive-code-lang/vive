@@ -1056,14 +1056,13 @@ def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
   return effects
 
 /-- Close a set of expression roots over their operands and floating effects. -/
-def Body.liveTerms (body : Body) (roots : List Value) : Array Bool := Id.run do
+def Body.liveTerms (body : Body) (roots : List Value) (observeFP := true) : Array Bool := Id.run do
   let mut used := roots.foldl (markTerm true) (Array.replicate body.terms.size false)
-  -- Floating arithmetic can set the admitted FP environment even when no
-  -- register observes its result bits.
-  for i in [:used.size] do
-    if body.terms[i]!.changesFPStatus then used := used.set! i true
+  -- In a full lap, arithmetic can set flags even when its result is dead.
+  -- During preflight, only the operands of the tests are live.
   for n in [:used.size] do
     let i := used.size - 1 - n
+    if observeFP && body.terms[i]!.changesFPStatus then used := used.set! i true
     if used[i]! then
       used := body.terms[i]!.operands.foldl (markTerm true) used
   return used

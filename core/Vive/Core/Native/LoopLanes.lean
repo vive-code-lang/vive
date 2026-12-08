@@ -254,7 +254,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if let .checked proof := batch then
     unless proof.tests.isEmpty do
       let args := proof.tests.toList.flatMap fun t => [t.left, t.right]
-      let some checks := bindings? (plan.body.liveTerms args) #[] | return none
+      let some checks := bindings? (plan.body.liveTerms args (observeFP := false)) #[] | return none
       lines := lines.push "      uint32_t replay = 0;"
       lines := lines ++ iteration plan count schedule move wholeRows ++ checks
       for t in proof.tests do lines := lines.push s!"        replay |= (uint32_t){exprs.test plan bounds t};"
