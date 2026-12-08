@@ -1114,15 +1114,18 @@ The following declares the interface `Reader` and binds
 `dynamic Reader = Reader`.
 
 ```vive
-dynamic Reader self:&Self
-  begin start:word -> input:u8[]@self
+dynamic Reader cursor
+  begin start:word -> input:u8[]
   finish
 ```
 
-Both methods take `self:&Self` first. `begin` then takes `start` and
-lends `input` from the receiver. You can also use a named signature
-such as `..Session` for the shared inputs. Write each implementation
-with the complete parameter list.
+Both methods take `cursor:&Self` first. In an inline open contract,
+the first input defaults to `&Self` unless you give it a type in
+the header or a named declaration. A fresh shared reference or slice
+result borrows from that input, so `input:u8[]` means `input:u8[]@cursor`.
+This holds even with type aliases or more borrowed inputs. A named
+signature such as `..Session` can supply the shared inputs. Write each
+implementation with the complete parameter list.
 [Borrowed hash queries](../core/std/hash_buckets.vive)
 
 Method rows in both `interface` and inline `dynamic` bodies can begin

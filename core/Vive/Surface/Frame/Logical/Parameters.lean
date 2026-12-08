@@ -149,10 +149,19 @@ def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Paramete
     Surface.syntaxError site s!"default {v} requires ordinary inputs"
   return ps.map fun p => {p with defaultValue? := some v}
 
+/-- A written annotation takes precedence over the positional default.
+    A named place type is itself a declaration. -/
+def receiverTypes (part : HeaderPart) (defaults : PlaceTypes) (names : List String) : PlaceTypes :=
+  match part,names with
+  | .inputs, receiver :: _ =>
+    if defaults.inlineOpen then {defaults with named := defaults.named.insertIfNew receiver "ref<Self>"} else defaults
+  | _, _ => defaults
+
 def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (mode : String) : Parse (List Parameter) := do
   let stop := if part matches .inputs then "=" :: stop else stop
   let names ← parameterNames stop
   let ty ← annotation stop
+  let defaults := receiverTypes part defaults names
   readDefault part (← names.mapM (parameter part defaults mode ty))
 
 /-- A loan names one typed input role. Its selection stays with the
@@ -195,32 +204,35 @@ def inputNames (fields : Array Parameter) (occupied : Option (Std.HashSet String
     roots := roots.insert n
   return some roots
 
+def afterReceiver (defaults : PlaceTypes) : PlaceTypes :=
+  if defaults.inlineOpen then {defaults with inlineOpen := false} else defaults
+
 open scoped Pass.Recursion in
-/-- The part and its defaults stay fixed across nested and sibling groups. -/
-def parameterSequence (scope : HeaderPart × PlaceTypes) (stop : List String)
+/-- The first group lends its receiver default to its first member. -/
+def parameterSequence (part : HeaderPart) (defaults : PlaceTypes) (stop : List String)
     (fields : Array Parameter) (occupied : Option (Std.HashSet String)) : Parse (List Parameter) := do
   let t ← Surface.peek
   if stop.contains t.text then pure fields.toList
   else
-    let entry ← if (scope.1 matches .inputs) && t.text == "<inputs>" then do
+    let entry ← if (part matches .inputs) && t.text == "<inputs>" then do
       discard Surface.take
       let root ← symbol
       Surface.expect "("
-      let members ← parameterSequence scope [")"] #[] none
+      let members ← parameterSequence part defaults [")"] #[] none
       Surface.expect ")"
       pure (some root, members.map (·.qualified root))
     else do
-      pure (none, ← parameterGroup stop scope.1 scope.2)
+      pure (none, ← parameterGroup stop part defaults)
     let names ← match inputNames fields occupied entry.1 entry.2 with
       | .error why => Surface.syntaxError (← Surface.peek) why
       | .ok names => pure names
     let fields := fields ++ entry.2.toArray
-    if ← Surface.accept "," then parameterSequence scope stop fields names
+    if ← Surface.accept "," then parameterSequence part (afterReceiver defaults) stop fields names
     else return fields.toList
 partial_fixpoint
 
 def parameters (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) :=
-  parameterSequence (part, defaults) stop #[] none
+  parameterSequence part defaults stop #[] none
 
 def remember (types : Std.HashMap String String) (x : Parameter) : Parse (Std.HashMap String String) := do
   if types.contains x.name then Surface.syntaxError (← Surface.peek) s!"duplicate place type for '{x.name}'"

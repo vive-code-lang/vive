@@ -401,8 +401,9 @@ def archived_lender(tmp):
     app.mkdir()
     trust = '[native]\ntrust = ["catalog@1/lib.vive"]\n'
     (lib/'vive.toml').write_text('[package]\nname="catalog"\nversion="1"\n' + trust)
-    (lib/'lib.vive').write_text("""dynamic Reader
-  get(self:ref<Self>) -> offsets:ref<buffer<u8>>@self, labels:slice<bytes>@self
+    (lib/'lib.vive').write_text("""type Labels = bytes[]
+dynamic Reader catalog
+  get -> offsets:&buffer<u8>, labels:Labels
 fn read_label(r:ref<Reader>) -> first:word
   offsets, labels = r.get()?
   label := labels[word(offsets[0])]

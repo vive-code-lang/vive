@@ -73,6 +73,7 @@ structure Signature where
   /-- An interface method carries its relative name and ordered sibling names.
       Associated types follow the receiver in the declaration's type parameters. -/
   member : Option Core.IR.InterfaceMember := none
+  inlineOpen : Bool := false
   deriving Repr, Inhabited
 
 private abbrev Result := Except String

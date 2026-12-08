@@ -47,10 +47,10 @@ def member (scope : HeaderScope) (file : Option String) (shared : Array Token) :
 def associated (rows : List Member) := "Self" :: rows.filterMap (fun | .inl x => some x | .inr _ => none)
 def methods (rows : List Member) := rows.filterMap (fun | .inr x => some x | .inl _ => none)
 
-def method (vis : List String) (name : String) (types members : List String) (d : Source.Declaration) : Source.Declaration :=
+def method (vis : List String) (name : String) (types members : List String) (inlineOpen : Bool) (d : Source.Declaration) : Source.Declaration :=
   let p := d.procedure.get!
   let procName := applied (name ++ "_" ++ p.name) types
-  let frame := {p.frame with member := some ⟨name,p.name,members⟩}
+  let frame := {p.frame with inlineOpen, member := some ⟨name,p.name,members⟩}
   let words := vis ++ ["method",procName] ++ d.header.words.drop 2
   {header := {d.header with content := .text words}, procedure := some {p with name := procName,frame}}
 
@@ -73,7 +73,7 @@ def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : 
   let members := declarations.map (·.procedure.get!.name)
   unless !members.isEmpty && Vive.allDistinct (types ++ members) do
     Surface.syntaxError name "an interface needs distinct members and at least one method"
-  return (declarations.map (method vis name.text types members)).toArray
+  return (declarations.map (method vis name.text types members scope.defaults.inlineOpen)).toArray
 
 def parameters : Parse (List String) := do
   unless ← Surface.accept "<" do return []
@@ -123,7 +123,8 @@ def namedDynamic (file : Option String) (vis : List String) : Parse (Array Sourc
 def dynamic (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   if (← Surface.peekAt 1).text == "=" then return ← namedDynamic file vis
   let name ← Surface.peek
-  let methods ← protocol scope file vis
+  let defaults := {scope.defaults with inlineOpen := true}
+  let methods ← protocol {scope with defaults} file vis
   return methods ++ dynamicDeclarations file vis name name.text #[]
 
 def parse (file : Option String) (isPrivate : Bool) (scope : HeaderScope := {}) : Parse (Array Source.Declaration) := do

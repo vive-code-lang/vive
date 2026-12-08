@@ -58,6 +58,9 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let signature := providerFrame resolve raw.nativeLeaf (← rawSignature raw)
   let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
+  let ordinary := !raw.isMethod && raw.nativeLeaf.isNone
+  let args := if ordinary || signature.inlineOpen then Header.resultOrigins signature p.args else p.args
+  let p := {p with args}
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
   if let some leaf := raw.nativeLeaf then
     let callback ← raw.callback.mapM fun spec => problemAt loc (Provider.callback resolve p spec)
@@ -66,8 +69,7 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
     let cCall? ← raw.abi.mapM fun spec => problemAt loc (Provider.cCall spec)
     let firstOwnerEdit? := Foreign.firstOwnerEdit? records leaf p.args
     return {p with nativeLeaf := some leaf, firstOwnerEdit?, foreignMode := raw.foreignMode, callback, callbackPrefix, providerEffect := effect, cCall?}
-  let args := Header.resultOrigins signature p.args
-  Body.read resolve records fields loc {p with args} raw.body
+  Body.read resolve records fields loc p raw.body
 
 /-- Byte layouts describe source spelling. Checked operations and host signatures remain in the program. -/
 structure SourceDeclarations where

@@ -5,7 +5,7 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes PlaceBinding)
 open Vive.Surface.Frame.Logical (Parameter HeaderPart inputMode openingTarget openingBefore? openedParameter
-  borrowedParameter parameterGroup namesGroup opensInput startsSelector readDefault resultInitializer)
+  borrowedParameter parameterGroup receiverTypes namesGroup opensInput startsSelector readDefault resultInitializer)
 open Grammar.Lexical (Name)
 
 def Target (s : Cursor) (target : String × List String) (t : Cursor) :=
@@ -122,7 +122,7 @@ def NamedGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) 
     (ps : List Parameter) (t : Cursor) :=
   let ends := if part matches .inputs then "=" :: stop else stop
   ∃ names v, Names ends u names v ∧ ∃ ty w xs, Annotation ends v ty w ∧
-    Typed part defaults m ty names xs ∧ Defaulted part xs w ps t
+    Typed part (receiverTypes part defaults names) m ty names xs ∧ Defaulted part xs w ps t
 
 theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ NamedGroup stop part defaults m u ps t := by
   unfold namesGroup NamedGroup

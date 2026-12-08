@@ -34,7 +34,7 @@ theorem origin_map (sig : Signature) (args : List Slot) :
   next h =>
     simp only [if_pos h]
     simp only [Bool.and_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none] at h
-    obtain ⟨⟨⟨live,absent⟩,loan⟩,_⟩ := h
+    obtain ⟨⟨live,absent⟩,loan⟩ := h
     refine ⟨live,absent,loan,?_⟩
     rw [absent] at ne
     obtain ⟨name,found⟩ := Option.ne_none_iff_exists'.mp ne

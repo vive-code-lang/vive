@@ -111,7 +111,7 @@ theorem NamedDynamic.emitted (h : NamedDynamic file vis s ds t) : ds.size = 1 �
 
 def Dynamic (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   if (token s 1).text ≠ "=" then
-    ∃ ms, Protocol scope file vis s ms t ∧ ms ++ Interface.dynamicDeclarations file vis (token s) (token s).text #[] = ds
+    ∃ ms, Protocol {scope with defaults := {scope.defaults with inlineOpen := true}} file vis s ms t ∧ ms ++ Interface.dynamicDeclarations file vis (token s) (token s).text #[] = ds
   else NamedDynamic file vis s ds t
 
 theorem dynamic_iff : Reads (Interface.dynamic scope file vis) s ds t ↔ Dynamic scope file vis s ds t := by

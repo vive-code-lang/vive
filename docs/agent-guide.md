@@ -1160,6 +1160,14 @@ fn total(mode n:word) -> :word
 
 The receiver is `Self` or `&Self` with its declared mode. `twice(&rate, a, b)?` selects an implementation statically. `Plan` limits runtime selection to two cases with `Item = word`.
 
+An open host table can share a receiver across its methods. In the following contract `source` defaults to `&Self`. The returned slice borrows from `source` for its full lifetime. This also works for shared reference results and aliases. [Open receiver contracts](../surface/spec/SPEC.md#choosing-a-dynamic-implementation)
+
+```vive
+dynamic Catalog source
+  labels id:word -> names:bytes[]
+  count -> n:word
+```
+
 An unconstrained `T` does not support arbitrary integer arithmetic. `T:ord` promises ordering. Generate a concrete implementation for each supported width.
 
 `widths.vive`

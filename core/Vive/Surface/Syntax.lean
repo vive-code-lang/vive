@@ -190,6 +190,7 @@ structure PlaceTypes where
   named : Std.HashMap String String := {}
   defaultType : Option String := none
   editInputs : Std.HashSet String := {}
+  inlineOpen : Bool := false
   deriving Inhabited
 
 abbrev Logical.Signatures := Std.HashMap String (Array Token)

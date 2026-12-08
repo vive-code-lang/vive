@@ -5033,8 +5033,13 @@ The receiver can be a named place or a path through record fields and indexed el
 **Inline receiver contract.** An open receiver can declare a method
 list under `dynamic Reader` or inside `dynamic Reader { … }`.
 This declares `interface Reader` and binds `dynamic Reader = Reader`.
-The same visibility applies to both declarations. The first input,
-its mode and any result origin belong to each method. In an
+The same visibility applies to both declarations. In an inline open
+contract the first input defaults to `&Self` by position. An explicit
+type or a named place type takes precedence. A vacant `ref<T>` or
+`slice<T>` with an omitted origin borrows from that first input,
+including when an alias supplies the result type or another input
+is borrowed. The frontend resolves the type before applying this rule.
+It checks explicit origins and slot modes as declared. In an
 interface or inline dynamic receiver, `fn` is optional before
 a method name other than `type` or `fn`. Use a separate named
 contract to bind associated types or enumerate alternatives.

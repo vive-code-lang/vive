@@ -148,7 +148,7 @@ theorem Common.span (h : Common scope name s shared t) : Span s t := by
 def Protocol (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   ∃ n u, Declarations.Name s n u ∧ ∃ shared v, Common scope n u shared v ∧ ∃ rows, Group false (Member scope file shared) v rows t ∧
     siblings rows.toList ≠ [] ∧ (Interface.associated rows.toList ++ siblings rows.toList).Nodup ∧
-    ds.toList = (Interface.methods rows.toList).map (Interface.method vis n.text (Interface.associated rows.toList) (siblings rows.toList))
+    ds.toList = (Interface.methods rows.toList).map (Interface.method vis n.text (Interface.associated rows.toList) (siblings rows.toList) scope.defaults.inlineOpen)
 
 theorem protocol_iff : Reads (Interface.protocol scope file vis) s ds t ↔ Protocol scope file vis s ds t := by
   simp only [Interface.protocol,reads_bind,name_iff,common_iff,braced_iff member_iff]

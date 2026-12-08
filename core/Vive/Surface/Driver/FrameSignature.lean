@@ -66,7 +66,7 @@ private def templates (target : String) (c : Callable) (paths : Paths) : List (S
 
 /-- Inspect the declared types even when displaying a closed instance. -/
 private def shownOrigins (scope : Callables) (target : String) (c : Callable) : Callable := Id.run do
-  if c.frame.logical.isNone || c.frame.member.isSome then return c
+  if c.frame.logical.isNone then return c
   let d := if target.contains '<' then (scope.find? (Source.Targets.name target)).getD c else c
   let .ok aliases := scope.aliasScope.elim (pure {}) (·.get) | return c
   let .ok args := d.frame.formals.mapM (Frontend.Header.argument aliases.resolve d.typeParams "" d.frame {}) | return c
@@ -83,7 +83,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
-  let c := if words.head? == some "proc" then shownOrigins scope target c else c
+  let c := if c.frame.inlineOpen || words.head? == some "proc" then shownOrigins scope target c else c
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   { name := target
     kind := if words.head? == some "foreign" then "foreign" else if c.logical then "logical" else "physical"

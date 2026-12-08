@@ -7,7 +7,7 @@ import ViveProofs.Wire.Decimal
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Parse peek accept)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart parameterGroup parameters inputNames parameterSequence symbol)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart parameterGroup parameters inputNames parameterSequence afterReceiver symbol)
 open scoped Vive.Surface.Pass.Recursion
 
 abbrev Roots := Option (Std.HashSet String)
@@ -19,8 +19,8 @@ inductive Stage where | group | separator
 
 /-- A qualified group starts a fresh sequence. Its root occupies one name
     in the enclosing sequence, irrespective of how many fields it adds. -/
-inductive Sequence (part : HeaderPart) (defaults : PlaceTypes) :
-    Stage → List String → Array Parameter → Roots → Cursor → List Parameter → Cursor → Prop
+inductive Sequence (part : HeaderPart) :
+    PlaceTypes → Stage → List String → Array Parameter → Roots → Cursor → List Parameter → Cursor → Prop
   | empty (done : (token s).text ∈ stop) :
       Sequence part defaults .group stop fields roots s fields.toList s
   | plain (more : (token s).text ∉ stop) (ordinary : ¬markedGroup part s)
@@ -35,7 +35,7 @@ inductive Sequence (part : HeaderPart) (defaults : PlaceTypes) :
       (tail : Sequence part defaults .separator stop
         (fields ++ (ps.map (Parameter.qualified root)).toArray) names (advance v) xs t) :
       Sequence part defaults .group stop fields roots s xs t
-  | next (comma : (token s).text = ",") (tail : Sequence part defaults .group stop fields roots (advance s) xs t) :
+  | next (comma : (token s).text = ",") (tail : Sequence part (afterReceiver defaults) .group stop fields roots (advance s) xs t) :
       Sequence part defaults .separator stop fields roots s xs t
   | last (end_ : (token s).text ≠ ",") :
       Sequence part defaults .separator stop fields roots s fields.toList s
@@ -61,50 +61,50 @@ private theorem append_iff {read : Read} : Reads (append read stop fields roots 
   unfold append
   cases h : inputNames fields roots root? ps <;> simp [h]
 
-private def start (part : HeaderPart) (defaults : PlaceTypes) (read : Read) : Read := fun stop fields roots => do
+private def start (part : HeaderPart) (defaults : PlaceTypes) (read : PlaceTypes → Read) : Read := fun stop fields roots => do
   let t ← peek
   if stop.contains t.text then return fields.toList
   if (part matches .inputs) && t.text == "<inputs>" then
     discard Vive.Surface.take
     let root ← symbol
     Vive.Surface.expect "("
-    let members ← read [")"] #[] none
+    let members ← read defaults [")"] #[] none
     Vive.Surface.expect ")"
-    append read stop fields roots (some root) (members.map (Parameter.qualified root))
+    append (read (afterReceiver defaults)) stop fields roots (some root) (members.map (Parameter.qualified root))
   else
-    append read stop fields roots none (← parameterGroup stop part defaults)
+    append (read (afterReceiver defaults)) stop fields roots none (← parameterGroup stop part defaults)
 
 private def read (part : HeaderPart) (defaults : PlaceTypes) : Read :=
-  parameterSequence (part,defaults)
+  parameterSequence part defaults
 
-private theorem unfold_read : read part defaults stop fields roots = start part defaults (read part defaults) stop fields roots := by
+private theorem unfold_read : read part defaults stop fields roots = start part defaults (read part) stop fields roots := by
   unfold read
   rw [Vive.Surface.Frame.Logical.parameterSequence.eq_def]
   rfl
 
-private theorem sound (part : HeaderPart) (defaults : PlaceTypes) :
-    ∀ stop fields roots, Sound (Sequence part defaults .group stop fields roots) (read part defaults stop fields roots) := by
-  apply Vive.Surface.Frame.Logical.parameterSequence.fixpoint_induct (part,defaults) (fun f => ∀ stop fields roots, Sound
-    (Sequence part defaults .group stop fields roots) (f stop fields roots))
+private theorem sound (part : HeaderPart) :
+    ∀ defaults stop fields roots, Sound (Sequence part defaults .group stop fields roots) (read part defaults stop fields roots) := by
+  apply Vive.Surface.Frame.Logical.parameterSequence.fixpoint_induct part (fun f => ∀ defaults stop fields roots, Sound
+    (Sequence part defaults .group stop fields roots) (f defaults stop fields roots))
     (Lean.Order.admissible_pi_apply _ fun _ => Lean.Order.admissible_pi_apply _ fun _ =>
-       Lean.Order.admissible_pi_apply _ fun _ => sound_admissible _)
-  intro f ih stop fields roots s xs t h
+       Lean.Order.admissible_pi_apply _ fun _ => Lean.Order.admissible_pi_apply _ fun _ => sound_admissible _)
+  intro f ih defaults stop fields roots s xs t h
   change Reads (start part defaults f stop fields roots) s xs t at h
-  have next {fs names u} (k : Reads (separator f stop fs names) u xs t) :
+  have next {fs names u} (k : Reads (separator (f (afterReceiver defaults)) stop fs names) u xs t) :
       Sequence part defaults .separator stop fs names u xs t := by
     simp [separator,accept_bind,and_assoc,exists_and_left] at k
     rcases k with ⟨end_,rfl,rfl⟩ | ⟨comma,rest⟩
     · exact .last end_
-    · exact .next comma (ih _ _ _ _ _ _ rest)
+    · exact .next comma (ih _ _ _ _ _ _ _ rest)
   simp [start,reads_ite,group_iff,symbol_iff,append_iff,and_assoc,exists_and_left] at h
   rcases h with ⟨done,rfl,rfl⟩ | ⟨more,⟨input,mark,_,_,name,left,_,_,inside,right,_,claim,tail⟩ | ⟨plain,_,_,group,_,claim,tail⟩⟩
   · exact .empty done
-  · exact .named more ⟨input,mark⟩ name left (ih _ _ _ _ _ _ inside) right claim (next tail)
+  · exact .named more ⟨input,mark⟩ name left (ih _ _ _ _ _ _ _ inside) right claim (next tail)
   · exact .plain more (fun h => plain h.1 h.2) group claim (next tail)
 
 private def resume (part : HeaderPart) (defaults : PlaceTypes) : Stage → Read
   | .group => read part defaults
-  | .separator => separator (read part defaults)
+  | .separator => separator (read part (afterReceiver defaults))
 
 private theorem Sequence.reads (h : Sequence part defaults stage stop fields roots s ps t) :
     Reads (resume part defaults stage stop fields roots) s ps t := by

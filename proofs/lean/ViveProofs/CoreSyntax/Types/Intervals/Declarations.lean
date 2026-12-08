@@ -44,9 +44,10 @@ private theorem tabulated (read : WordTable.procedure name file loc private_ wid
   cases read
   simp [Formals,WordTable.worker,Ranged.word]
 
-private theorem resolved_origins (sig : Vive.Source.Signature) (args : List Slot)
+private theorem resolved_origins (sig : Vive.Source.Signature) (args : List Slot) (enabled : Bool)
     (h : ∀ s ∈ args, Ranged s.ty) :
-    ∀ s ∈ Vive.Frontend.Header.resultOrigins sig args, Ranged s.ty := by
+    ∀ s ∈ (if enabled then Vive.Frontend.Header.resultOrigins sig args else args), Ranged s.ty := by
+  split <;> try exact h
   obtain ⟨_,eq,_⟩ := CoreSyntax.Resolved.origin_map sig args
   rw [eq]
   intro s mem
@@ -59,9 +60,11 @@ theorem procedure (h : Templates s) (read : Vive.Frontend.procedure s.resolve rs
   · cases read; exact mapped _ _ _ _ _
   split at read
   · exact tabulated (by simpa only [bind_pure] using read)
-  obtain ⟨_,_,read⟩ := bind_ok read
+  obtain ⟨sig,_,read⟩ := bind_ok read
   obtain ⟨_,made,read⟩ := bind_ok read
-  have args := header h (of_mapError made)
+  let frame := Vive.Frontend.providerFrame s.resolve raw.nativeLeaf sig
+  let enabled := (!raw.isMethod && raw.nativeLeaf.isNone) || frame.inlineOpen
+  have args := resolved_origins frame _ enabled (header h (of_mapError made))
   split at read
   · cases read; exact args
   split at read
@@ -69,7 +72,7 @@ theorem procedure (h : Templates s) (read : Vive.Frontend.procedure s.resolve rs
     cases read; exact args
   have same := congrArg Proc.args (CoreSyntax.Body.finished read).header
   change d.args = _ at same
-  unfold Formals; rw [same]; exact resolved_origins _ _ args
+  unfold Formals; rw [same]; exact args
 
 theorem fromFiles (read : Vive.Frontend.fromFiles files = .ok source) (hit : d ∈ source.program.procs) : Formals d := by
   obtain ⟨_,_,read⟩ := bind_ok read
