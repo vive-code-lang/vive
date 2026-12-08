@@ -60,7 +60,7 @@ theorem body (e : Emitter) {frame : Optimizer.Workers.SelectedFrame e.proc e.sto
   cases Except.ok.inj emitted
   apply Renderer.Lines.prelude_text e
   simp only [List.mem_append,List.mem_map]
-  refine .inl (.inl (.inl ⟨_,.inl (.inl (.inr ?_)),rfl⟩))
+  refine .inl (.inl (.inl ⟨_,.inl (.inl (.inl (.inr ?_))),rfl⟩))
   exact List.mem_filterMap.mpr ⟨(slot,j),numbered,by simp [literal_source literal]⟩
 
 theorem variant {w : WorkerPlan} {frame : Optimizer.Workers.SelectedFrame w.proc w.storedWords}
