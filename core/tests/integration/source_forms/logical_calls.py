@@ -2255,6 +2255,27 @@ fn caller extra -> first second original
     assert observe(fn, 8) == (61, 5, 8)
     check_framed(work)
 
+    # The same private snapshot can be passed by its literal index.
+    path.write_text("""places: word
+fragment Read src dst
+  dst = src
+fragment Exchange x y local {saved}
+  static expand i src in [0 x, 1 y]
+    {saved}{i} := src
+  expand Read {saved}0 y
+  x = {saved}1
+fn caller value -> result
+  first = value
+  spare = 7
+  expand Exchange first spare
+  guard first == 7
+  expand Exchange first spare
+  return first
+""")
+    result = subprocess.check_output([CORE / ".lake/build/bin/vive", "run", path, "caller", "3"])
+    assert json.loads(result) == {"status": "ok", "result": 3}
+    check_framed(work)
+
     # Inside a physical block only the marked occurrence is private.
     path.write_text("""fragment Bump(slot, n) local {value}
   let {value}:word;

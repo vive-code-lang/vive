@@ -250,10 +250,12 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
-    if sites[t.line-1]?.any (fun row => row.fragment.isSome &&
-        t.text.startsWith privateStem && row.marked t.column t.text.length) then
-      {t with text := privateSymbol t.text}
-    else t
+    match sites[t.line-1]?.bind (·.privateWidth? t.column t.text) with
+    | none => t
+    | some width =>
+      let name := if width == t.text.length then privateSymbol t.text
+                  else privateSymbol (t.text.take width) ++ t.text.drop width
+      {t with text := name}
 
 def Header.indented (h : Header) (path : String) (ts : Array Token) :=
   if h.outputs.any (·.name == anonymousResult) then Terminal.mark path ts else .ok ts

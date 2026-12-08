@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Lexer
-import Vive.Identifier
+import Vive.Surface.Frame.Family.Private
 
 /-! Rejoin lexically adjacent pieces of interpolated names before
     expanding static family rows. The leading token supplies the
@@ -43,7 +43,7 @@ def hole (ts : Array Token) (i : Nat) :=
     adjacent ts (i+1) && ts[i+2]!.text == "}"
 
 def starts (ts : Array Token) (i : Nat) :=
-  hole ts i || (adjacent ts i && hole ts (i+1) && Identifier.valid ts[i]!.text)
+  hole ts i || (adjacent ts i && hole ts (i+1) && placeName ts[i]!.text)
 
 def follows (ts : Array Token) (i : Nat) :=
   adjacent ts (i-1) && (hole ts i || ts[i]!.text.toSubstring.all nameChar)

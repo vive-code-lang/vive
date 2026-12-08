@@ -15,8 +15,9 @@ def privateName (text : String) := text.startsWith privatePrefix
 def placeName (text : String) := Identifier.valid text || privateName text
 
 /-- Only marked tokens use this lexical namespace. An unescaped
-    backtick cannot occur in a quoted symbol. Equal prefix widths
-    preserve the column distances used by adjacent selectors. -/
-def privateSymbol (text : String) := privatePrefix ++ text.drop privateStem.length
+    backtick cannot occur in a quoted symbol. The letter ends the
+    numeric address before any static suffix. Tokens keep their
+    original width for adjacency. -/
+def privateSymbol (text : String) := privatePrefix ++ text.drop privateStem.length ++ "i"
 
 end Vive.Surface.Frame

@@ -2890,6 +2890,10 @@ a caller's `..body` block also keep their original meaning.
 Use spaces or commas to separate names, as in `local hi mid`.
 If the fragment's **own** lines must also spell a field `.saved`,
 declare `local {saved}` and write `{saved}` for the temporary.
+Inside `static expand i in ..count`, use `{saved}{i}` to name one
+private place per index. Read the first with `{saved}0`. If you
+prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
+when passed to another fragment.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.
 For more examples, see the [binary search](../core/std/partition_point.vive)

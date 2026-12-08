@@ -6,7 +6,12 @@ import Vive.Surface.Frame.Operands
 namespace Vive.Surface.Frame
 
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=
-  if name.contains '{' then Substitution.text name bindings else bindings.getD name name
+  if !name.contains '{' then bindings.getD name name
+  else if privateName name then
+    -- Keep the private prefix out of the source scanner, which reads backticks as quotes.
+    let base := name.takeWhile (· != '{')
+    base ++ Substitution.text (name.drop base.length) bindings
+  else Substitution.text name bindings
 
 private structure Scope where
   column : Nat

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
+import Vive.Surface.Frame.Family.Private
 
 namespace Vive.Surface.Frame
 
@@ -37,20 +38,27 @@ structure RowOrigin where
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1
 
-def LocalRow.marked (scope : LocalRow) (changes : List Replacement) (off length : Nat) : Bool :=
+/-- The replacement identifies the exact width of the registered private
+    root. A lexical word may continue into an adjacent literal suffix. -/
+def LocalRow.width? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option Nat :=
   match changes with
-  | [] => false
+  | [] => none
   | e :: rest =>
-    if off < e.start then scope.marked rest off length
+    if off < e.start then scope.width? rest off
     else if off < e.start + e.inserted then
       let first := rest.foldl (fun pos edit => edit.original pos) e.start
       let key := (scope.source.drop first).take e.removed
-      scope.keys.any fun (name,marks) =>
-        (key == name || key == "{" ++ name ++ "}") && marks.contains (off-e.start,length)
-    else scope.marked rest (e.original off) length
+      scope.keys.findSome? fun (name,marks) =>
+        if key == name || key == "{" ++ name ++ "}" then marks.lookup (off-e.start) else none
+    else scope.width? rest (e.original off)
 
-def RowOrigin.marked (o : RowOrigin) (col len : Nat) :=
-  o.fragment.any fun r => r.marked o.changes (col-1) len
+def RowOrigin.privateWidth? (o : RowOrigin) (col : Nat) (text : String) : Option Nat := do
+  let row ← o.fragment
+  guard (text.startsWith privateStem)
+  let width ← row.width? o.changes (col-1)
+  guard (width == text.length || (privateStem.length < width && width < text.length &&
+    (text.toSubstring.drop width).all fun c => c.isAlphanum || c == '_'))
+  return width
 
 structure ExpandedRow where
   text : String

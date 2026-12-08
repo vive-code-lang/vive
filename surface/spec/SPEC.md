@@ -1843,6 +1843,11 @@ After its parameters, a statement fragment may list private names
 separated by spaces or commas. Each expansion gets fresh names. A
 `local key` declaration replaces `key` and `{key}` in the fragment's
 own lines. With `local {key}`, bare `key` retains its ordinary meaning.
+A private key at the start of a name can take a literal or interpolated
+suffix. For example, `{key}_{i}` with `i = 0` and `{key}_0` designate
+the same private place in that invocation. The registered key ends
+before the suffix, even when the suffix begins with a digit. Passing
+such a name to another fragment preserves that boundary.
 All parameters and locals must be distinct after removing braces.
 
 An implicit private assignment names one place across branches.

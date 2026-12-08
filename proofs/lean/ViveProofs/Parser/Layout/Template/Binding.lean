@@ -16,15 +16,18 @@ open Diagnostics.Substitution (parts Segment)
 abbrev environment := Frame.Substitution.environment
 
 def substitution (env : Std.HashMap String String) (name : String) :=
-  if name.contains '{' then String.mk ((parts env name.toList).flatMap Segment.output)
-  else env.getD name name
+  if !name.contains '{' then env.getD name name
+  else if Frame.privateName name then
+    let base := name.takeWhile (· != '{')
+    base ++ String.mk ((parts env (name.drop base.length).toList).flatMap Segment.output)
+  else String.mk ((parts env name.toList).flatMap Segment.output)
 
 theorem bind_name (bindings : Std.HashMap String String) (name : String) :
     bindName bindings name = substitution bindings name := by
   unfold bindName substitution
   split
-  · exact Diagnostics.Substitution.text_eq ..
   · rfl
+  · split <;> simp only [Diagnostics.Substitution.text_eq,Diagnostics.Substitution.rendered]
 
 def envAt (env : Std.HashMap String String) (ts : Array Token) (i : Nat) :=
   (Frame.rowEnvironments ts env)[i]?.getD env

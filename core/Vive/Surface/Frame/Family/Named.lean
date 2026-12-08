@@ -193,7 +193,7 @@ def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalMarks 
       rest := rest.drop 1
       offset := offset+1
     let size := t.text.length
-    if row.marked t.column size then out := (offset,size) :: out
+    if let some width := row.privateWidth? t.column t.text then out := (offset,width) :: out
     offset := offset+size
     rest := rest.drop size
   return out

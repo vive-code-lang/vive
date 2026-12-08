@@ -87,20 +87,69 @@ private theorem dropStem (text : String) : (privateStem ++ text).drop privateSte
   change List.drop privateStem.data.length (privateStem.data ++ text.data) = _
   simp
 
-/-- Resolving a marked spelling to its private symbol preserves the address. -/
+private theorem numeric_path (ns : List Nat) : 'i' ∉ (String.intercalate "_" (ns.map toString)).toList := by
+  induction ns with
+  | nil => decide
+  | cons n rest ih =>
+    have clean : 'i' ∉ (toString n).toList := by
+      intro h
+      have := (Wire.Numeral.rendered n).digits _ h
+      contradiction
+    cases rest with
+    | nil => exact clean
+    | cons k ks =>
+      rw [List.map_cons,Text.intercalate_cons _ _ _ (by simp)]
+      change 'i' ∉ (toString n).toList ++ ['_'] ++ _
+      simp; exact ⟨clean,ih⟩
+
+private theorem cut_address (ns : List Nat) (i : Nat) (suffix : String) :
+    let addr := String.intercalate "_" (ns.map toString) ++ "_" ++ toString i
+    (addr ++ "i" ++ suffix).toList.takeWhile (· != 'i') = addr.toList := by
+  intro addr
+  rw [String.append_assoc]
+  change List.takeWhile _ (addr.toList ++ 'i' :: suffix.toList) = _
+  rw [List.takeWhile_append_of_pos]
+  · simp
+  intro c mem
+  rw [bne_iff_ne]
+  rintro rfl
+  have clean := numeric_path [i]
+  change 'i' ∉ (toString i).toList at clean
+  change 'i' ∈ (String.intercalate "_" (ns.map toString)).toList ++ ['_'] ++ (toString i).toList at mem
+  simp at mem; exact mem.elim (numeric_path ns) clean
+
+/-- An interpolation preserves the whole invocation address, local
+    ordinal and suffix, even if the suffix begins with a decimal digit. -/
+theorem privateIndexed_address
+    (eq : privateSymbol (localValue first active i) ++ left = privateSymbol (localValue second other j) ++ right) :
+    first = second ∧ active.root = other.root ∧ active.parents.map Prod.snd = other.parents.map Prod.snd ∧ i = j ∧ left = right := by
+  let addr (ns : List Nat) (k : Nat) := String.intercalate "_" (ns.map toString) ++ "_" ++ toString k
+  let xs := first :: active.root :: active.parents.map Prod.snd
+  let ys := second :: other.root :: other.parents.map Prod.snd
+  have same : addr xs i ++ "i" ++ left = addr ys j ++ "i" ++ right := by
+    simp only [privateSymbol,localValue,String.append_assoc,dropStem] at eq
+    simp only [addr,String.append_assoc]
+    apply String.ext
+    exact List.append_cancel_left (congrArg String.toList eq)
+  have cut := congrArg (fun s : String => s.toList.takeWhile (· != 'i')) same
+  dsimp only [addr] at cut
+  rw [cut_address xs i left,cut_address ys j right] at cut
+  have root : addr xs i = addr ys j := String.ext cut
+  have local_ : localValue first active i = localValue second other j := by
+    simpa [localValue,addr,xs,ys,String.append_assoc] using congrArg (privateStem ++ ·) root
+  obtain ⟨a,b,c,d⟩ := localValue_address local_
+  rw [local_] at eq
+  exact ⟨a,b,c,d,String.ext (List.append_cancel_left (congrArg String.toList eq))⟩
+
 theorem privateSymbol_address (eq : privateSymbol (localValue first active i) = privateSymbol (localValue second other j)) :
     first = second ∧ active.root = other.root ∧ active.parents.map Prod.snd = other.parents.map Prod.snd ∧ i = j := by
-  apply localValue_address
-  simp only [privateSymbol,localValue,String.append_assoc,dropStem] at eq
-  simp only [localValue,String.append_assoc]
-  apply congrArg (privateStem ++ ·)
-  apply String.ext
-  exact List.append_cancel_left (congrArg String.toList eq)
+  obtain ⟨a,b,c,d,_⟩ := privateIndexed_address (congrArg (· ++ "") eq)
+  exact ⟨a,b,c,d⟩
 
-/-- A marked token comes from the stated key in the authored row at
+/-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
     translate its position back across any later indentation changes. -/
-theorem marked_origin {source : LocalRow} (hit : source.marked edits i width) :
+theorem marked_origin {source : LocalRow} (hit : source.width? edits i = some width) :
     ∃ before e after_, edits = before ++ e :: after_ ∧
       let x := before.foldl (fun n edit => edit.original n) i
       let j := after_.foldl (fun n edit => edit.original n) e.start
@@ -111,13 +160,17 @@ theorem marked_origin {source : LocalRow} (hit : source.marked edits i width) :
   induction edits generalizing i with
   | nil => cases hit
   | cons e rest ih =>
-    rw [LocalRow.marked] at hit
+    rw [LocalRow.width?] at hit
     by_cases inside : e.start ≤ i ∧ i < e.start+e.inserted
-    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,List.any_eq_true] at hit
-      obtain ⟨⟨name,ps⟩,mem,match_⟩ := hit
-      simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,List.contains_iff_mem] at match_
-      exact ⟨[],e,rest,rfl,inside.1,inside.2,name,ps,mem,match_⟩
-    · have again : source.marked rest (e.original i) width := by
+    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,List.findSome?_eq_some_iff] at hit
+      obtain ⟨xs,⟨name,ps⟩,ys,all,found,_⟩ := hit
+      split at found <;> try contradiction
+      rename_i key
+      obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
+      change ps = _ at eq
+      refine ⟨[],e,rest,rfl,inside.1,inside.2,name,ps,by simp [all],?_,by simp [eq]⟩
+      simpa only [Bool.or_eq_true,beq_iff_eq] using key
+    · have again : source.width? rest (e.original i) = some width := by
         by_cases left : i < e.start
         · simpa [left,Replacement.original] using hit
         · have right : ¬ i < e.start+e.inserted := by omega
@@ -127,15 +180,11 @@ theorem marked_origin {source : LocalRow} (hit : source.marked edits i width) :
 
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
     (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :
-    result = {input with text := privateSymbol input.text} ∧
-    ∃ origin scope, sites[input.line-1]? = some origin ∧ origin.fragment = some scope ∧
-      scope.marked origin.changes (input.column-1) input.text.length := by
+    ∃ width, Layout.Marks.Marked sites input width ∧ result = Layout.Marks.renamed input width := by
   obtain ⟨t,here,selected⟩ := Layout.Marks.item.mp out
   cases Option.some.inj (here.symm.trans at_)
-  rcases selected with ⟨⟨_,site,row,seen⟩,eq⟩ | ⟨_,eq⟩
-  · cases f : site.fragment with
-    | none => simp [RowOrigin.marked,f] at seen
-    | some owner => exact ⟨eq.symm,site,owner,row,f,by simpa [RowOrigin.marked,f] using seen⟩
+  rcases selected with ⟨w,seen,eq⟩ | ⟨_,eq⟩
+  · exact ⟨w,seen,eq.symm⟩
   · exact (changed eq.symm).elim
 
 end ViveProofs.Parser.Family.Fragment
