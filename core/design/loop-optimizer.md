@@ -919,7 +919,10 @@ A sequence of complete, contiguous cells whose literal has the same
 byte in every position is a byte fill in either byte order. For
 example, four-byte writes of `0xa5a5a5a5` repeat the byte `0xa5`.
 On short spans the first and last fixed-size stores cover every byte
-and agree wherever they overlap. A local that keeps the final byte
+and agree wherever they overlap. If the starting offset is unknown
+and the index is a byte cursor, the guard checks the start and the
+number of bytes together. For a scaled index such as `4 * i`, the
+limit can also bound the multiplication. A local that keeps the final byte
 offset recovers it from the fitted first offset and the number of cells.
 The final scalar lap computes other observed values. If the span exceeds the destination,
 the original writes stop at the first incomplete cell and keep the

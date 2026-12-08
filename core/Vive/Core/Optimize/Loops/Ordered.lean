@@ -67,6 +67,10 @@ def Preflight.size (f : Preflight) := f.windows.size + f.separate.size
 
 private def window? (counter : Nat) (s : Span) (base : Option Linear) : Option Window := do
   guard (s.scale ≥ 0 && s.offset ≥ 0 && s.step ≥ 0)
+  -- A bare cursor with an unknown origin already measures a byte interval.
+  -- Keep its start and count together. A scaled or shifted address benefits
+  -- from a window that also discharges the address arithmetic.
+  guard (base.isSome || s.scale != 1 || s.offset != 0)
   -- When the span follows a unit-step counter, its absolute index is
   -- bounded by the limit. Use the field offset at index zero.
   let base ← if s.base == .reg counter && s.scale == s.step then some (⟨none,0,0⟩ : Linear) else base
