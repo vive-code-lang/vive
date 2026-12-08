@@ -195,7 +195,20 @@ theorem moreLocals_iff : Reads Frame.DeclarationFamily.moreLocals s b t ↔ More
   by_cases stop : (token s).text = "<eof>" <;> cases b <;>
     simp [Frame.DeclarationFamily.moreLocals,MoreLocals,stop,Probe,and_assoc,exists_and_left]
 
-abbrev LocalNames := Series (Binder false) MoreLocals
+def LocalName (s : Cursor) (key : String) (t : Cursor) :=
+  if (token s).text = ".." then key = ".." ∧ advance s = t else Binder false s key t
+
+theorem localName_iff : Reads Frame.DeclarationFamily.localName s key t ↔ LocalName s key t := by
+  by_cases dots : (token s).text = ".." <;>
+    simp [Frame.DeclarationFamily.localName,LocalName,dots,binder_iff,eq_comm]
+
+theorem LocalName.span (h : LocalName s key t) : Span s t ∧ s.pos < t.pos := by
+  unfold LocalName at h
+  split at h
+  · rw [←h.2]; exact ⟨.advance, by simp [advance]⟩
+  · exact h.span
+
+abbrev LocalNames := Series LocalName MoreLocals
 
 def Suffix (stmts : Bool) (args : Array Frame.TemplateFormal) (s : Cursor) (locals : Option (Array String)) (t : Cursor) :=
   if stmts && (token s).text == "local" then
@@ -211,7 +224,7 @@ private theorem description_iff : Reads (Frame.DeclarationFamily.definition stmt
   unfold Frame.DeclarationFamily.definition Description
   rw [reads_bind]
   simp only [signature_iff,Prod.exists]
-  cases stmts <;> simp [Suffix,LocalNames,series_as (binder_iff (joined:=false)) moreLocals_iff,reads_ite,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
+  cases stmts <;> simp [Suffix,LocalNames,series_as localName_iff moreLocals_iff,reads_ite,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
 
   · constructor
     · rintro ⟨_,_,_,h,rfl,rfl,rfl,rfl⟩; exact ⟨h,rfl⟩

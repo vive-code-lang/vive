@@ -1857,6 +1857,19 @@ before the suffix, even when the suffix begins with a digit. Passing
 such a name to another fragment preserves that boundary.
 All parameters and locals must be distinct after removing braces.
 
+With `local ..`, add the distinct bare names introduced in the
+fragment's own rows. This includes a simple group of names before
+`=` or `:=`, a chain of assignments, the first group in a `let`,
+an initialized `using`, `place name = path`, `static let` and named
+loop binders. An inline conditional can introduce such a statement.
+Both branches contribute names. A `set` traversal item reuses its
+place. The wildcard excludes `_`, parameters and explicit locals in
+either spelling. It can occur once anywhere in the local list. Each
+inferred name behaves like a bare name listed there. Label names,
+field selections, indexed stores, composed names, calls and the
+caller's `..body` contribute no implicit names. List additional
+private names explicitly or make caller-visible names parameters.
+
 An implicit private assignment names one place across branches.
 `let`, `:=` and `using` introduce lexical bindings. A `static for`,
 `static expand` or `static let` can bind a private compile-time name.
@@ -2367,7 +2380,7 @@ generated-row = literal-table-line | catalog-call
 catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-local, { [ "," ], fragment-local } ] ;
-fragment-local = family-parameter ;
+fragment-local = family-parameter | ".." ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
 template-parameter = family-parameter, [ ":", IDENT | "=", template-argument ] ;

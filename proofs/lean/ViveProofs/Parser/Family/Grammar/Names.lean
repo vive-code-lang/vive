@@ -48,8 +48,13 @@ private theorem list {P : Reading α} {A : Vive.Surface.Cursor → Prop}
 
 theorem local_names (valid : Schema g) (plain : PlainNames s) (h : Declared.LocalNames s ns t) :
     ∃ u, Syntax g localName s u ∧ Syntax g (many (seq (optional (literal ",")) localName)) u t := by
-  have item {a b k} (names : PlainNames a) (one : Binder false a k b) : Syntax g localName a b :=
-    (first valid names one).grant (valid.forms _ _ (by simp [named]))
+  have item {a b k} (names : PlainNames a) (one : Declared.LocalName a k b) : Syntax g localName a b := by
+    unfold Declared.LocalName at one
+    split at one
+    · rename_i dots
+      rw [←one.2]
+      exact (Syntax.literal dots).grant (valid.forms _ _ (by simp [named]))
+    · exact (first valid names one).grant (valid.forms _ _ (by simp [named]))
   induction h with
   | last one stop =>
     rw [←stop.2]

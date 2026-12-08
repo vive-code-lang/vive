@@ -2907,12 +2907,12 @@ spaces, as in `expand Match Op::lt compare_lt`. A call without operands
 can use just the template name, as in `instantiate ByteBuffers`. Use
 the parenthesized argument list when passing a table of rows.
 
-Give a fragment its own scratch names with `local`. Include its
-`static let` names so a compile-time constant cannot shadow a caller's
-argument. Each expansion gets fresh names, even inside another expansion.
+Use `local ..` to keep simple bindings private. List the places a
+caller can read or write as parameters. Each expansion gets fresh
+scratch names, even inside another expansion.
 
 ```vive
-fragment Swap a b local saved
+fragment Swap a b local ..
   saved := a
   a = b
   b = saved
@@ -2924,10 +2924,16 @@ a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
 `static let`. An assembly fragment can select its `..body` at most once.
 
-Use spaces or commas to separate names, as in `local hi mid`.
+The wildcard picks up bare `=` and `:=` targets, `let` names, initialized
+`using` names, explicit `place name = root` aliases, loop binders and
+`static let` names. To keep an output available by its usual name, add
+a parameter such as `out=out`. A place only written by a call needs an
+explicit name, as in `local .. high` for `mulhi high a b`.
+
+You can also list every private name, as in `local hi mid`.
 If the fragment's **own** lines must also spell a field `.saved`,
-declare `local {saved}` and write `{saved}` for the temporary.
-Inside `static expand i in ..count`, use `{saved}{i}` to name one
+write `local .. {saved}` and use `{saved}` for the temporary.
+Inside `static expand {i} in ..count`, use `{saved}{i}` to name one
 private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.

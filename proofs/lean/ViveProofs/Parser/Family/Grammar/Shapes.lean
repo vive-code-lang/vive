@@ -64,7 +64,7 @@ def values : Rules := [
   ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
 
 def named : Rules := [
-  ("fragment-local", parameter), ("family-parameter", ident), ("family-parameter", braced),
+  ("fragment-local", parameter), ("fragment-local", literal ".."), ("family-parameter", ident), ("family-parameter", braced),
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-parameters", indexedParameters),
   ("static-family-row", adjacentItems cell), ("static-family-row", paren (sequence cell)),

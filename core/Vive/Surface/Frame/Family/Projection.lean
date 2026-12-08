@@ -65,7 +65,7 @@ def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Subst
   let template := rowTemplate ts
   let tokens := template.map fun t =>
     if t.text.contains '{' then {t with text := Substitution.text t.text env} else t
-  return (← Pass.finish (familyHeader (some (Family.Scope.inRows codes env)) <* expect "<eof>") {path,tokens}).1
+  return (← Pass.finish (familyHeader (some (Family.Scope.inRows codes env)) <* Surface.expect "<eof>") {path,tokens}).1
 
 def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
     Except String Family := do

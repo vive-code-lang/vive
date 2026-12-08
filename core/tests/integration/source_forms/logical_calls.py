@@ -3152,6 +3152,36 @@ fn caller n tag -> inside outside manual
     check_framed(work)
 
 
+def check_fragment_locals(work):
+    fn = export(work, """defaults word wrapping
+struct Edge width
+fragment Add dst term copy=term
+  dst += copy
+fragment Relay dst term
+  expand Add dst term
+fragment Visit input:word dst=sum local .. {width}
+  static for size in [2]
+    static let limit = size
+    row := Edge(input)
+    {width} = row.width
+    if {width} then delta = limit
+    else delta = 0
+    for i in ..limit
+      term = {width} + delta + i
+      expand Relay ..
+      ..body
+fn caller start -> total last kept
+  i limit delta term = start 10 20 30
+  sum = 0
+  expand Visit i
+    i += limit
+  return sum, i, delta + term
+""", [WORD])
+    assert observe(fn, 0) == (1, 20, 50)
+    assert observe(fn, 3) == (11, 23, 50)
+    check_framed(work)
+
+
 def check_fragment_defaults(work):
     (work / "catalog_rows.vive").write_bytes((CORE / "std/catalog_rows.vive").read_bytes())
     fn = export(work, """import catalog_rows.vive
@@ -4512,7 +4542,7 @@ def main():
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
-        check_word_conditions, check_type_policy, check_fragment_defaults, check_family_defaults, check_ambient_mode, check_prefix_count,
+        check_word_conditions, check_type_policy, check_fragment_locals, check_fragment_defaults, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,
         check_buffer_inputs, check_whole_windows, check_projected_ranges, check_named_range_inputs,

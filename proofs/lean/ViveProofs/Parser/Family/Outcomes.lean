@@ -52,12 +52,13 @@ private theorem name (joined) : Ends (Frame.Family.parameter joined) := by
   unfold Frame.Family.parameter
   resolve Total.After.expect
 
-private theorem binderSeries (joined) (mark : Ends more)
+private theorem binderSeries {item : Parse String} (entry : Ends item)
+    (step : ∀ {s x t}, Reads item s x t → Span s t ∧ s.pos < t.pos) (mark : Ends more)
     (go : ∀ {u t}, Reads more u true t → Span u t ∧ (token u).text ≠ "<eof>") :
-    Ends (Frame.Family.series (Frame.Family.parameter joined) more) := by
-  apply series_progress (name joined) mark
+    Ends (Frame.Family.series item more) := by
+  apply series_progress entry mark
   intro s x u t marker one sep
-  obtain ⟨span,lt⟩ := (binder_iff.mp one).span
+  obtain ⟨span,lt⟩ := step one
   obtain ⟨tail,live⟩ := go sep
   have available := (marker.next span).smaller live (Span.refl (s:=advance u))
   refine Nat.lt_of_le_of_lt tail.available ?_
@@ -65,8 +66,13 @@ private theorem binderSeries (joined) (mark : Ends more)
   rw [span.tokens] at available ⊢
   omega
 
-theorem locals_end : Ends (Frame.Family.series (Frame.Family.parameter false) Frame.DeclarationFamily.moreLocals) := by
-  apply binderSeries false
+theorem locals_end : Ends (Frame.Family.series Frame.DeclarationFamily.localName Frame.DeclarationFamily.moreLocals) := by
+  have item : Ends Frame.DeclarationFamily.localName := by
+    intro base term
+    have key := name false term
+    unfold Frame.DeclarationFamily.localName
+    resolve key
+  apply binderSeries item (fun h => (Declared.localName_iff.mp h).span)
   · intro base _; unfold Frame.DeclarationFamily.moreLocals; resolve Total.After.expect
   · intro u t h
     obtain ⟨live,_,mark⟩ := Declared.moreLocals_iff.mp h
@@ -76,7 +82,7 @@ theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.
   intro base term
   have mark : Ends (Frame.Family.moreNames tuple selection) := by
     intro base _; unfold Frame.Family.moreNames; resolve Total.After.expect
-  have all := binderSeries joined mark (by
+  have all := binderSeries (name joined) (fun h => (binder_iff.mp h).span) mark (by
     intro u t h
     have go := moreNames_iff.mp h
     exact ⟨go.span,go.live⟩) term

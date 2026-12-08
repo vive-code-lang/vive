@@ -84,14 +84,15 @@ theorem Edge.authored {files : Files} (loaded : files.availableFamilies = .ok in
 
 theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g) :
     let d := x.use.family
-    ∃ source lines ts name, (d.file,source) ∈ files.texts ∧ CoreSyntax.Comments.Input source lines ∧
+    ∃ source lines ts name written, (d.file,source) ∈ files.texts ∧ CoreSyntax.Comments.Input source lines ∧
       name.text = x.use.name ∧ Scanned d.file lines[d.firstLine-2]! (d.firstLine-1) ts ∧
-      Whole (Declared.Definition true d.assembly) d.file ts (name,d.parameters,d.locals?) ∧
+      Whole (Declared.Definition true d.assembly) d.file ts (name,d.parameters,written) ∧
+      d.locals? = Vive.Surface.Frame.FragmentLocals.resolve d.parameters d.body written ∧
       Derives g vocabulary (.ref "fragment-header") ts.toList.dropLast := by
   obtain ⟨_,tag,source,stored,origin,_⟩ := h
-  obtain ⟨lines,ts,name,input,_,same,scan,sig,syntax_⟩ := origin.header schema
+  obtain ⟨lines,ts,name,written,input,_,same,scan,sig,resolved,syntax_⟩ := origin.header schema
   rw [tag] at sig syntax_
-  exact ⟨source,lines,ts,name,stored,input,same,scan,sig,syntax_⟩
+  exact ⟨source,lines,ts,name,written,stored,input,same,scan,sig,resolved,syntax_⟩
 
 theorem Chain.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
     (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes)

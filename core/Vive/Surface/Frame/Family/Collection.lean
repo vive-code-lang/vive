@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Arithmetic
 import Vive.Surface.Frame.Family.Named
+import Vive.Surface.Frame.Logical.Traversal
 import Vive.Analysis.ResultOrder
 
 /-! Discover the named templates available throughout a file and
@@ -13,6 +14,71 @@ def StaticBlock.byName (line : String) : Bool :=
   match lexFrame "" line 1 with
   | .ok ts => ts[ts.size-3]?.any (·.text == "in") && ts[ts.size-2]?.any (Identifier.valid ·.text)
   | .error _ => false
+
+namespace FragmentLocals
+
+/-- Only the traversal binders are needed. Its input expressions can
+    still refer to template parameters. A set item uses an existing place. -/
+def traversal : Parse (Array String) := do
+  let ordinal ← Family.index? false true
+  let (first,rest) ← Logical.traversalItems
+  Surface.expect "in"
+  return ordinal.toList.toArray ++ ((#[first] ++ rest).filterMap fun b =>
+    if b.mode == .assign then none else some b.item.text)
+
+/-- Inspect the binding head of an authored row. Calls and projections
+    have no implicit declarations here. The ordinary reader checks the
+    selected statements after argument substitution. -/
+def targets (row : String) : Array String := Id.run do
+  let .ok tokens := lexFrame "" row 1 | return #[]
+  let ts := rowTemplate tokens
+  let start := Logical.Calls.inlineStart ts 0 (ts.size-1)
+  let word := fun i => (ts[i]?.map Token.text).getD ""
+  let head := word start
+  let second := word (start+1)
+  let c : Cursor := { path := "", tokens := ts, pos := start+1 }
+  if head == "for" then
+    return ((Pass.finish traversal c).toOption.map Prod.fst).getD #[]
+  if head == "static" then
+    if second == "let" then return #[word (start+2)]
+    if Logical.Calls.loopHead ts[start]! ts[start+1]? then
+      let .ok (b,_) := Pass.finish (Family.binders true <* Surface.expect "in") { c with pos := start+2 } | return #[]
+      return b.names
+    return #[]
+  if head == "using" then
+    let pos := if second == "on" && word (start+2) == "fail" then start+3 else start+1
+    return if ["=",":=",":"].contains (word (pos+1)) then #[word pos] else #[]
+  if head == "place" then return if word (start+2) == "=" then #[second] else #[]
+  if head != "let" && Logical.Calls.reserved.contains head then return #[]
+  let first := if head == "let" then start+1 else start
+  let stop := Logical.Calls.through ts.size (fun i =>
+    Identifier.valid (word i) || Family.joinedName (word i) || word i == ",") first
+  unless ["=",":="].contains (word stop) || (head == "let" && [":","?",";","<eof>"].contains (word stop)) do
+    return #[]
+  let mut names := (ts.extract first stop).map Token.text
+  if word stop == "=" && head != "let" then
+    for i in [stop+1:ts.size:2] do
+      if word (i+1) != "=" then break
+      names := names.push (word i)
+  return names
+
+def infer (reserved : Std.HashSet String) : List String → List String
+  | [] => []
+  | k::ks =>
+    if Identifier.valid k && k != "_" && !reserved.contains k then
+      k :: infer (reserved.insert k) ks
+    else infer reserved ks
+
+/-- Expand the marker once, before publishing a template. All inputs
+    and explicitly private names take precedence in either spelling. -/
+def resolve (params : Array TemplateFormal) (rows : Array String)
+    (locals : Option (Array String)) : Option (Array String) := locals.map fun ks =>
+  if !ks.contains ".." then ks else
+    let keys := ks.filter (· != "..")
+    let reserved := Std.HashSet.ofList (((params.map (·.key)) ++ keys).toList.map Family.unbraced)
+    keys ++ (infer reserved (rows.flatMap targets).toList).toArray
+
+end FragmentLocals
 
 namespace Collection
 open scoped Vive.Analysis.ResultOrder
@@ -47,12 +113,13 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   let first := s.pos+1
   let asm := FamilyDirective.assembly lines[s.pos]!.toSubstring
   let defn := DeclarationFamily.definition statements
-  let (n,args,locals) ← DeclarationFamily.readLine (if asm then expect "asm" *> defn else defn) path lines[s.pos]! first
+  let (n,args,locals) ← DeclarationFamily.readLine (if asm then Surface.expect "asm" *> defn else defn) path lines[s.pos]! first
   if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
   let body ← FamilyBody.read path lines first
   validate path body
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
+  let locals := FragmentLocals.resolve args body.rows locals
   let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 

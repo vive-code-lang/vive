@@ -31,13 +31,14 @@ theorem Origin.assembly (h : Origin path source key d) (staged : d.assembly) : d
   exact see.2.2.1.mpr (.inr (pub.staged.mp staged))
 
 theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
-    ∃ lines ts name, Input source lines ∧ ¬Masked source (d.firstLine-1) ∧ name.text = key ∧
-      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Declared.Definition d.statements d.assembly) path ts (name,d.parameters,d.locals?) ∧
+    ∃ lines ts name written, Input source lines ∧ ¬Masked source (d.firstLine-1) ∧ name.text = key ∧
+      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Declared.Definition d.statements d.assembly) path ts (name,d.parameters,written) ∧
+      d.locals? = Vive.Surface.Frame.FragmentLocals.resolve d.parameters d.body written ∧
       Derives g vocabulary (.ref (Form.definitionName d.statements)) ts.toList.dropLast := by
   have marker := h.assembly
   obtain ⟨lines,e,_,_,input,_,see,pub,word,rfl⟩ := h.publication
   obtain ⟨ts,scan,whole,grammar⟩ := Form.definition_syntax schema pub.header marker
-  exact ⟨lines,ts,e.name,input,see.1,word,scan,whole,grammar⟩
+  exact ⟨lines,ts,e.name,e.locals?,input,see.1,word,scan,whole,rfl,grammar⟩
 
 theorem Origin.body (h : Origin path source key d) :
     ∃ lines part, Input source lines ∧ Body lines (d.firstLine-1) part ∧ part.rows = d.body ∧ part.indent = d.indent ∧
