@@ -377,6 +377,41 @@ You can pass a checked function of your own and use a different type
 for the state, as in [this record example](../tests/integration/packages/record-client.vive).
 The compiler knows the operation at each call site.
 
+### Reduce several rows together
+
+Use `FoldRows` from the same module when several reductions visit
+the same positions. List each result next to its source. For example,
+to find the peak byte in each of two streams, start both peaks at zero.
+
+```vive
+fn peaks(a b:bytes, n:word) -> left right:word
+  expand FoldRows [x a, y b] 0 n 1 peak row pos 0
+    peak .= max(row[pos])
+  return x y
+```
+
+The arguments after the pairs are the first index, exclusive end and
+stride. The last argument seeds each result once, with `pos` set to
+zero. For each index in the range, the body runs once per pair in
+table order. It sees that pair's accumulator, source and position
+(`index * stride`). The caller's arithmetic and refusal rules apply.
+Here an empty interval returns two zeros.
+
+For sums that start with the first sample, use `RowSums`. This example
+keeps the first sample's sign even when it is negative zero.
+
+```vive
+fn sums(a b:bytes, n:word) -> left right:f32
+  guard n
+  expand RowSums [x a, y b] n 4 src pos (src.f32le[pos])
+  return x y
+```
+
+`RowSums` reads position zero before it visits indices `1..n`.
+If zero samples are possible, handle that case first or use
+`FoldRows` with an explicit initial value. The sample expression
+can decode a packed cell. [Native examples](../tests/integration/typed_lanes/maps.vive)
+
 ### Find the first index that fails a test
 
 Select `partition_point` when you can test an index without building

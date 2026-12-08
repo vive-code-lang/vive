@@ -1,3 +1,4 @@
+import ../../../std/view_fold.vive
 import ../../fixtures/media/planar.vive
 
 # The advancing counter fits a nibble throughout the strict prefix.
@@ -86,20 +87,16 @@ fn shared_product(src:bytes, edit dst:mutbytes, n:word)
     select.lt value u32.max wide adjusted 23
     dst.u32le[4 * i] = value.low
 
-fragment SumRows sources
-  static expand src in sources
-    sum_{src} := src.f32le[0]
-  for i in 1..n
-    static for src in sources
-      sum_{src} += src.f32le[4 *% i]
-  static for j, src in sources
-    dst.f32le[4 *% j] = sum_{src}
+fragment WriteSums rows
+  expand RowSums rows n 4 src pos (src.f32le[pos])
+  static for j, value row in rows
+    dst.f32le[4 * j] = value
 
-fn ordered_sums(a b c d e:bytes, edit dst:mutbytes, n:word)
-  expand SumRows [a b c d e]
+fn ordered_sums [wrapping] (a b c d e:bytes, edit dst:mutbytes, n:word)
+  expand WriteSums [aa a, bb b, cc c, dd d, ee e]
 
-fn seeded_sums(a b c d:bytes, edit dst:mutbytes, n:word)
-  expand SumRows [a b c d]
+fn seeded_sums [wrapping] (a b c d:bytes, edit dst:mutbytes, n:word)
+  expand WriteSums [aa a, bb b, cc c, dd d]
 
 fn subtract_broadcast(src:bytes, edit dst:mutbytes, n:word)
   offset = src.u32be[0]

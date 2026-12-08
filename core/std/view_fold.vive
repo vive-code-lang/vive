@@ -5,3 +5,18 @@ family ViewFold name Item State combine
     for value in values
       seed .= combine(value)?
     return seed
+
+# Seed each named accumulator at offset zero, then visit the rows in order.
+fragment FoldRows rows first stop step acc row at seed local {index}
+  static expand at in [0]
+    static expand acc row in rows
+      acc := seed
+  for {index} in first..stop
+    static for acc row in rows
+      at := {index} * step
+      ..body
+
+# Start with the first sample, preserving its sign and payload.
+fragment RowSums rows count step row at sample local {acc}
+  expand FoldRows rows 1 count step {acc} row at sample
+    {acc} += sample
