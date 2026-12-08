@@ -360,12 +360,9 @@ auto reference_result(std::type_identity<lender<result_range<T,D>>>) -> result_r
 template<class S, class R>
 auto reference_result(std::type_identity<lender<value_ref<S,R>>>) -> value_ref<S,R>;
 
-// Only the generated declaration knows which trailing parameters publish
-// fresh values. A reader never accepts an address for any of those results.
-template<auto Get> struct projection {};
-
-template<class T> auto result_address(T& x) noexcept {
-  if constexpr (wrapped<T&>) return handle_access::address(x);
+template<bool Typed = false, class T> decltype(auto) result_address(T& x) noexcept {
+  if constexpr (Typed && wrapped<T&>) return (x);
+  else if constexpr (wrapped<T&>) return handle_access::address(x);
   else return std::addressof(x);
 }
 
@@ -387,10 +384,10 @@ template<class T, class... More> struct fresh_values {
     }
   };
 
-  template<class Read, class... Args>
+  template<bool Typed = false, class Read, class... Args>
   VV_BORROWED_INLINE auto collect(Read read, Args&&... args) {
     auto receive = [&](output<T>&& first, output<More>&&... rest) {
-      bool ok = read(std::forward<Args>(args)..., result_address(first.value), result_address(rest.value)...);
+      bool ok = read(std::forward<Args>(args)..., result_address<Typed>(first.value), result_address<Typed>(rest.value)...);
       if constexpr (sizeof...(More) != 0) {
         using Result = std::optional<std::tuple<T, More...>>;
         return ok ? Result(std::in_place, first.get(), rest.get()...) : std::nullopt;
@@ -405,6 +402,32 @@ template<class T, class... More> struct fresh_values {
 
 template<bool FP, class... T>
 struct result_values : fresh_values<std::conditional_t<FP, T, abi_value<T>>...> {};
+
+// Only the declaration knows which trailing arguments are fresh results.
+// Inline readers own their input checks and take physical result addresses.
+template<bool FP, class... Slots>
+using slot_values = result_values<FP, std::remove_pointer_t<Slots>...>;
+
+// Linked readers reuse the entry's typed input conversions and loan checks.
+// Instantiate a reader only when its public address is selected.
+template<auto Read> struct linked { using results = void; };
+template<auto Read, class Outputs, class Signature = decltype(Read)> struct linked_reader {};
+template<auto Read, class... T, class... A>
+struct linked_reader<Read, void(T*...), bool(*)(A...)> : linked<Read> {
+  // A named callable preserves array-to-span conversions at the boundary.
+  struct call {
+    bool operator()(A... xs) const { return Read(std::forward<A>(xs)...); }
+  };
+  template<bool FP = false, class... Args>
+    requires requires (Args&&... args, abi_value<T>&... outputs) {
+      call{}(std::forward<Args>(args)..., result_address<true>(outputs)...);
+    }
+  VV_BORROWED_INLINE auto get(Args&&... args) {
+    return result_values<FP, T...>::template collect<true>(call{}, std::forward<Args>(args)...);
+  }
+};
+
+template<auto Read> struct projection : linked_reader<Read, typename linked<Read>::results> {};
 
 // A generated logical range T(&)[] occupies two C arguments. Only a
 // reborrow of the same element, including constness, can omit its count.

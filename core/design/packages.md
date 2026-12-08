@@ -2350,7 +2350,10 @@ an optional tuple in declaration order. A single public reference is a
 nullable pointer. A single private reference, slice or window is an optional,
 so a successful empty range is distinct from refusal. In an inline
 entry the result storage is private to the call. Only inputs need
-range checks. A linked entry uses the ordinary checked C wrapper.
+range checks. A linked entry reuses the C++ parameter types of the
+ordinary checked wrapper. The header declares the fresh result types.
+C++ instantiates the collector only for entries the caller uses.
+
 On refusal the optional is empty. Edits the worker made to inputs
 still take effect. For an owning result, supply an explicit destination.
 

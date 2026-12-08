@@ -105,34 +105,39 @@ private def Parameter.raw : Parameter → List String
 
 /-- A pointer publishes its pointee. A lender publishes the typed C++ value
     represented by the raw descriptor. -/
-private def Parameter.resultType? : Parameter → Option String
-  | .pointer ty _ => some s!"std::remove_pointer_t<{ty}>"
-  | .wrapped _ ty _ false => some ty
+private def Parameter.resultSlot? : Parameter → Option String
+  | .pointer ty _ => some ty
+  | .wrapped _ ty _ false => some (ty ++ " *")
   | _ => none
 
-/-- Linked readers call the ordinary ABI. An inline reader owns the result
+/-- Linked readers reuse the typed entry. An inline reader owns the result
     slots and supplies the same worker body with input-only range checks. -/
 def projection (symbol : String) (inputs outputs : List Parameter) (body : Option String)
     (widths resultWidths : List Nat) : String := Id.run do
-  let some types := outputs.mapM Parameter.resultType? | return ""
-  let types := List.zipWith nativeType resultWidths types
+  let some slots := outputs.mapM Parameter.resultSlot? | return ""
+  let types := String.intercalate ", " (List.zipWith (fun w ty =>
+    if w == 0 then ty else nativeType w ty ++ " *") resultWidths slots)
   let floats := if widths.any (· != 0) then
       "  static constexpr unsigned char floats[] = {" ++ String.intercalate "," (widths.map toString) ++ "};\n"
     else ""
   let key := if body.isSome then s!"VIVE_INLINE_FN({symbol})" else symbol
   let unique := (if body.isSome then "VV_INLINE_GET_" else "VV_GET_") ++ symbol
-  let call := match body with
-    | none => "&::" ++ symbol
-    | some code => "[](" ++ cParameters ((inputs ++ outputs).flatMap Parameter.c) ++ ") -> bool {\n" ++ code
-  return String.intercalate "\n" [
+  let reader := match body with
+    | none => [
+      "template<> struct detail::linked<&" ++ key ++ "> {",
+      floats ++ "  using results = void(" ++ types ++ ");"]
+    | some code =>
+      let call := "[](" ++ cParameters ((inputs ++ outputs).flatMap Parameter.c) ++ ") -> bool {\n" ++ code
+      ["template<> struct detail::projection<&" ++ key ++ "> {",
+       floats ++ "  template<bool FP = false>",
+       "  VV_BORROWED_INLINE auto get(" ++ cParameters (inputs.map fun p => p.cpp) ++ ") {",
+       "    return detail::slot_values<FP, " ++ types ++
+         ">::collect(" ++ String.intercalate ", " (call :: inputs.flatMap Parameter.args) ++ ");",
+       "  }"]
+  return String.intercalate "\n" ([
     cppSpans ++ " && !defined(" ++ unique ++ ")", "#define " ++ unique,
-    "extern \"C++\" {", "#include \"vive_borrowed.h\"", "namespace vive::borrowed {",
-    "template<> struct detail::projection<&" ++ key ++ "> {",
-    floats ++ "  template<bool FP = false>",
-    "  VV_BORROWED_INLINE auto get(" ++ cParameters (inputs.map fun p => p.cpp) ++ ") {",
-    "    return detail::result_values<FP, " ++ String.intercalate ", " types ++
-      ">::collect(" ++ String.intercalate ", " (call :: inputs.flatMap Parameter.args) ++ ");",
-    "  }", "};", "} }", "#endif", ""]
+    "extern \"C++\" {", "#include \"vive_borrowed.h\"", "namespace vive::borrowed {"] ++
+    reader ++ ["};", "} }", "#endif", ""])
 
 /-- Fields saved by the binder. For a fresh loan these contain integers only. -/
 private structure Saved where

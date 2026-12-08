@@ -811,6 +811,7 @@ int main(int argc, char **) {
         assert(suffix && suffix->data() == row.data() + 2 && suffix->size() == 2);
         vv_obj_Key index{};
         uint8_t bytes[] = {99};
+        assert(v::get_if<v::vive_selected_byte>(v::values, bytes, 0, gain) == bytes);
         uint64_t value = 99;
         std::string_view input("a\0b", 3);
         index.field_index = 1;
