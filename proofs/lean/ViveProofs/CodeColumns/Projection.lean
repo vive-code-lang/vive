@@ -100,7 +100,7 @@ theorem header_bytes {c : Column} {j : Nat} (h : Schema d layout) (read : column
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .bytes)
     (source : d.body[k+1]? = some src) :
     ∃ decl row data, out[0]? = some decl ∧ decl.body[k+1]? = some row ∧ row.number = src.number ∧
-      row.words[j+1]? = some (Text.Hex.encode data) ∧ Grammar.ByteLiterals.Literal src.words.tail[j]! data := by
+      row.words[j+1]? = some (Text.Hex.encode data) ∧ Grammar.ByteCells.Literal src.words.tail[j]! data := by
   obtain ⟨rows,valid,eq⟩ := materialized h read ok
   obtain ⟨m,found,rfl,good⟩ := valid.located source
   have meaning := actual_cell good col

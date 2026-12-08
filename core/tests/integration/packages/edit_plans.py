@@ -531,7 +531,11 @@ def spelling_edits(work):
         rows = ['codes Terms lookup find by key', '  columns key:bytes']
         for j, name in enumerate(keys):
             spelling = ''.join(f'\\x{b:02x}' for b in name)
-            rows.append(f'  row{j} "{spelling}"')
+            if name.startswith(prefix):
+                split = 4 * len(prefix)
+                rows.append(f'  row{j} ("{spelling[:split]}" "{spelling[split:]}")')
+            else:
+                rows.append(f'  row{j} "{spelling}"')
             missing.update([name, name[:-1], name+b"!"])
         (work / "words.vive").write_text("\n".join([*rows, "end", ""]))
         build(work, str(i))

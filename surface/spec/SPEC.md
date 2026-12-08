@@ -1555,6 +1555,14 @@ input comes from a compiled package. [Derived catalog](../SYNTAX.md#derive-a-cat
 
 In a projected row, `(alias_{member} member)` names two entries with the same cells. The compiler substitutes the loop bindings and expands each group before sorting. Place `order by name` before the first member row, after any schema, to sort the expanded rows lexically by member name before the compiler assigns values. Duplicate names are errors. Name lookup, lookup by a byte column, static iteration and the C header all use this final order. [Combining code families](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
+A parenthesized byte cell joins its pieces after static substitution. A quoted
+piece supplies its literal bytes, and `..` supplies the exact member name. For example, the row
+`(input output) ("missing " .. " field")` supplies `"missing input field"` and
+`"missing output field"` in a column declared `message:bytes`. A loop may
+supply a quoted piece such as `reason` in `("transfer " reason " failed")`.
+Each piece has the ordinary byte-literal escaping rules, so a `\x` escape
+takes both digits from its own quoted literal.
+
 Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. A logical procedure can index the column as `Family_column[row]` to borrow the selected literal as immutable `bytes`. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)

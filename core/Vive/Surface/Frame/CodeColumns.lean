@@ -136,6 +136,36 @@ def expandMembers (body : Array Line) : Array Line :=
     else body
   | _ => body
 
+/-- Capture a parenthesized list of byte fragments as one column cell.
+    The member list has already expanded, so each .. names its own row. -/
+def groupParts (member : String) : Option String → List String → List String
+  | none, [] => []
+  | some front, [] => [front]
+  | none, x :: xs =>
+    if x == "(" then groupParts member (some x) xs
+    else x :: groupParts member none xs
+  | some front, x :: xs =>
+    if x == ")" then (front ++ x) :: groupParts member none xs
+    else
+      let piece := if x == ".." then "\"" ++ member ++ "\"" else x
+      groupParts member (some (front ++ " " ++ piece)) xs
+
+def groupInput (textual : Bool) (name : String) (cells : List String) : List String :=
+  if textual && cells.contains "(" then groupParts (name.takeWhile (· != '=')) none cells else cells
+
+def appendPart (parts : Array UInt8) (token : String) : Except String (Array UInt8) := do
+  let data ← (Core.ByteLiterals.decode token).mapError fun why => s!"byte fragment '{token}': {why}"
+  return parts ++ data
+
+/-- A byte cell is one literal or a group of independently decoded literals.
+    Source and compiled lookup keys share the resulting bytes. -/
+def readBytes (raw : String) : Except String (Array UInt8) := do
+  unless raw.front == '(' do return ← Core.ByteLiterals.decode raw
+  unless raw.back == ')' do throw "unterminated byte cell"
+  let pieces := Source.tokens ((raw.drop 1).dropRight 1)
+  if pieces.isEmpty then throw "empty byte cell"
+  pieces.foldlM appendPart #[]
+
 /-- Prepare raw source cells before qualification, lookup and projection.
     Compiled declarations already contain canonical byte encodings. -/
 def completeCells (body : Array Line) : Array Line :=
@@ -146,11 +176,12 @@ def completeCells (body : Array Line) : Array Line :=
       let schema := parsed.map Prod.fst
       let inputs := parsed.map CellInput.read
       let count := inputs.length
+      let textual := inputs.any (·.bytes)
       body.mapIdx fun i row =>
         if i == 0 then {row with content := .text ("columns" :: schema)}
         else match row.words with
           | name :: cells =>
-            let cells := cells.flatMap splitCell
+            let cells := (groupInput textual name cells).flatMap splitCell
             let full := cells.length == count && !cells.any (·.endsWith ":")
             let values := if full then inputs.zipWith CellInput.literal cells else interleave name inputs cells
             {row with content := .text (name :: values)}
@@ -240,7 +271,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
     let some bits := decimalBits? p raw | throw (atRow s!"expected a decimal {p.spelling} literal, got '{raw}'")
     return toString bits.toNat
   let .unsigned width := col.encoding | do
-    let data ← (Core.ByteLiterals.decode raw).mapError atRow
+    let data ← (readBytes raw).mapError atRow
     -- A compiled header carries exact bytes, independent of the host's string escapes.
     return data.foldl (fun out b => out ++ b.toBitVec.toHex) ""
   let value ← (resolveNumber codes raw).mapError atRow
@@ -281,7 +312,10 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
     let values ← (fields.zip cells).mapM fun (col,raw) =>
       match attrs,col.encoding with
       | .compiled _,.bytes => pure (byteToken raw)
-      | .compiled _,_ | .source _,.bytes => pure raw
+      | .source _,.bytes => do
+        if raw.front == '(' then return byteToken (← cell codes row col raw)
+        return raw
+      | .compiled _,_ => pure raw
       | .source _,_ => cell codes row col raw
     return #[name] ++ values
 

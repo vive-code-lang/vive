@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Lookup
-import ViveProofs.Grammar.ByteLiterals
+import ViveProofs.Grammar.ByteCells
 
 /-! A fold through the selected source cells. Each added key decodes
     the literal at the given column, has positive length, is fresh
@@ -10,8 +10,8 @@ open Vive
 open Vive.Surface.Frame.CodeLookup
 open Vive.Core.Result (bind_ok)
 namespace Lookup
-open Grammar.ByteLiterals (Literal)
-open Vive.Core.ByteLiterals (decode)
+open Grammar.ByteCells (Literal)
+open Vive.Surface.Frame.CodeColumns (readBytes)
 open Vive.Surface.Frame (CodeGroup)
 open Vive.Source (Line)
 
@@ -45,7 +45,7 @@ private theorem key_nonempty {key : Array UInt8} : key.isEmpty = false ↔ key �
   simp [Array.isEmpty]
 
 private theorem add_ok {g : CodeGroup} {b : Builder} {row : Line} (at_ : g.members[b.keys.size]? = some (name,tag)) (model : Seen b)
-    (rawAt : row.words[j+1]? = some raw) (ok : decode raw = .ok bs) :
+    (rawAt : row.words[j+1]? = some raw) (ok : readBytes raw = .ok bs) :
     Builder.add g f j b row = .ok out ↔
       bs ≠ #[] ∧ bs ∉ b.keys.toList.map Prod.fst ∧ out = push b (bs,tag) := by
   rw [Builder.add,rawAt]
@@ -62,13 +62,13 @@ private theorem add_iff {g : CodeGroup} {b : Builder} (at_ : g.members[b.keys.si
     cases cell : row.words[j+1]? with
     | none => simp [Builder.add,cell,Line.problem] at h
     | some raw =>
-      cases decoded : decode raw with
+      cases decoded : readBytes raw with
       | error e => simp [Builder.add,cell,decoded,Except.mapError,bind,Except.bind] at h
       | ok bs =>
         obtain ⟨nonempty,fresh,rfl⟩ := (add_ok at_ model cell decoded).mp h
-        exact ⟨bs,⟨nonempty,raw,cell,Grammar.ByteLiterals.decode_iff.mp decoded⟩,fresh,rfl⟩
+        exact ⟨bs,⟨nonempty,raw,cell,Grammar.ByteCells.decode_iff.mp decoded⟩,fresh,rfl⟩
   · rintro ⟨bs,⟨nonempty,raw,cell,decoded⟩,fresh,rfl⟩
-    exact (add_ok at_ model cell (Grammar.ByteLiterals.decode_iff.mpr decoded)).mpr ⟨nonempty,fresh,rfl⟩
+    exact (add_ok at_ model cell (Grammar.ByteCells.decode_iff.mpr decoded)).mpr ⟨nonempty,fresh,rfl⟩
 
 private theorem Seen.fold {g : CodeGroup} {es : List (String × Nat)} {rs : List Line}
     (h : Seen b) (remaining : g.members.toList.drop b.keys.size = es) (same : es.length = rs.length) :

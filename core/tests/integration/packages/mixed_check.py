@@ -531,7 +531,11 @@ signature: return ok
 end
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = one
   First kind: Small Other
-  Second Other label: "\\xffA\\07"
+  Second Other label: ("\\xff" "A\\0" "7")
+codes ChannelKey lookup io_key by spelling
+  columns spelling:bytes
+  (input output) ("io/" .. "\\0")
+end
 table Calibration
   columns value:f32 group:u16
   -0.0 33
@@ -640,6 +644,7 @@ fn reported() -> value:word
   guard index_key("ink")? == 0
   guard Index_group[0] == 3 && Index_id[0] == 1
   guard index_key(Index_label[2])? == 2
+  guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
   guard Index_group[2] == 17 && Tokens_row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups
@@ -825,6 +830,10 @@ int main(int argc, char **argv) {
     command('check', tags, cache, error="missing type for code column 'kind'")
     getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
     command('check', tags, cache, error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
+    for value, error in (('ky', "fragment 'ky': expected a quoted byte literal"),
+                         (r'"\x" "41"', 'expected two hex digits')):
+        getter.write_text(original.replace('"io/" ..', '"io/" ' + value))
+        command('check', tags, cache, error=error)
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('label = one', 'label = ' + key))
         command('check', tags, cache, error=error + " lookup key")

@@ -113,6 +113,48 @@ private theorem merged (m : Single member) (h : Fields ps) (valid : Written xs) 
         obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
         exact put first more
 
+open Vive.Surface.Frame.CodeColumns (groupParts groupInput)
+
+private def Front : Option String → Prop
+  | none => True
+  | some s => Single s
+
+private theorem grouped (name : Single key) (src : Written xs) (valid : Front pending) :
+    Written (groupParts key pending xs) := by
+  induction xs generalizing pending with
+  | nil =>
+    cases pending with
+    | none => simp [groupParts,Written]
+    | some s =>
+      change Single s at valid
+      simpa [groupParts,Written] using valid
+  | cons x xs ih =>
+    obtain ⟨hx,hxs⟩ := List.forall_mem_cons.mp src
+    cases pending with
+    | none =>
+      rw [groupParts]
+      split
+      · exact ih hxs hx
+      · exact List.forall_mem_cons.mpr ⟨hx,ih hxs True.intro⟩
+    | some front =>
+      change Single front at valid
+      rw [groupParts]
+      split
+      · exact List.forall_mem_cons.mpr ⟨valid.append hx,ih hxs True.intro⟩
+      · apply ih hxs
+        apply (valid.append (by decide : Single " ")).append
+        split
+        · exact ((by decide : Single "\"").append name).append (by decide)
+        · exact hx
+
+private theorem group_input (parts : Bool) (key : Single member) (src : Written xs) :
+    Written (groupInput parts member xs) := by
+  unfold groupInput
+  split
+  · exact grouped (left key _) src True.intro
+  · exact src
+
+
 private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
   intro x mem
   unfold completeCells at mem
@@ -139,14 +181,15 @@ private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
       next key vals eq =>
         rw [eq] at given
         obtain ⟨one,more⟩ := List.forall_mem_cons.mp given
+        have parts := group_input (((constants fields).map CellInput.read).any (·.bytes)) one more
         dsimp only
         refine List.forall_mem_cons.mpr ⟨one,?_⟩
         split
         · intro v hit
           obtain ⟨j,hj,rfl⟩ := List.getElem_of_mem hit
           rw [List.getElem_zipWith]
-          exact literal _ (split_cells more _ (List.getElem_mem ..))
-        · exact merged one names (split_cells more)
+          exact literal _ (split_cells parts _ (List.getElem_mem ..))
+        · exact merged one names (split_cells parts)
       next => exact given
     · exact h _ mem
   next => exact h _ mem

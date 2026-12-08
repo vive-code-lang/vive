@@ -12,7 +12,7 @@ def Meaning (codes : Codes) (col : Column) (raw text : String) : Prop :=
   match col.encoding with
   | .floating p => Decimal raw ∧ text = toString (rounded p raw).toNat
   | .unsigned w => ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ text = toString n
-  | .bytes => ∃ bytes, Grammar.ByteLiterals.Literal raw bytes ∧ text = Text.Hex.encode bytes
+  | .bytes => ∃ bytes, Grammar.ByteCells.Literal raw bytes ∧ text = Text.Hex.encode bytes
 
 theorem cell_iff (codes : Codes) (col : Column) :
     cell codes site col raw = .ok text ↔ Meaning codes col raw text := by

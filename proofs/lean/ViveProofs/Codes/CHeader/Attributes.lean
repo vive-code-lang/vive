@@ -13,7 +13,7 @@ open ViveProofs.CodeColumns (Value Decimal rounded cell_iff)
 def Attribute (codes : Codes) (c : Column) (raw : String) (arg : Argument) :=
   match c.encoding with
   | .unsigned w => ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ Argument.number n = arg
-  | .bytes => ∃ bs, Grammar.ByteLiterals.Literal raw bs ∧ Argument.bytes bs = arg
+  | .bytes => ∃ bs, Grammar.ByteCells.Literal raw bs ∧ Argument.bytes bs = arg
   | .floating p => Decimal raw ∧ Argument.floating p (rounded p raw) = arg
 
 private def payload (enc : Encoding) (txt : String) : Option Argument :=

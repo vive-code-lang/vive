@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns
 import ViveProofs.Codes.Header
-import ViveProofs.Grammar.ByteLiterals
+import ViveProofs.Grammar.ByteCells
 import ViveProofs.Text.Hex
 
 namespace ViveProofs.CodeColumns
@@ -57,33 +57,33 @@ theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w :
 
 theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
     cell codes site ⟨name,.bytes⟩ raw = .ok text ↔
-      ∃ data, Grammar.ByteLiterals.Literal raw data ∧ text = Text.Hex.encode data := by
+      ∃ data, Grammar.ByteCells.Literal raw data ∧ text = Text.Hex.encode data := by
   unfold cell
   dsimp only
-  cases read : Vive.Core.ByteLiterals.decode raw with
+  cases read : Vive.Surface.Frame.CodeColumns.readBytes raw with
   | error e =>
     simp only [Except.mapError,bind,Except.bind]
     constructor
     · intro bad; contradiction
     · rintro ⟨data,h,_⟩
-      have pass := (Grammar.ByteLiterals.decode_iff (bytes := data.toArray)).mpr h
+      have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
       rw [read] at pass; contradiction
   | ok bytes =>
     simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.encoded,Except.ok.injEq]
     constructor
     · intro eq
-      exact ⟨_,Grammar.ByteLiterals.decode_iff.mp read,eq.symm⟩
+      exact ⟨_,Grammar.ByteCells.decode_iff.mp read,eq.symm⟩
     · rintro ⟨data,h,rfl⟩
-      have pass := (Grammar.ByteLiterals.decode_iff (bytes := data.toArray)).mpr h
+      have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
       cases Except.ok.inj (read.symm.trans pass)
       rfl
 
 /-- Decoding an admitted header cell recovers every byte of its physical
     source literal, including zero and unpaired non-UTF-8 bytes. -/
 theorem bytes_roundtrip (ok : cell codes site ⟨name,.bytes⟩ raw = .ok text) :
-    Text.Hex.decode text.toList = (Vive.Core.ByteLiterals.decode raw).toOption.map Array.toList := by
+    Text.Hex.decode text.toList = (Vive.Surface.Frame.CodeColumns.readBytes raw).toOption.map Array.toList := by
   obtain ⟨data,literal,rfl⟩ := (bytes_iff ..).mp ok
-  rw [(Grammar.ByteLiterals.decode_iff (bytes := data.toArray)).mpr literal,Text.Hex.roundtrip]
+  rw [(Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr literal,Text.Hex.roundtrip]
   rfl
 
 open Vive

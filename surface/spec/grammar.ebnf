@@ -94,9 +94,12 @@ numeric-table = [ "private" ], "table", code-name,
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 numeric-cell = [ "-" ], ( INT | FLOAT ) ;
 code-entries = code-entry, { code-entry } ;
-code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-entry = ( code-member | code-group ), { [ code-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
+(* Parenthesized parts form one cell of a bytes column after substitution. *)
+byte-parts = "(", byte-part, { byte-part }, ")" ;
+byte-part = BYTE-STRING | ".." ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | "static", "let", family-parameter, "=", logical-value, NEWLINE

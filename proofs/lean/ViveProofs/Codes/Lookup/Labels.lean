@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Lookup.Correct
 import ViveProofs.CodeColumns.Matrix
-import ViveProofs.Grammar.ByteLiterals
+import ViveProofs.Grammar.ByteCells
 
 namespace ViveProofs.Codes.Lookup
 
 open Vive.Source (Declaration Line)
 open Vive.Surface.Frame.CodeColumns (schema?)
 open ViveProofs.CodeColumns (Schema schema_iff memberName)
-open Grammar.ByteLiterals (Literal)
+open Grammar.ByteCells (Literal)
 
 def ByteField (d : Declaration) (name : String) (j : Nat) :=
   ∃ layout, Schema d layout ∧ ∃ h : j < layout.length, layout[j] = name ++ ":bytes" ∧
@@ -26,20 +26,20 @@ def Label (d : Declaration) (col name : String) (tag : Nat) (bs : List UInt8) :=
   ∃ j row raw, ByteField d col j ∧ d.body[tag+1]? = some row ∧ memberName row = name ∧
     row.words[j+1]? = some raw ∧ Literal raw bs
 
-private def decoded (s : String) := (Vive.Core.ByteLiterals.decode s).toOption.map Array.toList
+private def decoded (s : String) := (Vive.Surface.Frame.CodeColumns.readBytes s).toOption.map Array.toList
 
 private theorem decoded_iff : decoded s = some bs ↔ Literal s bs := by
   constructor
   · intro h
     unfold decoded at h
-    cases found : Vive.Core.ByteLiterals.decode s with
+    cases found : Vive.Surface.Frame.CodeColumns.readBytes s with
     | error e => rw [found] at h; contradiction
     | ok arr =>
       rw [found] at h
       cases Option.some.inj h
-      exact Grammar.ByteLiterals.decode_iff.mp found
+      exact Grammar.ByteCells.decode_iff.mp found
   · intro h
-    have ok := (Grammar.ByteLiterals.decode_iff (bytes := bs.toArray)).mpr h
+    have ok := (Grammar.ByteCells.decode_iff (bytes := bs.toArray)).mpr h
     simp [decoded,ok,Except.toOption]
 
 def keysFor (d : Declaration) (col : Option String) : Keys :=

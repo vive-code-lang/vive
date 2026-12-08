@@ -60,7 +60,7 @@ structure Builder where
 def Builder.add (codes : CodeGroup) (field : String) (index : Nat) (b : Builder) (row : Source.Line) :
     Except String Builder := do
   let some raw := row.words[index+1]? | row.problem s!"missing lookup key '{field}'"
-  let key ← (Core.ByteLiterals.decode raw).mapError (row.location ++ ": " ++ ·)
+  let key ← (CodeColumns.readBytes raw).mapError (row.location ++ ": " ++ ·)
   if key.isEmpty then row.problem s!"empty lookup key in '{field}'"
   if b.seen.contains key then row.problem s!"duplicate lookup key in '{field}'"
   return ⟨b.seen.insert key,b.keys.push (key,codes.members[b.keys.size]!.2)⟩
