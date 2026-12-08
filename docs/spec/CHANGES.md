@@ -4,6 +4,50 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 473 / contract 486 — Family defaults and shared collection algorithms
+
+A [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time)
+can give trailing arguments defaults that refer to earlier arguments.
+For `family Step(name, amount=1)`, `instantiate Step(one)` supplies
+`1`. The expanded code passes the usual type and ownership checks
+(VC-001, VC-004, VC-015).
+
+- A [slot pool](../../core/std/linked-list.md#reuse-stable-row-ids)
+  can initialize an owned record with `instantiate SlotPool Row u8 slot (new_row()?)`.
+  It constructs each new row once. Recycling an ID preserves its payload.
+- [Indexed heaps](../../core/std/README.md#walk-an-indexed-heap) can use
+  `ClimbHeap` and `DescendHeap` with a zero- or one-based root. The
+  caller chooses the key, tie rule and updates for each step.
+- [Halfword conversion](../../core/std/primitives.md#convert-numeric-encodings)
+  can split consecutive rows of paired F16 values in one call. The native
+  Arm provider preserves floating-point controls and status (VC-013).
+
+Three independent options shorten host code without changing exported
+C signatures (VC-005, VC-012, VC-013).
+
+- Set `members = "source"` in the declaring package's `[native]`
+  section for source field names. Update callers that used numbered
+  or qualified names when you opt in.
+- Define [`VIVE_CPP_NAMES`](../../core/design/packages.md#use-source-names-in-c)
+  to name existing types and generate scoped enums in C++17 and later.
+  Keep a hand-written enum wherever its C++ identity is part of an ABI.
+- With `VIVE_CPP_SPANS` in C++20, [`vive::borrowed::bytes`](../../core/design/packages.md#pass-borrowed-ranges-from-c20)
+  lends the bytes of a contiguous range and preserves element constness.
+
+A [computed table](../../core/design/packages.md#tabulate-an-indexed-value)
+stays with its provider. Editing an imported worker can reuse that data.
+A helper needed only to initialize the table does not enter the runtime
+call graph (VC-012, VC-017).
+
+The [loop optimizer](../../core/design/loop-optimizer.md) carries bounds
+through successful integer casts, narrows signed shifts and checks
+integer operands before executing groups of floating-point divisions.
+On short rows it can use earlier checked field accesses to prove that
+both rows fit. Shifted overlaps and refusals preserve source order
+(VC-001, VC-003, VC-014).
+
+No migration is required with the default package settings.
+
 ## Draft 472 / contract 485 — Guard an update and share a buffer
 
 In `count += active => amount`, the test comes first. If it is false,
@@ -10204,3 +10248,5 @@ Interface review at `2a863b4cedb2b8ffa57cf996244c458221f858f7`: Reviewed local t
 Interface review at `664b7c1325d9f482792e572848a4be467ab083dc`: Reviewed local type names, record defaults, ordered rules, sibling edits, both call exits and their proofs. Reviewed indexed lookups, worker placement, byte runs and fills, signed conversions and independent column and word reductions. Existing native signatures and storage layouts are unchanged. Four exact C provider names are newly reserved.
 
 Interface review at `14cb857877414dd04e65d04fb072f2fca6a11d2c`: Reviewed guarded writes, nonzero selection, type-directed buffer loans, multiline expressions, family imports, and exact ratios. Reviewed sparse and dense growth, typed exits, call observations, counted transfers, packed field and signed conversion laws, and indexed package planning. The two profiles keep their native signatures and storage layouts.
+
+Interface review at `eaa4357e97fb9c51473092cc9cf444bb55693531`: Review family defaults, native member names, provider tables, shared row and heap operations, and arithmetic and storage proofs for the selected rendering policy.

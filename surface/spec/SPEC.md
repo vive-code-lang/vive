@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.472 / contract 485.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `14cb857877414dd04e65d04fb072f2fca6a11d2c`.
+> **Paired edition 0.1-draft.473 / contract 486.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `eaa4357e97fb9c51473092cc9cf444bb55693531`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2335,7 +2335,7 @@ fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-loca
 fragment-local = family-parameter ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
-template-parameter = family-parameter, [ ":", IDENT ] ;
+template-parameter = family-parameter, [ ":", IDENT | "=", template-argument ] ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"

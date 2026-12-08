@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "14cb857877414dd04e65d04fb072f2fca6a11d2c",
+  "reviewed_commit": "eaa4357e97fb9c51473092cc9cf444bb55693531",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19624,5 +19624,5 @@
       "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Walk.lean"
     }
   ],
-  "review_reason": "Reviewed guarded writes, nonzero selection, type-directed buffer loans, multiline expressions, family imports, and exact ratios. Reviewed sparse and dense growth, typed exits, call observations, counted transfers, packed field and signed conversion laws, and indexed package planning. The two profiles keep their native signatures and storage layouts."
+  "review_reason": "Review family defaults, native member names, provider tables, shared row and heap operations, and arithmetic and storage proofs for the selected rendering policy."
 }
