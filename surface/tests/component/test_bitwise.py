@@ -55,20 +55,16 @@ class Bitwise(unittest.TestCase):
         self.assertEqual(value['lhs']['op']['text'],'&&');self.assertEqual(value['lhs']['lhs']['op']['text'],'==')
         self.assertEqual(value['lhs']['lhs']['lhs']['op']['text'],'&')
 
-    def test_frozen_type_constant_inference_and_deferred_operator_refusals(self):
-        for row in self.cases['refused']+self.cases['deferred_controls']:
-            if row['id']=='D01-shift-remains-deferred':
-                # Deliberate shift-contract adoption; immutable original CASES stays S_SYNTAX.
-                checked=check(row['source_text'])
-                for style in ['inline','shared']:self.assertTrue(export(checked,'run',calls=style)[1])
-                continue
+    def test_frozen_type_constant_and_inference_refusals(self):
+        for row in self.cases['refused']:
             with self.subTest(case=row['id']):
                 with self.assertRaises(Diagnostic) as caught:
                     check(row['source_text'])
                 self.assertEqual(caught.exception.code, row['proposed_code'])
 
     def test_source_only_constants_grouping_and_contextual_count_endpoint(self):
-        for row in self.cases['source_only_controls']:
+        # Shifts and complement were deferred in the original packet.
+        for row in self.cases['source_only_controls'] + self.cases['deferred_controls']:
             text=row.get('source_text') or (HERE/row['source']).read_text()
             checked=check(text,source_profile='readonly-bytes') if 'profile' in row else check(text)
             for style in ['inline','shared']:
