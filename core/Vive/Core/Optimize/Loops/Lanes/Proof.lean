@@ -454,6 +454,19 @@ theorem narrow_right (cmp : IR.Cmp) (x y : UInt64) (cap : Nat) (fits : y.toNat �
   simp only [Combine.eval,Combine.apply,UInt64.lt_iff_toNat_lt]
   split <;> omega
 
+/-- Discarding low bits and shifting back is a mask at the original width. -/
+theorem clearLowBits (x count : UInt64) :
+    (x >>> count) <<< count = x &&& ((~~~0) <<< count) := by
+  apply UInt64.toBitVec_inj.mp
+  ext i hi
+  simp [UInt64.toBitVec_shiftLeft,UInt64.toBitVec_shiftRight,BitVec.getElem_shiftLeft']
+  by_cases before : i < count.toNat % 64
+  · simp [before]
+  have index : count.toNat % 64 + (i - count.toNat % 64) = i := by omega
+  simp [before,index,hi]
+  intro _
+  exact BitVec.getElem_allOnes _ (by omega)
+
 private theorem clippedLowDistance (x y : UInt64) (width threshold : Nat)
     (narrow : width ≤ 64) (input : x.toNat < 2^width) (space : y.toNat + threshold ≤ 2^width) :
     min ((x-y).toNat &&& (2^width-1)) threshold = min (x-y).toNat threshold := by

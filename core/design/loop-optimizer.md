@@ -847,6 +847,12 @@ See `signed_cast` and `positive_cast` in
 [`WidthProof.lean`](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
 and [`signed_pair`](../tests/integration/typed_lanes/maps.vive).
 
+Shifting an unsigned word right and then left by the same literal
+distance clears its low bits. The planner uses a mask so the C
+compiler can see which bits of the preceding expression survive.
+[`clearLowBits`](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+proves the identity for every word and distance.
+
 A 64-bit input to `f32` can use a 32-bit conversion if the range proof
 shows that both conversions see exactly the same integer. For example,
 arithmetic right shift after a matching left shift can sign-extend a

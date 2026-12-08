@@ -521,6 +521,10 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
       let sign := 1 <<< (p.width - 1).toUInt64
       return lap.append (.binary .band cast (.literal (sign - 1)))
   | .binary op (.literal x) (.literal y) => return (lap, .literal (op.eval x y))
+  | .binary .shl shifted (.literal k) =>
+    if let some (.binary .shr x (.literal count)) := lap.body.node? shifted then
+      if k == count then
+        return lap.append (.binary .band x (.literal ((~~~0) <<< k)))
   | .binary (.ashr .u64) shifted (.literal k) =>
     -- A field sign-extended through the high 32 bits of a word also
     -- sign-extends through a dword after moving both shifts down by 32.
