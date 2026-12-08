@@ -23,10 +23,6 @@ signature BuildByte edit index:ByteIndex<P> edit policy:P edit query:bytes
 
 namespace byte_index
 
-private reserve_at<K,V> edit cells mask pos, hash
-  expand ReserveBucket
-    return
-
 fn init<P> reserve -> index:ByteIndex<P>
   let cells:slots<ByteSlot<word,P>>
   expand AllocateBuckets buckets

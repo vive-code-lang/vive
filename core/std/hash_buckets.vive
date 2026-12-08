@@ -94,6 +94,10 @@ family HashBuckets prefix Cell
     while try slots.has(cells, pos)
       pos = pos +% 1 & mask
 
+  private reserve_at<K,V> edit cells mask pos, hash
+    expand ReserveBucket
+      return
+
   # Allocate the replacement before taking any entry. Refusal preserves the old
   # table. After that every old bucket can move to a vacant slot without allocation.
   private rehash<K,V> edit cells mask, next_cap

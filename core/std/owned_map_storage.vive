@@ -2,6 +2,7 @@
 types HashMap: *
 types Hm: *
 imports hash_buckets sparse_clear buffer_growth
+pub imports empty_value
 
 # Each occupied bucket holds a key, its value and the key's cached hash.
 # A nonempty backing is a power of two, with at most three quarters of its buckets live.
@@ -159,38 +160,56 @@ fragment UpdateMapValue table key initial update local ..
     update(edit fresh, ..)?
     map_insert table query fresh inserted ?
 
-fragment ClaimBucket offered
+fragment ProbeBucket offered
   with edit map as ..
     if try hm_probe_bucket(..)
       selected = bucket.value
-      drop key, offered
+      static for item in offered
+        drop item
       return
     ..body
-    hm_insert_at .. ?
 
 # A hit returns the resident value. A miss reuses the probe for insertion.
 fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
-  expand ClaimBucket value
+  expand ProbeBucket [key value]
     using on fail selected = value
     using on fail value
+    hm_insert_at .. ?
 
 # Starting with an empty map, interning alone assigns dense, stable IDs.
 fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
   value = map.cells.len
   map_get_or_insert .. ?
 
+fragment ClaimRow offered
+  expand ProbeBucket offered
+    position = value = cells.len
+    # position <= rows.len <= rows.capacity, so only this case needs room.
+    # A full buffer can double because the map has at most 3 * 2^61 keys.
+    if position >= rows.capacity then hm_room(edit rows)?
+    ..body
+
 # The append-only map numbers its keys from zero and each ID indexes rows.
 # A hit consumes key and initial. A new ID stores its key and keeps a
 # prefilled row (dropping initial) or appends initial. Refusal returns both.
 fn intern_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> take initial:T -> selected ! key initial
-  expand ClaimBucket initial
-    position = value = cells.len
-    # position <= rows.len <= rows.capacity, so only this case needs room.
-    # A full buffer can double because the map has at most 3 * 2^61 keys.
-    if position == rows.capacity then hm_room(edit rows)?
+  expand ClaimRow [key initial]
+    hm_insert_at .. ?
   if position == rows.len
     if !try buffer.put rows initial then fault()
   else drop initial
+  return position
+
+# Reserve both slots before constructing the row or publishing its key.
+fn intern_empty_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> -> selected ! key
+  expand ClaimRow [key]
+    hm_reserve_at .. ?
+    if position == rows.len
+      initial := EmptyValue<T>()?
+      if !try buffer.put rows initial then fault()
+    let fresh:Bucket<K,word>
+    pack fresh ..
+    if !try slots.put cells pos fresh then fault()
   return position
 
 namespace

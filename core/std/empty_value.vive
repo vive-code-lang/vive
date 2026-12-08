@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+method EmptyValue<T> in value?:T ok value err -
+
+# Grant generic callers the type's checked empty constructor.
+family EmptyValue Item
+  private fn EmptyValue_{Item}() -> value:Item = ..0
+  bind EmptyValue<Item> EmptyValue_{Item}
