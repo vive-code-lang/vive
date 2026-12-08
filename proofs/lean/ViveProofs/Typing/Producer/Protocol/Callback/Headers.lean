@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Body.Position
+import ViveProofs.CoreSyntax.Resolved.ResultOrigins
 import ViveProofs.Typing.Producer.Protocol.Callback.Authored
 import Vive.Core.Result.Lists
 import Vive.Core.Requirements.Faults
@@ -90,10 +91,16 @@ private theorem issued (read : procedure resolve rs fs file imports raw = .ok d)
   obtain ⟨_,_,read⟩ := bind_ok read
   obtain ⟨p,made,read⟩ := bind_ok read
   obtain ⟨leaf,method,mode,cb,args,locals⟩ := header (of_mapError made)
-  have slots : Clear p.args ∧ Clear p.locals := ⟨args,by simp [Clear,locals]⟩
+  have slots (sig : Vive.Source.Signature) (infer : Bool) :
+      Clear (if infer then Header.resultOrigins sig p.args else p.args) ∧ Clear p.locals := by
+    refine ⟨?_,by simp [Clear,locals]⟩
+    split
+    · obtain ⟨_,eq,_⟩ := CoreSyntax.Resolved.origin_map sig p.args
+      simpa only [eq,Clear,List.forall_mem_map] using args
+    · exact args
   split at read
   · cases read
-    refine known (fun _ => cb) ⟨?_,fun _ => slots,fun transport=>?_⟩
+    refine known (fun _ => cb) ⟨?_,fun _ => slots _ _,fun transport=>?_⟩
     · change Unlinked p.nativeLeaf
       simp [leaf,Unlinked]
     change (p.foreignMode == .transport) = true at transport
@@ -106,7 +113,7 @@ private theorem issued (read : procedure resolve rs fs file imports raw = .ok d)
     cases read
     obtain ⟨plain,src⟩ := info
     rw [hit] at plain src
-    refine known ?_ ⟨plain,fun _ => slots,fun _ => ⟨rfl,locals⟩⟩
+    refine known ?_ ⟨plain,fun _ => slots _ _,fun _ => ⟨rfl,locals⟩⟩
     intro bad
     by_cases there : raw.callback = none
     · simp [there,Option.mapM,pure,Except.pure] at pick
