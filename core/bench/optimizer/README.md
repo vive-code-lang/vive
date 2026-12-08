@@ -58,6 +58,19 @@ reads the length and rules out one value for each index. Each guard
 still admits inputs past the end. Use these cases to measure how
 much work the solver does before it leaves an access checked.
 
+To measure specialization and cleanup when many borrowed rows are live, run
+
+```sh
+python3 bench/optimizer/scaling/run.py --cases borrowed-rows
+```
+
+A `static for` borrows one row per supplied key. A generic worker reads a
+pixel from the selected row, then uses it to index a palette. A bad key
+or short row can refuse after earlier loans have opened. The default sizes
+for this case are 4, 8 and 16. Try `--sizes 16 32 64` to see whether
+doubling the row count more than doubles CPU time or peak memory. Runs including
+this case write C to a temporary file and report its size in `c_bytes`.
+
 To measure the cost of planning many loops in one procedure, run
 
 ```sh

@@ -95,7 +95,26 @@ def loop_maps(n, work):
     return ["export", source, "sweep", "vive_sweep"]
 
 
+def borrowed_rows(n, work):
+    """Keep N byte views live while a generic worker selects one palette entry."""
+    source = work / "image.vive"
+    source.write_text(f"""mobile record Image data:slots<buffer<u8>>
+
+private fn sample<T> image:&Image keys:u32[{n}] width x y:word colors:slice<T> -> color:T
+  let rows:bytes[] = [static for i in ..{n} => image.data[keys[i]][..width]]
+  row := rows[y]
+  index := row[x]
+  color = colors[index]
+
+fn lookup image:&Image keys:u32[{n}] width x y:word colors:slice<u32> -> color:u32
+  return sample<u32>(..)?
+""")
+    return ["export", source, "lookup", "vive_pixel"]
+
+
 def generate(kind, n, work):
+    if kind == "borrowed-rows":
+        return borrowed_rows(n, work)
     if kind == "loop-maps":
         return loop_maps(n, work)
     if kind == "update-fields":
@@ -136,9 +155,9 @@ def generate(kind, n, work):
     return ["export", source, "sweep", "vive_sweep"] if exported else [source]
 
 
-def measure(cmd):
+def measure(cmd, output):
     start = time.perf_counter()
-    with subprocess.Popen(cmd, stdout=subprocess.DEVNULL) as process:
+    with subprocess.Popen(cmd, stdout=output) as process:
         _, status, usage = os.wait4(process.pid, 0)
         process.returncode = os.waitstatus_to_exitcode(status)
         wall = time.perf_counter() - start
@@ -149,23 +168,26 @@ def measure(cmd):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", action="append", type=Path, help="nativeC binary; repeat to compare")
-    parser.add_argument("--cases", nargs="+", choices=[*GENERATED, "loop-maps", *ORDINARY], default=[*GENERATED, *ORDINARY])
-    parser.add_argument("--sizes", nargs="+", type=int, default=[128, 256, 512, 1024])
+    parser.add_argument("--cases", nargs="+", choices=[*GENERATED, "loop-maps", "borrowed-rows", *ORDINARY], default=[*GENERATED, *ORDINARY])
+    parser.add_argument("--sizes", nargs="+", type=int)
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--cpu", type=int, help="pin all compiler runs to this logical CPU")
     parser.add_argument("--timeout", type=int, default=30, help="seconds per compiler invocation")
     args = parser.parse_args()
-    if any(n < 1 for n in args.sizes) or args.samples < 1:
+    if any(n < 1 for n in (args.sizes or [])) or args.samples < 1:
         parser.error("sizes and samples must be positive")
     compilers = [p.resolve() for p in (args.compiler or [CORE / ".lake/build/bin/nativeC"])]
     rng = random.Random(719)
     csvout = csv.writer(sys.stdout)
-    csvout.writerow(["case", "size", "compiler", "sample", "exit", "wall_ms", "cpu_ms", "peak_mib"])
+    capture = "borrowed-rows" in args.cases
+    fields = ["case", "size", "compiler", "sample", "exit", "wall_ms", "cpu_ms", "peak_mib"]
+    csvout.writerow(fields + (["c_bytes"] if capture else []))
     failed = False
     with tempfile.TemporaryDirectory(prefix="vive-scaling-") as tmp:
         work = Path(tmp)
         for kind in args.cases:
-            for n in ([1] if kind in ORDINARY else args.sizes):
+            sizes = args.sizes or ([4, 8, 16] if kind == "borrowed-rows" else [128, 256, 512, 1024])
+            for n in ([1] if kind in ORDINARY else sizes):
                 cli = ORDINARY[kind] if kind in ORDINARY else generate(kind, n, work)
                 for sample in range(args.samples):
                     order = compilers.copy()
@@ -174,7 +196,10 @@ def main():
                         cmd = ["timeout", "--kill-after=2", str(args.timeout)]
                         if args.cpu is not None:
                             cmd.extend(["taskset", "-c", str(args.cpu)])
-                        row = measure([*cmd, binary, *cli])
+                        with open(work / "out.c" if capture else os.devnull, "wb") as stream:
+                            row = measure([*cmd, binary, *cli], stream)
+                            if capture:
+                                row.append(stream.tell() if row[0] == 0 else "")
                         csvout.writerow([kind, n, binary, sample, *row])
                         sys.stdout.flush()
                         failed |= row[0] != 0
