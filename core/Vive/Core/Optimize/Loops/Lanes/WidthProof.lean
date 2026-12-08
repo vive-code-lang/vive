@@ -96,6 +96,65 @@ private theorem signedShift_bits (width : IR.WordWidth) (x k : UInt64) :
   exact (Int.toNat_lt (Int.emod_nonneg _ (by decide : Int.ofNat (2^64) ≠ 0))).2
     (Int.emod_lt_of_pos _ (by decide : 0 < Int.ofNat (2^64)))
 
+section
+open IEEE
+
+private theorem signed_input32 (x : UInt64) (fit : x.toNat < 2^32) :
+    ((IR.WordWidth.u32.signedShift x 0).toBitVec.toInt) =
+      (x.toNat : Int) - (x.toNat >>> 31) * (2^32 : Nat) := by
+  have low : (x.toBitVec.setWidth 32).toInt =
+      (x.toNat : Int) - (x.toNat >>> 31) * (2^32 : Nat) := by
+    simp only [BitVec.toInt_eq_toNat_cond, BitVec.toNat_setWidth, UInt64.toNat_toBitVec,
+      Nat.mod_eq_of_lt fit,Nat.shiftRight_eq_div_pow]
+    split <;> omega
+  rw [signedShift_bits]
+  change (BitVec.ofInt 64 ((x.toBitVec.setWidth 32).toInt >>> 0)).toInt = _
+  rw [Int.shiftRight_zero, low,Nat.shiftRight_eq_div_pow]
+  rw [BitVec.toInt_ofInt_eq_self (by decide) (by omega) (by omega)]
+
+private def mag32 (x : UInt64) :=
+  min x.toNat (((0 - x) &&& UInt64.ofNat (2^32 - 1)).toNat)
+
+/-- The low-word magnitude followed by a sign toggle rounds like a signed cast. -/
+theorem signed_cast (p : Precision) (x : UInt64) (fit : x.toNat < 2^32) :
+    let positive := ofWord p (UInt64.ofNat (mag32 x))
+    fromInt32? p true (IR.WordWidth.u32.signedShift x 0) =
+      some (if 2^31 ≤ x.toNat then negate p positive else positive) := by
+  let z : Int := (x.toNat : Int) - (x.toNat >>> 31) * (2^32 : Nat)
+  have h : z ≥ -(2^31) ∧ z < 2^31 ∧ mag32 x = z.natAbs := by
+    exact carrier_magnitude x 32 (Or.inr (Or.inr rfl)) fit
+  have admitted : fitsInt32 true z = true := by simp [fitsInt32]; omega
+  have neg : z < 0 ↔ 2^31 ≤ x.toNat := by
+    simp only [z, Nat.shiftRight_eq_div_pow]; omega
+  have small : mag32 x < 2^64 := by simp only [mag32]; omega
+  dsimp only
+  have e : (IR.WordWidth.u32.signedShift x 0).toBitVec.toInt = z := signed_input32 x fit
+  simp only [fromInt32?,e,admitted,ofWord,UInt64.toNat_ofNat',Nat.mod_eq_of_lt small]
+  rw [h.2.2]
+  by_cases sign : 2^31 ≤ x.toNat
+  · simp [guard,neg.mpr sign,sign,pack_negative]
+  · have nw : ¬ z < 0 := fun h => sign (neg.mp h)
+    simp [guard,nw,sign]
+
+/-- An independent use of the magnitude remains nonnegative. -/
+theorem positive_cast (p : Precision) (x : UInt64) (fit : x.toNat < 2^32) :
+    (fromInt32? p true (IR.WordWidth.u32.signedShift x 0)).map
+      (fun w => w.toNat &&& (2^(p.width-1) - 1)) =
+      some ((ofWord p (UInt64.ofNat (mag32 x))).toNat) := by
+  rw [signed_cast p x fit]
+  let m := UInt64.ofNat (mag32 x)
+  have small : m.toNat < 2^32 := by
+    simp only [m,UInt64.toNat_ofNat',mag32]
+    omega
+  have limit := ofWord_upper p m (bits:=32) (by decide) small
+  have below : p.integerLimit 32 < 2^(p.width-1) := by cases p <;> decide
+  have cap : (ofWord p (UInt64.ofNat (mag32 x))).toNat < 2^(p.width-1) := by
+    exact Nat.lt_of_le_of_lt limit below
+  have mask : 2^(p.width-1) % 2^p.width = 2^(p.width-1) := by cases p <;> decide
+  split <;> simp [negate,mask, Nat.and_two_pow_sub_one_eq_mod, Nat.xor_mod_two_pow,Nat.mod_eq_of_lt cap]
+
+end
+
 /-- The signed interpretation chooses a representative of minimum magnitude. -/
 private theorem Fits.low (a : Fits x cap) (width : IR.WordWidth) :
     WordRange.zigzag (x.toBitVec.setWidth width.bits).toInt ≤ min cap (2^width.bits-1) := by

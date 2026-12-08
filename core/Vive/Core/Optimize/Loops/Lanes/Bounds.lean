@@ -54,6 +54,25 @@ theorem carrier_magnitude (x : UInt64) (w : Nat)
       UInt64.toNat_sub, UInt64.toNat_zero, Nat.shiftRight_eq_div_pow]
   rcases width with h | h | h <;> subst w <;> omega
 
+/-- The doubled high bit does not contribute to the low 32 bits. -/
+theorem low_word_extension (x v : UInt64) :
+    let bit := v &&& 0x80000000
+    ((x - (bit + bit)) &&& 0xffffffff) = (x &&& 0xffffffff) := by
+  have h : (v.toNat &&& 2^31) % 2^31 = 0 := by rw [Nat.and_mod_two_pow]; simp
+  have sm : v.toNat &&& 2^31 < 2^32 := Nat.and_lt_two_pow _ (by decide)
+  have alt : v.toNat &&& 2147483648 = 0 ∨ v.toNat &&& 2147483648 = 2147483648 := by
+    change (v.toNat &&& 2147483648) % 2147483648 = 0 at h
+    change v.toNat &&& 2147483648 < 4294967296 at sm
+    omega
+  have mask : ∀ n : Nat, n &&& 4294967295 = n % 2^32 :=
+    fun n => Nat.and_two_pow_sub_one_eq_mod n 32
+  dsimp only
+  apply UInt64.toNat_inj.mp
+  simp only [UInt64.toNat_and, UInt64.toNat_add, UInt64.toNat_sub,
+      show (0x80000000 : UInt64).toNat = 2147483648 from rfl,
+      show (0xffffffff : UInt64).toNat = 4294967295 from rfl, mask]
+  rcases alt with a | a <;> rw [a] <;> omega
+
 private theorem minimum_eval (test : Test) (yes no : Value) (fits : test.isMinimum yes no = true) :
     ((Term.select test yes no).eval? input values).map UInt64.toNat = (do
       let a ← yes.eval? input values

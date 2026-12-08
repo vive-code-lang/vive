@@ -114,6 +114,29 @@ def finish (p : Precision) : Number → Raw p
 def negate (p : Precision) (a : Raw p) : Raw p :=
   a ^^^ BitVec.ofNat p.width (2^(p.width-1))
 
+private theorem add_sign_bit (n x : Nat) :
+    BitVec.ofNat (n+1) (2^n + x) = BitVec.ofNat (n+1) x ^^^ BitVec.ofNat (n+1) (2^n) := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_xor, BitVec.getLsbD_ofNat]
+  rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hi) with lower | rfl
+  · simp [hi, Nat.testBit_two_pow_add_gt lower, Nat.ne_of_gt lower]
+  · simp [Nat.testBit_two_pow_add_eq]
+
+private theorem fields_negative (p : Precision) (e m : Nat) :
+    fields p true e m = negate p (fields p false e m) := by
+  simp only [fields,negate,if_true,Bool.false_eq_true,if_false,Nat.zero_add,Nat.add_assoc]
+  cases p
+  · exact add_sign_bit 31 _
+  · exact add_sign_bit 63 _
+
+/-- Rounding the same magnitude at the other sign toggles the sign bit. -/
+theorem pack_negative (p : Precision) (n d : Nat) (k : Int) :
+    pack p true n d k = negate p (pack p false n d k) := by
+  simp only [pack]
+  repeat' split
+  all_goals apply fields_negative
+
 def add (p : Precision) (a b : Raw p) := finish p (sum (decode p a) (decode p b))
 def sub (p : Precision) (a b : Raw p) := add p a (negate p b)
 def mul (p : Precision) (a b : Raw p) := finish p (product (decode p a) (decode p b))

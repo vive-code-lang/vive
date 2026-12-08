@@ -689,6 +689,22 @@ where the result is 255. See `carrier_magnitude` in
 [`Bounds.lean`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean) and
 [`magnitude16`](../tests/integration/typed_lanes/maps.vive).
 
+The fixed conversion `f32(i32.from_bits(bits))` rounds the signed
+word once to nearest even. The lane planner recognizes the unsigned
+32-bit magnitude passed to `fp.of_word` and the subsequent sign toggle.
+It sign-extends the input and uses the signed conversion directly. The
+extension fits the existing conversion’s range, including −2³¹. The
+two conversions have the same inexact flag because rounding depends on
+the magnitude. If another expression uses the positive intermediate,
+it clears the sign bit of the rounded result. For a loaded 32-bit cell,
+the original read supplies the floating control dependency through its
+captured base pointer. Computed inputs retain their value dependency.
+Direct packed maps write their cells in ascending order, so the C
+compiler can combine neighboring writes even at unaligned addresses.
+See `signed_cast` and `positive_cast` in
+[`WidthProof.lean`](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+and [`signed_pair`](../tests/integration/typed_lanes/maps.vive).
+
 When a branch either keeps a value or flips a fixed set of bits, each
 lane chooses an XOR mask. For example, restoring a sign after rounding
 an unsigned magnitude flips only the sign bit. Two masks that agree at

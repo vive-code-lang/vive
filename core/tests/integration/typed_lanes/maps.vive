@@ -664,6 +664,23 @@ fn reflect_samples(src:bytes, edit dst:mutbytes, count:word)
     if src[i] != 0 then sample = -sample
     dst.f32le[4 *% i] = sample
 
+fn signed_input(src:bytes, edit dst:mutbytes, count:word)
+  for i in 0..count
+    raw = src.u32le[4 *% i]
+    value := f32(i32.from_bits(raw))
+    dst.u32le[4 *% i] = value.bits
+
+fn signed_pair(src:bytes, edit dst:mutbytes, count:word)
+  for i in 0..count
+    raw = src.u32le[4 *% i]
+    x = raw & 0xffffffff
+    neg = (0 -% x) & 0xffffffff
+    mag = min(x neg)
+    positive := f32(mag)
+    value := positive
+    if 0x80000000 <= x then value = -positive
+    dst.u64le[8 *% i] = (value.bits << 32) | positive.bits
+
 fn signed_count(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
     raw = src.u64le[8 *% i]

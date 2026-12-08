@@ -316,12 +316,14 @@ def Term.operands : Term → List Value
 def wordMagnitude (word : UInt64) : UInt64 :=
   if word ≤ 0 - word then word else 0 - word
 
+/-- Literals and loop inputs have no defining instruction in the lane body. -/
+@[inline] def Body.node? (body : Body) : Value → Option Term
+  | .term i => body.terms[i]?
+  | _ => none
+
 private def Body.negates (body : Body) (value base : Value) : Bool :=
-  match value with
-  | .term i =>
-    match body.terms[i]? with
-    | some (.binary .sub (.literal 0) x) => x == base
-    | _ => false
+  match body.node? value with
+  | some (.binary .sub (.literal 0) x) => x == base
   | _ => false
 
 /-- The selection preserves its source unless the masked field is below
@@ -352,16 +354,14 @@ private def Body.beforeLowerMask? (body : Body) (test : Test) : Option Test := d
 /-- A branch on the result of a comparison can directly select its
     operands. Interpret the two literal results in the outer test. -/
 private def Body.originalTest? (body : Body) (t : Test) : Option Test := do
-  let .term i := t.left | none
   let .literal n := t.right | none
-  let .select test (.literal a) (.literal b) ← body.terms[i]? | none
+  let .select test (.literal a) (.literal b) ← body.node? t.left | none
   let take := t.cmp.eval a n
   guard (take != t.cmp.eval b n)
   return {test with takeTrue := if take == t.takeTrue then test.takeTrue else !test.takeTrue}
 
 private def Body.flipMask? (body : Body) (value base : Value) : Option UInt64 := do
-  let .term i := value | none
-  match ← body.terms[i]? with
+  match ← body.node? value with
   | .scalar (.neg p x) =>
     guard (x == base)
     return 1 <<< (p.width - 1).toUInt64
@@ -370,11 +370,71 @@ private def Body.flipMask? (body : Body) (value base : Value) : Option UInt64 :=
     return mask
   | _ => none
 
+private def Body.negatedCarrier? (body : Body) (base wrapped : Value) : Option (Nat × Value) := do
+  let .binary .band neg (.literal mask) ← body.node? wrapped | none
+  guard (body.negates neg base)
+  let width ← match mask.toNat with
+    | 255 => some 8
+    | 65535 => some 16
+    | 4294967295 => some 32
+    | _ => none
+  return (width,base)
+
+/-- Identify the carrier size and operand of min(x, (-x) & mask).
+    Both the signed cast and its magnitude require x to fit that carrier. -/
+def Body.carrierMagnitude? (body : Body) (t : Test) (a b : Value) : Option (Nat × Value) := do
+  guard (t.isMinimum a b)
+  body.negatedCarrier? a b <|> body.negatedCarrier? b a
+
+private def Body.maskedWord? (body : Body) (x : Value) : Option Value := do
+  let .binary .band v (.literal 0xffffffff) ← body.node? x | none
+  return v
+
+/-- Signed bit interchange subtracts twice the high bit. That subtraction
+    vanishes under the low-word mask, leaving the original input bits. -/
+private def Body.beforeExtension? (body : Body) (x : Value) : Option Value := do
+  let .binary .sub v delta ← body.node? x | none
+  let .binary .add high other ← body.node? delta | none
+  guard (high == other)
+  let .binary .band _ (.literal 0x80000000) ← body.node? high | none
+  return (body.maskedWord? v).getD v
+
+private def Body.castInput? (body : Body) (raw : Value) : Option Value := do
+  let x ← body.maskedWord? raw
+  return (body.beforeExtension? x).getD x
+
+private def Body.magnitude32? (body : Body) (v : Value) : Option Value := do
+  let .select t a b ← body.node? v | none
+  let (32,x) ← body.carrierMagnitude? t a b | none
+  body.castInput? x
+
+-- When a cast's sign agrees with that of the original integer, dropping it
+-- and then restoring the integer's sign produces the same cast.
+private def Body.restoredCast? (body : Body) (t : Test) (base : Value) (yes no : UInt64) : Option Value := do
+  let .binary .band cast (.literal m) ← body.node? base | none
+  let .fromInt32 p true input ← body.node? cast | none
+  let .binary (.ashr .u32) x (.literal 0) ← body.node? input | none
+  let raw ← body.castInput? t.right
+  let sign := 1 <<< (p.width - 1).toUInt64
+  guard (m == sign - 1 && t.cmp == .le && t.left == .literal 0x80000000 && raw == x)
+  guard (if t.takeTrue then yes == sign && no == 0 else no == sign && yes == 0)
+  return cast
+
 /-- Add one symbolic operation. Constant and identity copies retain
     their source value and need no node in the lane program. -/
 def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
   let mut term := node
   match node with
+  | .scalar (.ofWord p mag) =>
+    if let some x := lap.body.magnitude32? mag then
+      -- Fixed arithmetic rounds to nearest. The two signed casts are
+      -- symmetric under negation and have the same inexact flag.
+      let i := lap.body.terms.size
+      let sx := lap.body.push (.binary (.ashr .u32) x (.literal 0))
+      let body := sx.push (.fromInt32 p true (.term i))
+      let sign := 1 <<< (p.width - 1).toUInt64
+      let positive := Term.binary .band (.term (i+1)) (.literal (sign - 1))
+      return ({lap with body := body.push positive}, .term body.terms.size)
   | .binary op (.literal x) (.literal y) => return (lap, .literal (op.eval x y))
   | .select t yes no =>
     if yes == no then return (lap, yes)
@@ -384,6 +444,7 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
     let flip := if let some m := lap.body.flipMask? yes no then some (no,m,(0 : UInt64))
                 else (lap.body.flipMask? no yes).map fun m => (yes,0,m)
     if let some (base,yesMask,noMask) := flip then
+      if let some cast := lap.body.restoredCast? t base yesMask noMask then return (lap,cast)
       let mask := Term.select t (.literal yesMask) (.literal noMask)
       let body := lap.body.push mask
       let result := Term.binary .xor base (.term lap.body.terms.size)

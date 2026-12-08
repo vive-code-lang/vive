@@ -76,6 +76,7 @@ private def inputView? (plan : Plan p) (operand : Term) : Option Nat := do
   match op with
   | .band => guard (n == layout.maxValue || n == layout.maxValue >>> half)
   | .shr => guard (n == half)
+  | .ashr .u32 => guard (n == 0 && layout.bytes == 4)
   | _ => none
   return view
 
@@ -476,9 +477,9 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     -- An aggregate store wider than a SIMD register can lower to reversed
     -- blocks. Give the driver ascending lanes for direct maps. In a replay
     -- branch the aggregate keeps its packed result live up to the store.
-    if dst.layout.bytes == 8 && !mayReplay then
+    if !mayReplay then
       lines := lines ++ #[s!"      for (unsigned j = 0; j < {size}; ++j) " ++ "{",
-        "        const uint64_t value = output[j];",
+        s!"        const uint{dst.layout.bytes * 8}_t value = output[j];",
         s!"        (memcpy)({address dst} + j * sizeof value, &value, sizeof value);", "      }"]
     else lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
     if fields.size > 1 then lines := lines.push "      }"

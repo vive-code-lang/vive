@@ -409,6 +409,14 @@ def map_frames():
     after = struct.pack("<I", 255) * 32
     yield Frame("wide_min", (struct.pack("<I", 257) * 32,), bytes(len(after)), (32,), True, after)
 
+    # The two halfway cases round in opposite directions in binary32.
+    values = [-2**31, -16777219, -16777217, -1, 0, 1, 16777217, 16777219, 2**31 - 1] * 4
+    raw = struct.pack("<36i", *values)
+    after = struct.pack("<36f", *values)
+    yield Frame("signed_input", (raw,), bytes(len(after)), (36,), True, after)
+    after = b"".join(struct.pack("<2f", abs(x), x) for x in values)
+    yield Frame("signed_pair", (raw,), bytes(len(after)), (36,), True, after)
+
     # Toggle signs without quieting signaling NaNs or discarding payloads.
     raw = [0, 0x80000000, 1, 0xff800000, 0x7fa00001, 0xffc00004] * 6
     flags = bytes([1, 1, 0, 1, 1, 0] * 6)
