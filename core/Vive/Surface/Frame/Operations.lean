@@ -40,10 +40,17 @@ def forwardActuals (site : Token) (args : List α) (fields : List (String × Boo
       requireRole site key (live || (← get).logical.isNone)
       return supply key
 
-/-- A stored field consumes the fallback marker. A nested selection
-    retains it until we know which place the caller has in scope. -/
-def operandSources? (range : Option OperandRange) (fields : Expr → Option RecordShape) :
+/-- A bare range uses a declared default for an absent lexical input.
+    A field range resolves its members and any requested lexical fallback. -/
+def operandSources? (range : Option OperandRange) (fields : Expr → Option RecordShape)
+    (target : Option Source.LogicalCall) (site : Site) (visible : String → Bool) :
     Option (String → Option OperandRange) := do
+  if range matches some .scope then
+    if let some values := target.bind (·.defaults?) then
+      let defaults := Std.HashMap.ofList values
+      return fun key => match defaults[key]? with
+        | some n => if visible key then range else some (.fill (defaultLiteral site n))
+        | none => range
   let some (.fields src fallback) := range | return fun _ => range
   let shape := fields src
   let product := shape.bind RecordShape.product
@@ -248,7 +255,8 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
     | .ok xs => pure xs
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
     let range := operandRange? gap
-    let some select := operandSources? range (← get).sourceFields
+    let current ← get
+    let some select := operandSources? range current.sourceFields target gap.site current.cursor.hasPlace
       | problem site "a lexical fallback needs a known record source"
     placeOverrides omitted overrides key fun field => do
       let label := gap.site.token (key field)
@@ -270,6 +278,15 @@ def forwardsTuple : Expr → Bool
 def Callable.tupleNames? (c : Callable) : Option (List String) := do
   let names := (← c.frame.logical).success
   guard <| names.length >= 2 && names.all placeName
+  return names
+
+/-- Direct tuple forwarding needs every input in the gap as a place.
+    A missing defaulted input instead uses the logical operand binder. -/
+def Callable.directTupleNames? (c : Callable) (before : Nat) (visible : String → Bool) : Option (List String) := do
+  let names ← c.tupleNames?
+  if let some defaults := c.frame.logical.bind (·.defaults?) then
+    let supplied := before - (c.inputs.length - defaults.length)
+    guard ((defaults.drop supplied).all fun (key,_) => visible key)
   return names
 
 /-- Places and literals can participate in full-frame forwarding. Modes
@@ -383,7 +400,7 @@ def argumentRole (cursor : Cursor) (callee : Callable) (terminal : Bool) : CallR
           if places && !compound then
             unless (terminal || suffix == some "?") && callee.logicalGap before (count-1-before) terminal do return .frame
             unless ranges == 1 do return value
-            let some names := callee.tupleNames? | return value
+            let some names := callee.directTupleNames? before cursor.hasPlace | return value
             return .tuple names
           return if evaluatesForwarded cursor then value else .frame
         if suffix != some "?" || !places || count != callee.frame.entry.length then return value

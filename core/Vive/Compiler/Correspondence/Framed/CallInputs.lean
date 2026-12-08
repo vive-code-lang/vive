@@ -22,9 +22,12 @@ structure Callee where
 
 def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
 
+def Environment.hasInput (s : Environment) (name : String) :=
+  s.scope.fieldNames.contains name || s.types.contains (s.scope.names.place name)
+
 def visibleInput (s : Environment) (label : Token) : Option Expr :=
   let cursor : Surface.Cursor := {path := "",tokens := #[],fieldNames := s.scope.fieldNames}
-  if s.types.contains (s.scope.names.place label.text) then some (cursor.placeExpr label) else none
+  if s.hasInput label.text then some (cursor.placeExpr label) else none
 
 def sourceFields (ctx : Context) (s : Environment) :=
   let types := s.types
@@ -106,11 +109,15 @@ def numeral (t : Token) (n : Nat) : Term :=
     selected field, lexical place or literal. No evaluation happens here. -/
 def Input.inferred (names : Surface.NamedPlaces)
     (fields : Expr → Option Surface.Frame.RecordShape) (given : List Input)
-    (site : Surface.Site) : Core.Result (String → (Expr → String) → Bool → Input) := do
+    (site : Surface.Site) (target : Option Source.LogicalCall := none)
+    (lookup : Token → Option Expr := fun _ => none) : Core.Result (String → (Expr → String) → Bool → Input) := do
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
   let range := gap?.bind fun gap => Surface.Frame.operandRange? gap.term
-  let some select := Surface.Frame.operandSources? range fields | throw "a lexical fallback needs a known record source"
+  let origin := (gap?.map (·.term.site)).getD site
+  let visible := fun key => (lookup (origin.token key)).isSome
+  let some select := Surface.Frame.operandSources? range fields target origin visible
+    | throw "a lexical fallback needs a known record source"
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
@@ -121,6 +128,7 @@ def Input.inferred (names : Surface.NamedPlaces)
       match select key with
       | some (.fields parent _) => return place (.field parent (gap.term.site.token key))
       | some (.fill value) =>
+        if range matches some .scope then return Input.fromPlace value ""
         let value := Surface.Frame.filledValue value byValue (mode value)
         if let .literal t n := value then return (numeral t n).toInput
         return {gap with term := value}
@@ -140,6 +148,7 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
   let field ← Input.inferred c.fieldNames c.sourceFields (← c.grouped given) c.target.toSite
+    c.signature.frame.logical c.lookup
   return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
 
 def Callee.supplied (c : Callee) (given : List Input) :=

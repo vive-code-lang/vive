@@ -250,6 +250,54 @@ fn caller(input) -> a b c
     check_framed(work)
 
 
+def check_forwarded_defaults(work):
+    (work / "rates.vive").write_text("""defaults word wrapping
+fn price(x, delta:i16=-1, fee=7) =>
+  100 * x + (delta.bits & 255) + fee
+fn bound(x, size=7) -> left right
+  return x size
+""")
+    fn = export(work, """imports rates
+defaults word wrapping
+struct Adjustment delta:i16
+private fn next edit x -> current
+  x += 1
+  current = x
+
+fn caller seed -> a b c
+  x = seed
+  first = price(.., next(edit x)?)?
+  ..adjustment := Adjustment(2)
+  second = x.price(.. fee: 5)?
+  bound(..)?
+  return first second, left + right
+""", [WORD])
+    assert observe(fn, 3) == (559, 407, 11)
+    check_framed(work)
+
+    bad = work / "bad.vive"
+    for body, reason in [
+        ("x =>\n  let fee:word\n  return cost(..)?", "not definitely live"),
+        ("x =>\n  fee := x\n  amount := move fee\n  return cost(..)?", "not definitely live"),
+        ("x =>\n  fee := Box(x)\n  return cost(..)?", "expected word, found Box"),
+        ("x =>\n  row := Bad(x, Box(x))\n  return cost(..row)?", "expected word, found Box"),
+        ("x =>\n  p := Box(x)\n  return cost(..p)?", "has no field 'fee'"),
+        ("x =>\n  p := Box(x)\n  return cost(..p ..)?", "no visible place 'fee'"),
+        ("..p:Inputs => cost(..p)?", "has no member 'fee'"),
+        ("x ..p:Fee =>\n  fee = 2\n  return cost(x, ..p ..)?", "ambiguous 'fee'"),
+        ("fee => cost(..)?", "no visible place 'x'"),
+    ]:
+        bad.write_text("""defaults word wrapping
+struct Box x
+struct Bad x:word fee:Box
+signature Inputs x
+signature Fee fee
+fn cost(x, fee=7) => x + fee
+fn caller """ + body + "\n")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
+        assert result.returncode and reason in result.stderr, result.stderr
+
+
 def check_selected_window(work):
     source = """places: word
 type Wire = bytes<f32be>
@@ -3920,7 +3968,7 @@ def main():
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_signed_coordinates, check_indexed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
-        check_default_inputs, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
+        check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,

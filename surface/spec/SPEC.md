@@ -151,8 +151,11 @@ given `type Id<T> = T`, an input `delta:Id<i8> = -1` has the same
 range as `delta:i8=-1`. Once a group has a
 default, all later input groups must have defaults. A positional
 logical call may omit any number of these trailing inputs.
-An explicit `..`, `..fields` or `..0` keeps its own argument
-expansion rules. A physical invocation and the native interface
+For a bare `..`, an explicit argument wins. Next use the visible
+place of the same name, then the default if the place is absent.
+A vacant, moved or ill-typed place is still an error. Field and
+qualified ranges, their lexical fallbacks and `..0` keep their
+own rules. A physical invocation and the native interface
 still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.
 

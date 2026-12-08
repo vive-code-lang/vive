@@ -156,7 +156,8 @@ theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List �
     ∃ args, grouped s target given fields key mode = .ok args ∧
     ∀ {pre gap post}, (positional args).span (!rangeArgument ·) = (pre,gap::post) →
     t = s ∧ out.length = fields.length ∧ ∃ sources ys,
-      operandSources? (operandRange? gap) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
+      operandSources? (operandRange? gap) s.sourceFields target gap.site s.cursor.hasPlace = some sources ∧
+      out = pre ++ ys ++ post ∧
       Aligned key (fun f => supplied s sources gap (key f) (mode f) (byValue f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
@@ -194,7 +195,8 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
     (seg : (positional args).span (!rangeArgument ·) = (pre,gap::post))
     (ok : Reads (expandArguments site args fields key mode byValue target) s out t) :
     t = s ∧ out.length = fields.length ∧ ∃ sources ys,
-      operandSources? (operandRange? gap) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
+      operandSources? (operandRange? gap) s.sourceFields target gap.site s.cursor.hasPlace = some sources ∧
+      out = pre ++ ys ++ post ∧
       Aligned key (fun f => supplied s sources gap (key f) (mode f) (byValue f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by

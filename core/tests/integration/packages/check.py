@@ -85,8 +85,8 @@ def linked_fp_controls(work):
     helper = """interface Notes
   fn note(self:ref<Self>, step:word)
 dynamic Observer = Notes
-fn deliver(io:ref<Observer>, step:word)
-  io.note(0)?
+fn deliver(io:ref<Observer>, step:word, initial:word=0)
+  io.note(initial)?
   io.note(step)?
 """
     caller = """fn strict_sum(io:ref<Observer>, step:word, a b:f64) -> sum:f64
@@ -94,7 +94,7 @@ fn deliver(io:ref<Observer>, step:word)
   return a + b
 
 fn report(io:ref<Observer>, step:word)
-  deliver(io, step)?
+  deliver(..)?
 """
     (provider/"lib.vive").write_text(helper)
     (provider/"vive.toml").write_text('[package]\nname="notes"\nversion="1"\n'
