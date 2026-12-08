@@ -165,7 +165,7 @@ def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List 
   let mut calls := []
   for h : pc in [:caller.code.size] do
     if let .step (.call name types args _) .. := caller.code[pc] then
-      unless args.Nodup && (slotCount == firstLiteral || args.all (· < firstLiteral)) do
+      unless allDistinct args && (slotCount == firstLiteral || args.all (· < firstLiteral)) do
         calls := (pc, ⟨name,types⟩, args) :: calls
   return calls.reverse
 

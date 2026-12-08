@@ -475,6 +475,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     for w in windows do word w.start; word w.count
     let callee ← findProc p name
     let bindings := args.zip callee.args
+    let success := callee.exitNames true
+    let refusal := callee.exitNames false
     let mut yes := s
     let mut no := s
     for (actual, formal) in bindings do
@@ -482,14 +484,14 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       mutableLoans scope pc s bindings actual formal
       if let some named := formal.origins then
         let held ← callLoan scope s available callee args actual formal named
-        yes := if callee.liveOnExit true formal then yes.set! actual held else mark yes actual false
-        no := if callee.liveOnExit false formal then no.set! actual held else mark no actual false
+        yes := if success.contains formal.name then yes.set! actual held else mark yes actual false
+        no := if refusal.contains formal.name then no.set! actual held else mark no actual false
       else if !formal.ty.isBorrowed then
         if callee.args.head?.any (·.name == formal.name) then
           availableIn actual (ChildLoans.callWindows? d callee args)
         else available actual
-        yes := mark yes actual (callee.liveOnExit true formal)
-        no := mark no actual (callee.liveOnExit false formal)
+        yes := mark yes actual (success.contains formal.name)
+        no := mark no actual (refusal.contains formal.name)
     return (yes, no)
 
 def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) :=

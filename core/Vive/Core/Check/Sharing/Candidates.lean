@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ScalarInputs
+import Vive.Core.Check.Names
 
 namespace Vive.Core.ScalarInputs
 
@@ -31,7 +32,7 @@ theorem repeated_candidate (hit : q.code[(pc : Nat)]? = some (.step (.call n ts 
   intro i valid prev
   by_cases same : i = pc
   · subst i
-    simp [fetch,repeated]
+    simp [fetch,allDistinct_iff,repeated]
     exact ⟨_,rfl,by simp⟩
   simp only [same,or_false]
   split <;> first | refine ⟨prev,rfl,id⟩ | split
