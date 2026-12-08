@@ -114,6 +114,7 @@ private theorem reads (op : Op) (absent : i ∉ writes op) :
 private theorem unknown (op : Op) (h : written true op = none) (disjoint : SlotUse.disjoint i op) : i ∉ writes op := by
   unfold SlotUse.disjoint at disjoint
   split at disjoint <;> try contradiction
+  obtain ⟨_, disjoint⟩ := Bool.and_eq_true_iff.mp disjoint
   revert disjoint
   unfold writes
   apply Operation.foldOperands_rel op (fun (a : Bool) (xs : List Nat) => a = true → i ∉ xs)
