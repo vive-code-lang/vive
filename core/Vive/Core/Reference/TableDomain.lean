@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Machine
 import Vive.Core.TableDomain
+import Vive.Core.StoredWordBounds
 
 /-! An out-of-domain call reaches the ordinary return instruction in
     finitely many reference-machine steps. Its two formal slots and memory
@@ -234,11 +235,44 @@ private theorem Local.advance (h : Local c op next) (q : CheckedProc)
       .ok (.next (here q (if ok then yes else no) t) [] mem) := by
   cases h <;> simp [Machine.advance,source,effect,bind,Except.bind,pure,Except.pure]
 
+private theorem exterior_read (hit : exterior c count arg = some (lo,hi)) (m : Matches c x s)
+    (outside : count ≤ x.toNat) : ∃ n, readArg s arg = .ok n ∧ lo ≤ n ∧ n ≤ hi := by
+  cases arg with
+  | lit v =>
+    cases Option.some.inj hit
+    exact ⟨_,rfl,by simp,by simp⟩
+  | reg i =>
+    by_cases ordinal : c[i]? = some .ordinal
+    · simp only [exterior,if_pos ordinal,Option.some.injEq] at hit
+      cases hit
+      have cell := m.cell ordinal
+      refine ⟨x,wordKnown s cell,?_,?_⟩
+      · rw [UInt64.le_iff_toNat_le, UInt64.toNat_ofNat']
+        exact Nat.le_trans (Nat.mod_le _ _) outside
+      · rw [UInt64.le_iff_toNat_le]
+        exact Nat.le_of_lt_succ x.toNat_lt
+    · simp [exterior,ordinal] at hit
+
+private theorem exterior_effect (known : exteriorTest c count cmp a b = some take)
+    (m : Matches c x s) (outside : count ≤ x.toNat) :
+    runOp policy s mem (.cmp cmp a b) = .ok ⟨take,s,mem⟩ := by
+  obtain ⟨⟨al,ah⟩,left,rest⟩ := Option.bind_eq_some.mp known
+  obtain ⟨⟨bl,bh⟩,right,edge⟩ := Option.bind_eq_some.mp rest
+  obtain ⟨u,ru,ul,uh⟩ := exterior_read left m outside
+  obtain ⟨v,rv,vl,vh⟩ := exterior_read right m outside
+  have e := IR.Cmp.onIntervals_sound ul uh vl vh edge
+  simp [runOp,ru,rv,e,bind,Except.bind,pure,Except.pure]
+
 private theorem Fails.refusal (h : Fails p q count pc c)
     (outside : count ≤ x.toNat) (m : Matches c x s) :
     ∃ fuel out, Machine.exec p policy fuel (here q pc s) [] mem = .ok (.returned false out,mem) ∧
       out[0]? = some (some (.word x)) ∧ out[1]? = some none := by
   induction h generalizing s with
+  | deny ret => exact ⟨1,s,execDenial ret,m.input,m.output⟩
+  | test source known _ ih =>
+    obtain ⟨f,out,ran,input,output⟩ := ih m
+    refine ⟨f+1,out,?_,input,output⟩
+    simpa [Machine.exec,Machine.advance,source,exterior_effect known m outside,bind,Except.bind,pure,Except.pure] using ran
   | read source index fits deny =>
     refine ⟨2,s,?_,m.input,m.output⟩
     rw [execNext (lookupStep q s source (m.cell index) (Nat.le_trans fits outside))]

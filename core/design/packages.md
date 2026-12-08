@@ -383,6 +383,13 @@ the caller can keep its compiled code. For a partial table such as
 `origin`, the generated header may also contain the ordinary body.
 Changing that body can require recompiling the caller.
 
+If a guard rejects every index outside the table, the worker can return
+that refusal directly and omit the initializer. For example, with
+`tabulate 256` and a word index `i`, `guard i < 256` rejects the
+entire remaining range. If the guard allows `i == 256`, the worker
+keeps the ordinary body. The [range proof](../Vive/Core/Reference/TableDomain.lean)
+also covers a guard on a copy of the index.
+
 See the [initializer rules](../spec/SPEC.md#computed-tables) for index
 and evaluation bounds and the [package tests](../tests/integration/packages/check.py)
 for direct and indirect C++ calls across an edit.

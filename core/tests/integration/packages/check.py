@@ -136,7 +136,7 @@ version = "1"
 sources = ["levels.vive", "colors.vive"]
 [[exports]]
 prefix = "vive_"
-procedures = ["shade", "alternate"]
+procedures = ["shade", "alternate", "tint"]
 inline = true
 """)
     (project / "colors.vive").write_text("""imports levels
@@ -153,6 +153,10 @@ fn shade i -> :Swatch
 fn alternate i:u8 -> :Swatch
   tabulate 256
   return palette_row(word(i) & 1)?
+fn tint i -> :u8
+  tabulate 2
+  guard i < Level.len
+  u8(3 + 2*i)
 """)
     client = work / "colors.cc"
     client.write_text("""#include "palette.h"
@@ -165,6 +169,9 @@ int main(int argc, char**) {
     row.field_value = 99;
     if (vive_shade(i, &row) != live || row.field_value != want) return 1;
     if ((vive_shade)(i, &row) != live || row.field_value != want) return 2;
+    uint8_t tint = 99;
+    if (vive_tint(i, &tint) != live || tint != want) return 4;
+    if ((vive_tint)(i, &tint) != live || tint != want) return 5;
   }
   for (unsigned i=0; i<256; ++i) {
     vv_obj_Swatch row{};

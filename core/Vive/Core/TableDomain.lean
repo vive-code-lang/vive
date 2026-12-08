@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.IR.Comparison
 
 /-! A certificate for a computed table whose remaining ordinals
     all reach a plain refusal. The prefix may build local scratch.
@@ -171,7 +172,23 @@ private def getter? (find : Lookup p) (count : Nat) (name : String) : Option (PL
     else none
   | ⟨none,_⟩ => none
 
+/-- Facts available when the computed prefix is missed. A copied
+    ordinal has the same lower bound as the incoming index. -/
+def exterior (c : Context) (count : Nat) : Arg → Option (UInt64 × UInt64)
+  | .lit n => some (n,n)
+  | .reg i =>
+    if c[i]? = some .ordinal then some (count.toUInt64,UInt64.size.pred.toUInt64) else none
+
+def exteriorTest (c : Context) (count : Nat) (cmp : IR.Cmp) (a b : Arg) : Option Bool := do
+  let (alo,ahi) ← exterior c count a
+  let (blo,bhi) ← exterior c count b
+  cmp.onIntervals alo ahi blo bhi
+
 inductive Fails (p : Checked) (q : CheckedProc) (count : Nat) : Nat → Context → Prop where
+  | deny (atReturn : q.code[pc]? = some (.ret false)) : Fails p q count pc c
+  | test (atTest : q.code[pc]? = some (.step (.cmp cmp a b) yes no))
+      (known : exteriorTest c count cmp a b = some take)
+      (rest : Fails p q count (if take then yes else no) c) : Fails p q count pc c
   | read (atRead : q.code[pc]? = some (.step (.lookup i t) yes no))
       (index : c[i]? = some .ordinal) (fits : t.words.size ≤ count)
       (deny : q.code[no]? = some (.ret false)) : Fails p q count pc c
@@ -193,6 +210,13 @@ private def certify? (find : Lookup p) (q : CheckedProc) (count fuel pc : Nat) (
   | 0 => none
   | fuel + 1 =>
     match hit : q.code[pc]? with
+    | some (.ret false) => return ⟨.deny hit⟩
+    | some (.step (.cmp cmp a b) yes no) =>
+      match known : exteriorTest c count cmp a b with
+      | some take =>
+        let ⟨rest⟩ ← certify? find q count fuel (if take then yes else no) c
+        return ⟨.test hit known rest⟩
+      | none => none
     | some (.step (.lookup i table) _ no) =>
       if ok : c[i]? = some .ordinal ∧ table.words.size ≤ count then
         let ⟨deny⟩ ← denial? q no
