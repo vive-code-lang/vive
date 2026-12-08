@@ -12,25 +12,21 @@ asm fragment ExchangePair width unit left right low high
   static for size suffix lanes cell in [1 bw 16 b, 2 wd 8 h, 4 dq 4 s, 8 qdq 2 d]
     static if size == unit
       static if width == 0
-        instructions
-          trn1 {low}.{lanes}{cell}, {left}.{lanes}{cell}, {right}.{lanes}{cell}
-          trn2 {high}.{lanes}{cell}, {left}.{lanes}{cell}, {right}.{lanes}{cell}
+        trn1 {low}.{lanes}{cell}, {left}.{lanes}{cell}, {right}.{lanes}{cell}
+        trn2 {high}.{lanes}{cell}, {left}.{lanes}{cell}, {right}.{lanes}{cell}
       static if width == 16
-        instructions
-          movdqa %{left}, %{low}
-          movdqa %{left}, %{high}
-          punpckl{suffix} %{right}, %{low}
-          punpckh{suffix} %{right}, %{high}
+        movdqa %{left}, %{low}
+        movdqa %{left}, %{high}
+        punpckl{suffix} %{right}, %{low}
+        punpckh{suffix} %{right}, %{high}
       static if width >= 32
-        instructions
-          vpunpckl{suffix} %{right}, %{left}, %{low}
-          vpunpckh{suffix} %{right}, %{left}, %{high}
+        vpunpckl{suffix} %{right}, %{left}, %{low}
+        vpunpckh{suffix} %{right}, %{left}, %{high}
   static if unit >= 16
     static for vector permute lo hi in [32 vperm2i128 32 49, 64 vshufi64x2 136 221]
       static if vector == width
-        instructions
-          {permute} ${lo}, %{right}, %{left}, %{low}
-          {permute} ${hi}, %{right}, %{left}, %{high}
+        {permute} ${lo}, %{right}, %{left}, %{low}
+        {permute} ${hi}, %{right}, %{left}, %{high}
 
 # Each pass doubles the group of contributing rows. Insert a zero
 # column bit at the selected stride, then add that bit for its partner.
@@ -50,98 +46,91 @@ asm fragment ExchangeRows width vec count cell bank
 
 # Sixteen rows fit in eight registers using two stripes. Word
 # stripes are four rows apart, and halfword stripes eight apart.
-asm fragment ReadRows width vec mov count rows side offset
-  | mov %%rax, %%r8
+asm fragment ReadRows width vec move count height side offset
+  mov %rax, %r8
   static for i in ..count
-    static if rows == 16
+    static if height == 16
       static if width == 64
         static if i == 4
-          | lea (%%rax,%[stride]), %%r8
-        instructions
-          vmovdqu (%r8), %ymm{i}
-          vinserti64x4 $1, (%r8,%[sp],4), %zmm{i}, %zmm{i}
-      static if width == 32
-        instructions
-          vmovdqu (%r8), %xmm{i}
-          vinserti128 $1, (%r8,%[stride]), %ymm{i}, %ymm{i}
-    static if rows < 16
-      |> {mov} {offset}(%%r8), %%{vec}{i}
+          lea (%rax,%[stride]), %r8
+        vmovdqu (%r8), %ymm{i}
+        vinserti64x4 $1, (%r8,%[sp],4), %zmm{i}, %zmm{i}
+      static else
+        vmovdqu (%r8), %xmm{i}
+        vinserti128 $1, (%r8,%[stride]), %ymm{i}, %ymm{i}
+    static else
+      {move} {offset}(%r8), %{vec}{i}
     static if side > 1
-      |> vpshufb %%{vec}15, %%{vec}{i}, %%{vec}{i}
-    | add %[sp], %%r8
+      vpshufb %{vec}15, %{vec}{i}, %{vec}{i}
+    add %[sp], %r8
 
-asm fragment WriteRows vec mov count first zero
+asm fragment WriteRows vec move count first zero
   static let pairs = count / 2
   static for i in ..pairs
     static let low = if zero then 0 else first + 2 * i
     static let high = if zero then 0 else low + 1
-    instructions
-      {mov} %{vec}{low}, (%r9)
-      {mov} %{vec}{high}, (%r9,%[dp])
-      lea (%r9,%[dp],2), %r9
+    {move} %{vec}{low}, (%r9)
+    {move} %{vec}{high}, (%r9,%[dp])
+    lea (%r9,%[dp],2), %r9
 
-asm fragment MatrixPanel width item side zero vec mov
+asm fragment MatrixPanel width item side zero vec move
   static let cell = item * side * side
-  static let rows = width / cell
-  static let count = if rows > 8 then 8 else rows
+  static let height = width / cell
+  static let count = if height > 8 then 8 else height
   static let tiles = 8 / count
   static let first = if count == 4 then 0 else 8
-  instructions
-    mov %[dst], %rcx
-    mov %[src], %rax
-    mov %[rows], %rdx
-    1:
+  mov %[dst], %rcx
+  mov %[src], %rax
+  mov %[rows], %rdx
+  1:
   static if side > 1
     static if width == 64
-      | vbroadcasti32x4 2f(%%rip), %%zmm15
+      vbroadcasti32x4 2f(%rip), %zmm15
     static if width == 32
-      | vbroadcasti128 2f(%%rip), %%ymm15
-  | mov %%rcx, %%r9
+      vbroadcasti128 2f(%rip), %ymm15
+  mov %rcx, %r9
   static for tile in ..tiles
     static let offset = tile * width
     expand ReadRows ..
     expand ExchangeRows .. 8
     expand WriteRows .. 0
-  instructions
-    .if {rows} == 16
-    lea (%rax,%[stride],2), %rax
-    .elseif {rows} == 8
-    add %[stride], %rax
-    .else
-    mov %r8, %rax
-    .endif
-    add ${width}, %rcx
-    sub ${rows}, %rdx
-    jne 1b
+  .if {height} == 16
+  lea (%rax,%[stride],2), %rax
+  .elseif {height} == 8
+  add %[stride], %rax
+  .else
+  mov %r8, %rax
+  .endif
+  add ${width}, %rcx
+  sub ${height}, %rdx
+  jne 1b
   static if zero
-    instructions
-      lea (%[dst],%[dp]), %rax
-      cmp %rax, %rcx
-      jae 3f
-      vpxor %xmm0, %xmm0, %xmm0
-      4: mov %rcx, %r9
+    lea (%[dst],%[dp]), %rax
+    cmp %rax, %rcx
+    jae 3f
+    vpxor %xmm0, %xmm0, %xmm0
+    4: mov %rcx, %r9
     expand WriteRows .. 8 0 1
-    instructions
-      add ${width}, %rcx
-      cmp %rax, %rcx
-      jb 4b
+    add ${width}, %rcx
+    cmp %rax, %rcx
+    jb 4b
   static if side > 1
-    instructions
-      jmp 3f
-      2:
+    jmp 3f
+    2:
     # Exchange x and y within each square and keep the item's byte order.
     static for i in ..16
       static let x = i / item % side
       static let y = i / (item * side) % side
       static let index = i / cell * cell + (x * side + y) * item + i % item
-      |> .byte {index}
-  | 3:
+      .byte {index}
+  3:
 
-family TransposeKernel name width isa vec mov item side zero
+family TransposeKernel name width isa vec move item side zero
   private asm fn name dst src dp sp rows stride
     target x86_64 cpu.{isa}
     clobber rax rcx rdx r8 r9 {vec}[0..16]
-    expand MatrixPanel ..
+    instructions
+      expand MatrixPanel ..
   end
 
 static for width in [2, 4, 8]
@@ -203,64 +192,60 @@ fn transpose_strips:Matrix
 
 # Each source row has two or four adjacent fields. Gather a set of
 # complete columns from two registers, preserving each field's bytes.
-family PackedRowKernel name width parts permute table feature
-  private asm fn name:Columns
-    target x86_64 cpu.{feature}
-    operand scratch src dst
-    clobber rdx r8 zmm[0..5]
-    instructions
-      lea (%[dst],%[total]), %rdx
-      lea (%[dp],%[dp],2), %r8
-      vmovdqu64 3f(%rip), %zmm0
-      vmovdqu64 3f+64(%rip), %zmm1
-      1:
-      vmovdqu64 (%[src]), %zmm2
-      vmovdqu64 64(%[src]), %zmm3
-      vmovdqa64 %zmm2, %zmm4
-      |> {permute} %%zmm3, %%zmm0, %%zmm2
-      |> {permute} %%zmm3, %%zmm1, %%zmm4
-      |> .if {parts} == 2
-      vmovdqu64 %zmm2, (%[dst])
-      cmp $1, %[columns]
-      je 2f
-      vmovdqu64 %zmm4, (%[dst],%[dp])
-      .else
-      vmovdqu %ymm2, (%[dst])
-      cmp $2, %[columns]
-      jb 2f
-      vextracti64x4 $1, %zmm2, (%[dst],%[dp])
-      je 2f
-      vmovdqu %ymm4, (%[dst],%[dp],2)
-      cmp $4, %[columns]
-      jne 2f
-      vextracti64x4 $1, %zmm4, (%[dst],%r8)
-      .endif
-      2:
-      add $128, %[src]
-      |> add $(128/{parts}), %[dst]
-      cmp %rdx, %[dst]
-      jne 1b
-      jmp 4f
-      # The two index vectors collect consecutive output columns.
-      3:
-      .set .Lcol,0
-      |> .rept {parts}
-      .set .Litem,.Lcol
-      |> .rept 128/({width}*{parts})
-      |> .{table} .Litem
-      |> .set .Litem, .Litem+{parts}
-      .endr
-      .set .Lcol,.Lcol+1
-      .endr
-      4:
-  end
+asm fragment PackedRowKernel width parts permute table feature
+  target x86_64 cpu.{feature}
+  operand scratch src dst
+  clobber rdx r8 zmm[0..5]
+  instructions
+    lea (%[dst],%[total]), %rdx
+    lea (%[dp],%[dp],2), %r8
+    vmovdqu64 3f(%rip), %zmm0
+    vmovdqu64 3f+64(%rip), %zmm1
+    1:
+    vmovdqu64 (%[src]), %zmm2
+    vmovdqu64 64(%[src]), %zmm3
+    vmovdqa64 %zmm2, %zmm4
+    {permute} %zmm3, %zmm0, %zmm2
+    {permute} %zmm3, %zmm1, %zmm4
+    .if {parts} == 2
+    vmovdqu64 %zmm2, (%[dst])
+    cmp $1, %[columns]
+    je 2f
+    vmovdqu64 %zmm4, (%[dst],%[dp])
+    .else
+    vmovdqu %ymm2, (%[dst])
+    cmp $2, %[columns]
+    jb 2f
+    vextracti64x4 $1, %zmm2, (%[dst],%[dp])
+    je 2f
+    vmovdqu %ymm4, (%[dst],%[dp],2)
+    cmp $4, %[columns]
+    jne 2f
+    vextracti64x4 $1, %zmm4, (%[dst],%r8)
+    .endif
+    2:
+    add $128, %[src]
+    add $(128/{parts}), %[dst]
+    cmp %rdx, %[dst]
+    jne 1b
+    jmp 4f
+    # The two index vectors collect consecutive output columns.
+    3:
+    static let count = 128 / (width * parts)
+    static for col in ..parts
+      static for row in ..count
+        static let index = row * parts + col
+        .{table} {index}
+    4:
 
 static for size op isa entry in [
   1 vpermt2b avx512vbmi byte, 2 vpermt2w avx512bw short,
   4 vpermt2d avx512f long, 8 vpermt2q avx512f quad
 ]
   static for parts in [2, 4]
-    instantiate PackedRowKernel unzip_{size}_{parts} size parts op entry isa
+    private asm fn unzip_{size}_{parts}:Columns
+      expand PackedRowKernel size parts op entry isa
+    end
 
 private packed_columns:Matrix
   total = rows * size
@@ -274,195 +259,150 @@ private packed_columns:Matrix
           return
   fail
 
+# With four planes VBMI fills four 16-byte runs at once. For
+# multiple planes the AVX2 result joins two 16-byte stripes.
+asm fragment SeparatePlanes stripe planes
+  static for i in ..3
+    static if stripe == 64
+      vmovdqu64 {i}*64(%[src]), %zmm{i}
+    static else
+      vmovdqu {i}*16(%[src]), %xmm{i}
+      static if planes > 1
+        vinserti128 $1, 48+{i}*16(%[src]), %ymm{i}, %ymm{i}
+  static for i in ..3
+    static if stripe == 64
+      static let a = 4 + 2 * i
+      static let b = a + 1
+      vmovdqa64 %zmm0, %zmm3
+      vpermt2b %zmm1, %zmm{a}, %zmm3
+      vpermt2b %zmm2, %zmm{b}, %zmm3
+      vmovdqu %xmm3, (%r9)
+      vextracti32x4 $1, %zmm3, (%r9,%[dp])
+      vextracti32x4 $2, %zmm3, (%r9,%[dp],2)
+      vextracti32x4 $3, %zmm3, (%r9,%r11)
+    static else
+      static for j in ..3
+        static let mask = 6 + 3 * i + j
+        static let target = 3 + j
+        vpshufb %ymm{mask}, %ymm{j}, %ymm{target}
+      vpor %ymm3, %ymm4, %ymm3
+      vpor %ymm3, %ymm5, %ymm3
+      static if planes == 1
+        vmovdqu %xmm3, (%r9)
+      static if planes == 2
+        vpermq $0xd8, %ymm3, %ymm3
+        vmovdqu %xmm3, (%r9)
+        vextracti128 $1, %ymm3, (%r9,%[dp])
+      static if planes == 4
+        vextracti128 $1, %ymm3, %xmm4
+        vpunpckldq %xmm4, %xmm3, %xmm5
+        vpunpckhdq %xmm4, %xmm3, %xmm3
+        vmovq %xmm5, (%r9)
+        vpextrq $1, %xmm5, (%r9,%[dp])
+        vmovq %xmm3, (%r9,%[dp],2)
+        vpextrq $1, %xmm3, (%r9,%r11)
+    lea (%r9,%[dp],{planes}), %r9
+
+# Map each output byte to its source row and field. A shuffle
+# mask supplies only the bytes from its input. Permute the first
+# two vectors before filling in the bytes of the third.
+asm fragment PlaneMasks stripe planes span masks parts item
+  static for part in ..3
+    static for mask in ..masks
+      static for i in ..stripe
+        static let column = part * planes + i / span
+        static let row = i % span / item
+        static let source = (row * parts + column) * item + i % item
+        static let shuffle = if source / stripe == mask then source % stripe else 128
+        static let third = if source >= 2 * stripe then source - stripe else i
+        static let pair = if mask then third else source
+        static let key = if masks == 3 then shuffle else pair
+        .byte {key}
+
 # A result contains one third of the columns. The first step leaves
 # whole blocks, so a short step repeats cells inside the fitted planes.
-asm fragment PlaneBlocks parts item stripe masks block
-  static let planes = parts / 3
-  static let span = stripe / planes
-  # For several planes an AVX2 result joins two stripes.
-  static let step = if span < 16 then 2 * span else span
-  |> .set .Lplanes,{planes}
-  instructions
-    lea -1(%[total]), %rdx
-    and $({step}-1), %edx
-    inc %edx
-    lea (%[dp],%[dp],2), %r11
-    1: mov %[dst], %r9
-  expand block
-  instructions
-    add %rdx, %[dst]
-    imul ${parts}, %rdx, %r10
-    add %r10, %[src]
-    sub %rdx, %[total]
-    mov ${step}, %edx
-    jne 1b
-    jmp 3f
-    2:
-    .irp part,0,1,2
-    .set .Lmask,0
-    .rept {masks}
-    .set .Li,0
-    .rept {stripe}
-    .set .Lcol, \part*.Lplanes + .Li/{span}
-    .set .Lrow, (.Li%{span})/{item}
-    .set .Lfrom, (.Lrow*{parts} + .Lcol)*{item} + .Li%{item}
-    .if {masks} == 3
-    # Each shuffle supplies bytes only from its own input.
-    .if .Lfrom/{stripe} == .Lmask
-    .byte .Lfrom % {stripe}
-    .else
-    .byte 128
-    .endif
-    .elseif !.Lmask
-    # Select from the first two vectors, then fill in the third.
-    .byte .Lfrom
-    .elseif .Lfrom >= 2*{stripe}
-    .byte .Lfrom-{stripe}
-    .else
-    .byte .Li
-    .endif
-    .set .Li, .Li+1
-    .endr
-    .set .Lmask, .Lmask+1
-    .endr
-    .endr
-    3:
-
-fragment ShufflePlanes
-  instructions
-    .irp i,0,1,2
-    vmovdqu \i*16(%[src]), %xmm\i
-    .if .Lplanes > 1
-    vinserti128 $1, 48+\i*16(%[src]), %ymm\i, %ymm\i
-    .endif
-    .endr
-    .macro planes_store a,b,c
-    vpshufb %ymm\a, %ymm0, %ymm3
-    vpshufb %ymm\b, %ymm1, %ymm4
-    vpshufb %ymm\c, %ymm2, %ymm5
-    vpor %ymm3, %ymm4, %ymm3
-    vpor %ymm3, %ymm5, %ymm3
-    # For two planes, join the halves of each one. For four,
-    # join the low and high pairs separately.
-    .if .Lplanes == 1
-    vmovdqu %xmm3, (%r9)
-    .elseif .Lplanes == 2
-    vpermq $0xd8, %ymm3, %ymm3
-    vmovdqu %xmm3, (%r9)
-    vextracti128 $1, %ymm3, (%r9,%[dp])
-    .else
-    vextracti128 $1, %ymm3, %xmm4
-    vpunpckldq %xmm4, %xmm3, %xmm5
-    vpunpckhdq %xmm4, %xmm3, %xmm3
-    vmovq %xmm5, (%r9)
-    vpextrq $1, %xmm5, (%r9,%[dp])
-    vmovq %xmm3, (%r9,%[dp],2)
-    vpextrq $1, %xmm3, (%r9,%r11)
-    .endif
-    lea (%r9,%[dp],.Lplanes), %r9
-    .endm
-    planes_store 6,7,8
-    planes_store 9,10,11
-    planes_store 12,13,14
-    .purgem planes_store
-
-fragment PermutePlanes
-  instructions
-    .irp i,0,1,2
-    vmovdqu64 \i*64(%[src]), %zmm\i
-    .endr
-    .macro planes_store a,b
-    vmovdqa64 %zmm0, %zmm3
-    vpermt2b %zmm1, %zmm\a, %zmm3
-    vpermt2b %zmm2, %zmm\b, %zmm3
-    vmovdqu %xmm3, (%r9)
-    vextracti32x4 $1, %zmm3, (%r9,%[dp])
-    vextracti32x4 $2, %zmm3, (%r9,%[dp],2)
-    vextracti32x4 $3, %zmm3, (%r9,%r11)
-    lea (%r9,%[dp],4), %r9
-    .endm
-    planes_store 4,5
-    planes_store 6,7
-    planes_store 8,9
-    .purgem planes_store
-
-# AVX2 joins two 16-byte stripes when each register holds several
-# planes. With four planes, VBMI writes full 16-byte runs to each.
-fragment LanePlanes parts item
-  target x86_64 cpu.avx2
-  operand scratch src dst total
-  clobber rdx r9 r10 r11 ymm[0..15]
-  instructions
-    .irp i,6,7,8,9,10,11,12,13,14
-    vbroadcasti128 2f+(\i-6)*16(%rip), %ymm\i
-    .endr
-  expand PlaneBlocks parts item 16 3 ShufflePlanes
-
-fragment WidePlanes parts item
-  target x86_64 cpu.avx512vbmi
-  operand scratch src dst total
-  clobber rdx r9 r10 r11 zmm[0..10]
-  instructions
-    .irp i,4,5,6,7,8,9
-    vmovdqu64 2f+(\i-4)*64(%rip), %zmm\i
-    .endr
-  expand PlaneBlocks parts item 64 2 PermutePlanes
-  expand LanePlanes ..
+asm fragment X86Planes parts item
+  static for stripe vec load first masks end isa in [64 zmm vmovdqu64 4 2 10 avx512vbmi, 16 ymm vbroadcasti128 6 3 15 avx2]
+    static if stripe == 16 || parts == 12
+      target x86_64 cpu.{isa}
+      operand scratch src dst total
+      clobber rdx r9 r10 r11 {vec}[0..{end}]
+      instructions
+        static let planes = parts / 3
+        static let span = stripe / planes
+        static let step = if span < 16 then 2 * span else span
+        static let count = 3 * masks
+        static for i in ..count
+          static let reg = first + i
+          {load} 2f+{i}*{stripe}(%rip), %{vec}{reg}
+        lea -1(%[total]), %rdx
+        and $({step}-1), %edx
+        inc %edx
+        lea (%[dp],%[dp],2), %r11
+        1: mov %[dst], %r9
+        expand SeparatePlanes ..
+        add %rdx, %[dst]
+        imul ${parts}, %rdx, %r10
+        add %r10, %[src]
+        sub %rdx, %[total]
+        mov ${step}, %edx
+        jne 1b
+        jmp 3f
+        2:
+        expand PlaneMasks ..
+        3:
 
 # Separate alternating cells in two successive vectors.
-fragment Unzip first second low high cells cell
-  |> uzp1 v{low}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
-  |> uzp2 v{high}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
+asm fragment Unzip first second low high cells cell
+  uzp1 v{low}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
+  uzp2 v{high}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
 
-fragment SplitPair first second cells cell
+asm fragment SplitPair first second cells cell
   expand Unzip .. 4 5 cells cell
-  | st1 {v4.16b}, [x13], %[dp]
-  | st1 {v5.16b}, [x13], %[dp]
+  st1 {v4.16b}, [x13], %[dp]
+  st1 {v5.16b}, [x13], %[dp]
 
-fragment SplitFour first second third fourth cells cell
+asm fragment SplitFour first second third fourth cells cell
   # Split the low and high halves before extracting each byte.
   expand Unzip .. 0 1 8 h
   expand Unzip third fourth 2 3 8 h
   expand SplitPair 0 2 ..
   expand SplitPair 1 3 ..
 
-# Each field already fills an output register. Issue independent stores.
-fragment TripleStep_3 lanes field cells cell
-  instructions
+# LD3 separates three fields per record. As the number of planes
+# grows, split each field until it fills a destination vector.
+asm fragment ArmPlanes parts item field cell
+  static let lanes = 48 / (parts * item)
+  static let cells = 16 / item
+  static if parts == 3
     lsl x13, %[dp], #1
-    |> 1: ld3 {v16.{lanes}{field}-v18.{lanes}{field}}, [%[src]]
+    1: ld3 {v16.{lanes}{field}-v18.{lanes}{field}}, [%[src]]
     str q16, [%[dst]]
     str q17, [%[dst], %[dp]]
     str q18, [%[dst], x13]
-
-fragment ReadTwoTriples lanes field
-  instructions
+  static else
     1: mov x13, %[src]
-    |> ld3 {v16.{lanes}{field}-v18.{lanes}{field}}, [x13], #48
-    |> ld3 {v19.{lanes}{field}-v21.{lanes}{field}}, [x13], #48
-
-fragment TripleStep_6 lanes field cells cell
-  expand ReadTwoTriples ..
-  | mov x13, %[dst]
-  expand SplitPair 16 19 ..
-  expand SplitPair 17 20 ..
-  expand SplitPair 18 21 ..
-
-fragment TripleStep_12 lanes field cells cell
-  expand ReadTwoTriples ..
-  instructions
-    ld3 {v22.4s-v24.4s}, [x13], #48
-    ld3 {v25.4s-v27.4s}, [x13], #48
+    static let groups = parts / 3
+    static for i in ..groups
+      static let first = 16 + 3*i
+      static let last = first + 2
+      ld3 {v{first}.{lanes}{field}-v{last}.{lanes}{field}}, [x13], #48
     mov x13, %[dst]
-  expand SplitFour 16 19 22 25 ..
-  expand SplitFour 17 20 23 26 ..
-  expand SplitFour 18 21 24 27 ..
+    static for first second third fourth in [16 19 22 25, 17 20 23 26, 18 21 24 27]
+      static if parts == 6
+        expand SplitPair ..
+      static else
+        expand SplitFour ..
 
-# LD3 separates three fields per record. Split each wider field into
-# adjacent planes until every destination lane holds one complete cell.
-family TripleKernel parts item lanes field cells cell kernel
+# Column count, cell width, LD3 and UZP lane shapes.
+static table PlaneShapes
+  3 1 b b, 3 2 h h,
+  3 4 s s, 6 1 h b,
+  6 2 s h, 12 1 s b
+
+static for parts item field cell in PlaneShapes
   private asm fn planes_{parts}_{item}:Columns
-    expand kernel parts item
+    expand X86Planes parts item
     target aarch64 __ARM_NEON __AARCH64EL__
     operand scratch src dst total
     clobber x12 x13 v[0..6] v[16..28]
@@ -472,8 +412,7 @@ family TripleKernel parts item lanes field cells cell kernel
       sub x12, %[total], #1
       and x12, x12, #15
       add x12, x12, #1
-    expand TripleStep_{parts} lanes field cells cell
-    instructions
+      expand ArmPlanes ..
       madd %[src], x12, %[columns], %[src]
       add %[dst], %[dst], x12
       subs %[total], %[total], x12
@@ -481,17 +420,8 @@ family TripleKernel parts item lanes field cells cell kernel
       b.ne 1b
   end
 
-# Column count, cell width, LD3 and UZP lane shapes, and x86 kernel.
-static table PlaneShapes
-  3 1 16 b 16 b LanePlanes, 3 2 8 h 8 h LanePlanes,
-  3 4 4 s 4 s LanePlanes, 6 1 8 h 16 b LanePlanes,
-  6 2 4 s 8 h LanePlanes, 12 1 4 s 16 b WidePlanes
-
-static for parts item lanes field cells cell kernel in PlaneShapes
-  instantiate TripleKernel ..
-
 private triple_columns dst src dp total columns size
-  static for parts item _ _ _ _ _ in PlaneShapes
+  static for parts item _ _ in PlaneShapes
     if columns == parts && size == item
       invoke planes_{parts}_{item} .. ?
       return
@@ -499,84 +429,79 @@ private triple_columns dst src dp total columns size
 
 # The tile holds 16 rows. Only its fitted columns are read or stored.
 asm fragment ByteStripX86 span load
-  | 1: mov %[dst], %%r9
+  1: mov %[dst], %r9
   static for i in ..8
-    |> {load} (%[src]), %%xmm{i}
+    {load} (%[src]), %xmm{i}
     static if span == 16
-      |> vinserti128 $1, (%[src],%[sp],8), %%ymm{i}, %%ymm{i}
-    static if span < 16
-      instructions
-        {load} (%[src],%[sp],8), %xmm8
-        vinserti128 $1, %xmm8, %ymm{i}, %ymm{i}
-    | add %[sp], %[src]
+      vinserti128 $1, (%[src],%[sp],8), %ymm{i}, %ymm{i}
+    static else
+      {load} (%[src],%[sp],8), %xmm8
+      vinserti128 $1, %xmm8, %ymm{i}, %ymm{i}
+    add %[sp], %[src]
   expand ExchangeRows 32 ymm 8 1 8
   static let pairs = span / 2
   static for pair in ..pairs
     static let i = 8 + pair
-    instructions
-      vpermq $0xd8, %ymm{i}, %ymm{i}
-      vmovdqu %xmm{i}, (%r9)
-      vextracti128 $1, %ymm{i}, (%r9,%[dp])
-      lea (%r9,%[dp],2), %r9
-  instructions
-    lea (%[src],%[sp],8), %[src]
-    add $16, %[dst]
-    sub $16, %[rows]
-    jne 1b
+    vpermq $0xd8, %ymm{i}, %ymm{i}
+    vmovdqu %xmm{i}, (%r9)
+    vextracti128 $1, %ymm{i}, (%r9,%[dp])
+    lea (%r9,%[dp],2), %r9
+  lea (%[src],%[sp],8), %[src]
+  add $16, %[dst]
+  sub $16, %[rows]
+  jne 1b
 
 # A narrow tile packs two rows eight places apart. A full tile
 # combines the two register banks after the common exchange.
 asm fragment ByteStripArm span lane
-  instructions
-    mov x9, %[src]
-    mov x10, %[dst]
-    mov x11, %[rows]
-    1: mov x12, x10
+  mov x9, %[src]
+  mov x10, %[dst]
+  mov x11, %[rows]
+  1: mov x12, x10
   static if span < 16
-    | add x13, x9, %[sp], lsl #3
-  static if span == 16
-    | add x13, x10, %[dp], lsl #3
+    add x13, x9, %[sp], lsl #3
+  static else
+    add x13, x10, %[dp], lsl #3
   static for offset in [0, 8]
     static if offset < span
       static for i in ..8
         static if span == 4
-          instructions
-            ldr s{i}, [x9]
-            add x9, x9, %[sp]
-        static if span >= 8
-          |> ld1 {v{i}.{span}b}, [x9], %[sp]
+          ldr s{i}, [x9]
+          add x9, x9, %[sp]
+        static else
+          ld1 {v{i}.{span}b}, [x9], %[sp]
         static if span < 16
           static let at = 8 / span
-          |> ld1 {v{i}.{lane}}[{at}], [x13], %[sp]
+          ld1 {v{i}.{lane}}[{at}], [x13], %[sp]
       static let bank = 16 + offset
       expand ExchangeRows 0 v 8 1 bank
   static if span < 16
-    | mov x9, x13
+    mov x9, x13
   static let count = if span > 8 then 8 else span
   static for col in ..count
     static let i = 16 + col
     static if span == 16
       static let partner = i + 8
       expand ExchangePair 0 8 v{i} v{partner} v0 v1
-      instructions
-        st1 {v0.16b}, [x12], %[dp]
-        st1 {v1.16b}, [x13], %[dp]
-    static if span < 16
-      |> st1 {v{i}.16b}, [x12], %[dp]
-  instructions
-    add x10, x10, #16
-    subs x11, x11, #16
-    b.ne 1b
+      st1 {v0.16b}, [x12], %[dp]
+      st1 {v1.16b}, [x13], %[dp]
+    static else
+      st1 {v{i}.16b}, [x12], %[dp]
+  add x10, x10, #16
+  subs x11, x11, #16
+  b.ne 1b
 
 static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
   private asm fn byte_strip_{span} dst src dp sp rows
     target x86_64 cpu.avx2
     operand scratch src dst rows
     clobber r9 ymm[0..16]
-    expand ByteStripX86 span load
+    instructions
+      expand ByteStripX86 ..
     target aarch64 __ARM_NEON __AARCH64EL__
     clobber x[9..14] v[0..8] v[16..32]
-    expand ByteStripArm span lane
+    instructions
+      expand ByteStripArm ..
   end
 
 # complete_matrix checks the packed extent n * parts and the planar
