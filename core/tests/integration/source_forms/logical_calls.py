@@ -408,11 +408,13 @@ fn caller initial -> sum other cursor
   buckets[0] = 7
   buckets[1] = 9
   i = initial
-  buckets[next(edit i)?] .= pair(next(edit i)?)?
+  buckets[i16(next(edit i)?)] .= pair(next(edit i)?)?
+  at = initial
+  buckets[at] .= pair(next(edit at)? + 1)?
   sum other cursor = buckets[0] buckets[1] i
 """, [WORD])
-    assert observe(fn, 0) == (8, 9, 2)
-    assert observe(fn, 1) == (7, 11, 3)
+    assert observe(fn, 0) == (9, 9, 2)
+    assert observe(fn, 1) == (7, 13, 3)
     check_framed(work)
 
 

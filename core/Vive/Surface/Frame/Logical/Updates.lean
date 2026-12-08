@@ -86,14 +86,14 @@ def read : Parse Fields := do
 /-- Like the cursor, use the final marker at the end of the stream. -/
 def tokenAt (ts : Array Token) (i : Nat) := if h : i < ts.size then ts[i] else ts.back!
 
-/-- A private slot preserves the selected index before any field writes. -/
+/-- A private slot preserves the index and its integer type before any writes. -/
 def capture (ts : Array Token) (target : Span) (dest out : Array Token) :
     List Span → Array Token × Array Token
   | [] => (dest ++ ts.extract target.start target.stop,out)
   | index :: more =>
     let at_ := (tokenAt ts (index.start-1)).toSite.token
     let slot := at_ (privateSymbol (privateStem ++ s!"#index{index.start}"))
-    let out := out ++ #[at_ "let",slot,at_ ":",at_ "word",at_ "="] ++
+    let out := out ++ #[slot,at_ ":="] ++
       ts.extract index.start index.stop ++ #[at_ ";"]
     let dest := (dest ++ ts.extract target.start index.start).push slot
     capture ts {target with start := index.stop} dest out more
@@ -135,7 +135,10 @@ private def callAssignment (marker : Nat) : Parse (Span × List Span × Nat) := 
   Surface.expect ")"
   discard <| Surface.accept "?"
   Surface.expect ";"
-  return (target,indices,args)
+  -- The assignment reader retains named indices across intervening edits.
+  -- Save every dynamic index if a later index may itself change an earlier one.
+  let singleNames := indices.all fun i => i.stop == i.start+1
+  return (target,if singleNames then [] else indices,args)
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
