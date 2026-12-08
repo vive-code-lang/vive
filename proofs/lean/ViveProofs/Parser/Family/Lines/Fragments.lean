@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Declarations
+import ViveProofs.Parser.Family.Lines.Defaults
 import ViveProofs.Parser.Family.Lines.Staged
 import ViveProofs.Parser.Family.Fragment.Series
 import ViveProofs.Parser.Family.Fragment.Locals
@@ -95,7 +96,7 @@ theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) 
   obtain ⟨scope,vals⟩ : Environment u.bindings ∧ Saved u := by
     obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
     dsimp only [Saved,Fragment.scopedIn]
-    exact ⟨scopedBindings (arguments parsed) _ _,(saved parsed).scoped_⟩
+    exact ⟨completed (scopedBindings (arguments parsed) _ _) (omitted parsed).scoped,(saved parsed).scoped_⟩
   have books : Projection.Available u.books := by rw [h.2.1.collections]; exact defs.2
   obtain ⟨rows,got,rfl⟩ := h.2.2
   exact (assigned scope vals line).append (provided got (defs.1 _ _ h.2.1.resolved.1) scope books (indentation_ line))

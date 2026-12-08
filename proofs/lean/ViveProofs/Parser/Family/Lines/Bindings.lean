@@ -10,6 +10,20 @@ open Std (HashMap)
 
 def Environment (env : HashMap String String) := ∀ (key v : String), env[key]? = some v → Single v
 
+theorem Environment.erase (h : Environment env) (k : String) : Environment (env.erase k) := by
+  intro key w eq
+  rw [HashMap.getElem?_erase] at eq
+  split at eq
+  · cases eq
+  · exact h _ _ eq
+
+theorem Environment.insert (h : Environment env) (k : String) (a : Single v) : Environment (env.insert k v) := by
+  intro key w eq
+  rw [HashMap.getElem?_insert] at eq
+  split at eq
+  · cases Option.some.inj eq; exact a
+  · exact h _ _ eq
+
 theorem many {xs : List (String × String)} (h : Environment env) (values : ∀ x ∈ xs, Single x.2) :
     Environment (env.insertMany xs) := by
   induction xs generalizing env with
@@ -18,12 +32,7 @@ theorem many {xs : List (String × String)} (h : Environment env) (values : ∀ 
     obtain ⟨n,v⟩ := item
     obtain ⟨one,rest⟩ := List.forall_mem_cons.mp values
     rw [HashMap.insertMany_cons]
-    apply ih _ rest
-    intro key w eq
-    rw [HashMap.getElem?_insert] at eq
-    split at eq
-    · cases Option.some.inj eq; exact one
-    · exact h _ _ eq
+    exact ih (h.insert n one) rest
 
 theorem environment (names : List String) (h : Written values) :
     Environment (HashMap.ofList (names.zip values)) := by
