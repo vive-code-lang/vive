@@ -73,6 +73,11 @@ python3 benchmarks/studies/core/compiler_exports/package_graphs.py native inputs
 python3 benchmarks/studies/core/compiler_exports/package_graphs.py native inputs 2048 --admit-only --edits 1
 ```
 
+Switch from `inputs` to `values` to put the same sum in a private
+worker. Its caller forwards the whole input list by value. This adds
+the cost of binding a call and setting up private copies in both frames.
+After an edit the caller keeps its original source.
+
 For any `native` shape, `--core` and `--compare-core` can also
 name the `vive` commands from two installed wheels. Use the same
 kind of build for both. The process clock includes the time to start

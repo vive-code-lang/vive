@@ -130,10 +130,15 @@ fn entry0(n:word) -> result:word
 def native_source(shape, size):
     if shape in ('wrapping', 'checked'):
         return ['entry0'], forwarded(size, shape == 'checked')
-    if shape == 'inputs':
+    if shape in ('inputs', 'values'):
         names = [f'x{i}' for i in range(size)]
-        header = f"defaults word wrapping\nfn entry0 {' '.join(names)} -> result\n  result = 7\n"
-        return ['entry0'], header + ''.join(f'  result += {name}\n' for name in names)
+        if shape == 'values':
+            header = f"signature Inputs val {' '.join(names)}\nprivate fn add_inputs ..Inputs"
+            call = "fn entry0 ..Inputs => add_inputs(..)?\n"
+        else:
+            header, call = f"fn entry0 {' '.join(names)}", ""
+        body = ''.join(f'  result += {name}\n' for name in names)
+        return ['entry0'], f"defaults word wrapping\n{header} -> result\n  result = 7\n{body}{call}"
     entries = [f'entry{i}' for i in range(size)]
     frame = ' in n:word out?:word ok = out err =\n'
     fanout = shape == 'fanout'
@@ -148,7 +153,7 @@ def native_source(shape, size):
 
 
 def probes(shape, size, delta):
-    if shape == 'inputs':
+    if shape in ('inputs', 'values'):
         args = tuple(range(size))
         yield args, (delta + sum(args)) % 2**64
     elif shape in ('wrapping', 'checked'):
@@ -191,9 +196,9 @@ def edits(work, shape, size, count, tools, *, admit_only=False):
             lib = ctypes.CDLL(str(library))
             for name in entries:
                 call = getattr(lib, 'vive_' + name)
-                call.argtypes = [word] * (size if shape == 'inputs' else 1) + [ctypes.POINTER(word)]
                 call.restype = ctypes.c_bool
                 for args, expected in probes(shape, size, delta):
+                    call.argtypes = [word] * len(args) + [ctypes.POINTER(word)]
                     value = word(19)
                     ok = call(*args, value)
                     want = (False, 19) if expected is None else (True, expected)
@@ -204,7 +209,7 @@ def edits(work, shape, size, count, tools, *, admit_only=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('family', choices=['word', 'logical', 'policy', 'native'])
-    parser.add_argument('shape', choices=['chain', 'diamond', 'fanout', 'inputs', 'wrapping', 'checked'])
+    parser.add_argument('shape', choices=['chain', 'diamond', 'fanout', 'inputs', 'values', 'wrapping', 'checked'])
     parser.add_argument('size', type=int, help='packages (3k+1 for k diamonds), exports or inputs')
     parser.add_argument('--core', type=Path, default=ROOT / 'core', help='built Core directory or installed vive command for native edits')
     parser.add_argument('--compare-core', type=Path, help='interleave native edits with another Core directory or vive command')
@@ -215,7 +220,7 @@ if __name__ == '__main__':
         work = Path(tmp)
         if args.family == 'native':
             if args.shape == 'diamond':
-                parser.error('native edits use chain, fanout, inputs, wrapping or checked')
+                parser.error('native edits use chain, fanout, inputs, values, wrapping or checked')
             tools = {'before': args.compare_core.resolve()} if args.compare_core else {}
             tools['current'] = args.core.resolve()
             row = edits(work, args.shape, args.size, args.edits, tools, admit_only=args.admit_only)
