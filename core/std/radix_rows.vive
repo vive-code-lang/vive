@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import owned_vector.vive
+import radix_sort.vive
+
+# Large inputs reach the first descent before any insertion writes.
+fragment RadixRows rows columns local change pos scratch
+  change = 0
+  expand RadixProbe rows.len pos rows[pos] columns change
+  using scratch := vector_filled(rows.len, rows[0])?
+  expand RadixPasses rows.len pos rows[pos] scratch[pos] columns change
+
+family StableRadixRows name rows columns
+  places: word
+  arithmetic wrapping
+
+  private name rows
+    expand RadixRows rows columns

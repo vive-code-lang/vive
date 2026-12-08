@@ -19,7 +19,7 @@ fragment InsertionSort first end pos cell item prior local i
       ..body
     if pos != i then cell = item
 
-fragment RadixOrder length index left right columns change local diff boundaries runs bit tail distance polarity small rank column item prior less a b side previous ordered direction src dst next shift mask bins scatter prefix j count i digit
+fragment RadixProbe length index left columns change local small rank column item prior less a b
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to
   # every comparison, so switch to buckets sooner for multiple keys.
@@ -37,6 +37,8 @@ fragment RadixOrder length index left right columns change local diff boundaries
     return
 
   radix:
+
+fragment RadixPasses length index left right columns change local diff boundaries runs bit tail distance polarity column item side previous ordered direction src dst next shift mask bins scatter prefix j count i digit
   side = 0
   static for column in columns
     polarity = 0
@@ -90,6 +92,10 @@ fragment RadixOrder length index left right columns change local diff boundaries
     for index in ..length
       left = right
 
+fragment RadixOrder length index left right columns change
+  expand RadixProbe length index left columns change
+  expand RadixPasses length index left right columns change
+
 # Stable order by unsigned key projections, least significant first.
 # The mask covers every varying bit of the first projection.
 family StableRadixSort name Inputs length index left right columns
@@ -101,4 +107,3 @@ family StableRadixSort name Inputs length index left right columns
 
   private name ..Inputs
     {name}_with_mask(.., 0)?
-

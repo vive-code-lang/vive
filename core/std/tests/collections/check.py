@@ -282,8 +282,11 @@ def main():
         assert check(root, 'group-churn', group_churn(root)) == 1
         assert check(root, 'full-probe-cycle', full_probe_cycle(root)) == 1
         assert check(root, 'bit-counts', bit_counts(root)) == 0
-        for name in ('orders', 'radix', 'indices'):
+        for name in ('orders', 'indices'):
             check(root, name, Path(__file__).with_name(name + '.vive').read_text())
+        radix = Path(__file__).with_name('radix.vive').read_text()
+        check(root, 'radix', radix + '  verify_sort(0)?\n')
+        check(root, 'radix-refused', radix + '  verify_sort(1)?\n', ('--allocation-fails',))
         check_rejected(root)
         for lib, name in [('vector', 'vec'), ('sequence', 'seq'), ('hash_map', 'map'), ('hash_set', 'set')]:
             flags = ('--deny', '0', '1') if name in ('vec', 'seq') else ('--deny', '17', '0')

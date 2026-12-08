@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std/radix_sort.vive
+import std/radix_rows.vive
 places: word
 
 # Sort the IDs without moving their keys. Each key occurs six times.
@@ -9,6 +9,25 @@ private timestamp ..Batch id:u32 => rows[id].time
 private station_id ..Batch id:u32 => rows[id].station ^ mask
 
 instantiate StableRadixSort order Batch count i rows[i].id rows[i].spare [timestamp station_id]
+
+signature edit: scratch:mutview<Row>
+private station value:Row => value.station
+instantiate StableRadixRows by_station scratch [station]
+
+fn verify_sort(denied:word)
+  let rows:Row[36] = ..0
+  by_station(edit rows[0, 0])?
+  for i in ..36
+    rows[i].station = i % 6
+    rows[i].id = u32(i)
+  if try by_station(edit rows[..])
+    guard !denied
+    for i in ..36
+      guard rows[i].id == i / 6 + 6 * (i % 6), rows[i].station == i / 6
+  else
+    guard denied
+    for i in ..36
+      guard rows[i].id == i, rows[i].station == i % 6
 
 fn main()
   let rows:Row[36] = ..0

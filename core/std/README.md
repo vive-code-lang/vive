@@ -375,6 +375,20 @@ A nonzero mask **must include every varying bit of the first key**
 (`timestamp` here). Zero requests discovery. The sorter finds the varying
 bits of each remaining key.
 
+For contiguous rows, `StableRadixRows` from `std.radix_rows` owns the temporary
+storage. Supply the editable row parameter from the current signature. Keys
+still run from least to most significant.
+
+```vive
+signature edit: readings:mutview<Reading>
+instantiate StableRadixRows sort_readings readings [timestamp station_id]
+```
+
+Empty, short and ordered inputs need no workspace. On larger inputs the first
+inversion triggers one allocation of `readings.len` rows before any insertion
+writes. A refused allocation leaves the rows intact. The workspace is released
+on success or refusal. Later projection failures preserve earlier edits.
+
 Supply key functions that return the same result for a given item
 throughout the sort. If a checked read, write or projection refuses,
 earlier edits remain visible. For an owner whose residents cannot be

@@ -5,7 +5,7 @@ sources = []
 templates = """
   acquire bit_indices bitmap byte_layouts byte_lookup_api byte_ranges byte_views
   catalog_rows compact_float_bits float_int ieee_order indexed_heap native/flushed_f32
-  partition_point radix_sort record_fields segments slot_links slot_pool
+  partition_point radix_rows radix_sort record_fields segments slot_links slot_pool
   slot_state small_buffer strided_layout transpose_api view_fold
 """
 
