@@ -619,8 +619,9 @@ mutual
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
     else if next == "[" || form == .indexed then
       store false
-    else if logical.isSome && ["fail","return"].contains t.text then
-      discard take; logicalExit t logical.get!
+    else if logical.isSome && Logical.Terminal.exitHead t.text then
+      let call ← if t.text == Logical.Terminal.contextual then hasCall (← callTarget next) else pure false
+      logicalExit (← syntaxP (Logical.Terminal.readExit call)) logical.get!
     else if t.text == "return" && next != "(" then
       discard take; returns t.toSite
     else if t.text == "goto" && next != "(" then

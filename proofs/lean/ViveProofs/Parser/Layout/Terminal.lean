@@ -60,9 +60,9 @@ theorem synthetic {keyword : String} {ts : Array Token} (live : i < ts.size) :
   exact Array.getElem_mem live
 
 def spelling (ts : Array Token) (i : Nat) :=
-  ts[i]!.toSite.token "return" :: ts.toList.drop i
+  ts[i]!.toSite.token (Frame.Logical.Terminal.marker ts[i]!) :: ts.toList.drop i
 
-theorem inserted (live : i < ts.size) : (result (ts.extract i ts.size)).toList = spelling ts i := by
+theorem inserted (live : i < ts.size) : (result (ts.extract i ts.size) (Frame.Logical.Terminal.marker ts[i]!)).toList = spelling ts i := by
   have found : 0 < (ts.extract i ts.size).size := by simp; omega
   have token : (ts.extract i ts.size)[0]! = ts[i]! := by
     rw [getElem!_pos (ts.extract i ts.size) 0 found, Array.getElem_extract, getElem!_pos ts i live]

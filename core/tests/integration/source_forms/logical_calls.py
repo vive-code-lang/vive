@@ -1169,6 +1169,24 @@ fn caller n target -> position stop, kind=0
     assert observe(fn, 3, 2) == (3, 3, 1)
 
 
+def check_rule_fallback_names(work):
+    fn = export(work, """places: word
+private first flag fail =>
+  flag => 7
+  fail
+private second flag =>
+  flag => 9
+  fail
+fn caller flag value -> a b accepted
+  a = first(.., fail:value)?
+  if try second(.., b) return a b 1
+  return a value 0
+""", [WORD, WORD])
+    check_framed(work)
+    assert observe(fn, 1, 5) == (7, 9, 1)
+    assert observe(fn, 0, 5) == (5, 5, 0)
+
+
 def check_braced_rules(work):
     fn = export(work, """frame module rules;
 fn caller(x:word, y:word) -> a:word, b:word, flag:word=0 {
@@ -4132,7 +4150,7 @@ def main():
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
-        check_edit_defaults, check_qualified_inputs, check_anonymous_results, check_terminal_results, check_ordered_value, check_early_rules, check_braced_rules, check_alias_order, check_generic_order,
+        check_edit_defaults, check_qualified_inputs, check_anonymous_results, check_terminal_results, check_ordered_value, check_early_rules, check_rule_fallback_names, check_braced_rules, check_alias_order, check_generic_order,
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,

@@ -90,7 +90,7 @@ def preceding? (ts : Array Token) (stop : Nat) : Option (Arm stop) := do
   selection? ts start stop
 
 def finalValue (ts : Array Token) (start stop : Nat) :=
-  value ts start stop (call := (preceding? ts start).isSome)
+  value ts start stop (preceding? ts start).isSome
 
 /-- Exclude nested exits and never move the source end marker. -/
 def start? (ts : Array Token) : Option Nat := do
@@ -100,14 +100,29 @@ def start? (ts : Array Token) : Option Nat := do
   guard (ts[i]!.column == ts[0]!.column && finalValue ts i stop)
   return i
 
-def result (ts : Array Token) := #[ts[0]!.toSite.token "return"] ++ ts
+/-- In an ordered choice, a place named 'fail' may supply the fallback.
+    Let the procedure reader resolve an ambiguous exit in its actual scope. -/
+def contextual := "#`exit"
+
+def exitWord (text : String) := text == "return" || text == "fail"
+def exitHead (text : String) := exitWord text || text == contextual
+def marker (first : Token) := if exitWord first.text then contextual else "return"
+
+def readExit (callable : Bool) : Parse Token := do
+  let head ← take
+  if head.text != contextual then return head
+  let next ← peek
+  if exitWord next.text && !(← get).shadows next.text && !callable then take
+  else return head.toSite.token "return"
+
+def result (ts : Array Token) (head := "return") := #[ts[0]!.toSite.token head] ++ ts
 
 def mark (path : String) (ts : Array Token) : Except String (Array Token) := do
   if let some arm := preceding? ts (ts.size-1) then
     return ← failAt path ts[arm.arrow]!.toSite "S_SYNTAX"
       (arm.missing?.getD "expected a final fallback value after the last rule")
   let some i := start? ts | return ts
-  return ts.extract 0 i ++ result (ts.extract i ts.size)
+  return ts.extract 0 i ++ result (ts.extract i ts.size) (marker ts[i]!)
 
 end Terminal
 end Vive.Surface.Frame.Logical

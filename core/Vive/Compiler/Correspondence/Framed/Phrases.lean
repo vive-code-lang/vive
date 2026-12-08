@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Parameters
+import Vive.Surface.Frame.Logical.Terminal
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.TupleColumns
 import Vive.Surface.Syntax.Lists
@@ -347,7 +348,9 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .usingPlace ⟨place,none,initial⟩ failureOnly (op == ":=")
   if first == "let" && next != "(" then discard take; return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
-  if logical && ["return", "fail"].contains first then discard take; return ← values ctx (first == "return")
+  if logical && Frame.Logical.Terminal.exitHead first then
+    let t ← Frame.Logical.Terminal.readExit (first == Frame.Logical.Terminal.contextual && (ctx.callable? next).isSome)
+    return ← values ctx (t.text == "return")
   if first == "return" && next != "(" then discard take; return ← exit
   if first == "guard" then
     discard take

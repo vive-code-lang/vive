@@ -59,7 +59,7 @@ def Statement.results? (declared : Option Surface.Frame.LogicalExits) : Statemen
   | s => s.tuple?
 
 def writtenExit (phrase : Phrase) :=
-  phrase.head?.any fun t => t.val.text == "return" || t.val.text == "fail"
+  phrase.head?.any fun t => Surface.Frame.Logical.Terminal.exitHead t.val.text
 
 structure ReturnSite where
   header : Phrase
