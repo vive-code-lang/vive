@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std/scratch.vive
+places: word
+
+struct Cell count index
+
+private measured(edit dst:mutview<word>, count:word) =>
+  dst[0] += 1
+  count
+
+fn store(edit dst:mutview<word>, count refuse:word)
+  expand WithScratch cells Cell 3 (measured(edit dst, count)?)
+    guard cells.len == count
+    for i, place cell in cells
+      guard !cell.count, !cell.index
+      cell.count = i + 1
+    for cell in cells
+      dst[1] += cell.count
+    guard !refuse
+
+fn verify(denied:word)
+  let dst:word[2] = ..0
+  store(edit dst[..], 0 0)?
+  store(edit dst[..], 3 0)?
+  if try store(edit dst[..], 4 1)
+    guard 0
+  if try store(edit dst[..], 4 0)
+    guard !denied, dst[1] == 26
+  else
+    guard denied, dst[1] == 6
+  guard dst[0] == 4
+
+fn main()

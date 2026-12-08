@@ -275,6 +275,7 @@ without changing the borrowed views. See [assembly operands](../tools/native.md)
 | Generate reproducible pseudorandom numbers | [Philox4x32-10](#generate-a-philox4x32-10-block), [SplitMix64](#mix-a-splitmix64-state-word) |
 | Read or write a data format | [Decimal, JSON strings, and binary frames](serialization.md) |
 | Pass behavior to a library | [Associated types, callable state, and dispatch](accumulate.md) |
+| Borrow an inline or allocated workspace | [Temporary rows](#borrow-temporary-rows) |
 | Choose a storage layout | [Fixed integers and ranges](../tests/integration/integers/README.md), [arrays and boxes](../tests/integration/objects/README.md), [object views](../tests/integration/object_views/README.md), [allocators](../tests/integration/allocators/README.md) |
 | Use files, TCP, clocks, arguments, or processes | [Host operations](os.md) |
 | Take, edit and put back an owned item | [UpdateSlot](acquire.vive), [success and refusal](../design/packages.md#keep-private-state-between-c-or-c-calls) |
@@ -401,6 +402,23 @@ copied, use [the stable vector sort](stable_sort.vive).
 `InsertionSort`. Its body can `break` when the preceding item is
 already in order. `OpenInsertion` shifts items the same way, leaving
 you a position where you can store a new item.
+
+### Borrow temporary rows
+
+`WithScratch` from [`std.scratch`](scratch.vive) lends the body exactly
+the requested number of zeroed rows. Use a copyable row type that admits
+`..0`. In this example the local array fits five axes. A larger shape
+uses a temporary vector.
+
+```vive
+expand WithScratch axes Axis 5 shape.len
+  lay_out(edit axes, shape strides)?
+```
+
+The local capacity must be a positive literal. The length expression runs
+once. A window that fits the array, including an empty one, needs no
+allocation. Allocation refusal skips the body. Either exit releases the
+workspace and preserves writes already made to caller-owned data.
 
 ### Reduce a view to one value
 

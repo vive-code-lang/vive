@@ -284,9 +284,10 @@ def main():
         assert check(root, 'bit-counts', bit_counts(root)) == 0
         for name in ('orders', 'indices'):
             check(root, name, Path(__file__).with_name(name + '.vive').read_text())
-        radix = Path(__file__).with_name('radix.vive').read_text()
-        check(root, 'radix', radix + '  verify_sort(0)?\n')
-        check(root, 'radix-refused', radix + '  verify_sort(1)?\n', ('--allocation-fails',))
+        for name, probe in [('radix', 'verify_sort'), ('scratch', 'verify')]:
+            source = Path(__file__).with_name(name + '.vive').read_text()
+            check(root, name, source + f'  {probe}(0)?\n')
+            check(root, name + '-refused', source + f'  {probe}(1)?\n', ('--allocation-fails',))
         check_rejected(root)
         for lib, name in [('vector', 'vec'), ('sequence', 'seq'), ('hash_map', 'map'), ('hash_set', 'set')]:
             flags = ('--deny', '0', '1') if name in ('vec', 'seq') else ('--deny', '17', '0')
