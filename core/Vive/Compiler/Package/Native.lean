@@ -155,13 +155,13 @@ structure RenderPolicy where
   rows : RowOwners := {}
   sourceMembers : Std.HashSet String := {}
 
-def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
-    (inlineWorkers : Std.HashSet String := {}) (owners : RowOwners := {}) (sourceMembers : Std.HashSet String := {}) : Result (Option InlineHost) := do
+def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : RenderPolicy) :
+    Result (Option InlineHost) := do
   if recipe.inlineBodies.isEmpty then return none
   let root := recipe.root
   let symbol := recipe.symbol
   let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
-  let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol) owners
+  let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol) policy.rows
   let q ← graph.procedure root
   let stores := recipe.stateTypes
   -- The header needs all the ordinary types, but only descriptors for stores.
@@ -181,12 +181,13 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
     pure {Native.Layout.fromTypes graph types false with
                        namePrefix := l.layout.namePrefix, separate := true,
                        imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
-  let layout ← layout.withMembers graph sourceMembers
+  let layout ← layout.withMembers graph policy.sourceMembers
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
   let (unit,extents) ← (← localRecipe.emitted l).renderWithTypes (tables := localRecipe.tables graph) (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
-    (providerIncludes := includes headers layout recipe.inlineBodies) (inlineWorkers := inlineWorkers)
+    (providerIncludes := includes headers layout recipe.inlineBodies)
+    (inlineWorkers := policy.inlineWorkers.getD symbol {})
     (tableReads := {image? := l.rowImage?})
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
@@ -279,7 +280,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame declared
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
-    let embedded ← recipe.inlineHost? headers inlineWorkers options.rows options.sourceMembers
+    let embedded ← recipe.inlineHost? headers options
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
     let workers ← workerExports recipe l
@@ -319,18 +320,20 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let code : C.TranslationUnit := ⟨decls ++ [types] ++ seen.wordHelpers l ++ prototypes, bindings ++ definitions ++ defs⟩
   return ⟨code, host, embedded, remarks⟩
 
-/-- A header can own a temporary that the external entry never sees.
-    Give the package unit that temporary's disposer as well. -/
-def Recipe.prepareUnit (recipe : Recipe) (owners : RowOwners := {}) : Result (Checked × Native.Lowering) := do
-  let (g,l) ← recipe.prepare (owners := owners)
-  if recipe.inlineBodies.isEmpty || recipe.stateTypes.all l.layout.types.contains then return (g,l)
-  let layout ← Native.Layout.make l.graph (l.layout.types ++ recipe.stateTypes)
-  return (g, {l with layout := {layout with separate := true, runStores := l.layout.runStores}})
+/-- Finish the unit's layout before building any wrapper. A temporary
+    owned only by the inline body also needs a disposer in this unit. -/
+def Recipe.prepareUnit (recipe : Recipe) (policy : RenderPolicy) : Result (Checked × Native.Lowering) := do
+  let (graph,l) ← recipe.prepare (owners := policy.rows)
+  let layout ← if recipe.inlineBodies.isEmpty || recipe.stateTypes.all l.layout.types.contains then
+    pure l.layout
+  else do
+    let layout ← Native.Layout.make l.graph (l.layout.types ++ recipe.stateTypes)
+    pure {layout with separate := true, runStores := l.layout.runStores}
+  let layout ← layout.withMembers graph policy.sourceMembers
+  return (graph, {l with layout})
 
 def render (recipe : Recipe) (headers : ProviderHeaders := {}) (options : RenderPolicy := {}) : Result NativeProduct := do
-  let (graph, l) ← recipe.prepareUnit options.rows
-  let layout ← l.layout.withMembers graph options.sourceMembers
-  let l := {l with layout}
+  let (graph,l) ← recipe.prepareUnit options
   let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
   renderUnit recipe graph l types headers options
 

@@ -28,8 +28,8 @@ theorem local_parallel (q : CheckedProc) : Mask.concurrent q ↔ (Vive.Compiler.
     into the resulting separate C unit. Inlined header bodies have an
     admission excluding parallelism (Packages.Environment.stateless_iff). -/
 theorem packaged {r : Recipe} (host : r.host)
-    (prepared : r.prepareUnit = .ok (graph,l)) (needs : Mask.required graph)
-    (emitted : Vive.Compiler.Package.render r headers = .ok product) :
+    (prepared : r.prepareUnit policy = .ok (graph,l)) (needs : Mask.required graph)
+    (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
     ∃ q, graph.procedure r.root = .ok q ∧ ProtectedRoute r.symbol (l.toModule.symbol q.decl.name) product.code r.sharedFrame := by
   obtain ⟨_,_,q,_,h⟩ := ABI.Packages.assembled r host emitted
   cases Except.ok.inj (h.prepared.symm.trans prepared)
@@ -43,8 +43,8 @@ theorem packaged {r : Recipe} (host : r.host)
 
 /-- Reusing range checks preserves the cancellation scope of the ordinary entry. -/
 theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,reborrow) ∈ r.companions)
-    (prepared : r.prepareUnit = .ok (graph,l)) (needs : Mask.required graph)
-    (emitted : Vive.Compiler.Package.render r headers = .ok product) :
+    (prepared : r.prepareUnit policy = .ok (graph,l)) (needs : Mask.required graph)
+    (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
     ∃ q code, graph.procedure r.root = .ok q ∧
       code ∈ product.unit.definitions ∧ ProtectedRoute r.symbol (l.toModule.symbol q.decl.name) code
         (if form.prepared then form == .bound .dispatch else r.sharedFrame) := by
@@ -63,7 +63,7 @@ theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,rebor
 
 /-- Each executor assigned to a separate worker protects its invocation and publication. -/
 theorem packaged_executor {r : Recipe} (worker : r.host = false) (requested : frame ∈ r.splitFrames)
-    (prepared : r.prepareUnit policy.rows = .ok (graph,l)) (needs : Mask.required graph)
+    (prepared : r.prepareUnit policy = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
     ∃ q w, graph.procedure r.root = .ok q ∧
       HostABI.exportWrapper l.toModule q frame.symbol true false false
