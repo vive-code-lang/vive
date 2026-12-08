@@ -789,6 +789,11 @@ def word_frames():
     out = bytes(6) + bytes(n for n in range(4, 24) for _ in range(2)) + bytes(4)
     for row, count in [(3, 40), ((1 << 63) + 3, 41)]:
         yield Frame("double_row", (bytes(range(24)),), bytes(50), (row, count), count == 40, out)
+    limits = bytes(range(65, 200))
+    src = bytes((n * 5 + 2) % 256 for n in limits)
+    bins = bytes(min(((x - (c & 127)) & full) >> 2, c >> 3) for x, c in zip(src, limits))
+    yield Frame("distance_bins", (src, limits), bytes(len(bins)), (), True, bins)
+    yield Frame("distance_bins", (src[:-1], limits), bytes(len(bins)), (), False, bins[:-1] + bytes(1))
     # Carries cross vector boundaries. On a shifted write, the next
     # group must see the bytes published by its predecessor.
     bank = bytes((i * 37 + 3) % 256 for i in range(53))

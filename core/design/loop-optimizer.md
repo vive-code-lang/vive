@@ -395,6 +395,19 @@ For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/A
 
 The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infer a candidate width from narrow writes to full-width fields. It tests invariant inputs once and the actual fields as it reads them. A wider field resumes scalar execution at its read so that earlier writes stay visible. A refusal that rejoins the loop can bypass a test, so only a straight successful path qualifies.
 
+### Limit a shifted distance
+
+The loop in [`distance_bins`](../tests/integration/typed_lanes/words.vive)
+uses `min((x -% first) >> 2, limit)`. If `x < first`, wrapping
+subtraction produces a high value that belongs in the last bin.
+
+The compiler can do the comparison in a narrow lane of `w` bits
+when `x < 2^w` and `first + 4*limit ≤ 2^w`. An underflow still
+reaches the ceiling in that lane. This lets the loop cap the
+difference at `4*limit` before shifting. Other uses of the same
+subtraction keep its full value. The [proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+covers any constant shift and bounded per-lane origins and limits.
+
 ### Save every running minimum or maximum
 
 In [`running_peak`](../tests/integration/typed_lanes/words.vive),

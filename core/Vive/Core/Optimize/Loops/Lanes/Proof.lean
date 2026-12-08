@@ -454,6 +454,58 @@ theorem narrow_right (cmp : IR.Cmp) (x y : UInt64) (cap : Nat) (fits : y.toNat �
   simp only [Combine.eval,Combine.apply,UInt64.lt_iff_toNat_lt]
   split <;> omega
 
+private theorem clippedLowDistance (x y : UInt64) (width threshold : Nat)
+    (narrow : width ≤ 64) (input : x.toNat < 2^width) (space : y.toNat + threshold ≤ 2^width) :
+    min ((x-y).toNat &&& (2^width-1)) threshold = min (x-y).toNat threshold := by
+  rw [Nat.and_two_pow_sub_one_eq_mod]
+  by_cases h : y.toNat ≤ x.toNat
+  · have small : (x-y).toNat < 2^width := by
+      rw [UInt64.toNat_sub_of_le x y (UInt64.le_iff_toNat_le.mpr h)]
+      exact Nat.lt_of_le_of_lt (Nat.sub_le ..) input
+    rw [Nat.mod_eq_of_lt small]
+  have fits : 2^width ≤ 2^64 := Nat.pow_le_pow_right (by decide) narrow
+  have under : (x-y).toNat = 2^64 - y.toNat + x.toNat := by
+    rw [UInt64.toNat_sub, Nat.mod_eq_of_lt]
+    omega
+  have low : 2^width - y.toNat + x.toNat < 2^width := by omega
+  have align : (2^64-2^width) % 2^width = 0 :=
+    Nat.mod_eq_zero_of_dvd (Nat.dvd_sub (Nat.pow_dvd_pow 2 narrow) (Nat.dvd_refl _))
+  have trim : (x-y).toNat % 2^width = 2^width - y.toNat + x.toNat := by
+    have split : (x-y).toNat = (2^64-2^width) + (2^width-y.toNat+x.toNat) := by omega
+    rw [split, Nat.add_mod, align, Nat.zero_add, Nat.mod_mod, Nat.mod_eq_of_lt low]
+  rw [trim, under, Nat.min_eq_right (by omega), Nat.min_eq_right (by omega)]
+
+/-- Clamping the shifted unsigned distance is equivalent to clamping
+    its low lane at the scaled threshold before the shift. -/
+private theorem cappedDistance (x y : UInt64) (width amount limit : Nat)
+    (narrow : width ≤ 64) (input : x.toNat < 2^width)
+    (space : y.toNat + (limit <<< amount) ≤ 2^width) :
+    min ((x-y).toNat >>> amount) limit =
+      min ((x-y).toNat &&& (2^width-1)) (limit <<< amount) >>> amount := by
+  rw [clippedLowDistance x y width _ narrow input space]
+  simp only [Nat.shiftRight_eq_div_pow,Nat.shiftLeft_eq]
+  have step := Nat.two_pow_pos amount
+  by_cases h : (x-y).toNat < limit * 2^amount
+  · rw [Nat.min_eq_left (Nat.le_of_lt ((Nat.div_lt_iff_lt_mul step).mpr h)), Nat.min_eq_left (Nat.le_of_lt h)]
+  · have cap := Nat.le_of_not_gt h
+    rw [Nat.min_eq_right ((Nat.le_div_iff_mul_le step).mpr cap), Nat.min_eq_right cap, Nat.mul_div_cancel _ step]
+
+/-- The word operations in the lane lowerer retain the original minimum.
+    `amount` is the effective shift count, after the Core modulo. -/
+theorem cappedDistanceWord (x y stop : UInt64) (width amount : Nat)
+    (small : width < 64) (count : amount < 64) (input : x.toNat < 2^width)
+    (space : y.toNat + (stop.toNat <<< amount) ≤ 2^width) :
+    Combine.least.eval ((x-y) >>> amount.toUInt64) stop =
+      (Combine.least.eval ((x-y) &&& (2^width-1).toUInt64) (stop.toNat <<< amount).toUInt64) >>> amount.toUInt64 := by
+  apply UInt64.toNat_inj.mp
+  have sizes : 2^width < 2^64 := Nat.pow_lt_pow_of_lt (by decide) small
+  have countFits : amount < 2^64 := by omega
+  have maskFits : 2^width-1 < 2^64 := by omega
+  have stopFits : (stop.toNat <<< amount) < 2^64 := by omega
+  simpa only [Combine.least_nat, UInt64.toNat_shiftRight, UInt64.toNat_and, Nat.toUInt64, UInt64.toNat_ofNat',
+    Nat.mod_eq_of_lt countFits, Nat.mod_eq_of_lt count, Nat.mod_eq_of_lt maskFits, Nat.mod_eq_of_lt stopFits]
+    using cappedDistance x y width amount stop.toNat (Nat.le_of_lt small) input space
+
 @[simp] theorem Combine.greatest_nat (a b : UInt64) :
     (Combine.greatest.eval a b).toNat = max a.toNat b.toNat := by
   simp only [Combine.eval,Combine.apply,UInt64.lt_iff_toNat_lt]

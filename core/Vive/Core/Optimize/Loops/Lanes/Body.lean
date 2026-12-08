@@ -288,9 +288,6 @@ def Plan.fittedReduction (plan : Plan p) : Bool :=
 def Reduction.upper (r : Reduction) (plan : Plan p) : Nat :=
   StoredWord.argBound plan.wordBounds.get (Value.boundArg plan.wordBounds.get r.value)
 
-def storageBits (cap : Nat) :=
-  if cap < 2^8 then 8 else if cap < 2^16 then 16 else if cap < 2^32 then 32 else 64
-
 def Reduction.partialBits (r : Reduction) (plan : Plan p) (fitted : Bool) :=
   let cap := r.upper plan
   match r.op with

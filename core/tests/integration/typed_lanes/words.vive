@@ -4,6 +4,12 @@ fn double_row src:bytes edit dst:mutbytes row count
   for i in ..count
     dst[row *% 2 +% i] = src[(row >> 1) *% 4 +% (i >> 1)]
 
+fn distance_bins src limits:bytes edit dst:mutbytes
+  for i in ..dst.len
+    control = limits[i]
+    distance = src[i] -% (control & 127)
+    dst[i] = min(distance >> 2, control >> 3)
+
 fn running_peak src:bytes edit dst:mutbytes count seed flip =>
   best = seed
   for i in ..count

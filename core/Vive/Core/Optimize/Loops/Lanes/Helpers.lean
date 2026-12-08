@@ -228,8 +228,7 @@ private partial def enter (context : Context) (stack : List String) (active : Op
     return fun pc => parents[pc]!
   let count? := p.decl.tabulate.bind fun _ => context.imageCount? p.decl.name
   if count?.isSome then
-    let limits := state.body.upperWith (fun _ => StoredWord.wordMax) state.imageLimits
-    state := {state with imageLimits := limits}
+    state := state.withLimits
   let table? : Option Lap := do
     let count ← count?
     let (slot,result) ← match p.decl.args with
@@ -243,7 +242,7 @@ private partial def enter (context : Context) (stack : List String) (active : Op
         some (0,{signed := false, width})
       | _ => none
     let value ← state.read (.reg 0)
-    guard (value.capIn state.imageLimits [] < count)
+    guard (value.capIn state.limits [] < count)
     return state.term slot (.imageRead p.decl.name count result value)
   if let some found := table? then state := found
   else if let some leaf := p.decl.nativeLeaf then

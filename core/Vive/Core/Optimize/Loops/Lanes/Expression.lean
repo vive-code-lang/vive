@@ -210,6 +210,9 @@ private theorem recorded_limit (spans : List Span) (i : Nat) :
 @[inline] def Value.boundWith (bounds : StoredWord.Bounds) (limit : Nat → Nat) (v : Value) : Nat :=
   if let .input i := v then limit i else StoredWord.argBound bounds (v.boundArg bounds)
 
+def storageBits (cap : Nat) :=
+  if cap < 2^8 then 8 else if cap < 2^16 then 16 else if cap < 2^32 then 32 else 64
+
 def Value.capIn (bounds : StoredWord.Bounds) (spans : List Span) (v : Value) : Nat :=
   v.boundWith bounds (cursorLimit spans)
 
@@ -276,9 +279,12 @@ structure Lap where
   views : Array (Option ViewBinding)
   cursors : Array Nat
   mapperSteps : Nat
-  /-- Limits of the term prefix already inspected by an image read.
-      Helper expansion appends terms and forwards this prefix with the body. -/
-  imageLimits : StoredWord.Bounds := #[]
+  /-- Limits of an already inspected term prefix. Helper expansion
+      appends terms and forwards this prefix with the body. -/
+  limits : StoredWord.Bounds := #[]
+
+def Lap.withLimits (lap : Lap) : Lap :=
+  {lap with limits := lap.body.upperWith (fun _ => StoredWord.wordMax) lap.limits}
 
 def Lap.read (lap : Lap) : Arg → Option Value
   | .lit n => some (.literal n)
@@ -460,12 +466,46 @@ private def Body.restoredCast? (body : Body) (t : Test) (base : Value) (yes no :
   guard (if t.takeTrue then yes == sign && no == 0 else no == sign && yes == 0)
   return cast
 
+@[inline] private def Lap.append (lap : Lap) (term : Term) : Lap × Value :=
+  ({lap with body := lap.body.push term}, .term lap.body.terms.size)
+
 /-- Sign-extend the low 32 - shift bits using only the low dword. -/
 private def Lap.signExtend (lap : Lap) (x : Value) (shift : UInt64) : Lap × Value :=
   let k := Value.literal shift
-  let (body,v) := if shift == 0 then (lap.body,x) else
-    (lap.body.push (.binary .shl x k), Value.term lap.body.terms.size)
-  ({lap with body := body.push (.binary (.ashr .u32) v k)}, .term body.terms.size)
+  let (lap,v) := if shift == 0 then (lap,x) else lap.append (.binary .shl x k)
+  lap.append (.binary (.ashr .u32) v k)
+
+private structure CappedDistance where
+  input : Value
+  origin : Value
+  delta : Value
+  shift : Nat
+  stop : Value
+
+private def Body.shiftedDistance? (body : Body) (value stop : Value) : Option CappedDistance := do
+  let .binary .shr delta (.literal n) ← body.node? value | none
+  let .binary .sub x y ← body.node? delta | none
+  return ⟨x,y,delta,n.toNat % 64,stop⟩
+
+/-- For `min((x - y) >> k, n)`, the narrow result of an underflow
+    is at least `n << k` if `y + (n << k) ≤ 2^width`.
+    Clamp before shifting to keep the comparison and shift narrow. -/
+private def Lap.distance (lap : Lap) (term : Term) (a b : Value) : Lap × Value := Id.run do
+  let some ⟨x,y,delta,count,stop⟩ := lap.body.shiftedDistance? a b <|> lap.body.shiftedDistance? b a
+    | return lap.append term
+  let lap := lap.withLimits
+  let upper := fun v : Value => v.capIn lap.limits []
+  let threshold := upper stop <<< count
+  let width := storageBits (max (upper x) (upper y + threshold - 1))
+  unless width < storageBits (upper delta) do return lap.append term
+  let mask := Value.literal (2^width - 1).toUInt64
+  let (lap, low) := lap.append (.binary .band delta mask)
+  let k := Value.literal count.toUInt64
+  let (lap, bound) := match stop with
+    | .literal _ => (lap, Value.literal threshold.toUInt64)
+    | _ => lap.append (.binary .shl stop k)
+  let (lap, clipped) := lap.append (.select ⟨.lt,low,bound,true⟩ low bound)
+  return lap.append (.binary .shr clipped k)
 
 /-- Add one symbolic operation. Constant and identity copies retain
     their source value and need no node in the lane program. -/
@@ -476,12 +516,10 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
     if let some x := lap.body.magnitude32? mag then
       -- Fixed arithmetic rounds to nearest. The two signed casts are
       -- symmetric under negation and have the same inexact flag.
-      let i := lap.body.terms.size
-      let sx := lap.body.push (.binary (.ashr .u32) x (.literal 0))
-      let body := sx.push (.fromInt32 p true (.term i))
+      let (lap,sx) := lap.signExtend x 0
+      let (lap,cast) := lap.append (.fromInt32 p true sx)
       let sign := 1 <<< (p.width - 1).toUInt64
-      let positive := Term.binary .band (.term (i+1)) (.literal (sign - 1))
-      return ({lap with body := body.push positive}, .term body.terms.size)
+      return lap.append (.binary .band cast (.literal (sign - 1)))
   | .binary op (.literal x) (.literal y) => return (lap, .literal (op.eval x y))
   | .binary (.ashr .u64) shifted (.literal k) =>
     -- A field sign-extended through the high 32 bits of a word also
@@ -498,16 +536,15 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
                 else (lap.body.flipMask? no yes).map fun m => (yes,0,m)
     if let some (base,yesMask,noMask) := flip then
       if let some cast := lap.body.restoredCast? t base yesMask noMask then return (lap,cast)
-      let mask := Term.select t (.literal yesMask) (.literal noMask)
-      let body := lap.body.push mask
-      let result := Term.binary .xor base (.term lap.body.terms.size)
-      return ({lap with body := body.push result}, .term body.terms.size)
+      let (lap,mask) := lap.append (.select t (.literal yesMask) (.literal noMask))
+      return lap.append (.binary .xor base mask)
     term := .select ((lap.body.beforeLowerMask? t).getD t) yes no
     if t.isMinimum yes no then
       if lap.body.negates no yes then term := .magnitude yes
       else if lap.body.negates yes no then term := .magnitude no
+      else return lap.distance term yes no
   | _ => pure ()
-  return ({lap with body := lap.body.push term}, .term lap.body.terms.size)
+  return lap.append term
 
 def Lap.term (lap : Lap) (slot : Nat) (node : Term) : Lap :=
   let (next,v) := lap.value node
