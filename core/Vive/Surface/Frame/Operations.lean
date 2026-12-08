@@ -173,6 +173,23 @@ private def groupKey (scope : Source.InputGroups) (root : String) (path : List S
     | _ :: next :: tail => groupKey scope root (next :: tail)
     | _ => key
 
+/-- Append one group's members in formal order. Resolve a default only
+    when the next override does not name this field. -/
+@[specialize] def groupMembers (key : β → String) (supply : β → String → Except String α) :
+    List β → List (Token × α) → Array α → Except String (Array α)
+  | [], [], out => .ok out
+  | [], (label,_)::_, _ => .error s!"'{label.text}' is outside the forwarded range or out of order"
+  | f::fs, labels, out =>
+    let k := key f
+    let named := match labels with
+      | (label,value)::more => if label.text == k then some (value,more) else none
+      | [] => none
+    if let some (value,more) := named then
+      groupMembers key supply fs more (out.push value)
+    else match supply f k with
+      | .error why => .error why
+      | .ok value => groupMembers key supply fs labels (out.push value)
+
 /-- A source group is a set of visible input places. Both call readers
     select those places by name before evaluating any explicit operands. -/
 def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalCall) (args : List α) (fields : List β)
@@ -204,15 +221,9 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
     let (labels,rest) := if (range a).isSome then tail.span fun arg => (named arg).isSome else ([],tail)
     let n := if (range a).isSome then (width a).getD gap else 1
     if let some (root,fallback) := group a then
-      let mut labels := labels
-      for f in slots.take n do
-        let k := groupKey scope root (paths.getD (key f) [key f])
-        if let attr::remaining := labels then
-          if let some (label,value) := named attr then
-            if label.text == k then
-              result := result.push (setTerm attr value)
-              labels := remaining
-              continue
+      let overrides := labels.filterMap fun attr => (named attr).map fun (label,e) => (label,setTerm attr e)
+      let memberKey := fun f => groupKey scope root (paths.getD (key f) [key f])
+      let supply := fun f k => do
         let name := (term a).site.token k
         let path := root ++ "." ++ k
         let member := scope.members[path]?
@@ -224,9 +235,8 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
           | some r, none => pure (.name (name.toSite.token r))
           | none, some value => pure value
           | none, none => throw s!"input group '{root}' has no member '{k}'"
-        result := result.push (place e (operandMode (range a) (mode f e)))
-      if let attr::_ := labels then
-        if let some (label,_) := named attr then throw s!"'{label.text}' is outside the forwarded range or out of order"
+        return place e (operandMode (range a) (mode f e))
+      result ← groupMembers memberKey supply (slots.take n) overrides result
     else
       result := result.push a ++ labels.toArray
     pending := rest

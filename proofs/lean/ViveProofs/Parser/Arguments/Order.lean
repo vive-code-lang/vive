@@ -71,6 +71,33 @@ inductive Aligned (key : β → String) (supply : β → Option α) : List β �
 
 theorem Aligned.width (h : Aligned key supply fs labels ys) : ys.length = fs.length := by induction h <;> simp_all
 
+/-- The selected members extend the existing operands in order. Each
+    override is used once, and Aligned.width gives the exact arity. -/
+theorem group_ordered {fields : List β} {key : β → String} {supply : β → String → Except String α}
+    (used : groupMembers key supply fields labels acc = .ok out) :
+    ∃ ys, out.toList = acc.toList ++ ys ∧ Aligned key (fun f => (supply f (key f)).toOption) fields labels ys := by
+  induction fields generalizing labels acc with
+  | nil =>
+    cases labels with
+    | nil => cases used; exact ⟨[],by simp,.done⟩
+    | cons h t => cases h; simp [groupMembers] at used
+  | cons f fs ih =>
+    cases labels
+    case' cons pair rest =>
+      obtain ⟨k,value⟩ := pair
+      by_cases named : k.text = key f
+      · simp [groupMembers,named] at used
+        obtain ⟨ys,out_,aligned⟩ := ih used
+        exact ⟨value::ys,by simpa using out_,.named named aligned⟩
+      simp [groupMembers,named] at used
+    case' nil => simp [groupMembers] at used
+    all_goals
+      cases sent : supply f (key f) with
+      | error _ => simp [sent] at used
+      | ok x =>
+        obtain ⟨ys,out_,aligned⟩ := ih (by simpa [sent] using used)
+        exact ⟨x::ys,by simpa using out_,.supplied (by rw [sent]; rfl) aligned⟩
+
 private abbrev Plan (α : Type) := MProd (Array α) (List (Token × α))
 
 private theorem picks {supply : State → β → Option α} {step : β → Plan α → Compile (ForInStep (Plan α))} {fields : List β}
