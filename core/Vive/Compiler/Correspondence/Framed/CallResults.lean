@@ -92,7 +92,7 @@ inductive Transfer where
 
 def CallFrame.transfer (cs : CallFrame) (f : Source.Formal) : Transfer :=
   let src := cs.slot f
-  match cs.destinations.bind (·.lookup f.name) with
+  match Surface.Frame.refusalBinding? (cs.destinations.bind (·.lookup f.name)) with
   | some dst => .publish src dst
   | none => .release src
 
@@ -111,7 +111,8 @@ theorem CallFrame.refusal_iff (cs : CallFrame) :
   simp only [CallFrame.refused, freshRefusal, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true', List.contains_iff_mem, and_assoc]
 
 def failureDestination (results : CallOutputs) (bound : Bool) (key : String) :=
-  if bound then (results.places.find? (·.formal == key)).map CallResult.destination else none
+  if bound then Surface.Frame.refusalBinding? ((results.places.find? (·.formal == key)).map CallResult.destination)
+  else none
 
 def failureRoles (c : Callable) (results : CallOutputs) (bound : Bool) :=
   (freshRefusal c).map (fun f => (f.name,failureDestination results bound f.name))

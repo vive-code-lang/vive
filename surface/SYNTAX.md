@@ -404,7 +404,10 @@ and `fn peek: Read = x` under `places: word`.
 An indented function with one anonymous result can end with a value
 at the same indentation as its first statement. A typed constructor or
 a call returning one value can supply the result there, including
-`lookup(key)?`, `key.lookup()?` and `lookup(..)?`. Explicit invocation
+`lookup(key)?`, `key.lookup()?` and `lookup(..)?`. The anonymous result
+exists only on success. If the callee also produces a partial value on
+refusal, Vive drops it before propagating the refusal. Bind it to a
+named place to use it in a handler. Explicit invocation
 policies, outcome edges, and complete frame destinations select
 statements. Use `return` for early exits.
 

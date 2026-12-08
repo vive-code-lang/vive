@@ -2357,7 +2357,7 @@ mutual
       emitCall t.toSite t.text actuals.toList (.branch ok err)
       mark t.toSite err
       for (f,tmp) in refused do
-        if let some dst := bound[f.name]? then publishResult t.toSite dst tmp
+        if let some dst := refusalBinding? bound[f.name]? then publishResult t.toSite dst tmp
         else emit t.toSite ["drop",tmp]
       emitFailure t.toSite
       mark t.toSite ok

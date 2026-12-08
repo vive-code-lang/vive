@@ -1062,9 +1062,10 @@ private fn row first last -> :Row
 private fn last take read:Row =>
   using read
   read.last
-private fn item data:bytes<u16le> pos =>
+private fn item data:bytes<u16le> pos -> sample ! sample
+  sample = 99
   if !data.len fail
-  data[pos]
+  sample = data[pos]
 private fn load_item data:bytes<u16le> pos =>
   item(..)?
 private fn lookup data:bytes<u16le> pos =>

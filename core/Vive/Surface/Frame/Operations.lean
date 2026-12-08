@@ -31,6 +31,10 @@ def requireRole (site : Token) (key : String) (live : Bool) : Compile Unit :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
   else if live then requireVisible site key else pure ()
 
+/-- The anonymous return slot belongs only to the success exit. A named
+    binding can receive the callee's partial result before refusal. -/
+def refusalBinding? (dst : Option String) := dst.filter (· != anonymousResult)
+
 /-- Physical forwarding can introduce vacant destinations in a logical fn.
     A live input must be visible even when an internal slot has its name. -/
 def forwardActuals (site : Token) (args : List α) (fields : List (String × Bool))
