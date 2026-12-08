@@ -58,4 +58,6 @@ fn name_index =>
         fail
       drop(result)
       guard hit == 0, second == 1
-  return byte_index_get(edit index names, edit "two")?
+  guard byte_index_get(edit index names, edit "one")? == 0
+  hash = digest(edit names, edit "two")?
+  return byte_index_get_hashed(edit index names, edit "two", hash)?

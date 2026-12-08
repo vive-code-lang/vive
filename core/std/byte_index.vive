@@ -28,11 +28,19 @@ fn init<P> reserve -> index:ByteIndex<P>
   expand AllocateBuckets buckets
   pack index ..
 
-fn get<P> edit index:&ByteIndex<P> ..ByteSearch -> selected:word
-  hash = ByteQuery.digest<P,word>(..)?
+fragment ReadOrdinal
   invoke word_digest hash placed either
   probe_by index.cells index.mask placed .. ?
   selected = bucket.key
+
+signature ReadByte edit index:&ByteIndex<P> ..ByteSearch
+
+fn get<P> ..ReadByte -> selected:word
+  hash = ByteQuery.digest<P,word>(..)?
+  expand ReadOrdinal
+
+fn get_hashed<P> ..ReadByte val hash -> selected:word
+  expand ReadOrdinal
 
 fn intern<P,A> ..BuildByte take initial:A -> selected:word unused:ByteInput<A> ! initial
   hash = ByteQuery.digest<P,word>(..)?

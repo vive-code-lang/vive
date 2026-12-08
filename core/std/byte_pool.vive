@@ -110,22 +110,22 @@ fn byte_table_edit<P,A> edit table:ByteTable<P> id, edit args:A
 # Intern keeps the first value. Refusal returns the initializer.
 signature PoolInput query:bytes
 signature HashedInput ..PoolInput val hash:word
-static for op Input in [intern PoolInput, intern_hashed HashedInput]
-  fn byte_pool_{op}<P> edit index:BytePoolIndex<P> edit policy:BytePool<P> ..Input take initial:P -> selected:word ! initial
-    invoke byte_index_{op} .. unused ?
+static for read write intern Input in [get put intern PoolInput, get_hashed put_hashed intern_hashed HashedInput]
+  fn byte_pool_{intern}<P> edit index:BytePoolIndex<P> edit policy:BytePool<P> ..Input take initial:P -> selected:word ! initial
+    invoke byte_index_{intern} .. unused ?
     drop unused
 
-  fn byte_table_{op}<P> edit ..table:ByteTable<P> ..Input take initial:P -> selected:word ! initial
-    invoke byte_pool_{op} index pool .. ?
+  fn byte_table_{intern}<P> edit ..table:ByteTable<P> ..Input take initial:P -> selected:word ! initial
+    invoke byte_pool_{intern} index pool .. ?
 
-fn byte_table_get<P> table, query -> value:&P
-  invoke byte_index_get index pool query id ?
-  value = &pool.rows[id].value
+  fn byte_table_{read}<P> table ..Input -> value:&P
+    invoke byte_index_{read} index pool .. id ?
+    value = &pool.rows[id].value
 
-fn byte_table_put<P> edit ..table:ByteTable<P> query take initial:P ! initial
-  invoke byte_index_intern index pool query initial id unused ?
-  match unused
-    Published => return
-    Retained(rest) =>
-      move rest initial
-      invoke byte_pool_replace pool id initial ?
+  fn byte_table_{write}<P> edit ..table:ByteTable<P> ..Input take initial:P ! initial
+    invoke byte_index_{intern} index pool .. id unused ?
+    match unused
+      Published => return
+      Retained(rest) =>
+        move rest initial
+        invoke byte_pool_replace pool id initial ?

@@ -175,10 +175,10 @@ On a hit, `byte_index_intern` skips the builder and returns the old ordinal with
 `Retained(initial)`. On a miss it returns the new ordinal and `Published()` after
 the append succeeds.
 
-Use `byte_index_get` for a borrowed lookup. For repeated interning, cache the
-result of `ByteQuery.digest` before placement and pass it to
-`byte_index_intern_hashed` with the same policy and spelling. The equality
-check still runs on digest matches. The example retries a refused append with
+Use `byte_index_get` to look up an ordinal. To skip repeated hashing,
+pass the raw `ByteQuery.digest` result to `byte_index_get_hashed` or
+`byte_index_intern_hashed`. Recompute it if the spelling or hashing policy
+changes. Both calls still compare keys. The example retries a refused append with
 its original owned buffer and reuses a retained buffer after a hit.
 [Byte index](byte_index.vive) · [Example](../tests/integration/objects/name_index.vive)
 
@@ -189,8 +189,13 @@ spelling into an arena, keeps the payload and assigns ordinal zero. Successive
 new spellings receive consecutive ordinals. `byte_table_intern` returns the
 ordinal. On a hit it keeps the resident payload and disposes of the incoming
 one. `byte_table_put` replaces and disposes of the old payload on a hit. Both
-return the incoming payload on refusal. To reuse a digest, pass
-`byte_key_digest(key)` and the same key to `byte_table_intern_hashed`.
+return the incoming payload on refusal.
+
+If you read or replace a key repeatedly, compute `digest = byte_key_digest(key)?`
+once. Pass `key digest` together to `byte_table_intern_hashed`, `byte_table_get_hashed`
+or `byte_table_put_hashed`. The table can grow between calls. If the bytes of
+the key change, compute a fresh digest. End the borrow before replacing
+its payload, as in the [ordered fields example](../tests/integration/objects/ordered_fields.vive).
 
 `byte_table_get` borrows the payload by spelling. `byte_table_at` borrows the
 spelling and payload by ordinal. For an in-place edit, bind
