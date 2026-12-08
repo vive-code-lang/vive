@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e7c17c2f6ea9d48dc6ca1e69b43893dd7f7abe04",
+  "reviewed_commit": "3edd9e848b9e3faded5a65b74f8b7ce3b1e3b8d1",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19282,5 +19282,5 @@
       "path": "core/tests/integration/typed_lanes/channels.vive"
     }
   ],
-  "review_reason": "Reviewed shared signatures and local loans, argument order, update statements, return and failure bindings, integer coordinates, byte labels, prefix writes, strided reductions and bitmap operations against the Core frames, refusal paths and native exports."
+  "review_reason": "Reviewed repeated tuple forwarding and explicit assignments on both exits, and how the loop report names file and worker boundaries."
 }

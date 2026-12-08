@@ -23,8 +23,8 @@ Explicit assignments can mix locals and nested fields. Refusal
 publishes only the declared failure outputs (VC-003, VC-005, VC-014).
 
 The statements `used++` and `used--` increment or decrement a place
-under the current arithmetic mode. Write `peak .= max(current)` to use the old value as the first argument
-of a call and store the result on success. A selected index is evaluated
+under the current arithmetic mode. Write `peak .= max(current)` to
+pass the old value first and store the result on success. An index is evaluated
 once. The final line of a function with one anonymous result may be a
 call that supplies that result. An anonymous result receives a value
 only on success. Bind a partial result by name to use it on refusal.
@@ -64,6 +64,11 @@ have no observable use. Independent ordered sums seeded from their
 first samples can skip a prefix of positive zeros. Other inputs,
 including negative zeros, still go through the ordered calculation
 (VC-014, VC-016).
+
+In a [package loop report](../../core/design/packages.md),
+`separateCalls` identifies external calls covered by a file or worker
+selector in `native.separate`. It can explain why a small helper in
+another file remains a call.
 
 Existing positional calls require no migration. A visible signature
 takes precedence over a record of the same name in `..name:Type`.
@@ -10071,3 +10076,5 @@ Interface review at `ef8dcd9f73d68845e9a8475ee7c0704e2b4ac2e7`: Review grouped r
 Interface review at `72496301c8949d3b6e611abbeb79e6bb6c22b46e`: Review VC-014 and VC-016 tile pricing for copies with dynamic dimensions. Reuse the fitted row estimate inside a tile.
 
 Interface review at `e7c17c2f6ea9d48dc6ca1e69b43893dd7f7abe04`: Reviewed shared signatures and local loans, argument order, update statements, return and failure bindings, integer coordinates, byte labels, prefix writes, strided reductions and bitmap operations against the Core frames, refusal paths and native exports.
+
+Interface review at `3edd9e848b9e3faded5a65b74f8b7ce3b1e3b8d1`: Reviewed repeated tuple forwarding and explicit assignments on both exits, and how the loop report names file and worker boundaries.
