@@ -47,6 +47,14 @@ def opening (table : Signatures) (defaults : PlaceTypes) (ts : List Token) :=
   ts[1]?.any (·.text == ":") ||
     ts.head?.any fun name => defaults.named.contains name.text && !table.contains name.text
 
+def item (path : String) (table : Signatures) (name : Token) (rest : List Token) : Except String (Array Token) := do
+  unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
+    failAt path name.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
+  let some sig := table[name.text]? | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
+  unless eligible sig do
+    failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
+  return sig
+
 /-- Splice whole input groups. The closing parenthesis and everything
     after it belong to the caller, including any expression forwarding. -/
 def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : Nat) (start : Bool) :
@@ -54,14 +62,15 @@ def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : N
   | [] => .ok []
   | t :: ts => do
     if depth == 0 && t.text == ")" then return t :: ts
-    if start && t.text == ".." && !(opening table defaults ts) then
-      let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
-      unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
-        failAt path t.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
-      let some sig := table[name.text]? | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
-      unless eligible sig do
-        failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
-      return contents sig ++ (← scan path table defaults 0 false rest)
+    if start && t.text == ".." then
+      if let root :: sep :: name :: rest := ts then
+        if sep.text == ":" && table.contains name.text then
+          let sig ← item path table name rest
+          return t.toSite.token "<inputs>" :: root :: sig.toList ++ (← scan path table defaults 0 false rest)
+      unless opening table defaults ts do
+        let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
+        let sig ← item path table name rest
+        return contents sig ++ (← scan path table defaults 0 false rest)
     return t :: (← scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts)
 termination_by xs => xs.length
 

@@ -44,6 +44,15 @@ theorem Input.marker (h : Input header path source firstLine sites raw) : EndMar
     rw [←Array.getLast?_toList]
     simp [inlineBody,Site.token]
 
+open Static in
+private theorem finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
+    Traced ts.toList (out.push ts.back!).toList ∧ (out.push ts.back!).back? = ts.back? := by
+  have last : ts.size-1 < ts.size := by omega
+  have mem : ts[ts.size-1] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem last)
+  have keep : Origin ts.toList ts[ts.size-1] := ⟨_,mem,.refl⟩
+  simp only [Array.push_toList,Array.back?_push,Array.back!,getElem!_pos ts (ts.size-1) last]
+  exact ⟨prior.append (by simpa [Traced] using keep),by simp [Array.back?,last]⟩
+
 namespace CodeScope
 open Frame.Logical.CodeScope Static
 
@@ -74,11 +83,7 @@ private theorem emitted (edit : Nat → Except String Spelling) (ts out : Array 
         simp [Traced]
         exact ⟨_,mem,rfl,rfl,Nat.le_refl _,.inr rfl⟩)
   · cases ok
-    have last : ts.size-1 < ts.size := by omega
-    have mem : ts[ts.size-1] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem last)
-    have keep : Origin ts.toList ts[ts.size-1] := ⟨_,mem,.refl⟩
-    simp only [Array.push_toList,Array.back?_push,Array.back!,getElem!_pos ts (ts.size-1) last]
-    exact ⟨prior.append (by simpa [Traced] using keep),by simp [Array.back?,last]⟩
+    exact finish nonempty prior
 termination_by ts.size-i
 
 private theorem applied (ok : Frame.Logical.CodeScope.apply path raw pos active edit = .ok result) :
@@ -156,14 +161,76 @@ theorem error (fail : Frame.Logical.CodeScope.read path raw codes names = .error
         simp [Frame.Logical.CodeScope.prepare,empty] at pass <;> exact invalid pass
 end CodeScope
 
+namespace InputGroup
+open Frame.Logical.InputGroup Static
+
+def Invalid (path : String) (ts : Array Token) (msg : String) :=
+  ∃ t ∈ ts.toList, ∃ detail, failAt (α := Unit) path t.toSite "S_SIGNATURE" detail = .error msg
+
+private def Result (path : String) (ts : Array Token) : Except String (Array Token) → Prop
+  | .ok result => Traced ts.toList result.toList ∧ result.back? = ts.back?
+  | .error msg => Invalid path ts msg
+
+private theorem emitted (path : String) (inputs : Vive.Source.InputGroups) (ts out : Array Token)
+    (i : Nat) (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
+    Result path ts (write path inputs ts i out) := by
+  rw [write]
+  split
+  · rename_i h
+    have mem : ts[i] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem (by omega))
+    have push (t) (loc : Located ts[i] t) : Traced ts.toList (out.push t).toList := by
+      rw [Array.push_toList]
+      exact prior.append (Traced.cons ⟨_,mem,loc⟩ (by simp [Traced]))
+    have next := emitted path inputs ts _ (i+1) nonempty (push _ .refl)
+    dsimp only
+    simp only [pure_bind,bind_pure]
+    generalize (if i == 0 then "" else ts[i-1]!.text) = prev
+    split
+    · split
+      · split
+        · rename_i name stop _
+          exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩)
+        · split
+          · split
+            · exact ⟨_,mem,_,rfl⟩
+            · exact next
+          · exact ⟨_,mem,_,rfl⟩
+      · split
+        · exact ⟨_,mem,_,rfl⟩
+        · exact next
+    · exact next
+  · exact finish nonempty prior
+termination_by ts.size-i
+decreasing_by all_goals omega
+
+private theorem applied (path : String) (inputs : Vive.Source.InputGroups) (ts : Array Token) :
+    Result path ts (Frame.Logical.InputGroup.bind path inputs ts) := by
+  unfold Frame.Logical.InputGroup.bind
+  split
+  · exact ⟨.refl,rfl⟩
+  · rename_i live
+    simp only [Bool.or_eq_true,not_or,Array.isEmpty,decide_eq_true_eq] at live
+    exact emitted path inputs ts _ 0 (by omega) (by change Traced ts.toList []; simp [Traced])
+
+theorem sites (ok : Frame.Logical.InputGroup.bind path inputs ts = .ok out) :
+    Traced ts.toList out.toList ∧ out.back? = ts.back? := by
+  have h := applied path inputs ts
+  rw [ok] at h
+  exact h
+
+end InputGroup
+
 /-- Both authored forms supply the terminal marker for static expansion.
     Errors in a default, a static directive or a substituted name keep the path. -/
 theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path source firstLine sites raw) :
     (∃ msg, Frame.Logical.CodeScope.read path raw codes.codes header.codeNames = .error msg ∧ Total.Diagnostic path msg) ∨
     (∃ bound, Frame.Logical.CodeScope.read path raw codes.codes header.codeNames = .ok bound ∧
       ((∃ out, Static.Expansion codes path (placeCalls bound.2) out ∧
-         ((∃ ts, Frame.Logical.CodeScope.resolve path bound.1 (Frame.selectPaths out) = .ok ts) ∨
-          (∃ msg, Frame.Logical.CodeScope.resolve path bound.1 (Frame.selectPaths out) = .error msg ∧ Total.Diagnostic path msg))) ∨
+         ((∃ selected, Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths out) = .ok selected ∧
+            ((∃ ts, Frame.Logical.CodeScope.resolve path bound.1 selected = .ok ts) ∨
+             (∃ msg, Frame.Logical.CodeScope.resolve path bound.1 selected = .error msg ∧ Total.Diagnostic path msg))) ∨
+          (∃ msg, Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths out) = .error msg ∧
+            InputGroup.Invalid path (Frame.selectPaths out) msg))) ∨
        (∃ msg, expandStatic codes path (placeCalls bound.2) = .error msg ∧ Total.Diagnostic path msg))) := by
   cases e : Frame.Logical.CodeScope.read path raw codes.codes header.codeNames with
   | error msg => exact .inl ⟨msg,rfl,CodeScope.error e⟩
@@ -175,9 +242,16 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     refine .inr ⟨bound,rfl,?_⟩
     rcases Static.results (codes := codes) (path := path) marker with ⟨ts,exp⟩ | err
     · refine .inl ⟨ts,exp,?_⟩
-      cases r : Frame.Logical.CodeScope.resolve path bound.1 (Frame.selectPaths ts) with
-      | ok body => exact .inl ⟨body,rfl⟩
-      | error msg => exact .inr ⟨msg,rfl,CodeScope.rejected r⟩
+      cases g : Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths ts) with
+      | error msg =>
+        have bad := InputGroup.applied path header.inputGroups (Frame.selectPaths ts)
+        rw [g] at bad
+        exact .inr ⟨msg,rfl,bad⟩
+      | ok selected =>
+        refine .inl ⟨selected,rfl,?_⟩
+        cases r : Frame.Logical.CodeScope.resolve path bound.1 selected with
+        | ok body => exact .inl ⟨body,rfl⟩
+        | error msg => exact .inr ⟨msg,rfl,CodeScope.rejected r⟩
     · exact .inr err
 
 theorem normalized : Frame.Logical.normalizeBody path ts = .ok out ↔
@@ -200,23 +274,24 @@ private theorem written (codes path raw) :
   cases Frame.Logical.Static.expandWithQueries codes path raw <;> rfl
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.CodeSelection)
-    (raw : Array Token) (result : ScopedBody) :=
-  ∃ bound placed expanded resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
+    (raw : Array Token) (result : ScopedBody) (inputs : Vive.Source.InputGroups) :=
+  ∃ bound placed expanded grouped resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
-    Frame.Logical.CodeScope.resolve path bound.1 (Frame.selectPaths expanded) = .ok resolved ∧
+    Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths expanded) = .ok grouped ∧
+    Frame.Logical.CodeScope.resolve path bound.1 grouped = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes tokens ∧
     (⟨tokens,⟨Frame.Logical.CodeScope.symbols bound.1 tokens,
        Frame.Logical.CodeScope.queries codes.codes bound.1 resolved (observed codes path placed)⟩⟩ : ScopedBody) = result
 
-theorem prepare_iff : prepareBody path raw codes names = .ok result ↔ Prepared path codes names raw result := by
+theorem prepare_iff : prepareBody path raw codes names inputs = .ok result ↔ Prepared path codes names raw result inputs := by
   simp only [prepareBody,written,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
   simp [pure,Except.pure,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨a,b,r,c,hc,d,hd,e,he,f,hf,end_⟩
-    exact ⟨a,b,r,c,hc,d,hd,f,⟨e,he,hf⟩,end_⟩
-  · rintro ⟨a,b,r,c,hc,d,hd,f,⟨e,he,hf⟩,end_⟩
-    exact ⟨a,b,r,c,hc,d,hd,e,he,f,hf,end_⟩
+  · rintro ⟨a,b,r,c,hc,g,hg,d,hd,e,he,f,hf,end_⟩
+    exact ⟨a,b,r,c,hc,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
+  · rintro ⟨a,b,r,c,hc,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
+    exact ⟨a,b,r,c,hc,g,hg,d,hd,e,he,f,hf,end_⟩
 
 private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCalls ts).toList := by
   intro t mem
@@ -299,38 +374,39 @@ private theorem selection_sites (ts : Array Token) :
 
 /-- Every token reaching offside layout has an authored site in the
     physical or inline input, including copies and inserted delimiters. -/
-theorem Prepared.sites (h : Prepared path codes names raw result) :
+theorem Prepared.sites (h : Prepared path codes names raw result inputs) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
       WrittenBody path expanded codes result.tokens := by
-  obtain ⟨body,placed,ts,words,_,scope,calls,sel,resolve,braced,rfl⟩ := h
+  obtain ⟨body,placed,ts,_,words,_,scope,calls,sel,group,resolve,braced,rfl⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
   obtain ⟨selected,suffix⟩ := selection_sites ts
+  obtain ⟨members,ending⟩ := InputGroup.sites group
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
   obtain ⟨sites,last⟩ := Arguments.marked words
-  exact ⟨_,((((origins.trans (locations body.2)).trans sel.all).trans selected).trans matched).trans sites,
-    ((last.trans before).trans suffix).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
+  exact ⟨_,((((origins.trans (locations body.2)).trans sel.all).trans (selected.trans members)).trans matched).trans sites,
+    ((last.trans before).trans (ending.trans suffix)).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
-    Prepared path codes h.codeNames (inlineBody h).toArray result := by
+    Prepared path codes h.codeNames (inlineBody h).toArray result h.inputGroups := by
   let site := h.expression[0]!.toSite
   let ts := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression else #[site.token "return"] ++ h.expression
   have same : (ts.push (site.token "<eof>")).toList = inlineBody h := by
     unfold ts inlineBody site
     dsimp only
     split <;> simp_all
-  change prepareBody path (ts.push (site.token "<eof>")) codes h.codeNames = .ok result ↔ _
+  change prepareBody path (ts.push (site.token "<eof>")) codes h.codeNames h.inputGroups = .ok result ↔ _
   rw [←same,prepare_iff]
 
 /-- The selected authored tokens yield exactly this located,
     braced sequence after preprocessing and offside expansion. -/
 def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope)
     (sites : Array Frame.RowOrigin) (tokens : ScopedBody) :=
-  ∃ raw, Input h path source firstLine sites raw ∧ Prepared path codes h.codeNames raw tokens
+  ∃ raw, Input h path source firstLine sites raw ∧ Prepared path codes h.codeNames raw tokens h.inputGroups
 
 theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
     h.body path source firstLine codes sites = .ok out ↔ Grammar.Lexer.Silent true source.toList ∧
-      Prepared path codes h.codeNames (inlineBody h).toArray out := by
+      Prepared path codes h.codeNames (inlineBody h).toArray out h.inputGroups := by
   simp only [Frame.Logical.Header.body,if_neg ne,bind_result,←expression_iff]
   constructor
   · rintro ⟨ts,scan,body⟩

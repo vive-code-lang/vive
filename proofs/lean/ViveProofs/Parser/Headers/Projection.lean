@@ -16,6 +16,7 @@ def namesWith (xs : List Parameter) (mode : String) :=
 def contract (p : Ports) : LogicalCall :=
   {edits := namesWith p.declared "edit", consumed := namesWith p.declared "take",
    defaults? := Schema.inputDefaults? p.declared,
+   inputPaths? := Schema.inputPaths? (p.declared.filter (·.mode != "out")),
    success := p.outputs.map Parameter.name, failure := p.failure.map Prod.fst}
 
 private theorem filter_mark (xs : List Parameter) (mark : String) (live : mark ≠ "out") :

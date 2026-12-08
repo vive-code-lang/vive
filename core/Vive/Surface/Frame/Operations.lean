@@ -157,9 +157,92 @@ def hasResidentName (names : NamedPlaces) (args : List FrameActual) : Bool :=
     | .place n => n == ".." || names[n.takeWhile (· != '.')]?.any (!·.items.isEmpty)
     | _ => false
 
+private def groupSource? (scope : Source.InputGroups) (range : Option OperandRange) :
+    Option (String × Bool) := do
+  let some (.fields x fallback) := range | none
+  let root ← sourceName? x
+  guard (scope.widths.contains root)
+  return (root,fallback)
+
+/-- Source qualifiers can differ at the two ends of a call. A relative
+    field name denotes the same component inside the source group. -/
+private def groupKey (scope : Source.InputGroups) (root : String) (path : List String) : String :=
+  let key := ".".intercalate path
+  if scope.members.contains (root ++ "." ++ key) then key
+  else match path with
+    | _ :: next :: tail => groupKey scope root (next :: tail)
+    | _ => key
+
+/-- A source group is a set of visible input places. Both call readers
+    select those places by name before evaluating any explicit operands. -/
+def groupArguments (scope target : Source.InputGroups) (args : List α) (fields : List β)
+    (term : α → Expr) (setTerm : α → Expr → α) (place : Expr → String → α)
+    (key : β → String) (mode : β → Expr → String) (lookup : Token → Option Expr) : Except String (List α) := do
+  if scope.widths.isEmpty then return args
+  let range := fun a => operandRange? (term a)
+  let group := fun a => groupSource? scope (range a)
+  unless args.any (fun a => (group a).isSome) do return args
+  let named := fun a => namedArgument? (term a)
+  let several := (args.filter fun a => (range a).isSome).length > 1
+  let width := fun a => if several then (group a).bind (fun (r,_) => scope.widths[r]?) else none
+  let mut fixed := 0
+  let mut holes := 0
+  for a in args do
+    if (named a).isSome then continue
+    if let some n := width a then fixed := fixed+n
+    else if (range a).isSome then holes := holes+1
+    else fixed := fixed+1
+  if fixed > fields.length || holes > 1 then throw "input groups exceed the declared places"
+  let gap := fields.length - fixed
+  let mut pending := args
+  let mut slots := fields
+  let mut result := #[]
+  for _ in args do
+    let a::tail := pending | break
+    if (named a).isSome then throw "a named operand must immediately follow an argument range"
+    let (labels,rest) := if (range a).isSome then tail.span fun arg => (named arg).isSome else ([],tail)
+    let n := if (range a).isSome then (width a).getD gap else 1
+    if let some (root,fallback) := group a then
+      let mut labels := labels
+      for f in slots.take n do
+        let k := groupKey scope root (target.paths.getD (key f) [key f])
+        if let attr::remaining := labels then
+          if let some (label,value) := named attr then
+            if label.text == k then
+              result := result.push (setTerm attr value)
+              labels := remaining
+              continue
+        let name := (term a).site.token k
+        let path := root ++ "." ++ k
+        let member := scope.members[path]?
+        let localValue := if fallback then lookup name else none
+        let e ← match member,localValue with
+          | some r, some value =>
+            if value.bareName?.any (·.text == r) then pure value
+            else throw s!"ambiguous '{k}' between '{path}' and local '{k}', supply a named operand"
+          | some r, none => pure (.name (name.toSite.token r))
+          | none, some value => pure value
+          | none, none => throw s!"input group '{root}' has no member '{k}'"
+        result := result.push (place e (operandMode (range a) (mode f e)))
+      if let attr::_ := labels then
+        if let some (label,_) := named attr then throw s!"'{label.text}' is outside the forwarded range or out of order"
+    else
+      result := result.push a ++ labels.toArray
+    pending := rest
+    slots := slots.drop n
+  return result.toList
+
 def expandArguments (site : Token) (args : List Expr) (fields : List β)
     (key : β → String) (mode : β → Expr → String := fun _ _ => "")
-    (byValue : β → Bool := fun _ => true) : Compile (List Expr) :=
+    (byValue : β → Bool := fun _ => true) (target : Source.InputGroups := {}) : Compile (List Expr) := do
+  let s ← get
+  let scope := (s.logical.map (·.inputGroups)).getD {}
+  let args ← if scope.widths.isEmpty then pure args else do
+    let mk := fun (e : Expr) (m : String) => if m.isEmpty then e else .unary (e.site.token m) e
+    let lookup := fun label => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
+    match groupArguments scope target args fields id (fun _ e => e) mk key mode lookup with
+    | .error reason => problem site reason
+    | .ok xs => pure xs
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
     let range := operandRange? gap
     let some select := operandSources? range (← get).sourceFields

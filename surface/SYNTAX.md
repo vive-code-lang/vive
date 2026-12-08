@@ -965,6 +965,30 @@ the two edited queues come first. The ordinary input `limit` follows
 them. Parentheses and commas also work, as in
 `fn visit(..Queues, limit:word)`.
 
+Give each splice a qualifier when a procedure needs two sets of the same inputs.
+
+```vive
+places: word
+signature Cell values:view<word> index
+private fn read_at ..Cell => values[index]
+fn difference ..left:Cell ..right:Cell =>
+  a = read_at(..left)?
+  return a -% right.values[right.index]
+```
+
+Each qualified name selects one independent input. The C caller passes the
+view and index for each cell in declaration order. In `read_at(..left)`,
+each operand comes from the member with the corresponding name, using
+the called parameter's access mode. Named overrides work here too. With
+several ranges, write `difference(..x, ..y)` to supply each complete group.
+A further bare `..` can fill the remaining operands. Qualified groups
+can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
+
+The [page log](../core/examples/page_log.vive) uses the same
+qualified inputs in two functions. In its `edit` block, `pages(..)?`
+passes those inputs and writes the two returned counts to the open
+record fields `before` and `after`.
+
 In a braced module, end each named signature or `signature:` declaration
 with `;`. For example, [the bfloat16 module](../core/std/bfloat16.vive)
 uses `signature Row(edit dst:mutbytes, src:bytes);` for all row conversions.

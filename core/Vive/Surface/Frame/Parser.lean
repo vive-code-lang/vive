@@ -36,6 +36,7 @@ structure LogicalExits where
   readOnly : Std.HashSet String
   declaration : Source.Line
   openings : List PlaceBinding := []
+  inputGroups : Source.InputGroups := {}
   deriving Inhabited
 
 def LogicalExits.canComplete (x : LogicalExits) (ok : Bool) (count : Nat) :=

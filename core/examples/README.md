@@ -78,6 +78,11 @@ its inverse, run `lake exe vive run examples/byte_pixels.vive demo`.
 The [program](byte_pixels.vive) decodes and re-encodes the RGB332
 color 213.
 
+Run `lake exe vive run examples/page_log.vive demo` to compare two
+strided walks. The [program](page_log.vive) counts pages containing
+the starting addresses and writes both counts to an existing row.
+It returns 32, the difference between 48 and 16 pages.
+
 ## Call a library procedure
 
 Use `check` to validate a library's declarations and `check-exe` to validate

@@ -31,20 +31,24 @@ theorem Header.span (h : Header file marks s x t) : Span s t := by obtain ⟨_,s
 
 def Tail (path : String) (h : Frame.Logical.Header) (s : Cursor) (body : Array Token) (t : Cursor) :=
   if h.expression.isEmpty then
-    ∃ tokens, Body s tokens t ∧ Frame.Logical.normalizeBody path tokens = .ok body
+    ∃ tokens, Body s tokens t ∧ ∃ bound, Frame.Logical.InputGroup.bind path h.inputGroups tokens = .ok bound ∧
+      Frame.Logical.normalizeBody path bound = .ok body
   else
-    (token s).text = ";" ∧ (∃ prepared, Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray prepared ∧
+    (token s).text = ";" ∧ (∃ prepared, Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray prepared h.inputGroups ∧
       prepared.tokens = body) ∧ advance s = t
 
 theorem tail_iff : Reads (Frame.logicalBody path h) s body t ↔ Tail path h s body t := by
   unfold Tail Frame.logicalBody
-  split <;> simp [body_iff,Layout.expression_iff,lift_iff,and_assoc,exists_and_left]
-  intro _
-  constructor
-  · rintro ⟨v,body,done,eq⟩
-    exact ⟨⟨v,body,eq⟩,done⟩
-  · rintro ⟨⟨v,body,eq⟩,done⟩
-    exact ⟨v,body,done,eq⟩
+  split <;> simp [body_iff,Layout.bind_result,Layout.expression_iff,lift_iff,and_assoc,exists_and_left]
+  · constructor
+    · rintro ⟨ts,_,read,b,bind,norm,rfl⟩; exact ⟨ts,read,b,bind,norm⟩
+    · rintro ⟨ts,read,b,bind,norm⟩; exact ⟨ts,t,read,b,bind,norm,rfl⟩
+  · intro _
+    constructor
+    · rintro ⟨v,body,done,eq⟩
+      exact ⟨⟨v,body,eq⟩,done⟩
+    · rintro ⟨⟨v,body,eq⟩,done⟩
+      exact ⟨v,body,done,eq⟩
 
 theorem Tail.span (h : Tail path hdr s body t) : Span s t := by
   unfold Tail at h

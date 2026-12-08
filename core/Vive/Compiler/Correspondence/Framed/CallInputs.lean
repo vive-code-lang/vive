@@ -17,6 +17,14 @@ structure Callee where
   sourceFields : Expr → Option Surface.Frame.RecordShape
   forwardedMode : Source.Formal → Expr → String
   indexedMode : String := ""
+  inputGroups : Source.InputGroups := {}
+  lookup : Token → Option Expr := fun _ => none
+
+def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
+
+def visibleInput (s : Environment) (label : Token) : Option Expr :=
+  let cursor : Surface.Cursor := {path := "",tokens := #[],fieldNames := s.scope.fieldNames}
+  if s.types.contains (s.scope.names.place label.text) then some (cursor.placeExpr label) else none
 
 def sourceFields (ctx : Context) (s : Environment) :=
   let types := s.types
@@ -30,7 +38,7 @@ private def resolved (ctx : Context) (s : Environment) (t : Token) (target : Str
   let names := s.scope.names
   let types := s.types
   ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c cursor t),
-    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?), ""⟩
+    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?), "",inputGroups ctx,visibleInput s⟩
 
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
@@ -119,11 +127,23 @@ def Input.inferred (names : Surface.NamedPlaces)
       | _ => pure ()
     return place (cursor.placeExpr (site.token key))
 
+def Input.grouped (scope target : Source.InputGroups) (given : List Input) (fields : List β)
+    (key : β → String) (mode : β → Expr → String) (lookup : Token → Option Expr) : Core.Result (List Input) :=
+  Surface.Frame.groupArguments scope target given fields Input.term
+    (fun i term => {i with term}) Input.fromPlace key mode lookup
+
+def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) := do
+  if c.inputGroups.widths.isEmpty then return given
+  let fs := c.signature.inputs
+  let fields := if c.receiver.isSome then fs.drop 1 else fs
+  Input.grouped c.inputGroups (c.signature.frame.logical.getD {}).inputGroups given fields (·.name) c.forwardedMode c.lookup
+
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  let field ← Input.inferred c.fieldNames c.sourceFields given c.target.toSite
+  let field ← Input.inferred c.fieldNames c.sourceFields (← c.grouped given) c.target.toSite
   return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
 
 def Callee.supplied (c : Callee) (given : List Input) :=
+  let given := (c.grouped given).toOption.getD given
   let positional := Input.positional given
   let args := match c.receiver with
     | none => positional

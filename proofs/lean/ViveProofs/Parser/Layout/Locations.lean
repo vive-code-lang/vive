@@ -18,7 +18,7 @@ private theorem nonempty (term : EndMarker ts) : 0 < ts.size := by
   · have end_ := Array.getElem?_eq_none (xs:=ts) (show ts.size ≤ ts.size-1 by omega)
     simp [EndMarker,Array.back?,end_] at term
 
-theorem Prepared.locations (h : Prepared path codes names raw result) (end_ : EndMarker raw) :
+theorem Prepared.locations (h : Prepared path codes names raw result inputs) (end_ : EndMarker raw) :
     Sites (SourceSite raw.toList) result.tokens.toList := by
   obtain ⟨expanded,trace,marker,braced⟩ := h.sites
   have term : EndMarker expanded := by unfold EndMarker; rw [marker]; exact end_

@@ -241,11 +241,14 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
 
 end Callable
 
-/-- Rename the incoming roots in a slot annotation. -/
-def reanchor (spelling : String) (actual : String → String) : String := Id.run do
+/-- Rename sources without changing alternatives or simultaneous loans. -/
+def mapAnchors (spelling : String) (root : String → String) : String := Id.run do
   let [head,roots] := spelling.splitOn "@" | return spelling
-  let root := fun n => ((actual n).splitOn ".").head!
   let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
   return head ++ "@" ++ String.intercalate "&" mapped
+
+/-- A forwarded place can be a field of the borrowing root. -/
+def reanchor (spelling : String) (actual : String → String) : String :=
+  mapAnchors spelling fun n => ((actual n).splitOn ".").head!
 
 end Vive.Surface.Frame

@@ -9,6 +9,7 @@ namespace Vive.Surface.Frame.Logical
 open Parser (manyWhile commaList)
 
 structure Parameter where
+  inputPath : List String := []
   name : String
   ty : String
   mode : String := ""
@@ -170,13 +171,56 @@ def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTyp
     return [← openedParameter stop part mode defaults]
   namesGroup stop part defaults mode
 
+def Parameter.slotName (path : List String) : String :=
+  let part := fun (s : String) => "_" ++ toString s.length ++ "_" ++ s
+  "vvarg" ++ String.join (path.map part)
+
+def Parameter.qualified (group : String) (p : Parameter) : Parameter :=
+  let path := group :: (if p.inputPath.isEmpty then [p.name] else p.inputPath)
+  {p with name := slotName path, inputPath := path, opening? := none}
+
+/-- Only a qualified input introduces a root distinct from its field names.
+    Start the root index at the first such input. -/
+def inputNames (fields : Array Parameter) (occupied : Option (Std.HashSet String))
+    (group? : Option String) (next : List Parameter) : Except String (Option (Std.HashSet String)) := do
+  if group?.isNone && occupied.isNone then return none
+  let mut roots := match occupied with
+    | some names => names
+    | none => Std.HashSet.ofList (fields.toList.map Parameter.name)
+  let added := match group? with
+    | some root => [root]
+    | none => next.map Parameter.name
+  for n in added do
+    if roots.contains n then throw s!"duplicate input name '{n}'"
+    roots := roots.insert n
+  return some roots
+
 open scoped Pass.Recursion in
-def parameters (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
-  let mut fields := #[]
-  while !stop.contains (← Surface.peek).text do
-    fields := fields ++ (← parameterGroup stop part defaults).toArray
-    unless ← Surface.accept "," do break
-  return fields.toList
+/-- The part and its defaults stay fixed across nested and sibling groups. -/
+def parameterSequence (scope : HeaderPart × PlaceTypes) (stop : List String)
+    (fields : Array Parameter) (occupied : Option (Std.HashSet String)) : Parse (List Parameter) := do
+  let t ← Surface.peek
+  if stop.contains t.text then pure fields.toList
+  else
+    let entry ← if (scope.1 matches .inputs) && t.text == "<inputs>" then do
+      discard Surface.take
+      let root ← symbol
+      Surface.expect "("
+      let members ← parameterSequence scope [")"] #[] none
+      Surface.expect ")"
+      pure (some root, members.map (·.qualified root))
+    else do
+      pure (none, ← parameterGroup stop scope.1 scope.2)
+    let names ← match inputNames fields occupied entry.1 entry.2 with
+      | .error why => Surface.syntaxError (← Surface.peek) why
+      | .ok names => pure names
+    let fields := fields ++ entry.2.toArray
+    if ← Surface.accept "," then parameterSequence scope stop fields names
+    else return fields.toList
+partial_fixpoint
+
+def parameters (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) :=
+  parameterSequence (part, defaults) stop #[] none
 
 def remember (types : Std.HashMap String String) (x : Parameter) : Parse (Std.HashMap String String) := do
   if types.contains x.name then Surface.syntaxError (← Surface.peek) s!"duplicate place type for '{x.name}'"

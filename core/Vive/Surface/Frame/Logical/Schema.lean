@@ -48,6 +48,8 @@ def failureFits (s : Schema) (x : Parameter) := !(s.known[x.name]?.any (·.ty !=
   if let some x := xs.find? (!ok ·) then Surface.syntaxError site (problem x)
 
 def validate (s : Schema) (site : Token) : Parse Unit := do
+  let roots := Std.HashSet.ofList (s.inputs.filterMap (·.inputPath.head?))
+  each site s.added (fun p => !roots.contains p.name) fun p => s!"duplicate input name '{p.name}'"
   let suffix := s.inputs.dropWhile (·.defaultValue?.isNone)
   each site suffix (·.defaultValue?.isSome) fun p => s!"required input '{p.name}' follows a default"
   each site s.outputs s.successFits fun x => s!"success result '{x.name}' must match a result place or a taken input"
@@ -57,12 +59,28 @@ def validate (s : Schema) (site : Token) : Parse Unit := do
   unless Vive.allDistinct s.failure do Surface.syntaxError site "duplicate failure place"
   each site s.failure s.allowed.contains fun f => s!"unknown or already retained failure place '{f}'"
 
+/-- Bind a loan to the nearest enclosing group that declares its source.
+    Keep the written name when no group matches so it goes through the
+    ordinary Core source lookup. -/
+private def anchor (s : Schema) (tail : List String) (original : String)
+    (parent : List String) : String :=
+  let path := parent.reverse ++ tail
+  let name := Parameter.slotName path
+  if s.known[name]?.any (·.inputPath == path) then name
+  else match parent with
+    | [] => original
+    | _ :: rest => anchor s tail original rest
+
+def annotation (s : Schema) (p : Parameter) : String :=
+  if !p.ty.contains '@' || (p.inputPath.isEmpty && !p.ty.contains '.') then p.ty
+  else mapAnchors p.ty fun n => s.anchor (n.splitOn ".") n p.inputPath.reverse.tail
+
 def words (s : Schema) :=
   let retained := s.inputs.filter (·.mode != "take") |>.map Parameter.name
   let formals := s.declared.flatMap fun p =>
     (if p.mode == "val" then ["val"] else []) ++
-    [p.name ++ (if p.mode == "out" then "?:" else ":") ++ p.ty]
-  let args := formals ++ s.added.map (fun p => p.name ++ "?:" ++ p.ty)
+    [p.name ++ (if p.mode == "out" then "?:" else ":") ++ s.annotation p]
+  let args := formals ++ s.added.map (fun p => p.name ++ "?:" ++ s.annotation p)
   let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
   let exit := fun (xs : List String) =>
     if retained.length == s.inputs.length then "=" :: xs else clause (retained ++ xs)
@@ -75,7 +93,7 @@ def frame (s : Schema) (words : List String) : Except String Source.Signature :=
     if p.name == anonymousResult then
       let named := {s with added := rest, outputs := []}
       let sig ← Source.Signature.parse named.words
-      let slot := Source.Field.slot {name := p.name, type := some p.ty, live := false}
+      let slot := Source.Field.slot {name := p.name, type := some (s.annotation p), live := false}
       return {sig with entry := sig.entry.insertIdx s.declared.length slot,
                        ok := {sig.ok with fields := sig.ok.fields ++ [p.name]}}
   Source.Signature.parse words
@@ -83,6 +101,10 @@ def frame (s : Schema) (words : List String) : Except String Source.Signature :=
 def inputDefaults? (ps : List Parameter) : Option (List (String × Int)) :=
   let values := ps.filterMap fun p => p.defaultValue?.map (p.name,·)
   if values.isEmpty then none else some values
+
+def inputPaths? (inputs : List Parameter) : Option (List (String × List String)) :=
+  let paths := inputs.filterMap fun p => if p.inputPath.isEmpty then none else some (p.name,p.inputPath)
+  if paths.isEmpty then none else some paths
 
 def readOnlyNames (inputs : List Parameter) : Std.HashSet String :=
   .ofList ((inputs.filter (·.mode.isEmpty)).map Parameter.name)
@@ -92,6 +114,7 @@ def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
   let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
     if ordinary.contains f.name then some i else none
   let logical : Source.LogicalCall := {
+    inputPaths? := inputPaths? s.inputs
     edits := (s.inputs.filter (·.mode == "edit")).map Parameter.name
     consumed := s.taken.map Parameter.name
     defaults? := inputDefaults? s.declared

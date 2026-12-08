@@ -129,6 +129,7 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
     resultDefaults := h.outputs.filterMap (·.defaultValue?)
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
+    inputGroups := h.inputGroups
     openings := h.inputs.filterMap (·.opening?)
     readOnly := Schema.readOnlyNames h.inputs
   }
@@ -144,11 +145,50 @@ structure ScopedBody where
 def normalizeBody (path : String) (ts : Array Token) : Except String (Array Token) := do
   Updates.expand path (← ColumnTest.expand path ts)
 
-def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) :
+namespace InputGroup
+
+/-- Match just the parameter prefix. Remaining record fields, views and
+    methods are handled by the ordinary selector parser. -/
+def member? (groups : Source.InputGroups) (ts : Array Token) (i : Nat) (key : String) :
+    Option (String × Nat) :=
+  if let some name := groups.members[key]? then some (name,i)
+  else if _h : i+1 < ts.size then
+    if ts[i]!.text == "." then member? groups ts (i+2) (key ++ "." ++ ts[i+1]!.text) else none
+  else none
+termination_by ts.size - i
+
+/-- The last body token is the parser's end marker. -/
+def write (path : String) (groups : Source.InputGroups) (ts : Array Token) (i : Nat)
+    (out : Array Token) : Except String (Array Token) := do
+  if h : i+1 < ts.size then
+    let t := ts[i]
+    let prev := if i == 0 then "" else ts[i-1]!.text
+    if ![".","::"].contains prev then
+      if groups.widths.contains t.text then
+        if let some (name,stop) := member? groups ts (i+1) t.text then
+          let value := {t with text := name, width := ts[stop-1]!.endColumn - t.column}
+          return ← write path groups ts (max stop (i+1)) (out.push value)
+        -- An override label names a parameter of the callee.
+        unless prev == ".." || ts[i+1].text == ":" do
+          failAt path t.toSite "S_SIGNATURE" s!"select or forward an input of '{t.text}'"
+      if let some p := groups.paths[t.text]? then
+        let name := ".".intercalate p
+        failAt path t.toSite "S_SIGNATURE" s!"input '{name}' needs its qualified spelling"
+    return ← write path groups ts (i+1) (out.push t)
+  else return out.push ts.back!
+termination_by ts.size - i
+decreasing_by all_goals omega
+
+def bind (path : String) (groups : Source.InputGroups) (ts : Array Token) :=
+  if groups.widths.isEmpty || ts.isEmpty then .ok ts else write path groups ts 0 (Array.mkEmpty ts.size)
+
+end InputGroup
+
+def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) (inputs : Source.InputGroups := {}) :
     Except String ScopedBody := do
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
-  let qualified ← CodeScope.resolve path groups (selectPaths expanded.tokens)
+  let qualified ← CodeScope.resolve path groups (← InputGroup.bind path inputs (selectPaths expanded.tokens))
   let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
   let keys := CodeScope.queries tables.codes groups qualified expanded.queries
   return ⟨result,⟨CodeScope.symbols groups result,keys⟩⟩
@@ -157,7 +197,7 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
   let s := h.expression[0]!.toSite
   let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
     else Terminal.result h.expression
-  prepareBody path (body.push (s.token "<eof>")) tables h.codeNames
+  prepareBody path (body.push (s.token "<eof>")) tables h.codeNames h.inputGroups
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
@@ -172,7 +212,7 @@ def Header.indented (h : Header) (path : String) (ts : Array Token) :=
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
   let tokens ← lexFrame path source firstLine
-  if h.expression.isEmpty then prepareBody path (← h.indented path (privateTokens sites tokens)) tables h.codeNames
+  if h.expression.isEmpty then prepareBody path (← h.indented path (privateTokens sites tokens)) tables h.codeNames h.inputGroups
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path tables

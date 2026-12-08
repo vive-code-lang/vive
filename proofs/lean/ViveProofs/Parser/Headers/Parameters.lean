@@ -83,7 +83,7 @@ theorem Opening.valid (g : Opening s n binding t) : Name n true :=
 def Opened (stop : List String) (part : HeaderPart) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   m ≠ "out" ∧ ∃ n binding v, Opening s n binding v ∧ ∃ ann, Annotation stop v ann t ∧
     ∃ ty, lookup {defaults with defaultType := none} ann n = some ty ∧
-      ⟨n,ty,inputMode part {defaults with defaultType := none} m ann n,some binding,none⟩ = p
+      ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some binding,none⟩ = p
 
 theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Opened stop part m defaults s p t := by
   by_cases all : (token s).text = ".." <;>

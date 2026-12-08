@@ -27,15 +27,41 @@ structure Exit where
   fields : List String
   deriving Repr, Inhabited
 
+/-- Names of independent formal inputs reached through qualified signature
+    splices. No group has a physical place of its own. -/
+structure InputGroups where
+  members : Std.HashMap String String := {}
+  paths : Std.HashMap String (List String) := {}
+  widths : Std.HashMap String Nat := {}
+  deriving Repr, Inhabited
+
+def InputGroups.ofPaths (paths : List (String × List String)) : InputGroups := Id.run do
+  let mut g : InputGroups := {}
+  for (name,path) in paths do
+    let mut parent := ""
+    for label in path.dropLast do
+      parent := if parent.isEmpty then label else parent ++ "." ++ label
+      g := {g with widths := g.widths.insert parent (g.widths.getD parent 0 + 1)}
+    g := {g with
+      paths := g.paths.insert name path
+      members := g.members.insert (".".intercalate path) name}
+  return g
+
 /-- Call-site modes and ordered results that physical frame occupancy alone
     cannot express. Package headers carry the same declaration as source. -/
 structure LogicalCall where
+  inputPaths? : Option (List (String × List String)) := none
   edits : List String := []
   consumed : List String := []
   success : List String := []
   failure : List String := []
   defaults? : Option (List (String × Int)) := none
   deriving Repr, Inhabited
+
+def LogicalCall.inputGroups (s : LogicalCall) : InputGroups :=
+  match s.inputPaths? with
+  | none => {}
+  | some paths => .ofPaths paths
 
 structure Signature where
   entry : List Field

@@ -11,56 +11,124 @@ open Vive.Surface.Frame.Logical.InputGroup
 open Vive.Surface.Frame.Logical.Direct (nesting)
 open Declarations (except_bind_ok)
 
+/-- A signature after a colon takes precedence over opening a record.
+    Its presence decides the form even when its contents are ineligible. -/
+def QualifiedInput (table : Signatures) (ts : List Token) : Prop :=
+  ∃ root colon name rest, ts = root :: colon :: name :: rest ∧ colon.text = ":" ∧ table.contains name.text
+
+structure InputItem (table : Signatures) (name : Token) (rest : List Token) (sig : Array Token) : Prop where
+  delimiter : rest.head?.any (fun n => n.text == "," || n.text == ")")
+  lookup : table[name.text]? = some sig
+  inputs : eligible sig
+
+private theorem item_iff : item path table name rest = .ok sig ↔ InputItem table name rest sig := by
+  constructor
+  · intro run
+    unfold item at run
+    dsimp only at run
+    split at run <;> try contradiction
+    simp only [pure_bind] at run
+    split at run <;> try contradiction
+    split at run <;> try contradiction
+    cases run
+    exact ⟨by assumption,by assumption,by assumption⟩
+  · rintro ⟨delimiter,lookup,inputs⟩
+    simp [item,delimiter,lookup,inputs,pure,Except.pure,Bind.bind,Except.bind]
+
 inductive InputRows (table : Signatures) (defaults : PlaceTypes) : Nat → Bool → List Token → List Token → Prop where
   | empty : InputRows table defaults d b [] []
   | tail (end_ : d == 0 && t.text == ")") : InputRows table defaults d b (t::ts) (t::ts)
-  | literal (more : (d == 0 && t.text == ")") = false) (plain : (b && t.text == ".." && !(opening table defaults ts)) = false)
+  | literal (more : (d == 0 && t.text == ")") = false)
+      (plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table ts)
       (rest : InputRows table defaults (nesting d t.text) (d == 0 && t.text == ",") ts xs) :
       InputRows table defaults d b (t::ts) (t::xs)
-  | named (site : b && t.text == ".." && !(opening table defaults (name::ts)))
-      (delimiter : ts.head?.any (fun n : Token => n.text == "," || n.text == ")"))
-      (lookup : table[name.text]? = some sig) (inputs : eligible sig)
-      (rest : InputRows table defaults 0 false ts xs) :
+  | named (site : b && t.text == "..") (plain : opening table defaults (name::ts) = false)
+      (reads : InputItem table name ts sig) (rest : InputRows table defaults 0 false ts xs) :
       InputRows table defaults d b (t::name::ts) (contents sig ++ xs)
+  | qualified (site : b && t.text == "..") (sep : colon.text = ":")
+      (reads : InputItem table name ts sig) (rest : InputRows table defaults 0 false ts xs) :
+      InputRows table defaults d b (t::root::colon::name::ts) (t.toSite.token "<inputs>" :: root :: sig.toList ++ xs)
+
+private theorem more_of_site {t : Token} (site : b && t.text == "..") : (d == 0 && t.text == ")") = false := by
+  rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp site).2]
+  exact Bool.and_false _
+
+private theorem literal_scan {t : Token} (more : (d == 0 && t.text == ")") = false)
+    (plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table ts) :
+    scan path table defaults d b (t::ts) = do
+      return t :: (← scan path table defaults (nesting d t.text) (d == 0 && t.text == ",") ts) := by
+  rw [scan]
+  simp only [more,Bool.false_eq_true,↓reduceIte,pure_bind]
+  split <;> try rfl
+  obtain ⟨op,no⟩ := plain (by assumption)
+  simp only [op,↓reduceIte,pure_bind]
+  split <;> try rfl
+  split <;> try rfl
+  rename_i h
+  obtain ⟨colon,found⟩ := Bool.and_eq_true_iff.mp h
+  exact (no ⟨_,_,_,_,rfl,beq_iff_eq.mp colon,found⟩).elim
+
+private theorem named_scan {t : Token} (site : b && t.text == "..") (h : opening table defaults (name::ts) = false) :
+    scan path table defaults d b (t::name::ts) = do
+      let sig ← item path table name ts
+      return contents sig ++ (← scan path table defaults 0 false ts) := by
+  rw [scan]
+  simp only [more_of_site site,site,h,Bool.false_eq_true,↓reduceIte,pure_bind]
+  cases ts with
+  | nil => rfl
+  | cons sep tail =>
+    cases tail with
+    | nil => rfl
+    | cons n rest =>
+      have no : (sep.text == ":") = false := by
+        simpa [opening] using (Bool.or_eq_false_iff.mp h).1
+      simp only [no,Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind]
+
+private theorem qualified_scan {t colon name : Token} (site : b && t.text == "..") (sep : colon.text = ":")
+    (known : table.contains name.text) :
+    scan path table defaults d b (t::root::colon::name::ts) = do
+      let sig ← item path table name ts
+      return t.toSite.token "<inputs>" :: root :: sig.toList ++ (← scan path table defaults 0 false ts) := by
+  rw [scan]
+  simp only [more_of_site site,site,sep,known,beq_self_eq_true,Bool.and_self,Bool.false_eq_true,↓reduceIte,pure_bind]
 
 theorem InputRows.run (h : InputRows table defaults d b ts out) : scan path table defaults d b ts = .ok out := by
   induction h with
   | empty => rw [scan]
   | tail end_ => rw [scan,if_pos end_]; rfl
-  | literal more plain _ ih =>
-    rw [scan]
-    simp only [more,plain,Bool.false_eq_true,↓reduceIte,pure_bind,ih]
-    rfl
-  | @named b name ts sig xs d t site delimiter lookup inputs _ ih =>
-    have mark := beq_iff_eq.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp site).1).2
-    have more : (d == 0 && t.text == ")") = false := by rw [mark]; exact Bool.and_false _
-    rw [scan]
-    simp only [more,site,delimiter,lookup,inputs,Bool.false_eq_true,↓reduceIte,pure_bind,ih]
+  | literal more plain _ ih => rw [literal_scan more plain,ih]; rfl
+  | named site plain reads _ ih => rw [named_scan site plain,item_iff.mpr reads,ih]; rfl
+  | qualified site sep reads _ ih =>
+    rw [qualified_scan site sep (by simp [Std.HashMap.contains_eq_isSome_getElem?,reads.lookup]),item_iff.mpr reads,ih]
     rfl
 
 theorem inputRows_of_scan (run : scan path table defaults d b ts = .ok out) : InputRows table defaults d b ts out := by
   cases ts with
   | nil => rw [scan] at run; cases run; exact .empty
   | cons t ts =>
-    rw [scan] at run
-    split at run
-    · cases run; exact .tail (by assumption)
-    split at run
-    · split at run <;> try contradiction
-      split at run <;> try contradiction
-      split at run <;> try contradiction
-      split at run <;> try contradiction
-      simp only [pure_bind,except_bind_ok,pure,Except.pure,Except.ok.injEq,exists_const,true_and] at run
-      obtain ⟨_,more,done⟩ := run
-      cases done
-      exact .named (by assumption) (by assumption) (by assumption) (by assumption) (inputRows_of_scan more)
-      all_goals simp [Vive.Surface.failAt, bind, Except.bind, pure, Except.pure] at run
-      all_goals split at run <;> contradiction
-    · simp only [pure_bind,except_bind_ok,pure,Except.pure,Except.ok.injEq,exists_const,true_and] at run
-      obtain ⟨_,more,done⟩ := run
-      cases done
-      exact .literal (by apply Bool.eq_false_iff.mpr; assumption)
-        (by apply Bool.eq_false_iff.mpr; assumption) (inputRows_of_scan more)
+    by_cases stop : d == 0 && t.text == ")"
+    · rw [scan,if_pos stop] at run; cases run; exact .tail stop
+    have more := Bool.eq_false_iff.mpr stop
+    by_cases plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table ts
+    · rw [literal_scan more plain] at run
+      simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq] at run
+      obtain ⟨_,tail,rfl⟩ := run
+      exact .literal more plain (inputRows_of_scan tail)
+    have site : b && t.text == ".." := Classical.byContradiction fun no => plain fun h => (no h).elim
+    by_cases group : QualifiedInput table ts
+    · obtain ⟨root,colon,name,rest,rfl,sep,known⟩ := group
+      rw [qualified_scan site sep known] at run
+      simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq,item_iff] at run
+      obtain ⟨_,reads,_,tail,rfl⟩ := run
+      exact .qualified site sep reads (inputRows_of_scan tail)
+    have op : opening table defaults ts = false := Bool.eq_false_iff.mpr fun h => plain fun _ => ⟨h,group⟩
+    cases ts with
+    | nil => rw [scan] at run; simp [more,site,op,Vive.Surface.failAt,pure,Except.pure,Bind.bind,Except.bind] at run
+    | cons name rest =>
+      rw [named_scan site op] at run
+      simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq,item_iff] at run
+      obtain ⟨_,reads,_,tail,rfl⟩ := run
+      exact .named site op reads (inputRows_of_scan tail)
 termination_by ts.length
 
 theorem inputRows_iff : scan path table defaults d b ts = .ok out ↔ InputRows table defaults d b ts out :=

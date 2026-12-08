@@ -112,10 +112,10 @@ def lookup (defaults : PlaceTypes) (supplied : Option String) (n : String) := su
 inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (m : String) (supplied : Option String) : List String → List Parameter → Prop
   | nil : Typed part defaults m supplied [] []
   | field (found : lookup defaults supplied n = some ty) (rest : Typed part defaults m supplied ns xs) :
-      Typed part defaults m supplied (n :: ns) (⟨n,ty,inputMode part defaults m supplied n,inheritedOpening part defaults m supplied n,none⟩ :: xs)
+      Typed part defaults m supplied (n :: ns) (⟨[],n,ty,inputMode part defaults m supplied n,inheritedOpening part defaults m supplied n,none⟩ :: xs)
 
 theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
-    ∃ ty, lookup defaults ann n = some ty ∧ p = ⟨n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none⟩ ∧ s = t := by
+    ∃ ty, lookup defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none⟩ ∧ s = t := by
   unfold parameter lookup PlaceTypes.lookup
   cases ann <|> (defaults.named[n]? <|> defaults.defaultType) <;> simp [eq_comm]
 

@@ -38,7 +38,8 @@ inductive Branded (file : Option String) (site : Token) (vis : List String) (nam
       (success : Clause "->" (advance u) ok v) (failure : Clause "!" v err w)
       (end_ : (token w).text = "<eof>") (sig : CoreSyntax.Header.Frame (schemaWords ins ok err) f) :
       Branded file site vis name cold s
-        ⟨sourceDeclaration file site vis name cold (schemaWords ins ok err) f,[],[],[],#[],[]⟩ (advance w)
+        { declaration := sourceDeclaration file site vis name cold (schemaWords ins ok err) f,
+          outputs := [], failure := [], inputs := [], expression := #[] } (advance w)
 
 theorem branded_iff : Reads (stateHeader file site vis name cold) s h t ↔ Branded file site vis name cold s h t := by
   simp only [stateHeader,reads_bind,states_iff,reads_expect,clause_iff,reads_pure,lift_iff,signature_iff,
@@ -92,7 +93,7 @@ def PortFrame (s : Schema) (frame : Signature) :=
     if p.name = anonymousResult then
       ∃ sig, CoreSyntax.Header.Frame ({s with added := rest, outputs := []} : Schema).words sig ∧
         {sig with
-          entry := sig.entry.insertIdx s.declared.length (.slot {name := p.name, type := some p.ty, live := false}),
+          entry := sig.entry.insertIdx s.declared.length (.slot {name := p.name, type := some (s.annotation p), live := false}),
           ok := {sig.ok with fields := sig.ok.fields ++ [p.name]}} = frame
     else CoreSyntax.Header.Frame s.words frame
 

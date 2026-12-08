@@ -1002,7 +1002,7 @@ private def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) :
     unless callee.logical do problem t "forwarded expression inputs require a logical signature"
     let s ← get
     let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
-    let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue)
+    let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) (callee.frame.logical.getD {}).inputGroups
     pure expanded.toArray
   else if args.size < inputs.length then
     pure (args ++ (callee.defaultInputs t.toSite args.size).toArray)

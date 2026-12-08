@@ -22,7 +22,7 @@ def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) 
   let success := h.outputs.map Parameter.name
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, resultDefaults := h.outputs.filterMap (·.defaultValue?), failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
-    openings := h.inputs.filterMap (·.opening?)
+    openings := h.inputs.filterMap (·.opening?), inputGroups := h.inputGroups
     readOnly := Schema.readOnlyNames h.inputs, declaration := h.declaration.header }
 
 def Exits (h : Header) (mode : ArithmeticMode) (qualifier : String) (out : LogicalExits) :=

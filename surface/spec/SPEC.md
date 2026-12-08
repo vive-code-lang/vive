@@ -200,7 +200,21 @@ in the same scope as a function. Its first expanded input must still
 be `Self` or `ref<Self>`. This lets several methods share the
 receiver and the stores they edit.
 
-A group of the form `..name:Type` binds the direct fields of one live record input as if the body began with `place ..name`. The group `name(first second):Type` selects named direct fields in order, as `place name.first, name.second` at entry. Both forms accept the ordinary input modes, including `edit ..name:Type` and `edit name(first):Type`. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from `signature:` or a named `places` declaration. Given `signature: row:&Span`, write `row(low high)` to select those fields or `row(..)` to open the whole input. A type annotation overrides the named role. An unannotated `..name` in input-group position splices a visible signature of that name. Otherwise it opens the fields of the explicitly typed role, as `name(..)` does. This form cannot open a vacant parameter or a result. The bindings follow input order and must be fresh in the procedure scope, including all parameters, results and previously opened fields. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)
+In an input group, `..left:Point` splices a visible signature
+`Point` under the qualifier `left`. If `Point` is a signature, it
+must satisfy the input-only rules below. Its declared modes, types
+and order are preserved. `left` names a group of places, so it
+cannot be used as a single value or reused as an input or result
+name. A qualified input like `left.x` can itself have fields.
+Nested signature groups retain their full paths. In a borrow annotation,
+a source name resolves within the nearest enclosing group that declares
+it, then in procedure scope. If `..left:Row` and `..right:Row` each
+include `cursor:Position@data`, each cursor belongs to its own group's
+`data`. An output type can name one input explicitly, as in
+`Position@left.data`.
+[Header rule](../../proofs/lean/ViveProofs/Parser/Headers/InputGroups.lean)
+
+When `Type` names a record, `..name:Type` binds the direct fields of one live record input as if the body began with `place ..name`. The group `name(first second):Type` selects named direct fields in order, as `place name.first, name.second` at entry. Both forms accept the ordinary input modes, including `edit ..name:Type` and `edit name(first):Type`. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from `signature:` or a named `places` declaration. Given `signature: row:&Span`, write `row(low high)` to select those fields or `row(..)` to open the whole input. A type annotation overrides the named role. An unannotated `..name` in input-group position splices a visible signature of that name. Otherwise it opens the fields of the explicitly typed role, as `name(..)` does. This form cannot open a vacant parameter or a result. The bindings follow input order and must be fresh in the procedure scope, including all parameters, results and previously opened fields. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)
 
 In a parenthesized input list, `..Name` inserts the inputs of an earlier signature in the same file. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Each place keeps its name, mode and written type. Omitted types use the surrounding `places` declarations as in whole-signature substitution. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
 
@@ -609,6 +623,17 @@ can supply `lend(data)?[i]` or `lend(data)?[start,count]`. In
 and lifetime of a fresh local bound to the result. [Evaluation, refusal and loans](../../core/tests/integration/source_forms/logical_calls.py)
 
 A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's visible places in the callee's input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies each forwarded place's edit or move mode. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
+
+A caller with qualified inputs can write `read(..left, width)?`.
+Each forwarded name selects a member of `left`. A single range
+fills the positions left open by explicit inputs. With multiple
+ranges, each qualified group supplies its declared number of inputs.
+One remaining range can fill the other positions. In
+`compare(..a, ..b, ..)?` the group names can differ from the
+callee’s qualifiers. The receiver’s member order and access modes
+apply. A named override such as `read(..left, x: 0, width)?`
+substitutes just that operand. The same alias and occupancy checks
+apply to the expanded call. [Example](../../core/examples/page_log.vive)
 
 In a propagated logical call statement with several named results, a
 final `..` supplies the success destinations in declaration order. For
@@ -2386,7 +2411,8 @@ opened-input = place-selection, [ ":", frame-word ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
-named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME ;
+named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
+            | "..", CORE-NAME, ":", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;

@@ -760,6 +760,93 @@ fn caller n -> a b c
         assert bad.returncode == 1 and diagnostic in bad.stderr, bad.stderr
 
 
+def check_qualified_inputs(work):
+    source = """places: word
+signature Region src:view<word> i, edit dst:mutview<word>
+
+private fn bump edit dst:mutview<word>, i, src:view<word> =>
+  dst[i] += src[0]
+  dst[i]
+
+private fn current dst:mutview<word>, i => dst[i]
+
+private fn pair ..a:Region ..b:Region =>
+  before = bump(..a, i: 0)?
+  after = bump(..b)?
+  before + after
+
+fn caller ..left:Region ..right:Region -> total first second
+  x = pair(..left, ..right)?
+  y = current(..left, i: 0)?
+  return x y, right.dst[right.i]
+"""
+    region = [OUT, c.c_size_t, WORD, OUT, c.c_size_t]
+    fn = export(work, source, region * 2)
+    check_framed(work)
+    src = (WORD * 1)(4)
+    left, right = (WORD * 1)(1), (WORD * 2)(2, 3)
+    a = (src, 1, 9, left, 1)
+    assert observe(fn, *a, src, 1, 1, right, 2) == (12, 5, 7)
+    results = [WORD(99) for _ in range(3)]
+    assert not fn(*a, src, 1, 2, right, 2, *(c.byref(v) for v in results))
+    assert (left[0], list(right)) == (9, [2, 7])
+    assert [v.value for v in results] == [99] * 3
+
+    names = work / "names"
+    names.mkdir()
+    caller = export(names, """places: word
+signature One c
+signature Two b_c
+signature Pair ..a_b:One ..a:Two
+struct Names a_b a
+fn caller ..Pair a_b_c -> x y z
+  row := Names(..0, a_b: a_b.c, a: a.b_c)
+  return row.a_b row.a a_b_c
+""", [WORD] * 3)
+    check_framed(names)
+    assert observe(caller, 7, 8, 9) == (7, 8, 9)
+
+    anchored = """places: word
+private record Position anchored bytes read index:word
+signature Row data:bytes spot:Position@data
+private fn place_at data:bytes i -> spot:Position@data
+  at = i
+  pack spot at
+private fn compare ..a:Row ..b:Row -> choice:Position@a.data
+  index = if a.data[a.spot.index] < b.data[b.spot.index] then a.spot.index else 0
+  pack choice index
+fn caller src:bytes peer:bytes -> x y z
+  using here := place_at(src 1)?
+  using there := place_at(peer 0)?
+  using p := compare(src here peer there)?
+  return src[p.index], peer[there.index], here.index
+"""
+    scoped = work / "scoped"
+    scoped.mkdir()
+    run = export(scoped, anchored, [BYTE, c.c_size_t] * 2)
+    lhs, rhs = (c.c_uint8 * 2)(0, 3), (c.c_uint8 * 1)(7)
+    assert observe(run, lhs, 2, rhs, 1) == (3, 7, 1)
+    check_framed(scoped)
+
+    borrowed = """signature Inputs src:view<word>
+fn caller ..row:Inputs -> :view<word>
+  row.src
+"""
+    bad = work / "bad.vive"
+    for text, why in [
+        (source.replace("pair(..left, ..right)", "pair(..left, ..left)"), b"duplicate slot in call"),
+        (source.replace("  x = pair", "  left = 0\n  x = pair"), b"select or forward"),
+        (source.replace("caller ..left:Region", "caller left ..left:Region"), b"duplicate input name"),
+        (source.replace("caller ..left:Region", "caller ..left:Region left"), b"duplicate input name"),
+        (borrowed, b"must remain live on both exits"),
+        (anchored.replace("src here peer there", "src there peer here"), b"different view"),
+    ]:
+        bad.write_text(text)
+        r = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", bad, "caller", "vive_bad"],
+                           capture_output=True)
+        assert r.returncode == 1 and why in r.stderr, r.stderr
+
+
 def check_anonymous_results(work):
     source = """places: u32
 signature Input result
@@ -3744,7 +3831,7 @@ def main():
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
-        check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_alias_order, check_generic_order,
+        check_edit_defaults, check_qualified_inputs, check_anonymous_results, check_terminal_results, check_ordered_value, check_alias_order, check_generic_order,
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,

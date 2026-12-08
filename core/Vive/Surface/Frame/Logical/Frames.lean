@@ -13,6 +13,7 @@ structure Header where
   inputs : List Parameter
   expression : Array Token
   codeNames : List CodeSelection := []
+  inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
   deriving Inhabited
 
 def access : Parse (List String) := do
