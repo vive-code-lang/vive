@@ -1172,6 +1172,11 @@ def bindingType := bindingHint false
 private def canBeNegative (e : Expr) : Compile Bool :=
   return (← get).shapes.canBeNegative (← bindingHint true e)
 
+private structure TestedCall where
+  outputs : List (String × String)
+  accepted : String
+  refused : String
+
 private inductive Destination where
   | temporary
   | place (name : String)
@@ -2237,7 +2242,8 @@ mutual
     input a (some ((← get).shapes.inputType a f hint)) hint
 
   private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination))
-      (expected : Option String := none) : Compile (Array String) := do
+      (expected : Option String := none)
+      (test? : Option TestedCall := none) : Compile (Array String) := do
     let ⟨t,_,callee⟩ := call
     let inputs := callee.inputs
     let args ← call.operands
@@ -2355,6 +2361,12 @@ mutual
     let callee ← inferResultStorage residents t callee names dests expected
     let formals := callee.frame.formals
     let success := callee.successResults
+    if let some test := test? then
+      for (key,site,_) in owners do
+        if success.any (·.name == key) then
+          problem (site.token key) s!"bind '{key}' before this test and pass it with 'move' to recover it on success"
+      for (key,n) in test.outputs do names := names.insert key n
+      declareCallOutputs t callee formals (formals.map fun f => names.get! f.name)
     let start := (← get).locals.size
     let mut destinations := #[]
     let mut bound : Std.HashMap String String := {}
@@ -2379,6 +2391,7 @@ mutual
       else fun _ => freshTuple
     for f in formals do
       if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
+      else if test?.isSome then actuals := actuals.push (← resolveArgument (names.get! f.name))
       else
         let place := storage f
         let st ← get
@@ -2398,11 +2411,17 @@ mutual
       modify fun s => {s with closing := enclosing}
       for (key,site,place) in owners do
         if failure.contains key then closeOnExit site ["drop",place] false
-    let results := success.toArray.map fun f => names.get! f.name
+    -- Only a refusal from the call goes to the test. Keep the surrounding
+    -- cleanup active for operands and unwind returned temporaries before branching.
+    let edge ← match test? with
+      | none => pure Core.Check.Continuation.propagate
+      | some test => do
+        let keep := (enclosing.head?.map (·.id)).getD 0
+        pure (.branch test.accepted (← recoveryTarget ⟨test.refused,keep⟩))
     let refused := fresh.filter fun (f,_) => failure.contains f.name
     if !residents.rows.isEmpty then
-      emit t.toSite ((← residents.operation t callee actuals.toList) ++ ["?"])
-    else if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
+      emit t.toSite ((← residents.operation t callee actuals.toList) ++ edge.words)
+    else if refused.isEmpty then emitCall t.toSite t.text actuals.toList edge
     else
       let ok ← freshLabel
       let err ← freshLabel
@@ -2414,6 +2433,8 @@ mutual
       emitFailure t.toSite
       mark t.toSite ok
     unless owners.isEmpty do modify fun s => {s with closing := enclosing}
+    if test?.isSome then return #[]
+    let results := success.toArray.map fun f => names.get! f.name
     -- A taken input returned on success still occupies the caller's original
     -- place. Stage it before tuple assignments can overwrite another result.
     let mut published := results
@@ -2977,6 +2998,39 @@ def store (field : Bool) : Compile Unit := do
   let put ← prepare (.name t) none
   put (writeField root op)
 
+/-- A tested method keeps the caller's named places on both exits. -/
+def Callable.testedInputs (c : Callable) (xs : Array Expr) : Except String (Array Expr × List (String × String)) := do
+  let mut args := xs
+  let mut outputs := []
+  for f in c.frame.formals.reverse do
+    if f.live then continue
+    let some (.name n) := args.back? | throw "supply a name for each vacant method argument"
+    if n.text == ".." then
+      if f.name == anonymousResult then throw "supply the anonymous result positionally"
+      outputs := (f.name,f.name) :: outputs
+    else
+      args := args.pop
+      outputs := (f.name,n.text) :: outputs
+  return (args,outputs)
+
+def testedMethod? (cursor : Cursor) : Option (Token × Array Expr × Cursor) := do
+  let sel ← cursor.tokens[cursor.pos+1]?
+  guard (sel.text == "." || sel.text == "[")
+  let root := cursor.tokens[cursor.pos]!.text
+  guard (cursor.hasPlace root || cursor.fieldNames.contains root)
+  let .ok (.call t args) next := valueExpression 1 cursor | none
+  guard (t.text.contains '.')
+  return (t,args,next)
+
+private def receiverBranch? (yes no : String) : Compile Bool := do
+  let some (t,args,next) := testedMethod? (← get).cursor | return false
+  if t.indexedMethod?.isNone && (← hasCall (Source.Targets.name (← callTarget t.text))) then return false
+  let some call ← receiverCall? t args | return false
+  modify fun s => {s with cursor := next}
+  let (inputs,outputs) ← liftM (call.callee.testedInputs call.args)
+  discard <| callResults {call with args := inputs} none (test? := some ⟨outputs,yes,no⟩)
+  return true
+
 def condition (yes no : String) : Compile Unit := do
   if (← get).logical.isSome then
     let negated := (← peek).text == "!"
@@ -2986,8 +3040,9 @@ def condition (yes no : String) : Compile Unit := do
       if placeName op && !(negated && op == "in") then
         if negated then discard take
         discard take
-        let (site,words) ← operationHead callOperands
         let (accepted,refused) := if negated then (no,yes) else (yes,no)
+        if ← receiverBranch? accepted refused then return
+        let (site,words) ← operationHead callOperands
         return ← emitBranch site words accepted refused
   branch (← syntaxP valueExpression) yes no
 

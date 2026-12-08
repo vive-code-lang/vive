@@ -1195,6 +1195,8 @@ may be vacant on entry. Filling it before reading `low` works, and an
 early return can skip the read entirely. To use the whole input without
 opening any fields, write its type explicitly.
 
+### Call a method on a place
+
 If `pair` has no type-specific `advance` method, `pair.advance(n)?`
 can call a function named `advance` in scope. Use the ordinary function
 call if the receiver name also names a module or protocol. A storage
@@ -1207,6 +1209,13 @@ The call has the same effect and loan checks as
 indexed pair. The caller evaluates `i` once before `n`. A caller holding only `pair:&Pair`
 cannot make that edit. If the function takes ownership of the receiver,
 name the function and pass `move pair` explicitly.
+
+Use `if try` or `if !try` to handle a method's refusal. Name any vacant
+result places after the inputs. In the [inbox example](../core/tests/integration/source_forms/logical_calls.py),
+`if !try lanes[i].inbox.receive(move msg, first)` keeps `msg` live
+if the index is invalid or the inbox refuses it. On success the inbox
+takes `msg` and returns its first byte in `first`. A refusal while
+computing an operand still propagates to the enclosing handler.
 
 A library can offer a shorter spelling for a qualified function.
 For example, the [vector library](../core/std/owned_vector.vive)
@@ -2261,6 +2270,8 @@ A signed integer in a condition tests whether its value differs from zero.
 In `if enabled && advance_step(edit step)?`, a negative `enabled` runs
 the call once and zero skips it. Write `!enabled` to test for zero.
 [Integer conditions](../core/tests/integration/integers/kernels.vive)
+
+### Choose arithmetic defaults
 
 To set both the type of unannotated places and the arithmetic mode, write
 `defaults word wrapping`. This is equivalent to `places: word` followed by

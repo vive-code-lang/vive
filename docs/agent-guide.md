@@ -799,14 +799,14 @@ fn exchange(first second:word) -> :word
   using on fail a
     offer(edit slot, move a)?
   owner.from b second ?
-  if try offer(edit slot, move b)
+  if try slot.offer(move b)
     return 0
   using b
   using held := option_take(edit slot)?
   return held[0] + b[0]
 ```
 
-The slot accepts a and refuses b unchanged. Scope the handler to the offer so it cannot drop a after transfer. `option_take` empties the slot. Even overflowing the sum releases both owners.
+The slot accepts a and refuses b unchanged. The method supplies `edit slot` and still requires `move b`. Scope the handler to the offer so it cannot drop a after transfer. `option_take` empties the slot. Even overflowing the sum releases both owners.
 
 **A named operand needs `move` at a `take` input**, even a word. To retain a copyable local, pass a fresh expression like `word(i)`. A constructor or call like `make(k, x)?` can go straight into a consuming argument. Fresh disposable owners are dropped if a later operand fails or the callee returns them on refusal. To retry with the same item, bind it first and branch with `if try`.
 

@@ -294,10 +294,18 @@ private def rowName (c : Callable) (stem : String) : String := Id.run do
     key := key ++ "_"
   return key
 
+def Arguments.testedEdge (args : Arguments) (edge : Core.Check.Continuation) : Read Core.Check.Continuation := do
+  let .branch yes no := edge | return edge
+  let some steps := args.onRefusal | return edge
+  let keep := markOf (← get).scope.rescue.closing
+  let route := Rescue.mk (some no) (steps.takeWhile (·.id != keep))
+  return .branch yes (← route.route)
+
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+    (expected : Option String) (edge : Option Core.Check.Continuation := none)
+    (outputs? : Option Bindings := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
-  let dispatch? ← edge.mapM fun _ => label
+  let dispatch? ← if edge.isSome && outputs?.isNone then some <$> label else pure none
   let args := (← callee.evaluate given true (resultHints dest expected) dispatch?).val
   let paths := EditCall.paths args
   match first : paths.head? with
@@ -320,6 +328,13 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let hints ← (EditCall.selections args).mapM fun (key,p) => do
       let ty ← liftM (args.scope.shapes.project item p.parent.selectors.getLast!)
       return (key,cuts.input ctx.calls key ty ((paths.lookup key).isSome))
+    let dest ← if let some outputs := outputs? then do
+      let targets ← callee.signature.successResults.mapM fun f => do
+        if f.live then return Destination.place (args.row.lookup f.name).get!
+        let some key := outputs.lookup f.name | throw "expected a result place"
+        return Destination.binding key false
+      pure (some targets)
+    else pure dest
     let frame ← prepare callee.target.toSite callee.signature args.row dest expected declared hints edge.isSome
     let c := frame.signature
     unless c.retainsOnRefusal &&
@@ -335,7 +350,8 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     if let some position := dispatch? then mark site position
     let at_ ← checkpoint site
     let plan ← liftM (relayPlan site target owner slot state at_ (some ⟨r,rfl,field,path,first,rfl,rfl⟩))
-    args.invoke (effect site "edit.call" plan.request (edge.getD .propagate))
+    let route ← args.testedEdge (edge.getD .propagate)
+    args.invoke (effect site "edit.call" plan.request route)
     modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
     if edge.isSome then return []
     return (← frame.accepted site).results

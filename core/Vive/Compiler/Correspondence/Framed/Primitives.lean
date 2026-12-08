@@ -95,12 +95,19 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
   let outputs ← outputs.mapM fun (key,place) => do return (key,← name place)
   if let some at_ := dispatch? then mark site at_
   let first ← checkpoint site
+  let edge ← args.val.testedEdge edge
   effect site "call" (callee.target.text :: {frame with vacant:=outputs}.row) edge
   let last ← checkpoint site
-  let direct := callee.signature.successResults.filterMap fun f =>
-    (outputs.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
-  let results := CallOutputs.mk direct last last
-  let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) callee.signature.frame args.val results none first last
+  let direct (fs : List Source.Formal) (position : String) :=
+    let actions := fs.filterMap fun f =>
+      (outputs.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
+    CallOutputs.mk actions position position
+  let (accepted,refused?) := match edge with
+    | .branch yes no => (yes,some no)
+    | _ => (last,none)
+  let results := direct callee.signature.successResults accepted
+  let failure? := refused?.map (direct callee.signature.failureResults)
+  let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) callee.signature.frame args.val results failure? first last
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)

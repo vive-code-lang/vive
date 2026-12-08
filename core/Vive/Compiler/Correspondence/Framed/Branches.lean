@@ -71,6 +71,19 @@ def localWindowCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (e
   issueFrame callee site inputs edge
   return true
 
+private def receiverBranch? (ctx : SyntaxContext) (tokens : Phrase) (edge : Core.Check.Continuation) : Read Bool := do
+  let some (t,args,next) := Surface.Frame.testedMethod? (tokens.cursor ctx) | return false
+  unless next.pos == tokens.length do return false
+  let some c ← callee? t args[0]? | return false
+  if c.receiver.isNone && t.indexedMethod?.isNone then return false
+  let (xs,outputs) ← liftM (c.signature.testedInputs args)
+  let inputs ← c.writtenInputs (xs.toList.map term)
+  let (_,expanded) ← liftM (c.arguments inputs)
+  if ← expanded.anyM residentOperand then
+    discard <| c.resident inputs none none (some edge) (some outputs)
+  else issueFrame c t.toSite inputs edge outputs
+  return true
+
 def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   let ctx ← syntaxContext
   let (test,accepted,refused) := match tokens with
@@ -82,6 +95,7 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
     | _ => (tokens,yes,no)
   if let t :: tail := test then
     if t.val.text == "try" then
+      if ← receiverBranch? ctx tail (.branch accepted refused) then return
       match ← liftM (Statement.parse ctx tail) with
       | .operation op (.edge .next) =>
         if ← localWindowCall? t.val.toSite tail op (.branch accepted refused) then return

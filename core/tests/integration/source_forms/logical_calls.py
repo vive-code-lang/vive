@@ -1802,6 +1802,35 @@ fn caller(start:word) -> left right end:word
     check_framed(work)
 
 
+def check_tested_method(work):
+    fn = export(work, """struct Inbox capacity attempts:word
+struct Lane inbox:Inbox
+namespace messages for Inbox
+fn receive(edit inbox:Inbox, take msg:buffer<u8>) -> first:word ! msg
+  inbox.attempts += 1
+  guard msg.len <= inbox.capacity
+  first = word(msg[0])
+  drop(msg)
+
+namespace
+fn caller(index:word) -> attempts accepted value:word
+  let lanes:Lane[2] = ..0
+  lanes[0].inbox.capacity = 1
+  let msg:buffer<u8>
+  one := 1
+  seed := u8(37)
+  buffer.repeat msg one seed ?
+  if !try lanes[index].inbox.receive(move msg, first)
+    using msg
+      return lanes[1].inbox.attempts, 0, word(msg[0])
+  return lanes[0].inbox.attempts, 1, first
+""", [WORD])
+    assert observe(fn, 0) == (1, 1, 37)
+    assert observe(fn, 1) == (1, 0, 37)
+    assert observe(fn, 2) == (0, 0, 37)
+    check_framed(work)
+
+
 def check_resident_windows(work):
     fn = export(work, """places: word
 
@@ -4587,7 +4616,7 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
-        check_indexed_methods, check_signed_coordinates, check_indexed_places, check_indexed_header,
+        check_indexed_methods, check_tested_method, check_signed_coordinates, check_indexed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
