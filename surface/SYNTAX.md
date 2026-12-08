@@ -2047,6 +2047,10 @@ arguments. To update the tally in `dst`, both declarations must
 grant edit access. The [weighted scanner](../core/tests/integration/foreign_callback/loans.vive)
 shows the two signatures and their caller.
 
+Use `max(a b c)` to select the largest of three values. Both `min` and `max`
+accept two or more operands. Each step combines the previous result with
+the next operand, so `max(a b c)` evaluates exactly like `max(max(a b), c)`.
+
 Use `min` and `max` on signed integers just as you would use `<`.
 For a signed `n:i64`, `min(max(n, -16), 15)` limits the result
 to the range from −16 through 15. The literals inherit the type of

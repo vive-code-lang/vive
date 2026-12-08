@@ -1070,6 +1070,12 @@ private def ResolvedCall.resultHint? (call : ResolvedCall) (typeOf : Expr → Co
   let [out] := c.successResults | return none
   return out.type <|> c.frame.resultType out.name
 
+/-- Preserve binary promotion, ordering and effects at each step of a longer extremum. -/
+private def extremumOperands (t : Token) (args : Array Expr) : Array Expr :=
+  if args.size <= 2 then args else
+    let left := args.foldl (fun x y => .call t #[x,y]) args[0]! 1 (args.size - 1)
+    #[left,args.back!]
+
 private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   let projecting := projecting || (producer? e).isSome
   let bindingType := bindingHint projecting
@@ -1123,7 +1129,7 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
     if extremum target && !(← hasCall target) then
-      if let #[a,b] := args then
+      if let #[a,b] := extremumOperands t args then
         let s ← get
         if let some ty := s.shapes.extremum? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then return ty
     if let some ty ← numericConstructor? target then return ty
@@ -2053,7 +2059,8 @@ mutual
         problem t "nameof expects a field or a code family and its numeric value"
       if (← get).logical.isSome && Callables.wordBuiltin t.text && !(← hasCall t.text) then
         if extremum t.text then
-          let #[a,b] := args | problem t "min and max take two operands"
+          let args := extremumOperands t args
+          let #[a,b] := args | problem t "min and max require at least two operands"
           let s ← get
           if let some ty := s.shapes.extremum? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
             if (s.shapes.floatName? ty).isSome then

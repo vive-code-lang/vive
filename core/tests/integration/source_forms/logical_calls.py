@@ -2284,6 +2284,24 @@ fn caller(data:bytes, mode) -> a b c
         assert result.returncode == 1 and message in result.stderr
 
 
+def check_extremum_order(work):
+    fn = export(work, """defaults word wrapping
+private fn max(edit trace:mutview<word>, id x) =>
+  trace[0] = 10 * trace[0] + id
+  if !x fail
+  x
+fn caller(edit trace:mutview<word>, a b c) -> selected nested order
+  chosen = min(max(edit trace, 1 a)?, max(edit trace, 2 b)?, max(edit trace, 3 c)?)
+  return chosen, min(min(a b), c), trace[0]
+""", [OUT, c.c_size_t, WORD, WORD, WORD])
+    trace = (WORD * 1)()
+    assert observe(fn, trace, 1, 3, 7, 2) == (2, 2, 123)
+    trace[0] = 0
+    results = [WORD() for _ in range(3)]
+    assert not fn(trace, 1, 3, 0, 2, *(c.byref(v) for v in results))
+    assert trace[0] == 12
+
+
 def check_unsigned_extrema(work):
     source = """places: word
 struct Level value:u8
@@ -3724,7 +3742,7 @@ def main():
         check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
-        check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
+        check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_anonymous_results, check_terminal_results, check_ordered_value, check_alias_order, check_generic_order,
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,

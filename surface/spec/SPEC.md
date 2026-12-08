@@ -920,6 +920,12 @@ A braced or indented `with ambient` block uses the native thread’s floating-po
 
 `f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion. A visible procedure takes precedence. The source integer type determines its signedness. Converting to the same floating precision copies every bit. A decimal literal in the operand position rounds directly at the requested precision during compilation. Other operands are evaluated once at their own type. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
 
+The built-in `min` and `max` accept two or more operands. Each call with
+additional operands expands from the left. For example, `min(a b c d)`
+expands to `min(min(min(a b), c), d)`. Each binary call uses the ordinary
+promotion and selection rules below. A refusal stops evaluation before
+the next operand. A visible procedure takes its declared arguments.
+
 For integers, `min(a,b)` and `max(a,b)` evaluate both operands
 once, in source order. If either operand has a type that admits
 negative values, use the common domain of an integer comparison.
