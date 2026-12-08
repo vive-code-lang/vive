@@ -30,15 +30,20 @@ fragment BitmapStridedWords first:word count:word stride:word index mask local .
   while shift < 64
     pattern |= pattern <<% shift
     shift *= 2
+  # In later words the first selected bit lies less than gap from the
+  # boundary. One extra cell fits when that bit lies within the remainder.
+  whole tail = 64 / gap, 64 % gap
+  expand ClipBlock capacity at gap 64 remaining
   advance = 0
   while remaining
     guard advance <= word.max - at
     at += advance
-    expand ClipBlock take at gap 64 remaining
+    take = min(remaining capacity)
     last = (take - 1) * gap
     index = at / 64
     mask = ((word.max >> (63 - last)) & pattern) <<% (at & 63)
     advance = take * gap
+    capacity = whole + (((at +% advance) & 63) < tail)
     remaining -= take
     ..body
 
