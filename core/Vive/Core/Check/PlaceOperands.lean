@@ -282,7 +282,8 @@ structure Block where
   links : List Link := []
 
 def Block.append (b : Block) (ins : Instr) (line : Line) : Block :=
-  {b with ops := b.ops.push ins, lines := b.lines.push line}
+  let ⟨ops,lines,links⟩ := b
+  ⟨ops.push ins,lines.push line,links⟩
 
 def Block.linear (b : Block) (actions : List Op) (slots : Array Slot) (loc : String) : Block :=
   actions.foldl (fun out op =>
@@ -292,9 +293,10 @@ def Block.linear (b : Block) (actions : List Op) (slots : Array Slot) (loc : Str
 def Block.edge (b : Block) (actions : List Op) (target : Nat) (slots : Array Slot)
     (loc : String) : Target × Block :=
   if actions.isEmpty then (.original target,b) else
+    let start := b.ops.size
     let out := b.linear actions slots loc
     let exit := Target.original target
-    (.inserted b.ops.size,{out with links := (out.ops.size-1,exit,exit) :: out.links})
+    (.inserted start,{out with links := (out.ops.size-1,exit,exit) :: out.links})
 
 /-- Initial field projections for live inputs precede all relocated instructions. -/
 def Block.initial (plan : Plan) (d : Proc) (slots : Array Slot) : Block :=

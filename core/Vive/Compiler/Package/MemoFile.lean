@@ -20,7 +20,8 @@ def decode (line : String) : Result Header := JsonInput.parse line >>= fromJson?
 
 def Contents.push (acc : Contents) (r : Header) (line key : String) : Contents :=
   let (name,frame,details) := r
-  ⟨acc.previous.push (name,⟨frame,.stored key⟩),acc.encoded.insert name (line,details)⟩
+  let ⟨previous,encoded⟩ := acc
+  ⟨previous.push (name,⟨frame,.stored key⟩),encoded.insert name (line,details)⟩
 
 def readFrom (lines : Array String) (i : Nat) (contents : Contents) : Result Contents := do
   if h : i < lines.size then
