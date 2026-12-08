@@ -368,6 +368,8 @@ and must supply a checked body.
 An inline export can read the same table as the compiled worker. The
 package defines the array once. Include the generated header and link
 its matching library, even when every call is inlined.
+When a caller imports a copy of a worker, its provider keeps the data.
+Editing the caller then reuses the provider's compiled table.
 When all readers and the definition belong to one C translation unit,
 the data can stay private to that unit.
 

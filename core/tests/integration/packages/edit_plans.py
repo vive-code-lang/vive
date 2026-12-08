@@ -79,6 +79,31 @@ fn other(n:word) -> x:word = n +% 4
             assert not report["checked"] and not report["plan_rebuilt"]
 
 
+def image_ownership(work):
+    """Editing a shared table recompiles its provider, even with a local copy."""
+    (work / "vive.toml").write_text('[package]\nname="colors"\nversion="1"\n[exports]\n'
+                                    'consume="vive_consume"\nreader="vive_reader"\n'
+                                    '[native]\nlocal=["lib.vive#consume"]\n')
+    (work / "lib.vive").write_text("""import rows.vive
+fn consume i:word -> :word
+  v = reader(i)?
+  v +% 4
+""")
+    for shift in (1, 2):
+        (work / "rows.vive").write_text(f"""private fn shade i:word -> :u8
+  tabulate 16
+  guard i < 16
+  u8(i +% {shift})
+fn reader i:word -> :word = word(shade(i)?)
+""")
+        report = build(work, shift)
+        if shift == 2:
+            reader, = (name for names in report["imported_bodies"].values() for name in names)
+            assert report["objects"] == [reader], report
+        lib = ctypes.CDLL(str(work / f"{shift}.so"))
+        assert value(lib, "consume", 7) == (True, 11 + shift)
+
+
 def field_locations(work):
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\n'
@@ -1114,6 +1139,8 @@ def shared_targets(work):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-service-") as tmp:
         service_edits(Path(tmp))
+    with tempfile.TemporaryDirectory() as tmp:
+        image_ownership(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-choices-") as tmp:
         linked_choices(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-capture-") as tmp:

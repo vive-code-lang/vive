@@ -1,5 +1,6 @@
 """Track definition reads and ABI dependencies separately for each native object."""
 from collections import Counter, defaultdict, deque
+from functools import cache
 import json
 
 from manifest import encode
@@ -87,13 +88,20 @@ def worker_frames(units):
 
 def computed_rows(plan, units):
     """One emitted definition owns the data for all compiled and header copies."""
+    @cache
+    def imports(name):
+        return set(units[name]["imports"])
+
     readers, providers, public = defaultdict(dict), {}, set()
     for obj in plan:
         for name in obj.get("members", [obj["symbol"]]):
             for data, supplied, header in units[name].get("rows", ()):
                 readers[data].setdefault(obj["symbol"], name)
                 if supplied:
-                    providers.setdefault(data, name)
+                    # Prefer the definition to a caller that imported a copy.
+                    current = providers.get(data)
+                    if current is None or units[name]["root"] in imports(current):
+                        providers[data] = name
                 if header:
                     public.add(data)
     bindings = defaultdict(dict)
