@@ -4,7 +4,7 @@
 # 16 dwords or 8 qwords. Avx512Transfer selects a stride for all rows.
 asm fragment Avx512Read lanes
   clobber rax rcx rdx rsi rdi zmm[0..7] k[1..4]
-  instructions index:%zmm5
+  instructions .. index:%zmm5
     jmp 8f
     0: .long 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
     8: mov %[src], %rsi
@@ -19,8 +19,8 @@ asm fragment Avx512Read lanes
     mov %k[count], %ecx
     dec %ecx
     and $({lanes}-1), %ecx
-    vpbroadcastd %ecx, @index
-    vpcmpud $5, 0b(%rip), @index, %k3
+    vpbroadcastd %ecx, index
+    vpcmpud $5, 0b(%rip), index, %k3
     kxnorw %k1, %k1, %k1
     static if lanes == 8
       kshiftrw $8, %k1, %k1
@@ -72,7 +72,7 @@ asm fragment Avx512Cell unit signed
       static if n == unit
         .if \step == -1
         {load} (%rsi), %edx
-        vpbroadcastd %edx, @x
+        vpbroadcastd %edx, x
         .elseif \step == {n}
         static if signed
           vpmovsx{lane}d (%rsi), %zmm0\read
@@ -80,37 +80,37 @@ asm fragment Avx512Cell unit signed
           vpmovzx{lane}d (%rsi), %zmm0\read
         .elseif \step == 4 && !\full
         {load} -4(%rsi,%rcx,4), %edx
-        vpbroadcastd %edx, @x
+        vpbroadcastd %edx, x
         kshiftrw $1, %k3, %k2
-        vmovdqu32 (%rsi), @x{%k2}
+        vmovdqu32 (%rsi), x{%k2}
         .elseif \step == 4
         vmovdqu32 (%rsi), %zmm0\read
   static else
     static for n lane bits in [4 d 32, 8 q 64]
       static if n == unit
         .if \step == -1
-        vpbroadcast{lane} (%rsi), @x
+        vpbroadcast{lane} (%rsi), x
         .elseif \step == {n}
         vmovdqu{bits} (%rsi), %zmm0\read
   .else
   kmovw \active, %k2
-  vpxord @x, @x, @x
+  vpxord x, x, x
   static if unit < 4
     lea -4(%[src],%[src_len]), %rdx
     sub %rsi, %rdx
     cmp $2147483647, %rdx
     jg 12f
-    vpbroadcastd %edx, @index
-    vpminsd @index, @offsets, @index
-    vpgatherdd (%rsi,%zmm5), @x{%k2}
-    vpsubd @index, @offsets, @index
-    vpslld $3, @index, @index
-    vpsrlvd @index, @x, @x
+    vpbroadcastd %edx, index
+    vpminsd index, offsets, index
+    vpgatherdd (%rsi,%zmm5), x{%k2}
+    vpsubd index, offsets, index
+    vpslld $3, index, index
+    vpsrlvd index, x, x
     jmp 13f
   static if unit == 8
-    vpgatherdq (%rsi,%ymm1), @x{%k2}
+    vpgatherdq (%rsi,%ymm1), x{%k2}
   static else
-    12: vpgatherdd (%rsi,%zmm1), @x{%k2}
+    12: vpgatherdd (%rsi,%zmm1), x{%k2}
     13:
   .endif
 
@@ -135,8 +135,8 @@ asm fragment Avx512Transfer lanes unit
   15: rows -1
   14: mov %[delta], %rdx
   sar $(2 + {lanes}/8), %rdx
-  vpbroadcastd %edx, @offsets
-  vpmulld 0b(%rip), @offsets, @offsets
+  vpbroadcastd %edx, offsets
+  vpmulld 0b(%rip), offsets, offsets
   rows 0
 
 asm fragment Avx512Done

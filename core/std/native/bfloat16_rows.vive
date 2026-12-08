@@ -11,11 +11,11 @@ static table BfloatMasks
   mask 0x7f800000, sign 0x80000000, upper 0xffff0000
 
 asm fragment BfloatControls widen
-  instructions nan fix x y left right mask sign upper:%zmm[0..9]
+  instructions .. nan fix x y left right mask sign upper:%zmm[0..9]
     static for i, role bits in BfloatMasks
       static if i < 2 || widen
         mov ${bits}, %eax
-        vpbroadcastd %eax, @{role}
+        vpbroadcastd %eax, {role}
     ..body
 
 # VFIXUPIMM replaces either NaN class with the supplied quiet NaN.
@@ -23,17 +23,17 @@ asm fragment BfloatControls widen
 # Replacing a zero-exponent result with its sign also handles signed zero.
 asm fragment BfloatNaN widen input output
   static if widen
-    vptestnmd @mask, @{input}, %k1
-  vmovdqa32 @nan, @{output}
-  vfixupimmps $0, @fix, @{input}, @{output}
+    vptestnmd mask, {input}, %k1
+  vmovdqa32 nan, {output}
+  vfixupimmps $0, fix, {input}, {output}
   static if widen
-    vpandd @sign, @{input}, @{output}{%k1}
+    vpandd sign, {input}, {output}{%k1}
 
 asm fragment BfloatPair widen
   expand BfloatNaN widen x left
   expand BfloatNaN widen y right
   static if !widen
-    vcvtne2ps2bf16 @left, @right, @left
+    vcvtne2ps2bf16 left, right, left
 
 private asm fn bfloat_row edit dst, src
   target x86_64 cpu.avx512f cpu.avx512bf16
@@ -41,10 +41,10 @@ private asm fn bfloat_row edit dst, src
   expand BfloatControls false
     xor %eax, %eax
     1:
-    vmovdqu32 (%[src],%rax,2), @x
-    vmovdqu32 64(%[src],%rax,2), @y
+    vmovdqu32 (%[src],%rax,2), x
+    vmovdqu32 64(%[src],%rax,2), y
     expand BfloatPair false
-    vmovdqu64 @left, (%[dst],%rax)
+    vmovdqu64 left, (%[dst],%rax)
     add $64, %rax
     cmp %[dst_len], %rax
     jb 1b
@@ -63,7 +63,7 @@ asm fragment BfloatWords widen source group
   static if widen
     .macro pick_bfloat shift
   static else
-    vpbroadcastd %k[control], @x
+    vpbroadcastd %k[control], x
   xor %eax, %eax
   .p2align 5
   1:
@@ -71,19 +71,19 @@ asm fragment BfloatWords widen source group
   .if \off < {group}
   static if widen
     .if \shift
-    vpslld $16, \off(%[{source}],%rax), @x
+    vpslld $16, \off(%[{source}],%rax), x
     .else
-    vpandd \off(%[{source}],%rax), @upper, @x
+    vpandd \off(%[{source}],%rax), upper, x
     .endif
     expand BfloatNaN true x left
-    vmovdqu32 @left, \off(%[dst],%rax)
+    vmovdqu32 left, \off(%[dst],%rax)
   static else
-    vmovdqu32 \off(%[{source}],%rax), @y
+    vmovdqu32 \off(%[{source}],%rax), y
     expand BfloatNaN false y left
-    vcvtneps2bf16 @left, %ymm3
-    vpmovzxwd %ymm3, @y
-    vpord @y, @x, @y
-    vmovdqu32 @y, \off(%[dst],%rax)
+    vcvtneps2bf16 left, %ymm3
+    vpmovzxwd %ymm3, y
+    vpord y, x, y
+    vmovdqu32 y, \off(%[dst],%rax)
   .endif
   .endr
   add ${group}, %rax
@@ -147,13 +147,13 @@ private asm fn interleave edit dst, low high line skip
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512bf16
   clobber rax rcx rdx zmm[0..7]
   expand BfloatControls false
-    vmovdqu64 3f(%rip), @mask
+    vmovdqu64 3f(%rip), mask
     expand BfloatBlocks dst_len skip
-      vmovdqu32 \skip(%[low],%rcx), @x
-      vmovdqu32 \skip(%[high],%rcx), @y
+      vmovdqu32 \skip(%[low],%rcx), x
+      vmovdqu32 \skip(%[high],%rcx), y
       expand BfloatPair false
-      vpermw @left, @mask, @left
-      vmovdqu32 @left, \skip(%[dst],%rax)
+      vpermw left, mask, left
+      vmovdqu32 left, \skip(%[dst],%rax)
     jmp 4f
     .p2align 6
     3:
@@ -172,12 +172,12 @@ private asm fn split edit dst, src line
   expand BfloatControls true
     lea (%[dst],%[line]), %rsi
     expand BfloatBlocks src_len line
-      vmovdqu32 \skip(%[src],%rax), @x
-      vpandd @upper, @x, @y
-      vpslld $16, @x, @x
+      vmovdqu32 \skip(%[src],%rax), x
+      vpandd upper, x, y
+      vpslld $16, x, x
       expand BfloatPair true
-      vmovdqu32 @left, \skip(%[dst],%rcx)
-      vmovdqu32 @right, \skip(%rsi,%rcx)
+      vmovdqu32 left, \skip(%[dst],%rcx)
+      vmovdqu32 right, \skip(%rsi,%rcx)
 end
 
 instantiate BfloatLayouts Boxes Picks [(interleave,128)] [(split,128)]

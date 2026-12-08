@@ -49,63 +49,63 @@ asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
       static let lower = bits - 1 + 64 * (1 - signed)
       static let upper = 512 / lanes - bits + signed
       static let unit = if read then size else 4
-      instructions x offsets max lo hi index y:%zmm[0..7]
+      instructions .. x offsets max lo hi index y:%zmm[0..7]
         static if !read
-          vpternlogd $255, @max, @max, @max
-          vpsll{lane} ${lower}, @max, @lo
-          vpsrl{lane} ${upper}, @max, @hi
+          vpternlogd $255, max, max, max
+          vpsll{lane} ${lower}, max, lo
+          vpsrl{lane} ${upper}, max, hi
           static if fp
-            vmovdqa32 @hi, @max
-            vcvt{lane}q2ps @lo, %{reg}3
-            vcvtu{lane}q2ps {rn-sae}, @hi, %{reg}4
+            vmovdqa32 hi, max
+            vcvt{lane}q2ps lo, %{reg}3
+            vcvtu{lane}q2ps {rn-sae}, hi, %{reg}4
 
         .macro convert step,full,active,read
         expand Avx512Cell ..
         static if read
           static if size < 4
             .if {unit} != \step
-            vpslld $(32-{bits}), @x, @x
-            {shift} $(32-{bits}), @x, @x
+            vpslld $(32-{bits}), x, x
+            {shift} $(32-{bits}), x, x
             .endif
           static if fp
-            {to_float}{lane}q2ps @x, %{reg}0
+            {to_float}{lane}q2ps x, %{reg}0
           static if !fp && size == 8
-            vpmovqd @x, %ymm0
+            vpmovqd x, %ymm0
         static else
           static if fp
             static if nearby
-              vrndscaleps $12, @x, @x
-            vcmpps $17, @hi, @x, %k2
+              vrndscaleps $12, x, x
+            vcmpps $17, hi, x, %k2
             static if fp == 64 || nearby
-              vmaxps @lo, @x, @y{%k2}{z}
+              vmaxps lo, x, y{%k2}{z}
             static else
-              vmaxps @lo, @x, @y
+              vmaxps lo, x, y
             static if fp == 64
-              vrndscaleps $12, @y, @y
-            vmovdqa32 @max, @x
-            {from_float}{lane}q %{reg}6, @x{%k2}
+              vrndscaleps $12, y, y
+            vmovdqa32 max, x
+            {from_float}{lane}q %{reg}6, x{%k2}
           static if clamp
             static if size < 8 || !signed
-              vpmaxsd @lo, @x, @x
+              vpmaxsd lo, x, x
             static if size < 4
-              vpminsd @hi, @x, @x
+              vpminsd hi, x, x
             static if size == 8
-              vpmovsxdq %ymm0, @x
+              vpmovsxdq %ymm0, x
           static if !fp && !clamp
             static if size == 8
-              vpmovzxdq %ymm0, @x
+              vpmovzxdq %ymm0, x
             static else
-              vpminud @hi, @x, @x
+              vpminud hi, x, x
         .endm
         .macro publish full,mask
         static if read
           .if \full && {lanes} == 8
           vmovdqu %ymm0, (%[dst],%rax,4)
           .else
-          vmovdqu32 @x, (%[dst],%rax,4)\mask
+          vmovdqu32 x, (%[dst],%rax,4)\mask
           .endif
         static else
-          {store} @x, (%[dst],%rax,{size})\mask
+          {store} x, (%[dst],%rax,{size})\mask
         .endm
         expand Avx512Transfer ..
 
@@ -115,7 +115,7 @@ asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
 asm fragment Int32ArmWords key
   static for signed limit convert in [0 0x4f800000 fcvtzu, 1 0x4f000000 fcvtzs]
     static if signed == key % 2
-      instructions value:v0.4s lower:v1.4s end:v2.4s upper:v3.4s
+      instructions .. value:v0.4s lower:v1.4s end:v2.4s upper:v3.4s
         mrs x9, fpcr
         mov %[accepted], #0
         tbnz x9, #8, 3f
@@ -125,23 +125,23 @@ asm fragment Int32ArmWords key
         mov x10, %[dst]
         mov x11, %[total]
         mov w12, #{limit}
-        dup @upper, w12
+        dup upper, w12
         static if signed
-          fneg @lower, @upper
+          fneg lower, upper
         static else
-          movi @lower, #0
+          movi lower, #0
         static for lanes bytes reg in [4 16 q0, 1 4 s0]
           cmp x11, #{lanes}
           b.lo 2f
           1: ldr {reg}, [x9], #{bytes}
-          frinti @value, @value
-          fminnm @value, @value, @upper
-          fmaxnm @value, @value, @lower
-          fcmeq @end, @value, @upper
+          frinti value, value
+          fminnm value, value, upper
+          fmaxnm value, value, lower
+          fcmeq end, value, upper
           bic v0.16b, v0.16b, v2.16b
-          {convert} @value, @value
+          {convert} value, value
           static if signed
-            ushr @end, @end, #1
+            ushr end, end, #1
           orr v0.16b, v0.16b, v2.16b
           str {reg}, [x10], #{bytes}
           sub x11, x11, #{lanes}

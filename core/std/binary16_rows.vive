@@ -7,41 +7,41 @@ places dst:mutbytes src:bytes
 asm fragment HalfConvert mode bf wide retain fix_nan box
   static if wide
     static if bf
-      vpslld $16, @x, @x
+      vpslld $16, x, x
     static else
-      vcvtph2ps {sae}, %ymm4, @x
+      vcvtph2ps {sae}, %ymm4, x
   static if fix_nan
-    vcmpps $3, {sae}, @x, @x, %k2
+    vcmpps $3, {sae}, x, x, %k2
     static if !retain
-      vmovdqa32 @nan, @x{%k2}
+      vmovdqa32 nan, x{%k2}
     static if retain && !wide && !bf
-      vpsrld $13, @x, @tmp
-      vpandd 7b(%rip){1to16}, @tmp, @tmp
-      vpmaxud 7b+4(%rip){1to16}, @tmp, @tmp
+      vpsrld $13, x, tmp
+      vpandd 7b(%rip){1to16}, tmp, tmp
+      vpmaxud 7b+4(%rip){1to16}, tmp, tmp
     static if retain && bf
-      vpandd 7b+12(%rip){1to16}, @x, @tmp
-      vpord @nan, @tmp, @x{%k2}
+      vpandd 7b+12(%rip){1to16}, x, tmp
+      vpord nan, tmp, x{%k2}
     static if retain && wide
-      vpmovsxwd %ymm4, @tmp
-      vpslld $13, @tmp, @tmp
-      vpord @nan, @tmp, @x{%k2}
+      vpmovsxwd %ymm4, tmp
+      vpslld $13, tmp, tmp
+      vpord nan, tmp, x{%k2}
   static if !wide
     static if bf
-      vpslld $15, @x, @tmp
-      vpsrld $31, @tmp, @tmp
-      vpaddd @tmp, @x, @x
-      vpaddd @bias, @x, @x
-      vpsrld $16, @x, @x
+      vpslld $15, x, tmp
+      vpsrld $31, tmp, tmp
+      vpaddd tmp, x, x
+      vpaddd bias, x, x
+      vpsrld $16, x, x
     static else
-      vcvtps2ph $0, {sae}, @x, %ymm0
+      vcvtps2ph $0, {sae}, x, %ymm0
       .if !\full || {mode}
-      vpmovzxwd %ymm0, @x
+      vpmovzxwd %ymm0, x
       .endif
       static if retain
-        vpandd 7b+8(%rip){1to16}, @x, @x{%k2}
-        vpord @tmp, @x, @x{%k2}
+        vpandd 7b+8(%rip){1to16}, x, x{%k2}
+        vpord tmp, x, x{%k2}
       static if box
-        vpord @bias, @x, @x
+        vpord bias, x, x
 
 # Steps of two or four bytes admit contiguous loads. A gather of
 # halfwords stops at the last readable dword and shifts out the leading
@@ -58,7 +58,7 @@ family HalfKernel mode
   private asm fn half_{mode}_native edit dst, src delta first count total pitch upper
     target x86_64 cpu.avx512f
     expand Avx512Read 16
-    instructions x offsets nan bias tmp index hi:%zmm[0..7]
+    instructions .. x offsets nan bias tmp index hi:%zmm[0..7]
       jmp 8f
       7: .long 0x3ff,1,0xfc00,0x80000000,0x7fc00000,0x7f800000,0x7fff
       8:
@@ -66,11 +66,11 @@ family HalfKernel mode
         lea (%[dst],%[count],4), %rdi
       static if fix_nan
         static let constant = if wide && retain then 20 else 16
-        vpbroadcastd 7b+{constant}(%rip), @nan
+        vpbroadcastd 7b+{constant}(%rip), nan
       static if box
-        vpbroadcastd %k[upper], @bias
+        vpbroadcastd %k[upper], bias
       static if bf && !wide
-        vpbroadcastd 7b+24(%rip), @bias
+        vpbroadcastd 7b+24(%rip), bias
 
       .macro convert step,full,active,read
       .if \step == 2 && \full && !{bf}
@@ -78,26 +78,26 @@ family HalfKernel mode
       .else
       expand Avx512Cell unit 0
       static if pair
-        vpsrld $16, @x, @hi
+        vpsrld $16, x, hi
       static if wide && !bf
-        vpmovdw @x, %ymm4
+        vpmovdw x, %ymm4
       .endif
 
       expand HalfConvert ..
       .endm
       .macro publish full,mask
       static if wide || box
-        vmovdqu32 @x, (%[dst],%rax,4)\mask
+        vmovdqu32 x, (%[dst],%rax,4)\mask
       static else
         .if \full && !{mode}
         vmovdqu %ymm0, (%[dst],%rax,2)
         .else
-        vpmovdw @x, (%[dst],%rax,2)\mask
+        vpmovdw x, (%[dst],%rax,2)\mask
         .endif
       static if pair
-        vpmovdw @hi, %ymm4
+        vpmovdw hi, %ymm4
         expand HalfConvert ..
-        vmovdqu32 @x, (%rdi,%rax,4)\mask
+        vmovdqu32 x, (%rdi,%rax,4)\mask
       .endm
       static if pair
         rows 4

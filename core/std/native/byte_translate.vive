@@ -15,22 +15,22 @@ asm fragment LookupBlock partial n load key store value
     {load} (%[src],%rax), %{key}
   # The low seven key bits select within one table pair.
   static if n == 1
-    vpmovb2m @low, %k1
-    vmovdqa64 @low, @high
-    vpermi2b %zmm1, %zmm0, @low
-    vpermi2b %zmm3, %zmm2, @high
-    vpblendmb @high, @low, @low{%k1}
+    vpmovb2m low, %k1
+    vmovdqa64 low, high
+    vpermi2b %zmm1, %zmm0, low
+    vpermi2b %zmm3, %zmm2, high
+    vpblendmb high, low, low{%k1}
   # The low six bits select one of 64 halfwords in each table pair.
   static if n == 2
-    vptestmw @bit6, @first, %k1
-    vptestmw @bit7, @first, %k2
+    vptestmw bit6, first, %k1
+    vptestmw bit7, first, %k2
     static for reg in [second third fourth]
-      vmovdqa64 @first, @{reg}
+      vmovdqa64 first, {reg}
     static for reg left right in [first 0 1, second 2 3, third 4 5, fourth 6 7]
-      vpermi2w %zmm{right}, %zmm{left}, @{reg}
-    vpblendmw @second, @first, @first{%k1}
-    vpblendmw @fourth, @third, @third{%k1}
-    vpblendmw @third, @first, @first{%k2}
+      vpermi2w %zmm{right}, %zmm{left}, {reg}
+    vpblendmw second, first, first{%k1}
+    vpblendmw fourth, third, third{%k1}
+    vpblendmw third, first, first{%k2}
   static if n == 4
     static if partial
       kmovw %k3, %k1
@@ -54,15 +54,15 @@ asm fragment Translate grid count n load key store value
     clobber rax rcx zmm0 zmm1 k1 k3
   static if grid
     operand scratch rows src dst
-  instructions low high:%zmm[4..6] first second third fourth bit6 bit7:%zmm[8..14]
+  instructions .. low high:%zmm[4..6] first second third fourth bit6 bit7:%zmm[8..14]
     static let banks = if n == 4 then 0 else 4 * n
     static for i in ..banks
       vmovdqu64 64*{i}(%[table]), %zmm{i}
     static if n == 2
       mov $64, %eax
-      vpbroadcastw %eax, @bit6
+      vpbroadcastw %eax, bit6
       mov $128, %eax
-      vpbroadcastw %eax, @bit7
+      vpbroadcastw %eax, bit7
     # The masked prefix leaves whole 64-byte blocks. For a grid,
     # ecx and k3 hold its length and mask across rows.
     xor %eax, %eax
@@ -107,7 +107,7 @@ private asm fn translate_blocks:ByteTable
   # Only the matching quarter of the table replaces the result.
   target aarch64 __ARM_NEON
   clobber x[9..13] v[0..3] v[16..32]
-  instructions remaining step:x[11..13] quarter:v0.16b key:v1.16b value:v2.16b
+  instructions .. remaining step:x[11..13] quarter:v0.16b key:v1.16b value:v2.16b
     mov x9, %[table]
     ld1 {v16.16b-v19.16b}, [x9], #64
     ld1 {v20.16b-v23.16b}, [x9], #64
@@ -115,20 +115,20 @@ private asm fn translate_blocks:ByteTable
     ld1 {v28.16b-v31.16b}, [x9]
     mov x9, %[src]
     mov x10, %[dst]
-    mov @remaining, %[src_len]
-    sub @step, @remaining, #1
-    and @step, @step, #15
-    add @step, @step, #1
-    movi @quarter, #64
-    1: ld1 {v1.16b}, [x9], @step
-    tbl @value, {v16.16b-v19.16b}, @key
+    mov remaining, %[src_len]
+    sub step, remaining, #1
+    and step, step, #15
+    add step, step, #1
+    movi quarter, #64
+    1: ld1 {v1.16b}, [x9], step
+    tbl value, {v16.16b-v19.16b}, key
     .irp bank, v20.16b-v23.16b, v24.16b-v27.16b, v28.16b-v31.16b
-    sub @key, @key, @quarter
-    tbx @value, {\bank}, @key
+    sub key, key, quarter
+    tbx value, {\bank}, key
     .endr
-    st1 {v2.16b}, [x10], @step
-    subs @remaining, @remaining, @step
-    mov @step, #16
+    st1 {v2.16b}, [x10], step
+    subs remaining, remaining, step
+    mov step, #16
     b.ne 1b
 end
 
