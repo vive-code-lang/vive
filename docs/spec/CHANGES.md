@@ -10002,3 +10002,5 @@ Interface review at `3c277cb59e106a10f43cc26d914f4ddcc1ddcb32`: Review filtered 
 Interface review at `8626f5173bbab8e0aa41ee1b356f56a84ea59e3e`: Review the complete framed traversal, bitmap and slice sources. Check the shared declaration proofs and exercise a nonzero substitution in the nested assembly example.
 
 Interface review at `ef8dcd9f73d68845e9a8475ee7c0704e2b4ac2e7`: Review grouped record fields, static table projections, named bits, public templates, widening, immutable native rows and their reuse, and ordered stream schedules.
+
+Interface review at `72496301c8949d3b6e611abbeb79e6bb6c22b46e`: Review VC-014 and VC-016 tile pricing for copies with dynamic dimensions. Reuse the fitted row estimate inside a tile.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ef8dcd9f73d68845e9a8475ee7c0704e2b4ac2e7",
+  "reviewed_commit": "72496301c8949d3b6e611abbeb79e6bb6c22b46e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19243,5 +19243,5 @@
       "path": "core/tests/integration/native_assembly/lanes.vive"
     }
   ],
-  "review_reason": "Review grouped record fields, static table projections, named bits, public templates, widening, immutable native rows and their reuse, and ordered stream schedules."
+  "review_reason": "Review VC-014 and VC-016 tile pricing for copies with dynamic dimensions. Reuse the fitted row estimate inside a tile."
 }
