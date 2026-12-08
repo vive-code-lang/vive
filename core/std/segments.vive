@@ -39,3 +39,20 @@ fragment FillRange target first stop value local i
 
 fragment Fill target count value
   expand FillRange target 0 count value
+
+# Visit count offsets. Read step and base again at each position.
+fragment Offsets i pos count step
+  for i in ..count
+    pos = i * step
+    ..body
+
+fragment OffsetsFrom i pos base count step
+  for i in ..count
+    pos = base + i * step
+    ..body
+
+# Row-major traversal. Each row evaluates its column count anew.
+fragment Grid row col rows cols
+  for row in ..rows
+    for col in ..cols
+      ..body

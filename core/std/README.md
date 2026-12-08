@@ -34,6 +34,8 @@ Use [`Segments`](borrowed-iteration.md#walk-packed-rows) to traverse
 a flat sequence as rows of different lengths without copying them.
 For fixed widths, visit corresponding positions in two views with
 [`Chunks`](borrowed-iteration.md#compare-aligned-chunks).
+[`Offsets` and `Grid`](borrowed-iteration.md#visit-offsets-and-grid-cells)
+give you the indices for strided records and rectangular grids.
 To [fill cells in order](borrowed-iteration.md#fill-cells-in-order),
 use `Fill` or `FillRange` from the same module. `Append` writes one
 cell and advances a count after the write succeeds.

@@ -68,6 +68,28 @@ zero-based chunk index too. The largest index is
 Adding the active count takes you at most to `length`. These bounds
 hold even at `word.max`. [Boundary example](../tests/integration/packages/record-client.vive)
 
+## Visit offsets and grid cells
+
+Select `segments` when you need both a record number and its position
+in a flat view. This example reads the first byte of each record.
+
+```vive
+fn tag_sum(data:bytes, count stride:word) -> total:word
+  sum = 0
+  expand Offsets i pos count stride
+    sum += word(data[pos])
+  return sum
+```
+
+`Offsets` binds `pos = i * stride` for `i` in `0..count`.
+Use `expand OffsetsFrom i pos base count stride` to start at `base`.
+The loop reads the base and stride before each visit. It uses ordinary
+checked arithmetic, and each access checks the view it uses.
+
+Use `expand Grid row col rows cols` to visit a rectangle in row order.
+The inner loop reads `cols` at the start of each row. A `continue` or
+`break` in the body applies to that inner loop.
+
 ## Fill cells in order
 
 Use the [segments module](segments.vive) to write a prefix or a

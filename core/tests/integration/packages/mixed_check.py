@@ -1021,6 +1021,8 @@ pending_from = "vive_pending_from"
 bit_window = "vive_bit_window"
 compare_samples = "vive_compare_samples"
 row_peaks = "vive_row_peaks"
+offset_sum = "vive_offset_sum"
+grid_sum = "vive_grid_sum"
 fill_cells = "vive_fill_cells"
 partial_start = "vive_partial_start"
 read_digits = "vive_digits"
@@ -1044,29 +1046,38 @@ edit_rows = "vive_edit_rows"
     manifest.write_text(manifest.read_text().replace('path = "../schema"', 'artifact = "../schema.vpkg"'))
     library = tmp / 'record-client.so'
     command('build', app, cache, '-o', library)
-    observe = ctypes.CDLL(str(library)).vive_observe
-    observe.argtypes = [ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
-    observe.restype = ctypes.c_bool
-    result = ctypes.c_uint64(77)
+    lib = ctypes.CDLL(str(library))
+    word = ctypes.c_uint64
+
+    def scalar(fn, inputs):
+        fn.argtypes = [word] * inputs + [ctypes.POINTER(word)]
+        fn.restype = ctypes.c_bool
+        return fn
+
+    observe = scalar(lib.vive_observe, 1)
+    result = word(77)
     assert not observe(99, ctypes.byref(result)) and result.value == 77
     assert observe(104, ctypes.byref(result)) and result.value == 9
-    boundary = ctypes.CDLL(str(library)).vive_boundary
-    boundary.argtypes = [ctypes.c_uint64] * 3 + [ctypes.POINTER(ctypes.c_uint64)]
-    boundary.restype = ctypes.c_bool
+    boundary = scalar(lib.vive_boundary, 3)
     end = 2**64 - 1
     for lo, hi in ((0, end), (end - 3, end), (end, end), (end, 0)):
         for key in (0, end - 1, end):
             assert boundary(lo, hi, key, ctypes.byref(result))
             assert result.value == max(lo, min(key, hi))
-    selected = ctypes.CDLL(str(library)).vive_selected
-    selected.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
-    selected.restype = ctypes.c_bool
+    selected = scalar(lib.vive_selected, 2)
     mask = (1 << 63) | 2
     assert selected(mask, 2, ctypes.byref(result)) and result.value == 127
     assert not selected(mask, 1, ctypes.byref(result)) and result.value == 127
     assert selected(0, 0, ctypes.byref(result)) and result.value == 0
-    fill = ctypes.CDLL(str(library)).vive_fill_cells
-    fill.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+    offsets = scalar(lib.vive_offset_sum, 1)
+    assert offsets(0, ctypes.byref(result)) and result.value == 0
+    assert offsets(3, ctypes.byref(result)) and result.value == 20
+    grid = scalar(lib.vive_grid_sum, 3)
+    assert grid(3, 0, 3, ctypes.byref(result)) and result.value == 0
+    assert grid(3, 3, 1, ctypes.byref(result)) and result.value == 13
+    assert grid(3, 3, 3, ctypes.byref(result)) and result.value == 44
+    fill = lib.vive_fill_cells
+    fill.argtypes = [ctypes.c_void_p, ctypes.c_size_t, word, word, ctypes.POINTER(word)]
     fill.restype = ctypes.c_bool
     cells = (ctypes.c_uint8 * 5)(0, 0, 0, 0, 19)
     assert not fill(cells, 4, 2, 5, ctypes.byref(result))
@@ -1075,39 +1086,32 @@ edit_rows = "vive_edit_rows"
     assert list(cells) == [23, 23, 37, 41, 19]
     assert fill(cells, 4, 2, 4, ctypes.byref(result)) and result.value == 4
     assert list(cells) == [23, 23, 37, 37, 19]
-    partial = ctypes.CDLL(str(library)).vive_partial_start
-    partial.argtypes, partial.restype = selected.argtypes, selected.restype
+    partial = scalar(lib.vive_partial_start, 2)
     assert partial(end, 1 << 63, ctypes.byref(result)) and result.value == 1 << 63
-    pending = ctypes.CDLL(str(library)).vive_pending_from
-    pending.argtypes, pending.restype = selected.argtypes, selected.restype
+    pending = scalar(lib.vive_pending_from, 2)
     for first in (0, 2, 64):
         assert pending(mask, first, ctypes.byref(result)) and result.value == mask >> first << first
-    window = ctypes.CDLL(str(library)).vive_bit_window
-    window.argtypes = [ctypes.c_uint64] * 3 + [ctypes.POINTER(ctypes.c_uint64)] * 3
+    window = lib.vive_bit_window
+    window.argtypes = [word] * 3 + [ctypes.POINTER(word)] * 3
     window.restype = ctypes.c_bool
-    outputs = [ctypes.c_uint64() for _ in range(3)]
+    outputs = [word() for _ in range(3)]
     for start, limit, expected in ((0, 0, (0, 0, 0)), (0, 2, (2, 0, 1)),
                                    (64, 64, (2, 1 << 63, 0)), (66, 128, (1 << 63, 0, 1))):
         assert window(mask, start, limit, *(ctypes.byref(p) for p in outputs))
         assert tuple(p.value for p in outputs) == expected
-    compare = ctypes.CDLL(str(library)).vive_compare_samples
-    compare.argtypes = observe.argtypes
-    compare.restype = ctypes.c_bool
+    compare = scalar(lib.vive_compare_samples, 1)
     for i, same in enumerate((0, 1, 0, 0)):
         assert compare(i, ctypes.byref(result)) and result.value == same
         assert command('run', app, cache, '--entry', 'compare_samples', '--inputs', str(i))['result'] == same
-    peaks = ctypes.CDLL(str(library)).vive_row_peaks
-    peaks.argtypes, peaks.restype = observe.argtypes, ctypes.c_bool
+    peaks = scalar(lib.vive_row_peaks, 1)
     assert peaks(0, ctypes.byref(result)) and result.value == 10
     assert not peaks(1, ctypes.byref(result)) and result.value == 10
     assert command('run', app, cache, '--entry', 'row_peaks', '--inputs', '0')['result'] == 10
-    digits = ctypes.CDLL(str(library)).vive_digits
-    digits.argtypes, digits.restype = peaks.argtypes, peaks.restype
+    digits = scalar(lib.vive_digits, 1)
     assert digits(0, ctypes.byref(result)) and result.value == 2
     assert digits(2, ctypes.byref(result)) and result.value == 248
     assert not digits(3, ctypes.byref(result)) and result.value == 248
-    edit = ctypes.CDLL(str(library)).vive_edit_rows
-    edit.argtypes, edit.restype = observe.argtypes, ctypes.c_bool
+    edit = scalar(lib.vive_edit_rows, 1)
     # Failed range opens leave the source intact. A failed call keeps its edits.
     for count, value in enumerate((7, 114, 21, 7)):
         assert edit(count, ctypes.byref(result)) and result.value == value

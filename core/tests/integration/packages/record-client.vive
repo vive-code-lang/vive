@@ -7,6 +7,25 @@ fn boundary(first stop key) -> found
     before = pos < key
   return pos
 
+fn offset_sum(count) -> result
+  pitch = 1
+  total = 0
+  expand Offsets i pos count pitch
+    total += pos
+    pitch++
+  expand OffsetsFrom j at total count pitch
+    total = at
+  return total
+
+fn grid_sum(rows cols stop) -> result
+  left = cols
+  total = 0
+  expand Grid row col rows left
+    if row == 1 && col == stop return total
+    total += row * 10 + col
+    if col == 0 then left--
+  return total
+
 fn fill_cells edit dst:mutbytes first stop -> count
   expand Fill dst first 23
   expand FillRange dst first stop 37
