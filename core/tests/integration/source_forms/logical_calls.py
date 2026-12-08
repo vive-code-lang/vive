@@ -2714,7 +2714,7 @@ def check_open_types(work):
 struct LaneKey value:word
 struct LaneItem value:word
 struct SignalKey count:word
-private record LaneHidden field:word derive copy forget
+private record LaneHidden field:word derive copy forget zero(field: word.max)
 record LaneBox<Key> value:Key derive copy forget
 fn hide(x:word) -> value:Hidden = Hidden(x)
 fn reveal(value:Hidden) -> x:word = value.field
@@ -2725,6 +2725,8 @@ types Lane: *
 types Lane: Key
 struct Item exact:word
 fn caller(Key:word) -> a b c:word
+  let empty:Hidden = ..0
+  guard reveal(empty)? == word.max
   let hidden:Hidden = hide(Key)?
   signal := SignalKey(Key +% 1)
   local := Key(signal.count)

@@ -567,7 +567,7 @@ where
     node ty name args (some shape) (visit · next (name::parents))
 
 def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String)
-    (factory? : String → Bool → Except String (Option String) := fun _ _ => pure none) : Except String ZeroShape :=
+    (factory? : String → Bool → Except String (Option String)) : Except String ZeroShape :=
   shapes.foldLayout "..0" ty (fun t => ZeroShape.scalar t <$> shapes.scalar? t)
     fun ty name args shape inside => do
       if let ("array", [elem,_]) := (name,args) then return .array ty (← inside elem)
