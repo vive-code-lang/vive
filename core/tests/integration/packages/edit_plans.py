@@ -1203,6 +1203,49 @@ fn blend edit dst:mutbytes code a b c d e f
     assert not blend(dst, 1, 1, *range(6)) and dst.raw == b"\x01\x0f"
 
 
+def prepared_group(work):
+    """Two linked workers share an object. Change the second frame independently."""
+    (work / "vive.toml").write_text("""[package]
+name = "steps"
+version = "1"
+[exports]
+run = "vive_run"
+[native]
+local = ["vive_run"]
+separate = ["lib.vive#one two"]
+together = ["lib.vive#one two"]
+""")
+    source = """defaults word wrapping
+private fn one(edit sum:word, i a b c d e f g h:word)
+  guard i < 12
+  sum += i + a + b + c + d + e + f + g + h
+  return
+private fn two(edit sum:word, i a b c d e f g h:word)
+  guard i < 9
+  sum += 2*(i + a + b + c + d + e + f + g + h)
+  return
+fn run n a b c d e f g h -> result
+  sum := 0
+  for i in 0..n
+    one(..)?
+    two(.., h: h + i)?
+  two(.., i: 0)?
+  return sum
+"""
+    for dynamic in (False, True):
+        (work / "lib.vive").write_text(source if dynamic else source.replace("h: h + i", "h: h"))
+        files = emit(work, "warm")[1]
+        assert files == emit(work, f"fresh{dynamic}")[1]
+        lib = ctypes.CDLL(build(work, f"pair{dynamic}")["output"])
+        word = ctypes.c_uint64
+        result = word()
+        run = lib.vive_run
+        run.argtypes, run.restype = [word]*9 + [ctypes.POINTER(word)], ctypes.c_bool
+        assert run(4, *range(1,9), result)
+        assert result.value == 72 + sum(3*(i + 36) + 2*i*dynamic for i in range(4))
+        assert not run(10, *range(1,9), result)
+
+
 def grouped_workers(work):
     manifest, source = work / "vive.toml", work / "lib.vive"
     config = ('[package]\nname="readers"\nversion="1"\n'
@@ -1261,6 +1304,7 @@ def shared_targets(work):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-grouped-") as tmp:
         grouped_workers(Path(tmp))
+        prepared_group(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-service-") as tmp:
         service_edits(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:

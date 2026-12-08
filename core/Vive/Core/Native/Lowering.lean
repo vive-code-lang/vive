@@ -15,11 +15,11 @@ def Lowering.definitions (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
     (wrappers : List String := []) (direct : String → Bool := fun _ => false)
     (inheritFrom : Option Module := none) (inlineWorkers : Std.HashSet String := {})
-    (tableReads : TableReads := {}) (provider : Option LinkedWorker := none)
+    (tableReads : TableReads := {}) (providers : List LinkedWorker := [])
     (frames : BoundWorker.Frames := {}) : Result (List String) :=
   let plan := l.planWorkers (tables.words l.graph) prepared
   WorkerBody.render plan inlineRoot (Scan.kernelDefinitions l.toModule) wrappers direct inheritFrom
-    (plan.requestedInlines inlineWorkers) tableReads provider frames
+    (plan.requestedInlines inlineWorkers) tableReads providers frames
 
 def Lowering.wordHelpers (l : Lowering) : List String :=
   l.widths.map (C.signedHelper l.layout.namePrefix) ++

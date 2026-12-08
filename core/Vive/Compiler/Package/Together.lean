@@ -42,9 +42,9 @@ def workerGroup (entries : List Recipe) (policy : RenderPolicy) : Result (Recipe
   let hints := fun n => (policy.inlineWorkers.getD n {}).toList.mergeSort
   let required := hints first.symbol
   for r in entries do
-    if r.host || r.symbol != r.root || !r.stateTypes.isEmpty || !r.freshBanks || r.directEntry?.isSome ||
+    if r.host || r.symbol != r.root || !r.stateTypes.isEmpty || !r.freshBanks ||
        r.literalReads.any (·.1 == r.root) then
-      throw s!"native.together needs a local worker without a separate ABI or disposer at {r.symbol}"
+      throw s!"native.together needs a fresh worker without a literal table or shared disposer at {r.symbol}"
     unless r.flags == first.flags && r.optimize == first.optimize &&
            r.debugDirs? == first.debugDirs? && hints r.symbol == required &&
            policy.protect.contains r.symbol == policy.protect.contains first.symbol do

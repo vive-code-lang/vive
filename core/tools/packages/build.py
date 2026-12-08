@@ -344,8 +344,6 @@ def placement(root, images, local, inline, packages):
 
     by_root = {found[k]["symbol"]: symbols(names) for k, names in scoped.items()}
     together = [[found[k]["symbol"] for k in group] for group in root.together]
-    if conflict := grouped & shared:
-        raise ValueError(f"{root.path}: native.together conflicts with native.separate for {min(conflict)}")
     return [found[key] for key in sorted(units)], sources, symbols(inline), by_root, together
 
 

@@ -315,7 +315,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let defs ← bodies.definitions (some ⟨root, policy⟩) tables (wrappers := wrappers)
     (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := inlineWorkers)
     (tableReads := {literal? := fun n => tableReads[n]?, image? := l.rowImage?})
-    (provider := recipe.directEntry?) (frames := options.frames)
+    (providers := (recipe :: others).filterMap (·.directEntry?)) (frames := options.frames)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do

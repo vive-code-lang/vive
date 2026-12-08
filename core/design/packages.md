@@ -1043,7 +1043,7 @@ no vector form for it. In this [example](../tests/integration/packages/ambient/c
 `sum_samples` can include `sample` and still use the caller's rounding mode.
 A direct C call also counts as one expression. If the provider supplies a
 header, the C compiler can inline its definition in the worker.
-Use `separate` when you need an independent unit.
+Use `separate` to keep other workers from importing the body.
 
 Two procedures in one source module can share a checked helper for
 the same floating-point operation or indexed edit. For example,
@@ -1171,7 +1171,7 @@ comparison once across the whole body. For this estimate it adds
 one read per input and a store for the first result to the same call
 cost. The native compiler decides whether to inline. Editing a helper
 can rebuild callers that imported it.
-Use `separate` to keep a shared worker in its own object.
+Use `separate` to preserve an external call to a shared worker.
 
 For an `inline = true` export, both the header and the addressable
 function can use the same checked definitions. This works when the
@@ -1310,10 +1310,14 @@ Each string groups workers from one source file. In release library builds,
 the first live worker names the object. `together` does not export a worker
 or cause an unused worker to be linked. Public wrappers and the grants for
 each entry stay independent. The group must agree on floating-point and
-inlining policy and on the definitions it imports. Leave workers with an
-explicit separate ABI or a shared disposer in their own objects. Each
-name can occur in just one group. Programs and package archives keep their
-usual placement.
+inlining policy and on the definitions it imports. Each name can occur in
+just one group. Programs and package archives keep their usual placement.
+
+Keep `separate` on workers whose callers must use the external ABI. They
+can share an object through `together` and each keeps its own direct and
+prepared calls. A group cannot both define a worker and import it through
+a separate ABI. Workers with shared disposers, incoming saved banks or
+exported literal tables also need independent units.
 
 Use this when local callers share substantial work and are built with the
 same native flags. The shared object can reduce code size. Editing either

@@ -108,11 +108,8 @@ private def standalone (root : WorkerPlan) := plain root && root.proc.decl.nativ
   (root.graph.residentEdits.lookup root.proc.decl.name).isNone && !root.proc.code.zipIdx.any (fun (_,pc) =>
     root.frames.tails[(root.proc.decl.name,pc)]? matches some .sameABI)
 
-private def produce (entries : Entries) (provider : Option LinkedWorker) (layouts : Frames) : Selection := Id.run do
-  let result : Selection := {entries}
-  let some w := provider | return result
-  let some saved := layouts[w.symbol]? | return result
-  let some (root,sig) := result.entries.find? (·.1.proc.decl.name == w.symbol) | return result
+private def produce (root : WorkerPlan) (sig : String) (w : LinkedWorker)
+    (saved : Positions) (result : Selection) : Selection := Id.run do
   let e := root.toEmitter
   let (abi,typed) := frame e w saved
   let decls := abi.localDecl :: result.declarations
@@ -121,8 +118,9 @@ private def produce (entries : Entries) (provider : Option LinkedWorker) (layout
   let params := operands e w index
   if !standalone root then
     let call := e.toModule.symbol e.proc.decl.name ++ "(" ++ String.intercalate ", " params ++ ")"
-    return {result with declarations := decls,
-                        wrappers := (proto ++ " {\n  return " ++ call ++ ";\n}") :: result.wrappers}
+    return { entries := (root,sig) :: result.entries
+             declarations := decls
+             wrappers := (proto ++ " {\n  return " ++ call ++ ";\n}") :: result.wrappers}
   -- Read addresses from the immutable frame where they are used. Eager
   -- loads at entry keep many pointers live across a short dispatch path.
   let mut parameters := #[]
@@ -132,12 +130,21 @@ private def produce (entries : Entries) (provider : Option LinkedWorker) (layout
       addresses := addresses.insert i
     else parameters := parameters.push s!"  {p} = {value};"
   let body := {root with bound := {e.bound with parameters := parameters.toList, addresses}}
-  let entries := result.entries.map fun x => if x.2 == sig then (body,proto) else x
-  return { entries
+  return { entries := (body,proto) :: result.entries
            declarations := (sig ++ ";") :: decls
            wrappers := invoke e w sig saved true :: result.wrappers }
 
-def select (entries : Entries) (direct : String → Bool) (provider : Option LinkedWorker) (layouts : Frames) :=
-  if layouts.isEmpty then {entries} else consumers (produce entries provider layouts) direct layouts
+/-- Each opened worker keeps its own prepared frame and ordinary route. -/
+def select (entries : Entries) (direct : String → Bool) (providers : List LinkedWorker)
+    (layouts : Frames) : Selection := Id.run do
+  if layouts.isEmpty then return {entries}
+  let selected := Std.HashMap.ofList <| providers.filterMap fun w =>
+    layouts[w.symbol]?.map fun saved => (w.symbol,(w,saved))
+  let plan := if selected.isEmpty then {entries} else
+    entries.foldr (fun (root,sig) result =>
+      match selected[root.proc.decl.name]? with
+      | none => {result with entries := (root,sig) :: result.entries}
+      | some (w,saved) => produce root sig w saved result) {entries := []}
+  return consumers plan direct layouts
 
 end Vive.Core.Native.BoundWorker
