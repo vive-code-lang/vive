@@ -18,6 +18,9 @@ theorem Computation.read (h : Computation s ws op) : resolveWordOp p s ws = .ok 
   | compare code x y =>
     dsimp only
     simp only [Check.wordCmp,CompareCode.read_iff.mpr code,word_iff.mpr x,word_iff.mpr y,bind,Except.bind,pure,Except.pure]
+  | nonzero dst x u v =>
+    dsimp only
+    simp only [typed_iff.mpr dst,word_iff.mpr x,word_iff.mpr u,word_iff.mpr v,bind,Except.bind,pure,Except.pure]
   | select code dst x y u v =>
     obtain ⟨cmp,tag,found⟩ := select_iff.mpr code
     dsimp only
@@ -29,6 +32,12 @@ theorem resolve_iff : resolveWordOp p s ws = .ok op ↔ Meaning p.records s ws o
     unfold resolveWordOp at ok
     dsimp only at ok
     split at ok
+    · obtain ⟨_,i,ok⟩ := bind_iff.mp ok
+      obtain ⟨_,x,ok⟩ := bind_iff.mp ok
+      obtain ⟨_,v,ok⟩ := bind_iff.mp ok
+      obtain ⟨_,u,ok⟩ := bind_iff.mp ok
+      cases ok
+      exact .inl (.nonzero (typed_iff.mp i) (word_iff.mp x) (word_iff.mp u) (word_iff.mp v))
     · split at ok
       next c tag =>
         split at ok

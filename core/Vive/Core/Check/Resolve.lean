@@ -132,6 +132,8 @@ def Check.resolveWordOp (p : Program) (d : OperandScope) (words : List String) :
   let w := d.word
   let dst := fun n => d.typed n .word
   match words with
+  | ["select.nz", x, test, yes, no] =>
+    return .select .eq (← dst x) (← w test) (.lit 0) (← w no) (← w yes)
   | [fn, x, a, b, yes, no] =>
     let ["select", cmp] := fn.splitOn "." | resolveStorageOp p.records d words
     let some op := wordCmp cmp | resolveStorageOp p.records d words

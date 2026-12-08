@@ -1434,6 +1434,7 @@ storage-word-op = "set", place, storage-word
                 | ( "add" | "sub" | "mul" | "mulhi" | "and" | "or" | "xor" | "shl" | "shr" ),
                   place, storage-word, storage-word
                 | ( "eq" | "lt" | "le" ), storage-word, storage-word
+                | "select.nz", place, storage-word, storage-word, storage-word
                 | ( "select.eq" | "select.lt" | "select.le" ),
                   place, storage-word, storage-word, storage-word, storage-word ;
 storage-integer-op = ( "int.set" | "int.cast" | "int.bits" | "int.neg" ), place, storage-integer
@@ -1569,6 +1570,7 @@ The two members of a private `paired` position may each be anchored to an immuta
 | Typed-storage family | Source operations and responsibility |
 | --- | --- |
 | Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `sext`, `sar`, `and`, `or`, `eq`, `lt`, `le`; wrapping words and checked comparison outcomes. `divmod` has two word results and a zero-divisor refusal edge. |
+| Nonzero word selection | `select.nz dst test yes no` assigns `yes` for a nonzero test and `no` for zero. Both arms must be live. |
 | Word selection | `select.eq dst a b yes no`, `select.lt`, `select.le`; choose a word without a source branch. All operands must be live, and are read before an aliased destination is assigned. |
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.grow`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |

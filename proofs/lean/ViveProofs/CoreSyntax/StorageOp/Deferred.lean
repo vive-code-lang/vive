@@ -9,7 +9,7 @@ namespace ViveProofs.CoreSyntax.StorageOp
 open Vive.Core.Check (resolveOp resolveOrdinaryOp resolveKeyOrWordOp)
 
 def late := SystemOp.binaries ++ SystemOp.comparisons ++
-  ["mulhi","select.eq","select.lt","select.le","ref.hash","ref.eq","ref.cmp","value.hash","value.eq","value.cmp"]
+  ["mulhi","select.nz","select.eq","select.lt","select.le","ref.hash","ref.eq","ref.cmp","value.hash","value.eq","value.cmp"]
 
 def Deferred (key : String) := Container key ∨ key ∈ late
 

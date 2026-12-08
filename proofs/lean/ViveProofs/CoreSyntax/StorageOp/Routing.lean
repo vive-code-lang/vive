@@ -18,21 +18,16 @@ theorem memory (h : Container k) :
 
 theorem words (h : Container k) :
     resolveWordOp p s (k::xs) = resolveStorageOp p.records s (k::xs) := by
-  rcases xs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_,_⟩⟩⟩⟩⟩⟩
-  · rfl
-  · rfl
-  · unfold resolveWordOp
-    dsimp only
-    rw [h.cmp]
-  · unfold resolveWordOp
-    dsimp only
-    rw [h.binary]
-  · rfl
-  · unfold resolveWordOp
-    dsimp only
-    split
+  unfold resolveWordOp
+  dsimp only
+  split
+  all_goals try (rename_i eq; have := (List.cons.inj eq).1; subst k)
+  · exact (h.avoids (name:="select.nz") (by decide) rfl).elim
+  · split
     · exact (h.selection _ (by assumption)).elim
     · rfl
+  · rw [h.binary]
+  · rw [h.cmp]
   · rfl
 
 theorem resolve (h : Container k) : resolveOp p s (k::xs) = resolveStorageOp p.records s (k::xs) :=

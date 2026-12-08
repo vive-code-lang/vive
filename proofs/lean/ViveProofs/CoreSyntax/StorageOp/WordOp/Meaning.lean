@@ -16,6 +16,9 @@ inductive Computation (s : OperandScope) : List String → Op → Prop where
       Computation s [key,out,a,b] (.bin fn i v w)
   | compare (code : CompareCode key cmp) (x : SystemOp.Word s a v) (y : SystemOp.Word s b w) :
       Computation s [key,a,b] (.cmp cmp v w)
+  | nonzero (dst : Typed s out .word i) (x : SystemOp.Word s test v)
+      (left : SystemOp.Word s yes t) (right : SystemOp.Word s no f) :
+      Computation s ["select.nz",out,test,yes,no] (.select .eq i v (.lit 0) f t)
   | select (code : Select key cmp) (dst : Typed s out .word i)
       (x : SystemOp.Word s a v) (y : SystemOp.Word s b w)
       (left : SystemOp.Word s yes t) (right : SystemOp.Word s no f) :
@@ -25,6 +28,9 @@ theorem Computation.lexical_on (names : NamesOn s ws) (cmd : Computation s ws op
   cases cmd with
   | binary k dst x y => exact k.roles.accepts ⟨(names.get _).typed dst,(names.get _).word x,(names.get _).word y,rfl⟩
   | compare k x y => exact (compare_roles k).accepts ⟨(names.get _).word x,(names.get _).word y,rfl⟩
+  | nonzero dst x y z =>
+    have roles : Fixed wordOps "select.nz" [.place,.word,.word,.word] := by decide
+    exact roles.accepts ⟨(names.get _).typed dst,(names.get _).word x,(names.get _).word y,(names.get _).word z,rfl⟩
   | select k dst x y u v =>
     exact k.roles.accepts ⟨(names.get _).typed dst,(names.get _).word x,(names.get _).word y,(names.get _).word u,(names.get _).word v,rfl⟩
 

@@ -81,6 +81,7 @@ theorem word_bad (h : words.headD "" ∈ heads) : (resolveWordOp p d words).isOk
   split
   all_goals try simp only [List.headD_cons] at h
   all_goals try simp only [bin_bad h,cmp_bad h,stop]
+  · simp [heads] at h
   split
   · rename_i bad
     exact (select_bad h _ bad).elim

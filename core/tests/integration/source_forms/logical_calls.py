@@ -4406,10 +4406,12 @@ private fn touch x: word -> y ! y
   y = 19
   guard x != 0
   y = x
+private fn select(x) => x != 0
 fn caller(x) -> packed acc accepted
+  select = select(x)?
   lo, high, acc, accepted = 0, 0, 1, 0
   static for (dst, factor) in [(lo, 2), (high, 3)]
-    select.eq dst x 0 1 factor
+    select.nz dst select factor 1
   pack:
   packed = lo *% 10 +% high
   invoke fold acc packed ?

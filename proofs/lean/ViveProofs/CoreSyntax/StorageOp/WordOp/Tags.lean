@@ -15,6 +15,7 @@ theorem WordOp.Computation.tagged (h : WordOp.Computation s ws op) :
     | common b => cases b <;> decide
     | high => decide
   | compare code _ _ => refine ⟨_,_,rfl,?_⟩; cases code <;> decide
+  | nonzero _ _ _ _ => exact ⟨_,_,rfl,by decide⟩
   | select code _ _ _ _ _ => refine ⟨_,_,rfl,?_⟩; cases code <;> decide
 
 theorem WordOp.tagged (h : WordOp.Meaning rs s ws op) : ∃ k args, ws = k::args ∧ Deferred k := by

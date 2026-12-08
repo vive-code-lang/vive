@@ -38,6 +38,7 @@ def wordOps : Section where
     family "divmod" [] [.place,.place,.word,.word],
     family "add" ["sub","mul","mulhi","and","or","xor","shl","shr"] [.place,.word,.word],
     family "eq" ["lt","le"] [.word,.word],
+    family "select.nz" [] [.place,.word,.word,.word],
     family "select.eq" ["select.lt","select.le"] [.place,.word,.word,.word,.word]]
 
 def integerOps : Section where
