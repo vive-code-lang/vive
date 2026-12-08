@@ -1014,6 +1014,19 @@ requires masked exceptions and the ordinary floating-point controls.
 [scheduled updates](../Vive/Core/Native/StreamFold.lean),
 [five-stream example](../tests/integration/typed_lanes/maps.vive)
 
+When each stream starts with its first cell, a complete vector of FP32
+sums uses the transpose on both compilers, including short loops.
+The planner follows the incoming SSA values through the reinterpretation
+of each byte load. The scan still checks the actual bits. When every seed is
+bitwise positive zero, the first updates can be redundant. The schedule
+compares 64-byte blocks of raw samples across all streams. It skips
+all-zero blocks, then resumes at the first 64-bit word with a set bit.
+Every skipped add is +0 + +0 under the admitted floating-point controls.
+A negative zero or any NaN enters the ordered updates, and a scalar
+replay starts from the original index and seeds.
+[Zero-prefix proof](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[seeded cases](../tests/integration/typed_lanes/check.py)
+
 Each stream may start at its own constant byte offset, including
 overlapping windows of one input. The largest offset in each view and
 the exclusive stop must fit before the schedule reads any samples.

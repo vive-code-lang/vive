@@ -204,6 +204,23 @@ def map_frames():
     yield Frame("ordered_sums", (a, b, c, d, e[:-1]), dst, (7,), False, dst)
     yield Frame("ordered_sums", (a, b, c, d, e), dst[:9], (7,), False, expected[:8] + dst[8:9])
 
+    # One dense seed per lane. The first nonzero cell can occur in the
+    # second half of a probe word. Keep 2**24 + 1 - 2**24 in order.
+    tile = bytes([173]) * 16
+    zero = bytes(4 * 112)
+    x = bytes(4 * 95) + struct.pack("<3f", 2**24, 1, -(2**24)) + bytes(4 * 14)
+    y = bytes(4 * 111) + struct.pack("<f", 0.25)
+    z = struct.pack("<f", -0.0) + zero[4:]
+    answer = struct.pack("<4f", 0, 0, 0.25, 0)
+    yield Frame("seeded_sums", (zero,) * 4, tile, (112,), True, bytes(16))
+    yield Frame("seeded_sums", (x, zero, y, zero), tile, (112,), True, answer)
+    yield Frame("seeded_sums", (z,) * 4, tile, (112,), True, bytes(16))
+    yield Frame("seeded_sums", (x, zero, y, zero[:-1]), tile, (112,), False, tile)
+    snan = struct.pack("<I", 0xff812345)
+    yield Frame("seeded_sums", (snan,) * 4, tile, (1,), True, snan * 4)
+    nan = struct.pack("<I", 0x7fc00000)
+    yield Frame("seeded_sums", (zero[:-4] + nan, zero, y, zero), tile, (112,), True, nan + answer[4:])
+
     # The first subtraction rounds back to -2**24. The negative
     # last input of the second row must stop before the missing third.
     for width in (15, 16, 17):

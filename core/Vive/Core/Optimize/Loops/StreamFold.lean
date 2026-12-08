@@ -137,6 +137,17 @@ theorem lane_order {α β : Type} (update : α → β → α) (columns : List (N
   | nil => rfl
   | cons col tail ih => exact ih (fun j => update (seed j) (col j))
 
+/-- A run of complete positive-zero samples leaves a positive-zero seed
+    unchanged. The first uncovered column starts the ordinary fold. -/
+theorem positive_zero_prefix (p : IEEE.Precision) (n : Nat) (rest : List (IEEE.Raw p)) :
+    ((List.replicate n (IEEE.zero p false)) ++ rest).foldl (IEEE.add p) (IEEE.zero p false) =
+      rest.foldl (IEEE.add p) (IEEE.zero p false) := by
+  have neutral : IEEE.add p (IEEE.zero p false) (IEEE.zero p false) = IEEE.zero p false := by
+    cases p <;> decide
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [List.replicate_succ, neutral, ih]
+
 private theorem sameOp {a b : IEEE.Binary} (h : a.symbol = b.symbol) : a = b := by
   cases a <;> cases b <;> simp [IEEE.Binary.symbol] at *
 
@@ -208,6 +219,27 @@ structure Plan (effects : EffectPlan) (proc : CheckedProc) (region : Region) whe
   streams : Array Stream
   source : ∃ start lap, trace? (localHomes proc region) effects proc region first index limit = some (start,lap) ∧
     ∀ s ∈ streams, s.follows lap precision op
+
+-- For scheduling, follow sole inputs through the initial cell's
+-- conversions. The runtime checks the accumulator bits themselves.
+private def firstCell? (proc : CheckedProc) : Nat → SSA.Value → Option (Nat × ByteLayout)
+  | fuel+1, .result pc _ true => do
+    let site ← proc.graph.sites[pc]?
+    if let .step (.byteLoad _ view (.lit 0) layout) .. := site.lower then
+      return (view,layout)
+    let [(input,_)] := site.homes | none
+    firstCell? proc fuel input
+  | _,_ => none
+
+/-- Identify streams seeded by their own first cells. This selects the
+    prefix scan for sparse rows. The scan itself checks all live seed bits. -/
+def Plan.startsAtFirstCells (p : Plan effects proc region) : Bool :=
+  !region.entries.isEmpty && region.entries.all fun entry =>
+    let edges := Std.HashMap.ofList entry.arguments
+    let initial := fun slot => (proc.graph.valueAt? region.header slot).bind fun v => edges[v]?
+    initial p.index == some (.literal 1) && p.streams.all fun s =>
+      s.cell.isNone && s.span.offset == 0 &&
+        (initial s.state).bind (firstCell? proc proc.graph.sites.size) == some (s.span.view,s.span.layout)
 
 private def collects? (homes : Homes) (index : Nat) (start lap : Lap)
     (p : IEEE.Precision) (op : IEEE.Binary) :

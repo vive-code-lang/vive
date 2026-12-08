@@ -75,6 +75,28 @@ private def batches (groups : Array Group) (width : Nat) : List String :=
     let stop := (i + 1) * groups.size / loops
     schedule (groups.extract first stop).toList width
 
+-- A block of bitwise positive zeros leaves positive-zero accumulators
+-- unchanged. Skip whole blocks, then locate the first live 64-bit word.
+private def skipZeros (e : Emitter) (p : Plan e.effects e.proc region) : List String :=
+  let rows := p.streams.toList
+  let seed := String.intercalate " | " (rows.map (place e))
+  let read := rows.map fun s =>
+    s!"(memcpy)(&row, {ptr e s} + j * sizeof(row), sizeof(row)); bits |= row;"
+  let blocks := fun (step : Nat) =>
+    [s!"for (; stop - pos >= {step} * n; pos += {step} * n) " ++ "{",
+      "probe bits = {0}, row;", s!"for (size_t j = 0; j < {step}; ++j) " ++ "{"] ++ read ++
+    ["}", "uint64_t mask = (uint64_t)__builtin_convertvector(bits != (probe){0}, flags);"] ++
+    (if step == 1 then ["if (mask) { pos += (__builtin_ctzll(mask) / 8) * (8 / sizeof(cell)); break; }"]
+     else ["if (mask) break;"]) ++ ["}"]
+  ["#if VV_HAS_BUILTIN(__builtin_convertvector)", "{",
+   "typedef uint64_t probe __attribute__((vector_size(64)));",
+   "typedef unsigned char flags __attribute__((vector_size(8)));",
+   "const size_t n = sizeof(probe) / sizeof(cell);",
+   s!"if (stop >= n && !({seed})) " ++ "{", "size_t pos = 0;"] ++
+  blocks rows.length ++ blocks 1 ++
+  ["if (pos == stop) {", s!"{e.place p.index} = stop; goto {Vive.C.label p.finish};", "}",
+   "if (pos > initial) initial = pos;", "}", "}", "#endif"]
+
 def render (e : Emitter) (p : Plan e.effects e.proc region) : Vive.C.Statement := Id.run do
   let bits := p.precision.width
   let real := if bits == 32 then "float" else "double"
@@ -88,7 +110,9 @@ def render (e : Emitter) (p : Plan e.effects e.proc region) : Vive.C.Statement :
     let size := e.place v ++ ".len"
     if limit == 0 then s!"stop <= {size} / sizeof(cell)" else
     s!"({size} >= UINT64_C({limit}) && stop <= ({size} - UINT64_C({limit})) / sizeof(cell))"
-  let checks := ["initial < stop",s!"stop - initial >= {width}"] ++ fits ++
+  let full := !p.ambient && p.streams.size == width && (p.op matches .add) && p.startsAtFirstCells
+  let trips := if full then [] else [s!"stop - initial >= {width}"]
+  let checks := ["initial < stop"] ++ trips ++ fits ++
     if p.ambient then ["vv_ieee_ambient_lanes()"] else if e.admittedFP then [] else ["vv_ieee_admitted()"]
   let mut groups := #[]
   let mut masks := #[]
@@ -102,17 +126,18 @@ def render (e : Emitter) (p : Plan e.effects e.proc region) : Vive.C.Statement :
   -- let the ordered loop resolve its sign and payload before any commit.
   let stores := p.streams.toList.zipIdx.map fun (s,i) =>
     s!"{place e s} = result{i/width}[{i%width}];"
-  -- For default arithmetic Clang can vectorize the scalar updates.
-  -- Volatile ambient operators need the grouped path on both compilers.
-  let compiler := if p.ambient then "" else " && !defined(__clang__)"
+  -- Volatile ambient updates and a complete seeded FP32 pack benefit
+  -- from the transpose on both compilers.
+  let skip := if full then skipZeros e p else []
+  let compiler := if p.ambient || (full && bits == 32) then "" else " && !defined(__clang__)"
   let code := String.intercalate "\n" ([
     "#if " ++ Target.speed ++ compiler ++ " && defined(VV_IEEE_FLOAT_REGISTER) && VV_HAS_BUILTIN(__builtin_shufflevector) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__",
     "{", s!"typedef uint{bits}_t cell;",
     "typedef cell pack __attribute__((vector_size(16)));",
     s!"typedef {real} vec __attribute__((vector_size(16)));",
-    s!"const uint64_t initial = {index}, stop = {e.arg p.limit};",
-    "if (" ++ String.intercalate " && " checks ++ ") {",
-    "const uint64_t env = vv_ieee_group();"] ++ batches groups width ++
+    (if skip.isEmpty then "const " else "") ++ s!"uint64_t initial = {index}, stop = {e.arg p.limit};",
+    "if (" ++ String.intercalate " && " checks ++ ") {"] ++ skip ++
+    ["const uint64_t env = vv_ieee_group();"] ++ batches groups width ++
     ["pack exceptional = " ++ String.intercalate " | " masks.toList ++ ";",
      "if (!(unsigned __int128)exceptional) {"] ++ stores ++
     [s!"{index} = stop; goto {Vive.C.label p.finish};", "}", "}", "}", "#endif"])
