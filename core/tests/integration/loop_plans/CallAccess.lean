@@ -113,7 +113,51 @@ end")
   let backing := effects.backings copy #[0,1]
   check (backing.separationAt 0 false 0 1 == .guard 0 1) "overlapping host arguments need a guard"
 
+private def siblingReturns : IO Unit := do
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource r#"
+private fn reversed(edit hi lo:mutbytes) -> low:mutbytes@lo, high:mutbytes@hi
+  using on fail high = edit hi[..]
+  low = edit lo[..]
+fn parts(cut:word,edit src:mutbytes) -> start finish:mutbytes
+  if cut > src.len fail
+  rest := src.len - cut
+  return reversed(edit src[cut,rest], edit src[0,cut])?
+private fn read(a b:bytes) -> one:bytes@a, two:bytes@b
+  using on fail one = a[..]
+  two = b[..]
+fn maybe(src:bytes, cut overlap:word) -> first last:bytes
+  if overlap
+    return read(src[0,cut], src[0,cut])?
+  return read(src[0,cut], src[cut,cut])?
+fn redraw(edit data:mutbytes, n:word)
+  for round in ..2
+    width := n + round
+    a tail := parts(width, edit data)?
+    b rest := parts(width, edit tail)?
+    for i in ..width
+      a[i] = 17 +% round
+      b[i] = 34 +% round
+fn rebound(src:bytes, n overlap:word) -> left right:bytes
+  left right = read(src[0,n], src[n,n])?
+  if overlap
+    drop right
+    using on fail left
+    right = src[0,n]
+"#)
+  let effects := EffectPlan.build graph (InputPlan.analyze graph)
+  let some pair := (effects.summary "parts").split? | throw (IO.userError "missed reversed sibling loans")
+  check (pair.actual? [0,4,2,1] [⟨1,.lit 2,.lit 5⟩] == some ⟨4,2,1⟩) "lost the narrowed parent"
+  check ((pair.actual? [0,4,2,1,2] []).isNone) "ignored a later writeback"
+  check ((effects.summary "maybe").split?.isNone) "ignored a path with overlapping inputs"
+  check ((effects.summary "rebound").split?.isNone) "kept a split after rebinding a child to its sibling"
+  let draw ← IO.ofExcept (graph.procedure "redraw")
+  for (success, expected) in [(true, #[18,18,18,35,35,35,0]), (false, #[17,17,34,34,0])] do
+    let n := expected.size
+    let (ok,after) ← run graph draw #[view n,value 2] (Array.replicate n 0)
+    check (ok == success && after == expected) "changed writes on a repeated split"
+
 def main : IO Unit := do
+  siblingReturns
   planar
   mjpeg
   negative

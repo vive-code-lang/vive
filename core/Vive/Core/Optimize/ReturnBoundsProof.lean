@@ -144,7 +144,7 @@ private theorem primitive (raw : runOp policy s m op = .ok out)
     | none => exact fun _ h => by cases h
     | some slots => exact retained_sound (Range.reference_writes raw known) valid
 
-private theorem actual_slot (hit : actual? args j = some i) (saved returned : Slots)
+theorem actual_slot (hit : actual? args j = some i) (saved returned : Slots)
     (live : (restoreArgs saved args returned)[i]?.join = some v) : returned[j]?.join = some v := by
   simp only [actual?,Option.bind_eq_bind,Option.pure_def,Option.bind_eq_some,Option.some.injEq] at hit
   obtain ⟨a,found,_,last,rfl⟩ := hit

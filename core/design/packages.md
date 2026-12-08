@@ -3287,8 +3287,11 @@ An archive includes its dependencies' declarations. If another archive or
 source module in the same build supplies one of them, the declarations must
 agree, including where they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library
-defines it in `deque_storage.vive`. On `duplicate visible declaration`,
-repack the affected archives with the same SDK as the consumer. Update any
+defines it in `deque_storage.vive`. Optional summaries supplied for the same
+worker must also agree. If a new compiler infers a fact the old archive lacks,
+the build can report `conflicting effects`. For that error or a
+`duplicate visible declaration`, repack the affected archives with the same
+sources and SDK as the consumer. Update any
 explicit revision pins and refresh `vive.lock` with `vive package lock`.
 Refreshing the lock alone leaves the archived definitions unchanged.
 
@@ -3312,6 +3315,15 @@ show the logical interface.
 | Required checked definitions | Instantiate generics and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. Add `--body NAME` or `--body '*'` to include concrete bodies for Reference execution or import into a caller. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Preserve memory facts before and after a call. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
+
+A split summary lets the caller use two disjoint byte windows returned
+on success, including when it lends a subwindow as the input. The
+[check](../Vive/Core/Optimize/LoanSplit.lean) inspects both the splitting
+procedure and the helper that issues the two views. A shared origin
+or a foreign signature alone cannot establish separation. The
+[return proof](../Vive/Core/Optimize/LoanSplitProof.lean) covers the
+Reference calls and their writebacks. When linking an opaque object,
+the compiler trusts the summary published with its worker.
 
 To report which inputs a procedure may read or write, the compiler
 starts at the places it observes and follows their possible sources

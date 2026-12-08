@@ -3,7 +3,7 @@ import Vive.Core.Check.PlaceState
 import Vive.Core.ScalarInputs
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.ExactAccess
-import Vive.Core.Optimize.ReturnBounds
+import Vive.Core.Optimize.LoanSplit
 import Vive.ControlFlow
 
 namespace Vive.Core
@@ -49,6 +49,7 @@ structure CallSummary where
   mayDiverge : Bool := false
   exactAccess : Option ExactAccess := none
   indices : Option ReturnBounds.Summary := none
+  split? : Option LoanSplit := none
   /-- Formal inputs used by a reachable indexed read of inline array storage. -/
   indexedReads? : Option Nat := none
   deriving Inhabited, Repr, BEq
@@ -445,7 +446,7 @@ private def components (graph : Checked) : List Component :=
 -- Capture the access table's thunk here. A lookup defined beside its
 -- constructor can inline the table construction into each name lookup.
 private def indexSummaries (keptScalar : String → Nat → Bool) (order : List Component) (inputs : InputPlan)
-    (base : EffectContext) (accesses : Thunk Accesses) : Summaries := Id.run do
+    (base : EffectContext) (accesses : Thunk Accesses) (lookup : String → Option CheckedProc) : Summaries := Id.run do
   let access := fun name => (accesses.get[name]?).bind (·.get)
   let mut known : Summaries := {}
   for component in order do
@@ -457,7 +458,11 @@ private def indexSummaries (keptScalar : String → Nat → Bool) (order : List 
         known := known.insert name (Thunk.mk fun _ => base.lookup name p.decl.args.length)
         continue
       unless component.recursive do
-        known := known.insert name (Thunk.mk fun _ => summarize keptScalar p inputs access ctx)
+        known := known.insert name (Thunk.mk fun _ =>
+          let summary := summarize keptScalar p inputs access ctx
+          if summary.success.any (fun e => !e.external && e.descriptors != 0) then
+            {summary with split? := LoanSplit.infer lookup p}
+          else summary)
         continue
     let members := component.members
     let fixed := Thunk.mk fun _ => recursiveSummaries keptScalar members inputs access ctx
@@ -502,7 +507,7 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
   let procedures := Thunk.mk fun _ => graph.proceduresByName
   let forwarding := ScalarInputs.Forwarding.indexed graph procedures
   let keptScalar := fun n i => (forwarding.find? n).any (ScalarInputs.acceptsReadOnly graph · i forwarding)
-  ⟨order,procedures,accesses,Thunk.mk (fun _ => indexSummaries keptScalar order.get inputs ctx accesses),
+  ⟨order,procedures,accesses,Thunk.mk (fun _ => indexSummaries keptScalar order.get inputs ctx accesses (fun n => procedures.get[n]?)),
     Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx⟩
 
 /-- Visit nonrecursive workers in the same callee-first order as their summaries. -/

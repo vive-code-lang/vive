@@ -23,6 +23,7 @@ deriving instance ToJson, FromJson for Core.AccessPayload
 deriving instance ToJson, FromJson for Core.ExactAccess
 deriving instance ToJson, FromJson for Core.ReturnBounds.Fact
 deriving instance ToJson, FromJson for Core.ReturnBounds.Summary
+deriving instance ToJson, FromJson for Core.LoanSplit
 deriving instance ToJson, FromJson for Core.CallSummary
 
 namespace Compiler.Package
