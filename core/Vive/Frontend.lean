@@ -58,8 +58,8 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let signature := providerFrame resolve raw.nativeLeaf (← rawSignature raw)
   let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
-  let ordinary := !raw.isMethod && raw.nativeLeaf.isNone
-  let args := if ordinary || signature.inlineOpen then Header.resultOrigins signature p.args else p.args
+  let infer := raw.nativeLeaf.isNone && (!raw.isMethod || signature.inlineOpen)
+  let args := if infer then Header.resultOrigins signature p.args else p.args
   let p := {p with args}
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
   if let some leaf := raw.nativeLeaf then
