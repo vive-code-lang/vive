@@ -2819,10 +2819,16 @@ Typed inputs accept `std::span<const T>` or, for mutable storage,
 are in elements. Read-only byte inputs also accept character ranges such
 as `std::string_view` and `std::span<const char>`. The adapter passes the
 whole range, including embedded zeros. Use `std::string_view` for text
-without a terminating zero. To read the representation of a typed span,
-pass `std::as_bytes(span)`. For edits to that storage, pass
-`std::as_writable_bytes(span)`. The source span must be writable and its
-elements must remain valid after the writes.
+without a terminating zero. For an octet pointer and length, pass
+`{data, size}` with a `uint8_t*` or, for a read, `const uint8_t*`.
+
+`v::bytes(range)` exposes the full object representation of a sized,
+contiguous borrowed range of trivially copyable elements. It returns a
+standard span of `const std::byte` for const elements and `std::byte`
+for mutable elements. Pass an array, a vector lvalue or a span. Keep
+the underlying storage alive and stationary while a call or returned
+view retains it. Edits must leave every element with a valid representation.
+A typed `std::span` can also use `std::as_bytes` or `std::as_writable_bytes`.
 
 Keep the storage alive for the call. The adapter passes its address and
 extent to the ordinary entry without copying or retaining the range.

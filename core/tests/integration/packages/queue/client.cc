@@ -4,9 +4,15 @@
 #include <bit>
 #include <cassert>
 #include <initializer_list>
+#include <memory>
 #include <utility>
 #include <string_view>
 #include <type_traits>
+
+template<class R>
+concept ByteRange = requires(R&& range) { vive::borrowed::bytes(std::forward<R>(range)); };
+static_assert(!ByteRange<std::array<uint32_t, 1>>);
+static_assert(!ByteRange<std::array<std::unique_ptr<int>, 1>&>);
 
 template<class... Args>
 concept StampedRow = requires(Args&&... args) {
@@ -816,9 +822,10 @@ int main(int argc, char **) {
         assert(v::call(copy, bytes, input, &index, &value) && value == 'b');
         assert(!v::call(copy, bytes, input.substr(0, 2), &index, &value) && value == 'b');
         uint32_t word[] = {0x12345678};
-        auto raw = std::as_bytes(std::span(word));
-        assert(v::vive_copy_byte(bytes, raw, &index, &value) && bytes[0] == uint8_t(raw[2]));
-        assert(v::call(copy, std::as_writable_bytes(std::span(word)), input, &index, &value));
+        auto raw = v::bytes(std::span<const uint32_t>(word));
+        static_assert(std::is_same_v<decltype(raw), std::span<const std::byte>>);
+        assert(v::vive_copy_byte({bytes, 1}, raw, &index, &value) && bytes[0] == uint8_t(raw[2]));
+        assert(v::call(copy, v::bytes(word), input, &index, &value));
         assert(raw[0] == std::byte{'b'});
         assert(v::vive_copy_byte({}, {}, &index, &value) && value == 2);
     }
