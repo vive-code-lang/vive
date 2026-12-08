@@ -29,10 +29,13 @@ structure MemberGroup where
 
 abbrev MemberNames := Std.HashMap MemberKey MemberGroup
 
+def MemberNames.addProvider (ns : MemberNames) (method name origin : String) : MemberNames :=
+  let key := MemberKey.provider method
+  ns.insert key {names := (name,origin) :: (ns.getD key {}).names}
+
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
   if let some method := c.frame.providerMethod? then
-    let key := MemberKey.provider method
-    return ns.insert key {names := (name,c.modulePath.getD "") :: (ns.getD key {}).names}
+    return ns.addProvider method name (c.modulePath.getD "")
   let some id := c.frame.member | return ns
   if id.siblings.head? != some id.name then return ns
   let stem := name.dropRight (id.name.length + 1)
@@ -46,6 +49,7 @@ structure PackageResolver where
   hidden : String → Option Source.Line
   members : Thunk MemberNames
   qualifier : String → Bool
+  symbol? : String → Option String
 
 /-- Exact names can use the import closure. Namespace shorthand follows
     only public edges after the first import. -/
@@ -789,8 +793,10 @@ private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : Strin
     if c.modulePath.getD "" != owner then continue
     let some t := s.receiverType? c | continue
     unless (t.receiverBindings? receiver).isSome do continue
-    -- Two import qualifiers can point to the same declaration.
-    let key := (c.modulePath,(name.splitOn ".").getLast!)
+    -- A mixed module offers only callable source names. Import qualifiers
+    -- for the same declaration resolve to one symbol.
+    let some symbol := s.package.elim (some (name.splitOn ".").getLast!) (·.symbol? name) | continue
+    let key := (c.modulePath,symbol)
     if let some (other,prior) := found then
       if other != key then
         throw s!"ambiguous method '{stem}' on {receiver.spelling} from '{prior}' and '{name}'. Use its full name"

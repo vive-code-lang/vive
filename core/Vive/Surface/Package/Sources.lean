@@ -59,16 +59,28 @@ structure Prepared where
     used to link the emitted call. One signature table serves every file. -/
 def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callables) : Frame.Callables :=
   let signatures := p.signatures
+  let symbol? := fun n => ((ctx.resolve (textToken n)).toOption).map (·.text)
   let resolve := fun n => do
-    let target ← (ctx.resolve (textToken n)).toOption
-    signatures[target.text]? <|> peers.find? target.text
+    let target ← symbol? n
+    signatures[target]? <|> peers.find? target
   let hidden := fun n => (ctx.hiddenProcedure? n).map fun (path,site) =>
     ({number := site.line,column := site.column,file := some path,content := .text []} : Source.Line)
   let members := Thunk.mk fun _ => Id.run do
+    -- Sibling archives can offer different receiver names for the same
+    -- physical declaration. Qualify those names alongside its signature.
+    let mut providers : Std.HashMap String (List (String × String)) := {}
+    for (key,group) in peers.members do
+      if let .provider method := key then
+        for (symbol,origin) in group.names do
+          providers := providers.insert symbol ((method,origin) :: providers.getD symbol [])
     let add := fun (names : Frame.MemberNames) (owner : Interface) (qualifier : String) =>
       owner.core.fold (fun acc n symbol =>
         match signatures[symbol]? <|> peers.find? symbol with
-        | some c => Frame.MemberNames.add acc (qualifier ++ n) c
+        | some c =>
+          let name := qualifier ++ n
+          (providers.getD symbol []).foldl (fun acc (method,origin) =>
+            if c.frame.providerMethod? == some method then acc
+            else acc.addProvider method name origin) (Frame.MemberNames.add acc name c)
         | none => acc) names
     let mut names := add {} ctx.owner ""
     for (alias,mod) in ctx.owner.imports do
@@ -76,7 +88,7 @@ def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callab
         names := add names owner (alias ++ ".")
     return names
   let qualifier := fun n => n == ctx.owner.name || ctx.owner.imports.contains n
-  {calls with package := some ⟨resolve,hidden,members,qualifier⟩, nominals := ctx.typeNames}
+  {calls with package := some ⟨resolve,hidden,members,qualifier,symbol?⟩, nominals := ctx.typeNames}
 
 /-- The original typed declarations before frame materialization and value lowering. -/
 structure LocalDeclarations where

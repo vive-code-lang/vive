@@ -584,6 +584,26 @@ fn close(take c:Count)
     invoke(app, error="Pass 'move c'")
 
 
+def qualified_receivers(work):
+    service = package(work, "measures", """type Count = word
+namespace grade for Count
+fn score(n:Count) -> :word = n +% 1
+""")
+    body = "fn value(n:word) -> :word = n.score()?\n"
+    imports = "import measures as left\nimport measures as right\n"
+    app = package(work, "graded", imports + body, "measures")
+    for p in (service, app):
+        with (p / "vive.toml").open("a") as f:
+            f.write(f'[[module]]\nname="{p.name}"\ncore=["lib.vive"]\n')
+    assert invoke(app, "run", "--entry", "graded.value", "--inputs", "7")["result"] == 8
+    (app / "lib.vive").write_text(body)
+    invoke(app, error="S_IMPORT")
+    (app / "lib.vive").write_text(imports + body)
+    provider = service / "lib.vive"
+    provider.write_text(provider.read_text().replace("fn score(", "private fn score("))
+    invoke(app, error="S_IMPORT")
+
+
 def projected_inputs(work):
     source = "struct Limits start spare:word\nfn read_limits() -> row:Limits = Limits(3, 9)\n"
     lib = package(work, "limits", source)
@@ -771,6 +791,7 @@ if __name__ == "__main__":
         packed_diamond(Path(d))
         receiver_calls(Path(d))
         receiver_namespaces(Path(d))
+        qualified_receivers(Path(d))
         projected_inputs(Path(d))
         conversion_input(Path(d))
         scope(Path(d))

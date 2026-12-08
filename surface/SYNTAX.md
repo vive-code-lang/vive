@@ -1223,7 +1223,9 @@ uses `namespace vector for Vector`. If no type-specific method or
 free `push` is in scope, `rows.items.push(move item)?` calls
 `vector_push(edit rows.items, move item)?`. A transparent alias of
 `Vector<T>` works too. If two libraries offer that method for the
-same type, call the function by its full name.
+same type, call the function by its full name. Importing the same
+function as both `left.score` and `right.score` leaves one candidate.
+A private function in another module stays private.
 
 This also works through a packed library. If two dependencies import the
 same function and only one publishes the method, the shorter spelling
