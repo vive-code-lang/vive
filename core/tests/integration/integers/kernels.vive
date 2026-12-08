@@ -183,6 +183,13 @@ fn mark_interval edit words:mutview<word>, first stop:word
   expand BitmapWords first stop i mask
     words[i] |= mask
 
+fn fill_interval edit cells:mutview<word>, first stop value:word
+  expand BitmapAssign ..
+
+fn find_interval cells:view<word>, first stop value:word =>
+  expand BitmapHas .. found
+  found
+
 fn mark_once edit tags:mutbytes<u24be>, bit:word
   expand BitmapMark tags bit present
     guard !present

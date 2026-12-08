@@ -306,6 +306,15 @@ boundary words independently. `left` contains `first`, and `right` contains
 upwards and `tail` selects through `stop - 1`. When both edges of a forward
 interval share a word, its mask is `head & tail`.
 
+Use `expand BitmapAssign cells first stop value` to set or clear an interval
+of bits in 64-bit words. A nonzero value sets the bits. Writes proceed in
+ascending word order. If a word is absent, the operation refuses after
+updating the earlier words. `expand BitmapHas cells first stop value found`
+searches for a set bit when `value` is nonzero and a clear bit otherwise.
+It tests the first word, then the last, then the interior. A match in the
+first word finishes the search. An absent last word can cause refusal before
+an interior match. Both operations treat `first >= stop` as empty.
+
 `bitmap_contains(words bit)?` tests one bit. `bitmap_exchange(edit words, bit
 value)?` sets it for nonzero `value` or clears it for zero and returns the
 previous bit. An optional last argument `base` selects the first word of a

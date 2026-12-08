@@ -15,6 +15,35 @@ fragment BitmapWords first:word stop:word index mask local left right head tail
       if index == right then mask &= tail
       ..body
 
+# Fill [first, stop) in increasing word order. Only the ends need a read.
+fragment BitmapAssign cells first:word stop:word value:word local left right head tail fill k
+  if first < stop
+    expand BitmapEdges ..
+    if left == right then head &= tail
+    fill = if value then word.max else 0
+    cells[left] = (cells[left] & (head ^ word.max)) | (head & fill)
+    if left != right
+      for k in (left + 1)..right
+        cells[k] = fill
+      cells[right] = (cells[right] & (tail ^ word.max)) | (tail & fill)
+
+# Search [first, stop) for a set bit if value is nonzero, or a clear bit
+# otherwise. Read the first and last words before the interior. A missing
+# boundary word can therefore refuse before a match in the interior.
+fragment BitmapHas cells first:word stop:word value:word found local left right head tail reject i
+  found = 0
+  if first < stop
+    expand BitmapEdges ..
+    reject = if value then 0 else word.max
+    if left == right then found = ((cells[left] ^ reject) & head & tail) != 0
+    else
+      found = ((cells[left] ^ reject) & head) || ((cells[right] ^ reject) & tail)
+      if !found
+        for i in (left + 1)..right
+          if cells[i] != reject
+            found = 1
+            break
+
 # At the loop head, done + size copies are covered, starting with the original.
 # Each shift adds at most that many and stops at count.
 fragment CoverShifts count:word step:word shift local done size

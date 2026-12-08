@@ -67,6 +67,21 @@ def bitmap_words(root):
             assert ok == (first >= stop or stop <= size * 64)
             assert list(words) == expected, (size, first, stop)
 
+    fill = compile_probe(root, 'fill_interval', SOURCE)
+    fill.argtypes, fill.restype = [*span, word, word, word], c.c_bool
+    find = compile_probe(root, 'find_interval', SOURCE)
+    find.argtypes, find.restype = [*fill.argtypes, c.POINTER(word)], c.c_bool
+    maximum = 2**64 - 1
+    cells, found = (word * 3)(maximum, maximum, maximum), word()
+    assert not fill(cells, 2, 63, 129, 0)
+    assert list(cells) == [maximum >> 1, 0, maximum]
+    assert fill(cells, 2, 69, 72, 7) and cells[1] == 0xe0
+    assert find(cells, 2, 69, 72, 0, c.byref(found)) and not found.value
+    assert find(cells, 2, 68, 72, 0, c.byref(found)) and found.value
+    assert not find(cells, 2, 63, 129, 1, c.byref(found))
+    assert fill(cells, 0, 8, 3, 1)
+    assert find(cells, 0, 8, 3, 1, c.byref(found)) and not found.value
+
     once = compile_probe(root, 'mark_once', SOURCE)
     once.argtypes, once.restype = [c.POINTER(c.c_uint8), c.c_size_t, word], c.c_bool
     tags = (c.c_uint8 * 7)(0, 0, 0, 0, 0, 0, 17)
