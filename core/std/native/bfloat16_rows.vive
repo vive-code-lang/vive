@@ -4,37 +4,47 @@ import ../bfloat16_rows_api.vive
 places: word
 places dst:mutbytes, src low high:bytes
 
-fragment BfloatConstant bits reg
-  |> mov ${bits}, %%eax
-  |> vpbroadcastd %%eax, %%zmm{reg}
-
 # VFIXUPIMM selects the supplied quiet NaN for both NaN classes.
-# VCVTNEPS2BF16 rounds to nearest and flushes subnormal inputs.
-fragment BfloatControls
-  expand BfloatConstant 0x7fc00000 0
-  expand BfloatConstant 0x11111100 1
+# Widening also needs the exponent, sign and upper-half masks.
+static table BfloatMasks
+  nan 0x7fc00000, fix 0x11111100
+  mask 0x7f800000, sign 0x80000000, upper 0xffff0000
 
-fragment BfloatNaN input output
-  |> vmovdqa32 %%zmm0, %%zmm{output}
-  |> vfixupimmps $0, %%zmm1, %%zmm{input}, %%zmm{output}
+asm fragment BfloatControls widen
+  instructions nan fix x y left right mask sign upper:%zmm[0..9]
+    static for i, role bits in BfloatMasks
+      static if i < 2 || widen
+        mov ${bits}, %eax
+        vpbroadcastd %eax, @{role}
+    ..body
 
-fragment BfloatPair
-  expand BfloatNaN 2 4
-  expand BfloatNaN 3 5
-  | vcvtne2ps2bf16 %%zmm4, %%zmm5, %%zmm4
+# VFIXUPIMM replaces either NaN class with the supplied quiet NaN.
+# Test the original exponent independently of NaN canonicalization.
+# Replacing a zero-exponent result with its sign also handles signed zero.
+asm fragment BfloatNaN widen input output
+  static if widen
+    vptestnmd @mask, @{input}, %k1
+  vmovdqa32 @nan, @{output}
+  vfixupimmps $0, @fix, @{input}, @{output}
+  static if widen
+    vpandd @sign, @{input}, @{output}{%k1}
+
+asm fragment BfloatPair widen
+  expand BfloatNaN widen x left
+  expand BfloatNaN widen y right
+  static if !widen
+    vcvtne2ps2bf16 @left, @right, @left
 
 private asm fn bfloat_row edit dst, src
   target x86_64 cpu.avx512f cpu.avx512bf16
   clobber rax zmm[0..6]
-  expand BfloatControls
-  instructions
+  expand BfloatControls false
     xor %eax, %eax
     1:
-    vmovdqu32 (%[src],%rax,2), %zmm2
-    vmovdqu32 64(%[src],%rax,2), %zmm3
-  expand BfloatPair
-  instructions
-    vmovdqu64 %zmm4, (%[dst],%rax)
+    vmovdqu32 (%[src],%rax,2), @x
+    vmovdqu32 64(%[src],%rax,2), @y
+    expand BfloatPair false
+    vmovdqu64 @left, (%[dst],%rax)
     add $64, %rax
     cmp %[dst_len], %rax
     jb 1b
@@ -48,81 +58,102 @@ fn native_f32_to_bf16_flush_row edit dst, src
 signature ReadWords edit dst, src control
 signature EditWords edit dst, control
 
-fragment WordBlocks group
-  instructions
-    xor %eax, %eax
-    .p2align 5
-    1:
-    .irp off,0,64,128,192
-    |> .if \off < {group}
-  ..body
-  instructions
+# VCVTNEPS2BF16 rounds to nearest and flushes subnormal inputs.
+asm fragment BfloatWords widen source group
+  static if widen
+    .macro pick_bfloat shift
+  static else
+    vpbroadcastd %k[control], @x
+  xor %eax, %eax
+  .p2align 5
+  1:
+  .irp off,0,64,128,192
+  .if \off < {group}
+  static if widen
+    .if \shift
+    vpslld $16, \off(%[{source}],%rax), @x
+    .else
+    vpandd \off(%[{source}],%rax), @upper, @x
     .endif
-    .endr
-    |> add ${group}, %%rax
-    cmp %[dst_len], %rax
-    jb 1b
+    expand BfloatNaN true x left
+    vmovdqu32 @left, \off(%[dst],%rax)
+  static else
+    vmovdqu32 \off(%[{source}],%rax), @y
+    expand BfloatNaN false y left
+    vcvtneps2bf16 @left, %ymm3
+    vpmovzxwd %ymm3, @y
+    vpord @y, @x, @y
+    vmovdqu32 @y, \off(%[dst],%rax)
+  .endif
+  .endr
+  add ${group}, %rax
+  cmp %[dst_len], %rax
+  jb 1b
+  static if widen
+    .endm
+    test %k[control], %k[control]
+    jz 2f
+    pick_bfloat 1
+    jmp 3f
+    2:
+    pick_bfloat 0
+    3:
+    .purgem pick_bfloat
 
-family WordLeaves name body group
-  static for mode input schema in [read src ReadWords, edit dst EditWords]
-    private asm fn {name}_{mode}:schema
-      expand body input group
-    end
+asm fragment BfloatKernel widen source group
+  static if widen
+    target x86_64 cpu.avx512f
+    clobber rax zmm[0..3] zmm4 zmm[6..9] k1
+  static else
+    target x86_64 cpu.avx512f cpu.avx512bf16
+    clobber rax zmm[0..5]
+  expand BfloatControls widen
+    expand BfloatWords ..
 
-fragment NarrowWords source group
-  target x86_64 cpu.avx512f cpu.avx512bf16
-  clobber rax zmm[0..5]
-  expand BfloatControls
-  instructions
-    vpbroadcastd %k[control], %zmm2
-  expand WordBlocks group
-    |> vmovdqu32 \off(%[{source}],%%rax), %%zmm3
-    expand BfloatNaN 3 4
-    instructions
-      vcvtneps2bf16 %zmm4, %ymm3
-      vpmovzxwd %ymm3, %zmm3
-      vpord %zmm3, %zmm2, %zmm3
-      vmovdqu32 %zmm3, \off(%[dst],%rax)
+static table Boxes
+  box 256, box_short 64
+static table Picks
+  pick 256, pick_short 64
 
-# Advance equally within the two rows. RAX walks the dense plane;
-# RCX advances by an additional pitch adjustment between rows.
-fragment PlaneBlocks size gap
-  instructions
-    xor %eax, %eax
-    xor %ecx, %ecx
-    mov %[line], %rdx
-    .p2align 5
-    1:
-    .irp skip,0,64
+static for variants widen in [Boxes false, Picks true]
+  static for name group in variants
+    static for mode source schema in [read src ReadWords, edit dst EditWords]
+      private asm fn {name}_{mode}:schema
+        expand BfloatKernel ..
+      end
+
+# RAX walks the dense plane. RCX adds the row gap after each line.
+asm fragment BfloatBlocks size gap
+  xor %eax, %eax
+  xor %ecx, %ecx
+  mov %[line], %rdx
+  .p2align 5
+  1:
+  .irp skip,0,64
   ..body
-  instructions
-    .endr
-    add $128, %rax
-    add $128, %rcx
-    cmp %rdx, %rax
-    jb 1b
-    |> add %[{gap}], %%rcx
-    add %[line], %rdx
-    |> cmp %[{size}], %%rax
-    jb 1b
+  .endr
+  add $128, %rax
+  add $128, %rcx
+  cmp %rdx, %rax
+  jb 1b
+  add %[{gap}], %rcx
+  add %[line], %rdx
+  cmp %[{size}], %rax
+  jb 1b
 
 # Two input planes can share a stride. The index vector interleaves
 # the two halves after the hardware conversion concatenates them.
 private asm fn interleave edit dst, low high line skip
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512bf16
   clobber rax rcx rdx zmm[0..7]
-  expand BfloatControls
-  instructions
-    vmovdqu64 3f(%rip), %zmm6
-  expand PlaneBlocks dst_len skip
-    instructions
-      vmovdqu32 \skip(%[low],%rcx), %zmm2
-      vmovdqu32 \skip(%[high],%rcx), %zmm3
-    expand BfloatPair
-    instructions
-      vpermw %zmm4, %zmm6, %zmm4
-      vmovdqu32 %zmm4, \skip(%[dst],%rax)
-  instructions
+  expand BfloatControls false
+    vmovdqu64 3f(%rip), @mask
+    expand BfloatBlocks dst_len skip
+      vmovdqu32 \skip(%[low],%rcx), @x
+      vmovdqu32 \skip(%[high],%rcx), @y
+      expand BfloatPair false
+      vpermw @left, @mask, @left
+      vmovdqu32 @left, \skip(%[dst],%rax)
     jmp 4f
     .p2align 6
     3:
@@ -134,73 +165,19 @@ private asm fn interleave edit dst, low high line skip
     4:
 end
 
-fragment WidenControls
-  expand BfloatControls
-  expand BfloatConstant 0x7f800000 6
-  expand BfloatConstant 0x80000000 7
-  expand BfloatConstant 0xffff0000 8
-
-# Test the original exponent independently of NaN canonicalization.
-# Replacing a zero-exponent result with its sign also handles signed zero.
-fragment WidenBfloat input output
-  |> vptestnmd %%zmm6, %%zmm{input}, %%k1
-  expand BfloatNaN ..
-  |> vpandd %%zmm7, %%zmm{input}, %%zmm{output}%{%%k1%}
-
-fragment WidenWords source group
-  target x86_64 cpu.avx512f
-  clobber rax zmm[0..3] zmm4 zmm[6..9] k1
-  expand WidenControls
-  instructions
-    .macro pick_bfloat shift
-  expand WordBlocks group
-    instructions
-      .if \shift
-      |> vpslld $16, \off(%[{source}],%%rax), %%zmm2
-      .else
-      |> vpandd \off(%[{source}],%%rax), %%zmm8, %%zmm2
-      .endif
-    expand WidenBfloat 2 4
-    instructions
-      vmovdqu32 %zmm4, \off(%[dst],%rax)
-  instructions
-    .endm
-    test %k[control], %k[control]
-    jz 2f
-    pick_bfloat 1
-    jmp 3f
-    2:
-    pick_bfloat 0
-    3:
-    .purgem pick_bfloat
-
-# Interleaved halfwords widen into neighboring rows. Test the
-# original exponent and canonicalize NaNs on both projections.
+# Interleaved halfwords widen into neighboring rows.
 private asm fn split edit dst, src line
   target x86_64 cpu.avx512f
   clobber rax rcx rdx rsi zmm[0..9] k1
-  expand WidenControls
-  instructions
+  expand BfloatControls true
     lea (%[dst],%[line]), %rsi
-  expand PlaneBlocks src_len line
-    instructions
-      vmovdqu32 \skip(%[src],%rax), %zmm2
-      vpandd %zmm8, %zmm2, %zmm3
-      vpslld $16, %zmm2, %zmm2
-    expand WidenBfloat 2 4
-    expand WidenBfloat 3 5
-    instructions
-      vmovdqu32 %zmm4, \skip(%[dst],%rcx)
-      vmovdqu32 %zmm5, \skip(%rsi,%rcx)
+    expand BfloatBlocks src_len line
+      vmovdqu32 \skip(%[src],%rax), @x
+      vpandd @upper, @x, @y
+      vpslld $16, @x, @x
+      expand BfloatPair true
+      vmovdqu32 @left, \skip(%[dst],%rcx)
+      vmovdqu32 @right, \skip(%rsi,%rcx)
 end
-
-static table Boxes
-  box 256, box_short 64
-static table Picks
-  pick 256, pick_short 64
-
-static for variants kernel in [Boxes NarrowWords, Picks WidenWords]
-  static for name group in variants
-    instantiate WordLeaves name kernel group
 
 instantiate BfloatLayouts Boxes Picks [(interleave,128)] [(split,128)]
