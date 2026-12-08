@@ -12,13 +12,29 @@ private def modeName : CallMode → String
   | .frame => "frame"
   | mode => mode.parameter
 
-private def argument (c : Callable) (f : Source.Formal) :=
-  let mode := (c.mode f).argument
-  if mode.isEmpty then f.name else mode ++ " " ++ f.name
+private abbrev Paths := Std.HashMap String (List String)
+
+private def arguments (c : Callable) (paths : Paths) : List String := Id.run do
+  let mut args : Array String := #[]
+  for f in c.inputs do
+    if let some (root :: _) := paths[f.name]? then
+      let group := ".." ++ root
+      if args.back? != some group then args := args.push group
+    else
+      let mode := (c.mode f).argument
+      args := args.push (if mode.isEmpty then f.name else mode ++ " " ++ f.name)
+  return args.toList
 
 private def displayPlace (text : String) := (text.dropPrefix? anonymousResult).elim text Substring.toString
 
-private def slot (f : Source.Formal) := (displayPlace f.name, f.type.getD "?")
+private def spelling (paths : Paths) (name : String) : String :=
+  match paths[name]? with
+  | some path => ".".intercalate path
+  | none => displayPlace name
+
+private def slot (paths : Paths) (f : Source.Formal) :=
+  let ty := f.type.getD "?"
+  (spelling paths f.name, if paths.isEmpty then ty else mapAnchors ty (spelling paths))
 
 private def entryText : Source.Field → String
   | .slot f =>
@@ -26,22 +42,23 @@ private def entryText : Source.Field → String
       (if f.live then "" else "?") ++ (f.type.map (":" ++ ·) |>.getD "")
   | .group n | .capability n => n
 
-private def templates (target : String) (c : Callable) : List (String × String) := Id.run do
+private def templates (target : String) (c : Callable) (paths : Paths) : List (String × String) := Id.run do
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
   let call := fun args => name ++ "(" ++ String.intercalate ", " args ++ ")"
   let hasGroup := c.frame.entry.any (· matches .group _)
   let fresh := if c.frame.ok.fields.contains anonymousResult then
-    Identifier.fresh (.ofList (c.frame.formals.map fun f => (f.name,()))) '_' "result"
+    let root := fun n => (paths[n]?.bind List.head?).getD n
+    Identifier.fresh (.ofList (c.frame.formals.map fun f => (root f.name,()))) '_' "result"
   else ""
-  let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else f.name
+  let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
   let operands := c.frame.entry.filterMap fun
     | .slot f => if hasGroup then none else some (destination f)
     | .capability grant => some grant
     | .group _ => none
   let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
   unless c.frame.entry.all (· matches .slot _) do return [explicit]
-  let expr := call (c.inputs.map (argument c))
+  let expr := call (arguments c paths)
   let outputs := c.successResults.map destination
   if outputs.isEmpty then return [("statement",expr),explicit]
   return [("binding",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
@@ -50,6 +67,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
+  let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   { name := target
     kind := if words.head? == some "foreign" then "foreign" else if c.logical then "logical" else "physical"
     scope := if scope.own.contains (Source.Targets.name target) then "local" else "imported"
@@ -57,10 +75,12 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
     file := orig.file.getD "<source>"
     line := orig.number, column := orig.column
     typeParams := c.typeParams
-    parameters := c.inputs.map fun f => (f.name, f.type.getD "?", modeName (c.mode f))
-    success := c.successResults.map slot
-    failure := c.failureResults.map slot
-    calls := templates target c
+    parameters := c.inputs.map fun f =>
+      let (name,ty) := slot paths f
+      (name,ty,modeName (c.mode f))
+    success := c.successResults.map (slot paths)
+    failure := c.failureResults.map (slot paths)
+    calls := templates target c paths
     frame := some ⟨c.frame.entry.map entryText,(c.frame.exitFields c.frame.ok).map displayPlace,c.frame.exitFields c.frame.err⟩ }
 
 def frameSignatureInfos (files : Source.Files) (only : Option String := none) : Except String (Array SignatureInfo) := do

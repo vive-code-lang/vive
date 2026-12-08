@@ -105,6 +105,12 @@ same arguments.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
+For [grouped inputs](../core/examples/page_log.vive), the suggested
+call uses `pages(..previous, ..current, page_size)`. The parameter
+list spells out each input, such as `previous.stride`, and uses
+those same paths for loan sources. The `frame` lists the underlying
+Core slots for debugging.
+
 For a generic frame procedure, quote a specialization such as `'take_payload<word>'` to inspect the concrete places. In the [frame example](../core/tests/integration/source_forms/frame_places.vive), `split` publishes two words on success and just `low` on refusal. Its caller branches with `invoke split(out, low, high) -> accepted, missing;`. [Physical frame reference](spec/SPEC.md#physical-frame-procedures)
 
 ```sh

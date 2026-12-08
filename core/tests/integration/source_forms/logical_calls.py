@@ -829,6 +829,11 @@ fn caller src:bytes peer:bytes -> x y z
     lhs, rhs = (c.c_uint8 * 2)(0, 3), (c.c_uint8 * 1)(7)
     assert observe(run, lhs, 2, rhs, 1) == (3, 7, 1)
     check_framed(scoped)
+    info, = json.loads(subprocess.check_output([CORE / ".lake/build/bin/surfaceCompiler",
+            "signature", scoped / "caller.vive", "--entry", "compare"]))["signatures"]
+    assert info["parameters"][-1] == {"name": "b.spot", "mode": "read", "type": "Position@b.data"}
+    assert info["success"][0]["type"] == "Position@a.data"
+    assert info["calls"][0]["text"] == "choice = compare(..a, ..b)"
 
     borrowed = """signature Inputs src:view<word>
 fn caller ..row:Inputs -> :view<word>
