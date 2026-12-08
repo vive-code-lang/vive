@@ -35,6 +35,31 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_consumed_argument(work):
+    fn = export(work, """fn choose(edit key:word, take offered:word) -> id:word ! offered
+  if key == 0
+    key = 777
+    offered = 889
+    fail
+  guard key != 1
+  return key +% offered
+
+fn accept(edit key:word, val initial:word) -> id:word
+  return choose(edit key, move initial)?
+
+fn caller(val n:word) -> saved key result:word
+  key = n
+  saved = 17
+  if !try accept key saved id
+    return saved, key, 0
+  return saved, key, id
+""", [WORD])
+    assert observe(fn, 0) == (17, 777, 0)
+    assert observe(fn, 1) == (17, 1, 0)
+    assert observe(fn, 2) == (17, 2, 19)
+    check_framed(work)
+
+
 def check_repeated_result(work):
     source = """places: word
 arithmetic wrapping
@@ -4616,7 +4641,7 @@ fn caller() -> compound scalar nested:word
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
-        check_call_assignment, check_indexed_call_assignment, check_wide_call,
+        check_call_assignment, check_indexed_call_assignment, check_wide_call, check_consumed_argument,
         check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_mixed_template_input, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,

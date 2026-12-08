@@ -3517,6 +3517,12 @@ after the budgeted choices. An edit that moves an input copy across
 a branch can change a whole group's placement, even if the body stays
 the same size. [Native edit tests](../tests/integration/packages/edit_plans.py)
 
+An adapter can pass its own scalar copy to a worker that consumes it on
+success. When the adapter immediately returns on both exits and is that
+worker's sole caller, a speed build can inline the worker. The native
+compiler can then discard writes to the copy on refusal. Edits to the
+caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls.py)
+
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
 An editor compares the normalized inputs in memory. The build cache stores

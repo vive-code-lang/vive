@@ -137,6 +137,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
   let mut edges : Std.HashMap String (List Nat × List (String × Array Bool)) := {}
   let mut seen : Std.HashSet String := {}
   let mut shared : Std.HashSet String := {}
+  let mut adapters : Std.HashMap String (Array Bool) := {}
   for w in workers do
     if !w.runsBody then continue
     let d := w.proc.decl
@@ -148,7 +149,13 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
       | .step (.len _ src) .. => lengths := src :: lengths
       | .step (.object (.lend dst _ extent _)) .. =>
         if extent matches .fixed .. | .place _ then places := places.insert dst
-      | .step (.call name _ args windows) .. =>
+      | .step (.call name _ args windows) yes no =>
+        if calls.isEmpty && !d.locals.isEmpty && windows.isEmpty && w.loops.offers.isEmpty &&
+            CallPlacement.propagates w.proc yes no && (CallPlacement.forwardTarget? w.proc true).isSome &&
+            w.canSpecialize then
+          let copies := args.toArray.map fun i => i >= w.argumentCount && w.slots[i]!.ty.isScalar &&
+            !w.fieldHomes.contains i && (w.sharedInput? i).isNone
+          if copies.contains true then adapters := adapters.insert name copies
         let fixed := if places.isEmpty || !windows.isEmpty then #[] else args.toArray.map places.contains
         if seen.contains name then shared := shared.insert name
         seen := seen.insert name
@@ -171,6 +178,17 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
       let specialized := !fixed.isEmpty && lengths.any fun i => fixed[i]?.getD false
       chosen := chosen.insert name ⟨name, if specialized then .always else .clones⟩
       pending := calls ++ pending
+  -- Keep a scalar-consuming worker with its sole forwarding adapter. A private
+  -- stack argument is dead when either exit returns. Inlining preserves its
+  -- actual address and lets the C compiler eliminate any unused writeback.
+  if !adapters.isEmpty then
+    for w in workers do
+      let d := w.proc.decl
+      let some copies := adapters[d.name]? | continue
+      if shared.contains d.name || isEntry d.name || !w.loops.offers.isEmpty || !w.canSpecialize then continue
+      let kept := d.exitNames true
+      if d.args.zipIdx.any fun (s,j) => copies[j]?.getD false && s.live && !kept.contains s.name then
+        chosen := chosen.insert d.name ⟨d.name,.always⟩
   return chosen
 
 def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot)
