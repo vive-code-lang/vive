@@ -89,14 +89,20 @@ private def unboundPath? (d : Proc) (token : String) : Option (String × List St
   guard (!d.slots.any (·.name == token))
   return path
 
-/-- A read-only view or element reference keeps the original sequence as its lender. -/
+/-- A read-only sequence operand keeps its original storage as the lender. -/
 private def readsSequence (site : Line) (token : String) (formal : Option Slot) (ty : Ty) : Bool :=
-  if ty matches .named .. then formal.any (fun f => f.live && f.ty.isTypedView)
-  else (ty matches .array .. | .buf _) && match formal with
-    | some f => f.live && (f.ty.byteCarrier matches .bytes | .view false _ | .slice _)
-    | none => match site.words with
-      | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "view.open" || op == "array.get")
+  match formal with
+  | some f => f.live && match ty with
+    | .named .. => f.ty.isTypedView
+    | .array .. | .buf _ => f.ty.byteCarrier matches .bytes | .view false _ | .slice _
+    | _ => false
+  | none => match site.words with
+    | "slots.has" :: source :: _ => source == token && (ty matches .slots _)
+    | op :: _ :: source :: _ => source == token && match ty with
+      | .slots _ => ["slots.len","slots.capacity","slots.mask","slots.find","slots.borrow"].contains op
+      | .array .. | .buf _ => ["slice.open","view.open","array.get"].contains op
       | _ => false
+    | _ => false
 
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do

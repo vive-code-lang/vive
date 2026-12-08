@@ -266,3 +266,16 @@ private fn overlay(edit src:array<u8[2],2>, fallback:bytes, at row n:word) -> :w
 fn read_grid(at row n:word) -> :word
   using codes:array<u8[2],2> = .(.(2,3), .(5,7))
   return overlay(edit codes, "X", at, row, n)?
+
+mobile record Bin entries:slots<word>
+
+private fn read_bin(b:&Bin, i:word) -> :word
+  if try slots.has b.entries i return b.entries[i]
+  return b.entries.len
+
+fn query_bin(i:word) -> :word
+  using b:Bin = ..0
+  slots.reserve b.entries 3 ?
+  let value:word = 17
+  slots.put b.entries 1 value ?
+  return read_bin(&b, i)?

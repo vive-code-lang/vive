@@ -1684,6 +1684,8 @@ The ordinary native buffer uses its contraction allocator. The owning Rust-host 
 
 #### Sparse slots
 
+When the storage is a visible field of a shared record, `slots.has`, `slots.len`, `slots.capacity`, `slots.mask`, `slots.find` and `slots.borrow` take a shared reference to the field.
+
 `slots.len`, `slots.capacity` and `slots.has` accept either `slots<T>` or `ref<slots<T>>`. These observations preserve the storage and its residents and may run while read references are live. They do not permit mutation, movement or release of borrowed storage. The deque and linked-list getters return read references to the original resident slots; those references remain tied to their collection or cursor view.
 
 `slots.exchange_field table index field item ?` exchanges a live item with one field of an occupied product in exclusive indexed storage. The field and item types must agree, the product must be open to the caller and the item must be separate from the table. A missing resident leaves both operands unchanged. Success preserves occupancy, the other fields and the backing address.

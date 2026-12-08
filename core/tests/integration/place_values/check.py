@@ -114,6 +114,9 @@ def main():
             assert result.value == (int.from_bytes(bytes(data[start:start+4]),'little') if fits else 987)
         assert release(2048,c.byref(result)) and result.value == 2048
         assert json.loads(run(TOOLS/'vive','run',SOURCE,'release_chain','9'))['result'] == 9
+        query = native(root, 'query_bin', U)
+        for slot, value in [(1, 17), (2, 1)]:
+            assert query(slot, c.byref(result)) and result.value == value
         assert make(9,0,c.byref(result)) and result.value == 2
         result.value = 987
         assert not make(9,1,c.byref(result)) and result.value == 987

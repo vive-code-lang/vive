@@ -1032,6 +1032,10 @@ in the written order. The first invalid layout or index takes the
 caller's refusal edge. For a single selected row, expand the same
 fragment with its index outside the loop.
 
+A shared record reference lets you observe its indexed storage in place.
+For example, with `b:&Bin`, write `if try slots.has b.entries i return b.entries[i]`.
+The field stays owned by the record. See [the complete example](../core/tests/integration/place_values/values.vive).
+
 For a fresh local, `slots.borrow row jobs i ?` infers the reference
 type. Likewise, `buffer.take jobs job ?` infers the element type,
 `dup item source` copies a copyable referent, and
