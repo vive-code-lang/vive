@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cd68e65bf47f2a505222514618c422e83b014cc8",
+  "reviewed_commit": "f39d22b8431ebb6f0fc94c26a07910a12e579931",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19624,5 +19624,5 @@
       "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Walk.lean"
     }
   ],
-  "review_reason": "Reviewed draft 474 source resolution and table dependencies, assembly operands, result reuse, typed numeric views, ordering, and the checked lane rules."
+  "review_reason": "Reviewed returned loans, template selection, scalar sets, checked memory traversals and native host interfaces."
 }
