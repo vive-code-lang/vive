@@ -4,118 +4,105 @@ import native/avx512_rows.vive
 places: word
 places dst:mutbytes src:bytes
 
-# Each row ends in a masked group of 1 to 16 cells. Positive steps of
-# two or four bytes admit contiguous loads. A dword gather of halfwords
-# clamps its addresses to the last readable dword, then shifts its last
-# one or two bytes into the low half. All operand layouts are preflighted.
-family HalfKernel(mode)
-  private asm fn half_{mode}_native edit dst, src delta first count total pitch upper
-    target x86_64 cpu.avx512f
-    expand Avx512Read(16)
-    |> .set .Lmode, {mode}
-    instructions x offsets nan bias tmp index hi:%zmm[0..7]
-      .set .Lwide, .Lmode & 2
-      .set .Lbf, .Lmode & 1
-      .set .Lbox, .Lmode == 8
-      .set .Lpair, .Lmode == 14
-      jmp 8f
-      7: .long 0x3ff,1,0xfc00,0x80000000,0x7fc00000,0x7f800000,0x7fff
-      8:
-      .if .Lpair
-      lea (%[dst],%[count],4), %rdi
-      .endif
-      .if .Lmode == 6
-      vpbroadcastd 7b+20(%rip), @nan
-      .elseif .Lmode != 7 && .Lmode != 10
-      vpbroadcastd 7b+16(%rip), @nan
-      .endif
-      .if .Lbox
-      vpbroadcastd %k[upper], @bias
-      .elseif .Lbf && !.Lwide
-      vpbroadcastd 7b+24(%rip), @bias
-      .endif
-      .macro convert full
-      .if .Lwide
-      .if .Lbf
+asm fragment HalfConvert mode bf wide retain fix_nan box
+  static if wide
+    static if bf
       vpslld $16, @x, @x
-      .else
+    static else
       vcvtph2ps {sae}, %ymm4, @x
-      .endif
-      .endif
-      .if .Lmode != 7 && .Lmode != 10
-      vcmpps $3, {sae}, @x, @x, %k2
-      .if .Lmode == 4
+  static if fix_nan
+    vcmpps $3, {sae}, @x, @x, %k2
+    static if !retain
+      vmovdqa32 @nan, @x{%k2}
+    static if retain && !wide && !bf
       vpsrld $13, @x, @tmp
       vpandd 7b(%rip){1to16}, @tmp, @tmp
       vpmaxud 7b+4(%rip){1to16}, @tmp, @tmp
-      .elseif .Lmode == 5
+    static if retain && bf
       vpandd 7b+12(%rip){1to16}, @x, @tmp
       vpord @nan, @tmp, @x{%k2}
-      .elseif .Lmode == 6
+    static if retain && wide
       vpmovsxwd %ymm4, @tmp
       vpslld $13, @tmp, @tmp
       vpord @nan, @tmp, @x{%k2}
-      .else
-      vmovdqa32 @nan, @x{%k2}
-      .endif
-      .endif
-
-      .if !.Lwide
-      .if .Lbf
+  static if !wide
+    static if bf
       vpslld $15, @x, @tmp
       vpsrld $31, @tmp, @tmp
       vpaddd @tmp, @x, @x
       vpaddd @bias, @x, @x
       vpsrld $16, @x, @x
-      .else
+    static else
       vcvtps2ph $0, {sae}, @x, %ymm0
-      .if !\full || .Lmode
+      .if !\full || {mode}
       vpmovzxwd %ymm0, @x
       .endif
-      .if .Lmode == 4
-      vpandd 7b+8(%rip){1to16}, @x, @x{%k2}
-      vpord @tmp, @x, @x{%k2}
-      .elseif .Lbox
-      vpord @bias, @x, @x
-      .endif
-      .endif
-      .endif
-      .endm
-      .macro group unit,size,step,full,mask,read
-      .if \step == 2 && \full && !.Lbf
+      static if retain
+        vpandd 7b+8(%rip){1to16}, @x, @x{%k2}
+        vpord @tmp, @x, @x{%k2}
+      static if box
+        vpord @bias, @x, @x
+
+# Steps of two or four bytes admit contiguous loads. A gather of
+# halfwords stops at the last readable dword and shifts out the leading
+# bytes. Every operand layout has already passed the range check.
+family HalfKernel mode
+  static let bf = mode & 1
+  static let wide = mode & 2
+  # The paired kernel deinterleaves two halfwords and canonicalizes both.
+  static let pair = mode == 14
+  static let unit = if wide && !pair then 2 else 4
+  static let box = mode == Float16Map::boxed_f16
+  static let retain = mode & 4 && !pair
+  static let fix_nan = mode != Float16Map::bf16_bits_to_f32_bits && mode != Float16Map::f16_bits_to_quiet_f32_bits
+  private asm fn half_{mode}_native edit dst, src delta first count total pitch upper
+    target x86_64 cpu.avx512f
+    expand Avx512Read 16
+    instructions x offsets nan bias tmp index hi:%zmm[0..7]
+      jmp 8f
+      7: .long 0x3ff,1,0xfc00,0x80000000,0x7fc00000,0x7f800000,0x7fff
+      8:
+      static if pair
+        lea (%[dst],%[count],4), %rdi
+      static if fix_nan
+        static let constant = if wide && retain then 20 else 16
+        vpbroadcastd 7b+{constant}(%rip), @nan
+      static if box
+        vpbroadcastd %k[upper], @bias
+      static if bf && !wide
+        vpbroadcastd 7b+24(%rip), @bias
+
+      .macro convert step,full,active,read
+      .if \step == 2 && \full && !{bf}
       vmovdqu (%rsi), %ymm4
       .else
-      read_cell \unit,\step,\full,\read
-      .if .Lpair
-      vpsrld $16, @x, @hi
-      .endif
-      .if .Lwide && !.Lbf
-      vpmovdw @x, %ymm4
-      .endif
+      expand Avx512Cell unit 0
+      static if pair
+        vpsrld $16, @x, @hi
+      static if wide && !bf
+        vpmovdw @x, %ymm4
       .endif
 
-      convert \full
-      .if .Lwide || .Lbox
-      vmovdqu32 @x, (%[dst],%rax,4)\mask
-      .elseif \full && !.Lmode
-      vmovdqu %ymm0, (%[dst],%rax,2)
-      .else
-      vpmovdw @x, (%[dst],%rax,2)\mask
-      .endif
-      .if .Lpair
-      vpmovdw @hi, %ymm4
-      convert \full
-      vmovdqu32 @x, (%rdi,%rax,4)\mask
-      .endif
+      expand HalfConvert ..
       .endm
-      .if .Lpair
-      rows 4,4,4
-      .elseif .Lwide
-      transfer 2,4
-      .else
-      transfer 4,2
-      .endif
-      .purgem convert
+      .macro publish full,mask
+      static if wide || box
+        vmovdqu32 @x, (%[dst],%rax,4)\mask
+      static else
+        .if \full && !{mode}
+        vmovdqu %ymm0, (%[dst],%rax,2)
+        .else
+        vpmovdw @x, (%[dst],%rax,2)\mask
+        .endif
+      static if pair
+        vpmovdw @hi, %ymm4
+        expand HalfConvert ..
+        vmovdqu32 @x, (%rdi,%rax,4)\mask
+      .endm
+      static if pair
+        rows 4
+      static else
+        expand Avx512Transfer 16 unit
     expand Avx512Done
   end
 
@@ -127,30 +114,31 @@ instantiate HalfKernel 14
 private asm fn neon_pairs edit dst, src line
   target aarch64 __ARM_NEON __AARCH64EL__
   clobber x[9..16] v[0..2]
-  | mov x9, %[src]
-  | mov x10, %[dst]
-  | add x11, x10, %[line]
-  | add x12, x9, %[src_len]
-  | mrs x15, fpcr
-  | mrs x14, fpsr
-  | mov x13, #0x2000000
-  | msr fpcr, x13
-  | isb
-  | 2: mov x13, %[line]
-  | 1: ld2 {v0.4h, v1.4h}, [x9], #16
-  | fcvtl v0.4s, v0.4h
-  | fcvtl v1.4s, v1.4h
-  | str q0, [x10], #16
-  | str q1, [x11], #16
-  | subs x13, x13, #16
-  | b.ne 1b
-  | add x10, x10, %[line]
-  | add x11, x11, %[line]
-  | cmp x9, x12
-  | b.ne 2b
-  | msr fpsr, x14
-  | msr fpcr, x15
-  | isb
+  instructions
+    mov x9, %[src]
+    mov x10, %[dst]
+    add x11, x10, %[line]
+    add x12, x9, %[src_len]
+    mrs x15, fpcr
+    mrs x14, fpsr
+    mov x13, #0x2000000
+    msr fpcr, x13
+    isb
+    2: mov x13, %[line]
+    1: ld2 {v0.4h, v1.4h}, [x9], #16
+    fcvtl v0.4s, v0.4h
+    fcvtl v1.4s, v1.4h
+    str q0, [x10], #16
+    str q1, [x11], #16
+    subs x13, x13, #16
+    b.ne 1b
+    add x10, x10, %[line]
+    add x11, x11, %[line]
+    cmp x9, x12
+    b.ne 2b
+    msr fpsr, x14
+    msr fpcr, x15
+    isb
 end
 
 instantiate Float16Rows [half] [neon_pairs 16]

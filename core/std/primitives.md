@@ -647,7 +647,14 @@ For another conversion, supply an output format and a constant
 input width in bytes, as in `expand PackedCells u32le 2`. The body
 reads the cell at `at` and sets `bits`. Use width zero to omit a
 separate loop for contiguous input. A zero input stride still
-broadcasts a single conversion when the source is separate.
+broadcasts a single conversion when the source is separate. If the
+destination is short, the fragment writes each complete cell that fits
+before refusing. The public row functions check the entire layout first.
+
+The [AVX-512 traversal](native/avx512_rows.vive) computes the last
+group's mask once for all rows. For a separate, repeated source it
+can convert one group per row and repeat those stores. An in-place
+traversal reads the source again after each group of writes.
 
 Pass the bits of a signed stride in a word. For a typed `i64`
 argument, use `step.bits`. For a backward step of two bytes, use

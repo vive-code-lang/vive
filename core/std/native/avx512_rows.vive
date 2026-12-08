@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-# Each group receives 16 dwords or eight qwords in zmm0. zmm1 holds
-# signed byte offsets and zmm5 is scratch. Step -1 selects a broadcast,
-# step 0 selects a gather and positive steps select contiguous loads.
-fragment Avx512Read lanes
-  |> .set .Llanes, {lanes}
-  clobber rax rcx rdx rsi rdi zmm[0..7] k1 k2
-  instructions x:%zmm0 offsets:%zmm1 index:%zmm5
+# Bind x to zmm0, offsets to zmm1 and index to zmm5 in the group.
+# Avx512Read sets up the row loop. The convert macro uses Avx512Cell to read
+# 16 dwords or 8 qwords. Avx512Transfer selects a stride for all rows.
+asm fragment Avx512Read lanes
+  clobber rax rcx rdx rsi rdi zmm[0..7] k[1..4]
+  instructions index:%zmm5
     jmp 8f
     0: .long 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
     8: mov %[src], %rsi
@@ -15,57 +14,88 @@ fragment Avx512Read lanes
     mov %rsi, %rdi
     xor %eax, %eax
 
-    .macro read_cell unit,step,full,mask,signed=0
-    .if \step == -1
-    .if \unit == 1
-    movzbl (%rsi), %edx
-    vpbroadcastd %edx, @x
-    .elseif \unit == 2
-    movzwl (%rsi), %edx
-    vpbroadcastd %edx, @x
-    .elseif \unit == 4
-    vpbroadcastd (%rsi), @x
-    .else
-    vpbroadcastq (%rsi), @x
-    .endif
-    .elseif \unit == 8
+    # Reserve the final group, even when it fills every lane. For a
+    # narrow input at dword stride the last load must stop at that cell.
+    mov %k[count], %ecx
+    dec %ecx
+    and $({lanes}-1), %ecx
+    vpbroadcastd %ecx, @index
+    vpcmpud $5, 0b(%rip), @index, %k3
+    kxnorw %k1, %k1, %k1
+    static if lanes == 8
+      kshiftrw $8, %k1, %k1
 
-    .if \step == 8
-    vmovdqu64 (%rsi), %zmm0\mask
+    .macro rows step,uniform=0
+    .p2align 6
+    1: mov %[count], %rcx
+    sub ${lanes}, %rcx
+    .if \uniform
+    # A separate broadcast can repeat the converted group. Its last
+    # store can overlap the previous one and end at the row boundary.
+    convert -1,1,%k1
+    2: publish 1
+    add ${lanes}, %rax
+    sub ${lanes}, %rcx
+    ja 2b
+    add %rcx, %rax
+    publish 1
+    add ${lanes}, %rax
     .else
-    kmovw %k1, %k2
-    vpxord @x, @x, @x
-    vpgatherdq (%rsi,%ymm1), @x{%k2}
+    jbe 3f
+    2:
+    static if lanes == 8
+      convert \step,1,%k1,{%k1}{z}
+    static else
+      convert \step,1,%k1
+    publish 1
+    add ${lanes}, %rax
+    add %[delta], %rsi
+    sub ${lanes}, %rcx
+    ja 2b
+    3: add ${lanes}, %rcx
+    convert \step,0,%k3,{%k3}{z}
+    publish 0,{%k3}
+    add %rcx, %rax
     .endif
-    .elseif \step == 1
-    .if \signed
-    vpmovsxbd (%rsi), %zmm0\mask
-    .else
-    vpmovzxbd (%rsi), %zmm0\mask
-    .endif
-    .elseif \step == 2
-    .if \signed
-    vpmovsxwd (%rsi), %zmm0\mask
-    .else
-    vpmovzxwd (%rsi), %zmm0\mask
-    .endif
-    .elseif \step == 4
-    .if !\full && \unit < 4
-    .if \unit == 2
-    movzwl -4(%rsi,%rcx,4), %edx
-    .else
-    movzbl -4(%rsi,%rcx,4), %edx
-    .endif
-    vpbroadcastd %edx, @x
-    kshiftrw $1, %k1, %k2
-    vmovdqu32 (%rsi), @x{%k2}
-    .else
-    vmovdqu32 (%rsi), %zmm0\mask
-    .endif
-    .else
-    kmovw %k1, %k2
-    vpxord @x, @x, @x
-    .if \unit < 4
+    add %[pitch], %rdi
+    mov %rdi, %rsi
+    cmp %[total], %rax
+    jb 1b
+    jmp 9f
+    .endm
+
+# Step -1 broadcasts one cell. Step 0 gathers at signed offsets.
+# Read only the prefix through the last cell, even for narrow inputs.
+asm fragment Avx512Cell unit signed
+  static if unit < 4
+    static for n load lane in [1 movzbl b, 2 movzwl w]
+      static if n == unit
+        .if \step == -1
+        {load} (%rsi), %edx
+        vpbroadcastd %edx, @x
+        .elseif \step == {n}
+        static if signed
+          vpmovsx{lane}d (%rsi), %zmm0\read
+        static else
+          vpmovzx{lane}d (%rsi), %zmm0\read
+        .elseif \step == 4 && !\full
+        {load} -4(%rsi,%rcx,4), %edx
+        vpbroadcastd %edx, @x
+        kshiftrw $1, %k3, %k2
+        vmovdqu32 (%rsi), @x{%k2}
+        .elseif \step == 4
+        vmovdqu32 (%rsi), %zmm0\read
+  static else
+    static for n lane bits in [4 d 32, 8 q 64]
+      static if n == unit
+        .if \step == -1
+        vpbroadcast{lane} (%rsi), @x
+        .elseif \step == {n}
+        vmovdqu{bits} (%rsi), %zmm0\read
+  .else
+  kmovw \active, %k2
+  vpxord @x, @x, @x
+  static if unit < 4
     lea -4(%[src],%[src_len]), %rdx
     sub %rsi, %rdx
     cmp $2147483647, %rdx
@@ -77,68 +107,41 @@ fragment Avx512Read lanes
     vpslld $3, @index, @index
     vpsrlvd @index, @x, @x
     jmp 13f
-    .endif
+  static if unit == 8
+    vpgatherdq (%rsi,%ymm1), @x{%k2}
+  static else
     12: vpgatherdd (%rsi,%zmm1), @x{%k2}
     13:
-    .endif
-    .endm
+  .endif
 
-    .macro rows unit,size,step
-    1: mov %[count], %rcx
-    kxnorw %k1, %k1, %k1
-    .if .Llanes == 8
-    kshiftrw $8, %k1, %k1
-    .endif
-    sub $.Llanes, %rcx
-    jbe 3f
-    2:
-    .if .Llanes == 8
-    group \unit,\size,\step,1,{%k1},{%k1}{z}
-    .else
-    group \unit,\size,\step,1
-    .endif
-    add $.Llanes, %rax
-    add %[delta], %rsi
-    sub $.Llanes, %rcx
-    ja 2b
-    3: add $.Llanes, %rcx
-    vpbroadcastd %ecx, @index
-    vpcmpud $6, 0b(%rip), @index, %k1
-    group \unit,\size,\step,0,{%k1},{%k1}{z}
-    add %rcx, %rax
-    add %[pitch], %rdi
-    mov %rdi, %rsi
-    cmp %[total], %rax
-    jb 1b
-    jmp 9f
-    .endm
-
-    .macro transfer unit,size
-    .if \unit <= 4
-    cmp $(4*.Llanes), %[delta]
+asm fragment Avx512Transfer lanes unit
+  static if unit <= 4
+    cmp $(4*{lanes}), %[delta]
     jne 4f
-    rows \unit,\size,4
+    rows 4
     4:
-    .endif
-    .if \unit != 4
-    cmp $(.Llanes*\unit), %[delta]
+  static if unit != 4
+    cmp $({unit}*{lanes}), %[delta]
     jne 5f
-    rows \unit,\size,\unit
-    .endif
-    5: test %[delta], %[delta]
-    jnz 14f
-    rows \unit,\size,-1
-    14: mov %[delta], %rdx
-    sar $(2 + .Llanes/8), %rdx
-    vpbroadcastd %edx, @offsets
-    vpmulld 0b(%rip), @offsets, @offsets
-    rows \unit,\size,0
-    .endm
+    rows {unit}
+  5: test %[delta], %[delta]
+  jnz 14f
+  # An edited source must be read again after publishing each group.
+  test %[src_len], %[src_len]
+  jz 15f
+  cmp ${lanes}, %[count]
+  jbe 15f
+  rows -1,1
+  15: rows -1
+  14: mov %[delta], %rdx
+  sar $(2 + {lanes}/8), %rdx
+  vpbroadcastd %edx, @offsets
+  vpmulld 0b(%rip), @offsets, @offsets
+  rows 0
 
-fragment Avx512Done
+asm fragment Avx512Done
   instructions
     9:
-    .purgem group
+    .purgem convert
+    .purgem publish
     .purgem rows
-    .purgem read_cell
-    .purgem transfer

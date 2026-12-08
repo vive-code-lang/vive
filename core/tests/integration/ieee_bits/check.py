@@ -518,6 +518,13 @@ def int32_rows(work):
                 assert buf.raw == struct.pack('<17I', *range(16), 4)
             else:
                 assert buf.raw == raw
+            # A zero stride reads cell zero again after each in-place store.
+            raw = struct.pack('<I', 1) + bytes(32*4)
+            buf = C.create_string_buffer(raw, len(raw))
+            if alias(buf, len(buf), 33, 0, 32, 2):
+                assert buf.raw == struct.pack('<f', 1)*16 + struct.pack('<f', 0x3f800000)*17
+            else:
+                assert buf.raw == raw
 
 
 if __name__ == '__main__':
