@@ -119,7 +119,7 @@ theorem produced {o : Origin} (accepted : o.Produces p concrete excluded out)
   obtain ⟨noLeaf,body⟩ := ControlFlow.same_header frame leaf normal
   have valid := (ControlFlow.candidate accepted here run).body noLeaf body
   exact ⟨ControlFlow.aligned_frame frame valid,d,here,b,run,frame,
-    observed frame valid.toGraph (ControlFlow.frame_slots run frame) leaf normal,
+    observed frame valid.toGraph (ControlFlow.frame_slots frame) leaf normal,
     Liveness.issued accepted here run frame⟩
 
 def Issued (p : Program) (concrete : Bool) (excluded : Std.HashSet String) (out : Checked) :=

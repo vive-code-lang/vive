@@ -53,7 +53,7 @@ theorem emitted_frame {o : Admission.Origin} (done : o.Produces p concrete exclu
   obtain ⟨table,report⟩ := frame.recorded leaf (by simpa using method)
   obtain ⟨scope,bind,same,_⟩ := done.bound
   have names : (o.source.procs.map Proc.name).Nodup := same ▸ Admission.bound_unique bind
-  exact ⟨decl,h,b,table,resolve,frame,names,frame.constructed,rfl,frame.layout resolve,frame.visible resolve body,report⟩
+  exact ⟨decl,h,b,table,resolve,frame,names,frame.constructed,rfl,frame.layout,frame.visible,report⟩
 
 theorem emitted {o : Admission.Origin} (done : o.Produces p concrete excluded checked)
     (member : q ∈ checked.procs) (body : Vive.Core.Typing.body q) :

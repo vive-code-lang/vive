@@ -11,9 +11,8 @@ variable {checked : Checked} {o : Admission.Origin} {s : Path o}
 
 private theorem Path.loans_layout (made : o.Frame q s.candidate) :
     Admission.layout (ValueInputs.bodyScope s.placed.decl) = Admission.layout q.decl := by
-  have kept := made.layout s.read
-  have aligned := Admission.Body.elaborate_layout (callees:=o.batch.callees) (quiet:=o.batch.withoutErr)
-    (Admission.resolveBody_layout s.read)
+  have kept := made.layout
+  have aligned := Admission.Body.layout s.candidate
   have same := congrArg Admission.layout (s.placed.elaborate_frame (callees:=o.batch.callees) (quiet:=o.batch.withoutErr))
   exact (Admission.bodyScope_layout _).trans (same.symm.trans (aligned.trans kept.symm))
 

@@ -139,17 +139,19 @@ private theorem key_eq (s : Admission.Inputs) (key : Keep k) :
   rw [get,get]
   rcases key with rfl|rfl|rfl <;> rfl
 
-/-- Elision requires the normalized JSON values to agree. -/
+/-- The normalized declaration retains the body-visible frame. -/
 theorem key_body (s : Admission.Inputs) :
-    field? (InputKey.logical s) "body" =
-      let n := InputKey.normalized s
-      some (if Vive.Compiler.Package.Promises.same (InputKey.procedure n.decl) (InputKey.procedure n.body)
-        then .null else InputKey.procedure n.body) := by
-  unfold InputKey.logical
-  rw [get]
-  rfl
+    ValueInputs.bodyScope (InputKey.normalized s).decl = InputKey.withoutLocations (ValueInputs.bodyScope s.decl) := by
+  change ValueInputs.bodyScope (InputKey.withoutLocations s.decl) = _
+  unfold InputKey.withoutLocations ValueInputs.bodyScope
+  split
+  · rfl
+  simp only [InputKey.withoutLocations,List.map_map,Function.comp_def,Id.run,pure,bind]
+  congr 1
+  apply List.map_congr_left
+  intro slot _
+  split <;> rfl
 
-/-- The elided body field is never read by physical worker recovery. -/
 theorem key_read (s : Admission.Inputs) :
     fromJson? (InputKey.logical s) = .ok (expected s).project := by
   have project {α : Type} [FromJson α] (k : String) (valid : Keep k) :

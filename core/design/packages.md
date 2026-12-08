@@ -3547,7 +3547,10 @@ caller's own places remain observable. [Example](../tests/integration/source_for
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
 An editor compares the normalized inputs in memory. The build cache stores
-the same inputs as text. If an edit leaves their encoding unchanged, the
+the same inputs as text. Both keep one copy of the procedure after slot
+placement and loan cleanup. When a body needs checking, Vive derives the
+names visible inside it from that declaration. This also covers value inputs
+and staged results. If an edit leaves the input encoding unchanged, the
 driver keeps the existing copy in the database. Procedures collect the
 named types they use in a stable traversal order, including type arguments
 and nested fields. Moving a record declaration leaves a procedure's

@@ -31,7 +31,7 @@ private theorem fresh {c : Bodies} (run : c.admit b plan = .ok q) : q.decl = b.d
     · contradiction
     · cases Except.ok.inj run; rfl
 
-private theorem key : (inputs p callee quiet d body code used).decl = d := by
+private theorem key : (inputs p callee quiet d code used).decl = d := by
   unfold inputs
   simp only [Id.run,pure_bind]
   rfl

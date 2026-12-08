@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Origin
+import Vive.Core.Check.Contract
+import Vive.Core.Check.Visible
 import ViveProofs.CoreSyntax.Decode.Body
 
 /-! The declaration and each intermediate signature supplied to
@@ -27,9 +28,30 @@ def Path.resolver (s : Path o) := Admission.resolution o.source o.scope (o.scope
 
 def Path.placement (s : Path o) := PlaceOperands.lower s.prepared.places o.scope s.resolver.decl s.code
 
-def Path.placed (s : Path o) : Admission.Body := ⟨s.placement.1,s.placement.2,s.resolver.input,[]⟩
+def Path.placed (s : Path o) : Admission.Body := ⟨s.placement.1,s.placement.2,[]⟩
 
 def Path.candidate (s : Path o) := o.candidate s.placed
+
+/-- The placed and resolved frames expose the same argument and local names. -/
+theorem Path.scope (s : Path o) :
+    Admission.frameContract s.candidate.input = Admission.frameContract s.resolver.input := by
+  have same : Admission.frameContract s.candidate.decl = Admission.frameContract s.resolver.decl :=
+    s.placed.elaborate_frame.trans Admission.placed_frame
+  have names (d : Proc) :
+      Admission.frameContract (ValueInputs.bodyScope d) = ValueInputs.bodyScope (Admission.frameContract d) := by
+    unfold Admission.frameContract Admission.contract ValueInputs.bodyScope
+    split <;> rfl
+  change _ = Admission.frameContract (ValueInputs.bodyScope s.resolver.decl)
+  rw [Admission.Body.input,names,names,same]
+
+theorem Path.visible (s : Path o) (frame : o.Frame q s.candidate) :
+    Admission.frameDecl (ValueInputs.bodyScope q.decl) =
+      Admission.frameDecl {s.resolver.input with body := s.candidate.input.body} := by
+  have rows {a b : Proc} (h : Admission.frameContract a = Admission.frameContract b) :
+      Admission.frameDecl a = Admission.frameDecl {b with body := a.body} := by
+    have same := congrArg (fun d => Admission.frameDecl {d with body := a.body}) h
+    exact same
+  exact frame.visible.trans (rows s.scope)
 
 theorem Path.read (s : Path o) : Admission.resolveBody o.source o.scope o.raw.methods s.input = .ok s.placed := by
   simp only [Admission.resolveBody,Admission.withOperands,Admission.finishFrame,s.interpreted,Bool.false_eq_true,if_false,s.dispatch,s.match_,s.prepare,s.resolved,

@@ -9,7 +9,7 @@ namespace ViveProofs.Diagnostics.Cache
 open Vive.Core Admission
 
 def key (batch : Admission.Bodies) (b : Body) :=
-  inputs batch.recordIndex.get batch.callees batch.withoutErr b.decl b.scope b.code
+  inputs batch.recordIndex.get batch.callees batch.withoutErr b.decl b.code
     (CallFrame.projected (batch.plan b) b.needs)
 
 def restored (batch : Admission.Bodies) (cache : Memo) (b : Body) :=

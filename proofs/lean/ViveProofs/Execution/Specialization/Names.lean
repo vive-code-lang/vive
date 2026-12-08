@@ -56,9 +56,9 @@ private theorem framed (d : Proc) : bindings (Admission.frameDecl d).slots = bin
 
 attribute [local irreducible] Admission.CallScope.apply
 
-theorem visible {o : Admission.Origin} {s : Diagnostics.Sites.Path o} (frame : o.Frame q s.candidate) (impl : Typing.body q) :
+theorem visible {o : Admission.Origin} {s : Diagnostics.Sites.Path o} (frame : o.Frame q s.candidate) (_impl : Typing.body q) :
     bindings s.resolver.input.slots = bindings (ValueInputs.bodyScope q.decl).slots := by
-  have equal := congrArg (fun d => bindings d.slots) (frame.visible s.read impl).symm
+  have equal := congrArg (fun d => bindings d.slots) (s.visible frame).symm
   simp only [framed] at equal
   exact equal
 

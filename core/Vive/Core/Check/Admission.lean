@@ -23,7 +23,6 @@ structure Imports where
 structure Inputs where
   decl : Proc
   code : Array Instr
-  body : Proc
   calls : List (Proc × Bool)
   records : List Record
   preserved : List CallFrame.Claim
@@ -55,10 +54,10 @@ def recordTerms (records : Std.HashMap String Record) (types : List Ty) :=
   (types.foldl (nominal records) {}).records
 
 def inputs (records : Std.HashMap String Record) (callees : Std.HashMap String Proc) (without : Std.HashSet String)
-    (d body : Proc) (code : Array Instr) (preserved : List CallFrame.Claim := []) : Inputs := Id.run do
+    (d : Proc) (code : Array Instr) (preserved : List CallFrame.Claim := []) : Inputs := Id.run do
   let mut calls := []
   let mut called : Std.HashSet String := {}
-  let mut types := (d.slots ++ body.slots).map (·.ty)
+  let mut types := d.slots.map (·.ty)
   for ins in code, pc in [:code.size] do
     if let .step (.call n ts ..) .. := ins then
       unless called.contains n do
@@ -70,7 +69,7 @@ def inputs (records : Std.HashMap String Record) (callees : Std.HashMap String P
     else if ins matches .step (.set _ (.lit _)) .. then
       -- A layout query can depend on a record that occupies no frame slot.
       if let some args := (d.body[pc]?).bind (·.resolvedCall) then types := args ++ types
-  return ⟨d, code, body, calls, recordTerms records types, preserved⟩
+  return ⟨d, code, calls, recordTerms records types, preserved⟩
 
 /-- A cache receives compiler inputs and returns a previous result for equal inputs. -/
 structure Memo where

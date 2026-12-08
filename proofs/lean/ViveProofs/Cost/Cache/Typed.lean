@@ -101,10 +101,7 @@ def Named (code : Array Instr) := ∀ ins ∈ code, Reads.target ins ≠ some ""
 theorem Frame.typed (left : Context a) (right : Context b) (named : Named x.code) (old : Planned x) (new : Planned y)
     (records : a.program.records = b.program.records) (same : key a x = key b y) : Frame a b x y := by
   have code : x.code = y.code := congrArg Inputs.code same
-  have input : x.input = y.input := by
-    have body : x.decl = y.decl := congrArg Inputs.decl same
-    have scope : x.scope = y.scope := congrArg Inputs.body same
-    simp [Body.input,body,scope]
+  have input : x.input = y.input := congrArg ValueInputs.bodyScope (congrArg Inputs.decl same)
   have called (ins) (mem : ins ∈ x.code) n (eq : Reads.target ins = some n) : n ≠ "" := by
     rintro rfl
     exact named _ mem eq

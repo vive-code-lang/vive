@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
 import Vive.Compiler.Package.Image
-import Vive.Compiler.Package.Promises.Frame
 import Vive.Compiler.Package.ABI
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Inputs
@@ -229,7 +228,7 @@ def InputKey.withoutLocations (d : Proc) : Proc :=
 def InputKey.normalized (k : Admission.Inputs) : Admission.Inputs :=
   let decl := InputKey.withoutLocations
   {k with
-    decl := decl k.decl, body := decl k.body
+    decl := decl k.decl
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := []}
 
@@ -247,18 +246,11 @@ def InputKey.procedure (d : Proc) : Json :=
   .arr #[toJson {d with body := #[], args := [], locals := []},
     .arr (d.body.map line), .arr (d.args.toArray.map slot), .arr (d.locals.toArray.map slot)]
 
-/-- The slot scope is often the declaration itself. Defer its encoding
-    until it needs a separate comparison. -/
+/-- Value inputs and staged results identify the body-visible slots
+    in the declaration after placement and loan cleanup. -/
 def InputKey.logical (k : Admission.Inputs) : Json :=
   let n := InputKey.normalized k
-  let decl := InputKey.procedure n.decl
-  let body := Thunk.mk fun _ => InputKey.procedure n.body
-  let same := withPtrEq k.decl k.body (fun _ => Promises.same decl body.get) (by
-    intro h
-    change Promises.same (InputKey.procedure (InputKey.withoutLocations k.decl))
-      (InputKey.procedure (InputKey.withoutLocations k.body)) = true
-    rw [h, Promises.same_self])
-  Json.mkObj [("decl",decl), ("body",if same then .null else body.get),
+  Json.mkObj [("decl",InputKey.procedure n.decl),
     ("code",toJson n.code), ("calls",toJson n.calls),
     ("records",toJson (k.records.map (·.name))), ("preserved",toJson n.preserved)]
 

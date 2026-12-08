@@ -48,7 +48,7 @@ theorem calls_listed (c : Bodies) (b : Body) :
   simp [key,inputs,Id.run,-List.map_append,-Array.foldl_toList]
   rw [←Array.forIn_toList]
   apply projectLoop (c := c) (i := 0) (n := b.code.size) (args := b.code.toList)
-    (acc := ⟨{},[],(b.decl.slots ++ b.scope.slots).map (·.ty)⟩)
+    (acc := ⟨{},[],b.decl.slots.map (·.ty)⟩)
     (names := []) (inv := by simp [Collected]) (enough := by simp)
   intro ins i lt acc names inv
   simp only [next_index lt]

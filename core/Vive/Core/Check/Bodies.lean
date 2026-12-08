@@ -22,7 +22,6 @@ open Check
 structure Body where
   decl : Proc
   code : Array Instr
-  scope : Proc
   needs : List CallFrame.Formal
 
 /-- Operands and labels are bound once per prepared body. -/
@@ -196,7 +195,7 @@ abbrev finishFrame (p : Program) (bodyCalls : CallScope) (forget : ForgetQuery p
   let r := resolution p bodyCalls (bodyCalls.apply prepared) forget
   let code ← r.code
   let (placed,graph) := PlaceOperands.lower prepared.places bodyCalls r.decl code
-  return ⟨placed,graph,r.input,[]⟩
+  return ⟨placed,graph,[]⟩
 
 def resolveBody (p : Program) (bodyCalls : CallScope) (methods : MethodTable) (d : Proc)
     (forget : ForgetQuery p.records := ⟨_,rfl⟩) : Result Body := do
@@ -204,8 +203,8 @@ def resolveBody (p : Program) (bodyCalls : CallScope) (methods : MethodTable) (d
     if let some (n,ts) := d.callback then
       if let some target := methods.target? n ts then
         let d := {d with callback := some (target,[])}
-        return ⟨d,#[],d,[]⟩
-    return ⟨d,#[],d,[]⟩
+        return ⟨d,#[],[]⟩
+    return ⟨d,#[],[]⟩
   withOperands p bodyCalls methods d (finishFrame p bodyCalls forget)
 
 private def finishBody (p : Program) (scope : CallScope) (methods : MethodTable) (forget : ForgetQuery p.records) :
@@ -227,7 +226,7 @@ def Body.elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet
     LoanLiveness.elaborate callees withoutErr b.decl b.code
   let sparse := fun (v : Slot) => v.ty matches .slots _
   let needs := if decl.args.any sparse || decl.locals.any sparse then CallFrame.demands code else []
-  ⟨decl,code,b.scope,needs⟩
+  ⟨decl,code,needs⟩
 
 /-- Shared declarations promise both continuations: a caller must tolerate
     a different implementation of the same interface. -/
@@ -337,7 +336,9 @@ theorem propagated_quiet (here : d ∈ locals) (made : preparedBody p scope ms d
 
 def Bodies.plan (c : Bodies) (b : Body) := if b.needs.isEmpty then {} else c.framePlan.get
 
-def Body.input (b : Body) := {b.scope with body := b.decl.body}
+/-- Placement and loan cleanup retain the slot bindings. Once labels are
+    resolved, flow checks the final rows under those names. -/
+def Body.input (b : Body) := ValueInputs.bodyScope b.decl
 
 def Bodies.admit (c : Bodies) (b : Body) (plan : CallFrame.Plan) : Result CheckedProc := do
   if b.decl.nativeLeaf.isSome || b.decl.isMethod then return CheckedProc.ofCode b.decl b.code #[] #[] c.signatures
@@ -355,7 +356,7 @@ def Bodies.cached (c : Bodies) (cache : Memo) (signature : Proc) (result : Resul
   let b ← result
   let plan := c.plan b
   let used := CallFrame.projected plan b.needs
-  let key := inputs c.recordIndex.get c.callees c.withoutErr b.decl b.scope b.code used
+  let key := inputs c.recordIndex.get c.callees c.withoutErr b.decl b.code used
   let old := cache.restore key c.signatures
   let proc ← cache.refine (← old.elim (c.admit b plan) pure) c.withoutErr
   return ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩
@@ -388,7 +389,7 @@ private def concurrent {α β : Type} (xs : List α)
     these larger frames in parallel and leave small ones on the caller. -/
 private def wideFrame : Result Body → Bool
   | .error _ => false
-  | .ok b => b.scope.args.length + b.scope.locals.length > 64
+  | .ok b => b.decl.args.length + b.decl.locals.length > 64
 
 def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) (excluded : Std.HashSet String) :
     Result (List CheckedProc × List Row) := do

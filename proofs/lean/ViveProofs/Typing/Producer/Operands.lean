@@ -26,16 +26,18 @@ theorem Qualified.remap {r : ReadMap} (h : Qualified g op) (ty : r.Typed g.slots
   ⟨h.resolved.remap ty,h.immediate.remap ty⟩
 
 private theorem slot_layout (made : o.Frame q s.candidate) :
-    Admission.layout q.decl = Admission.layout s.resolver.input := made.layout s.read
+    Admission.layout q.decl = Admission.layout s.resolver.input := by
+  have kept := congrArg Admission.layout s.scope
+  exact made.layout.trans kept
 
-private theorem arity (made : o.Frame q s.candidate) (impl : body q) :
+private theorem arity (made : o.Frame q s.candidate) :
     s.resolver.input.args.length = q.decl.args.length := by
-  have eq := congrArg (fun d : Proc => d.args.length) (made.visible s.read impl)
+  have eq := congrArg (fun d : Proc => d.args.length) (s.visible made)
   change (ValueInputs.bodyScope q.decl).args.length = s.resolver.input.args.length at eq
   simpa using eq.symm
 
-private theorem caller (made : o.Frame q s.candidate) (impl : body q) : s.resolver.input.layoutSite = q.decl.layoutSite := by
-  have eq := congrArg Proc.layoutSite (made.visible s.read impl)
+private theorem caller (made : o.Frame q s.candidate) : s.resolver.input.layoutSite = q.decl.layoutSite := by
+  have eq := congrArg Proc.layoutSite (s.visible made)
   have project (d : Proc) : (Admission.frameDecl d).layoutSite = d.layoutSite := rfl
   simp only [project] at eq
   change (ValueInputs.bodyScope q.decl).layoutSite = s.resolver.input.layoutSite at eq
@@ -43,18 +45,18 @@ private theorem caller (made : o.Frame q s.candidate) (impl : body q) : s.resolv
   unfold ValueInputs.bodyScope
   split <;> rfl
 
-private theorem scope_names (made : o.Frame q s.candidate) (impl : body q) :
+private theorem scope_names (made : o.Frame q s.candidate) :
     Check.names s.resolver.input = Check.names (ValueInputs.bodyScope q.decl) := by
-  have eq := congrArg Check.names (made.visible s.read impl)
+  have eq := congrArg Check.names (s.visible made)
   simp only [Check.names,Admission.frameDecl_names] at eq
   exact eq.symm
 
 private theorem width (made : o.Frame q s.candidate) : s.resolver.input.slots.length = (env p q.decl plan).slots.size :=
   (Admission.layout_size (slot_layout made)).symm
 
-private theorem matchedScope (made : o.Frame q s.candidate) (impl : body q) :
+private theorem matchedScope (made : o.Frame q s.candidate) :
     s.resolver.operands.Matched (env p q.decl plan) := by
-  apply OperandScope.matching (width made) (arity made impl)
+  apply OperandScope.matching (width made) (arity made)
   · intro i
     rw [Env.ty,slot_eq]
     exact (Admission.layout_ty (slot_layout made) i).symm
@@ -67,10 +69,10 @@ private theorem root_named {slot : Slot} (exact_ : slot.exactRoot? = some n) : n
   rename_i claim
   cases claim <;> simp_all [LoanOrigin.exact?,Slot.roots,LoanOrigin.roots]
 
-private theorem tickets (made : o.Frame q s.candidate) (impl : body q) (names : Names q.decl) :
+private theorem tickets (made : o.Frame q s.candidate) (names : Names q.decl) :
     s.resolver.operands.RootNames (env p q.decl plan) := by
   intro n i j hit root
-  let m := matchedScope (p:=p) (plan:=plan) made impl
+  let m := matchedScope (p:=p) (plan:=plan) made
   have hi := (m.index hit).1
   change i < q.decl.slots.length at hi
   rw [Slot.exactRoot?,m.origins,slot_eq] at root
@@ -86,7 +88,7 @@ private theorem tickets (made : o.Frame q s.candidate) (impl : body q) (names : 
   have lookup := names _ mem n (root_named root)
   have located := ((slotIndex_iff s.resolver.input n i).mp ((OperandScope.index_iff _ _ _).mp hit)).2
   change i = (Check.names s.resolver.input).idxOf n at located
-  rw [scope_names made impl,lookup] at located
+  rw [scope_names made,lookup] at located
   have exists_ : n ∈ Check.names q.decl := by
     by_cases bad : n ∈ Check.names q.decl
     · exact bad
@@ -98,10 +100,10 @@ private theorem tickets (made : o.Frame q s.candidate) (impl : body q) (names : 
   rw [slot_eq,slot_eq,root]
   simp [getElem!_def,cell,name_]
 
-private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
+private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate)
     (names : Names q.decl) (hit : CoreSyntax.Decode.Primitive s.resolver.program s.resolver.operands words op types table) :
     Qualified (env p q.decl plan) op := by
-  have m := matchedScope (p:=p) (plan:=plan) made impl
+  have m := matchedScope (p:=p) (plan:=plan) made
   cases table
   · change resolveTypedOp _ _ words types = .ok op at hit
     by_cases query : CoreSyntax.Decode.Layout words
@@ -111,7 +113,7 @@ private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Fram
       exact ⟨.inl (OperandScope.operands ty ⟨⟨True.intro,bound⟩,True.intro⟩),True.intro⟩
     rw [CoreSyntax.Decode.ordinary query] at hit
     have lookup : SameLookup o.source.records p.records := by rw [ok.records]; exact ok.lookup
-    have source := m.resolve (p := o.source) (words := words) (tickets made impl names) (width made) (caller made impl) lookup
+    have source := m.resolve (p := o.source) (words := words) (tickets made names) (width made) (caller made) lookup
     have direct := m.immediate (p:=o.source) (words:=words) lookup
     unfold Result.Ensures at source direct
     exact ⟨source _ hit,direct _ hit⟩
@@ -122,7 +124,7 @@ private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Fram
 private theorem choice (flow : CoreSyntax.Decode.Control label words (.step op y n)) : op = .choice := by
   cases flow; rfl
 
-private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
+private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate)
     (names : Names q.decl) {pc : Nat}
     (hit : s.code[pc]? = some (.step op y n)) : Qualified (env p q.decl plan) op := by
   obtain ⟨bound,here⟩ := Array.getElem?_eq_some_iff.mp hit
@@ -135,7 +137,7 @@ private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame 
     · rw [choice control]
       exact ⟨.inl (OperandScope.operands True.intro True.intro),True.intro⟩
     cases eq
-    exact primitive ok made impl names typed
+    exact primitive ok made names typed
   rename_i pair_
   obtain ⟨chosen,edge⟩ := pair_
   obtain ⟨_,_,_,eq⟩ := issue
@@ -152,10 +154,9 @@ theorem frame_body (made : o.Frame q s.candidate) : body q := by
 theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) {pc : Nat}
     (hit : s.candidate.code[pc]? = some (.step op y n)) : Qualified (env p q.decl plan) op := by
   have names : Names q.decl := (made.scopeNames ok s.member s.read).origins
-  have impl := frame_body made
   have lenders : s.lenders (env p q.decl plan) := by
     intro i target root yes no op got loan
-    rcases (lexical ok made impl names got).resolved with done | pending
+    rcases (lexical ok made names got).resolved with done | pending
     · exact done
     unfold Operation.lend? at loan
     split at loan <;> contradiction
@@ -163,7 +164,7 @@ theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s
   have origin := s.route (get hit (getElem?_pos _ pc row))
   rcases origin.generated ok made lenders with valid | ⟨_,_,_,h⟩
   · exact ⟨.inl valid.1,valid.2⟩
-  exact lexical ok made impl names h
+  exact lexical ok made names h
 
 /-- The production source check supplies a typing derivation or
     a deferred operation with its actual operand bounds at every PC.

@@ -40,41 +40,14 @@ theorem bodyScope_layout (d : Proc) : layout (ValueInputs.bodyScope d) = layout 
   intro s _
   split <;> rfl
 
-private theorem placed_layout : layout (PlaceOperands.lower plan scope d code).1 = layout d := by
-  unfold PlaceOperands.lower
-  split <;> rfl
+theorem Body.layout (b : Body) : Admission.layout b.decl = Admission.layout b.input :=
+  (bodyScope_layout _).symm
 
-private theorem live_layout : layout (LoanLiveness.elaborate callees quiet d code).1 = layout d := by
-  unfold LoanLiveness.elaborate
-  split <;> rfl
-
-theorem resolveBody_layout (hit : resolveBody p scope methods d = .ok b) : layout b.decl = layout b.scope := by
-  unfold resolveBody at hit
-  by_cases leaf : d.nativeLeaf.isSome || d.isMethod
-  · simp only [if_pos leaf] at hit
-    repeat' split at hit
-    all_goals cases Except.ok.inj hit; rfl
-  simp only [if_neg leaf,pure_bind] at hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨⟨_,_⟩,_,hit⟩ := bind_ok hit
-  obtain ⟨prepared,_,hit⟩ := bind_ok hit
-  obtain ⟨code,_,hit⟩ := bind_ok hit
-  cases Except.ok.inj hit
-  exact placed_layout.trans (bodyScope_layout _).symm
-
-theorem Body.elaborate_layout {b : Body} (same : layout b.decl = layout b.scope) :
-    layout (b.elaborate callees quiet).decl = layout (b.elaborate callees quiet).input := by
-  by_cases leaf : b.decl.nativeLeaf.isSome || b.decl.isMethod
-  · simp only [elaborate,if_pos leaf]; exact same
-  simp only [elaborate,if_neg leaf]
-  exact live_layout.trans same
-
-theorem Origin.Frame.layout {o : Origin} {b : Body} (frame : o.Frame q (o.candidate b))
-    (resolve : resolveBody o.source o.scope o.raw.methods d = .ok b) :
-    Admission.layout q.decl = Admission.layout (o.candidate b).input := by
+theorem Origin.Frame.layout {o : Origin} {b : Body} (frame : o.Frame q b) :
+    Admission.layout q.decl = Admission.layout b.input := by
   have h := congrArg Admission.layout frame.decl
   simp only [plain_layout] at h
-  exact h.trans (Body.elaborate_layout (resolveBody_layout resolve))
+  exact h.trans b.layout
 
 theorem layout_types (eq : layout d = layout t) : d.slots.map (·.ty) = t.slots.map (·.ty) := by
   have e := congrArg (List.map (fun s : Slot => s.ty)) eq

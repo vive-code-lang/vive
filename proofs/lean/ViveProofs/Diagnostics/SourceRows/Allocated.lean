@@ -36,11 +36,16 @@ private theorem field (assignment : Fields.Origin plan scope d code i item) : So
     · exact .body pc at_ (.refl _)
     · exact .body pc at_ (.new (transfer ..))
 
+private theorem visible {b : Admission.Body} (ok : Carries d b.decl) : Carries d b.input := by
+  have h := Clone.scope b.decl
+  exact ⟨h.1.2.2.trans ok.location,h.2.symm ▸ ok.rows⟩
+
 /-- Every row fed to flow checking belongs to a signature before
     resolving calls, inserting field transfers and ending loans.
     This includes rejected bodies and imported callee environments. -/
 theorem candidate (ok : Admission.resolveBody p scope methods d = .ok b) :
     Carries d (b.elaborate callees quiet).input := by
+  apply visible
   unfold Admission.resolveBody at ok
   by_cases foreign_ : d.nativeLeaf.isSome || d.isMethod
   · simp only [if_pos foreign_] at ok
@@ -59,10 +64,12 @@ theorem candidate (ok : Admission.resolveBody p scope methods d = .ok b) :
   have old := (built.trans (routing scope prep)).trans (expanded _)
   have prior : Carries d r.decl := ⟨old.location,old.rows⟩
   let moved := PlaceOperands.lower prep.places scope r.decl code
-  let body : Admission.Body := ⟨moved.1,moved.2,r.input,[]⟩
+  let body : Admission.Body := ⟨moved.1,moved.2,[]⟩
   have same : body = b := Except.ok.inj ok
   rw [←same]
-  refine ⟨(Clone.scope r.decl).1.2.2.trans prior.location,?_⟩
+  have site := congrArg Proc.location
+    ((body.elaborate_frame (callees := callees) (quiet := quiet)).trans Admission.placed_frame)
+  refine ⟨site.trans prior.location,?_⟩
   intro row found
   let final := body.elaborate callees quiet
   change row ∈ final.decl.body at found
