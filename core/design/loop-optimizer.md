@@ -1240,6 +1240,12 @@ that neither the ordinal multiplication nor the tag offset can wrap.
 For `tagged_sum`, two inputs feed a third row. The planner checks
 each input against the output, so the sources can coincide. For
 an in-place map of one row the same proof checks its extent once.
+Different strides can work too. Suppose the rows hold 64 bytes.
+An output at a multiple of 128 and an input at a multiple of 192
+either start together or are at least 64 bytes apart. The greatest
+common divisor of their strides gives that minimum distance.
+Lean proves this arithmetic rule. Finding the strides and translating
+the plan to C remain trusted compiler steps.
 With zero start, full fit and separation, the emitter omits the fallback and asks
 the native compiler to unroll the inner group. The compiler can then
 combine its loads and stores even if the enclosing branch is rarely taken.

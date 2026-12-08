@@ -25,17 +25,25 @@ theorem prefix_of_field {base offset extent : UInt64} {width bytes : Nat}
   rw [UInt64.toNat_add,Nat.mod_eq_of_lt fits] at access
   omega
 
-/-- Exact products of a common stride are equal or a full stride apart. -/
-theorem stride_separation {a b stride : UInt64}
-    (left : a.toNat * stride.toNat < 2^64) (right : b.toNat * stride.toNat < 2^64) :
-    let x := (a * stride).toNat
-    let y := (b * stride).toNat
-    x = y ∨ x + stride.toNat ≤ y ∨ y + stride.toNat ≤ x := by
+/-- Exact row strides may differ. Their greatest common divisor bounds the
+    distance between any two distinct starts, even if an input aliases another. -/
+theorem stride_separation {a b s t : UInt64} {bytes : Nat}
+    (left : a.toNat * s.toNat < 2^64) (right : b.toNat * t.toNat < 2^64)
+    (width : bytes ≤ Nat.gcd s.toNat t.toNat) :
+    let x := (a * s).toNat
+    let y := (b * t).toNat
+    x = y ∨ x + bytes ≤ y ∨ y + bytes ≤ x := by
   dsimp only
   rw [UInt64.toNat_mul,UInt64.toNat_mul,Nat.mod_eq_of_lt left,Nat.mod_eq_of_lt right]
-  have apart {i j : Nat} (h : i < j) : i * stride.toNat + stride.toNat ≤ j * stride.toNat := by
-    simpa only [Nat.succ_mul] using Nat.mul_le_mul_right stride.toNat (Nat.succ_le_of_lt h)
-  rcases Nat.lt_trichotomy a.toNat b.toNat with h | h | h
+  let g := Nat.gcd s.toNat t.toNat
+  have multiples {n step : Nat} (h : g ∣ step) : g ∣ n * step := Nat.dvd_mul_left_of_dvd h n
+  obtain ⟨i,hi⟩ := multiples (n := a.toNat) (Nat.gcd_dvd_left s.toNat t.toNat)
+  obtain ⟨j,hj⟩ := multiples (n := b.toNat) (Nat.gcd_dvd_right s.toNat t.toNat)
+  rw [hi,hj]
+  have apart {u v : Nat} (h : u < v) : g*u + bytes ≤ g*v := by
+    exact Nat.le_trans (Nat.add_le_add_left width _) (by
+      simpa only [Nat.mul_succ] using Nat.mul_le_mul_left g (Nat.succ_le_of_lt h))
+  rcases Nat.lt_trichotomy i j with h | h | h
   · exact .inr (.inl (apart h))
   · exact .inl (by rw [h])
   · exact .inr (.inr (apart h))
