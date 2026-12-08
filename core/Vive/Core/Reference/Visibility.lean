@@ -128,6 +128,7 @@ theorem primitive (h : exposed m op) :
   all_goals dsimp only [runOp,newOwner,destinationOp,objectOp,hostOp,HostView.Operation.destination]
   all_goals try simp only [readByteView,readLength,readIndexed,readWords,readBuffer,readCompact,readSlice,
     variantAt,readPlace,readRoot,readInteger,lendElements,returnElements,lendOctets,returnOctets,hostResult,equalViewValues,arena,live,word,reg,fields,words,window,h]
+  case' host.table => rw [fields h.2.2]
   case' pack | inject => rw [fields h.2]
   case' fromWords => simp only [words h.2]
   all_goals repeat' first

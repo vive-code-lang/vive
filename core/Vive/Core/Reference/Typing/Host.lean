@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Delta
+import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.Typing.Simple
 import Vive.Core.Disposal.Specialization
 
@@ -32,7 +34,18 @@ theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s)
     (ran : runOp policy s m (.host op) = .ok out) (pass : out.ok) :
     Realizes g (result g f (.host op) true) out.slots := by
   obtain ⟨⟨b, value⟩, read, done⟩ := Result.bind_ok ran
-  cases op <;> reduce_writes
+  cases op
+  case table d home rows =>
+    rw [result_edits (op := .host (.table d home rows)) rfl,changes_table]
+    obtain ⟨_,cells,rfl⟩ := HostTable.issued ran
+    apply st.write (writeState_occupied _ _ _)
+    rw [shape.1]
+    apply Shaped.table cells
+    intro i hi v held
+    have physical := (st.slot i).typed _ (source_slot held)
+    rw [shape.2.2 i hi] at physical
+    exact physical
+  all_goals reduce_writes
   case textEq => cases done; exact st
   case field d i name member j =>
     obtain ⟨ts, prod, idx⟩ := host_field_layout forms shape

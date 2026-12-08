@@ -42,6 +42,21 @@ private theorem writable {ty : Ty} (h : ty = Ty.bytesOf true ty.packedFormat?) :
   rw [h]
   cases ty.packedFormat? <;> rfl
 
+private theorem Matched.table (m : Matched d g) {names : List String} {rows : List Nat}
+    (out : Typed g dst (.slice .bytes)) (anchor : Typed g home .word)
+    (read : names.mapM (d.typed · .bytes) = .ok rows) : Typing.HasOperands g (.host (.table dst home rows)) := by
+  have items : ∀ i ∈ rows, Typed g i .bytes := by
+    intro i hit
+    obtain ⟨_,_,cell⟩ := mapM_produced read hit
+    exact m.typed cell
+  refine ⟨⟨out.2,anchor.2,fun i h => (items i h).2⟩,?_⟩
+  simp [Typing.Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,Typing.Traversal.recordSlot_run,
+    Typing.Traversal.slots_run,List.forall_mem_append,out.1,anchor.1]
+  rintro role i (⟨hit,_⟩ | ⟨_,rfl⟩ | ⟨_,rfl⟩)
+  · exact (items i hit).1
+  · exact anchor.1
+  · exact out.1
+
 private theorem fromWords : Typing.operands (.fromWords i args) = ([(.write,i)],args.reverse.flatMap Typing.Traversal.registers) := by
   simp [Typing.Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,Typing.Traversal.recordSlot_run,Typing.Traversal.args_run]
 
@@ -138,6 +153,9 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
     unfold Ensures; exact fun _ hit => .inl (m.product lookup origin hit)
   case inject | «case» =>
     unfold Ensures; exact fun _ hit => .inl (m.variant lookup origin hit)
+  case slice_table =>
+    operandsOf m lookup origin
+    exact m.table ⟨by assumption,by assumption⟩ ⟨by assumption,by assumption⟩ (by assumption)
   case owner_from => exact m.ownerWords
   case end_loans => exact m.ending
   case view_open | view_int_bytes | slice_open =>

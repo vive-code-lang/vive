@@ -50,6 +50,8 @@ local macro "fold" : tactic => `(tactic|
 @[simp] theorem touches_caseOf : touches (.caseOf d n xs loan) i = ((!loan && d == i) || xs.contains i) := by
   cases loan <;> fold
 
+@[simp] theorem touches_table : touches (.host (.table d h rows)) i = (d == i) := by fold
+
 @[simp] theorem touches_fromWords : touches (.fromWords d xs) i = (d == i) := by fold
 
 @[simp] theorem touches_call : touches (.call n ts xs windows) i = xs.contains i := by fold

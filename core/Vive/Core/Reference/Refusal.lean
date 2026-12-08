@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.HostTable
 import Vive.Core.Reference.Primitive
 
 namespace Vive.Core.Reference
@@ -50,9 +51,12 @@ private theorem success {op : Op} (allowed : ¬op.canTakeFailure) :
     | none => exact (allowed (scalar_refused seen)).elim
     | some _ => simp [Result.ensures_pure]
   case host op =>
-    cases op <;> try contradiction
     unfold Result.Ensures
     intro out ran
+    cases op <;> try contradiction
+    case table =>
+      obtain ⟨_,_,rfl⟩ := HostTable.issued ran
+      rfl
     obtain ⟨⟨b, value⟩, get, result⟩ := Result.bind_ok ran
     cases result
     obtain ⟨v, _, get⟩ := Result.bind_ok get

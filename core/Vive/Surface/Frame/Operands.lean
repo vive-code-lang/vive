@@ -164,6 +164,14 @@ def scopedValue (parser : Parse Expr) : Parse Expr := do
 def valueExpression (minimum : Nat := 1) : Parse Expr :=
   scopedValue (Surface.expression minimum)
 
+def listLiteral : Parse (List Expr) := do
+  Surface.expect "["
+  let mut items := #[]
+  while !(← Surface.accept "]") do
+    items := items.push (← valueExpression)
+    discard <| Surface.accept ","
+  return items.toList
+
 /-- An explicit zero already has a type at its destination. Other
     ranges take their width and field names from the destination list. -/
 private def expandsAt (n : Nat) : Parse Bool := do

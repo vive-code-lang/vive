@@ -13,6 +13,7 @@ def argument (m : Mask) : Arg → Bool
 the interpreter. Other operations share the compiler's operand traversal. -/
 def exposed (m : Mask) : Op → Bool
   | .endLoans _ => true
+  | .host (.table d home rows) => m d && (m home && rows.all m)
   | .fromWords dst xs => m dst && xs.all (argument m)
   | .pack i xs | .unpack i xs | .inject i _ xs | .caseOf i _ xs _ => m i && xs.all m
   | .call _ _ xs ws => xs.all m && ws.all fun w =>

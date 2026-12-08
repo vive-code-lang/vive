@@ -9,7 +9,7 @@ open Core
 
 private theorem identity (op : Op) : op.mapOperands (fun _ i => i) id = op := by
   cases op <;> try rfl
-  case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
+  case' destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
   case scalar d expr => cases expr <;> rfl
   case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
   all_goals simp [Id.run, Operation.mapOperands, Operation.traverse, List.mapM_id]

@@ -151,6 +151,7 @@ def Host (g : Env) : HostView.Op → Prop
   | .field d a n f i => g.ty a = .host (.record n) ∧ Found (g.record n) fun r =>
       r.isHostView ∧ Found r.fields[i]? fun field => field.name = f ∧ field.ty = g.ty d
   | .get d a _ => (g.ty a).hostElement? = some (g.ty d)
+  | .table d home rows => g.ty d = .slice .bytes ∧ g.ty home = .word ∧ ∀ i ∈ rows, g.ty i = .bytes
   | .textEq a b => g.ty a = .host .text ∧ g.ty b = .host .text
 
 instance : Decidable (Host g op) := by unfold Host; split <;> infer_instance

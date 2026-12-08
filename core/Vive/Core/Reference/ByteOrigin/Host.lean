@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.HostTable
 import Vive.Core.Reference.ByteOrigin.Route
 
 namespace Vive.Core.Reference.ByteOrigin
@@ -23,6 +24,17 @@ theorem Routed.copy (raw : runOp policy s m (.scalar dst (.copy src)) = .ok out)
   obtain ⟨_,read,stored⟩ := Result.bind_ok ran
   cases stored; cases done
   exact derived (fun _ inside => .same ⟨_,source_slot read,inside⟩)
+
+theorem Routed.hostTable (raw : runOp policy s m (.host (.table dst home rows)) = .ok out) :
+    Routed s out.slots i (if i = dst then rows else [i]) := by
+  obtain ⟨vs,cells,rfl⟩ := HostTable.issued raw
+  intro view here
+  rcases here.set with ⟨target,current⟩|⟨other,old⟩
+  · cases current.spec with
+    | slice hit _ _ inner =>
+      obtain ⟨j,mem,read⟩ := Result.mapM_produced cells (List.mem_of_getElem? (by simpa using hit))
+      exact ⟨j,by simpa [target] using mem,.same ⟨_,source_slot read,inner⟩⟩
+  · exact ⟨i,by simp [other],.same old⟩
 
 theorem Routed.hostField (raw : runOp policy s m (.host (.field dst src nominal field index)) = .ok out) :
     Routed s out.slots i (sources dst src i) := by

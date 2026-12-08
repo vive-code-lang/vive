@@ -18,8 +18,13 @@ inductive Makes : Op → Nat → Nat → Option Nat → Prop
 variable {g : Env} {f : Frame} {i j k : Nat} {op : Op}
 
 theorem Direct.makes (d : Direct g op) (kind : readType (g.ty i)) (issue : Issues op i) :
-    ∃ j path, Makes op i j path := by
+    (∃ j path, Makes op i j path) ∨ ∃ home rows, op = .host (.table i home rows) := by
   cases op <;> try contradiction
+  case host op =>
+    cases op <;> try contradiction
+    cases issue
+    exact .inr ⟨_,_,rfl⟩
+  all_goals left
   case caseOf src tag ids b =>
     cases b
     · rw [d i issue] at kind

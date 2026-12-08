@@ -86,6 +86,17 @@ private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := 
   nameLocal n dst false
 
 private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
+  if (← peek).text == "[" then
+    let s ← get
+    unless (ty <|> s.placeTypes.lookup n.text).bind s.calls.storageType? == some (.slice .bytes) do
+      problem n "a byte descriptor table needs a bytes[] declaration"
+    let rows ← (← syntaxP listLiteral).mapM (listElement "bytes")
+    let home ← freshWord
+    emit n.toSite ["set",home,toString rows.length]
+    let dst ← localStorage n "slice<bytes>"
+    emit n.toSite (["slice.table",dst,home] ++ rows)
+    nameLocal n dst false
+    return
   let e ← prepareSelection (← syntaxP valueExpression)
   let s ← get
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then

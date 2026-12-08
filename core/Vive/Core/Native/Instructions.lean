@@ -428,6 +428,8 @@ def Instructions.emptyStore? : Op → Option Nat
   | .init dst (.lit 0) | .sinit dst (.lit 0) => some dst
   | _ => none
 
+def byteTableName (pc : Nat) : String := "vv_rows" ++ toString pc
+
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
     (fitsBinary32 := false) (fittedWindow := false) (highZero := false) : Result Statement := do
@@ -455,6 +457,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let ty ← e.typeAt dst
       let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
       return success (s!"{r dst} = {expr};")
+    | .table dst _ rows =>
+      let name := byteTableName pc
+      let stores := rows.zipIdx.map fun (src,i) => s!"{name}[{i}] = {r src}; "
+      return success (String.join stores ++ r dst ++ " = VV_LITERAL(vv_slice){" ++ name ++ ", " ++ toString rows.length ++ "};")
     | .get dst src idx =>
       if (← e.typeAt src) == .slice .bytes then
         let cell := e.layout.typedCell .bytes (r src) (position idx) true

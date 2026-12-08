@@ -126,8 +126,10 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
   all_goals simp only [writeRoots,loanSource] at origin
   all_goals try contradiction
   case' openWindow => rw [changes_window] at dest
+  case' host.table => rw [Typing.changes_table] at dest
   all_goals have eq := one dest
   all_goals subst i
+  case host.table => rw [types.1] at edit; contradiction
   case host.get => split at origin <;> first | contradiction | rename_i typ; rw [eq_of_beq typ] at edit; contradiction
   all_goals have eq := Option.some.inj origin
   all_goals subst src

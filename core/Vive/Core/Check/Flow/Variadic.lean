@@ -17,15 +17,6 @@ theorem Unplaced.partition (h : Unplaced c) (dst : Nat) (args : List Nat) : Chec
   rename_i x xs
   simp [h x]
 
-theorem eachM {xs : List α} {f : α → Result Unit} {u : Unit} (h : xs.forM f = .ok u) :
-    ∀ x ∈ xs, f x = .ok () := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    change (f x >>= fun _ => xs.forM f) = .ok u at h
-    obtain ⟨_,head,tail⟩ := bind_ok h
-    exact List.forall_mem_cons.mpr ⟨head,ih tail⟩
-
 private theorem taken {u : Unit}
     (h : (requireState d s i true >>= fun _ => if SlotState.hasLoan s i then throw e else pure ()) = .ok u) :
     Present s i true ∧ Free s i := by

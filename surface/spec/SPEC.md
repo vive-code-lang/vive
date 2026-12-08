@@ -4437,6 +4437,15 @@ receiver and index are evaluated once. Use `edit data[..]` for an
 exclusive window. These forms work as local bindings and call
 arguments, including explicit `invoke` operands.
 
+When a local declaration resolves to `bytes[]`, a list initializes its
+immutable row descriptors. For `let parts:bytes[] = [head tail[..n]]`,
+each element is evaluated once in source order as `bytes`. A failing
+window acquisition takes its refusal edge before later elements run.
+Empty lists and repeated sources are valid. The table has a private
+frame home and retains all its lenders through the last derived read.
+A call can borrow the table during that invocation. Returning a slice
+of the local table fails the declared-origin check.
+
 For `rows:bytes[]`, `rows[i][..n]` selects the byte descriptor at `i`
 before evaluating `n`. The selection uses the same parent loan and
 checked index as `row := rows[i]`. An invalid index propagates failure

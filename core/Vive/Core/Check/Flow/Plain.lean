@@ -49,7 +49,7 @@ theorem simple (roots : Unbound c) (fixed : Edits.repeated op = false) (apart : 
   all_goals try exact Array.setIfInBounds_comm _ _ apart
   all_goals try exact both _ _ _ _
   all_goals simp only [run,Typing.restoresOctets,Bool.false_eq_true,↓reduceIte,creates,Typing.loanSource,
-    HostView.Operation.destination,hostChanges,Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
+    HostView.Operation.destination,hostChanges,Typing.changes_table,Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
   all_goals repeat' first | rfl | apply Edits.out | apply Edits.failed | apply Edits.with_result; intro _ _ | split | contradiction
 
 end Vive.Core.Check.Flow.Plain

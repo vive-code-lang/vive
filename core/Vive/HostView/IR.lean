@@ -24,27 +24,30 @@ def Kind.spelling : Kind → String
 inductive Operation (Slot Word : Type) where
   | field (dst source : Slot) (record member : String) (index : Nat)
   | get (dst source : Slot) (index : Word)
+  /-- The home names frame storage for the fixed list of borrowed byte descriptors. -/
+  | table (dst home : Slot) (rows : List Slot)
   | textEq (a b : Slot)
   deriving Repr, Inhabited
 
 abbrev Op := Operation Nat Vive.Core.IR.Arg
 
 namespace Op
-export Operation (field get textEq)
+export Operation (field get table textEq)
 end Op
 
 def Operation.destination : Op → Option Nat
-  | .field d .. | .get d .. => some d
+  | .field d .. | .get d .. | .table d .. => some d
   | .textEq .. => none
 
 def Operation.reads : Op → List Nat
   | .field _ s .. | .get _ s (.lit _) => [s]
   | .get _ s (.reg i) => [s,i]
+  | .table _ home rows => home :: rows
   | .textEq a b => [a,b]
 
 def Operation.mayFail : Op → Bool
   | .get .. | .textEq .. => true
-  | .field .. => false
+  | .field .. | .table .. => false
 
 namespace Op
 export Operation (destination reads mayFail)

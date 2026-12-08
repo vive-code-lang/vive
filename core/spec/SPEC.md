@@ -1521,6 +1521,7 @@ storage-array-op = ( "view.open" | "view.int_bytes" | "slice.open" ), place, pla
                  | "view.project", place, place, storage-word, { NAME }
                  | ( "view.len" | "array.len" | "array.fill" | "slice.len" | "slice.view" ),
                    place, place
+                 | "slice.table", place, place, { place }
                  | ( "view.read" | "array.get" | "slice.get" ), place, place, storage-word
                  | ( "view.write" | "array.exchange" | "slice.exchange" ), place, storage-word, place
                  | ( "slice.find_byte" | "slice.rfind_byte" | "slice.equal" | "slice.eq_words" ), place, place, place
@@ -1627,6 +1628,18 @@ The operation exchanges whole elements. A value that owns a resource keeps that 
 `buffer.copy_within buf first stop dest` copies the original elements at indices `[first,stop)` to the range beginning at `dest`. It requires exclusive access to a `buffer<T>` where `T` permits copying and forgetting. Overwriting a resident uses both permissions. `first`, `stop` and `dest` count elements. The operation succeeds when `first ≤ stop ≤ length`, `dest ≤ length` and `stop − first ≤ length − dest`. An empty copy can start or end at `length`. An out-of-range position refuses even when the copy would otherwise do nothing.
 
 On success the length, capacity and backing stay the same. Each destination element gets the source element’s original bits, including when the ranges overlap. Refusal leaves every element untouched. A live resident loan prevents the write. A nominal element can grant the required uses with `derive copy forget` when its fields permit them. The native implementation checks both extents and uses one `memmove` for a nonempty copy to a different start. One Core instruction has its own fuel cost. [Runnable overlap example](examples/storage-scalar-copy.vive) · [Reference rule and native comparisons](../bench/slice-range-transforms/README.md) · [Checked outcomes](../../docs/spec/results/core-checked-ranges.json)
+
+#### Assembling borrowed byte rows
+
+`slice.table dst home a b` writes a `slice<bytes>` over the descriptors
+of `a` and `b`. The list can have any fixed length, including zero.
+`dst` is a vacant local slice. `home` is a live local word that names
+the table storage and must be free of outstanding loans at construction.
+The numeric value of `home` is immaterial. The result retains `home`
+and the input slots. `slice.get` reads the original descriptor at a
+valid index and takes its refusal edge past the end. The
+[construction and lookup theorems](../Vive/Core/Reference/HostTable.lean)
+give these outcomes in the reference machine.
 
 <a id="scalar-buffer-copy-from"></a>
 #### Copying from a disjoint slice

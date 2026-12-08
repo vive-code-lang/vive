@@ -38,14 +38,17 @@ theorem unrooted (src : Source g) (one : direct op) (types : Shape g op) (copies
   have position := named_write (fun _ => src.typed) src.fields types (required src named missing) copy write
   cases position <;> first | contradiction | exact (fresh _ _ rfl).elim
 
-private theorem direct_parent {r : Roots} (h : some (.exact a none) = some r) : r = .exact r.first none := by
+private theorem direct_parent {r : Roots} (h : some (.exact a none) = some r) : r = .choices r.first r.roots.tail none := by
   cases Option.some.inj h
   rfl
 
 private theorem no_projection (types : Shape g op) (write : (.write,i) ∈ (operands op).1) (win : (g.ty i).isWindow)
-    (hit : loanSource op (g.ty i) = some r) : r = .exact r.first none := by
+    (hit : loanSource op (g.ty i) = some r) : r = .choices r.first r.roots.tail none := by
   unfold loanSource at hit
   split at hit <;> first | contradiction | exact direct_parent hit | skip
+  · rename_i _ d home rows
+    cases Option.some.inj hit
+    cases rows <;> rfl
   · split at hit <;> first | contradiction | exact direct_parent hit
   have dest := write_edit write
   delta_facts at dest

@@ -125,6 +125,8 @@ macro "delta_facts" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic|
     changes (.caseOf a n xs loan) w t = group xs w ++ if loan then [] else [(a,t)] := by
   cases loan <;> delta_facts
 
+@[simp] theorem changes_table : changes (.host (.table d h rows)) w t = [(d,w d)] := by delta_facts
+
 @[simp] theorem changes_fromWords : changes (.fromWords d xs) w t = [(d,w d)] := by delta_facts
 
 @[simp] theorem changes_call : changes (.call n ts xs windows) w t = [] := by delta_facts

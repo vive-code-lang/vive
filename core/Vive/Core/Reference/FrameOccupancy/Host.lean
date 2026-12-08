@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.HostTable
 import Vive.Core.Reference.FrameOccupancy.Dense
 import Vive.Core.Reference.FrameOccupancy.Projection
 
@@ -27,6 +28,14 @@ private theorem write (seen : Matches rs args row s) (checked : received rs row 
   exact ⟨seen.put d item,fun _ => preserved fun key =>
     key.replace ((omitted key (seen.slot d) old).trans (omitted key item new).symm)⟩
 
+theorem Shaped.table [Resources] {rows : List Nat} (read : rows.mapM (liveAt s) = .ok vs)
+    (typed : ∀ i ∈ rows, ∀ v, liveAt s i = .ok v → Shaped rs .bytes v) :
+    Shaped rs (.slice .bytes) (HostTable.descriptor vs) := by
+  refine .slice ?_ (by simp)
+  intro v hit
+  obtain ⟨i,mem,at_⟩ := Result.mapM_produced read (by simpa using hit)
+  exact typed i mem v at_
+
 def host (rs : List Record) (row : Facts) : Op → Option Edges
   | .host (.field d i _ _ j) => do
     let some (.reference t) := row[i]!.kind | none
@@ -36,6 +45,8 @@ def host (rs : List Record) (row : Facts) : Op → Option Edges
   | .host (.get d i _) => do
     let some (.slice t) := row[i]!.kind | none
     received rs row d t true
+  | .host (.table d _ rows) =>
+    if ∀ i ∈ rows, row[i]!.kind = some .bytes then received rs row d (.slice .bytes) false else none
   | .host (.textEq ..) => some ⟨row,some row⟩
   | _ => none
 
@@ -46,6 +57,12 @@ theorem host_sound (seen : Matches rs args a s)
   case host action =>
     obtain ⟨_,read,done⟩ := Result.bind_ok raw
     cases action with
+    | table d home rows =>
+      simp only [host] at checked
+      split at checked <;> try contradiction
+      rename_i items
+      obtain ⟨_,cells,rfl⟩ := HostTable.issued raw
+      exact write seen checked (Shaped.table cells (fun i hit _ held => seen.value (.inr (items i hit)) held))
     | textEq l r =>
       cases checked
       obtain ⟨u,_,next⟩ := Result.bind_ok read

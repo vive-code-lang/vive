@@ -226,3 +226,13 @@ accepted:
   add result result 1
   return ok
 end
+
+type Columns = bytes[]
+
+private fn read_selected(parts:bytes[], row:word) -> :word
+  cell := parts[row]
+  return cell.u32le[0]
+
+fn assembled(src:u8[], other:bytes, row:word) -> :word
+  let parts:Columns = [other src[..4]]
+  return read_selected(parts, row)?

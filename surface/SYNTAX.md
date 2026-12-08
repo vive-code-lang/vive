@@ -2791,6 +2791,12 @@ When you know the endpoint, use `row[first..stop]` to exclude `stop`
 or `row[first..]` to continue to the end. For example,
 `for sample in data[4..].u24be` skips four bytes and visits each
 complete three-byte cell. In `data.u24be[4..]`, the cut skips four cells.
+
+Use `let rows:bytes[] = [header payload[..n]]` to select among borrowed
+regions. This captures the descriptors from left to right into a table
+local to the call. The original regions stay borrowed through the last
+derived read. A helper taking `bytes[]` can receive `rows` directly.
+
 For `rows:bytes[]`, bind `part := rows[i][..count]` or pass
 `scan(rows[i][..count])?` directly. The row lookup runs once before
 the bounds. The bytes stay in their original storage and the view

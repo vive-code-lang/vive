@@ -24,6 +24,7 @@ theorem run_mapReads (arg : ∀ a, readArg s (r a) = readArg s a)
   cases op <;> try rfl
   case host h =>
     cases h <;> try rfl
+    case table => simp [mapReads,remap,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id]
     exact host_get_same rfl (arg _)
   case scalar dst v =>
     cases v <;> first

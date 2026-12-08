@@ -83,6 +83,10 @@ theorem host_inputs (forms : RecordForms g.records)
   have args := wordArgs types reads rfl
   have shape := types.1
   cases op <;> operand_facts at refs args
+  case table d home rows =>
+    intro i hit
+    rw [refs.1 i hit,shape.2.2 i hit]
+    rfl
   case textEq => contradiction
   case get d i x =>
     have elem := host_element (x := x) shape

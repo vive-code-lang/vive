@@ -78,6 +78,14 @@ private theorem immediate (types : HasOperands g op) (write : (.write,i) ∈ (op
   all_goals cases Option.some.inj loan
   all_goals simp [operands_eq,Operation.traverse,Option.mapM,StateT.run_bind,StateT.run_pure,recordSlot_run,recordArg_run,slots_run] at write all_
   all_goals try subst i
+  case host.table.refl dst home rows =>
+    refine ⟨?_, .inl (by rw [shape.1]; rfl)⟩
+    have parents : (LoanOrigin.choices home rows (none : Option Nat)).roots = home :: rows := by cases rows <;> rfl
+    intro j mem
+    change j ∈ (LoanOrigin.choices home rows (none : Option Nat)).roots at mem
+    rw [parents] at mem
+    apply all_ .address
+    rcases List.mem_cons.mp mem with rfl | hit <;> simp [*]
   all_goals apply one
   all_goals first | assumption | exact all_.1 | exact all_.2 | (apply all_ .address; simp) | skip
   all_goals try exact .inr (ticket shape)

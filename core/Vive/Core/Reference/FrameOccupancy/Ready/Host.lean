@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.HostTable
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 
 /-! Host field and sequence access require physical layouts. Text
@@ -15,6 +16,7 @@ private def field (rs : List Record) (kind : Option Layout) (j : Nat) : Bool :=
 def HostOperands (rs : List Record) (row : Facts) : HostView.Op → Prop
   | .field _ src _ _ j => field rs row[src]!.kind j
   | .get _ src i => (row[src]!.kind matches some (.slice _)) ∧ WordOperand row i
+  | .table _ _ rows => ∀ i ∈ rows, row[i]!.kind = some .bytes
   | .textEq .. => False
 
 instance (rs row op) : Decidable (HostOperands rs row op) := by
@@ -23,6 +25,13 @@ instance (rs row op) : Decidable (HostOperands rs row op) := by
 theorem Matches.runsHost (seen : Matches rs inputs row s) (ok : HostOperands rs row op) :
     ∃ out, runOp policy s mem (.host op) = .ok out := by
   cases op with
+  | table dst home rows =>
+    have live : ∀ i ∈ rows, ∃ v, liveAt s i = .ok v := by
+      intro i hit
+      obtain ⟨v,read,_⟩ := seen.operand (.inr (ok i hit))
+      exact ⟨v,read⟩
+    obtain ⟨_,read⟩ := HostTable.ready live
+    exact ⟨_,HostTable.build read⟩
   | textEq => contradiction
   | field _ src _ _ j =>
     simp only [HostOperands,field] at ok

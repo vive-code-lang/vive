@@ -34,6 +34,7 @@ theorem Direct.independent (d : Direct g op) : Independent g op := by
 theorem Issues.port (h : Issues op i) : written op i := by
   cases op <;> try contradiction
   case' caseOf _ _ _ b => cases b
+  case' host op => cases op <;> try contradiction
   case' borrow _ _ p => obtain ⟨b,fs⟩ := p; cases b
   all_goals unfold written; operand_facts at ⊢; simpa [Issues] using h
 

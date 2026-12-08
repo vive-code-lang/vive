@@ -354,6 +354,9 @@ def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool 
     let i := (← readArg slots index).toNat
     if first + i ≥ stop then return (false, none)
     return (true, some cells[first+i]!)
+  | .table _ _ rows =>
+    let cells := (← rows.mapM (liveAt slots)).toArray
+    return (true, some (.slice cells 0 cells.size))
   | .textEq a b => return ((← text a) == (← text b), none)
 
 def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Effect := do

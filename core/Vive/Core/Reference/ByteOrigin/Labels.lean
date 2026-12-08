@@ -73,6 +73,7 @@ def sources (dst src i : Nat) := if i = dst then [src,i] else [i]
 
 def plainRoute (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → Option (List Nat)
   | .scalar dst (.copy src) => some (sources dst src i)
+  | .host (.table dst _ rows) => some (if i = dst then rows else [i])
   | .host (.field dst src ..) | .host (.get dst src _) => some (sources dst src i)
   | .endLoans ids => some (if i ∈ ids then [] else [i])
   | .clear dst | .drop dst => some (if i = dst then [] else [i])

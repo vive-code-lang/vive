@@ -15,14 +15,14 @@ theorem traverse_map {m : Type → Type} [Monad m] [LawfulMonad m] (op : Operati
     (s : IR.Role → S → T) (w : A → B) (t : IR.Role → T → m U) (v : B → m C) :
     (op.mapOperands s w).traverse t v = op.traverse (fun r i => t r (s r i)) (v ∘ w) := by
   cases op <;> try rfl
-  case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
+  case' destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
   case scalar d expr => cases expr <;> rfl
   case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
   all_goals simp [Id.run, mapOperands, traverse, List.mapM_id, mapped, Function.comp_def]
 
 theorem map_id (op : Operation S A) : op.mapOperands (fun _ x => x) id = op := by
   cases op <;> try rfl
-  case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
+  case' destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
   case scalar d expr => cases expr <;> rfl
   case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
   all_goals simp [Id.run, mapOperands, traverse, List.mapM_id]

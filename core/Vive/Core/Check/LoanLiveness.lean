@@ -62,6 +62,7 @@ def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : I
       | .borrow dst src _ | .borrowCell dst src _
       | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
       | .compactLast dst src | .move src dst => [(dst,src)]
+      | .host (.table dst home rows) => (home :: rows).map (dst, ·)
       | .host (.get dst src _) => if slots[dst]!.ty == Ty.bytes then [(dst,src)] else []
       | .caseOf src _ fields _ | .unpack src fields => fields.map (·,src)
       | _ => []

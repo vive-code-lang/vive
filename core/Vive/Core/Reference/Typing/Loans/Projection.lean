@@ -110,13 +110,33 @@ theorem Links.primitive [Resources] (links : Links g f s) (rule : Rule g f op) (
     exact links
   intro i kind ne
   by_cases issue : Issues op i
-  · obtain ⟨j,path,made⟩ := direct.makes kind issue
-    have empty : s[i]! = none := by
-      have no := frame.presence (b:=false) (rule.creation direct.independent kind issue).2
-      simpa using no
-    have from_ := ((rule.reads.2.1 _ issue.port).2 rfl _ (Option.mem_toList.mpr made.source)).1
-    exact links.publish (src := .exact j path) kept (made.retained rule direct ran) (made.derived rule empty ran status) from_
-      (rule.published direct.independent kind issue made.source ne) kind ne
+  · obtain ⟨j,path,made⟩ | ⟨home,rows,rfl⟩ := direct.makes kind issue
+    · have empty : s[i]! = none := by
+        have no := frame.presence (b:=false) (rule.creation direct.independent kind issue).2
+        simpa using no
+      have from_ := ((rule.reads.2.1 _ issue.port).2 rfl _ (Option.mem_toList.mpr made.source)).1
+      exact links.publish (src := .exact j path) kept (made.retained rule direct ran) (made.derived rule empty ran status) from_
+        (rule.published direct.independent kind issue made.source ne) kind ne
+    · let src := LoanOrigin.choices home rows (none : Option Nat)
+      have source : writeRoots g (.host (.table i home rows)) i = some src := rfl
+      have roots : src.roots = home :: rows := by cases rows <;> rfl
+      have shape := rule.types.1
+      have keeps : Retains g s out.slots src.roots := by
+        intro k hit read
+        rw [roots] at hit
+        rcases List.mem_cons.mp hit with rfl | row
+        · rw [shape.2.1] at read
+          contradiction
+        rw [shape.2.2 k row] at read
+        contradiction
+      have frameLocal : Derived g s out.slots src.roots i := by
+        intro base support
+        have invalid := (support home (by simp [roots])).1
+        rw [shape.2.1] at invalid
+        contradiction
+      have from_ := ((rule.reads.2.1 _ issue.port).2 rfl _ (Option.mem_toList.mpr source)).1
+      exact links.publish (src := src) kept keeps frameLocal from_
+        (rule.published direct.independent kind issue source ne) kind ne
   exact links.inherited rule direct.independent ran issue kind ne
 
 end Vive.Core.Reference.Typed.Loans

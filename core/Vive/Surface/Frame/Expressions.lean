@@ -2678,6 +2678,12 @@ def savePlaceIndex (position : Expr) : Compile PlaceIndex := do
 
 def operand : Compile String := do word (← syntaxP valueExpression)
 
+/-- A named descriptor is already in place. Capture a computed element
+    directly into its declared carrier. -/
+def listElement (ty : String) (e : Expr) : Compile String := do
+  let dst ← if e matches .name .. then pure none else some <$> freshSlot ty
+  word e dst (some ty)
+
 def expressionInto (dest : String) : Compile Unit := do
   discard <| word (← syntaxP valueExpression) (some dest)
 

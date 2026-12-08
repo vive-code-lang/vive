@@ -86,6 +86,15 @@ private theorem runSlot (c s r i b) : (slot c s r i).run b = (i,b ∧ Query c s 
 
 private theorem runArg (s w b) : (arg s w).run b = (w,b ∧ Word s w) := rfl
 
+theorem eachM {xs : List α} {f : α → Result Unit} {u : Unit} (h : xs.forM f = .ok u) :
+    ∀ x ∈ xs, f x = .ok () := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    change (f x >>= fun _ => xs.forM f) = .ok u at h
+    obtain ⟨_,head,tail⟩ := bind_ok h
+    exact List.forall_mem_cons.mpr ⟨head,ih tail⟩
+
 theorem many {f : α → StateM Prop β} {p : Prop} (xs : List α)
     (all : ∀ x ∈ xs, ∀ t : Prop, t → ((f x).run t).2) (init : p) : ((xs.mapM f).run p).2 := by
   induction xs generalizing p with
@@ -133,6 +142,10 @@ theorem primitive (one : simple op) :
   case' clear | protocol.recvWord => split
   all_goals simp only [bind_assoc,ensures_bind,ensures_pure,ensures_throw,HostView.Operation.reads,HostView.Operation.destination,ScalarOp.inputs,List.filterMap,List.forM]
   all_goals intros
+  case host.table =>
+    refine many _ ?_ ⟨⟨unheld (by assumption),writable (by assumption)⟩,required (by assumption)⟩
+    intro i hi prev ok
+    exact ⟨ok,required (eachM (f := fun j => requireState c.decl s j true) (by assumption) i hi)⟩
   all_goals repeat' first
     | exact required (by assumption)
     | exact word (by assumption)

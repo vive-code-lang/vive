@@ -12,6 +12,7 @@ private theorem pathsRaw (selected : plainRoute p q out.ok i op = some ids) (ran
   unfold plainRoute at selected
   split at selected
   · cases selected; exact .copy ran
+  · cases selected; exact .hostTable ran
   · cases selected; exact .hostField ran
   · cases selected; exact .hostGet ran
   · cases selected; cases ran; exact .ended _ _ _

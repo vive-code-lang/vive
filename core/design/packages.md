@@ -1872,6 +1872,12 @@ adjacent rows, lend just those descriptors.
 A zero-length region can have a null pointer.
 Byte accesses still check the selected region's length.
 
+Inside a procedure, `let parts:bytes[] = [header payload[..n]]` captures
+a fixed list of borrowed byte views in source order. Each window checks
+its bounds when acquired. Index `parts[i]` or pass `parts` to a helper
+taking `bytes[]`. The table occupies storage in this call's frame and
+retains its lenders through the last derived read.
+
 For a table of native objects, include the standard module `byte_views`.
 Once the host supplies the regions, one expression borrows the selected
 region without an element count or copy.

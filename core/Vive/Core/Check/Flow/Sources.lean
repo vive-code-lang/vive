@@ -79,8 +79,10 @@ theorem sources (p : Parents c g) (simple : direct op) (backed : Backed g op)
   all_goals simp only [writeRoots,loanSource] at origin
   all_goals try contradiction
   case' openWindow => rw [Typing.changes_window] at dest
+  case' host.table => rw [Typing.changes_table] at dest
   all_goals have eq := one dest
   all_goals subst i
+  case' host.table => simp only [transfer,HostView.Operation.destination,bind_assoc] at ok
   case' host.get =>
     split at origin <;> try contradiction
     rename_i byte

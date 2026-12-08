@@ -48,8 +48,13 @@ private def changed (op : Op) :=
 private theorem footprint (op : Op) (known : (written true op).isSome) :
     writes op ⊆ changed op := by
   cases op <;> first | exact fun _ x => x | contradiction | skip
-  case destination e | host e | scalar _ e =>
+  case destination e | scalar _ e =>
     cases e <;> first | exact fun _ x => x | contradiction | skip
+  case host e =>
+    cases e <;> try exact fun _ x => x
+    rename_i d home rows
+    change ((rows.mapM pass).run [d]).2 ⊆ [d]
+    simp [passes]
   case object e =>
     cases e <;> first | exact fun _ x => x | contradiction | skip
     case restore _ _ _ _ edit =>

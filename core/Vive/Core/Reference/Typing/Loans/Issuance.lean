@@ -31,7 +31,7 @@ theorem Rule.ofSite (typed : WellTyped p root n) (reach : Reached p root n q pc)
   cases t <;> first | rfl | contradiction
 
 def Issues (op : Op) (i : Nat) : Prop := match op with
-  | .borrow d .. | .borrowCell d .. | .openSlice d .. | .compactLast d _ => i = d
+  | .borrow d .. | .borrowCell d .. | .openSlice d .. | .compactLast d _ | .host (.table d ..) => i = d
   | .unpack _ ids | .caseOf _ _ ids _ => i ∈ ids
   | _ => False
 

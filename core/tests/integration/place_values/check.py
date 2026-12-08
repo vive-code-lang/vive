@@ -57,6 +57,16 @@ def main():
         stored_keys = native(root, 'stored_keys', U, U, source=policy)
         copied = native(root, 'copy_rows', U, source=HERE/'copy_elements.vive')
         result = U()
+        view = (c.POINTER(BYTE), c.c_size_t)
+        assembled = native(root, 'assembled', *view, *view, U)
+        report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, 'assembled'))
+        proof = report['exports'][0]['proofs']['sourceFramed']
+        assert proof['status'] == 'proved', proof['firstUnsupported']
+        left, right = (BYTE * 4)(11), (BYTE * 4)(23)
+        for i, expected in enumerate((23, 11)):
+            assert assembled(left, 4, right, 4, i, c.byref(result)) and result.value == expected
+        for n, m, i in ((3, 4, 0), (4, 3, 0), (4, 4, 2)):
+            assert not assembled(left, n, right, m, i, c.byref(result)) and result.value == 11
         assert copied(10,c.byref(result)) and result.value == 34
         assert json.loads(run(TOOLS/'vive','run',HERE/'copy_elements.vive','copy_rows','10'))['result'] == 34
         replace = native(root, 'replace_offset', U)
@@ -105,6 +115,18 @@ end
         example = root/'append.vive'
         example.write_text(copy_only)
         run(TOOLS/'vive', 'check', example)
+        rejected(root, 'escaped_table', '''
+fn leak(src:bytes[]) -> part:bytes[]@src
+  let local:bytes[] = [src[0]]
+  return local[..]
+''', 'must derive from')
+        rejected(root, 'edited_row', '''
+fn conflict(edit src:mutbytes, row:word) -> :word
+  let parts:bytes[] = [src[..4]]
+  src.u32le[0] = 7
+  cell := parts[row]
+  return cell.u32le[0]
+''', 'live read span or reference')
         rejected(root, 'overwrite', copy_only.replace('buffer.extend_within rows 0 1',
                  'buffer.copy_within rows 0 1 2'), 'requires explicit transfer or disposal')
         base = SOURCE.read_text()

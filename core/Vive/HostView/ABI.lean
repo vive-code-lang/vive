@@ -18,7 +18,7 @@ def isCallback (abi : ABI) (slots : Array Core.Slot) (op : Op) (ok : Bool) : Boo
   | .direct _, _ => false
   | .callbacks, .field .. => true
   | .callbacks, .get _ src _ => ok && slots[src]!.ty == .host (.slice .text)
-  | .callbacks, .textEq .. => false
+  | .callbacks, .table .. | .callbacks, .textEq .. => false
 
 def cBinding? : ABI → Option C.Binding
   | .direct binding => binding

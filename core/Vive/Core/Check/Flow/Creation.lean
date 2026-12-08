@@ -14,10 +14,10 @@ open Typing (Env Roots changes applyChanges loanSource writeState)
 def borrowed (g : Env) (dst : Nat) (src : Roots) :=
   match g.roots dst with
   | none => SlotState.loan src
-  | some named => if (g.ty dst).isWindow then .borrowed src.first else .loan named
+  | some named => if (g.ty dst).isWindow then .fromOrigins src.first src.roots.tail else .loan named
 
-theorem issuance (p : Parents c g) (ok : borrowState c s dst src field = .ok v) :
-    v = borrowed g dst (.exact src field) := by
+theorem issuance (p : Parents c g) (ok : borrowState c s dst src field others = .ok v) :
+    v = borrowed g dst (.choices src others field) := by
   simp only [borrowState,←p.slots] at ok
   cases eq : (c.slot dst).origins <;> simp only [eq] at ok
   · rw [borrowed,p.none_ _ eq]
@@ -25,7 +25,7 @@ theorem issuance (p : Parents c g) (ok : borrowState c s dst src field = .ok v) 
   obtain ⟨ns,declared,ok⟩ := bind_ok ok
   rw [borrowed,p.named _ _ _ eq declared,←p.ty]
   split at ok <;> try contradiction
-  split at ok <;> cases Except.ok.inj ok <;> simp [*,SlotState.fromOrigins,LoanOrigin.choices,LoanOrigin.first]
+  split at ok <;> cases Except.ok.inj ok <;> cases others <;> simp [*,SlotState.fromOrigins,LoanOrigin.choices,LoanOrigin.first,LoanOrigin.roots]
 
 def creates (g : Env) (op : Op) (i : Nat) : SlotState :=
   match op with
@@ -76,7 +76,7 @@ theorem produced (p : Parents c g) (fixed : Edits.repeated op = false) (apart : 
   all_goals try exact Array.setIfInBounds_comm _ _ apart
   all_goals try exact both _ _ _ _
   all_goals simp only [run,Typing.restoresOctets,Bool.false_eq_true,↓reduceIte,creates,loanSource,
-    HostView.Operation.destination,hostChanges,Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
+    HostView.Operation.destination,hostChanges,Typing.changes_table,Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
   case' openSlice.h => simp only [noChild] at child; simp only [child]
   case' host.get.h => rw [p.ty]
   case' move.h src dst _ _ _ _ =>

@@ -389,6 +389,11 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let src ← i a
     let .array _ elem := (d.slot src).ty | throw "expected an exclusive array"
     return .exchange src (← w index) (← d.typed value elem)
+  | "slice.table" :: dst :: home :: rows =>
+    let out ← d.typed dst (.slice .bytes)
+    let storage ← d.typed home .word
+    if out < d.arguments || storage < d.arguments then throw "a descriptor table needs a local destination and home"
+    return .host (.table out storage (← rows.mapM (d.typed · .bytes)))
   | ["slice.open", a, b, start, count] =>
     let src ← i b
     let some elem := (d.slot src).ty.sliceElement? |

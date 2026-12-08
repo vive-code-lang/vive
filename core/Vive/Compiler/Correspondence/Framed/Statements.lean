@@ -67,18 +67,24 @@ private def initialValue (key ty : String) (e : Expr) : Read Unit := do
   nameLocal key dst false
 
 private def localPlace (x : Local) : Read Unit := do
-  let x := {x with initial := ← x.initial.mapM resultOperand}
   let ctx ← read
-  if let some e := x.initial then
+  let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
+  match x.initial with
+  | none => discard <| introduce x.token.text (ty.getD "word")
+  | some (.list items) =>
+    unless ty.bind ctx.calls.storageType? == some (.slice .bytes) do throw "expected a local byte descriptor table"
+    let rows ← items.mapM fun e => do
+      if e matches .name .. then word e else valueInto e (← temporary "bytes")
+    let home ← temporary
+    effect x.token.toSite "set" [home,toString rows.length]
+    let dst ← localStorage x.token.text "slice<bytes>"
+    effect x.token.toSite "slice.table" ([dst,home] ++ rows)
+    nameLocal x.token.text dst false
+  | some (.value input) =>
+    let e ← resultOperand input
     if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
       if ← applyCall? e (some [.binding x.token.text true]) then return
-  let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
-  let ty ← match ty, x.initial with
-    | some t, _ => pure t
-    | none, some e => valueType e
-    | _, _ => pure "word"
-  if let some e := x.initial then initialValue x.token.text ty e
-  else discard <| introduce x.token.text ty
+    initialValue x.token.text (← ty.elim (valueType e) pure) e
 
 private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.PlaceBinding) : Read Surface.Frame.PlaceIndices := do
   let ctx ← read
@@ -247,7 +253,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .usingPlace item failureOnly fresh =>
     let token := item.token
     if item.ty?.isSome then localPlace item
-    else if let some e := item.initial then Framed.assign token fresh e
+    else if let some (.value e) := item.initial then Framed.assign token fresh e
     let owner ← name token.text
     if failureOnly then handler site (effect token.toSite "drop" [owner])
     else register token.toSite ["drop",owner]

@@ -23,7 +23,7 @@ local macro "moved" : tactic => `(tactic|
     | exact borrowed_ordinary (by assumption)
     | rfl
     | split
-    | solve | simp only [touches_scalar,touches_fromWords,touches_window,beq_self_eq_true]
+    | solve | simp only [touches_scalar,touches_table,touches_fromWords,touches_window,beq_self_eq_true]
     | simp [touches,refreshAll,Operation.foldOperands,Operation.traverse,changed])
 
 set_option maxHeartbeats 0 in

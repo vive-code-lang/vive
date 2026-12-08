@@ -29,6 +29,7 @@ private theorem integer (m : r.Typed g.slots) (a : Arg) : g.intArg t src assign 
   cases a <;> simp [ReadMap.argument,Env.intArg,view m.words,m.words.width]
 
 private theorem cleared (r : ReadMap) : r.operand .clear = id := rfl
+private theorem address (r : ReadMap) : r.operand .address = id := rfl
 private theorem written (r : ReadMap) : r.operand .write = id := rfl
 private theorem taken (r : ReadMap) : r.operand .take = id := rfl
 
@@ -44,6 +45,6 @@ theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) 
   all_goals
     simpa only [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,ScalarOp.traverse,
       pure_bind,Id.run,Shape,Scalar,Destination,Object,Host,Protocol,Bank,view m.places,projection m.places,
-      source_domain m,integer m,literal,List.mapM_id,List.map_id,Bool.false_eq_true,if_true,if_false,cleared,written,taken] using h
+      source_domain m,integer m,literal,List.mapM_id,List.map_id,Bool.false_eq_true,if_true,if_false,cleared,written,taken,address] using h
 
 end Vive.Core.Typing.Allocation

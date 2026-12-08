@@ -25,6 +25,15 @@ theorem Realizes.host_cost (st : Realizes g f s) (forms : RecordForms g.records)
     have refs := sources reads
     have shape := types.1
     cases op <;> operand_facts at refs
+    case table d home rows =>
+      have items : ∀ i ∈ rows, (row g f)[i]!.kind = some .bytes := by
+        intro i hit
+        rw [refs.1 i hit,shape.2.2 i hit]
+        rfl
+      have old : disposable g.records (.data (layout g.records (g.ty d))) := by rw [shape.1]; rfl
+      have plain := row_disposable (st.write_bound types (i := d) (by write_port; simp)) old
+      simp only [FrameOccupancy.Composition.host,if_pos items,FrameOccupancy.Composition.received_some,plain]
+      rfl
     case textEq => rfl
     case field d i name member j =>
       obtain ⟨ts,prod,idx⟩ := host_field_layout forms shape
