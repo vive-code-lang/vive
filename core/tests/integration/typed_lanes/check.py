@@ -56,6 +56,41 @@ def sobel_frames():
 
 
 def map_frames():
+    cases = [
+        (0, 1, 72, 0, 144), (1, 1, 3, 0, 67), (1, 0, 2, 0, 66),
+        (0, 1, 3, 0, 67), (0, 1, 72, 3, 113), (1, 0, 72, 0, 115),
+        (0, 1, 72, 1, 136), (0, 1, 72, 16, 0),
+        (1, 0, 68, 0, 135), (1, 1, 68, 0, 132),
+    ]
+    for dest, source, pitch, start, n in cases:
+        bank = bytes((13 * i + 23) % 256 for i in range(n))
+        after = bytearray(bank)
+        ok = True
+        for i in range(start, 16):
+            a, b = dest * pitch + i * 4, source * pitch + i * 4
+            if max(a, b) + 4 > n:
+                ok = False
+                break
+            x, y = (int.from_bytes(after[p:p+4], "little") for p in (a, b))
+            after[a:a+4] = ((x + y) & 0xffffffff).to_bytes(4, "little")
+        yield Frame("add_rows", (), bank, (dest, source, pitch, start), ok, bytes(after))
+        if pitch == 68:
+            tags = all(j * pitch + 64 < n and bank[j * pitch + 64] for j in (dest, source))
+            yield Frame("tagged_rows", (), bank, (dest, source), tags, bytes(after) if tags else bank)
+
+    bank = struct.pack("<I", 1) * 18
+    shifted = pow(17, -1, 2**62)  # 68 * shifted wraps to 4.
+    yield Frame("wrapped_rows", (), bank, (shifted, 0), True, struct.pack("<18I", *range(1, 18), 1))
+    yield Frame("last_row", (), bank, ((2**64 - 1) // 68, 0), False, bank)
+
+    bank = bytes(47 * i % 256 for i in range(93))
+    for first, second in [(1, 47), (47, 2)]:
+        after = bytearray(bank)
+        for i in range(0, 46, 2):
+            a, b = first + i, second + i
+            after[a:a+2] = max(after[a:a+2], after[b:b+2])
+        yield Frame("brighten", (), bank, (first, second), True, bytes(after))
+
     for first, count in ((0, 14), (0, 15), (13, 15), (17, 15)):
         after = bytes(i << 4 if first <= i < 16 else 0 for i in range(17))
         ok = count == 14 or first > 16

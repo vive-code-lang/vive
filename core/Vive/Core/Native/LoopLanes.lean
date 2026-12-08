@@ -103,6 +103,11 @@ private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
     if wholeRows || (move matches some .paired) then
       lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
     lines := lines.push "#endif"
+  -- Expand only the inner group of a proved row. The host can then
+  -- combine its stores even in a cold arm of a profiled function.
+  if plan.mapExtent matches .rows _ _ _ true then
+    if let .fixed lanes := schedule.batch then
+      lines := lines ++ #["#if defined(__GNUC__)", s!"#pragma GCC unroll {lanes}", "#endif"]
   let some period := schedule.period |
     return lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
   let mut step := toString period
@@ -349,6 +354,30 @@ private def enough (e : Emitter) (plan : Plan e.proc) (minimum : Nat) : String :
   let stop := e.arg plan.limit
   s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"
 
+/-- On short rows, test both extents and independence once. Reuse
+    the ordinary staged group so every checked expression lowers alike. -/
+private def wholeRow? (e : Emitter) (plan : Plan e.proc) (schedule : Grouping)
+    (clipped : Thunk String) : Option (Array String) := do
+  let .rows dst src size proven := plan.mapExtent | none
+  let step := plan.naturalBatch
+  let origin := fun (s : Span) => s.base.elim "0" (·.expr e.arg)
+  let len := s!"(uint64_t){e.place dst.view}.len"
+  let bytes := size * dst.scale
+  let cursor := e.place plan.counter
+  let chunk : Nat → Option (Array String) := fun width => do
+    let batch := if width == step then Batch.fixed width else .fitted (toString width)
+    let body ← group? e plan #[] {schedule with batch}
+    return body ++ plan.cursors.map fun i => s!"      {e.place i} += {width};"
+  let tail := size % step
+  let mut lines := #[s!"      while ({cursor} < {size-tail}) " ++ "{"] ++ (← chunk step) ++ #["      }"]
+  if tail > 0 then lines := lines ++ (← chunk tail)
+  if proven then return lines
+  return #[
+    s!"  const uint64_t a = {origin dst}, b = {origin src};",
+    "  const uint64_t last = a < b ? b : a, gap = last - (a < b ? a : b);",
+    s!"  if (!{cursor} && {len} >= {bytes} && last <= {len} - {bytes}) " ++ "{",
+    s!"    if (gap - UINT64_C(1) >= {bytes-1}) " ++ "{"] ++ lines ++ #["    }", "  } else", clipped.get]
+
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
 private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) (share : Bool) : String := Id.run do
@@ -483,7 +512,11 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     s!"      const uint64_t lane_batch = lane_count < {cap} ? lane_count : {cap};"
   if let some cap := limit then
     lines := lines ++ #["  while (lane_count) {", bounded s!"UINT64_C({cap})"]
-  else if fitted then return block (lines ++ direct body)
+  else if fitted then
+    let ordinary := Thunk.mk fun _ => block (lines ++ direct body)
+    if move.isNone && paired.isNone then
+      if let some whole := wholeRow? e plan schedule ordinary then return block whole
+    return ordinary.get
   else
     let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
     let checked := schedule.batch matches .checked _

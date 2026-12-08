@@ -123,6 +123,7 @@ inductive MapExtent where
   | separate
   | clipped
   | batch (width : Nat) (fromZero : Bool)
+  | rows (dst src : Span) (count : Nat) (admitted : Bool)
   deriving BEq
 
 /-- A lane plan enters at the source test and resumes it at the first
@@ -730,6 +731,30 @@ def Plan.compactionWidth? (plan : Plan p) : Option Nat := do
   guard (plan.body.reads.any dst.compacts && plan.stridedMapCandidate)
   return 64 / dst.layout.bytes
 
+/-- Amortize the two range tests across several groups. Stage at most
+    one group per lane of the ordinary loop's possible scalar tail. -/
+private def Plan.shortRows? (plan : Plan p) (size width : Nat) : Option MapExtent := do
+  guard (2 * width < size && size ≤ width * width && plan.writebacks.isEmpty)
+  let (dst,_) ← plan.body.singleStore?
+  -- Byte stores already address the individual elements directly.
+  guard (dst.layout.bytes > 1)
+  let src ← plan.body.reads.find? (·.base != dst.base)
+  guard (src.sameStep dst && src.cursor == plan.counter && dst.cursor == plan.counter &&
+    src.offset == 0 && dst.offset == 0 && plan.body.requiredSpans.all fun s => s == src || s == dst)
+  return .rows dst src size false
+
+private def originArg? : Option Capture → Option Arg
+  | none => some (.lit 0)
+  | some b => if b.scale == 1 && b.divisor == 1 then some (.reg b.axis) else none
+
+/-- Use entry facts only for windows measured in the original coordinates. -/
+def Plan.resolveRows (plan : Plan p) (admit : Nat → Arg → Arg → Nat → Bool) : Plan p := Id.run do
+  let .rows dst src size _ := plan.mapExtent | return plan
+  let some x := originArg? dst.base | return plan
+  let some y := originArg? src.base | return plan
+  unless admit dst.view x y (size * dst.scale) do return plan
+  return {plan with mapExtent := .rows dst src size true}
+
 /-- At most one complete batch can run when the limit is below twice
     the batch size. Test that batch directly and leave any tail to the
     header. Longer maps can clip the exclusive endpoint in element units. -/
@@ -742,6 +767,8 @@ private def Plan.chooseExtent (plan : Plan p) (stored : StoredWord.Plan p) : Map
   let width := min plan.groupWidth upper
   let single := 1 < width && upper < 2 * width
   unless single || plan.wideStreams do return .separate
+  if plan.limit matches .lit _ then
+    if let some rows := plan.shortRows? upper width then return rows
   unless plan.body.requiredSpans.all (fun s =>
       s.cursor == plan.counter && s.contiguous && s.base.isNone && s.offset == 0 &&
       [1,2,4,8].contains s.layout.bytes && p.occupiedAt plan.header s.view) do return .separate

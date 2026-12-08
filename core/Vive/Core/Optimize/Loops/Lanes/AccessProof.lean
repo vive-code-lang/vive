@@ -74,6 +74,46 @@ theorem clip_common_cursor (spans : List Span) (f : Preflight) (cursor stop : Na
     simp only [List.foldl_cons, clip]
     exact ih (fun t member => common t (by simp [member])) _
 
+/-- Unsigned subtraction at zero admits coincident row origins. -/
+theorem row_gap_pred (d width : UInt64) (nonempty : width ≠ 0) :
+    width - 1 ≤ d - 1 ↔ d = 0 ∨ width ≤ d := by
+  have := d.toNat_lt
+  have := width.toNat_lt
+  simp [UInt64.le_iff_toNat_le,←UInt64.toNat_inj,UInt64.toNat_sub] at *
+  omega
+
+private theorem row_origins (a b : UInt64) :
+    (max a b).toNat = max a.toNat b.toNat ∧
+    (max a b - min a b).toNat = max a.toNat b.toNat - min a.toNat b.toNat := by
+  rw [show max a b = if a ≤ b then b else a from rfl,show min a b = if a ≤ b then a else b from rfl]
+  have := a.toNat_lt
+  have := b.toNat_lt
+  split <;> simp [UInt64.toNat_sub,UInt64.le_iff_toNat_le] at * <;> omega
+
+/-- At a common cursor the guard admits equal starts (see
+    `Span.sameStride_pointwise`) or disjoint envelopes (`Span.envelope_covers`). -/
+theorem Span.row_separation (s t : Span) (step : s.sameStep t) (offset : s.offset = t.offset)
+    (a b width : UInt64) (first lanes : Nat) (size : width.toNat = lanes * s.scale) :
+    let d := max a b - min a b
+    let x := s.indexAt a.toNat first
+    let y := t.indexAt b.toNat first
+    (d = 0 ∨ width ≤ d) ↔ x = y ∨ x + lanes * s.scale ≤ y ∨ y + lanes * t.scale ≤ x := by
+  simp only [sameStep,sameStride,contiguous,Bool.and_eq_true,beq_iff_eq] at step
+  obtain ⟨_,⟨⟨ds,_⟩,dt,_⟩,scale⟩ := step
+  rw [scale] at size
+  simp only [UInt64.le_iff_toNat_le,←UInt64.toNat_inj,show (0:UInt64).toNat = 0 from rfl,(row_origins a b).2,size,
+    indexAt,ds,dt,scale,offset]
+  omega
+
+/-- Full fit of both rows without forming a wrapping endpoint. -/
+theorem row_fits (len a b width : UInt64) :
+    (width ≤ len ∧ max a b ≤ len - width) ↔
+      a.toNat + width.toNat ≤ len.toNat ∧ b.toNat + width.toNat ≤ len.toNat := by
+  have := len.toNat_lt
+  have := width.toNat_lt
+  simp only [UInt64.le_iff_toNat_le,UInt64.toNat_sub,(row_origins a b).1]
+  omega
+
 /-- Checking the exclusive limit against each capacity admits the entire
     requested range. This also covers an empty range. -/
 theorem clip_whole (spans : List Span) (f : Preflight) (cursor stop : Nat)

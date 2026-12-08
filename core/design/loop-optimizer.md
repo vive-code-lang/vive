@@ -1181,6 +1181,31 @@ lane is 255 exactly when one of those results is infinite or NaN.
 One comparison then covers them all. Other results keep their own
 checks. [Example with two squared values](../tests/integration/typed_lanes/maps.vive)
 
+For short rows in the same mutable view, one extent check can cover both.
+In [`brighten`](../tests/integration/typed_lanes/maps.vive), the loop
+keeps the larger of two big-endian 16-bit values at each of 23 positions.
+If the later row fits and the starts are equal or at least 46 bytes
+apart, the compiler can stage complete groups and write the tail directly.
+It renders the same expression for every group. The C compiler chooses
+instructions. A shifted overlap runs in source order. A short view or a
+nonzero starting index uses the usual clipped prefix.
+
+In `tagged_rows` the loop starts at zero. Reading the tags after the
+two rows proves both extents. Each start is a multiple of 68, so distinct
+rows cannot overlap. The [entry proof](../Vive/Core/Optimize/Loops/EntrySpan.lean)
+uses facts from successful accesses on every incoming path. It checks
+that neither the ordinal multiplication nor the tag offset can wrap.
+When all three facts hold, the emitter omits the fallback and asks
+the native compiler to unroll the inner group. The compiler can then
+combine its loads and stores even if the enclosing branch is rarely taken.
+
+The [choice of schedule](../Vive/Core/Optimize/Loops/Lanes/Body.lean) is a cost
+estimate. For multi-byte cells, it favors lengths above two groups where
+the number of groups is at most the number of lanes in one group. Byte
+stores use direct addressing. The
+[extent and separation proofs](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
+apply independently of the group size.
+
 A packed store of up to 32 bits can use just the low word through
 several additions, multiplications, subtractions or bitwise operations.
 The planner follows the uses backward. A selection passes the required

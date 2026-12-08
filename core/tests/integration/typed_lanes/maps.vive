@@ -2,6 +2,35 @@ pub imports channels
 import ../../../std/view_fold.vive
 import ../../fixtures/media/planar.vive
 
+fragment AddRows start
+  for i in start..16
+    offset = 4 * i
+    x = bank.u32le[first +% offset]
+    y = bank.u32le[second +% offset]
+    bank.u32le[first +% offset] = (x +% y) & u32.max
+
+# Two rows of one mutable view can coincide or overlap in either direction.
+fn add_rows(edit bank:mutbytes, dest source pitch start:word)
+  first second = dest *% pitch, source *% pitch
+  expand AddRows start
+
+# Multiplication can wrap and move two rows closer together. At index
+# word.max / 68 the product fits, but adding the tag offset wraps.
+static for (name, mask) in [(tagged_rows,255), (wrapped_rows,0xffffffffffffffff), (last_row,0x3c3c3c3c3c3c3c3)]
+  fn name(edit bank:mutbytes, dest source:word)
+    first = (dest & mask) *% 68
+    second = (source & mask) *% 68
+    guard bank[first +% 64] != 0, bank[second +% 64] != 0
+    expand AddRows 0
+
+# A final short group also works for big-endian comparisons.
+fn brighten(edit bank:mutbytes, first second:word)
+  for i in ..23
+    at = i * 2
+    x = bank.u16be[first +% at]
+    y = bank.u16be[second +% at]
+    bank.u16be[first +% at] = max(x y)
+
 # The advancing counter fits a nibble throughout the strict prefix.
 # An inclusive final lap at 16 still refuses the byte store.
 fn tint_through(src:bytes, edit dst:mutbytes, first count:word)

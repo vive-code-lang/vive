@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Difference.Plan
+import Vive.Core.SSA.WordFacts
 
 namespace Vive.Core.Loops.EntrySpan
 
@@ -14,6 +15,30 @@ theorem exact_subtraction {length start count : UInt64} (ordered : start ≤ len
   rw [UInt64.toNat_sub_of_le length start ordered] at h
   have := UInt64.le_iff_toNat_le.mp ordered
   omega
+
+/-- A fitting field at an exact displacement witnesses the preceding bytes. -/
+theorem prefix_of_field {base offset extent : UInt64} {width bytes : Nat}
+    (fits : base.toNat + offset.toNat < 2^64)
+    (access : (base + offset).toNat + width ≤ extent.toNat)
+    (covered : bytes ≤ offset.toNat + width) :
+    base.toNat + bytes ≤ extent.toNat := by
+  rw [UInt64.toNat_add,Nat.mod_eq_of_lt fits] at access
+  omega
+
+/-- Exact products of a common stride are equal or a full stride apart. -/
+theorem stride_separation {a b stride : UInt64}
+    (left : a.toNat * stride.toNat < 2^64) (right : b.toNat * stride.toNat < 2^64) :
+    let x := (a * stride).toNat
+    let y := (b * stride).toNat
+    x = y ∨ x + stride.toNat ≤ y ∨ y + stride.toNat ≤ x := by
+  dsimp only
+  rw [UInt64.toNat_mul,UInt64.toNat_mul,Nat.mod_eq_of_lt left,Nat.mod_eq_of_lt right]
+  have apart {i j : Nat} (h : i < j) : i * stride.toNat + stride.toNat ≤ j * stride.toNat := by
+    simpa only [Nat.succ_mul] using Nat.mul_le_mul_right stride.toNat (Nat.succ_le_of_lt h)
+  rcases Nat.lt_trichotomy a.toNat b.toNat with h | h | h
+  · exact .inr (.inl (apart h))
+  · exact .inl (by rw [h])
+  · exact .inr (.inr (apart h))
 
 theorem field_in_window {first count stride phase width extent lap : Nat}
     (preflight : first + count*stride ≤ extent) (member : lap < count)
@@ -67,6 +92,7 @@ structure Edges where
 structure Context (p : CheckedProc) where
   edges : Thunk Edges
   gaps : GapPlan.Plan p
+  ranges : Thunk SSA.WordFacts.Context
 
 private def index (p : CheckedProc) (effects : EffectPlan) : Edges := Id.run do
   let mut preds := Array.replicate p.code.size []
@@ -79,7 +105,7 @@ private def index (p : CheckedProc) (effects : EffectPlan) : Edges := Id.run do
   return ⟨preds,effects.atProc p⟩
 
 def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {}) : Context p :=
-  ⟨Thunk.mk fun _ => index p effects,gaps⟩
+  ⟨Thunk.mk fun _ => index p effects,gaps,Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]⟩
 
 private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
     Option Vive.Analysis.Difference.Value := do
@@ -97,6 +123,39 @@ private def demand? (p : CheckedProc) (pc : Nat) : Goal → Option GapPlan.Deman
 private structure Memo where
   answers : Std.HashMap (Nat × Goal) Bool := {}
   remaining : Nat := 0
+  words : SSA.WordFacts.Cache := {}
+
+private def upper (c : Context p) (pc : Nat) (w : SSA.Word) : StateM Memo Nat := do
+  let (fact,words) := (SSA.WordFacts.factsAt c.ranges.get pc w).run (← get).words
+  modify fun m => {m with words}
+  return fact.high.toNat
+
+/-- Peel one literal operand from a commutative word operation. -/
+private def literalSide? (p : CheckedProc) (result : SSA.Value) :
+    Option (Bin × Nat × SSA.Word × Nat) := do
+  let .result pc _ true := result | none
+  let .step (.bin f _ x y) .. := p.graph.sites[pc]!.instruction | none
+  guard (f matches .add | .mul)
+  if let some (.literal k) := y.value? then return (f,pc,x,k.toNat)
+  let some (.literal k) := x.value? | none
+  return (f,pc,y,k.toNat)
+
+private def fieldCovers (c : Context p) (base count scale : SSA.Value)
+    (index : SSA.Word) (width : Nat) : StateM Memo Bool := do
+  let .literal n := count | return false
+  let .literal k := scale | return false
+  let some pos := index.value? | return false
+  let bytes := n.toNat * k.toNat
+  if pos == base then return bytes ≤ width
+  let some (.add,pc,x,phase) := literalSide? p pos | return false
+  if x.value? != some base || bytes > phase + width then return false
+  return (← upper c pc x) + phase < UInt64.size
+
+/-- Any two exact multiples are equal or at least one unit apart. -/
+private def multiple (c : Context p) (v : SSA.Value) : StateM Memo Nat := do
+  if let .literal n := v then return n.toNat
+  let some (.mul,pc,x,step) := literalSide? p v | return 1
+  return if (← upper c pc x) * step < UInt64.size then step else 1
 
 /-- An SSA comparison contributes order on its taken edge. Use a stronger
     endpoint to answer a demand, or keep walking the original demand. -/
@@ -117,7 +176,7 @@ mutual
     if m.remaining == 0 then return false
     -- A cyclic premise supplies no proof. Independent incoming edges must
     -- each supply a finite derivation of the same requested fact.
-    set ({answers := m.answers.insert (pc,g) false, remaining := m.remaining-1} : Memo)
+    set {m with answers := m.answers.insert (pc,g) false, remaining := m.remaining-1}
     let incoming := c.edges.get.predecessors[pc]!
     let known ← if incoming.isEmpty then pure false else incoming.allM fun e => onEdge c pc e g
     modify fun m => {m with answers := m.answers.insert (pc,g) known}
@@ -147,6 +206,8 @@ mutual
             if divisor.value? == some step then return true
         if let .window view base count scale := g then
           match op with
+          | .byteLoad _ v i layout | .byteStore v i _ layout =>
+            if v.home == view && (← fieldCovers c base count scale i layout.bytes) then return true
           | .len d v =>
             if count == .result pc d.home true && v.home == view && scale == .literal 1 && base == .literal 0 then
               return true
@@ -187,6 +248,24 @@ private def obligation (p : CheckedProc) (r : Region) (t : Trip) (s : Span) : Op
   return .window s.view base count (.literal s.step.toNat.toUInt64)
 
 private def initial (p : CheckedProc) : Memo := {remaining := 8 * min 512 (p.code.size+1)}
+
+/-- Discharge both extent and independence for fixed-width windows of
+    one view. Their starts may coincide. Check every external entry. -/
+def coversRows (c : Context p) (r : Region) (counter view : Nat) (dst src : Arg) (bytes : Nat) : Bool := Id.run do
+  let some first := entryValue? p r (.reg counter) | return false
+  let some x := entryValue? p r dst | return false
+  let some y := entryValue? p r src | return false
+  if r.entries.isEmpty || bytes ≥ UInt64.size then return false
+  let proof : StateM Memo Bool := do
+    if x != y then
+      let a ← multiple c x
+      let b ← multiple c y
+      if Nat.gcd a b < bytes then return false
+    let fits := fun v => Goal.window view v (.literal bytes.toUInt64) (.literal 1)
+    r.entries.allM fun edge => do
+      unless ← onEdge c r.header edge.edge (.order first (.literal 0)) do return false
+      return (← onEdge c r.header edge.edge (fits x)) && (← onEdge c r.header edge.edge (fits y))
+  return proof.run' (initial p)
 
 /-- A complete-cell window covers an active access at the product of
     its index and stride when the stride also holds the entire field. -/
