@@ -17,11 +17,13 @@ theorem fold_preserves {P : β → Prop} (xs : List α) (init : P b)
   | cons x xs ih => exact ih (step x (by simp) _ init) (fun y hy => step y (by simp [hy]))
 
 private theorem explicit_sound (valid : Valid v f) (hit : f.explicit a b = some n) : v a+n ≤ v b := by
+  have holds := valid.gaps
   unfold Facts.explicit at hit
-  obtain ⟨g,found,h⟩ := Option.map_eq_some'.mp hit
-  have matchKey := List.find?_some found
-  obtain ⟨l,r⟩ := Bool.and_eq_true_iff.mp matchKey
-  simpa [Gap.Holds,beq_iff_eq.mp l,beq_iff_eq.mp r,h] using valid.gaps g (List.mem_of_find?_eq_some found)
+  generalize f.gaps = gs at hit holds
+  induction gs with
+  | nil => contradiction
+  | cons g rest ih =>
+    cases h : g.low == a && g.high == b <;> simp_all [Facts.explicit.find,Gap.Holds]
 
 theorem bound_sound (zero : v .zero = 0) (valid : Valid v f)
     (hit : f.bound a b = some n) : v a+n ≤ v b := by

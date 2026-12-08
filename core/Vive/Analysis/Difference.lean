@@ -64,8 +64,11 @@ instance : LawfulBEq Facts where
     change (g == g && d == d) = true
     simp
 
-def Facts.explicit (f : Facts) (a b : Value) :=
-  (f.gaps.find? fun e => e.low == a && e.high == b).map Gap.width
+def Facts.explicit (f : Facts) (a b : Value) := find f.gaps
+where
+  find : List Gap → Option Nat
+    | [] => none
+    | g :: gs => if g.low == a && g.high == b then some g.width else find gs
 
 def Facts.bound (f : Facts) (a b : Value) : Option Nat :=
   match f.explicit a b with
