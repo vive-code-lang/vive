@@ -550,9 +550,9 @@ private def bindOutput (name : Token) (ty : String) (callResult := false) : Comp
       let names := assignmentTargets (← get).cursor.tokens
       modify fun s => {s with assignmentTargets := some names}
       pure names
-  if targets.contains name.text then return ← bindLocal name ty
-  let slot ← declare name ty
-  if callResult then beginResult name.toSite slot ty
+  let before := (← get).locals.size
+  let slot ← if targets.contains name.text then bindLocal name ty else declare name ty
+  if callResult && (← get).locals.size != before then beginResult name.toSite slot ty
   return slot
 
 /-- Implicit destinations can reuse lexical places, but never a temporary

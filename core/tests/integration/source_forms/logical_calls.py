@@ -48,10 +48,11 @@ private fn read_small i =>
 fn caller n -> sum accepted refused
   sum accepted refused = ..0
   for i in ..n
-    if try read_small(i, part)
-      sum += amount(item(part))?
-      accepted += 1
-    else refused += 1
+    if !try read_small(i, part)
+      refused += 1
+      part = 0
+    else accepted += 1
+    sum += amount(item(part))?
 """
     fn = export(work, source, [WORD])
     assert observe(fn, 5) == (6, 3, 2)

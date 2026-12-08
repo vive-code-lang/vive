@@ -24,9 +24,10 @@ private def needsPlace (key : String) : Read Bool := do
 
 private def inferOutput (key ty : String) (site : Option Site := none) : Read String := do
   unless (← get).scope.inner do return ← introduce key ty
-  if (← read).shared.get.contains key then return ← ensure key ty
-  let place ← introduce key ty
-  if let some s := site then beginResult s place ty
+  let before := (← get).program.locals.size
+  let place ← if (← read).shared.get.contains key then ensure key ty else introduce key ty
+  if let some s := site then
+    if (← get).program.locals.size != before then beginResult s place ty
   return place
 
 /-- A vacant position has the type selected for the formal. For a

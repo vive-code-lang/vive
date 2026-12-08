@@ -133,7 +133,7 @@ fn settle(val balance, amount) -> left short
 
 **An output is live as soon as you assign it.** If `-> total` is success-only, do not set `total = 0` and accumulate into it across fallible steps. Use `acc := 0`, update `acc`, then `return acc`. Use `-> total ! total` only when the caller really needs partial progress.
 
-At joins, read only places live on every edge. Restore loans and owners before looping. For `if try f(src, x)` requiring a vacant x, `drop x` after use on every live back edge, even for words. Join different owners with a variant or finish paths separately.
+At joins, read only places live on every edge. Restore loans and owners before looping. If `if try f(src, x)` introduces a scalar `x` inside a loop, it starts vacant on every visit, even when the refusal arm assigns it. For an existing place that must be vacant, `drop x` after use on every live back edge. Join different owners with a variant or finish paths separately.
 
 ## 3. Choose arithmetic before writing expressions
 

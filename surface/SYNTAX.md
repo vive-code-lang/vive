@@ -386,8 +386,8 @@ two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
 A call inside a loop can introduce a scalar local in its result position.
-Here each visit to `read_small` starts with a fresh `part`, and the
-successful call makes `part` available to the sum.
+Here each visit to `read_small` starts with a vacant `part`. On refusal
+the branch supplies the value used by the sum.
 
 ```vive
 places: word
@@ -398,10 +398,14 @@ fn read_small i =>
 fn subtotal n =>
   sum = 0
   for i in ..n
-    if try read_small(i, part)
-      sum += part
+    if !try read_small(i, part)
+      part = 0
+    sum += part
   return sum
 ```
+
+If you declare `part` separately, the call needs that existing place
+vacant on every visit. Use `drop part` after its last use in the loop.
 
 A loop can also pass a freshly returned value directly to a reader, as in
 `sum += weight(make_piece(i)?)?`. Each visit gives `make_piece` a vacant
