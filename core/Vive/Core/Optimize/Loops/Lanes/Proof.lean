@@ -29,9 +29,15 @@ def Inputs.word (input : Inputs) (slot : Nat) : Option UInt64 := do
   guard (index < UInt64.size)
   return index.toUInt64
 
+def Inputs.extent (input : Inputs) (slot : Nat) : Option UInt64 := do
+  return (← (readByteView input.slots slot).toOption).length.toUInt64
+
+def Inputs.origin? (input : Inputs) (origin : Origin) : Option UInt64 :=
+  origin.resolve (fun t => Capture.read? t input.word) input.extent
+
 def Span.address? (span : Span) (input : Inputs) : Option (ByteView × UInt64) := do
   let view ← (readByteView input.slots span.view).toOption
-  let origin ← span.base.elim (some 0) (fun t => Capture.read? t input.word)
+  let origin ← span.base.elim (some 0) input.origin?
   let index := span.indexAt origin.toNat (← input.word span.cursor).toNat
   guard (index < UInt64.size && index + span.layout.bytes ≤ view.length)
   return (view, index.toUInt64)
@@ -87,7 +93,7 @@ def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
   | .fromInt32 p signed x => do
     return (← IEEE.fromInt32? p signed (← x.eval? input terms)).toNat.toUInt64
   | .trunc p k x => do IEEE.Ambient.truncate? p k (raw p (← x.eval? input terms))
-  | .extent slot => do return (← (readByteView input.slots slot).toOption).length.toUInt64
+  | .extent slot => input.extent slot
   | .zeros side x => do return side.count (← x.eval? input terms)
   | .magnitude x => do return wordMagnitude (← x.eval? input terms)
   | .binary op x y => do return op.eval (← x.eval? input terms) (← y.eval? input terms)

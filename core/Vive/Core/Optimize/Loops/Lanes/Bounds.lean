@@ -87,7 +87,7 @@ def liveSpans (input : Inputs) (spans : List Span) : Prop :=
   ∀ s ∈ spans, (s.address? input).isSome
 
 private theorem Span.index_bound (s : Span) (live : (s.address? input).isSome) :
-    ∃ origin cursor, s.base.elim (some 0) (fun t => Capture.read? t input.word) = some origin ∧
+    ∃ origin cursor, s.base.elim (some 0) input.origin? = some origin ∧
       input.word s.cursor = some cursor ∧ s.indexAt origin.toNat cursor.toNat < UInt64.size := by
   obtain ⟨_,hit⟩ := Option.isSome_iff_exists.mp live
   simp only [Span.address?,Option.bind_eq_bind,Option.pure_def,Option.bind_eq_some] at hit
@@ -422,11 +422,11 @@ private theorem Body.factor_read (body : Body) (computed : body.values? input = 
       simp_all [Capture.read?,Capture.apply,Value.eval?,IR.Bin.eval,UInt64.mul_comm]
 
 private theorem Span.address_add (s : Span) (live : (s.address? input).isSome)
-    (base : s.base = some a) (origin : Capture.read? a input.word = some x)
+    (base : s.base = some (.word a)) (origin : Capture.read? a input.word = some x)
     (step : Capture.read? ⟨s.cursor,s.scale,s.divisor⟩ input.word = some y) :
     x.toNat + y.toNat < UInt64.size := by
   obtain ⟨_,z,h,word,inside⟩ := s.index_bound live
-  simp [base,origin] at h
+  simp [base,origin,Inputs.origin?,Origin.resolve] at h
   rw [← h] at inside
   simp [Capture.read?,word] at step
   subst y

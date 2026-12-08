@@ -126,7 +126,9 @@ private def retainStream (effects : EffectPlan) (p : Lanes.Plan proc) (region : 
     (ordered : Option (Ordered.Plan proc)) (proved : Nat → Bool) : Bool := Id.run do
   let spans := p.body.requiredSpans
   let origins := spans.foldl (fun (vs : Std.HashSet Nat) s =>
-    if s.base.any (fun b => b.scale != 1 || b.divisor != 1) then vs.insert s.view else vs) {}
+    match s.base with
+    | some (.word b) => if b.scale != 1 || b.divisor != 1 then vs.insert s.view else vs
+    | _ => vs) {}
   if origins.isEmpty then return false
   -- Price capture against the accesses it can improve. An unresolved
   -- lookup in a different view does not justify clipping these streams.

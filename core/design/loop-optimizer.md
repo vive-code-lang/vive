@@ -851,6 +851,14 @@ accesses. If a range fails to fit, the original loop preserves
 wrapping byte offsets, checked cell offsets and any earlier writes.
 
 Two streams can have different starting positions. For example,
+[`copy_after_extent`](../tests/integration/typed_lanes/maps.vive)
+writes at `src.len +% i`. The length can serve as the origin if
+the whole view stays live and keeps its extent across the loop.
+The transfer guard in the loop report includes that length. Subtracting a sum like
+`src.len +% i` must account for both terms, so that form keeps
+the scalar path.
+
+An origin can also be a scaled word.
 [`double_row`](../tests/integration/typed_lanes/words.vive)
 writes at `row *% 2 +% i` and reads at
 `(row >> 1) *% 4 +% (i >> 1)`. The first term in each address

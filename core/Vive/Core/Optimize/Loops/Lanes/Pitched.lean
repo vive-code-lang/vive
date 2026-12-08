@@ -49,7 +49,7 @@ private def Lap.coordinates? (lap : Lap) (row : Nat) (s : Span) : Option (Arg ×
     let .term k := v | none
     let .binary .mul x y ← lap.body.terms[k]? | none
     if x == .input row then y.arg? else if y == .input row then x.arg? else none
-  let base ← s.base
+  let .word base ← s.base | none
   guard (base.scale == 1 && base.divisor == 1)
   let v ← lap.read (.reg base.axis)
   if let some pitch := step v then return (pitch,.lit 0)
@@ -156,11 +156,6 @@ private def Plan.simpleRow (plan : Plan p) :=
 
 private def Span.sameRow (a b : Span) :=
   a.contiguous && b.contiguous && a.view == b.view && a.layout == b.layout && a.offset == 0 && b.offset == 0
-
-private def Span.rowOrigin? (s : Span) : Option Arg :=
-  match s.base with
-  | none => some (.lit 0)
-  | some c => if c.scale == 1 && c.divisor == 1 then some (.reg c.axis) else none
 
 /-- The seed's column bound counts complete cells in a checked window of
     the same input series. Failures in a clipped row can publish raw cells

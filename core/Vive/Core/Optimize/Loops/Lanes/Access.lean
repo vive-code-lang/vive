@@ -11,13 +11,25 @@ def Capture.apply (c : Capture) (x : UInt64) := (x / c.divisor.toUInt64) * c.sca
 def Capture.read (c : Capture) (f : Nat → UInt64) := c.apply (f c.axis)
 def Capture.read? (c : Capture) (f : Nat → Option UInt64) := (f c.axis).map c.apply
 
+/-- The origin of a stream is known at loop entry. Its value can come
+    from a scaled frame word or the length of a live view. -/
+inductive Origin where
+  | word (term : Capture)
+  | extent (view : Nat)
+  deriving DecidableEq, Hashable, Repr
+
+def Origin.resolve {α} (origin : Origin) (term : Capture → α) (extent : Nat → α) : α :=
+  match origin with
+  | .word c => term c
+  | .extent view => extent view
+
 /-- A checked byte access indexed by one advancing cursor and an optional
-    invariant frame word. Floor division represents repeated samples. -/
+    invariant origin. Floor division represents repeated samples. -/
 structure Span where
   view : Nat
   cursor : Nat
   offset : Nat := 0
-  base : Option Capture := none
+  base : Option Origin := none
   scale : Nat := 1
   divisor : Nat := 1
   layout : ByteLayout := .u8
@@ -30,7 +42,7 @@ instance : Inhabited Span := ⟨{view := 0, cursor := 0, scaleFits := by decide,
                                 divisorFits := by decide, tailFits := by decide}⟩
 
 private def Span.fromTerm? (view : Nat) (layout : ByteLayout) (offset : Nat)
-    (t : Affine.Term) (base : Option Capture) : Option Span :=
+    (t : Affine.Term) (base : Option Origin) : Option Span :=
   if fit : (0 < t.scale ∧ t.scale < UInt64.size) ∧ (0 < t.divisor ∧ t.divisor < UInt64.size) ∧
       offset + layout.bytes < UInt64.size then
     some ⟨view,t.axis,offset,base,t.scale,t.divisor,layout,fit.1,fit.2.1,fit.2.2⟩
@@ -41,9 +53,9 @@ def Span.project? (view : Nat) (layout : ByteLayout) (index : Affine.Index) (cur
   let make := Span.fromTerm? view layout index.offset
   let capture := fun (t : Affine.Term) (b : Capture) =>
     if cursors.contains t.axis && !cursors.contains b.axis && b.scale < UInt64.size &&
-        0 < b.divisor && b.divisor < UInt64.size then make t (some b) else none
+        0 < b.divisor && b.divisor < UInt64.size then make t (some (.word b)) else none
   match index.base,index.terms with
-  | none,[t] => if cursors.contains t.axis then make t none else none
+  | base,[t] => if cursors.contains t.axis then make t (base.map Origin.extent) else none
   | none,[x,y] => if cursors.contains x.axis then capture x y else capture y x
   | _,_ => none
 
@@ -102,9 +114,9 @@ theorem exact_add_order (x y : UInt64) (fit : x.toNat + y.toNat < UInt64.size) :
 
 /-- Projection evaluates the same affine terms with the invariant one first. -/
 theorem Span.project_index {view layout index cursors s} (hit : project? view layout index cursors = some s)
-    (coord : Nat → Nat) :
-    s.indexAt ((s.base.map (fun b => b.scale * (coord b.axis / b.divisor))).getD 0)
-      (coord s.cursor) = index.eval coord coord := by
+    (coord extent : Nat → Nat) :
+    s.indexAt ((s.base.map (fun o => o.resolve (fun b => b.scale * (coord b.axis / b.divisor)) extent)).getD 0)
+      (coord s.cursor) = index.eval coord extent := by
   unfold project? at hit
   dsimp only at hit
   split at hit <;> try contradiction
@@ -113,7 +125,7 @@ theorem Span.project_index {view layout index cursors s} (hit : project? view la
     repeat' first | split at hit | contradiction
   all_goals
     cases Option.some.inj hit
-    simp_all [indexAt,Affine.Index.eval] <;> omega
+    simp_all [indexAt,Affine.Index.eval,Origin.resolve,Function.comp_def] <;> omega
 
 /-- The last lane bounds every earlier lane, including every byte of a
     packed element. A duplicated chroma sample has the same address. -/
@@ -144,7 +156,7 @@ theorem Span.envelope_covers (s : Span) {origin first count lane : Nat} (active 
   simp only [indexAt] at *
   omega
 
-abbrev Span.Stream := Nat × Nat × Option Capture × Nat × Nat
+abbrev Span.Stream := Nat × Nat × Option Origin × Nat × Nat
 
 def Span.stream (s : Span) : Span.Stream := (s.view, s.cursor, s.base, s.scale, s.divisor)
 
@@ -293,8 +305,10 @@ private def scaledTerm (scale divisor : Nat) (word : Arg → String) (coordinate
 
 private def scaled (s : Span) := scaledTerm s.scale s.divisor
 
-def Capture.expr (c : Capture) (word : Arg → String) :=
-  scaledTerm c.scale c.divisor word (word (.reg c.axis))
+def Origin.expr (origin : Origin) (arg : Arg → String) :=
+  match origin with
+  | .word c => scaledTerm c.scale c.divisor arg (arg (.reg c.axis))
+  | .extent view => s!"({arg (.reg view)}).len"
 
 /-- A preflighted index in target word arithmetic. -/
 def Span.indexExpr (s : Span) (word : Arg → String) (lane : Option String := none) : String :=

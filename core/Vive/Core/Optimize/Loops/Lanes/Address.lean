@@ -10,7 +10,7 @@ private def displacement? (cursors : Array Nat) (op : Bin) (a b : Affine.Index) 
   guard (op matches .sub)
   let [t] := b.terms | none
   guard (cursors.contains t.axis && !a.terms.any (fun u => cursors.contains u.axis))
-  guard (b.offset == 0 && t.scale < UInt64.size && t.divisor == 1)
+  guard (b.base.isNone && b.offset == 0 && t.scale < UInt64.size && t.divisor == 1)
   a.add? {terms := [{t with scale := UInt64.size - t.scale}]}
 
 /-- Follow only definitions that feed this access. A captured input becomes
@@ -27,6 +27,7 @@ where
     | fuel+1, .term k => do
       if let some saved := (← get)[k]? then return saved
       let result ← match body.terms[k]? with
+        | some (.extent view) => pure (some {base := some view})
         | some (.binary op x y) => do
           let a ← project fuel x
           let b ← project fuel y

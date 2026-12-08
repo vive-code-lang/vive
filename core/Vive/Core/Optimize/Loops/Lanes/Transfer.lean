@@ -23,7 +23,7 @@ structure Transfer where
     cursor. Constant offsets can also use the space through the end of the field. -/
 private def Span.fitsAddend (s : Span) (cursor addend : Value) : Bool :=
   cursor == .input s.cursor && (match addend with
-    | .input home => s.base == some ⟨home,1,1⟩
+    | .input home => s.base == some (.word ⟨home,1,1⟩)
     | .literal n => n.toNat ≤ s.offset + s.layout.bytes
     | _ => false)
 
@@ -58,7 +58,7 @@ def Body.addressSum (body : Body) (x y : Value) (spans : List Span) : Bool :=
   match body.factor? x, body.factor? y with
   | some a, some b => spans.any fun s =>
     let step : Capture := ⟨s.cursor,s.scale,s.divisor⟩
-    (s.base == some a && step == b) || (s.base == some b && step == a)
+    (s.base == some (.word a) && step == b) || (s.base == some (.word b) && step == a)
   | _, _ => false
 
 def Test.fittedMap (test : Test) (body : Body) (bounds : StoredWord.Bounds) : Bool :=

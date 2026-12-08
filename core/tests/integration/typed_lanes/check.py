@@ -128,6 +128,14 @@ def map_frames():
 
     yield Frame("finite_words", (b"\xff" * 64,), bytes(17), (17,), False, b"\x01" * 16 + b"\x00")
 
+    # An extent can anchor a row. Subtracting the extent and cursor
+    # together must retain both terms, even for a descending prefix.
+    src = bytes(range(48))
+    yield Frame("copy_after_extent", (src,), bytes(96), (48,), True, bytes(48) + src)
+    yield Frame("copy_after_extent", (src,), bytes(95), (48,), False, bytes(48) + src[:-1])
+    yield Frame("copy_before_extent", (src,), bytes(128), (48,), True,
+                bytes(32) + src[::-1] + bytes(48))
+
     # The byte offset can wrap. The complete-cell offset must still fit.
     src, dst = bytes(range(32)), b"!" * 32
     for row, first, n, moved in [(1, 1, 6, 6), (1, 1, 7, 6), (0, 3, 6, 5),

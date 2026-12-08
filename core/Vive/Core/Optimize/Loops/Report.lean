@@ -125,8 +125,10 @@ def LaneOutput.ofPlan (v : Lanes.Plan p) (admitted : Bool) : List LaneOutput :=
     ⟨stores, v.samplePeriod?, v.compactionWidth?, v.separationRules admitted i⟩
 
 private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
-  [("view",encode (slot s.view)), ("cursor",encode (slot s.cursor)), ("base",encode (s.base.map (fun c => slot c.axis))),
-   ("baseScale",encode (s.base.map (·.scale))), ("baseDivisor",encode (s.base.map (·.divisor))),
+  let base := s.base.map fun o =>
+    o.resolve (fun c => (slot c.axis,c.scale,c.divisor)) fun v => (slot v ++ ".len",1,1)
+  [("view",encode (slot s.view)), ("cursor",encode (slot s.cursor)), ("base",encode (base.map (·.1))),
+   ("baseScale",encode (base.map (·.2.1))), ("baseDivisor",encode (base.map (·.2.2))),
    ("scale",encode s.scale), ("divisor",encode s.divisor), ("offset",encode s.offset)]
 
 private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=

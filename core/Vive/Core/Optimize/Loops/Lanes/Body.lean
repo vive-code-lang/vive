@@ -584,7 +584,11 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (cursors.contains counter)
   let spans := lap.body.requiredSpans
   guard (spans.all fun s => cursors.contains s.cursor &&
-    s.base.all fun c => lap.frame[c.axis]! == initial[c.axis]! && !cursors.contains c.axis)
+    s.base.all fun
+      | .word c => lap.frame[c.axis]! == initial[c.axis]! && !cursors.contains c.axis
+      | .extent view => p.occupiedAt head view && (match lap.views[view]?.join with
+        | some (.whole root) => root == view
+        | _ => false))
   let fixed := fun (i : Nat) => lap.frame[i]! == initial[i]! || cursors.contains i
   if let .reg i := limit then guard (lap.frame[i]! == initial[i]!)
   let terms := independent lap.body fixed
@@ -706,15 +710,17 @@ private def Plan.shortRows? (plan : Plan p) (size width : Nat) : Option MapExten
     src.offset == 0 && dst.offset == 0 && plan.body.requiredSpans.all fun s => s == src || s == dst)
   return .rows dst src size false
 
-private def originArg? : Option Capture → Option Arg
+def Span.rowOrigin? (s : Span) : Option Arg :=
+  match s.base with
   | none => some (.lit 0)
-  | some b => if b.scale == 1 && b.divisor == 1 then some (.reg b.axis) else none
+  | some (.word c) => if c.scale == 1 && c.divisor == 1 then some (.reg c.axis) else none
+  | some (.extent _) => none
 
 /-- Use entry facts only for windows measured in the original coordinates. -/
 def Plan.resolveRows (plan : Plan p) (admit : Nat → Arg → Arg → Nat → Bool) : Plan p := Id.run do
   let .rows dst src size _ := plan.mapExtent | return plan
-  let some x := originArg? dst.base | return plan
-  let some y := originArg? src.base | return plan
+  let some x := dst.rowOrigin? | return plan
+  let some y := src.rowOrigin? | return plan
   unless admit dst.view x y (size * dst.scale) do return plan
   return {plan with mapExtent := .rows dst src size true}
 
