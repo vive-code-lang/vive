@@ -76,6 +76,8 @@ structure Signature where
   /-- Shared result loans default to this receiver for both a method
       and the indirect provider generated from its declaration. -/
   openReceiver? : Option String := none
+  /-- Local method name in an explicitly bound provider namespace. -/
+  providerMethod? : Option String := none
   deriving Repr, Inhabited
 
 private abbrev Result := Except String

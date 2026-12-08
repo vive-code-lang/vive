@@ -154,6 +154,8 @@ class Visibility:
                 if key.startswith("module/"):
                     for name in module_aliases(value):
                         self.owners["lookup/" + name].setdefault(i, []).append(key)
+            if key.startswith("proc/") and (method := value[0].get("providerMethod")):
+                self.owners["provider/" + method].setdefault(i, set()).add(key)
             self.owners[key][i] = value
         for n, value in native.items():
             self.owners["native/" + n][i] = value
@@ -167,7 +169,7 @@ class Visibility:
     def lookup(self, scope, key):
         values = self.owners.get(key, {})
         matches = self.matches(scope, key)
-        if key.startswith(("lookup/", "overrides/", "member/")):
+        if key.startswith(("lookup/", "overrides/", "member/", "provider/")):
             return sorted({name for i in matches for name in values[i]})
         if key == "overlap":
             owners = [values[i] for i in sorted(matches)]
@@ -242,6 +244,11 @@ def observations(product, lookup, edges, full, tables=frozenset()):
     # Adding a bound interface member can outrank a free procedure, or
     # create a conflict with a method supplied by another interface.
     for receiver, name in product["memberLookups"]:
+        # An explicitly bound namespace offers a procedure under its local
+        # spelling. The candidate's declared input determines applicability.
+        provider = "provider/" + name.partition("<")[0]
+        probes.add(provider)
+        used.update(lookup(provider))
         probes.add(member_key(receiver, name))
         if isinstance(receiver, dict) and "named" in receiver and receiver["named"]["args"]:
             probes.add(member_key(receiver["named"]["name"], name))

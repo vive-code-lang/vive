@@ -1208,6 +1208,14 @@ indexed pair. The caller evaluates `i` once before `n`. A caller holding only `p
 cannot make that edit. If the function takes ownership of the receiver,
 name the function and pass `move pair` explicitly.
 
+A library can offer a shorter spelling for a qualified function.
+For example, the [vector library](../core/std/owned_vector.vive)
+uses `namespace vector for Vector`. If no type-specific method or
+free `push` is in scope, `rows.items.push(move item)?` calls
+`vector_push(edit rows.items, move item)?`. A transparent alias of
+`Vector<T>` works too. If two libraries offer that method for the
+same type, call the function by its full name.
+
 To use the same arithmetic on several integer types, [bind a typed
 method in a declaration loop](design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions).
 

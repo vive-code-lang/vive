@@ -64,7 +64,7 @@ private probe_bucket<K,V> open in owned_map_core.vive edit cells:&slots<Bucket<K
 private probe<K,V> edit cells, mask edit key -> hash pos ! hash pos
   probe_bucket .. ?
 
-namespace map
+namespace map for HashMap
 
 fn reserve<K,V> edit map, additional
   with edit map as ..
@@ -125,10 +125,12 @@ private replace_value<V> resident:&V, edit proposal:V
 
 bind map_merge_values<ReplaceValue,_> replace_value
 
-fn map_put<K,V> edit map take key value ! key value
+namespace map for HashMap
+
+fn put<K,V> edit map take key value ! key value
   invoke map_merge<ReplaceValue,K,V> map key value ?
 
-fn map_insert<K,V> edit map take key value -> inserted ! key value
+fn insert<K,V> edit map take key value -> inserted ! key value
   with edit map as ..
     if try hm_probe(..)
       drop value, key
@@ -137,7 +139,7 @@ fn map_insert<K,V> edit map take key value -> inserted ! key value
     return 1
 
 # A hit returns the resident value. A miss reuses the probe for insertion.
-fn map_get_or_insert<K,V> edit map take key val value -> selected:V ! key
+fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
   with edit map as ..
     if try hm_probe_bucket(..)
       selected = bucket.value
@@ -148,9 +150,11 @@ fn map_get_or_insert<K,V> edit map take key val value -> selected:V ! key
     hm_insert_at .. ?
 
 # Starting with an empty map, interning alone assigns dense, stable IDs.
-fn map_intern<K> edit map:HashMap<K,word> take key -> selected ! key
+fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
   value = map.cells.len
   map_get_or_insert .. ?
+
+namespace
 
 # After deletion, shift a resident into the hole only when it crossed the hole
 # while probing from home. Both distances wrap around the power-of-two table.

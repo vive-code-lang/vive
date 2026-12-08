@@ -24,7 +24,7 @@ arithmetic wrapping
 private mobile record Deque<T> open in owned_deque.vive cells:slots<T> head:word
 private record DequeEntry<T> deq:Deque<T> bucket:word
 
-namespace deque
+namespace deque for Deque
 
 fn init<T> ?deq, cap -> deq
   let cells

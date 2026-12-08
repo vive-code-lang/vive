@@ -49,7 +49,7 @@ theorem resolve_iff (ctx : Context) (s : Scope) (r : Row) : ctx.resolve s r = .o
     exact ⟨fun ⟨i,a⟩ => ⟨a,.inr i⟩,fun ⟨a,i⟩ => ⟨i.resolve_left (other a),a⟩⟩
 
 def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
-  {h with declaration := ctx.types.declaration h.declaration, codeNames := s.codeNames}
+  {h with declaration := s.bindProvider (ctx.types.declaration h.declaration), codeNames := s.codeNames}
 
 def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Callable) (peer : Option String) : Callables :=
   let calls := scope.calls.declare name c ctx.exportedOnly peer

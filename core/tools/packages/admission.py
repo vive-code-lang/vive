@@ -41,7 +41,7 @@ def contracts(image, *, published=None):
     index = {}
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
-    logical_calls = {}
+    frames = {}
     selected_fields = {}
     field_defaults = {}
     vocabulary = []
@@ -53,8 +53,8 @@ def contracts(image, *, published=None):
                 field_defaults[name] = defaults
             proc = d.get("procedure")
             if proc:
-                if words[0] != "private" and (logical := proc["frame"].get("logical")):
-                    logical_calls[proc["name"].partition("<")[0]] = logical
+                if words[0] != "private":
+                    frames[proc["name"].partition("<")[0]] = proc["frame"]
             elif words[0] == "record" and "(" in words:
                 # The checked layout keeps only stored fields. Clients also
                 # observe the selections in the canonical source header.
@@ -71,8 +71,11 @@ def contracts(image, *, published=None):
         s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
         if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
-        if s["name"] in logical_calls:
-            s["logicalCall"] = logical_calls[s["name"]]
+        frame = frames.get(s["name"], {})
+        if method := frame.get("providerMethod"):
+            s["providerMethod"] = method
+        if logical := frame.get("logical"):
+            s["logicalCall"] = logical
         if published is not None:
             bind_edits(m, s, published.get(s["name"], ()))
         for field in ("body", "labels", "locals", "location", "cold"):

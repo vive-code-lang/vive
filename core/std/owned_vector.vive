@@ -8,7 +8,7 @@ type Vector<T> = buffer<T>
 
 places: word
 
-namespace vector
+namespace vector for Vector
 
 fn init<T> ?vec:Vector<T> cap -> vec
   buffer.init vec cap ?

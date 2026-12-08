@@ -81,7 +81,7 @@ def prefixAt? (text : String) (n : Nat) :=
 private theorem same (a b : String) (mask : Std.HashSet Nat) (r : Row) :
     namespaceChange a mask r = namespaceChange b mask r := by
   have eq : (namespacePrefix a r.number r.slice).toOption = (namespacePrefix b r.number r.slice).toOption := by
-    unfold namespacePrefix
+    unfold namespacePrefix Vive.Source.Bodies.namespaceHeader
     split <;> (try split) <;> rfl
   simp only [namespaceChange,eq]
 

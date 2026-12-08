@@ -14,15 +14,24 @@ import Vive.Std.Manifest
 
 namespace Vive.Surface.Frame
 
-/-- Index the first declared member at each spelling of an interface.
-    The rest of the interface is resolved through the same qualifier. -/
-abbrev MemberNames := Std.HashMap String (List (String × String))
+/-- An interface needs its first member at each visible qualifier. A
+    provider contributes each explicitly bound operation under its local name. -/
+inductive MemberKey where
+  | protocol (name : String)
+  | provider (method : String)
+  deriving BEq, Hashable
+
+abbrev MemberNames := Std.HashMap MemberKey (List (String × String))
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
+  if let some method := c.frame.providerMethod? then
+    let key := MemberKey.provider method
+    return ns.insert key ((name,method) :: ns.getD key [])
   let some id := c.frame.member | return ns
   if id.siblings.head? != some id.name then return ns
   let stem := name.dropRight (id.name.length + 1)
-  return ns.insert id.protocol ((stem,id.name) :: ns.getD id.protocol [])
+  let key := MemberKey.protocol id.protocol
+  return ns.insert key ((stem,id.name) :: ns.getD key [])
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
@@ -654,11 +663,11 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
       return flat ++ name.drop stem.length
   none
 
-private def spellings (s : Callables) (protocol : String) : List (String × String) :=
-  s.members.getD protocol [] ++ (s.package.map (fun p => p.members.get.getD protocol [])).getD []
+private def spellings (s : Callables) (key : MemberKey) : List (String × String) :=
+  s.members.getD key [] ++ (s.package.map (fun p => p.members.get.getD key [])).getD []
 
 def firstMember? (s : Callables) (protocol : String) : Option Callable :=
-  (s.spellings (protocol.splitOn ".").getLast!).findSome? fun (label,first) => do
+  (s.spellings (.protocol (protocol.splitOn ".").getLast!)).findSome? fun (label,first) => do
     guard (label == protocol)
     let c ← s.find? (label ++ "_" ++ first)
     guard (c.frame.member.any (·.name == first))
@@ -673,7 +682,7 @@ def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Exc
   let mut found := none
   for r in keys do
     for protocol in s.associated.protocols.getD r {} do
-      for (label,_) in s.spellings protocol do
+      for (label,_) in s.spellings (.protocol protocol) do
         let n := label ++ "_" ++ method
         let some c := s.find? n | continue
         let some id := c.frame.member | continue
@@ -718,7 +727,7 @@ def receiverInput (s : Callables) (c : Callable) (cursor : Cursor) (t : Token) (
   let place := r.fields.foldl (fun x n => Expr.field x (t.toSite.token n)) root
   (place,s.receiverMode c r.ty)
 
-private def receiverHeads (ty : String) : Except String (List String) := do
+def receiverHeads (ty : String) : Except String (List String) := do
   let (name,args) ← Core.typeApplication ty
   if let ("ref",[pointee]) := (name,args) then
     return [name,(← Core.typeApplication pointee).1]
@@ -732,6 +741,27 @@ private def physicalName (root name : String) : Bool :=
     ((Core.reservedTypeName root || ["borrow","fp","int","read","select","value"].contains root) &&
       Source.StorageOp.isVerb name)
 
+/-- Compare the providers of this spelling through the same aliases as
+    an ordinary call. The first live input must match the actual receiver. -/
+private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : String) : Except String (Option String) := do
+  let stem := (method.splitOn "<").head!
+  let mut found := none
+  for (name,_) in s.spellings (.provider stem) do
+    let some c := s.find? name | continue
+    if c.frame.providerMethod? != some stem then continue
+    let some arg := c.frame.formals.find? (·.live) | continue
+    let some ty := arg.type | continue
+    let some t := ({s with parameters := c.typeParams} : Callables).storageType? ty | continue
+    unless (t.referent.receiverBindings? receiver).isSome do continue
+    -- Two import qualifiers can point to the same declaration.
+    let key := (c.modulePath,(name.splitOn ".").getLast!)
+    if let some (other,prior) := found then
+      if other != key then
+        throw s!"ambiguous method '{stem}' on {receiver.spelling} from '{prior}' and '{name}'. Use its full name"
+      if prior <= name then continue
+    found := some (key,name)
+  return found.map fun (_,name) => name ++ method.drop stem.length
+
 /-- Try type-specific methods before the free procedure in the caller's scope. -/
 def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (ty method : String) (allowFree : Bool) (findCall : String → m (Option String))
@@ -741,7 +771,8 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let written ← liftM (receiverHeads spelling)
   let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
   if let some target ← select written then return some target
-  if let some type := s.storageType? ty then
+  let storage := s.storageType? ty
+  if let some type := storage then
     observe type.referent method
     if let some target ← liftM (s.boundMember? ty method type.referent) then return some target
   if let some aliases := s.aliasScope.bind (·.get.toOption) then
@@ -750,7 +781,11 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
       let heads ← liftM (receiverHeads expanded.spelling)
       if let some target ← select (heads.filter (!written.contains ·)) then
         return some target
-  if allowFree then findCall method else pure none
+  unless allowFree do return none
+  if let some target ← findCall method then return some target
+  let some receiver := storage | return none
+  let some name ← liftM (s.providerTarget? receiver.referent method) | return none
+  findCall name
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (call : String) (expand : String → String) (typeOf findCall : String → m (Option String))
@@ -825,7 +860,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
     else
       let target := symbol n
-      let members := if c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
+      let members := if c.frame.providerMethod?.isSome || c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
         then s.members.add target c else s.members
       {s with shared := s.shared.insert target c, members}) scope
 

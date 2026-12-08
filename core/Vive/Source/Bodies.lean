@@ -30,13 +30,19 @@ def isHeaderDirective (s : Substring) :=
 def isNamespace (s : Substring) :=
   s.trimRight == "namespace".toSubstring || (RowHead.begins s ["namespace"] && (LocalNames.typeNamespace? s).isNone)
 
-def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
+def namespaceHeader (path : String) (line : Nat) (s : Substring) : Except String (String × Option String) :=
   match lineTokens s with
-  | ["namespace"] => pure ""
+  | ["namespace"] => pure ("",none)
   | ["namespace",name] =>
-    if Identifier.valid name then pure (name ++ "_")
+    if Identifier.valid name then pure (name ++ "_",none)
     else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+  | ["namespace",name,"for",receiver] =>
+    if Identifier.valid name && Identifier.valid receiver then pure (name ++ "_",some receiver)
+    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace and receiver name"
   | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+
+def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
+  Prod.fst <$> namespaceHeader path line s
 
 abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header
 abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)

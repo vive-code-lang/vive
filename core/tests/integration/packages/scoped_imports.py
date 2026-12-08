@@ -539,6 +539,37 @@ fn close_counter(take c:Count)
     invoke(app, error="Pass 'move c'")
 
 
+def receiver_namespaces(work):
+    storage = "struct Counter<T> value:T\ntype Count = Counter<word>\n"
+    step = "fn step(edit c:Count)\n  c.value +%= 1\n"
+    package(work, "counted", storage + "namespace amber for Count\n" + step)
+    rival = package(work, "rival", "namespace blue\n" + step, "counted")
+    source = """type Local = Count
+fn stage(x:word) -> n:word
+  let c:Local = .(x)
+  c.step()?
+  return c.value
+"""
+    app = package(work, "usingcounts", source, "counted", "rival")
+    args = ("run", "--entry", "stage", "--inputs", "7")
+    assert invoke(app, *args)["result"] == 8
+    (rival / "lib.vive").write_text("namespace blue for Count\n" + step)
+    for cache in ("cache", "cold-rival"):
+        invoke(app, cache=cache, error="ambiguous method 'step'")
+    (app / "lib.vive").write_text(source.replace("c.step()", "amber_step(edit c)"))
+    assert invoke(app, *args)["result"] == 8
+    (app / "lib.vive").write_text(step.replace("+%= 1", "+%= 3") + source)
+    assert invoke(app, *args)["result"] == 10
+    (app / "lib.vive").write_text("""namespace blue for Count
+private finish(take c:Count)
+  drop(c)
+namespace
+fn close(take c:Count)
+  c.finish()?
+""")
+    invoke(app, error="Pass 'move c'")
+
+
 def projected_inputs(work):
     source = "struct Limits start spare:word\nfn read_limits() -> row:Limits = Limits(3, 9)\n"
     lib = package(work, "limits", source)
@@ -725,6 +756,7 @@ if __name__ == "__main__":
         explicit_selections(Path(d))
         packed_diamond(Path(d))
         receiver_calls(Path(d))
+        receiver_namespaces(Path(d))
         projected_inputs(Path(d))
         conversion_input(Path(d))
         scope(Path(d))
