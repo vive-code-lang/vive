@@ -4,6 +4,71 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 477 / contract 490 — Construct rows on demand and borrow them by index
+
+Existing calls and host layouts stay valid. Rebuild a provider archive
+to publish a new `EmptyValue` binding.
+
+- [Construct a list from a pattern](../../surface/SYNTAX.md#construct-records-from-named-inputs)
+  with `let a:word[4] = .(static for i in ..4 => base + i)`.
+  Expressions run in selection order and stop at the first refusal.
+  [Local place bindings](../../surface/SYNTAX.md#name-a-place-and-choose-its-lifetime)
+  can use a computed index. They capture the position once, even if a
+  later statement changes the index. The row name exposes the same
+  selected fields and methods as the full path (VC-002, VC-014, VC-015).
+- [Assemble a table of borrowed regions](../../core/spec/SPEC.md#assembling-borrowed-byte-rows)
+  with `let rows:bytes[] = [header payload[..n]]`. A helper can take
+  `rows`, `rows[i][..width]` or a window of a selected source.
+  The backing stays borrowed through the last use. The table belongs
+  to this call. It cannot escape by borrowing an input (VC-004, VC-005).
+- With [`ids.intern_empty_row(move key, edit rows)?`](../../core/std/owned-collections.md#use-a-hash-map),
+  a key that already has a row skips construction. On an append, the
+  map and vector reserve capacity before calling `EmptyValue<T>()?`.
+  Refusal returns the key and keeps the original residents (VC-003, VC-007).
+- [Visit strided bit selections](../../core/std/primitives.md#bitmaps-over-borrowed-words)
+  with `BitmapStridedWords`. [`ClipBlock`](../../core/std/borrowed-iteration.md#visit-offsets-and-grid-cells)
+  gives the number of evenly spaced positions that fit in the
+  current block (VC-001, VC-012).
+- [C++ hosts](../../core/tests/integration/open_interface/README.md#preserve-host-exceptions)
+  can use `auto invocation = calls.scope()` to give each nested
+  synchronous call its own exception. The enclosing exception is
+  restored even if the inner call throws (VC-003, VC-013).
+
+**Compiler and proofs**
+
+- In a [final host link](../../core/design/packages.md#compile-a-host-export-with-its-callees),
+  a worker with one caller can take its private helpers into the
+  caller’s unit when a fixed input simplifies the worker. The planner
+  pays for any shared copies from the old unit’s allowance. Adding
+  a caller makes the next build reconsider placement (VC-013, VC-016).
+- Specialization sends an ordinary instruction straight to its successor.
+  It keeps one scheduler tick per instruction, including when a step
+  can refuse. [Measure the cost of compiling borrowed rows](../../core/bench/optimizer/README.md)
+  as you increase their number (VC-016).
+- When [checking one generic procedure](../../core/design/checked-declarations.md#check-proof-coverage),
+  the reader includes the exact overrides of a refusal-free default.
+  This lets it prove when the caller receives a result (VC-012, VC-016).
+- Reads, writes and removals in a [word map](../../proofs/lean/obligations/surface.md)
+  can use a bucket from the same probe. All three reuse a proof of
+  where the probe stops and what it returns. For a valid table the
+  probe takes at most 20 Reference steps plus 6 for each occupied
+  bucket it skips. This bound applies to word keys (VC-007, VC-012).
+- A local table can [share one length](../../core/tools/optimizer.md#select-a-borrowed-byte-view)
+  if all its rows have the same proven extent. [Private arrays](../../core/tools/optimizer.md#build-a-batch-before-reading-its-prefix)
+  can skip a fill when every later read stays within the written prefix.
+  [Fresh results](../../core/tools/native.md#native-instructions-and-module-selection)
+  can go into vacant caller storage (VC-003, VC-005, VC-016).
+- The loop planner can group [running AND, OR and XOR](../../core/design/loop-optimizer.md#save-a-running-and-or-or-xor)
+  over 8-, 16- and 32-bit cells. Lean proves the prefix arithmetic.
+  [Bounded accumulators](../../core/bench/optimizer/word-narrow/README.md)
+  can use narrow storage alongside independent floating-point operations.
+  A [floating quotient](../../core/design/loop-optimizer.md#reading-a-lane-schedule)
+  can use bounds from both original integers without changing the order
+  of rounding or suppressing a divide-by-zero exception.
+  The [coverage report](../../core/design/checked-declarations.md#check-proof-coverage)
+  lists the proofs available for each export. Native lowering and the C
+  toolchain have separate obligations (VC-001, VC-016).
+
 ## Draft 476 / contract 489 — Reuse operations across records and libraries
 
 Full procedure names and host layouts stay valid. Repack a library to
@@ -10370,3 +10435,5 @@ Interface review at `f39d22b8431ebb6f0fc94c26a07910a12e579931`: Reviewed returne
 Interface review at `1301db22da3d89c3a49c4519a7f422c4494802f3`: Reviewed draft 475 signed set examples and numeric template scope. The binary64 ceiling and truncation keep their proved formulas.
 
 Interface review at `3f8ae8726766a8c49c324d2faa4f9be366079510`: Reviewed draft 476 source scope, receiver calls, empty values, match continuations, type queries, checked transfers, stable merge, native precision and their paired examples.
+
+Interface review at `1766e25cacafa07d78caa461439536ad5bcf1fb8`: Reviewed draft 477 indexed places, fixed constructors, byte tables and loan endings, generic exits, native result placement, direct successors, checked loop arithmetic and retained library proofs.

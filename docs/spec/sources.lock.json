@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3f8ae8726766a8c49c324d2faa4f9be366079510",
+  "reviewed_commit": "1766e25cacafa07d78caa461439536ad5bcf1fb8",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -335,6 +335,9 @@
     },
     {
       "path": "core/std/owned_hash_map.vive"
+    },
+    {
+      "path": "core/std/empty_value.vive"
     },
     {
       "path": "core/std/owned_hash_set.vive"
@@ -878,6 +881,9 @@
     },
     {
       "path": "core/Vive/Core/Reference/Host.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/HostTable.lean"
     },
     {
       "path": "core/Vive/Core/SlotUseReference.lean"
@@ -5056,6 +5062,9 @@
       "path": "core/tests/unit/LoopEntrySpan.lean"
     },
     {
+      "path": "core/tests/unit/LoopInitializedPrefix.lean"
+    },
+    {
       "path": "core/tests/unit/LoopSelection.lean"
     },
     {
@@ -5470,6 +5479,9 @@
       "path": "core/Vive/Compiler/Optimization/Execution.lean"
     },
     {
+      "path": "core/Vive/Compiler/Optimization/FieldWords.lean"
+    },
+    {
       "path": "core/Vive/Compiler/Optimization/Graph.lean"
     },
     {
@@ -5558,6 +5570,9 @@
     },
     {
       "path": "core/Vive/Core/Native/ScalarC/Tables.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ByteTable.lean"
     },
     {
       "path": "core/Vive/Core/Native/ScalarC/Workers.lean"
@@ -13366,6 +13381,9 @@
       "path": "core/Vive/Core/Optimize/Initialization/Observed.lean"
     },
     {
+      "path": "core/Vive/Core/Optimize/Initialization/Prefix.lean"
+    },
+    {
       "path": "core/Vive/Core/Optimize/Initialization/Written.lean"
     },
     {
@@ -19234,6 +19252,9 @@
       "path": "core/std/bitmap.vive"
     },
     {
+      "path": "core/std/block_steps.vive"
+    },
+    {
       "path": "core/std/byte_scans.vive"
     },
     {
@@ -19253,6 +19274,9 @@
     },
     {
       "path": "core/std/bit_indices.vive"
+    },
+    {
+      "path": "core/tests/integration/integers/strided-bitmap.vive"
     },
     {
       "path": "core/std/byte_io.vive"
@@ -19600,6 +19624,9 @@
       "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Blocks.lean"
     },
     {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Elements.lean"
+    },
+    {
       "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Header.lean"
     },
     {
@@ -19660,5 +19687,5 @@
       "path": "proofs/lean/ViveProofs/Renderer/Objects/Bulk/Fixed.lean"
     }
   ],
-  "review_reason": "Reviewed draft 476 source scope, receiver calls, empty values, match continuations, type queries, checked transfers, stable merge, native precision and their paired examples."
+  "review_reason": "Reviewed draft 477 indexed places, fixed constructors, byte tables and loan endings, generic exits, native result placement, direct successors, checked loop arithmetic and retained library proofs."
 }
