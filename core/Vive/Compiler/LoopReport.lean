@@ -161,7 +161,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         s!"{window t.source} and {window t.destination} cover the prefix",
         "the final lap runs in source order with the live backing and scalar outputs"])
     let fitted := v.fittedMap || v.fittedReduction
-    let groups := Thunk.mk fun _ => Native.LoopLanes.grouping v
+    let groups := Thunk.mk fun _ => Native.LoopLanes.grouping v slots
     let minimum := Native.LoopLanes.minimumCount v groups (if fitted then 1 else o.cost.lanes)
     let minimum := v.maskWidth?.getD minimum
     let minimum := match v.storedPrefix with

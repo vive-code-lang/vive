@@ -24,7 +24,7 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     (cleanups : List (List Nat)) (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let place := LoopLanes.boundPlace e plan
-  let schedule := LoopLanes.grouping plan
+  let schedule := LoopLanes.grouping plan e.slots
   unless plan.fittedMap && !schedule.effects.mayRefuse do return ""
   let scalar := fun batch => LoopLanes.group? e plan writes batch (place := place) (paired := true) (wholeRows := true)
   let rowPlan := if schedule.direct then {schedule with batch := .fitted "columns"} else schedule
@@ -105,7 +105,7 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
   let dest := e.place dst.view
   let place := fun i => if i == dst.view then "tile" else e.place i
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let some scalar := LoopLanes.group? e plan writes (LoopLanes.grouping plan).replay none place | return ""
+  let some scalar := LoopLanes.group? e plan writes (LoopLanes.grouping plan e.slots).replay none place | return ""
   let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => scalar) | return ""
   let whole := s!"{e.arg (.reg plan.counter)} == 0 && {e.arg plan.limit} == VV_IEEE_GROUP"
   let bytes := s!"VV_IEEE_GROUP * {dst.layout.bytes}"

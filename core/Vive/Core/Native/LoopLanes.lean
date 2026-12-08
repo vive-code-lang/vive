@@ -47,6 +47,7 @@ structure Grouping where
   tests : Array Test
   effects : FloatingEffects
   period : Option Nat
+  bindBases : Bool
 
 def Grouping.direct (g : Grouping) := g.batch matches .fitted _
 
@@ -54,19 +55,20 @@ def Grouping.replay (g : Grouping) (lanes := PackedTranspose.recordLanes) : Grou
   let size := if lanes == PackedTranspose.recordLanes then Batch.floating else .fixed lanes
   { g with batch := if g.direct then .fitted size.extent else size }
 
-def grouping (plan : Plan p) : Grouping :=
+def grouping (plan : Plan p) (slots : Array Slot) : Grouping :=
   let effects := plan.floatingEffects
   let compact := plan.compactionWidth?
   let total := plan.fittedMap || plan.fittedReduction
   let direct := total && compact.isNone && !effects.staged
-  -- A table read can start independently in each lap. Expose a complete
-  -- group to the native optimizer, then let the header handle the tail.
+  -- An owned table has its own storage. Let the host unroll these lookups
+  -- over the whole fitted span, including rows shorter than one group.
+  let bindBases := plan.tables.any (fun (i,_) => slots[i]!.ty matches .array .. | .buf ..) && !plan.hasFloat
   let period := (plan.packedWord?.bind PackedWord.period?) <|> plan.samplePeriod? <|> do
-    guard (direct && plan.hasGather && plan.reductions.isEmpty && !plan.hasFloat)
+    guard (direct && plan.hasGather && !bindBases && plan.reductions.isEmpty && !plan.hasFloat)
     return plan.groupWidth
   let batch := if direct then Batch.fitted "lane_count" else
     if effects.staged then .floating else .fixed (compact.getD plan.groupWidth)
-  { effects, period, batch, tests := plan.pendingTests }
+  { effects, period, batch, bindBases, tests := plan.pendingTests }
 
 /-- Short inputs cannot enter a checked conversion or compaction group. -/
 def minimumCount (plan : Plan p) (groups : Thunk Grouping) (minimum : Nat) :=
@@ -169,7 +171,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if plan.body.floatMode == .predicated then return none
   let arg := e.arg
   let mut lines := #[]
-  let ⟨batch, tests, effects, _⟩ := schedule
+  let ⟨batch, tests, effects, _, bindBases⟩ := schedule
   let prechecked := batch matches .checked _
   let guarded := batch matches .guarded
   let count := batch.extent
@@ -179,7 +181,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let casts := effects.mayRefuse && !prechecked && !guarded
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
-  let ⟨initial,source,captured⟩ := PackedLanes.inputs plan place arg "lane_env" (share && !casts)
+  let ⟨initial,source,captured⟩ :=
+    PackedLanes.inputs plan place arg "lane_env" (share && !casts) (fitted && bindBases)
   lines := lines ++ initial
   let mix := fun (x : String) => s!"VV_IEEE_MIX(lane_env, {x})"
   let exprs : Syntax := {
@@ -608,7 +611,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     unit. Other targets still consume the checked, ordered lane schedule. -/
 def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) (branch := false) : String := Id.run do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let groups := Thunk.mk fun _ => grouping plan
+  let groups := Thunk.mk fun _ => grouping plan e.slots
   let orderedBody := ordered e plan writes groups share branch
   let minimum := minimumCount plan groups minimum
   let covered := match plan.mapExtent with

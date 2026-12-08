@@ -99,19 +99,29 @@ structure Inputs where
   source : Nat → String
   word : Arg → String
 
-/-- Capture the incoming values used directly by floating operations:
-    constants, scalar slots and byte-view bases. Reading the pointer
-    leaves all byte accesses inside the admitted lane. -/
+/-- Bind stable byte-view bases on entry. Floating operations also capture
+    their input values under the current environment. All indexed reads
+    stay inside the admitted lane. -/
 def inputs (plan : Plan p) (place : Nat → String) (arg : Arg → String) (env : String)
-    (share : Bool) : Inputs := Id.run do
+    (share : Bool) (bindBases := false) : Inputs := Id.run do
   let address := fun i => place i ++ ".data"
-  unless plan.body.terms.any Term.changesFPStatus do return ⟨#[], address, arg⟩
+  let pointer := fun i =>
+    if plan.body.fields.any (·.1.view == i) then "uint8_t *const" else "const uint8_t *const"
+  unless plan.body.terms.any Term.changesFPStatus do
+    unless bindBases do return ⟨#[],address,arg⟩
+    let mut lines := #[]
+    let mut names : Std.HashMap Nat String := {}
+    for span in plan.body.requiredSpans do
+      let i := span.view
+      if names.contains i then continue
+      let name := s!"lane_base{i}"
+      names := names.insert i name
+      lines := lines.push s!"    {pointer i} {name} = {address i};"
+    return ⟨lines,fun i => names.getD i (address i),arg⟩
   let key := if share then "worker_env" else "vv_ieee_group()"
   let mut lines := #[s!"      const uint64_t {env} = {key};"]
   let mut captures : Std.HashMap String String := {}
-  let view := fun i =>
-    let mutable := plan.body.fields.any (·.1.view == i)
-    (if mutable then "uint8_t *const" else "const uint8_t *const", "VV_IEEE_CAPTURE", address i)
+  let view := fun i => (pointer i, "VV_IEEE_CAPTURE", address i)
   let slots := p.decl.slots.toArray
   let value := fun (v : Value) =>
     let ty := if plan.wordCap v < UInt32.size then "const uint32_t" else "const uint64_t"

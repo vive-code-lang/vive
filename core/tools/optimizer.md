@@ -119,6 +119,12 @@ covers success and refusal.
 
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
+For an indexed read, the loop report gives the table prefix the keys
+can reach. Byte views use bytes. Typed arrays, buffers and slices use
+elements. When an integer lookup uses an owned table and every stream
+fits, the native loop can use the entire span. It reads the byte-view
+base addresses once and keeps the element reads in their original order.
+
 A loop that dispatches on one stable value can use a fitted map for
 each explicit key and for the default. In `selected_word`, mode 3
 flips low bits, mode 5 reads a second stream, and the default XORs
