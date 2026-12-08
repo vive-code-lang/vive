@@ -132,6 +132,7 @@ private def readFrameModule (path source : String) (file : Option String) :
 private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : FrameInterface := {}) :
     Except String Module := do
   let env := imports.includeProvider (← FrameInterface.ofModule p.unit)
+  let calls := env.calls.indexProviders
   let mut declarations := #[]
   let mut helpers : Surface.GeneratedHelpers := {}
   for d in p.unit.declarations do
@@ -145,7 +146,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
         else Surface.Frame.Interface.elaborate env.calls d
       | some body =>
         Surface.Frame.lower path p.unit.file d body.tokens body.logical (members := body.members)
-          (shapes := env.shapes) (calls := env.calls) (tables := env.tables)
+          (shapes := env.shapes) (calls := calls) (tables := env.tables)
     let (seen,group) := if body?.isSome then helpers.collect group else (helpers,group)
     helpers := seen
     declarations := declarations ++ group
@@ -211,7 +212,7 @@ def hasEmbedded (src : String) :=
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) (retain : Bool) : Bodies.Context :=
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
-  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
+  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls.indexProviders,
    tables,codes := interface.codes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
    surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 

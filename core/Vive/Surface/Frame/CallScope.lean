@@ -21,17 +21,23 @@ inductive MemberKey where
   | provider (method : String)
   deriving BEq, Hashable
 
-abbrev MemberNames := Std.HashMap MemberKey (List (String × String))
+private abbrev Names := List (String × String)
+
+structure MemberGroup where
+  names : Names := []
+  select? : Thunk (Option (Core.Ty → Names)) := Thunk.pure none
+
+abbrev MemberNames := Std.HashMap MemberKey MemberGroup
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
   if let some method := c.frame.providerMethod? then
     let key := MemberKey.provider method
-    return ns.insert key ((name,c.modulePath.getD "") :: ns.getD key [])
+    return ns.insert key {names := (name,c.modulePath.getD "") :: (ns.getD key {}).names}
   let some id := c.frame.member | return ns
   if id.siblings.head? != some id.name then return ns
   let stem := name.dropRight (id.name.length + 1)
   let key := MemberKey.protocol id.protocol
-  return ns.insert key ((stem,id.name) :: ns.getD key [])
+  return ns.insert key {names := (stem,id.name) :: (ns.getD key {}).names}
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
@@ -663,8 +669,11 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
       return flat ++ name.drop stem.length
   none
 
-private def spellings (s : Callables) (key : MemberKey) : List (String × String) :=
-  s.members.getD key [] ++ (s.package.map (fun p => p.members.get.getD key [])).getD []
+private def spellings (s : Callables) (key : MemberKey) (receiver : Option Core.Ty := none) : Names :=
+  let names (group : MemberGroup) := match receiver,group.select?.get with
+    | some ty,some index => index ty
+    | _,_ => group.names
+  names (s.members.getD key {}) ++ (s.package.map (fun p => names (p.members.get.getD key {}))).getD []
 
 def firstMember? (s : Callables) (protocol : String) : Option Callable :=
   (s.spellings (.protocol (protocol.splitOn ".").getLast!)).findSome? fun (label,first) => do
@@ -741,18 +750,45 @@ private def physicalName (root name : String) : Bool :=
     ((Core.reservedTypeName root || ["borrow","fp","int","read","select","value"].contains root) &&
       Source.StorageOp.isVerb name)
 
+private def receiverType? (s : Callables) (c : Callable) : Option Core.Ty := do
+  let arg ← c.frame.formals.find? (·.live)
+  return (← ({s with parameters := c.typeParams} : Callables).storageType? (← arg.type)).referent
+
+/-- Substitution preserves a closed type and the outer constructor of an open
+    type. Keep candidate order, including for different import qualifiers. -/
+private def providerIndex (s : Callables) (names : Names) : Option (Core.Ty → Names) := Id.run do
+  let mut exacts : Std.HashMap Core.Ty (List (Nat × (String × String))) := {}
+  let mut heads : Std.HashMap UInt64 (List (Nat × (String × String))) := {}
+  for n in names.reverse, i in [0:names.length] do
+    let some ty := (s.find? n.1).bind s.receiverType? | return none
+    if ty matches .var _ then return none
+    if Core.TypeGrowth.isGround ty then
+      exacts := exacts.insert ty ((i,n) :: exacts.getD ty [])
+    else
+      heads := heads.insert ty.headHash ((i,n) :: heads.getD ty.headHash [])
+  return some fun ty => ((exacts.getD ty []).merge (heads.getD ty.headHash []) (·.1 ≥ ·.1)).map Prod.snd
+
+/-- One lazy index per overloaded method, shared by procedures in the same file. -/
+def indexProviders (s : Callables) : Callables :=
+  let scope (members : MemberNames) :=
+    members.fold (fun (out : MemberNames) key group =>
+      if key matches .provider _ && group.names matches _ :: _ :: _ then
+        let names := group.names
+        out.insert key {names, select? := Thunk.mk fun _ => s.providerIndex names}
+      else out) members
+  {s with members := scope s.members,
+          package := s.package.map fun p => {p with members := p.members.map scope} }
+
 /-- Compare the providers of this spelling through the same aliases as
     an ordinary call. The first live input must match the actual receiver. -/
 private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : String) : Except String (Option String) := do
   let stem := (method.splitOn "<").head!
   let mut found := none
-  for (name,owner) in s.spellings (.provider stem) do
+  for (name,owner) in s.spellings (.provider stem) (some receiver) do
     let some c := s.find? name | continue
     if c.modulePath.getD "" != owner then continue
-    let some arg := c.frame.formals.find? (·.live) | continue
-    let some ty := arg.type | continue
-    let some t := ({s with parameters := c.typeParams} : Callables).storageType? ty | continue
-    unless (t.referent.receiverBindings? receiver).isSome do continue
+    let some t := s.receiverType? c | continue
+    unless (t.receiverBindings? receiver).isSome do continue
     -- Two import qualifiers can point to the same declaration.
     let key := (c.modulePath,(name.splitOn ".").getLast!)
     if let some (other,prior) := found then
@@ -865,7 +901,8 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
 
 def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
-  let members := declarations.members.fold (fun (m : MemberNames) k ns => m.insert k (ns ++ m.getD k [])) s.members
+  let members := declarations.members.fold (fun (m : MemberNames) k group =>
+    m.insert k {names := group.names ++ (m.getD k {}).names}) s.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
   {s with own := declarations.own, bindings := declarations.bindings, members,nominals,localTargets := declarations.localTargets,
           associated := s.associated.combine declarations.associated}

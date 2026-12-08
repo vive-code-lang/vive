@@ -10,6 +10,19 @@ import Vive.Core.TypeGrowth.Assignments
 namespace ViveProofs.Packages.Instances
 open Vive.Core
 
+/-- The two keys in Surface's provider index only prune impossible matches.
+    Bare variables leave the whole list eligible. -/
+theorem receiver_index (pattern receiver : Ty) (bindings : List (String × Ty))
+    (ok : pattern.receiverBindings? receiver = some bindings) :
+    (TypeGrowth.isGround pattern → pattern = receiver) ∧
+    ((∀ n, pattern ≠ Ty.var n) → pattern.headHash = receiver.headHash) := by
+  rw [← Ty.receiverBindings?_matches ok]
+  constructor
+  · intro ground
+    exact (TypeGrowth.ground ground).symm
+  · intro bound
+    cases pattern <;> first | exact False.elim (bound _ rfl) | simp only [Ty.subst,Ty.headHash]
+
 def Ground (types : List Ty) := ∀ t ∈ types, TypeGrowth.isGround t
 
 theorem Ground.subst (ok : Ground types) (bindings) : TypeBindings.substTuple types bindings = types :=
