@@ -388,6 +388,11 @@ def map_frames():
     for name, width in (("exact_count", 53), ("rounded_count", 64)):
         after = struct.pack("<35d", *((w % 2**width + 1) % 2**64 for w in words))
         yield Frame(name, (src,), bytes(len(after)), (35,), True, after)
+    # Toggle signs without quieting signaling NaNs or discarding payloads.
+    raw = [0, 0x80000000, 1, 0xff800000, 0x7fa00001, 0xffc00004] * 6
+    flags = bytes([1, 1, 0, 1, 1, 0] * 6)
+    after = struct.pack("<36I", *(x ^ (m << 31) for x, m in zip(raw, flags)))
+    yield Frame("reflect_samples", (flags,), struct.pack("<36I", *raw), (36,), True, after)
     # At this f32 midpoint, converting the next integer through f64 loses the low bit.
     mid = 2**53 + 2**29
     values = [0, mid, mid+1, -mid, -mid-1, -2**63, 2**63-1] * 5

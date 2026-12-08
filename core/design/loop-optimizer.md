@@ -653,6 +653,13 @@ result. The [runtime](../runtime/ieee_lanes.h) uses a direct packed
 conversion where available and a scalar conversion for wide values
 elsewhere. [Boundary cases](../tests/integration/typed_lanes/check.py)
 
+When a branch either keeps a value or flips a fixed set of bits, each
+lane chooses an XOR mask. For example, restoring a sign after rounding
+an unsigned magnitude flips only the sign bit. Two masks that agree at
+every possible set bit preserve the entire magnitude. The compiler uses
+the [word bound and recovery proof](../Vive/Core/SSA/WordFacts/Meaning.lean)
+to recognize that storing the result observes the rounded value.
+
 A checked floating-to-integer conversion rejects infinities and NaNs.
 When it reads a live arithmetic result at the same precision, its range
 test also covers the result's nonfinite replay condition. If the last

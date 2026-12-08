@@ -35,6 +35,24 @@ structure Matches (a : Known) (x : UInt64) : Prop where
 
 private theorem bit_zero : bit 0 i = false := Nat.zero_testBit i
 
+/-- Either mask lets the reader recover the input on every meaningful bit. -/
+theorem recover_masked_xor (word chosen other cap : UInt64) (small : word ≤ cap)
+    (same : (chosen ^^^ other) &&& through cap = 0) :
+    ((word ^^^ chosen) ^^^ other) &&& through cap = word := by
+  apply UInt64.toNat_inj.mp
+  apply Nat.eq_of_testBit_eq
+  intro i
+  change bit _ i = bit word i
+  have mask := congrArg (fun w : UInt64 => bit w i) same
+  simp only [bit_and, bit_xor, bit_zero] at mask
+  rw [bit_and, bit_xor, bit_xor]
+  cases h : bit (through cap) i
+  · have beyond : cap.toNat < 2 ^ i := Nat.lt_of_not_ge (by simp [←through_at, h])
+    rw [show bit word i = false from Nat.testBit_lt_two_pow (Nat.lt_of_le_of_lt small beyond)]
+    simp
+  · rw [h, Bool.and_true] at mask
+    simp [Bool.xor_assoc, mask]
+
 theorem unknown (x : UInt64) : Matches {} x := by
   have fit := x.toNat_lt
   refine ⟨UInt64.zero_le,?_,?_,?_⟩

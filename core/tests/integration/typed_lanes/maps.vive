@@ -638,6 +638,12 @@ static for (name, mask) in [(exact_count, 0x1fffffffffffff), (rounded_count, 0xf
       fp.of_word value n
       dst.u64le[8 *% i] = value.bits
 
+fn reflect_samples(src:bytes, edit dst:mutbytes, count:word)
+  for i in 0..count
+    sample := dst.f32le[4 *% i]
+    if src[i] != 0 then sample = -sample
+    dst.f32le[4 *% i] = sample
+
 fn signed_count(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
     raw = src.u64le[8 *% i]

@@ -5,6 +5,7 @@ import Vive.Core.Optimize.LiteralBranches
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.Loops.Lanes.Frontier
+import Vive.Core.SSA.WordFacts.Definitions
 
 namespace Vive.Core.Loops.Lanes
 
@@ -953,6 +954,12 @@ private def Plan.visibleOperand? (plan : Plan p) (node : Term) : Option Value :=
   if let .binary .band a (.literal mask) := node then
     guard ((mask &&& (mask + 1)) == 0 && plan.wordCap a ≤ mask.toNat)
     return a
+  -- If the differing bits are all above the value's range, undoing
+  -- either XOR mask recovers every significant bit of that value.
+  if let .binary .xor v (.term i) := node then
+    if let some (.select _ (.literal a) (.literal b)) := plan.body.terms[i]? then
+      let bits := SSA.WordFacts.through (StoredWord.ceiling (plan.wordCap v))
+      if ((a ^^^ b) &&& bits) == 0 then return v
   let choice ← plan.body.maskedChoice? node
   guard (choice.other == .term choice.term)
   let .scalar op ← plan.body.terms[choice.term]? | none

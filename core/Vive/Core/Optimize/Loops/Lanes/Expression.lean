@@ -351,6 +351,17 @@ private def Body.originalTest? (body : Body) (t : Test) : Option Test := do
   guard (take != t.cmp.eval b n)
   return {test with takeTrue := if take == t.takeTrue then test.takeTrue else !test.takeTrue}
 
+private def Body.flipMask? (body : Body) (value base : Value) : Option UInt64 := do
+  let .term i := value | none
+  match ← body.terms[i]? with
+  | .scalar (.neg p x) =>
+    guard (x == base)
+    return 1 <<< (p.width - 1).toUInt64
+  | .binary .xor x (.literal mask) =>
+    guard (x == base)
+    return mask
+  | _ => none
+
 /-- Add one symbolic operation. Constant and identity copies retain
     their source value and need no node in the lane program. -/
 def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
@@ -361,6 +372,14 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
     if yes == no then return (lap, yes)
     if let some taken := t.constant? then return (lap, if taken then yes else no)
     let t := (lap.body.originalTest? t).getD t
+    -- Factor the common word out of a conditional bit flip.
+    let flip := if let some m := lap.body.flipMask? yes no then some (no,m,(0 : UInt64))
+                else (lap.body.flipMask? no yes).map fun m => (yes,0,m)
+    if let some (base,yesMask,noMask) := flip then
+      let mask := Term.select t (.literal yesMask) (.literal noMask)
+      let body := lap.body.push mask
+      let result := Term.binary .xor base (.term lap.body.terms.size)
+      return ({lap with body := body.push result}, .term body.terms.size)
     term := .select ((lap.body.beforeLowerMask? t).getD t) yes no
     if t.isMinimum yes no then
       if lap.body.negates no yes then term := .magnitude yes
