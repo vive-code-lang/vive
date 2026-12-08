@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std/owned_map_storage.vive
+import std/owned_vector.vive
+places: word
+type Items = Vector<word>
+
+private start(edit made:word) -> items:Items
+  made++
+  return vector_filled(1, 7)?
+
+private append(take items:Items, accept:word) -> items ! items
+  items.vector_push(9)?
+  guard accept
+
+private change(edit table:HashMap<word,Items>, keys:view<word>, at:word, edit made:word, accept:word)
+  let update = fn(edit item:Items)
+    item = append(move item, accept)?
+  expand UpdateMapValue table (keys[at]) (start(edit made)?) update
+
+fn main()
+  using table := map_init<word,Items>(0)?
+  let keys:word[2] = .(7 8)
+  made = 0
+  change(edit table, keys[..], 0, edit made, 1)?
+  if try change(edit table, keys[..], 0, edit made, 0) then guard 0
+  if try change(edit table, keys[..], 1, edit made, 0) then guard 0
+  guard made == 2, map_len(&table)? == 1
+  key = 7
+  row := map_get(&table, &key)?
+  guard row.len == 3, row[2] == 9

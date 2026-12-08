@@ -282,7 +282,7 @@ def main():
         assert check(root, 'group-churn', group_churn(root)) == 1
         assert check(root, 'full-probe-cycle', full_probe_cycle(root)) == 1
         assert check(root, 'bit-counts', bit_counts(root)) == 0
-        for name in ('orders', 'indices'):
+        for name in ('orders', 'indices', 'map_update'):
             check(root, name, Path(__file__).with_name(name + '.vive').read_text())
         for name, probe in [('radix', 'verify_sort'), ('scratch', 'verify')]:
             source = Path(__file__).with_name(name + '.vive').read_text()

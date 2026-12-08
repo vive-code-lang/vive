@@ -138,6 +138,21 @@ fn insert<K,V> edit map take key value -> inserted ! key value
     hm_insert_at .. ?
     return 1
 
+# On refusal the map retains the edited resident and discards a fresh value.
+fragment UpdateMapValue table key initial update local ..
+  query := key
+  if try map_open table query entry item
+    drop(query)
+    accepted = 1
+    if !try update(edit item, ..) then accepted = 0
+    if !try map_close entry item table then fault()
+    guard accepted
+  else
+    using on fail query
+    using on fail fresh := initial
+    update(edit fresh, ..)?
+    map_insert table query fresh inserted ?
+
 # A hit returns the resident value. A miss reuses the probe for insertion.
 fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
   with edit map as ..
