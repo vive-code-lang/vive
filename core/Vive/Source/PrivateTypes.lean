@@ -119,8 +119,7 @@ private def headers (path : String) (spans : Comments.Spans) (collectTyped := fa
   let mut out := #[]
   let mut names := {}
   let mut ambiguous := {}
-  let mut defaults : Frame.PlaceTypes := {}
-  let mut signatures : Frame.Logical.Signatures := {}
+  let mut scope : Frame.HeaderScope := {}
   for (text,line) in spans do
     unless top text do continue
     let words := Source.tokens text
@@ -134,12 +133,12 @@ private def headers (path : String) (spans : Comments.Spans) (collectTyped := fa
         if names.contains bare then ambiguous := ambiguous.insert bare
         names := names.insert bare
     if Bodies.isPlaceDeclaration text.toSubstring then
-      defaults ← Frame.Logical.placeTypes path line text defaults
-    else if words.head? == some "signature" then
-      let (name,sig) ← Frame.Logical.signature path line text defaults signatures
-      signatures := signatures.insert name sig
+      let defaults ← Frame.Logical.placeTypes path line text scope.defaults
+      scope := {scope with defaults}
+    else if Bodies.isSignatureDeclaration text.toSubstring then
+      scope ← Frame.Logical.signatureScope scope path (← lexFrame path text line)
     else if Bodies.privateHead text.toSubstring then
-      if let some h ← selected path text line signatures defaults collectTyped then out := out.push h
+      if let some h ← selected path text line scope.signatures scope.defaults collectTyped then out := out.push h
   return (out,names,ambiguous)
 
 private def readCall : Parse (Token × Array Token) := do

@@ -337,6 +337,11 @@ caller/local places supply ground contracts. Literals, name spellings and body
 arithmetic MUST NOT select a word default. Every missing input MUST resolve to
 exactly `word`; exact conflicting contracts or unresolved cells MUST refuse.
 
+A private helper reads the same preceding signatures as a fully typed
+procedure. After `signature edit: saved:word`, a private header
+`remember(value, saved)` declares an edited word for `saved`. A physical
+caller can determine the missing type of `value` (VC-004, VC-012).
+
 The private-call extension accepts a separate body containing bare direct
 parenthesized call statements, optionally followed by `?`. Each actual MUST be a
 direct authored formal place; the existing `edit`, `move` and `&` spellings may

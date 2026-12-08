@@ -24,11 +24,8 @@ namespace Bodies
 
 def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome
 
-def isSignatureDefault (s : Substring) := (s.dropPrefix? "signature:".toSubstring).isSome
-
 def isHeaderDirective (s : Substring) :=
-  LocalNames.starts s || isCodeSelection s || isSignatureDefault s || Surface.Frame.ColumnTypes.starts s ||
-    RowHead.begins s ["signature"]
+  LocalNames.starts s || isCodeSelection s || isSignatureDeclaration s || Surface.Frame.ColumnTypes.starts s
 
 def isNamespace (s : Substring) :=
   s.trimRight == "namespace".toSubstring || RowHead.begins s ["namespace"]

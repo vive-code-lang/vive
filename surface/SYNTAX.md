@@ -1108,7 +1108,9 @@ reader. The named input supplies the type. A general default like
 
 To share an edited input, write `signature edit: state:Counter`.
 The bare `state` in `fn increment state` then means `edit state:Counter`.
-An opening such as `..state` also inherits that mode. Writing a type
+An opening such as `..state` also inherits that mode. In a private
+word helper, the mode still applies when a caller determines the type
+of another input. Writing a type
 or a mode gives the parameter its own declaration. A caller can
 pass `edit state` explicitly or use the ordinary receiver syntax.
 See how [UTF-8 search](../core/std/utf8_search.vive) names a string

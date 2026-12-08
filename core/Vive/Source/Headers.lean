@@ -386,7 +386,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if Bodies.isCodeSelection slice then
     let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
     return {s with codeNames := names}
-  if Bodies.isSignatureDefault slice || starts ["signature"] then
+  if Bodies.isSignatureDeclaration slice then
     let headers ← Frame.Logical.signatureScope ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r)
     return {s with signatures := headers.signatures, defaults := headers.defaults}
   if starts Bodies.ambientWords then

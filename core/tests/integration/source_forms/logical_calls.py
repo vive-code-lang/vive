@@ -2921,6 +2921,10 @@ fn caller(seed) -> low next changed
 def check_type_policy(work):
     fn = export(work, """type Count = word
 signature: tag:u8
+signature edit: saved:word
+private fn remember(value, saved)
+  saved = value
+
 defaults Count wrapping
 family Sample operation
   defaults Count checked
@@ -2931,7 +2935,10 @@ private defaults n => n - 1
 
 defaults Count checked
 proc physical in val x:word out?:word ok = out err =
-  sub out x 1
+  set out 0
+  call remember x out -> done done
+done:
+  sub out out 1
   return ok
 end
 
