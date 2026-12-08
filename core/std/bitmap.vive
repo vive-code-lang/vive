@@ -11,8 +11,8 @@ fragment BitmapWords first:word stop:word index mask local left right head tail
   if first < stop
     expand BitmapEdges ..
     for index in left..(right + 1)
-      mask = if index == left then head else word.max
-      if index == right then mask &= tail
+      mask = if index == right then head & tail else head
+      head = word.max
       ..body
 
 # Fill [first, stop) in increasing word order. Only the ends need a read.
