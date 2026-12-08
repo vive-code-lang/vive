@@ -1,6 +1,7 @@
 """Run the Core and native compilers with deterministic diagnostics."""
 from contextlib import contextmanager
 import json
+import os
 from queue import Empty, LifoQueue
 import subprocess
 
@@ -22,8 +23,10 @@ def package_compiler(binary):
         try:
             worker = idle.get_nowait()
         except Empty:
+            # A Lean panic can return a default value. Never cache that result.
             worker = subprocess.Popen([binary, "serve"], stdin=subprocess.PIPE,
-                                      stdout=subprocess.PIPE, text=True, encoding="utf-8")
+                                      stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                                      env={**os.environ, "LEAN_ABORT_ON_PANIC": "1"})
         try:
             worker.stdin.write(json.dumps([mode, str(source), str(output)]) + "\n")
             worker.stdin.flush()

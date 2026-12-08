@@ -816,6 +816,10 @@ On repeated runs, `emit` keeps unchanged files and removes obsolete
 units and headers marked as generated. Older, unmarked units may
 remain. Compile the files listed in `units`.
 
+If a compiler worker reports a Lean panic, the package command fails
+without caching the worker's result. Include the first panic message
+and the package command when reporting the compiler bug.
+
 ### Use the caller’s floating-point rounding mode
 
 If a C caller sets the rounding mode for an addition, call
