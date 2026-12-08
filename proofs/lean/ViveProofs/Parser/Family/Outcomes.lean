@@ -187,7 +187,7 @@ theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := 
 
 theorem textual_end (bare) : Ends (Frame.DeclarationFamily.textual bare) := by
   intro base term
-  have grouped := valueSpan_end false term
+  have grouped := comma_end (valueSpan_end false) term
   have scalar := argument_end bare term
   unfold Frame.DeclarationFamily.textual
   resolve scalar

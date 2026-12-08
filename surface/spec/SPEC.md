@@ -1928,6 +1928,15 @@ A module-level `static for` can contain `instantiate` and nested `static for` de
 
 Family and fragment names and their parameters are ordinary identifiers. A parameterless declaration family `family Probe()` is instantiated with `instantiate Probe()`. In a template, `expand Write_{op}({group}::{member})` substitutes the fragment name and qualified argument before expansion. In a procedure’s static loop, a fragment argument can carry an interpolated name or a qualified code with interpolation on either side of `::`. Its adjacent pieces retain their spelling until the loop substitutes its bindings. [Header and application derivations](../../proofs/lean/ViveProofs/Parser/Family/Grammar/Declared.lean)
 
+An unmarked text argument of `instantiate` or `expand` can contain
+comma-separated groups within parentheses. Each group has at least one
+token, with balanced brackets and the original token order. In
+`instantiate Named offset (base:word, delta:u8)`, the final argument
+supplies a complete mixed input list. A comma after the closing parenthesis
+separates template arguments. If the family's last line opens a declaration
+header, indented statements at the instantiation site supply its body and
+keep their local source positions. [Example](../SYNTAX.md#pass-a-mixed-input-list-through-a-template)
+
 A family argument can also be an indexed path such as `rows[i].counts[0]`.
 Each index must be a name or an integer literal. The compiler substitutes
 the path at each use. If the fragment changes `i`, later uses see the new
@@ -2345,8 +2354,9 @@ family-parameters = family-parameter, { family-parameter } | "(", family-names, 
 family-instance = "instantiate", IDENT, template-arguments
                 | "defaults", "..", IDENT, template-arguments, arithmetic-mode ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
-(* An unmarked template parameter accepts a parenthesized fragment-input
-   as text. An annotated fragment parameter captures one value expression.
+(* An unmarked template parameter accepts parenthesized text with one or
+   more nonempty fragment-input groups separated by commas.
+   An annotated fragment parameter captures one value expression.
    The name "expr" infers the type. Other names specify it. FRAGMENT-TOKEN
    is a located mixed token except a bracket, ";" or end of input. *)
 fragment-input = fragment-part, { fragment-part } ;

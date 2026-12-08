@@ -237,9 +237,38 @@ theorem Capture.progress (h : Capture b s t) : Span s t ∧ s.pos < t.pos := by
   have eq := congrArg Cursor.pos h.2
   exact ⟨a, Nat.lt_of_le_of_ne a.forward (Ne.symm (eq ▸ ne))⟩
 
+private theorem Run.trans (first : Run s u) (rest : Run u t) : Run s t := by
+  induction first with
+  | stop => exact rest
+  | next one _ ih => exact .next one (ih rest)
+  | group pair inner _ _ ih => exact .group pair inner (ih rest)
+
+private abbrev Segments := Series (fun s (_ : Unit) t => Capture false s t) (Probe true ",")
+
+private theorem segments_iff :
+    Reads (Frame.Family.series (Frame.DeclarationFamily.valueSpan false) (accept ",")) s xs t ↔
+      Segments s xs.toList t := by
+  apply series_as
+  · intro s x t; cases x; exact capture_iff
+  · intro s x t; exact probe_iff (enabled:=true)
+
+def GroupedText (s t : Cursor) := ∃ xs, Segments s xs t
+
+theorem GroupedText.run (h : GroupedText s t) : Run s t := by
+  obtain ⟨xs, parts⟩ := h
+  induction parts with
+  | last one stop =>
+    simp [Probe] at stop
+    rw [←stop.2]
+    exact one.run
+  | next one more _ ih =>
+    simp [Probe] at more
+    rw [←more.2] at ih
+    exact one.run.trans (.next (by simp [more.1, Part, lastPart, partner?]) ih)
+
 def Textual (bare : Bool) (s : Cursor) (v : String) (t : Cursor) :=
   if (token s).text = "(" then ∃ u,
-    Capture false (advance s) u ∧ (token u).text = ")" ∧ advance u = t ∧
+    GroupedText (advance s) u ∧ (token u).text = ")" ∧ advance u = t ∧
       Frame.DeclarationFamily.tokenText s t.pos = v
   else Argument bare s v t
 
@@ -247,16 +276,16 @@ theorem textual_iff : Reads (Frame.DeclarationFamily.textual bare) s v t ↔ Tex
   by_cases left : (token s).text = "("
   · simp [Frame.DeclarationFamily.textual,Textual,left,and_assoc,exists_and_left]
     constructor
-    · rintro ⟨_,u,x,r,rfl,eq⟩; exact ⟨u,capture_iff.mp x,r,rfl,eq⟩
-    · rintro ⟨u,x,r,rfl,eq⟩; exact ⟨(),u,capture_iff.mpr x,r,rfl,eq⟩
+    · rintro ⟨xs,u,x,r,rfl,eq⟩; exact ⟨u,⟨xs.toList,segments_iff.mp x⟩,r,rfl,eq⟩
+    · rintro ⟨u,⟨xs,x⟩,r,rfl,eq⟩; exact ⟨xs.toArray,u,segments_iff.mpr (by simpa using x),r,rfl,eq⟩
   · simp [Frame.DeclarationFamily.textual,Textual,left,argument_iff,and_assoc,exists_and_left]
 
 theorem Textual.progress (h : Textual bare s v t) : Span s t ∧ s.pos < t.pos := by
   unfold Textual at h
   split at h
   · obtain ⟨_,inside,_,rfl,_⟩ := h
-    exact ⟨(Span.advance.trans inside.progress.1).trans Span.advance,
-      Nat.lt_trans (Nat.lt_succ_self _) (Nat.lt_succ_of_lt inside.progress.2)⟩
+    have tail := inside.run.span.trans Span.advance
+    exact ⟨Span.advance.trans tail,tail.2⟩
   · exact h.progress
 
 def Spelling (capture bare : Bool) (s : Cursor) (text : String) (t : Cursor) :=

@@ -262,7 +262,7 @@ def tokenText (s : Cursor) (stop : Nat) :=
 def textual (bare := false) : Parse String := do
   let s ← get
   unless ← accept "(" do return ← argument bare
-  valueSpan false
+  let _ ← Family.series (valueSpan false) (accept ",")
   expect ")"
   return tokenText s (← get).pos
 

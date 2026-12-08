@@ -711,6 +711,42 @@ instantiate Program(caller, (start))
     check_framed(work)
 
 
+def check_mixed_template_input(work):
+    (work / "family.vive").write_text("""family Named name fields
+  signature {name}Inputs fields
+  fn name ..{name}Inputs =>
+
+fragment Apply worker inputs
+  return worker inputs?
+""")
+    source = """import family.vive
+places: word
+
+instantiate Named offset (base:word, delta:u8)
+  base + word(delta)
+
+fn shifted base =>
+  expand Apply offset (base, u8(7))
+
+fn caller x -> low high original
+  first = shifted(x)?
+  next = offset(first, u8(1))?
+  return first next x
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 12) == (19, 20, 12)
+    site = work / "invalid.vive"
+    for original, broken, location in [
+        ("(base:word, delta:u8)", "(base:word,, delta:u8)", "4:37"),
+        ("(base:word, delta:u8)", "(base:word, delta:u8,)", "4:47"),
+        ("(base, u8(7))", "(base, u8(7])", "8:30"),
+    ]:
+        site.write_text(source.replace(original, broken))
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", site, "caller", "vive_caller"],
+                             capture_output=True, text=True)
+        assert bad.returncode == 1 and f"{site}:{location}:" in bad.stderr, bad.stderr
+
+
 def check_template_forwarding(work):
     source = """places: word
 fragment Combine(score, scale, saved:word, left:expr, right:expr)
@@ -4370,7 +4406,7 @@ def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
         check_call_assignment, check_indexed_call_assignment, check_wide_call,
-        check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_template_forwarding,
+        check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_mixed_template_input, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,

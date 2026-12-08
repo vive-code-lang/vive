@@ -2452,6 +2452,27 @@ Forwarding uses the formal’s spelling. In a fragment that declares
 A forwarded `value` reads the caller’s plain `value`.
 [Binding rules](spec/SPEC.md#expand-declarations-at-compile-time)
 
+### Pass a mixed input list through a template
+
+Parentheses keep the comma between `base:word` and `delta:u8` inside
+one argument. The indented addition completes the declaration opened
+by `Named`. The fragment passes two values to that procedure.
+
+```vive
+places: word
+family Named name inputs
+  fn name inputs =>
+
+instantiate Named offset (base:word, delta:u8)
+  base + word(delta)
+
+fragment Apply worker inputs
+  return worker inputs?
+
+fn shifted base =>
+  expand Apply offset (base, u8(7))
+```
+
 ### Capture a value in a fragment
 
 To have a fragment guard an expression, leave the parameter unmarked

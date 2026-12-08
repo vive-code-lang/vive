@@ -144,8 +144,9 @@ family-parameters = family-parameter, { family-parameter } | "(", family-names, 
 family-instance = "instantiate", IDENT, template-arguments
                 | "defaults", "..", IDENT, template-arguments, arithmetic-mode ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
-(* An unmarked template parameter accepts a parenthesized fragment-input
-   as text. An annotated fragment parameter captures one value expression.
+(* An unmarked template parameter accepts parenthesized text with one or
+   more nonempty fragment-input groups separated by commas.
+   An annotated fragment parameter captures one value expression.
    The name "expr" infers the type. Other names specify it. FRAGMENT-TOKEN
    is a located mixed token except a bracket, ";" or end of input. *)
 fragment-input = fragment-part, { fragment-part } ;
