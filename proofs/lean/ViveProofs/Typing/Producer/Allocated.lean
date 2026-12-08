@@ -46,6 +46,7 @@ structure Preserved (op mapped : Op) : Prop where
 theorem preserved (r : ReadMap) (op : Op) : Preserved op (r.operation op) := by
   cases op
   case' destination o | object o | host o | protocol o | bank o | caseOf _ _ _ o => cases o
+  case' host.table => rw [Allocation.table_eq]
   all_goals constructor <;> intros <;> try rfl
   all_goals
     simp [ReadMap.operation, Operation.mapOperands, Operation.traverse, Id.run, List.mapM_id,

@@ -23,7 +23,8 @@ theorem backed_map (r : ReadMap) (op : Op) : Creation.Backed g (r.operation op) 
 private theorem creates_map (r : ReadMap) (op : Op) : Creation.creates g (r.operation op) = Creation.creates g op := by
   funext i
   cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+  case destination o | object o | host o | protocol o | bank o =>
+    cases o <;> first | rfl | rw [Allocation.table_eq]
   case caseOf _ _ _ b => cases b <;> rfl
 
 private theorem run_map (r : ReadMap) (op : Op) : Creation.run g f (r.operation op) = Creation.run g f op := by

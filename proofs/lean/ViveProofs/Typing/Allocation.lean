@@ -39,14 +39,18 @@ theorem Allocates.key (h : Allocates before after) (key : Key op) {pc : Nat}
   obtain ⟨r, same⟩ := h pc
   simpa [source, ReadMap.instruction, key_eq r key] using same
 
+/-- The home and every row of a descriptor table are address operands. -/
+theorem table_eq (r : ReadMap) : r.operation (.host (.table d home rows)) = .host (.table d home rows) := by
+  simp [ReadMap.operation, Operation.mapOperands, Operation.traverse, Id.run, List.mapM_id,
+    show r.operand .address = id from rfl, ReadMap.operand]
+
 /-- The immediate source and field projection of a loan are preserved
     by every SSA read renaming. -/
 theorem loanSource_eq (r : ReadMap) (op : Op) (ty : Ty := .word) :
     Vive.Core.Typing.loanSource (r.operation op) ty = Vive.Core.Typing.loanSource op ty := by
   cases op <;> try rfl
   case' destination o | object o | host o | protocol o | bank o | caseOf _ _ _ o => cases o <;> try rfl
-  simp [ReadMap.operation, Operation.mapOperands, Operation.traverse, Id.run, List.mapM_id,
-    show r.operand .address = id from rfl, ReadMap.operand]
+  rw [table_eq]
 
 /-- The allocated instruction retains the address of the backing slot.
     This also applies to a loan into an inline copy of an array. -/
