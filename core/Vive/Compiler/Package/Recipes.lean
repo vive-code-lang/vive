@@ -51,6 +51,11 @@ structure UnitReads where
   frames : List (String × List Nat) := []
   /-- This sole host owns its worker independently of the shape of the body. -/
   ownsEntry : Bool := false
+  /-- All eligible workers are opened under the common file policy. -/
+  localCopies : Bool := false
+  /-- A worker that cannot be substituted into its callers records the
+      ordered calls and substitutions of its own opened definition. -/
+  opened? : Option (List String × List String) := none
   deriving ToJson
 
 structure LinkPlan where
@@ -290,6 +295,14 @@ def Placement.initializers? (l : Placement) (names : List String)
     let records := Admission.recordTerms catalog.get types
     some ⟨bodies,records⟩
 
+/-- A surviving call rules out a leaf substitution. Tables require their
+    original initializers, which can differ from the opened definition. -/
+def Part.opened? (part : Part) : Option (List String × List String) := do
+  let .definition _ imports := part.access | none
+  guard (part.body.decl.nativeLeaf.isNone && part.body.decl.tabulate.isNone &&
+    !part.targets.isEmpty && part.body.code.any (· matches .step (.call ..) ..))
+  return (if imports.isEmpty then [] else part.targets,imports)
+
 def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
     (catalog : Thunk (Std.HashMap String Record)) (member : String) : Result (Recipe × UnitReads) := do
   let (copies,examined) := layout.copies options.optimize member
@@ -317,7 +330,11 @@ def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
   let ownsEntry := !layout.boundaries.contains member && recipe.freshBanks &&
     (hostStateTypes layout.workers.graph.records layout.workers.byName[member]!.decl).isEmpty
-  return (recipe, {bodies := reads.toList, boundaries := contacts, prices,
+  let ordinary := options.inlineCalls && !options.separate.contains layout.workers.byName[member]!.decl.origin
+  let localCopies := ordinary && layout.localImports member
+  let opened? := if ordinary && layout.boundaries.contains member then
+    (parts copies member member).opened? else none
+  return (recipe, {localCopies, opened?, bodies := reads.toList, boundaries := contacts, prices,
                    frames := layout.frameUses bodies direct.2, ownsEntry})
 
 abbrev buildWorker (layout : Placement) (options : RecipeOptions) :=

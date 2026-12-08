@@ -27,14 +27,46 @@ def rendered(store, project, unit, previous):
     return True
 
 
-def _expand(recipe, terms):
-    """Append the two ordered arrays to the encoded JSON object without decoding the bodies."""
-    header, records, bodies = json.loads(recipe)
+class RecipeText:
+    """One header and one line per definition, in gather order, root first."""
 
-    def array(ids):
-        return "[" + ",".join(terms[n] for n in ids) + "]"
+    @staticmethod
+    def assemble(recipe, terms):
+        header, records, bodies = json.loads(recipe)
+        types = ",".join(terms[n] for n in records)
+        definitions = ",\n".join(terms[n] for n in bodies)
+        return f'{header[:-1]},"records":[{types}],"bodies":[\n{definitions}\n]}}\n'
 
-    return f'{header[:-1]},"records":{array(records)},"bodies":{array(bodies)}}}\n'
+    def __init__(self, text):
+        self.text = text
+        self.header = text[:text.index("\n")]
+
+    def metadata(self):
+        return json.loads(self.header + "]}")
+
+    def spans(self):
+        start = len(self.header) + 1
+        while self.text[start] == "{":
+            end = self.text.index("\n", start)
+            yield start, end - 1 if self.text[end - 1] == "," else end
+            start = end + 1
+
+    def root(self):
+        start, end = next(self.spans())
+        return self.text[start:end]
+
+    def find(self, body):
+        # The gather visits each name once. Compare whole terms without
+        # materializing unrelated definitions or their embedded strings.
+        for start, end in self.spans():
+            if end - start == len(body) and self.text.startswith(body, start):
+                return start, end
+        return None
+
+    @staticmethod
+    def replace(text, span, body):
+        start, end = span
+        return "".join((text[:start], body, text[end:]))
 
 
 def read(path):
@@ -43,7 +75,7 @@ def read(path):
     with path.with_name(path.name + ".parts").open(encoding="utf-8") as rows:
         terms = [row.removesuffix("\n") for row in rows]
     with path.with_name(path.name + ".recipes").open(encoding="utf-8") as rows:
-        result["recipes"] = (_expand(row, terms) for row in list(rows))
+        result["recipes"] = (RecipeText.assemble(row, terms) for row in list(rows))
     return result
 
 
@@ -212,7 +244,65 @@ def anchors(nodes):
     return roots
 
 
-def refresh(old, changed, compile_plan, previous_fact, inline):
+def _interface(body):
+    decl = json.loads(body)["decl"]
+    del decl["body"], decl["labels"]
+    # Repeated occurrences of the same type need only one layout.
+    decl["locals"] = list(dict.fromkeys(encode(s["ty"]) for s in decl["locals"]))
+    return decl
+
+
+def _copy_readers(old, bodies, pending):
+    """Only explicit local units open whole workers without applying an import budget."""
+    if len(bodies) != 1 or len(pending) < 2:
+        return []
+    target, = bodies
+    units = old["units"]
+    if target not in pending or not old["nodes"][target]["concrete"] or not units[target]["uses"].get("opened"):
+        return []
+    readers = sorted(pending - {target})
+    if all(units[n]["uses"]["localCopies"] and target in units[n]["imports"] for n in readers):
+        return readers
+    return []
+
+
+def _replace_copies(result, units, target, readers, saved):
+    """Retain placement only when each recipe holds the exact same definition."""
+    if result["uses"] != [[target, units[target]["uses"]]]:
+        return False
+    new, = result["recipes"]
+    result["recipes"] = (new,)
+    previous, current = RecipeText(saved(target)), RecipeText(new)
+    before, after = previous.root(), current.root()
+    if previous.header != current.header or _interface(before) != _interface(after):
+        return False
+    reachable = {n for n, _ in result["nodes"]}
+    spans = {}
+    for name in readers:
+        source = RecipeText(saved(name))
+        header = source.metadata()
+        # Initializers can require the original, unsubstituted code. Preparing
+        # a frame can depend on calls through several forwarding workers.
+        if (not reachable.isdisjoint(header["directCalls"]) or
+                any(b["decl"]["name"] == target for b in (header.get("initializers") or {}).get("bodies", ()))):
+            return False
+        span = source.find(before)
+        if span is None:
+            return False
+        spans[name] = span
+
+    def recipes():
+        yield new
+        for name, span in spans.items():
+            yield RecipeText.replace(saved(name), span, after)
+
+    result["recipes"] = recipes()
+    result["units"].extend(units[n] for n in readers)
+    result["uses"].extend([n, units[n]["uses"]] for n in readers)
+    return True
+
+
+def refresh(old, changed, compile_plan, previous_fact, inline, saved=None):
     nodes = old["nodes"]
     if not changed <= {row["source"] for row in nodes.values()}:
         return None
@@ -243,6 +333,8 @@ def refresh(old, changed, compile_plan, previous_fact, inline):
     if unread:
         return None
 
+    copies = _copy_readers(old, bodies, pending) if saved is not None else []
+    pending.difference_update(copies)
     results, done = [], set()
     while pending:
         requested = sorted({roots[old["units"][n]["root"]] for n in pending})
@@ -286,17 +378,28 @@ def refresh(old, changed, compile_plan, previous_fact, inline):
         for n, fact in result["facts"]:
             if clients[n] and previous_fact(n) != fact:
                 pending.update(clients[n] - done)
+        if copies:
+            target, = bodies
+            # A change in placement or ABI takes the ordinary refresh path.
+            if (not pending and result["facts"] == [[target, previous_fact(target)]] and
+                    _replace_copies(result, old["units"], target, copies, saved)):
+                return results
+            pending.update(copies)
+            copies = []
     return results
 
 
-def update(store, project, compile_plan, changed, stats, inline):
+def update(store, project, compile_plan, changed, stats, inline, *, located=False):
+    def saved(name):
+        return store.get("plan-unit", unit_key(project, name))
+
     def fact(name):
         return store.json("plan-facts", unit_key(project, name))
 
     results = None
     if changed is not None:
         plan = store.json("link-plan", project)
-        results = refresh(plan, changed, compile_plan, fact, inline)
+        results = refresh(plan, changed, compile_plan, fact, inline, None if located else saved)
     if results is None:
         result = compile_plan(None)
         plan = dict(nodes=dict(result["nodes"]), specialized=result["specialized"],

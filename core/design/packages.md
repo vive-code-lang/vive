@@ -3733,6 +3733,18 @@ planner applies that file’s policy. It keeps the packed body and the
 dependencies each unit must watch. The temporary SSA graph is released.
 Sharing lasts for one link and leaves each unit’s recipe unchanged.
 
+On a later release edit, the driver can plan one concrete worker and
+replace its complete copies in units that open local definitions. This
+requires the same layout, call dependencies, imports and boundary facts.
+A budgeted choice, a table initializer, or a call that could use a
+prepared frame keeps ordinary planning. The changed units still render
+normally. `planned` lists the refreshed units, while `plan_workers` counts
+workers visited in the planner requests. Debug builds and reports that
+include source locations always plan from the current sites. The
+[recipe proof](../../proofs/lean/ViveProofs/Packages/Receipts/Copies.lean)
+states which observations must agree for replacement to reproduce the
+fresh worker and its read receipt.
+
 For a driver or manifest change run `./dev check packages` from the repository root. The [integration fixtures](../tests/integration/packages) exercise source and archive consumers, public promises, native calls and rebuilds. The [dated compiler study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#packages-and-rebuilds) records timing and memory for its specific workloads.
 
 For the object-placement algorithm, loop import budget and a worked returned-index example at revision `6110b25923`, see the [package design at that revision](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/design/packages.md).

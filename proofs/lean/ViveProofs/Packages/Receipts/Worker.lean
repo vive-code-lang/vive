@@ -165,13 +165,18 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
       change (Contents.localBody l o root n).decl.name ∈ keys l u
       rw [(BodyGrants.localBody _ _ _ _).name]
       exact keys_body read
+  have part := inspected cert .root context inputs op
+  unfold WorkerRecipe.part WorkerRecipe.copies at part
   have frames := frameReads cert inputs op
   dsimp only at frames
   rw [←used,←bodies,links] at frames
   rw [←original]
   unfold buildWorker workerFrom
   dsimp only
-  simp only [hit,next,scan,nextScan,initializer,prices,links,frames,lookup,images,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl,inputs.shared root (.inl (root_read original))]
+  simp only [hit,next,scan,nextScan,initializer,prices,part,links,frames,lookup,images,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl,inputs.shared root (.inl (root_read original))]
+  by_cases on : o.optimize
+  · rw [op.localMode on]
+  · simp only [RecipeOptions.inlineCalls, Bool.eq_false_iff.mpr on, Bool.false_and]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/

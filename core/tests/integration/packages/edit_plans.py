@@ -842,6 +842,36 @@ end
     assert value(lib, "a", 10) == value(lib, "other", 10) == (True, 12)
 
 
+def copied_definition(work):
+    (work / "vive.toml").write_text('[package]\nname="copies"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n'
+                                    '[native]\nlocal=["vive_first","vive_other"]\n')
+    program = """places: word
+fn shift n -> word = n +% 1
+fn scale n -> word = n *% 2
+fn process n -> result
+  total = shift(n)?
+  if n == 0 fail
+  return total *% 3
+fn first n -> word = process(n)?
+fn other n -> word = process(n)?
+"""
+    modified = program.replace("return total *% 3", "twice := total *% 2\n  return twice +% 1")
+    for idx, (text, answer) in enumerate([(program, 9), (modified, 7),
+                                           (program, 9), (program.replace("shift(n)", "scale(n)"), 12)]):
+        (work / "lib.vive").write_text(text)
+        result = build(work, f"copy{idx}")
+        if idx == 0:
+            full = result["plan_workers"]
+        if idx in (1, 2):
+            assert result["plan_workers"] < full
+        lib = ctypes.CDLL(result["output"])
+        for name in ("first", "other"):
+            assert value(lib, name, 2) == (True, answer)
+            assert value(lib, name, 0) == (False, 99)
+        assert emit(work, "cache")[1] == emit(work, f"fresh{idx}")[1]
+
+
 def supplied_branch(work):
     (work / "vive.toml").write_text('[package]\nname="branch"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\ntotal="vive_total"\n')
@@ -1420,6 +1450,8 @@ if __name__ == "__main__":
         indexed_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-rows-") as tmp:
         shared_resident(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-copied-") as tmp:
+        copied_definition(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-branch-") as tmp:
         supplied_branch(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-traversal-") as tmp:

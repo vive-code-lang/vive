@@ -13,17 +13,17 @@ private def documents (plan : LinkPlan) : IO (List String) := IO.FS.withTempDir 
   discard <| publishPlan path plan
   let parts ← IO.FS.lines (path ++ ".parts")
   let headers ← IO.FS.lines (path ++ ".recipes")
-  let array := fun (refs : Lean.Json) => do
+  let array := fun (newline : String) (refs : Lean.Json) => do
     let ids : List Nat ← IO.ofExcept (Lean.fromJson? refs)
     let values ← ids.mapM fun i => do
       let some part := parts[i]? | throw (IO.userError "missing recipe part")
       return part
-    return "[" ++ String.intercalate "," values ++ "]"
+    return "[" ++ newline ++ String.intercalate ("," ++ newline) values ++ newline ++ "]"
   headers.toList.mapM fun text => do
     let row ← IO.ofExcept (Lean.Json.parse text)
     let [.str header,records,bodies] := (← IO.ofExcept row.getArr?).toList
       | throw (IO.userError "invalid recipe header")
-    return header.dropRight 1 ++ ",\"records\":" ++ (← array records) ++ ",\"bodies\":" ++ (← array bodies) ++ "}"
+    return header.dropRight 1 ++ ",\"records\":" ++ (← array "" records) ++ ",\"bodies\":" ++ (← array "\n" bodies) ++ "}"
 
 -- Pass the library through its archive writer before admitting the client.
 -- Re-plan from the captured package texts and inspect the expanded documents.
