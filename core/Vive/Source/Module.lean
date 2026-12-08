@@ -582,8 +582,8 @@ def Files.publicEdges (files : Files) : Reachable.Imports := Id.run do
         edges := edges.alter file (fun paths => some (path :: paths.getD []))
   return edges
 
-def Files.exportedFiles (files : Files) (root : String) : Reachable.Paths :=
-  Reachable.visit files.publicEdges {} [root]
+def Files.exportedFiles (files : Files) (roots : List String) : Reachable.Paths :=
+  if roots.isEmpty then {} else Reachable.visit files.publicEdges {} roots
 
 def Files.publicImports (files : Files) : PublicImports :=
   let edges := files.publicEdges

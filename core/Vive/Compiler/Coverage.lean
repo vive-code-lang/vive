@@ -240,7 +240,7 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
 
 private def exported (evidence : Evidence) (origin? : Option String) : String → Bool :=
   match evidence, origin? with
-  | .standalone (some files), some root => (files.exportedFiles root).contains
+  | .standalone (some files), some root => (files.exportedFiles [root]).contains
   | _, _ => fun path => origin?.all (· == path)
 
 def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=

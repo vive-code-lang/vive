@@ -1884,8 +1884,10 @@ rows. With one column, `[first last]` supplies two rows. `[]` supplies
 zero rows. Between bare arguments a space before `[` introduces a table.
 An attached `[` indexes the preceding place. The first row determines whether every row uses
 parentheses. The consuming loop checks each row against its binders. A [package](../../core/design/packages.md#publish-source-templates)
-can expose named templates from selected files to consumers, including
-through a compiled archive. [Field operations](../SYNTAX.md#visit-and-copy-record-fields)
+publishes named templates from each selected file and the files it
+re-exports. A private import does not publish templates. Consumers get
+the same definitions through a compiled archive.
+[Field operations](../SYNTAX.md#visit-and-copy-record-fields)
 
 In an indented logical procedure, `nameof(row.field)` supplies the exact
 field spelling as an immutable byte literal. The argument must be a named

@@ -167,7 +167,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let mut lexical := prepared.lexical
   let mut compiled := prepared.compiled
   let mut published : Templates := []
-  let mut wanted := Std.HashSet.ofList (r.templates.getD [])
+  let mut wanted := files.exportedFiles ((r.templates.getD []).map (dir ++ ·))
   let locate := fun path (d : Source.Declaration) =>
     let site := fun (l : Source.Line) => {l with file := path}
     {d with header := site d.header,body := d.body.map site}
@@ -175,10 +175,10 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   for ((path,src),result) in rows do
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
-    if !wanted.isEmpty && wanted.contains (path.drop dir.length) then
+    if !wanted.isEmpty && wanted.contains path then
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies (origin path) src)
       published := definitions.toList ++ published
-      wanted := wanted.erase (path.drop dir.length)
+      wanted := wanted.erase path
     let m ← IO.ofExcept result
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
     if let some (_,ctx) := logical[path]? then
@@ -215,7 +215,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       seen := seen.insert p
       distinct := distinct.push p
   unless wanted.isEmpty do
-    throw (IO.userError s!"template file '{wanted.toList.head!}' is not a source of '{r.identity}'")
+    throw (IO.userError s!"template file '{wanted.toList.head!.drop dir.length}' is not a source of '{r.identity}'")
   let relativeSource := fun (path : String) => path.endsWith ".vive" && !(System.FilePath.mk path).isAbsolute
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
     (r.logicalModules.getD []).isEmpty && r.sources.all relativeSource &&

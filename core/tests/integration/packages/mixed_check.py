@@ -1023,7 +1023,8 @@ def record_templates(tmp):
     api.mkdir()
     app.mkdir()
     rows = api / 'rows.vive'
-    (api / 'vive.toml').write_text('[package]\nname="schema"\nversion="1"\ntemplates=["rows.vive"]\n')
+    (api / 'vive.toml').write_text('[package]\nname="schema"\nversion="1"\ntemplates=["schema.vive"]\n')
+    (api / 'schema.vive').write_text('pub imports rows\n')
     rows.write_text('''record Columns<T> first last:T derive copy forget
 fn word_stride<T>(row:view<T>) -> wide:word
   width = 8

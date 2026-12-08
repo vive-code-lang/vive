@@ -276,7 +276,10 @@ An immediate Surface `match` follows the two Core successors. Storing the result
 
 List files under `templates` in the package manifest to make their named
 families and fragments available in dependent packages. This also adds
-the files to the source roots. A template-only library can omit `sources`.
+the files to the source roots. A root can use `pub imports fields` to
+publish the families and fragments it re-exports from `fields.vive`.
+Source and archive consumers see the same definitions. A template-only
+library can omit `sources`.
 
 ```toml
 [package]
