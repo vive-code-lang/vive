@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Ebnf.Assembly.Tokens
     physical rows consumed by the assembly reader. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Assembly
 open Grammar.Rule (ref)
-open Physical.Assembly (Target Registers Step)
+open Physical.Assembly (Target Registers Step Mode InputNames)
 open Vive.Core.Assembly (Variant)
 
 theorem Rules.target_iff (r : Rules g) : Accepts g (ref "assembly-target") ws ↔
@@ -27,19 +27,29 @@ theorem Rules.target_iff (r : Rules g) : Accepts g (ref "assembly-target") ws �
     | toolchain pre valid =>
       exact .inr (.inr ⟨[_],_,rfl,macro_iff.mpr ⟨_,rfl,.toolchain pre valid⟩,macro_features.mpr ⟨fs,h⟩⟩)
 
-private theorem memory_iff : Accepts g memory ws ↔
-    ∃ n ns, ws = "operand"::"rm"::n::ns ∧ Physical.Assembly.InputNames (n::ns) := by
-  simp only [memory,keyword,inputs_iff]
+private theorem input_mode_iff : Accepts g inputMode ws ↔ ∃ kind m, ws = [kind] ∧ Mode kind m := by
+  simp only [inputMode,choice,literal_iff]
   constructor
-  · rintro ⟨_,rfl,_,rfl,n,ns,rfl,valid⟩
-    exact ⟨n,ns,rfl,valid⟩
-  · rintro ⟨n,ns,rfl,valid⟩
-    exact ⟨_,rfl,_,rfl,n,ns,rfl,valid⟩
+  · rintro (rfl | rfl)
+    · exact ⟨_,.rm,rfl,rfl⟩
+    · exact ⟨_,.scratch,rfl,rfl⟩
+  · rintro ⟨kind,m,rfl,h⟩
+    cases m <;> simp_all [Mode]
+
+private theorem operand_iff : Accepts g operand ws ↔
+    ∃ kind m n ns, ws = "operand"::kind::n::ns ∧ Mode kind m ∧ InputNames (n::ns) := by
+  rw [operand,keyword]
+  simp only [sequence (a:=inputMode) (b:=inputs),input_mode_iff,inputs_iff]
+  constructor
+  · rintro ⟨_,rfl,_,_,rfl,⟨kind,m,rfl,role⟩,n,ns,rfl,valid⟩
+    exact ⟨kind,m,n,ns,rfl,role,valid⟩
+  · rintro ⟨kind,m,n,ns,rfl,role,valid⟩
+    exact ⟨_,rfl,[kind],n::ns,rfl,⟨kind,m,rfl,role⟩,n,ns,rfl,valid⟩
 
 theorem Rules.member_iff (r : Rules g) : Accepts g (ref "assembly-member") ws ↔
     (∃ regs, ws = "clobber"::regs ∧ Registers regs) ∨
-    (∃ n ns, ws = "operand"::"rm"::n::ns ∧ Physical.Assembly.InputNames (n::ns)) ∨ ∃ s, ws = ["|",s] := by
-  rw [reference (r.forms "assembly-member" member (by simp [shapes])),choice,choice,memory_iff,keyword,keyword]
+    (∃ kind m n ns, ws = "operand"::kind::n::ns ∧ Mode kind m ∧ InputNames (n::ns)) ∨ ∃ s, ws = ["|",s] := by
+  rw [reference (r.forms "assembly-member" member (by simp [shapes])),choice,choice,operand_iff,keyword,keyword]
   simp only [registers,text_iff]
   exact or_congr Iff.rfl (or_congr Iff.rfl ⟨fun ⟨_,e,s,f⟩ => ⟨s,f ▸ e⟩,fun ⟨s,e⟩ => ⟨[s],e,s,rfl⟩⟩)
 
@@ -47,9 +57,9 @@ theorem Rules.add_iff (r : Rules g) (v : Variant) (before : List Variant) :
     Accepts g (ref "assembly-member") ws ↔ ∃ u, Step ws (v::before) (u::before) := by
   rw [r.member_iff]
   constructor
-  · rintro (⟨rs,rfl,ready⟩ | ⟨n,ns,rfl,ready⟩ | ⟨_,rfl⟩)
+  · rintro (⟨rs,rfl,ready⟩ | ⟨kind,m,n,ns,rfl,role,ready⟩ | ⟨_,rfl⟩)
     · exact ⟨_,.clobber ready⟩
-    · exact ⟨_,.memory ready⟩
+    · exact ⟨_,.inputs role ready⟩
     · exact ⟨_,.instruction⟩
   · rintro ⟨u,s⟩
     generalize eq : (u::before) = vs at s
@@ -58,7 +68,7 @@ theorem Rules.add_iff (r : Rules g) (v : Variant) (before : List Variant) :
       have len := congrArg List.length eq
       simp at len
     | clobber ready => exact .inl ⟨_,rfl,ready⟩
-    | memory ready => exact .inr (.inl ⟨_,_,rfl,ready⟩)
+    | inputs role ready => exact .inr (.inl ⟨_,_,_,_,rfl,role,ready⟩)
     | instruction => exact .inr (.inr ⟨_,rfl⟩)
 
 end ViveProofs.CoreSyntax.Ebnf.Assembly

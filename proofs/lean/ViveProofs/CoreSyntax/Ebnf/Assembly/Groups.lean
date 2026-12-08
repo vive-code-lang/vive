@@ -30,7 +30,7 @@ theorem Rules.group (r : Rules g) (s : Section src v) : Group g src := by
   | target tag parsed =>
     exact ⟨_,_,_,rfl,tag,r.target_iff.mpr ⟨_,_,_,rfl,parsed⟩,by simp [Members]⟩
   | clobber _ tag valid ih => exact ih.add (r.member_iff.mpr (.inl ⟨_,tag,valid⟩))
-  | memory _ tag valid ih => exact ih.add (r.member_iff.mpr (.inr (.inl ⟨_,_,tag,valid⟩)))
+  | inputs _ tag role valid ih => exact ih.add (r.member_iff.mpr (.inr (.inl ⟨_,_,_,_,tag,role,valid⟩)))
   | instruction _ tag ih => exact ih.add (r.member_iff.mpr (.inr (.inr ⟨_,tag⟩)))
 
 private theorem extend (r : Rules g) (s : Section prev v) (ms : Members g tail) :
@@ -39,9 +39,9 @@ private theorem extend (r : Rules g) (s : Section prev v) (ms : Members g tail) 
   | nil => exact ⟨v,by simpa using s⟩
   | cons ln more ih =>
     have rest : Members g more := fun x m => ms x (.tail _ m)
-    rcases r.member_iff.mp (ms ln (.head _)) with ⟨_,reg,valid⟩ | ⟨_,_,inputs,valid⟩ | ⟨_,inst⟩
+    rcases r.member_iff.mp (ms ln (.head _)) with ⟨_,reg,valid⟩ | ⟨_,_,_,_,inputs,role,valid⟩ | ⟨_,inst⟩
     · simpa using ih (.clobber s reg valid) rest
-    · simpa using ih (.memory s inputs valid) rest
+    · simpa using ih (.inputs s inputs role valid) rest
     · simpa using ih (.instruction s inst) rest
 
 theorem Rules.group_iff (r : Rules g) : Group g src ↔ ∃ v, Section src v := by
