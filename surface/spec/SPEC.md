@@ -992,6 +992,8 @@ An operation can supply the condition of an `if`, `while` or `until` with `try`.
 
 A logical statement match over an integer or a byte view requires at least one arm. The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
 
+A single expression arm returns its result from the enclosing procedure, even if the expression is a call with no result. An assignment, transfer, explicit `invoke` or `guard` in an arm is a statement. For example, `Tag => invoke save(edit item)?` continues after the match on success and propagates refusal. An indented arm body can write `save(edit item)?` on its own line with the same effect.
+
 A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
 A signed integer condition uses the declared type's comparison with zero. `if n`, `while n` and `guard n` test `n != 0`. The negated form `!n` tests `n == 0`. Each reached operand is evaluated once.

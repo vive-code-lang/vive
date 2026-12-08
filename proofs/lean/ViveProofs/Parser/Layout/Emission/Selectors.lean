@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Layout.Line
 import ViveProofs.Parser.Layout.Conditional.Arms
+import ViveProofs.Grammar.Identifier
 
 /-! Candidate spans within one line. A recovery uses the first 'or'
     followed by 'return', and a conditional assignment uses the first
@@ -9,6 +10,19 @@ import ViveProofs.Parser.Layout.Conditional.Arms
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout.Line
+
+def Command (ts : Array Token) (i stop : Nat) :=
+  let op := ts[i]!.text
+  let arg := ts[i+1]!.text
+  i+1 < stop ∧ (op = "invoke" ∨ op = "guard") ∧
+    ((Grammar.Lexical.Name arg false ∧ arg ≠ "in") ∨
+     (op = "guard" ∧ (arg.front.isDigit = true ∨ arg = "!" ∨ arg = "~")))
+
+theorem command_iff : Frame.Logical.Layout.invocationOrGuard ts i stop ↔ Command ts i stop := by
+  simp only [Frame.Logical.Layout.invocationOrGuard,Command,Bool.and_eq_true,Bool.or_eq_true,
+    beq_iff_eq,bne_iff_ne,decide_eq_true_eq,Grammar.Lexical.name_iff,or_assoc]
+
+instance : Decidable (Command ts i stop) := decidable_of_iff _ command_iff
 
 def Has (ts : Array Token) (i : Nat) (w : String) := (ts[i]?.map Token.text) = some w
 

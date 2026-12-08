@@ -2,8 +2,8 @@
 import ViveProofs.Parser.Layout.Emission.Form
 
 /-! An arm retains its authored pattern and arrow. An inline value
-    contributes an implicit return unless it is an assignment or
-    transfer. A conditional value expands both branches. -/
+    returns from the procedure. An assignment, transfer, explicit
+    invocation or guard keeps its statement meaning. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout.Line (caseHead caseBody transfers word)
@@ -14,8 +14,11 @@ def pattern (ts : Array Token) (i : Nat) :=
 
 def body (ts : Array Token) (i : Nat) := ts.extract (i+1) ts.size
 
+abbrev ArmStatement (args : Array Token) :=
+  args[0]!.text ∈ transfers ∨ Has args 1 "=" ∨ Command args 0 args.size
+
 def returns (args : Array Token) :=
-  if args[0]!.text ∈ transfers ∨ Has args 1 "=" then [] else [args[0]!.toSite.token "return"]
+  if ArmStatement args then [] else [args[0]!.toSite.token "return"]
 
 def wrap (ts : Array Token) (i : Nat) (payload : List Token) :=
   pattern ts i ++ [ts[0]!.toSite.token "{"] ++ payload ++ [ts.back!.toSite.token "}"]
@@ -45,11 +48,12 @@ theorem caseBody_iff : caseBody path ts i = .ok out ↔ MatchArm ts i out := by
       exact eq_comm
   · simp only [pure_bind,pure,Except.pure,bind,Except.bind]
     let a := ts.extract (i+1) ts.size
-    have cond : (!transfers.contains a[0]!.text && !word a 1 "=") ↔ ¬(a[0]!.text ∈ transfers ∨ Has a 1 "=") := by
-      simp [←word_iff]
+    have cond : (!(transfers.contains a[0]!.text || word a 1 "=" ||
+        Frame.Logical.Layout.invocationOrGuard a 0 a.size)) ↔ ¬ArmStatement a := by
+      simp [ArmStatement,←word_iff,←command_iff,and_assoc]
     unfold a at cond
     simp only [returns,cond]
-    by_cases explicit_ : (ts.extract (i+1) ts.size)[0]!.text ∈ transfers ∨ Has (ts.extract (i+1) ts.size) 1 "=" <;>
+    by_cases explicit_ : ArmStatement (ts.extract (i+1) ts.size) <;>
       simp only [explicit_,not_true_eq_false,not_false_eq_true,↓reduceIte,Except.ok.injEq] <;>
       rw [←Array.toList_inj] <;> simp [wrap,caseHead_eq,eq_comm]
 

@@ -1,0 +1,17 @@
+places: word
+private fn tick(edit count)
+  count++
+
+private fn visit(edit count, op)
+  match op
+    0 => tick(edit count)?
+    1 => invoke tick(edit count)?
+    2 => guard count
+  count += 10
+
+fn caller n -> a b c
+  early = late = tested = n
+  visit(edit early, 0)?
+  visit(edit late, 1)?
+  visit(edit tested, 2)?
+  return early, late, tested

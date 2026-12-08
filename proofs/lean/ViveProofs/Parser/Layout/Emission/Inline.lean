@@ -1,21 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Emission.Selectors
-import ViveProofs.Grammar.Identifier
 
 /-! A condition-first statement reuses the ordinary transfer boundary.
     A top-level value alternative keeps its own conditional grammar. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Layout (refusalEdge thenStatement? encloseStatement Emission Ending)
+open Vive.Surface.Frame.Logical.Layout (thenStatement? encloseStatement Emission Ending)
 open Vive.Surface.Frame.Logical.Conditional (boundary)
 open Vive.Surface.Frame.Logical.Layout.Line (word transfer pending arrow)
 
 def OwnsElse (ts : Array Token) (i : Nat) :=
-  let op := ts[i+1]!.text
-  let arg := ts[i+2]!.text
-  ∀ j, Conditional.First ts ["else"] 1 j → i+2 < j ∧ (op = "invoke" ∨ op = "guard") ∧
-    ((Grammar.Lexical.Name arg false ∧ arg ≠ "in") ∨
-     (op = "guard" ∧ (arg.front.isDigit = true ∨ arg = "!" ∨ arg = "~")))
+  ∀ j, Conditional.First ts ["else"] 1 j → Command ts (i+1) j
 
 def Inline.start (ts : Array Token) := if Has ts 0 "else" then 1 else 0
 
@@ -50,8 +45,7 @@ theorem inline_iff : thenStatement? ts deep = some pos ↔ Inline ts deep pos :=
   repeat' refine and_congr_right fun _ => ?_
   simp only [OwnsElse,←Conditional.boundary_some]
   cases boundary branch ["else"] <;> simp only [pure_bind] <;> simp only [selected,Option.pure_def,word_iff,
-    refusalEdge,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,bne_iff_ne,or_assoc,show i+1+1 = i+2 from rfl,
-    decide_eq_true_eq,Grammar.Lexical.name_iff,reduceCtorEq,Option.some.injEq,
+    command_iff,beq_iff_eq,decide_eq_true_eq,reduceCtorEq,Option.some.injEq,
     false_implies,implies_true,forall_const,true_and,forall_eq',and_assoc]
 
 theorem Inline.nonempty (i : Inline ts deep pos) : 0 < (ts.extract (pos+1) ts.size).size := by

@@ -24,6 +24,17 @@ def Emission.write (e : Emission) (out : Array Token) :=
   | .block first => (out ++ e.tokens).push (first.toSite.token "{")
   | .binding first => ((out.push (first.toSite.token "{")) ++ e.tokens).push (first.toSite.token ";")
 
+/-- A raw invocation or guard takes an operand before its local refusal
+    edge. A place named `guard` or `invoke` can still be a value, including
+    as the subject of an `in` test or a call with parentheses. -/
+def invocationOrGuard (line : Array Token) (first other : Nat) :=
+  first+1 < other &&
+    let key := line[first]!.text
+    let arg := line[first+1]!.text
+    (key == "invoke" || key == "guard") &&
+      ((Identifier.valid arg && arg != "in") ||
+       (key == "guard" && (arg.front.isDigit || arg == "!" || arg == "~")))
+
 namespace Line
 
 def transfers := ["return","fail","goto","break","continue"]
@@ -125,7 +136,7 @@ def caseBody (path : String) (line : Array Token) (i : Nat) : Except String (Arr
   if body[0]!.text == "if" then
     let arms ← Conditional.arms path body #[first.token "return"]
     return (acc ++ arms).push (last.token "}")
-  let value := !transfers.contains body[0]!.text && !word body 1 "="
+  let value := !(transfers.contains body[0]!.text || word body 1 "=" || invocationOrGuard body 0 body.size)
   let acc := if value then acc.push (body[0]!.toSite.token "return") else acc
   return ((acc ++ body).push (last.token ";")).push (last.token "}")
 
@@ -160,17 +171,6 @@ def read (path : String) (line : Array Token) (indented : Bool) :=
 
 end Line
 
-/-- A raw invocation or guard takes an operand before its local refusal
-    edge. A place named `guard` or `invoke` can still be a value, including
-    as the subject of an `in` test or a call with parentheses. -/
-def refusalEdge (line : Array Token) (first other : Nat) :=
-  first+1 < other &&
-    let key := line[first]!.text
-    let arg := line[first+1]!.text
-    (key == "invoke" || key == "guard") &&
-      ((Identifier.valid arg && arg != "in") ||
-       (key == "guard" && (arg.front.isDigit || arg == "!" || arg == "~")))
-
 /-- An inline statement closes its own block. A same-line value alternative
     uses the existing conditional reader. -/
 def thenStatement? (line : Array Token) (indented : Bool) : Option Nat := do
@@ -181,7 +181,7 @@ def thenStatement? (line : Array Token) (indented : Bool) : Option Nat := do
   let i ← Line.transfer branch (Line.pending branch false (Line.arrow branch)) false
   guard (Line.word branch i "then")
   if let some other := Conditional.boundary branch ["else"] then
-    guard (refusalEdge branch (i+1) other)
+    guard (invocationOrGuard branch (i+1) other)
   let pos := i + start
   guard (pos+1 < line.size)
   return pos

@@ -3879,6 +3879,14 @@ fn caller n other, data:bytes -> ordinal priority payload
         assert bad.returncode and message in bad.stderr, bad.stderr
 
 
+def check_match_calls(work):
+    source = Path(__file__).with_name("match_calls.vive").read_text()
+    fn = export(work, source, [WORD])
+    check_framed(work)
+    assert observe(fn, 1) == (2, 12, 11)
+    assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+
+
 def check_inline_codes(work):
     (work / "lane.vive").write_text("""codes Lane = Left Right lookup
 fn move_lane(x:word) -> y:word = x + Lane::Right
@@ -4629,7 +4637,7 @@ def main():
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_signed_rounding, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
+        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

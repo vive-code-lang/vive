@@ -502,6 +502,29 @@ with `?`. A refusal takes the same path as in an explicit conditional return.
 Inside a `match`, each outer row selects a pattern. A statement within an
 arm can use a return rule. See the [example with effects](../core/tests/integration/source_forms/ordered_value.vive).
 
+### Continue after a call in a match
+
+A single expression after `=>` returns from the procedure. Write `invoke`
+before a call to continue after the match on success. You can also put
+the call on its own indented line.
+
+```vive
+places: word
+private fn tick(edit count)
+  count++
+
+private fn visit(edit count, op)
+  match op
+    0 => tick(edit count)?
+    1 => invoke tick(edit count)?
+    2 => guard count
+  count += 10
+```
+
+Starting at 1, `op = 0` leaves the count at 2. `op = 1` also runs the
+addition and leaves it at 12. The guard in arm 2 refuses a zero count.
+[Complete example](../core/tests/integration/source_forms/match_calls.vive).
+
 ### Assign the first matching value
 
 An assignment or update can take a guarded value on the same line.
