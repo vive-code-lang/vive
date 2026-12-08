@@ -48,6 +48,8 @@ lake exe vive ssa examples/split-view.vive main
 
 At block `^5`, the line `%buffer.5 = phi(^1.err %buffer.0.ok, ^2.err %buffer.1.ok)` selects the buffer state from the incoming edge. A refused view uses the state after allocation. A refused load uses the state after the writes. The block releases whichever state arrived, exactly once. The allocation refusal goes straight to `^6` because there is nothing to release. The [SSA builder](Vive/Core/SSA/Build.lean) distinguishes these outcomes even when they share a destination. Its [frame allocation](Vive/Core/SSA/Correctness.lean) assigns a storage location to each use.
 
+The [name reader](Vive/Core/SSA/Renaming.lean) gives each join a provisional name so it can follow loop backedges. If the incoming definitions agree and no lookup used a parameter of this block during that walk, the reader returns the common name directly. Otherwise it keeps the incoming values for substitution, including any earlier uses of the provisional name.
+
 ## Concurrency and resource identity
 
 The view example partitions *access* to one allocation. [`relay.vive`](examples/relay.vive) partitions *ownership* between workers. The sender gets the transmit grant and a word. The receiver gets the receive grant and a buffer. After both workers return, the parent loads the word from the returned buffer and releases it. In [`double-release.vive`](examples/double-release.vive), the child releases the allocation itself. The parent’s attempted release is rejected because its slot is vacant on the return edge.

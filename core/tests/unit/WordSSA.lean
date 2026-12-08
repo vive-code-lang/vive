@@ -63,6 +63,18 @@ private def swapLoop (n : UInt64) : List UInt64 := Id.run do
 #guard (List.range 12).all fun n =>
   swapLoop n.toUInt64 == (if n % 2 == 0 then [11,22,0] else [22,11,0])
 
+-- The backedge copies x through a temporary. Its provisional name has
+-- already escaped to that temporary when the loop resolves to the input.
+#guard Id.run do
+  let d : Proc := {(default : Proc) with
+    args := [slot "x",slot "n"]
+    locals := [slot "tmp" false], yes := ["x","n"]}
+  let code : Array Instr := #[.step (.cmp .eq (.reg 1) (.lit 0)) 5 1,
+    step 1 (.set 2 (.reg 0)),step 2 (.set 0 (.reg 2)),
+    step 3 (.bin .sub 1 (.reg 1) (.lit 1)),.jump 0,.ret true]
+  let g := SSA.build d code
+  return g.valueAt? 2 2 == some (.input 0) && g.valueAt? 5 0 == some (.input 0)
+
 -- A window check and the callee can both refuse into the same continuation.
 -- Give the two returns different words and check that the preflight still
 -- carries the caller's original word through the shared block.
