@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "664b7c1325d9f482792e572848a4be467ab083dc",
+  "reviewed_commit": "14cb857877414dd04e65d04fb072f2fca6a11d2c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19481,7 +19481,148 @@
     },
     {
       "path": "proofs/lean/checks/Grammar.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Inputs.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/PackedWord.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Lanes/PackedWord.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Lanes/PackedWordProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/TableDomain.lean"
+    },
+    {
+      "path": "core/Vive/Core/TableDomain.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Rows.lean"
+    },
+    {
+      "path": "core/bench/owned-collections/conformance.vive"
+    },
+    {
+      "path": "core/std/sequence_resize.vive"
+    },
+    {
+      "path": "core/std/slice_chunk_by.vive"
+    },
+    {
+      "path": "core/std/slice_chunks.vive"
+    },
+    {
+      "path": "core/std/slice_cut.vive"
+    },
+    {
+      "path": "core/std/slice_search_by.vive"
+    },
+    {
+      "path": "core/std/slice_split_inclusive.vive"
+    },
+    {
+      "path": "core/std/slice_split_predicate.vive"
+    },
+    {
+      "path": "core/tests/integration/allocators/pins.c"
+    },
+    {
+      "path": "core/tests/integration/allocators/pins.vive"
+    },
+    {
+      "path": "core/tests/integration/checked_optimizer/snapshots.vive"
+    },
+    {
+      "path": "core/tests/integration/ieee_bits/check.py"
+    },
+    {
+      "path": "core/tests/integration/loop_qualification/packed_word.py"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Arithmetic/Floating/Decimal/Columns.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CodeColumns/Cells.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CodeColumns/Projection.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CodeColumns/Values.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Codes/CHeader/Attributes.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/StorageOp/Deferred.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/StorageOp/Routing.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/StorageOp/WordOp/Meaning.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/StorageOp/WordOp/Resolution.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/StorageOp/WordOp/Tags.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Diagnostics/Debug/Edits.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Diagnostics/Debug/Rewrite.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Execution/Specialization/Resolve.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Calls/Holes.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Calls/Step.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Lines.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Binding.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/BindingResult.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Blocks.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Header.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Interval.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Levels.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Rules.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Sites.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Step.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Total.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Walk.lean"
     }
   ],
-  "review_reason": "Reviewed local type names, record defaults, ordered rules, sibling edits, both call exits and their proofs. Reviewed indexed lookups, worker placement, byte runs and fills, signed conversions and independent column and word reductions. Existing native signatures and storage layouts are unchanged. Four exact C provider names are newly reserved."
+  "review_reason": "Reviewed guarded writes, nonzero selection, type-directed buffer loans, multiline expressions, family imports, and exact ratios. Reviewed sparse and dense growth, typed exits, call observations, counted transfers, packed field and signed conversion laws, and indexed package planning. The two profiles keep their native signatures and storage layouts."
 }

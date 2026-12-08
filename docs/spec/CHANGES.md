@@ -4,6 +4,69 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 472 / contract 485 — Guard an update and share a buffer
+
+In `count += active => amount`, the test comes first. If it is false,
+the program skips both the destination and the value. The same rule
+applies to an indexed write such as `cells[i] = ready => value`.
+An indented list of rules uses the first match. In a logical body you
+can now wrap a long argument list or nested expression inside parentheses
+without ending the statement (VC-002, VC-003).
+
+- In `codes: Fault * Color Status`, all three families supply relative
+  names. The two after `*` also supply bare names.
+- A floating table or code column can contain an exact ratio such as
+  `1/3`. The compiler rounds it once to the column's declared precision
+  (VC-001).
+- A package or feature can list `sources` in a multiline TOML string.
+  An export group can do the same for `procedures`. The order is
+  significant. Keep using an array for paths that contain spaces (VC-012).
+
+[Reserve a sparse index](../../core/design/packages.md) with
+`items.state_reserve_index(key)?` before acquiring an owner.
+An overflow or allocation refusal leaves all residents in place.
+For a [dense sequence](../../core/std/owned-vector.md) use
+`rows.vector_resize_to(stop, seed)?` to preserve the prefix at the new
+length. A small buffer can replace all its rows with `small_assign`
+or `small_fill` and reuse its allocation (VC-004, VC-007).
+
+The [loop optimizer](../../core/design/loop-optimizer.md) can preflight
+an integer input to a binary64 division before changing any floating-point
+flags. A failed preflight runs the original operations in order.
+A computed table whose guard rejects every index past the last row
+can omit the fallback body. These changes preserve checked refusal
+and the visible prefix of writes (VC-003, VC-013, VC-014).
+
+A call expecting `T[]` can take a buffer such as `bank.rows` directly.
+It borrows the same elements as `bank.rows[..]`. The length is read
+before evaluating the next argument. The checker rejects conflicting loans
+and references that would outlive the temporary slice (VC-005). In a frame, `select.nz step reverse back front` selects
+between two live words. It uses `back` when `reverse` is nonzero
+(VC-002).
+
+For a fixed record stride the bounds test covers the last field,
+so the final record needs no trailing padding. A wrapping loop can
+pack or unpack consecutive fields of a little-endian word. A signed
+32-bit magnitude and sign can lower to one rounded conversion. Direct
+packed maps write two consecutive spans in order (VC-013, VC-014).
+
+The [call summary](../../core/design/value-transport-plan.md) records
+which shared inputs a worker indexes. While preparing a read-only call,
+a caller can lend such an input directly when the intervening operations
+only initialize fresh local places. For a mutable source read only
+through scalar fields, the caller keeps the copy so the native compiler
+can replace it with the fields the callee uses (VC-005, VC-012).
+
+The [native integer row library](../../core/std/primitives.md) can
+round and saturate a dense binary32 row in the caller’s rounding mode
+on little-endian Arm. The provider keeps the scalar order when a trap
+can interrupt the row. Explicit rounding remains portable (VC-001, VC-013).
+
+The checker updates only the affected slot and loan parents on a
+single-successor write. The package planner reuses its dependency
+maps, worker lists and dictionaries as they grow (VC-019).
+Existing public layouts and native signatures are unchanged.
+
 ## Draft 471 / contract 484 — Share record names, conditional rules and matrix traversals
 
 Write `condition => result` to return when a condition holds. For
@@ -10139,3 +10202,5 @@ Interface review at `3edd9e848b9e3faded5a65b74f8b7ce3b1e3b8d1`: Reviewed repeate
 Interface review at `2a863b4cedb2b8ffa57cf996244c458221f858f7`: Reviewed local type names, record defaults, ordered rules, sibling edits, both call exits and their proofs. Reviewed indexed lookups, worker placement, byte runs and fills, signed conversions and independent column and word reductions. Existing native signatures and storage layouts are unchanged. Four exact C provider names are newly reserved.
 
 Interface review at `664b7c1325d9f482792e572848a4be467ab083dc`: Reviewed local type names, record defaults, ordered rules, sibling edits, both call exits and their proofs. Reviewed indexed lookups, worker placement, byte runs and fills, signed conversions and independent column and word reductions. Existing native signatures and storage layouts are unchanged. Four exact C provider names are newly reserved.
+
+Interface review at `14cb857877414dd04e65d04fb072f2fca6a11d2c`: Reviewed guarded writes, nonzero selection, type-directed buffer loans, multiline expressions, family imports, and exact ratios. Reviewed sparse and dense growth, typed exits, call observations, counted transfers, packed field and signed conversion laws, and indexed package planning. The two profiles keep their native signatures and storage layouts.

@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.471 / contract 484<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/664b7c1325d9f482792e572848a4be467ab083dc">664b7c1</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.472 / contract 485<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/14cb857877414dd04e65d04fb072f2fca6a11d2c">14cb857</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -187,15 +187,16 @@ A tuple result can omit defaulted outputs. References, captures and
 cleanup follow the same rules as a written return. In a <code>match</code>, the
 outer rows select patterns and each arm can contain return rules.
 <a href="../../proofs/lean/ViveProofs/Parser/Layout/ResultRules.lean">Located return rules</a> · <a href="../../core/tests/integration/source_forms/ordered_value.vive">Effectful conditions and outcomes</a></p>
-<p>An ordinary assignment can introduce an ordered group with <code>destination =</code>
-at the end of the line. Each indented row has the form <code>condition =&gt; values</code>.
-The first true condition performs its ordinary assignment, including
-the destination's index checks, conversions and any refusal. A refusal
-takes the surrounding handler. When every condition is false, execution
-reaches the following statement with the destination in its prior state.
-A final <code>_ =&gt; values</code> supplies the assignment on that path. A fresh
-place must be initialized on every path that reaches a read. Braced
-bodies use <code>destination = { condition =&gt; values; _ =&gt; values; }</code>.
+<p>An assignment or update accepts one rule on its header line or a group of
+indented rules. For example, <code>flags |= active =&gt; mask</code> tests <code>active</code> and,
+if true, performs <code>flags |= mask</code>. The first true condition selects the
+ordinary store, including the destination's index checks, conversions and
+any refusal. A refusal takes the surrounding handler. If every condition
+is false, execution continues with the destination in its prior state.
+A final <code>_ =&gt; values</code> supplies the assignment on that path. A fresh place
+must be initialized on every path that reaches a read. Braced bodies use
+<code>destination = condition =&gt; values;</code> or
+<code>destination = { condition =&gt; values; _ =&gt; values; }</code>.
 <a href="../SYNTAX.md#assign-the-first-matching-value">Ordered assignments</a> · <a href="../../proofs/lean/ViveProofs/Parser/Layout/AssignmentRules.lean">Located stores</a></p>
 <p>A <code>?place:Type</code> parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after <code>!</code> names outputs or consumed inputs that must be live on refusal. A typed place after <code>!</code> introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.</p>
 <p>A lexical <code>signature name(...)</code> shares an interface among <code>fn name: signature</code> declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.</p>
@@ -628,7 +629,7 @@ procedure. Each named operand must be valid at that frame position.
 For example, <code>if try invoke byte_limits(.., code: status)</code> binds the
 callee's refusal output <code>code</code> to <code>status</code>. Only live positions without
 an override need a matching name in scope.</p>
-<p>In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, <code>select.eq tag mode 0 cold hot</code> has the same operands as <code>select.eq(tag, mode, 0, cold, hot)</code>. The same rule applies to <code>invoke send header .. written ?</code>. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.</p>
+<p>In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, <code>select.eq tag mode 0 cold hot</code> has the same operands as <code>select.eq(tag, mode, 0, cold, hot)</code>. <code>select.nz tag mode hot cold</code> expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to <code>invoke send header .. written ?</code>. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.</p>
 <p>In a logical call or constructor, spaces can separate a group of names, literals and paths such as <code>rows[i].value</code>. For example, <code>Point(x y)</code> initializes two fields, <code>max(p.x p.y)</code> reads the larger one and <code>if try ordered(a b)</code> tests a call with two operands. Commas separate these groups from other arguments, as in <code>update(edit dst, x y, count + 1)?</code>. An operator keeps its expression together, so <code>max(x -y, 0)</code> compares the difference with zero. The reader uses the static row syntax after substituting values, so a template can supply an argument mode. The callee’s signature then checks the operand count. <a href="../../core/tests/integration/source_forms/logical_calls.py">Call examples</a></p>
 <p>When an ordinary procedure signature is visible in the current module or a direct import, a statement can omit <code>invoke</code> if its operands contain a forwarded range or it names the success or refusal continuation. For example, <code>insert(..) else retained</code> uses the physical frame, and <code>if try insert(..)</code> branches on the actual call outcome. A range inside a borrowed view argument remains part of that expression. An ordinary value call uses its declared input modes and results. The explicit <code>invoke</code> form also reaches Core providers whose signatures are unavailable to the logical frontend.</p>
 <p>A bare name in a vacant formal position can introduce a local at that call. If that name introduces a block-local scalar, its storage begins vacant on every visit to the declaration. The callee’s signature determines which exits can read the result. Its type comes from the visible frame, including explicitly substituted type arguments. When a generic result type is still undetermined, supply a place type or the type arguments. An anchored result names its caller’s actual root.</p>
@@ -773,6 +774,11 @@ fn decode tag -&gt; kind, width flags=0
 <p>For one destination, <code>count := ..row</code> infers the type of <code>row.count</code>.
 <code>count = ..row</code> uses the destination type, or <code>word</code> for a fresh name,
 as it would in a longer destination list.</p>
+<p>Inside an indented logical body, a newline within parentheses separates
+tokens in the same statement. Nested groups can continue across several
+physical lines. The next statement follows the indentation at the start
+of the logical row. Its end is the first newline after all parentheses
+close. Strings and comments keep their ordinary lexical meaning.</p>
 <p>In an indented procedure, simple result names can form a space-separated
 group, as in its header. <code>first second = pair(x)?</code> writes both results.
 An assignment or binding can use the same positional cells as a call
@@ -1222,8 +1228,11 @@ the finished procedure requires qualification, including a read
 reached by jumping back from a later assignment. A bare member used from several opened families
 is ambiguous even when their values coincide. Qualify it with its
 family name. <code>::Red</code> uses the full selection, including <code>Status</code>.
-Use <code>codes: * Color Status</code> to open every listed family in a file
-or procedure. The list must contain at least one family.
+A single <code>*</code> opens every subsequent family in a file or procedure
+selection. <code>codes: * Color Status</code> opens both families. In
+<code>codes: Fault * Color Status</code>, all three contribute relative <code>::</code>
+members and <code>Color</code> and <code>Status</code> also contribute bare names.
+At least one family must follow the marker.
 Field and call names, argument labels and reflection keys keep their
 ordinary lookup. Use marked codes in type dimensions and physical frame
 operands. Each imported value expands to its integer literal. A logical
@@ -1391,7 +1400,18 @@ for every member. A type written on a table column overrides its
 default. Each missing type must have a matching name. A new
 <code>columns:</code> replaces the selection, and an empty one clears it.
 Imports and archives expose the resolved schema.</p>
-<p>A floating column uses <code>f32</code> or <code>f64</code>. Write each value as a decimal such as <code>16</code>, <code>-0.0</code> or <code>1e3</code>. The compiler rounds the exact decimal once to nearest with ties to even at the declared precision. A Surface index expression returns a float of that precision. A raw Core table read observes the binary32 or binary64 encoding in a <code>u32</code> or <code>u64</code> carrier. The C99 or C++17 macro exposes a numeric constant with the same value, including signed zero and signed infinity. <a href="../../proofs/lean/ViveProofs/CodeColumns/Cells.lean">Column cells</a> · <a href="../../proofs/lean/ViveProofs/CodeColumns/Projection.lean">Floating tables</a></p>
+<p>A floating column uses <code>f32</code> or <code>f64</code>. Each cell in a code family or
+numeric table accepts a decimal such as <code>16</code>, <code>-0.0</code> or <code>1e3</code>, or
+an integer ratio such as <code>1/3</code> or <code>-22/7</code>. Write the numerator and
+denominator in decimal with no spaces around the slash. Both allow
+digit separators. Only the numerator can take a minus sign, and the
+denominator must be positive.</p>
+<p>The compiler rounds the exact value once to the column's precision,
+to nearest with ties to even. For example, <code>-0/7</code> gives negative zero.
+A Surface index expression returns the float. A Core table read sees
+its bits in a <code>u32</code> or <code>u64</code> word. C99 and C++17 macros expose the
+same numeric constant, including signed zero and signed infinity.
+<a href="../../proofs/lean/ViveProofs/CodeColumns/Cells.lean">Column cells</a> · <a href="../../proofs/lean/ViveProofs/CodeColumns/Projection.lean">Floating tables</a></p>
 <p>The <a href="../../proofs/lean/ViveProofs/CodeColumns/Document.lean">column elaboration theorem</a> characterizes successful reading of a schema and every cell. The <a href="../../proofs/lean/ViveProofs/CodeColumns/Projection.lean">projection lemmas</a> identify each numeric table entry and byte payload in the emitted declarations. Re-reading the <a href="../../proofs/lean/ViveProofs/CodeColumns/Archive.lean">normalized attribute header</a> restores the original name index. The <a href="../../proofs/lean/ViveProofs/Codes/CHeader.lean">header reader</a> checks the actual emitted X-macro against the original declaration. It proves callback order, tag and argument spelling. For a numeric float, the parsed hexadecimal coefficient and signed exponent denote the exact source value and recover its bits. For a byte label, printable characters and three-digit octal escapes recover the exact input bytes. A certificate for both the lookup and header equates a search hit with the corresponding macro row. The host supplies preprocessing, math-header constants and C evaluation.</p>
 <p>For a signed decimal in a floating column, the <a href="../../proofs/lean/ViveProofs/Arithmetic/Floating/Decimal/Columns.lean">rounding proof</a> starts at the literal’s digits and exponent. It identifies the single binary32 or binary64 result of rounding the exact decimal ratio to nearest, ties to even, and connects those bits to the value written in the C header.</p>
 <h3 id="expand-declarations-at-compile-time">Expand declarations at compile time</h3>
@@ -1911,11 +1931,14 @@ numeric-table = [ &quot;private&quot; ], &quot;table&quot;, code-name,
                 ( ( &quot;f32&quot; | &quot;f64&quot; ), NEWLINE | NEWLINE, &quot;columns&quot;, code-column, { code-column }, NEWLINE ),
                 numeric-row, { numeric-row }, &quot;end&quot;, NEWLINE ;
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
-numeric-cell = [ &quot;-&quot; ], ( INT | FLOAT ) ;
+(* A ratio occupies one floating data cell. Both operands are whole
+   decimal numerals adjoining &quot;/&quot; and the denominator is positive. *)
+ratio-cell = [ &quot;-&quot; ], INT, &quot;/&quot;, INT ;
+numeric-cell = [ &quot;-&quot; ], ( INT | FLOAT ) | ratio-cell ;
 code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, &quot;:&quot; ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = &quot;(&quot;, code-member, { code-member }, &quot;)&quot; ;
-code-attribute = code-number | code-name | &quot;-&quot;, INT | [ &quot;-&quot; ], FLOAT | BYTE-STRING ;
+code-attribute = code-number | code-name | &quot;-&quot;, INT | [ &quot;-&quot; ], FLOAT | ratio-cell | BYTE-STRING ;
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = &quot;(&quot;, byte-part, { byte-part }, &quot;)&quot; ;
 byte-part = BYTE-STRING | &quot;..&quot; ;
@@ -2117,17 +2140,22 @@ logical-procedure = logical-introducer, frame-word, [ &quot;cold&quot; ], [ &quo
                     | [ procedure-inputs ], &quot;=&gt;&quot;, ( logical-value, NEWLINE | logical-body ) ) ;
 assignment-destination = destination-names | frame-place, { &quot;,&quot;, frame-place } ;
 assignment-rule = ( &quot;_&quot; | logical-condition ), &quot;=&gt;&quot;, logical-results ;
-ordered-assignment = assignment-destination, &quot;=&quot;, NEWLINE, INDENT,
-                     assignment-rule, NEWLINE, { assignment-rule, NEWLINE }, DEDENT ;
-braced-assignment = assignment-destination, &quot;=&quot;, &quot;{&quot;, assignment-rule, &quot;;&quot;, { assignment-rule, &quot;;&quot; }, &quot;}&quot; ;
+assignment-head = assignment-destination, &quot;=&quot; | frame-place, ( numeric-op | &quot;.&quot; ), &quot;=&quot; ;
+ordered-assignment = assignment-head, ( assignment-rule, NEWLINE
+                   | NEWLINE, INDENT, assignment-rule, NEWLINE, { assignment-rule, NEWLINE }, DEDENT ) ;
+braced-assignment = assignment-head, ( assignment-rule, &quot;;&quot;
+                  | &quot;{&quot;, assignment-rule, &quot;;&quot;, { assignment-rule, &quot;;&quot; }, &quot;}&quot; ) ;
 (* Only the last row may supply the unconditional '_' fallback. *)
 conditional-rule = logical-condition, &quot;=&gt;&quot;, logical-results ;
 (* The final value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A call resolved to one
    value may supply the result. A complete frame call, explicit
    policy or outcome edge selects a statement. *)
+(* In the token stream of a logical body, a physical line break inside
+   open parentheses is whitespace. The next NEWLINE occurs at depth zero. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
-code-default = &quot;codes&quot;, &quot;:&quot;, [ &quot;*&quot; ], code-import, { [ &quot;,&quot; ], code-import }, NEWLINE ;
+code-default = &quot;codes&quot;, &quot;:&quot;, ( code-imports, [ [ &quot;,&quot; ], &quot;*&quot;, code-imports ] | &quot;*&quot;, code-imports ), NEWLINE ;
+code-imports = code-import, { [ &quot;,&quot; ], code-import } ;
 code-import = code-name, [ &quot;:&quot;, &quot;:&quot;, &quot;*&quot; ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
 assembly-header = &quot;private&quot;, &quot;asm&quot;, &quot;fn&quot;, ( CORE-NAME | family-name ),
@@ -3921,7 +3949,7 @@ evidence. <a href="../../core/Vive/Surface/Operations/Provider.lean">Provider ad
 </ul>
 <h4 id="lending-bytes-to-a-call">Lending bytes to a call</h4>
 <p>A live <code>buffer&lt;u8&gt;</code>, <code>ref&lt;buffer&lt;u8&gt;&gt;</code> or <code>slice&lt;u8&gt;</code> can lend its initialized extent as <code>bytes</code>. Of these three, only a directly held exclusive buffer can lend <code>mutbytes</code>. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use <code>data[first,count]</code> to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. <a href="../../core/spec/SPEC.html#vc-005">Returned loans and byte windows</a></p>
-<p>A shared record reference can lend a visible nested buffer field directly. For example, <code>p.chunk.payload[first,count]</code> lends a shared <code>bytes</code> window of a <code>buffer&lt;u8&gt;</code> without copying the buffer. Omit the bounds to lend all initialized bytes. A <code>slice&lt;T&gt;</code> input can borrow a <code>buffer&lt;T&gt;</code> field with explicit element bounds.</p>
+<p>A shared record reference can lend a visible nested buffer field directly. For example, <code>p.chunk.payload[first,count]</code> lends a shared <code>bytes</code> window of a <code>buffer&lt;u8&gt;</code> without copying the buffer. Omit the bounds to lend all initialized bytes. A <code>slice&lt;T&gt;</code> input borrows the live elements of a <code>buffer&lt;T&gt;</code> place. In a typed Surface call, <code>p.rows</code> or <code>&amp;p.rows</code> supplies <code>p.rows[..]</code>, with the length read at that argument's position. The temporary slice follows the same rules for simultaneous edits and returned references as the explicit window. Use <code>p.rows[first,count]</code> to supply a shorter interval.</p>
 <p>An indented logical call can use <code>scan(data[at,count])?</code> for a shared
 byte input or <code>shade(edit packet.tags[0,n])?</code> for an edit. The second
 coordinate is a byte count. The caller evaluates both coordinates in
@@ -7722,5 +7750,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 664b7c1325d9f482792e572848a4be467ab083dc -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 14cb857877414dd04e65d04fb072f2fca6a11d2c -->
 </body></html>
