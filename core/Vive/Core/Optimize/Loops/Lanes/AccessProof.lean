@@ -473,6 +473,9 @@ private theorem Plan.transferred (plan : Plan p) (selected : plan.transfer = som
     t.source.layout = t.destination.layout ∧ t.source.contiguous ∧ t.destination.contiguous := by
   rw [plan.transfer_eq] at selected
   unfold Body.transfer? at selected
+  simp only [Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at selected
+  obtain ⟨_,_,_,selected,_,_,rfl⟩ := selected
+  unfold Body.copiedFields? at selected
   simp only [Option.bind_eq_bind,Option.bind_eq_some] at selected
   obtain ⟨⟨dst,value⟩,store,check⟩ := selected
   cases value <;> try contradiction
@@ -482,7 +485,7 @@ private theorem Plan.transferred (plan : Plan p) (selected : plan.transfer = som
   cases term <;> try contradiction
   rename_i src
   simp only [Option.bind_eq_some,Option.pure_def,Option.some.injEq] at check
-  obtain ⟨_,fit,_,_,_,_,rfl⟩ := check
+  obtain ⟨_,fit,_,_,rfl⟩ := check
   simp only [guard] at fit
   split at fit <;> try contradiction
   rename_i ok
