@@ -4,9 +4,9 @@ import Vive.Core.TableDomain
 import Vive.Core.StoredWordBounds
 
 /-! An out-of-domain call reaches the ordinary return instruction in
-    finitely many reference-machine steps. Its two formal slots and memory
-    at that return are the incoming ordinal, a vacant result and the same
-    memory. This covers both local scratch operations and literal calls. -/
+    finitely many reference-machine steps with the incoming ordinal and
+    memory intact. A separate result stays vacant. This covers both local
+    scratch operations and literal calls. -/
 namespace Vive.Core.TableDomain
 open Reference Reference.Machine
 
@@ -33,22 +33,29 @@ private theorem Kind.present {k : Kind} (live : k ≠ .unknown) (hit : k.holds i
   | empty => exact ⟨_,hit⟩
   | field => obtain ⟨_,_,h,_⟩ := hit; exact ⟨_,h⟩
 
-private structure Matches (c : Context) (index : UInt64) (s : Slots) : Prop where
-  size : c.size = s.size
+private structure Matches (inPlace : Bool) (c : Context) (index : UInt64) (s : Slots) : Prop where
+  first : c.firstLocal = if inPlace then 1 else 2
+  size : c.cells.size = s.size
   input : s[0]? = some (some (.word index))
-  output : s[1]? = some none
-  cell : ∀ {j : Nat} {k : Kind}, c[j]? = some k → k.holds index s[j]?.join
+  output : inPlace = false → s[1]? = some none
+  cell : ∀ {j : Nat} {k : Kind}, c.cells[j]? = some k → k.holds index s[j]?.join
 
-private theorem Matches.write {k : Kind} {v : Option Value} (m : Matches c index s) (dst : Writable c i) (value : k.holds index v) :
-    Matches (c.set! i k) index (s.set! i v) := by
+private theorem Matches.write {k : Kind} {v : Option Value} (m : Matches inPlace c index s) (dst : Writable c i) (value : k.holds index v) :
+    Matches inPlace (c.set! i k) index (s.set! i v) := by
   have small : i < s.size := m.size ▸ dst.2
-  have i0 : i ≠ 0 := by have := dst.1; omega
-  have i1 : i ≠ 1 := by have := dst.1; omega
+  have lower := dst.1
+  rw [m.first] at lower
+  have i0 : i ≠ 0 := by split at lower <;> omega
   constructor
-  · simpa using m.size
+  · exact m.first
+  · simpa [Context.set!] using m.size
   · simpa [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne i0] using m.input
-  · simpa [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne i1] using m.output
+  · intro separate
+    rw [separate] at lower
+    have i1 : i ≠ 1 := by simp at lower; omega
+    simpa [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne i1] using m.output separate
   · intro j k' hj
+    dsimp only [Context.set!] at hj
     by_cases same : i = j
     · subst j
       simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self, dst.2] at hj
@@ -57,28 +64,27 @@ private theorem Matches.write {k : Kind} {v : Option Value} (m : Matches c index
     · simp only [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne same] at hj ⊢
       exact m.cell hj
 
-private theorem Matches.start (q : CheckedProc) (index : UInt64) :
-    Matches (initial q.decl.locals.length) index (entrySlots q #[some (.word index),none]) := by
+private def inputs (index : UInt64) (inPlace : Bool) : Slots :=
+  if inPlace then #[some (.word index)] else #[some (.word index),none]
+
+private theorem Matches.start (q : CheckedProc) (index : UInt64) (inPlace : Bool) :
+    Matches inPlace (initial q.decl.locals.length inPlace) index (entrySlots q (inputs index inPlace)) := by
   constructor
-  · simp [initial,entrySlots]; omega
-  · simp [entrySlots]
-  · simp [entrySlots]
+  · cases inPlace <;> rfl
+  · cases inPlace <;> simp [initial,inputs,entrySlots] <;> omega
+  · cases inPlace <;> simp [inputs,entrySlots]
+  · rintro rfl
+    simp [inputs,entrySlots]
   · intro j k hj
     cases j with
     | zero =>
       simp [initial,Array.getElem?_append_left] at hj
       subst k
-      simp [entrySlots,Kind.holds]
+      cases inPlace <;> simp [inputs,entrySlots,Kind.holds]
     | succ j =>
-      cases j with
-      | zero =>
-        simp [initial,Array.getElem?_append_left] at hj
-        subst k
-        trivial
-      | succ j =>
-        simp [initial, Array.getElem?_append_right, Array.getElem?_replicate] at hj
-        rw [← hj.2]
-        trivial
+      simp [initial,Array.getElem?_append_right,Array.getElem?_replicate] at hj
+      rw [← hj.2]
+      trivial
 
 private theorem liveKnown (s : Slots) (hit : s[i]?.join = some v) : liveAt s i = .ok v := by
   rw [liveAt,hit]
@@ -88,7 +94,7 @@ private theorem wordKnown (s : Slots) (hit : s[i]?.join = some (.word n)) :
   rw [readArg,liveKnown s hit]
   rfl
 
-private theorem Numeric.read (v : Numeric c a k) (m : Matches c index s) :
+private theorem Numeric.read (v : Numeric c a k) (m : Matches inPlace c index s) :
     ∃ n, readArg s a = .ok n ∧ k.holds index (some (.word n)) := by
   cases v with
   | lit => exact ⟨_,rfl,_,rfl⟩
@@ -100,7 +106,7 @@ private theorem Numeric.read (v : Numeric c a k) (m : Matches c index s) :
     obtain ⟨n,hit⟩ := m.cell h
     exact ⟨n, wordKnown s hit, n,rfl⟩
 
-private theorem Numeric.live (v : Numeric c (.reg i) k) (m : Matches c index s) :
+private theorem Numeric.live (v : Numeric c (.reg i) k) (m : Matches inPlace c index s) :
     ∃ n, liveAt s i = .ok (.word n) := by
   cases v with
   | ordinal h =>
@@ -112,9 +118,9 @@ private theorem Numeric.live (v : Numeric c (.reg i) k) (m : Matches c index s) 
     exact ⟨n, liveKnown s hit⟩
 
 private theorem Gather.readFields (g : Gather src c fields k out)
-    (source : Matches src index s) (m : Matches c index t) :
+    (source : Matches inPlace src index s) (m : Matches inPlace c index t) :
     ∃ vs, fields.mapM (liveAt s) = .ok vs ∧ k.holds index (some (.record vs)) ∧
-      Matches out index (fields.foldl (fun slots i => slots.set! i none) t) := by
+      Matches inPlace out index (fields.foldl (fun slots i => slots.set! i none) t) := by
   induction g generalizing t with
   | nil => exact ⟨[],rfl,rfl,m⟩
   | cons dst cell live rest ih =>
@@ -126,9 +132,9 @@ private theorem Gather.readFields (g : Gather src c fields k out)
     · rwa [hit] at known
 
 private theorem Scatter.writeFields (f : Scatter c fields k out)
-    (shape : k.holds index value) (m : Matches c index s) :
+    (shape : k.holds index value) (m : Matches inPlace c index s) :
     ∃ vs, value = some (.record vs) ∧
-      Matches out index ((fields.zip vs).foldl (fun t (i,v) => t.set! i (some v)) s) := by
+      Matches inPlace out index ((fields.zip vs).foldl (fun t (i,v) => t.set! i (some v)) s) := by
   induction f generalizing value s with
   | nil => exact ⟨[],shape,m⟩
   | cons dst rest ih =>
@@ -138,8 +144,8 @@ private theorem Scatter.writeFields (f : Scatter c fields k out)
     subst xs
     exact ⟨v::vs,h,final⟩
 
-private theorem Local.effect (h : Local c op next) (m : Matches c index s) :
-    (∃ t, runOp policy s mem op = .ok ⟨true,t,mem⟩ ∧ Matches next index t) ∨
+private theorem Local.effect (h : Local c op next) (m : Matches inPlace c index s) :
+    (∃ t, runOp policy s mem op = .ok ⟨true,t,mem⟩ ∧ Matches inPlace next index t) ∨
     (mayRefuse op = true ∧ runOp policy s mem op = .ok ⟨false,s,mem⟩) := by
   cases h with
   | set dst src =>
@@ -171,7 +177,7 @@ private theorem Local.effect (h : Local c op next) (m : Matches c index s) :
     | none => exact .inr ⟨rfl,by simp [runOp,arr,read,hit,bind,Except.bind,pure,Except.pure]⟩
     | some orig =>
       have first := m.write dst (k:=.array) ⟨xs.set n.toNat (.word x),rfl⟩
-      have atItem : Writable (c.set! i .array) j := by simpa [Writable] using item
+      have atItem : Writable (c.set! i .array) j := by simpa [Writable,Context.set!] using item
       exact .inl ⟨_,by simp [runOp,arr,read,hit,value,bind,Except.bind,pure,Except.pure], first.write (v:=some orig) atItem True.intro⟩
 
 private abbrev here (q : CheckedProc) (pc : Nat) (s : Slots) : Frame := ⟨q,pc,s⟩
@@ -235,14 +241,14 @@ private theorem Local.advance (h : Local c op next) (q : CheckedProc)
       .ok (.next (here q (if ok then yes else no) t) [] mem) := by
   cases h <;> simp [Machine.advance,source,effect,bind,Except.bind,pure,Except.pure]
 
-private theorem exterior_read (hit : exterior c count arg = some (lo,hi)) (m : Matches c x s)
+private theorem exterior_read (hit : exterior c count arg = some (lo,hi)) (m : Matches inPlace c x s)
     (outside : count ≤ x.toNat) : ∃ n, readArg s arg = .ok n ∧ lo ≤ n ∧ n ≤ hi := by
   cases arg with
   | lit v =>
     cases Option.some.inj hit
     exact ⟨_,rfl,by simp,by simp⟩
   | reg i =>
-    by_cases ordinal : c[i]? = some .ordinal
+    by_cases ordinal : c.cells[i]? = some .ordinal
     · simp only [exterior,if_pos ordinal,Option.some.injEq] at hit
       cases hit
       have cell := m.cell ordinal
@@ -254,7 +260,7 @@ private theorem exterior_read (hit : exterior c count arg = some (lo,hi)) (m : M
     · simp [exterior,ordinal] at hit
 
 private theorem exterior_effect (known : exteriorTest c count cmp a b = some take)
-    (m : Matches c x s) (outside : count ≤ x.toNat) :
+    (m : Matches inPlace c x s) (outside : count ≤ x.toNat) :
     runOp policy s mem (.cmp cmp a b) = .ok ⟨take,s,mem⟩ := by
   obtain ⟨⟨al,ah⟩,left,rest⟩ := Option.bind_eq_some.mp known
   obtain ⟨⟨bl,bh⟩,right,edge⟩ := Option.bind_eq_some.mp rest
@@ -264,9 +270,9 @@ private theorem exterior_effect (known : exteriorTest c count cmp a b = some tak
   simp [runOp,ru,rv,e,bind,Except.bind,pure,Except.pure]
 
 private theorem Fails.refusal (h : Fails p q count pc c)
-    (outside : count ≤ x.toNat) (m : Matches c x s) :
+    (outside : count ≤ x.toNat) (m : Matches inPlace c x s) :
     ∃ fuel out, Machine.exec p policy fuel (here q pc s) [] mem = .ok (.returned false out,mem) ∧
-      out[0]? = some (some (.word x)) ∧ out[1]? = some none := by
+      out[0]? = some (some (.word x)) ∧ (inPlace = false → out[1]? = some none) := by
   induction h generalizing s with
   | deny ret => exact ⟨1,s,execDenial ret,m.input,m.output⟩
   | test source known _ ih =>
@@ -294,7 +300,15 @@ private theorem Fails.refusal (h : Fails p q count pc c)
     and memory preservation for all words outside the computed prefix. -/
 theorem Outside.refusal (h : Outside p q count) (outside : count ≤ x.toNat) :
     ∃ fuel out, Machine.exec p policy fuel (frame q #[some (.word x),none]) [] mem =
-      .ok (.returned false out,mem) ∧ out[0]? = some (some (.word x)) ∧ out[1]? = some none :=
-  Fails.refusal h outside (Matches.start q x)
+      .ok (.returned false out,mem) ∧ out[0]? = some (some (.word x)) ∧ out[1]? = some none := by
+  obtain ⟨fuel,out,ran,input,vacant⟩ := Fails.refusal (policy:=policy) (mem:=mem) h outside (Matches.start q x false)
+  exact ⟨fuel,out,ran,input,vacant rfl⟩
+
+/-- An in-place worker leaves the live input intact on refusal. -/
+theorem Outside.inPlace (h : Outside p q count true) (outside : count ≤ x.toNat) :
+    ∃ fuel out, Machine.exec p policy fuel (frame q #[some (.word x)]) [] mem =
+      .ok (.returned false out,mem) ∧ out[0]? = some (some (.word x)) := by
+  obtain ⟨fuel,out,ran,input,_⟩ := Fails.refusal (policy:=policy) (mem:=mem) h outside (Matches.start q x true)
+  exact ⟨fuel,out,ran,input⟩
 
 end Vive.Core.TableDomain

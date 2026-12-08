@@ -222,13 +222,19 @@ private partial def enter (context : Context) (stack : List String) (active : Op
     state := {state with imageLimits := limits}
   let table? : Option Lap := do
     let count ← count?
-    let [x,y] := p.decl.args | none
-    let input ← x.ty.intDomain?
-    let result ← y.ty.intDomain?
-    guard (!input.rep.signed && !result.rep.signed)
+    let (slot,result) ← match p.decl.args with
+      | [x,y] => do
+        let input ← x.ty.intDomain?
+        let result ← y.ty.intDomain?
+        guard (!input.rep.signed && !result.rep.signed)
+        some (1,result.rep)
+      | [_] => do
+        let width ← p.decl.tabulate.bind (·.width)
+        some (0,{signed := false, width})
+      | _ => none
     let value ← state.read (.reg 0)
     guard (value.capIn state.imageLimits [] < count)
-    return state.term 1 (.imageRead p.decl.name count result.rep value)
+    return state.term slot (.imageRead p.decl.name count result value)
   if let some found := table? then state := found
   else if let some leaf := p.decl.nativeLeaf then
     -- A lifted lap uses one floating environment. Reject strict arithmetic

@@ -80,8 +80,9 @@ private def residualPrice (p : CheckedProc) : Nat := Id.run do
     if constant || alias then price := price - 1
   return max price 1
 
-def importPrice (p : CheckedProc) : Option Nat := Id.run do
+def importPrice (p : CheckedProc) (lookup : Bool) : Option Nat := Id.run do
   if p.decl.cold then return none
+  if lookup then return some 1
   if let some leaf := p.decl.nativeLeaf then
     return if primitiveAmbient leaf || (leaf matches .external _) then some 1 else none
   if transparentTransfer p || (Optimizer.ImportBody.insertion? p).isSome then return some 0
@@ -195,7 +196,9 @@ private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc
     non-cold bodies in this unit, including helpers without loops. -/
 def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
     (price : String → Option Nat) (scalar : String → Bool) (boundaries : Std.HashSet String)
-    (member : String) : StateM ImportReads (Std.HashSet String) := do
+    (member : String) (table : String → Bool := fun _ => false) : StateM ImportReads (Std.HashSet String) := do
+  -- A covered table lowers to a read and two exits.
+  let deps := fun q => if table q.decl.name then [] else deps q
   let mut state : Copies := {}
   let mut pending := [member]
   let mut callers := #[]
@@ -209,7 +212,8 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     let callees := deps p
     pending := callees.filter (!boundaries.contains ·) ++ pending
     if p.decl.cold then continue
-    state := {state with budget := state.budget + p.code.size}
+    let size := if table name then 3 else p.code.size
+    state := {state with budget := state.budget + size}
     for callee in callees do
       if boundaries.contains callee && price callee == some 0 then
         state := {state with localNames := state.localNames.insert callee}
@@ -276,7 +280,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
 
 /-- The loop import heuristic observes boundaries through membership. -/
 theorem loopBodies_congr {a b : Std.HashSet String} (same : ∀ n, a.contains n = b.contains n) :
-    loopBodies graph deps price scalar a member = loopBodies graph deps price scalar b member := by
+    loopBodies graph deps price scalar a member table = loopBodies graph deps price scalar b member table := by
   unfold loopBodies Copies.include?
   have pred : a.contains = b.contains := funext same
   simp only [pred]

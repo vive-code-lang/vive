@@ -150,12 +150,12 @@ def Invokes (q : CheckedProc) (name : String) (ts : List Ty) : Prop :=
   (q.LocalBody ∧ ProcFlow.Direct q.code name ts) ∨ (¬q.LocalBody ∧ q.decl.callback = some (name,ts))
 
 theorem bodyFlow_local (h : q.LocalBody) : q.bodyFlow = ProcFlow.ofCode q.code := by
-  rw [bodyFlow,h.1,h.2]
+  rw [bodyFlow,Proc.bodyFlow,h.1,h.2]
   exact q.graph.flow_eq
 
 theorem bodyFlow_callback (h : ¬q.LocalBody) :
     q.bodyFlow = .ok ⟨#[],q.decl.callback.toList,q.code.isEmpty⟩ := by
-  unfold bodyFlow
+  unfold bodyFlow Proc.bodyFlow
   rw [if_pos]
   cases native : q.decl.nativeLeaf <;> cases method : q.decl.isMethod <;> simp_all [LocalBody]
 

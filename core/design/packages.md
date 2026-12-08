@@ -403,6 +403,15 @@ entire remaining range. If the guard allows `i == 256`, the worker
 keeps the ordinary body. The [range proof](../Vive/Core/Reference/TableDomain.lean)
 also covers a guard on a copy of the index.
 
+The same rule applies to a word updated in place. For example,
+`tabulate u8 128` stores each successful result in one byte. A
+`guard i < 128` before the first write proves that a miss leaves
+`i` untouched. The compiler evaluates the body when it emits the
+provider. Editing a helper used only to fill that array rebuilds the
+data without linking the helper into the program. If an initializer
+calls another tabulated procedure, the compiler keeps the ordinary
+path to validate each declared prefix.
+
 See the [initializer rules](../spec/SPEC.md#computed-tables) for index
 and evaluation bounds and the [package tests](../tests/integration/packages/check.py)
 for direct and indirect C++ calls across an edit.

@@ -23,23 +23,31 @@ inductive Kind where
   | empty | field (head tail : Kind)
   deriving DecidableEq, Inhabited
 
-abbrev Context := Array Kind
+/-- The frame shape fixes where scratch slots begin throughout the prefix. -/
+structure Context where
+  firstLocal : Nat
+  cells : Array Kind
 
-def initial (locals : Nat) : Context :=
-  #[.ordinal, .unknown] ++ Array.replicate locals .unknown
+abbrev Context.set! (c : Context) (i : Nat) (k : Kind) : Context :=
+  {c with cells := c.cells.set! i k}
 
-abbrev Writable (c : Context) (dst : Nat) := 2 ≤ dst ∧ dst < c.size
+def initial (locals : Nat) (inPlace := false) : Context :=
+  let results := if inPlace then 0 else 1
+  ⟨1 + results, #[.ordinal] ++ Array.replicate (locals + results) .unknown⟩
+
+abbrev Writable (c : Context) (dst : Nat) :=
+  c.firstLocal ≤ dst ∧ dst < c.cells.size
 
 inductive Numeric (c : Context) : Arg → Kind → Prop where
   | lit : Numeric c (.lit n) .word
-  | ordinal (cell : c[i]? = some .ordinal) : Numeric c (.reg i) .ordinal
-  | word (cell : c[i]? = some .word) : Numeric c (.reg i) .word
+  | ordinal (cell : c.cells[i]? = some .ordinal) : Numeric c (.reg i) .ordinal
+  | word (cell : c.cells[i]? = some .word) : Numeric c (.reg i) .word
 
 private def numeric? (c : Context) (a : Arg) : Option {k // Numeric c a k} :=
   match a with
   | .lit _ => some ⟨.word,.lit⟩
   | .reg i =>
-    match h : c[i]? with
+    match h : c.cells[i]? with
     | some .ordinal => some ⟨.ordinal,.ordinal h⟩
     | some .word => some ⟨.word,.word h⟩
     | _ => none
@@ -48,7 +56,7 @@ private def numeric? (c : Context) (a : Arg) : Option {k // Numeric c a k} :=
     each one into a product, recording the kinds of its nested fields. -/
 inductive Gather (source : Context) : Context → List Nat → Kind → Context → Prop where
   | nil : Gather source c [] .empty c
-  | cons (src : Writable c i) (cell : source[i]? = some k) (live : k ≠ .unknown)
+  | cons (src : Writable c i) (cell : source.cells[i]? = some k) (live : k ≠ .unknown)
       (rest : Gather source (c.set! i .unknown) fields tail moved) :
       Gather source c (i::fields) (.field k tail) moved
 
@@ -57,7 +65,7 @@ private def gather? (source c : Context) (fields : List Nat) :
   match fields with
   | [] => return ⟨(.empty,c),.nil⟩
   | i::fs =>
-    match cell : source[i]? with
+    match cell : source.cells[i]? with
     | none => none
     | some k =>
       if ok : Writable c i ∧ k ≠ .unknown then
@@ -90,14 +98,14 @@ inductive Local (c : Context) : Op → Context → Prop where
       Local c (.bin fn i a b) (c.set! i .word)
   | fill (dst : Writable c i) (src : Numeric c (.reg j) k) :
       Local c (.object (.fill i j n)) (c.set! i .array)
-  | exchange (dst : Writable c i) (cell : c[i]? = some .array) (index : Numeric c arg x)
+  | exchange (dst : Writable c i) (cell : c.cells[i]? = some .array) (index : Numeric c arg x)
       (item : Writable c j) (src : Numeric c (.reg j) y) :
       Local c (.exchange i arg j) ((c.set! i .array).set! j .unknown)
   | scalar (dst : Writable c i) (evaluated : op.eval a b = some n) :
       Local c (.scalar i (.integer op (.lit a) (.lit b))) (c.set! i .value)
   | pack (inputs : Gather c c fields k moved) (dst : Writable moved i) :
       Local c (.pack i fields) (moved.set! i k)
-  | unpack (src : Writable c i) (cell : c[i]? = some k) (outputs : Scatter (c.set! i .unknown) fields k out) :
+  | unpack (src : Writable c i) (cell : c.cells[i]? = some k) (outputs : Scatter (c.set! i .unknown) fields k out) :
       Local c (.unpack i fields) out
   | clear (dst : Writable c i) : Local c (.clear i) (c.set! i .unknown)
 
@@ -120,7 +128,7 @@ private def step? (c : Context) (op : Op) : Option {next // Local c op next} := 
       return ⟨_,.fill h x⟩
     else none
   | .exchange array index item =>
-    if h : Writable c array ∧ c[array]? = some .array ∧ Writable c item then
+    if h : Writable c array ∧ c.cells[array]? = some .array ∧ Writable c item then
       let ⟨_,x⟩ ← numeric? c index
       let ⟨_,y⟩ ← numeric? c (.reg item)
       return ⟨_,.exchange h.1 h.2.1 x h.2.2 y⟩
@@ -133,7 +141,7 @@ private def step? (c : Context) (op : Op) : Option {next // Local c op next} := 
     let ⟨(_,moved),inputs⟩ ← gather? c c fields
     if ok : Writable moved dst then return ⟨_,.pack inputs ok⟩ else none
   | .unpack src fields =>
-    match cell : c[src]? with
+    match cell : c.cells[src]? with
     | some k =>
       if ok : Writable c src then
         let ⟨out,outputs⟩ ← scatter? (c.set! src .unknown) fields k
@@ -177,7 +185,7 @@ private def getter? (find : Lookup p) (count : Nat) (name : String) : Option (PL
 def exterior (c : Context) (count : Nat) : Arg → Option (UInt64 × UInt64)
   | .lit n => some (n,n)
   | .reg i =>
-    if c[i]? = some .ordinal then some (count.toUInt64,UInt64.size.pred.toUInt64) else none
+    if c.cells[i]? = some .ordinal then some (count.toUInt64,UInt64.size.pred.toUInt64) else none
 
 def exteriorTest (c : Context) (count : Nat) (cmp : IR.Cmp) (a b : Arg) : Option Bool := do
   let (alo,ahi) ← exterior c count a
@@ -190,10 +198,10 @@ inductive Fails (p : Checked) (q : CheckedProc) (count : Nat) : Nat → Context 
       (known : exteriorTest c count cmp a b = some take)
       (rest : Fails p q count (if take then yes else no) c) : Fails p q count pc c
   | read (atRead : q.code[pc]? = some (.step (.lookup i t) yes no))
-      (index : c[i]? = some .ordinal) (fits : t.words.size ≤ count)
+      (index : c.cells[i]? = some .ordinal) (fits : t.words.size ≤ count)
       (deny : q.code[no]? = some (.ret false)) : Fails p q count pc c
   | call (atCall : q.code[pc]? = some (.step (.call name [] [i] []) yes no))
-      (index : c[i]? = some .ordinal) (lookup : Getter p count name)
+      (index : c.cells[i]? = some .ordinal) (lookup : Getter p count name)
       (deny : q.code[no]? = some (.ret false)) : Fails p q count pc c
   | step (atStep : q.code[pc]? = some (.step op yes no)) (proc : Local c op next)
       (deny : mayRefuse op = true → q.code[no]? = some (.ret false))
@@ -218,12 +226,12 @@ private def certify? (find : Lookup p) (q : CheckedProc) (count fuel pc : Nat) (
         return ⟨.test hit known rest⟩
       | none => none
     | some (.step (.lookup i table) _ no) =>
-      if ok : c[i]? = some .ordinal ∧ table.words.size ≤ count then
+      if ok : c.cells[i]? = some .ordinal ∧ table.words.size ≤ count then
         let ⟨deny⟩ ← denial? q no
         return ⟨.read hit ok.1 ok.2 deny⟩
       else none
     | some (.step (.call name [] [i] []) _ no) =>
-      if alias : c[i]? = some .ordinal then
+      if alias : c.cells[i]? = some .ordinal then
         let ⟨lookup⟩ ← getter? find count name
         let ⟨deny⟩ ← denial? q no
         return ⟨.call hit alias lookup deny⟩
@@ -237,10 +245,10 @@ private def certify? (find : Lookup p) (q : CheckedProc) (count fuel pc : Nat) (
       else return ⟨.step hit proc (fun h => (stop h).elim) rest⟩
     | _ => none
 
-abbrev Outside (p : Checked) (q : CheckedProc) (count : Nat) :=
-  Fails p q count 0 (initial q.decl.locals.length)
+abbrev Outside (p : Checked) (q : CheckedProc) (count : Nat) (inPlace := false) :=
+  Fails p q count 0 (initial q.decl.locals.length inPlace)
 
-def outside? (find : Lookup p) (q : CheckedProc) (count : Nat) : Option (PLift (Outside p q count)) :=
-  certify? find q count q.code.size 0 (initial q.decl.locals.length)
+def outside? (find : Lookup p) (q : CheckedProc) (count : Nat) (inPlace := false) : Option (PLift (Outside p q count inPlace)) :=
+  certify? find q count q.code.size 0 (initial q.decl.locals.length inPlace)
 
 end Vive.Core.TableDomain

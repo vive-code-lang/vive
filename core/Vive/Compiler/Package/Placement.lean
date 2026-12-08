@@ -118,8 +118,19 @@ def saves (closed : Bool) (q : CheckedProc) :=
     | _ => false
 
 /-- A resident operation can delegate to an additional callback. -/
+def withResident (residents : Std.HashMap String ResidentCall) (name : String) (direct : List String) :=
+  match residents[name]? with
+  | some callback => direct ++ [callback.target]
+  | none => direct
+
 def dependencies (residents : Std.HashMap String ResidentCall) (q : CheckedProc) :=
-  calls q ++ (residents[q.decl.name]?).toList.map (·.target)
+  withResident residents q.decl.name (calls q)
+
+/-- A packed image already has the allocated instructions and callback.
+    Link selection needs no SSA or caller signatures. -/
+def Body.dependencies (b : Body) (residents : Std.HashMap String ResidentCall) :=
+  let direct := (b.decl.bodyFlow b.code).toOption.elim [] fun flow => flow.calls.map Prod.fst
+  withResident residents b.decl.name direct
 
 def plainValue (g : Checked) (ty : Ty) := (ObjectShape.ofType g.records ty).isOk
 
@@ -221,7 +232,7 @@ def Body.linksStore (b : Body) (selected : Bool) (editors : Std.HashMap String R
       | _ => false))
 
 def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (flags : Std.HashMap String Nat)
-    (closed hostOnly : Bool) (q : CheckedProc) (entries : HeaderEntries) : Node :=
+    (closed hostOnly : Bool) (q : CheckedProc) (entries : HeaderEntries) (lookup : Bool := false) : Node :=
   let n := q.decl.name
   let inst := workers.index.instances[n]?
   let deps := dependencies editors
@@ -232,7 +243,7 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
     privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf workers.graph.records q.decl).isNone
     stateTypes := storeTypes q.decl ++ handles
     changesStore := (Body.pack q).linksStore false editors
-    directEntry := entries.direct[n]?.getD (directEntry workers.graph deps q), price := importPrice q
+    directEntry := entries.direct[n]?.getD (directEntry workers.graph deps q), price := importPrice q lookup
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
 
 /-- Local workers introduce no external callers. Archive entries can receive
@@ -344,12 +355,27 @@ def literalWorker? (p : CheckedProc) : Option WordTable := do
   return words
 
 /-- A computed C value can be shared across its source copies. -/
-private def rowSource? (g : Checked) (find : TableDomain.Lookup g) (q : CheckedProc) : Option (String × Native.RowImage) := do
+private def rowSource? (g : Checked) (find : TableDomain.Lookup g)
+    (nested : CheckedProc → Bool) (q : CheckedProc) : Option (String × Native.RowImage) := do
   let spec ← q.decl.tabulate
-  guard (spec.inferred && q.decl.linkageOrigin.isNone && q.decl.nativeLeaf.isNone && plainValue g q.decl.args[1]!.ty)
+  guard (q.decl.linkageOrigin.isNone && q.decl.nativeLeaf.isNone)
+  guard (!spec.inferred || plainValue g q.decl.args[1]!.ty)
   let ty := q.decl.args[0]!.ty
-  let complete := TableDomain.coversStorage ty spec.count || (ty == .word && (TableDomain.outside? find q spec.count).isSome)
-  return (q.decl.name,{count := spec.count, complete})
+  let covered := TableDomain.coversStorage ty spec.count ||
+    (ty == .word && (TableDomain.outside? find q spec.count spec.width.isSome).isSome)
+  let complete := covered && !nested q
+  if !spec.inferred then guard complete
+  return (q.decl.name,{count := spec.count, complete, width? := spec.width})
+
+def Workers.rowImages (w : Workers) (enabled : Bool) (deps : CheckedProc → List String) :
+    Std.HashMap String Native.RowImage :=
+  let find : TableDomain.Lookup w.graph := fun n => ⟨w.byName[n]?, (w.byName_eq n).symm⟩
+  -- A nested initializer validates even the ordinals its caller never reads.
+  -- Compute reachability once, only if a candidate has a callee.
+  let tables := Thunk.mk fun _ => Dependencies.flags.analyze w.graph.procs fun q =>
+    ⟨q.decl.name,deps q,if q.decl.tabulate.isSome then 1 else 0⟩
+  let nested := fun q => (deps q).any fun n => tables.get.getD n 1 != 0
+  if enabled then .ofList (w.graph.procs.filterMap (rowSource? w.graph find nested)) else {}
 
 def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) (scalar : Bool) (image? : Option Native.RowImage := none) : Boundary :=
   let wrapper := if (suppliedLeaf records q.decl).isSome then q else opaqueBody q (worker ())
@@ -419,7 +445,8 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let standalone := hostOnly closed exports archive
   let residents := Std.HashMap.ofList g.residentEdits
   let head := workers.headerEntries (Package.dependencies residents) exports separate
-  let nodes := g.procs.map fun q => (q.decl.name,describe workers residents env closed standalone q head)
+  let images := workers.rowImages (standalone && shareRows) (Package.dependencies residents)
+  let nodes := g.procs.map fun q => (q.decl.name,describe workers residents env closed standalone q head (images[q.decl.name]?.any (·.complete)))
   let convention ← Convention.prepare workers env standalone nodes objects selection head
   let bankWrites ← BankEffects.byteBankWrites g byName convention.banked
   let abi := fun n =>
@@ -431,8 +458,6 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let headers := workers.headerWorkers residents exports
   let deps := Package.dependencies residents
   let entries := candidates workers convention deps exports objects closed selection headers
-  let find : TableDomain.Lookup g := fun n => ⟨byName[n]?, (workers.byName_eq n).symm⟩
-  let images := if standalone && shareRows then Std.HashMap.ofList (g.procs.filterMap (rowSource? g find)) else {}
   let facts := WorkerFacts.build g fun n =>
     boundary g.records byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n) (head.scalar n) images[n]?
   -- An incremental request can name hosts outside the selected graph.

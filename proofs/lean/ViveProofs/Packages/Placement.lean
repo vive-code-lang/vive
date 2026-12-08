@@ -43,8 +43,8 @@ theorem scalar (w : Workers) (es : List Export) (n : String) :
   · rfl
   · exact cached w.graph (w.scalarImport separate) n
 
-def describeNodes (w : Workers) (closed standalone : Bool) (head : HeaderEntries) :=
-  w.graph.procs.map fun q => (q.decl.name,describe w (editors w) (flags w) closed standalone q head)
+def describeNodes (w : Workers) (closed standalone : Bool) (head : HeaderEntries) (images : Std.HashMap String Native.RowImage := {}) :=
+  w.graph.procs.map fun q => (q.decl.name,describe w (editors w) (flags w) closed standalone q head (images[q.decl.name]?.any (·.complete)))
 
 def effects (g : Checked) (summaries : Summaries) :=
   EffectPlan.build g (InputPlan.analyze g) {
@@ -96,7 +96,7 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   editors : l.editors = Layout.editors l.workers
   deps : l.dependencies = Layout.deps l.workers
   policy : l.closed = closed
-  nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive) l.convention.headers
+  nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive) l.convention.headers l.images
   convention : BankRoots.Describes l.convention (flags l.workers) (hostOnly closed exports archive)
     l.nodes (BankRoots.sources l.workers objects) selection
   boundEntries : l.boundEntries = exports.foldl l.workers.addBoundEntry {}
@@ -159,7 +159,7 @@ theorem images_disabled
   unfold Placement.prepare at ran
   repeat' obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   cases Except.ok.inj ran
-  simp
+  simp [Workers.rowImages]
 
 private theorem named (f : String → Bool) (names : List String) (m : n ∈ names) :
     (Std.HashMap.ofList (names.map fun k => (k,f k)))[n]? = some (f n) := by
@@ -306,7 +306,7 @@ theorem installed (m : n ∈ l.entries) : ∃ q, l.workers.graph.findProc? n = s
   exact ⟨q,by simpa [w.lookup,Typing.Contracts.indexed] using found⟩
 
 theorem node {info : Node} : (n,info) ∈ l.nodes ↔ ∃ q ∈ l.workers.graph.procs, q.decl.name = n ∧
-    describe l.workers (Layout.editors l.workers) (flags l.workers) closed (hostOnly closed exports archive) q l.convention.headers = info := by
+    describe l.workers (Layout.editors l.workers) (flags l.workers) closed (hostOnly closed exports archive) q l.convention.headers (l.images[q.decl.name]?.any (·.complete)) = info := by
   simp [h.nodes,describeNodes]
 
 theorem required : n ∈ l.convention.bankRoots ↔ BankRoots.Required l.nodes

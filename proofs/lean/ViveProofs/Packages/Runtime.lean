@@ -51,7 +51,23 @@ def Observes (w : Workers) (objects : Links) (closed : Bool) :=
   BankRoots.Component (Saves w.graph closed) (fun n => Environment.Requires w.graph n 0) (External w objects) (Calls w.graph)
 
 theorem dependency (w : Workers) (q : CheckedProc) (n : String) : n ∈ Layout.deps w q ↔ Dependency w.graph q n := by
-  simp [Layout.deps,dependencies,Dependency,Environment.calls_iff]
+  have append (rs : Std.HashMap String ResidentCall) (key : String) (direct : List String) :
+      withResident rs key direct = direct ++ (rs[key]?).toList.map (·.target) := by
+    unfold withResident
+    cases rs[key]? <;> simp
+  simp [Layout.deps,dependencies,append,Dependency,Environment.calls_iff]
+
+/-- Reading a packed body for linkage and querying the checked graph
+    observe the same ordered calls, including callbacks. -/
+theorem packed_dependencies (q : CheckedProc) (rs : Std.HashMap String ResidentCall) :
+    (Body.pack q).dependencies rs = dependencies rs q := by
+  have eq : q.bodyFlow = q.decl.bodyFlow q.code := by
+    unfold CheckedProc.bodyFlow Proc.bodyFlow
+    split
+    · rfl
+    · exact q.graph.flow_eq
+  simp only [Body.dependencies, Body.pack, dependencies, calls, CheckedProc.callSites, eq]
+  cases q.decl.bodyFlow q.code <;> rfl
 
 theorem child (h : Layout.Derived l p es trust summary objects archive closed selection) :
     Contents.Child l o copies root n k ↔ ¬Contents.Cut l o copies root n ∧ Dependency l.workers.graph (Contents.localBody l o root n) k := by
@@ -68,7 +84,7 @@ private theorem defined (h : Environment.Requires g n bit) : ∃ q ∈ g.procs, 
 
 variable {w : Workers} {closed : Bool} {n k : String}
 
-theorem saves_iff : BankRoots.Saves (Layout.describeNodes w closed true headers) n ↔ Saves w.graph closed n := by
+theorem saves_iff : BankRoots.Saves (Layout.describeNodes w closed true headers images) n ↔ Saves w.graph closed n := by
   unfold BankRoots.Saves Saves Layout.describeNodes
   constructor
   · rintro ⟨node,m,save⟩
@@ -78,7 +94,7 @@ theorem saves_iff : BankRoots.Saves (Layout.describeNodes w closed true headers)
   · rintro ⟨q,hit,rfl,save⟩
     exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(supplies _ _).mpr save⟩
 
-theorem calls_iff : BankRoots.Calls (Layout.describeNodes w closed only headers) n k ↔ Calls w.graph n k := by
+theorem calls_iff : BankRoots.Calls (Layout.describeNodes w closed only headers images) n k ↔ Calls w.graph n k := by
   constructor
   · rintro ⟨node,m,site⟩
     obtain ⟨q,hit,eq⟩ := List.mem_map.mp m
@@ -87,7 +103,7 @@ theorem calls_iff : BankRoots.Calls (Layout.describeNodes w closed only headers)
   · rintro ⟨q,hit,rfl,site⟩
     exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(dependency _ _ _).mpr site⟩
 
-theorem carries_iff : BankRoots.Carries (Layout.describeNodes w closed only headers) n ↔ Environment.Requires w.graph n 0 := by
+theorem carries_iff : BankRoots.Carries (Layout.describeNodes w closed only headers images) n ↔ Environment.Requires w.graph n 0 := by
   constructor
   · rintro ⟨node,m,carry⟩
     obtain ⟨q,hit,eq⟩ := List.mem_map.mp m
@@ -97,7 +113,7 @@ theorem carries_iff : BankRoots.Carries (Layout.describeNodes w closed only head
     obtain ⟨q,hit,rfl⟩ := defined requires
     exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(Environment.environment_iff _ _ _).mpr requires⟩
 
-theorem component : BankRoots.Observed (Layout.describeNodes w closed true headers) (BankRoots.sources w objects) n ↔
+theorem component : BankRoots.Observed (Layout.describeNodes w closed true headers images) (BankRoots.sources w objects) n ↔
     Observes w objects closed n :=
   BankRoots.Component.congr (fun _ => saves_iff) (fun _ => carries_iff)
     (fun _ => Objects.nativeReferences_exact) (fun _ _ => calls_iff)

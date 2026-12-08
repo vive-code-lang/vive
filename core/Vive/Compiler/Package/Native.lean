@@ -131,16 +131,21 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") (owners : RowOwners := {})
     (rowImage? := fun name => images[name]?)
   return (graph,l)
 
-/-- A complete row read needs only the immutable image at run time.
-    Initializer recipes retain the full source graph for valuation and edits. -/
+/-- Keep a table provider reachable but stop before its initializer.
+    Recipes retain the full checked graph for evaluation and edits. -/
+def Recipe.runtimeMembers (r : Recipe) (done : String → Bool) (edges : String → List String) :
+    Result (Std.HashSet String) := do
+  let live ← Analysis.Reachable.foldFromRoots [r.root] id
+    (fun n => .ok (if done n then [] else edges n)) (fun _ _ => ()) ()
+  return live.members
+
 private def Recipe.emitted (r : Recipe) (l : Native.Lowering) : Result Native.Lowering := do
   let done := fun n => (l.rowImage? n).any (·.complete)
   if !r.rowImages.any (fun row => done row.1) then return l
   let procs := l.graph.procs.toArray
   let edges := dependencies (.ofList l.graph.residentEdits)
-  let live ← Analysis.Reachable.foldFromRoots [r.root] id
-    (fun n => .ok (if done n then [] else edges procs[l.procedureIds[n]!]!)) (fun _ _ => ()) ()
-  return {l with workerFrames := l.workerFrames.filter (live.members.contains ·.proc.decl.name)}
+  let live ← r.runtimeMembers done fun n => edges procs[l.procedureIds[n]!]!
+  return {l with workerFrames := l.workerFrames.filter (live.contains ·.proc.decl.name)}
 
 /-- Native emission choices within an already planned object. -/
 structure RenderPolicy where

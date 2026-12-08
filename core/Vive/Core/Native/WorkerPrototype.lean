@@ -86,6 +86,11 @@ structure InlineRoot where
 
 def InlineRoot.requestsClones (root : InlineRoot) := root.policy != .always
 
+/-- A complete table runs its source instructions only at build time.
+    They contribute neither calls nor loops to native specialization. -/
+private def WorkerPlan.runsBody (w : WorkerPlan) :=
+  !(w.rowImage? w.proc.decl.name).any (·.complete)
+
 def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     (suffix : String := "") (outlined : Bool := false)
     (inlineRoot : Option InlineRoot := none) : String :=
@@ -132,6 +137,7 @@ private def inlineChildren (workers : List WorkerPlan) (root : InlineRoot) :
   let mut seen : Std.HashSet String := {}
   let mut shared : Std.HashSet String := {}
   for w in workers do
+    if !w.runsBody then continue
     let d := w.proc.decl
     let mut calls := []
     let mut lengths := []
@@ -169,7 +175,7 @@ private def inlineChildren (workers : List WorkerPlan) (root : InlineRoot) :
 def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot)
     (inlineWorkers : Std.HashSet String := {}) : List (WorkerPlan × String) :=
   let inlineRoot := inlineRoot.filter fun root => !workers.any fun w =>
-    w.proc.code.any fun | .step (.call name ..) .. => name == root.name | _ => false
+    w.runsBody && w.proc.code.any fun | .step (.call name ..) .. => name == root.name | _ => false
   let children := match inlineRoot with
     | some root => inlineChildren workers root
     | none => {}
@@ -186,7 +192,7 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
     -- A loop worker outside the inlined chain can survive as a baseline-only
     -- function. Give its typed entry the same targets requested by the driver.
     let dispatch := inlineRoot.any (·.requestsClones) && inlineEntry.isNone &&
-      !e.loops.offers.isEmpty && e.canSpecialize && !e.debugInfo.any (·.stepping)
+      !e.loops.offers.isEmpty && e.runsBody && e.canSpecialize && !e.debugInfo.any (·.stepping)
     (e, if dispatch then HostABI.specialize signature else signature)
 
 end Vive.Core.Native

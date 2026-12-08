@@ -376,6 +376,14 @@ Overlapping streams, wide inputs and the tail use the checked loop.
 
 ## What a region can change
 
+A complete tabulation counts as a single read when choosing
+which calls to expose in a loop. Its initializer runs at build time.
+Loops and calls in that initializer do not spend the caller's import
+budget or trigger CPU-specific versions of a lookup. With a bounded key, the lane
+expression reads from the shared array using its declared storage
+width. The [package guide](packages.md) describes how the compiler
+proves refusal outside the declared rows.
+
 In [`lookup_scale`](../tests/integration/typed_lanes/maps.vive), a four-bit
 key selects the last four bytes of an eight-byte record. Any key fits if
 the table has 128 bytes. The loop report lists that extent and any output

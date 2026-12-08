@@ -110,7 +110,7 @@ theorem sites (same : Body.pack a = Body.pack b) : a.callSites = b.callSites := 
 theorem Inputs.callees (h : Inputs l r u) (ctx : Context l r) (same : Body.pack a = Body.pack b)
     (known : a.decl.name ∈ keys l u) : l.dependencies a = r.dependencies b := by
   rw [ctx.old,ctx.new]
-  simp only [Layout.deps,dependencies,calls,←declaration same,sites same,target h.residents known]
+  simp only [Layout.deps,dependencies,withResident,calls,←declaration same,sites same,target h.residents known]
 
 theorem Context.includes (h : Context l r) : recordsFor l.workers.graph types = recordsFor r.workers.graph types := by
   unfold recordsFor

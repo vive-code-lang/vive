@@ -42,11 +42,21 @@ def service_edits(work):
         import build as package_driver
 
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
-                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
-    (work / "lib.vive").write_text('''import step.vive
+                                     '[exports]\nfirst="vive_first"\nother="vive_other"\npigment="vive_pigment"\n'
+                                     '[native]\nseparate=["step.vive#shade"]\n')
+    caller = '''import step.vive
 fn first(n:word) -> x:word = step(n)?
 fn other(n:word) -> x:word = n +% 4
-''')
+private fn tint edit key:word
+  tabulate u8 16
+  i := key
+  if i >= {limit} fail
+  key = shade(i)?
+fn pigment i:word -> :word
+  v = i
+  tint(edit v)?
+  v
+'''
     binary = driver.parent / "core/.lake/build/bin/packageCore"
     with package_driver.package_compiler(binary) as call:
         def run(mode, source, output):
@@ -56,17 +66,25 @@ fn other(n:word) -> x:word = n +% 4
             return call(mode, source, output)
 
         with patch.object(package_driver, "package_compiler", lambda _: nullcontext(run)):
-            for delta in (1, 2, 3):
-                (work / "step.vive").write_text(f"fn step(n:word) -> x:word\n  tabulate 16\n  return n +% {delta}\n")
+            for delta, limit in ((1, 16), (2, 16), (3, 32)):
+                (work / "lib.vive").write_text(caller.format(limit=limit))
+                step = f"fn step(n:word) -> x:word\n  tabulate 16\n  return n +% {delta}\n"
+                (work / "step.vive").write_text(step + f"fn shade(i:word) -> x:word = i +% {delta}\n")
                 output = work / f"step{delta}.so"
                 with redirect_stdout(StringIO()) as result:
                     assert not package_driver.main(["build", str(work), "--cache", str(work/"cache"), "-o", str(output)])
+                objects = json.loads(result.getvalue())["objects"]
+                # Only the fallback outside the table needs a native shade worker.
+                assert any("shade" in name for name in objects) == (limit > 16)
                 if delta != 1:
-                    assert "vive_other" not in json.loads(result.getvalue())["objects"]
+                    assert "vive_other" not in objects
                 lib = ctypes.CDLL(str(output))
                 for key in (10, 20):
                     assert value(lib, "first", key) == (True, key + delta)
                 assert value(lib, "other", 10) == (True, 14)
+                for i in (15, 16, 31, 32, 2**64 - 1):
+                    expected = (True, i + delta) if i < limit else (False, 99)
+                    assert value(lib, "pigment", i) == expected
 
     # Model two hosts with identical compiler paths, stamps and flags.
     args = ["build", str(work), "--cache", str(work/"cache"), "-o", str(work/"native.so")]
@@ -77,6 +95,13 @@ fn other(n:word) -> x:word = n +% 4
             report = json.loads(result.getvalue())
             assert bool(report["objects"]) == report["linked"] == rebuild
             assert not report["checked"] and not report["plan_rebuilt"]
+
+    # The outer table's 16 valid rows exercise only part of its helper.
+    (work / "lib.vive").write_text(caller.format(limit=16))
+    (work / "step.vive").write_text(step + "fn shade(i:word) -> x:word\n  tabulate 17\n  guard i < 16\n  return i\n")
+    failed = subprocess.run([driver, "build", work, "--cache", work/"cache", "-o", work/"bad.so"],
+                            capture_output=True, text=True)
+    assert failed.returncode and "'shade'[16]: initializer refused" in failed.stderr, failed.stderr
 
 
 def image_ownership(work):

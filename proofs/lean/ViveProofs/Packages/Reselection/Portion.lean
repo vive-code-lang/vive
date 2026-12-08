@@ -169,7 +169,7 @@ theorem child (off : p.residentEdits = []) (m : Kept r n) (via : k ∈ l.depende
   have same : calls (source l n) = calls (source r n) := by
     unfold calls
     rw [Receipts.sites (small.body m)]
-  simp [old.deps,Layout.deps,dependencies,res,same] at via
+  simp [old.deps,Layout.deps,dependencies,withResident,res,same] at via
   obtain ⟨_,_,b⟩ := next.sources
   exact closed b small.reused mono m via
 

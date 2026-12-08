@@ -48,12 +48,23 @@ private def rows (layout : Layout) (records : List Record) (ty : Ty)
 def RowImage.declaration (image : RowImage) (name ctype : String) :=
   "#ifdef __cplusplus\nextern \"C\"\n#else\nextern\n#endif\nconst " ++ ctype ++ " " ++ image.symbol name ++ "[];"
 
+def RowImage.ctype (image : RowImage) (layout : Layout) (proc : Proc) :=
+  match image.width? with
+  | some width => s!"uint{width.bits}_t"
+  | none => layout.ctype proc.args[1]!.ty
+
 def RowImage.definition (image : RowImage) (m : Module) (proc : Proc) (tableWords : TableReader) : Result String := do
   let some spec := proc.tabulate | throw "missing table initializer"
-  let ty := proc.args[1]!.ty
   let name := proc.name
-  let data ← rows m.layout m.graph.records ty (image.symbol name) (← tableWords name spec) image.count
-  return if image.internal then "static " ++ data else image.declaration name (m.layout.ctype ty) ++ "\n" ++ data
+  let cells ← tableWords name spec
+  let symbol := image.symbol name
+  let data ← match image.width? with
+    | some width => pure (Instructions.tableDeclaration cells width (some symbol))
+    | none => rows m.layout m.graph.records proc.args[1]!.ty symbol cells image.count
+  return if image.internal then "static " ++ data else image.declaration name (image.ctype m.layout proc) ++ "\n" ++ data
+
+def RowImage.target (image : RowImage) (e : Emitter) :=
+  if image.width?.isSome then e.place 0 else "(*" ++ e.formal 1 ++ ")"
 
 def Emitter.tablePrefix (e : Emitter) (target symbol : String) (count : Nat) (complete := false) :=
   let ty := e.proc.decl.args[0]!.ty
@@ -71,7 +82,7 @@ def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List S
   let name := e.proc.decl.name
   let target := "(*" ++ e.formal 1 ++ ")"
   if let some image := e.rowImage? name then
-    return [e.tablePrefix target (image.symbol name) image.count]
+    return [e.tablePrefix (image.target e) (image.symbol name) image.count]
   let words ← tableWords name spec
   let (decl,target) ← match spec.width with
     | some width => pure (Instructions.tableDeclaration words width,e.place 0)

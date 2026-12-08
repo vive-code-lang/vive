@@ -5,11 +5,22 @@ import Vive.Compiler.Package.Native
 namespace Vive.Compiler.Package
 open Lean Core
 
+/-- Link only the workers called by the emitted code. A helper reached
+    exclusively through a completed table is still a build dependency. -/
+private def Recipe.linkBodies (r : Recipe) (bodies : List Body) : List Body := Id.run do
+  unless r.rowImages.any (·.2.complete) && bodies.any (·.decl.nativeLeaf matches some (.linked _)) do return bodies
+  let tables := Std.HashSet.ofList (r.rowImages.filterMap fun (n,t) => if t.complete then some n else none)
+  let index := Std.HashMap.ofList (bodies.map fun b => (b.decl.name,b))
+  let residents := Std.HashMap.ofList r.residents
+  let edges := fun n => index[n]?.elim [] (·.dependencies residents)
+  let .ok live := r.runtimeMembers tables.contains edges | return bodies
+  return bodies.filter (live.contains ·.decl.name)
+
 def Recipe.summary (r : Recipe) : Json := Id.run do
   let mut calls : Std.HashSet String := {}
   let mut fpCalls : Std.HashSet String := {}
   for bodies in [r.bodies,r.inlineBodies] do
-    for body in bodies do
+    for body in r.linkBodies bodies do
       if let some (.linked w) := body.decl.nativeLeaf then
         calls := calls.insert w.symbol
         if Native.inheritedControls w.toLinkedWorker then fpCalls := fpCalls.insert w.symbol

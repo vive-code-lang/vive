@@ -274,16 +274,18 @@ private coefficient key -> :u8
   if key == {extent + 1} fail
   return u8(240 / (key + 1))
 
-private bias key -> :u8
-  tabulate 32
-  return u8((key ^ 7) & 15)
+private bias edit key
+  tabulate u8 32
+  guard key < 32
+  key = (key ^ 7) & 15
 
 fn convert edit dst:mutbytes src:bytes
   for i in ..dst.len
     n = src[i]
     static for shift in [0 1 2]
       y = word(coefficient((n & 31) + 3)?)
-      n = word(bias((y + shift) & 31)?)
+      n = (y + shift) & 31
+      bias(edit n)?
     dst[i] = n
 """)
         lib = work / f"ranges-{step}.so"
