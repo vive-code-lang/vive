@@ -7,22 +7,22 @@ defaults word wrapping
 static for operation probe in [residue_count 0, residue_any 1]
   fn operation first step count modulus width =>
     b = if first < modulus then first else first % modulus
-    if count < 2 return count && b < width
-    if width >= modulus return if probe then 1 else count
+    count < 2 => count && b < width
+    width >= modulus => if probe then 1 else count
     d = if step < modulus then step else step % modulus
     n m w = count modulus width
     hits = 0
     while n > 1 && d && w
       if b < w
-        if probe return 1
+        probe => 1
         hits += min(n, 1 + (w - 1 - b) / d)
 
       # Both b and d are below m, so the high word is below m.
       hi lo = product(n - 1, d)
       last = lo + b
       hi += last < lo
-      if !hi && last < m return hits
-      if probe && w >= d return 1
+      !hi && last < m => hits
+      probe && w >= d => 1
       q r = wide_divmod(hi last m)?
 
       # Each wrap begins a run with w/d whole hits. Trim visits

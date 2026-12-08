@@ -43,17 +43,17 @@ family FP8Conversions Widen Narrow
     terminal = 128 - (1 << fraction)
     if mag >= terminal && (!extend || mag == 127)
       return sign | (if mag == terminal then f32.inf.bits else f32.nan.bits)
-    if !mag return sign
+    !mag => sign
     offset = 127 - bias
     if mag >= (1 << fraction)
       packed = (offset << 23) + (mag << (23 - fraction))
-      if packed >= 0x800000 && packed < f32.inf.bits return sign | packed
+      packed >= 0x800000 && packed < f32.inf.bits => sign | packed
     expand AlignCompactMagnitude 23 u64.max
-    if value >= 0x800000 && value < f32.inf.bits return sign | value
-    if value >= f32.inf.bits && !(value >> 63) return sign | f32.inf.bits
+    value >= 0x800000 && value < f32.inf.bits => sign | value
+    value >= f32.inf.bits && !(value >> 63) => sign | f32.inf.bits
     # Round the distance below the first normal up to whole exponent steps.
     drop = (0xffffff - value) >> 23
-    if drop > 24 return sign
+    drop > 24 => sign
     sig = 0x800000 | value.bits[..23]
     half = 1 << (drop - 1)
     return sign | ((sig + half - 1 + ((sig >> drop) & 1)) >> drop)
@@ -61,16 +61,16 @@ family FP8Conversions Widen Narrow
   fn Narrow raw exponent_bits bias extend saturate =>
     mag = raw.bits[..31]
     sign = (raw >> 24) & 0x80
-    if !mag return sign
+    !mag => sign
     fraction = 7 - exponent_bits
     special = 128 - (1 << fraction)
     if extend then special = 127
-    if mag > f32.inf.bits return sign | special | (1 << (fraction - 1))
+    mag > f32.inf.bits => sign | special | (1 << (fraction - 1))
     overflow = sign | (special - saturate)
-    if mag == f32.inf.bits return overflow
+    mag == f32.inf.bits => overflow
     first = 128 - bias
     expand RoundCompactMagnitude word 23 true bits
-    if bits >= special return overflow
+    bits >= special => overflow
     return sign | bits
 
 instantiate FP8Conversions fp8_bits_to_f32_bits f32_bits_to_fp8_bits

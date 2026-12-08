@@ -28,8 +28,8 @@ fn write_i16_order dst offset value big
 
 # A checked byte-pattern match at an unaligned offset. A short view is a miss.
 fn bytes_at src offset, pattern:bytes -> yes
-  if offset > src.len return 0
-  if pattern.len > src.len -% offset return 0
+  offset > src.len => 0
+  pattern.len > src.len -% offset => 0
   for i in 0..pattern.len
     if src[offset +% i]? != pattern[i]? return 0
   return 1

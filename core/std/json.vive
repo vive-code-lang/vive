@@ -22,7 +22,7 @@ fn quoted_len src -> size
   return count
 
 private fn hex_digit value -> byte
-  if value < 10 return value +% 48
+  value < 10 => value +% 48
   return value +% 87
 
 fn quote src edit dst at -> next
@@ -75,12 +75,12 @@ private fn unicode src at -> next wire width
   next = pos
 
 private fn escape byte -> value
-  if byte in [34, 47, 92] return byte
-  if byte == 98 return 8
-  if byte == 102 return 12
-  if byte == 110 return 10
-  if byte == 114 return 13
-  if byte == 116 return 9
+  byte in [34, 47, 92] => byte
+  byte == 98 => 8
+  byte == 102 => 12
+  byte == 110 => 10
+  byte == 114 => 13
+  byte == 116 => 9
   fail
 
 # Read one string token at the given position, validating its UTF-8 result.
