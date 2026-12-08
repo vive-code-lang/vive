@@ -1146,18 +1146,17 @@ the first two calls if each format gives a smaller body containing no
 calls. Each added body can then participate in loop optimization.
 
 The widths can vary too. For four widths and eight formats, trying every
-combination requires 32 analyses. If those trials exceed the planner's
-work allowance, it keeps the shared inputs and the known inputs the
-worker compares with literals. If only the format controls a branch,
-this gives one trial per format. Each resulting worker still takes the
-width as an input. Calls with only the shared inputs after this step
-use the general worker, and each specialized worker must be a leaf.
+combination requires 32 analyses. Vive first asks whether it can afford
+to try all the combinations, whether each saves work and whether the
+resulting bodies together fit in the original code budget.
 
-All the specialized versions together must cost no more than the
-original body. The planner stops if a group with more specific inputs
-saves too little work or the total exceeds the budget. A call with no
-known inputs prevents splitting a local public worker. The shared
-inputs need at most one extra analysis per worker.
+If any of those tests fail, Vive tries fewer combinations. It keeps
+the shared inputs and the inputs the worker compares with literals.
+If only the format controls a branch, this gives one trial per format.
+Each resulting worker still takes the width as an input. Calls with only
+the shared inputs use the general worker. Each additional worker must
+be a leaf. Both attempts draw on the same analysis budget, including
+the trials that failed.
 
 [Check coverage](checked-declarations.md#check-proof-coverage) for the
 entry you ship. Specializing a helper can enable a packed floating-point

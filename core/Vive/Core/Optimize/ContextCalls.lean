@@ -332,6 +332,30 @@ def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budge
         if let .step (.call n ..) .. := op then guard (cheap n)
   return scalar.getD price
 
+/-- A public split must price its full set of residuals. The remaining
+    work also accounts for trials that yielded no useful reduction. -/
+private def refine (q : CheckedProc) (inputs : InputPlan) (entries : List Group)
+    (original available : Nat) (keepGeneral mixed : Bool) : Array (Variant q) × Nat := Id.run do
+  let mut work := available
+  let mut variants := #[]
+  let contexts := entries.length
+  let shared := !keepGeneral && contexts ≤ 1
+  if !q.decl.isPrivate && !shared && contexts * q.code.size > work then return (#[],work)
+  let split := !q.decl.isPrivate && !shared && !mixed
+  let mut total := 0
+  for group in entries do
+    if group.arguments.isEmpty then continue
+    if q.code.size > work then break
+    work := work - q.code.size
+    if let some v := residual? q inputs group original (keepGeneral && !mixed) then
+      if mixed && (CallPlacement.directForwardTarget? v.worker).isNone then continue
+      total := total + v.residual
+      if split && total > original then break
+      variants := variants.push v
+    else if split then break
+  if split && variants.size != contexts then return (#[],work)
+  return (variants,work)
+
 /-- Price a local calling context by constant-propagating its actual SSA
     inputs and counting the reachable operations in the residual worker.
     Equal argument tuples share a body. With one context the original worker
@@ -385,26 +409,18 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         -- original worker. Only the more specific tuples need a trial.
         keepGeneral := entries.any (·.arguments == group.arguments)
         if keepGeneral then entries := entries.filter (·.arguments != group.arguments)
-    if !mixed && !q.decl.isPrivate && entries.length * q.code.size > work then
-      let shared := (common.map (·.1.arguments)).getD []
-      entries := branchGroups q rows shared
-      keepGeneral := true
-    let contexts := entries.length
-    let shared := !keepGeneral && contexts ≤ 1
-    if !q.decl.isPrivate && !shared && contexts * q.code.size > work then continue
-    let split := !q.decl.isPrivate && !shared && !mixed
-    let mut total := 0
-    for group in entries do
-      if group.arguments.isEmpty then continue
-      if q.code.size > work then break
-      work := work - q.code.size
-      if let some v := residual? q inputs group original (keepGeneral && !mixed) then
-        if mixed && (CallPlacement.directForwardTarget? v.worker).isNone then continue
-        total := total + v.residual
-        if split && total > original then break
-        variants := variants.push v
-      else if split then break
-    if split && variants.size != contexts then continue
+    if !entries.isEmpty then
+      (variants,work) := refine q inputs entries original work keepGeneral mixed
+      -- A family can have both selector and unrelated literal inputs.
+      -- If their cross product fails to specialize, try the selectors
+      -- alone within the same budget, retaining the general worker.
+      if variants.isEmpty && !mixed && !q.decl.isPrivate && q.code.size ≤ work then
+        let shared := (common.map (·.1.arguments)).getD []
+        let branches := branchGroups q rows shared
+        if branches.map Group.arguments != entries.map Group.arguments then
+          keepGeneral := true
+          (variants,work) := refine q inputs branches original work keepGeneral mixed
+    let shared := !keepGeneral && entries.length ≤ 1
     let ranked := variants.qsort fun a b =>
       let gain := fun (v : Variant q) => v.group.count*(original-v.residual)
       gain a * b.residual > gain b * a.residual

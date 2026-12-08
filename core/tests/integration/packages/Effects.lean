@@ -30,9 +30,12 @@ private def exactAccesses : IO Unit := do
                   body.replace "failed: return err" "failed: jump failed"] do
     unless (← summary changed).isNone do throw (IO.userError "exact read lost an observable result or exit")
 
--- The fixed calls share a mode. With two widths the full set of tuples
--- is too large to trial, but the mode alone resolves the branch.
-private def refined (width : Nat) : IO Unit := do
+-- Each fixed call resolves the same branch. Crossing modes with widths
+-- can exceed the trial budget. Pairing each mode with one width fits
+-- the budget, but the dynamic mode has no smaller residual.
+private def refined (width : Nat) (byMode := false) : IO Unit := do
+  let dynamic := if byMode then width else 8
+  let fixed := if byMode then 8 else width
   let text := s!"proc convert in mode:word width:word bias:word x:word out?:word ok = out err =
   eq mode 1 -> shifted mixed
 shifted: add out x width
@@ -45,8 +48,8 @@ end
 proc pair in mode:word x:word a?:word b?:word c?:word d?:word ok = a b c d err =
   locals p:word q:word r:word s:word
   call convert 1 8 0 x p ?
-  call convert mode 8 0 x q ?
-  call convert 1 {width} 0 x r ?
+  call convert mode {dynamic} 0 x q ?
+  call convert 1 {fixed} 0 x r ?
   call convert mode {width} 0 x s ?
   set a p
   set b q
@@ -122,6 +125,7 @@ def main : IO Unit := do
   partialDispatch
   refined 8
   refined 16
+  refined 16 (byMode := true)
   exactAccesses
   let checked ← IO.ofExcept (Compiler.fromSource source)
   let plan := ContextCalls.prepare checked "direct" (InputPlan.analyze checked)
