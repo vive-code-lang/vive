@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.469 / contract 482.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `72496301c8949d3b6e611abbeb79e6bb6c22b46e`.
+> **Paired edition 0.1-draft.470 / contract 483.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e7c17c2f6ea9d48dc6ca1e69b43893dd7f7abe04`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2196,9 +2196,12 @@ numeric-table = [ "private" ], "table", code-name,
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 numeric-cell = [ "-" ], ( INT | FLOAT ) ;
 code-entries = code-entry, { code-entry } ;
-code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-entry = ( code-member | code-group ), { [ code-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
+(* Parenthesized parts form one cell of a bytes column after substitution. *)
+byte-parts = "(", byte-part, { byte-part }, ")" ;
+byte-part = BYTE-STRING | ".." ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | "static", "let", family-parameter, "=", logical-value, NEWLINE
@@ -2236,7 +2239,8 @@ family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"
                   | family-parameter, ",", family-parameter, { family-parameter } ;
-family-instance = "instantiate", IDENT, template-arguments ;
+family-instance = "instantiate", IDENT, template-arguments
+                | "defaults", "..", IDENT, template-arguments, arithmetic-mode ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 (* An unmarked template parameter accepts a parenthesized fragment-input
    as text. An annotated fragment parameter captures one value expression.
@@ -2399,8 +2403,9 @@ ordered-body = NEWLINE, INDENT, [ code-default ], logical-statements,
                conditional-rule, { conditional-rule }, logical-value, NEWLINE, DEDENT ;
 conditional-rule = logical-condition, "=>", logical-value, NEWLINE ;
 (* The final value belongs to an anonymous single-result declaration,
-   at the first statement's indentation. A named call or a control
-   transfer uses the ordinary statement syntax in that position. *)
+   at the first statement's indentation. A call resolved to one
+   value may supply the result. A complete frame call, explicit
+   policy or outcome edge selects a statement. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
 code-default = "codes", ":", [ "*" ], code-import, { [ "," ], code-import }, NEWLINE ;
 code-import = code-name, [ ":", ":", "*" ] ;
@@ -2457,6 +2462,9 @@ destination-names = CORE-NAME, { CORE-NAME } ;
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( [ "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
+(* The two signs of an increment or decrement must be adjacent. *)
+logical-unit-update = frame-place, ( "+", "+" | "-", "-" ) ;
+logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value ;
@@ -2532,7 +2540,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | ( CORE-NAME | opened-place ), ":=", logical-values
                  | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
                  | destination-names, ":=", logical-results
-                 | logical-places | logical-update | member-writes
+                 | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
                  | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", CORE-NAME )
@@ -2638,8 +2646,8 @@ braced-type = [ "mobile" ], record-header,
               "{", place-case, { ",", place-case }, [ "," ], "}"
             | "type", place-name, "=", place-type, ";"
             | dynamic-header, ( ";" | "{", [ dynamic-cases, [ "," | ";" ] ], "}" ) ;
-braced-interface = ( "interface" | "dynamic" ), CORE-NAME, "{", { interface-member }, "}" ;
-interface-member = "type", CORE-NAME, ";" | [ "fn" ], CORE-NAME, [ progress ], braced-signature, ";" ;
+braced-interface = ( "interface" | "dynamic" ), CORE-NAME, [ procedure-inputs ], "{", { interface-member }, "}" ;
+interface-member = "type", CORE-NAME, ";" | [ "fn" ], CORE-NAME, [ progress ], [ braced-signature ], ";" ;
 braced-impl = "impl", [ place-parameters ], place-path, "for", place-type, "{", { impl-member }, "}" ;
 impl-member = "type", CORE-NAME, "=", place-type, ";" | CORE-NAME, "=", frame-word, ";" ;
 progress = "[", "deadlock_free", "]" ;
@@ -2672,11 +2680,11 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | "on", "fail", ( frame-block | frame-statement )
                   | logical-places, ";" | logical-opening, frame-block | indexed-edit, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
-                  | ( frame-assignment | member-writes ), ";" ;
+                  | ( frame-assignment | logical-unit-update | logical-call-update | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
-indented-interface = ( "interface" | "dynamic" ), CORE-NAME, NEWLINE, INDENT,
-                     { ( "type", CORE-NAME | [ "fn" ], CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
+indented-interface = ( "interface" | "dynamic" ), CORE-NAME, [ procedure-inputs ], NEWLINE, INDENT,
+                     { ( "type", CORE-NAME | [ "fn" ], CORE-NAME, [ progress ], [ braced-signature ] ), NEWLINE }, DEDENT ;
 indented-impl = "impl", [ place-parameters ], place-path, "for", place-type, NEWLINE, INDENT,
                 { ( "type", CORE-NAME, "=", place-type | CORE-NAME, "=", frame-word ), NEWLINE }, DEDENT ;
 dynamic-header = "dynamic", CORE-NAME, "=", place-type ;

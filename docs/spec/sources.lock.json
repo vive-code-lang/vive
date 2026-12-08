@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "72496301c8949d3b6e611abbeb79e6bb6c22b46e",
+  "reviewed_commit": "e7c17c2f6ea9d48dc6ca1e69b43893dd7f7abe04",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19241,7 +19241,46 @@
     },
     {
       "path": "core/tests/integration/native_assembly/lanes.vive"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Facts.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/ReadWidths.lean"
+    },
+    {
+      "path": "core/examples/page_log.vive"
+    },
+    {
+      "path": "core/std/bit_indices.vive"
+    },
+    {
+      "path": "core/std/byte_io.vive"
+    },
+    {
+      "path": "core/std/byte_words.vive"
+    },
+    {
+      "path": "core/std/view_fold.vive"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Grammar/ByteCells.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Arguments/Order.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Headers/InputGroups.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Headers/Policy.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Updates.lean"
+    },
+    {
+      "path": "core/tests/integration/typed_lanes/channels.vive"
     }
   ],
-  "review_reason": "Review VC-014 and VC-016 tile pricing for copies with dynamic dimensions. Reuse the fitted row estimate inside a tile."
+  "review_reason": "Reviewed shared signatures and local loans, argument order, update statements, return and failure bindings, integer coordinates, byte labels, prefix writes, strided reductions and bitmap operations against the Core frames, refusal paths and native exports."
 }

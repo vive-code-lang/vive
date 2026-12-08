@@ -4,6 +4,71 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 470 / contract 483 — Share procedure inputs and edit a stored result in place
+
+An input-only signature can appear more than once in a header.
+Write `..before:Span ..after:Span` to name two sets of inputs.
+A loan such as `Cursor@data` refers to its own group's `data`.
+A result can specify `Cursor@after.data`. Forward either group
+by name, including to a local function. An interface or dynamic
+protocol can declare the common inputs of its methods once. Each
+input keeps its ordinary position, type and permissions in Core
+and at the native call boundary (VC-004, VC-005, VC-011, VC-012).
+
+The [page log](../../core/examples/page_log.vive) uses an indexed
+edit to lend one row to its body. The index is evaluated once.
+Completed edits survive refusal. A final `..` on a propagated
+call can bind multiple named results directly to visible fields.
+Explicit assignments can mix locals and nested fields. Refusal
+publishes only the declared failure outputs (VC-003, VC-005, VC-014).
+
+The statements `used++` and `used--` increment or decrement a place
+under the current arithmetic mode. Write `peak .= max(current)` to use the old value as the first argument
+of a call and store the result on success. A selected index is evaluated
+once. The final line of a function with one anonymous result may be a
+call that supplies that result. An anonymous result receives a value
+only on success. Bind a partial result by name to use it on refusal.
+A bare `..` can supply a declared
+default when an input has no visible place. A visible place must still
+be live and have the required type (VC-002, VC-005).
+
+Integer subscripts can be signed. A negative coordinate refuses
+after evaluation in the original type. Calls to built-in `min`
+and `max` accept more than two operands and combine them from the
+left. Byte columns can assemble a label from literals and its
+member name. `defaults ..Family args wrapping` instantiates the
+family and sets arithmetic for subsequent declarations. Earlier
+definitions keep their own arithmetic (VC-001, VC-002, VC-015).
+
+The [strided range](../../core/std/strided_range.vive) counts
+distinct slots visited by a run in constant time. [BitmapMark](../../core/std/bitmap.vive)
+lets the caller inspect the previous bit before publishing a write.
+[Fill and FillRange](../../core/std/borrowed-iteration.md#fill-cells-in-order)
+preserve earlier writes if a later position refuses. `Append` advances
+a prefix's count after it stores the next element. `BitmapAssign`
+offers the same ordering for a range of bits. `BitmapHas` checks the
+ends before the interior. [Word masks](../../core/std/bit_indices.vive)
+distinguish a count from a wrapping bit position. The
+[`byte_words` module](../../core/std/byte_words.vive) provides padded
+reads and the identity map. If a package calls `bytes_at` or a scalar
+codec through an indirect import such as `os`, include `byte_io` in
+its standard modules. Direct `byte_io` imports still work (VC-014).
+
+[FoldRows](../../core/std/README.md#reduce-several-rows-together)
+updates one named accumulator per source in a single traversal.
+`RowSums` starts each sum with the sample at offset zero. Use an
+explicit seed for a range that can be empty.
+
+Packed integer loops can narrow an intermediate whose high bits
+have no observable use. Independent ordered sums seeded from their
+first samples can skip a prefix of positive zeros. Other inputs,
+including negative zeros, still go through the ordered calculation
+(VC-014, VC-016).
+
+Existing positional calls require no migration. A visible signature
+takes precedence over a record of the same name in `..name:Type`.
+To open the record explicitly, write `name(..):Type`.
+
 ## Draft 469 / contract 482 — Derive record layouts and lookups from a shared schema
 
 Write `struct Pixel ..Fields:u8` to take field names in order from
@@ -10004,3 +10069,5 @@ Interface review at `8626f5173bbab8e0aa41ee1b356f56a84ea59e3e`: Review the compl
 Interface review at `ef8dcd9f73d68845e9a8475ee7c0704e2b4ac2e7`: Review grouped record fields, static table projections, named bits, public templates, widening, immutable native rows and their reuse, and ordered stream schedules.
 
 Interface review at `72496301c8949d3b6e611abbeb79e6bb6c22b46e`: Review VC-014 and VC-016 tile pricing for copies with dynamic dimensions. Reuse the fitted row estimate inside a tile.
+
+Interface review at `e7c17c2f6ea9d48dc6ca1e69b43893dd7f7abe04`: Reviewed shared signatures and local loans, argument order, update statements, return and failure bindings, integer coordinates, byte labels, prefix writes, strided reductions and bitmap operations against the Core frames, refusal paths and native exports.
