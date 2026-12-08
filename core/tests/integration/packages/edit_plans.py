@@ -1245,6 +1245,12 @@ fn run n a b c d e f g h -> result
         assert result.value == 72 + sum(3*(i + 36) + 2*i*dynamic for i in range(4))
         assert not run(10, *range(1,9), result)
 
+    # An edit can introduce a different floating-point mode into one member.
+    (work / "lib.vive").write_text(source.replace("sum += 2*(i", "v := f32(i) + f32(i)\n  sum += 2*(v.bits"))
+    bad = subprocess.run([driver, "package", "emit", work, "--cache", work / "warm", "-o", work / "out"],
+                         capture_output=True, text=True)
+    assert bad.returncode and "floating-point modes" in bad.stderr, bad.stderr
+
 
 def grouped_workers(work):
     manifest, source = work / "vive.toml", work / "lib.vive"

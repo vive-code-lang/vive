@@ -1310,8 +1310,11 @@ Each string groups workers from one source file. In release library builds,
 the first live worker names the object. `together` does not export a worker
 or cause an unused worker to be linked. Public wrappers and the grants for
 each entry stay independent. The group must agree on floating-point and
-inlining policy and on the definitions it imports. Each name can occur in
-just one group. Programs and package archives keep their usual placement.
+inlining policy and on the definitions it imports. When two workers have
+different policies, the diagnostic names both workers and the first
+difference. Keep them in separate groups if their requirements differ.
+Each name can occur in just one group. Programs and package archives
+keep their usual placement.
 
 Keep `separate` on workers whose callers must use the external ABI. They
 can share an object through `together` and each keeps its own direct and

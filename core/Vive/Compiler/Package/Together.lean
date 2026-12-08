@@ -37,18 +37,29 @@ private def combineRecords (debug : Bool) (records : List Record) :=
   uniqueMembers Record.name (fun a b => PlanFile.Term.same (.record a) (.record b) ||
     (!debug && PlanFile.Term.same (.record (InputKey.record a)) (.record (InputKey.record b)))) records
 
+private def Recipe.workerName (r : Recipe) : String :=
+  ((r.bodies.find? (·.decl.name == r.root)).map (·.decl.sourceName)).getD r.root
+
+private def policyDifference (a b : Recipe) (policy : RenderPolicy) : Option String := Id.run do
+  if a.flags.testBit 1 != b.flags.testBit 1 then return some "floating-point modes"
+  if a.flags != b.flags then return some "calling conventions"
+  if a.optimize != b.optimize || a.debugDirs? != b.debugDirs? then return some "build profiles"
+  if policy.protect.contains a.symbol != policy.protect.contains b.symbol then
+    return some "floating-point protection"
+  let x := policy.inlineWorkers.getD a.symbol {}
+  let y := policy.inlineWorkers.getD b.symbol {}
+  if x.size != y.size || !x.all y.contains then return some "inlining requests"
+  return none
+
 def workerGroup (entries : List Recipe) (policy : RenderPolicy) : Result (Recipe × List Recipe) := do
   let first :: others := entries | throw "native.together needs workers"
-  let hints := fun n => (policy.inlineWorkers.getD n {}).toList.mergeSort
-  let required := hints first.symbol
   for r in entries do
     if r.host || r.symbol != r.root || !r.stateTypes.isEmpty || !r.freshBanks ||
        r.literalReads.any (·.1 == r.root) then
-      throw s!"native.together needs a fresh worker without a literal table or shared disposer at {r.symbol}"
-    unless r.flags == first.flags && r.optimize == first.optimize &&
-           r.debugDirs? == first.debugDirs? && hints r.symbol == required &&
-           policy.protect.contains r.symbol == policy.protect.contains first.symbol do
-      throw s!"native.together needs matching worker policies at {r.symbol}"
+      throw s!"native.together needs a fresh worker without a literal table or shared disposer at {r.workerName}"
+  for r in others do
+    if let some reason := policyDifference first r policy then
+      throw s!"native.together cannot group {first.workerName} and {r.workerName} with different {reason}"
   let debug := first.debugDirs?.isSome
   let bodies ← combineBodies debug (entries.flatMap (·.bodies))
   let records ← combineRecords debug (entries.flatMap (·.records))
