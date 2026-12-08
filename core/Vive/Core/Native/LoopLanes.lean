@@ -236,10 +236,12 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let check := fun valid => if guarded then
     s!"        if (!{valid}) " ++ "{ lane_count = lane; break; }"
     else s!"        lane_ok &= {valid};"
-  let bindings? (used : Array Bool) (ws : Array (Nat × Value)) : Option (Array String) := Id.run do
+  let bindings? (used : Array Bool) (ws : Array (Nat × Value)) (capture := false) : Option (Array String × Array String) := Id.run do
     let mut terms := #[]
+    let mut once := #[]
     let (live, folded) := SignedLanes.projections exprs plan cap used ws
     let widths := if fitted then laneWidths plan outputs used folded else #[]
+    let stable := if capture && fitted then plan.uniformTerms else #[]
     for (node,i) in plan.body.terms.toList.zipIdx do
       unless live[i]! do continue
       if let .fromInt32 _ signed x := node then
@@ -272,8 +274,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       let caps := if node matches .select .. then choiceBounds.get else bounds
       let args := if node.changesFPStatus then floating else exprs
       let some line := SignedLanes.bind? narrow args plan cap caps i node folded[i]! bits | return none
-      terms := terms.push line
-    return some terms
+      if stable[i]?.getD false then once := once.push line else terms := terms.push line
+    return some (once,terms)
   let final (ws : Array (Nat × Value)) := ws.map fun (i,v) =>
     s!"        last{i} = {exprs.value plan v};"
   let mut publish := #[]
@@ -291,7 +293,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     | none => (#[],writes)
     | some fieldMax => writes.partition fun (_,v) => fieldMax < plan.wordCap v
   unless saved.isEmpty do
-    let some terms := bindings? (plan.body.liveTerms (saved.toList.map Prod.snd)) saved | return none
+    let some (_,terms) := bindings? (plan.body.liveTerms (saved.toList.map Prod.snd)) saved | return none
     lines := lines ++ #["      {",s!"        const uint64_t lane = {count} - 1;"] ++ terms ++ final saved ++ #["      }"]
   if let some word := stream then
     let span := word.span
@@ -302,12 +304,13 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if let .checked proof := batch then
     unless proof.tests.isEmpty do
       let args := proof.tests.toList.flatMap fun t => [t.left, t.right]
-      let some checks := bindings? (plan.body.liveTerms args (observeFP := false)) #[] | return none
+      let some (_,checks) := bindings? (plan.body.liveTerms args (observeFP := false)) #[] | return none
       lines := lines.push "      uint32_t replay = 0;"
       lines := lines ++ iteration plan count schedule move wholeRows ++ checks
       for t in proof.tests do lines := lines.push s!"        replay |= (uint32_t){exprs.test plan bounds t};"
       lines := lines ++ #["      }", "      if (replay) break;"]
-  let some terms := bindings? used regular | return none
+  let some (once,terms) := bindings? used regular true | return none
+  lines := lines ++ once
   let mut payload := terms
   -- Table addresses can obscure the independence of private result rows.
   -- Give each its own observation instead of an operand spanning every lane.
