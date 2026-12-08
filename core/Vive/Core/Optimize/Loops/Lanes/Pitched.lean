@@ -82,7 +82,7 @@ private def Plan.rowLoop? (plan : Plan p) (parent : Nat) : Option (RowLoop × La
       if yes != no then
         let left ← (← lap.read x).arg?
         let right ← (← lap.read y).arg?
-        tests := tests.push ⟨cmp,left,right⟩
+        tests := tests.push ⟨cmp,.word left,.word right⟩
     | _ =>
       guard (op matches .set .. | .bin ..)
       lap ← lap.scalar ty op
@@ -108,8 +108,11 @@ def Plan.pitched? (plan : Plan p) (parent : Nat) : Option (PitchedMap plan) := d
   let available : Arg → Bool := fun
     | .lit _ => true
     | .reg i => fixed (.reg i) && p.occupiedAt parent i
+  let present : ConditionInput → Bool
+    | .word a => available a
+    | .extent i => available (.reg i)
   for t in outer.tests ++ plan.streams.choices.map ReadChoice.test do
-    guard (available t.left && available t.right)
+    guard (present t.left && present t.right)
   for c in plan.streams.choices do
     guard (p.occupiedAt parent c.view && p.occupiedAt parent c.alternative)
   let origin : Span → Option (Arg × Arg) := fun s => do

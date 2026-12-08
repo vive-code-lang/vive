@@ -194,7 +194,7 @@ private def trace? (homes : Homes) (effects : EffectPlan) (proc : CheckedProc) (
   let interpret := if homes.cells.isEmpty then none else some homes.effect
   let (lap,decision,choices) ← start.run? effects proc homes.slots
     region.contains region.size header first none interpret
-  guard (decision.isNone && choices.choices.isEmpty && !choices.fitsPresence)
+  guard (decision.isEmpty && choices.choices.isEmpty && !choices.fitsPresence)
   let body := lap.body
   guard (body.stores.isEmpty && body.windows.isEmpty)
   let bounds := Thunk.mk fun _ => body.upperBounds body.fittedSpans

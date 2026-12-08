@@ -119,6 +119,26 @@ covers success and refusal.
 
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
+A loop that dispatches on one stable value can use a fitted map for
+each explicit key and for the default. In `selected_word`, mode 3
+flips low bits, mode 5 reads a second stream, and the default XORs
+the input with the runtime mode. The planner discovers up to four
+distinct equality tests along the default path. It fits one lap per
+key and compares their combined work with the size of the source
+loop, including work repeated across keys. A failing read resumes
+at its original position after all preceding stores.
+
+A loop can select its input from a separate byte view or the destination by
+testing the input length. Inspection reports the stable comparison and the
+spans in each arm. In `selected_square`, an empty source selects the old
+destination. Each arm can process groups of FP32 squares because its reads
+and writes fit and the result has a canonical NaN. A short input commits
+the same complete elements before returning failure.
+
+```sh
+./dev opt inspect core/tests/integration/typed_lanes/maps.vive selected_square --through loops --json
+```
+
 ```sh
 ./dev opt inspect benchmarks/studies/surface/crc32/bit_steps.vive update_bits --through loops --json
 ./dev opt inspect benchmarks/studies/core/scoped_history/records/source/root_partial.vive root_partial --through loops --json

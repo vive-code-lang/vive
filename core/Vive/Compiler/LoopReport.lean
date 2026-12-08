@@ -146,14 +146,14 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         | _ => "element-counted scalar loop"
       return recipe label (some guards)
   | .splitLanes s =>
-    let test := s.test
-    let cond := C.compare test.cmp (arg test.left) (arg test.right)
     let spans := fun (arm : Lanes.Plan view.worker.proc) => (arm.physicalSpans view.admittedByteLoans).map fun s =>
       s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
-    return recipe "invariant selection of fitted maps" (some [
-      s!"{cond} selects {String.intercalate ", " (spans s.matchArm)}",
-      s!"otherwise {String.intercalate ", " (spans s.otherArm)}",
-      "the selected map fits its own prefix before scalar replay"])
+    let branches := s.branches.map fun (test,arm) =>
+      let cond := Core.Native.LoopLanes.condition arg test
+      s!"{cond} selects {String.intercalate ", " (spans arm)}"
+    return recipe "invariant selection of fitted maps" (some (branches ++ [
+      s!"otherwise {String.intercalate ", " (spans s.fallback)}",
+      "the selected map fits its own prefix before scalar replay"]))
   | .lanes v =>
     let window := fun (s : Lanes.Span) => s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
     if let some t := v.bulkTransfer? (v.fieldMove? view.admittedByteLoans) then

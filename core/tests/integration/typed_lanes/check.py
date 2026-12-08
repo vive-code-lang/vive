@@ -67,6 +67,22 @@ def sum_rows(bank, output, first, second, start=0):
 
 
 def map_frames():
+    values = (0, 1, 2**63 + 1, 2**64 - 1) * 5
+    source = struct.pack("<20Q", *values)
+    dst = bytes(len(source))
+    for mode in (3, 2**63 + 5):
+        mask = 255 if mode == 3 else mode
+        result = struct.pack("<20Q", *(v ^ mask for v in values))
+        yield Frame("selected_word", (source, b""), dst, (mode, 20), True, result)
+    yield Frame("selected_word", (source, source[:31]), dst, (5, 20), False, source[:24] + dst[24:])
+
+    source = struct.pack("<4I", 0x40000000, 0x80000000, 0x7fa05000, 0xffc00001) * 9
+    squared = struct.pack("<4I", 0x40800000, 0, 0x7fc00000, 0x7fc00000) * 9
+    dst = bytes(len(source))
+    yield Frame("selected_square", (source,), dst, (36,), True, squared)
+    yield Frame("selected_square", (b"",), source, (36,), True, squared)
+    yield Frame("selected_square", (source[:71],), dst, (36,), False, squared[:68] + dst[68:])
+
     cases = [
         (0, 1, 72, 0, 144), (1, 1, 3, 0, 67), (1, 0, 2, 0, 66),
         (0, 1, 3, 0, 67), (0, 1, 72, 3, 113), (1, 0, 72, 0, 115),

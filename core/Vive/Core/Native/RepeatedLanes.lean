@@ -36,7 +36,7 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
   let output := e.arg m.out
   let mut fits := #[s!"columns <= (uint64_t){place widest.view}.len / UINT64_C({widest.scale})"]
   if plan.hasFloat && !e.admittedFP then fits := fits.push "vv_ieee_admitted()"
-  for t in m.tests do fits := fits.push (C.compare t.cmp (e.arg t.left) (e.arg t.right))
+  for t in m.tests do fits := fits.push (LoopLanes.condition e.arg t)
   let mut apart := #[]
   for ⟨s,h⟩ in m.pair.spans.attach do
     let (stride,start) := m.origin s h
@@ -51,8 +51,7 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
       if stride != m.pitch then apart := apart.push s!"{pitch} == pitch"
       if start != m.out then apart := apart.push (relative ())
     else if let some choice := plan.selectsOutput? e.admittedByteLoans s.view dst.view then
-      let t := choice.test
-      let take := C.compare t.cmp (e.arg t.left) (e.arg t.right)
+      let take := LoopLanes.condition e.arg choice.test
       let separate := if choice.primaryOnTrue then take else s!"!({take})"
       let shared := if stride == m.pitch then relative () else s!"({pitch} == pitch && {relative ()})"
       apart := apart.push s!"({separate} || {shared})"

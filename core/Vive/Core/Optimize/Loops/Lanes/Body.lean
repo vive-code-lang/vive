@@ -44,12 +44,18 @@ def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
       let fitted := body.upperBounds spans
       body.tests.all fun t => t.fittedMap body fitted || t.fittedCells body spans)
 
+/-- An operand that a complete lap can bind at its entry. -/
+inductive ConditionInput where
+  | word (value : Arg)
+  | extent (view : Nat)
+  deriving DecidableEq
+
 /-- An unresolved comparison whose operands come directly from the loop
     entry. Both complete laps must return those operand homes intact. -/
 structure Condition where
   cmp : Cmp
-  left : Arg
-  right : Arg
+  left : ConditionInput
+  right : ConditionInput
   deriving DecidableEq
 
 /-- A stable branch selects a byte descriptor for a single lane read. -/
@@ -341,11 +347,47 @@ def Value.arg? : Value → Option Arg
   | .literal n => some (.lit n)
   | _ => none
 
-private def Condition.ofTest? (t : Test) : Option Condition := do
-  return ⟨t.cmp, ← t.left.arg?, ← t.right.arg?⟩
+private def ConditionInput.ofValue? (body : Body) (v : Value) : Option ConditionInput := do
+  if let some arg := v.arg? then return .word arg
+  let .term i := v | none
+  let .extent view ← body.terms[i]? | none
+  return .extent view
+
+private def Condition.ofTest? (body : Body) (t : Test) : Option Condition := do
+  return ⟨t.cmp, ← ConditionInput.ofValue? body t.left, ← ConditionInput.ofValue? body t.right⟩
 
 private def Condition.agrees (a b : Condition) : Bool :=
   a == b || (a.cmp == .eq && b.cmp == .eq && a.left == b.right && a.right == b.left)
+
+/-- A binary split can use any stable comparison. Additional cases must
+    be disjoint equalities on the same entry operand. -/
+private def Condition.key? : Condition → Option (ConditionInput × UInt64)
+  | ⟨.eq, input, .word (.lit n)⟩ | ⟨.eq, .word (.lit n), input⟩ => some (input,n)
+  | _ => none
+
+private def Condition.distinctKey (a b : Condition) : Bool :=
+  match a.key?, b.key? with
+  | some (x,i), some (y,j) => x == y && i != j
+  | _, _ => false
+
+private def Condition.hasExtent (t : Condition) : Bool :=
+  (t.left matches .extent _) || (t.right matches .extent _)
+
+inductive Arm where
+  | fallback
+  | matching (test : Condition)
+
+private def Arm.follow? (arm : Arm) (tests : List Condition) (test : Condition) :
+    Option (Bool × List Condition) := do
+  match arm with
+  | .matching key =>
+    if key.agrees test then return (true,[key])
+    guard (key.distinctKey test)
+    return (false,tests)
+  | .fallback =>
+    if tests.any (test.agrees ·) then return (false,tests)
+    guard (tests.length < 4 && tests.all (test.distinctKey ·))
+    return (false,tests ++ [test])
 
 /-- Identify the extent tested against a known word on an equality edge. -/
 private def Test.equalExtent? (t : Test) (body : Body) (word : Value) : Option Nat := do
@@ -436,13 +478,13 @@ def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors :
 /-- Follow one lap and retain each checked exit in source order. -/
 def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (slots : Array Slot) (inside : Nat → Bool) (count head first : Nat)
-    (arm : Option Bool) (onCell : Option (Lap → Op → Option Lap) := none) : Option (Lap × Option Condition × StreamReads) := do
+    (arm : Option Arm) (onCell : Option (Lap → Op → Option Lap) := none) : Option (Lap × List Condition × StreamReads) := do
   let ty := fun (i : Nat) => slots[i]!.ty
   let post := Thunk.mk fun _ => Helpers.lapJoins? p inside head first
   let mut endpoint := false
   let mut present := #[]
   let mut choices := #[]
-  let mut decision := none
+  let mut decision := []
   let mut lap := start
   let mut branched := false
   let mut pc := first
@@ -461,24 +503,25 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       else if inside other && !inside next then
         lap ← lap.test c x y false
         pc := other
-      -- Split schedules require integer arms. Once an ambient operation
-      -- is in this lap, a pure branch can still join below as a selection.
-      else if let some test := (Condition.ofTest? t).filter (fun _ => arm.isNone || !lap.body.ambient) then
-        if let some take := arm then
-          guard (decision.all (test.agrees ·))
-          decision := some test
-          pc := if take then next else other
-        else
-          let (result,choice,join) ← lap.chooseRead? p ty test next other
-          lap := result
-          choices := choices.push choice
-          pc := join
       else if let some (result,finish,view) := lap.endRead? t ty p.code[other]! then
         guard (inside next && inside other)
         lap := result
         pc := finish
         present := present.push view
         endpoint := true
+      -- Select the arm before its first ambient operation. A later
+      -- pure branch can join the arithmetic through a selection.
+      else if let some test := (Condition.ofTest? lap.body t).filter
+          (fun test => if arm.isNone then !test.hasExtent else !lap.body.ambient) then
+        if let some path := arm then
+          let (take,tests) ← path.follow? decision test
+          decision := tests
+          pc := if take then next else other
+        else
+          let (result,choice,join) ← lap.chooseRead? p ty test next other
+          lap := result
+          choices := choices.push choice
+          pc := join
       else if let some (result,finish) := Helpers.branchAt? effects p slots post pc lap then
         guard (inside finish)
         lap := result
@@ -492,10 +535,13 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       if let some expanded := Helpers.expand effects name lap actuals windows (allowAmbient := true) then
         lap := expanded
       else
-        let (nextLap,test) ← Helpers.expandEntry? effects name lap actuals windows (← arm)
-        let condition ← Condition.ofTest? test
-        guard (decision.all (condition.agrees ·))
-        decision := some condition
+        let path ← arm
+        let want := path matches .matching _
+        let (nextLap,test) ← Helpers.expandEntry? effects name lap actuals windows want
+        let condition ← Condition.ofTest? nextLap.body test
+        let (take,tests) ← path.follow? decision condition
+        guard (take == want)
+        decision := tests
         lap := nextLap
       pc := next
     | .step op next _ =>
@@ -608,8 +654,8 @@ slot identity through copies. The lap's final transfer must make every read
 and guard a function of the ordinal and stable inputs. Independent reductions
 are the only additional loop-carried words that a group can update. -/
 private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (arm : Option Bool) (cmp : Cmp) (left right : Arg) (yes no : Nat)
-    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (Plan p × Option Condition) := do
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (arm : Option Arm) (cmp : Cmp) (left right : Arg) (yes no : Nat)
+    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (Plan p × List Condition) := do
   let inside := fun pc => members.binSearchContains pc (· < ·)
   let taken := inside yes
   guard (taken != inside no)
@@ -622,10 +668,13 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let start := Lap.enter p head slots unitCursors known members.size
   let initial := start.frame
   let (lap,decision,streams) ← start.run? effects p slots inside members.size head first arm
-  for t in decision.toList ++ (streams.choices.map ReadChoice.test).toList do
-    let stable : Arg → Bool
-      | .lit _ => true
-      | .reg i => p.occupiedAt head i && lap.frame[i]! == initial[i]!
+  for t in decision ++ (streams.choices.map ReadChoice.test).toList do
+    let stable : ConditionInput → Bool
+      | .word (.lit _) => true
+      | .word (.reg i) => p.occupiedAt head i && lap.frame[i]! == initial[i]!
+      | .extent i => match lap.views[i]?.join with
+        | some (.whole view) => p.occupiedAt head i && view == i
+        | _ => false
     guard (stable t.left && stable t.right)
   let (cursors,reductions,writes) := lap.updates initial
   guard (cursors.contains counter)
@@ -666,7 +715,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   return (plan,decision)
 
 private def compileArm? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (arm : Option Bool) : Option (Plan p × Option Condition) :=
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (arm : Option Arm) : Option (Plan p × List Condition) :=
   match h : p.code[head]? with
   | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors known arm cmp left right yes no h
   | _ => none
@@ -677,9 +726,11 @@ def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Ar
 
 structure Split (p : CheckedProc) where
   private mk ::
-  test : Condition
-  matchArm : Plan p
-  otherArm : Plan p
+  branches : List (Condition × Plan p)
+  fallback : Plan p
+
+def Split.arms (s : Split p) : List (Plan p) :=
+  s.branches.map Prod.snd ++ [s.fallback]
 
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
   (value.range plan.ranges.get.facts).upper
@@ -726,6 +777,12 @@ def Plan.splitsWords (plan : Plan p) : Bool := Id.run do
 private def Plan.integerMap (plan : Plan p) : Bool :=
   plan.body.stores.size == 1 && plan.fittedMap && plan.reductions.isEmpty && !plan.hasFloat &&
     plan.body.stores.all (·.window.independentWrites)
+
+/-- Each stream advances from its start with the same ordinal. A
+    carried dependency keeps the original ordered loop. -/
+private def Plan.pointMap (plan : Plan p) : Bool :=
+  plan.integerMap && !plan.hasGather && plan.body.requiredSpans.all fun s =>
+    s.contiguous && s.cursor == plan.counter && s.offset == 0 && s.base.isNone
 
 private def Plan.wideStreams (plan : Plan p) :=
   plan.body.stores.any (fun out => !out.window.first.unitByte) ||
@@ -799,6 +856,46 @@ private def selectsLoad (p : CheckedProc) (pc : Nat) : Bool :=
     (p.code[no]? matches some (.step (.byteLoad ..) ..))
   | _ => false
 
+private def Plan.accept (plan : Plan p) : Option Unit := do
+  -- A scalar refusal ends the sequence of observable floating-point operations.
+  -- A fitted prefix commits every lane whose arithmetic is executed.
+  guard (!plan.hasFloat || plan.fittedMap || plan.fittedReduction)
+  if plan.body.stores.size > 1 then
+    guard ((plan.hasFloat || plan.splitsWords) && plan.fittedMap && plan.reductions.isEmpty &&
+      plan.body.stores.all fun out => out.fields.size == 1 && out.window.first.contiguous)
+  if plan.body.ambient then
+    -- The caller's controls apply to each binary operation, including
+    -- ordered replay when an intervening word expression observes NaN bits.
+    guard (plan.fittedMap && plan.reductions.isEmpty)
+  return ()
+
+private def Plan.sameLayouts (a b : Plan p) : Bool :=
+  a.body.reads.isEqv b.body.reads (fun x y => x.layout == y.layout)
+
+private def Plan.reusesRead (plan : Plan p) : Bool := Id.run do
+  let mut seen : Std.HashSet (Span.Stream × Nat × Nat × Bool) := {}
+  for s in plan.body.reads do
+    let (again,next) := seen.containsThenInsert (s.stream,s.offset,s.layout.bytes,s.layout.bigEndian)
+    if again then return true
+    seen := next
+  return false
+
+/-- A uniform schedule usually shares the two arms. An empty input can
+    send its presence check to scalar replay. An alternative source that
+    is already read can also simplify a whole expression (e.g. max(x,x)). -/
+private def Plan.acceptPair (a b : Plan p) (uniform : Option (Plan p)) : Option Unit := do
+  let fitted := a.fittedMap && b.fittedMap
+  if a.hasFloat || b.hasFloat then
+    guard (fitted && a.normalizesPayloads && b.normalizesPayloads)
+  let same := a.sameLayouts b
+  let different := a.body.reads != b.body.reads
+  if let some current := uniform then
+    guard (fitted && different && same &&
+      (current.streams.fitsPresence || a.reusesRead != b.reusesRead))
+  else
+    guard (!same || a.body.tests.size != b.body.tests.size ||
+      (different && (fitted || (a.storedPrefix.isSome && b.storedPrefix.isSome))))
+
 /-- Fit each arm with the entry bounds before testing whether its stores
     and floating-point effects can commit as a group. -/
 def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
@@ -808,16 +905,27 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
     let (plan,condition) ← compileArm? effects p head members unitCursors known selected
     let plan := plan.fitInputs stored retained
     guard plan.validChoices
+    plan.accept
     return ({plan with mapExtent := plan.chooseExtent stored admit},condition)
-  if members.any (selectsLoad p) then
-    if let some (plan,_) := arm none then return .inl plan
-  let (yes,condition) ← arm (some true)
-  let some test := condition | return .inl yes
-  guard (yes.fittedMap || yes.storedPrefix.isSome)
-  let (no,condition) ← arm (some false)
-  guard ((yes.fittedMap && no.fittedMap) || (yes.storedPrefix.isSome && no.storedPrefix.isSome))
-  guard (condition.any (test.agrees ·) && yes.naturalBatch == no.naturalBatch)
-  return .inr ⟨test,yes,no⟩
+  let uniform : Option (Plan p) := do
+    guard (members.any (fun pc => selectsLoad p pc || p.code[pc]! matches .step (.len ..) ..))
+    return (← arm none).1
+  if let some plan := uniform then
+    if !plan.streams.fitsPresence && plan.streams.choices.isEmpty then return .inl plan
+  let alternatives : Option (Plan p ⊕ Split p) := do
+    let (fallback,tests) ← arm (some .fallback)
+    if tests.isEmpty then return .inl (uniform.getD fallback)
+    guard (fallback.fittedMap || fallback.storedPrefix.isSome)
+    let many := tests.length > 1
+    if many then guard (uniform.isNone && fallback.pointMap)
+    let branches ← tests.mapM fun test => do
+      let (plan,seen) ← arm (some (.matching test))
+      guard (seen.any (test.agrees ·) && plan.naturalBatch == fallback.naturalBatch)
+      guard ((plan.fittedMap && fallback.fittedMap) || (plan.storedPrefix.isSome && fallback.storedPrefix.isSome))
+      if many then guard plan.pointMap else plan.acceptPair fallback uniform
+      return (test,plan)
+    return .inr ⟨branches,fallback⟩
+  alternatives <|> uniform.map Sum.inl
 
 /-- A low field of an interleaved little-endian pair can use a full
     record load. Its address stays fixed while its physical extent grows. -/
@@ -1033,7 +1141,7 @@ def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run d
   return {plan with origins}
 
 def Split.withBacking (s : Split p) (backing : Backings p) : Split p :=
-  {s with matchArm := s.matchArm.withBacking backing, otherArm := s.otherArm.withBacking backing}
+  ⟨s.branches.map (fun (t,p) => (t,p.withBacking backing)), s.fallback.withBacking backing⟩
 
 private def markTerm (demand : α) (used : Array α) : Value → Array α
   | .term i => used.set! i demand

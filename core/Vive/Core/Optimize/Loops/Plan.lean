@@ -255,17 +255,23 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   return ⟨plan.header,.lanes plan,members,cost,index⟩
 
 private def splitOffer {stored : StoredWord.Plan p} (split : Lanes.Split p) (members : Array Nat)
-    (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored :=
+    (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Option (Offer p stored) := do
   let price := fun plan => (lanesOffer (stored := stored) plan members index trips regionWork).cost
-  let a := price split.matchArm
-  let b := price split.otherArm
-  let base := if a.grouped.units ≥ b.grouped.units then a else b
-  let setup := if a.entry.units ≥ b.entry.units then a.entry else b.entry
-  let cost := {base with
-    entry := setup + {branches := 1}
-    expandedInstructions := a.expandedInstructions + b.expandedInstructions
-    addedInstructions := a.addedInstructions + b.addedInstructions + 1 }
-  ⟨split.matchArm.header,.splitLanes split,members,cost,index⟩
+  let combine := fun (a b : Cost) =>
+    let base := if a.grouped.units ≥ b.grouped.units then a else b
+    {base with
+      entry := if a.entry.units ≥ b.entry.units then a.entry else b.entry
+      expandedInstructions := a.expandedInstructions + b.expandedInstructions
+      addedInstructions := a.addedInstructions + b.addedInstructions + 1}
+  let keys := split.branches.map (fun (_,p) => price p)
+  let fallback := price split.fallback
+  -- Compare all residual bodies, including any duplicated common tail,
+  -- with this loop before pricing setup under the worker's growth budget.
+  if keys.length > 1 then
+    guard (keys.foldl (fun n a => n + a.grouped.units) fallback.grouped.units ≤ members.size)
+  let c := keys.foldr combine fallback
+  let cost := {c with entry := c.entry + {branches := split.branches.length}}
+  return ⟨split.fallback.header,.splitLanes split,members,cost,index⟩
 
 private def affineOffer {stored : StoredWord.Plan p} (plan : Affine.Approved p) (index : Nat) : Offer p stored :=
   let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
@@ -402,9 +408,10 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
         laneCount := laneCount + 1
         views := candidate.backingViews views
       | some (.inr split) =>
-        offers := offers.push (splitOffer split r.members laneCount known (regionWork r))
+        let some offer := splitOffer split r.members laneCount known (regionWork r) | continue
+        offers := offers.push offer
         laneCount := laneCount + 1
-        views := split.matchArm.backingViews (split.otherArm.backingViews views)
+        views := split.arms.foldr (·.backingViews ·) views
   unless views.isEmpty do
     let backing := effects.backings p views
     offers := offers.map fun o => match o.implementation with

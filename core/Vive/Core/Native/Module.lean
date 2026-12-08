@@ -135,7 +135,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   if !widths.contains .u32 &&
       optimized.procedures.any (fun worker => worker.loops.offers.any fun o => match o.implementation with
         | .lanes plan => SignedLanes.needsShift32 plan
-        | .splitLanes s => SignedLanes.needsShift32 s.matchArm || SignedLanes.needsShift32 s.otherArm
+        | .splitLanes s => s.arms.any SignedLanes.needsShift32
         | _ => false) then
     widths := widths.push .u32
   let faulty ← graph.faultingProcs

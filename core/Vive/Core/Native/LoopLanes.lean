@@ -12,6 +12,12 @@ namespace Vive.Core.Native.LoopLanes
 
 open Loops.Lanes
 
+def condition (arg : Arg → String) (t : Loops.Lanes.Condition) : String :=
+  let value : ConditionInput → String
+    | .word x => arg x
+    | .extent i => arg (.reg i) ++ ".len"
+  C.compare t.cmp (value t.left) (value t.right)
+
 private def combine (op : Combine) (a b : String) :=
   op.apply (fun bin => C.binary bin a b)
     s!"(({a}) < ({b}) ? ({a}) : ({b}))" s!"(({a}) < ({b}) ? ({b}) : ({a}))"
@@ -382,10 +388,8 @@ def boundPlace (e : Emitter) (plan : Plan e.proc) (i : Nat) : String :=
 def bindChoices (e : Emitter) (plan : Plan e.proc) : Array String := Id.run do
   let mut lines := #[]
   let place := boundPlace e plan
-  let arg := e.arg
   for choice in plan.streams.choices do
-    let t := choice.test
-    let test := C.compare t.cmp (arg t.left) (arg t.right)
+    let test := condition e.arg choice.test
     let (primary,other) := (e.place choice.view, e.place choice.alternative)
     let (left,right) := if choice.primaryOnTrue then (primary,other) else (other,primary)
     let selected := fun field => s!"{test} ? {left}.{field} : {right}.{field}"
@@ -425,7 +429,7 @@ private def wholeRow? (e : Emitter) (plan : Plan e.proc) (schedule : Grouping)
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
 private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
-    (groups : Thunk Grouping) (share : Bool) : String := Id.run do
+    (groups : Thunk Grouping) (share branch : Bool) : String := Id.run do
   let place := boundPlace e plan
   let arg := e.arg
   let idx := arg (.reg plan.counter)
@@ -518,7 +522,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       schedule := { schedule with batch := .checked proof }
   let count := schedule.batch.extent
   let body? := group? e plan writes schedule mask place (paired := paired.isSome || packed)
-    (move := move) (wholeRows := plan.independentPlanes e.admittedByteLoans)
+    (move := move) (wholeRows := plan.independentPlanes e.admittedByteLoans ||
+      (branch && plan.independentLaps e.admittedByteLoans))
     (captureOver? := if peel then none else wide?) (share := share)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
@@ -595,10 +600,10 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
 
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
-def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : String := Id.run do
+def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) (branch := false) : String := Id.run do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let groups := Thunk.mk fun _ => grouping plan
-  let orderedBody := ordered e plan writes groups share
+  let orderedBody := ordered e plan writes groups share branch
   let minimum := minimumCount plan groups minimum
   let covered := match plan.mapExtent with
     | .batch n _ => n
@@ -610,10 +615,11 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : 
   return guardLength orderedBody
 
 def renderSplit (e : Emitter) (split : Loops.Lanes.Split e.proc) (minimum : Nat) : String :=
-  let guard_ := enough e split.matchArm (max minimum split.matchArm.naturalBatch)
-  let key := split.test
-  let test := C.compare key.cmp (e.arg key.left) (e.arg key.right)
-  s!"if ({guard_})" ++ " {\nif (" ++ test ++ ") {\n" ++
-    render e split.matchArm ++ "\n} else {\n" ++ render e split.otherArm ++ "\n}\n}"
+  let guard_ := enough e split.fallback (max minimum split.fallback.naturalBatch)
+  let arm := fun p => "{\n" ++ render e p (branch := split.branches.length > 1) ++ "\n}"
+  let branches := split.branches.map fun (key,p) =>
+    let test := condition e.arg key
+    s!"if ({test}) " ++ arm p
+  s!"if ({guard_})" ++ " {\n" ++ String.intercalate " else " (branches ++ [arm split.fallback]) ++ "\n}"
 
 end Vive.Core.Native.LoopLanes

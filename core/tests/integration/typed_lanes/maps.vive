@@ -136,6 +136,25 @@ fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
     right = f32.inf.bits & (y * y).bits
     dst.f32le[pos] = f32(max(left right) >> 23)
 
+fn selected_word(x y:bytes, edit dst:mutbytes, mode n:word)
+  for i in ..n
+    at = 8 *% i
+    a = x.u64le[at]
+    dst.u64le[at] =
+      mode == 3 => a ^ 255
+      mode == 5 => a & y.u64le[at]
+      _ => a ^ mode
+
+fn selected_square(src:bytes, edit dst:mutbytes, n:word)
+  for i in ..n
+    pos = 4 *% i
+    raw = if src.len then src.u32le[pos] else dst.u32le[pos]
+    x := f32.from_bits(raw)?
+    bits = (x * x).bits
+    magnitude = bits & 0x7fffffff
+    select.lt result f32.inf.bits magnitude 0x7fc00000 bits
+    dst.u32le[pos] = result
+
 fn shared_product(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     x := src.f32le[4 * i]
