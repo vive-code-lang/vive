@@ -57,19 +57,22 @@ def Emitter.shortLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimize
     "if (" ++ bound ++ " - " ++ index ++ " > UINT64_C(2)) " ++ go trip.first,
     Statement.jump (name 0 trip.first), first, second]
 
-private def countedLabel (head pc : Nat) := label pc ++ "_bounded_" ++ toString head
+private def countedLabel (head : Nat) (adjacent : Bool) (pc : Nat) :=
+  label pc ++ (if adjacent then "_adjacent_" else "_bounded_") ++ toString head
 def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
 
 def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
     (scalar : Statement) : Statement := Id.run do
   let count := "(" ++ e.arg loop.limit ++ " - " ++ e.place loop.index ++ ")"
   let active := e.place loop.index ++ " < " ++ e.arg loop.limit
-  let checks := (e.loops.remainingNeeds loop).flatMap fun need =>
+  let needs := e.loops.remainingNeeds loop
+  let checks := fun (adjacent : Bool) => needs.flatMap fun need =>
     match need with
     | .series view start width pitch rows =>
       [e.arg width ++ " != 0", e.windowsFit (e.place view) start width pitch rows]
     | .extent view bytes => [e.place view ++ ".len >= UINT64_C(" ++ toString bytes ++ ")"]
     | .product view width limit stride =>
+      let stride := if adjacent then .lit width.toUInt64 else stride
       if width > 0 && width < UInt64.size && stride == .lit width.toUInt64 then
         [s!"{e.arg limit} <= {e.place view}.len / UINT64_C({width})"]
       else [s!"(unsigned __int128)({e.arg limit} - 1) * {e.arg stride} + {width} <= {e.place view}.len"]
@@ -82,17 +85,27 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
       | .bytes view => e.place view ++ ".len"
       | .word arg => e.arg arg
     s!"{e.arg loop.limit} <= {cap} / UINT64_C({need.stride})"
-  return "if (" ++ String.intercalate " && " (active :: (checks ++ rows)) ++ ") " ++
-    Statement.jump (countedLabel loop.head loop.head) ++ "\n" ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
+  let gate := fun (adjacent : Bool) (matchStride : List String) =>
+    let conditions := active :: (matchStride ++ checks adjacent ++ rows)
+    "if (" ++ String.intercalate " && " conditions ++ ") " ++
+      Statement.jump (countedLabel loop.head adjacent loop.head) ++ "\n"
+  let adjacent := match loop.reductionStride? with
+    | none => ""
+    | some (stride,width) => gate true [s!"{e.arg stride} == UINT64_C({width})"]
+  return adjacent ++ gate false [] ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
 
 def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
     (mode : Optimizer.Body)
     (redirect : Nat → Statement → Statement)
     (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do
-  let fast := countedLabel loop.head
-  let test := "if (" ++ e.place loop.index ++ " < " ++ e.arg loop.limit ++ ") " ++
-    Statement.jump (fast loop.first) ++ " " ++ go loop.finish
-  let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect (some loop)
-  return e.atPC loop.head (Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) ++ "\n" ++ steps
+  let body := fun (adjacent : Bool) => show Result Statement from do
+    let fast := countedLabel loop.head adjacent
+    let test := "if (" ++ e.place loop.index ++ " < " ++ e.arg loop.limit ++ ") " ++
+      Statement.jump (fast loop.first) ++ " " ++ go loop.finish
+    let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect (some loop)
+    return e.atPC loop.head (Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) ++ "\n" ++ steps
+  let normal ← body false
+  if loop.reductionStride?.isSome then return (← body true) ++ "\n" ++ normal
+  return normal
 
 end Vive.Core.Native

@@ -16,7 +16,7 @@ MASK = (1 << 64) - 1
 
 def load(work, bin_dir):
     products = []
-    for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "mark_records", "pretested", "posttested",
+    for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "mark_records", "pretested", "posttested", "strided_xor",
                  "strided_f32", "observe_spans", "append_window", "append_runs", "append_slice", "decimal_window", "scatter"):
         c = work / (name + ".c")
         with c.open("w") as stream:
@@ -238,6 +238,29 @@ def check_counted(image, post):
     return count
 
 
+def check_strided_xor(image):
+    run = image.vive_test_strided_xor
+    run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, U64, ct.POINTER(U64)]
+    run.restype = ct.c_bool
+    payload = bytes(range(70))
+    seed = 0x123456789abcdef0
+    count = 0
+    for length in (0, 3, 13, 65):
+        for start, stop in ((1, 1), (0, 16), (3, 17), (MASK - 2, MASK)):
+            for stride in (0, 1, 4, 7, MASK):
+                expected = seed
+                for index in range(start, stop):
+                    offset = index * stride
+                    if offset + 4 > length:
+                        break
+                    expected ^= int.from_bytes(payload[offset:offset + 4], "little")
+                out = U64()
+                assert run(payload, length, start, stop, stride, seed, ct.byref(out))
+                assert out.value == expected, (length, start, stop, stride)
+                count += 1
+    return count
+
+
 def check_strided_f32(image):
     run = image.vive_test_strided_f32
     run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, U64]
@@ -313,7 +336,7 @@ if __name__ == "__main__":
         cases += check_copy(image, "copy_words", 4, width=4)
         cases += check_copy(image, "copy_range", 1, domain=range(1, 41))
         cases += check_decimal(image) + check_scatter(image)
-        cases += check_marks(image)
+        cases += check_marks(image) + check_strided_xor(image)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)
         cases += check_append(image, Path(tmp), args.lake) + check_append_fills(image) + check_append_slice(image)

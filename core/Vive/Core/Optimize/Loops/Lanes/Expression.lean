@@ -46,6 +46,14 @@ inductive Combine where
   | add | xor | bor | band | least | greatest
   deriving BEq, Repr
 
+/-- Associative updates carried by a single binary word operation. -/
+def Combine.ofBin? : Bin → Option Combine
+  | .add => some .add
+  | .xor => some .xor
+  | .bor => some .bor
+  | .band => some .band
+  | _ => none
+
 /-- Extrema use a comparison and selection in the checked program. -/
 @[inline] def Combine.apply (op : Combine) (binary : Bin → α) (less greater : α) : α :=
   match op with

@@ -222,6 +222,15 @@ which product guards are proved. For a remaining guard with equal
 literal stride and field width, the emitted test is
 `count ≤ source.len / width`.
 
+For a strided load immediately accumulated with word addition, AND, OR
+or XOR, the counted plan can offer an adjacent loop. It first checks that
+the index is active, then tests whether the byte stride equals the width.
+The common footprint test then uses the literal width, giving the C
+compiler a constant step in the copied lap. The original strided copy
+covers other pitches. A short view reaches the checked loop and its
+original refusal continuation. The planner charges for the extra stride
+test and the second copy of the lap.
+
 | Access | What establishes its bound |
 | --- | --- |
 | Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows retained inputs through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |

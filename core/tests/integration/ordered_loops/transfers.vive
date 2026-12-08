@@ -289,3 +289,12 @@ fn decimal_window(data:bytes, start:word, n:word) -> result:word
   for i in 0..n
     acc = acc * 10 + data[start+i]?
   return acc
+
+# Publish the prefix through the caller's refusal continuation.
+fn strided_xor(src:bytes, first stop stride seed:word) -> total:word
+  on fail return state
+  state := seed
+  for i in first..stop
+    value := src.u32le[i * stride]
+    state ^= value
+  return state

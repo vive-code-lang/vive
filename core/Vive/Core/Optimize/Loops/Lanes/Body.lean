@@ -262,10 +262,7 @@ def Reduction.lapLimit? (r : Reduction) (plan : Plan p) (bits : Nat) : Option Na
   if r.op == .add && bits < 64 && cap != 0 then some ((2^bits-1)/cap) else none
 
 private def combine? : Term → Option (Combine × Value × Value)
-  | .binary .add a b => some (.add,a,b)
-  | .binary .xor a b => some (.xor,a,b)
-  | .binary .bor a b => some (.bor,a,b)
-  | .binary .band a b => some (.band,a,b)
+  | .binary bin a b => (Combine.ofBin? bin).map (fun op => (op,a,b))
   | .select t a b => (t.extremum? a b).map (fun op => (op,a,b))
   | _ => none
 

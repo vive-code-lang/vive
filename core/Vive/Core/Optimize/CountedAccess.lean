@@ -2,6 +2,7 @@ import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Lap
 import Vive.Core.Optimize.Elision.Rows
 import Vive.Core.StoredWordPlan
+import Vive.Core.Optimize.Loops.Lanes.Expression
 
 namespace Vive.Core.CountedAccess
 
@@ -130,6 +131,18 @@ def Loop.needs (l : Loop p ranges) : List Need := Id.run do
     seen := seen.insert need
     needs := need :: needs
   return needs.reverse
+
+/-- A word reduction over a strided cell can also run on adjacent cells.
+    The dynamic product is the only footprint of the copied lap. -/
+def Loop.reductionStride? (loop : Loop p stored) : Option (Arg × Nat) := do
+  guard (loop.rows.isNone && loop.windows.isEmpty)
+  let [field] := loop.fields | none
+  let .product _ width _ (.reg stride) := field.need | none
+  let .step (.byteLoad item ..) next _ := p.code[field.pc]! | none
+  let .step (.bin op dst (.reg left) (.reg right)) .. := p.code[next]! | none
+  guard ((Loops.Lanes.Combine.ofBin? op).isSome && dst != item)
+  guard ((left == dst && right == item) || (right == dst && left == item))
+  return (.reg stride,width)
 
 /-- One flag per instruction in the successful spine. Consulted only on
     high-word multiplications when rendering a guarded copy. -/
