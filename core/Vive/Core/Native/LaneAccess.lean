@@ -11,13 +11,20 @@ def Test.cExtremum? (t : Test) (yes no : Value) (ty : String) (operand : Value �
   return s!"{name}({ty}, {operand t.left}, {operand t.right})"
 
 /-- Exclusive coordinate bound for a contiguous stream. -/
-def Span.cCapacity (s : Span) (word : Arg → String) (extent : String) : String :=
+def Span.cCapacity (s : Span) (word : Arg → String) (extent : String) : String := Id.run do
+  -- Count cells before subtracting the origin. A large subscript can
+  -- exhaust the stream without ever being multiplied in bytes.
+  if let some (.cell slot width) := s.base then
+    if s.offset == 0 && s.scale == width.toNat then
+      let first := word (.reg slot)
+      let cells := s!"({extent} / {word (.lit width)})"
+      return s!"({first} < {cells} ? {cells} - {first} : 0)"
   let literal := fun (n : Nat) => word (.lit n.toUInt64)
   let origin := s.base.elim (literal 0) (·.expr word)
   let offset := literal s.offset
   let bytes := if s.base.isNone && s.offset == 0 then extent else
     s!"({origin} < {extent} && {offset} < {extent} - {origin} ? {extent} - {origin} - {offset} : 0)"
-  if s.scale == 1 then bytes else s!"({bytes} / {literal s.scale})"
+  return if s.scale == 1 then bytes else s!"({bytes} / {literal s.scale})"
 
 /-- Clip an iteration count to the maximal non-wrapping prefix whose
     complete elements fit. All capacity calculations subtract before dividing.

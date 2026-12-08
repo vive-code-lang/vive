@@ -43,6 +43,13 @@ def Test.addends? (test : Test) (body : Body) : Option (Value × Value) := do
   guard (lower == x || lower == y)
   return (x,y)
 
+/-- The admitted address also bounds the addition that forms the
+    cell index, before the checked multiply to convert it to bytes. -/
+def Test.fittedCells (test : Test) (body : Body) (spans : List Span) : Bool :=
+  test.fittedProduct body spans || match test.addends? body with
+    | some (.input a,.input b) => spans.any fun s => s.matchesProduct (a,b,s.scale.toUInt64)
+    | _ => false
+
 /-- An input coordinate, possibly scaled by a cell width. -/
 def Body.factor? (body : Body) : Value → Option Capture
   | .input slot => some ⟨slot,1,1⟩

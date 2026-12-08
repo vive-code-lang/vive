@@ -319,6 +319,22 @@ def wordMagnitude (word : UInt64) : UInt64 :=
   | .term i => body.terms[i]?
   | _ => none
 
+/-- A typed cell subscript checks that the high word of
+    (origin + cursor) × width is zero before reading the low address. -/
+def Test.cellProduct? (t : Test) (body : Body) : Option (Nat × Nat × UInt64) := do
+  let ⟨.eq,.term high,.literal 0,true⟩ := t | none
+  let .binary .mulHi (.term sum) (.literal k) ← body.terms[high]? | none
+  let .binary .add (.input a) (.input b) ← body.terms[sum]? | none
+  return (a,b,k)
+
+def Span.matchesProduct (s : Span) (test : Nat × Nat × UInt64) : Bool :=
+  let (a,b,k) := test
+  s.scale == k.toNat && s.divisor == 1 &&
+    ((s.base == some (.cell a k) && s.cursor == b) || (s.base == some (.cell b k) && s.cursor == a))
+
+def Test.fittedProduct (t : Test) (body : Body) (spans : List Span) : Bool :=
+  (t.cellProduct? body).any fun product => spans.any (·.matchesProduct product)
+
 private def Body.negates (body : Body) (value base : Value) : Bool :=
   match body.node? value with
   | some (.binary .sub (.literal 0) x) => x == base

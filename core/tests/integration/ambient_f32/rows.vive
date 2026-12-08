@@ -82,6 +82,11 @@ fn row_shift(edit data:mutbytes, start count:word)
     y = ambient_f32_add(x, one)?
     data.u32le[start +% i *% 4] = y.bits & 0x7fffffff
 
+fn row_cells(edit data:mutbytes<f32le>, start first stop:word)
+  for i in first..stop
+    x := data[i]
+    data[start +% i] = ambient_f32_add(x 1)?
+
 host Row count:word
 
 fn after_projection(val info:Row, a b:bytes, edit dst:mutbytes)

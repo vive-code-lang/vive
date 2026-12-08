@@ -40,8 +40,9 @@ def Body.fittedSpans (body : Body) : List Span :=
 def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
   !body.stores.isEmpty && !body.readsAfterStore &&
     (body.tests.all (·.fittedMap body bounds.get) ||
-      let fitted := body.upperBounds body.fittedSpans
-      body.tests.all (·.fittedMap body fitted))
+      let spans := body.fittedSpans
+      let fitted := body.upperBounds spans
+      body.tests.all fun t => t.fittedMap body fitted || t.fittedCells body spans)
 
 /-- An unresolved comparison whose operands come directly from the loop
     entry. Both complete laps must return those operand homes intact. -/
@@ -595,6 +596,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (spans.all fun s => cursors.contains s.cursor &&
     s.base.all fun
       | .word c => lap.frame[c.axis]! == initial[c.axis]! && !cursors.contains c.axis
+      | .cell i _ => lap.frame[i]! == initial[i]! && !cursors.contains i
       | .extent view => p.occupiedAt head view && (match lap.views[view]?.join with
         | some (.whole root) => root == view
         | _ => false))
@@ -711,7 +713,7 @@ def Span.rowOrigin? (s : Span) : Option Arg :=
   match s.base with
   | none => some (.lit 0)
   | some (.word c) => if c.scale == 1 && c.divisor == 1 then some (.reg c.axis) else none
-  | some (.extent _) => none
+  | some (.cell ..) | some (.extent _) => none
 
 /-- Prove that a byte view covers every row and the output is independent. -/
 abbrev RowAdmission := (counter view : Nat) → (output : Arg) → (inputs : List Arg) → (bytes : Nat) → Bool

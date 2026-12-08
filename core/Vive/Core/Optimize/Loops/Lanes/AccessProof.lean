@@ -36,10 +36,40 @@ theorem Capture.apply_value (b : Capture) (w : UInt64) (scale : b.scale < UInt64
 
 def Span.first (s : Span) (f : Preflight) : Nat := (f.word s.cursor).toNat
 def Preflight.origin (f : Preflight) (origin : Origin) : UInt64 :=
-  origin.resolve (fun t => Capture.read t f.word) f.extent
+  origin.resolve (fun t => Capture.read t f.word) f.extent fun i width =>
+    if (f.word i).toNat * width.toNat < UInt64.size then f.word i * width else UInt64.ofNat (UInt64.size - 1)
 
 def Span.origin (s : Span) (f : Preflight) : Nat := ((s.base.map f.origin).getD 0).toNat
 def Span.length (s : Span) (f : Preflight) : Nat := (f.extent s.view).toNat
+
+/-- The capacity of a typed stream in complete cells. If the
+    origin itself exceeds the descriptor, both counts are zero. -/
+theorem Span.cell_capacity (s : Span) (f : Preflight) (base : s.base = some (.cell i width))
+    (stride : s.scale = width.toNat) :
+    (s.length f - s.origin f) / s.scale = s.length f / s.scale - (f.word i).toNat := by
+  have positive := s.scaleFits.1
+  have room := (f.extent s.view).toNat_lt
+  change s.length f < UInt64.size at room
+  rw [stride]
+  unfold Span.origin
+  rw [base]
+  change (s.length f - (if (f.word i).toNat * width.toNat < UInt64.size
+    then f.word i * width else UInt64.ofNat (UInt64.size - 1)).toNat) / width.toNat = _
+  rw [stride] at positive
+  by_cases fits : width.toNat * (f.word i).toNat ≤ s.length f
+  · have ok : (f.word i).toNat * width.toNat < UInt64.size := by
+      rw [Nat.mul_comm]
+      exact Nat.lt_of_le_of_lt fits room
+    rw [if_pos ok,UInt64.toNat_mul,Nat.mod_eq_of_lt ok,Nat.mul_comm (f.word i).toNat]
+    exact Nat.sub_mul_div _ _ _ fits
+  · rw [Nat.mul_comm] at fits
+    have beyond := (Nat.div_lt_iff_lt_mul positive).mpr (Nat.lt_of_not_ge fits)
+    rw [Nat.sub_eq_zero_of_le (Nat.le_of_lt beyond)]
+    split
+    · rename_i valid
+      rw [UInt64.toNat_mul, Nat.mod_eq_of_lt valid, Nat.sub_eq_zero_of_le (by omega),Nat.zero_div]
+    · have last : (UInt64.ofNat (UInt64.size - 1)).toNat = UInt64.size - 1 := by decide
+      rw [last,Nat.sub_eq_zero_of_le (by omega),Nat.zero_div]
 
 /-- Scalar arithmetic of `cClipPrefix`. Its multiply is reached only if
     the requested last sample is out of range. -/

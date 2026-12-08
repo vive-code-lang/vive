@@ -128,6 +128,7 @@ private def retainStream (effects : EffectPlan) (p : Lanes.Plan proc) (region : 
   let origins := spans.foldl (fun (vs : Std.HashSet Nat) s =>
     match s.base with
     | some (.word b) => if b.scale != 1 || b.divisor != 1 then vs.insert s.view else vs
+    | some (.cell ..) => if p.body.ambient then vs else vs.insert s.view
     | _ => vs) {}
   if origins.isEmpty then return false
   -- Price capture against the accesses it can improve. An unresolved

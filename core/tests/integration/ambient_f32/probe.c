@@ -25,6 +25,7 @@ void check_wide(void);
 void check_cost(void);
 void check_half(void);
 void binary_rows(void);
+bool vive_row_cells(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 bool vive_row_shift(uint8_t *, size_t, uint64_t, uint64_t);
 bool vive_row_reciprocal(uint8_t *, size_t, uint64_t);
 bool vive_row_magnitude(uint8_t *, size_t, uint64_t);
@@ -115,6 +116,17 @@ int main(void) {
     /* Each lap must see the preceding store. The final word is 32.0f. */
     assert(vive_row_shift(row, sizeof(row), 4, 32));
     assert(memcmp(row + 32*4, (uint8_t[]){0, 0, 0, 0x42}, 4) == 0);
+    uint8_t cells[33*4] = {0};
+    const uint8_t one[] = {0, 0, 0x80, 0x3f};
+    assert(!vive_row_cells(cells, sizeof(cells) - 1, 16, 0, 20));
+    for (size_t i = 0; i < 33; ++i)
+        assert(memcmp(cells + 4*i, i >= 16 && i < 32 ? one : (uint8_t[4]){0}, 4) == 0);
+
+    /* Scaling an oversized index refuses. Adding the starting offset wraps first. */
+    assert(!vive_row_cells(cells, sizeof(cells), UINT64_C(1) << 62, 0, 16));
+    assert(memcmp(cells, (uint8_t[4]){0}, 4) == 0);
+    assert(vive_row_cells(cells, sizeof(cells), UINT64_MAX, 1, 16));
+    assert(memcmp(cells, one, 4) == 0);
     check_wide();
     check_half();
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};

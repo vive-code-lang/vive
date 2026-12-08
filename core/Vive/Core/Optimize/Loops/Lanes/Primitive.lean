@@ -5,7 +5,12 @@ namespace Vive.Core.Loops.Lanes
 
 private def Lap.span (lap : Lap) (view : Nat) (layout : ByteLayout) (index : Arg) : Option Span := do
   let start ← lap.project? view index layout.bytes (by cases layout <;> decide)
-  return {start.val with layout,tailFits := start.property}
+  let span := { start.val with layout,tailFits := start.property }
+  if let some (.word b) := span.base then
+    if span.contiguous && span.offset == 0 && b.scale == span.scale && b.divisor == 1 then
+      let checked := { span with base := some (.cell b.axis b.scale.toUInt64) }
+      if lap.body.tests.any (fun test => (test.cellProduct? lap.body).any checked.matchesProduct) then return checked
+  return span
 
 def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .byteLoad d view index layout | .octetLoad d view index layout => do

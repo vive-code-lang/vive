@@ -15,12 +15,15 @@ def Capture.read? (c : Capture) (f : Nat → Option UInt64) := (f c.axis).map c.
     from a scaled frame word or the length of a live view. -/
 inductive Origin where
   | word (term : Capture)
+  | cell (slot : Nat) (width : UInt64)
   | extent (view : Nat)
   deriving DecidableEq, Hashable, Repr
 
-def Origin.resolve {α} (origin : Origin) (term : Capture → α) (extent : Nat → α) : α :=
+def Origin.resolve {α} (origin : Origin) (term : Capture → α) (extent : Nat → α)
+    (cell : Nat → UInt64 → α := fun slot width => term ⟨slot,width.toNat,1⟩) : α :=
   match origin with
   | .word c => term c
+  | .cell i k => cell i k
   | .extent view => extent view
 
 /-- A checked byte access indexed by one advancing cursor and an optional
@@ -305,16 +308,20 @@ private def scaledTerm (scale divisor : Nat) (word : Arg → String) (coordinate
 
 private def scaled (s : Span) := scaledTerm s.scale s.divisor
 
-def Origin.expr (origin : Origin) (arg : Arg → String) :=
+def Origin.expr (origin : Origin) (arg : Arg → String) (fitted := false) :=
   match origin with
   | .word c => scaledTerm c.scale c.divisor arg (arg (.reg c.axis))
+  | .cell i k =>
+    let x := arg (.reg i)
+    let n := arg (.lit k)
+    if fitted then s!"({x} * {n})" else s!"({x} > UINT64_MAX / {n} ? UINT64_MAX : {x} * {n})"
   | .extent view => s!"({arg (.reg view)}).len"
 
 /-- A preflighted index in target word arithmetic. -/
 def Span.indexExpr (s : Span) (word : Arg → String) (lane : Option String := none) : String :=
   let cursor := word (.reg s.cursor)
   let term := scaled s word (lane.elim cursor fun n => s!"({cursor} + {n})")
-  let start := s.base.elim term fun t => s!"({t.expr word} + {term})"
+  let start := s.base.elim term fun t => s!"({t.expr word true} + {term})"
   if s.offset == 0 then start else s!"({start} + {word (.lit s.offset.toUInt64)})"
 
 /-- Byte length of the envelope for a nonempty fitted group, from its

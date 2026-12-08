@@ -927,6 +927,16 @@ to scalar helpers. A helper that takes a view can introduce accesses
 outside the caller's proof. The planner also keeps the original loop when
 a scaled read and write would test the same view against itself.
 
+For `data[start + i]` in a four-byte typed view, the multiplication
+by four checks for overflow. The planner can clip `i` to
+`len(data) / 4 - start` complete cells, taking zero if `start`
+exceeds the cell count. Throughout that prefix, both the sum
+and the byte offset fit a word. After the prefix the source loop
+handles any wrapping addition, failed access or overlap in order.
+[Cell capacity](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean),
+[overflow proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean),
+[shifted float rows](../tests/integration/ambient_f32/rows.vive)
+
 When a unit-step loop indexes its view by its counter, the access on
 lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
 cells uses `stop <= len(view) / 4` even when the first cell seeds a

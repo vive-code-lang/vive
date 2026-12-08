@@ -470,6 +470,92 @@ private theorem Test.addends_pass (test : Test) (body : Body)
   · simpa [Test.eval?,hv,result,IR.Cmp.eval,UInt64.le_iff_toNat_le.mpr le] using got.symm
   · simpa [Test.eval?,hv,result,IR.Cmp.eval,mt UInt64.lt_iff_toNat_lt.mp (Nat.not_lt_of_le le)] using got.symm
 
+private theorem Test.cellProduct_spec (t : Test) (body : Body)
+    (match_ : t.cellProduct? body = some (a,b,k)) :
+    ∃ high sum, t = ⟨.eq,.term high,.literal 0,true⟩ ∧
+      body.terms[high]? = some (.binary .mulHi (.term sum) (.literal k)) ∧
+      body.terms[sum]? = some (.binary .add (.input a) (.input b)) := by
+  unfold Test.cellProduct? at match_
+  split at match_ <;> try contradiction
+  rename_i high
+  obtain ⟨node,hhi,match_⟩ := Option.bind_eq_some.mp match_
+  split at match_ <;> try contradiction
+  rename_i sum scale
+  obtain ⟨node,hsum,match_⟩ := Option.bind_eq_some.mp match_
+  split at match_ <;> try contradiction
+  cases Option.some.inj match_
+  exact ⟨_,_,rfl,hhi,hsum⟩
+
+private theorem Span.cell_limit (s : Span) (live : (s.address? input).isSome)
+    (origin : s.base = some (.cell a width)) (scale : s.scale = width.toNat) (dense : s.divisor = 1)
+    (left : input.word a = some x) (right : input.word s.cursor = some y) :
+    (x.toNat + y.toNat) * width.toNat < UInt64.size := by
+  obtain ⟨off,cursor,base,at_,fit⟩ := s.index_bound live
+  rw [right] at at_
+  cases Option.some.inj at_
+  simp only [origin,Option.elim_some,Inputs.origin?,Origin.resolve,left,Option.bind_some] at base
+  by_cases ok : x.toNat * width.toNat < UInt64.size
+  · simp [ok] at base
+    subst off
+    simp only [Span.indexAt,scale,dense,Nat.div_one,UInt64.toNat_mul,Nat.mod_eq_of_lt ok] at fit
+    rw [Nat.add_mul,Nat.mul_comm y.toNat]
+    omega
+  · simp [ok,guard] at base
+
+private theorem Span.product_bound (s : Span) (live : (s.address? input).isSome)
+    (hit : s.matchesProduct (a,b,k)) (hx : input.word a = some x) (hy : input.word b = some y) :
+    (x.toNat + y.toNat) * k.toNat < UInt64.size := by
+  simp [Span.matchesProduct] at hit
+  obtain ⟨⟨scale,dense⟩,⟨capture,step⟩ | ⟨capture,step⟩⟩ := hit
+  · exact s.cell_limit live capture scale dense hx (step ▸ hy)
+  · rw [Nat.add_comm]
+    exact s.cell_limit live capture scale dense hy (step ▸ hx)
+
+private theorem Test.fittedProduct_passes (test : Test) (body : Body)
+    (computed : body.values? input = some values) (physical : liveSpans input spans)
+    (fit : test.fittedProduct body spans) (got : test.eval? input values = some answer) :
+    answer = true := by
+  cases keys : test.cellProduct? body with
+  | none => simp [Test.fittedProduct,keys] at fit
+  | some product =>
+    obtain ⟨a,b,k⟩ := product
+    obtain ⟨i,j,rfl,hi,plus⟩ := test.cellProduct_spec body keys
+    simp [Test.fittedProduct,keys] at fit
+    obtain ⟨s,sm,hit⟩ := fit
+    rw [Body.values?,← Array.foldlM_toList] at computed
+    obtain ⟨x,y,hx,hy,total⟩ := fold_binary body.terms.toList computed (by simpa using plus)
+    change input.word a = some x at hx
+    change input.word b = some y at hy
+    have valid := s.product_bound (physical s sm) hit hx hy
+    have bound : (x+y).toNat * k.toNat < UInt64.size := by
+      rw [UInt64.toNat_add]
+      exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ (Nat.mod_le ..)) valid
+    have addr : values[j]? = some (x+y) := by simpa [IR.Bin.eval] using total
+    obtain ⟨arg,scale,ha,hb,product⟩ := fold_binary body.terms.toList computed (by simpa using hi)
+    change values[j]? = some arg at ha
+    rw [addr] at ha
+    cases Option.some.inj ha
+    cases Option.some.inj hb
+    change values[0+i]? = some (UInt64.ofNat ((x+y).toNat * k.toNat / UInt64.size)) at product
+    rw [Nat.div_eq_of_lt bound] at product
+    have exact_ : values[i]? = some 0 := by simpa using product
+    simpa [Test.eval?,Value.eval?,exact_,IR.Cmp.eval] using got.symm
+
+private theorem Test.fittedCells_passes (test : Test) (body : Body)
+    (computed : body.values? input = some values) (physical : liveSpans input spans)
+    (fit : test.fittedCells body spans) (got : test.eval? input values = some answer) :
+    answer = true := by
+  rcases Bool.or_eq_true_iff.mp fit with product | addition
+  · exact test.fittedProduct_passes body computed physical product got
+  split at addition <;> try contradiction
+  rename_i a b inputs
+  obtain ⟨s,sm,hit⟩ := List.any_eq_true.mp addition
+  apply test.addends_pass body computed inputs _ got
+  intro x y hx hy
+  have valid := s.product_bound (physical s sm) hit hx hy
+  simp only [UInt64.toNat_ofNat',Nat.mod_eq_of_lt s.scaleFits.2] at valid
+  exact Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ s.scaleFits.1) valid
+
 private theorem Test.fittedMap_passes (test : Test) (body : Body) (bound : Bounded values bounds)
     (computed : body.values? input = some values) (fit : test.fittedMap body bounds = true)
     (got : test.eval? input values = some answer) : answer = true := by
@@ -496,7 +582,9 @@ theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member :
     rw [plan.bounds_eq] at fits
     exact test.fittedMap_passes plan.body (plan.body.values_bounded computed) computed fits got
   · have fits := (Array.all_eq_true_iff_forall_mem.mp fitted) test member
-    exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fits got
+    rcases Bool.or_eq_true_iff.mp fits with upper | product
+    · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed upper got
+    · exact test.fittedCells_passes plan.body computed physical product got
 
 /-- A partially validated group may omit only tests already known to pass.
     The original predicates and their operands are unchanged. -/

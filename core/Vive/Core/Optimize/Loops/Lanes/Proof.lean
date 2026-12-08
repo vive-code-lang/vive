@@ -33,7 +33,9 @@ def Inputs.extent (input : Inputs) (slot : Nat) : Option UInt64 := do
   return (← (readByteView input.slots slot).toOption).length.toUInt64
 
 def Inputs.origin? (input : Inputs) (origin : Origin) : Option UInt64 :=
-  origin.resolve (fun t => Capture.read? t input.word) input.extent
+  origin.resolve (fun t => Capture.read? t input.word) input.extent fun i width => do
+    let x ← input.word i
+    if x.toNat * width.toNat < UInt64.size then some (x * width) else none
 
 def Span.address? (span : Span) (input : Inputs) : Option (ByteView × UInt64) := do
   let view ← (readByteView input.slots span.view).toOption
