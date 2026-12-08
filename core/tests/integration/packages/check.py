@@ -482,9 +482,10 @@ def suite(work):
 
     cold, lib = build("cold", "--emit-dir", work/"c")
     readers(lib, "little", 4)
-    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 4, cold
-    copy, = (s for s in cold["objects"] if "wire_5f_copy" in s)
-    assert any(cold["imported_bodies"].values())
+    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 3, cold
+    copy, = {s for names in cold["imported_bodies"].values() for s in names if "wire_5f_copy" in s}
+    assert copy not in cold["objects"]
+    assert set(invoke(app, cache, "loops")["units"]) == set(cold["objects"])
     sites = json.loads((work/"c/bounds.json").read_bytes())
     assert any(s["proved"] and "guarded" in s["procedure"] and "wire@1/lib.vive" in s["location"] for s in sites)
     assert any(not s["proved"] and "wire_5f_read" in s["procedure"] for s in sites)
@@ -518,7 +519,7 @@ int main(void) {
     generic, lib = build("generic")
     importers = {unit for unit, bodies in cold["imported_bodies"].items() if copy in bodies}
     assert set(generic["checked"]) == {"wire_copy"}
-    assert set(generic["objects"]) == importers | {copy}
+    assert set(generic["objects"]) == importers
     readers(lib, "big", 8)
     wire.write_text(wire.read_text().replace("index:word", "val index:word", 1))
     interface, lib = build("signature")

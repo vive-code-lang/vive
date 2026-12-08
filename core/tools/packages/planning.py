@@ -140,8 +140,12 @@ def objects(link):
                        calls=sorted({n for u in group for n in u["calls"]}))
 
 
-def linked_plan(link, installed, emit_only):
-    """Resolve physical object calls, preferring grouped source definitions to installed ones."""
+def linked_plan(link, installed, *, pack):
+    """Follow host and header calls through source groups and installed objects.
+
+    An archive also keeps every planned worker for future links. At either
+    boundary a source definition takes precedence over an installed one.
+    """
     plan = list(objects(link))
     owners = {name: unit for unit in plan for name in unit.get("members", [unit["symbol"]])
               if not link["units"][name]["host"]}
@@ -153,7 +157,7 @@ def linked_plan(link, installed, emit_only):
             pending.extend(unit["calls"])
 
     for unit in plan:
-        if not emit_only or unit["host"]:
+        if pack or unit["host"]:
             include(unit)
     linked = {}
     while pending:

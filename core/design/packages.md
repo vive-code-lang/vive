@@ -3368,6 +3368,12 @@ callers in that file. The import budget applies independently.
 An imported body is available for inlining. The final machine code also
 depends on the C compiler and target flags.
 
+Builds, C exports and loop reports start from the host entries and follow
+references in their code and headers. Entries sharing a disposer stay in
+one object. When all callers import a worker, its standalone object can
+be left out. An installed object can still require that worker through an
+external call. Packing an archive keeps every planned worker for future links.
+
 The [loop planner](../Vive/Compiler/Package/LoopBodies.lean) looks for
 shared helpers called on each iteration. Its budget counts instructions
 in the unit’s own non-cold procedures, including helpers without loops.

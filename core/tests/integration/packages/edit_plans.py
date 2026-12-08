@@ -833,7 +833,8 @@ fn row""")
 
     # The row fits alone. The smaller group fits once the planner discounts
     # the local copies and cleanup introduced by the source loop and call.
-    for size, expected in ((17, [1]), (12, [1, 2])):
+    # Once both bodies fit in total, the standalone row is unreachable.
+    for size, expected in ((17, [1]), (12, [2])):
         source.write_text(nested + "  add out out 1\n" * size + "  return ok\nend\n")
         result = build(work, f"nested{size}")
         groups = sorted(len(v) for v in result["imported_bodies"].values() if v)

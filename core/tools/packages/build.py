@@ -335,18 +335,18 @@ def unit_filename(symbol):
     return "unit_" + sha256(symbol.encode()).hexdigest() + ".c"
 
 
-def loop_report(link, plan_key, entry, packages, images, installed, store, work, compiler, identity, separate):
+def loop_report(link, plan, plan_key, entry, packages, images, linked, store, work, compiler, identity, separate):
     # Follow the selected export only after planning the whole library.
     # Removing other roots before planning could change worker placement.
-    pending = [entry] if entry else list(link["order"])
-    files = {name: unit_filename(obj["symbol"]) for obj in planning.objects(link)
+    files = {name: unit_filename(obj["symbol"]) for obj in plan
              for name in obj.get("members", [obj["symbol"]])}
+    pending = [entry] if entry else list(files)
     units, paths, relevant = {}, [], set()
     while pending:
         name = pending.pop()
         if name in units:
             continue
-        if name in link["units"]:
+        if name in files:
             unit = link["units"][name]
             units[name] = {key: unit[key] for key in ("root", "host", "imports", "calls")}
             units[name]["file"] = files[name]
@@ -357,7 +357,7 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
             relevant.update(unit["uses"]["bodies"])
             relevant.update(unit["imports"])
         else:
-            archive, _, record = installed[name]
+            archive, _, record = linked[name]
             units[name] = dict(archive=str(archive), calls=record["calls"])
             relevant.add(name)
         pending.extend(units[name]["calls"])
@@ -656,12 +656,12 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         store.save("plan-reads", plan_key, encode(receipt))
         stats["plan_rebuilt"] = True
         stats["plan_seconds"] = time.perf_counter() - started
+    plan, linked = planning.linked_plan(link, installed, pack=args.action == "pack")
     if args.action == "loops":
         if args.entry and args.entry not in entries:
             raise ValueError(f"{root.path}: unknown export {args.entry!r}")
-        return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler,
+        return loop_report(link, plan, plan_key, entries.get(args.entry), packages, images, linked, store, work, compiler,
                            root.identity, separate), None
-    plan, linked = planning.linked_plan(link, installed, emit_only)
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
     layouts = planning.worker_frames(link["units"])
     row_owners, public_rows = planning.computed_rows(plan, link["units"])
