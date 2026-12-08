@@ -61,6 +61,18 @@ SSA also has to merge many edges at that exit.
 Compare the first build with the edits to see how much work
 persists when the other three declarations are reused.
 
+To isolate the cost of the frame itself, use `native inputs`. One
+procedure adds each read-only word to an accumulator. The edit
+changes its initial value. Both the input list and body grow with
+`size`, so a scan of the body for each input shows up here even
+without a call. Try 16 inputs with native execution and use
+`--admit-only` for widths beyond the host's calling limits.
+
+```sh
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py native inputs 16 --edits 1
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py native inputs 2048 --admit-only --edits 1
+```
+
 For any `native` shape, `--core` and `--compare-core` can also
 name the `vive` commands from two installed wheels. Use the same
 kind of build for both. The process clock includes the time to start

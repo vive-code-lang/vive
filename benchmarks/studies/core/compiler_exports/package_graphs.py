@@ -130,6 +130,10 @@ fn entry0(n:word) -> result:word
 def native_source(shape, size):
     if shape in ('wrapping', 'checked'):
         return ['entry0'], forwarded(size, shape == 'checked')
+    if shape == 'inputs':
+        names = [f'x{i}' for i in range(size)]
+        header = f"defaults word wrapping\nfn entry0 {' '.join(names)} -> result\n  result = 7\n"
+        return ['entry0'], header + ''.join(f'  result += {name}\n' for name in names)
     entries = [f'entry{i}' for i in range(size)]
     frame = ' in n:word out?:word ok = out err =\n'
     fanout = shape == 'fanout'
@@ -144,13 +148,16 @@ def native_source(shape, size):
 
 
 def probes(shape, size, delta):
-    if shape in ('wrapping', 'checked'):
+    if shape == 'inputs':
+        args = tuple(range(size))
+        yield args, (delta + sum(args)) % 2**64
+    elif shape in ('wrapping', 'checked'):
         boundary = 2**64 - size * delta
         for n in (2, boundary - 1, boundary):
             refuses = shape == 'checked' and n == boundary
-            yield n, None if refuses else (2 * n + size * delta) % 2**64
+            yield (n,), None if refuses else (2 * n + size * delta) % 2**64
     else:
-        yield 2, delta if shape == 'fanout' else delta + 2
+        yield (2,), delta if shape == 'fanout' else delta + 2
 
 
 def edits(work, shape, size, count, tools, *, admit_only=False):
@@ -184,20 +191,21 @@ def edits(work, shape, size, count, tools, *, admit_only=False):
             lib = ctypes.CDLL(str(library))
             for name in entries:
                 call = getattr(lib, 'vive_' + name)
-                call.argtypes, call.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
-                for n, expected in probes(shape, size, delta):
+                call.argtypes = [word] * (size if shape == 'inputs' else 1) + [ctypes.POINTER(word)]
+                call.restype = ctypes.c_bool
+                for args, expected in probes(shape, size, delta):
                     value = word(19)
-                    ok = call(n, value)
+                    ok = call(*args, value)
                     want = (False, 19) if expected is None else (True, expected)
-                    assert (ok, value.value) == want, (arm, i, name, n)
+                    assert (ok, value.value) == want, (arm, i, name, args)
     return dict(size=size, exports=len(entries), samples=rows)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('family', choices=['word', 'logical', 'policy', 'native'])
-    parser.add_argument('shape', choices=['chain', 'diamond', 'fanout', 'wrapping', 'checked'])
-    parser.add_argument('size', type=int, help='packages (3k+1 for k diamonds), exports or forwarded inputs')
+    parser.add_argument('shape', choices=['chain', 'diamond', 'fanout', 'inputs', 'wrapping', 'checked'])
+    parser.add_argument('size', type=int, help='packages (3k+1 for k diamonds), exports or inputs')
     parser.add_argument('--core', type=Path, default=ROOT / 'core', help='built Core directory or installed vive command for native edits')
     parser.add_argument('--compare-core', type=Path, help='interleave native edits with another Core directory or vive command')
     parser.add_argument('--edits', type=int, default=12, help='private body edits after the cold native build')
@@ -207,7 +215,7 @@ if __name__ == '__main__':
         work = Path(tmp)
         if args.family == 'native':
             if args.shape == 'diamond':
-                parser.error('native edits use chain, fanout, wrapping or checked')
+                parser.error('native edits use chain, fanout, inputs, wrapping or checked')
             tools = {'before': args.compare_core.resolve()} if args.compare_core else {}
             tools['current'] = args.core.resolve()
             row = edits(work, args.shape, args.size, args.edits, tools, admit_only=args.admit_only)
