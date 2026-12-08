@@ -639,7 +639,7 @@ fn shifted(dx:i16) -> :word
 
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `CloudPoint` (§11).
 
-- `for x in xs` copies each element. `for i, x in xs` adds its absolute index. On addressable residents like `T[]`, `for x in &xs` lends a reference. `row(x y)` opens selected fields.
+- For a record array or vector **name the slice** with `let xs:Row[] = items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. `row(x y)` opens selected fields.
 - On native views use `for i, place row in rows` to access fields without copying. `in &rows` fails for `view<T>` and `mutview<T>`. `for place ..row in rows` opens all direct fields.
 - `for set x in xs` updates a local, unchanged on empty input. `over start..stop` sets a half-open range once. Every reached access must fit.
 - `where predicate` filters visits. **The first source sets the default extent.** A shorter later source at the same index can refuse after earlier edits.
@@ -1269,7 +1269,7 @@ Input 40 yields 15 and 40. Test one instance first.
 
 - An untyped fragment parameter substitutes syntax at each use. Parenthesize compound expressions. Effects can repeat. `input:expr` captures once with inferred type, `input:word` as a word. Declare scratch names with `local` to avoid capture.
 - A line containing `..body` inserts the block indented under `expand`. Place cleanup around that block only after accounting for its return, refusal and loop exits. `expand Foo(..)` and `instantiate Bar(..)` can forward matching template arguments.
-- `static for i in ..4` expands four times. Write `lane{i}` to generate a name, `{(4 * i)}` for a constant expression, `row.{field}` for a selected field. `static for` gives each iteration a scope. `static expand` emits into the same scope so generated locals remain available afterward. Give them distinct names.
+- `static for i in ..4` gives each iteration a scope. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. Keep shifts outside braces. Compute a mask with `static let`. `static expand` emits into one scope. Give generated locals distinct names to use afterward.
 - A declaration loop can iterate explicit rows, a table or codes. Use `static if`, `static else`, `static let` for compile-time selection and calculation. `instantiate Family(word)` generates declarations. `defaults ..Family word checked` imports shared declarations and sets arithmetic for subsequent procedures.
 - `namespace wire` makes `fn read` public as `wire_read`. Bare `namespace` resets it. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Use `Point` locally. Importers use `CloudPoint` or select `types Cloud: Point`.
 
