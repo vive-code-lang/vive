@@ -147,6 +147,10 @@ private def keepOrdered (effects : EffectPlan) (plan : Lanes.Plan p) (stored : S
 
 private def batches (count batch : Nat) := (count + batch - 1) / batch
 
+/-- Issue at least one operation per group and per disjoint range. -/
+private def accesses (count groups stride divisor size : Nat) :=
+  max groups (Affine.accessRuns count stride divisor size)
+
 private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored := Id.run do
   let spanCount := plan.spans.length
   let selections := plan.streams.choices.size * 2
@@ -172,7 +176,7 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   -- Charge at least one memory operation per disjoint range, even if
   -- the arithmetic fits in a single group. Count the body only once.
   let extra := fun (s : Lanes.Span) =>
-    Affine.accessRuns width (min s.scale (UInt64.size - s.scale)) s.divisor s.layout.bytes - groups
+    accesses width groups (min s.scale (UInt64.size - s.scale)) s.divisor s.layout.bytes - groups
   let fields := plan.body.fields
   let mut scattered : Work := {stores := fields.foldl (fun n f => n + extra f.1) 0}
   let mut group : Work := {stores := fields.size, branches := tests, arithmetic := plan.reductions.size}
@@ -231,12 +235,20 @@ private def affineOffer {stored : StoredWord.Plan p} (plan : Affine.Approved p) 
   let after := r.accessSpans rows cols
   let source := plan.stages.foldl (fun w s => w + Work.region p s.body) {}
   let groupWork := {source with branches := source.branches - traffic.loads - traffic.stores}
+  -- A tiled copy still contains row loops. Price each like an individual
+  -- fitted row, with the column index folded into the memory operations.
+  let issued := if plan.kind == .tile && plan.stages[0]!.copiesElement then
+    plan.stages[0]!.accesses.foldl (fun w a =>
+      let n := rows * accesses cols (batches cols (Lanes.cellBatch a.width))
+        a.address.column a.address.columnDivisor a.width
+      w + (if a.write then {stores := n} else {loads := n} : Work)) {branches := rows}
+    else groupWork.times group
   let known := do
     let .lit rows := plan.rows | none
     let .lit cols := plan.columns | none
     return rows.toNat * cols.toNat
   let cost : Cost := {scalar := source + {branches := 1}, scalarGroup := {loads := before},
-                      grouped := groupWork.times group + {branches := 1, loads := after},
+                      grouped := issued + {branches := 1, loads := after},
                       lanes := group, entry := {branches := plan.disjoint.length+plan.constants.length+1}
                       trips := known, addedInstructions := plan.members.size}
   ⟨plan.entry,.affine plan,plan.members,cost,index⟩
