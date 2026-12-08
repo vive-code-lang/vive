@@ -404,6 +404,14 @@ signature edit: readings:mutview<Reading>
 instantiate StableRadixRows sort_readings readings [timestamp station_id]
 ```
 
+When each key is an integer field, `StableRadixFields` derives the ascending
+order from its integer type, including its signedness. List the fields
+from least to most significant. Pass an editable view to the generated sorter.
+
+```vive
+instantiate StableRadixFields sort_readings Reading [time station]
+```
+
 Empty, short and ordered inputs need no workspace. On larger inputs the first
 inversion triggers one allocation of `readings.len` rows before any insertion
 writes. A refused allocation leaves the rows intact. The workspace is released

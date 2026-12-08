@@ -15,3 +15,15 @@ family StableRadixRows name rows columns
 
   private name rows
     expand RadixRows rows columns
+
+static for T in [word u8 u16 u32 i8 i16 i32 i64]
+  fn {T}_radix_key value:T -> :word = value.bits -% T.min.bits
+
+family StableRadixFields name Item columns
+  defaults word wrapping
+
+  private name edit rows:mutview<Item>
+    if rows.len > 1
+      static expand field in columns
+        let field = fn(item:Item) => item.field.radix_key()?
+      expand RadixRows rows columns

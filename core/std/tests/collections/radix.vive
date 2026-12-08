@@ -14,6 +14,9 @@ signature edit: scratch:mutview<Row>
 private station value:Row => value.station
 instantiate StableRadixRows by_station scratch [station]
 
+struct Item rows:i16 kind:u8 id:word
+instantiate StableRadixFields order_items Item [rows kind]
+
 fn verify_sort(denied:word)
   let rows:Row[36] = ..0
   by_station(edit rows[0, 0])?
@@ -28,6 +31,15 @@ fn verify_sort(denied:word)
     guard denied
     for i in ..36
       guard rows[i].id == i, rows[i].station == i % 6
+
+  if denied return
+  let items:Item[38] = ..0
+  for i in ..36
+    items[i + 1] = Item(i16(i % 3) - 1, u8((i / 3) & 1), i + 1)
+  order_items(edit items[1, 36])?
+  guard !items[0].id, !items[37].id
+  for i in ..36
+    guard items[i + 1].id == 1 + i / 6 + 6 * (i % 6)
 
 fn main()
   let rows:Row[36] = ..0
