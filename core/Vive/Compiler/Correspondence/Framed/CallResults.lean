@@ -13,13 +13,13 @@ inductive Destination where
   | place (resolved : String)
   | word (resolved : String)
   | binding (key : String) (fresh : Bool)
+  | forwarded (key : String)
 
 def Destination.type? : Destination → Read (Option String)
   | .temporary => pure none
   | .place n | .word n => typeOf n
-  | .binding key fresh => do
-    let ty ← if fresh then pure none else nameType key
-    return ty <|> (← read).source.defaults.named[key]?
+  | .binding key true => do return (← read).source.defaults.named[key]?
+  | .forwarded key | .binding key false => do return (← nameType key) <|> (← read).source.defaults.named[key]?
 
 private def resultHints (dest : Option (List Destination)) (expected : Option String) :=
   dest.elim (pure [expected]) (·.mapM Destination.type?)
@@ -33,7 +33,7 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
   | .place n => pure n
   | .word n => do if ← fixed ty then Framed.temporary ty else pure n
   | .binding key true => introduce key ty
-  | .binding key false => ensure key ty
+  | .forwarded key | .binding key false => ensure key ty
 
 private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destination)
     (expected : Option String) (hints : Bindings) : Read Callable := do
@@ -80,7 +80,8 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
   let st ← get
   let ctx ← read
   let results := (destinations.getD []).map Prod.snd
-  let freshTuple := !physical && !st.singleVisit && st.scope.rescue.target.isNone && st.scope.retry.isNone &&
+  let freshTuple := !st.singleVisit && st.scope.rescue.target.isNone && st.scope.retry.isNone &&
+    outs.any (fun ds => ds.all (· matches .forwarded _)) &&
     Surface.Frame.freshScalarTuple callee.successResults results (st.program.locals.size - start) (fun f => ctx.isScalar (storage f).ty)
   let reuse := if st.singleVisit then Surface.Frame.Callables.freshResults results declared st.newlyDeclared
     else fun _ => freshTuple

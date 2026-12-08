@@ -501,7 +501,7 @@ def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := fals
   if scalarPrefix && callee.signature.successResults.length == 1 then return none
   let given ← callee.writtenInputs (args.toList.map term)
   let dest := if statement && Surface.Frame.forwardsTuple e then
-    callee.signature.tupleNames?.map (fun ns => ns.map (Destination.binding · false)) else dest
+    callee.signature.tupleNames?.map (fun ns => ns.map Destination.forwarded) else dest
   some <$> callee.apply given dest
 
 def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do

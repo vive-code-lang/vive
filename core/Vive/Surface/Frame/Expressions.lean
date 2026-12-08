@@ -1162,6 +1162,7 @@ private inductive Destination where
   | place (name : String)
   | word (name : String)
   | bind (token : Token) (lexical : Bool)
+  | forwarded (token : Token)
 
 private def Destination.locate (d : Destination) (ty : String) : Compile String :=
   match d with
@@ -1172,14 +1173,13 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
   | .place n => pure n
   | .word n => do if ← isFixedInteger ty then freshSlot ty else pure n
   | .bind token true => declare token ty
-  | .bind token false => bindLocal token ty
+  | .forwarded token | .bind token false => bindLocal token ty
 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .temporary => pure none
   | .place name | .word name => placeType name
-  | .bind t lexical => do
-    let declared ← if lexical then pure none else nameType t.text
-    return declared <|> (← get).placeTypes.named[t.text]?
+  | .bind t true => do return (← get).placeTypes.named[t.text]?
+  | .forwarded t | .bind t false => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
 
 /-- Each store selects one resident. Capture its index on first use,
     before any later effects. -/
@@ -2327,7 +2327,10 @@ mutual
         destinations := destinations.push n
     let env ← get
     let targets := destinations.toList
+    -- In a loop, named forwarding can install results in fresh locals.
+    -- An explicit tuple assignment stages its values before publication.
     let freshTuple := !env.singleVisit && env.recoveryLabel.isNone && env.retryLabel.isNone &&
+      dests.any (fun ds => ds.all (· matches .forwarded _)) &&
       freshScalarTuple success targets (env.locals.size - start) (fun f => env.isScalar (storage f).ty)
     let reuse := if env.singleVisit then Callables.freshResults targets declared env.newlyDeclared
       else fun _ => freshTuple
@@ -2473,7 +2476,8 @@ def invokeExpression (e : Expr) : Compile Unit := do
   if forwardsTuple e then
     if let some call ← expressionCall? e then
       if let some names := call.callee.tupleNames? then
-        return ← call.bind (names.toArray.map call.target.toSite.token)
+        let slots := names.toArray.map fun n => Destination.forwarded (call.target.toSite.token n)
+        return ← discard <| callResults call (some slots)
   discard <| expressionValue e
 
 private def CallOperand.edits : CallOperand → Nat
