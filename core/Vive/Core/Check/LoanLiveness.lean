@@ -292,6 +292,30 @@ def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (
   let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents children)
   {slots,locals,mask,lenders,canRefuse,info,live,first}
 
+private abbrev loanIds (bits : Nat) (ids : List Nat) := ids.filter bits.testBit
+
+/-- Extract each word once instead of shifting an arbitrary-precision mask per slot. -/
+private def byWord (bits : Nat) (ids : List Nat) :=
+  let n := bits.log2/32 + 1
+  if bits < 2^32 || (ids.drop n).isEmpty then ids.filter bits.testBit else
+    let words := Array.ofFn fun k : Fin n => (bits >>> (32*k.val)).toUInt32
+    ids.filter fun i => if h : i/32 < words.size then words[i/32].toNat.testBit (i%32) else bits.testBit i
+
+@[csimp] private theorem loanIds_eq : loanIds = byWord := by
+  funext bits ids
+  simp only [byWord]
+  split
+  · rfl
+  unfold loanIds
+  congr 1
+  funext i
+  split
+  · rw [Array.getElem_ofFn]
+    change bits.testBit i = ((bits >>> (32*(i/32))) % 2^32).testBit (i%32)
+    rw [Nat.testBit_mod_two_pow,Nat.testBit_shiftRight]
+    simp [show i%32 < 32 by omega,show 32*(i/32) + i%32 = i by omega]
+  · rfl
+
 /-- Prepend a release at the end of the current graph, pointing to
     the previous destination. A returned descriptor points to
     the lifetime end or a previously inserted return. -/
@@ -299,7 +323,7 @@ def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
     (ops : Array Instr) (lines : Array Line) : Nat × Array Instr × Array Line :=
   let ends := p.mask &&& without (e.after p.live[pc]!) p.live[dst]!
   if ends == 0 then (dst,ops,lines) else
-    let loans := p.locals.filter (ends.testBit ·)
+    let loans := loanIds ends p.locals
     let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (p.slots[·]!.name) : Line}
     let next := (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
     if p.lenders.isEmpty then next else
