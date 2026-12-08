@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+imports ieee_formats
 places: word
 
 # An all-ones exponent denotes infinity or NaN. Ignore bits above the encoding.
-static for F I fraction in [f16 i16 10, bf16 i16 7, f32 i32 23, f64 i64 52]
+static for F I fraction in IEEEFormats
   static let infinity = I.msb_mask - (1 << fraction)
   static let quiet = infinity | (1 << (fraction - 1))
   fn {F}_bits_is_finite bits -> yes

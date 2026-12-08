@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+static table IEEEFormats
+  f16 i16 10, bf16 i16 7
+  f32 i32 23, f64 i64 52

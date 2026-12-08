@@ -1,66 +1,105 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-# Both roundings accept negative inputs only in (-1, 0].
-static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
-  fn convert x:f64 -> result:word
-    bits = x.bits
-    if bits >= f64.msb_mask
-      guard bits < 0xbff0000000000000
-      return 0
-    bits == 0 => 0
-    bits < 0x3ff0000000000000 => up
-    guard bits < 0x43f0000000000000  # 2^64
-    exponent = bits >> 52
-    significand = (bits & 0xfffffffffffff) | 0x10000000000000
-    # At this biased exponent and above, the entire significand is integral.
-    static let integral = f64.exponent_bias + f64.fraction_bits
-    exponent >= integral => significand << (exponent - integral)
-    # For positive m, ceil(m / 2^k) = floor((m - 1) / 2^k) + 1.
-    return ((significand - up) >> (integral - exponent)) + up
+imports ieee_formats
 
 # Explicit directions and saturating bounds operate on raw IEEE bits.
 codes IntegerRounding = NearestEven TowardZero Upward Downward
+# Integral floats also accept ties away. Host modes use code 4.
+codes IntegralRounding = NearestAway=5
+
+fragment BinaryFloatLimits precision exponent_bits
+  sign = 1 << (precision - 1)
+  normal = 1 << (precision - exponent_bits - 1)
+  inf = ((1 << exponent_bits) - 1) * normal
+  nan = inf | (normal >> 1)
+
+fragment BinaryFloatParts precision fraction carrier raw
+  expand BinaryFloatLimits precision (precision - fraction - 1)
+  one = (inf - normal) >> 1
+  bias = one >> fraction
+  encoded := carrier(raw & carrier.max)
+  neg := (encoded >> carrier(precision - 1)) & 1
+  mag := encoded & carrier(sign - 1)
+
+fragment OutwardDirection negative
+  away = if negative then IntegerRounding::Downward else IntegerRounding::Upward
+
+# Keep the sign of zero. Flush subnormals and canonicalize NaNs independently.
+# The mask loses one fraction bit per exponent step above one.
+fragment RoundIntegralBits precision fraction flush canonical bits direction value
+  expand BinaryFloatParts precision fraction word bits
+  scale = min(mag, (bias + fraction) << fraction) >> fraction
+  mask = (normal - 1) >> ((scale -% bias) & (precision - 1))
+  expand OutwardDirection neg
+  threshold = if flush then normal else 1
+  outward = direction == away
+  adjustment = mask * outward
+  small = one * (mag >= threshold) * outward
+  even = direction == IntegerRounding::NearestEven
+  if even || direction == IntegralRounding::NearestAway
+    ties_up = !even || (mag & (mask + 1))
+    adjustment = (mask + ties_up) >> 1
+    small = one * (mag >= one - normal + even)
+  rounded = (bits +% adjustment) & ((sign | (sign - 1)) ^ mask)
+  value = if mag < one then (bits & sign) | small else rounded
+  if canonical && mag > inf then value = nan
+
+static for F I fraction in IEEEFormats
+  static table IEEE_{F}
+    I fraction
+
+family IntegralFloat name format flush=false canonical=false
+  fn name(bits direction:word) -> value:word
+    guard direction <= IntegerRounding::Downward || direction == IntegralRounding::NearestAway
+    static for I fraction in IEEE_{format}
+      expand RoundIntegralBits I.bit_width fraction ..
+
+fragment AlignSignificand carrier fraction top
+  exponent := mag >> carrier(fraction)
+  fixed := ((mag & carrier(normal - 1)) | carrier(normal)) << carrier(top - fraction)
+  shift := (carrier(bias + top) -% exponent) & carrier(carrier.bit_width - 1)
+
+# Both directions accept negative inputs only in (-1, 0].
+static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
+  fn convert x:f64 -> result:word
+    bits = x.bits
+    expand BinaryFloatParts 64 52 word bits
+    mag < one => up && mag && !neg
+    guard bits < 0x43f0000000000000  # 2^64
+    expand AlignSignificand word 52 63
+    return ((fixed - up) >> shift) + up
 
 fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncating
   fraction = format.fraction_bits
-  bias = format.exponent_bias
   capacity = carrier.bit_width
-  infinity := carrier(format.inf.bits)
-  unit := carrier(1 << fraction)
-  sign_bit := infinity + unit
-  input := carrier(bits & carrier.max)
-  negative := (input >> carrier(format.bit_width - 1)) & 1
-  magnitude := input & (sign_bit - 1)
-  exponent := magnitude >> carrier(fraction)
-
-  # A rounding carry needs one free bit. A truncation can use the full carrier.
+  expand BinaryFloatParts format.bit_width fraction carrier bits
+  # Reserve one bit for a rounding carry.
   top = capacity - 2 + truncating
-  fixed := ((magnitude & (unit - 1)) | unit) << carrier(top - fraction)
-  shift := (carrier(bias + top) -% exponent) & carrier(capacity - 1)
-  mask := (carrier(1) << shift) - 1
+  expand AlignSignificand ..
+  mask := (1 << shift) - 1
   adjustment := (mask >> 1) + ((fixed >> shift) & 1)
-  away = if negative then IntegerRounding::Downward else IntegerRounding::Upward
+  expand OutwardDirection neg
   if direction != IntegerRounding::NearestEven
     adjustment = if direction == away then mask else 0
   rounded := (fixed +% adjustment) >> shift
   # The low exponent threshold is 0.5 for rounding and 1 for truncation.
-  if exponent < carrier(bias - 1 + truncating)
-    tiny = if flush_subnormals then word(exponent) else word(magnitude)
+  if exponent < bias - 1 + truncating
+    tiny := if flush_subnormals then exponent else mag
     rounded = if tiny && direction == away then 1 else 0
   # The upper half of the unsigned carrier has no representable fractions.
-  if !truncating && !signed && exponent == carrier(bias + top + 1) then rounded = fixed << 1
+  if !truncating && !signed && exponent == bias + top + 1 then rounded = fixed << 1
 
-  upper := (carrier(carrier.max) >> carrier(capacity - width)) >> carrier(signed)
+  upper := (carrier.max >> carrier(capacity - width)) >> carrier(signed)
   # An integer with more value bits than source fraction bits cannot round
   # across its upper bound. Only the exponent threshold below can overflow.
   carry = !truncating && width <= fraction + signed && rounded > upper
-  sign_mask := carrier(0) -% negative
+  sign_mask := 0 -% neg
   rounded = (rounded ^ sign_mask) -% sign_mask
   if carry || exponent >= carrier(bias + width - signed)
     # At full signed width the two endpoint encodings are adjacent.
-    rounded = if !truncating && width == capacity then upper +% negative else upper ^ sign_mask
-  if negative && !signed then rounded = 0
-  if magnitude > infinity then rounded = if nan_to_max then upper else 0
+    rounded = if !truncating && width == capacity then upper +% neg else upper ^ sign_mask
+  if neg && !signed then rounded = 0
+  if mag > carrier(inf) then rounded = if nan_to_max then upper else 0
   value = word(rounded)
 
 family SaturatingInteger convert format carrier flush_subnormals nan_to_max

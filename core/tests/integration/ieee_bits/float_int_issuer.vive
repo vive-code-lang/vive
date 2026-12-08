@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/float_int.vive
+
+static for F in [f16 bf16 f32 f64]
+  instantiate IntegralFloat {F}_integral F
+  instantiate IntegralFloat {F}_flush F true
+  instantiate IntegralFloat {F}_canonical F false true
+
+fn live_flags(raw bits negative:word) -> value:word
+  expand RoundIntegralBits 32 23 false false raw IntegerRounding::NearestEven result
+  return result ^ bits ^ negative
+
+static for source in [f32, f64]
+  instantiate SaturatingInteger({source}_bits_to_saturating_int, source, word, false, false)
+instantiate SaturatingField(flush_high, f32, u32, 8, 1, true, true)
+instantiate SaturatingCast(to_byte, f32, i8)
+
+private fn checked_bits(raw:word) -> bits:word
+  guard raw <= u32.max
+  return raw
+
+instantiate RoundedInteger(rounded_field, f32, word, checked_bits, true)

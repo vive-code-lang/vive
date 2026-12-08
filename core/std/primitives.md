@@ -766,6 +766,19 @@ uses the caller's three views by name.
 
 Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
 
+Use `IntegralFloat` from `float_int` to round a raw encoding to an integral value in the same format.
+
+```vive
+instantiate IntegralFloat round_bf16 bf16
+
+fn ceil_bf16_bits(raw:word) -> result:word
+  return round_bf16(raw IntegerRounding::Upward)?
+```
+
+Choose `f16`, `bf16`, `f32` or `f64`. The worker accepts word operands, ignores bits above the encoding width and returns the result in the low bits. It preserves the input sign on zero and preserves infinities. The optional `flush` flag replaces subnormals with signed zero before rounding. The optional `canonical` flag selects a positive quiet NaN with only the quiet bit set. Both flags default to `false`, so the worker rounds subnormals and preserves each NaN encoding, including its sign and payload. Set only the last flag with `instantiate IntegralFloat canonical_bf16 bf16 false true`.
+
+Use any of the four `IntegerRounding` directions or `IntegralRounding::NearestAway` to round ties away from zero. The worker refuses any other direction. It uses only integer operations. When the direction is already checked, `expand RoundIntegralBits precision fraction flush canonical bits direction value` lets a loop use that calculation directly. Set `precision fraction` to `16 10` for `f16`, `16 7` for `bf16`, `32 23` for `f32` or `64 52` for `f64`. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
+
 To round and clamp a floating-point value to a full integer type, name the two types. The library takes the width and signedness from the destination.
 
 ```vive

@@ -30,7 +30,7 @@ fn integer_to_f32_bits raw signed direction =>
   significand = fixed >> 40
   rest = fixed.bits[..40]
   midpoint = 1 << 39
-  away = if negative then IntegerRounding::Downward else IntegerRounding::Upward
+  expand OutwardDirection negative
   if direction == IntegerRounding::NearestEven
     carry = rest > midpoint || (rest == midpoint && significand.bits[0])
   else

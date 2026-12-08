@@ -153,6 +153,51 @@ def rounding(lib):
                 assert out.value == (n if fits else 71), hex(bits)
 
 
+def integral_bits(lib):
+    word = C.c_uint64
+    out = word()
+
+    def entry(name, count=2):
+        fn = getattr(lib, 'vive_' + name)
+        fn.argtypes = [word] * count + [C.POINTER(word)]
+        fn.restype = C.c_bool
+        return fn
+
+    def check(fn, bits, mode, expected):
+        assert fn(bits, mode, C.byref(out))
+        assert out.value == expected, (fn.__name__, hex(bits), mode, hex(out.value), hex(expected))
+
+    for name, width, fraction, bias in [('f16', 16, 10, 15), ('bf16', 16, 7, 127),
+                                        ('f32', 32, 23, 127), ('f64', 64, 52, 1023)]:
+        round_bits = entry(name + '_integral')
+        flush = entry(name + '_flush')
+        canonical = entry(name + '_canonical')
+        unit, one = 1 << fraction, bias << fraction
+        half, two, infinity = one - unit, one + unit, (2*bias + 1) << fraction
+        for sign in (0, 1 << (width - 1)):
+            away = 3 if sign else 2
+            check(round_bits, sign + 1, away, sign + one)
+            check(flush, sign + 1, away, sign)
+            check(canonical, sign + 1, away, sign + one)
+            check(round_bits, sign + half, 0, sign)
+            check(round_bits, sign + half, 5, sign + one)
+            check(round_bits, sign + one + unit//2, 1, sign + one)
+            check(round_bits, sign + one + unit//2, 0, sign + two)
+            check(round_bits, sign + two + unit//4, 0, sign + two)
+            check(round_bits, sign + two + unit//4, 5, sign + two + unit//2)
+            check(round_bits, sign + infinity, 0, sign + infinity)
+            check(round_bits, sign + infinity + 1, 0, sign + infinity + 1)
+            check(flush, sign + infinity + 1, 0, sign + infinity + 1)
+            check(canonical, sign + infinity + 1, 5, infinity + unit//2)
+        for mode in (4, 6, 2**64 - 1):
+            assert not round_bits(one, mode, C.byref(out))
+
+    live = entry('live_flags', 3)
+    assert live(0x3fc00000, 0x1234, 0x5678, C.byref(out))
+    assert out.value == 0x40000000 ^ 0x1234 ^ 0x5678
+
+
+
 def saturating_integer(lib):
     directions = (round, math.trunc, math.ceil, math.floor)
     byte = lib.vive_to_byte
@@ -534,8 +579,11 @@ if __name__ == '__main__':
         out = Path(tmp)
         static_scope(out)
         cases = literals(out)
-        for module in ('ieee_bits', 'ieee_order', 'float_int', 'compact_float_bits', 'binary16'):
-            source = CORE/'std'/f'{module}.vive'
+        modules = ('ieee_bits', 'ieee_order', 'float_int', 'compact_float_bits', 'binary16')
+        sources = [CORE/'std'/f'{module}.vive' for module in modules]
+        sources.append(Path(__file__).with_name('float_int_issuer.vive'))
+        for source in sources:
+            module = source.stem
             if module == 'ieee_order':
                 custom = out/'order.vive'
                 custom.write_text(source.read_text() + """
@@ -553,21 +601,6 @@ fn compact_signed_byte code -> bits
 fn compact_asymmetric bits -> code
   layout := CompactFloatEncoder(3, 121, 128, 127, 255, 1, 129)
   return encode_compact_bf16(bits, layout)
-""")
-                source = custom
-            if module == 'float_int':
-                custom = out/'float_int.vive'
-                custom.write_text(source.read_text() + """
-static for source in [f32, f64]
-  instantiate SaturatingInteger({source}_bits_to_saturating_int, source, word, false, false)
-instantiate SaturatingField(flush_high, f32, u32, 8, 1, true, true)
-instantiate SaturatingCast(to_byte, f32, i8)
-
-private fn checked_bits(raw:word) -> bits:word
-  guard raw <= u32.max
-  return raw
-
-instantiate RoundedInteger(rounded_field, f32, word, checked_bits, true)
 """)
                 source = custom
             subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source,
@@ -603,6 +636,7 @@ instantiate RoundedInteger(rounded_field, f32, word, checked_bits, true)
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)
         saturating_integer(lib)
+        integral_bits(lib)
         compact_float(lib)
         binary16_rows(out/'rows', binary16(lib))
         int32_rows(out/'integers')
