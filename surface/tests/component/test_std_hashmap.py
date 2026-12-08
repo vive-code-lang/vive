@@ -458,8 +458,9 @@ class StandardHashmap(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             fixture = Path(temporary)/'std'
             shutil.copytree(CORE.parent, fixture)
-            probe = fixture/CORE.name
-            probe.write_text(CORE.read_text() + '\n' + (ENTRIES/'placement.vive').read_text())
+            probe = fixture/'owned_map_storage.vive'
+            with probe.open('a') as source:
+                source.write('\n' + (ENTRIES/'placement.vive').read_text())
             self.core_admits(probe)
             reference = ROOT/'surface/tests/collections/vector/Reference.lean'
             result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
