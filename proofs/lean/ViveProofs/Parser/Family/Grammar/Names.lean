@@ -75,16 +75,18 @@ private theorem marked (valid : Schema g) (src : Input s) (h : Declared.Formal k
   have start_ := first valid src.plain n
   have suffix_ : Syntax g (optional annotation) u t := by
     unfold Declared.Input at tag
-    by_cases mark : (token u).text = (if kind then ":" else "=")
-    · rw [if_pos mark] at tag
-      cases kind
-      · obtain ⟨_,read,_⟩ := tag
-        exact ((Syntax.literal mark).seq (textual valid (src.span n.span.1).advance read)).right.present
-      · obtain ⟨id,_,rfl⟩ := tag
-        exact ((Syntax.literal mark).seq (Syntax.ident id)).left.present
-    · rw [if_neg mark] at tag
-      cases tag.2
-      exact .absent
+    split at tag
+    next fallback =>
+      obtain ⟨_,read,_⟩ := tag
+      exact ((Syntax.literal fallback).seq (textual valid (src.span n.span.1).advance read)).right.present
+    next =>
+      split at tag
+      next capture =>
+        obtain ⟨id,_,rfl⟩ := tag
+        exact ((Syntax.literal capture.2).seq (Syntax.ident id)).left.present
+      next =>
+        cases tag.2
+        exact .absent
   exact (start_.seq suffix_).grant (valid.forms _ _ (by simp [named]))
 
 theorem optional_names (valid : Schema g) (plain : Input s)
