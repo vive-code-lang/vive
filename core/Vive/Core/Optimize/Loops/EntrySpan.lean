@@ -249,22 +249,24 @@ private def obligation (p : CheckedProc) (r : Region) (t : Trip) (s : Span) : Op
 
 private def initial (p : CheckedProc) : Memo := {remaining := 8 * min 512 (p.code.size+1)}
 
-/-- Discharge both extent and independence for fixed-width windows of
-    one view. Their starts may coincide. Check every external entry. -/
-def coversRows (c : Context p) (r : Region) (counter view : Nat) (dst src : Arg) (bytes : Nat) : Bool := Id.run do
+/-- On every entry, all rows must fit and the counter must start at zero.
+    Each input must coincide with the output or be disjoint from it. -/
+def coversRows (c : Context p) (r : Region) (counter view : Nat)
+    (dst : Arg) (inputs : List Arg) (bytes : Nat) : Bool := Id.run do
   let some first := entryValue? p r (.reg counter) | return false
   let some x := entryValue? p r dst | return false
-  let some y := entryValue? p r src | return false
+  let some ys := inputs.mapM (entryValue? p r) | return false
   if r.entries.isEmpty || bytes ≥ UInt64.size then return false
   let proof : StateM Memo Bool := do
-    if x != y then
+    let others := ys.filter (· != x)
+    unless others.isEmpty do
       let a ← multiple c x
-      let b ← multiple c y
-      if Nat.gcd a b < bytes then return false
+      for y in others do
+        if Nat.gcd a (← multiple c y) < bytes then return false
     let fits := fun v => Goal.window view v (.literal bytes.toUInt64) (.literal 1)
     r.entries.allM fun edge => do
       unless ← onEdge c r.header edge.edge (.order first (.literal 0)) do return false
-      return (← onEdge c r.header edge.edge (fits x)) && (← onEdge c r.header edge.edge (fits y))
+      (x :: others).allM fun v => onEdge c r.header edge.edge (fits v)
   return proof.run' (initial p)
 
 /-- A complete-cell window covers an active access at the product of

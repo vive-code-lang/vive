@@ -55,6 +55,17 @@ def sobel_frames():
         yield Frame("sobel_icl", rows, dst, words, False, dst)
 
 
+def sum_rows(bank, output, first, second, start=0):
+    after = bytearray(bank)
+    for i in range(start, 16):
+        dst, a, b = (base + 4*i for base in (output, first, second))
+        if max(dst, a, b) + 4 > len(bank):
+            return False, bytes(after)
+        x, y = (int.from_bytes(after[p:p+4], "little") for p in (a, b))
+        after[dst:dst+4] = ((x + y) & 0xffffffff).to_bytes(4, "little")
+    return True, bytes(after)
+
+
 def map_frames():
     cases = [
         (0, 1, 72, 0, 144), (1, 1, 3, 0, 67), (1, 0, 2, 0, 66),
@@ -64,19 +75,24 @@ def map_frames():
     ]
     for dest, source, pitch, start, n in cases:
         bank = bytes((13 * i + 23) % 256 for i in range(n))
-        after = bytearray(bank)
-        ok = True
-        for i in range(start, 16):
-            a, b = dest * pitch + i * 4, source * pitch + i * 4
-            if max(a, b) + 4 > n:
-                ok = False
-                break
-            x, y = (int.from_bytes(after[p:p+4], "little") for p in (a, b))
-            after[a:a+4] = ((x + y) & 0xffffffff).to_bytes(4, "little")
-        yield Frame("add_rows", (), bank, (dest, source, pitch, start), ok, bytes(after))
+        ok, after = sum_rows(bank, dest*pitch, dest*pitch, source*pitch, start)
+        yield Frame("add_rows", (), bank, (dest, source, pitch, start), ok, after)
         if pitch == 68:
             tags = all(j * pitch + 64 < n and bank[j * pitch + 64] for j in (dest, source))
-            yield Frame("tagged_rows", (), bank, (dest, source), tags, bytes(after) if tags else bank)
+            yield Frame("tagged_rows", (), bank, (dest, source), tags, after if tags else bank)
+
+    for dest, left, right, n in [(0, 1, 2, 201), (1, 0, 1, 135), (2, 1, 1, 201),
+                                 (1, 1, 1, 135), (0, 1, 2, 200)]:
+        bank = bytes(13 * i % 251 + 1 for i in range(n))
+        bases = [68 * i for i in (dest, left, right)]
+        ok, after = sum_rows(bank, *bases) if max(bases) + 64 < n else (False, bank)
+        yield Frame("tagged_sum", (), bank, (dest, left, right), ok, after)
+
+    # Both tags are in bounds. The offset can overlap the output or read past its view.
+    bank = bytes(range(136))
+    for offset in (65, 69, 87):
+        ok, after = sum_rows(bank, 68, 0, offset)
+        yield Frame("offset_sum", (), bank, (1, 0, offset), ok, after)
 
     bank = struct.pack("<I", 1) * 18
     shifted = pow(17, -1, 2**62)  # 68 * shifted wraps to 4.

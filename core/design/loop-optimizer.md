@@ -1237,7 +1237,10 @@ two rows proves both extents. Each start is a multiple of 68, so distinct
 rows cannot overlap. The [entry proof](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 uses facts from successful accesses on every incoming path. It checks
 that neither the ordinal multiplication nor the tag offset can wrap.
-When all three facts hold, the emitter omits the fallback and asks
+For `tagged_sum`, two inputs feed a third row. The planner checks
+each input against the output, so the sources can coincide. For
+an in-place map of one row the same proof checks its extent once.
+With zero start, full fit and separation, the emitter omits the fallback and asks
 the native compiler to unroll the inner group. The compiler can then
 combine its loads and stores even if the enclosing branch is rarely taken.
 

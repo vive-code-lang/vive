@@ -182,7 +182,7 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   let extent := plan.mapExtent
   let entry : Work := match extent with
     | .batch _ fromZero => {branches := spanCount + 1, arithmetic := if fromZero then 0 else 2}
-    | .rows _ _ _ proven => if proven then {} else {branches := 3, arithmetic := 4}
+    | .rows _ check => if check.isNone then {} else {branches := 3, arithmetic := 4}
     | .clipped => {branches := 1, arithmetic := spanCount + 1}
     | .separate => {branches := spanCount + 1, arithmetic := spanCount * 2 + selections}
   if let some word := plan.packedWord? then
@@ -242,7 +242,7 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   -- The complete and clipped paths each render the body. An incomplete
   -- last group in a fixed row adds one short copy.
   let copies := match extent with
-    | .rows _ _ n proven => (if proven then 1 else 2) + (if n % batch == 0 then 0 else 1)
+    | .rows n check => (if check.isNone then 1 else 2) + (if n % batch == 0 then 0 else 1)
     | _ => 1
   group := group.times groups
   if validating then
@@ -383,9 +383,11 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views
+      let admitRows := fun counter view dst inputs bytes =>
+        f.effects.get.stableExtent view && EntrySpan.coversRows entry r counter view dst inputs bytes
       -- A caller can supply different literal selectors at different calls.
       -- When no common input enabled a map, try the local words for this lap.
-      let choose := fun constants => Lanes.choice? effects p r f constants stored retained
+      let choose := fun constants => Lanes.choice? effects p r f admitRows constants stored retained
       let candidate := choose (inputWords r) <|> (do
         let constants := localWords r
         guard (!constants.isEmpty)
@@ -395,8 +397,6 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       | some (.inl candidate) =>
         if keepOrdered effects candidate stored r schedule proved then continue
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
-        let candidate := candidate.resolveRows fun view dst src width =>
-          f.effects.get.stableExtent view && EntrySpan.coversRows entry r candidate.counter view dst src width
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1
         views := candidate.backingViews views

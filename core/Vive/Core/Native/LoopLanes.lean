@@ -113,7 +113,7 @@ private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
     lines := lines.push "#endif"
   -- Expand only the inner group of a proved row. The host can then
   -- combine its stores even in a cold arm of a profiled function.
-  if plan.mapExtent matches .rows _ _ _ true then
+  if plan.mapExtent matches .rows _ none then
     if let .fixed lanes := schedule.batch then
       lines := lines ++ #["#if defined(__GNUC__)", s!"#pragma GCC unroll {lanes}", "#endif"]
   let some period := schedule.period |
@@ -370,15 +370,12 @@ private def enough (e : Emitter) (plan : Plan e.proc) (minimum : Nat) : String :
   let stop := e.arg plan.limit
   s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"
 
-/-- On short rows, test both extents and independence once. Reuse
-    the ordinary staged group so every checked expression lowers alike. -/
+/-- The extent plan leaves at most one pair of rows to check for
+    fit and independence. Emit the ordinary groups and an optional tail. -/
 private def wholeRow? (e : Emitter) (plan : Plan e.proc) (schedule : Grouping)
     (clipped : Thunk String) : Option (Array String) := do
-  let .rows dst src size proven := plan.mapExtent | none
+  let .rows size check := plan.mapExtent | none
   let step := plan.naturalBatch
-  let origin := fun (s : Span) => s.base.elim "0" (·.expr e.arg)
-  let len := s!"(uint64_t){e.place dst.view}.len"
-  let bytes := size * dst.scale
   let cursor := e.place plan.counter
   let chunk : Nat → Option (Array String) := fun width => do
     let batch := if width == step then Batch.fixed width else .fitted (toString width)
@@ -387,7 +384,10 @@ private def wholeRow? (e : Emitter) (plan : Plan e.proc) (schedule : Grouping)
   let tail := size % step
   let mut lines := #[s!"      while ({cursor} < {size-tail}) " ++ "{"] ++ (← chunk step) ++ #["      }"]
   if tail > 0 then lines := lines ++ (← chunk tail)
-  if proven then return lines
+  let some (dst,src) := check | return lines
+  let origin := fun (s : Span) => s.base.elim "0" (·.expr e.arg)
+  let len := s!"(uint64_t){e.place dst.view}.len"
+  let bytes := size * dst.scale
   return #[
     s!"  const uint64_t a = {origin dst}, b = {origin src};",
     "  const uint64_t last = a < b ? b : a, gap = last - (a < b ? a : b);",

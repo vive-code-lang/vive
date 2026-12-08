@@ -123,7 +123,7 @@ inductive MapExtent where
   | separate
   | clipped
   | batch (width : Nat) (fromZero : Bool)
-  | rows (dst src : Span) (count : Nat) (admitted : Bool)
+  | rows (count : Nat) (check : Option (Span × Span))
   deriving BEq
 
 /-- A lane plan enters at the source test and resumes it at the first
@@ -698,36 +698,34 @@ def Plan.compactionWidth? (plan : Plan p) : Option Nat := do
   guard (plan.body.reads.any dst.compacts && plan.stridedMapCandidate)
   return 64 / dst.layout.bytes
 
-/-- Amortize the two range tests across several groups. Stage at most
-    one group per lane of the ordinary loop's possible scalar tail. -/
-private def Plan.shortRows? (plan : Plan p) (size width : Nat) : Option MapExtent := do
-  guard (2 * width < size && size ≤ width * width && plan.writebacks.isEmpty)
-  let (dst,_) ← plan.body.singleStore?
-  -- Byte stores already address the individual elements directly.
-  guard (dst.layout.bytes > 1)
-  let src ← plan.body.reads.find? (·.base != dst.base)
-  guard (src.sameStep dst && src.cursor == plan.counter && dst.cursor == plan.counter &&
-    src.offset == 0 && dst.offset == 0 && plan.body.requiredSpans.all fun s => s == src || s == dst)
-  return .rows dst src size false
-
 def Span.rowOrigin? (s : Span) : Option Arg :=
   match s.base with
   | none => some (.lit 0)
   | some (.word c) => if c.scale == 1 && c.divisor == 1 then some (.reg c.axis) else none
   | some (.extent _) => none
 
-/-- Use entry facts only for windows measured in the original coordinates. -/
-def Plan.resolveRows (plan : Plan p) (admit : Nat → Arg → Arg → Nat → Bool) : Plan p := Id.run do
-  let .rows dst src size _ := plan.mapExtent | return plan
-  let some x := dst.rowOrigin? | return plan
-  let some y := src.rowOrigin? | return plan
-  unless admit dst.view x y (size * dst.scale) do return plan
-  return {plan with mapExtent := .rows dst src size true}
+/-- Prove that a byte view covers every row and the output is independent. -/
+abbrev RowAdmission := (counter view : Nat) → (output : Arg) → (inputs : List Arg) → (bytes : Nat) → Bool
+
+/-- An independent output can use any number of rows that fit on entry.
+    With a single other row, the loop can also check the pair dynamically. -/
+private def Plan.shortRows? (plan : Plan p) (size width : Nat) (admit : RowAdmission) : Option MapExtent := do
+  guard (2 * width < size && size ≤ width * width && plan.writebacks.isEmpty)
+  let (dst,_) ← plan.body.singleStore?
+  guard (dst.layout.bytes > 1 && !plan.body.reads.isEmpty)
+  let spans := plan.spans
+  guard (spans.all fun s => s.sameStep dst && s.cursor == plan.counter && s.offset == 0)
+  let other := spans.filter (· != dst)
+  if let (some output, some inputs) := (dst.rowOrigin?, other.mapM Span.rowOrigin?) then
+    if admit plan.counter dst.view output inputs (size * dst.scale) then
+      return .rows size none
+  let [src] := other | none
+  return .rows size (some (dst,src))
 
 /-- At most one complete batch can run when the limit is below twice
     the batch size. Test that batch directly and leave any tail to the
     header. Longer maps can clip the exclusive endpoint in element units. -/
-private def Plan.chooseExtent (plan : Plan p) (stored : StoredWord.Plan p) : MapExtent := Id.run do
+private def Plan.chooseExtent (plan : Plan p) (stored : StoredWord.Plan p) (admit : RowAdmission) : MapExtent := Id.run do
   unless plan.transfer.isNone && !plan.hasGather && plan.streams.choices.isEmpty &&
       plan.integerMap && plan.compactionWidth?.isNone do return .separate
   let upper := match plan.limit with
@@ -737,7 +735,7 @@ private def Plan.chooseExtent (plan : Plan p) (stored : StoredWord.Plan p) : Map
   let single := 1 < width && upper < 2 * width
   unless single || plan.wideStreams do return .separate
   if plan.limit matches .lit _ then
-    if let some rows := plan.shortRows? upper width then return rows
+    if let some rows := plan.shortRows? upper width admit then return rows
   unless plan.body.requiredSpans.all (fun s =>
       s.cursor == plan.counter && s.contiguous && s.base.isNone && s.offset == 0 &&
       [1,2,4,8].contains s.layout.bytes && p.occupiedAt plan.header s.view) do return .separate
@@ -754,12 +752,12 @@ private def selectsLoad (p : CheckedProc) (pc : Nat) : Bool :=
     and floating-point effects can commit as a group. -/
 def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
-    (retained : HeaderBounds) : Option (Plan p ⊕ Split p) := do
+    (retained : HeaderBounds) (admit : RowAdmission) : Option (Plan p ⊕ Split p) := do
   let arm := fun selected => do
     let (plan,condition) ← compileArm? effects p head members unitCursors known selected
     let plan := plan.fitInputs stored retained
     guard plan.validChoices
-    return ({plan with mapExtent := plan.chooseExtent stored},condition)
+    return ({plan with mapExtent := plan.chooseExtent stored admit},condition)
   if members.any (selectsLoad p) then
     if let some (plan,_) := arm none then return .inl plan
   let (yes,condition) ← arm (some true)

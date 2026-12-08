@@ -22,7 +22,7 @@ def unitCursors (facts : Facts p) : Array Nat :=
   facts.recurrences.filterMap fun r => if r.step == 1 then some r.home else none
 
 def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
-    (known : List (Nat × UInt64)) (stored : StoredWord.Plan p := none)
+    (admit : RowAdmission) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p := none)
     (retained : HeaderBounds := Thunk.pure none) : Option (Plan p ⊕ Split p) := do
   let cursors := unitCursors facts
   guard (!cursors.isEmpty)
@@ -31,7 +31,7 @@ def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : 
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) .. => true
     | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
     | _ => false)
-  let choice ← compileChoice? effects p region.header region.members cursors known stored retained
+  let choice ← compileChoice? effects p region.header region.members cursors known stored retained admit
   match choice with
   | .inl plan => accept plan
   | .inr s =>
@@ -46,7 +46,7 @@ def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : 
 
 def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
     (known : List (Nat × UInt64) := []) : Option (Plan p) := do
-  let .inl plan ← choice? effects p region facts known | none
+  let .inl plan ← choice? effects p region facts (fun _ _ _ _ _ => false) known | none
   return plan
 
 end Vive.Core.Loops.Lanes

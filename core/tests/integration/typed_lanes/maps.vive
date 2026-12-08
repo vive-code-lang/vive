@@ -2,17 +2,17 @@ pub imports channels
 import ../../../std/view_fold.vive
 import ../../fixtures/media/planar.vive
 
-fragment AddRows start
+fragment AddRows output start
   for i in start..16
     offset = 4 * i
     x = bank.u32le[first +% offset]
     y = bank.u32le[second +% offset]
-    bank.u32le[first +% offset] = (x +% y) & u32.max
+    bank.u32le[output +% offset] = (x +% y) & u32.max
 
 # Two rows of one mutable view can coincide or overlap in either direction.
 fn add_rows(edit bank:mutbytes, dest source pitch start:word)
   first second = dest *% pitch, source *% pitch
-  expand AddRows start
+  expand AddRows first start
 
 # Multiplication can wrap and move two rows closer together. At index
 # word.max / 68 the product fits, but adding the tag offset wraps.
@@ -21,7 +21,18 @@ static for (name, mask) in [(tagged_rows,255), (wrapped_rows,0xffffffffffffffff)
     first = (dest & mask) *% 68
     second = (source & mask) *% 68
     guard bank[first +% 64] != 0, bank[second +% 64] != 0
-    expand AddRows 0
+    expand AddRows first 0
+
+# The last input can have its own checked row tag or a raw byte offset.
+static for (name, tagged) in [(tagged_sum,1), (offset_sum,0)]
+  fn name(edit bank:mutbytes, dest left right:word)
+    output first = (each [dest left] & 255) *% 68
+    guard bank[output +% 64] != 0, bank[first +% 64] != 0
+    second = right
+    static if tagged
+      second = (right & 255) *% 68
+      guard bank[second +% 64] != 0
+    expand AddRows output 0
 
 # A final short group also works for big-endian comparisons.
 fn brighten(edit bank:mutbytes, first second:word)
