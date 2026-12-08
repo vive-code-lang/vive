@@ -1845,6 +1845,7 @@ def codecs(work):
         (native.vive_translate, view * 3),
         (native.vive_unquote, view + [word] + view + [out, out]),
         (native.vive_number, [word, word] + view + [out]),
+        (native.vive_preview, [word, ctypes.c_int64, out, out]),
         (native.vive_decimal_suffix, view + [word, out]),
         (native.vive_hex_suffix, view + [word, out]),
         (native.vive_write, view + view + [word, out]),
@@ -1877,6 +1878,12 @@ def codecs(work):
     for value in (0, -42, -2**63, 2**63-1, 2**64-1):
         assert native.vive_number(value < 0, value, buf, len(buf), size)
         assert buf.raw[:size.value] == str(value).encode()
+
+    for value in (0, -1234, -2**63, 2**63 - 1):
+        label = f"1f:{value}".encode()
+        assert native.vive_preview(31, value, first, size)
+        assert bool(first.value) == (len(label) <= 8)
+        assert size.value.to_bytes(8, "little") == label[:8].ljust(8, b"\0")
 
     for write, radix in ((native.vive_decimal_suffix, "d"), (native.vive_hex_suffix, "x")):
         for value in (0, 0xabcdef, 2**64 - 1):

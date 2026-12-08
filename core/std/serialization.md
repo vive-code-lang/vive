@@ -22,6 +22,37 @@ fn write_id(dst:mutbytes, value:word) -> start:word
 
 For 255 and a five-byte view, `start` is 3 and the final two bytes are `ff`. The first three keep their previous values. A short view retains the least significant digits that fit and the call refuses. A 20-byte view fits every decimal word and a 16-byte view fits every hexadecimal word.
 
+## Append numbers to a message
+
+Select `format_numbers` and `owned_vector` to build a message in an existing
+byte buffer. Declare how the buffer accepts bytes and instantiate
+[`FormatNumbers`](format_numbers.vive) in its namespace.
+
+```vive
+type Message = buffer<u8>
+namespace Message
+
+fn append edit dst:Message part:bytes = dst.extend_bytes(part)?
+instantiate FormatNumbers Message
+
+fn reading edit dst:Message id:word value:i64
+  dst.hex(id)?
+  dst.append("=")?
+  dst.signed(value)?
+```
+
+With ID 31 and value −9, `reading` appends `1f=-9`. Use `decimal` for an
+unsigned word. `hex` also takes a word. `signed` takes an `i64` and works
+for its minimum value. Each call formats the digits in an inline array
+and lends their bytes to `append` once. For a negative number, `signed`
+first appends the minus sign. No method adds a terminator.
+
+The sink decides how to write each part. Here the buffer grows only when
+it needs room for the next part. If a call refuses, earlier parts remain,
+including a minus sign already written. A [bounded writer](../tests/integration/packages/codecs/lib.vive)
+uses the same family and can retain part of a digit sequence. It needs
+only `format_numbers`.
+
 ## JSON strings
 
 Positions and lengths count bytes. Use `json_quoted_len` when allocating a destination, and pass `at` to `json_quote` to append a token to an existing message. [JSON implementation](json.vive)

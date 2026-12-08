@@ -18,3 +18,22 @@ fn digest(src:bytes, seed:word) -> result:word
 fn read_prefix src:bytes offset bounded minimal:word -> code next value:word
   if try uleb64_prefix src offset bounded minimal end bits issue then return 0 end bits
   return issue +% 1, 0, 0
+
+struct Label octets:u8[8] used:word
+namespace Label
+
+fn append edit label:Label part:bytes
+  for x in part
+    label.octets[label.used] = u8(x)
+    label.used++
+
+instantiate FormatNumbers Label
+namespace
+
+fn preview id:word value:i64 -> fits bits:word
+  let label:Label = ..0
+  label.hex(id)?
+  label.append(":")?
+  if try label.signed(value)
+    return 1, label.octets.u64le[0]
+  return 0, label.octets.u64le[0]
