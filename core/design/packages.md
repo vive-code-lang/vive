@@ -75,6 +75,10 @@ guarded_read = "vive_guarded_read"
   recursively, relative to each importing file. If an earlier entry already
   imports a file, you can omit its later listing. Keep it as an entry if
   you want to include it even after other files stop importing it.
+  In a whitespace-separated string, `sources = "reader codec/frame"` selects
+  `reader.vive` and `codec/frame.vive`. Names with a suffix keep it.
+  An array such as `sources = ["wire format.vive"]` lists literal paths.
+  Feature sources and published `templates` follow the same rules.
   Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
   A [private record or helper](../../surface/SYNTAX.md#share-private-operations-with-a-sibling)
   can grant one sibling access to its layout or calls. Both files must
@@ -149,7 +153,9 @@ updates the unit even if the prototypes stay the same. Omit
 
 ### Select a native standard module
 
-Use the module path within the standard library, without the `.vive` suffix.
+List standard modules by path within the library, without the `.vive` suffix.
+For example, `std = { modules = "byte_order native/crc32" }` selects two.
+Native grants still use the full origin of each privileged declaration.
 The [codec example](../tests/integration/packages/codecs/vive.toml) selects
 the native IEEE CRC-32 implementation. Its caller supplies the initial and
 final XORs to match the zlib convention.
@@ -192,10 +198,9 @@ and `checksum` as `vive_crc`. The default prefix is `vive_`. Alias values
 are complete symbols. A group can contain both procedures and
 aliases. Each procedure and each C symbol must occur only once.
 
-Use an array or a whitespace-separated string for grouped `procedures`
-and for `sources` in a package or feature. A multiline TOML string can
-group related names on one line. Both forms preserve order. Write
-each source path in full and use an array if a path contains whitespace.
+Use an array or a whitespace-separated string for grouped `procedures`.
+Both forms preserve order. A multiline TOML string lets you put related
+names on the same line.
 
 The optional booleans `local`, `inline`, `call_sites` and `bound_calls` apply to every
 symbol in their group, including aliases. The corresponding `[native]`

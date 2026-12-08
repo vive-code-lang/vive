@@ -2,7 +2,12 @@
 name = "std"
 version = "1"
 sources = []
-templates = ["acquire.vive", "bit_indices.vive", "bitmap.vive", "byte_layouts.vive", "byte_lookup_api.vive", "byte_ranges.vive", "compact_float_bits.vive", "float_int.vive", "ieee_order.vive", "indexed_heap.vive", "native/flushed_f32.vive", "partition_point.vive", "radix_sort.vive", "record_fields.vive", "segments.vive", "slot_links.vive", "slot_pool.vive", "slot_state.vive", "small_buffer.vive", "transpose_api.vive", "view_fold.vive"]
+templates = """
+  acquire bit_indices bitmap byte_layouts byte_lookup_api byte_ranges
+  compact_float_bits float_int ieee_order indexed_heap native/flushed_f32
+  partition_point radix_sort record_fields segments slot_links slot_pool
+  slot_state small_buffer transpose_api view_fold
+"""
 
 [[module]]
 name = "std.map"

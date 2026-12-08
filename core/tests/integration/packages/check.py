@@ -1940,7 +1940,7 @@ def inline_exports(work):
     manifest = """[package]
 name = "ratios"
 version = "1"
-sources = "lib.vive lanes.vive"
+sources = "lib lanes.vive"
 [dependencies]
 sums = "../sums"
 [[exports]]

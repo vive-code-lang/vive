@@ -3,7 +3,7 @@ name = "codecs"
 version = "1"
 
 [dependencies]
-std = { modules = ["byte_scans", "format", "json", "serialization", "native/crc32", "native/byte_translate"] }
+std = { modules = "byte_scans format json serialization native/crc32 native/byte_translate" }
 
 [native]
 trust = ["asm:std@1/native/crc32.vive", "asm:std@1/native/byte_translate.vive"]

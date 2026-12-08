@@ -63,6 +63,13 @@ def name_list(entries):
     return entries.split() if isinstance(entries, str) else entries
 
 
+def source_files(entries):
+    """Arrays contain literal paths. A name in a string can omit the .vive suffix."""
+    if not isinstance(entries, str):
+        return list(entries)
+    return [s if Path(s).suffix else s + ".vive" for s in entries.split()]
+
+
 def worker_selectors(entries):
     """Expand worker lists after #. Keep paths and public C symbols literal."""
     for entry in entries:
@@ -206,14 +213,14 @@ def resolve(root, requested):
             data = tomllib.loads(path.read_text())
         decl = data["package"]
         modules = data.get("module", [])
-        templates = [os.path.normpath(name) for name in decl.get("templates", ())]
-        sources = list(name_list(decl.get("sources", [] if modules or templates else ["lib.vive"])))
+        templates = [os.path.normpath(name) for name in source_files(decl.get("templates", ()))]
+        sources = source_files(decl.get("sources", [] if modules or templates else ["lib.vive"]))
         providers = dict(data.get("providers", {}))
         for feature in (() if binary else choices):
             if feature not in data.get("features", {}):
                 raise ValueError(f"{path} has no feature {feature!r}")
             configuration = data["features"][feature]
-            sources.extend(name_list(configuration.get("sources", [])))
+            sources.extend(source_files(configuration.get("sources", ())))
             providers.update(configuration.get("providers", {}))
         native = data.get("native", {})
         for key in ("inline", "local", "separate"):
@@ -254,7 +261,7 @@ def resolve(root, requested):
                     raise ValueError(f"expected an SDK package name, found {name!r}")
                 path = SDK_ROOT / "packages" / name
             elif name == "std" and "modules" in item:
-                standard_modules.update(item["modules"])
+                standard_modules.update(name_list(item["modules"]))
                 path = STDLIB
             else:
                 path = pkg.path.parent / (item.get("artifact") or item["path"])
