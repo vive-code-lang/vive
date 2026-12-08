@@ -83,7 +83,9 @@ instance : Decidable (Keeps p slot ins) := by cases ins <;> unfold Keeps <;> inf
 
 abbrev Holds (p : Program) (q : CheckedProc) (first last : Nat) (loc : Nat → Place) :=
   ∀ i ∈ List.range' first (last-first),
-    Sends q.decl.slots.length p.graph loc i (p.read i) ∧ ∀ ins ∈ q.code.toList, Keeps p (loc i) ins
+    Sends q.decl.slots.length p.graph loc i (p.read i) ∧
+      ((∀ ins ∈ q.code.toList, Keeps p (loc i) ins) ∨
+        ∃ u ∈ p.script.loans, during u i ∧ loc i = .current u.saved)
 
 theorem Holds.carried (h : Holds p q first last loc) :
     Carried p q policy first last (fun i slots => Place.value slots (loc i)) := by
@@ -100,6 +102,11 @@ theorem Holds.carried (h : Holds p q first last loc) :
     | true => exact sent.1.value ran width
   | insert permitted ran =>
     obtain ⟨pass,_,_,hit⟩ := emitted_iff.mp permitted
-    exact Place.same (extra _ hit (Bool.and_eq_true_iff.mp pass).1) ran
+    obtain ⟨local_,stable⟩ := Bool.and_eq_true_iff.mp pass
+    rcases extra with all|⟨u,mem,at_,slot⟩
+    · exact Place.same (all _ hit local_) ran
+    · apply Place.same _ ran
+      rw [slot]
+      exact of_decide_eq_true stable u (List.mem_append_left _ mem) at_
 
 end Vive.Compiler.Correspondence.Frame.Order

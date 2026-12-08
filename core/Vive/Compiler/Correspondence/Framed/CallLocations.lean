@@ -67,6 +67,19 @@ def NamedInput.opening? (i : NamedInput) (s : Frame.Script) : Option Nat := do
 def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List Frame.ReadUse) := do
   let mut loans := []
   for site in calls do
+    -- A field must stay open between its write and the rest of the
+    -- result copies. It may close again at the publication boundary.
+    unless s.products.products.isEmpty do
+      for reply in site.success :: site.failure?.toList do
+        let lo ← Capture.lookup s reply.first
+        let last ← Capture.lookup s reply.last
+        for i in [lo:last-1] do
+          let some (.effect op _) := s.forms[i]? | continue
+          match op with
+          | .set dst _ | .scalar dst (.copy _) | .move _ dst =>
+            if s.frame.slots[dst]?.any (·.placeHome.isSome) then
+              loans := ⟨dst,dst,i,last-1⟩ :: loans
+          | _ => pure ()
     for arg in site.arguments.inputs do
       if let some src := arg.grant?.bind Grant.producer? then
         let .reg slot ← Capture.operand s src.place | throw "missing returned grant"

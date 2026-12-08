@@ -2259,7 +2259,7 @@ fn caller(data:bytes, mode) -> a b c
     row := Pair(0,0)
     row.first, row.second = ..envelope.pair
     envelope.pair.first, envelope.pair.second = envelope.pair.second, envelope.pair.first
-    row.first, last = envelope.pair.first, envelope.pair.second
+    row.first, last = unpack(envelope)?
     return row.first, row.second, last
   match mode
     4 => 1, ..9
