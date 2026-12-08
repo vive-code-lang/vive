@@ -20,6 +20,7 @@ fn set_init<K> ?set:HashSet<K> reserve -> set
   return
 
 places left right set:HashSet<K>
+signature Reader edit set:&HashSet<K>
 places iter:HashSetAlgebra<K>
 places cursor:HashSetCursor<K>
 places drain:HashSetDrain<K>
@@ -30,12 +31,12 @@ places meta:owner
 places query:ref<K>
 places cells:slots<K>
 
-fn set_len<K>(set:ref<HashSet<K>>) -> n = set.cells.len
+fn set_len<K>(&set) -> n = set.cells.len
 
-fn set_is_empty<K>(set:ref<HashSet<K>>) -> empty
+fn set_is_empty<K>(&set) -> empty
   empty = set.cells.len == 0
 
-fn set_capacity_ref<K>(set:ref<HashSet<K>>) -> count
+fn set_capacity_ref<K>(&set) -> count
   count = set.cells.capacity
 
 arithmetic wrapping
@@ -534,14 +535,14 @@ fn is_disjoint<K> edit left right -> result
     return
   empty_relation right left .. ?
 
-private fn parts<K>(edit set:ref<HashSet<K>>) -> cells:ref<slots<K>>, meta:ref<owner>, mask
+private fn parts<K>(..Reader) -> cells:ref<slots<K>>, meta:ref<owner>, mask
   cells = &set.cells
   meta = &set.meta
   mask = set.mask
 
 namespace
 
-private fn set_lookup<K> edit set:ref<HashSet<K>> edit query -> pred idx, key:ref<K>@set
+private fn set_lookup<K> ..Reader edit query -> pred idx, key:ref<K>@set
   let cells:ref<slots<K>>, meta:ref<owner>, hash
   set_parts .. ?
   ref.hash hash query
@@ -568,7 +569,7 @@ private fn set_lookup_bytes edit set:ref<HashSet<PackedBytes>> edit query:bytes 
   drop key, idx
   fail
 
-fn set_get<K> edit set:ref<HashSet<K>> edit query -> key:ref<K>@set
+fn set_get<K> ..Reader edit query -> key:ref<K>@set
   set_lookup .. ?
 
 fn set_take_ref<K> edit set edit query -> stored
@@ -600,7 +601,7 @@ fn set_erase_bytes(edit set:HashSet<PackedBytes>, edit query:bytes)
 # original set, and the cursor word advances over vacancies.
 namespace set
 
-fn scan_next<K> edit set:ref<HashSet<K>> edit next -> key:ref<K>
+fn scan_next<K> ..Reader edit next -> key:ref<K>
   let top
   cells = &set.cells
   top = set.top
@@ -615,16 +616,16 @@ fn scan_next<K> edit set:ref<HashSet<K>> edit next -> key:ref<K>
 # Retain the physical scan position and the exact number of live items.
 private record HashSetIter<K> anchored HashSet<K> next:word left:word
 
-fn iter<K>(edit set:ref<HashSet<K>>) -> iter:HashSetIter<K>@set
+fn iter<K>(..Reader) -> iter:HashSetIter<K>@set
   left = set.cells.len
   next = 0
   pack iter ..
 
-fn iter_len<K> set:ref<HashSet<K>> edit iter:HashSetIter<K>@set -> n
+fn iter_len<K> &set edit iter:HashSetIter<K>@set -> n
   with edit iter as ..
     n = left
 
-fn iter_next<K> edit set:ref<HashSet<K>> edit iter:HashSetIter<K>@set -> key:ref<K>
+fn iter_next<K> ..Reader edit iter:HashSetIter<K>@set -> key:ref<K>
   with edit iter as ..
     guard left != 0
     scan_next .. ?
