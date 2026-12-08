@@ -173,6 +173,16 @@ checked lookup as a single span. The root package grants
 [Portable provider](byte_translate.vive), [native provider](native/byte_translate.vive),
 [package configuration](../design/packages.md#select-a-native-standard-module).
 
+### Prefetch a later read
+
+Use `prefetch_read(bytes)?` from `native/prefetch` when a batch of
+lookups computes addresses well before it reads their bytes. With the
+grant `asm:std@1/native/prefetch.vive`, the first byte of a nonempty
+borrow selects a cache line for a read hint on x86-64 and AArch64.
+Empty borrows and other targets complete without issuing a hint.
+Keep the ordinary load when the batch consumes the lookup.
+[Provider](native/prefetch.vive)
+
 ### Transpose strided matrices and packed panels
 
 Select `transpose` for checked cell copies or `native/transpose` for an
