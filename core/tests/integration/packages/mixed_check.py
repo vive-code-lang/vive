@@ -530,7 +530,7 @@ columns:
 signature: return ok
 end
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = one
-  First kind: Small Other
+  First Small Other
   Second Other label: ("\\xff" "A\\0" "7")
 codes ChannelKey lookup io_key by spelling
   columns spelling:bytes
@@ -849,13 +849,13 @@ int main(int argc, char **argv) {
     for cells, label in (('missing: Small Other', 'missing'), ('fallback: Other', 'fallback'),
                          ('kind: Small kind: Large Other', 'kind'), ('Other label:', 'label'),
                          ('Other label: "one" kind: Small', 'kind')):
-        getter.write_text(original.replace('First kind: Small Other', 'First ' + cells))
+        getter.write_text(original.replace('First Small Other', 'First ' + cells))
         command('check', tags, cache, error=f"'{label}:'")
-    row = original.splitlines().index('  First kind: Small Other') + 1
+    row = original.splitlines().index('  First Small Other') + 1
     for value, error in (("MultiwordTestCode", f"line {row}: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
                          ("Absent", "unknown code 'Kind::Absent'"),
                          ("Channel::Second", "expected a member of 'Kind'")):
-        getter.write_text(original.replace('First kind: Small', 'First kind: ' + value))
+        getter.write_text(original.replace('First Small', 'First ' + value))
         command('check', tags, cache, error=error)
 
 

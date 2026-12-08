@@ -12,7 +12,7 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Source (Line)
 namespace Projection
-open Vive.Surface.Frame.CodeColumns (constants interleave completeCells complete CellInput CellInput.read splitCell)
+open Vive.Surface.Frame.CodeColumns (constants interleave positionalCells completeCells complete CellInput CellInput.read splitCell)
 
 def Raw (rows : Array Line) := ∀ x ∈ rows.toList, Written x.words
 
@@ -113,6 +113,18 @@ private theorem merged (m : Single member) (h : Fields ps) (valid : Written xs) 
         obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
         exact put first more
 
+private theorem positional (m : Single member) (h : Fields ps) (valid : Written xs) :
+    Written (positionalCells member (ps.map CellInput.read) xs) := by
+  induction ps generalizing xs with
+  | nil => exact valid
+  | cons col ps ih =>
+    cases xs with
+    | nil => exact merged m h valid
+    | cons value xs =>
+      obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
+      exact List.forall_mem_cons.mpr
+        ⟨literal _ first,ih (List.forall_mem_cons.mp h).2 more⟩
+
 open Vive.Surface.Frame.CodeColumns (groupParts groupInput)
 
 private def Front : Option String → Prop
@@ -185,10 +197,7 @@ private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
         dsimp only
         refine List.forall_mem_cons.mpr ⟨one,?_⟩
         split
-        · intro v hit
-          obtain ⟨j,hj,rfl⟩ := List.getElem_of_mem hit
-          rw [List.getElem_zipWith]
-          exact literal _ (split_cells parts _ (List.getElem_mem ..))
+        · exact positional one names (split_cells parts)
         · exact merged one names (split_cells parts)
       next => exact given
     · exact h _ mem

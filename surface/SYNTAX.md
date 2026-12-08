@@ -1541,7 +1541,8 @@ index into `IOAction_cost`. For a computed index, write
 
 `Poll` and `Check` take the default mode and have distinct row
 numbers 0 and 1. `Scan` overrides `mode` in its declared position.
-You can also write `Scan Slow 12` because it supplies every column in order.
+You can also write `Scan Slow 12` to supply both columns in order.
+A positional row may end early if all remaining columns have defaults.
 `io_action("Check")` returns 1. The `c` option exports every row
 through `VIVE_CODES_IO_ACTION`. To choose another macro name, write
 it after `c`. See [how to use the same rows in

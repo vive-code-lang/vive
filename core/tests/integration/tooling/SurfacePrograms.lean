@@ -376,6 +376,8 @@ fn probe() -> out:word
       static let spelling = nameof(Action, value)
       out = Action::{spelling}
   return out"
+  let mixedRows := (filtered.replace "action:u8<Action>=Skip" "action:u8<Action>=Skip cost:u8 scale:u8=1").replace
+    "  A\n  B action: Keep" "  A 4\n  B Keep 7\n  C action: Skip 2"
   if (Source.parse (filtered.replace "nameof(Action, value)" "nameof(Action, 6)")).isOk then
     throw (IO.userError "accepted an unassigned code")
   let named := "fragment\tSet(v)
@@ -450,7 +452,7 @@ fn probe() -> out:word
   using a:Cells<u8> = through(empty()?)?
   low, high := 2, 7
   return count(empty()?, edit a, max(low, high))?"
-  for source in [family,table,call,columns,filtered,named,bound,declarationLoop,selected,scopedCodes,nestedProducer] do
+  for source in [family,table,call,columns,filtered,mixedRows,named,bound,declarationLoop,selected,scopedCodes,nestedProducer] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace\tns # local calls

@@ -701,8 +701,9 @@ An override such as `label: done` gives the whole row the same label.
 Use quotes for spaces, punctuation and escapes.
 [See a lookup by label](../../surface/SYNTAX.md).
 
-A complete row supplies every cell in column order. In a shorter row,
-give each required cell in order. To override a default there, put
+A positional row can stop after the last required column and take the
+defaults of all remaining columns. A row can also supply just the
+required cells in order. To override a default in that form, put
 `name: value` in that column’s position. Here `End` overrides `event`
 before supplying `cost` and `label`. Each name in parentheses gets
 the same cells and its own C macro entry, in the order written. All

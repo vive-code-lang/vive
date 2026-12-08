@@ -108,6 +108,11 @@ def interleave (member : String) : List CellInput → List String → List Strin
       | x :: cells => use x cells
       | [] => []
 
+/-- Consume the supplied positional prefix, then use the declared suffix defaults. -/
+def positionalCells (member : String) : List CellInput → List String → List String
+  | col :: rest, value :: cells => col.literal value :: positionalCells member rest cells
+  | rest, cells => interleave member rest cells
+
 def constants : List String → List (String × Option String)
   | [] => []
   | field :: "=" :: value :: rest => (field,some value) :: constants rest
@@ -176,14 +181,16 @@ def completeCells (body : Array Line) : Array Line :=
       let schema := parsed.map Prod.fst
       let inputs := parsed.map CellInput.read
       let count := inputs.length
+      let throughRequired := count - (inputs.reverse.takeWhile (·.fallback.isSome)).length
       let textual := inputs.any (·.bytes)
       body.mapIdx fun i row =>
         if i == 0 then {row with content := .text ("columns" :: schema)}
         else match row.words with
           | name :: cells =>
             let cells := (groupInput textual name cells).flatMap splitCell
-            let full := cells.length == count && !cells.any (·.endsWith ":")
-            let values := if full then inputs.zipWith CellInput.literal cells else interleave name inputs cells
+            let width := cells.length
+            let positional := throughRequired <= width && width <= count && !cells.any (·.endsWith ":")
+            let values := if positional then positionalCells name inputs cells else interleave name inputs cells
             {row with content := .text (name :: values)}
           | [] => row
     else body
