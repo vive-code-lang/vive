@@ -490,7 +490,8 @@ logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | place-selection ;
 place-selection = "..", alias-path | alias-path, place-selector | alias-path, ".", alias-part ;
-alias-path = alias-part, { ".", alias-part | "[", ( INT | alias-part ), "]" } ;
+(* In a procedure header the index is an INT or alias-part. *)
+alias-path = alias-part, { ".", alias-part | "[", logical-value, "]" } ;
 alias-part = CORE-NAME | family-name ;
 indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | opened-place ),
                [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;

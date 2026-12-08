@@ -1829,9 +1829,8 @@ the four operands of a positional constructor. A local byte table can
 use `let rows:bytes[] = [static for n in ..4 => data[n,1]]`.
 The selection, expression and closing delimiter occupy one physical
 line. Element templates cannot nest. The expression supplies the entire
-list, one operand per row in
-selection order. The regular constructor or table checks its length,
-types and loans. Each selected expression is evaluated in turn, and
+list, one operand per row in selection order. The regular constructor
+or table checks its length, types and loans. Each selected expression is evaluated in turn, and
 a refusal prevents later operands from running. An empty selection
 emits no operands. Braced binders in nested procedure selections
 shadow interpolation only through the closing delimiter.
