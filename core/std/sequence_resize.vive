@@ -102,18 +102,6 @@ static for (kind, Collection, container, append) in [
 fn vector_resize_words(edit vec:Vector<word>, edit target, value)
   len = vec.len
   if len < target
-    needed = target - len
-    invoke vector_reserve vec needed else refused
-    write:
-    item = value
-    buffer.put vec item else no_slot
-    len += 1
-    guard len < target -> write, done
-  guard len != target else done
-  invoke vector_truncate vec target else refused
-  done:
-  return
-  no_slot:
-  drop(item)
-  refused:
-  fail
+    vector_reserve(edit vec, target - len)?
+    vector_extend_to(edit vec, target, value)?
+  else if target < len then vector_truncate(edit vec, target)?

@@ -1,58 +1,37 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordVector.Resize.Prelude
 import Vive.Core.Reference.Library.WordVector.Resize.Fill
-import Vive.Core.Reference.Library.Adapter.Segment
 
-/-! Check that growth reaches the reserved fill loop with the exact
-    length and capacity. Compose every other route with its selected
-    prelude and the caller’s singleton payload. -/
+/-! Compose reserve, extend_to and truncate at the calls made by the
+    selected resize worker. The fill begins after a successful reserve. -/
 namespace Vive.Core.Reference.Library.WordVector
 
 namespace Resize
 open Adapter
 
 private def raw (v : State) : Frame := #[.object v,reg .target,reg .value]
-private def start : Frame := #[.object .reserved,reg .target,reg .value,reg .len,reg .count,.vacant]
 
-private theorem enter (x : Input .grow) :
-    (env x).slots start = Fill.slots (allot x.val).vec x.val.a x.val.b (count x.val).toUInt64 := by
-  rw [Fill.slots,size]; rfl
-
-private theorem loop (c : Fill.Loop q) (x : Input .grow) :
-    Returns p (env x).policy (4*(env x).units+1) (site env q 4 start x) ((env x).memory 1) true
-      ((env x).slots (raw .extended)) ((env x).memory 1) := by
-  have lt := x.growing.mpr (.inl rfl)
-  have can : (allot x.val).ok := x.granted (.inl rfl)
-  have room := enough can
-  have spare : x.val.a.toNat ≤ (allot x.val).vec.cap := by unfold count target at room; omega
-  have inc : (allot x.val).vec.len < x.val.a.toNat := by rw [size]; exact lt
-  have run := c.fills (p := p) (policy := (env x).policy) (m := (env x).memory 1)
-    (b := x.val.b) (d := (count x.val).toUInt64) inc spare
-  have units : (env x).units = count x.val := if_pos lt
-  rw [units,site,enter]
-  rw [size] at run
-  exact run
-
-private def summary (c : Fill.Loop q) (setup : Segment (env (s := .grow)) p q (entry env q (raw .original)) 0 4)
-    (h : setup.out = start ∧ setup.final = 1) : Summary (env (s := .grow)) p (entry env q (raw .original)) 0 :=
-  ⟨true,raw .extended,1,setup.cost.call ⟨0,4⟩,false,fun x => by
-    have rest : Returns p (env x).policy (4*(env x).units+1) (site env q 4 setup.out x)
-        ((env x).memory setup.final) true ((env x).slots (raw .extended)) ((env x).memory 1) := by
-      rw [h.1,h.2]; exact loop c x
-    have run := setup.leads x rest
+private def fill (c : Fill.Certificate q) :
+    Summary (env (s := .grow)) p (entry env q (raw .reserved)) 1 :=
+  ⟨true,raw .extended,1,⟨5,5⟩,false,fun x => by
+    have lt := x.growing.mpr (.inl rfl)
+    have can : (allot x.val).ok := x.granted (.inl rfl)
+    have room := enough can
+    have spare : x.val.a.toNat ≤ (allot x.val).vec.cap := by unfold count target at room; omega
+    have inc : (allot x.val).vec.len ≤ x.val.a.toNat := by rw [size]; exact Nat.le_of_lt lt
+    have run := c.fills (p := p) (policy := (env x).policy) (m := (env x).memory 1)
+      (b := x.val.b) (valid x.val) inc spare
+    have units : (env x).units = count x.val := if_pos lt
     dsimp only
-    rw [Cost.call_bound,show (Cost.mk 0 4).bound (env x).units = 4*(env x).units by simp [Cost.bound]]
-    rw [Nat.add_right_comm,Nat.add_assoc]
+    rw [units,Cost.bound,Nat.add_comm]
+    rw [size] at run
     exact run,by intro t; contradiction⟩
 
 private def worker [DecidableEq Instr] (p : Checked) (s : Change) :
     Summarize (env (s := s)) p := fun q f m => do
-  if h : s = .grow ∧ f = raw .original ∧ m = 0 then
-    let c ← Fill.loop? q
-    let setup ← (initialReader p .grow).prelude? q 4 (raw .original)
-    if e : setup.out = start ∧ setup.final = 1 then
-      return h.1 ▸ h.2.1 ▸ h.2.2 ▸ summary c.down setup e
-    none
+  if h : s = .grow ∧ f = raw .reserved ∧ m = 1 then
+    let c ← Fill.certify? q
+    return h.1 ▸ h.2.1 ▸ h.2.2 ▸ fill c.down
   else (initialReader p s).worker q f m
 
 private def pattern (s : Change) : Pattern Mark State where

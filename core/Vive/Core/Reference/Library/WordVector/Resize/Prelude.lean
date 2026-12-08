@@ -47,13 +47,12 @@ private theorem less (x : Input s) : IR.Cmp.lt.eval x.val.vec.len.toUInt64 x.val
   have eq : x.val.vec.len < x.val.a.toNat ↔ s.growing := x.growing
   simpa [eq] using cmp_lt x.val.valid.length x.val.a.toNat_lt
 
-private theorem same_ (x : Input s) : IR.Cmp.eq.eval x.val.vec.len.toUInt64 x.val.a = decide (s = .same) := by
+private theorem shrink (x : Input s) : IR.Cmp.lt.eval x.val.a x.val.vec.len.toUInt64 = decide (s = .truncate) := by
   have cls := x.property
-  have eq : x.val.vec.len = target x.val ↔ s = .same := by
-    unfold classify at cls
+  have eq : x.val.a.toNat < x.val.vec.len ↔ s = .truncate := by
+    unfold classify target at cls
     split at cls <;> split at cls <;> subst s <;> simp_all <;> omega
-  apply Bool.eq_iff_iff.mpr
-  simpa [IR.Cmp.eval,←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' x.val.valid.length,target] using eq
+  simpa [eq] using cmp_lt x.val.a.toNat_lt x.val.valid.length
 
 private theorem additional (x : Input s) (h : s.growing) :
     IR.Bin.sub.eval x.val.a x.val.vec.len.toUInt64 = (count x.val).toUInt64 := by
@@ -93,7 +92,7 @@ def initialReader [DecidableEq Instr] (p : Checked) (s : Change) : Reader (env (
   worker := worker p s
   compare op a b := match op,a,b with
     | .lt,.ref .len,.ref .target => some ⟨decide s.growing,less⟩
-    | .eq,.ref .len,.ref .target => some ⟨decide (s = .same),same_⟩
+    | .lt,.ref .target,.ref .len => some ⟨decide (s = .truncate),shrink⟩
     | _,_,_ => none
   calculate op a b := match op,a,b with
     | .sub,.ref .target,.ref .len => if h : s.growing then some ⟨.ref .count,fun x => additional x h⟩ else none

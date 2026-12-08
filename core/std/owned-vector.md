@@ -60,8 +60,12 @@ preserves the live prefix and fills any new cells with `seed`. If
 A shorter request preserves the current length.
 `rows.vector_resize_to(stop, seed)?` sets the length to `stop`, keeping
 the prefix, discarding any excess, and filling new elements with `seed`.
-For incremental growth,
-`vector_push` reserves geometrically.
+For incremental growth, `vector_push` reserves geometrically.
+
+The [resize protocols](sequence_resize.vive) also use geometric growth.
+`vector_resize_words` reserves first, then fills with `vector_extend_to`.
+Use `vector_resize` when each new element needs an independent clone
+of an owned seed. The caller supplies the clones and moves the seed last.
 
 After reserving storage, call `vector_extend_to(edit rows, stop, seed)?`
 to fill the uninitialized suffix up to length `stop` with copies of

@@ -2,70 +2,71 @@
 import Vive.Core.Reference.Library.WordVector.Cursor.Buffer
 import Vive.Core.Reference.Library.Body
 
-/-! Each iteration fills one reserved slot and increments the live
-    length. The distance to the requested target decreases by one. -/
+/-! The selected word specialization of extend_to checks the reserved
+    capacity, then appends copies until the buffer reaches the target. -/
 namespace Vive.Core.Reference.Library.WordVector
 
 namespace Resize.Fill
 open Machine
-
-structure Loop (q : CheckedProc) : Prop where
-  copy : q.code[4]? = some (.step (.set 5 (.reg 2)) 5 5)
-  put : q.code[5]? = some (.step (.put 0 5) 6 11)
-  inc : q.code[6]? = some (.step (.bin .add 3 (.reg 3) (.lit 1)) 7 7)
-  cmp : q.code[7]? = some (.step (.cmp .lt (.reg 3) (.reg 1)) 4 10)
-  exit : q.code[10]? = some (.ret true)
-
-def loop? [DecidableEq Instr] (q : CheckedProc) : Option (PLift (Loop q)) :=
-  if h : q.code[4]? = some (.step (.set 5 (.reg 2)) 5 5) ∧
-      q.code[5]? = some (.step (.put 0 5) 6 11) ∧
-      q.code[6]? = some (.step (.bin .add 3 (.reg 3) (.lit 1)) 7 7) ∧
-      q.code[7]? = some (.step (.cmp .lt (.reg 3) (.reg 1)) 4 10) ∧ q.code[10]? = some (.ret true)
-  then some ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2⟩⟩ else none
-
-def out (v : Buffer) (n b : UInt64) := #[some v.owner,word n,word b]
-def slots (v : Buffer) (n b d : UInt64) := #[some v.owner,word n,word b,word v.len.toUInt64,word d,none]
 variable {v : Buffer} {n : UInt64}
 
-def pc (v : Buffer) (n : UInt64) := if v.len < n.toNat then 4 else 10
+private def code : List Instr :=
+  [.step (.capacity 3 0) 1 1,.step (.cmp .le (.reg 1) (.reg 3)) 2 8,
+   .step (.len 4 0) 3 3,.step (.cmp .lt (.reg 4) (.reg 1)) 4 7,
+   .step (.set 5 (.reg 2)) 5 5,.step (.put 0 5) 6 8,.jump 2,.ret true,.ret false]
 
-private theorem advance (c : Loop q) (h : v.len < n.toNat) (room : n.toNat ≤ v.cap) :
-    run p policy q m (fuel+4) 4 (slots v n b d) = run p policy q m fuel (pc (v.push b) n) (slots (v.push b) n b d) := by
-  let s := slots v n b d
+abbrev Certificate (q : CheckedProc) := Body q code 3
+def certify? [DecidableEq Instr] (proc : CheckedProc) := body? proc code 3
+
+def args (v : Buffer) (n b : UInt64) := #[some v.owner,word n,word b]
+private def slots (v : Buffer) (n b : UInt64) :=
+  #[some v.owner,word n,word b,word v.cap.toUInt64,word v.len.toUInt64,none]
+
+private theorem enter (c : Certificate q) (valid : v.Valid) (room : n.toNat ≤ v.cap) :
+    run p policy q m (fuel+3) 0 (entrySlots q (args v n b)) = run p policy q m fuel 3 (slots v n b) := by
+  let first := #[some v.owner,word n,word b,none,none,none]
+  let cap := first.set! 3 (word v.cap.toUInt64)
+  have capacity : runOp policy first m (.capacity 3 0) = .ok ⟨true,cap,m⟩ := Buffer.Holds.cap_op (.inl rfl)
+  have fits : IR.Cmp.le.eval n v.cap.toUInt64 = true := by simpa [room] using cmp_le n.toNat_lt valid.fits
+  have cmp : runOp policy cap m (.cmp .le (.reg 1) (.reg 3)) = .ok ⟨true,cap,m⟩ := by rw [←fits]; rfl
+  have len : runOp policy cap m (.len 4 0) = .ok ⟨true,slots v n b,m⟩ := Buffer.Holds.len_op (.inl rfl)
+  rw [entry_vacant_locals c.vacant]
+  exact (step (c.site 0) capacity).trans ((step (c.site 1) cmp).trans (step (c.site 2) len))
+
+private theorem advance (c : Certificate q) (h : v.len < n.toNat) (room : n.toNat ≤ v.cap) :
+    run p policy q m (fuel+5) 3 (slots v n b) = run p policy q m fuel 3 (slots (v.push b) n b) := by
+  let s := slots v n b
   let temp := s.set! 5 (word b)
   let put := s.set! 0 (some (v.push b).owner)
-  let u := slots (v.push b) n b d
+  have lt : IR.Cmp.lt.eval v.len.toUInt64 n = true := by
+    simpa [h] using cmp_lt (Nat.lt_trans h n.toNat_lt) n.toNat_lt
+  have cmp : runOp policy s m (.cmp .lt (.reg 4) (.reg 1)) = .ok ⟨true,s,m⟩ := by rw [←lt]; rfl
   have place : runOp policy s m (.set 5 (.reg 2)) = .ok ⟨true,temp,m⟩ := rfl
   have store : runOp policy temp m (.put 0 5) = .ok ⟨true,put,m⟩ := Buffer.put (.inl rfl) rfl (by omega)
-  have idx : runOp policy put m (.bin .add 3 (.reg 3) (.lit 1)) = .ok ⟨true,u,m⟩ := by
-    simp only [u,slots,Buffer.push_len,show (v.len+1).toUInt64=v.len.toUInt64+1 by simp]; rfl
-  have small : (v.push b).len < 2^64 := by have := n.toNat_lt; simp; omega
-  have lt : IR.Cmp.lt.eval (v.push b).len.toUInt64 n = decide ((v.push b).len < n.toNat) := by
-    simpa using cmp_lt small n.toNat_lt
-  have cmp : runOp policy u m (.cmp .lt (.reg 3) (.reg 1)) = .ok ⟨decide ((v.push b).len < n.toNat),u,m⟩ := by
-    rw [←lt]; rfl
-  have last : run p policy q m (fuel+1) 7 u = run p policy q m fuel (pc (v.push b) n) u := by
-    rw [step c.cmp cmp]; simp only [decide_eq_true_eq,pc]
-  exact (step c.copy place).trans ((step c.put store).trans ((step c.inc idx).trans last))
+  have len : runOp policy put m (.len 4 0) = .ok ⟨true,slots (v.push b) n b,m⟩ := Buffer.Holds.len_op (.inl rfl)
+  exact (step (c.site 3) cmp).trans ((step (c.site 4) place).trans
+    ((step (c.site 5) store).trans ((jump (c.site 6)).trans (step (c.site 2) len))))
 
-private theorem loop (c : Loop q) (eq : v.len+k = n.toNat) (room : n.toNat ≤ v.cap) :
-    Returns p policy (4*k+1) ⟨q,pc v n,slots v n b d⟩ m true (out (v.extend (List.replicate k b)) n b) m := by
+private theorem loop (c : Certificate q) (eq : v.len+k = n.toNat) (room : n.toNat ≤ v.cap) :
+    Returns p policy (5*k+2) ⟨q,3,slots v n b⟩ m true (args (v.extend (List.replicate k b)) n b) m := by
   induction k generalizing v with
   | zero =>
-    rw [pc,if_neg (show ¬v.len < n.toNat by omega),List.replicate_zero,Buffer.extend_nil]
-    exact ⟨slots v n b d,ret c.exit,rfl⟩
+    rw [List.replicate_zero,Buffer.extend_nil]
+    let s := slots v n b
+    have no : IR.Cmp.lt.eval v.len.toUInt64 n = false := by simp [show v.len = n.toNat by omega,IR.Cmp.eval]
+    have cmp : runOp policy s m (.cmp .lt (.reg 4) (.reg 1)) = .ok ⟨false,s,m⟩ := by rw [←no]; rfl
+    exact ⟨s,(step (c.site 3) cmp).trans (ret (c.site 7)),rfl⟩
   | succ k ih =>
-    have lt : v.len < n.toNat := by omega
     have rest := ih (v := v.push b) (by simp; omega) (by simpa)
-    rw [pc,if_pos lt,List.replicate_succ]
+    rw [List.replicate_succ]
     rw [Buffer.extend_push] at rest
-    exact rest.before (advance c lt room)
+    exact rest.before (advance c (by omega) room)
 
-theorem Loop.fills (c : Loop q) (lt : v.len < n.toNat) (room : n.toNat ≤ v.cap) :
-    Returns p policy (4*(n.toNat-v.len)+1) ⟨q,4,slots v n b d⟩ m true
-      (out (v.extend (List.replicate (n.toNat-v.len) b)) n b) m := by
-  have proof := loop (p := p) (policy := policy) (m := m) (b := b) (d := d) c (Nat.add_sub_of_le (Nat.le_of_lt lt)) room
-  simpa [pc,lt] using proof
+theorem Certificate.fills (c : Certificate q) (valid : v.Valid) (le : v.len ≤ n.toNat) (room : n.toNat ≤ v.cap) :
+    Returns p policy (5*(n.toNat-v.len)+5) (frame q (args v n b)) m true
+      (args (v.extend (List.replicate (n.toNat-v.len) b)) n b) m := by
+  have rest := loop (p := p) (policy := policy) (m := m) (b := b) c (Nat.add_sub_of_le le) room
+  exact rest.before (enter c valid room)
+
 end Resize.Fill
-
 end Vive.Core.Reference.Library.WordVector
