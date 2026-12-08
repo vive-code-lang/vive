@@ -54,7 +54,7 @@ theorem revision (before : link a = .ok p) (after : link b = .ok q)
   have calls := Except.ok.inj (l.methods.symm.trans ((merge agreement.methods).trans r.methods))
   apply Revision.of_lookup (link_unique before) (link_unique after)
   · simp only [context,l.records,r.records,agreement.records,calls,l.literals,r.literals,agreement.literals,
-      l.residents,r.residents,agreement.residents]
+      l.residents,r.residents,agreement.residents,l.coEntries,r.coEntries]
   · intro n m
     rw [lookup l,lookup r,agreement.literals,agreement.signatures,agreement.reached n m]
 

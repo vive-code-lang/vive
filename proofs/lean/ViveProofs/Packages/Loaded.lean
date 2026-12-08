@@ -130,6 +130,7 @@ structure Bundle (units : Units) (out : Checked) (img : Vive.Compiler.Package.Un
   records : out.records = img.records
   literals : out.byteData = pool
   residents : out.residentEdits = img.residents
+  coEntries : out.coEntries = []
   methods : mergeMethods [img] = .ok out.methods
 
 theorem supplied (ran : link units = .ok graph) (merged : coalesce units = .ok img) :
@@ -142,7 +143,7 @@ theorem supplied (ran : link units = .ok graph) (merged : coalesce units = .ok i
     rw [selected] at ran
     have eq : graph = ByteLiterals.intern (image img ms) := (Except.ok.inj ran).symm
     rw [eq,intern_eq]
-    refine ⟨merged,?_,rfl,rfl,rfl,selected⟩
+    refine ⟨merged,?_,rfl,rfl,rfl,rfl,selected⟩
     simp only [image,List.map_map]
     rfl
 
