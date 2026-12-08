@@ -80,6 +80,7 @@ To keep the payload in your own rows, use a
 | `map_insert` | Keep the resident pair, dispose of the offered pair and return `inserted = 0`. | Insert the offered pair and return `inserted = 1`. |
 | `map_get_or_insert` | Return a copy of the resident value. | Store and return the proposed value. |
 | `map_intern` | Return the word already assigned to the key. | Use the current entry count as its ID. |
+| `map_intern_row` | Return the ID and drop the offered key and initial row. | Intern the key and use the row at its ID, appending the initial row if needed. |
 | `map_put` | Keep the original key, replace its value and dispose of the old value and offered key. | Insert the offered pair. |
 | `map_merge<P,K,V>` | Call the bound `map_merge_values<P,V>` with a shared resident and an editable proposal. Success installs the proposal as in `map_put`. Refusal keeps the resident and returns the key and current proposal. | Insert the proposal directly. [Counting client](../../examples/benchmarks-game/k-nucleotide.vive) |
 | `map_entry` | `Occupied` holds a ticket and the original value. The ticket owns the resident key. The equal candidate is disposed of. | `Vacant` holds a ticket with the candidate key and the probe position. |
@@ -101,9 +102,23 @@ fn number(edit ids:HashMap<word,word>, keys:view<word>, edit out:mutview<word>)
     out[i] = map_intern(edit ids, keys[i])?
 ```
 
+Use `map_intern_row(edit ids, move key, edit rows, move initial)?` when
+each ID indexes a row in `buffer<T>`. Start with an empty map, keep it
+append-only and use this operation for every insertion. The vector can
+hold prefilled rows beyond the current key count. A new key takes the
+next ID and keeps its prefilled row, dropping `initial`, or appends
+`initial` at the end. A hit drops both offers and returns the existing ID.
+Refusal returns the key and initial row to the caller with the prior IDs,
+rows and lengths intact. If the vector grew before the map refused,
+it keeps the extra capacity.
+
+With one prefilled row `42`, the offers `(9, 10), (3, 20), (9, 30)`
+return IDs `0, 1, 0` and leave rows `[42, 20]`.
+[Owned keys, prefilled rows and retry](../tests/integration/allocators/rows.vive)
+
 For an explicit default use `map_get_or_insert(edit pairs, move key, candidate)?`.
 The value must be copyable. The caller evaluates the default even on a hit.
-Both calls consume the key on success and return it if insertion refuses.
+All three calls consume the key on success and return it if insertion refuses.
 They reuse the first vacancy on a miss. Growing the table requires finding
 a vacancy in the new storage. Use `map_entry` when you need to create an
 owned value only after learning that a key is absent.

@@ -23,6 +23,11 @@ def check(work):
     run = [BIN / 'vive', 'run', CLIENT, 'inspect', '42']
     for flags, expected in [([], 50), (['--deny-allocation', '3'], 46)]:
         assert json.loads(subprocess.check_output([*run, *flags])) == {'status': 'ok', 'result': expected}
+    rows = HERE / 'rows.vive'
+    run = [BIN / 'vive', 'run', rows, 'indexed_rows']
+    # Refuse the first row growth, then the rehash after six resident keys.
+    for flags, first in [([], 18), (['--deny-allocation', '9'], 2), (['--deny-allocation', '32'], 12)]:
+        assert json.loads(subprocess.check_output([*run, *flags])) == {'status': 'ok', 'result': first}
     export = [BIN / 'nativeC', 'export-many', '--interface', work / 'api.json']
     inspect = [*export, CLIENT, work, 'inspect', 'vive_inspect', 'put', 'vive_put']
     refused([*inspect, '--trust-foreign-module', CLIENT], "allocator 'pool_alloc'")
@@ -30,6 +35,7 @@ def check(work):
     subprocess.run([*inspect, *grant], check=True)
     subprocess.run([*export, POOL, work, 'hidden', 'vive_hidden', 'chain', 'vive_chain', *grant], check=True)
     subprocess.run([*export, POOL, work, 'plain', 'vive_plain'], check=True)
+    subprocess.run([*export, rows, work, 'indexed_rows', 'vive_indexed_rows', '--trust-foreign-module', rows], check=True)
     cc = [os.getenv('CC', 'clang'), '-std=c11', '-O2', '-DVIVE_PAYLOAD_ALIGNMENT=64', '-I', CORE / 'runtime',
           '-I', work, HERE / 'arena.c', '-o', work / 'probe']
     subprocess.run([*cc, *work.glob('*.c')], check=True)
@@ -58,7 +64,7 @@ def check(work):
         f.write('"client.tree"="vive_chain"\n"client.control"="vive_plain"\n'
                 '"client.inspect"="vive_inspect"\n"client.put"="vive_put"\n' + native)
     subprocess.check_output(build)
-    subprocess.run([*cc, work / 'client.a'], check=True)
+    subprocess.run([*cc, work / 'vive_indexed_rows.c', work / 'client.a'], check=True)
     subprocess.run([work / 'probe'], check=True)
 
 

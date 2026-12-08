@@ -980,6 +980,7 @@ Use `map_len(&m)?` for size. Fields are private.
 | `map_remove(edit m, edit k)?` | Remove and return V. `map_take_entry` also returns the stored key. Use a local query key. |
 | `map_get_or_insert(edit m, move k, default_value)?` | Return the existing copyable value or insert and return the default. |
 | `map_intern(edit ids, move k)?` | Dense zero-based IDs if only interning from empty. |
+| `map_intern_row(edit ids, move k, edit rows, move initial)?` | Dense IDs in an append-only index over a vector. Keep existing or prefilled rows, append `initial` when needed. Success consumes both offers and refusal returns them. |
 
 Use a local or `val k` for `&k`. Release resident loans before editing. One lookup can edit the **proposal** or the **resident**.
 

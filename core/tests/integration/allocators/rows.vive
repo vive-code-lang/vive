@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/owned_hash_map.vive
+import ../../../std/owned_vector.vive
+
+private mobile record Row align 64 allocator c pool_alloc pool_free tag:PackedBytes
+
+private fn stamp(value:word) -> out:PackedBytes
+  let src:u8[1] = ..0
+  src[0] = u8(value)
+  return packed_from(edit src[..], 0, 1)?
+
+private fn offer(i:word) -> key:PackedBytes offered:Row
+  using on fail key = stamp(i >> 1)?
+  offered = Row(stamp(i)?)
+
+# Two offers per key. The first key gets a row prepared before interning.
+fn indexed_rows() -> stopped:word
+  using ids := map_init<PackedBytes,word>(0)?
+  using rows := vector_init<Row>(1)?
+  rows.push_reserved(Row(stamp(99)?))?
+  first = 18
+  for i in ..18
+    next = i >> 1
+    key offered = offer(i)?
+    n = ids.map_len()
+    count = rows.len
+    if !try map_intern_row ids key rows offered id
+      using on fail key
+      using on fail offered
+      guard packed_get(&key, 0)? == next, packed_get(&offered.tag, 0)? == i
+      guard ids.map_len() == n, rows.len == count
+      first = i
+      map_intern_row ids key rows offered id ?
+    guard id == next, rows.len == id + 1
+    expected = if id then 2 * id else 99
+    guard packed_get(&rows[id].tag, 0)? == expected
+  return first

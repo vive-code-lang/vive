@@ -4,15 +4,17 @@
 #include "vive_hidden.abi.h"
 #include "vive_plain.abi.h"
 #include "vive_chain.abi.h"
+#include "vive_indexed_rows.abi.h"
 #include "vive_put.abi.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 
-static size_t live, budget;
+static size_t live, budget, refuse_at;
 
 void *pool_alloc(size_t bytes, size_t alignment) {
     assert(bytes && alignment == 64);
+    if (refuse_at && !--refuse_at) return NULL;
     if (live == budget || bytes > SIZE_MAX - (alignment - 1)) return NULL;
     size_t padded = (bytes + alignment - 1) & ~(alignment - 1);
     void *block = aligned_alloc(alignment, padded);
@@ -65,4 +67,9 @@ int main(void) {
     assert(vive_put(&state, 9, 8, &n) && n == 2 && live == 1);
     vv_slot_state_dispose(&state);
     assert(!live);
+
+    budget = 2;
+    assert(vive_indexed_rows(&n) && n == 18 && !live);
+    refuse_at = 2;
+    assert(vive_indexed_rows(&n) && n == 2 && !live);
 }

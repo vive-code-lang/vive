@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+family BufferRoom Storage
+  # Geometric growth from an empty allocation starts at four. A doubled
+  # capacity outside the word range lets bulk requests try their exact total.
+  private fn growth cap -> next
+    if cap == 0 return 4
+    return cap + cap
+
+  private fn room<T> edit vec:Storage<T>
+    let next
+    len = vec.len
+    cap = vec.capacity
+    if len >= cap
+      growth .. ?
+      buffer.reserve vec next ?

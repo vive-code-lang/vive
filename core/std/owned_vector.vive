@@ -1,5 +1,4 @@
-import byte_copy.vive
-import compaction.vive
+imports byte_copy compaction buffer_growth
 pub imports vector_filled
 
 # The backing buffer knows which prefix is initialized. This library chooses
@@ -13,22 +12,10 @@ namespace vector for Vector
 fn init<T> ?vec:Vector<T> cap -> vec
   buffer.init vec cap ?
 
-# Geometric growth from an empty allocation starts at four. A doubled
-# capacity outside the word range lets bulk requests try their exact total.
-private fn growth cap -> next
-  if cap == 0 return 4
-  return cap + cap
+instantiate BufferRoom Vector
 
 places item:T
 signature edit: vec:Vector<T>
-
-private fn room<T>(vec)
-  let next
-  len = vec.len
-  cap = vec.capacity
-  if len >= cap
-    growth .. ?
-    buffer.reserve vec next ?
 
 # Reserve room for additional elements without changing the live prefix.
 fn reserve<T>(vec, additional)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 types HashMap: *
 types Hm: *
-imports hash_buckets sparse_clear
+imports hash_buckets sparse_clear buffer_growth
 
 # Each occupied bucket holds a key, its value and the key's cached hash.
 # A nonempty backing is a power of two, with at most three quarters of its buckets live.
@@ -54,6 +54,8 @@ private hm_equal_word edit held key:&word -> same = 1
 bind hm_equal<word> hm_equal_word
 
 namespace hm
+
+instantiate BufferRoom buffer
 
 private probe_bucket<K,V> open in owned_map_core.vive edit cells:&slots<Bucket<K,V>>, mask edit key:&K -> hash pos, bucket:&Bucket<K,V>@cells ! hash pos
   invoke hm_digest<K> key hash either
@@ -153,21 +155,38 @@ fragment UpdateMapValue table key initial update local ..
     update(edit fresh, ..)?
     map_insert table query fresh inserted ?
 
-# A hit returns the resident value. A miss reuses the probe for insertion.
-fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
+fragment ClaimBucket offered
   with edit map as ..
     if try hm_probe_bucket(..)
       selected = bucket.value
-      drop key, value
+      drop key, offered
       return
+    ..body
+    hm_insert_at .. ?
+
+# A hit returns the resident value. A miss reuses the probe for insertion.
+fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
+  expand ClaimBucket value
     using on fail selected = value
     using on fail value
-    hm_insert_at .. ?
 
 # Starting with an empty map, interning alone assigns dense, stable IDs.
 fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
   value = map.cells.len
   map_get_or_insert .. ?
+
+# The append-only map numbers its keys from zero and each ID indexes rows.
+# A hit consumes key and initial. A new ID stores its key and keeps a
+# prefilled row (dropping initial) or appends initial. Refusal returns both.
+fn intern_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> take initial:T -> selected ! key initial
+  expand ClaimBucket initial
+    using on fail selected = cells.len
+    value = selected
+    # At most three quarters of the buckets are live, so a full row buffer here can double.
+    if selected == rows.len then hm_room(edit rows)?
+  if selected == rows.len
+    if !try buffer.put rows initial then fault()
+  else drop initial
 
 namespace
 
