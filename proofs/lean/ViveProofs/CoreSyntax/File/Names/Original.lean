@@ -24,24 +24,16 @@ theorem expand_original (raw : needsFrameImports text = false) :
 theorem localNames_original (raw : needsFrameImports text = false) :
     LocalNames.read file text hidden types = .ok {} := by
   obtain ⟨rows,_,doc⟩ := Document.exists text
-  let pick := fun (r : Rows.Row) => if LocalNames.starts r.slice && !hidden.contains r.number then some r else none
-  have none : rows.filterMap pick = [] := by
-    refine List.filterMap_eq_nil_iff.mpr ?_
-    intro r mem
-    cases h : LocalNames.starts r.slice
-    · simp [pick,h]
-    · have bad : needsFrameImports text := by
+  have empty : Rows.any text LocalNames.starts = false := by
+    cases found : Rows.any text LocalNames.starts
+    · rfl
+    · obtain ⟨r,mem,h⟩ := doc.any_iff.mp found
+      have bad : needsFrameImports text := by
         unfold needsFrameImports
         exact doc.any_iff.mpr ⟨r,mem,by simp [Bodies.isHeaderDirective,h]⟩
       rw [raw] at bad
       contradiction
-  have empty : Rows.collectWith text pick {} #[] = #[] := by
-    have collected := doc.trace.collectWith pick #[]
-    simpa [none] using collected
-  unfold pick at empty
-  unfold LocalNames.read
-  rw [empty]
-  rfl
+  simp [LocalNames.read,empty,pure,Except.pure]
 
 theorem Original.ofHeaders (raw : needsFrameImports text = false)
     (bound : ViveProofs.CoreSyntax.Headers.Bound text file exports types locate p codes) : Original (some p) := by

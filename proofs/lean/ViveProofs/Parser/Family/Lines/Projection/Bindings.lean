@@ -87,7 +87,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
     obtain ⟨⟨key,i⟩,at_,rfl⟩ := List.mem_map.mp mem
     exact List.forall_mem_cons.mpr ⟨ok.names _ at_,by simpa using number i⟩
   rename_i a hit
-  obtain ⟨src,rfl,clean⟩ := ok.cells a hit
+  obtain ⟨src,names,rfl,clean⟩ := ok.cells a hit
   obtain ⟨_,qual,h⟩ := bind_ok h
   obtain ⟨fields,_,h⟩ := bind_ok h
   dsimp only at h

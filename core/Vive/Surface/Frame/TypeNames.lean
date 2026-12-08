@@ -105,7 +105,7 @@ def expandNotation (ty : String) : String := Id.run do
 
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
-  guard (["type","record","variant","resource"].contains kind)
+  guard (["type","record","variant","resource","host"].contains kind)
   return (name.splitOn "<").head!
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
@@ -207,6 +207,7 @@ def signature (env : TypeNames) (frame : Source.Signature) :=
 
 private def dataTypes (ty call : String → String) (kind : String) (tail : List String) : List String :=
   match kind, tail with
+  | "host",fields => fields.map (mapSlot fun t => if t.startsWith "slice." then "slice." ++ ty (t.drop 6) else ty t)
   | "type","packed" :: _ => tail
   | "type",["=",rhs] => ["=",ty rhs]
   | "record",["dynamic",spec] => ["dynamic",call spec]

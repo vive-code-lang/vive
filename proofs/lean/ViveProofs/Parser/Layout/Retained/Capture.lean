@@ -44,7 +44,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   families : owner.environment.codes = codes
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = snapshot.names.types
-  source : Body h file (contents snapshot.text line) (line+1) {codes := codes, fields? := owner.environment.shapes.product?} snapshot.sites owner.body.toScopedBody
+  source : Body h file (contents snapshot.text line) (line+1) (h.collections codes owner.environment.shapes snapshot.names.types) snapshot.sites owner.body.toScopedBody
   ambientExits : ∃ exits, h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = .ok exits ∧
     owner.body.logical = some exits
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
@@ -148,7 +148,7 @@ theorem Captured.project (h : Captured snapshot file proc codes resolve s) :
 
 theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
     ∃ line header exits, snapshot.headers[line]? = some header ∧
-      Body header file (contents snapshot.text line) (line+1) {codes := codes header, fields? := s.environment.shapes.product?} snapshot.sites s.body.toScopedBody ∧
+      Body header file (contents snapshot.text line) (line+1) (header.collections (codes header) s.environment.shapes snapshot.names.types) snapshot.sites s.body.toScopedBody ∧
       s.body.logical = some exits ∧ exits.declaration = header.declaration.header ∧
       exits.success = header.outputs.map (·.name) ∧ exits.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h

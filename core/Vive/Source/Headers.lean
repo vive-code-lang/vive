@@ -24,6 +24,7 @@ structure Context where
   file : Option String
   exportedOnly : Bool
   types : Frame.TypeNames
+  owned : LocalNames.OwnedTypes := {}
   locate : Line → Line
   hidden : Std.HashSet Nat
   imported : Frame.Codes := {}
@@ -81,7 +82,7 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
 
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
-  let (codes,group) ← Frame.CodeColumns.declare s.codes d
+  let (codes,group) ← Frame.CodeColumns.declare s.codes d ctx.owned.names
   let mut tables := s.tables
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
   return ({s with codes,tables},#[← Frame.CodeColumns.header group d ctx.locate])
@@ -185,8 +186,8 @@ def Context.variant (ctx : Context) (s : Scope) (row : Line) : Scope := Id.run d
   let s := {s with calls := s.calls.withType d}
   if row.words.head? == some "private" then
     if ctx.exportedOnly then return s
-    return {s with privateCases := s.privateCases.includeVariant row}
-  return {s with codes := s.codes.includeVariant row, shapes := s.shapes.add d.words}
+    return {s with privateCases := s.privateCases.includeVariant d.header}
+  return {s with codes := s.codes.includeVariant d.header, shapes := s.shapes.add d.words}
 
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
@@ -203,7 +204,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       let codes := {s.codes with
         inheritedRows? := ctx.imported.namedRows?
         indirect := some fun n => s.privateCases.group? n <|> ctx.imported.group? n}
-      pure #[← indentedProduct ctx.file text first s.defaults.defaultType codes]
+      pure #[← indentedProduct ctx.file text first s.defaults.defaultType (Frame.Logical.CodeScope.withTypes codes ctx.types)]
   if Frame.variantHead row then return (ctx.variant s ds[0]!.header, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls
@@ -238,10 +239,14 @@ def dimensionUses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat)
 structure HeaderRow extends Row where
   within : slice.startPos.byteIdx ≤ slice.str.utf8ByteSize
   ends : slice.stopPos.byteIdx = lineEnd slice.str slice.startPos.byteIdx
+  owned : LocalNames.OwnedTypes := {}
 
-instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl⟩⟩
+def HeaderRow.qualify (r : HeaderRow) := r.owned.name r.number
+
+instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl,{}⟩⟩
 
 structure Dimensions where
+  owned : LocalNames.OwnedTypes := {}
   counts : Array (Array Token) := #[]
   localCases : Array HeaderRow := #[]
   groups : Array HeaderRow := #[]
@@ -254,11 +259,13 @@ private def scan (src : String) (requests : Bool)
   let mut body := false
   let hidden := Thunk.mk fun _ => Comments.hidden src
   while live : cursor.byte < src.utf8ByteSize do
-    let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl⟩
+    let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl,{}⟩
     cursor := r.toRow.after
     let inside := procedureRow body r.slice
     if inside != body && !hidden.get.contains r.number then body := inside
     if !r.slice.front.isWhitespace then
+      if (LocalNames.typeNamespace? r.slice).isSome then
+        info := {info with owned := LocalNames.owned src hidden.get}
       if !body && (RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
         info := {info with groups := info.groups.push r}
       if Frame.variantHead r.slice then
@@ -279,7 +286,9 @@ private def scan (src : String) (requests : Bool)
     let .ok ts := lexFrame "" r.slice.toString r.number | continue
     for (i,stop) in dimensionUses ts do
       info := {info with counts := info.counts.push (ts.extract i stop)}
-  return info
+  if info.owned.start == 0 then return info
+  let attach := fun (r : HeaderRow) => {r with owned := info.owned}
+  return {info with groups := info.groups.map attach, localCases := info.localCases.map attach}
 
 /-- Once a directive selects the expanded source, its rows replace the entire input. -/
 def dimensions (src : String) (expanded : Unit → Option String) :=
@@ -425,7 +434,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     return (next,.group (NumericTables.stop slice.str r.after) ds)
   if RowHead.begins slice ["codes"] then
     let (stop,d) ← codeDeclaration slice.str r.after (ctx.line r)
-    let (next,ds) ← ctx.codes s {d with body := s.columnTypes.annotate d.body}
+    let (next,ds) ← ctx.codes s {d with header := LocalNames.nameCodes (ctx.owned.name r.number) d.header, body := s.columnTypes.annotate d.body}
     return (next,.group stop ds)
   if indentedHead slice then
     let stop := Rows.endIndented slice.str r.after

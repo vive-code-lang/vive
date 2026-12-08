@@ -14,7 +14,7 @@ private def prepared (attrs : CodeGroup.Attributes) (row : Vive.Source.Line) :=
   let d := attrs.declaration
   let d := {d with body := #[d.body[0]!,row]}
   match attrs with
-  | .source _ => Frame.CodeColumns.qualify d id
+  | .source .. => Frame.CodeColumns.qualify d id
   | .compiled _ => .ok d
 
 /-- The selected cell has the declared unsigned width and belongs to
@@ -24,7 +24,7 @@ def Column (codes : Frame.Codes) (group : CodeGroup) (table : String) (index n :
     group.attributes = some attrs ∧ attrs.declaration.body[index+1]? = some row ∧
     prepared attrs row = .ok d ∧ Frame.CodeColumns.columns d id = .ok fields ∧
     fields.zipIdx.find? (·.1.name == table) = some (⟨field,.unsigned width⟩,j) ∧
-    d.body[1]!.words[j+1]? = some raw ∧ CodeColumns.Value codes raw n ∧ n < 2^width.bits
+    d.body[1]!.words[j+1]? = some raw ∧ CodeColumns.Value (attrs.scope codes) raw n ∧ n < 2^width.bits
 
 theorem column_iff : column codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n := by
   constructor

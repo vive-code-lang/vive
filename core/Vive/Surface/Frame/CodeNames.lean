@@ -76,7 +76,7 @@ private def bytePool (attrs : CodeGroup.Attributes) (col : CodeColumns.Column) (
     let some raw := row.words[j+1]? | row.problem s!"missing column '{col.name}'"
     let bytes ← match attrs with
       | .compiled _ => pure raw
-      | .source _ => CodeColumns.cell {} row col raw
+      | .source .. => CodeColumns.cell {} row col raw
     hex := hex ++ bytes
     offsets := offsets.push (hex.utf8ByteSize / 2)
   let stop := offsets.back!

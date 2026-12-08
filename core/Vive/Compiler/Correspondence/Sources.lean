@@ -199,10 +199,13 @@ def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInte
   let some row := row? rows line | return none
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none
-  let scope ← preceding schemas environment file hidden (rows.extract 0 (line-1))
-  let codes := Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h
+  let types := captured.names.types
+  let localScope := {environment with codes := Surface.Frame.Logical.CodeScope.withTypes environment.codes types,
+                                      calls.nominals := environment.calls.nominals.insertMany types}
+  let scope ← preceding schemas localScope file hidden (rows.extract 0 (line-1))
+  let codes := Surface.Frame.Logical.CodeScope.forHeader environment.codes types h
   let environment := {environment with codes}
-  let body ← h.body file body (row.number+1) { codes := environment.codes, fields? := scope.shapes.product? } captured.sites
+  let body ← h.body file body (row.number+1) (h.collections environment.codes scope.shapes types) captured.sites
   let logical ← h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨body,logical⟩,types := captured.names.types,resolve,params := sig.params

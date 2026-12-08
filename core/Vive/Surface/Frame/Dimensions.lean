@@ -21,13 +21,13 @@ def stop? (ts : Array Token) (start : Nat) (suffix := false) : Option Nat := Id.
     if [",", "<", "[", "]", ">", ">>"].contains token then return none
   return none
 
-def families (ts : Array Token) (names : Std.HashSet String) : Std.HashSet String := Id.run do
+def families (ts : Array Token) (names : Std.HashSet String) (resolve : String → String := id) : Std.HashSet String := Id.run do
   let mut names := names
   for h : i in [:ts.size] do
     let name := ts[i].text
     if let some ref := Codes.codeAt? name ts i then
-      names := names.insert ref.family
-    else if ts[i+1]?.any (·.text == ".") then names := names.insert name
+      names := names.insert (resolve ref.family)
+    else if ts[i+1]?.any (·.text == ".") then names := names.insert (resolve name)
   return names
 
 def fold (length? : String → Option Nat) : Expr → Option Int

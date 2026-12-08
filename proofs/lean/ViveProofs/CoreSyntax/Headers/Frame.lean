@@ -54,7 +54,7 @@ theorem competingTypes (s : TypeNames) (opened : s.prefixes = [a,b]) (unbound : 
 
 def start (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line)
     (localNames : Scope) (codes : Codes) : Context :=
-  ⟨file,exports,types.insertMany localNames.types,locate,Vive.Source.Comments.hidden text,codes⟩
+  ⟨file,exports,types.insertMany localNames.types,localNames.owned,locate,Vive.Source.Comments.hidden text,codes⟩
 
 def frame (out : State) (localNames : Scope) : FrameSource :=
   let s := out.scope

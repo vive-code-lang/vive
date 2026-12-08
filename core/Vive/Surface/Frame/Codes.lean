@@ -6,11 +6,11 @@ import Vive.Core.WordLiteral
 namespace Vive.Surface.Frame
 
 inductive CodeGroup.Attributes where
-  | source (rows : Thunk Source.Declaration)
+  | source (rows : Thunk Source.Declaration) (names : Std.HashMap String String)
   | compiled (rows : Source.Declaration)
 
 def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declaration
-  | .source d => d.get
+  | .source d _ => d.get
   | .compiled d => d
 
 /-- Right-to-left insertion keeps the first spelling in declaration order. -/
@@ -176,11 +176,27 @@ def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Dec
     | .invalid e => .invalid e
   {codes with staticTables, direct := codes.direct.map fun _ group =>
     match group.attributes with
-    | some (.source d) => {group with attributes := some (.source (d.map locate))}
+    | some (.source d names) => {group with attributes := some (.source (d.map locate) names)}
     | _ => group}
 
 def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
   codes.direct[name]? <|> codes.indirect.bind (· name)
+
+def Codes.inOwner (codes : Codes) (names : Std.HashMap String String) :=
+  if names.isEmpty then codes else
+  {codes with direct := {}, indirect := some fun n => codes.group? (names.getD n n)}
+
+/-- Project a source column using the defining file's family names. An
+    archived column has already bound each cell to its stored value. -/
+def CodeGroup.Attributes.scope (attrs : CodeGroup.Attributes) (codes : Codes) : Codes :=
+  match attrs with
+  | .compiled _ => codes
+  | .source _ names => codes.inOwner names
+
+def Codes.columnScope (codes : Codes) (d : Source.Declaration) :=
+  match (codes.group? d.header.words[1]!).bind (·.attributes) with
+  | some a => a.scope codes
+  | none => codes
 
 /-- Storage directives count family members in declaration order. Sparse
     numeric assignments do not enlarge the ordinal domain. -/

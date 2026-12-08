@@ -416,6 +416,21 @@ qualified members, name and mask queries, length expressions, patterns
 and static iteration within the procedure. Column schemas and literal
 array dimensions use the declared family name.
 
+A file may declare one `namespace types Lane`. Each subsequent `struct`,
+`record`, `variant`, `type`, `packed`, `resource`, `host` or `codes`
+declaration appends its written name to `Lane` to form its public name.
+For example, `struct Packet tag:word` declares `LanePacket`. The
+directive opens `types Lane: *` and binds each of its declarations to
+its written name throughout the file. An explicit selection of the same
+target agrees with that binding. A conflicting selection is an error.
+An earlier signature can use the short name for a later type. A record
+constructor needs the preceding record layout under either spelling.
+The two spellings denote the same type or vocabulary in constructors,
+field spreads, column values, array dimensions and static loops. An
+importing file uses the public spelling or its own local selection.
+C declarations use the public name. Procedure qualification follows
+the file's `namespace` directives. [Two providers with local Row types](../../core/tests/integration/packages/scoped_imports.py)
+
 In the same file, `calls lane: advance observe` selects `lane_advance` and `lane_observe` under the names `advance` and `observe`. Resolve each target in the original procedure scope, including visible imports. A missing or private imported target, a repeated name or a name already in scope is an error, even for an unused binding. The short name applies to calls in the file, including explicit type arguments and `invoke`. A nested function shadows the binding within its own scope. Importers and generated interfaces see the original procedure names. [Typed call examples](../../core/tests/integration/source_forms/logical_calls.py)
 
 `namespace lane` qualifies each subsequent logical procedure in the file. For example, `fn advance(x)` declares `lane_advance`. A short procedure call in this scope first resolves to a visible procedure in `lane`, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare `namespace` resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.
@@ -2159,6 +2174,7 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
                     | [ "pub" ], "imports", CORE-NAME, { CORE-NAME }, NEWLINE
                     | "pub", "import", frame-word, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
+                    | "namespace", "types", IDENT, NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
                     | family-member

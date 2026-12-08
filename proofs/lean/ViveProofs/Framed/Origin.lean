@@ -31,13 +31,13 @@ def Located (at_ : String → Frame.Source → Prop) (named : Selection.Names) (
     consequently address the very same block. -/
 theorem located_header (retained : Retained.FromText text file proc raw)
     (selected : s = {raw with inst := args}) :
-    ∃ r h, Retained.AuthoredAt text file {codes := s.environment.codes, fields? := s.environment.shapes.product?} r h s.body := by
+    ∃ r h, Retained.AuthoredAt text file (h.collections s.environment.codes s.environment.shapes text.names.types) r h s.body := by
   subst s
   exact retained.authored
 
 theorem located_payload (retained : Retained.Payload snap file proc raw)
     (selected : s = {raw with inst := args}) :
-    (∃ r h, Retained.AuthoredAt snap file {codes := s.environment.codes, fields? := s.environment.shapes.product?} r h s.body) ∨
+    (∃ r h, Retained.AuthoredAt snap file (h.collections s.environment.codes s.environment.shapes snap.names.types) r h s.body) ∨
       Retained.AtBlock snap file s := by
   subst s
   exact retained.authored

@@ -11,9 +11,9 @@ def variantHead (slice : Substring) : Bool :=
 
 /-- Case ordinals are a dense code family. All three header readers use the
     same arm order as Core's match. An explicit family retains its values. -/
-def Codes.includeVariant (codes : Codes) (line : Source.Line) : Codes := Id.run do
+def Codes.includeVariant (codes : Codes) (line : Source.Line) (qualified : String → String := id) : Codes := Id.run do
   let (_,_, "variant" :: raw :: fields) := Source.recordModifiers line.words | return codes
-  let name := (raw.splitOn "<").head!
+  let name := qualified (raw.splitOn "<").head!
   if codes.direct.contains name then return codes
   let fields := (Source.recordMembers fields).fields
   let arms := Core.Syntax.Variants.alternatives (if fields.head? == some "=" then fields.drop 1 else fields)

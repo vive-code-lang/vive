@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows
-import Vive.Source.HeaderKinds
+import Vive.Source.Comments
 import Vive.Surface.Syntax
 import Vive.Surface.Frame.TypeNames
 
@@ -15,8 +15,14 @@ private def members? : List String → Option (String × List String)
   | stem :: names => if stem.endsWith ":" then some (stem.dropRight 1,names) else none
   | [] => none
 
+def typeNamespace? (s : Substring) : Option String := do
+  guard (RowHead.begins s ["namespace","types"])
+  let ["namespace","types",name] := lineTokens s | none
+  guard (Identifier.valid name)
+  return name
+
 def starts (s : Substring) :=
-  RowHead.begins s ["private","type"] ||
+  (typeNamespace? s).isSome || RowHead.begins s ["private","type"] ||
     ((RowHead.begins s ["types"] || RowHead.begins s ["calls"]) && (members? (lineTokens s).tail!).isSome)
 
 inductive Kind where
@@ -34,7 +40,16 @@ structure Alias where
   site : Line
   deriving Inhabited
 
+structure OwnedTypes where
+  start : Nat := 0
+  names : Surface.Frame.TypeBindings := {}
+  deriving Inhabited
+
+def OwnedTypes.name (types : OwnedTypes) (line : Nat) (raw : String) :=
+  if types.start == 0 || line ≤ types.start then raw else types.names.getD raw raw
+
 structure Scope where
+  owned : OwnedTypes := {}
   aliases : Array Alias := #[]
   types : TypeNames := {}
   targets : Targets.Local := {}
@@ -62,44 +77,108 @@ def parse (site : Line) : Except String (List Alias) :=
   | _ => site.problem "expected types Prefix: Name ..., calls prefix: name ... or private type Short = Name"
 
 private def nominal? (row : Rows.Row) : Option String :=
-  if row.slice.front.isWhitespace then none else
   let line : Line := ⟨row.number,lineTokens row.slice,none,1⟩
-  if starts row.slice then none
-  else match (recordModifiers line.words).2.2 with
-    | "host" :: name :: _ | "struct" :: name :: _ => some (name.splitOn "<").head!
-    | _ => TypeNames.declared? {header := line}
+  match (recordModifiers line.words).2.2 with
+  | "packed" :: name :: _ | "struct" :: name :: _ => some (name.splitOn "<").head!
+  | _ => TypeNames.declared? {header := line}
 
-def declared (src : String) (hidden : Std.HashSet Nat) : Array String :=
-  Rows.collectWith src (fun r => if hidden.contains r.number then none else nominal? r) {} #[]
+def nameCodes (published : String → String) (header : Line) : Line :=
+  match header.words with
+  | "codes" :: name :: tail =>
+    let key := published name
+    if key == name then header else {header with content := .text ("codes" :: key :: tail)}
+  | _ => header
+
+private structure Inventory where
+  directives : Array Rows.Row := #[]
+  nominal : Array String := #[]
+  members : Array (String × String) := #[]
+  start : Nat := 0
+
+private def Inventory.owned (i : Inventory) : OwnedTypes :=
+  ⟨i.start, Std.HashMap.ofList i.members.toList⟩
+
+/-- The provider index and the local selections use the same declaration heads. -/
+private def inventory (src : String) (hidden : Std.HashSet Nat) : Inventory := Id.run do
+  let mut cursor : Rows.Cursor := {}
+  let mut stem := ""
+  let mut found : Inventory := {}
+  let mut inCodes := false
+  let mut inBody := false
+  while cursor.byte < src.utf8ByteSize do
+    let row := cursor.row src
+    cursor := row.after
+    if hidden.contains row.number then continue
+    if inCodes then
+      inCodes := !codeEnd row.slice
+      continue
+    let inside := procedureRow inBody row.slice
+    if inside || inBody then
+      inBody := inside
+      continue
+    unless Rows.topLevel row.slice do continue
+    inCodes := codeGroup row.slice
+    if starts row.slice then
+      found := {found with directives := found.directives.push row}
+      if let some key := typeNamespace? row.slice then
+        stem := key
+        found := {found with start := row.number}
+    else if let some name := nominal? row then
+      let target := if stem.isEmpty then name else stem ++ name
+      found := {found with nominal := found.nominal.push target}
+      if !stem.isEmpty then found := {found with members := found.members.push (name,target)}
+    else if !stem.isEmpty && (RowHead.begins row.slice ["codes"] || staticCodes row.slice) then
+      let name := (lineTokens row.slice)[if staticCodes row.slice then 2 else 1]!
+      found := {found with members := found.members.push (name,stem ++ name)}
+  return found
+
+def declared (src : String) (hidden : Std.HashSet Nat) := (inventory src hidden).nominal
+
+def owned (src : String) (hidden : Std.HashSet Nat) := (inventory src hidden).owned
+
+private def Inventory.aliases (i : Inventory) (file : Option String) : Except String (Array Alias) := do
+  let mut ownerSite := none
+  let mut selected := #[]
+  for row in i.directives do
+    let site : Line := ⟨row.number,lineTokens row.slice,file,1⟩
+    if let some stem := typeNamespace? row.slice then
+      if ownerSite.isSome then site.problem "only one type namespace can be declared in a file"
+      ownerSite := some site
+      selected := selected.push ⟨.nominal,"*",stem,site⟩
+    else
+      selected := selected ++ (← parse site).toArray
+  if let some site := ownerSite then
+    for (n,key) in i.members do selected := selected.push ⟨.nominal,n,key,site⟩
+  return selected
 
 /-- Resolve the whole file once before canonicalizing any declaration.
     Names on a later declaration participate in collision checks. -/
 def read (file : Option String) (src : String) (hidden : Std.HashSet Nat) (types : TypeNames) :
     Except String Scope := do
-  let rows := Rows.collectWith src (fun r => if starts r.slice && !hidden.contains r.number then some r else none) {} #[]
-  if rows.isEmpty then return {}
-  let own := Std.HashSet.ofArray (declared src hidden)
-  let mut scope : Scope := {own}
+  unless Rows.any src starts do return {}
+  let names := inventory src hidden
+  let own := Std.HashSet.ofArray names.nominal
+  let mut scope : Scope := {own, owned := names.owned}
   let mut prefixes := []
-  for row in rows do
-    let site : Line := ⟨row.number,lineTokens row.slice,file,1⟩
-    for alias in ← parse site do
-      if alias.name == "*" then
-        match alias.kind with
-        | .nominal =>
-          if !prefixes.contains alias.target then prefixes := alias.target :: prefixes
-        | .procedure =>
-          if !scope.targets.prefixes.contains alias.target then
-            scope := {scope with targets.prefixes := alias.target :: scope.targets.prefixes}
-        continue
-      let target := if alias.kind == .nominal then types.resolve alias.target else alias.target
-      if scope.types.bindings.contains alias.name || scope.targets.selected.contains alias.name || scope.own.contains alias.name ||
-          TypeNames.intrinsic alias.name || types.bindings[alias.name]?.any (· != target) then
-        site.problem s!"{alias.kind.description} name '{alias.name}' is already in scope"
-      scope := {scope with aliases := scope.aliases.push {alias with target}}
-      scope := match alias.kind with
-        | .nominal => {scope with types := scope.types.insert alias.name target}
-        | .procedure => {scope with targets.selected := scope.targets.selected.insert alias.name target}
+  for alias in ← names.aliases file do
+    if alias.name == "*" then
+      match alias.kind with
+      | .nominal =>
+        if !prefixes.contains alias.target then prefixes := alias.target :: prefixes
+      | .procedure =>
+        if !scope.targets.prefixes.contains alias.target then
+          scope := {scope with targets.prefixes := alias.target :: scope.targets.prefixes}
+      continue
+    let raw := if alias.site.words.head? == some "private" then scope.owned.names.getD alias.target alias.target else alias.target
+    let target := if alias.kind == .nominal then types.resolve raw else raw
+    if alias.site.words.head? == some "namespace" && scope.types.bindings[alias.name]? == some target then continue
+    if scope.types.bindings.contains alias.name || scope.targets.selected.contains alias.name || scope.own.contains alias.name ||
+        TypeNames.intrinsic alias.name || types.bindings[alias.name]?.any (· != target) then
+      alias.site.problem s!"{alias.kind.description} name '{alias.name}' is already in scope"
+    scope := {scope with aliases := scope.aliases.push {alias with target}}
+    scope := match alias.kind with
+      | .nominal => {scope with types := scope.types.insert alias.name target}
+      | .procedure => {scope with targets.selected := scope.targets.selected.insert alias.name target}
   if prefixes.isEmpty then return scope
   let provider? := fun name =>
     if own.contains name then some name else types.bindings[name]? <|> types.provider? name
@@ -114,7 +193,7 @@ def Scope.check (s : Scope) (hasType hasCall hasCode : String → Bool) : Except
     let known ← match a.kind with
       | .nominal => do
         if s.own.contains a.target || hasType a.target then pure true
-        else if a.site.words.head? == some "types" && hasCode a.target then
+        else if ["types","namespace"].contains a.site.words.head! && hasCode a.target then
           if hasCode a.name then a.site.problem s!"code family '{a.name}' is already in scope"
           pure true
         else pure false

@@ -815,6 +815,11 @@ def lower (path : String) (file : Option String) (declaration : Source.Declarati
 
 namespace Logical
 
+/-- Field enumeration uses the same lexical type selection as a constructor. -/
+def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (types : TypeNames) : Family.Scope :=
+  let names := types.shadow h.declaration.procedure.get!.name
+  {codes, fields? := fun name => shapes.product? (names.getD name name)}
+
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
@@ -824,7 +829,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let sig := procedure.frame
   let logical ← h.exits arithmetic qualifier
   let codes := CodeScope.forHeader codes calls.nominals h
-  let body ← h.body path source firstLine { codes, fields? := shapes.product? } sites
+  let body ← h.body path source firstLine (h.collections codes shapes calls.nominals) sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []

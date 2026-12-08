@@ -28,7 +28,7 @@ def isHeaderDirective (s : Substring) :=
   LocalNames.starts s || isCodeSelection s || isSignatureDeclaration s || Surface.Frame.ColumnTypes.starts s
 
 def isNamespace (s : Substring) :=
-  s.trimRight == "namespace".toSubstring || RowHead.begins s ["namespace"]
+  s.trimRight == "namespace".toSubstring || (RowHead.begins s ["namespace"] && (LocalNames.typeNamespace? s).isNone)
 
 def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
   match lineTokens s with
@@ -165,7 +165,7 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
   let shapes := state.blocks.shapes.declare d
   let ds ← if d.words.head? == some "codes" then
       -- parseCore remaps the generated rows and their diagnostics together.
-      Surface.Frame.CodeColumns.elaborate ctx.codes d id
+      Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
     else if NumericTables.starts d.words then NumericTables.read row d
     else Surface.Frame.Interface.elaborate ctx.calls d
   return {state.append ds with blocks.shapes := shapes}

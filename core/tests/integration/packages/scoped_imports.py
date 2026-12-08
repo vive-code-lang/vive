@@ -252,6 +252,74 @@ fn flag() -> n:word = maskof(Color, Red)
             invoke(app, cache=cache, error=reason)
 
 
+def type_namespaces(work):
+    root = work / "type-namespaces"
+    root.mkdir()
+    for stem, ty, bias in [("Sensor", "word", 2), ("Clock", "u32", 11)]:
+        name = stem.lower()
+        pkg = package(root, name, f"""pub imports readings
+static for (label, n) in {stem}Field
+  fn {name}_bias_{{label}}() -> :word = {{n}}
+""")
+        (pkg / "readings.vive").write_text(f"""namespace {name}
+places: word
+type {stem}Input = word
+fn make x:{stem}Input -> :Row = row(x)?
+namespace types {stem}
+types {stem}: Pair
+codes Bias = low={bias} high={bias + 1}
+codes Field c columns bias:u8<Bias>
+  first low
+  last high
+type Sample = {ty}
+struct Pair ..Field:Sample
+private type Values = Pair
+struct Row pair:Values readings:Sample[Field.len]
+static for label in {stem}Field
+  fn read_{{label}} x -> :Sample = {ty}(x + Field::{{label}}.bias)
+fn row x -> :Row
+  let pair:Pair = ..0
+  static for label in Pair
+    pair.label = read_{{label}}(x)?
+  Row(pair, .(5 7))
+""")
+        invoke(pkg, "pack", "--profile", "release", "-o", root / (name + ".vpkg"))
+
+    conflict = package(root, "conflict", "namespace types Sensor\nstruct Row x:word\ntypes Clock: Row\n", "clock")
+    invoke(conflict, error="type name 'Row' is already in scope")
+    unselected = package(root, "unselected", "fn read(x:Row) -> :word = 0\n", "sensor", "clock")
+    invoke(unselected, error="unknown record 'Row'")
+
+    app = package(root, "app", """places: word
+fn first x:SensorInput -> :SensorRow = sensor_make(x + sensor_bias_first()?)?
+fn second x:ClockInput -> :ClockRow = clock_make(x + clock_bias_last()?)?
+""", "sensor", "clock")
+    client = app / "consumer.c"
+    client.write_text("""#include "api.h"
+#define sensor(n, key, bias) sensor_##n = bias,
+#define clock(n, key, bias) clock_##n = bias,
+enum { VIVE_CODES_SENSOR_FIELD(sensor) VIVE_CODES_CLOCK_FIELD(clock) };
+int main(void) {
+    vv_obj_SensorRow a;
+    vv_obj_ClockRow b;
+    return !(sensor_first == 2 && clock_last == 12 &&
+             vive_first(3, &a) && a.f0.f0 == 7 && a.f1.data[1] == 7 &&
+             vive_second(3, &b) && b.f0.f1 == 27 && b.f1.data[0] == 5);
+}
+""")
+    manifest = app / "vive.toml"
+    source = manifest.read_text() + '[exports]\nfirst="vive_first"\nsecond="vive_second"\n'
+    packed = source
+    for name in ("sensor", "clock"):
+        packed = packed.replace(f'"../{name}"', f'{{artifact="../{name}.vpkg"}}')
+    lib, exe = app / "lib.so", app / "consumer"
+    for providers in (source, packed):
+        manifest.write_text(providers)
+        invoke(app, "build", "--profile", "release", "--kind", "shared", "-o", lib, "--header", app / "api.h")
+        subprocess.run(["cc", "-std=c11", client, lib, "-o", exe], check=True)
+        subprocess.run([exe], check=True)
+
+
 def opened_families(work):
     tags = package(work, "tags", """codes LanePhase = Busy=7 Ready=9
 codes LaneLeaf = X Y
@@ -606,6 +674,7 @@ if __name__ == "__main__":
         public_templates(Path(d))
         child_fields(Path(d))
         opened_types(Path(d))
+        type_namespaces(Path(d))
         opened_families(Path(d))
         opened_calls(Path(d))
         explicit_selections(Path(d))

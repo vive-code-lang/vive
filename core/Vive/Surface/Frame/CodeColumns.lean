@@ -13,8 +13,8 @@ def vocabulary (d : Declaration) : Declaration :=
   {d with body := (d.body.extract 1 d.body.size).map fun row =>
     {row with content := .text (row.words.take 1)}}
 
-def declare (codes : Codes) (d : Declaration) : Except String (Codes × CodeGroup) :=
-  codes.declare (vocabulary d) ((schema? d).map fun _ => .source (Thunk.pure d))
+def declare (codes : Codes) (d : Declaration) (names : Std.HashMap String String := {}) : Except String (Codes × CodeGroup) :=
+  codes.declare (vocabulary d) ((schema? d).map fun _ => .source (Thunk.pure d) names)
 
 def addHeader (codes : Codes) (d : Declaration) : Except String Codes := do
   if (schema? d).isNone then return ← codes.add d
@@ -294,13 +294,14 @@ private def arityError (name : String) (count : Nat) (cells : List String) : Str
 /-- An imported source header can precede elaboration of its own columns.
     A compiled header stores exact values, including hex-encoded byte cells. -/
 def readAttributes : CodeGroup.Attributes → Except String Declaration
-  | .source raw => qualify raw.get id
+  | .source raw _ => qualify raw.get id
   | .compiled ready => pure ready
 
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | do
     unless arity == 2 do throw "expected a member or (member, value)"
     return group.members.map fun (name,value) => #[name,toString value]
+  let codes := attrs.scope codes
   let d ← readAttributes attrs
   let fields ← columns d id
   unless arity == fields.size + 1 do
@@ -312,11 +313,11 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
     let values ← (fields.zip cells).mapM fun (col,raw) =>
       match attrs,col.encoding with
       | .compiled _,.bytes => pure (byteToken raw)
-      | .source _,.bytes => do
+      | .source .., .bytes => do
         if raw.front == '(' then return byteToken (← cell codes row col raw)
         return raw
       | .compiled _,_ => pure raw
-      | .source _,_ => cell codes row col raw
+      | .source .., _ => cell codes row col raw
     return #[name] ++ values
 
 abbrev Tables := Array (Array Line)

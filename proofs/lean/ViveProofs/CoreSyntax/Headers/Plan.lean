@@ -59,7 +59,7 @@ theorem numeric_scope (ok : (ctx : Context).numeric s r = .ok (t,ds)) :
 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   ∃ d, CodeForm text r.after (ctx.line r) stop d ∧
-    ctx.codes s {d with body := s.columnTypes.annotate d.body} = .ok (t,ds)
+    ctx.codes s {d with header := Vive.Source.LocalNames.nameCodes (ctx.owned.name r.number) d.header, body := s.columnTypes.annotate d.body} = .ok (t,ds)
 
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = boundary text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)

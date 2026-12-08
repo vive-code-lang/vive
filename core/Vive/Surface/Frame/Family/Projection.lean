@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Lookup
 import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
+import Vive.Source.LocalNames
 
 namespace Vive.Surface.Frame.CodeProjection
 open scoped Vive.Analysis.ResultOrder
@@ -14,6 +15,13 @@ structure Prefix where
   codes : Codes := {}
   types : ColumnTypes := {}
   physicalBody : Bool := false
+  typePrefix : String := ""
+
+/-- A staged loop can use either spelling of an earlier declaration. -/
+def localCode (codes : Codes) (stem name : String) := Id.run do
+  if stem.isEmpty then return codes
+  let some group := codes.direct[stem ++ name]? | return codes
+  return {codes with direct := codes.direct.insert name group}
 
 def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
   let src := rows.extract p.stop rows.size
@@ -28,6 +36,9 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
     if next.physicalBody || inside then
       next := {next with physicalBody := inside}
       continue
+    if let some stem := Source.LocalNames.typeNamespace? row.toSubstring then
+      if (Source.LocalNames.owned expanded.source hidden).start == i+1 then next := {next with typePrefix := stem}
+      continue
     if Source.staticTable row.toSubstring then
       let d ← (LiteralTable.capture path lines i).mapError (expanded.locateError (some path))
       next := {next with codes := next.codes.includeTable {d with header := expanded.locate d.header}}
@@ -36,14 +47,17 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}
       continue
     if variantHead row.toSubstring then
-      next := {next with codes := next.codes.includeVariant ⟨i+1,Source.tokens row,some path,1⟩}
+      let words := Source.tokens row
+      let name := ((Source.recordModifiers words).2.2[1]!.splitOn "<").head!
+      let updated := next.codes.includeVariant ⟨i+1,words,some path,1⟩ (next.typePrefix ++ ·)
+      next := {next with codes := localCode updated next.typePrefix name}
       continue
     unless Source.RowHead.begins row.toSubstring ["codes"] do continue
     let d := CodeLookup.capture path lines i (Source.tokens row) (Thunk.pure next.types)
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
-    let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
+    let book ← CodeColumns.qualify {d with header := expanded.locate (Source.LocalNames.nameCodes (next.typePrefix ++ ·) header), body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.codes book
-    next := {next with codes := updated}
+    next := {next with codes := localCode updated next.typePrefix header.words[1]!}
   return {next with stop := rows.size}
 
 def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :

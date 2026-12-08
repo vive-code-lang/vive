@@ -19,7 +19,7 @@ def headerAt (ctx : Context) (r : Row) := ctx.headers[r.number]!
 def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array Declaration) :=
   let h := headerAt ctx r
   let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h
-  ∃ exits ts, h.exits s.arithmetic s.qualifier = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) { codes, fields? := s.blocks.shapes.product? } ctx.sites ts ∧
+  ∃ exits ts, h.exits s.arithmetic s.qualifier = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) (h.collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites ts ∧
     Frame.lower ctx.path ctx.file h.declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes ctx.calls
       (Layout.groups h s.blocks.framePlaces) s.defaults ctx.tables codes = .ok group
 
@@ -67,7 +67,7 @@ theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx
     ∃ (raw marked : Array Vive.Surface.Token) (ts : Frame.Logical.ScopedBody),
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Terminal.Indented (headerAt ctx row) (Frame.Logical.privateTokens ctx.sites raw) marked ∧
-      Layout.Prepared ctx.path { codes, fields? := s.blocks.shapes.product? } (headerAt ctx row).codeNames marked ts (headerAt ctx row) ∧
+      Layout.Prepared ctx.path ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals) (headerAt ctx row).codeNames marked ts (headerAt ctx row) ∧
       ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
         Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes ctx.calls
           (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables codes = .ok group := by

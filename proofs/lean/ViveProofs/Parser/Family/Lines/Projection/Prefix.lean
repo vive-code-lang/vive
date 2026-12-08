@@ -20,7 +20,7 @@ open Vive.Surface.Frame.CodeColumns (declare schema? vocabulary)
 
 structure Book (g : CodeGroup) : Prop where
   names : ∀ item ∈ g.members.toList, Single item.1
-  cells : ∀ a, g.attributes = some a → ∃ d, a = .source d ∧ Raw d.get.body
+  cells : ∀ a, g.attributes = some a → ∃ d names, a = .source d names ∧ Raw d.get.body
 
 def Books (codes : Library) := ∀ key g, codes.group? key = some g → Book g
 
@@ -47,7 +47,7 @@ private theorem overlay {env : Library} (old : Books env) (valid : Book g) (k : 
   · cases hit; exact valid
   · exact old _ _ hit
 
-theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok (out,g)) : Books out := by
+theorem declared (old : Books env) (input : Raw d.body) (h : declare env d names = .ok (out,g)) : Books out := by
   unfold declare Library.declare at h
   split at h <;> try contradiction
   obtain ⟨_,_,h⟩ := bind_ok h
@@ -60,15 +60,23 @@ theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok
     refine ⟨good.names,?_⟩
     intro a eq
     cases eq
-    exact ⟨_,rfl,input⟩
+    exact ⟨_,_,rfl,input⟩
 
-theorem Books.variant (old : Books env) (row : Line) : Books (env.includeVariant row) := by
+theorem Books.variant (old : Books env) (row : Line) (qualify : String → String) : Books (env.includeVariant row qualify) := by
   unfold Library.includeVariant
   dsimp only [Id.run]
   split <;> try exact old
   split <;> try exact old
   split <;> try exact old
   apply overlay old (group (by assumption))
+
+private theorem Books.selected (old : Books env) (stem key : String) : Books (Vive.Surface.Frame.CodeProjection.localCode env stem key) := by
+  unfold Vive.Surface.Frame.CodeProjection.localCode
+  dsimp only [Id.run]
+  split <;> try exact old
+  split <;> try exact old
+  rename_i g found
+  exact overlay old (old (stem ++ key) g (by simp [Library.group?,found])) _
 
 theorem located (img : Image) (input : Raw rows) : Raw (rows.map img.locate) := by
   intro x mem
@@ -107,20 +115,22 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   split at step
   · cases step; exact inv
   split at step
-  · obtain ⟨_,_,step⟩ := bind_ok step
-    cases step; exact inv
+  · split at step <;> cases step <;> exact inv
   split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
     cases step; exact inv
   split at step
-  · cases step; exact inv.variant _
+  · obtain ⟨_,_,step⟩ := bind_ok step
+    cases step; exact inv
+  split at step
+  · cases step; exact (inv.variant _ _).selected _ _
   split at step <;> try {cases step; exact inv}
   have valid := capture (path:=path) (pos:=i) (types:=Thunk.pure next.types) safe (words (physical safe i))
   generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.tokens lines[i]!) (Thunk.pure next.types) = d at step valid
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact declared inv (qualify_rows (located expanded valid) qual) dec
+  exact (declared inv (qualify_rows (located expanded valid) qual) dec).selected _ _
 
 end Projection
 

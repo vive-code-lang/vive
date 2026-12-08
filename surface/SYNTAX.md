@@ -1551,6 +1551,27 @@ write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
 If another opened prefix supplies `Phase`, select `types Lane: Phase`
 explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
+### Declare types under one public prefix
+
+Write `namespace types Sensor` before the first declaration in a family.
+It opens `types Sensor: *` and publishes the following types and code
+families under `Sensor`.
+
+```vive
+namespace types Sensor
+codes Field c columns width:u8
+  reading 4
+  flags 1
+struct Sample ..Field:word
+fn sensor_sample(x:word) -> :Sample
+  Sample(x, Field::flags.width)
+```
+
+`Sample` contains the fields `reading` and `flags` from `Field`. A caller
+imports `SensorSample` and `SensorField`. A second provider can use the
+same short names under its own prefix. The generated C header gives
+the caller `vv_obj_SensorSample` and `VIVE_CODES_SENSOR_FIELD`. [Source and packed providers](../core/tests/integration/packages/scoped_imports.py)
+
 ### Select calls from a procedure family
 
 List the short names you use in this file. Each name selects one

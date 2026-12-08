@@ -175,7 +175,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let hidden := Comments.hidden source
   let localNames ← LocalNames.read file source hidden types
   let types := types.insertMany localNames.types
-  let ctx : Headers.Context := {file,exportedOnly,types,locate,hidden,imported}
+  let ctx : Headers.Context := {file,exportedOnly,types,owned := localNames.owned,locate,hidden,imported}
   let out ← Rows.foldM source ctx.step {} {}
   let s := out.scope
   let calls := {s.calls with nominals := localNames.types, localTargets := localNames.targets}
@@ -493,16 +493,16 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (needed : Strin
       let .ok types := Surface.Frame.ColumnTypes.read ⟨r.number,words,file,1⟩ | return state
       return (state.1,types)
     let (_,_,kind :: raw :: _) := recordModifiers words | return state
-    let name := (raw.splitOn "<").head!
+    let name := r.qualify (raw.splitOn "<").head!
     unless needed name && !hidden.get.contains r.number do return state
-    if kind == "variant" then return (state.1.includeVariant ⟨r.number,words,file,1⟩,state.2)
+    if kind == "variant" then return (state.1.includeVariant ⟨r.number,words,file,1⟩ r.qualify,state.2)
     unless kind == "codes" do return state
     let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,words,file,1⟩ | return state
     let header : Line := ⟨r.number,["codes",name],file,1⟩
     let body := Surface.Frame.ColumnTypes.annotate state.2 raw.body
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
     let d := expansion.elim d (locateDeclaration · d)
-    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state.1 d | return state
+    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state.1 d r.owned.names | return state
     return (updated,state.2)
   index.1
 
@@ -648,7 +648,7 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
     let hidden := Thunk.mk fun _ => Comments.hidden src
     let names := rows.toList.filterMap fun row =>
       if !projectedCollection row.slice || hidden.get.contains row.number then none
-      else (lineTokens row.slice)[2]?.map (if staticCodes row.slice then Collection.codes else Collection.table)
+      else (lineTokens row.slice)[2]?.map fun n => if staticCodes row.slice then Collection.codes (row.qualify n) else Collection.table n
     let pending := if names.isEmpty then pending else pending.insert file (src,names)
     (index.add file (files.earlyProvider file rows (fun _ => true)),pending)
   (literal,Thunk.mk fun _ => files.projectionIndex (files.importedFamilies available · templates published) external literal pending)
@@ -680,13 +680,14 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
     let dims := Headers.dimensions src fun _ => expanded.get.toOption.join.map (·.source)
     if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups,expanded)
     if dims.counts.isEmpty then continue
-    for ts in dims.counts do families := Surface.Frame.Dimension.families ts families
+    for ts in dims.counts do
+      families := Surface.Frame.Dimension.families ts families (fun n => dims.owned.names.getD n n)
     requests := requests.push (file,dims)
   if requests.isEmpty then return {}
   let mut index : DeclarationIndex := {}
   for (file,rows,expanded) in providers do
     let mut groups := rows
-    if rows.any (fun r => staticCodes r.slice && (lineTokens r.slice)[2]?.any families.contains) then
+    if rows.any (fun r => staticCodes r.slice && (lineTokens r.slice)[2]?.any (families.contains ∘ r.qualify)) then
       if let .ok (some e) := expanded.get then groups := Headers.groups e.source
     index := index.add file (files.earlyProvider file groups families.contains)
   let mut result := {}
@@ -696,7 +697,8 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
     let imported := env.codes.includeDirect (index.headers.getD file {}).codes
     let own := codeHeaders file dims.localCases families.contains
     let lookup := fun n => imported.group? n <|> external.group? n
-    let codes := {own with indirect := some lookup}
+    let raw := {own with indirect := some lookup}
+    let codes := raw.inOwner dims.owned.names
     let names := dims.counts.foldl (Surface.Frame.Dimension.bind codes) {}
     result := result.insert file names
   return result

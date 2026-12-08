@@ -118,7 +118,7 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   split <;> try exact inv
   split <;> try exact inv
   split
-  · exact inv.variant _
+  · exact inv.variant _ _
   split <;> try exact inv
   split <;> try exact inv
   split <;> try exact inv
