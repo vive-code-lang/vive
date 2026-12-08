@@ -402,15 +402,17 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
     return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
   let no := refusalTarget callee.decl yes no
   let channel := callee.decl.capabilities.entry.ends
-  if !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx) then
-    let fault : Statement ← if e.faulty.contains name then do
-      pure (" if (status < 0) " ++ (← e.faultJump plans pc args)) else pure ""
-    return check ++ "{ struct vive_channel_observation saved = vive_channel_local; int status = " ++
-      invocation ++ "; vive_channel_local = saved;" ++ fault ++ " " ++ cond "status" yes no ++ " }"
-  unless e.faulty.contains name do
-    return check ++ cond invocation yes no
-  return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
-    " " ++ cond "status" yes no ++ " }"
+  let observe := !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx)
+  let signed := e.faulty.contains name
+  unless observe || signed do return check ++ cond invocation yes no
+  let save := if observe then "struct vive_channel_observation saved = vive_channel_local; " else ""
+  let restore := if observe then "vive_channel_local = saved; " else ""
+  let reply ← if signed then do
+    -- Success takes one branch even when refusal and fault need different cleanup.
+    let bad ← e.faultJump plans pc args
+    pure ("if (status > 0) " ++ go yes ++ " if (status < 0) " ++ bad ++ " " ++ go no)
+  else pure (cond "status" yes no)
+  return check ++ "{ " ++ save ++ "int status = " ++ invocation ++ "; " ++ restore ++ reply ++ " }"
 
 /-- A low product can fuse with its successor. Preserve the specialized
     high word in either instruction order, both on a spine and in a CFG. -/

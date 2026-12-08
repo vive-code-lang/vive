@@ -40,18 +40,13 @@ theorem disposed {label : String} (ok : dispose c ts = some label) : Scalar.Pars
   obtain ⟨rfl,val⟩ := quiet_path read
   exact ⟨jump,val⟩
 
-/-- The signed call first routes a negative status to a cleanup
-    path ending at return -1. Nonnegative results have the same
-    value/result convention as the ordinary boolean call. -/
+/-- A positive status succeeds, zero refuses and a negative status
+    transfers control to the caller's remaining-owner cleanup. -/
 def signedCall (c : Code) (ts : Tokens) : Option (Invocation × String) := do
   let .symbol "{" :: .name "int" :: .name status :: .symbol "=" :: ts := ts | none
-  let (name,args,.symbol ";" :: .name "if" :: .symbol "(" :: .name cmp :: .symbol "<" :: .number 0 ::
-      .symbol ")" :: ts) ← Scalar.Parser.callHeadWith Views.Call.Parser.operand ts | none
-  let (bad,.name "if" :: .symbol "(" :: .name flag :: .symbol ")" :: ts) ← Scalar.Parser.jump ts | none
-  let (yes,ts) ← Scalar.Parser.jump ts
-  let (no,[.symbol "}"]) ← Scalar.Parser.jump ts | none
+  let (name,args,.symbol ";" :: ts) ← Scalar.Parser.callHeadWith Views.Call.Parser.operand ts | none
   guard (Scalar.Lexer.identifier status && status != name && !c.worker.vars.any (·.name == status))
-  guard (status == cmp && status == flag)
+  let (yes,no,bad,[.symbol "}"]) ← Scalar.Parser.signedJumps status ts | none
   return (⟨⟨name,args,yes,no⟩,none⟩,bad)
 
 def guarded (c : Code) (ts : Tokens) : Option Invocation := do

@@ -67,6 +67,19 @@ def invocationWith {α : Type} (read : Tokens → Option (α × Tokens)) : Token
     let (label,rest) ← jump rest
     return (⟨sym,args,label,label⟩,rest)
 
+/-- Read all three destinations of a signed worker reply. Both tests
+    must use the result of the same call. Zero takes the last jump. -/
+def signedJumps (status : String) (ts : Tokens) : Option (String × String × String × Tokens) := do
+  let (yes,ts) ← test ">" ts
+  let (fault,ts) ← test "<" ts
+  let (no,ts) ← jump ts
+  return (yes,no,fault,ts)
+where
+  test (op : String) : Tokens → Option (String × Tokens)
+    | .name "if" :: .symbol "(" :: .name id :: .symbol cmp :: .number 0 :: .symbol ")" :: ts =>
+      if id == status && cmp == op then jump ts else none
+    | _ => none
+
 def callHead := callHeadWith actual
 def invocation := invocationWith actual
 

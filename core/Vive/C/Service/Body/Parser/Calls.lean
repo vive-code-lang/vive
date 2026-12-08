@@ -60,11 +60,6 @@ def callHead (vs : Vars) : Parse Call
     return ({symbol := fn,rows,args,yes := "",no := ""},ts)
   | _ => none
 
-private def negative (id : String) : Parse String
-  | .name "if" :: .symbol "(" :: .name v :: .symbol "<" :: .number 0 :: .symbol ")" :: ts =>
-    if id == v then jump ts else none
-  | _ => none
-
 private def sides (action : Call) (ts : Tokens) : Option (Call × Tokens) := do
   let (yes,ts) ← jump ts
   let (no,ts) ← jump ts
@@ -81,13 +76,12 @@ private def savedCall (vs : Vars) (ts : Tokens) : Option (Last × Tokens) := do
     | true,.name "vive_channel_local" :: .symbol "=" :: .name "saved" :: .symbol ";" :: ts => some ts
     | false,ts => some ts
     | _,_ => none
-  let (failure,ts) := match negative id ts with
-    | some (dst,ts) => (some dst,ts)
-    | none => (none,ts)
-  guard (failure.isNone || ty == "int")
+  if let some (yes,no,bad,.symbol "}" :: rest) := Scalar.Parser.signedJumps id ts then
+    guard (ty == "int")
+    return (.invoke {call with yes,no,fault := some bad,restoreFIFO},rest)
   let .name "if" :: .symbol "(" :: .name name :: .symbol ")" :: ts := ts | none
   guard (name == id)
-  let (site,.symbol "}" :: ts) ← sides {call with fault := failure,restoreFIFO} ts | none
+  let (site,.symbol "}" :: ts) ← sides {call with restoreFIFO} ts | none
   return (.invoke site,ts)
 
 def invocation (vs : Vars) : Parse Last
