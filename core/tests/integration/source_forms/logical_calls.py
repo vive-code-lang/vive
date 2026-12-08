@@ -771,7 +771,9 @@ private fn bump edit dst:mutview<word>, i, src:view<word> =>
 private fn current dst:mutview<word>, i => dst[i]
 
 private fn pair ..a:Region ..b:Region =>
-  before = bump(..a, i: 0)?
+  let update = fn() -> n
+    return bump(..a, i: 0)?
+  before = update()?
   after = bump(..b)?
   before + after
 

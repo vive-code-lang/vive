@@ -21,6 +21,7 @@ private def lookupReceiver (ctx : Context) (site : Source.Line) (spec stem : Str
 private def child (ctx : Context) (h : Header) (r : Inherited) : Core.Result (Context × Environment) := do
   let some owner := ctx.source.body.logical | throw "expected a logical closure scope"
   let exits ← h.exits owner.arithmetic owner.qualifier
+  let exits := exits.inheritInputs owner
   let source := {ctx.source with declaration := h.declaration
                                  signature := h.declaration.procedure.get!.frame
                                  body := {ctx.source.body with logical := some exits}}

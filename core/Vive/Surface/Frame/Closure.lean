@@ -106,8 +106,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let sig := h.declaration.procedure.get!.frame
   let scope := Std.HashSet.ofList (sig.formals.map (·.name))
   let logical ← liftM <| h.exits s.logical.get!.arithmetic s.logical.get!.qualifier
-  let logical := if logical.inputGroups.widths.isEmpty then
-    {logical with inputGroups := s.logical.get!.inputGroups} else logical
+  let logical := logical.inheritInputs s.logical.get!
   let mut types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let mut captures : Array Capture := #[]
   let mut names : Std.HashMap String String := {}

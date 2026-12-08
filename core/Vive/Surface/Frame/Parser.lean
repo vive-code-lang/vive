@@ -39,6 +39,14 @@ structure LogicalExits where
   inputGroups : Source.InputGroups := {}
   deriving Inhabited
 
+def LogicalExits.inheritInputs (child parent : LogicalExits) : LogicalExits := Id.run do
+  let outer := parent.inputGroups
+  if outer.widths.isEmpty then return child
+  let inner := child.inputGroups
+  if inner.widths.isEmpty then return {child with inputGroups := outer}
+  let visible := outer.paths.toList.filter (fun (_,path) => !inner.widths.contains path.head!)
+  return {child with inputGroups := .ofPaths (inner.paths.toList ++ visible)}
+
 def LogicalExits.canComplete (x : LogicalExits) (ok : Bool) (count : Nat) :=
   ok && !x.resultDefaults.isEmpty && count + x.resultDefaults.length == x.success.length
 
