@@ -129,10 +129,16 @@ private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × Lis
   unless e.proc.decl.locals.any (fun s => s.ty matches .named .. | .array ..) do return homes
   let mut candidates := []
   for h : pc in [:code.size] do
-    let .step op next _ := code[pc] | continue
+    let .step op next no := code[pc] | continue
     let some (tmp,fields) := (match op with
       | .inject i _ fs | .pack i fs => some (i,fs)
       | .move src i => some (i,[src])
+      | .call _ _ args _ => do
+        let some (.step (Operation.move tmp dst) ..) := code[next]? | none
+        guard (pc < next && dst ≥ e.argumentCount && e.slots[dst]!.origins.isNone &&
+          e.proc.occupancy.size == code.size && !e.proc.occupiedAt pc tmp &&
+          (no == next || !e.proc.occupiedAt no tmp) && args.contains tmp)
+        return (tmp,args)
       | _ => none) | continue
     unless tmp ≥ e.argumentCount && !e.slots[tmp]!.live &&
       (e.slots[tmp]!.ty matches .named .. | .array ..) do continue
@@ -157,7 +163,11 @@ private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × Lis
       match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
   for (pc,tmp,fields,dst,field) in candidates do
     unless uses[tmp]! == 2 && !shared.contains tmp && !shared.contains dst do continue
-    if field.isNone && dst ≥ e.argumentCount && !homes.contains dst then continue
+    -- A callee can write bytes before refusing. Its output can use a
+    -- vacant local, but cannot follow a constructor into a published result.
+    if code[pc]! matches .step (.call ..) .. then
+      if homes.contains dst then continue
+    else if field.isNone && dst ≥ e.argumentCount && !homes.contains dst then continue
     let (root,path) := homes.getD dst (dst,[])
     if root == tmp || e.proc.occupiedAt pc root || fields.contains root then continue
     homes := homes.insert tmp (root,field.elim path (· :: path))

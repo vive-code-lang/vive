@@ -59,6 +59,9 @@ def main():
         result = U()
         assert copied(10,c.byref(result)) and result.value == 34
         assert json.loads(run(TOOLS/'vive','run',HERE/'copy_elements.vive','copy_rows','10'))['result'] == 34
+        replace = native(root, 'replace_offset', U)
+        for seed, expected in [(0, 17), (9, 18), (1 << 63, 1 << 63)]:
+            assert replace(seed, c.byref(result)) and result.value == expected
         for x in [0, 1, 42, 2**64-1]:
             for fn, actuals, expected in [(projected, [x], 3), (whole, [x], x), (borrowed, [x], x),
                                           (held, [0,x], x), (held, [1,x], (x+1) % 2**64)]:

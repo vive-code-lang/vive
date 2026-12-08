@@ -144,6 +144,12 @@ For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust inte
 
 ## Native instructions and module selection
 
+A private local declared before a branch can receive a fresh record or array
+directly from a call in either arm. The compiler can reuse its storage if the
+local is vacant and the call succeeds directly into a move. In
+[`replace_offset`](../tests/integration/place_values/values.vive), the later
+call needs separate storage because refusal must preserve the previous value.
+
 Pass deployment CPU and optimization flags to Clang. The [optimizer report](optimizer.md#select-a-stage-or-worker) identifies the loop plans Vive selected before Clang compiled their C. The [floating-point adapter](../runtime/ieee_control.h) handles admission and restoration of the host floating environment.
 
 Write `private asm fn swap x:word -> y:word` for a leaf that reads

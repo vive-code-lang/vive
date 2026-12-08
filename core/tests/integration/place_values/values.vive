@@ -15,6 +15,20 @@ private proc offset in bits:word value?:Offset ok bits value err bits
   return ok
 end
 
+private fn make_offset(code:word) -> next:Offset
+  next = .(code)
+  if !code
+    drop next
+    fail
+
+fn replace_offset(seed:word) -> :word
+  let item:Offset
+  if seed then item = make_offset(seed)?
+  else item = make_offset(17)?
+  if try make_offset(seed *% 2, newer)
+    item = move newer
+  return item.bits
+
 private proc length in view:ref<owner> n?:word ok = n err =
   ref.len n view
   return ok
