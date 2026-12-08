@@ -329,6 +329,13 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let choice ← IO.FS.readFile "tests/integration/source_forms/local_choice.vive"
+  for source in [choice, choice.replace "=> if" "-> :word = if"] do
+    let (file,p) ← unit source
+    unless (← IO.ofExcept (runHostObserved p "main" [])).1.ok do throw (IO.userError "wrong local choice")
+    let q ← IO.ofExcept (p.procedure "choose")
+    let some (.step (.call pick ..) ..) := (q.code[0]? : Option Instr) | throw (IO.userError "missing local choice")
+    framedEdits (fileCatalog file p) p [(pick,"==","!="),(pick,"3","5"),(pick,"-","-%")]
   let predicates ← IO.FS.readFile "tests/integration/source_forms/column_predicates.vive"
   let (file,p) ← unit predicates
   framedEdits (fileCatalog file p) p [("choose","9","2"),("empty","&&","||")]

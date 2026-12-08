@@ -71,18 +71,29 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       if head.getLast?.any (·.val.text == "=>") then return ← after.insert (.arm head.dropLast body)
       throw s!"line {site.line}: unsupported '{kind}' block"
 
-/-- A value-bodied lexical function has one implicit return. Keep
-    the marker in the header because `=>` declares an anonymous result. -/
+/-- A bare conditional returns from either arm. A parenthesized
+    conditional is one expression and shares a single exit. -/
+private def returning? (value : Phrase) : Option Flow := do
+  let first ← value.head?
+  let site := first.val.toSite
+  let result : Part := ⟨site.token "return", by simp [Surface.Site.token]⟩
+  let finish := fun v => Flow.atom (result :: v)
+  unless first.val.text == "if" do return finish value
+  let ts := value.tokens.toArray
+  let yes ← Surface.Frame.Logical.Conditional.boundary ts ["then"]
+  let no ← Surface.Frame.Logical.Conditional.boundary ts ["else"]
+  guard (yes < no && no+1 < ts.size)
+  return .choose site ((value.take yes).drop 1)
+    [finish ((value.take no).drop (yes+1))] [finish (value.drop (no+1))]
+
+/-- Keep the marker in the header because `=>` declares an anonymous result. -/
 private def valueFunction? (words : Phrase) : Option Flow := do
   let ts := words.tokens.toArray
   let eq ← ts.findIdx? (·.text == "=")
   guard (Surface.Frame.Logical.Layout.Line.functionBinding ts eq)
   let marker ← Surface.Frame.Logical.bodyMarker? (ts.extract (eq+1) ts.size) true
   let split := eq+1+marker+1
-  let value := words.drop split
-  let first ← value.head?
-  let result : Part := ⟨first.val.toSite.token "return", by simp [Surface.Site.token]⟩
-  return .letFn (words.take split) [.atom (result :: value)]
+  return .letFn (words.take split) [← returning? (words.drop split)]
 
 private def statement (words : Phrase) : Flow :=
   match words with

@@ -1,0 +1,11 @@
+places: word
+fragment Select dst argument local pick
+  let pick = fn(x) => if x == 6 then x + 3 else x - 2
+  dst = pick(argument)?
+fn choose y -> result
+  expand Select result y
+fn main()
+  a := choose(6)?
+  b := choose(4)?
+  guard a == 9, b == 2
+  if try choose(1, missed) fail
