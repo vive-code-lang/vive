@@ -2713,12 +2713,16 @@ private fn score limit marker n => limit + marker * n
 private fn from_row(row(limit):&Window, n) => score(..row ..)?
 private fn adjust(edit row(limit):Window, n)
   limit += n
+private fn bump(edit cell:Cell)
+  cell.payload++
 fn caller(n) -> value bound result
   row := Window(Bounds<Cell>(Cell(3), 7), 11)
   adjust(edit row, n)?
   let rows:Window[2]
   array.fill rows row
   rows[1].first.payload += n
+  place active = rows[n & 1]
+  active.first.bump()?
   row = rows[1]
   copy := Window(..row)
   target := Target(..copy)
@@ -2729,6 +2733,7 @@ fn caller(n) -> value bound result
 """
     fn = export(work, source, [WORD])
     assert observe(fn, 4) == (7, 11, 103)
+    assert observe(fn, 3) == (7, 10, 79)
     check_framed(work)
 
     bad = work / "bad.vive"

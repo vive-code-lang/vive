@@ -348,6 +348,11 @@ index expression once, from left to right. Each use checks the current
 collection at that position, so the name follows a replacement moved
 into `cells`. A procedure header accepts a literal or a named word.
 
+The row name also exposes the fields its type selects. For example, if
+`Window` selects `first` from `span`, a `place row = windows[i]`
+lets you call `row.first.bump()?` on `windows[i].span.first` at the
+captured position.
+
 With [byte layouts](../core/std/byte_layouts.vive) imported, use
 `place next = data.LE16[i + 1]` to name the next 16-bit cell.
 `place next = data.u16le[i + 1]` starts one **byte** past offset `i`.

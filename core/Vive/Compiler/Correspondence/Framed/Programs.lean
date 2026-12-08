@@ -415,7 +415,7 @@ def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
   let values := c.source.body.members.valueNames? c.source.environment.shapes c.calls c.source.body.logical
-  let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings
+  let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings s.scope.fieldNames
   return ⟨values,c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
     fun n => (c.calls.lookup (resolveTarget c n)).toOption.join,

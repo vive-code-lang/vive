@@ -210,9 +210,12 @@ def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) :
 /-- Resolve child selections using the same place and index types as calls.
     The closure holds the lexical names visible when this statement starts. -/
 def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
-    (types bindings : Std.HashMap String String) (procedure : Std.HashMap String String := {}) : Option ValueNames :=
+    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {})
+    (procedure : Std.HashMap String String := {}) : Option ValueNames :=
   if shapes.selectedNames.isEmpty then symbols else
-    let find := fun root => shapes.placeType? types ((boundPlace? bindings procedure root).getD root)
+    let find := fun root =>
+      shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
+        shapes.indexedAliasType? aliases root
     let select := fun base name => do
       guard (shapes.selectedNames.contains name)
       (placeEvidence shapes find base).bind (shapes.selected? · name)
