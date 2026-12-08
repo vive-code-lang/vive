@@ -29,6 +29,8 @@ private def Edge.after (e : Edge) (bits : Nat) : Nat :=
 private def Edge.define (e : Edge) (i : Nat) (live : Bool) : Edge :=
   ⟨e.written ||| bit i, if live then e.live ||| bit i else e.live⟩
 
+def maskOf (indices : List Nat) := indices.foldl (fun b i => b ||| bit i) 0
+
 def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : Instr → Uses
   | .ret ok => {read := d.args.zipIdx.foldl (fun bits (s,i) =>
       if d.liveOnExit ok s then bits ||| bit i else bits) 0}
@@ -47,8 +49,8 @@ def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : I
           if let some parent := actual n then info := {info with parents := (i,parent) :: info.parents}
     return info
   | .step (.endLoans loans) .. =>
-    {read := loans.foldl (fun bits i => bits ||| bit i) 0
-     yes := loans.foldl (fun e i => e.define i false) ({} : Edge)}
+    let read := maskOf loans
+    {read, yes := {written := read}}
   | .step op .. =>
     let read := fun (u : Uses) i => {u with read := u.read ||| bit i}
     let info := op.foldOperands ({} : Uses) (fun u role i => match role with
@@ -147,25 +149,30 @@ open Vive.Analysis.BitClosure (close)
     | _ => 0
   u.read ||| next
 
-/-- A successor already includes every required parent. Reuse its set
-    only when all its bits are still in the current demand. -/
-@[inline] def retained (seed old : Nat) := if old &&& seed == old then old else 0
+/-- A successor already includes every required parent. Losing a
+    single slot preserves closure if none of its children survive. -/
+@[inline] def retained (children : Analysis.Links) (seed old : Nat) :=
+  let keep := old &&& seed
+  if keep == old then old else
+    let removed := old ^^^ keep
+    let i := removed.log2
+    if removed == 1 <<< i && (children.neighbors i).all (!keep.testBit ·) then keep else 0
 
 def transfer (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
-    (parents : Array (List Nat)) (pc : Nat) (live : Array Nat) :=
+    (parents children : Analysis.Links) (pc : Nat) (live : Array Nat) :=
   let ins := code[pc]!
   let seed := demands canRefuse ins info[pc]! live
   if seed == live[pc]! then seed else
     let known := match ins with
-      | .jump dst => retained seed live[dst]!
-      | .step op yes no => retained seed live[yes]! |||
-          (if yes != no && canRefuse op then retained seed live[no]! else 0)
+      | .jump dst => retained children seed live[dst]!
+      | .step op yes no => retained children seed live[yes]! |||
+          (if yes != no && canRefuse op then retained children seed live[no]! else 0)
       | _ => 0
     known ||| close parents (without seed known)
 
 def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
-    (parents : Array (List Nat)) : Array Nat :=
-  backwardBits code (transfer canRefuse code info parents)
+    (parents children : Analysis.Links) : Array Nat :=
+  backwardBits code (transfer canRefuse code info parents children)
 
 /-- A dispatch and its worker calls form one borrow scope. Carry lifetime
     ends across its internal edges to the four joined continuations. -/
@@ -238,14 +245,6 @@ def canRefuse (withoutErr : Std.HashSet String) : Op → Bool
 def localLoans (d : Proc) (slots : Array Slot) := slots.toList.zipIdx.filterMap fun (s,i) =>
   if i ≥ d.args.length && s.ty.isLoan && s.byteSource.isNone then some i else none
 
-def maskOf (indices : List Nat) := indices.foldl (fun b i => b ||| bit i) 0
-
-def childrenOf (size : Nat) (parents : Analysis.Links) : Analysis.Links := Id.run do
-  let mut children := Array.replicate size []
-  for (roots,i) in parents.toList.zipIdx do
-    for root in roots do children := children.modify root (i :: ·)
-  return children
-
 def restrictParents (tracked : Nat) (parents : Analysis.Links) : Analysis.Links :=
   parents.mapIdx fun i roots => if tracked.testBit i then roots.filter tracked.testBit else []
 
@@ -256,12 +255,13 @@ def Uses.narrow (tracked : Nat) (u : Uses) : Uses :=
 /-- Children can keep a local loan alive. Resolve the parent links of
     those children, then restrict masks and links to the tracked values. -/
 @[inline] def dependencies (can : Op → Bool) (d : Proc) (slots : Array Slot) (mask : Nat)
-    (code : Array Instr) (raw : Array Uses) : Array Uses × Analysis.Links :=
-  let parents := parentsOf slots raw
-  let tracked := close (childrenOf slots.size parents) mask
+    (code : Array Instr) (raw : Array Uses) : Array Uses × Analysis.Links × Analysis.Links :=
+  let parents : Analysis.Links := parentsOf slots raw
+  let children := Analysis.Links.transpose parents.size parents.neighbors
+  let tracked := close children mask
   let links := restrictParents tracked parents
   let info := retainPositions can d slots tracked code raw
-  (info.map (Uses.narrow tracked),links)
+  (info.map (Uses.narrow tracked),links,children)
 
 def collectLender (loans : Std.HashMap Nat Lender) (ins : Instr) :=
   if let .step op .. := ins then
@@ -288,8 +288,8 @@ def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (
   let lenders := code.foldl collectLender {}
   let canRefuse := canRefuse withoutErr
   let raw := code.map (uses callees body slots)
-  let (info,parents) := dependencies canRefuse d slots mask code raw
-  let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents)
+  let (info,parents,children) := dependencies canRefuse d slots mask code raw
+  let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents children)
   {slots,locals,mask,lenders,canRefuse,info,live,first}
 
 /-- Prepend a release at the end of the current graph, pointing to

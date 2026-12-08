@@ -22,11 +22,15 @@ structure Problem where
   code : Array Instr
   info : Array Uses
   parents : Links
+  children : Links
+  reverse : ∀ i j, j ∈ parents.neighbors i → i ∈ children.neighbors j
 
 def Problem.reads (g : Problem) (pc : Nat) := g.code[pc]!.successors
 def Problem.demand (g : Problem) (pc : Nat) (a : Array Nat) := demands g.can g.code[pc]! g.info[pc]! a
 def Problem.step (g : Problem) (pc : Nat) (a : Array Nat) := close g.parents (g.demand pc a)
-def Problem.live (g : Problem) := liveBefore g.can g.code g.info g.parents
+def Problem.advance (g : Problem) :=
+  transfer g.can g.code g.info g.parents g.children
+def Problem.live (g : Problem) := liveBefore g.can g.code g.info g.parents g.children
 
 def Feasible (can : Op → Bool) := ∀ op, can op → op.canTakeFailure
 
@@ -112,13 +116,29 @@ private theorem known_zero : Known ps seed 0 := by simp [Known,Bits.Subset,Close
 private theorem Known.union (a : Known ps seed x) (b : Known ps seed y) : Known ps seed (x ||| y) :=
   ⟨by simpa using a.1.union b.1,a.2.union b.2⟩
 
-private theorem retained_known (h : Closed ps old) : Known ps seed (retained seed old) := by
-  unfold retained
+private theorem retained_known (h : Closed g.parents old) :
+    Known g.parents seed (retained g.children seed old) := by
+  let keep := old &&& seed
+  let j := (without old seed).log2
+  change Known g.parents seed (if keep == old then old else
+    if without old seed == 1 <<< j && (g.children.neighbors j).all (!keep.testBit ·) then keep else 0)
+  have both i : keep.testBit i ↔ old.testBit i ∧ seed.testBit i := by simp [keep]
   split
   · rename_i eq
-    refine ⟨fun i hit => ?_,h⟩
-    rw [← beq_iff_eq.mp eq,Nat.testBit_and,Bool.and_eq_true] at hit
-    exact hit.2
+    exact ⟨fun i hit => ((both i).mp (by rwa [beq_iff_eq.mp eq])).2,h⟩
+  split
+  · rename_i ok
+    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,List.all_eq_true] at ok
+    obtain ⟨sole,unused⟩ := ok
+    refine ⟨fun i hit => ((both i).mp hit).2,?_⟩
+    intro i hit k edge
+    have oldK := h i ((both i).mp hit).1 k edge
+    by_cases still : seed.testBit k
+    · exact (both k).mpr ⟨oldK,still⟩
+    have missing := (without_iff old seed k).mpr ⟨oldK,still⟩
+    rw [sole,Nat.shiftLeft_eq,Nat.one_mul,Nat.testBit_two_pow,decide_eq_true_eq] at missing
+    subst k
+    simpa [hit] using unused i (g.reverse i j edge)
   · exact known_zero
 
 private theorem included : Subset bits (close ps bits) := fun _ h => BitClosure.close_iff.mpr (.root h)
@@ -138,8 +158,8 @@ private theorem Known.reuse (h : Known ps seed bits) :
   exact .inr (included _ ((without_iff ..).mpr ⟨hit,k⟩))
 
 private theorem agrees (live_ : ∀ j : Nat, Closed g.parents a[j]!) :
-    transfer g.can g.code g.info g.parents pc a = g.step pc a := by
-  simp only [transfer,Problem.step,Problem.demand]
+    g.advance pc a = g.step pc a := by
+  simp only [Problem.advance,transfer,Problem.step,Problem.demand]
   split
   · rename_i eq
     rw [beq_iff_eq.mp eq]
@@ -153,7 +173,7 @@ private theorem agrees (live_ : ∀ j : Nat, Closed g.parents a[j]!) :
 
 private theorem same_trace (run : Backward.Run ps g.step todo a xs b)
     (ready : ∀ v ∈ xs, v.input < v.state.size) (rows : ∀ j : Nat, Closed g.parents a[j]!) :
-    Backward.Run ps (transfer g.can g.code g.info g.parents) todo a xs b := by
+    Backward.Run ps g.advance todo a xs b := by
   induction run with
   | done => exact .done
   | skip eq _ ih => exact .skip ((agrees rows).trans eq) (ih (List.forall_mem_cons.mp ready).2 rows)
@@ -173,7 +193,7 @@ private theorem same_trace (run : Backward.Run ps g.step todo a xs b)
 /-- Reusing closed rows preserves every visit, even on a backedge. -/
 theorem accelerated (run : Backward.Run ps g.step todo (Array.replicate n 0) xs out)
     (ready : ∀ v ∈ xs, v.input < v.state.size) :
-    Backward.Run ps (transfer g.can g.code g.info g.parents) todo (Array.replicate n 0) xs out := by
+    Backward.Run ps g.advance todo (Array.replicate n 0) xs out := by
   apply same_trace run ready
   intro j
   by_cases h : j < n <;>

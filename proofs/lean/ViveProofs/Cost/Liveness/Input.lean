@@ -99,20 +99,9 @@ theorem inputs (slots : Array Slot) (raw : Array Uses) :
     simp
   exact ⟨by simpa using size,by simpa [zero] using cost⟩
 
-private theorem indexed (ps : Links) : ps.toList.zipIdx = (List.range ps.size).map (fun i => (ps.neighbors i,i)) := by
-  apply List.ext_getElem
-  · simp
-  intro i hi _
-  simp only [List.length_zipIdx,Array.length_toList] at hi
-  simp [hi]
-
-theorem children_eq (ps : Links) : childrenOf ps.size ps = transpose ps.size ps.neighbors := by
-  simp [childrenOf,Id.run,Links.transpose_eq,indexed,List.foldl_map]
-
 theorem children_spec (ps : Links) :
-    let kids := childrenOf ps.size ps
+    let kids := transpose ps.size ps.neighbors
     BitClosure.Targets ps.size kids ∧ Links.edges kids ≤ Links.edges ps := by
-  rw [children_eq]
   obtain ⟨_,cost,mem⟩ := Links.transpose_spec ps.size ps.neighbors
   exact ⟨fun i j e => ((mem i j).mp e).2.1,cost⟩
 
@@ -166,17 +155,11 @@ variable (a : Input)
 def width := a.slots.size
 def seed := maskOf (localLoans a.decl a.slots)
 def initial : Links := parentsOf a.slots a.raw
-def children := childrenOf a.width a.initial
+def children := transpose a.initial.size a.initial.neighbors
 def tracked := close a.children a.seed
 def population := Bits.count a.width a.tracked
 def links := occurrences a.slots a.raw
 def positioned := retainPositions a.can a.decl a.slots a.tracked a.code a.raw
-
-def problem : Problem :=
-  let (info,parents) := dependencies a.can a.decl a.slots a.seed a.code a.raw
-  ⟨a.can,a.code,info,parents⟩
-
-def transfers := a.problem.limit a.population
 
 private theorem roots : Inside a.width a.seed := fun _ e => local_index (mask_iff.mp e)
 
@@ -184,16 +167,31 @@ private theorem small : a.initial.size = a.width := (inputs a.slots a.raw).1
 
 private theorem child : BitClosure.Targets a.width a.children ∧ Links.edges a.children ≤ a.links := by
   obtain ⟨target,limit⟩ := children_spec a.initial
-  rw [a.small] at target limit
-  exact ⟨target,Nat.le_trans limit (inputs a.slots a.raw).2⟩
+  exact ⟨a.small ▸ target,Nat.le_trans limit (inputs a.slots a.raw).2⟩
 
 theorem tracked_inside : Inside a.width a.tracked := BitClosure.inside a.roots a.child.1
 
 theorem child_iff : j ∈ a.children.neighbors i ↔ i < a.width ∧ j < a.width ∧ i ∈ a.initial.neighbors j := by
-  rw [children,←a.small,children_eq]
+  rw [children,←a.small]
   exact (Links.transpose_spec a.initial.size a.initial.neighbors).2.2 i j
 
 theorem tracked_iff : a.tracked.testBit i ↔ BitClosure.Reaches a.children a.seed i := BitClosure.close_iff
+
+private theorem reverse (i j) (edge : j ∈ (restrictParents a.tracked a.initial).neighbors i) :
+    i ∈ a.children.neighbors j := by
+  by_cases hi : i < a.initial.size
+  · rw [restrict_at _ _ _ hi] at edge
+    split at edge <;> try contradiction
+    obtain ⟨parent,tracked⟩ := List.mem_filter.mp edge
+    exact a.child_iff.mpr ⟨a.tracked_inside j tracked,a.small ▸ hi,parent⟩
+  rw [Links.neighbors_invalid _ i (by simpa [restrictParents] using hi)] at edge
+  contradiction
+
+def problem : Problem :=
+  let rows := dependencies a.can a.decl a.slots a.seed a.code a.raw
+  ⟨a.can,a.code,rows.1,rows.2.1,rows.2.2,a.reverse⟩
+
+def transfers := a.problem.limit a.population
 
 theorem parent_bound : BitClosure.links a.problem.parents ≤ a.links :=
   Nat.le_trans (restricted a.initial a.tracked).2 (inputs a.slots a.raw).2

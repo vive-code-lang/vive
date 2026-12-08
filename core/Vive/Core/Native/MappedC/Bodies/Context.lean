@@ -74,7 +74,7 @@ private def needed (graph : Checked) (q : CheckedProc) : Array Nat :=
         (fun bits a => match a with | .lit _ => bits | .reg i => bits ||| 1 <<< i)
       {used with read}
     | _ => used
-  Check.LoanLiveness.liveBefore (·.canTakeFailure) q.code info (Array.replicate slots.size [])
+  Check.LoanLiveness.liveBefore (·.canTakeFailure) q.code info #[] #[]
 
 structure Context where
   proc : CheckedProc
