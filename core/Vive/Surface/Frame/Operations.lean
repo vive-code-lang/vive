@@ -297,6 +297,42 @@ def Callable.logicalGap (c : Callable) (before after : Nat) : Bool :=
         else inside && results.contains f.name
       | _ => false
 
+/-- A previous call followed by an unconditional return on success,
+    propagating refusal out of the procedure, cannot reach a later site. -/
+private def exits (words : List String) (next : Option Source.Instruction) : Bool :=
+  words.head? == some "call" && !(words.contains "->" || words.contains "else") &&
+    (next matches some (.text ["return", _]))
+
+def VacantOutputs.scan (saved : Option VacantOutputs) (sig : Source.Signature)
+    (body : Array α) (view : α → Source.Instruction) : VacantOutputs := Id.run do
+  let previous : VacantOutputs := match saved with
+    | some p => p
+    | none => {names := Std.HashSet.ofList (sig.formals.filterMap fun f => if f.live then none else some f.name)}
+  let mut names := previous.names
+  for i in [previous.through:body.size] do
+    if names.isEmpty then break
+    let some line := body[i]? | break
+    let op := view line
+    let words := op.words
+    if exits words (body[i+1]?.map view) then continue
+    if let .invoke call := op then
+      if call.binding.operands.isNone then
+        names := {}
+        break
+    for n in words do names := names.erase (n.splitOn ".").head!
+  return ⟨body.size,names⟩
+
+/-- Only newly introduced places and untouched output formals can take
+    the physical call. A nested field or capture has its own owner. -/
+def directTuple (known : Bool) (ty : Std.HashMap String String) (names : List String)
+    (prior : Option VacantOutputs) (scan : Option VacantOutputs → VacantOutputs) :
+    Bool × Option VacantOutputs := Id.run do
+  unless known && names.all placeName && Vive.allDistinct names do return (false,prior)
+  let existing := names.filter ty.contains
+  if existing.isEmpty then return (true,prior)
+  let used := scan prior
+  return (existing.all used.names.contains, some used)
+
 private def evaluatesForwarded (cursor : Cursor) : Bool :=
   match Surface.expression 1 cursor with
   | .ok (.call _ args) _ | .ok (.propagate _ (.call _ args)) _ => args.any evaluatesInput
@@ -315,10 +351,12 @@ def physicalArguments (callee : Callable) : Compile Bool := do
   let mut count := if ts[i]?.any (·.text == ")") then 0 else 1
   let mut places := true
   let mut compound := false
+  let mut ranges := 0
   let mut forwarded := none
   let mut mode := false
   while i < ts.size do
     let t := ts[i]!.text
+    if t == ".." && depth == 1 then ranges := ranges + 1
     if t == ".." && depth == 1 && ["(",","].contains ts[i-1]!.text &&
         ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then forwarded := some (count-1)
     if depth == 1 && ["(",","].contains ts[i-1]!.text && ["edit","move","&"].contains t &&
@@ -337,7 +375,14 @@ def physicalArguments (callee : Callable) : Compile Bool := do
           if mode then return false
           if !callee.logical then return true
           if places && !compound then
-            return !(suffix == some "?" && callee.logicalGap before (count-1-before))
+            unless suffix == some "?" && callee.logicalGap before (count-1-before) do return true
+            unless ranges == 1 do return false
+            let some names := callee.tupleNames? | return false
+            let st ← get
+            let (direct, vacantOutputs?) := directTuple st.singleVisit st.types (names.map st.path)
+              st.vacantOutputs? fun used => VacantOutputs.scan used st.signature st.lines (·.content)
+            modify fun s => {s with vacantOutputs?}
+            return direct
           return !evaluatesForwarded cursor
         if suffix != some "?" || !places || count != callee.frame.entry.length then return false
         return callee.frame.entry.all (fun f => f matches .slot _) &&

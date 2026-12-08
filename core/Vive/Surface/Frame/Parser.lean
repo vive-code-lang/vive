@@ -131,6 +131,13 @@ structure WorkerName where
 
 abbrev WorkerNames := Std.HashMap (WorkerKind × String) WorkerName
 
+/-- First uses of the caller's initially vacant places, up to the last
+    instruction inspected for a direct result binding. -/
+structure VacantOutputs where
+  through : Nat := 0
+  names : Std.HashSet String
+  deriving Inhabited
+
 structure State where
   observed : Option ObservedFrame := none
   procedure : String := ""
@@ -166,6 +173,7 @@ structure State where
   nested : Bool := false
   reserved : Std.HashSet String := {}
   assignmentTargets : Option (Std.HashSet String) := none
+  vacantOutputs? : Option VacantOutputs := none
   newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
   pastLabel : Bool := false
   loopTargets : List (String × String × Nat) := []

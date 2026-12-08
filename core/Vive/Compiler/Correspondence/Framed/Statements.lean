@@ -299,6 +299,14 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
     let before := op.operands.idxOf ".."
     let inputs := (suffix matches .edge .propagate) && op.windows?.isNone &&
       sig.logicalGap before (op.operands.length-1-before)
+    let mut inputs := inputs
+    if inputs && (args.toList.filter Surface.Frame.rangeArgument).length == 1 then
+      if let some names := sig.tupleNames? then
+        let st ← get
+        let (direct, vacantOutputs?) := Surface.Frame.directTuple st.singleVisit st.types (names.map st.scope.names.place)
+          st.vacantOutputs? fun used => Surface.Frame.VacantOutputs.scan used c.source.signature st.program.commands (·.2.instruction)
+        modify fun s => {s with vacantOutputs?}
+        inputs := !direct
     return if inputs || args.any marked || sig.logical && args.any Surface.Frame.evaluatesInput then some e else none
   let physical := (suffix matches .edge .propagate) && op.operands.length == sig.frame.entry.length &&
     sig.frame.formals.any (!·.live)
