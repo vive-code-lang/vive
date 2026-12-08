@@ -54,20 +54,23 @@ family IntegralFloat name format flush=false canonical=false
     static for I fraction in IEEE_{format}
       expand RoundIntegralBits I.bit_width fraction ..
 
-fragment AlignSignificand carrier fraction top
-  exponent := mag >> carrier(fraction)
-  fixed := ((mag & carrier(normal - 1)) | carrier(normal)) << carrier(top - fraction)
-  shift := (carrier(bias + top) -% exponent) & carrier(carrier.bit_width - 1)
-
-# Both directions accept negative inputs only in (-1, 0].
+# Both roundings accept negative inputs only in (-1, 0].
 static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
   fn convert x:f64 -> result:word
     bits = x.bits
-    expand BinaryFloatParts 64 52 word bits ..
-    mag < one => up && mag && !neg
+    if bits >= f64.msb_mask
+      guard bits < 0xbff0000000000000
+      return 0
+    bits == 0 => 0
+    bits < 0x3ff0000000000000 => up
     guard bits < 0x43f0000000000000  # 2^64
-    expand AlignSignificand word 52 63
-    return ((fixed - up) >> shift) + up
+    exponent = bits >> 52
+    significand = (bits & 0xfffffffffffff) | 0x10000000000000
+    # At this biased exponent and above, the entire significand is integral.
+    static let integral = f64.exponent_bias + f64.fraction_bits
+    exponent >= integral => significand << (exponent - integral)
+    # For positive m, ceil(m / 2^k) = floor((m - 1) / 2^k) + 1.
+    return ((significand - up) >> (integral - exponent)) + up
 
 fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncating
   fraction = format.fraction_bits
@@ -75,7 +78,9 @@ fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncati
   expand BinaryFloatParts format.bit_width fraction carrier bits ..
   # Reserve one bit for a rounding carry.
   top = capacity - 2 + truncating
-  expand AlignSignificand ..
+  exponent := mag >> carrier(fraction)
+  fixed := ((mag & carrier(normal - 1)) | carrier(normal)) << carrier(top - fraction)
+  shift := (carrier(bias + top) -% exponent) & carrier(carrier.bit_width - 1)
   mask := (1 << shift) - 1
   adjustment := (mask >> 1) + ((fixed >> shift) & 1)
   expand OutwardDirection neg
