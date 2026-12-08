@@ -41,7 +41,7 @@ def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : 
     let b := s.otherArm
     guard (!a.hasFloat && !b.hasFloat)
     guard (!a.body.reads.isEqv b.body.reads (fun x y => x.layout == y.layout) || a.body.tests.size != b.body.tests.size ||
-      (a.extremumPrefix.isSome && b.extremumPrefix.isSome && a.body.reads != b.body.reads))
+      (a.storedPrefix.isSome && b.storedPrefix.isSome && a.body.reads != b.body.reads))
   return choice
 
 def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)

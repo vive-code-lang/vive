@@ -164,7 +164,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let groups := Thunk.mk fun _ => Native.LoopLanes.grouping v
     let minimum := Native.LoopLanes.minimumCount v groups (if fitted then 1 else o.cost.lanes)
     let minimum := v.maskWidth?.getD minimum
-    let minimum := if v.extremumPrefix.isSome then v.groupWidth * Native.PrefixLanes.tiles else minimum
+    let minimum := match v.storedPrefix.map (·.output) with
+      | none => minimum
+      | some (.bitwise _) => Native.PrefixLanes.byteWidth
+      | some (.extrema _) => v.groupWidth * Native.PrefixLanes.tiles
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       (v.physicalSpans view.admittedByteLoans).map (fun span => s!"{window span} covers the prefix")
     if !v.tables.isEmpty then
@@ -176,7 +179,12 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       (v.tableConflicts view.admittedByteLoans table).map fun dst =>
         s!"table {slot table} and {slot dst} are disjoint"
     for output in laneOutputs do guards := guards ++ output.guards slot
-    if let some scan := v.extremumPrefix then
+    if let some scan := v.storedPrefix then
+      if scan.output matches .bitwise _ then
+        let tests := (v.withBatch Native.PrefixLanes.byteWidth).cSeparationTests "lane_count" slot arg view.admittedByteLoans
+        let extra := if scan.update.op == .band then [] else ["the incoming key fits u8"]
+        return {label := "bitwise byte prefix", guards := some (guards ++ tests ++ extra ++
+          ["the invariant XOR mask fits u8", "native vector shuffles are available"]), laneOutputs}
       let label := if scan.update.op == .greatest then "prefix maximum" else "prefix minimum"
       guards := guards ++ ["the incoming key and invariant operands fit u32",
         "native vector shuffles are available on a little-endian target"]

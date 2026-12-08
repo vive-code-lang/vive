@@ -437,7 +437,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let paired := plan.paired?
   let move := plan.fieldMove? e.admittedByteLoans
   let packed := move matches some .paired
-  let reversed := plan.extremumPrefix.isSome || (move matches some (.descending _))
+  let reversed := plan.storedPrefix.isSome || (move matches some (.descending _))
   let mut lines := #[]
   if let .batch width fromZero := coverage then
     let size := s!"UINT64_C({width})"
@@ -469,7 +469,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       let spans := if packed then plan.spans.map Span.paired else plan.spans
       for s in Span.endpoints spans do
         lines := lines.push (s.cClipPrefix arg (extent s.view) (reverse := reversed))
-  if let some scan := plan.extremumPrefix then
+  if let some scan := plan.storedPrefix then
     let some body := PrefixLanes.render? e plan scan arg place | return "{}"
     return block (lines ++ body)
   if let some transfer := plan.bulkTransfer? move then

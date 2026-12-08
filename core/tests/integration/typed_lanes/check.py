@@ -789,6 +789,28 @@ def word_frames():
     out = bytes(6) + bytes(n for n in range(4, 24) for _ in range(2)) + bytes(4)
     for row, count in [(3, 40), ((1 << 63) + 3, 41)]:
         yield Frame("double_row", (bytes(range(24)),), bytes(50), (row, count), count == 40, out)
+    # Carries cross vector boundaries. On a shifted write, the next
+    # group must see the bytes published by its predecessor.
+    bank = bytes((i * 37 + 3) % 256 for i in range(53))
+    for name, op in (("running_and", int.__and__), ("running_or", int.__or__), ("running_xor", int.__xor__)):
+        for src, dst, count, seed, mask in [
+            (0, 0, 49, 255, 255), (0, 1, 33, 11, 0), (1, 0, 33, 83, 42),
+            (0, 16, 50, 9, 0), (16, 0, 50, 25, 0), (0, 0, 32, full, 0),
+            (0, 0, 17, 256, 511), (0, 0, 17, 10, full),
+        ]:
+            state = seed
+            out = bytearray(bank)
+            ok = True
+            for i in range(count):
+                if max(src, dst) + i >= len(out):
+                    ok = False
+                    break
+                state = op(state, out[src + i])
+                if state ^ mask > 255:
+                    ok = False
+                    break
+                out[dst + i] = state ^ mask
+            yield Frame(name, (), bank, (src, dst, count, seed, mask), ok, bytes(out), state if ok else None)
     # A new peak at a group boundary, then a group whose peak never changes.
     raw = [3] * 16 + [91, 4] * 17 + [100]
     flipped = 1 << 31

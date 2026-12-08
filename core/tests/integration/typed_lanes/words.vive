@@ -92,3 +92,12 @@ instantiate FieldCopy(reverse_odd, u48le, 6, 0xfffffffffffffffa)
 fn checked_reverse src:bytes edit dst:mutbytes origin
   for i in ..dst.len
     dst[i] = src[origin +% 0xffffffffffffffff * i]
+
+static for name op in [running_and and, running_or or, running_xor xor]
+  fn name(edit bank:mutbytes, source target count seed mask:word) -> result:word
+    state = seed
+    for i in ..count
+      x = bank[source +% i]
+      op state state x
+      bank[target +% i] = state ^ mask
+    return state

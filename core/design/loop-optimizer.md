@@ -421,6 +421,22 @@ show that both paths produce every result of the ordered fold.
 The native compiler chooses how to implement the shuffles.
 Overlapping streams, wide inputs and the tail use the checked loop.
 
+### Save a running AND, OR or XOR
+
+[These byte scans](../tests/integration/typed_lanes/words.vive) combine
+each input with the previous result. They can apply an invariant XOR
+mask when writing. The next step always uses the unmasked result.
+
+The planner groups 16 consecutive bytes when the reads and writes can
+overlap safely. Each shuffle combines adjacent prefixes. For XOR, using
+the first byte twice would cancel it. The shuffles fill empty positions
+with zero instead. Complementing the bytes expresses AND as OR so it
+can use the same shuffles. The last byte supplies the carry into the
+next group. If the word operands are too wide or a write could change
+a later read within the group, the original loop preserves the order
+of accesses and any refusal. The [Lean proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+covers the prefix arithmetic. The C compiler implements the shuffles.
+
 ## What a region can change
 
 A complete tabulation counts as a single read when choosing

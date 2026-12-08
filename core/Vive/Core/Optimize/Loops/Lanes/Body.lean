@@ -66,15 +66,19 @@ structure StreamReads where
   choices : Array ReadChoice := #[]
   byView : Std.HashMap Nat ReadChoice := {}
 
-/-- An inclusive extremum feeds the only store. Its independent input
+inductive PrefixOutput where
+  | extrema (result : Value)
+  | bitwise (mask : Value)
+
+/-- An inclusive prefix feeds the only store. Its independent input
     precedes the update; its consumer has only the updated key and
     invariant words. The native group guards the word inputs at entry. -/
-structure ExtremumPrefix where
+structure StoredPrefix where
   site : Nat
   update : Reduction
   src : Span
   dst : Span
-  stored : Value
+  output : PrefixOutput
 
 def prefixBinary (op : Bin) (x y : Nat) : Bool :=
   match op with
@@ -83,14 +87,44 @@ def prefixBinary (op : Bin) (x y : Nat) : Bool :=
   | .shr => decide (x < UInt32.size ∧ y < 32)
   | _ => false
 
-private def Body.extremumPrefix? (body : Body) (cursors : Array Nat)
-    (r : Reduction) (site : Nat) : Option ExtremumPrefix := do
-  guard (r.op == .greatest || r.op == .least)
+/-- A contiguous byte scan consumes one byte, combines it with its previous
+    state and stores the new byte, optionally XORed with an invariant word.
+    Only the final byte-store test may depend on the carried state. -/
+private def Body.bitwiseMask? (body : Body) (cursors : Array Nat)
+    (r : Reduction) (site : Nat) (stored : Value) : Option Value := do
+  let .term i := r.value | none
+  guard (body.terms[i]! matches .read _)
+  let mask ← if stored == .term site then pure (.literal 0) else do
+      let .term j := stored | none
+      let .binary .xor a b := body.terms[j]! | none
+      if a == .term site then pure b else if b == .term site then pure a else none
+  let invariant (terms : Array Bool) : Value → Bool
+    | .literal _ => true
+    | .input k => !cursors.contains k && k != r.slot
+    | .term j => terms[j]!
+  let mut terms := #[]
+  for t in body.terms do
+    match t with
+    | .read _ => terms := terms.push false
+    | .binary op a b =>
+      -- The scalar mask keeps all 64 bits, so the vector shift bounds
+      -- do not apply. Use the same binary operators.
+      terms := terms.push (prefixBinary op 0 0 && invariant terms a && invariant terms b)
+    | _ => return ← none
+  guard (invariant terms mask && body.tests.all fun t => t.left == stored && t.acceptsUpper 255)
+  return mask
+
+private def Body.storedPrefix? (body : Body) (cursors : Array Nat)
+    (r : Reduction) (site : Nat) : Option StoredPrefix := do
   let [src] := body.reads.toList | none
   let [(dst,stored)] := body.fields.toList | none
-  guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient &&
-    src.layout == .u32le && (src.contiguous || src.descending) &&
-    dst.layout == .u32le && dst.contiguous)
+  guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient && dst.contiguous)
+  if r.op.isBitwise then
+    guard (src.layout == .u8 && dst.layout == .u8 && src.contiguous)
+    let mask ← body.bitwiseMask? cursors r site stored
+    return ⟨site,r,src,dst,.bitwise mask⟩
+  guard (r.op == .greatest || r.op == .least)
+  guard (src.layout == .u32le && (src.contiguous || src.descending) && dst.layout == .u32le)
   -- Wrapping arithmetic agrees in the low 32 bits. Comparisons,
   -- right shifts and the carried/stored values need the full word.
   let maxInput := fun (_ : Nat) => UInt32.size - 1
@@ -117,7 +151,7 @@ private def Body.extremumPrefix? (body : Body) (cursors : Array Nat)
       terms := terms.push (supported && t.operands.all (valid terms before))
   guard (valid terms false stored && small stored)
   guard (body.tests.all fun t => valid terms true t.left && t.acceptsUpper (upper t.left))
-  return ⟨site,r,src,dst,stored⟩
+  return ⟨site,r,src,dst,.extrema stored⟩
 
 /-- The same extent is used for costing, separation and native emission. -/
 inductive MapExtent where
@@ -158,7 +192,7 @@ structure Plan (p : CheckedProc) where
   transfer_eq : transfer = body.transfer? counter reductions wordBounds
   fittedMap : Bool
   fitted_eq : fittedMap = body.fittedMap wordBounds
-  extremumPrefix : Option ExtremumPrefix := none
+  storedPrefix : Option StoredPrefix := none
 
 /-- Storage in a packed lane can omit bits that no consumer observes.
     Forward range queries continue to describe the original Core value. -/
@@ -613,14 +647,14 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     if lap.body.terms[i]!.changesFPStatus then guard terms[i]!
   let ok := fun | Value.input i => fixed i | .literal _ => true | .term k => terms[k]!
   guard (writes.all (fun w => ok w.2) && reductions.all (fun r => ok r.value))
-  let scan : Option ExtremumPrefix ←
+  let scan : Option StoredPrefix ←
     if lap.body.tests.all (fun t => ok t.left && ok t.right) &&
         lap.body.fields.all (fun (_,v) => ok v) then pure none
     else do
       guard (writes.isEmpty && !streams.fitsPresence && streams.choices.isEmpty)
       let [r] := reductions.toList | none
       let some (.term site) := lap.frame[r.slot]! | none
-      some <$> lap.body.extremumPrefix? cursors r site
+      some <$> lap.body.storedPrefix? cursors r site
   guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
@@ -779,9 +813,9 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
     if let some (plan,_) := arm none then return .inl plan
   let (yes,condition) ← arm (some true)
   let some test := condition | return .inl yes
-  guard (yes.fittedMap || yes.extremumPrefix.isSome)
+  guard (yes.fittedMap || yes.storedPrefix.isSome)
   let (no,condition) ← arm (some false)
-  guard ((yes.fittedMap && no.fittedMap) || (yes.extremumPrefix.isSome && no.extremumPrefix.isSome))
+  guard ((yes.fittedMap && no.fittedMap) || (yes.storedPrefix.isSome && no.storedPrefix.isSome))
   guard (condition.any (test.agrees ·) && yes.naturalBatch == no.naturalBatch)
   return .inr ⟨test,yes,no⟩
 
@@ -918,7 +952,7 @@ def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
     maps can avoid a runtime envelope test when custody proves separation. -/
 def Plan.needsBacking (plan : Plan p) : Bool :=
   plan.transfer.isNone && !plan.body.stores.isEmpty &&
-    (!plan.fittedMap || plan.hasFloat || plan.extremumPrefix.isSome || plan.stridedMapCandidate ||
+    (!plan.fittedMap || plan.hasFloat || plan.storedPrefix.isSome || plan.stridedMapCandidate ||
       (plan.mapExtent matches .batch ..) || plan.splitsWords)
 
 /-- An arbitrary table index can depend on a store from any earlier lap.

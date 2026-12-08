@@ -514,17 +514,19 @@ theorem Combine.comm (op : Combine) (a b : UInt64) : op.eval a b = op.eval b a :
   all_goals
     simp [Combine.eval,Combine.apply,IR.Bin.eval,UInt64.add_comm,UInt64.xor_comm,UInt64.or_comm,UInt64.and_comm]
 
+theorem Combine.assoc (op : Combine) (a b c : UInt64) :
+    op.eval (op.eval a b) c = op.eval a (op.eval b c) := by
+  cases op
+  case least | greatest =>
+    apply UInt64.toNat_inj.mp
+    simp only [Combine.least_nat,Combine.greatest_nat,Nat.min_assoc,Nat.max_assoc]
+  all_goals simp [Combine.eval,Combine.apply,IR.Bin.eval, UInt64.add_assoc, UInt64.xor_assoc,
+    UInt64.or_assoc, UInt64.and_assoc]
+
 /-- Grouped accumulators begin at the identity and join the live word only on commit. -/
 theorem Combine.group_fold (op : Combine) (words : List UInt64) (initial : UInt64) :
     words.foldl op.eval initial = op.eval initial (words.foldl op.eval op.identity) := by
-  letI : Std.Associative op.eval := ⟨by
-    intro a b c
-    cases op
-    case least | greatest =>
-      apply UInt64.toNat_inj.mp
-      simp only [Combine.least_nat,Combine.greatest_nat,Nat.min_assoc,Nat.max_assoc]
-    all_goals simp [Combine.eval,Combine.apply,IR.Bin.eval, UInt64.add_assoc, UInt64.xor_assoc,
-      UInt64.or_assoc, UInt64.and_assoc]⟩
+  letI : Std.Associative op.eval := ⟨op.assoc⟩
   have neutral : op.eval initial op.identity = initial := by rw [op.comm,op.left_identity]
   conv => lhs; rw [← neutral]
   exact List.foldl_assoc
@@ -753,11 +755,6 @@ theorem prefixBinary_projects (op : Bin) (x y : UInt64) (a b : Nat) (hx : x.toNa
 
 variable (op : Combine) (read : Nat → UInt64)
 
-private theorem assoc (h : op = .least ∨ op = .greatest) (x y z : UInt64) :
-    op.eval (op.eval x y) z = op.eval x (op.eval y z) := by
-  rcases h with rfl | rfl <;> apply UInt64.toNat_inj.mp
-  all_goals simp only [Combine.least_nat, Combine.greatest_nat, Nat.min_assoc, Nat.max_assoc]
-
 private theorem idem (h : op = .least ∨ op = .greatest) (x : UInt64) :
     op.eval x x = x := by
   rcases h with rfl | rfl <;> apply UInt64.toNat_inj.mp
@@ -783,14 +780,13 @@ private def ending : Nat → Nat → UInt64
 
 variable (h : op = .least ∨ op = .greatest)
 
-include h in
 private theorem splitWindow (a b j : Nat) :
     ending op read (a + b) j = op.eval (ending op read a (j-b)) (ending op read b j) := by
   induction b generalizing j with
   | zero => simp [ending, neutral]
   | succ b ih =>
     have sub : j - 1 - b = j - (b + 1) := by omega
-    rw [Nat.add_succ, ending, ih, sub, assoc op h, ending]
+    rw [Nat.add_succ, ending, ih, sub, op.assoc, ending]
 
 include h in
 private theorem round_window (r j : Nat) : round op read r j = ending op read (2^r) j := by
@@ -799,7 +795,7 @@ private theorem round_window (r j : Nat) : round op read r j = ending op read (2
     simp only [round, Nat.pow_zero, ending]
     rw [op.comm, neutral]
   | succ r ih =>
-    rw [round, ih, ih, op.comm, ← splitWindow op read h, Nat.pow_succ]
+    rw [round, ih, ih, op.comm, ← splitWindow op read, Nat.pow_succ]
     congr 1
     omega
 
@@ -821,7 +817,7 @@ private theorem covers (seed : UInt64) (k j : Nat) (fits : j < k) :
     cases k with
     | zero => omega
     | succ k =>
-      rw [ending, Nat.succ_sub_one, ← assoc op h, ih k (by omega)]
+      rw [ending, Nat.succ_sub_one, ← op.assoc, ih k (by omega)]
       rfl
 
 include h in
@@ -831,6 +827,50 @@ include h in
 theorem carried (seed : UInt64) (r j : Nat) (fits : j < 2^r) :
     op.eval (round op read r j) seed = ordered op read seed (j+1) := by
   rw [op.comm, round_window op read h, covers op read h seed _ _ fits]
+
+/-- The byte shuffles fill lanes before the first input with the
+    identity. This also works for non-idempotent operators such as XOR. -/
+def paddedRound : Nat → Nat → UInt64
+  | 0, j => read j
+  | r+1, j => op.eval (paddedRound r j)
+      (if j < 2^r then op.identity else paddedRound r (j - 2^r))
+
+private theorem padded_window (r j : Nat) :
+    paddedRound op read r j = ending op read (min (2^r) (j+1)) j := by
+  induction r generalizing j with
+  | zero =>
+    rw [paddedRound, Nat.pow_zero, Nat.min_eq_left (by omega), ending, ending, op.left_identity]
+  | succ r ih =>
+    by_cases h : j < 2^r
+    · rw [paddedRound, if_pos h, neutral, ih, Nat.pow_succ]
+      congr 1
+      omega
+    · rw [paddedRound, if_neg h, ih, ih, Nat.min_eq_left (by omega), op.comm, ← splitWindow, Nat.pow_succ]
+      congr 1
+      omega
+
+private theorem exactWindow (seed : UInt64) (j : Nat) :
+    op.eval seed (ending op read (j+1) j) = ordered op read seed (j+1) := by
+  induction j with
+  | zero => simp only [ending, op.left_identity, ordered]
+  | succ j ih =>
+    rw [ending, Nat.succ_sub_one, ← op.assoc, ih]
+    rfl
+
+theorem padded_carried (seed : UInt64) (r j : Nat) (fits : j < 2^r) :
+    op.eval (paddedRound op read r j) seed = ordered op read seed (j+1) := by
+  rw [op.comm, padded_window, Nat.min_eq_right (by omega), exactWindow]
+
+/-- A zero-filled OR scan on complemented inputs implements AND, with
+    a complemented carry and complemented publication mask. -/
+theorem complemented_and (seed : UInt64) (n : Nat) :
+    ~~~(ordered .band read seed n) = ordered .bor (fun j => ~~~(read j)) (~~~seed) n := by
+  have flip (x y : UInt64) : ~~~(x &&& y) = (~~~x) ||| (~~~y) := by bv_decide
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    simp only [ordered, Combine.eval, Combine.apply, IR.Bin.eval]
+    rw [flip, ih]
 
 /-- When comparing the incoming lanes with the carry yields no improvement,
     there is one value for every prefix in the group. -/

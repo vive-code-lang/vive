@@ -50,15 +50,15 @@ private def scanExpr? (arg : Arg → String) (t : Term) : Option String := do
     return s!"({y} ^ ((V)({c}) & ({x} ^ {y})))"
   | _ => none
 
-private def shuffle (n : Nat) (x : String) (indices : Nat → Nat) :=
+private def shuffle (n : Nat) (x : String) (indices : Nat → Nat) (other := x) : String :=
   let lanes := String.intercalate "," ((List.range n).map (fun j => toString (indices j)))
-  s!"__builtin_shufflevector({x},{x},{lanes})"
+  s!"__builtin_shufflevector({x},{other},{lanes})"
 
 /-- Prefixes within a vector are independent of the carry from the preceding
     group. Saturating subtraction repeats the first lane where a shuffle
     would go past the boundary, which is valid for an idempotent operation. -/
 private def vector? (plan : Plan p) (arg : Arg → String) (place : Nat → String)
-    (scan : ExtremumPrefix) (used : Array Bool) (guards : List String) : Option (Array String) := do
+    (scan : StoredPrefix) (stored : Value) (used : Array Bool) (guards : List String) : Option (Array String) := do
   let n := plan.groupWidth
   let rounds := Nat.log2 n
   guard (n == 2^rounds)
@@ -75,7 +75,7 @@ private def vector? (plan : Plan p) (arg : Arg → String) (place : Nat → Stri
   let mut suffix := #[]
   let seed ← scanWord arg (.input r.slot)
   let key ← scanWord arg r.value
-  let result ← scanWord arg scan.stored
+  let result ← scanWord arg stored
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
     if let .read span := node then
@@ -109,8 +109,52 @@ private def vector? (plan : Plan p) (arg : Arg → String) (place : Nat → Stri
   return lines ++ #[s!"      lane_count -= {count};","    } while (lane_count >= " ++ toString count ++ ");",
     s!"    {place r.slot} = prev[0];","  }"]
 
-def render? (e : Emitter) (plan : Plan e.proc) (scan : ExtremumPrefix)
-    (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
+def byteWidth := 16
+
+/-- Each round combines two adjacent prefixes, carrying the last byte
+    into the next vector. Complementing both inputs turns AND into OR,
+    so every shuffle can fill the low lanes with zero. -/
+private def bitwise? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
+    (mask : Value) (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
+  let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
+  let value : Value → String
+    | .literal n => arg (.lit n)
+    | .input i => s!"((uint64_t)({arg (.reg i)}))"
+    | .term i => s!"flip{i}"
+  let used := plan.body.liveTerms [mask]
+  let mut lines := #[]
+  for i in [:used.size] do
+    unless used[i]! do continue
+    let .binary op a b := plan.body.terms[i]! | none
+    lines := lines.push s!"  const uint64_t flip{i} = {C.binary op (value a) (value b)};"
+  let state := place scan.update.slot
+  let test := s!"lane_count >= {byteWidth}"
+  let check := [s!"{value mask} <= UINT8_MAX"]
+  let invert := scan.update.op == .band
+  let checks := if invert then check else check ++ [s!"{state} <= UINT8_MAX"]
+  let checks := checks ++ (plan.withBatch byteWidth).cSeparationTests "lane_count" place arg e.admittedByteLoans
+  let test := String.intercalate " && " (test :: checks)
+  let complement := fun (x : String) => if invert then "(uint8_t)~(" ++ x ++ ")" else "(uint8_t)(" ++ x ++ ")"
+  let merge := if scan.update.op == .xor then "^=" else "|="
+  let output := complement (value mask)
+  lines := lines ++ #[s!"  if ({test}) " ++ "{",
+    s!"    typedef uint8_t V __attribute__((vector_size({byteWidth})));", "    const V zero = {0};",
+    s!"    V prev = zero + {complement state};", s!"    const V flip = zero + {output};",
+    "    do {", "      V x;", s!"      (memcpy)(&x, {address scan.src}, sizeof(V));"]
+  if invert then lines := lines.push "      x = ~x;"
+  for j in [:Nat.log2 byteWidth] do
+    let stride := 2^j
+    let shifted := shuffle byteWidth "x" (fun k => if k < stride then byteWidth else k - stride) "zero"
+    lines := lines.push s!"      x {merge} {shifted};"
+  lines := lines ++ #[s!"      x {merge} prev;",
+    "      const V out = x ^ flip;", s!"      (memcpy)({address scan.dst}, &out, sizeof(V));",
+    s!"      prev = {shuffle byteWidth "x" (fun _ => byteWidth-1)};"]
+  for i in plan.cursors do lines := lines.push s!"      {place i} += {byteWidth};"
+  return lines ++ #[s!"      lane_count -= {byteWidth};","    } while (lane_count >= " ++ toString byteWidth ++ ");",
+    s!"    {state} = {complement "prev[0]"};","  }"]
+
+private def extrema? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
+    (result : Value) (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
   let mut guards := []
   if (plan.disjoint? e.admittedByteLoans scan.src.view scan.dst.view).isNone then
     let a := place scan.src.view
@@ -125,8 +169,17 @@ def render? (e : Emitter) (plan : Plan e.proc) (scan : ExtremumPrefix)
       for v in plan.body.terms[i]!.operands do
         if let .input j := v then inputs := j :: inputs
   for i in inputs.eraseDups do guards := s!"{arg (.reg i)} <= UINT32_MAX" :: guards
-  let code ← vector? plan arg place scan used guards
-  return #["#if !defined(VV_LANES_PORTABLE) && VV_HAS_BUILTIN(__builtin_shufflevector) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__"] ++
-    code ++ #["#endif"]
+  vector? plan arg place scan result used guards
+
+def render? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
+    (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
+  let condition := "#if !defined(VV_LANES_PORTABLE) && VV_HAS_BUILTIN(__builtin_shufflevector)"
+  let (guard_,body) ← match scan.output with
+    | .bitwise mask => do
+      pure (condition, ← bitwise? e plan scan mask arg place)
+    | .extrema result => do
+      let le := " && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__"
+      pure (condition ++ le, ← extrema? e plan scan result arg place)
+  return #[guard_] ++ body ++ #["#endif"]
 
 end Vive.Core.Native.PrefixLanes
