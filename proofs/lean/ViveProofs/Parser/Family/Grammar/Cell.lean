@@ -218,7 +218,7 @@ private theorem markedItems (valid : Schema g) (j : Joined ts i end_) (head : Ho
     | one _ no => contradiction
     | hole h => exact (mark h).seq (tailItems valid rest follows pieces (by omega))
 
-private theorem composedPart (valid : Schema g) (p : NamePart ts i j text) :
+private theorem composedPart (valid : Schema g) (src : Atom (token (point ts i))) (p : NamePart ts i j text) :
     Syntax g word (point ts i) (point ts j) ∨ Syntax g (ref "family-name") (point ts i) (point ts j) := by
   cases p with
   | plain fit h => exact .inl (name valid (by rw [point_eq fit]; exact h))
@@ -235,28 +235,28 @@ private theorem composedPart (valid : Schema g) (p : NamePart ts i j text) :
     | more item follows rest =>
       cases item with
       | one fit _ =>
-        have first := name (s:=point ts i) valid (by rw [point_eq fit]; exact id)
+        have first := name valid (src.name (by simp [Vive.Surface.Frame.Family.indexSymbol,point_eq fit,id]))
         exact first.present.seq (markedItems (i:=i+1) valid rest h pieces (by omega))
       | hole first => exact Syntax.absent.seq ((mark first).seq (tailItems valid rest follows pieces (by omega)))
 
-private theorem parts_ (valid : Schema g) (p : NamePart ts i j text) :
+private theorem parts_ (valid : Schema g) (src : Atom (token (point ts i))) (p : NamePart ts i j text) :
     Syntax g parts (point ts i) (point ts j) :=
-  ((composedPart valid p).elim Syntax.left Syntax.right).seq .none
+  ((composedPart valid src p).elim Syntax.left Syntax.right).seq .none
 
-private theorem nameArgument (valid : Schema g) (p : Composed ts i j text) :
+private theorem nameArgument (valid : Schema g) (src : ∀ i, Atom (token (point ts i))) (p : Composed ts i j text) :
     Syntax g (ref "family-symbol") (point ts i) (point ts j) := by
   cases p with
   | single first =>
-    exact ((parts_ valid first).seq .none).grant (valid.cells _ (.seq parts (many selection)) (by simp [values]))
+    exact ((parts_ valid (src _) first).seq .none).grant (valid.cells _ (.seq parts (many selection)) (by simp [values]))
   | @qualified mid a _ b head m c member =>
     have bound := member.bounds
-    have lhs := parts_ valid head
+    have lhs := parts_ valid (src _) head
     have colon : Syntax g (literal ":") (point ts mid) (point ts (mid+1)) :=
       Syntax.literal (by rw [point_eq (by omega)]; exact m)
     have next : Syntax g (literal ":") (point ts (mid+1)) (point ts (mid+2)) :=
       Syntax.literal (by rw [point_eq (by omega)]; exact c)
     apply Syntax.grant _ (valid.cells _ composedCode (by simp [values]))
-    exact lhs.seq (colon.seq (next.seq ((composedPart valid member).elim Syntax.left (fun h => h.left.right))))
+    exact lhs.seq (colon.seq (next.seq ((composedPart valid (src _) member).elim Syntax.left (fun h => h.left.right))))
 
 private theorem syntactic (valid : Schema g) (src : Input s) (h : Argument bare s v t) :
     Syntax g actual s t := by
@@ -264,7 +264,7 @@ private theorem syntactic (valid : Schema g) (src : Input s) (h : Argument bare 
   split at h
   · rename_i joined
     obtain ⟨_,rfl⟩ := h
-    have raw := nameArgument valid (composed joined)
+    have raw := nameArgument valid (fun _ => src.at_ rfl) (composed joined)
     have parsed := raw.grant (valid.cells "family-constant" (ref "family-symbol") (by simp [values]))
     exact (parsed.grant (valid.forms _ cell (by simp [named]))).focus rfl rfl rfl rfl
   unfold Grouped at h
