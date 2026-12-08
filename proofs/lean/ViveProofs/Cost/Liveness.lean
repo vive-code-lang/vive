@@ -25,7 +25,7 @@ structure Problem where
 
 def Problem.reads (g : Problem) (pc : Nat) := g.code[pc]!.successors
 def Problem.demand (g : Problem) (pc : Nat) (a : Array Nat) := demands g.can g.code[pc]! g.info[pc]! a
-def Problem.step (g : Problem) := transfer g.can g.code g.info g.parents
+def Problem.step (g : Problem) (pc : Nat) (a : Array Nat) := close g.parents (g.demand pc a)
 def Problem.live (g : Problem) := liveBefore g.can g.code g.info g.parents
 
 def Feasible (can : Op → Bool) := ∀ op, can op → op.canTakeFailure
@@ -89,10 +89,104 @@ theorem Ready.rules (ok : Ready g slots) : Backward.Rules g.code.size slots g.re
   intro pc _ a b sub
   apply BitClosure.monotone
   intro i hit
-  rw [demands_iff] at hit ⊢
+  rw [Problem.demand,demands_iff] at hit ⊢
   rcases hit with local_ | ⟨dst,e,h⟩
   · exact .inl local_
   exact .inr ⟨dst,e,sub dst (successor ok.refusal e) i h⟩
+
+private def Closed (ps : Links) (mask : Nat) :=
+  ∀ i, mask.testBit i → ∀ j ∈ ps.neighbors i, mask.testBit j
+
+private theorem closed_close : Closed ps (close ps bits) :=
+  fun _ hit _ edge => BitClosure.close_iff.mpr (.step (BitClosure.close_iff.mp hit) edge)
+
+private theorem Closed.union (a : Closed ps x) (b : Closed ps y) : Closed ps (x ||| y) := by
+  intro i hit j edge
+  simp only [Nat.testBit_or,Bool.or_eq_true] at hit ⊢
+  exact hit.imp (fun h => a i h j edge) (fun h => b i h j edge)
+
+private def Known (ps : Links) (seed bits : Nat) := Subset bits seed ∧ Closed ps bits
+
+private theorem known_zero : Known ps seed 0 := by simp [Known,Bits.Subset,Closed]
+
+private theorem Known.union (a : Known ps seed x) (b : Known ps seed y) : Known ps seed (x ||| y) :=
+  ⟨by simpa using a.1.union b.1,a.2.union b.2⟩
+
+private theorem retained_known (h : Closed ps old) : Known ps seed (retained seed old) := by
+  unfold retained
+  split
+  · rename_i eq
+    refine ⟨fun i hit => ?_,h⟩
+    rw [← beq_iff_eq.mp eq,Nat.testBit_and,Bool.and_eq_true] at hit
+    exact hit.2
+  · exact known_zero
+
+private theorem included : Subset bits (close ps bits) := fun _ h => BitClosure.close_iff.mpr (.root h)
+
+/-- Paths from retained bits stay in the known set. Other paths can
+    start in the remainder, including paths that reach a known bit. -/
+private theorem Known.reuse (h : Known ps seed bits) :
+    bits ||| close ps (without seed bits) = close ps seed := by
+  apply Subset.eq
+  · have rest : Subset (without seed bits) seed := fun _ hit => ((without_iff ..).mp hit).1
+    simpa using (h.1.trans (included (ps := ps))).union (BitClosure.monotone (ps := ps) rest)
+  apply BitClosure.least _ (h.2.union closed_close)
+  intro i hit
+  simp only [Nat.testBit_or,Bool.or_eq_true]
+  by_cases k : bits.testBit i
+  · exact .inl k
+  exact .inr (included _ ((without_iff ..).mpr ⟨hit,k⟩))
+
+private theorem agrees (live_ : ∀ j : Nat, Closed g.parents a[j]!) :
+    transfer g.can g.code g.info g.parents pc a = g.step pc a := by
+  simp only [transfer,Problem.step,Problem.demand]
+  split
+  · rename_i eq
+    rw [beq_iff_eq.mp eq]
+    exact included.eq (BitClosure.least (Subset.refl _) (live_ pc))
+  apply Known.reuse
+  split
+  · exact retained_known (live_ _)
+  · apply Known.union (retained_known (live_ _))
+    split <;> first | exact retained_known (live_ _) | exact known_zero
+  · exact known_zero
+
+private theorem same_trace (run : Backward.Run ps g.step todo a xs b)
+    (ready : ∀ v ∈ xs, v.input < v.state.size) (rows : ∀ j : Nat, Closed g.parents a[j]!) :
+    Backward.Run ps (transfer g.can g.code g.info g.parents) todo a xs b := by
+  induction run with
+  | done => exact .done
+  | skip eq _ ih => exact .skip ((agrees rows).trans eq) (ih (List.forall_mem_cons.mp ready).2 rows)
+  | @grow pc a rest xs out ne _ ih =>
+    refine .grow (by rwa [agrees rows]) ?_
+    rw [agrees rows]
+    obtain ⟨here,more⟩ := List.forall_mem_cons.mp ready
+    apply ih more
+    intro j
+    by_cases same : j = pc
+    · subst j
+      rw [Backward.put _ _ _ here]
+      exact closed_close
+    rw [Backward.other _ _ _ _ same]
+    exact rows j
+
+/-- Reusing closed rows preserves every visit, even on a backedge. -/
+theorem accelerated (run : Backward.Run ps g.step todo (Array.replicate n 0) xs out)
+    (ready : ∀ v ∈ xs, v.input < v.state.size) :
+    Backward.Run ps (transfer g.can g.code g.info g.parents) todo (Array.replicate n 0) xs out := by
+  apply same_trace run ready
+  intro j
+  by_cases h : j < n <;>
+    simp [getElem!_def,Array.getElem?_replicate,h,Closed,show (default : Nat) = 0 from rfl]
+
+theorem live_eq (ok : Ready g slots) :
+    g.live = Vive.Analysis.Backward.solve g.code.size g.reads g.step := by
+  obtain ⟨_,c⟩ := Backward.solved ok.rules
+  apply Backward.Run.result (accelerated c.trace ?_)
+  intro v hv
+  have front := c.fronts v hv
+  rw [front.valid.1]
+  exact front.ready _ List.mem_cons_self
 
 inductive Needed (g : Problem) : Nat → Nat → Prop where
   | read (here : site < g.code.size) (hit : g.info[site]!.read.testBit slot) : Needed g site slot
@@ -118,6 +212,7 @@ private theorem Sound.transfer (h : Sound g a) (ok : Ready g slots) (here : pc <
   | step _ link ih => exact .parent ih link
 
 private theorem sound (ok : Ready g slots) : Sound g g.live := by
+  rw [live_eq ok]
   obtain ⟨_,c⟩ := Backward.solved ok.rules
   apply c.preserves (p := Sound g)
   · refine ⟨by simp,fun pc hi => ?_⟩
@@ -131,7 +226,9 @@ private theorem sound (ok : Ready g slots) : Sound g g.live := by
   rw [Backward.other _ _ _ _ same] at hit
   exact s.2 j hj _ hit
 
-theorem least (ok : Ready g slots) : Backward.Least g.code.size slots g.step g.live := Backward.fixed_point ok.rules
+theorem least (ok : Ready g slots) : Backward.Least g.code.size slots g.step g.live := by
+  rw [live_eq ok]
+  exact Backward.fixed_point ok.rules
 
 private theorem complete (ok : Ready g slots) (needed : Needed g pc i) : g.live[pc]!.testBit i := by
   have eq (pc : Nat) (h : pc < g.code.size) :
@@ -163,7 +260,7 @@ theorem Problem.limit_le (g : Problem) (slots : Nat) : g.limit slots ≤ g.code.
   simpa [Backward.edges,Problem.reads] using Worklist.total_le (n := g.code.size) (f := fun pc => (g.reads pc).length)
     (g := fun _ => 2) (fun pc _ => fanout g.code[pc]!)
 
-/-- Slots visited by the parent traversal inside a single transfer. -/
+/-- Slots visited when the reference transfer closes the entire demand. -/
 def expanded (g : Problem) (slots : Nat) (v : Visit) :=
   (List.range slots).filter (g.step v.input v.state).testBit
 
@@ -186,9 +283,24 @@ private theorem inner (ok : Ready g slots) (pc_ : v.input < g.code.size)
   have valid := BitClosure.inside roots ok.targets
   obtain ⟨ys,run,c,len,width,links⟩ := BitClosure.measured roots ok.targets
   have p : ys.length = pops g slots v := by
-    simpa [Bits.count,List.countP_eq_length_filter,pops,expanded,Problem.step,transfer,Problem.demand] using len
+    simpa [Bits.count,List.countP_eq_length_filter,pops,expanded,Problem.step] using len
   have t : BitClosure.tests g.parents ys = tests g slots v := c.cost valid _
   exact ⟨ys,run,c,p,t,p ▸ width,t ▸ links⟩
+
+/-- Starting the parent walk on a subset of the demand can revisit a
+    retained bit, but it never charges a child twice or reaches new bits. -/
+theorem Inner.remainder (h : Inner g slots v ys) (sub : Subset seed (g.demand v.input v.state)) :
+    ∃ zs, BitClosure.Run g.parents ⟨seed,seed⟩ zs (close g.parents seed) ∧
+      zs.length ≤ pops g slots v ∧ BitClosure.tests g.parents zs ≤ tests g slots v := by
+  obtain ⟨zs,run,c⟩ := BitClosure.traversal g.parents seed
+  have reached : ∀ i ∈ zs, i ∈ ys := fun i hit => (h.exact_.visited i).mpr
+    (BitClosure.monotone sub i ((c.visited i).mp hit))
+  have bound (price : Nat → Nat) : Worklist.weight price zs ≤ Worklist.weight price ys :=
+    Worklist.within c.once (fun i hit _ => reached i hit)
+  refine ⟨zs,run,?_,?_⟩
+  · simpa [h.length] using bound (fun _ => 1)
+  rw [← h.cost]
+  exact bound _
 
 structure Work (g : Problem) (slots : Nat) (xs : List Visit) : Prop where
   traversal : Backward.Certificate g.code.size slots g.reads g.step xs
@@ -197,8 +309,9 @@ structure Work (g : Problem) (slots : Nat) (xs : List Visit) : Prop where
   expansions : Worklist.weight (pops g slots) xs ≤ g.limit slots * slots
   tests : Worklist.weight (tests g slots) xs ≤ g.limit slots * BitClosure.links g.parents
 
-/-- Account for both nested loops in the production backward phase.
-    The budgets count transfers, expanded slots and parent tests. -/
+/-- The accelerated solver makes the same visits. The inner counts are
+    exact for full closure and bound expansions and parent tests when
+    propagation skips the walk or closes a subset of the demand. -/
 theorem measured (ok : Ready g slots) : ∃ xs, Work g slots xs := by
   obtain ⟨xs,c⟩ := Backward.solved ok.rules
   have time := c.bound.1

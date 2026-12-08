@@ -147,9 +147,21 @@ open Vive.Analysis.BitClosure (close)
     | _ => 0
   u.read ||| next
 
+/-- A successor already includes every required parent. Reuse its set
+    only when all its bits are still in the current demand. -/
+@[inline] def retained (seed old : Nat) := if old &&& seed == old then old else 0
+
 def transfer (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents : Array (List Nat)) (pc : Nat) (live : Array Nat) :=
-  close parents (demands canRefuse code[pc]! info[pc]! live)
+  let ins := code[pc]!
+  let seed := demands canRefuse ins info[pc]! live
+  if seed == live[pc]! then seed else
+    let known := match ins with
+      | .jump dst => retained seed live[dst]!
+      | .step op yes no => retained seed live[yes]! |||
+          (if yes != no && canRefuse op then retained seed live[no]! else 0)
+      | _ => 0
+    known ||| close parents (without seed known)
 
 def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents : Array (List Nat)) : Array Nat :=

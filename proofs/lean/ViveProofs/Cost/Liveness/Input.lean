@@ -239,8 +239,7 @@ theorem valid (graph : Targets code) :
     Ready a.problem a.width :=
   Input.ready _ (feasible quiet) graph (by simp [input])
 
-/-- The measured solve is the one consumed by the release planner.
-    The final pass also extends the live range across paired workers. -/
+/-- The release planner extends the accelerated solution across paired workers. -/
 theorem planned (callees quiet d code) :
     let a := input callees quiet d code
     let g := a.problem
@@ -280,8 +279,10 @@ def Accounted (a : Input) := ∃ first xs, Budget a first xs
 theorem accounted (a : Input) (ok : Ready a.problem a.width) : Accounted a := by
   obtain ⟨first,trace,found,pop,_,link⟩ := BitClosure.measured a.roots a.child.1
   obtain ⟨xs,run⟩ := measured ok
-  have time : xs.length ≤ a.transfers := run.traversal.transfers_le
-    (fun _ hi => Bits.count_mono (a.solution ok hi) _)
+  have time : xs.length ≤ a.transfers := by
+    apply run.traversal.transfers_le
+    rw [← live_eq ok]
+    exact fun _ hi => Bits.count_mono (a.solution ok hi) _
   refine ⟨first,xs,ok,trace,found,pop,Nat.le_trans link a.child.2,run,time,?_,?_⟩
   · refine Nat.le_trans (Worklist.weight_le _ xs ?_) (Nat.mul_le_mul_right _ time)
     intro v mem
