@@ -318,7 +318,7 @@ fn odds(start, stop) =>
 
 ### Products, field names and edits
 
-`struct` gives public plain data C layout, `copy` and `forget`. Replace `private struct` with `private record Pair a b:word derive copy forget`. Even records of words require disposal. Register `using` or derive `forget`. Owned fields restrict permissions. `repr C` fixes layout including padding. Define wire encoding separately. `private record Item read id:word seal:word` exposes only id for reading. Equality requires visible, comparable fields and skips padding. Avoid keywords as field names. Use `total` for a sum because `r.sum` fails to parse.
+`struct` is public with C layout, `copy` and `forget`. Use `private record Pair a b:word derive copy forget`. Records lacking `forget` need disposal. Owned fields restrict permissions. `repr C` includes padding. Specify wire encoding separately. `private record Item read id:word seal:word` exposes only id. Equality needs visible, comparable fields and ignores padding. Avoid keywords like `sum` in field names.
 
 `region.vive`
 
@@ -351,11 +351,13 @@ fn measure(dx dy:word) -> :word
 | Fill remaining fields with checked zeroes | `Region(..0)`, `let cells:Point[4] = ..0` |
 | Copy selected fields | `x y := ..p` or `x := p.x` |
 | Name fields as places | `place ..p`, `place p(x y)`, `place horizontal = p.x` |
-| Open header fields | `..p:&Point` skips explicitly bound names. `edit p(x):Point` selects x. |
-| Update in order | `set p(x, y: x + 1)` takes x from the local x |
+| Open header fields | `fn distance(..p:&Point) -> :word`, `fn reset(edit p(x):Point)` |
+| Update in order | `set p(x, y: x + 1)` reads local x |
 | Transfer fields | `pack pair left right`, `unpack pair left right` with appropriate live sources and vacant destinations |
 
-Under `with edit item as ..` edit disjoint fields by name. Both exits restore the record with prior edits. `place cell = rows[i]` saves i once. Every use addresses that position in the **current** collection. An alias holds no loan. A reference holds a loan. A copy preserves a snapshot.
+In `fn reset(edit ..p:Point, x:word)`, `y = x` assigns the argument to `p.y`. Parameters, results and explicit selections outrank wildcards. Select fields to resolve competing wildcards.
+
+`with edit item as ..` opens disjoint fields. Both exits retain prior edits. `place cell = rows[i]` saves i and follows that position in the **current** collection. Aliases hold no loan, references borrow and copies preserve snapshots.
 
 ### Borrow a field of an unknown type
 
