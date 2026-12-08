@@ -988,6 +988,18 @@ lane is 255 exactly when one of those results is infinite or NaN.
 One comparison then covers them all. Other results keep their own
 checks. [Example with two squared values](../tests/integration/typed_lanes/maps.vive)
 
+A packed store of up to 32 bits can use just the low word through
+several additions, multiplications, subtractions or bitwise operations.
+The planner follows the uses backward. A selection passes the required
+width to its two arms and keeps the original words for its comparison.
+Addresses, shifts, checked exits and live register writes also keep
+their operands. In [`shared_product`](../tests/integration/typed_lanes/maps.vive),
+the first product decides a comparison against the largest 32-bit word,
+while only the low word of the second product reaches the destination.
+The packed emitter can use a narrow multiply for the second product.
+[Demand analysis](../Vive/Core/Optimize/Loops/Lanes/Widths.lean),
+[modular arithmetic](../Vive/Core/LowWordBounds.lean)
+
 At the loop header the checked frame says which scalars can carry
 values from one iteration to the next. The lane planner retains those
 scalars, the formals and any addressable places. When the loop writes

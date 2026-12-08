@@ -139,6 +139,8 @@ structure Plan (p : CheckedProc) where
   cursors : Array Nat
   reductions : Array Reduction
   writebacks : Array (Nat × Value)
+  fullWords : Thunk (Array Bool)
+  full_eq : fullWords.get = body.fullWords ranges.get reductions writebacks
   /-- The largest required byte extent for each indexed table. -/
   tables : List (Nat × Nat)
   origins : Std.HashMap Nat Backing
@@ -153,6 +155,13 @@ structure Plan (p : CheckedProc) where
   fittedMap : Bool
   fitted_eq : fittedMap = body.fittedMap wordBounds
   extremumPrefix : Option ExtremumPrefix := none
+
+/-- Storage in a packed lane can omit bits that no consumer observes.
+    Forward range queries continue to describe the original Core value. -/
+def Plan.laneRep (plan : Plan p) (v : Value) : WordRep :=
+  match v.wordRep plan.ranges.get, v with
+  | .word, .term i => if plan.fullWords.get[i]! then .word else .unsigned32
+  | rep, _ => rep
 
 /-- Predicates still requiring group validation within the clipped prefix. -/
 def Plan.pendingTests (plan : Plan p) : Array Test :=
@@ -202,6 +211,8 @@ def Plan.fitInputs (plan : Plan p) (stored : StoredWord.Plan p) (retained : Head
   if !pending.all (fun t => t.acceptsUpper (t.left.boundWith bounds upper)) then return plan
   let body := { plan.body with tests := #[] }
   return { plan with
+    fullWords := Thunk.mk fun _ => body.fullWords plan.ranges.get plan.reductions plan.writebacks
+    full_eq := rfl
     body
     transfer := body.transfer? plan.counter plan.reductions plan.wordBounds
     transfer_eq := rfl
@@ -571,8 +582,10 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
   let tables ← body.tableExtents? bounds ty ok
-  let plan : Plan p := ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
-    cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,streams,⟨cmp,left,right,yes,no,h⟩,none,.separate,
+  let ranges := Thunk.mk fun _ => body.wordRanges
+  let full := Thunk.mk fun _ => body.fullWords ranges.get reductions writes
+  let plan : Plan p := ⟨head,counter,limit,body,bounds,rfl,ranges,rfl,
+    cursors,reductions,writes,full,rfl,tables,{},64+4*members.size-lap.mapperSteps,streams,⟨cmp,left,right,yes,no,h⟩,none,.separate,
     body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl,scan⟩
   if scan.isSome then guard tables.isEmpty
   return (plan,decision)

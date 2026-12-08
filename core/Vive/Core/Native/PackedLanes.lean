@@ -15,7 +15,7 @@ open Loops.Lanes
 
 private def ctype (r : WordRep) := if r == .word then "vv_ieee_lane_words" else "vv_ieee_lane_u32"
 
-private def representation (plan : Plan p) (v : Value) := v.wordRep plan.ranges.get
+private def representation (plan : Plan p) (v : Value) := plan.laneRep v
 
 private def convert (x ty : String) := s!"__builtin_convertvector({x}, {ty})"
 

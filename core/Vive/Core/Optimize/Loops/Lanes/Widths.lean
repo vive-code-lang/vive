@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Expression
+import Vive.Core.LowWordPlan
 
 namespace Vive.Core.Loops.Lanes
 
@@ -72,5 +73,33 @@ def WordRanges.push (s : WordRanges) (term : Term) : WordRanges :=
 
 def Body.wordRanges (body : Body) : WordRanges :=
   body.terms.foldl WordRanges.push {}
+
+private def demand (full : Array Bool) : Value → Array Bool
+  | .term i => full.set! i true
+  | _ => full
+
+/-- An observation of a low word can pass through modular operations
+    (LowWord.modular_congr) and either arm of a selection. The selection's
+    predicate, each checked exit, all addresses and shifts still use the
+    original operands. A result known to fit in UInt32 is already exact. -/
+def Body.fullWords (body : Body) (ranges : WordRanges) (reductions : Array Reduction)
+    (writes : Array (Nat × Value)) : Array Bool := Id.run do
+  let mut full := Array.replicate body.terms.size false
+  for (dst,v) in body.fields do
+    if dst.layout.bytes > 4 then full := demand full v
+  for t in body.tests do full := demand (demand full t.left) t.right
+  for r in reductions do full := demand full r.value
+  for (_,v) in writes do full := demand full v
+  for k in [:body.terms.size] do
+    let i := body.terms.size - k - 1
+    let node := body.terms[i]!
+    if !full[i]! || (Value.term i).wordRep ranges == .unsigned32 then
+      if let .binary op .. := node then
+        if LowWord.modular op then continue
+      if let .select t .. := node then
+        full := demand (demand full t.left) t.right
+        continue
+    full := node.operands.foldl demand (full.set! i true)
+  return full
 
 end Vive.Core.Loops.Lanes

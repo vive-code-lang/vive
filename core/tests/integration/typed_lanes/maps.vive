@@ -78,6 +78,14 @@ fn pair_exponents(a b:bytes, edit dst:mutbytes, n:word)
     right = f32.inf.bits & (y * y).bits
     dst.f32le[pos] = f32(max(left right) >> 23)
 
+fn shared_product(src:bytes, edit dst:mutbytes, n:word)
+  for i in ..n
+    x := src.f32le[4 * i]
+    wide = (x + x).bits *% 9
+    adjusted = wide *% 3 +% 19
+    select.lt value u32.max wide adjusted 23
+    dst.u32le[4 * i] = value.low
+
 fragment SumRows sources
   static expand src in sources
     sum_{src} := src.f32le[0]

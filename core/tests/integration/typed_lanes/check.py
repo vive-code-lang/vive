@@ -204,6 +204,17 @@ def map_frames():
     yield Frame("ordered_sums", (a, b, c, d, e[:-1]), dst, (7,), False, dst)
     yield Frame("ordered_sums", (a, b, c, d, e), dst[:9], (7,), False, expected[:8] + dst[8:9])
 
+    # The second product is used at 32 bits, but its input also
+    # decides a comparison that can distinguish values above 2**32.
+    values = [0.0, 1.0, 2.0, -1.0] * 5
+    src = struct.pack("<20f", *values)
+    result = []
+    for x in values:
+        bits, = struct.unpack("<I", struct.pack("<f", x + x))
+        wide = bits * 9
+        result.append((wide * 3 + 19) % 2**32 if wide >= 2**32 else 23)
+    yield Frame("shared_product", (src,), bytes(len(src)), (len(values),), True, struct.pack("<20I", *result))
+
     # One dense seed per lane. The first nonzero cell can occur in the
     # second half of a probe word. Keep 2**24 + 1 - 2**24 in order.
     tile = bytes([173]) * 16
