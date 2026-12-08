@@ -25,7 +25,7 @@ private def frame (owner : Bool) : Proc :=
   let defs := Definitions.build p
   let f := defs.facts r
   let plan := Ordered.select {records := [],procs := [p]} p r f defs (.pure f) (fun _ => false)
-    (.pure (SSA.WordFacts.contextOf p #[])) (.pure {})
+    (.pure (SSA.WordFacts.contextOf p #[])) (.pure {}) none
   let some (.counted _ variants) := plan.offer | return false
   let some c := variants[0]? | return false
   let some w := c.fit.windows[0]? | return false
