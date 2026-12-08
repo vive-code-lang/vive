@@ -27,7 +27,22 @@ theorem name : Types.Declaration b.procedure.name ⟨p.name,p.params,p.keyParams
 
 theorem parameters : p.args.map (·.name) = b.procedure.frame.formals.map Formal.name := by
   obtain ⟨_,_,c,_,_,_,_,_,_,rfl⟩ := typed
-  exact c.formals.1
+  exact (entry_names _ _).trans c.formals.1
+
+/-- Both exits retain the provider's declared results after any
+    receiver origin is supplied to the indirect worker. -/
+theorem exits (ok : Bool) :
+    let s := Vive.Frontend.providerFrame v.types.resolve (some b.target) b.procedure.frame
+    Resolved.Outputs v.types.resolve p.params p.args s.entry
+      (if ok then s.ok else s.err) (if ok then p.yes else p.no) := by
+  obtain ⟨n,base,c,_,_,_,_,_,_,rfl⟩ := typed
+  change Resolved.Outputs _ base.params (entryArgs _ base.args) _ _ (if ok then base.yes else base.no)
+  have params : base.params = n.params := by rw [c.result]
+  rw [params]
+  unfold entryArgs
+  split
+  · exact (c.exits ok).resolved
+  · exact c.exits ok
 
 theorem named (args : ∀ f ∈ b.procedure.frame.formals, Header.Name f.name) : Named p.args := by
   intro s mem

@@ -63,7 +63,7 @@ theorem procedure (h : Templates s) (read : Vive.Frontend.procedure s.resolve rs
   obtain ⟨sig,_,read⟩ := bind_ok read
   obtain ⟨_,made,read⟩ := bind_ok read
   let frame := Vive.Frontend.providerFrame s.resolve raw.nativeLeaf sig
-  let enabled := raw.nativeLeaf.isNone && (!raw.isMethod || frame.inlineOpen)
+  let enabled := (!raw.isMethod && raw.nativeLeaf.isNone) || frame.inlineOpen
   have args := resolved_origins frame _ enabled (header h (of_mapError made))
   split at read
   · cases read; exact args
