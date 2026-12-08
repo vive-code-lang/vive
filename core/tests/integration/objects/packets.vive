@@ -4,6 +4,12 @@ import ../../../std/swap.vive
 type Samples = array<i16,3>
 record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
 
+struct Reading tag:u8 values:word[4] ready:u8
+
+fn reset(edit r:Reading)
+  drop r
+  r = ..0
+
 struct PacketKey id:u16 tag:i16
 
 fn exchange_key a b:PacketKey index:word -> prior current:PacketKey

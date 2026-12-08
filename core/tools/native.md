@@ -150,6 +150,11 @@ local is vacant and the call succeeds directly into a move. In
 [`replace_offset`](../tests/integration/place_values/values.vive), the later
 call needs separate storage because refusal must preserve the previous value.
 
+A record or array result can receive a single typed zero initializer
+when a sequence of checked operations constructs zeros and the layout
+has no padding or restricted fields. For example, [`reset`](../tests/integration/objects/packets.vive)
+uses field stores to keep the caller's padding bytes intact.
+
 Pass deployment CPU and optimization flags to Clang. The [optimizer report](optimizer.md#select-a-stage-or-worker) identifies the loop plans Vive selected before Clang compiled their C. The [floating-point adapter](../runtime/ieee_control.h) handles admission and restoration of the host floating environment.
 
 Write `private asm fn swap x:word -> y:word` for a leaf that reads

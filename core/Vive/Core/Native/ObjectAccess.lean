@@ -56,11 +56,14 @@ private def privateSnapshot (e : Emitter) (dst : Nat) (index : Arg) : Bool :=
     | .lit _ => true
     | .reg i => !(e.fieldHomes[i]?.any (·.1 == dst))
 
-/-- Only a private, whole-object destination can use a typed initializer.
-    A mapped field may share a home or have caller-owned padding. -/
+/-- A mapped field can share a home. A whole argument can use a typed
+    initializer only when the object has no caller-owned padding. -/
 def zero? (e : Emitter) (pc dst yes : Nat) : Option Statement := do
-  guard (dst >= e.argumentCount && !e.fieldHomes.contains dst && e.zeroConstructions.get.contains pc)
-  return s!"{e.place dst} = VV_ZERO({e.layout.ctype e.slots[dst]!.ty}); " ++ go yes
+  guard (!e.fieldHomes.contains dst && e.zeroConstructions.get.contains pc)
+  let ty := e.slots[dst]!.ty
+  if dst < e.argumentCount then
+    guard ((ObjectShape.byteLayoutOf e.graph.records ty).toOption.any Prod.snd)
+  return s!"{e.place dst} = VV_ZERO({e.layout.ctype ty}); " ++ go yes
 
 /-- A successful read at limit - 1 bounds an upcoming traversal by limit.
     Follow its SSA definition, which is shared across copies and labels. -/

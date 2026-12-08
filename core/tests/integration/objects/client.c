@@ -3,6 +3,7 @@
 #include "vive_core.h"
 #include "vive_exchange_key.h"
 #include "vive_make.h"
+#include "vive_reset.h"
 #include "vive_sample.h"
 #include "vive_lookup.h"
 #include "vive_fill_prefix.h"
@@ -72,6 +73,14 @@ int main(void) {
     uint64_t size, alignment;
     assert(vive_packet_page(&size, &alignment));
     assert(size == sizeof(Page) && alignment == _Alignof(Page));
+    vv_obj_Reading reading;
+    memset(&reading, 0xab, sizeof reading);
+    assert(vive_reset(&reading));
+    for (size_t i = 0; i < sizeof reading; ++i) {
+        bool field = i == 0 || (i >= offsetof(vv_obj_Reading, field_values) &&
+                                i <= offsetof(vv_obj_Reading, field_ready));
+        assert(((unsigned char *)&reading)[i] == (field ? 0 : 0xab));
+    }
     uint64_t padded, restricted;
     assert(vive_row_patterns(&padded, &restricted) && padded == 1 && restricted == 0);
     uint64_t row_size, slice_size, view_align, ref_size;
