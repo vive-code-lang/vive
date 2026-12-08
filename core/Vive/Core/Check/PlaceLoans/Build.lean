@@ -57,7 +57,7 @@ private theorem applied (loans : PlaceLoans) (op : Op) (notAll : refreshAll op =
   · congr 1
     funext i r
     simp only [f,applyOne,changeMany,Bool.or_eq_true,beq_iff_eq]
-    by_cases same : old[i]! = next[i]! <;> by_cases done : r.fst.contains i <;> simp [same,done]
+    by_cases same : old[i]! = next[i]! <;> by_cases done : r.fst.contains i <;> simp [same,done,replaceParents,Id.run]
   · rw [List.forIn_yield_eq_foldl]
 
 private theorem writes_mem (single : refreshAll op = false) : i ∈ writes op ↔ touches op i := by

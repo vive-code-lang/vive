@@ -58,6 +58,13 @@ def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Ar
 @[inline] def PlaceLoans.writes (op : Op) := op.foldOperands [] (fun changed role i => match role with
   | .read | .address => changed | _ => i :: changed) (fun acc _ => acc)
 
+@[inline] def PlaceLoans.replaceParents (loans : PlaceLoans) (places : Option Places)
+    (slots : Array Slot) (i : Nat) (before value : SlotState) : PlaceLoans := Id.run do
+  let mut loans := loans
+  for parent in before.parents do loans := loans.change places slots[i]! parent false
+  for parent in value.parents do loans := loans.change places slots[i]! parent true
+  return loans
+
 def PlaceLoans.after (loans : PlaceLoans) (places : Option Places) (slots : Array Slot)
     (old next : Array SlotState) (op : Op) : PlaceLoans := Id.run do
   if op matches .bank .cleanup then return ofState places slots next
@@ -69,9 +76,17 @@ def PlaceLoans.after (loans : PlaceLoans) (places : Option Places) (slots : Arra
     if before == value then continue
     if done.contains i then continue
     done := done.insert i
-    for parent in before.parents do loans := loans.change places slots[i]! parent false
-    for parent in value.parents do loans := loans.change places slots[i]! parent true
+    loans := loans.replaceParents places slots i before value
   return loans
+
+theorem PlaceLoans.after_one (loans : PlaceLoans) (h : writes op = [i]) :
+    loans.after places slots old next op =
+      if old[i]! == next[i]! then loans
+      else loans.replaceParents places slots i old[i]! next[i]! := by
+  simp [after, h, Id.run]
+  split
+  · cases h
+  · by_cases same : old[i]! = next[i]! <;> simp [same]
 
 /-- Only a strict ancestor or a different active slot at or below
     this location can cause an overlap. Confirm candidates against

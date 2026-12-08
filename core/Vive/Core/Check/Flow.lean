@@ -223,44 +223,72 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
       return (no,child c input op onNo) :: work
     return work
 
-/-- Project the result before the pair is allocated. Specializing the
-    ordinary transfer of scalar assignments lets a unique frame update
-    in place, without a second implementation of their checks. -/
-private def successState (scope : TransferScope) (pc : Nat) (s : Live) : Op → Result Live
-  | op@(.set ..) | op@(.bin ..) | op@(.scalar ..) | op@(.countZeros ..) | op@(.select ..) =>
-    (inline (transfer scope pc (fun _ => false) s op)).map Prod.fst
-  | op => (transfer scope pc (fun _ => false) s op).map Prod.fst
+private def scalarFrame (c : Config) (occupancy cleanup : Occupancy) (loans : PlaceLoans)
+    (i : Nat) (before : SlotState) (next : Live) : Payload :=
+  let value := next[i]!
+  let loans := if c.loanStates && before != value then
+    loans.replaceParents c.places c.slots i before value else loans
+  let bits := occupancy.set i (bit false value)
+  ⟨next,bits,(if c.places.isSome then cleanup.set i (bit true value) else bits),loans⟩
 
-private theorem successState_eq : successState scope pc s op =
-    (transfer scope pc (fun _ => false) s op).map Prod.fst := by
+/-- A scalar write can change the loan index only through its own slot.
+    Save that slot before the checked transfer so a unique frame updates in place. -/
+private def successState (c : Config) (pc : Nat) (held : Nat → Bool) (input : Payload) (op : Op) : Result Payload :=
+  let ⟨s,occupancy,cleanup,loans⟩ := input
+  match op with
+  | op@(.set i _) | op@(.bin _ i ..) | op@(.scalar i _) | op@(.countZeros _ i _) | op@(.select _ i ..) =>
+    let before := if c.loanStates then s[i]?.getD default else default
+    (inline (transfer c.scope pc held s op)).map fun r =>
+      scalarFrame c occupancy cleanup loans i before r.1
+  | op => (transfer c.scope pc held s op).map (fun r => child c input op r.1)
+
+private theorem child_one (c : Config) (row : Live) (writes : PlaceLoans.writes op = [i])
+    (bits : ∀ bits p, afterOccupancy bits row op p = bits.set i (bit p row[i]!)) :
+    let before := if c.loanStates then s[i]?.getD default else default
+    scalarFrame c occupancy cleanup loans i before row = child c ⟨s,occupancy,cleanup,loans⟩ op row := by
+  dsimp only [child,scalarFrame]
+  rw [loans.after_one writes, bits, bits]
+  cases c.loanStates
+  · rfl
+  · simp [getElem!_def, Option.getD]
+    cases s[i]? <;> rfl
+
+private theorem successState_eq (c : Config) (input : Payload) : successState c pc held input op =
+    (transfer c.scope pc held input.live op).map (fun r => child c input op r.1) := by
+  cases input
   unfold successState
-  split <;> rfl
+  dsimp only
+  split <;> try rfl
+  all_goals
+    congr 1
+    funext r
+    apply child_one
+  all_goals first | (intros; rfl) | (rename_i expr; cases expr <;> intros <;> rfl)
 
-/-- Only loan tracking and refusal edges need the previous frame. Calls
-    retain the full check, including the join with a failed preflight. -/
+/-- Calls retain the join with a failed preflight. A possible refusal
+    still receives its own outgoing frame. -/
 private def singleExit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
-  if c.loanStates then return ← emit c pc input rest
   let .step op yes _ := c.code[pc]! | emit c pc input rest
   if (op matches .call ..) || c.possible pc op then return ← emit c pc input rest
-  let ⟨s,occupancy,cleanup,loans⟩ := input
-  access c pc s loans op
-  let next ← c.scope.decl.atInstruction pc (successState c.scope pc s op)
-  return (yes,child c ⟨next,occupancy,cleanup,loans⟩ op next) :: rest
+  access c pc input.live input.loans op
+  let held := if c.loanStates then input.loans.roots.contains else fun _ => false
+  let next ← c.scope.decl.atInstruction pc (successState c pc held input op)
+  return (yes,next) :: rest
 
 @[csimp] private theorem emit_singleExit : emit = singleExit := by
   funext c pc input rest
   cases input
   unfold singleExit
-  cases loans : c.loanStates <;> simp only [loans,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure]
+  simp only [pure_bind,bind_pure]
   split <;> try rfl
   rename_i op yes no step
   split <;> try rfl
   rename_i noncall
   cases certain : c.possible pc op <;> simp only [Bool.false_or,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure]
-  simp only [emit,step,outcomes,successState_eq,loans,certain,Bool.false_eq_true,↓reduceIte]
+  simp only [emit,step,outcomes,successState_eq,certain,Bool.false_eq_true,↓reduceIte]
   generalize access _ _ _ _ _ = read
   generalize transfer _ _ _ _ _ = moved
-  cases read <;> cases moved <;> simp only [child,loans,Bool.false_eq_true,↓reduceIte] <;> try rfl
+  cases read <;> cases moved <;> try rfl
   split
   · exact (noncall _ _ _ _ rfl).elim
   · rfl
