@@ -4,7 +4,7 @@ import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.ColumnTest
 
 /-! The sole anonymous output may be supplied by the last value at
-    the procedure's indentation. Statement calls keep their meaning. -/
+    the procedure's indentation. Calls are resolved against their signatures. -/
 namespace Vive.Surface.Frame.Logical
 namespace Terminal
 
@@ -25,7 +25,7 @@ def pathEnd (ts : Array Token) (i stop : Nat) : Nat :=
 termination_by stop-i
 decreasing_by all_goals simp_all; omega
 
-def value (ts : Array Token) (i stop : Nat) (clause := false) : Bool := Id.run do
+def value (ts : Array Token) (i stop : Nat) (clause := false) (call := false) : Bool := Id.run do
   let first := ts[i]!.text
   let j := pathEnd ts (i+1) stop
   let receiver := j > i+1 && Calls.adjacent ts (i+1)
@@ -41,9 +41,19 @@ def value (ts : Array Token) (i stop : Nat) (clause := false) : Bool := Id.run d
   let op := ts[j]!.text
   if op == "in" || op == "::" then return true
   if op == ":" then return ts[j+1]!.text == ":"
-  if op == "(" then return clause || (ColumnTest.start? ts i).isSome
-  if op == "<" && (Parser.angleEnd ts (j+1) 1).isSome then return clause
+  if op == "(" then return clause || call || (ColumnTest.start? ts i).isSome
+  if op == "<" && (Parser.angleEnd ts (j+1) 1).isSome then return clause || call
   return Parser.power op > 0 && (op != "-" || !Calls.adjacent ts j)
+
+/-- An outermost final statement is followed by the closing brace
+    and the end marker. Return the end of its operand phrase. -/
+def outerStop? (ts : Array Token) : Option Nat := do
+  let i := ts.size-3
+  guard (ts[i]?.any (·.text == ";") && ts[i+1]?.any (·.text == "}"))
+  return i
+
+def valueRow (ts : Array Token) (start stop : Nat) :=
+  start < stop && Calls.sameLine ts start (stop-1) && value ts start stop (call := true)
 
 /-- Arrows in arguments belong to the call itself. -/
 def delimiter? (ts : Array Token) (start stop : Nat) : Option Nat := Id.run do

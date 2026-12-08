@@ -429,25 +429,52 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
   emit site ["jump",fallback]
   emit site [done_ ++ ":"]
 
-/-- Resolve statement and expression calls under the same qualification rules.
-    Inspect only the name here. The argument parser handles markers and edges. -/
-private def procedureStatement? (head : Token) : Compile Bool := do
+private def hasOneResult (c : Callable) :=
+  if let some m := c.frame.logical then m.success.length == 1 else c.successResults.length == 1
+
+private def builtinValue (shapes : RecordShapes) (calls : Callables) (target : String) :=
+  extremum target || wordConstructor target || (constructorType? shapes calls target none).isSome ||
+  (Id.run (shapes.numericConstructor? (pure ∘ calls.contains) target)).isSome ||
+  (shapes.bitConstructor? calls target).isSome
+
+/-- Classify a statement by the resolved signature. A complete physical
+    call keeps all of its operands. A final expression can fill one
+    anonymous result through the same evaluation as a written return. -/
+@[specialize] def callRole? [Monad m] (cursor : Cursor) (shapes : RecordShapes) (calls : Callables)
+    (last? : Option Nat) (lookup : String → m (Option Callable)) (receiver : Token → m (Option Callable)) :
+    m (Option CallRole) := do
+  let ts := cursor.tokens
+  let head := ts[cursor.pos]!
   let mut target := head.text
-  let mut i := 1
-  while (← peekAt i).text == "." do
-    target := target ++ "." ++ (← peekAt (i+1)).text
+  let mut i := cursor.pos+1
+  while i+1 < ts.size && ts[i]!.text == "." do
+    target := target ++ "." ++ ts[i+1]!.text
     i := i+2
-  unless ["(","<"].contains (← peekAt i).text do return false
-  let direct ← callTarget target
-  if ← hasCall direct then
-    if ← physicalArguments ((← get).calls.get! direct) then
-      operation
-      return true
+  unless i+1 < ts.size && ["(","<"].contains ts[i]!.text do return none
+  let terminal := last?.any (Logical.Terminal.valueRow ts cursor.pos)
+  if let some c ← lookup target then return some (argumentRole cursor c (terminal && hasOneResult c))
+  if i > cursor.pos+1 && Logical.Calls.writtenArguments ts[i]! ts[i+1]! then
+    if let some c ← receiver {head with text := target} then
+      return some (if terminal && hasOneResult c then .result else .expression)
+  if terminal && builtinValue shapes calls target then return some .result
+  return none
+
+private def procedureStatement? (head : Token) : Compile Bool := do
+  let s ← get
+  let last? := if s.logical.any (·.success == [anonymousResult]) then Logical.Terminal.outerStop? s.cursor.tokens else none
+  let direct := fun name => do
+    let target ← callTarget name
+    if ← hasCall target then return some (s.calls.get! target)
+    return none
+  let member := fun t => do return (← receiverCall? t #[]).map (·.callee)
+  let some role ← callRole? s.cursor s.shapes s.calls last? direct member | return false
+  if role matches .result then
+    let some exits := s.logical | return false
+    logicalExit (head.toSite.token "return") exits
+  else if ← role.physical then operation
   else
-    unless i >= 3 && Logical.Calls.writtenArguments (← peekAt i) (← peekAt (i+1)) do return false
-    unless (← receiverCall? {head with text := target} #[]).isSome do return false
-  invokeExpression (← syntaxP valueExpression)
-  expect ";"
+    invokeExpression (← syntaxP valueExpression)
+    expect ";"
   return true
 
 /-- Resolve implicit scalar modes after imported aliases and local formals

@@ -301,8 +301,9 @@ ordered-body = NEWLINE, INDENT, [ code-default ], logical-statements,
                conditional-rule, { conditional-rule }, logical-value, NEWLINE, DEDENT ;
 conditional-rule = logical-condition, "=>", logical-value, NEWLINE ;
 (* The final value belongs to an anonymous single-result declaration,
-   at the first statement's indentation. A named call or a control
-   transfer uses the ordinary statement syntax in that position. *)
+   at the first statement's indentation. A call resolved to one
+   value may supply the result. A complete frame call, explicit
+   policy or outcome edge selects a statement. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
 code-default = "codes", ":", [ "*" ], code-import, { [ "," ], code-import }, NEWLINE ;
 code-import = code-name, [ ":", ":", "*" ] ;

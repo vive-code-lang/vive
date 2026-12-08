@@ -399,13 +399,19 @@ computes it. To share the result type, write `signature Read(x) -> :word`
 and `fn peek: Read = x` under `places: word`.
 
 An indented function with one anonymous result can end with a value
-at the same indentation as its first statement. Use `return` for
-early exits and to publish the result of a call. A call on a line
-of its own follows the ordinary statement rules.
+at the same indentation as its first statement. A typed constructor or
+a call returning one value can supply the result there, including
+`lookup(key)?`, `key.lookup()?` and `lookup(..)?`. Explicit invocation
+policies, outcome edges, and complete frame destinations select
+statements. Use `return` for early exits.
 
 ```vive
 places: word
 private fn half x => x >> 1
+
+private fn quarter x =>
+  y = half(x)?
+  half(y)?
 
 private fn first samples:view<u32> -> :u32
   samples[0]

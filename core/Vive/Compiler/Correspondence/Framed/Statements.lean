@@ -313,9 +313,18 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
   if physical then return none
   return some (← liftM (words.read ctx Surface.Frame.valueExpression))
 
-def atom (words : Phrase) : Read Unit := do
+def atom (words : Phrase) (last := false) : Read Unit := do
   let ctx ← syntaxContext
   let some first := words.head? | throw "empty statement"
+  if last && ctx.exits?.any (·.success == [Surface.Frame.anonymousResult]) then
+    let c ← read
+    let direct := fun name => pure (c.calls.find? (Source.Targets.name (resolveTarget c name)))
+    let member := fun t => do return (← callee? t).map (·.signature)
+    let role ← Surface.Frame.callRole? (words.cursor ctx) c.source.environment.shapes c.calls
+      (some words.length) direct member
+    if role matches some .result then
+      let e ← liftM (words.read ctx Surface.Frame.resultOperand)
+      return ← logicalExit first.val.toSite true [e]
   match h : Statement.parse ctx words with
   | .error e => throw e
   | .ok stmt =>

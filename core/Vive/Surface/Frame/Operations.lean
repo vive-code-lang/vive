@@ -284,10 +284,10 @@ def evaluatesInput : Expr → Bool
     bind a tuple if it contains all the vacant places and each one is
     a named success result. Explicit frame destinations and unmarked
     edits or transfers outside the range retain their frame semantics. -/
-def Callable.logicalGap (c : Callable) (before after : Nat) : Bool :=
+def Callable.logicalGap (c : Callable) (before after : Nat) (terminal := false) : Bool :=
   c.frame.logical.any fun m =>
     let stop := c.frame.entry.length - after
-    let names := if after == 0 then c.tupleNames? else none
+    let names := if terminal then some m.success else if after == 0 then c.tupleNames? else none
     let results := Std.HashSet.ofList (names.getD [])
     ((m.success.isEmpty && m.failure.isEmpty) || names.isSome) && c.frame.entry.zipIdx.all fun (entry,i) =>
       let inside := before ≤ i && i < stop
@@ -338,14 +338,20 @@ private def evaluatesForwarded (cursor : Cursor) : Bool :=
   | .ok (.call _ args) _ | .ok (.propagate _ (.call _ args)) _ => args.any evaluatesInput
   | _ => false
 
+inductive CallRole where
+  | frame
+  | tuple (names : List String)
+  | expression
+  | result
+
 /-- An outcome edge or a complete list of places selects a frame call.
     A logical call can forward inputs alongside computed operands. -/
-def physicalArguments (callee : Callable) : Compile Bool := do
-  let cursor := (← get).cursor
+def argumentRole (cursor : Cursor) (callee : Callable) (terminal : Bool) : CallRole := Id.run do
+  let value := if terminal then CallRole.result else .expression
   let ts := cursor.tokens
   let mut i := cursor.pos + 1
   while ts[i]?.any (fun t => t.text != "(" && t.text != ";" && t.text != "<eof>") do i := i+1
-  unless ts[i]?.any (·.text == "(") do return false
+  unless ts[i]?.any (·.text == "(") do return value
   let mut depth := 1
   i := i+1
   let mut count := if ts[i]?.any (·.text == ")") then 0 else 1
@@ -370,26 +376,32 @@ def physicalArguments (callee : Callable) : Compile Bool := do
       depth := depth-1
       if depth == 0 then
         let suffix := ts[i+1]?.map (·.text)
-        if suffix.any (fun n => ["else","->","either"].contains n) then return true
+        if suffix.any (fun n => ["else","->","either"].contains n) then return .frame
         if let some before := forwarded then
-          if mode then return false
-          if !callee.logical then return true
+          if mode then return value
+          if !callee.logical then return .frame
           if places && !compound then
-            unless suffix == some "?" && callee.logicalGap before (count-1-before) do return true
-            unless ranges == 1 do return false
-            let some names := callee.tupleNames? | return false
-            let st ← get
-            let (direct, vacantOutputs?) := directTuple st.singleVisit st.types (names.map st.path)
-              st.vacantOutputs? fun used => VacantOutputs.scan used st.signature st.lines (·.content)
-            modify fun s => {s with vacantOutputs?}
-            return direct
-          return !evaluatesForwarded cursor
-        if suffix != some "?" || !places || count != callee.frame.entry.length then return false
-        return callee.frame.entry.all (fun f => f matches .slot _) &&
+            unless (terminal || suffix == some "?") && callee.logicalGap before (count-1-before) terminal do return .frame
+            unless ranges == 1 do return value
+            let some names := callee.tupleNames? | return value
+            return .tuple names
+          return if evaluatesForwarded cursor then value else .frame
+        if suffix != some "?" || !places || count != callee.frame.entry.length then return value
+        let frame := callee.frame.entry.all (fun f => f matches .slot _) &&
           callee.frame.entry.any (fun f => match f with | .slot formal => !formal.live | _ => false)
-    if t == ";" || t == "<eof>" then return false
+        return if frame then .frame else value
+    if t == ";" || t == "<eof>" then return value
     i := i+1
-  return false
+  return value
+
+/-- Decide whether the forwarded tuple can use the caller's vacant places. -/
+def CallRole.physical (role : CallRole) : Compile Bool := do
+  let .tuple names := role | return role matches .frame
+  let st ← get
+  let (direct, vacantOutputs?) := directTuple st.singleVisit st.types (names.map st.path)
+    st.vacantOutputs? fun used => VacantOutputs.scan used st.signature st.lines (·.content)
+  modify fun s => {s with vacantOutputs?}
+  return direct
 
 /-- A joined operand may start with a private root and still name a field
     or index. Only the complete simple name can introduce a slot. -/

@@ -164,8 +164,12 @@ For an anonymous result, the last outermost line of an indented body
 may be a value. The line supplies the success role in the same way
 as an inline result. A name, literal, field, index, contextual
 constructor, parenthesized expression or operator expression can
-occupy this position. A line beginning with a call keeps its statement
-meaning. Use `return lookup(key)?` to publish a call's result. An
+occupy this position. A direct or receiver call that produces one success
+value can also supply the result, as in `lookup(key)?` or `key.lookup()?`.
+A bare `..` can forward inputs to this call. A typed constructor such as
+`Row(a,b)` and a numeric expression such as `min(a,b)` supply values
+here too. Invocation policies, explicit outcome edges, and calls that
+supply complete frame destinations select ordinary statements. An
 early exit uses its explicit `return` or `fail`. Evaluation, refusal
 and cleanup follow the ordinary exit rules. [Located tail result](../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
 

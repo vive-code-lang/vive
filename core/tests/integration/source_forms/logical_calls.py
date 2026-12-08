@@ -989,10 +989,19 @@ private fn last take read:Row =>
 private fn item data:bytes<u16le> pos =>
   if !data.len fail
   data[pos]
+private fn load_item data:bytes<u16le> pos =>
+  item(..)?
+private fn lookup data:bytes<u16le> pos =>
+  data.load_item(pos)?
+private fn bounded value =>
+  min(value, 2000)
+private fn pair_of first last -> :Row
+  Row(first, bounded(last)?)
 fn caller data:bytes<u16le> pos -> a b c
-  if !try item data pos value return ..0
+  if !try lookup data pos value return ..0
   pair := row(pos value)?
-  return last(move pair)?, pos, 1
+  limited := pair_of(pos, last(move pair)?)?
+  return last(move limited)?, pos, 1
 """
     fn = export(work, source, [BYTE, c.c_size_t, WORD])
     check_framed(work)
@@ -1000,11 +1009,13 @@ fn caller data:bytes<u16le> pos -> a b c
     assert observe(fn, data, len(data), 1) == (1027, 1, 1)
     assert observe(fn, data, len(data), 2) == (0, 0, 0)
     assert observe(fn, data, 0, 0) == (0, 0, 0)
+    data[3] = 255
+    assert observe(fn, data, len(data), 1) == (2000, 1, 1)
     for ty in ("f32", "f64"):
         (work / "caller.vive").write_text(f"fn caller x y:{ty} -> :{ty}\n  (x + y)\n")
         check_framed(work)
     entry = "fn missing data:bytes<u16le> pos =>\n"
-    for body in ("  item(data pos)?", "  data.item(pos)?", "  if pos\n    data[pos]"):
+    for body in ("  item(data pos answer)?", "  invoke item data pos answer ?", "  if pos\n    data[pos]"):
         file = work / "bad.vive"
         file.write_text(source + entry + body + "\n")
         bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", file], capture_output=True)
