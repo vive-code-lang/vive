@@ -19622,6 +19622,42 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Walk.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/RecordFields/Transfers.lean"
+    },
+    {
+      "path": "core/std/catalog_rows.vive"
+    },
+    {
+      "path": "core/std/ieee_formats.vive"
+    },
+    {
+      "path": "core/std/radix_rows.vive"
+    },
+    {
+      "path": "core/std/scratch.vive"
+    },
+    {
+      "path": "core/std/strided_layout.vive"
+    },
+    {
+      "path": "core/std/tests/collections/scratch.vive"
+    },
+    {
+      "path": "core/std/vector_filled.vive"
+    },
+    {
+      "path": "core/tests/integration/ieee_bits/float_int_issuer.vive"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Resolved/ResultOrigins.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Lines/Defaults.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Objects/Bulk/Fixed.lean"
     }
   ],
   "review_reason": "Reviewed returned loans, template selection, scalar sets, checked memory traversals and native host interfaces."
