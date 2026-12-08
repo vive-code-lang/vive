@@ -98,7 +98,7 @@ fragment ReplaceOctets data slot:expr offset:expr count:expr wire
   shift = 8 * offset
   mask = (word.max << (8 * (8 - count))) >> shift
   bits = (wire >> shift) & mask
-  data[slot] = (data[slot] & (mask ^ word.max)) | bits
+  data[slot] = (data[slot] & ~mask) | bits
 
 fn packed_store_prefix edit key:PackedBytes val index wire count
   with edit key as ..

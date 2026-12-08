@@ -187,6 +187,9 @@ mutual
       let some resultTy := ty | problem keyword.toSite "S_TYPE" "missing checked match result"
       Aggregate.matchValue value guardMatchResult keyword scrutinee arms resultTy
     | .unary op a =>
+      if op.text == "~" then
+        let bits ← loweredArithmetic {op with text := "^"} ty (← value a) (constant limit)
+        return ← constrain op.toSite ty bits
       if op.text == "-" && signed (ty.bind c.types.domain) then
         let arg ← value a
         let valid ← fresh

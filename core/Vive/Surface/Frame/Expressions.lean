@@ -1156,6 +1156,7 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
       if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
       return ← (← resolvePlace op arg).borrowType op
     if op.text == "move" then return (← transfer op arg).2.2
+    if op.text == "~" then return ← bindingHint true arg
     if op.text == "-" || (projecting && op.text == "edit") then return ← bindingType arg
   | _ => pure ()
   return "word"
@@ -1875,6 +1876,13 @@ mutual
       if op.text == "-" then
         if let .literal _ n := arg then
           if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
+      if op.text == "~" then
+        let x ← value arg
+        let ty := (← placeType x).getD (if arg matches .boolean .. then "bool" else "word")
+        let shapes := (← get).shapes
+        let some d := shapes.integerDomain? ty | problem op "bitwise complement requires an integer"
+        let mask := if d.rep.signed then "-1" else toString d.rep.upper
+        return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
       let x ← if op.text == "!" then wordInput arg
         else if op.text == "-" && (← decimalOnly arg) then intOperand arg arg dest else word arg
       match op.text with

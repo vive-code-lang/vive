@@ -226,6 +226,9 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
   | .unary op arg =>
     let value ← read types fn arg
     if op.text == "!" then return .choose value (.lit 0) (.lit 1)
+    if op.text == "~" then
+      let d ← scalarDomain types fn op.toSite
+      return .restrict d (.binary "^" value (.lit (-1)) d.signed)
     if op.text == "-" then
       let d ← scalarDomain types fn op.toSite
       if d.signed then

@@ -55,7 +55,7 @@ namespace Lexer
     first ASCII byte. Every occurrence shares its punctuation spelling. -/
 def symbols : Array (String × List (UInt8 × String)) := Id.run do
   let mut table := Array.replicate 128 ("",[])
-  for c in "{}();,:.+*<>=!?/%&|^[]-@".toList do
+  for c in "{}();,:.+*<>=!?/%&|^[]-@~".toList do
     table := table.set! c.toNat (String.singleton c,[])
   for s in ["+%","-%","*%","==",":=","!=","<=",">=","<<",">>","||","&&","..","->","=>"] do
     table := table.modify s.front.toNat fun (one,more) => (one,(byteAt s 1,s)::more)
@@ -161,7 +161,7 @@ decreasing_by have := i.next_gt s; omega
     let stop := numberEnd s hex (if hex then next.add 1 else next)
     let stop := if hex then stop else decimalEnd s stop
     (stop,s.extract ⟨pos⟩ ⟨stop.val⟩)
-  else if physical && (b == ascii '$' || b == ascii '~') then
+  else if physical && b == ascii '$' then
     (next,s.extract ⟨pos⟩ ⟨next.val⟩)
   else
     let (count,symbol) := punctuation b (byteAt s next.val) (byteAt s (next.val+1))

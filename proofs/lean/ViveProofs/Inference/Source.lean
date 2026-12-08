@@ -17,7 +17,7 @@ inductive ScalarTerm : Expr → Prop where
   | literal : ScalarTerm (.literal site n)
   | boolean : ScalarTerm (.boolean site value)
   | name : ScalarTerm (.name name)
-  | unary (operator : op.text = "!" ∨ op.text = "-") (arg : ScalarTerm a) : ScalarTerm (.unary op a)
+  | unary (operator : UnaryOperator op) (arg : ScalarTerm a) : ScalarTerm (.unary op a)
   | binary (operator : NumericOperator op.text) (left : ScalarTerm a) (right : ScalarTerm b) :
       ScalarTerm (.binary op a b)
 

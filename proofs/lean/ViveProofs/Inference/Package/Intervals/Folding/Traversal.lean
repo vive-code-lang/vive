@@ -38,6 +38,7 @@ private theorem readers (g : View) :
   all_goals try (with_reducible apply Computes.observe; intro c eq; subst g; simp only [typeAt,target])
   all_goals compose
   all_goals try solve_by_elim only [*]
+  all_goals try apply finish
   simp_all only [Prod.mk.injEq,Option.some.injEq]
   exact Computes.lift _
 

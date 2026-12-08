@@ -7,7 +7,7 @@ import ViveProofs.Inference.Bodies.Declarations.Operators
 namespace ViveProofs.Inference.Bodies.Conversions.DiscoveryRules
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-theorem typed_unary {op : Token} (ok : op.text = "!" ∨ op.text = "-") :
+theorem typed_unary {op : Token} (ok : UnaryOperator op) :
     (∃ ks ds, Value dest p w (.unary op a) t ks ds) ↔ (∃ ks ds, Value dest p w a t ks ds) ∧ (op.text = "!" → t = boolTy) := by
   constructor
   · rintro ⟨_,_,term⟩

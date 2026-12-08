@@ -10,6 +10,7 @@ def literal? : Expr → Bool
 
 def Unary (env : TypeEnv) (op : String) (literal : Bool) (ty : Ty) : Prop :=
   (op = "!" ∧ ty = boolean) ∨
+  (op = "~" ∧ Numeric env ty) ∨
   (op = "-" ∧ Numeric env ty ∧ (literal ∨ (env.domain ty).any (·.lower < 0)))
 
 instance : Decidable (Unary env op lit t) := by unfold Unary; infer_instance

@@ -298,7 +298,7 @@ mutual
     | .unary t a =>
       let v ← expression a
       if t.text == "!" then specify t.toSite v boolTy
-      else if !(a matches .literal ..) then require (.signed t.toSite v)
+      else if t.text == "-" && !(a matches .literal ..) then require (.signed t.toSite v)
       else require (.numeric t.toSite v)
       note t.toSite v
     | .binary t a b => binaryExpr t a b

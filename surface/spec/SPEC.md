@@ -2448,7 +2448,7 @@ expression = prefix, { binary-op, prefix | "in", ( membership-set | prefix, ( ".
 expression-list = expression, { ",", expression } ;
 membership-set = BYTE-STRING | "[", [ INT, { ",", INT } ], "]" ;
 prefix = { prefix-op }, postfix ;
-prefix-op = "!" | "-" | "await" | "move" | "edit" | "&" ;
+prefix-op = "!" | "-" | "~" | "await" | "move" | "edit" | "&" ;
 postfix = primary, { "(", [ call-arguments ], ")" | ".", IDENT | "[", expression, "]" | "?" } ;
 call-arguments = call-argument, { ",", call-argument } ;
 call-argument = [ IDENT, ":" ], expression | argument-range (* logical calls only *) ;
@@ -2812,7 +2812,7 @@ indented-variant = [ "private" | "sealed" ], "variant", place-name, [ anchor ], 
 ### Expression grouping and evaluation
 
 <a id="s-expr-001"></a>
-**S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `await`; `* / %`; `+ -`; `<< >>`; `&`; `^`; `|`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic, numeric bitwise and shift operators associate left. Operators within either comparison precedence level do not chain: `a < b < c` and `a == b == c` require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
+**S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `~`, `await`; `* / %`; `+ -`; `<< >>`; `&`; `^`; `|`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic, numeric bitwise and shift operators associate left. Operators within either comparison precedence level do not chain: `a < b < c` and `a == b == c` require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
 
 A range `a..b` is half-open: it visits `a` through `b - 1`, or no elements if `b <= a`. Iteration MUST NOT wrap its index. A pair or larger tuple uses commas; `()` is unit and `(x)` is grouping. Array literals are homogeneous and require an inferred or explicit element contract. An uncontextualized empty array is an error.
 
@@ -3050,7 +3050,11 @@ Both operands evaluate once, left to right, even in `0 & rhs` or
 `-1 | rhs`. A failure in `rhs` is observable. Constant folding checks
 each intermediate. The logical operators `&&` and `||` take `Bool` and
 short-circuit. Numeric operators reject `Bool` and distinct nominal domains.
-Unary bitwise complement is outside scalar-0. The parser uses `..` as a
+Prefix `~` complements a numeric operand in its 64-bit carrier.
+It yields `2^64 - 1 - x` for an unsigned domain and `-1 - x` for
+a signed domain. The ordinary nominal bounds apply to the result,
+including an intermediate such as the inner `~x` in `~~x`.
+The parser uses `..` as a
 separator in count loops and byte windows. [Precedence](#s-expr-001) · [Nonnegative bitwise cases](../tests/numeric/bitwise/README.md) · [Sign-extension contract](../tests/numeric/signed/bits/CONTRACT.md)
 
 #### Shifting by a checked count
@@ -3265,6 +3269,13 @@ Signed right shift extends the sign bit. Comparisons respect the operands'
 signedness. Wrapping arithmetic, masked shifts and bitwise operations
 require the full integer domain. In logical word expressions, `<<%` and
 `>>%` reduce the count modulo 64. Ordinary shifts check the count.
+
+Prefix `~x` evaluates `x` once and flips every bit of its integer type
+before any conversion to the destination. For a `u8` equal to 1,
+`word(~x)` is 254. For a signed integer, `~x` is `-1 - x`.
+A bare integer literal or a static word expression uses 64 bits.
+To complement a restricted value, convert it to a full integer type first.
+[Evaluation and promotion](../../core/tests/integration/source_forms/logical_calls.py)
 
 In a logical body, `T.bit_width` is the width in bits of the declared
 integer or floating representation. A restricted integer range keeps

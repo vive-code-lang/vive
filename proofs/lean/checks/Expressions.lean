@@ -233,3 +233,14 @@ run_cmd do
   let group := Vive.Compiler.Correspondence.Lexical.Results.group bad.find ["choose",key,"overflow"]
   if (group.root key).isOk then throwError "retained a caller relying on an unproved helper result"
   let _ ← IO.ofExcept (group.root "overflow")
+
+run_cmd
+  let text := "module flip; pub domain Small=-4..4;
+    read(x:Small)->Small { return x; }
+    pub twice(x:Small)->Small { return ~~read(x); }"
+  let cert ← IO.ofExcept (Document.certifyText text "twice")
+  let program := Program.ofModule cert.front.checked
+  for (input,expected) in [(3,some 3),(4,none)] do
+    let some ([_],out) := program.execute 4 (some "twice") [input]
+      | throwError "expected one evaluation of the complement operand"
+    unless out == expected do throwError "wrong intermediate complement check"

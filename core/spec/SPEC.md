@@ -214,6 +214,10 @@ For a scalar of known width `w`, Surface lowers `.msb` to bit `w - 1`,
 bits. The shift and mask use that width even on sign-extended inputs.
 A window ending at bit 64 has no higher bits to mask.
 
+In a logical procedure, `~x` uses Core `xor` for a word or `int.xor`
+for a fixed-width integer. The second operand has all bits set in
+the first operand's type. Any widening follows the XOR.
+
 A Surface read with a known integer destination can supply an
 `int.cast` if the destination interval contains the source interval.
 This conversion [preserves every legal input](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean).

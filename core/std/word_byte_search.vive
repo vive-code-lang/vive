@@ -198,4 +198,4 @@ fn at_least_lanes val left right -> mask
   expand WordSplat low u8 i8.max
   order = (left | high) -% (right & low)
   unlike = left ^ right
-  return ((order & (unlike ^ word.max)) | (left & unlike)) & high
+  return ((order & ~unlike) | (left & unlike)) & high

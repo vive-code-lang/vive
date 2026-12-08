@@ -22,7 +22,7 @@ def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e :
       e = .unary (token s) (.literal (token (advance s)) 0) ∧ t = advance (advance s)
   | "if" => Choose child s e t
   | "match" => False
-  | "!" | "-" | "await" | "spawn" | "true" | "false" | "(" => Initial child body word s e t
+  | "!" | "-" | "~" | "await" | "spawn" | "true" | "false" | "(" => Initial child body word s e t
   | _ => if (token s).text.startsWith "\"" then e = .name (token s) ∧ t = advance s
     else if (token s).isDecimal then e = .name (token s) ∧ t = advance s
     else if (token s).text.front.isDigit then

@@ -24,7 +24,7 @@ theorem binary {op : Token} (h : NumericOperator op.text) :
   cases e : orders op.text <;> simp [binaryRule,e,Discovery.BinaryKind.agrees]
   exact ⟨fun ⟨a,b⟩ => ⟨b.symm,a.symm.trans b.symm⟩,fun ⟨a,b⟩ => ⟨a.trans b.symm,a.symm⟩⟩
 
-theorem typed_unary {op : Token} (ok : op.text = "!" ∨ op.text = "-") :
+theorem typed_unary {op : Token} (ok : UnaryOperator op) :
     (∃ ds, Bodies.Typed p w (.unary op a) t ds) ↔ (∃ ds, Bodies.Typed p w a t ds) ∧ (op.text = "!" → t = boolTy) := by
   constructor
   · rintro ⟨_,term⟩

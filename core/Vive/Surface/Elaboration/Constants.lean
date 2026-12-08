@@ -16,6 +16,13 @@ namespace Constants
 
 abbrev Fold := Pass Constants
 
+/-- Complement depends on the carrier's signedness even at zero.
+    A rigid numeric parameter has no domain until specialization. -/
+def unaryValue (types : TypeEnv) (operand : Option Ty) (op : Token) (v : Int) : Option Int :=
+  if op.text == "~" then
+    (operand.bind types.domain).map fun d => if d.lower < 0 then -1 - v else (2^64 : Int) - 1 - v
+  else some (if op.text == "!" then 1-v else -v)
+
 /-- Negative operands use signed transport. A symbolic pair of
     nonnegative operands below the sign bit gives the same bitwise
     result on either carrier. Larger ones require unsigned transport. -/
@@ -58,6 +65,7 @@ mutual
     | .boolean _ b => finish e (some (if b then 1 else 0))
     | .name _ => return none
     | .unary op a =>
+      let c ← get
       if op.text == "-" then
         if let .literal _ magnitude := a then
           -- The negative endpoint fits in a signed word even though its unsigned
@@ -65,7 +73,7 @@ mutual
           discard <| finish a (some (Int.ofNat magnitude))
           return ← literal e (-Int.ofNat magnitude)
       if let some v ← foldExpr a then
-        return ← finish e (some (if op.text == "!" then 1-v else -v)) true
+        return ← finish e (unaryValue c.types (c.exprs[a.site.key]?.map (·.type)) op v) true
       return none
     | .binary op a b =>
       let c ← get

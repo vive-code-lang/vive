@@ -95,6 +95,7 @@ def Evaluates (path : String) : Expr → Int → Prop
   | .boolean _ b,v => (if b then 1 else 0) = v
   | .unary op e,v => ∃ x, Evaluates path e x ∧
       if op.text = "!" then (if x = 0 then 1 else 0) = v
+      else if op.text = "~" then (UInt64.size : Int) - 1 - x = v
       else op.text = "-" ∧ Fits (-x) ∧ -x = v
   | .binary op lhs rhs,v => ∃ x, Evaluates path lhs x ∧
       if op.text = "&&" ∧ x = 0 then 0 = v
@@ -114,7 +115,9 @@ theorem eval_iff : eval path e = .ok v ↔ Evaluates path e v := by
     refine exists_congr fun x => and_congr ih ?_
     by_cases neg : op.text = "!"
     · simp only [beq_iff_eq,neg,↓reduceIte,pure,Except.pure,Except.ok.injEq]
-    · by_cases minus : op.text = "-" <;> simp [neg,minus,checked_iff,failAt]
+    by_cases inv : op.text = "~"
+    · simp [inv,pure,Except.pure,bind,Except.bind]
+    · by_cases minus : op.text = "-" <;> simp [neg,inv,minus,checked_iff,failAt]
   | case4 op a b left right =>
     rw [eval,Evaluates,bind_result]
     refine exists_congr fun x => and_congr left ?_
@@ -146,9 +149,13 @@ theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
   split at h
   · exact h.2 ▸ h.1
   · rw [←h]; split <;> assumption
-  · obtain ⟨_,_,h⟩ := h
+  · obtain ⟨_,arg,h⟩ := h
     split at h
     · rw [←h]; split <;> assumption
+    split at h
+    · have input := Evaluates.fits arg
+      unfold Fits at input ⊢
+      omega
     · exact h.2.2 ▸ h.2.1
   · obtain ⟨_,_,h⟩ := h
     split at h
@@ -165,7 +172,7 @@ theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
       split <;> assumption
   · exact h.2
 termination_by sizeOf e
-decreasing_by all_goals subst_vars; exact smaller
+decreasing_by all_goals subst_vars; first | exact smaller | decreasing_tactic
 
 open Total (Result)
 
@@ -198,6 +205,8 @@ theorem evalResult (path e) : Result path (eval path e) := by
     apply arg.bind
     intro n _
     dsimp only
+    split
+    · trivial
     split
     · trivial
     split <;> first | exact checkResult .. | exact Result.syntaxError _ _

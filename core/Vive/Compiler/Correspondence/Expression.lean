@@ -144,8 +144,12 @@ def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
     if w < 2^64 then return .word w.toUInt64
     else throw "word literal out of range"
   | .unary op a =>
-    unless op.text == "-" do throw "unsupported unary word operator"
-    binary c.frame?.isSome c.wrapping op.text (.word 0) (← expr c a)
+    if op.text == "~" then
+      unless c.frame?.isSome || fullWord c.types (c.fn.info e).type do throw "arithmetic requires a full unsigned word"
+      binary c.frame?.isSome c.wrapping "^" (← expr c a) (.word (-1))
+    else
+      unless op.text == "-" do throw "unsupported unary word operator"
+      binary c.frame?.isSome c.wrapping op.text (.word 0) (← expr c a)
   | .binary op a b =>
     unless c.frame?.isSome || fullWord c.types (c.fn.info e).type do throw "arithmetic requires a full unsigned word"
     let x ← expr c a

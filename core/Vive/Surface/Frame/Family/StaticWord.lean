@@ -53,6 +53,7 @@ def eval (path : String) : Expr → Except String Int
   | .unary op x => do
     let n ← eval path x
     if op.text == "!" then return if n == 0 then 1 else 0
+    if op.text == "~" then return (UInt64.size : Int) - 1 - n
     if op.text == "-" then checked path op.toSite (-n)
     else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"
   | .binary op lhs rhs => do

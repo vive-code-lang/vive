@@ -2382,6 +2382,11 @@ them and `F.msb_mask` selects the top bit. These properties also work
 on integer types. For a signed endpoint, `i8.min.bits` gives the
 sign-extended word and `i8.min.bits & i8.bit_mask` gives 128.
 Each copy of the loop body uses the literals for its own format.
+
+Use `flags & ~mask` to clear the bits selected by `mask`.
+The complement keeps the operand’s width. With a `u8` called `b`,
+`word(~b)` flips eight bits and then widens. `~word(b)` flips all
+64 bits. With a signed integer, `~x` equals `-1 - x`.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.
 

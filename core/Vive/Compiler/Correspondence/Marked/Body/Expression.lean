@@ -82,6 +82,8 @@ def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
   | .literal _ w => return .atom (.literal w.toUInt64)
   | .unary op v =>
     if op.text == "!" then return .atom (.apply .xor (← word (← eval c v)) (.literal 1))
+    if op.text == "~" then
+      return ← binary c op.toSite v.site "^" (← eval c v) (.atom (.literal (-1)))
     if let .literal _ w := v then
       if op.text == "-" then return .atom (.literal (0 - w.toUInt64))
     missing s!"unsupported unary '{op.text}'"

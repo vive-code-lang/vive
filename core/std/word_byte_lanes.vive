@@ -11,7 +11,7 @@ fragment WordSplat name T value
 fn word_byte_equal_lanes val value repeated -> mask
   expand WordSplat low u8 i8.max
   bits = value ^ repeated
-  mask = ((bits & low) +% low | bits | low) ^ word.max
+  mask = ~((bits & low) +% low | bits | low)
 
 fn word_byte_matching_lane val mask reverse -> lane
   if !reverse

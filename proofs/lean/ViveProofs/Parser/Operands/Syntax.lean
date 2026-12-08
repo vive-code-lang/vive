@@ -31,11 +31,10 @@ private def Part (t : Token) := (∃ k ∈ frameClasses, vocabulary.token k t) �
 private theorem mark_of (ok : Punctuation true xs) (alphabet : Run WordChar xs) : String.mk xs ∈ marks := by
   cases ok with
   | one hit =>
-    have all : ∀ c ∈ Grammar.Lexer.singles ++ ['$', '~'], WordChar c → String.mk [c] ∈ marks := by decide
+    have all : ∀ c ∈ Grammar.Lexer.singles ++ ['$'], WordChar c → String.mk [c] ∈ marks := by decide
     apply all _ _ (alphabet _ (List.mem_cons_self ..))
-    rcases hit with present | ⟨_, h | h⟩
+    rcases hit with present | ⟨_, h⟩
     · exact List.mem_append_left _ present
-    · rw [h]; simp
     · rw [h]; simp
   | @two c d hit =>
     have all : ∀ p ∈ Grammar.Lexer.doubles, WordChar p.1 → WordChar p.2 → String.mk [p.1,p.2] ∈ marks := by decide

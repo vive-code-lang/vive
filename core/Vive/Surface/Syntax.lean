@@ -612,7 +612,7 @@ mutual
       let yes ← expression
       expect "else"
       pure (.call {t with text := "if word"} #[test,yes,← expression])
-    | "!" | "-" => do discard take; pure (.unary t (← expression 12))
+    | "!" | "-" | "~" => do discard take; pure (.unary t (← expression 12))
     | "match" => do
       if logical then parseError t "S_UNSUPPORTED" "scalar match values require ordinary Source expressions"
       discard take

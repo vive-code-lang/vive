@@ -66,17 +66,21 @@ theorem tree_of_operator (operator : OperatorSound op) : TreeSound op := by
     · cases built
   | @unary a token arg ih =>
     rw [Expression.expr] at built
-    split at built
-    · rename_i valid
-      simp only [pure_bind, StateT.run_bind] at built
-      obtain ⟨⟨x,t⟩, arg_, term⟩ := Vive.Core.Result.bind_ok built
-      obtain ⟨first, prefix_, run⟩ := ih arg_
-      obtain ⟨last, suffix_, finish⟩ := operator term
-      refine ⟨first ++ last, prefix_.trans suffix_, ?_⟩
-      intro env vars size binds
-      simp only [eval, bne, valid, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-      exact Simulates.bind (run size binds) fun next val => finish next.size rfl val
-    · cases built
+    split at built <;> rename_i complement
+    all_goals
+      split at built
+      · rename_i valid
+        simp only [pure_bind, StateT.run_bind] at built
+        obtain ⟨⟨x,t⟩, arg_, term⟩ := Vive.Core.Result.bind_ok built
+        obtain ⟨first, prefix_, run⟩ := ih arg_
+        obtain ⟨last, suffix_, finish⟩ := operator term
+        refine ⟨first ++ last, prefix_.trans suffix_, ?_⟩
+        intro env vars size binds
+        simp only [eval, complement, bne, valid, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        first
+        | exact Simulates.bind (run size binds) fun next val => finish next.size val rfl
+        | exact Simulates.bind (run size binds) fun next val => finish next.size rfl val
+      · cases built
   | @binary a b token left right l r =>
     rw [Expression.expr] at built
     split at built

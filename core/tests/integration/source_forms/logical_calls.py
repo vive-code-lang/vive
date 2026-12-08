@@ -3673,6 +3673,25 @@ fn caller(active) -> errors enabled all
     assert bad.returncode and "Signal::Fatal" in bad.stderr
 
 
+def check_integer_complement(work):
+    fn = export(work, """places: word
+type Byte = u8
+private fn next(edit n) -> value:Byte
+  value = Byte.from_bits(n)
+  n +%= 1
+fn caller(x) -> low wide signed
+  n = x
+  low = ~next(edit n)?
+  wide = n & ~x
+  y := ~i8.from_bits(x)
+  return low wide y.bits
+""", [WORD])
+    for x in (0, 127, 128, 255, 2**64 - 1):
+        assert observe(fn, x) == (255 - x % 256, WORD((x + 1) & ~x).value,
+                                  WORD(~c.c_int8(x).value).value)
+    check_framed(work)
+
+
 def check_float_endpoints(work):
     fn = export(work, """places: word
 types Lane: Sample
@@ -4364,7 +4383,7 @@ def main():
         check_indexed_methods, check_signed_coordinates, check_indexed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
-        check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
+        check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
         check_word_conditions, check_type_policy, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,

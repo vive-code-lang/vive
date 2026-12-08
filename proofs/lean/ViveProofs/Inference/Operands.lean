@@ -55,18 +55,21 @@ def isLiteral : Expr → Bool
   | .literal .. => true
   | _ => false
 
-def negationKind (arg : Expr) := if isLiteral arg then Restriction.numeric else .signed
+def UnaryOperator (op : Token) : Prop := op.text = "!" ∨ op.text = "-" ∨ op.text = "~"
 
-/-- Boolean negation fixes its operand type. Arithmetic negation uses
-    the operand type, with a signed-domain requirement for non-literals. -/
+def unaryKind (op : Token) (arg : Expr) :=
+  if op.text == "-" && !isLiteral arg then Restriction.signed else .numeric
+
+/-- Boolean negation fixes its operand type. Complement and arithmetic negation preserve
+    the numeric type. Negating a non-literal requires a signed domain. -/
 def unaryRule (op : Token) (arg : Expr) : One :=
   fun path ty result ds =>
     if op.text = "!" then ty = boolTy ∧ result = ty ∧ ds = []
-    else result = ty ∧ ds = [⟨path, op.toSite, negationKind arg, ty⟩]
+    else result = ty ∧ ds = [⟨path, op.toSite, unaryKind op arg, ty⟩]
 
 def unaryAction (op : Token) (arg : Expr) (i : Var) : Solve Var := do
   if op.text == "!" then specify op.toSite i boolTy
-  else require ((negationKind arg).test op.toSite i)
+  else require ((unaryKind op arg).test op.toSite i)
   note op.toSite i
 
 theorem unary_equation (t : Token) (a : Expr) :
@@ -75,7 +78,7 @@ theorem unary_equation (t : Token) (a : Expr) :
   unfold unaryAction
   by_cases h : t.text = "!"
   · simp [h]
-  · cases a <;> simp [h, negationKind, isLiteral, Restriction.test]
+  · by_cases minus : t.text = "-" <;> cases a <;> simp [h, minus, unaryKind, isLiteral, Restriction.test]
 
 theorem demand_then_note (kind : Restriction) (site : Site) (ready : Ready q) (bound : i < q.store.size)
     (pick : γ → Ty) (ctx : Assignment → γ) (val : ∀ σ, σ i = pick (ctx σ))
@@ -101,7 +104,7 @@ theorem unary_action_generates (t : Token) (a : Expr) :
       (fun z _ old => note_var old.ready (Nat.lt_of_lt_of_le hi old.size) (fun _ => rfl) t.toSite)
     exact rule.congr (by simp [Rule.guarded, Rule.value, unaryRule, pred, h])
   · simp only [beq_iff_eq, h, ↓reduceIte]
-    have rule := demand_then_note (negationKind a) t.toSite ready hi id _ (fun _ => rfl) scope
+    have rule := demand_then_note (unaryKind t a) t.toSite ready hi id _ (fun _ => rfl) scope
     exact rule.congr (by simp [unaryRule, h])
 
 theorem unary_generates {basis : Basis γ} (inner : Generates (expression a) spec basis) (t : Token) :

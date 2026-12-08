@@ -258,3 +258,20 @@ private def bindingSyntax (stmt : String) :=
 -- A braced match starts with a pattern in all three positions.
 #guard ["match x {}", "return match x {};", "y := match x {};"].all fun stmt =>
   !(parseBody "match.vive" ("{ " ++ stmt ++ " }") 1).isOk
+
+-- The carrier of ~0 depends on the specialization. Every intermediate
+-- constant is still checked in its own nominal domain.
+private def complements : Bool := Id.run do
+  let scheme := "module flip; pub flip[T](x:T) -> T { return x ^ ~0; }"
+  let .ok src := parseModule "flip.vive" scheme | return false
+  let .ok req := Elaboration.checkScheme "flip.vive" src src.declarations[0]! | return false
+  let .ok m := check (scheme ++ "
+    pub domain Word = 0..18446744073709551615;
+    pub domain Small = -4..3;
+    pub wide(x:Word) -> Word { return flip(x); }
+    pub small(x:Small) -> Small { return flip(~x); }") | return false
+  return !req.unsigned && m.functions.all (fun f => (Annotation.certify m.types m.instances f).isOk)
+
+#guard complements
+#guard !(check "module m; pub domain Byte=0..255; pub f()->Byte { return ~~0; }").isOk
+#guard !(check "module m; pub f(x:Bool)->Bool { return ~x; }").isOk

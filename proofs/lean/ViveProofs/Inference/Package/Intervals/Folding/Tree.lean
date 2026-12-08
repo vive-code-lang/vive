@@ -22,7 +22,7 @@ mutual
           discard <| store g a (some (Int.ofNat magnitude))
           return ← literal g e (-Int.ofNat magnitude)
       if let some n ← term g a then
-        return ← store g e (some (if op.text == "!" then 1-n else -n)) true
+        return ← store g e (Constants.unaryValue g.types (g.typeAt a.site.key) op n) true
       return none
     | .binary op a b =>
       let x ← term g a

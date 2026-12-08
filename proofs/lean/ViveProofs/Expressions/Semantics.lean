@@ -38,7 +38,8 @@ def eval (op : Operator) (wrap : Bool) (vars : Variables) (e : Expr) : Option UI
   | .name token => some (vars token.text)
   | .literal _ n => if n < 2^64 then some n.toUInt64 else none
   | .unary token a => do
-    if token.text != "-" then none else op token.text wrap 0 (← eval op wrap vars a)
+    if token.text == "~" then op "^" wrap (← eval op wrap vars a) (-1)
+    else if token.text != "-" then none else op token.text wrap 0 (← eval op wrap vars a)
   | .binary token a b => do
     let x ← eval op wrap vars a
     let y ← eval op wrap vars b

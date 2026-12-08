@@ -6,7 +6,7 @@ import ViveProofs.Grammar.Lexer.Locations
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Token lex lexMixed)
 
-private def special (c : Char) := c = '#' ∨ Quote c ∨ c = '$' ∨ c = '~'
+private def special (c : Char) := c = '#' ∨ Quote c ∨ c = '$'
 
 private instance (c : Char) : Decidable (special c) := by unfold special; infer_instance
 
@@ -16,10 +16,10 @@ private theorem plain_head (h : Lexeme false (c :: cs)) : ¬special c := by
   | name n =>
     have init : Lexical.Initial c := n.1
     unfold Lexical.Initial at init
-    rcases mark with rfl | (rfl | rfl) | rfl | rfl <;> contradiction
+    rcases mark with rfl | (rfl | rfl) | rfl <;> contradiction
   | number n =>
     have d := n.first
-    rcases mark with rfl | (rfl | rfl) | rfl | rfl <;> contradiction
+    rcases mark with rfl | (rfl | rfl) | rfl <;> contradiction
   | punctuation p =>
     rcases p.begins with m | ⟨disabled, _⟩
     · have all : ∀ c ∈ singles, ¬special c := by decide +kernel
@@ -63,7 +63,7 @@ private theorem plain_initial (best : Longest ((select false c cs).form false c)
     ¬special c := by
   intro mark
   have category : select false c cs = .token := by
-    rcases mark with rfl | (rfl | rfl) | rfl | rfl <;> simp [select]
+    rcases mark with rfl | (rfl | rfl) | rfl <;> simp [select]
   rw [category] at best
   cases w with
   | nil => exact Lexeme.not_nil best.valid

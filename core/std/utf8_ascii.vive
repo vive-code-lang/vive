@@ -11,7 +11,7 @@ fn utf8_str_is_ascii edit text:ref<Utf8String> edit view:Utf8Str@text -> ascii
 private fn fold_ascii_word val raw -> folded
   seven = raw & 0x7f7f7f7f7f7f7f7f
   flags = ((seven + 0x3f3f3f3f3f3f3f3f) ^ (seven + 0x2525252525252525)) & 0x8080808080808080
-  return raw | ((flags & (raw ^ 0xffffffffffffffff)) >> 2)
+  return raw | ((flags & ~raw) >> 2)
 
 private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
   let a b first second

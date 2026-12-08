@@ -12,7 +12,7 @@ inductive Term (allowed : Token → Prop) : Expr → Prop
   | literal : Term allowed (.literal site n)
   | boolean : Term allowed (.boolean site value)
   | name : Term allowed (.name name)
-  | unary (operator : op.text = "!" ∨ op.text = "-") (inner : Term allowed a) : Term allowed (.unary op a)
+  | unary (operator : UnaryOperator op) (inner : Term allowed a) : Term allowed (.unary op a)
   | binary (operator : NumericOperator op.text) (left : Term allowed a) (right : Term allowed b) :
       Term allowed (.binary op a b)
   | predicate (operator : Predicates.Operator op.text) (left : Term allowed a) (right : Term allowed b) :
@@ -24,7 +24,7 @@ mutual
     | literal : Typed path w (.literal s n) ty []
     | boolean : Typed path w (.boolean s b) boolTy []
     | local (read : w.locals n.text = some ty) : Typed path w (.name n) ty []
-    | unary (eligible : op.text = "!" ∨ op.text = "-") (arg : Typed path w a t xs)
+    | unary (eligible : UnaryOperator op) (arg : Typed path w a t xs)
         (rule : unaryRule op a path t u ys) : Typed path w (.unary op a) u (xs ++ ys)
     | binary (eligible : NumericOperator op.text) (left : Typed path w a x xs) (right : Typed path w b y ys)
         (rule : binaryRule op path (x,y) t zs) : Typed path w (.binary op a b) t (xs ++ ys ++ zs)
@@ -59,7 +59,7 @@ theorem name_iff : Typed p w (.name token) t ds ↔ Rule.local token.text w.loca
   · intro h; cases h; exact ⟨by assumption,rfl⟩
   · rintro ⟨read,rfl⟩; exact .local read
 
-theorem unary_iff (op : t.text = "!" ∨ t.text = "-") :
+theorem unary_iff (op : UnaryOperator t) :
     typing (.unary t a) = (typing a).unary (unaryRule t a) := by
   funext path w u ds
   apply propext

@@ -74,11 +74,8 @@ private theorem initial_literal (value : s.logicalFrame = false) (h : ReadExpr 1
   obtain ⟨head,stop⟩ := (atom_iff value lit).mp h
   unfold Initial at head
   split at head
-  all_goals try contradiction
-  next => obtain ⟨_,_,rfl⟩ := head; cases lit
-  next => obtain ⟨_,_,rfl⟩ := head; cases lit
+  all_goals try solve | contradiction | obtain ⟨_,_,rfl⟩ := head; cases lit
   next => obtain ⟨_,_,_,_,_,rfl⟩ := head; cases lit
-  next => obtain ⟨_,_,rfl⟩ := head; cases lit
   next => obtain ⟨_,_,_,rfl⟩ := head; cases lit
   next kw => obtain ⟨rfl,rfl⟩ := head; exact .boolean (.inl kw) stop
   next kw => obtain ⟨rfl,rfl⟩ := head; exact .boolean (.inr kw) stop

@@ -151,7 +151,7 @@ def typeFor : Expr → Read String
     if op.text == "move" then
       let (root, fields) ← address arg
       return (← typeOf (".".intercalate (root :: fields))).getD "word"
-    if op.text == "-" then return ← typeFor arg
+    if op.text == "-" || op.text == "~" then return ← typeFor arg
     return "word"
   | .name n => do
     if n.isDecimal then return "f64"

@@ -27,7 +27,7 @@ def pair (a b : Spec) (f : Two) : Spec :=
   fun p w out ds => ∃ x y hs ks ps qs rs, a p w (x,hs) ps ∧ b p w (y,ks) qs ∧
     f p (x,y) out.1 rs ∧ out.2 = hs ++ ks ∧ ds = ps ++ qs ++ rs
 
-theorem unary_eq (op : t.text = "!" ∨ t.text = "-") :
+theorem unary_eq (op : UnaryOperator t) :
     spec target (.unary t a) = single (spec target a) (unaryRule t a) := by
   funext path w ⟨u,hs⟩ ds
   apply propext

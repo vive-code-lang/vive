@@ -15,7 +15,7 @@ mutual
     | literal : Value target path w (.literal s n) t [] []
     | boolean : Value target path w (.boolean s b) boolTy [] []
     | local (hit : w.locals n.text = some t) : Value target path w (.name n) t [] []
-    | unary (eligible : op.text = "!" ∨ op.text = "-") (inner : Value target path w a x h ds)
+    | unary (eligible : UnaryOperator op) (inner : Value target path w a x h ds)
         (use : unaryRule op a path x t req) : Value target path w (.unary op a) t h (ds ++ req)
     | binary (eligible : NumericOperator op.text) (a_ : Value target path w a x h ds) (b_ : Value target path w b y k xs)
         (use : binaryRule op path (x,y) t req) : Value target path w (.binary op a b) t (h ++ k) (ds ++ xs ++ req)

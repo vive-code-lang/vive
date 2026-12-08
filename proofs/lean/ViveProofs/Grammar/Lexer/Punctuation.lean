@@ -9,7 +9,7 @@ namespace ViveProofs.Grammar.Lexer
 open ViveProofs.Text
 open Vive.Surface.Lexer
 
-def singles : List Char := "{}();,:.+*<>=!?/%&|^[]-@".toList
+def singles : List Char := "{}();,:.+*<>=!?/%&|^[]-@~".toList
 
 def doubles : List (Char × Char) :=
   [('+','%'), ('-','%'), ('*','%'), ('=','='), (':','='), ('!','='),
@@ -20,7 +20,7 @@ def shift (c : Char) := c = '<' ∨ c = '>'
 
 instance (c : Char) : Decidable (shift c) := by unfold shift; infer_instance
 
-def extra (mixed : Bool) (c : Char) := mixed = true ∧ (c = '$' ∨ c = '~')
+def extra (mixed : Bool) (c : Char) := mixed = true ∧ c = '$'
 
 inductive Punctuation (mixed : Bool) : Spelling
   | one (hit : c ∈ singles ∨ extra mixed c) : Punctuation mixed [c]
@@ -51,7 +51,7 @@ private theorem pair_shape (m : (c,d) ∈ doubles) : c ∈ singles ∧ d ∈ sin
 private theorem shift_pair (s : shift c) : (c,c) ∈ doubles := by rcases s with rfl | rfl <;> decide
 
 private theorem extra_shape (e : extra mixed c) : Plain c ∧ c ∉ singles := by
-  rcases e.2 with rfl | rfl <;> decide
+  rw [e.2]; decide
 
 theorem Punctuation.begins (h : Punctuation mixed (c :: cs)) : c ∈ singles ∨ extra mixed c := by
   cases h with
@@ -256,7 +256,7 @@ theorem punctuation_longest (h : Suffix s pos (c :: cs)) (noName : ¬Lexical.Ini
   rw [h.getByte, word]
   dsimp only
   rw [if_neg (fun g => noName ((lead_letter _).mp g)), if_neg (fun g => noDigit ((lead_digit _).mp g))]
-  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, lead_eq (d := '$') (by decide), lead_eq (d := '~') (by decide)]
+  simp only [Bool.and_eq_true, beq_iff_eq, lead_eq (d := '$') (by decide)]
   split
   · rename_i special
     have ⟨plain, absent⟩ := extra_shape special

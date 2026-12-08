@@ -58,7 +58,7 @@ fragment RadixOrder length index left right columns change local diff boundaries
       # be complements, so compare their values in any observed key
       # to give the retained bit the high end's polarity.
       change &= (boundaries << 1) | 1
-      runs = change & (boundaries ^ word.max)
+      runs = change & ~boundaries
       while runs
         ctz bit runs
         tail = boundaries >> bit
@@ -84,7 +84,7 @@ fragment RadixOrder length index left right columns change local diff boundaries
               index = bins[digit]
               bins[digit] = index + 1
               if scatter then dst = item
-      change &= (255 << shift) ^ word.max
+      change &= ~(255 << shift)
       side ^= 1
   if side
     for index in ..length

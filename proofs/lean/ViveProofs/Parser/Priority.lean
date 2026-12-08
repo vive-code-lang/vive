@@ -67,9 +67,8 @@ private theorem on_punctuation (h : Punctuation mode xs) :
   cases h with
   | one inside =>
     have h₁ : ∀ c ∈ singles, power (String.mk [c]) = priority (String.mk [c]) := by decide +kernel
-    rcases inside with base | ⟨_, (rfl | rfl)⟩
+    rcases inside with base | ⟨_, rfl⟩
     · exact h₁ _ base
-    · decide
     · decide
   | two inside =>
     have h₂ : ∀ p ∈ doubles, power (String.mk [p.1,p.2]) = priority (String.mk [p.1,p.2]) := by decide +kernel

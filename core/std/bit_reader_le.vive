@@ -61,7 +61,7 @@ fn bits_ones_le src:bytes edit pos, maximum -> value
   bits = src[at]
   width = 8
   count_run:
-  bits = bits >>% skip ^ 0xffffffffffffffff
+  bits = ~(bits >>% skip)
   ctz count bits
   width -%= skip
   if count >= width

@@ -23,9 +23,8 @@ local instance (c : Char) : Decidable (Lexical.Initial c) := by unfold Lexical.I
 private theorem marks_other (h : Punctuation mode (c :: cs)) :
     ¬Lexical.Initial c ∧ ¬Digit false c ∧ ¬Quote c := by
   have base : ∀ c ∈ singles, ¬Lexical.Initial c ∧ ¬Digit false c ∧ ¬Quote c := by decide +kernel
-  rcases h.begins with g | ⟨_, (rfl | rfl)⟩
+  rcases h.begins with g | ⟨_, rfl⟩
   · exact base _ g
-  · decide
   · decide
 
 private theorem quote_other (q : Quote c) : ¬Lexical.Initial c ∧ ¬Digit false c := by

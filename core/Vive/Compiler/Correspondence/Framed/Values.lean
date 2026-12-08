@@ -88,6 +88,18 @@ def Term.callInput (arg : Term) : Read Input := do
     return {value with term := .binary label key value.term}
   return value
 
+private def complement (e : Expr) (t : Token) (input : Term) : Term :=
+  let value := contextualScalar e fun expected dst => do
+    let a ← input.eval none
+    let ty := (← typeOf a).getD (if input.term matches .boolean .. then "bool" else "word")
+    let shapes := (← read).source.environment.shapes
+    let some d := shapes.integerDomain? ty | throw "expected an integer"
+    let ones := toString (d.rep.decode (UInt64.ofNat (UInt64.size - 1)))
+    let xor := {t with text := "^"}
+    if shapes.isWord ty then arithmetic xor a ones dst
+    else calculate xor a ones dst (expected := expected)
+  {value with hint? := some fun _ => input.toInput.typeHint true}
+
 private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term :=
   if t.text == Surface.Frame.Logical.Updates.checkedField then
     scalar e fun dst => do
@@ -109,6 +121,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
     zero site.toSite (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
   else if t.text == "!" then negation e input
+  else if t.text == "~" then complement e t input
   else contextualScalar e fun expected dst => do
     match t.text with
     | "&" => input.borrow t.toSite dst
@@ -547,13 +560,18 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
   let some (subject, members) := members? token.text inputs | return false
   members.guard? arg token.toSite subject fail negated
 
+private theorem unary_written : (unaryTerm e t arg input).term = e := by
+  unfold unaryTerm
+  repeat' first | rfl | split
+
 theorem term_written (e : Expr) : (term e).term = e := by
   rw [term.eq_def]
   split <;> try rfl
   all_goals try rw [extendPath_term]
   all_goals try rfl
+  all_goals try exact unary_written
   all_goals
-    first | unfold unaryTerm | unfold binary | unfold invokeTerm
+    first | unfold binary | unfold invokeTerm
     dsimp only
     repeat' first | rfl | rw [extendPath_term] | split
 
