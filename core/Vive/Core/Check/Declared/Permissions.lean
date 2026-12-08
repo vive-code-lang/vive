@@ -159,7 +159,7 @@ theorem Requirements.disabled_call (off : Requirements.needsInference p = false)
 
 theorem Typing.Signature.logical (types : ∀ q ∈ p.procs, Signature (env p q.decl plan))
     (mono : ∀ q ∈ p.procs, q.decl.params = []) : p.needsLogicalInstances = false := by
-  simp only [Checked.needsLogicalInstances,List.any_eq_false]
+  simp only [Checked.needsLogicalInstances,List.getElem?_toArray,List.any_eq_false]
   intro q mem
   simp only [mono q mem,List.isEmpty_nil,Bool.not_true,Bool.and_false,Bool.false_or,
     Bool.not_eq_true,List.any_eq_false]

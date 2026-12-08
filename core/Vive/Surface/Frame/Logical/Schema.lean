@@ -85,7 +85,7 @@ def inputDefaults? (ps : List Parameter) : Option (List (String × Int)) :=
   if values.isEmpty then none else some values
 
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
-  let ordinary := (s.inputs.filter (·.mode.isEmpty)).map Parameter.name
+  let ordinary := Std.HashSet.ofList ((s.inputs.filter (·.mode.isEmpty)).map Parameter.name)
   let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
     if ordinary.contains f.name then some i else none
   let logical : Source.LogicalCall := {

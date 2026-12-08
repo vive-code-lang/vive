@@ -91,7 +91,7 @@ private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (r
   let candidates := e.loops.candidates
   let mut bodies := []
   for variant in e.variants do
-    let byValue := variant.inputs e
+    let byValue := Std.HashSet.ofList (variant.inputs e)
     let outputs := e.proc.decl.args.zipIdx.filterMap fun (s,i) =>
       if s.ty == .word && !byValue.contains i then some i else none
     let records := if e.recordFields.isEmpty then

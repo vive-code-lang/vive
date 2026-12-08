@@ -53,7 +53,8 @@ def Checked.needsLogicalInstances (p : Checked) : Bool :=
   let captured := p.procs.any (·.decl.callbackLoans)
   p.procs.any fun q =>
     (captured && !q.decl.params.isEmpty) ||
-      q.decl.requiredReadOnly.any fun i => (q.decl.args[i]?).any fun s => s.ty matches .var _
+      let args := q.decl.args.toArray
+      q.decl.requiredReadOnly.any fun i => (args[i]?).any fun s => s.ty matches .var _
 
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
     caller must have implementations for its reachable concrete instances. Logical

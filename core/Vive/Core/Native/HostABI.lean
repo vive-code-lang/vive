@@ -320,7 +320,7 @@ private def scopedInputs (entry : Proc) (layout : Layout) (hidden owned : Std.Ha
 
 def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
     (banks : String) (prepared := false) (loans : Std.HashSet String := {}) : String :=
-  let values := m.inputs.getD name []
+  let values := Std.HashSet.ofList (m.inputs.getD name [])
   let slots := formals.map fun (s, i) =>
     if isState s.ty then stateArgument s.ty i (values.contains i)
     else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s (values.contains i)
