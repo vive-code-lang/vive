@@ -32,8 +32,13 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
     perform r (.rows body env i prev) s = (do
       match ← r.writer.action (directive body r.writer.mask i) body env i prev with
       | none =>
-        let next ← r.writer.put (directive body r.writer.mask i) body env i s
-        perform r (.rows body env (i+1) (sibling body i prev)) next
+        match Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) with
+        | some stop =>
+          let rows ← Vive.Surface.Frame.FamilyAssembly.render (r.writer.assembly body env i stop) ""
+          perform r (.rows body env stop none) (rows.foldl Buffer.add s)
+        | none =>
+          let next ← r.writer.put (directive body r.writer.mask i) body env i s
+          perform r (.rows body env (i+1) (sibling body i prev)) next
       | some (_, .binding key value) =>
         perform r (.rows body (env.insert key value) (i+1) none) s
       | some (first, .rows f test) =>
@@ -57,13 +62,20 @@ theorem Trace.executes (h : Trace r task mode rows) (s : Buffer) (start : s.arit
     obtain ⟨q,b,right⟩ := ih p (Output.current_unique left.2 final)
     refine ⟨q,?_,left.append right⟩
     rw [cons_eq,a]; exact b
-  | @emit i body env prev mode xs mid ys live no written final rest ih =>
+  | @assembly i body env prev stop xs mode mid ys live no site written final rest ih =>
+    rw [←start] at final
+    have left : Flow s xs (xs.foldl Buffer.add s) := Output.flow_iff.mp rfl
+    obtain ⟨q,b,right⟩ := ih _ (Output.current_unique left.2 final)
+    refine ⟨q,?_,left.append right⟩
+    simp only [step_eq live,(action_iff live).mpr no,site,bind,Except.bind,Staged.render_iff.mpr written]
+    exact b
+  | @emit i body env prev mode xs mid ys live no single written final rest ih =>
     rw [←start] at written final
     let p := xs.foldl Buffer.add s
     have left : Flow s xs p := Output.flow_iff.mp rfl
     obtain ⟨q,b,right⟩ := ih p (Output.current_unique left.2 final)
     refine ⟨q,?_,left.append right⟩
-    simp only [step_eq live,(action_iff live).mpr no,bind,Except.bind,r.emit.mpr ⟨_,written,left⟩]
+    simp only [step_eq live,(action_iff live).mpr no,single,bind,Except.bind,r.emit.mpr ⟨_,written,left⟩]
     exact b
   | local_ live use_ _ ih =>
     rw [step_eq live,(action_iff live).mpr use_]

@@ -35,7 +35,8 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
     | .error _ => False
     | .ok roles =>
       let (stop,body) := Vive.Source.AssemblyText.read roles text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after d.body
-      body.size ≠ d.body.size ∧ t = {s with blocks.current := some {d with body}} ∧ skip = r.after.extent stop
+      Vive.Source.Bodies.instructionSelector? r = none ∧ body.size ≠ d.body.size ∧
+        t = {s with blocks.current := some {d with body}} ∧ skip = r.after.extent stop
   | some .logical => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM (ctx.elaborate r) s = .ok t ∧ skip = r.after.extent stop
   | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
@@ -103,6 +104,8 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
         generalize Vive.Source.AssemblyText.read roles text _ _ _ _ = parts
         rcases parts with ⟨stop,body⟩
         dsimp only
+        cases Vive.Source.Bodies.instructionSelector? r <;>
+          simp only [reduceCtorEq,Vive.Surface.failAt,bind,Except.bind,true_and,false_and]
         by_cases eq : body.size = d.body.size <;> simp [eq,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
         exact and_congr eq_comm eq_comm
     | logical => exact logical_eq auth ctx

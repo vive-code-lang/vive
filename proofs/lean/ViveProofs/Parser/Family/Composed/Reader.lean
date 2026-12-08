@@ -35,10 +35,17 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
       have chosen := (action_iff live).mp read
       cases step with
       | none =>
-        obtain ⟨p,one,remaining⟩ := bind_ok more
-        obtain ⟨_,part,left⟩ := r.emit.mp one
-        obtain ⟨_,tail,right⟩ := explain _ remaining
-        exact ⟨_,.emit live chosen part left.2 tail,left.append right⟩
+        cases site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (Vive.Surface.Frame.FamilyOutput.directive body r.writer.mask i) <;>
+          simp only [site] at more
+        · obtain ⟨p,one,remaining⟩ := bind_ok more
+          obtain ⟨_,part,left⟩ := r.emit.mp one
+          obtain ⟨_,tail,right⟩ := explain _ remaining
+          exact ⟨_,.emit live chosen site part left.2 tail,left.append right⟩
+        · have bounds := Staged.leaf_span live site
+          obtain ⟨xs,rendered,remaining⟩ := bind_ok more
+          have left : Flow s xs (xs.foldl Buffer.add s) := Output.flow_iff.mp rfl
+          obtain ⟨_,tail,right⟩ := explain _ remaining
+          exact ⟨_,.assembly live chosen site (Staged.render_iff.mp rendered) left.2 tail,left.append right⟩
       | some pair =>
         obtain ⟨stop,op⟩ := pair
         cases op with

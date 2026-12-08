@@ -52,7 +52,8 @@ inductive Command
   | member (source : String)
 
 def command (raw physical : String) : Command :=
-  let text := physical.trimLeft
+  let text := if Vive.Surface.Frame.FamilyDirective.control raw.toSubstring.trimLeft ||
+      Vive.Surface.Frame.FamilyDirective.invokes raw.toSubstring then raw.trimLeft else physical.trimLeft
   if text.isEmpty && Vive.Source.AssemblyText.header raw.toSubstring then .instructions
   else match words true text with
     | "static"::"for"::_ => .loop text

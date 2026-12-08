@@ -114,12 +114,25 @@ def Context.requirePlain (ctx : Context) (first stop : Nat) : Except String Unit
   else .ok ()
 termination_by stop+1-first
 
+/-- Locate a selector before the first row outside the instruction block. -/
+def instructionSelector? (header : Rows.Row) : Option Rows.Row :=
+  let indent := AssemblyText.width header.slice
+  let (_,row) := Rows.seek header.slice.str (fun s =>
+    !AssemblyText.inside s indent || Surface.Frame.FamilyDirective.control s.trimLeft) header.after
+  row.filter (fun r => AssemblyText.inside r.slice indent)
+
+def selectsInstructions (row : Substring) :=
+  AssemblyText.header row && (instructionSelector? ⟨0,row⟩).isSome
+
 def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Declaration) : Step := do
   let indent := AssemblyText.width row.slice
   let roles ← match AssemblyText.prepare row.slice with
     | .error e => Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" e
     | .ok roles => pure roles
   let (stop,body) := AssemblyText.read roles row.slice.str indent ctx.file row.after d.body
+  if let some r := instructionSelector? row then
+    Surface.failAt ctx.path (.atPosition r.number (AssemblyText.width r.slice+1))
+      "S_SYNTAX" "put instruction selections in an asm fragment or an assembly declaration"
   if body.size == d.body.size then
     Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" "expected an indented assembly instruction"
   return ({s with blocks.current := some {d with body}},row.after.extent stop)

@@ -4,8 +4,8 @@ import Vive.Surface.Frame.Family.StaticWord
 import Vive.Analysis.ResultOrder
 
 /-! An assembly fragment can compute and select rows before rendering the
-    literal instruction stream. Only directives at the fragment's margin
-    introduce a scope. Nested instruction text keeps its original spelling. -/
+    literal instruction stream. The same selections can occur inside
+    a literal instruction block. -/
 namespace Vive.Surface.Frame.FamilyAssembly
 open scoped Vive.Analysis.ResultOrder
 open DeclarationFamily (Use)
@@ -65,39 +65,77 @@ structure Pick (u : Use) where
   env : Substitution.Bindings
   fits : indent ≤ FamilyBody.padding u.family.body[slot.val]!
 
+/-- An instruction block adds an indentation level, unlike a selector.
+    Keep that margin in every copy while the scheduler consumes selectors. -/
+def opens (rows : Array String) (i keep : Nat) :=
+  if keep != 0 || !Source.AssemblyText.header rows[i]!.toSubstring then false else
+  let indent := FamilyBody.padding rows[i]!
+  let j := FamilyBody.next rows (fun s =>
+    !Source.AssemblyText.inside s.toSubstring indent || FamilyDirective.control s.toSubstring.trimLeft) (i+1)
+  rows[j]?.any (fun s => FamilyBody.padding s > indent)
+
+def directive (line : String) (pad indent keep : Nat) :=
+  if keep == 0 then pad == indent && header line else FamilyDirective.control line.toSubstring.trimLeft
+
+def hasSelectors (raw : Source.AssemblyText.Literals rows) :=
+  raw.val.any fun i => FamilyDirective.control rows[i]!.toSubstring.trimLeft
+
+/-- At a declaration margin only an assembly declaration can open an
+    instruction block. Leave all other declarations on their usual path. -/
+def leafEnd? (lines : Array String) (i : Nat) (head := lines[i]!.toSubstring) : Option Nat := do
+  guard (Source.RowHead.begins head ["private","asm"])
+  let stop := FamilyBody.next lines (fun s =>
+    s.trimLeft.front == 'e' && Source.lineTokens s.toSubstring == ["end"]) (i+1)
+  guard (lines.any (fun s => FamilyDirective.control s.toSubstring.trimLeft) (i+1) stop)
+  return stop
+
+def leafUse (path : String) (lines : Array String) (i stop : Nat) (codes : Codes)
+    (firstLine := i+1) (indent := 0) (bindings : Substitution.Bindings := {}) : Use :=
+  { name := "", bindings, books := Thunk.pure (.ok codes),
+    family := { parameters := #[], file := path, firstLine, body := lines.extract i stop,
+                indent, arithmetic := .checked, statements := true, assembly := true } }
+
+def request (block : Bool) (u : Use) (env : Substitution.Bindings) (i : Nat) (previous : Option Bool) :=
+  if block then .ok (.rows (whenEnabled true) none)
+  else read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous
+
 /-- Traverse the declared intervals in source order. An inactive body
     contributes no picks and evaluates no nested directive. -/
 def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
-    (out : Array (Pick u)) (previous : Option Bool := none) : Except String (Array (Pick u)) := do
+    (out : Array (Pick u)) (previous : Option Bool := none) (keep := 0) : Except String (Array (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
     let family := u.family
     let line := family.body[i]!
     let number := family.firstLine+i
     let pad := FamilyBody.padding line
-    if pad != indent || !header line then
-      let next := out.push ⟨⟨i,live.2⟩,min indent pad,bindings,Nat.min_le_right ..⟩
-      plan u bindings (i+1) stop indent next
+    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep) pad,bindings,Nat.min_le_right ..⟩
+    let block := opens family.body i keep
+    let staged := directive line pad indent keep
+    if !block && !staged then
+      plan u bindings (i+1) stop indent (out.push p) none keep
+    else if !block && pad != indent then
+      failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "inconsistent assembly selection indentation"
     else
-      match ← read family.file line number bindings u.books previous with
+      match ← FamilyAssembly.request block u bindings i previous with
       | .binding key value =>
-        plan u (bindings.insert key value) (i+1) stop indent out
+        plan u (bindings.insert key value) (i+1) stop indent out none keep
       | .rows selection test =>
         let first := FamilyBody.next family.body FamilyBody.content (i+1)
         let width := FamilyBody.padding (family.body[first]?.getD "")
-        if first >= stop || width <= indent then
-          failAt family.file (Site.atPosition number (indent+1)) "S_SYNTAX" "expected an indented static body"
-        let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
-        let next ← selection.rows.foldlM (init := out) fun acc row =>
-          plan u (bindings.insertMany (Substitution.columns selection.names row)) first limit width acc
-        plan u bindings limit stop indent next test
+        if first >= stop || width <= pad then
+          failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
+        let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
+        let next ← selection.rows.foldlM (init := if block then out.push p else out) fun acc row =>
+          plan u (bindings.insertMany (Substitution.columns selection.names row)) first limit width acc none (if block then width-indent else keep)
+        plan u bindings limit stop indent next test keep
   else return out
 termination_by u.family.body.size - i
 decreasing_by
   all_goals try omega
   all_goals
     have earlier := FamilyBody.next_ge family.body FamilyBody.content (i+1)
-    have later := FamilyBody.next_ge family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
-    dsimp only [family,first] at earlier later
+    have later := FamilyBody.next_ge family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
+    dsimp only [pad,line,first,family] at earlier later
     omega
 
 def schedule (u : Use) := plan u u.bindings 0 u.family.body.size u.family.indent #[]
@@ -105,7 +143,7 @@ def schedule (u : Use) := plan u u.bindings 0 u.family.body.size u.family.indent
 def Pick.line (pad : String) {u : Use} (p : Pick u) :=
   let d := {u.family with indent := p.indent}
   let j := p.slot.val
-  if d.literal.val.contains j then d.expandLiteral j p.env pad u.keys
+  if d.literal.val.contains j && !FamilyDirective.invokes d.body[j]!.toSubstring then d.expandLiteral j p.env pad u.keys
   else d.expandRow j p.env pad u.keys
 
 def render (u : Use) (pad : String) : Except String (List ExpandedRow) := do

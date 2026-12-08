@@ -12,6 +12,7 @@ open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
 open Vive.Surface.Frame.FamilyDirective (starts applies control)
+open Vive.Surface.Frame.FamilyAssembly (hasSelectors)
 open Vive.Surface.Frame.FamilyOutput (directive composed)
 open Text (width window Suffix)
 
@@ -59,19 +60,6 @@ theorem select_iff : control (directive body mask i) ↔ Select body mask i := b
   rw [eq]
   exact Directive.control_iff h
 
-def Loops (u : Vive.Surface.Frame.DeclarationFamily.Use) :=
-  ∃ i, ∃ live : i < u.family.body.size, Directive.Control (u.family.body[i].toList.drop u.family.indent) []
-
-theorem loops_iff : Vive.Surface.Frame.FamilyOutput.needsCollections u ↔ Loops u := by
-  have rule (row : String) (n : Nat) :
-      control (row.toSubstring.drop n) ↔ Directive.Control (row.toList.drop n) [] := by
-    obtain ⟨suffix,eq⟩ := offset row n
-    rw [eq]
-    exact Directive.control_iff suffix
-  simp only [Vive.Surface.Frame.FamilyOutput.needsCollections,Loops,Array.any_eq_true,rule]
-
-def Needed (mask : Nat → Bool) (b : StaticBlock) := ∃ i, i < b.body.rows.size ∧ (Apply b.body mask i ∨ Select b.body mask i)
-
 private abbrev Flag := MProd (Option Bool) PUnit
 private def check (test : Nat → Bool) (i : Nat) (_ : Flag) : Id (ForInStep Flag) :=
   if test i then .done ⟨some true,()⟩ else .yield ⟨none,()⟩
@@ -86,10 +74,36 @@ private theorem check_iff (test : Nat → Bool) (xs : List Nat) :
     rw [List.forIn_cons,check]
     split <;> simp_all [Id.run,yes]
 
+def Instructions (raw : Vive.Source.AssemblyText.Literals rows) :=
+  ∃ i ∈ raw.val, control rows[i]!.toSubstring.trimLeft
+
+theorem instructions_iff (raw : Vive.Source.AssemblyText.Literals rows) : hasSelectors raw ↔ Instructions raw := by
+  let test (i : Nat) : Bool := control rows[i]!.toSubstring.trimLeft
+  unfold hasSelectors Std.HashSet.any
+  rw [Std.HashSet.forIn_eq_forIn_toList]
+  change yes (forIn raw.val.toList (⟨none,()⟩ : Flag) (check test)).run.fst ↔ _
+  simp [check_iff,test,Instructions]
+
+def Loops (u : Vive.Surface.Frame.DeclarationFamily.Use) :=
+  Instructions u.family.literal ∨ ∃ i, ∃ live : i < u.family.body.size, Directive.Control (u.family.body[i].toList.drop u.family.indent) []
+
+theorem loops_iff : Vive.Surface.Frame.FamilyOutput.needsCollections u ↔ Loops u := by
+  have rule (row : String) (n : Nat) :
+      control (row.toSubstring.drop n) ↔ Directive.Control (row.toList.drop n) [] := by
+    obtain ⟨suffix,eq⟩ := offset row n
+    rw [eq]
+    exact Directive.control_iff suffix
+  simp only [Vive.Surface.Frame.FamilyOutput.needsCollections,Loops,Bool.or_eq_true,instructions_iff,Array.any_eq_true,rule]
+
+def Needed (mask : Nat → Bool) (b : StaticBlock) :=
+  Instructions b.body.literal ∨ ∃ i, i < b.body.rows.size ∧ (Apply b.body mask i ∨ Select b.body mask i)
+
 theorem needed_iff : composed mask b ↔ Needed mask b := by
   let test i := applies (directive b.body mask i) || control (directive b.body mask i)
   let n := b.body.rows.size
-  unfold composed
+  unfold composed Needed
+  rw [Bool.or_eq_true,instructions_iff]
+  apply or_congr_right
   rw [Std.Range.forIn_eq_forIn_range']
   simp only [Std.Range.size,Nat.sub_zero,Nat.add_sub_cancel,Nat.div_one]
   change yes (forIn (List.range' 0 n) (⟨none,()⟩ : Flag) (check test)).run.fst ↔ _

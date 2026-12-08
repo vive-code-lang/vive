@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Projection.Expansion
 import ViveProofs.Parser.Family.Lines.Composed
+import ViveProofs.Parser.Family.Lines.Staged
 import ViveProofs.Parser.Family.Pass.Document
 
 /-! The declaration pass emits only LF-free rows, whether they
@@ -19,8 +20,10 @@ def Clean (s : Vive.Surface.Frame.FamilyPass.State) := OutputRows s.output.rows.
 theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Written lines.toList) (defs : Providers fs) (ok : Clean state) :
     OutputRows ev.rows := by
   cases h with
-  | hidden _ | literal _ _ => exact copied input _
+  | hidden _ | literal _ _ _ => exact copied input _
   | project _ made => exact (Projection.file (Parser.Family.Projection.expanded made) input ok.1 ok.2).1
+  | assembly _ _ index emits =>
+    exact leafRows emits input (by intro k v hit; simp at hit) (Projection.advance ok.1 ok.2 index)
   | definition _ _ => simp [OutputRows]
   | lookup _ exp =>
     have plain := lookup exp (namedMacro (words (input.at_ state.pos)))
@@ -48,7 +51,7 @@ private theorem forward (h : Pass.Step path lines mask fs s e t) (input : Writte
   · rw [h.written]; exact old.1.append (step h input defs old)
   cases h with
   | project _ made => exact (Projection.file (Parser.Family.Projection.expanded made) input old.1 old.2).2
-  | iteration _ index _ _ _ | instances _ _ _ index _ | repeated _ _ _ index _ _ => exact Projection.advance old.1 old.2 index
+  | assembly _ _ index _ | iteration _ index _ _ _ | instances _ _ _ index _ | repeated _ _ _ index _ _ => exact Projection.advance old.1 old.2 index
   | _ => exact old.2
 
 private theorem walk (h : Pass.Walk path lines mask fs s events t) (input : Written lines.toList)

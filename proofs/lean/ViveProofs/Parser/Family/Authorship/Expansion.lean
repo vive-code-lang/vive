@@ -28,6 +28,10 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
     rw [List.mem_singleton.mp hit]
     exact direct src read live
   | project _ made => exact projected (Projection.expanded made) live src read
+  | assembly _ _ _ emits =>
+    apply assemblyLeaf src emits
+    intro j found
+    simpa [Nat.add_right_comm] using authored read found
   | definition => simp [All]
   | lookup _ exp => exact lookup exp src read live
   | repeated _ call _ _ emit _ => exact repeated emit defs call.resolves.1 src ⟨raw,where_⟩

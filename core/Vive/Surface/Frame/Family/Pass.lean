@@ -76,7 +76,13 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     else
       let rows ← FamilyOutput.selected path b out
       return ⟨b.body.stop,rows.selectMode first out.arithmetic,true,s.books⟩
-  | .literal => return ⟨first,out.add (original first line),s.expanded,s.books⟩
+  | .literal =>
+    if let some stop := FamilyAssembly.leafEnd? lines s.pos then
+      let books ← s.books.advance path out.rows
+      let u := FamilyAssembly.leafUse path lines s.pos stop books.codes
+      let rows ← FamilyAssembly.render u ""
+      return ⟨stop,{out with rows := out.rows ++ rows.toArray},true,books⟩
+    return ⟨first,out.add (original first line),s.expanded,s.books⟩
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : TemplateScope)
     (s : State := {}) (sites := ColumnTypes.index lines) : Except String State := do

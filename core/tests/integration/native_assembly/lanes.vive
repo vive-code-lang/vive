@@ -18,12 +18,12 @@ static table Divisors
 
 asm fragment WideLane(wide, steps)
   static for part, divisor in steps
-    static let wide = wide / divisor
     static if part
       | shlq $1, %[width]
     static else
       ..body
     instructions
+      static let wide = wide / divisor
       addq ${wide}, %[width]
 
 family LaneProbe(instruction, wide, registers)

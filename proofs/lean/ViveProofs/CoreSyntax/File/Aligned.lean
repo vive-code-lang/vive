@@ -100,7 +100,7 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
       dsimp only at h
       split at h
       · contradiction
-      rw [h.2.2]
+      rw [h.2.2.2]
       exact at_.advance_to (stop at_ _)
     | surface d =>
       obtain ⟨src,input,_,_,_,_,_,capture,_,eq⟩ := h

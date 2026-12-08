@@ -8,11 +8,19 @@ import ViveProofs.Parser.Family.Assembly.Instruction
 namespace ViveProofs.Parser.Family.Staged
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.DeclarationFamily (Use)
-open Vive.Surface.Frame.FamilyAssembly (Pick render schedule)
+open Vive.Surface.Frame.FamilyAssembly (Pick render schedule leafEnd?)
+
+theorem leaf_span (live : i < lines.size) (picked : leafEnd? lines i head = some stop) : i < stop ∧ stop ≤ lines.size := by
+  simp [leafEnd?,guard] at picked
+  split at picked <;> try contradiction
+  split at picked <;> try contradiction
+  cases picked
+  exact ⟨(Body.until_next lines _ _).order,(Body.until_next lines _ _).within live⟩
+
 def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String ExpandedRow) :=
   let d := u.family
   let j := p.slot.val
-  if d.literal.val.contains j then
+  if d.literal.val.contains j && !Vive.Surface.Frame.FamilyDirective.invokes d.body[j]!.toSubstring then
     Assembly.LiteralOutcome d.file (Collection.site d j u.keys) d.body[j]! p.indent p.env pad result
   else
     Assembly.Outcome d.file (Collection.callSite d j u.keys p.env) d.body[j]! p.indent

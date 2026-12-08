@@ -9,9 +9,9 @@ open scoped Vive.Analysis.ResultOrder
 def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
   if mask (body.first+i+1) then "".toSubstring else (body.rows[i]!).toSubstring.drop body.indent
 
-/-- Only directives written at the declaration margin can introduce
-    another level. A substituted name never introduces a directive. -/
-def composed (mask : Nat → Bool) (b : StaticBlock) : Bool := Id.run do
+/-- Recognize nested declarations and instruction selectors at their
+    authored sites. A substituted name never introduces a directive. -/
+def composed (mask : Nat → Bool) (b : StaticBlock) : Bool := FamilyAssembly.hasSelectors b.body.literal || Id.run do
   for i in [:b.body.rows.size] do
     let row := directive b.body mask i
     if FamilyDirective.applies row || FamilyDirective.control row then return true
@@ -51,6 +51,9 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Sub
       (LocatedMessage.locate origin (some w.path))
   else .ok none
 
+def Writer.assembly (w : Writer) (body : FamilyBody) (env : Substitution.Bindings) (i stop : Nat) :=
+  FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env
+
 mutual
   def selections (w : Writer)
       (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
@@ -68,8 +71,13 @@ mutual
     let head := directive body w.mask i
     match ← w.action head body env i previous with
     | none =>
-      let next ← w.put head body env i out
-      selectionRows w body lines env (i+1) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
+      match FamilyAssembly.leafEnd? body.rows i head with
+      | some stop =>
+        let rows ← FamilyAssembly.render (w.assembly body env i stop) ""
+        selectionRows w body lines env stop (rows.foldl Buffer.add out) none
+      | none =>
+        let next ← w.put head body env i out
+        selectionRows w body lines env (i+1) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
     | some (_, .binding key value) =>
       selectionRows w body lines (env.insert key value) (i+1) out none
     | some (first, .rows f test) =>
@@ -84,7 +92,7 @@ end
 /-- A static declaration needs the collection prefix from its use site. -/
 def needsCollections (u : DeclarationFamily.Use) : Bool :=
   let f := u.family
-  f.body.any (fun row => FamilyDirective.control (row.toSubstring.drop f.indent))
+  FamilyAssembly.hasSelectors f.literal || f.body.any (fun row => FamilyDirective.control (row.toSubstring.drop f.indent))
 
 def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out : Buffer) :
     Except String Buffer := do

@@ -86,7 +86,7 @@ private theorem copies {u : Use} {f : α → Except String (List (Pick u))}
     exact join first (ih rest)
 
 private theorem chosen (u : Use) (available : Projection.Available u.books) (env : Vive.Surface.Frame.Substitution.Bindings) (i stop indent : Nat)
-    (previous : Option Bool) : Environment env → Ready (Staged.sequence u env i stop indent previous) := by
+    (previous : Option Bool) (keep : Nat) : Environment env → Ready (Staged.sequence u env i stop indent previous keep) := by
   fun_induction Staged.sequence
   all_goals rw [Staged.sequence]
   all_goals simp_all +zetaDelta only [dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
@@ -96,13 +96,18 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
     intro ps eq
     cases eq
     exact List.forall_mem_cons.mpr ⟨valid,by simp⟩
-  case case3 => simp [Ready,pure,Except.pure]
-  case case2 env i stop indent previous live family line pad head ih1 ih2 ih3 =>
+  case case4 => simp [Ready,pure,Except.pure]
+  case case2 => intro _ ps eq; cases eq
+  case case3 env i stop indent previous keep live family line pad block staged guard same ih1 ih2 ih3 =>
     intro valid
-    cases hit : Vive.Surface.Frame.FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous with
+    cases hit : Vive.Surface.Frame.FamilyAssembly.request (Vive.Surface.Frame.FamilyAssembly.opens u.family.body i keep) u env i previous with
     | error msg => intro ps eq; cases eq
     | ok d =>
-      have good := directiveValues (Staged.read_iff.mp hit) valid available
+      have good : DirectiveValues d := by
+        unfold Vive.Surface.Frame.FamilyAssembly.request at hit
+        split at hit
+        · cases hit; exact conditional _ _
+        · exact directiveValues (Staged.read_iff.mp hit) valid available
       cases d with
       | binding key value =>
         apply ih1 key value
@@ -111,7 +116,10 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
         simp only [bind,Except.bind]
         split
         · intro ps eq; cases eq
-        · apply join _ (ih3 test valid)
+        · apply join (a := .ok _) ?_ ?_
+          · intro ps eq; cases eq
+            split <;> simp [valid]
+          apply join _ (ih3 test valid)
           apply copies
           intro row mem
           exact ih2 f row (selectedColumns _ (good row mem) valid)
@@ -124,11 +132,23 @@ theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.fam
     intro r mem
     obtain ⟨_,at_⟩ := List.mem_iff_getElem?.mp mem
     obtain ⟨p,hit,emits⟩ := lines.member at_
-    have valid := chosen u available _ _ _ _ none bindings _ selected p (List.mem_of_getElem? hit)
+    have valid := chosen u available _ _ _ _ none 0 bindings _ selected p (List.mem_of_getElem? hit)
     simp only [Staged.Emits] at emits
     split at emits
     · exact substitutedLiteral emits (template_.at_ _) padding_ valid
     · exact substituted emits (template_.at_ _) padding_ valid.scoped_
   · exact instance_ copy template_ bindings padding_
+
+theorem leafRows (emits : Staged.Output (Vive.Surface.Frame.FamilyAssembly.leafUse path lines i stop codes first indent env) "" out)
+    (input : Written lines.toList) (scope : Environment env) (books : Projection.Books codes) : OutputRows out := by
+  let u := Vive.Surface.Frame.FamilyAssembly.leafUse path lines i stop codes first indent env
+  apply provided (u := u) (pad := "") emits _ scope _ (by decide)
+  · intro v mem
+    change v ∈ (lines.extract i stop).toList at mem
+    rw [Array.toList_extract] at mem
+    exact input _ (List.mem_of_mem_drop (List.mem_of_mem_take mem))
+  · intro _ hit
+    cases Except.ok.inj hit
+    exact books
 
 end ViveProofs.Parser.Family.Lines

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Composed.Directive
+import ViveProofs.Parser.Family.Assembly.Stage
 import ViveProofs.Parser.Family.Composed.Block
 import ViveProofs.Parser.Family.Projection.Rows
 import ViveProofs.Parser.Family.Output.Source
@@ -76,7 +77,14 @@ inductive Trace (r : Rules) : Task → ArithmeticMode → List ExpandedRow → P
       (final : current prior xs mid) (rest : Trace r (.copies b env vs) mid ys) :
       Trace r (.copies b env (v::vs)) prior (xs++ys)
   | end_ (outside : i ≥ body.rows.size) : Trace r (.rows body env i prev) prior []
-  | emit (inside : i < body.rows.size) (plain : Action r.writer body env i prev none) (written : r.piece body env i prior xs)
+  | assembly (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
+      (site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = some stop)
+      (written : Staged.Output (r.writer.assembly body env i stop) "" xs)
+      (final : current prior xs mid) (rest : Trace r (.rows body env stop none) mid ys) :
+      Trace r (.rows body env i prev) prior (xs++ys)
+  | emit (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
+      (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
+      (written : r.piece body env i prior xs)
       (final : current prior xs mid) (rest : Trace r (.rows body env (i+1) (sibling body i prev)) mid ys) :
       Trace r (.rows body env i prev) prior (xs++ys)
   | local_ (inside : i < body.rows.size) (read : Action r.writer body env i prev (some (stop,.binding name value)))

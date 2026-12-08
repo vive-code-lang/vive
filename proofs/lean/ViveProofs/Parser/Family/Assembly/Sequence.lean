@@ -40,60 +40,72 @@ private theorem gather (f : Array β → α → Except String (Array β)) (g : �
   | nil => simp [copies,Except.map,before,pure,Except.pure]
   | cons x xs ih => exact join _ _ _ _ _ (step init x) ih
 
-def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (previous : Option Bool := none) : Except String (List (Pick u)) := do
+def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (previous : Option Bool := none) (keep := 0) : Except String (List (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
     let family := u.family
     let line := family.body[i]!
     let number := family.firstLine+i
     let pad := FamilyBody.padding line
-    if pad != indent || !header line then
-      let p : Pick u := ⟨⟨i,live.2⟩,min indent pad,bindings,Nat.min_le_right ..⟩
-      before [p] (sequence u bindings (i+1) stop indent)
+    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep) pad,bindings,Nat.min_le_right ..⟩
+    let block := opens family.body i keep
+    let staged := directive line pad indent keep
+    if !block && !staged then
+      before [p] (sequence u bindings (i+1) stop indent none keep)
+    else if !block && pad != indent then
+      failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "inconsistent assembly selection indentation"
     else
-      match ← read family.file line number bindings u.books previous with
+      match ← FamilyAssembly.request block u bindings i previous with
       | .binding key value =>
-        sequence u (bindings.insert key value) (i+1) stop indent
+        sequence u (bindings.insert key value) (i+1) stop indent none keep
       | .rows selection test =>
         let first := FamilyBody.next family.body FamilyBody.content (i+1)
         let width := FamilyBody.padding (family.body[first]?.getD "")
-        if first >= stop || width <= indent then
-          failAt family.file (Site.atPosition number (indent+1)) "S_SYNTAX" "expected an indented static body"
-        let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
+        if first >= stop || width <= pad then
+          failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
+        let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
         let part := copies (fun row =>
-          sequence u (bindings.insertMany (Substitution.columns selection.names row)) first limit width) selection.rows.toList
-        cat part (sequence u bindings limit stop indent test)
+          sequence u (bindings.insertMany (Substitution.columns selection.names row)) first limit width none (if block then width-indent else keep)) selection.rows.toList
+        before (if block then [p] else []) (cat part (sequence u bindings limit stop indent test keep))
   else return []
 termination_by u.family.body.size - i
 decreasing_by
   all_goals try omega
   all_goals
     have earlier := FamilyBody.next_ge family.body FamilyBody.content (i+1)
-    have later := FamilyBody.next_ge family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= indent) (first+1)
-    dsimp only [family,first] at earlier later
+    have later := FamilyBody.next_ge family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
+    dsimp only [pad,line,first,family] at earlier later
     omega
+
+private theorem prependNone (out : Array β) (r : Rows β) :
+    before out.toList r = before out.toList (before [] r) := by
+  cases r <;> rfl
 
 private theorem prependOne (out : Array β) (x : β) (r : Rows β) :
     before (out.push x).toList r = before out.toList (before [x] r) := by
   cases r <;> simp [before,Except.map]
 
-theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) (previous : Option Bool) :
-    (plan u bindings i stop indent out previous).map Array.toList = before out.toList (sequence u bindings i stop indent previous) := by
+theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) (previous : Option Bool) (keep : Nat) :
+    (plan u bindings i stop indent out previous keep).map Array.toList = before out.toList (sequence u bindings i stop indent previous keep) := by
   fun_induction plan
   all_goals rw [plan,sequence]
   all_goals simp_all +zetaDelta only [dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
   case case1 => exact prependOne ..
-  case case3 => simp [before,Except.map,pure,Except.pure]
-  case case2 env i stop indent out previous live family line pad head ih1 ih2 ih3 =>
-    cases hit : FamilyAssembly.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous with
+  case case2 => rfl
+  case case4 => simp [before,Except.map,pure,Except.pure]
+  case case3 env i stop indent out previous keep live family line pad block staged guard same ih1 ih2 ih3 =>
+    cases hit : FamilyAssembly.request (opens u.family.body i keep) u env i previous with
     | error msg => rfl
     | ok d =>
       cases d with
       | binding key value => exact ih1 key value
       | rows f test =>
-        simp only [bind,Except.bind,if_neg head]
+        simp only [bind,Except.bind,if_neg guard,if_neg same]
         split
         · rfl
-        · exact join _ _ _ _ _ (gather _ _ (ih2 f) f.rows out) (ih3 test)
+        · refine (join _ _ _ _ _ (gather _ _ (ih2 f) f.rows _) (ih3 test)).trans ?_
+          split
+          · exact prependOne ..
+          · exact prependNone ..
 
 def selection (u : Use) := sequence u u.bindings 0 u.family.body.size u.family.indent
 

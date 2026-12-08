@@ -47,7 +47,9 @@ theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (
     rw [at_]; dsimp only
     rw [(Block.read_iff live).mpr block]
     simp only [bind,Except.bind,masked_eq ok,if_pos (Composed.needed_iff.mpr nested),index,Composed.built_iff.mpr made]; rfl
-  | literal at_ state => rw [at_,←Output.flow_iff.mpr state]; rfl
+  | assembly at_ picked indexed emits =>
+    simp only [at_,picked,indexed,bind,Except.bind,Staged.render_iff.mpr emits]; rfl
+  | literal at_ plain state => simp only [at_,plain,←Output.flow_iff.mpr state]; rfl
 
 theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size) :
     visit path lines hidden fs s = .ok t ↔ ∃ e, Step path lines mask fs s e t := by
@@ -109,8 +111,12 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
       obtain ⟨rs,plan,flow⟩ := Output.selected_iff.mp emit
       exact ⟨_,.selection at_ block (mt Composed.needed_iff.mpr (by assumption)) plan flow⟩
   case literal =>
-    cases h
-    exact ⟨_,.literal at_ (Output.flow_iff.mp rfl)⟩
+    cases site : Vive.Surface.Frame.FamilyAssembly.leafEnd? lines s.pos <;> simp only [site] at h
+    · cases h; exact ⟨_,.literal at_ site (Output.flow_iff.mp rfl)⟩
+    · obtain ⟨_,books,h⟩ := bind_ok h
+      obtain ⟨_,rows,eq⟩ := bind_ok h
+      cases eq
+      exact ⟨_,.assembly at_ site books (Staged.render_iff.mp rows)⟩
 
 end Pass
 

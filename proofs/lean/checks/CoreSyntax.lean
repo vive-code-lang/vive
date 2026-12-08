@@ -122,12 +122,14 @@ static for bank isa in Banks
     let cached := files.preparedFrames.getD path {}
     unless actual.out.map (·.source) == cached.expansion.map (·.source) do
       throwError "different expansion of {name}"
-  let lanes := "../../core/tests/integration/native_assembly/lanes.vive"
-  let raw ← IO.FS.readFile lanes
-  discard <| IO.ofExcept (pair.read lanes raw)
-  discard <| IO.ofExcept (pair.prepare lanes raw)
-  if (pair.read lanes (raw.replace "{instruction}" "{absent}")).isOk then
-    throwError "accepted an unbound parameter in a marked assembly row"
+  for (name,old,bad) in [("lanes","{instruction}","{absent}"),
+                          ("memory_inputs","static for i in","static for in")] do
+    let path := "../../core/tests/integration/native_assembly/" ++ name ++ ".vive"
+    let raw ← IO.FS.readFile path
+    discard <| IO.ofExcept (pair.read path raw)
+    discard <| IO.ofExcept (pair.prepare path raw)
+    if (pair.read path (raw.replace old bad)).isOk then
+      throwError "accepted malformed assembly template in {name}"
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)

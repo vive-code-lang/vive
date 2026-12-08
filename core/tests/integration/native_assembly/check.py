@@ -77,6 +77,24 @@ fn apply edit dst:Area src:word -> answer:word
     typed = subprocess.check_output(command)
     source.write_text(physical.replace("asm fn put:Write", "asm proc put in dst:Area src:word answer?:word ok = answer err ="))
     assert subprocess.check_output(command) == typed
+    selection = """asm fragment CopyTo slot
+  |> movq %[src], %[{slot}]
+family Store copy
+  private asm fn put:Write
+    target x86_64
+    instructions
+      static for direct slot in [0 dst, 1 answer]
+        static if direct
+          expand copy slot
+        static else
+          movq %[src], (%[{slot}])
+      static if 0
+        expand Missing
+  end
+instantiate Store CopyTo
+"""
+    source.write_text(physical[:physical.index("private asm")] + selection + physical[physical.index("fn apply"):])
+    assert subprocess.check_output(command) == typed
     source.write_text(body.replace("Write(edit dst", "Write(dst").replace("put(edit dst", "put(dst"))
     refused = subprocess.run(command, capture_output=True)
     assert refused.returncode and b"requires edit" in refused.stderr

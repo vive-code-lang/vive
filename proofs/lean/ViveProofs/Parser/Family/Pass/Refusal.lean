@@ -47,6 +47,12 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : T
         ((Composed.Loops u ∧ (s.books.advance path s.output.rows = .error msg ∨
           ∃ books, s.books.advance path s.output.rows = .ok books ∧ namedSelection books.codes u n s.output = .error msg)) ∨
         (¬ Composed.Loops u ∧ named u n s.output = .error msg))
+  | .literal =>
+      match Vive.Surface.Frame.FamilyAssembly.leafEnd? lines s.pos with
+      | none => False
+      | some stop => s.books.advance path s.output.rows = .error msg ∨
+          ∃ books, s.books.advance path s.output.rows = .ok books ∧
+            Staged.Rejection (Vive.Surface.Frame.FamilyAssembly.leafUse path lines s.pos stop books.codes) "" msg
   | _ => False
 
 theorem problem_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size) :
@@ -55,6 +61,8 @@ theorem problem_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.siz
   cases route mask lines s.pos <;>
     simp [masked_eq ok,bind_failed,Declared.application_iff,Block.read_iff live,Body.read_iff,pure,Except.pure,
       branch_failed,Composed.loops_iff,Composed.needed_iff]
+  cases Vive.Surface.Frame.FamilyAssembly.leafEnd? lines s.pos <;>
+    simp [bind_failed,Staged.rejected_iff,pure,Except.pure]
 
 def Failed (path : String) (lines : Array String) (mask : Nat → Prop) (fs : TemplateScope)
     (s : State) (msg : String) :=

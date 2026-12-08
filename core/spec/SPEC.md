@@ -3395,6 +3395,9 @@ in the generated template. The reader preserves named operands (`%[name]`), sing
 the unique label suffix `%=`, and literal vertical bars. An embedded
 `#` or `/* ... */` belongs to the instruction. A marked `|` or `|>`
 line retains its own quoting and interpolation.
+In an assembly declaration or an `asm fragment`, a block can use
+[static selectors](../tools/native.md#native-instructions-and-module-selection)
+to choose or repeat rows before Core reads the selected members.
 The block can appear in a fragment expanded into a private assembly
 procedure. [Segmented input example](../tests/integration/native_assembly/segments.vive)
 

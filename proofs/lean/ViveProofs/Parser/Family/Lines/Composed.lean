@@ -51,7 +51,8 @@ private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.
     obtain ⟨rows,env,vs⟩ := input
     obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs
     exact (first ⟨rows,added env one⟩).append (ih ⟨rows,env,tail⟩)
-  | emit _ _ emitted _ _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
+  | assembly _ _ _ emitted _ _ ih => exact (leafRows emitted input.1 input.2 books).append (ih input)
+  | emit _ _ _ emitted _ _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
   | @local_ _ _ _ _ _ name value _ _ _ read _ ih =>
     have valid := values read input.2 books
     exact ih ⟨input.1, many (xs:= [(name,value)]) input.2 (List.forall_mem_cons.mpr ⟨valid,by simp⟩)⟩

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Trigger
+import ViveProofs.Parser.Family.Assembly.Stage
 import ViveProofs.Parser.Family.Projection.Expansion
 import ViveProofs.Parser.Family.Composed.Emission
 
@@ -25,6 +26,7 @@ inductive Cause where
   | repeated (use : Use)
   | selection (block : StaticBlock)
   | instances (block : StaticBlock)
+  | assembly
   | literal
 
 def Cause.changed : Cause → Bool
@@ -49,6 +51,8 @@ theorem masked_eq (ok : Collection.Mask hidden mask) : hidden.contains = masked 
   funext i
   apply Bool.eq_iff_iff.mpr
   simpa [masked] using ok i
+
+open Vive.Surface.Frame.FamilyAssembly (leafEnd? leafUse)
 
 inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs : TemplateScope) (s : State) :
     Event → State → Prop where
@@ -94,7 +98,11 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       Step path lines mask fs s ⟨s.pos,b.body.stop,.instances b,(buf.selectMode (s.pos+1) s.output.arithmetic).rows.toList⟩
         ⟨b.body.stop,(let done := buf.selectMode (s.pos+1) s.output.arithmetic
           {done with rows := s.output.rows ++ done.rows}),true,books⟩
-  | literal (at_ : route mask lines s.pos = .literal) (state : Output.Flow s.output [copy lines s.pos] b) :
+  | assembly (at_ : route mask lines s.pos = .literal) (picked : leafEnd? lines s.pos = some stop)
+      (indexed : s.books.advance path s.output.rows = .ok books)
+      (emits : Staged.Output (leafUse path lines s.pos stop books.codes) "" rows) :
+      Step path lines mask fs s ⟨s.pos,stop,.assembly,rows⟩ ⟨stop,append s.output rows,true,books⟩
+  | literal (at_ : route mask lines s.pos = .literal) (plain : leafEnd? lines s.pos = none) (state : Output.Flow s.output [copy lines s.pos] b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.literal,[copy lines s.pos]⟩ ⟨s.pos+1,b,s.expanded,s.books⟩
 
 /-- A projection event carries a derivation of its rows and any requested lookup. -/
@@ -109,8 +117,8 @@ theorem Step.span (h : Step path lines mask fs s e t) : e.first = s.pos ∧ e.st
 theorem Step.written (h : Step path lines mask fs s e t) :
     t.output.rows.toList = s.output.rows.toList ++ e.rows := by
   cases h with
-  | hidden | lookup | project | iteration | definition | instances => simp [append]
-  | instance_ _ _ _ _ flow | repeated _ _ _ _ _ flow | literal _ flow => exact flow.1
+  | hidden | lookup | project | iteration | definition | instances | assembly => simp [append]
+  | instance_ _ _ _ _ flow | repeated _ _ _ _ _ flow | literal _ _ flow => exact flow.1
   | selection _ _ _ _ flow => exact (flow.append (Output.switch_flow ..)).1
 
 /-- Loop events restore the incoming mode in both the buffer and the emitted text. -/
@@ -138,6 +146,7 @@ theorem Step.forward (h : Step path lines mask fs s e t) (live : s.pos < lines.s
   | selection _ block | instances _ block => obtain ⟨_,_,_⟩ := block.bounds live; dsimp only; omega
   | iteration _ _ _ body _ => obtain ⟨_,_,_⟩ := body.bounds; dsimp only; omega
   | @project group _ _ => exact group.progress
+  | assembly _ picked => exact Staged.leaf_span live picked
   | definition _ extent =>
     have := extent.order
     have := extent.within (show s.pos+1 ≤ lines.size by omega)
