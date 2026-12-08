@@ -105,24 +105,30 @@ def namedRange (site : Token) (args : List α) (fields : List β)
       positional := positional.push arg
   expandRangeM site positional.toList fields isRange fun gap omitted => fill gap omitted labels.toList
 
-/-- Select explicit operands in declaration order. Resolve a default only
-    when the caller supplied no operand for that position. -/
+/-- Append operands in formal order. A matching override takes the place of
+    the default, so its supply action is skipped. -/
+@[specialize] def selectOverrides [Monad m] (key : β → String) (supply : β → String → m α)
+    (extra : Token → m (Array α)) : List β → List (Token × α) → Array α → m (Array α)
+  | [], [], out => pure out
+  | [], (label,_)::_, _ => extra label
+  | f::fs, labels, out =>
+    let k := key f
+    let named := match labels with
+      | (label,value)::more => if label.text == k then some (value,more) else none
+      | [] => none
+    if let some (value,more) := named then
+      selectOverrides key supply extra fs more (out.push value)
+    else do
+      let value ← supply f k
+      selectOverrides key supply extra fs labels (out.push value)
+
 def placeOverrides (omitted : List β) (overrides : List (Token × α))
     (key : β → String) (supply : β → Compile α) : Compile (List α) := do
-  let mut pending := overrides
-  let mut middle := #[]
-  for field in omitted do
-    if let (k,value) :: later := pending then
-      if k.text == key field then
-        pending := later
-        middle := middle.push value
-        continue
-    middle := middle.push (← supply field)
-  if let (label,_) :: _ := pending then
+  let extra := fun (label : Token) =>
     if omitted.any (fun field => key field == label.text) then
       problem label s!"'{label.text}': supply unique names in declaration order"
-    problem label s!"'{label.text}' is outside the forwarded range"
-  return middle.toList
+    else problem label s!"'{label.text}' is outside the forwarded range"
+  return (← selectOverrides key (fun f _ => supply f) extra omitted overrides #[]).toList
 
 def FrameActual.range (arg : FrameActual) := arg.value matches .place ".."
 def FrameActual.named? (arg : FrameActual) := arg.label?.map fun label => (label,{arg with label? := none})
@@ -173,22 +179,8 @@ private def groupKey (scope : Source.InputGroups) (root : String) (path : List S
     | _ :: next :: tail => groupKey scope root (next :: tail)
     | _ => key
 
-/-- Append one group's members in formal order. Resolve a default only
-    when the next override does not name this field. -/
-@[specialize] def groupMembers (key : β → String) (supply : β → String → Except String α) :
-    List β → List (Token × α) → Array α → Except String (Array α)
-  | [], [], out => .ok out
-  | [], (label,_)::_, _ => .error s!"'{label.text}' is outside the forwarded range or out of order"
-  | f::fs, labels, out =>
-    let k := key f
-    let named := match labels with
-      | (label,value)::more => if label.text == k then some (value,more) else none
-      | [] => none
-    if let some (value,more) := named then
-      groupMembers key supply fs more (out.push value)
-    else match supply f k with
-      | .error why => .error why
-      | .ok value => groupMembers key supply fs labels (out.push value)
+@[inline] def groupMembers (key : β → String) (supply : β → String → Except String α) :=
+  selectOverrides key supply (fun label => .error s!"'{label.text}' is outside the forwarded range or out of order")
 
 /-- A source group is a set of visible input places. Both call readers
     select those places by name before evaluating any explicit operands. -/

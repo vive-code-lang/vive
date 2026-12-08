@@ -71,81 +71,61 @@ inductive Aligned (key : β → String) (supply : β → Option α) : List β �
 
 theorem Aligned.width (h : Aligned key supply fs labels ys) : ys.length = fs.length := by induction h <;> simp_all
 
-/-- The selected members extend the existing operands in order. Each
-    override is used once, and Aligned.width gives the exact arity. -/
-theorem group_ordered {fields : List β} {key : β → String} {supply : β → String → Except String α}
-    (used : groupMembers key supply fields labels acc = .ok out) :
-    ∃ ys, out.toList = acc.toList ++ ys ∧ Aligned key (fun f => (supply f (key f)).toOption) fields labels ys := by
+/-- Both readers consume the same ordered overrides. To follow their shared
+    traversal it suffices to describe a successful default and exclude extra labels. -/
+private theorem picks [Monad m] {supply : β → String → m α} {accept : m (Array α) → Prop}
+    (used : accept (selectOverrides key supply extra fields labels acc))
+    (end_ : ∀ label, ¬accept (extra label))
+    (one : ∀ f next, accept (supply f (key f) >>= next) → ∃ x, pick f = some x ∧ accept (next x)) :
+    ∃ out ys, accept (pure out) ∧ out.toList = acc.toList ++ ys ∧ Aligned key pick fields labels ys := by
   induction fields generalizing labels acc with
   | nil =>
     cases labels with
-    | nil => cases used; exact ⟨[],by simp,.done⟩
-    | cons h t => cases h; simp [groupMembers] at used
+    | nil => exact ⟨_,[],used,by simp,.done⟩
+    | cons h t => cases h; exact (end_ _ used).elim
   | cons f fs ih =>
     cases labels
     case' cons pair rest =>
       obtain ⟨k,value⟩ := pair
       by_cases named : k.text = key f
-      · simp [groupMembers,named] at used
-        obtain ⟨ys,out_,aligned⟩ := ih used
-        exact ⟨value::ys,by simpa using out_,.named named aligned⟩
-      simp [groupMembers,named] at used
-    case' nil => simp [groupMembers] at used
+      · simp [selectOverrides,named] at used
+        obtain ⟨out,ys,ok,eq,order⟩ := ih used
+        exact ⟨out,value::ys,ok,by simpa using eq,.named named order⟩
+      simp [selectOverrides,named] at used
+    case' nil => simp [selectOverrides] at used
     all_goals
-      cases sent : supply f (key f) with
-      | error _ => simp [sent] at used
-      | ok x =>
-        obtain ⟨ys,out_,aligned⟩ := ih (by simpa [sent] using used)
-        exact ⟨x::ys,by simpa using out_,.supplied (by rw [sent]; rfl) aligned⟩
+      obtain ⟨x,found,tail⟩ := one _ _ used
+      obtain ⟨out,ys,ok,eq,order⟩ := ih tail
+      exact ⟨out,x::ys,ok,by simpa using eq,.supplied found order⟩
 
-private abbrev Plan (α : Type) := MProd (Array α) (List (Token × α))
-
-private theorem picks {supply : State → β → Option α} {step : β → Plan α → Compile (ForInStep (Plan α))} {fields : List β}
-    (read : Reads (forIn fields a step) s z t) (all : z.2 = [])
-    (one : ∀ f a u r v, Reads (step f a) u r v →
-      ∃ x more, r = .yield ⟨a.1.push x,more⟩ ∧ v = u ∧
-        ((a.2 = more ∧ supply u f = some x) ∨ ∃ label, a.2 = (label,x)::more ∧ label.text = key f)) :
-    t = s ∧ ∃ ys, z.1.toList = a.1.toList ++ ys ∧ Aligned key (supply s) fields a.2 ys := by
-  induction fields generalizing s a with
-  | nil => cases read; exact ⟨rfl,[],by simp,by rw [all]; exact .done⟩
-  | cons x xs ih =>
-    rw [List.forIn_cons] at read
-    obtain ⟨_,_,first,rest⟩ := (reads_bind ..).mp read
-    obtain ⟨y,_,rfl,rfl,used⟩ := one _ _ _ _ _ first
-    obtain ⟨rfl,ys,out,aligned⟩ := ih rest
-    refine ⟨rfl,y::ys,by simpa using out,?_⟩
-    rcases used with ⟨same,sent⟩ | ⟨label,eq,match_⟩
-    · rw [same]; exact .supplied sent aligned
-    · rw [eq]; exact .named match_ aligned
+/-- The selected members extend the existing operands in order. Each
+    override is used once, and Aligned.width gives the exact arity. -/
+theorem group_ordered {fields : List β} {key : β → String} {supply : β → String → Except String α}
+    (used : groupMembers key supply fields labels acc = .ok out) :
+    ∃ ys, out.toList = acc.toList ++ ys ∧ Aligned key (fun f => (supply f (key f)).toOption) fields labels ys := by
+  obtain ⟨_,ys,eq,rest⟩ := picks (accept := fun p => p = Except.ok out) (pick := fun f => (supply f (key f)).toOption)
+    used (by simp) (by
+      intro f next h
+      obtain ⟨x,sent,tail⟩ := Vive.Core.Result.bind_ok h
+      exact ⟨x,by simp only [sent,Except.toOption],tail⟩)
+  cases eq
+  exact ⟨ys,rest⟩
 
 private theorem aligned {pick : State → β → Option α}
     (used : Reads (placeOverrides omitted labels key supply) s out t)
     (one : ∀ f u x v, Reads (supply f) u x v → v = u ∧ pick u f = some x) :
     t = s ∧ Aligned key (pick s) omitted labels out := by
   unfold placeOverrides at used
-  obtain ⟨⟨all,rest⟩,_,walk,tail⟩ := (reads_bind ..).mp used
-  cases rest with
-  | cons pair more => cases pair; simp [reads_ite,refused] at tail
-  | nil =>
-    obtain ⟨same,rfl⟩ := (reads_pure _).mp tail
-    obtain ⟨rfl,zs,seen,order⟩ := picks (key:=key) (supply:=pick) walk rfl (by
-      intro f a u r v h
-      simp only [pure_bind] at h
-      split at h
-      case' h_1 k value later eq =>
-        split at h
-        next name =>
-          cases h
-          exact ⟨value,later,rfl,rfl,.inr ⟨k,eq,beq_iff_eq.mp name⟩⟩
-      all_goals
-        change Reads (supply f >>= fun x => pure (ForInStep.yield ⟨a.1.push x,a.2⟩)) u r v at h
-        obtain ⟨x,b,read_,result⟩ := (reads_bind ..).mp h
-        obtain ⟨fixed,chosen⟩ := one _ _ _ _ read_
-        obtain ⟨produced,same⟩ := (reads_pure _).mp result
-        exact ⟨x,_,produced.symm,same.symm.trans fixed,.inl ⟨rfl,chosen⟩⟩)
-    change all.toList = zs at seen
-    subst out; subst zs
-    exact ⟨rfl,order⟩
+  obtain ⟨xs,_,walk,tail⟩ := (reads_bind ..).mp used
+  obtain ⟨rfl,rfl⟩ := (reads_pure _).mp tail
+  obtain ⟨_,ys,fixed,eq,order⟩ := picks (accept := fun p => Reads p s xs _) (pick := pick s)
+    walk (by simp [reads_ite,refused]) (by
+      intro f next h
+      obtain ⟨x,_,sent,rest⟩ := (reads_bind ..).mp h
+      obtain ⟨rfl,chosen⟩ := one _ _ _ _ sent
+      exact ⟨x,chosen,rest⟩)
+  obtain ⟨rfl,rfl⟩ := (reads_pure _).mp fixed
+  exact ⟨rfl,eq.symm ▸ order⟩
 
 def scope (s : State) : Vive.Source.InputGroups := (s.logical.map (·.inputGroups)).getD {}
 
