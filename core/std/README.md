@@ -391,7 +391,9 @@ writes. A refused allocation leaves the rows intact. The workspace is released
 on success or refusal. Later projection failures preserve earlier edits.
 
 Supply key functions that return the same result for a given item
-throughout the sort. If a checked read, write or projection refuses,
+throughout the sort. Empty and single-row inputs can return without
+calling any key. If each row must pass a check, validate it before
+sorting. If a checked read, write or projection refuses,
 earlier edits remain visible. For an owner whose residents cannot be
 copied, use [the stable vector sort](stable_sort.vive).
 
