@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Entries
+import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.SSA.Build
 import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.Optimize.Constants
@@ -209,6 +210,40 @@ private def localIndex (g : Checked) (root : String) : CallIndex :=
   let pinned := g.residentEdits.foldl (fun names edit => names.insert edit.1) pinned
   .build g.procs fun name => !pinned.contains name && byName[name]?.any fun q =>
     !q.decl.isMethod && q.decl.nativeLeaf.isNone && !q.decl.cold
+
+abbrev ZeroInputs := Std.HashMap String (Std.HashSet Nat)
+
+/-- Intersect all incoming calls to closed workers. A forwarded operand
+    needs an already established value, so a cycle cannot prove itself. -/
+def zeroInputs (g : Checked) (root : String) : ZeroInputs := Id.run do
+  let mut zeros : ZeroInputs := {}
+  for q in g.procs do
+    let built := ZeroConstruction.sites q
+    if !built.isEmpty then zeros := zeros.insert q.decl.name built
+  if zeros.isEmpty then return {}
+  let calls := localIndex g root
+  let mut shared : ZeroInputs := {}
+  for name in calls.order do
+    let mut common : Option (Std.HashSet Nat) := none
+    for site in calls.sites.getD name [] do
+      let owner := site.caller.decl.name
+      let made := zeros.getD owner {}
+      let passed := shared.getD owner {}
+      let mut agree : Std.HashSet Nat := {}
+      for (a,i) in (site.args?.getD []).zipIdx do
+        if common.any (!·.contains i) then continue
+        let known : Bool := match a.input? with
+          | some (.result pc src true) => made.contains pc && match site.caller.code[pc]! with
+            | .step (.pack dst _) .. | .step (.object (.fill dst ..)) .. => src == dst
+            | _ => false
+          | some (.input j) => passed.contains j
+          | _ => false
+        if known then agree := agree.insert i
+      common := some agree
+      if agree.isEmpty then break
+    if let some set := common then
+      if !set.isEmpty then shared := shared.insert name set
+  return shared
 
 private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) :=
   let seed : SSA.Environment := Std.HashMap.ofList (args.map fun (i,n) => (SSA.Value.input i,n))

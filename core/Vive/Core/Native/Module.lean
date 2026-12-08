@@ -36,6 +36,7 @@ structure Module where
   layout : Layout
   frames : Frames
   inputs : InputPlan
+  zeroInputs : Thunk ContextCalls.ZeroInputs := Thunk.mk fun _ => {}
   procedureIds : Std.HashMap String Nat
   debugInfo : Option DebugInfo := none
   localSymbols : Array String := #[]
@@ -151,6 +152,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   return {
     effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment,
     admittedFP, admittedByteLoans, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
+    zeroInputs := Thunk.mk (fun _ => ContextCalls.zeroInputs graph root),
     frames := {frames with interacting}}
 
 end Vive.Core.Native

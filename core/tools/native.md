@@ -158,6 +158,12 @@ avoid an extra record on the stack. Array arguments keep their fill loop.
 [`reset`](../tests/integration/objects/packets.vive) uses field stores
 in every build to preserve the caller’s padding bytes.
 
+An internal worker can initialize the next buffer cell directly if every
+call supplies such a zero and the worker appends it unchanged. The same
+rule covers fixed arrays and forwarding calls. The capacity check still
+precedes the write, and a refused append leaves the input in place.
+See [blank_samples and mixed_samples](../tests/integration/objects/storage.vive).
+
 Pass deployment CPU and optimization flags to Clang. The [optimizer report](optimizer.md#select-a-stage-or-worker) identifies the loop plans Vive selected before Clang compiled their C. The [floating-point adapter](../runtime/ieee_control.h) handles admission and restoration of the host floating environment.
 
 Write `private asm fn swap x:word -> y:word` for a leaf that reads

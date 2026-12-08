@@ -501,3 +501,31 @@ fn loan_items(first count accept) -> total
   guard items[1].tag == 7
   total = accepted + items[1].cost
   drop items
+
+struct SampleBlock id:word cells:word[5]
+
+private fn save_samples(edit dst:buffer<SampleBlock>, take row:SampleBlock) ! row
+  buffer.put dst row ?
+
+fn blank_samples(room) -> value
+  let dst:buffer<SampleBlock>
+  buffer.init dst room ?
+  using dst
+  row := SampleBlock(..0)
+  if !try save_samples(edit dst, move row)
+    return 17 + row.cells[4]
+  return dst[0].cells[4]
+
+private fn revise_sample(edit cell:word, value:word)
+  cell = value
+  fail
+
+fn mixed_samples(input) -> value
+  let dst:buffer<SampleBlock>
+  buffer.init dst 2 ?
+  using dst
+  save_samples(edit dst, SampleBlock(..0))?
+  row := SampleBlock(..0)
+  if try revise_sample(edit row.cells[4], input) fail
+  save_samples(edit dst, move row)?
+  return dst[0].cells[4] + dst[1].cells[4]

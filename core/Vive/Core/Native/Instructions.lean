@@ -801,7 +801,14 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let t ← elemType e i
     let place := e.layout.typedCell t (r i) (r i ++ ".len++")
     let store := (snapshotWrite? e t place (r elem) false).getD (e.layout.transfer t place (r elem))
-    return guarded (r i ++ ".len < " ++ r i ++ ".cap") store
+    let check := guarded (r i ++ ".len < " ++ r i ++ ".cap")
+    if t matches .named .. | .array .. then
+      if let some (.input src) := e.proc.graph.valueAt? pc elem then
+        if (e.zeroInputs.get[e.proc.decl.name]?).any (·.contains src) &&
+            (ObjectShape.byteLayoutOf e.graph.records t).toOption.any Prod.snd then
+          let init := s!"{place} = VV_ZERO({e.layout.ctype t});"
+          return Statement.target Target.speed (check init) (check store)
+    return check store
   | .take i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
     return guarded (r i ++ ".len != 0") (e.layout.transfer (← elemType e i) (r elem) place)

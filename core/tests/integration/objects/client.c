@@ -14,6 +14,8 @@ extern bool vive_edit_child(uint64_t, uint64_t, uint64_t *);
 extern bool vive_chain(uint64_t, uint64_t *);
 extern bool vive_detached(uint64_t, uint64_t *);
 extern bool vive_loan_items(uint64_t, uint64_t, uint64_t, uint64_t *);
+extern bool vive_blank_samples(uint64_t, uint64_t *);
+extern bool vive_mixed_samples(uint64_t, uint64_t *);
 extern bool vive_repeat_sample(uint64_t, uint64_t, uint64_t *);
 extern bool vive_last_sample(uint64_t, uint64_t *);
 extern bool vive_resident_fields(uint64_t, uint64_t, uint64_t *);
@@ -70,6 +72,9 @@ int main(void) {
     assert(current_key.field_id == new_key.field_id && current_key.field_tag == new_key.field_tag);
 
     uint64_t value;
+    assert(vive_blank_samples(0, &value) && value == 17);
+    assert(vive_blank_samples(1, &value) && value == 0);
+    assert(vive_mixed_samples(71, &value) && value == 71);
     uint64_t size, alignment;
     assert(vive_packet_page(&size, &alignment));
     assert(size == sizeof(Page) && alignment == _Alignof(Page));
