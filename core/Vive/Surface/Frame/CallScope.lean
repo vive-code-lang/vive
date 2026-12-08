@@ -64,9 +64,10 @@ structure FileScope where
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
 structure Callables where
-  /-- Private products with a declared empty value. Explicit field literals
-      also take precedence over structural fills within the provider. -/
-  emptyOwners : Std.HashMap String Bool := {}
+  emptyOwners : Std.HashSet String := {}
+  /-- Plain products this file can fill directly. An importing peer
+      may have access to fewer of their nested fields. -/
+  localFills : List String := []
   grants : Std.HashMap String (List (String × Callable)) := {}
   peerCalls : Std.HashMap String (Option Callable) := {}
   own : Std.HashMap String Callable := {}
@@ -226,7 +227,11 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
     | none => s
     | some (raw,fields) =>
       let name := (TypeNames.declared? d).getD ((raw.splitOn "<").head!)
-      {s with emptyOwners := s.emptyOwners.insert name (!fields.isEmpty)}
+      let localFills := match Source.recordModifiers d.words with
+        | (_,_, "record" :: _ :: members) =>
+          if fields.isEmpty && (Source.recordMembers members).disposer.isNone then name :: s.localFills else s.localFills
+        | _ => s.localFills
+      {s with emptyOwners := s.emptyOwners.insert name, localFills}
   let some name := TypeNames.declared? d | return s
   let origins := s.typeOrigins.getD name []
   -- Sibling binary imports may carry the same transitive type header.
@@ -317,11 +322,10 @@ def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
 def zeroFactory (name : String) := "__vive_empty_" ++ name
 
 /-- Resolve aliases through the same nominal inventory used by method lookup. -/
-def emptyConstructor? (calls : Callables) (ty : String) (visible : Bool) : Except String (Option String) := do
+def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option String) := do
   if calls.emptyOwners.isEmpty then return none
   let some t@(.named name _) := calls.storageType? ty | return none
-  let some explicit := calls.emptyOwners[name]? | return none
-  if visible && !explicit then return none
+  unless calls.emptyOwners.contains name do return none
   let ctor := zeroFactory name
   if calls.own[ctor]?.any (fun c => c.origin.words.head? == some "private") then
     throw s!"private procedure '{ctor}' conflicts with the declared empty constructor of '{name}'"
@@ -932,7 +936,7 @@ def withLocals (s declarations : Callables) :=
   let members := declarations.members.fold (fun (m : MemberNames) k group =>
     m.insert k {names := group.names ++ (m.getD k {}).names}) s.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
-  let emptyOwners := s.emptyOwners.union declarations.emptyOwners
+  let emptyOwners := declarations.localFills.foldl Std.HashSet.erase (s.emptyOwners.union declarations.emptyOwners)
   {s with own := declarations.own, emptyOwners, bindings := declarations.bindings, members,nominals,localTargets := declarations.localTargets,
           associated := s.associated.combine declarations.associated}
 

@@ -1321,12 +1321,13 @@ including when it has a disposer. In `derive zero(mask: word.max)` the
 mask starts at the largest word. Overrides use integer literals or
 integer type constants, must fit their field types and follow field order.
 All other fields use their own typed fill. A typed `..0` uses that empty
-value even through an alias or import. The ordinary constructor keeps
-its field defaults. Writing `T(..0)` explicitly fills each field and
+value even through an alias or import. A peer named in `open in` can
+use it without access to the types of private child fields. The ordinary
+constructor keeps its field defaults. Writing `T(..0)` explicitly fills each field and
 requires access to the constructor. A custom allocator, scoped borrow,
 alternative or other owner without a fill requires explicit construction.
 If any subsequent operand refuses, the constructor drops its unnamed
-owners in reverse order. Named moves take effect at the final pack. [Worked example](../SYNTAX.md#read-both-exits-of-a-procedure)
+owners in reverse order. Named moves take effect at the final pack. [Worked example](../SYNTAX.md#construct-records-from-named-inputs)
 
 `with edit record` opens typed record fields as places. A direct import supplies the fields of public records and variants. Private records and resources can be opened in their defining module. A previously declared local type alias supplies the underlying fields with its type arguments substituted. Normal completion and refusal reassemble the record from its current fields.
 

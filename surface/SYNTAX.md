@@ -725,7 +725,8 @@ fn new_index() -> index:Index<word> = ..0
 
 Here `..0` creates an empty store and sets the mask to the largest
 word. Callers can initialize an `Index` field without naming either
-private field. Use `derive zero` alone when the fields' own empty
+private field. A peer with access to only the outer record can use the
+same fill. Use `derive zero` alone when the fields' own empty
 values suffice. In the declaring module, `Index<word>(..0)` would
 initialize each field separately, including a zero mask. Use the typed
 fill for the declared empty value.

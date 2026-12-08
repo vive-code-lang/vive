@@ -567,13 +567,12 @@ where
     node ty name args (some shape) (visit · next (name::parents))
 
 def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String)
-    (factory? : String → Bool → Except String (Option String)) : Except String ZeroShape :=
+    (factory? : String → Except String (Option String)) : Except String ZeroShape :=
   shapes.foldLayout "..0" ty (fun t => ZeroShape.scalar t <$> shapes.scalar? t)
     fun ty name args shape inside => do
       if let ("array", [elem,_]) := (name,args) then return .array ty (← inside elem)
       if name == "buffer" || name == "slots" then return .store ty name
-      let visible := shape.any (fun s => s.plainProduct && s.product.isSome)
-      if let some target ← factory? ty visible then return .factory ty target
+      if let some target ← factory? ty then return .factory ty target
       let some shape := shape | throw s!"provide an initial value for '{ty}'"
       if let some (kind,elem) := shape.indexed then
         if kind == "array" then return .array ty (← inside elem)

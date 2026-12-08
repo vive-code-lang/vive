@@ -288,6 +288,18 @@ fn probe() -> n:word
     invoke(bridge, "pack", "-o", archive)
     invoke(app, error="provide an initial value")
 
+    # This peer can inspect the outer product while its child stays opaque.
+    peer = package(work, "partial", """imports records
+fn read() -> :word
+  using x:Outer = ..0
+  return value(&x)?
+""")
+    (peer / "records.vive").write_text("""private mobile record Inner cells:slots<word> code:word
+private mobile record Outer open in lib.vive item:Inner derive zero
+fn value(x:&Outer) -> :word = x.item.code
+""")
+    assert invoke(peer, "run", "--entry", "read")["result"] == 0
+
 
 def child_fields(work):
     decl = "struct Span start limit:word\nstruct Page bounds(start limit):Span tag:u8\n"
