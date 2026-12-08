@@ -51,7 +51,8 @@ def check_envelopes(work):
 
 def check(work):
     subprocess.run([CORE / '.lake/build/bin/nativeC', 'export-many', SOURCE, work,
-                    'paint', 'vive_paint', 'cursors', 'vive_cursors'], check=True)
+                    'paint', 'vive_paint', 'cursors', 'vive_cursors',
+                    'positions', 'vive_positions'], check=True)
     so = work / 'storage.so'
     subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-std=c11', '-shared', '-fPIC',
                     '-I', CORE / 'runtime', *work.glob('*.c'), '-o', so], check=True)
@@ -60,7 +61,12 @@ def check(work):
     native.vive_paint.argtypes = view * 2 + [WORD] * 6
     native.vive_cursors.argtypes = view
     native.vive_paint.restype = native.vive_cursors.restype = C.c_bool
-    records = []
+    native.vive_positions.argtypes = view * 2 + [WORD]
+    native.vive_positions.restype = C.c_bool
+    row = C.create_string_buffer(4)
+    assert not native.vive_positions(bytes([3, 5]), 2, row, 4, 100)
+    assert int.from_bytes(row.raw, 'little') == 103
+    records = [f'positions 3,5 0,0,0,0 100 0 {fields(row.raw)}']
     src, dst = bytes(range(12)), b'\xa5' * 11
     for dims in layouts():
         buf = C.create_string_buffer(dst, len(dst))

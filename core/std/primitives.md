@@ -244,6 +244,10 @@ shows that every element fits and no smaller allocation works.
 The [two-result proof](../../proofs/lean/ViveProofs/Exports/Axis.lean)
 checks both C calling conventions for `byte_rows_envelope`, including
 empty axes and overflow. A rectangle has one such span per dimension.
+For a nonempty axis, `expand AxisReach width count stride first span`
+writes the two named outputs. Use `MeasureAxis` with three more output
+names to keep the stride magnitude, distance between the first and last
+starts, and span before choosing the first offset.
 
 `affine_slot_count(5, 6, 3, 8)?` returns 3. The starting addresses
 are 5, 8, 11, 14, 17 and 20. They fall in slots 0, 1 and 2. A stride
@@ -650,7 +654,8 @@ The [integer](int32_rows_api.vive) and [half](float16_rows_api.vive)
 conversions share the [`PackedCells` fragment](strided_range.vive).
 For another conversion, supply an output format and a constant
 input width in bytes, as in `expand PackedCells u32le 2`. The body
-reads the cell at `at` and sets `bits`. Use width zero to omit a
+reads the cell at `at` and sets `bits`. The body can still use a caller's
+`first` or `i` to compute the converted value. Use width zero to omit a
 separate loop for contiguous input. A zero input stride still
 broadcasts a single conversion when the source is separate. If the
 destination is short, the fragment writes each complete cell that fits

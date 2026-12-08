@@ -79,8 +79,8 @@ private walk_heap()
   let keys:word[7] = ..0
   for i in 1..7
     keys[i] = i
-  hole = 1
-  expand DescendHeap 1 6 hole i keys[i] child sibling (sibling > child)
+  hole step = 1 6
+  expand DescendHeap 1 step hole i keys[i] child sibling (sibling > child)
     keys[hole] = child
   guard hole == 6, keys[1] == 3, keys[3] == 6
   expand ClimbHeap 1 hole parent

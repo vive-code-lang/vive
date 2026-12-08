@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import byte_layouts.vive
 
-fragment LookupCells src table dst cell n
+fragment LookupCells src table dst cell n local i key
   for i, key in src
     dst.cell[i * n] = table.cell[key * n]
 

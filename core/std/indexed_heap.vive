@@ -10,7 +10,7 @@ fragment ClimbHeap root hole parent
     ..body
 
 # Cell projects the value at index.
-fragment DescendHeap root n hole index cell child sibling prefer
+fragment DescendHeap root n hole index cell child sibling prefer local step
   static let step = 1 - root
   expand HeapPath hole index (if root then hole <= n / 2 else hole < n / 2) (2 * hole + step)
     child := cell
@@ -24,7 +24,7 @@ fragment DescendHeap root n hole index cell child sibling prefer
 
 # Shared in-place range operations. The comparison forwards any ordering policy.
 # A swap preserves every element on both exits.
-fragment IndexedSift child compare swap
+fragment IndexedSift child compare swap local order at parents best other chosen_pos other_pos parent_pos
   let order
   at = start
   parents = stop >> 1
@@ -46,7 +46,7 @@ fragment IndexedSift child compare swap
     swap child parent_pos chosen_pos ?
   done:
 
-fragment IndexedHeap swap
+fragment IndexedHeap swap local n i zero stop last
   n = end -% base
   i = n >> 1
   zero = 0

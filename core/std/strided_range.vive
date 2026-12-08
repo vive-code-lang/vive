@@ -11,7 +11,10 @@ static for integer in [word i64]
 
 # For a nonempty axis, return the first logical offset and the span,
 # including the width of its last element. Refuse on a word overflow.
-fragment AxisReach width count stride first span
+fragment AxisReach width count stride first span local magnitude travel extent
+  expand MeasureAxis ..
+
+fragment MeasureAxis width count stride first span magnitude travel extent
   magnitude = i64_magnitude(stride)?
   travel = (count -% 1) * magnitude
   extent = travel + width
@@ -28,7 +31,7 @@ fn byte_rows_envelope width count stride -> first span
 fn affine_slot_count origin count stride width -> :word
   if !count return 0
   guard width
-  expand AxisReach 0 count stride back travel
+  expand MeasureAxis 0 count stride back travel ..
   first = origin - back
   last = first + travel
   if magnitude >= width return count
@@ -37,9 +40,9 @@ fn affine_slot_count origin count stride width -> :word
 # Plan a nonempty rectangle with unit-byte inputs and size-byte outputs.
 # origin and offset locate row and column zero from the lowest source byte.
 # Adjacent rows and single columns use one traversal.
-fragment PackedTraversal unit size
-  expand AxisReach unit count step offset span
-  expand AxisReach span rows pitch origin needed
+fragment PackedTraversal unit size local magnitude travel extent
+  expand MeasureAxis unit count step offset span ..
+  expand MeasureAxis span rows pitch origin needed ..
   total = rows * count
   length = count *% size
   guard available >= needed, dst.len >= total * size
@@ -48,7 +51,7 @@ fragment PackedTraversal unit size
   columns = if count == 1 || pitch == count *% step then total else count
 
 # Lend the active bytes to each line.
-fragment PackedLines worker
+fragment PackedLines worker local row
   if columns == total
     worker(edit dst[..rows *% length], src[..needed], .., count: total, offset: first, step: advance)?
   else
@@ -57,8 +60,8 @@ fragment PackedLines worker
 
 # A nonzero unit specializes contiguous inputs. The explicit zero step
 # lets a separate source convert once and fill the destination.
-fragment PackedCells output unit
-  stride = dst.output.stride
+fragment PackedCells output unit local size enabled first delta i j
+  size = dst.output.stride
   static for enabled first delta in [unit 0 unit, true 0 0, true offset step]
     static if enabled
       if step == delta
@@ -67,9 +70,9 @@ fragment PackedCells output unit
           ..body
           if !delta && src.len
             for j in ..count
-              dst.output[stride *% j] = bits
+              dst.output[size *% j] = bits
             return
-          dst.output[stride *% i] = bits
+          dst.output[size *% i] = bits
         return
 
 # An axis after reflecting any negative step.
@@ -77,7 +80,7 @@ struct LayoutAxis step count
 
 # Visit normalized axes in the declared order and compute the checked
 # enclosing span. An indented caller block can retain each axis.
-fragment MeasureLayout width shape strides origin extent axis
+fragment MeasureLayout width shape strides origin extent axis local empty n i stride cells count raw shift magnitude travel
   guard shape.len == strides.len
   # A zero axis makes even an overflowing prefix empty. Validate every
   # dimension with word(n), which refuses negative values.
@@ -95,9 +98,9 @@ fragment MeasureLayout width shape strides origin extent axis
       guard cells == 1
       continue
     count = word(cells)
-    let bits:word
-    int.bits bits stride
-    expand AxisReach extent count bits shift extent
+    let raw:word
+    int.bits raw stride
+    expand MeasureAxis extent count raw shift extent ..
     origin +%= shift
     axis := LayoutAxis(magnitude count)
 
@@ -138,7 +141,7 @@ fn byte_row_offset origin capacity stride y x width -> offset
   offset = low
 
 # Split each row of paired halfwords into two rows of words.
-fragment SplitWordPairs Splits line at out local row
+fragment SplitWordPairs Splits line at out local row leaf group
   line = columns * 4
   guard line && src.len % line == 0, dst.len == src.len * 2
   static for leaf group in Splits

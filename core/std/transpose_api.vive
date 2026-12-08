@@ -23,7 +23,7 @@ family MatrixTranspose name Sizes Providers
         return
     fail
 
-fragment CopyPanel
+fragment CopyPanel local col base row s d y x from to field width i
   for col in ..columns
     base = col * output_pitch
     for row in ..rows

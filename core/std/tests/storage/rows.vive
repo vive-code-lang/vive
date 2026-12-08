@@ -25,5 +25,11 @@ fn paint src:bytes edit dst:mutbytes, origin pitch width readable rows y
     for x in 0..target.len
       target[x] = value
 
+# Expand byte offsets into absolute positions.
+fn positions src:bytes edit dst:mutbytes first:word
+  count step offset = src.len 1 0
+  expand PackedCells u32le 1
+    bits = first + word(src[at])
+
 fn cursors data:mutbytes
   invoke check_cursor data ?

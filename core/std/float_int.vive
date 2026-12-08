@@ -72,7 +72,7 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
     # For positive m, ceil(m / 2^k) = floor((m - 1) / 2^k) + 1.
     return ((significand - up) >> (integral - exponent)) + up
 
-fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncating
+fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper carry sign_mask
   fraction = format.fraction_bits
   capacity = carrier.bit_width
   expand BinaryFloatParts format.bit_width fraction carrier bits ..
@@ -83,7 +83,7 @@ fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncati
   shift := (carrier(bias + top) -% exponent) & carrier(carrier.bit_width - 1)
   mask := (1 << shift) - 1
   adjustment := (mask >> 1) + ((fixed >> shift) & 1)
-  expand OutwardDirection neg
+  expand OutwardDirection neg away
   if direction != IntegerRounding::NearestEven
     adjustment = if direction == away then mask else 0
   rounded := (fixed +% adjustment) >> shift

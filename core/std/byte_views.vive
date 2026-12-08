@@ -21,19 +21,19 @@ fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes
 
 # Borrow a fixed number of rows before the caller starts using them.
 fragment ByteRows prefix data first:word width:word pitch:word count
-  static expand i in ..count
+  static expand {i} in ..count
     let {prefix}{i}:bytes
     bytes.window {prefix}{i} data first width pitch count {i} ?
 
 # Split only the remaining suffix. The prefix check enforces width <= pitch.
 fragment ByteRowsMut prefix data first:word width:word pitch:word count local {tail} {head} origin step
-  static expand i in ..count
-    static if !i
+  static expand {i} in ..count
+    static if !{i}
       origin := if width then first else 0
       step := if width then pitch else 0
       {tail}{i} := edit data[origin..]
-    static if i + 1 < count
-      static let next = i + 1
+    static if {i} + 1 < count
+      static let next = {i} + 1
       {head}{i} {tail}{next} := byte_split_mut(edit {tail}{i}, step)?
       {prefix}{i} := edit {head}{i}[..width]
     static else
