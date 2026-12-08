@@ -61,6 +61,7 @@ def shapes : Rules := expressionShapes ++ [
   ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
   ("frame-primary",contextual),
   ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-set-member",ref "code-number"),
+  ("logical-set-member",literal "-" ⋅ Rule.token "INT"),
   ("logical-set-member",Rule.token "IDENT"), ("logical-membership-set",bytes), ("logical-membership-set",set),
   ("field-literal",signedLiteral), ("field-literal",literal "true"), ("field-literal",literal "false"),
   ("place-path",placePath), ("argument-range",remaining), ("frame-value-argument",ref "argument-range"),

@@ -225,6 +225,7 @@ def main():
         proof, = json.loads(subprocess.check_output([VIVE, 'coverage', SOURCE, 'slot_value']))['exports']
         evaluation = proof['proofs']['sourceEvaluation']
         assert evaluation['status'] == 'proved', evaluation
+        exercise(root, 'member_step', [i16], i16, [(-8, -7), (-3, -2), (-4, None), (8, 9), (32767, None)])
         exercise(root, 'next_step', [i64, i16], i16, [
             (-2**63, -2, -1), (0, 32767, 1), (0, -1, 1), (1, -1, None),
         ])

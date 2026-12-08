@@ -79,6 +79,10 @@ private fn advance_step(edit step:i16) -> next:i16
   step += 1
   return step
 
+fn member_step(val step:i16) -> result:i16
+  guard advance_step(edit step)? in [-7 -2 9]
+  return step
+
 fn next_step(enabled:i64, val step:i16) -> result:i16
   if enabled && advance_step(edit step)? return step
   guard step

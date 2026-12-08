@@ -397,6 +397,9 @@ def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
   if shapes.fixedInteger b then return b
   return (shapes.floatPair? a b).getD "word"
 
+def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=
+  (shapes.integerDomain? ty).any (·.rep.signed)
+
 def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
   (shapes.integerDomain? ty).any (fun d => d.lo < 0)
 

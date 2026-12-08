@@ -42,7 +42,7 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
     let peer ← other.typeHint
     if let some peer := (← read).source.environment.shapes.floatName? peer then return ← x.eval (some (← temporary (target.getD peer)))
   if let some lit := negative? x.term then
-    if (← fixedDestination? dst).isSome || (← fixed (← other.typeHint)) then return lit
+    if (← fixedDestination? dst).isSome || (← fixed (← other.typeHint true)) then return lit
   x.word
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)

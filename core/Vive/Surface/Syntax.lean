@@ -376,6 +376,9 @@ def openedColumn? (symbols : ValueNames) (key field : Token) : Parse (Option Exp
   | .error msg => syntaxError key msg
 
 def Parser.setMember (t : Token) : Parse Expr := do
+  if t.text == "-" then
+    let n ← take
+    return .unary t (.literal n (← number n))
   if t.text.front.isDigit then return .literal t (← number t)
   let member ← if validName t.text then openedLiteral? t else pure none
   let some literal := member | syntaxError t "expected a literal set member"

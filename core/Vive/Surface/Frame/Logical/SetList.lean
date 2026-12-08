@@ -11,11 +11,14 @@ def header (ts : Array Token) (i : Nat) : Bool :=
     (i ≥ 3 && text 1 == ":" && text 2 == ":" &&
       (text 3 == "in" || (i ≥ 4 && Identifier.valid (text 3) && text 4 == "in"))))
 
+private def negative (sign number : Token) : Bool :=
+  sign.text == "-" && sign.endColumn == number.column && number.text.front.isDigit
+
 def cell (ts : Array Token) (start i : Nat) : Bool :=
   let t := ts[i]!
   let prev := ts[i-1]!
-  (Identifier.valid t.text || t.text.front.isDigit) && t.line == ts[start]!.line &&
-    (i == start+1 || prev.endColumn < t.column)
+  let head := Identifier.valid t.text || t.text.front.isDigit || ts[i+1]?.any (negative t)
+  t.line == ts[start]!.line && (negative prev t || (head && (i == start+1 || prev.endColumn < t.column)))
 
 def close? (ts : Array Token) (start : Nat) : Option Nat :=
   let stop := Calls.through ts.size (cell ts start) (start+1)
@@ -27,7 +30,9 @@ def collectionLine (ts : Array Token) (i previous : Nat) :=
 
 def collect (ts : Array Token) (i row : Nat) (acc : List Nat) :=
   if ts[i]!.line != row && header ts i then
-    if let some stop := close? ts i then List.range' (i+2) (stop-(i+2)) ++ acc else acc
+    if let some stop := close? ts i then
+      (List.range' (i+2) (stop-(i+2))).filter (fun j => ts[j-1]!.text != "-") ++ acc
+    else acc
   else acc
 
 def positions (ts : Array Token) (i collection : Nat) (acc : List Nat) : List Nat :=

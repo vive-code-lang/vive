@@ -13,6 +13,10 @@ local infixr:60 " ⋅ " => Rule.seq
 private theorem set_item (forms : Supplies g shapes) (val : SetValue (token s) (advance s) x t) :
     AngleSyntax g setItem s t := by
   cases val with
+  | negative sign integer =>
+    have n : AngleSyntax g (Rule.token "INT") (advance s) (advance (advance s)) :=
+      .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨_,integer⟩)
+    exact ((AngleSyntax.literal sign).seq n).grant (forms.get _ _ (by simp [shapes]))
   | number _ integer =>
     have tok : AngleSyntax g (Rule.token "INT") s (advance s) :=
       .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨_,integer⟩)

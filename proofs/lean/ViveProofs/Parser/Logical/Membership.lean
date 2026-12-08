@@ -21,12 +21,16 @@ def used (s : Cursor) (tok : Token) := {s with usedMembers := s.usedMembers.inse
 def imported (tok : Token) (n : Nat) := Expr.literal {tok with text := toString n} n
 
 inductive SetValue (tok : Token) (s : Cursor) : Expr → Cursor → Prop
+  | negative (sign : tok.text = "-") (integer : Integer (token s).text n) :
+      SetValue tok s (.unary tok (.literal (token s) n)) (advance s)
   | number (digit : tok.text.front.isDigit) (integer : Integer tok.text n) : SetValue tok s (.literal tok n) s
   | name (digit : tok.text.front.isDigit = false) (valid : validName tok.text) (found : Opened s tok.text n) :
       SetValue tok s (imported tok n) (used s tok)
 
 theorem SetValue.span (h : SetValue tok s x t) : Span s t := by
-  cases h <;> exact ⟨rfl, Nat.le_refl _⟩
+  cases h with
+  | negative => exact .advance
+  | number | name => exact ⟨rfl, Nat.le_refl _⟩
 
 private theorem opens : s.openedMember? name = .ok (some n) ↔ Opened s name n := by
   unfold Cursor.openedMember? Cursor.shadows Opened
@@ -46,12 +50,23 @@ private theorem read_opened :
 
 theorem setValue_iff : Reads (Vive.Surface.Parser.setMember tok) s x t ↔ SetValue tok s x t := by
   unfold Vive.Surface.Parser.setMember
+  by_cases minus : tok.text = "-"
+  · simp [minus,reads_bind,reads_take,integer_read,reads_pure,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨_,value,rfl,rfl⟩; exact .negative minus value
+    · intro h
+      cases h with
+      | negative _ integer => exact ⟨_,integer,rfl,rfl⟩
+      | number digit _ => rw [minus] at digit; contradiction
+      | name _ valid _ => rw [minus] at valid; contradiction
+  simp only [beq_iff_eq,minus,↓reduceIte]
   by_cases digit : tok.text.front.isDigit = true
   · simp [digit,reads_bind,integer_read,reads_pure,and_assoc,exists_and_left]
     constructor
     · rintro ⟨_,value,rfl,rfl⟩; exact .number digit value
     · intro h
       cases h with
+      | negative sign _ => contradiction
       | number _ integer => exact ⟨_,integer,rfl,rfl⟩
       | name other _ _ => simp_all
   · have small : tok.text.front.isDigit = false := Bool.eq_false_iff.mpr digit
@@ -61,6 +76,7 @@ theorem setValue_iff : Reads (Vive.Surface.Parser.setMember tok) s x t ↔ SetVa
       · rintro ⟨_,found,rfl,rfl⟩; exact .name small valid found
       · intro h
         cases h with
+        | negative sign _ => contradiction
         | number digit _ => contradiction
         | name _ _ found => exact ⟨_,found,rfl,rfl⟩
     · simp [small, valid]

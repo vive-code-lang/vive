@@ -394,9 +394,9 @@ logical-result = logical-value | "..", ( field-literal | place-path ) | result-g
 logical-results = logical-result, { ",", logical-result } ;
 logical-body-results = logical-results | "if", logical-condition, "then", logical-results, "else", logical-results ;
 (* A bare identifier here must resolve to an opened code member. *)
-logical-set-member = code-number | IDENT ;
+logical-set-member = code-number | IDENT | "-", INT ;
 (* A flat list uses a gap between each pair of cells on the same row. *)
-plain-set-member = INT | IDENT ;
+plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
           | [ code-name ], ":", ":", "[", code-name, code-name, { code-name }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
