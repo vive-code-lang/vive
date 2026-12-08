@@ -108,7 +108,16 @@ private def rejoinedCalls : Bool := Id.run do
     let env : SSA.Environment := ({} : SSA.Environment).insert (.result i i true) 17 |>.insert (.result i i false) 23
     if (g.enter (.from i .success) env).read returned.value != some 17 ||
        (g.enter (.from i .refusal) env).read returned.value != some 23 then return false
-  return g.sites[4]!.returns.length == 3
+  if g.sites[4]!.returns.length != 3 then return false
+  -- Copy the first result before overwriting its slot between two joins.
+  let calls := #[code[0]!,step 1 (.set 2 (.reg 0)),step 2 (.set 0 (.lit 29)),
+    step 3 (.call callee.name [] [1] []),.ret true]
+  let g := SSA.build d calls (SSA.signatures [callee])
+  let some saved := g.valueAt? 4 2 | return false
+  let env : SSA.Environment := ({} : SSA.Environment).insert (.result 0 0 true) 17 |>.insert (.result 0 0 false) 23
+  return g.valueAt? 4 0 == some (.literal 29) &&
+    (g.enter (.from 0 .success) env).read saved == some 17 &&
+    (g.enter (.from 0 .refusal) env).read saved == some 23
 
 #guard rejoinedCalls
 

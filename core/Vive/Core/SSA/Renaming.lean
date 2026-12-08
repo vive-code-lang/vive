@@ -115,19 +115,32 @@ private abbrev Current (cfg : CFG) := Option (Sigma (Chain cfg))
   let ⟨k,chain⟩ ← c
   if h : k = pc then some (h ▸ chain) else none
 
+/-- A call and the preceding join may be separated by ordinary writes.
+    Extend the same last-write index over the intervening block. -/
+private def Chain.through (c : Chain cfg pc) (last : Nat) : Chain cfg last :=
+  if done : pc = last then done ▸ c else
+  match path : cfg.predecessors[pc+1]! with
+  | [.from prev via] =>
+    if h : prev = pc ∧ pc < last then
+      Chain.through (c.extend (pc+1) (.inl ⟨via, by simpa only [h.1] using path⟩)) last
+    else beginChain cfg last
+  | _ => beginChain cfg last
+termination_by last - pc
+
 /-- Move a single-edge index along the current path. A join can be
     revisited after a jump, so its terminal index stays in the memo. -/
 private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : ST s (Current r.cfg) := do
   let some p := parent? r.cfg pc | return c
-  unless (parent? r.cfg p.val).isSome do return c
+  let head := r.cfg.heads[p.val]!
+  unless (parent? r.cfg head).isSome do return c
   let arity := r.cfg.predecessors[pc]!.length
-  if r.cfg.predecessors[p.val]!.length != arity then return c
+  if r.cfg.predecessors[head]!.length != arity then return c
   if arity == 1 then
-    let prior := (c.at? p.val).getD (beginChain r.cfg p.val)
-    return some ⟨pc,prior.extend pc p.property⟩
+    let prior := (c.at? head).getD (beginChain r.cfg head)
+    return some ⟨pc,(prior.through p.val).extend pc p.property⟩
   let prior ← r.chains.modifyGet fun seen =>
-    (seen.getD p.val (beginChain r.cfg p.val),seen.erase p.val)
-  r.chains.modify (·.insert pc (prior.extend pc p.property))
+    (seen.getD head (beginChain r.cfg head),seen.erase head)
+  r.chains.modify (·.insert pc ((prior.through p.val).extend pc p.property))
   return c
 
 private def Chain.earlier? (chain : Chain cfg pc) (i : Nat) :
