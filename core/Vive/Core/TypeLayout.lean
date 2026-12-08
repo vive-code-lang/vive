@@ -35,7 +35,7 @@ private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (La
     return (Layout.array count item, done)
   | .named name args =>
     if let some prev := done[t]? then return (prev,done)
-    let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
+    let some r := findDecl? records Record.name name | throw s!"unknown record '{name}'"
     unless inlineProduct r do
       throw s!"'{t.spelling}' has no supported inline layout"
     let mut memo := done

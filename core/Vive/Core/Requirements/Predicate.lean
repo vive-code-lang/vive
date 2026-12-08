@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Structural
 import Vive.Core.IR.Operation
-import Vive.Core.IR.StoredTypes
+import Vive.Core.IR.ObjectValidity
 
 /-! A type operation reduces to obligations on the parameters it actually observes. -/
 namespace Vive.Core.Requirements
@@ -50,7 +50,7 @@ def Property.parameters (records : List Record) : Property → Ty → Option (Li
   | .sharedElement => Ty.useParams records .share
   | .key => keyParams records false
   | .order => keyParams records true
-  | .cObject => fun t => (ObjectShape.ofType records t).toOption.map (·.parameters)
+  | .cObject => ObjectShape.parametersOf records
   | .integer => Ty.collectParams fun
     | .var n => some (.done [n])
     | t => if t.intDomain?.isSome then some (.done []) else none
