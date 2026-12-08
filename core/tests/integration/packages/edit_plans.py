@@ -33,7 +33,7 @@ def emit(work, cache, *flags):
 
 
 def service_edits(work):
-    """Render a changed dependency while keeping another export and the same service."""
+    """Render a shared table under one policy from a recent plan and from disk."""
     import sys
     from contextlib import nullcontext, redirect_stdout
     from io import StringIO
@@ -57,14 +57,15 @@ fn other(n:word) -> x:word = n +% 4
 
         with patch.object(package_driver, "package_compiler", lambda _: nullcontext(run)):
             for delta in (1, 2, 3):
-                (work / "step.vive").write_text(f"fn step(n:word) -> x:word = n +% {delta}\n")
+                (work / "step.vive").write_text(f"fn step(n:word) -> x:word\n  tabulate 16\n  return n +% {delta}\n")
                 output = work / f"step{delta}.so"
                 with redirect_stdout(StringIO()) as result:
                     assert not package_driver.main(["build", str(work), "--cache", str(work/"cache"), "-o", str(output)])
                 if delta != 1:
                     assert "vive_other" not in json.loads(result.getvalue())["objects"]
                 lib = ctypes.CDLL(str(output))
-                assert value(lib, "first", 10) == (True, 10 + delta)
+                for key in (10, 20):
+                    assert value(lib, "first", key) == (True, key + delta)
                 assert value(lib, "other", 10) == (True, 14)
 
     # Model two hosts with identical compiler paths, stamps and flags.

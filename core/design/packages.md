@@ -3335,8 +3335,10 @@ complete recipe once per plan.
 When emission immediately follows an incremental plan in the same
 compiler process, it can reuse an individual recipe from that plan.
 The [rendering proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Rendering.lean)
-relates that recipe to the one read from disk. Grouped units, extra
-rendering policies and any interruption use the saved files.
+relates that recipe to the one read from disk for any link policy.
+The driver supplies the same table owners, frame layouts and inlining
+choices in either case. Grouped units and interrupted builds read
+the saved files.
 
 A rendered object
 records which revisions of those recipes it used. Two targets can share

@@ -645,8 +645,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
     layouts = planning.worker_frames(link["units"])
     row_owners, public_rows = planning.computed_rows(plan, link["units"])
-    objects, tasks, object_keys = [], [], []
-    positions = []
+    objects, tasks, object_keys = [], {}, []
     dependencies = {}
     dirty = set()
     signatures = {}
@@ -693,15 +692,15 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
                                     for n in unit["members"]) + "]"
         else:
             recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
+        # The link supplies the same policy for an in-memory or saved recipe.
+        path = obj.with_suffix(".input")
+        path.write_text(recipe)
+        job = dict(input=str(path), output=str(obj.with_suffix(".c")))
         if protect or requested or frames or rows:
-            policy = {"protect": protect, "inlineWorkers": requested, "frames": frames, "rows": rows}
-            recipe = '{"policy":' + encode(policy) + ',"recipe":' + recipe + '}'
-        # A plain recipe can reuse the last scoped plan. Keep the disk
-        # product for grouped or wrapped recipes and for other processes.
-        if recent:
-            positions.append(None if "members" in unit or protect or requested or frames or rows else recent.get(name))
-        obj.with_suffix(".input").write_text(recipe)
-        tasks.append(i)
+            job["policy"] = dict(protect=protect, inlineWorkers=requested, frames=frames, rows=rows)
+        if "members" not in unit and name in recent:
+            job["position"] = recent[name]
+        tasks[i] = job
 
     def compile_unit(i):
         key, _ = object_keys[i]
@@ -724,13 +723,11 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
 
     # Render the changed recipes in one Core process before launching Clang.
     if tasks:
-        paths = [(str(objects[i].with_suffix(".input")), str(objects[i].with_suffix(".c")))
-                 for i in tasks]
         metadata = work / "emitted"
         started = time.perf_counter()
-        request = dict(paths=paths, headers=list(root.headers.items()), signatures=bool(table))
-        if positions:
-            request["previous"] = [str(work / f"link-request-{requests}"), positions]
+        request = dict(jobs=list(tasks.values()), headers=list(root.headers.items()), signatures=bool(table))
+        if recent:
+            request["previous"] = str(work / f"link-request-{requests}")
         compiler("emit-many", write(work / "emit-request", request), metadata)
         stats["render_seconds"] = time.perf_counter() - started
         emitted = dict(zip(tasks, json.loads(metadata.read_bytes()), strict=True))

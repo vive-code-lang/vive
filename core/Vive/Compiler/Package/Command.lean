@@ -75,7 +75,7 @@ def renderOne (recipe : Recipe) (headers : ProviderHeaders) (policy : RenderPoli
   let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
   return (p.files,split.toList)
 
-def renderRecipes (input : Json) (headers : ProviderHeaders) (policy : RenderPolicy := {}) :
+def renderRequest (input : Json) (headers : ProviderHeaders := {}) (policy : RenderPolicy := {}) :
     Result (NativeFiles × List (String × Nat)) := do
   match input with
   | .arr _ => renderStateWithSplits (← fromJson? input) headers policy
@@ -89,39 +89,37 @@ def Recipe.reopened (r : Recipe) : Recipe :=
   {r with bodies := r.bodies.map openBody, inlineBodies := r.inlineBodies.map openBody,
           initializers? := r.initializers?.map fun c => {c with bodies := c.bodies.map openBody}}
 
-/-- A recipe with its own symbol takes precedence over request metadata. -/
-def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (NativeFiles × List (String × Nat)) :=
-  match request.getObjVal? "symbol", request.getObjVal? "recipe" with
-  | .error _, .ok input => do
-    let hints ← request.getObjVal? "policy"
-    let protect ← hints.getObjValAs? (List String) "protect"
-    let entries ← hints.getObjValAs? (List (String × List String)) "inlineWorkers"
+/-- Placement belongs to the final link. The same policy applies whether
+    the recipe comes from a recent plan or from disk. -/
+private instance : FromJson RenderPolicy where
+  fromJson? j := do
+    let protect ← j.getObjValAs? (List String) "protect"
+    let entries ← j.getObjValAs? (List (String × List String)) "inlineWorkers"
     let workers := entries.map fun (name,selected) => (name,Std.HashSet.ofList selected)
-    let frames := (hints.getObjValAs? (List (String × List Nat)) "frames").toOption.getD []
-    let rows := (hints.getObjValAs? (List (String × (String × Bool))) "rows").toOption.getD []
-    renderRecipes input headers ⟨.ofList protect, .ofList workers, .ofList frames, .ofList rows⟩
-  | _, _ => renderRecipes request headers
+    let frames ← j.getObjValAs? (List (String × List Nat)) "frames"
+    let rows ← j.getObjValAs? (List (String × (String × Bool))) "rows"
+    return ⟨.ofList protect, .ofList workers, .ofList frames, .ofList rows⟩
 
 def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile output product.code
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
 
-structure EmitBatch where
-  paths : List (String × String)
+private structure EmitJob where
+  input : String
+  output : String
+  position : Option Nat
+  policy : Option RenderPolicy
+  deriving FromJson
+
+private structure EmitBatch where
+  jobs : List EmitJob
   headers : List (String × String)
   signatures : Bool
-  previous : Option (String × Array (Option Nat))
+  previous : Option String
   deriving FromJson
 
 private abbrev SelectedPlan := String × Array Recipe
-
-private def EmitBatch.recipe? (r : EmitBatch) (previous : Option SelectedPlan) (i : Nat) : Option Recipe := do
-  let (path,positions) ← r.previous
-  let (source,recipes) ← previous
-  guard (source == path)
-  let pos ← positions[i]?.join
-  recipes[pos]?
 
 deriving instance ToJson for Native.TypeExtent
 
@@ -132,10 +130,10 @@ structure Emission where
   deriving ToJson
 
 def emit (input output : String) (headers : ProviderHeaders := {}) (signatures := false)
-    (recent : Option Recipe := none) : IO Emission := do
+    (recent : Option Recipe := none) (policy : RenderPolicy := {}) : IO Emission := do
   let (product, offsets) ← match recent with
-    | some r => IO.ofExcept (renderOne r.reopened headers)
-    | none => do IO.ofExcept (renderRequest (← JsonInput.readFile input) headers)
+    | some r => IO.ofExcept (renderOne r.reopened headers policy)
+    | none => do IO.ofExcept (renderRequest (← JsonInput.readFile input) headers policy)
   writeNative output product
   let types := if signatures then product.prototypes.map fun p => (p.symbol,p.types) else []
   return ⟨offsets,types,product.typeExtents⟩
@@ -282,8 +280,12 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
     | "emit-many" => do
       let r : EmitBatch ← read input
       let headers := Std.HashMap.ofList r.headers
-      let jobs ← r.paths.zipIdx.mapM fun ((src,dst),i) =>
-        IO.asTask (emit src dst headers r.signatures (r.recipe? previous i))
+      let recipes := match previous with
+        | some (path,rs) => if r.previous == some path then rs else #[]
+        | none => #[]
+      let jobs ← r.jobs.mapM fun job =>
+        let recent := job.position.bind (recipes[·]?)
+        IO.asTask (emit job.input job.output headers r.signatures recent (job.policy.getD {}))
       let emitted ← (jobs.map Task.get).mapM IO.ofExcept
       return ← IO.FS.writeFile output (toJson emitted).compress
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
