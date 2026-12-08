@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Structural
 import Vive.Core.IR.Operation
-import Vive.Core.IR.ObjectValidity
+import Vive.Core.IR.ObjectQueries
 
 /-! A type operation reduces to obligations on the parameters it actually observes. -/
 namespace Vive.Core.Requirements

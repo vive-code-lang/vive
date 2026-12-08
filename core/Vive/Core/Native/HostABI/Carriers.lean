@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Form
 import Vive.Core.CLayout.Types
-import Vive.Core.IR.ObjectValidity
+import Vive.Core.IR.ObjectQueries
 
 /-! Host entries and method tables use the same C handles and C++ owners. -/
 namespace Vive.Core.Native.HostABI

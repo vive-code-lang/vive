@@ -1,7 +1,7 @@
 import Vive.Identifier
 import Vive.Core.Foreign.Parameters
 import Vive.Core.Foreign.SlotEffects
-import Vive.Core.IR.ObjectValidity
+import Vive.Core.IR.ObjectQueries
 import Vive.Core.IR.Program
 import Vive.Core.StorageProvider
 

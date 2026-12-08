@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CLayout
-import Vive.Core.IR.ObjectValidity
+import Vive.Core.IR.ObjectQueries
 import Vive.Core.Foreign.Parameters
 import Vive.Core.Native.Integer
 
