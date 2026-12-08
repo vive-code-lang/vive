@@ -71,3 +71,17 @@ done:
 refused:
   return err
 end
+
+static for layout width in [u16be 2, u24le 3, u32le 4, u64be 8]
+  fn fill_{layout}(dst:mutbytes, start stop value:word) -> out:word
+    for i in start..stop
+      pos = i *% width
+      bytes.write dst pos layout value ?
+    return max(start, stop)
+
+fn fill_descending(dst:mutbytes, start stop value:word) -> out:word
+  pos = (stop -% 1) *% 4
+  for i in start..stop
+    bytes.write dst pos u32le value ?
+    pos = pos -% 4
+  return max(start, stop)

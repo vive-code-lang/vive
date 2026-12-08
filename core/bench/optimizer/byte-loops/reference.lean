@@ -19,7 +19,7 @@ def main (args : List String) : IO Unit := do
     if row.isEmpty then continue
     let [name,initial,start,stop,value,result,after] := row.splitOn " " | throw (IO.userError row)
     let data ← bytes initial
-    let writes := name == "fill_range" || name == "fill_pairs"
+    let writes := name.startsWith "fill_"
     let view := if writes then HostInput.mutbytes data else HostInput.bytes data
     let value ← word value
     let inputs := [view,.word (← word start),.word (← word stop)] ++

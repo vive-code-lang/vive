@@ -5,9 +5,18 @@ import Vive.Core.Optimize.Loops.WordPath
 
 namespace Vive.Core.Loops.Ordered
 
+inductive FillInput where
+  | byte (value : Arg)
+  | field (layout : ByteLayout) (value : Arg)
+  deriving BEq, Inhabited
+
+def FillInput.patternBytes := 16
+def FillInput.copiesPerBlock := 8
+def FillInput.blockBytes := patternBytes * copiesPerBlock
+
 inductive Transfer where
   | copy (source : Span)
-  | fill (value : Arg)
+  | fill (input : FillInput)
   deriving Inhabited
 
 inductive Destination where
@@ -145,7 +154,9 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
       guard (lap.value a == .entry a)
       if let .reg home := a then
         guard (occupied home && (p.graph.valueAt? r.header home).isSome)
-      pure (.fill (← fillByte? layout a))
+      if let some byte := fillByte? layout a then pure (.fill (.byte byte))
+      else if FillInput.patternBytes % layout.bytes == 0 then pure (.fill (.field layout a))
+      else none
     | _,_ => none
   let mut advances := []
   for home in lap.live.toList.mergeSort do

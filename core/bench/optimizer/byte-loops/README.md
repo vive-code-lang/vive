@@ -4,7 +4,7 @@ The range analysis used for word storage also tracks byte views. A dominating un
 
 The analysis runs by default. It discovers comparisons and uses of the same index in the checked control-flow graph. Writing the index invalidates that fact. Byte stores change the referenced memory while preserving the view’s bounds. Loads into the index force a new proof before the next access. Multi-byte fields keep their width-specific checks. The proof connects the emitted index-test decision to the value machine’s actual load and store steps, including the byte written to the region. [Range analysis](../../../Vive/Core/RangeBounds.lean) · [Interpreter proofs](../../../Vive/Core/RangeReference.lean)
 
-Run `python3 core/bench/optimizer/byte-loops/check.py --cc clang` with the Core Lean toolchain on `PATH`. It checks the same 2,778 inputs against the Core machine and an independent byte model. Each native input is placed at both ends of a page between inaccessible pages. The cases include unsigned extremes, short buffers, invalid byte values, a changed loop index, the return status and the full post-call buffer.
+Run `python3 core/bench/optimizer/byte-loops/check.py --cc clang` with the Core Lean toolchain on `PATH`. It checks forward and backward fills of encoded integers, plus single-byte reads and writes against the Core machine and an independent byte model. Each native input is placed at both ends of a page between inaccessible pages. The cases include unsigned extremes, short buffers, invalid byte values, a changed loop index, the return status and the full post-call buffer.
 
 ## Measured code
 

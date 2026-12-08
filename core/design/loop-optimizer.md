@@ -1097,6 +1097,20 @@ copy routine exposes the selected width at both transfer sites. The
 native compiler chooses how to implement each transfer. Larger copies
 use one `memcpy`.
 
+### Repeating a wire-format field
+
+The [byte loop](../bench/optimizer/byte-loops/loops.vive) writes one
+integer in the requested byte order at each position. The compiler can
+encode the value once if it stays unchanged and every store fits.
+On a short view or an out-of-range value, the original loop preserves
+the prefix and reports the first refusal.
+
+For a 2-, 4- or 8-byte field the speed profile repeats the encoded
+bytes in ordinary C. Its last block can overlap earlier writes because
+each block starts on a field boundary and repeats the same value.
+The [memory proof](../Vive/Core/FieldFillBounds.lean) covers both traversal
+directions. It does not certify the C text or the native compiler.
+
 ### Copying and filling typed ranges
 
 The [typed view examples](../tests/integration/object_views/access.vive)

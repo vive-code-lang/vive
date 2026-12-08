@@ -119,6 +119,28 @@ private def initialWord (e : Emitter) (name : Nat → String) (value : Motion.In
 private def guarded (test : String) (body : List Statement) : List Statement :=
   Statement.text ("if (" ++ test ++ ") {") :: body ++ [Statement.text "}"]
 
+open FillInput in
+/-- Copy a short, repeated field from registers. The last complete chunk
+    can overlap the previous stores at a whole-field boundary. -/
+private def repeatField (layout : ByteLayout) (dst : String) : Statement :=
+  let width := layout.bytes
+  let ty := s!"uint{8*width}_t"
+  let lanes := String.intercalate ", " (List.replicate (patternBytes/width) "lane")
+  let copies := (List.range copiesPerBlock).map fun i =>
+    s!"    (memcpy)(target + at + {patternBytes*i}, pattern, sizeof(pattern));"
+  let code := [s!"uint8_t *target = {dst};", ty ++ " lane;"] ++
+    writeElement layout "((uint8_t *)&lane)" ++ [
+    "if (!value) vv_fill_uniform(target, 0, bytes);",
+    s!"else if (bytes >= {blockBytes}) " ++ "{",
+    "  const " ++ ty ++ " pattern[] = {" ++ lanes ++ "};",
+    s!"  size_t at = 0, last = bytes - {blockBytes};",
+    "  for (;;) {"] ++ copies ++ [
+    "    if (at == last) break;",
+    s!"    at = last - at > {blockBytes} ? at + {blockBytes} : last;",
+    "  }",
+    "} else for (size_t i = 0; i < bytes; i += sizeof(lane)) (memcpy)(target + i, &lane, sizeof(lane));"]
+  Statement.text (String.intercalate "\n" code)
+
 /-- Fit the entire source range before replacing any lap. Short views resume the original checked path.
     Fitted overlapping transfers preserve the iteration order of their stores. -/
 private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.run do
@@ -158,11 +180,15 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
         let body := commit "vv_copy_disjoint(dst, src, bytes);"
         let body := if b.disjoint then body else guarded "!vv_byte_ranges_overlap(dst, bytes, src, bytes)" body
         Statement.text s!"const uint8_t *src = {src};" :: body
-    | .fill a =>
+    | .fill (.byte a) =>
       if b.destination.width == 1 then
         guarded (e.arg a ++ " <= UINT8_MAX") (commit s!"memset({dst}, (int){e.arg a}, bytes);")
       else
         commit s!"vv_fill_uniform({dst}, (uint8_t){e.arg a}, bytes);"
+    | .fill (.field layout a) =>
+      let body := commit (repeatField layout dst)
+      let body := if layout.bytes == 8 then body else guarded s!"value <= UINT64_C({layout.maxValue})" body
+      Statement.text s!"const uint64_t value = {e.arg a};" :: body
   let copy := Statement.text s!"const size_t bytes = (size_t)({count} * {b.destination.width});" :: action
   let fitted := match b.destination with
     | .append buf =>

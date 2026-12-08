@@ -9,8 +9,11 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 WORD = (1 << 64) - 1
 RANGE_CASES = ("fill_range", "sum_range", "chase_range")
-NAMES = (*RANGE_CASES, "fill_pairs")
-WRITERS = {"fill_range", "fill_pairs"}
+FIELDS = {"fill_u16be": (2, "big"), "fill_u24le": (3, "little"),
+          "fill_u32le": (4, "little"), "fill_u64be": (8, "big"),
+          "fill_descending": (4, "little")}
+NAMES = (*RANGE_CASES, "fill_pairs", *FIELDS)
+WRITERS = {"fill_range", "fill_pairs", *FIELDS}
 
 
 def expected(name, initial, index, stop, value):
@@ -48,6 +51,23 @@ def cases():
                         for value in ((0, 255, 256, WORD) if name == "fill_range" else (0,)):
                             result, after = expected(name, data, start, stop, value)
                             yield name, data, start, stop, value, result, after
+
+    for name, (width, order) in FIELDS.items():
+        limit = (1 << (8 * width)) - 1
+        for length in (0, 7, 127, 128, 131, 136, 255, 256, 263, 511, 1032):
+            cells = length // width
+            for start, stop in ((0, cells), (1, cells), (1, cells + 1), (WORD, WORD)):
+                for value in (0, limit, 0x123456789abcdef0 & limit, (limit + 1) & WORD):
+                    initial = b"x" * length
+                    after = bytearray(initial)
+                    result = max(start, stop)
+                    for j in range(start, stop):
+                        i = stop - 1 - (j - start) if name == "fill_descending" else j
+                        if i >= cells or value > limit:
+                            result = None
+                            break
+                        after[i*width:(i+1)*width] = value.to_bytes(width, order)
+                    yield name, initial, start, stop, value, result, bytes(after)
 
     yield "fill_pairs", b"xxxxxx", 1, 3, 9, 3, b"xx\x09\x01\x09\x02"
     yield "fill_pairs", b"xxxxx", 1, 3, 9, None, b"xx\x09\x01\x09"
