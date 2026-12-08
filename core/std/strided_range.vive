@@ -57,21 +57,18 @@ fragment PackedLines worker
 
 # A nonzero unit specializes contiguous inputs. The explicit zero step
 # lets a separate source convert once and fill the destination.
-fragment PackedCells output unit local filled
+fragment PackedCells output unit
   stride = dst.output.stride
-  static for enabled first delta broadcast in [unit 0 unit 0, true 0 0 1, true offset step 0]
+  static for enabled first delta in [unit 0 unit, true 0 0, true offset step]
     static if enabled
       if step == delta
         for i in ..count
           at = first +% i *% delta
           ..body
-          static if broadcast
-            if src.len
-              filled = min(count, dst.len / stride)
-              for j in ..filled
-                dst.output[stride *% j] = bits
-              guard filled == count
-              return
+          if !delta && src.len
+            for j in ..count
+              dst.output[stride *% j] = bits
+            return
           dst.output[stride *% i] = bits
         return
 

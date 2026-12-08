@@ -441,6 +441,8 @@ def binary16_rows(work, cases):
             expected = b''.join(x.to_bytes(size, 'little') for x in outputs * 17)
             step = -(unit + 1)
             row(lib.vive_convert_float16_rows, src, expected, 3, 17, step*17, step, policy)
+            row(lib.vive_convert_float16_rows, inputs[1].to_bytes(unit, 'little'),
+                outputs[1].to_bytes(size, 'little') * 33, 1, 33, 0, 0, policy)
             raw = b''.join(x.to_bytes(4, 'little') for x in values)
             buf = C.create_string_buffer(raw, len(raw))
             assert inplace(buf, len(buf), policy) and buf.raw == expected + raw[len(expected):]

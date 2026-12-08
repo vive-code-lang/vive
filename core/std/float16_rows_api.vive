@@ -15,7 +15,9 @@ codes Float16Map =
 fragment Float16Native Providers input value advance start columns total pitch fill
   if !count return
   static for provider in Providers
-    if i64_magnitude(advance)? <= i32.max / 15 && available >= 4
+    # A gather needs a readable dword. A broadcast reads one cell and
+    # can fill an entire group even from a single halfword.
+    if i64_magnitude(advance)? <= i32.max / 15 && (available >= 4 || (!advance && columns >= 16))
       delta = advance <<% 4
       if try {provider}_{value}_native(edit dst, input, delta, start, columns, total, pitch, fill) return
 

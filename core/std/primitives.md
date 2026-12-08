@@ -653,8 +653,9 @@ before refusing. The public row functions check the entire layout first.
 
 The [AVX-512 traversal](native/avx512_rows.vive) computes the last
 group's mask once for all rows. For a separate, repeated source it
-can convert one group per row and repeat those stores. An in-place
-traversal reads the source again after each group of writes.
+can convert one group per row and repeat those stores. This includes
+widening a single two-byte input into a row of 16 or more words. An
+in-place traversal reads the source again after each group of writes.
 
 Pass the bits of a signed stride in a word. For a typed `i64`
 argument, use `step.bits`. For a backward step of two bytes, use
