@@ -169,9 +169,9 @@ private def publishResult (site : Site) (dst src : String) : Compile Unit := do
     discard <| assignSlot site (some dst) src
   else emit site ["move",src,dst]
 
-private def resultSlot (site : Site) (ty : String) : Compile String := do
+private def resultSlot (site : Site) (ty : String) (scratch := false) : Compile String := do
   let slot ← freshSlot ty
-  beginResult site slot ty
+  beginResult site slot ty scratch
   return slot
 
 /-- Each operator calls a concrete private leaf in the current file.
@@ -1338,7 +1338,7 @@ private def stageFields (build : Compile (List String)) : Compile (List String) 
 
 private def retainField (s : Site) (ty value : String) : Compile String := do
   let ctx ← get
-  unless (ctx.calls.storageType? ty).any ctx.shapes.forgettable do
+  unless ctx.calls.canForget ctx.shapes ty do
     closeOnExit s ["drop",value] false
   return value
 
@@ -2310,8 +2310,7 @@ mutual
         names := names.insert f.name value
         if temporary.isSome then
           let s ← get
-          let ty := (← placeType value).bind s.calls.storageType?
-          unless ty.any s.shapes.forgettable do
+          unless (← placeType value).any (s.calls.canForget s.shapes) do
             -- A later operand can refuse before the callee takes anything.
             closeOnExit a.site ["drop",value] false
             owners := owners.push (f.name,a.site,value)
@@ -2358,7 +2357,7 @@ mutual
           | some n => do
             if freshTuple then beginResult t.toSite n place.ty
             pure n
-          | none => resultSlot t.toSite place.ty
+          | none => resultSlot t.toSite place.ty (scratch := dests.isNone)
         names := names.insert f.name tmp
         fresh := fresh.push (f,tmp)
         actuals := actuals.push tmp

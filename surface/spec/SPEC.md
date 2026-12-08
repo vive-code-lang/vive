@@ -739,6 +739,8 @@ When an ordinary procedure signature is visible in the current module or a direc
 
 A bare name in a vacant formal position can introduce a local at that call. If that name introduces a block-local scalar, its storage begins vacant on every visit to the declaration. The callee’s signature determines which exits can read the result. Its type comes from the visible frame, including explicitly substituted type arguments. When a generic result type is still undetermined, supply a place type or the type arguments. An anchored result names its caller’s actual root.
 
+An unnamed expression result can reuse its place on reentry when it is unanchored and its type permits forgetting. The caller evaluates the operands and clears the result place before invoking the producer. The checked clear requires all loans from the previous value to have ended.
+
 An anonymous `_` still discards one eligible scalar result. Repeated discards each have their own storage. Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
 
 A statement such as `split(x, high, low)?` also selects its physical frame when every formal is present and at least one is a vacant destination. Its physical operands bind in declaration order, including places published on refusal. A call supplying only live inputs keeps the expression convention. Grouped or hidden physical frames can use `invoke` explicitly.

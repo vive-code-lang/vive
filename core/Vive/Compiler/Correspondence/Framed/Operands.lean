@@ -473,13 +473,15 @@ def bindPlaceNames (b : Surface.Frame.PlaceBinding) (indices : List Surface.Plac
 def Environment.singleVisit (env : Environment) : Bool :=
   !env.pastLabel && env.scope.loop.isNone && env.scope.retry.isNone
 
-def beginResult (site : Site) (place ty : String) : Read Unit := do
-  if !(← get).singleVisit && (← read).isScalar ty then
+def beginResult (site : Site) (place ty : String) (scratch := false) : Read Unit := do
+  let ctx ← read
+  let fp := ctx.source.body.logical.bind (·.floatParam)
+  if ctx.calls.clearOnReentry ctx.source.environment.shapes ty fp (← get).singleVisit scratch then
     effect site "clear" [place]
 
-def resultSlot (site : Site) (ty : String) : Read String := do
+def resultSlot (site : Site) (ty : String) (scratch := false) : Read String := do
   let place ← temporary ty
-  beginResult site place ty
+  beginResult site place ty scratch
   return place
 
 /-- Keep evidence of the read even when the source needs no copy. The

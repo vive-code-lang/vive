@@ -446,8 +446,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let (v, next) ← parameter scope c.signature f arg hint (pending > 0) changes actual.size held
       if c.signature.mode f == .take && Surface.Frame.computedInput arg.term then
-        let ty := (← typeOf v.actual).bind (← read).calls.storageType?
-        unless ty.any scope.shapes.forgettable do
+        unless (← typeOf v.actual).any ((← read).calls.canForget scope.shapes) do
           keepUntilTaken arg.term.site v.actual
           owners := owners.push (f.name,arg.term.site,v.actual)
       if v.grant?.isNone then

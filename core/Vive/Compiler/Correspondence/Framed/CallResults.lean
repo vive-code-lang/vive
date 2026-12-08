@@ -90,7 +90,7 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
     let env ← get
     let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
       (reuse n && env.types[n]?.any (calls.inlineResult place.ty))
-    let slot ← dst.elim (resultSlot site place.ty) fun n => do
+    let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) fun n => do
       if freshTuple then beginResult site n place.ty
       pure n
     return (f.name, slot)

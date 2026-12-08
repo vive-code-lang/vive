@@ -284,6 +284,16 @@ def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
   (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
 
+def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=
+  (calls.storageType? ty).any shapes.forgettable
+
+/-- A backedge can revisit a fresh scalar place or an unbound, forgettable
+    value. Core checks that all loans have ended before the clear. -/
+def clearOnReentry (calls : Callables) (shapes : RecordShapes) (ty : String)
+    (floatParam : Option String) (singleVisit scratch : Bool) : Bool :=
+  !singleVisit && (shapes.isScalar ty floatParam ||
+    (scratch && !ty.contains '@' && calls.canForget shapes ty))
+
 /-- Only a wildcard needs the child's header. Share the same type
     scope used for storage and preserve the declaration's parameter names. -/
 def childNames (calls : Callables) (locals : Callables := {}) : ChildNames :=

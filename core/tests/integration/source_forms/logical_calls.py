@@ -38,6 +38,9 @@ def observe(fn, *inputs):
 def check_repeated_result(work):
     source = """places: word
 arithmetic wrapping
+struct Item value
+private fn item value -> :Item = .(..)
+private fn amount row:Item => row.value
 private fn read_small i =>
   guard i < 3
   return i + 1
@@ -46,7 +49,7 @@ fn caller n -> sum accepted refused
   sum accepted refused = ..0
   for i in ..n
     if try read_small(i, part)
-      sum += part
+      sum += amount(item(part))?
       accepted += 1
     else refused += 1
 """

@@ -16,7 +16,7 @@ private def stageFields (build : Read (List String)) : Read (List String) := do
 
 private def retainField (s : Site) (ty out : String) : Read String := do
   let ctx ← read
-  unless (ctx.calls.storageType? ty).any ctx.source.environment.shapes.forgettable do
+  unless ctx.calls.canForget ctx.source.environment.shapes ty do
     register s ["drop",out] false
   return out
 

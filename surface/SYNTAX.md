@@ -401,6 +401,10 @@ fn subtotal n =>
   return sum
 ```
 
+A loop can also pass a freshly returned value directly to a reader, as in
+`sum += weight(make_piece(i)?)?`. Each visit gives `make_piece` a vacant
+result place when the value is unanchored and permits forgetting.
+
 Use `using` for an owner that should be dropped when you leave the
 block. To transfer a fresh owner straight to another procedure, put
 its constructor in the call. With `owned_hash_map` and `slot_state`

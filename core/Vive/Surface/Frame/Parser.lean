@@ -336,12 +336,13 @@ def State.isScalar (st : State) (ty : String) : Bool :=
 def State.singleVisit (st : State) : Bool :=
   !st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone
 
-/-- A scalar slot created for a call result begins vacant each time
+/-- A fresh slot created for a call result begins vacant each time
     control reaches that declaration. A refusal has the callee's usual
     occupancy, including when a loop revisits the call. -/
-def beginResult (site : Site) (slot ty : String) : Compile Unit := do
+def beginResult (site : Site) (slot ty : String) (scratch := false) : Compile Unit := do
   let st ← get
-  if !st.singleVisit && st.isScalar ty then emit site ["clear",slot]
+  if st.calls.clearOnReentry st.shapes ty (st.logical.bind (·.floatParam)) st.singleVisit scratch then
+    emit site ["clear",slot]
 
 def emitFailure (site : Site) : Compile Unit := do
   let st ← get
