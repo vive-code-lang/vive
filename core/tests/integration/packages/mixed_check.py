@@ -1065,6 +1065,7 @@ bit_window = "vive_bit_window"
 compare_samples = "vive_compare_samples"
 row_peaks = "vive_row_peaks"
 offset_sum = "vive_offset_sum"
+block_samples = "vive_block_samples"
 grid_sum = "vive_grid_sum"
 fill_cells = "vive_fill_cells"
 partial_start = "vive_partial_start"
@@ -1115,6 +1116,10 @@ edit_rows = "vive_edit_rows"
     offsets = scalar(lib.vive_offset_sum, 1)
     assert offsets(0, ctypes.byref(result)) and result.value == 0
     assert offsets(3, ctypes.byref(result)) and result.value == 20
+    samples = scalar(lib.vive_block_samples, 4)
+    assert samples(11, 2, 8, 2, ctypes.byref(result)) and result.value == 2
+    assert samples(end - 4, 2, 8, end, ctypes.byref(result)) and result.value == 3
+    assert not samples(11, 0, 8, 0, ctypes.byref(result)) and result.value == 3
     grid = scalar(lib.vive_grid_sum, 3)
     assert grid(3, 0, 3, ctypes.byref(result)) and result.value == 0
     assert grid(3, 3, 1, ctypes.byref(result)) and result.value == 13

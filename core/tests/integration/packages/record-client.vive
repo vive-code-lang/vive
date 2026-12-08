@@ -17,6 +17,10 @@ fn offset_sum(count) -> result
     total = at
   return total
 
+fn block_samples(first stride width count) -> live
+  expand ClipBlock live first stride width count
+  return live
+
 fn grid_sum(rows cols stop) -> result
   left = cols
   total = 0

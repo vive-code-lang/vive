@@ -86,6 +86,15 @@ Use `expand OffsetsFrom i pos base count stride` to start at `base`.
 The loop reads the base and stride before each visit. It uses ordinary
 checked arithmetic, and each access checks the view it uses.
 
+For evenly spaced offsets, `expand ClipBlock n base stride width limit`
+counts up to `limit` starts in the same aligned block as `base`.
+Omit `limit` to shorten an existing `n` in place. For example, with
+`base = 11`, `stride = 2` and `width = 8`, at most three starts fit
+(11, 13 and 15). Zero stride or width refuses, even for an empty prefix.
+The count uses the distance to the block boundary, so that boundary may
+exceed `word.max`. Check each absolute offset and any bytes read there
+as usual.
+
 Use `expand Grid row col rows cols` to visit a rectangle in row order.
 The inner loop reads `cols` at the start of each row. A `continue` or
 `break` in the body applies to that inner loop.
