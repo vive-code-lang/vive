@@ -617,12 +617,16 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return if fittedWindow then success assign else guarded ("!(" ++ outside ++ ")") assign
   | .pack dst fields =>
     if e.recordFields.contains dst then return go yes
-    if let some init := Object.zero? e pc dst yes then return init
+    let init? := Object.zero? e pc dst yes
+    if let some init := init? then
+      if dst >= e.argumentCount then return init
     let ty ← e.typeAt dst
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
       let member := if ty matches .array .. then s!".data[{f}]" else "." ++ e.layout.field ty f
       return e.layout.transfer (← e.typeAt i) (r dst ++ member) (r i)
-    return success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
+    let stores := success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
+    -- An unoptimized compound literal can require another record on the stack.
+    return init?.elim stores (fun init => Statement.target Target.speed init stores)
   | .unpack src fields =>
     if e.recordFields.contains src then return go yes
     let ty ← e.typeAt src

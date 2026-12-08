@@ -56,12 +56,13 @@ private def privateSnapshot (e : Emitter) (dst : Nat) (index : Arg) : Bool :=
     | .lit _ => true
     | .reg i => !(e.fieldHomes[i]?.any (·.1 == dst))
 
-/-- A mapped field can share a home. A whole argument can use a typed
-    initializer only when the object has no caller-owned padding. -/
+/-- A mapped field can share a home. Only whole unpadded records are
+    eligible in caller storage. Array arguments retain their fill loop. -/
 def zero? (e : Emitter) (pc dst yes : Nat) : Option Statement := do
   guard (!e.fieldHomes.contains dst && e.zeroConstructions.get.contains pc)
   let ty := e.slots[dst]!.ty
   if dst < e.argumentCount then
+    guard (ty matches .named ..)
     guard ((ObjectShape.byteLayoutOf e.graph.records ty).toOption.any Prod.snd)
   return s!"{e.place dst} = VV_ZERO({e.layout.ctype ty}); " ++ go yes
 
