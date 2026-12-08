@@ -43,42 +43,44 @@ private def operands (vars : Machine.Vars) : Tokens → Option (Place × Place �
     return (dst,src,some (.slot ty),ts)
   | _ => none
 
-private def fixedTest (ts : Tokens) : Option (Place × Place × Expr × Tokens) := do
+@[noinline] private def unsigned (prefix_ : String) (ts : Tokens) : Option (Int × Tokens) := do
+  let (n,ts) ← Parser.limit (← Scalar.Header.consume prefix_ ts)
+  guard (n ≥ 0)
+  return (n,ts)
+
+private def fixedTest (ts : Tokens) : Option (Place × Place × Int × Tokens) := do
   let (idx,ts) ← Parser.exterior (← Scalar.Header.consume "if (" ts)
-  let (stop,ts) ← Parser.operand (← Scalar.Header.consume "<" ts)
-  let (fits,ts) ← Parser.operand (← Scalar.Header.consume "&&" ts)
+  let (stop,ts) ← unsigned "<" ts
+  let (fits,ts) ← unsigned "&&" ts
   let (dst,ts) ← Parser.field "len" (← Scalar.Header.consume "<=" ts)
-  let (count,ts) ← Parser.operand (← Scalar.Header.consume "&&" ts)
-  let .literal .u64 n := stop | none
-  guard (0 ≤ n && n < 2^64 && stop == fits && stop == count)
+  let (count,ts) ← unsigned "&&" ts
+  guard (stop == fits && stop == count)
   return (idx,dst,stop,ts)
 
 private def fixedValue (ts : Tokens) : Option (Storage × Scalar.Number × Tokens) := do
   let .name ty :: ts ← Scalar.Header.consume "<= SIZE_MAX / sizeof(" ts | none
   let storage ← Storage.named ty
-  let ts ← Scalar.Header.consume (")) { const " ++ ty ++ " value =") ts
-  let (.literal .u64 bits,ts) ← Parser.operand ts | none
-  guard (0 ≤ bits && bits < 2^64)
+  let (bits,ts) ← unsigned (")) { const " ++ ty ++ " value =") ts
   return (storage,⟨.u64,bits⟩,ts)
 
-private def fixedStore (ts : Tokens) (dst idx : Place) (stop : Expr) : Option Tokens := do
+private def fixedStore (ts : Tokens) (dst idx : Place) (stop : Int) : Option Tokens := do
+  let (view,ts) ← Parser.field "data" (← Scalar.Header.consume "; uint8_t *bytes =" ts)
   let (first,ts) ← Parser.exterior (← Scalar.Header.consume "; for (size_t j =" ts)
-  let (last,ts) ← Parser.operand (← Scalar.Header.consume "; j <" ts)
-  let (view,ts) ← Parser.field "data" (← Scalar.Header.consume "; ++j) memcpy(" ts)
+  let (last,ts) ← unsigned "; j <" ts
   guard (first == idx && last == stop && view == dst)
-  Scalar.Header.consume "+ j * sizeof(value), &value, sizeof(value));" ts
+  Scalar.Header.consume "; ++j) memcpy(bytes + j * sizeof(value), &value, sizeof(value));" ts
 
 /-- Recover the typed store loop and the three terms of its preflight.
-    Its local cursor and seed cannot hide any exterior worker operand. -/
+    Its local declarations cannot hide any exterior worker operand. -/
 private def parseFixed (vars : Machine.Vars) (ts : Tokens) (header : String) : Option Gate := do
   let (idx,dst,stop,ts) ← fixedTest ts
   let (storage,seed,ts) ← fixedValue ts
   let (cursor,ts) ← Parser.exterior (← fixedStore ts dst idx stop)
-  let (end_,ts) ← Parser.operand (← Scalar.Header.consume "=" ts)
+  let (end_,ts) ← unsigned "=" ts
   let (finish,[.symbol "}"]) ← Scalar.Parser.jump (← Scalar.Header.consume ";" ts) | none
-  guard (!vars.any (fun v => v.name == "j" || v.name == "value"))
+  guard (!vars.any (fun v => ["j","value","bytes"].contains v.name))
   guard (idx == cursor && end_ == stop)
-  return ⟨dst,dst,idx,stop,storage.width,finish,header,some (.literal storage seed)⟩
+  return ⟨dst,dst,idx,.literal .u64 stop,storage.width,finish,header,some (.literal storage seed)⟩
 
 def parseGate (vars : Machine.Vars) (ts : Tokens) (header : String) : Option Gate := do
   if let some g := parseFixed vars ts header then return g

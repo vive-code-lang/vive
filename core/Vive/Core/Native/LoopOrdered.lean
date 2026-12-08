@@ -218,8 +218,9 @@ private def transferObjects (e : Emitter) (c : ObjectTransfer) : Statement := Id
     -- Prove the whole byte extent fits before forming any addresses.
     if item matches .lit _ then
       let test := s!"{i} < {limit} && {limit} <= {dst}.len && {limit} <= SIZE_MAX / sizeof({e.layout.ctype c.element})"
-      let fill := s!"for (size_t j = {i}; j < {limit}; ++j) memcpy({dst}.data + j * sizeof(value), &value, sizeof(value));"
-      return Statement.join "\n" (guarded test (Statement.text init :: Statement.text fill :: finish))
+      let bytes := s!"uint8_t *bytes = {dst}.data;"
+      let fill := s!"for (size_t j = {i}; j < {limit}; ++j) memcpy(bytes + j * sizeof(value), &value, sizeof(value));"
+      return Statement.join "\n" (guarded test (Statement.text init :: Statement.text bytes :: Statement.text fill :: finish))
     let test := s!"vv_try_fill_range({target}, &value, {args})"
     return Statement.join "\n" ([Statement.text ("{ " ++ init)] ++ guarded test finish ++ [Statement.text "}"])
 

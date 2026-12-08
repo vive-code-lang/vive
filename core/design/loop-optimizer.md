@@ -1023,8 +1023,9 @@ writes one whole element, look for `typed range copy` or `typed range fill`.
 - A fill can use `memset` when the native compiler proves that every
   byte of the invariant value is the same. A dynamic pattern needs no
   runtime scan in optimized code. For a literal assignment with at least
-  16 known laps, the planner tests the whole range. It exposes the
-  consecutive stores of the typed value to the native compiler.
+  16 known laps, the planner tests the whole range. On success it
+  reads the view's base address once. The native compiler then sees
+  consecutive stores of the typed value.
 
 Both require an element with no padding or invalid bit patterns. A short
 range takes the ordinary loop and preserves the writes before refusal.
