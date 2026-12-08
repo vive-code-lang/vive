@@ -22,15 +22,25 @@ fn state_install<T>(edit handle:slots<T>, take item:T)
 fragment EnsureState handle value
   if !handle.len then state_install(edit handle, value)?
 
+fragment GrowState entries index cap local size capacity
+  size := index + 1
+  capacity := max(size, cap +% cap)
+  slots.reserve entries capacity ?
+
+# Make an index addressable without changing any resident. Reserve before
+# acquiring a resource when allocation must succeed first.
+fn state_reserve_index<T>(entries, index:word)
+  cap := entries.capacity
+  if index >= cap
+    expand GrowState ..
+
 # A vacant index needs no read. Grow geometrically for adjacent keys; a
 # distant key sets the required capacity. Refusal returns the incoming item.
 fn state_store<T>(entries, index:word, take item:T) ! item
   if try slots.put(entries, index, item) return
   cap := entries.capacity
   if index >= cap
-    size := index + 1
-    capacity := max(size, cap +% cap)
-    slots.reserve entries capacity ?
+    expand GrowState ..
   else
     slots.take entries index previous ?
     drop previous

@@ -112,12 +112,15 @@ int main(void) {
         assert(vive_scoped(mode, &page) == (mode != 3));
         assert(page == expected[mode] && !refs[0] && !refs[1] && last == 0);
     }
-    const uint64_t indices[] = {0, 1, UINT64_MAX};
-    for (size_t i = 0; i < 3; ++i) {
+    const uint64_t indices[] = {0, 1, 23, UINT64_MAX};
+    for (size_t i = 0; i < sizeof indices / sizeof *indices; ++i) {
         uint64_t next = indices[i];
+        bool ok = next != 0 && next != UINT64_MAX;
         vv_slot_state pins = {0};
-        assert(vive_keep_pins(&pins, next) == (next == 1));
-        assert(refs[0] == 1 && refs[1] == (next == 1));
+        last = 0;
+        assert(vive_keep_pins(&pins, next) == ok);
+        assert(refs[0] == 1 && refs[1] == ok);
+        assert(last == (next == 0));
         vv_slot_state_dispose(&pins);
         assert(!refs[0] && !refs[1]);
     }

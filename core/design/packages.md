@@ -1790,6 +1790,12 @@ function out of line.
 For several residents, choose when to reserve space and what to do
 with a refused item.
 
+`entries.state_reserve_index(i)?` makes index `i` addressable. It leaves
+occupied slots and holes alone. A nearby index can double the capacity.
+A distant one grows it to `i + 1`. If that sum overflows or the
+allocation fails, the call refuses. For a known count of slots, use
+[`expand ReserveSlots entries count`](../std/owned-vector.md).
+
 | Operation | If the index is occupied | If the index is out of range | Who owns the new item on refusal? |
 | --- | --- | --- | --- |
 | `slots.put` or `state_put` | Refuse | Refuse | The caller |
@@ -1803,8 +1809,9 @@ cleanup in the [pin example](../tests/integration/allocators/pins.vive).
 
 ```vive
 fn keep_pins(edit pins:slots<PagePin>, next:word)
-  slots.reserve pins 2 ?
+  pins.state_reserve_index(0)?
   state_insert(edit pins, 0, claim(0)?)?
+  pins.state_reserve_index(next)?
   state_put(edit pins, next, claim(1)?)?
 ```
 
