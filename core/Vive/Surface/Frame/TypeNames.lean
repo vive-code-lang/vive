@@ -192,14 +192,18 @@ def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := 
     {l with content := .text words}
   return types.tracked d {d with body} true
 
-def field (env : TypeNames) : Source.Field → Source.Field
-  | .slot f => .slot {f with type := f.type.map env.resolve}
+def mapField (ty : String → String) : Source.Field → Source.Field
+  | .slot f => .slot {f with type := f.type.map ty}
   | other => other
 
-def signature (env : TypeNames) (frame : Source.Signature) : Source.Signature :=
-  let entry := frame.entry.map env.field
-  let exit := fun (edge : Source.Exit) => {edge with fields := edge.fields.map env.procedureSlot}
+/-- Entry slots have parsed types. Exit fields still contain the place names. -/
+@[inline] def mapFrame (frame : Source.Signature) (ty slot : String → String) :=
+  let entry := frame.entry.map (mapField ty)
+  let exit := fun (edge : Source.Exit) => {edge with fields := edge.fields.map slot}
   {frame with entry, ok := exit frame.ok, err := exit frame.err}
+
+def signature (env : TypeNames) (frame : Source.Signature) :=
+  mapFrame frame env.resolve env.procedureSlot
 
 private def dataTypes (ty call : String → String) (kind : String) (tail : List String) : List String :=
   match kind, tail with

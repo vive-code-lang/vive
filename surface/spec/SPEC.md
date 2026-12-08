@@ -215,8 +215,9 @@ include `cursor:Position@data`, each cursor belongs to its own group's
 A local function sees the signatures and type defaults visible at its
 enclosing procedure's header. A local formal or group hides an enclosing
 group of the same name throughout the local body. Other groups remain
-available for capture. The same selection and loan rules apply at both
-declaration sites.
+available for capture. Each lender in an alternative or simultaneous
+loan resolves within that scope. A result annotation alone does not
+capture a place.
 [Header rule](../../proofs/lean/ViveProofs/Parser/Headers/InputGroups.lean)
 
 When `Type` names a record, `..name:Type` binds the direct fields of one live record input as if the body began with `place ..name`. The group `name(first second):Type` selects named direct fields in order, as `place name.first, name.second` at entry. Both forms accept the ordinary input modes, including `edit ..name:Type` and `edit name(first):Type`. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from `signature:` or a named `places` declaration. Given `signature: row:&Span`, write `row(low high)` to select those fields or `row(..)` to open the whole input. A type annotation overrides the named role. An unannotated `..name` in input-group position splices a visible signature of that name. Otherwise it opens the fields of the explicitly typed role, as `name(..)` does. This form cannot open a vacant parameter or a result. The bindings follow input order and must be fresh in the procedure scope, including all parameters, results and previously opened fields. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)

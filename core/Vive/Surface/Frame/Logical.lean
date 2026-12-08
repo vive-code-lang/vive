@@ -159,7 +159,7 @@ termination_by ts.size - i
 
 /-- A local header is read in its enclosing signature table. Its paths start
     in the body and end at the matching brace or return to its indentation.
-    Resolve loan paths there and leave all other header tokens to the local reader. -/
+    Leave the header itself (including any inline body) to the local reader. -/
 private def nestedScopes (path : String) (h : Header) (braced : Bool)
     (ts : Array Token) : Array Source.InputGroups := Id.run do
   let mut result := Array.mkEmpty ts.size
@@ -173,9 +173,7 @@ private def nestedScopes (path : String) (h : Header) (braced : Bool)
       else if token.text == "}" then level := level - 1
     else if i == 0 || !Calls.sameLine ts i (i-1) then level := token.column
     if i < body then
-      -- A loan can name a captured place as well as an explicit input.
-      let groups := if ts[i-1]!.text == "@" then stack.head?.map Prod.snd |>.getD h.inputGroups else {}
-      result := result.push groups
+      result := result.push {}
       continue
     stack := stack.dropWhile (·.1 >= level)
     let visible := stack.head?.map Prod.snd |>.getD h.inputGroups

@@ -810,6 +810,7 @@ fn caller ..Pair a_b_c -> x y z
 
     anchored = """places: word
 private record Position anchored bytes read index:word
+private record Pair paired x y x:Position y:Position
 signature Row data:bytes spot:Position@data
 private fn place_at data:bytes i -> spot:Position@data
   at = i
@@ -819,11 +820,18 @@ private fn compare ..a:Row ..b:Row -> choice:Position@a.data
     index = if a.data[a.spot.index] < b.data[b.spot.index] then a.spot.index else 0
     pack selected index
   return pick(..a)?
+private fn pair ..a:Row ..b:Row -> both:Pair@a.data&b.data
+  let merge = fn(..a:Row) -> selected:Pair@a.data&b.data
+    using on fail pa := place_at(a.data a.spot.index)?
+    pb := place_at(b.data b.spot.index)?
+    pack selected pa pb
+  return merge(..a)?
 fn caller src:bytes peer:bytes -> x y z
   using here := place_at(src 1)?
   using there := place_at(peer 0)?
   using p := compare(src here peer there)?
-  return src[p.index], peer[there.index], here.index
+  using both := pair(src here peer there)?
+  return src[p.index], peer[both.y.index], both.x.index
 """
     scoped = work / "scoped"
     scoped.mkdir()

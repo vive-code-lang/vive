@@ -38,10 +38,10 @@ theorem slot (types : TypeNames) : Stable types.slot := mapSlot _
 theorem procedureSlot (types : TypeNames) : Stable types.procedureSlot := mapSlot _
 
 private theorem args (types : TypeNames) (fs : List Field) :
-    identities (fs.map types.field) = identities fs := by
+    identities (fs.map (TypeNames.mapField types.resolve)) = identities fs := by
   induction fs with
   | nil => rfl
-  | cons f fs ih => cases f <;> simp_all [identities,TypeNames.field]
+  | cons f fs ih => cases f <;> simp_all [identities,TypeNames.mapField]
 
 theorem renamed (types : TypeNames) (authored : Fields s) : SameMarkers s (types.signature s) :=
   .lists (lexical authored) (lexical (Linked.bindings authored types)) (args types _).symm

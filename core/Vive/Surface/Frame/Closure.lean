@@ -82,11 +82,22 @@ def binding : Parse Binding := do
   Surface.expect "fn"
   return ⟨t, spec, moveAll, fn, ← parameters [], none⟩
 
+/-- The header already resolved its own scoped inputs. Resolve remaining
+    qualified lenders against the places still visible for capture. -/
+private def capturedLoans (groups : Source.InputGroups) (d : Source.Declaration) : Source.Declaration := Id.run do
+  let needs := fun (t : String) => t.contains '@' && t.contains '.'
+  unless !groups.widths.isEmpty && d.header.words.any needs do return d
+  let bind := fun t => if needs t then mapAnchors t (fun n => groups.members.getD n n) else t
+  let p := d.procedure.get!
+  let frame := TypeNames.mapFrame p.frame bind bind
+  return {d with header := {d.header with content := .text (d.header.words.map bind)}, procedure := some {p with frame}}
+
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result Logical.Header := do
   let enclose := fun h : Logical.Header =>
-    {h with headers := parent.headers, inputGroups := h.visibleInputs parent.inputGroups}
+    let inputGroups := h.visibleInputs parent.inputGroups
+    {h with headers := parent.headers, inputGroups, declaration := capturedLoans inputGroups h.declaration}
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
   let mut headers := parent.headers
