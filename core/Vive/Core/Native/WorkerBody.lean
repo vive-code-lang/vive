@@ -615,8 +615,7 @@ private def TableShape.symbol (t : TableShape) (name : String) :=
   s!"vv_data_{t.width.bits}_{t.count}_{name}"
 
 private def TableShape.declaration (t : TableShape) (name : String) :=
-  "#if defined(__GNUC__) && !defined(_WIN32)\n__attribute__((visibility(\"hidden\")))\n#endif\n" ++
-    s!"extern const uint{t.width.bits}_t {t.symbol name}[];"
+  HostABI.hidden s!"extern const uint{t.width.bits}_t {t.symbol name}[];"
 
 def tableDefinition (name : String) (t : WordTable) :=
   let shape := TableShape.ofTable t

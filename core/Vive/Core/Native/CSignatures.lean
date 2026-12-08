@@ -9,6 +9,10 @@ namespace Vive.Core.Native
 def HostABI.cParameters (parameters : List String) : String :=
   if parameters.isEmpty then "void" else String.intercalate ", " parameters
 
+/-- The compiler resolves these symbols within a single native link. -/
+def HostABI.hidden (declaration : String) : String :=
+  "#if defined(__GNUC__) && !defined(_WIN32)\n__attribute__((visibility(\"hidden\")))\n#endif\n" ++ declaration
+
 /-- A native build may ask its compiler to specialize a definition.
     Keep the public declaration and the mandatory baseline independent of the target list. -/
 def HostABI.specialize (signature : String) : String :=

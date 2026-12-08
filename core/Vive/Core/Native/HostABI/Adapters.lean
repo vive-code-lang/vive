@@ -235,7 +235,7 @@ def declaration (b : BoundFrame) (declared := false) :=
 def localDecl (b : BoundFrame) :=
   let guard := "VV_FRAME_" ++ b.symbol
   String.intercalate "\n" ["#ifndef " ++ guard, "#define " ++ guard, storageDecl b.tag b.fields,
-    b.executeSignature ++ ";", "#endif"]
+    hidden b.executeSignature ++ ";", "#endif"]
 
 def stackValue (b : BoundFrame) (name : String) (actuals : List String) :=
   let init := b.addresses.zipWith (fun param arg => match param with

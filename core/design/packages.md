@@ -1190,7 +1190,8 @@ and addresses of slots, including mutable outputs. Each invocation supplies
 its own window descriptors and varying inputs. A selected worker shares
 one frame layout across its callers. An edit that changes the layout
 updates the affected callers and provider through the normal recipe cache.
-The ordinary entry can construct the frame for a single call.
+The frame entry is private to the native link. The ordinary entry can
+construct the frame for a single call.
 
 Borrowing an array or buffer cell creates a reference in the destination
 slot. On refusal it writes no slot. The [write summary](../Vive/Core/WrittenSlots.lean)
