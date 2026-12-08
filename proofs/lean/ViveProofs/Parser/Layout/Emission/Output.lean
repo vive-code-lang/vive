@@ -29,7 +29,7 @@ def ordinary (ts : Array Token) :=
     [ts[0]!,ts[2]!,ts[0]!,ts[1]!,ts[0]!.toSite.token "("] ++ (ts.extract 3 ts.size).toList ++ [ts.back!.toSite.token ")"]
   else ts.toList
 
-private theorem updated (ts : Array Token) : (update ts).toList = ordinary ts := by
+theorem updated (ts : Array Token) : (update ts).toList = ordinary ts := by
   unfold update ordinary Compound
   simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,List.contains_iff_mem,and_assoc]
   split <;> simp

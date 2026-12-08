@@ -140,6 +140,11 @@ private def callAssignment (marker : Nat) : Parse (Span × List Span × Nat) := 
   let singleNames := indices.all fun i => i.stop == i.start+1
   return (target,if singleNames then [] else indices,args)
 
+private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
+  let op := ts[i]!
+  (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
+    t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
+
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
     if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
@@ -151,6 +156,11 @@ def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
         let acc := initial ++ dest ++ ts.extract (i+1) args ++ dest
         let acc := if ts[args]!.text == ")" then acc else acc.push (ts[i]!.toSite.token ",")
         scan path ts (max (i+1) c.pos) c.pos (acc ++ ts.extract args c.pos)
+    else if unitUpdate ts i then
+      let start := statementStart ts i
+      let token := ts[i]!.toSite.token
+      let step := Layout.Line.update (ts.extract start (i+1) ++ #[token "=",token "1"])
+      scan path ts (i+2) (i+2) (out ++ ts.extract copied start ++ step)
     else if Calls.recordUpdate ts i ts.size && atHead ts i then
       match read {path,tokens:=ts,pos:=i,logicalFrame:=true} with
       | .error e _ => .error e

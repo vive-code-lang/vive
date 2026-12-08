@@ -102,6 +102,9 @@ run_cmd
 
   unless decide (Parser.Layout.Emission.Update.Declared grammar) do
     throwError "the logical update shape and numeric operator table must match the parser"
+  for statement in ["count++", "slots[i].count--", "peak .= max(current)"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "place update" (statement ++ "\n") .logical)
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-statement" "place update" (statement ++ ";") .mixed)
   let alias := "private probe x:word -> out:word
   let total:word
   total = x

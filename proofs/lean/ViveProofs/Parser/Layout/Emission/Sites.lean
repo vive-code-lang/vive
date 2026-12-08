@@ -17,7 +17,7 @@ private theorem transfer_sites (src : Sites p ts.toList) (nonempty : 0 < ts.size
   have mark := src.item nonempty
   simp only [transferTokens,Sites.append,Sites.cons,Sites.stamp,mark,src.extract,Sites.nil,and_self]
 
-private theorem ordinary_sites (src : Sites p ts.toList) : Sites p (ordinary ts) := by
+theorem ordinary_sites (src : Sites p ts.toList) : Sites p (ordinary ts) := by
   unfold ordinary
   split
   · rename_i cond

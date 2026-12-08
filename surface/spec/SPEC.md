@@ -953,6 +953,10 @@ Logical procedures use checked word arithmetic by default. A file can select `ar
 
 A logical compound assignment applies a numeric operator to a writable place, including a field, an indexed element or a field of an element. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
 
+The statements `place++` and `place--` apply the compound assignment
+`place += 1` and `place -= 1`, respectively. The two signs are adjacent.
+Each statement evaluates the place once and uses the current arithmetic mode.
+
 A call assignment such as `slots[i] .= advance(step)?` saves the indices and supplies the selected value as the first argument of the direct call. It assigns the result back to that place on success. Edits made while evaluating later arguments survive a refusal. [Source locations for saved indices and operands](../../proofs/lean/ViveProofs/Parser/Layout/Updates.lean)
 
 A header can pin the body to `[checked]` or `[wrapping]` immediately after its name, type parameters and optional `cold`. For example, `fn next [wrapping] (n:word) -> r:word = n + 1` returns zero for the largest word. The override applies to that procedure, including its lexical closures, and leaves subsequent procedures alone. It has no ABI effect. The [batch editor](../EDITING.md) preserves the resolved mode when moving a procedure between files.

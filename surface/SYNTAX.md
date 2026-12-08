@@ -280,6 +280,10 @@ a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
 
+Use `count++` to add one or `count--` to subtract one. Both are statements.
+For example, `slots[next(edit cursor)?].count++` calls `next` once and
+increments the selected field under the current arithmetic mode.
+
 Use `peak .= max(ready)` to write `peak = max(peak ready)`. The current
 value is the first input of the direct call, followed by the written inputs.
 For example, `meter.peak .= offer(sample(edit meter)?, limit)?` reads
