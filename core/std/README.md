@@ -213,6 +213,13 @@ planes, including any padding. For two or three byte channels, the
 same traversal can separate pixels when a native block does not fit.
 A single packed row or column copies contiguously for all four cell sizes.
 
+For records with two or four fields, set `sp` to the full record size
+and `columns` to the number of leading fields to copy. For example,
+`transpose_matrix(edit channels, pixels, count, 4, count, 3, 1)?`
+separates the first three of four byte channels. The native provider
+can read complete records in blocks and write just the selected fields.
+The checked path handles a short final record with missing fields.
+
 The native operation also separates packed records of 3, 6 or 12
 columns up to 12 bytes per record. For example, twelve byte columns
 and three four-byte columns use the same 12-byte input stride. The
