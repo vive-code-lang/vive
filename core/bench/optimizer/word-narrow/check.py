@@ -13,13 +13,17 @@ PROGRAM = HERE / "words.vive"
 MASK = (1 << 32) - 1
 WORD = (1 << 64) - 1
 NAMES = ("rolling", "fields", "counts", "upper", "wide_paths", "bits32", "bits64", "mixed32",
-         "accumulate", "observe_high", "union_masks", "peak_quotient", "tag_bits")
+         "accumulate", "observe_high", "union_masks", "peak_quotient", "tag_bits", "limit_masks")
 
 PRODUCTS = ("signed_product","product_bypass","product_call","product_literal")
 
 
 def result(name, data, seed, mode):
     state = seed & MASK
+    if name == "limit_masks":
+        values = (int.from_bytes(data[i:i + 4], "little") for i in range(0, len(data) - 3, 4))
+        return int(any(((v & 0x7fffffff) < (seed | mode) and mode < v) or
+                       (v == MASK and v < seed) for v in values))
     if name == "tag_bits":
         return (1 ^ (state >> 31)) ^ (mode >> 31)
     if name == "peak_quotient":
@@ -78,6 +82,9 @@ def cases():
     modes = (0, 1, 2, 3, 4, 5, 6, 7, 31, 32, 63, 64, 95, 96, WORD)
     seeds = (0, 1, 1 << 31, MASK, 1 << 32, (1 << 32) + 1, 1 << 63, WORD, 0x7f800000, 0xff800000, 0x7fc12345, 0x7f812345,
              0x7ff8000000012345, 0xfff0000000000000)
+    for seed, mode in ((MASK, MASK - 1), (MASK, MASK), (MASK + 1, MASK), (MASK, MASK + 1)):
+        data = MASK.to_bytes(4, "little")
+        yield "limit_masks", data, seed, mode, result("limit_masks", data, seed, mode)
     for sample in range(24):
         data = rng.randbytes(sample)
         for seed in (*seeds, rng.getrandbits(64)):

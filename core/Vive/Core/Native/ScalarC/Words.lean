@@ -89,6 +89,13 @@ def shift32 (x : Expr) (n : UInt64) : Expr :=
   let k := n.toNat % 64
   if k < 32 then .binary .shr (small x) (.literal .int k) else .literal .u64 0
 
+def clippedLimit (x : Expr) : Expr :=
+  let word := Expr.cast .u64 x
+  let zero := Expr.literal .int 0
+  let high := Expr.binary .shr word (.literal .int 32)
+  -- Saturate at the lane width if the upper bits are set.
+  .binary .bor word (.binary .sub zero (.binary .ne high zero))
+
 def choice32 (extreme bounded : Bool) (op : Cmp) (x y yes no : Expr) : Expr :=
   let test := compare op (small x) (small y)
   let k := Expr.wordSelect test yes no
@@ -116,8 +123,16 @@ def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes
     | _,_ => none
   | .select cmp x y yes no =>
     let extreme := StoredWord.selectsMin cmp x y yes no || StoredWord.selectsMin cmp x y no yes
-    guard (fits x && fits y)
-    return choice32 extreme (fits yes && fits no) cmp (← read x) (← read y) (← read yes) (← read no)
+    let lhs ← read x
+    let rhs ← read y
+    let a ← read yes
+    let b ← read no
+    let bounded := fits yes && fits no
+    if fits x && fits y then return choice32 extreme bounded cmp lhs rhs a b
+    if cmp == .lt && fits y then return choice32 false bounded cmp (clippedLimit lhs) rhs a b
+    if cmp == .lt && (upper x).any (· < 2^32 - 1) then
+      return choice32 false bounded cmp lhs (clippedLimit rhs) a b
+    none
   | _ => none
 
 abbrev Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) := f.narrowWith (plan.upper? pc)

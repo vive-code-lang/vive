@@ -469,6 +469,15 @@ a recursive edge, a foreign call or a call window.
 [The nested tag example](../bench/optimizer/word-narrow/words.vive)
 uses this rule for one of two results.
 
+A 32-bit bitwise operation in a loop can keep a contributing Boolean
+comparison in the same lane width. For unsigned `x < limit`, clipping
+an invariant `limit` at `2^32−1` preserves the comparison when the
+upper bound on `x` is strictly below that endpoint. For `limit < x`
+the endpoint itself is a valid value of `x`. The C compiler can compute
+the saturation mask once before entering the loop. The independent
+[renderer proof](../../proofs/lean/ViveProofs/Renderer/Words/Narrow.lean)
+uses only the interval bound and strictness to establish the result.
+
 The [word bounds table](../Vive/Core/StoredWord/Frame.lean)
 shares unchanged slot ranges between instructions. When a word
 changes, the solver copies the path to one small block. A sole

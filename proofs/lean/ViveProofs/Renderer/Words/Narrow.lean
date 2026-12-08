@@ -70,13 +70,93 @@ theorem literal (read : Amount get x a) (fit : Fits a) (b : UInt64) :
     rw [WordNarrow.shift_zero fit (by omega)]
     exact ⟨.u64, eval_literal (word_range 0)⟩
 
-private theorem choose (extreme bounded : Bool) (cmp : Cmp) (lhs : Amount get x a) (rhs : Amount get y b)
+private def laneMax : UInt64 := 4294967295
+
+private def clipped (a : UInt64) := if IR.Cmp.eval .lt laneMax a then laneMax else a
+
+private theorem clipped_fits (a : UInt64) : Fits (clipped a) := by
+  unfold clipped
+  split
+  · decide
+  · rename_i h
+    simp [IR.Cmp.eval, UInt64.lt_iff_toNat_lt, laneMax] at h
+    unfold Fits; omega
+
+private theorem clipped_left (h : Fits b) : IR.Cmp.eval .lt (clipped a) b = IR.Cmp.eval .lt a b := by
+  unfold clipped
+  split
+  · rename_i high
+    simp [IR.Cmp.eval, UInt64.lt_iff_toNat_lt, laneMax] at high ⊢
+    unfold Fits at h
+    omega
+  · rfl
+
+private theorem clipped_right (h : a.toNat < 2^32 - 1) : IR.Cmp.eval .lt a (clipped b) = IR.Cmp.eval .lt a b := by
+  unfold clipped
+  split
+  · rename_i high
+    simp [IR.Cmp.eval, UInt64.lt_iff_toNat_lt, laneMax] at high ⊢
+    omega
+  · rfl
+
+private theorem clipped_value (read : Amount get x a) :
+    Eval get (small (clippedLimit x)) .u32 (clipped a).toNat := by
+  let word := Expr.cast .u64 x
+  let zero := Expr.literal .int 0
+  let high := Expr.binary .shr word (.literal .int 32)
+  let flag := Expr.binary .ne high zero
+  let mask := Expr.binary .sub zero flag
+  let over := IR.Cmp.eval .lt laneMax a
+  have w : WordVal get word a := by
+    obtain ⟨_, h⟩ := read
+    simp only [WordVal, Eval, word, Expr.eval, h]
+    simp [converted, word_cast]
+  have z : Eval get zero .int 0 := eval_literal (by decide)
+  have shift : WordVal get high (a >>> 32) := by
+    unfold WordVal Eval high
+    rw [eval_binary _ w (eval_literal (t := .int) (n := 32) (by decide))]
+    exact shr a 32
+  have test : Test get flag over := by
+    unfold Test flag
+    rw [eval_binary _ shift z]
+    have eq : (((a >>> 32).toNat : Int) != 0) = over := by
+      apply Bool.eq_iff_iff.mpr
+      simp [over,IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow,laneMax]
+      omega
+    simp only [binary,show CType.u64.common .int = .u64 from rfl, word_cast, show CType.u64.convert 0 = 0 by decide]
+    rw [eq]
+  have sign : Eval get mask .int (if over then -1 else 0) := by
+    unfold Eval mask
+    rw [Expr.eval,z,test]
+    cases over <;> rfl
+  have both : WordVal get (.binary .bor word mask) (a ||| (if over then -1 else 0)) := by
+    unfold WordVal Eval
+    rw [eval_binary _ w sign]
+    cases over
+    · exact bor a 0
+    · have maskEq : CType.u64.convert (-1) = CType.u64.convert (-1:UInt64).toNat := by decide
+      have same := bor a (-1)
+      simp only [binary,show CType.u64.common .u64 = .u64 from rfl,number] at same
+      simp only [binary,show CType.u64.common .int = .u64 from rfl,maskEq,↓reduceIte]
+      exact same
+  change Eval get (small (.binary .bor word mask)) .u32 (if over then laneMax else a).toNat
+  rw [small, Eval, Expr.eval, both]
+  cases h : over
+  · have ok : Fits a := by
+      simp [over,IR.Cmp.eval,UInt64.lt_iff_toNat_lt,laneMax] at h
+      unfold Fits; omega
+    simp [converted,convert32 ok]
+  · simp [converted, laneMax]
+    decide
+
+private theorem choose (extreme bounded : Bool) (cmp : Cmp)
+    (lhs : Eval get (small x) .u32 a.toNat) (rhs : Eval get (small y) .u32 b.toNat)
     (first : Amount get yes c) (last : Amount get no d) (ha : Fits a) (hb : Fits b)
     (arms : bounded → Fits c ∧ Fits d) :
     Amount get (choice32 extreme bounded cmp x y yes no) (if cmp.eval a b then c else d) := by
   have test : Test get (compare cmp (small x) (small y)) (cmp.eval a b) := by
     unfold Test ScalarC.Workers.compare
-    rw [eval_binary _ (cast32 lhs ha) (cast32 rhs hb)]
+    rw [eval_binary _ lhs rhs]
     cases cmp <;> simp [binary,common_self,show CType.u32.promote = .u32 from rfl,convert32 ha,convert32 hb,
       IR.Cmp.eval, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, UInt64.toNat_inj]
     apply congrArg truth
@@ -164,24 +244,47 @@ theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes ge
   | select op x y t n =>
     obtain ⟨_,a,got⟩ := Result.bind_ok found
     obtain ⟨_,b,got⟩ := Result.bind_ok got
-    obtain ⟨_,u,got⟩ := Result.bind_ok got
-    obtain ⟨_,v,got⟩ := Result.bind_ok got
+    obtain ⟨uv,u,got⟩ := Result.bind_ok got
+    obtain ⟨vv,v,got⟩ := Result.bind_ok got
     cases got
-    obtain ⟨h,c⟩ := allowed checked
-    obtain ⟨_,hx,c⟩ := Option.bind_eq_some.mp c
+    simp only [Formula.narrowWith] at checked
+    obtain ⟨_,hx,c⟩ := Option.bind_eq_some.mp checked
     obtain ⟨_,hy,c⟩ := Option.bind_eq_some.mp c
     obtain ⟨_,ht,c⟩ := Option.bind_eq_some.mp c
     obtain ⟨_,hn,eq⟩ := Option.bind_eq_some.mp c
-    cases eq
-    obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp h
-    refine choose _ _ op ?_ ?_ ?_ ?_ (below upper left a) (below upper right b) ?_
-    · exact args _ (by simp [Formula.args]) hx a
-    · exact args _ (by simp [Formula.args]) hy b
-    · exact args _ (by simp [Formula.args]) ht u
-    · exact args _ (by simp [Formula.args]) hn v
-    · intro arms
-      obtain ⟨hp,hq⟩ := Bool.and_eq_true_iff.mp arms
+    have lhs := args _ (by simp [Formula.args]) hx a
+    have rhs := args _ (by simp [Formula.args]) hy b
+    have first := args _ (by simp [Formula.args]) ht u
+    have last := args _ (by simp [Formula.args]) hn v
+    have arms : ((cap t).any (· < 2^32) && (cap n).any (· < 2^32)) → Fits uv ∧ Fits vv := by
+      intro h
+      obtain ⟨hp,hq⟩ := Bool.and_eq_true_iff.mp h
       exact ⟨below upper hp u, below upper hq v⟩
+    split at eq
+    · rename_i both
+      cases eq
+      obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp both
+      have ha := below upper left a
+      have hb := below upper right b
+      exact choose _ _ op (cast32 lhs ha) (cast32 rhs hb) first last ha hb arms
+    split at eq
+    · rename_i clip
+      obtain ⟨cmp,h⟩ := Bool.and_eq_true_iff.mp clip
+      have : op = .lt := beq_iff_eq.mp cmp
+      subst op; cases eq
+      have fit := below upper h b
+      rw [←clipped_left fit]
+      exact choose _ _ _ (clipped_value lhs) (cast32 rhs fit) first last (clipped_fits _) fit arms
+    split at eq
+    · rename_i clip
+      obtain ⟨cmp,h⟩ := Bool.and_eq_true_iff.mp clip
+      have : op = .lt := beq_iff_eq.mp cmp
+      subst op; cases eq
+      have fit := below upper h a
+      rw [←clipped_right fit]
+      have hf : _ < 2^32 := Nat.lt_trans fit (by decide)
+      exact choose _ _ _ (cast32 lhs hf) (clipped_value rhs) first last hf (clipped_fits _) arms
+    contradiction
 
 theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes get slots f)
     (checked : f.narrowAt plan pc homes = some e) (found : value slots f = .ok result) :

@@ -54,7 +54,8 @@ private def Definitions.accesses (d : Definitions p) (r : Region) : Array Nat :=
     return lo
   return ((d.accessSites.extract (lower r.first) (lower r.stop)).map Prod.snd).qsort (· < ·)
 
-private def invariant (r : Region) : SSA.Value → Bool
+/-- Values with one definition outside the given natural loop. -/
+def invariant (r : Region) : SSA.Value → Bool
   | .input _ | .literal _ | .boolean _ => true
   | .result pc .. | .param pc _ => !r.contains pc
   | .vacant => false

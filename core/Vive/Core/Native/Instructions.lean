@@ -291,6 +291,23 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
 @[inline] def Emitter.narrowBinary (e : Emitter) (pc dst : Nat) (op : Bin) (x y : Arg) : Bool :=
   (LowWord.modular op && e.lowWords.contains dst) || LowWord.bitwise32 (e.fits32 pc) op x y
 
+private def Emitter.invariantLimit (e : Emitter) (pc : Nat) (arg : Arg) : Bool := Id.run do
+  let .reg i := arg | return false
+  let info := e.loops.info
+  let some loop := info.directOwners[pc]?.bind (info.regions[·]?) | return false
+  return (e.proc.graph.valueAt? pc i).any (Loops.invariant loop)
+
+/-- Saturate a wide comparison limit at the lane maximum. The left lane
+    must be strictly below that maximum to keep an unsigned less-than exact. -/
+private def Emitter.clippedTest (e : Emitter) (pc : Nat) (op : Cmp) (x y : Arg) : Bool :=
+  let bound := e.storedWords.upper? pc
+  op == .lt && (((bound x).any (· < UInt32.size - 1) && e.invariantLimit pc y) ||
+    ((bound y).any (· < UInt32.size) && e.invariantLimit pc x)) && e.maskProducers.get.contains pc
+
+private def clippedLimit (raw : String) : String :=
+  let word := s!"(uint64_t)({raw})"
+  s!"(uint32_t)({word} | (0 - (({word} >> 32) != 0)))"
+
 /-- A narrow trailing count isolates the lowest bit. Keep that arithmetic
     with a narrow producer so it can vectorize. For a word carried around
     a loop, leave the count as a single operation on the whole word. -/
@@ -508,9 +525,13 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | none =>
         -- Literal alternatives fix the minimum width of the selection.
         -- For dynamic results a narrow test can still feed a wide choice.
-        let small := narrow && fits t && fits v
-        let useLow := narrow && (small || !((t,v) matches (.lit _,.lit _)))
-        let cmp := if useLow then low else a
+        let predicate := (t,v) matches (.lit 1,.lit 0) | (.lit 0,.lit 1)
+        let clip := !narrow && predicate && e.clippedTest pc f x y
+        let small := clip || (narrow && fits t && fits v)
+        let useLow := small || (narrow && !((t,v) matches (.lit _,.lit _)))
+        let cmp := if useLow then
+            fun x => if clip && !fits x then clippedLimit (C.word r x) else low x
+          else a
         let read := if useLow then C.word r else a
         let choose := if small then "vv_select32" else "vv_select"
         s!"{choose}({C.compare f (cmp x) (cmp y)}, {read t}, {read v})"

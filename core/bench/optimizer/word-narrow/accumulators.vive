@@ -61,3 +61,15 @@ fn peak_quotient(data:bytes, seed mode:word) -> out:word
   for i, value in data.u32le
     select.lt peak peak value value peak
   return (seed / mode) ^ peak
+
+# A full cell may equal the lane maximum. In the last comparison
+# a wider limit must still compare greater than that cell.
+fn limit_masks(data:bytes, seed mode:word) -> out:word
+  limit = seed | mode
+  result = 0
+  for i, value in data.u32le
+    mag = value & 0x7fffffff
+    inside = (mag < limit) & (mode < value)
+    last = (value == 0xffffffff) & (value < seed)
+    result |= inside | last
+  return result

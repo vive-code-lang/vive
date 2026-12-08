@@ -53,6 +53,19 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
         if let some v := proc.graph.valueAt? trip.test limit then
           limits := limits.insert v
     return limits
+  /-- Producers used by a 32-bit bitwise operation in the same natural loop. -/
+  maskProducers : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => Id.run do
+    let mut producers := {}
+    for h : pc in [:proc.code.size] do
+      let .step (.bin op _ a b) .. := proc.code[pc] | continue
+      let fits := fun x => (storedWords.upper? pc x).any (· < UInt32.size)
+      unless LowWord.bitwise32 fits op a b do continue
+      let some loop := loops.info.directOwners[pc]?.bind (loops.info.regions[·]?) | continue
+      for operand in [a,b] do
+        let .reg i := operand | continue
+        let some (.result source _ true) := proc.graph.valueAt? pc i | continue
+        if loop.contains source then producers := producers.insert source
+    return producers
   zeroConstructions : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => ZeroConstruction.sites proc
   callViews : Thunk (Std.HashSet Nat) := Native.callViews proc
   arrayTransfers : Thunk RecordFields.ArraySites := Thunk.mk fun _ => RecordFields.arrayTransfers proc.graph
