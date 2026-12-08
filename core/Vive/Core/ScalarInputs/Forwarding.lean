@@ -9,8 +9,6 @@ namespace Vive.Core.ScalarInputs
 def written (ok : Bool) : Op → Option (List Nat)
   -- Dispatch chooses an edge. The worker calls account for their own writes.
   | .joinStart => some []
-  -- Conservative on both edges; host reads can replace only this destination.
-  | .host h => some h.destination.toList
   | .init dst _ | .sinit dst _ | .borrowCell dst .. | .borrow dst _ ⟨true,_⟩ | .openSlice dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
   | op => Range.writtenSlots ok op

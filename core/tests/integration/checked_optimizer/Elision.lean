@@ -317,8 +317,9 @@ private def independentEdits : IO Unit := do
 private def narrowStores : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource
     "fn narrow(x:u16, edit dst:mutbytes)\n  dst.u16le[0] = word(x)\n\
+     fn offset(x:word, table:bytes[], edit dst:mutbytes)\n  key = x & 65535\n  row := table[0]\n  dst.u16le[row.len] = key\n\
      fn block(x:word, edit dst:mutbytes)\n  base = x & 65532\n  for i in ..4\n    dst.u16le[2*i] = base + (i & 3)")
-  for name in ["narrow", "block"] do
+  for name in ["narrow", "offset", "block"] do
     let p ← IO.ofExcept (g.procedure name)
     let plan := StoredWord.analyze p
     let some (value,layout,pc) := p.code.toList.zipIdx.findSome? (fun (inst,pc) =>

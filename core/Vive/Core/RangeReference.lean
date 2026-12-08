@@ -203,6 +203,11 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     cases known
     intro i outside
     exact Reference.object_frame raw (by simpa using outside)
+  case host h =>
+    cases known
+    rcases (Reference.host_frame raw).2 with same | ⟨d,v,dest,changed⟩
+    · rw [same]; exact fun _ _ => rfl
+    · rw [dest,changed]; exact set_other d (some v)
   case alloc d size =>
     cases known
     obtain ⟨_,_,h⟩ := Reference.alloc_frame raw

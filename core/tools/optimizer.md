@@ -34,6 +34,12 @@ Use `--at` with a program counter (PC), source location or instruction fragment.
 
 Here `scatter` lends an eight-byte window of its destination to `put_record` on each call. An `incoming byte extent` is a bound established by every call to the worker. A checked window supplies its count. A successful field access establishes a prefix that later calls can read. At a join only the shorter common prefix is available. Inspect the helper as the export root to start with unknown host lengths. A [package](../design/packages.md) may publish a helper's exact field access when every return agrees. The compiler follows copies and transparent calls to use that access in bounds, width and initialization analyses. A helper with an earlier write before refusal keeps its ordered effects.
 
+A host table lookup preserves bounds on the other slots. For example, after
+`key = x & 65535` and `row := table[i]`, a 16-bit store of `key`
+needs no value-width check. The lookup and the store still need valid
+addresses. The [slot effect proof](../Vive/Core/RangeReference.lean)
+covers success and refusal.
+
 | `--through` | What to inspect |
 | --- | --- |
 | `input` | Checked, specialized procedure before optimizer rewrites |

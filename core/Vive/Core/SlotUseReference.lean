@@ -17,17 +17,6 @@ theorem unlisted_frame (unknown : Range.writtenSlots true op = none) (apart : di
     unfold Result.Ensures at stable
     exact stable out raw
   cases op <;> try contradiction
-  case host h =>
-    unfold Result.Ensures
-    intro out ran
-    rcases (Reference.host_frame ran).2 with unchanged | ⟨d,v,dest,changed⟩
-    · rw [unchanged]
-    · have away : d ≠ i := by
-        intro same
-        subst d
-        cases h <;> simp_all [disjoint,Operation.foldOperands,Operation.traverse,HostView.Operation.destination]
-      rw [changed]
-      exact set_away _ away
   all_goals simp [disjoint,Operation.foldOperands,Operation.traverse] at apart
   all_goals simp only [runOp, Result.ensures_bind, Result.ensures_pure, Result.ensures_throw]
   all_goals

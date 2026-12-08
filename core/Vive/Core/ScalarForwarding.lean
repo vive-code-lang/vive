@@ -41,16 +41,6 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
     (known : written out.ok op = some changed) :
     ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
   cases op <;> try exact Range.reference_writes raw known
-  case host h =>
-    rcases (Reference.host_frame raw).2 with same | ⟨d,v,dest,setSlots⟩
-    · intro i _
-      simp only [same]
-    · have footprint : changed = [d] := by
-        simpa [written,dest] using known.symm
-      subst changed
-      intro i outside
-      rw [setSlots]
-      exact Range.set_other d (some v) i outside
   case joinStart => cases raw; exact fun _ _ => rfl
   case init dst capacity | sinit dst capacity =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
