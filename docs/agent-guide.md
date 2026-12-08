@@ -700,6 +700,10 @@ Search sorted inputs. `edit values[..]` lends an editable descriptor over shared
 
 ### Sort by a key
 
+`view_median_index(rows first mid last)?` reads three positions in a `view<T>`
+and returns the middle position by ordered key. Ties follow the order of the
+three arguments. Pass last, middle, first to reverse that tie order.
+
 Use [`view_sort_unstable(edit rows[..])?`](../core/std/view_sort.vive)
 to sort a borrowed view in place. To reproduce a heap sort that chooses
 the right sibling on a tie and promotes a child with the same key as

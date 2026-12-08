@@ -233,6 +233,11 @@ fn order_rows(edit data:mutbytes, count:word) -> result:word
   view_sort_unstable(edit rows)?
   return rows.len
 
+fn middle_key(edit data:mutbytes, first mid last:word) -> :word
+  let rows:view<Row>
+  view.open rows data 0 3 ?
+  return view_median_index(rows first mid last)?
+
 fn order_ties(edit data:mutbytes, count first end:word) -> result:word
   let rows:mutview<Row>
   view.open rows data 0 count ?

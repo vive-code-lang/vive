@@ -4,7 +4,7 @@ imports indexed_heap three_way_partition order_policy indexed_sort
 codes HeapTies = KeepEqual MoveEqual
 
 family ViewHeapSort ties=HeapTies::KeepEqual
-  private fn compare_at<T:ord> edit child val a b -> order
+  private fn compare_at<T:ord>(child:view<T>, val a b) -> order
     let left right:T
     view.read left child a ?
     view.read right child b ?
@@ -47,14 +47,15 @@ arithmetic wrapping
 private fn insertion<T:ord> edit child val base end probing -> complete
   expand IndexedInsertion child view_compare_at view_swap_at
 
-private fn pivot<T:ord> edit child val first mid last -> pivot
+# Select the middle of three keys. Ties follow the given position order.
+fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
   expand IndexedPivot view_compare_at
 
 private fn partition<T:ord> edit child val base end -> low high
   let pivot
   last = end - 1
   mid = base + ((end - base) >> 1)
-  pivot child base .. ?
+  median_index child base .. ?
   expand Partition child view_compare_at view_swap_at
 
 private fn quick<T:ord> edit child val base end limit

@@ -191,7 +191,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'history_read', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'order_ties', 'mirror', 'snapshot', 'copy_frames',
+                 'visit_sample', 'history_read', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'middle_key', 'order_ties', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'field_windows', 'field_snapshot', 'mark_split', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload', 'spread_rows',
                  'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading', 'mark_readings')
@@ -246,6 +246,11 @@ def main():
             sort(encoded(rows), (len(rows),), len(rows), encoded(sorted(rows)))
         bad = (0, 0, 8000000001)
         sort(encoded(records[:2] + [bad]), (3,), None, encoded(records[1::-1] + [bad]))
+        middle = byte_probe(dll, 'middle_key', word, word, word, word)
+        data = encoded([(2, 1, 0), (2, 1, 1), (2, 3, 2)])
+        middle(data, (0, 1, 2), 1, data)
+        middle(data, (2, 1, 0), 0, data)
+        middle(data, (0, 1, 3), None, data)
         ties = byte_probe(dll, 'order_ties', word, word, word, word)
         rows = [(key, 0, i) for i, key in enumerate((3, 1, 1, 2, 1, 0))]
         data = encoded(rows)
