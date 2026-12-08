@@ -962,10 +962,13 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
 
 /-- Grant the vectorizer independence only when the entire fitted prefix
     separates each output from every read and earlier output. -/
-def Plan.independentPlanes (plan : Plan p) (admitted : Bool) : Bool :=
-  plan.splitsWords && (List.range plan.body.stores.size).all fun i =>
+def Plan.independentLaps (plan : Plan p) (admitted : Bool) : Bool :=
+  (List.range plan.body.stores.size).all fun i =>
     (plan.separationRules admitted i).all fun (_,rule) =>
       rule matches .disjointViews | .admittedLoans | .sameLane | .disjointPlanes _
+
+def Plan.independentPlanes (plan : Plan p) (admitted : Bool) : Bool :=
+  plan.splitsWords && plan.independentLaps admitted
 
 /-- Request and retain the same origins. A sequential map may still
     need separation for its tables even if its other reads stay ordered. -/

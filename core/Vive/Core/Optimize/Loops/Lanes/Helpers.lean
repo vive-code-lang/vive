@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Primitive
+import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.EffectSummary
 import Vive.ControlFlow
 import Vive.IEEE
@@ -99,6 +100,12 @@ private def unary (op : Value → Term) (active : Option Test) (s : Lap) : Optio
   let (s,x) ← operand active s 0
   return s.term 1 (op x)
 
+private def narrowInteger (p : IEEE.Precision) (signed : Bool)
+    (active : Option Test) (s : Lap) : Option Lap := do
+  let (s,x) ← operand active s 0
+  let narrow ← x.integer32? s.body.wordRanges signed
+  return s.term 1 (.fromInt32 p narrow x)
+
 /-- Lift primitive ambient operations supported by the loop planner.
     Inactive casts accept zero. Inactive arithmetic is exact in every mode. -/
 def ambientOperation? : NativeLeaf → Option (Option Test → Lap → Option Lap)
@@ -108,6 +115,8 @@ def ambientOperation? : NativeLeaf → Option (Option Test → Lap → Option La
     let (s,y) ← operand active s 1 one
     return s.term 2 (.scalar (.binary p op x y))
   | .ambient (.fromU64 .binary64) => some (unary fun x => .scalar (.ofWord .binary64 x))
+  | .ambient (.fromU64 .binary32) => some (narrowInteger .binary32 false)
+  | .ambient (.fromI64 .binary32) => some (narrowInteger .binary32 true)
   | .ambient (.fromI32 p) => some (unary (.fromInt32 p true))
   | .ambient (.fromU32 p) => some (unary (.fromInt32 p false))
   | .ambient (.truncI32 p) => some (unary (.trunc p .i32))

@@ -74,6 +74,15 @@ def Value.wordRep (v : Value) (ranges : WordRanges) : WordRep :=
   let range := v.range ranges.facts
   if range.upper < UInt32.size then .unsigned32 else if range.signed32 then .signed32 else .word
 
+/-- Signedness of a 32-bit operand that denotes the same integer as the
+    wide input. Every unsigned low word is nonnegative in a signed 64-bit
+    carrier. A negative 32-bit value requires a signed source. -/
+def Value.integer32? (x : Value) (ranges : WordRanges) (signed : Bool) : Option Bool :=
+  match x.wordRep ranges with
+  | .unsigned32 => some false
+  | .signed32 => if signed then some true else none
+  | .word => none
+
 def WordRanges.push (s : WordRanges) (term : Term) : WordRanges :=
   let upper := term.upperBound s.bounds
   ⟨s.bounds.push (StoredWord.encode upper), s.facts.push (term.range s.facts upper)⟩

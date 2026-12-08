@@ -460,6 +460,13 @@ private def Body.restoredCast? (body : Body) (t : Test) (base : Value) (yes no :
   guard (if t.takeTrue then yes == sign && no == 0 else no == sign && yes == 0)
   return cast
 
+/-- Sign-extend the low 32 - shift bits using only the low dword. -/
+private def Lap.signExtend (lap : Lap) (x : Value) (shift : UInt64) : Lap × Value :=
+  let k := Value.literal shift
+  let (body,v) := if shift == 0 then (lap.body,x) else
+    (lap.body.push (.binary .shl x k), Value.term lap.body.terms.size)
+  ({lap with body := body.push (.binary (.ashr .u32) v k)}, .term body.terms.size)
+
 /-- Add one symbolic operation. Constant and identity copies retain
     their source value and need no node in the lane program. -/
 def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
@@ -476,6 +483,12 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
       let positive := Term.binary .band (.term (i+1)) (.literal (sign - 1))
       return ({lap with body := body.push positive}, .term body.terms.size)
   | .binary op (.literal x) (.literal y) => return (lap, .literal (op.eval x y))
+  | .binary (.ashr .u64) shifted (.literal k) =>
+    -- A field sign-extended through the high 32 bits of a word also
+    -- sign-extends through a dword after moving both shifts down by 32.
+    if let some (.binary .shl x (.literal count)) := lap.body.node? shifted then
+      if k == count && 32 ≤ k && k < 64 then
+        return lap.signExtend x (k - 32)
   | .select t yes no =>
     if yes == no then return (lap, yes)
     if let some taken := t.constant? then return (lap, if taken then yes else no)
@@ -521,14 +534,10 @@ private def Lap.integer? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Option
     let r := op.dst.rep
     if r.bits == 64 || (op.src.bits ≤ r.bits && op.src.signed == r.signed) then
       return lap.bind d x
-    if r.signed && r.bits == 32 then
-      return lap.term d (.binary (.ashr .u32) x (.literal 0))
-    let high := (2 ^ (r.bits - 1) : Nat).toUInt64
-    let (lap,low) := lap.value (.binary .band x (.literal (high * 2 - 1)))
-    if !r.signed then return lap.bind d low
-    let (lap,sign) := lap.value (.binary .band low (.literal high))
-    let (lap,carry) := lap.value (.binary .add sign sign)
-    return lap.term d (.binary .sub low carry)
+    if r.signed then
+      let (lap,v) := lap.signExtend x (32 - r.bits).toUInt64
+      return lap.bind d v
+    return lap.term d (.binary .band x (.literal (2^r.bits - 1 : Nat).toUInt64))
   guard (!op.src.signed && !op.dst.rep.signed)
   let y ← lap.read b
   let compare := fun c => lap.term d (.select ⟨c,x,y,true⟩ (.literal 1) (.literal 0))

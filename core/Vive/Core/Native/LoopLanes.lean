@@ -128,6 +128,28 @@ private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
     s!"      for (uint64_t phase = 0; phase < {step}; ++phase)" ++ " {",
     "        const uint64_t lane = group + phase;"]
 
+/-- A contiguous integer-to-float map with independent laps can finish
+    complete groups before entering the checked scalar tail. Fixing the
+    inner extent exposes the conversions to a low-cost auto-vectorizer. -/
+private def castGroups (plan : Plan p) (admitted : Bool) : Bool := Id.run do
+  unless plan.body.ambient && !plan.hasGather && plan.reductions.isEmpty do return false
+  let some (dst,_) := plan.body.singleStore? | return false
+  unless dst.contiguous && plan.body.reads.all (·.contiguous) do return false
+  unless plan.body.terms.any (· matches .fromInt32 .binary32 ..) do return false
+  return plan.independentLaps admitted
+
+private def castIteration (count : String) (body : Array String) : Array String :=
+  -- Targets with an explicit packed conversion already consumed complete groups.
+  -- Give a fixed trip count to the ordinary vectorizer on other targets.
+  #["#ifndef VV_IEEE_LANES",
+    s!"      const uint64_t complete = {count} - {count} % VV_IEEE_GROUP;",
+    "      for (uint64_t group = 0; group < complete; group += VV_IEEE_GROUP)",
+    "#if defined(__GNUC__)", "#pragma GCC ivdep", "#endif",
+    "        for (unsigned i = 0; i < VV_IEEE_GROUP; ++i) {",
+    "          const uint64_t lane = group + i;"] ++ body ++
+  #["#else", "      const uint64_t complete = 0;", "#endif",
+    s!"      for (uint64_t lane = complete; lane < {count}; ++lane)" ++ " {"] ++ body
+
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
 def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
@@ -279,45 +301,50 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       for t in proof.tests do lines := lines.push s!"        replay |= (uint32_t){exprs.test plan bounds t};"
       lines := lines ++ #["      }", "      if (replay) break;"]
   let some terms := bindings? used regular | return none
-  lines := lines ++ iteration plan count schedule move wholeRows ++ terms
+  let mut payload := terms
   -- Table addresses can obscure the independence of private result rows.
   -- Give each its own observation instead of an operand spanning every lane.
   let rows := if plan.tables.isEmpty then effects.observe.size else 1
   let observed := fun (i : Nat) => if i == 0 then "observed" else s!"observed{i}"
   for (term,i) in effects.observe.toList.zipIdx do
-    lines := lines.push (if fitted then s!"        VV_IEEE_OBSERVE(lv{term});"
+    payload := payload.push (if fitted then s!"        VV_IEEE_OBSERVE(lv{term});"
       else s!"        {observed (i / rows)}.bits[{i % rows}][lane] = lv{term};")
-  for t in tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
+  for t in tests do payload := payload.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
   for ((span,v),offset) in fields do
     let out := exprs.value plan v
     if let some (.descending t) := move then
       -- The streams are disjoint and the layouts match, even for partial words.
       let address := fun (s : Span) => s!"{source s.view} + {exprs.index s (some "lane")}"
-      lines := lines.push s!"        (memcpy)({address span}, {address t.source}, {span.layout.bytes});"
+      payload := payload.push s!"        (memcpy)({address span}, {address t.source}, {span.layout.bytes});"
     else if span.layout == .u8 then
       let dst := if writeDirect then s!"{source span.view}[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
-      lines := lines.push s!"        {dst} = (uint8_t){out};"
+      payload := payload.push s!"        {dst} = (uint8_t){out};"
     else
       let dst := if writeDirect then s!"{source span.view} + {exprs.index span (some "lane")}"
         else s!"lane_bytes[lane] + {offset}"
-      if fields.size > 1 then lines := lines.push "        {"
+      if fields.size > 1 then payload := payload.push "        {"
       if fitted && paired && span.layout != span.paired.layout then
         -- The prefix fits a full little-endian pair. Replace only its low field.
         let pair := span.paired.layout
         let bits := span.layout.bytes * 8
-        lines := lines ++ (readElement pair dst).toArray ++
+        payload := payload ++ (readElement pair dst).toArray ++
           #[s!"        value = (value & ~(uint64_t)UINT{bits}_MAX) | (uint{bits}_t)({out});"] ++
           (writeElement pair dst).toArray
       else
-        lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
-      if fields.size > 1 then lines := lines.push "        }"
+        payload := payload ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
+      if fields.size > 1 then payload := payload.push "        }"
   for r in plan.reductions do
     if let some (_,.pack flag) := mask then
-      lines := lines.push s!"        flags[lane] = {exprs.value plan flag};"
+      payload := payload.push s!"        flags[lane] = {exprs.value plan flag};"
     else if mask.isNone then
-      lines := lines.push s!"        part{r.slot} = {combine r.op (s!"part{r.slot}") (exprs.value plan r.value)};"
-  lines := lines ++ final regular
-  lines := lines ++ #["      }"]
+      payload := payload.push s!"        part{r.slot} = {combine r.op (s!"part{r.slot}") (exprs.value plan r.value)};"
+  payload := payload ++ final regular
+  payload := payload ++ #["      }"]
+  let completeGroups := fitted && schedule.period.isNone && move.isNone && !paired &&
+    castGroups plan e.admittedByteLoans
+  let mapped := if completeGroups then castIteration count payload else
+    iteration plan count schedule move wholeRows ++ payload
+  lines := lines ++ mapped
   unless fitted || effects.observe.isEmpty do
     -- Observe every result without putting a compiler barrier in the lane loop.
     let bits := effects.observe.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) minBits

@@ -69,6 +69,13 @@ private def inputView? (plan : Plan p) (operand : Term) : Option Nat := do
     | .gather i layout _ => some (i, layout)
     | _ => none
   let .binary op (.term i) (.literal n) := operand | return (← read operand).1
+  -- Matching shifts sign-extend a complete small cell while retaining
+  -- all bits of the captured load.
+  if op matches .ashr .u32 then
+    if let .binary .shl (.term j) (.literal k) := plan.body.terms[i]! then
+      let (view, layout) ← read plan.body.terms[j]!
+      guard (k == n && n.toNat + 8 * layout.bytes == 32)
+      return view
   let (view, layout) ← read plan.body.terms[i]!
   let half := (4 * layout.bytes).toUInt64
   match op with
@@ -162,7 +169,7 @@ private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value V
 private def supportsBinary (r : WordRep) (op : Bin) (b : Value) : Bool :=
   match op with
   | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true
-  | .ashr .u32 => (b matches .literal 0) && r == .signed32
+  | .ashr .u32 => (b matches .literal _) && r == .signed32
   | _ => false
 
 private def needsWordLiteral (plan : Plan p) (used : Array Bool) : Bool := Id.run do
@@ -173,8 +180,15 @@ private def needsWordLiteral (plan : Plan p) (used : Array Bool) : Bool := Id.ru
 
 private def binary (plan : Plan p) (arg : Arg → String) (r : WordRep) (op : Bin) (a b : Value) : Option String := do
   guard (supportsBinary r op b)
-  -- Sign extension already lives in the signed32 representation.
-  if op matches .ashr .u32 then return inWidth plan arg .unsigned32 a
+  -- Toggling the remaining sign bit, then subtracting its weight,
+  -- extends the logically shifted field within its unsigned carrier.
+  if op matches .ashr .u32 then
+    let .literal n := b | none
+    let raw := inWidth plan arg .unsigned32 a
+    let shift := n.toNat % 32
+    if shift == 0 then return raw
+    let sign := s!"UINT32_C({2^(31-shift)})"
+    return s!"((({raw} >> {shift}) ^ {sign}) - {sign})"
   let atWidth := inWidth plan arg
   let leftShift := op matches .shl
   let rightShift := op matches .shr

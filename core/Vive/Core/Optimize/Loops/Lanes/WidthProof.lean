@@ -384,6 +384,78 @@ private theorem Body.ranges_valid (body : Body) {initial : Body}
     rw [all.size_eq] at present
     simpa only [Value.range, fold_preserves rest _ i present] using old
 
+/-- Sign-extending a field in a dword agrees with the original word shifts. -/
+theorem shift_field (w : UInt64) (k : Nat) (lo : 32 ≤ k) (hi : k < 64) :
+    IR.WordWidth.u64.signedShift (w <<< k.toUInt64) k.toUInt64 =
+    IR.WordWidth.u32.signedShift (w <<< (k-32).toUInt64) (k-32).toUInt64 := by
+  have fac : 2^k = 2^(k-32) * 2^32 := by rw [←Nat.pow_add]; congr 1; omega
+  have norm : (w.toNat * 2^k) % 2^64 = ((w.toNat * 2^(k-32)) % 2^32) * 2^32 := by
+    rw [fac,←Nat.mul_assoc,show 2^64=2^32 * 2^32 by decide,Nat.mul_mod_mul_right]
+  simp only [IR.WordWidth.signedShift, IR.WordWidth.bits,Id.run,pure,UInt64.toNat_shiftLeft,UInt64.toNat_ofNat',Nat.shiftLeft_eq]
+  simp only [Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt (show k < 2^64 by omega),
+    Nat.mod_eq_of_lt (show k - 32 < 2^64 by omega), Nat.mod_eq_of_lt (show k - 32 < 64 by omega),
+    Nat.mod_eq_of_lt (show k - 32 < 32 by omega), Nat.mod_mod,
+    Nat.mod_mod_of_dvd _ (show 2^32 ∣ 2^64 by decide)]
+  rw [norm]
+  have scale (v : Nat) :
+      (if v * 2^32 < 2^64/2 then Int.ofNat (v*2^32) else Int.ofNat (v*2^32) - Int.ofNat (2^64)) =
+      (if v < 2^32/2 then Int.ofNat v else Int.ofNat v - Int.ofNat (2^32)) * (2^32 : Int) := by
+    simp only [Int.ofNat_eq_coe]
+    split <;> split <;> omega
+  rw [scale, fac, show Int.ofNat (2^(k-32)*2^32) = Int.ofNat (2^(k-32)) * (2^32 : Int) by simp,
+    Int.mul_ediv_mul_of_pos_left _ _ (show (0:Int)<2^32 by decide)]
+
+/-- Typed bitcasts select the low field and restore its canonical signed value. -/
+theorem low_field (x : UInt64) (width : IR.WordWidth) (small : width.bits ≤ 32) :
+    IR.WordWidth.u32.signedShift (x <<< (32-width.bits).toUInt64) (32-width.bits).toUInt64 =
+    width.signedShift x 0 := by
+  have byte := Nat.mul_mod_mul_right 16777216 x.toNat 256
+  have half := Nat.mul_mod_mul_right 65536 x.toNat 65536
+  have ibyte := congrArg Int.ofNat byte
+  have ihalf := congrArg Int.ofNat half
+  cases width <;>
+    simp [IR.WordWidth.bits,IR.WordWidth.signedShift,UInt64.toNat_shiftLeft,Nat.shiftLeft_eq,Int.ofNat_eq_coe] at * <;>
+    simp only [byte,half,ibyte,ihalf,Id.run] <;>
+    split <;> split <;> congr 2 <;> omega
+
+/-- The fitted lane consumes the mathematical integer of the original wide
+    conversion, including sign-extended negatives and unsigned high bits.
+    Floating conversion receives the same operand in every rounding mode. -/
+theorem Body.integer32_operand {wide narrow : Bool} (body : Body)
+    (got : body.values? input = some values)
+    (observed : v.eval? input values = some w)
+    (pick : v.integer32? body.wordRanges wide = some narrow) :
+    (if narrow then IEEE.Ambient.IntKind.i32 else .u32).operand? w =
+      some ((if wide then IEEE.Ambient.IntKind.i64 else .u64).integer w) := by
+  let r := v.range body.wordRanges.facts
+  have valid : Valid r w := body.ranges_valid got observed List.prefix_rfl
+  simp only [Value.integer32?,Value.wordRep] at pick
+  by_cases h : r.upper < UInt32.size
+  · have small : w.toNat < 2^32 := Nat.lt_of_le_of_lt valid.1 h
+    have eq : w.toBitVec.toInt = (w.toNat : Int) := by
+      simp [BitVec.toInt,UInt64.toNat_toBitVec]; omega
+    have fit : IEEE.Ambient.IntKind.u32.contains (w.toNat : Int) := by
+      change 0 ≤ (w.toNat : Int) ∧ (w.toNat : Int) < 2^32
+      omega
+    dsimp only [r] at h
+    simp only [h,↓reduceIte,Option.some.injEq] at pick
+    subst narrow
+    cases wide <;> simp [IEEE.Ambient.IntKind.operand?,IEEE.Ambient.IntKind.integer,IEEE.Ambient.IntKind.signed,eq,fit]
+  · by_cases sign : r.signed32
+    · have cap : r.diameter < 2^32 := by simpa [WordRange.signed32] using sign
+      have fit : IEEE.Ambient.IntKind.i32.contains w.toBitVec.toInt := by
+        rw [←valid.2.signed32 cap, BitVec.toInt_signExtend_of_le (by decide : 32 ≤ 64)]
+        exact ⟨BitVec.le_toInt _, BitVec.toInt_lt⟩
+      dsimp only [r] at h sign
+      cases wide
+      · simp [h,sign] at pick
+      · simp [h,sign] at pick
+        subst narrow
+        simp [IEEE.Ambient.IntKind.operand?,IEEE.Ambient.IntKind.integer,IEEE.Ambient.IntKind.signed,fit]
+    · dsimp only [r] at h sign
+      simp [h,sign] at pick
+
+
 theorem Plan.wordCap_sound (plan : Plan p) (got : plan.body.values? input = some values)
     (observed : v.eval? input values = some w) : w.toNat ≤ plan.wordCap v := by
   simpa [Plan.wordCap,plan.ranges_eq] using (plan.body.ranges_valid got observed List.prefix_rfl).1

@@ -784,6 +784,18 @@ See `signed_cast` and `positive_cast` in
 [`WidthProof.lean`](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
 and [`signed_pair`](../tests/integration/typed_lanes/maps.vive).
 
+A 64-bit input to `f32` can use a 32-bit conversion if the range proof
+shows that both conversions see exactly the same integer. For example,
+arithmetic right shift after a matching left shift can sign-extend a
+16-bit field. The compiler preserves the sign even when the field is
+negative. With ambient rounding it preserves the caller’s rounding
+mode and exception flags. See [the worked loop](../tests/integration/ambient_f32/wide.vive)
+and `integer32_operand` in [the proof](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean).
+
+A contiguous conversion with one output can use fixed-size groups
+when the iterations are independent. The host compiler chooses whether
+to vectorize each group. The remaining elements use the scalar loop.
+
 When a branch either keeps a value or flips a fixed set of bits, each
 lane chooses an XOR mask. For example, restoring a sign after rounding
 an unsigned magnitude flips only the sign bit. Two masks that agree at
