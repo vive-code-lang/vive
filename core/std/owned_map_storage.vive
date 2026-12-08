@@ -184,13 +184,14 @@ fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
 # prefilled row (dropping initial) or appends initial. Refusal returns both.
 fn intern_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> take initial:T -> selected ! key initial
   expand ClaimBucket initial
-    using on fail selected = cells.len
-    value = selected
-    # At most three quarters of the buckets are live, so a full row buffer here can double.
-    if selected == rows.len then hm_room(edit rows)?
-  if selected == rows.len
+    position = value = cells.len
+    # position <= rows.len <= rows.capacity, so only this case needs room.
+    # A full buffer can double because the map has at most 3 * 2^61 keys.
+    if position == rows.capacity then hm_room(edit rows)?
+  if position == rows.len
     if !try buffer.put rows initial then fault()
   else drop initial
+  return position
 
 namespace
 
