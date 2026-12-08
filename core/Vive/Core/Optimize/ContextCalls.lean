@@ -322,6 +322,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
     let rows := classes.rows q false known
     if rows.all (·.2.isEmpty) then continue
     let mixed := !q.decl.isPrivate && rows.any (·.2.isEmpty)
+    if mixed && !(q.code.any (· matches .step (.call ..) ..)) then continue
     let uniform := if mixed then none else uniform? rows
     let common := if q.decl.isPrivate then none else uniform
     let mut entries := match common, uniform with
