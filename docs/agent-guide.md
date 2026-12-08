@@ -660,7 +660,7 @@ This yields 319. In `for x y place z in a b dst where x` the loop reads y even w
 import std/segments.vive
 import std/slice_search.vive
 
-fn first_mark(src:bytes, base count:word, stride:word=1) -> index:word, found:word=0
+fn first_mark(src:bytes, base count stride:word) -> index:word, found:word=0
   expand OffsetsFrom i at base count stride
     src[at] => i, 1
   return count
@@ -668,8 +668,10 @@ fn first_mark(src:bytes, base count:word, stride:word=1) -> index:word, found:wo
 fn nonempty_blocks(src:bytes, width:word) -> :word
   hits := 0
   expand Chunks src.len width first count
-    index hit := first_mark(src, first, count)?
-    hits += hit
+    for b in src[first,count]
+      if b
+        hits += 1
+        break
   return hits
 
 fn locate(val key:word) -> pos found:word
@@ -677,9 +679,11 @@ fn locate(val key:word) -> pos found:word
   return slice_binary_search(edit values[..], &key)?
 ```
 
-`first_mark` returns `i,1` on a nonzero byte, else `count,0`. Each visit recomputes and checks `base + i * stride`. Only reached reads must fit. `expand Offsets i at count stride` omits the base. `expand Grid r c height width` rereads width per row. `break` exits the column loop.
+`first_mark` returns `i,1` on a nonzero byte, else `count,0`. Each reached visit checks `base + i * stride` and the read. `expand Offsets i at count stride` omits base. `expand Grid r c height width` rereads width per row. `break` exits the inner loop.
 
-`Chunks` shortens the last chunk and refuses zero width on nonempty input. For ordinals use `expand IndexedChunks n width i first count`. Search sorted inputs. `edit values[..]` passes an editable descriptor over shared elements. `val key` backs `&key`. `locate(5)` gives `1,1` (first equal), `locate(6)` gives `3,0` (insertion index). Check the flag before indexing. In `std/slice_compare.vive` use `slice_equal(left[..], right[..])?`.
+Scan contiguous windows directly. `Chunks` shortens the last chunk. Nonempty input requires positive width. `expand IndexedChunks n width i first count` adds an ordinal.
+
+Search sorted inputs. `edit values[..]` lends an editable descriptor over shared elements. `val key` backs `&key`. `locate(5)` gives `1,1` (first equal), `locate(6)` gives `3,0` (insertion index). Check the flag. In `std/slice_compare.vive` use `slice_equal(left[..], right[..])?`.
 
 ### Sort by a key
 
@@ -1063,7 +1067,7 @@ fn compare(start count stride) -> a b high
   return history[0].reads history[0].writes history[0].peak
 ```
 
-Integer defaults must fit each field. `Stats()` uses them, `Stats(reads: 4)` overrides one. `..` prefers visible names, `..0` zeroes even peak. Name required fields after omissions.
+Defaults must fit known integer types. `Stats()` uses them, `Stats(reads: 4)` overrides one. `..` prefers visible names, `..0` zeroes even peak. After skipping a field, name later fields in order.
 
 Groups flatten in declaration order. Use `source.origin` for one input, `..source` for all three. `blocks(..)?` forwards matching names, defaults width to 8 and binds **both results by name** to open fields. `x .= f(y)?` passes the old value first, evaluates the destination once and skips the write if the call refuses. Vacancy refuses before the edit body. In `edit store[i] as row(field) -> x:word?`, `return` ends the edit body. Writes survive refusal.
 
