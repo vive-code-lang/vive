@@ -127,7 +127,7 @@ static for bank isa in Banks
   for name in ["float_to_int", "byte_translate", "int32_rows"] do
     let path := s!"../../core/std/native/{name}.vive"
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
-  for name in ["binary16_rows", "float16_rows_api", "float16_rows"] do
+  for name in ["binary16_rows", "float16_rows_api", "float16_rows", "native/bfloat16_rows", "strided_range"] do
     let files ← Vive.Source.load s!"../../core/std/{name}.vive"
     let (path,source) := files.texts.head!
     let imports := files.frameImports.getD path {}

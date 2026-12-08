@@ -26,6 +26,7 @@ def rule (p : Part) : Option String :=
   | "table"::_ | "private"::"table"::_ => some "storage-table"
   | "map"::_ | "private"::"map"::_ => some "storage-map"
   | "layouts"::_ => some "storage-layouts"
+  | "bind"::_ => some "storage-binding"
   | _ => none
 
 def Member (sg cg : Rules) (path : String) (b : StaticBlock) (p : Part) :=

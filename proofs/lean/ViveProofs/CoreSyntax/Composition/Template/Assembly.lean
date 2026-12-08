@@ -150,7 +150,11 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
             outer = false ∧ Sentence sg "logical-value" path value .mixed ∧
               Scoped sg cg path false names (xs.take i) ∧
               (i = xs.length ∨ alternative hd xs i ∧ nested hd after ∧ Scoped sg cg path false names after)
-          | _ => resolved names hd ∧ MixedAssembly sg cg path hd (operands names xs) ∧ ∀ s ∈ hd::xs, Symbolic names s
+          | _ =>
+            let normalized := assemblyRows xs true
+            let rows := active true normalized.rows
+            resolved names hd ∧ normalized.Valid sg cg path ∧
+              MixedAssembly sg cg path hd (operands names rows) ∧ ∀ s ∈ hd::rows, Symbolic names s
 termination_by lines => lines.length
 decreasing_by all_goals simp_wf <;> omega
 
@@ -182,7 +186,9 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
             letI := decideScopes c r path false names n (xs.take (boundary hd xs)) (by simp; omega)
             letI := decideScopes c r path false names n (xs.drop (boundary hd xs+1)) (by simp; omega)
             infer_instance
-          · letI := mixedAssembly c r path hd (operands names xs)
+          · let normalized := assemblyRows xs true
+            letI := normalized.valid c r.rules path
+            letI := mixedAssembly c r path hd (operands names (active true normalized.rows))
             infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)

@@ -119,6 +119,63 @@ def payload (c : Closed sg) (cg : Rules) (path src lines) : Decidable (Payload s
 
 end Staged
 
+structure InstructionRows where
+  rows : List String
+  selections : List (List String × List String) := []
+
+def InstructionRows.Valid (rows : InstructionRows) (sg cg : Rules) (path : String) :=
+  ∀ p ∈ rows.selections, Staged.Payload sg cg path p.1 p.2
+
+def InstructionRows.valid (rows : InstructionRows) (c : Closed sg) (cg : Rules) (path : String) :
+    Decidable (rows.Valid sg cg path) :=
+  letI : DecidablePred (fun p : List String × List String => Staged.Payload sg cg path p.1 p.2) :=
+    fun p => Staged.payload c cg path p.1 p.2
+  inferInstanceAs (Decidable (∀ p ∈ rows.selections, Staged.Payload sg cg path p.1 p.2))
+
+private def layoutRow (s : String) :=
+  ["target","operand","clobber","instructions"].contains ((words true s).headD "")
+
+/-- Use the block reader for the literal spelling of a physical member.
+    An empty opener remains visible so the member grammar rejects it. -/
+def assemblyRows (rows : List String) (supplied := false) : InstructionRows := Id.run do
+  let call (s : String) := supplied && Vive.Surface.Frame.FamilyDirective.invokes s.toSubstring
+  let opens (s : String) := Vive.Source.AssemblyText.header s.toSubstring || call s
+  unless rows.any opens do return {rows}
+  let text := String.intercalate "\n" rows
+  let mut out := rows.toArray
+  let mut selections := []
+  for r in Vive.Source.Rows.all text do
+    let head := out[r.number-1]!
+    unless opens head do continue
+    let .ok roles := Vive.Source.AssemblyText.prepare r.slice | continue
+    let (stop,body) := Vive.Source.AssemblyText.read roles text (Vive.Source.AssemblyText.width r.slice) none r.after #[]
+    if body.isEmpty then continue
+    let payload := out.extract r.number stop.number
+    -- An indented body supplied to expand can inherit instructions
+    -- from the fragment. Keep the call and check every nested selector.
+    let inherited := call head
+    if inherited && payload.any layoutRow then continue
+    let staged := payload.any (fun s => Vive.Surface.Frame.FamilyDirective.control s.toSubstring.trimLeft)
+    unless inherited do out := out.set! (r.number-1) ""
+    for line in body do
+      let raw := out[line.number-1]!
+      -- An inner selector can bind marked operands. Check their concrete
+      -- substitutions on the prepared stream after selection.
+      if raw.trimLeft.front != '|' || (staged && raw.trimLeft.startsWith "|>") then
+        let pad := raw.take (raw.length - raw.trimLeft.length)
+        out := out.set! (line.number-1) (pad ++ "| " ++ line.words[1]!)
+    if staged || inherited then
+      selections := (payload.toList,(out.extract r.number stop.number).toList) :: selections
+  return ⟨out.toList,selections⟩
+
+/-- A fragment of literal instructions inherits the block and register
+    roles of its caller. Only its original rows may use this reading.
+    A fragment declaring its own assembly layout keeps that layout. -/
+def fragmentRows (hd : String) (src normalized : List String) : List String :=
+  if (words false hd).take 2 == ["asm","fragment"] && !src.any layoutRow then
+    (assemblyRows ("instructions" :: src)).rows.tail
+  else normalized
+
 def Fragment (sg cg : Rules) (path hd : String) (src xs : List String) :=
   Sentence sg "fragment-header" path hd .mixed ∧ (src.filter bodyMarker).length ≤ 1 ∧
     if (words false hd).head? == some "asm" then Staged.Payload sg cg path src xs
