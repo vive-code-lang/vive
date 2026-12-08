@@ -46,7 +46,7 @@ private def callbackObjects (ctx : Context) (d : Proc) : List Ty := Id.run do
 /-- A generic layout constant has already become a word in the graph.
     Its lexical type still determines which parameters must admit C objects. -/
 private def objectQueries (d : Proc) : List Use :=
-  if d.params.isEmpty then [] else d.body.filterMap fun row => do
+  if d.params.isEmpty then [] else Array.toList <| d.body.filterMap fun row => do
     let some [t] := row.resolvedCall | none
     let op := Source.LayoutQuery.plain.op
     guard (row.words.head? == some op)

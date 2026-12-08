@@ -91,7 +91,7 @@ private abbrev Memo (f : Fold α) (rs : List Record) :=
 private abbrev Directory (rs : List Record) :=
   {get : String → Option Record // ∀ n, get n = rs.find? (·.name == n)}
 
-private def directory (rs : List Record) : Thunk (Directory rs) :=
+@[noinline] private def directory (rs : List Record) : Thunk (Directory rs) :=
   Thunk.mk fun _ => ⟨(Analysis.NameIndex.first Record.name rs).get, fun _ => rfl⟩
 
 /-- A flat record needs one lookup. Build the name index on the first nested product. -/
@@ -147,9 +147,10 @@ private partial def visit (f : Fold α) (rs : List Record) (dir : Thunk (Directo
 
 end
 
-@[inline] private def solved (f : Fold α) (rs : List Record) (t : Ty) : Answer (f.query rs t) :=
+@[inline] private def solved (f : Fold α) (rs : List Record) (t : Ty)
+    (dir : Option (Thunk (Directory rs)) := none) : Answer (f.query rs t) :=
   if ok : t.isScalar then ⟨.ok (f.read (.scalar t)),(scalarValue f rs ok).symm⟩
-  else (visit f rs (directory rs) false t {}).1
+  else (visit f rs (dir.getD (directory rs)) false t {}).1
 
 private def cached (rs : List Record) (t : Ty) := (solved validity rs t).val
 private def cachedNames (rs : List Record) (t : Ty) := (solved names rs t).val.toOption
@@ -158,10 +159,18 @@ private def cachedNames (rs : List Record) (t : Ty) := (solved names rs t).val.t
   funext rs t
   exact (solved validity rs t).property.symm
 
-@[csimp] private theorem parametersOf_eq : parametersOf = cachedNames := by
-  funext rs t
-  simp only [parametersOf,cachedNames,(solved names rs t).property,Fold.query]
+private theorem solved_names (rs : List Record) (t : Ty) (dir : Option (Thunk (Directory rs))) :
+    (solved names rs t dir).val.toOption = parametersOf rs t := by
+  simp only [(solved names rs t dir).property, Fold.query, parametersOf]
   cases ofType rs t <;> rfl
+
+@[csimp] private theorem parametersOf_eq : parametersOf = cachedNames :=
+  funext fun rs => funext fun t => (solved_names rs t _).symm
+
+/-- All object constraints in a scope can share the same lazy declaration index. -/
+def parameterQuery (rs : List Record) : {get : Ty → Option (List String) // get = parametersOf rs} :=
+  let dir := some (directory rs)
+  ⟨fun t => (solved names rs t dir).val.toOption,funext fun t => solved_names rs t dir⟩
 
 /-- Hosts can access a resident directly only with a valid, unrestricted C shape. -/
 def plainElement (rs : List Record) (t : Ty) : Bool :=
