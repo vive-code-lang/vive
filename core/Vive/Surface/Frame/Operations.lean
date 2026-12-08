@@ -35,6 +35,10 @@ def requireRole (site : Token) (key : String) (live : Bool) : Compile Unit :=
     binding can receive the callee's partial result before refusal. -/
 def refusalBinding? (dst : Option String) := dst.filter (· != anonymousResult)
 
+/-- A failing window leaves the call's fresh slots vacant. A callee
+    that enters and refuses may instead leave a partial result live. -/
+def refusalDiscard (window : Bool) : String := if window then "clear" else "drop"
+
 /-- Physical forwarding can introduce vacant destinations in a logical fn.
     A live input must be visible even when an internal slot has its name. -/
 def forwardActuals (site : Token) (args : List α) (fields : List (String × Bool))

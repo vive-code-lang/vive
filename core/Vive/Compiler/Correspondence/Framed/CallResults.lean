@@ -166,7 +166,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
   mark site refused
   for tr in failed do
     match tr with
-    | .release p => effect site "drop" [p.place]
+    | .release p => effect site (Surface.Frame.refusalDiscard (inputs.any (·.bounds?.isSome))) [p.place]
     | .send x => publishValue site x.held x.destination
   let last ← checkpoint site
   decline site

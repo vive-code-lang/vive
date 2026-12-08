@@ -34,7 +34,7 @@ def Place.stable (op : Op) : Place → Bool
 
 def PlacesAt (width : Nat) (op : Op) : Place → Place → Prop
   | .current i, .current j => Places width op i j
-  | .vacancy i, .current j => i = j ∧ j < width ∧ op = .drop j
+  | .vacancy i, .current j => i = j ∧ j < width ∧ (op = .drop j ∨ op = .clear j)
   | .vacancy i, .vacancy j => i = j
   | _, _ => False
 
@@ -46,15 +46,22 @@ private theorem PlacesAt.value (moves : PlacesAt width op a b) (effect : Perform
   · exact Places.value moves effect size
   · contradiction
   · rename_i i j
-    obtain ⟨rfl,inside,rfl⟩ := moves
+    obtain ⟨rfl,inside,action⟩ := moves
     have in_ : i < s.size := size ▸ inside
-    cases effect with
-    | scheduled run => cases run
-    | denied permits => cases permits
-    | primitive h =>
-      obtain ⟨_,_,eq⟩ := Result.bind_ok h
-      cases eq
-      simp [Place.value,liveAt,in_]
+    rcases action with rfl|rfl
+    · cases effect with
+      | scheduled run => cases run
+      | denied permits => cases permits
+      | primitive h =>
+        obtain ⟨_,_,eq⟩ := Result.bind_ok h
+        cases eq
+        simp [Place.value,liveAt,in_]
+    · cases effect with
+      | scheduled run => cases run
+      | denied permits => cases permits
+      | primitive h =>
+        cases h
+        simp [Place.value,liveAt,in_]
   · cases moves
     rfl
 

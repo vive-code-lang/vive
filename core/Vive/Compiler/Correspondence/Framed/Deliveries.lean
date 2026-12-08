@@ -88,7 +88,7 @@ namespace Delivery
 
 private def disposal (p : Frame.Order.Program) (first last slot : Nat) :=
   ((List.range' first (last-first)).find? fun i => match p.read i with
-    | some (.step (.drop j) ..) => j == slot
+    | some (.step (.drop j) ..) | some (.step (.clear j) ..) => j == slot
     | _ => false).getD last
 
 private def released (slot at_ i : Nat) : Frame.Order.Place :=

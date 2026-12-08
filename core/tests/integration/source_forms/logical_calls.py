@@ -3420,6 +3420,27 @@ fn caller n -> a b d
     check_framed(work)
 
 
+def check_partial_window(work):
+    fn = export(work, """places: word
+private fn first edit calls, rows:word[] -> total ! total
+  calls +%= 1
+  total = 17
+  total = rows[0]
+private fn head edit calls, input:word[], n =>
+  return first(edit calls, input[..n])?
+fn caller input:word[], n -> success value calls
+  calls = 0
+  if try head(calls input n got)
+    return 1 got calls
+  return 0 0 calls
+""", [OUT, WORD, WORD])
+    rows = (WORD * 1)(42)
+    assert observe(fn, rows, 1, 1) == (1, 42, 1)
+    assert observe(fn, rows, 1, 0) == (0, 0, 1)
+    assert observe(fn, rows, 1, 2) == (0, 0, 0)
+    check_framed(work)
+
+
 def check_window_expressions(work):
     fn = export(work, """places: word
 fn first(src:bytes) -> n = src[0]?
@@ -4228,7 +4249,7 @@ def main():
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
-        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
+        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,

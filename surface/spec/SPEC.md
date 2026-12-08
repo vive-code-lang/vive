@@ -169,9 +169,11 @@ as an inline result. A name, literal, field, index, contextual
 constructor, parenthesized expression or operator expression can
 occupy this position. A direct or receiver call that produces one success
 value can also supply the result, as in `lookup(key)?` or `key.lookup()?`.
-For an unnamed destination, a partial result on refusal has no caller
-binding. It is dropped before control reaches the caller's refusal
-handler. A named result binding can receive the partial value there.
+If a window argument is out of bounds, the call refuses before entry.
+The callee has made no edits and its fresh result slots are vacant.
+If the callee enters and then refuses, it can leave declared partial
+results. A named destination can receive one. An unnamed result must
+permit forgetting, and its slot is vacant when the refusal handler runs.
 A bare `..` can forward inputs to this call. A typed constructor such as
 `Row(a,b)` and a numeric expression such as `min(a,b)` supply values
 here too. Invocation policies, explicit outcome edges, and calls that

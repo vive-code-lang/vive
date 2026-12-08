@@ -2379,7 +2379,7 @@ mutual
       mark t.toSite err
       for (f,tmp) in refused do
         if let some dst := refusalBinding? bound[f.name]? then publishResult t.toSite dst tmp
-        else emit t.toSite ["drop",tmp]
+        else emit t.toSite [refusalDiscard !windows.isEmpty,tmp]
       emitFailure t.toSite
       mark t.toSite ok
     unless owners.isEmpty do modify fun s => {s with closing := enclosing}
