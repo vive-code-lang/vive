@@ -175,7 +175,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
     let declared := graph.records.flatMap fun r => r.vtable.flatMap fun (_, slots) =>
       slots.filterMap Foreign.transferStore?
     let elements := (stores ++ declared).eraseDups.filterMap fun
-      | .buf elem => if Native.HostABI.exposedElement graph.records elem then some elem else none
+      | .buf elem => if ObjectShape.plainElement graph.records elem then some elem else none
       | _ => none
     let types ← Native.headerTypes graph (params ++ elements)
     pure {Native.Layout.fromTypes graph types false with

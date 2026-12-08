@@ -1,3 +1,4 @@
+import Vive.Analysis.NameIndex
 import Vive.Core.StagedResults
 
 namespace Vive.Core.ValueInputs
@@ -5,31 +6,11 @@ namespace Vive.Core.ValueInputs
 private def incoming (name : String) := s!"(value input {name})"
 private def copySlot (name : String) := s!"(value copy {name})"
 
-private structure Finder (α : Type) where
-  get : String → α
+open Analysis (NameIndex)
 
-/-- Look up a batch of names in declaration order, even before uniqueness is checked. -/
-private abbrev lookupBy (key : α → String) (items : List α) : Finder (Option α) :=
-  ⟨fun name => items.find? (fun item => key item == name)⟩
+private abbrev membership (xs : List String) : NameIndex Bool := ⟨xs.contains⟩
 
-private def preparedLookup (key : α → String) (items : List α) : Finder (Option α) :=
-  let slots := items.foldr (fun item (m : Std.HashMap String α) => m.insert (key item) item) {}
-  ⟨fun name => slots[name]?⟩
-
-@[csimp] private theorem lookupBy_eq : @lookupBy = @preparedLookup := by
-  funext α key items
-  unfold lookupBy preparedLookup
-  congr 1
-  funext name
-  induction items with
-  | nil => simp
-  | cons item rest ih =>
-    simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
-    cases (key item == name) <;> simp [ih]
-
-private abbrev membership (xs : List String) : Finder Bool := ⟨xs.contains⟩
-
-private def preparedMembership (xs : List String) : Finder Bool :=
+private def preparedMembership (xs : List String) : NameIndex Bool :=
   let names := Std.HashSet.ofList xs
   ⟨names.contains⟩
 
@@ -45,7 +26,7 @@ private def preparedMembership (xs : List String) : Finder Bool :=
 def copyInputs (d : Proc) (names : List String) : Result Proc := do
   let mut copies : Array Slot := #[]
   let mut init : Array Line := #[]
-  let lookup := lookupBy (·.name) d.args
+  let lookup := NameIndex.first (·.name) d.args
   for name in names do
     let some arg := lookup.get name | throw s!"unknown value parameter '{name}'"
     unless arg.live do throw s!"value parameter '{name}' must be live"
@@ -106,8 +87,8 @@ private abbrev names (values staged : List String) : Names :=
 private def preparedNames (values staged : List String) : Names :=
   let v := membership values
   let s := membership staged
-  let copies := lookupBy copySlot values
-  let slots := lookupBy StagedResults.workingSlot staged
+  let copies := NameIndex.first copySlot values
+  let slots := NameIndex.first StagedResults.workingSlot staged
   { value := v.get, staged := s.get
     formal := fun n => if v.get n then incoming n else if s.get n then StagedResults.destination n else n
     local? := fun n => (copies.get n).orElse fun _ => slots.get n }

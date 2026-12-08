@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Form
 import Vive.Core.CLayout.Types
-import Vive.Core.IR.Object
+import Vive.Core.IR.ObjectValidity
 
 /-! Host entries and method tables use the same C handles and C++ owners. -/
 namespace Vive.Core.Native.HostABI
@@ -101,11 +101,6 @@ private def stateName (ty : Ty) :=
 def stateCarrier (ty : Ty) := stateName ty ++ "_state"
 def stateLoan (ty : Ty) := stateName ty ++ "_loan"
 
-/-- Only unrestricted C objects may be edited through a host span.
-    All other buffer residents stay behind the typed storage handle. -/
-def exposedElement (records : List Record) (elem : Ty) : Bool :=
-  (ObjectShape.ofType records elem).toOption.any ObjectShape.plain
-
 def bufferLabel (elem : Ty) := Naming.exposed (Naming.typeLabel elem)
 
 def bufferOwner (elem : Ty) (visible : Bool) :=
@@ -131,7 +126,7 @@ def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) (result :
   let name := if result then ownerResultName ty else transferName ty
   let (base,decl,owner) : String × List String × String := match ty with
     | .buf e =>
-      let visible := exposedElement records e
+      let visible := ObjectShape.plainElement records e
       let aliases := if visible then [] else ["#ifdef __cplusplus",opaqueAlias e,"#endif"]
       ("vv_buffer",aliases,bufferOwner e visible)
     | .slots _ => ("vv_slots",[],"::vive::slot_state")

@@ -1,6 +1,7 @@
 import Vive.Identifier
 import Vive.Core.Foreign.Parameters
 import Vive.Core.Foreign.SlotEffects
+import Vive.Core.IR.ObjectValidity
 import Vive.Core.IR.Program
 import Vive.Core.StorageProvider
 
@@ -9,7 +10,7 @@ namespace Vive.Core
 namespace Foreign
 
 private def nativeSliceElement (records : List Record) (elem : Ty) :=
-  elem == .bytes || (ObjectShape.ofType records elem).toOption.any (·.plain)
+  elem == .bytes || ObjectShape.plainElement records elem
 
 /-- A foreign byte view borrows the caller's storage for the duration of the call. -/
 def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Param := do
@@ -154,7 +155,7 @@ def checkInputModes (args : List Slot) (v : Assembly.Variant) : Result Unit := d
 def regionLoan (records : List Record) (owner view : Slot) : Bool :=
   match owner.ty, owner.methodMode, view.ty with
   | .named .., .edit, .mutbytes => true
-  | .named .., .edit, .view true elem => (ObjectShape.ofType records elem).toOption.any (·.plain)
+  | .named .., .edit, .view true elem => ObjectShape.plainElement records elem
   | .ref _, .input, .slice elem => nativeSliceElement records elem
   | _, _, _ => false
 

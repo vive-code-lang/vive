@@ -63,11 +63,6 @@ inductive Loan (records : List Record) : Ty → MethodMode → Ty → Prop where
   | shared (layout : elem = .bytes ∨ ∃ shape, ObjectShape.ofType records elem = .ok shape ∧ shape.plain) :
       Loan records (.ref t) .input (.slice elem)
 
-private theorem plain (layout : (ObjectShape.ofType records elem).toOption.any (·.plain)) :
-    ∃ shape, ObjectShape.ofType records elem = .ok shape ∧ shape.plain := by
-  cases h : ObjectShape.ofType records elem <;> simp [h,Except.toOption] at layout ⊢
-  exact layout
-
 private theorem profile (ok : Foreign.regionLoan records owner view) :
     Loan records owner.ty owner.methodMode view.ty := by
   unfold Foreign.regionLoan at ok
@@ -77,13 +72,13 @@ private theorem profile (ok : Foreign.regionLoan records owner view) :
     exact .edit
   · rename_i elem ty mode result
     rw [ty,mode,result]
-    exact .typed (plain ok)
+    exact .typed (ObjectShape.plainElement_iff.mp ok)
   · rename_i elem ty mode result
     rw [ty,mode,result]
     apply Loan.shared
     rcases Bool.or_eq_true_iff.mp ok with bytes | layout
     · exact .inl (eq_of_beq bytes)
-    · exact .inr (plain layout)
+    · exact .inr (ObjectShape.plainElement_iff.mp layout)
   · contradiction
 
 structure Frame (records : List Record) (d : Proc) (owner view : Slot) : Prop where

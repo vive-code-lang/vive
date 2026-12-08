@@ -1779,7 +1779,10 @@ To lend storage to a native caller, use the status ABI. In C the
 output descriptors are `vv_bytes` and `vv_mutbytes`. A byte view
 counts bytes. A returned typed view counts elements. Each element must
 have a C layout that accepts every bit pattern, since a host may read
-it directly. With `VIVE_CPP_SPANS`,
+it directly. The [layout check](../Vive/Core/IR/ObjectValidity.lean)
+visits a nested record type once, even when several fields share it.
+Padding stays outside the fields a program can access.
+With `VIVE_CPP_SPANS`,
 the [C++20 caller](../tests/integration/allocators/pins.cc) uses typed
 ranges and the same allocation.
 

@@ -113,7 +113,7 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
   -- Disposer generation needs every resident layout. A public header
   -- describes only the elements a recipient may access through a span.
   let visible : Ty → Result (List Ty) := fun t => match t with
-    | .buf e => .ok (if HostABI.exposedElement p.records e then [e] else [])
+    | .buf e => .ok (if ObjectShape.plainElement p.records e then [e] else [])
     | .slots _ => .ok []
     | .ref e => if Foreign.privateObject p.records e then .ok [] else typeDependencies p t
     | .named n _ => do

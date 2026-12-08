@@ -31,7 +31,7 @@ private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
     if byValue || isState s.ty || s.ty == .slice .bytes then
       throw "a native loan result needs the status ABI and a C object element"
     if let .view _ elem := s.ty then
-      unless (← ObjectShape.ofType records elem).plain do
+      unless (← ObjectShape.allBitsValid records elem) do
         throw s!"borrowed result '{s.name}' requires unrestricted elements"
     let missing := s!"borrowed result '{s.name}' needs a retained host lender"
     if s.roots.isEmpty then throw missing
@@ -373,7 +373,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let residents := states.filterMap fun (s,_) => match s.ty.referent with
     | .buf elem => some elem
     | _ => none
-  let opaqueElems := residents.eraseDups.filter (!exposedElement module.graph.records ·)
+  let opaqueElems := residents.eraseDups.filter (!ObjectShape.plainElement module.graph.records ·)
   let hidden := Std.HashSet.ofList (opaqueElems.map Ty.buf)
   let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
   let snaps := (exposed.filterMap fun (s,_) => Snapshot.type? layout s).eraseDups
