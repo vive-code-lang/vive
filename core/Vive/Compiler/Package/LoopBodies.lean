@@ -28,19 +28,17 @@ private def transparentTransfer (p : CheckedProc) : Bool :=
     | .scalar _ (.project ..) | .scalar _ (.copy _) => scalar
     | _ => false
 
+/-- A primitive ambient leaf emits one host operation. Supplied formulas
+    carry their own evaluation policy. -/
+def primitiveAmbient : NativeLeaf → Bool
+  | .ambient (.expression ..) | .ambient (.expressionCall ..) | .ambient (.expressionGroup ..) => false
+  | .ambient _ => true
+  | _ => false
+
 /-- Estimate the work added to the caller. At entry an unchanged input
     can seed a scalar result without a selection. A copy on a later
     branch can determine which value the caller observes. -/
-def importPrice (p : CheckedProc) : Option Nat := Id.run do
-  if p.decl.cold then return none
-  if let some leaf := p.decl.nativeLeaf then
-    -- A primitive ambient operation or direct external symbol contributes
-    -- one host expression. A supplied formula brings its own evaluation policy.
-    return match leaf with
-      | .ambient (.expression ..) | .ambient (.expressionCall ..) | .ambient (.expressionGroup ..) => none
-      | .ambient _ | .external _ => some 1
-      | _ => none
-  if transparentTransfer p || (Optimizer.ImportBody.insertion? p).isSome then return some 0
+private def residualPrice (p : CheckedProc) : Nat := Id.run do
   let args := p.decl.args.toArray
   let seedsResult (pc d i : Nat) :=
     (args[d]?.any fun arg => !arg.live && arg.ty.isScalar) &&
@@ -48,7 +46,11 @@ def importPrice (p : CheckedProc) : Option Nat := Id.run do
   let mut folded : Std.HashSet Nat := {}
   let mut price := p.code.size
   for h : pc in [:p.code.size] do
-    if p.code[pc] matches .ret _ then
+    let terminal := match p.code[pc] with
+      | .ret _ => true
+      | .jump dst => (p.code[dst]? matches some (.ret _))
+      | _ => false
+    if terminal then
       price := price - 1
       continue
     let .step op next _ := p.code[pc] | continue
@@ -68,10 +70,22 @@ def importPrice (p : CheckedProc) : Option Nat := Id.run do
       | .set d (.reg i) => d >= args.size || seedsResult pc d i
       | .scalar d (.copy i) => seedsResult pc d i
       | .len d i => d >= args.size && args[i]?.any (·.ty.isByteView)
+      -- A checked field of an incoming reference has a static offset.
+      | .borrow _ src path =>
+        path.indirect && !path.fieldsRev.isEmpty &&
+          (args[src]?.any fun a => a.live && (a.ty matches .ref _)) &&
+          (p.graph.valueAt? pc src matches some (.input _))
       | .clear _ | .endLoans _ | .returnOctets .. => true
       | _ => false
     if constant || alias then price := price - 1
-  return some (max price 1)
+  return max price 1
+
+def importPrice (p : CheckedProc) : Option Nat := Id.run do
+  if p.decl.cold then return none
+  if let some leaf := p.decl.nativeLeaf then
+    return if primitiveAmbient leaf || (leaf matches .external _) then some 1 else none
+  if transparentTransfer p || (Optimizer.ImportBody.insertion? p).isSome then return some 0
+  return some (residualPrice p)
 
 private structure Copies where
   localNames : Std.HashSet String := {}

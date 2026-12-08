@@ -132,6 +132,45 @@ fn charge(n:word) -> total:word = n * stride<slots<u16>>()?
         assert value(ctypes.CDLL(str(work / f"{i}.so")), "charge", 5) == (True, 5 * width)
 
 
+def projected_fields(work):
+    (work / "vive.toml").write_text('[package]\nname="charges"\nversion="1"\n'
+                                    '[[exports]]\nprefix="vive_"\nprocedures=["charge","pick","scan"]\n')
+    word = ctypes.c_uint64
+    class Store(ctypes.Structure):
+        _fields_ = [("first", word * 2), ("others", (word * 2) * 2)]
+
+    source = Store()
+    source.first[0], source.others[1][0] = 11, 23
+    indices = (word * 3)(0, 1, 2)
+    for field in ("first", "others[i]"):
+        (work / "lib.vive").write_text(f"""places: word
+struct Item values:word[2]
+struct Store first:Item others:Item[2]
+fn charge item:&Item i =>
+  if i == 0 return 7
+  item.values[i - 1] +% i
+fn pick source:&Store i => charge(&source.{field}, i)?
+fn scan source:&Store indices:word[] -> total ! total
+  total = 0
+  for i in indices
+    total +%= pick(source, i)?
+""")
+        fixed = field == "first"
+        plan = build(work, "projected" if fixed else "indexed")
+        imports = plan["imported_bodies"]["vive_scan"]
+        assert any(name.endswith("_charge") for name in imports) == fixed
+        scan = ctypes.CDLL(plan["output"]).vive_scan
+        scan.argtypes = (ctypes.POINTER(Store), ctypes.POINTER(word), ctypes.c_size_t, ctypes.POINTER(word))
+        scan.restype = ctypes.c_bool
+        total = word()
+        assert scan(source, indices, 2, total)
+        assert total.value == (19 if fixed else 31)
+        total.value = 99
+        assert scan(source, indices, 3, total) == fixed
+        # The C export writes its scalar output only on success.
+        assert total.value == (21 if fixed else 99)
+
+
 def transparent_transfers(work):
     (work / "vive.toml").write_text('[package]\nname="fields"\nversion="1"\nsources=["box.vive","lib.vive"]\n'
                                     '[dependencies]\nstd={modules=["swap"]}\n'
@@ -1084,6 +1123,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:
         field_locations(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-transfer-") as tmp:
+        projected_fields(Path(tmp))
         transparent_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-scalar-") as tmp:
         scalar_expressions(Path(tmp))

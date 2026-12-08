@@ -22,6 +22,13 @@ fn constants() -> narrow wide tiny invalid
   d := static(0.0 / 0.0)
   return a, b.bits, c.bits, d.bits
 
+private ambient convert_unsigned f32.from_u32
+fn unsigned_sample raw:word -> result:f32
+  invoke convert_unsigned raw result ?
+
+fn convert_samples left right:word -> signed unsigned:f32
+  return ambient_f32_from_i32(left)?, unsigned_sample(right)?
+
 fn sample raw:i64 -> :f32 = f32(raw)
 
 fn sum_samples raw:i64 count:word -> :f32

@@ -3381,6 +3381,12 @@ It charges for the extra work a new body brings in. Importing it gives
 the C compiler more opportunities to optimize the loop. Editing that
 helper can then rebuild the caller’s object too.
 
+For example, borrowing a field at a fixed offset from an unchanged input
+reference adds no work to the estimate. A computed index still counts.
+A scalar wrapper that forwards one input to a primitive ambient operation
+can also share its caller's unit. An explicit `native.separate` boundary
+still applies to the wrapper and to its callee.
+
 A wrapper imported into the loop can pass a constant to a larger worker.
 The planner groups call sites that supply the same constants. If every
 group reduces to a smaller, call-free body, it counts each distinct

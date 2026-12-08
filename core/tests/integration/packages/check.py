@@ -67,6 +67,8 @@ def ambient_calls(work):
     plan = invoke(project, work / "cache", "build", "--profile", "release",
                   "--header", work / "rounding.h", "-o", lib)
     assert plan["imported_bodies"]["vive_samples"]
+    signed, = plan["imported_bodies"]["vive_convert_samples"]
+    assert signed.endswith("i32")
     subprocess.run(["cc", "-I", work, HERE / "ambient/client.c", lib, "-lm", "-o", exe], check=True)
     subprocess.run([exe], check=True)
 

@@ -36,12 +36,12 @@ def flags (w : Workers) := environment w.graph
 def head (w : Workers) (es : List Export) (separate : Names) := w.headerEntries (deps w) es separate
 
 theorem scalar (w : Workers) (es : List Export) (n : String) :
-    (head w es separate).scalar n = Optimizer.ImportBody.scalarWorker w.byName[n]! := by
+    (head w es separate).scalar n = w.scalarImport separate n := by
   unfold head Workers.headerEntries
   dsimp only
   split
   · rfl
-  · exact cached w.graph (fun k => Optimizer.ImportBody.scalarWorker w.byName[k]!) n
+  · exact cached w.graph (w.scalarImport separate) n
 
 def describeNodes (w : Workers) (closed standalone : Bool) (head : HeaderEntries) :=
   w.graph.procs.map fun q => (q.decl.name,describe w (editors w) (flags w) closed standalone q head)
@@ -69,7 +69,7 @@ structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String)
 
 structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : Links)
     (name : String) (fact : Boundary) : Prop where
-  scalar : fact.scalarWorker = Optimizer.ImportBody.scalarWorker w.byName[name]!
+  scalar : fact.scalarWorker = c.headers.scalar name
   summary : fact.effects = (effects w.graph summaries).published name name
   flags : fact.flags = (Layout.flags w).getD name 0
   outcome : fact.neverRefuses = w.byName[name]!.decl.withoutRefusal w.byName[name]!.code
@@ -77,10 +77,11 @@ structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : 
   defined : suppliedLeaf w.graph.records w.byName[name]!.decl = none →
     ∃ abi, Linked w c grants name abi ∧ fact.body = Body.pack (opaqueBody w.byName[name]! abi)
 
-private theorem made (abi : _root_.Unit → LinkedWorker) (h : Linked w c grants n (abi ())) :
+private theorem made (abi : _root_.Unit → LinkedWorker) (policy : c.headers = head w exports separate)
+    (h : Linked w c grants n (abi ())) :
     Fact w c summaries grants n (boundary w.graph.records w.byName[n]! abi ((flags w).getD n 0) ((effects w.graph summaries).published n n)
       ((head w exports separate).scalar n) image?) :=
-  ⟨scalar w exports n,rfl,rfl,rfl,fun present => by simp [boundary,present],
+  ⟨by rw [policy]; rfl,rfl,rfl,rfl,fun present => by simp [boundary,present],
     fun absent => ⟨abi (),h,by simp [boundary,absent]⟩⟩
 
 def headers (w : Workers) (es : List Export) := w.headerWorkers (editors w) es
@@ -138,12 +139,19 @@ private theorem configured (ran : Placement.prepare p exports trusted summaries 
   dsimp only
   rw [cached]
   rw [indexed]
-  apply made
+  apply made _ header
   exact ⟨rfl,rfl,rfl,⟨faulty,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨unsafe_,workers,rfl⟩,
     ⟨isolated,isolation,rfl⟩,rfl⟩
 
 theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) :
     Derived l p exports trusted summaries objects archive closed selection := (configured ran).1
+
+/-- A boundary recipe uses the same import policy as the header planner. -/
+theorem scalar_choice (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l)
+    (n : String) : (l.facts.read n).scalarWorker = l.workers.scalarImport separate n := by
+  obtain ⟨facts,policy⟩ := configured ran
+  obtain ⟨_,_,each⟩ := facts.facts
+  rw [(each n).scalar,policy,scalar]
 
 theorem images_disabled
     (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate false = .ok l) :
@@ -177,7 +185,7 @@ theorem header_choice (ran : Placement.prepare p exports trusted summaries objec
     let w := l.workers
     let q := w.byName[n]!
     l.convention.headers.direct[n]? = some (directEntry w.graph (deps w) q true fun k =>
-      Optimizer.ImportBody.scalarWorker w.byName[k]! && !externalWorker separate q.decl.origin w.byName[k]!) := by
+      w.scalarImport separate k && !externalWorker separate q.decl.origin w.byName[k]!) := by
   let w := l.workers
   let names := exports.filterMap fun e => if e.headerInline then w.index.concrete[e.name]? else none
   have hit : n ∈ names := List.mem_filterMap.mpr ⟨e,entry,by simp [asked,w,found]⟩

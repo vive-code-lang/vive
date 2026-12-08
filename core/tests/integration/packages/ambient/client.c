@@ -64,6 +64,9 @@ int main(void) {
     assert(feclearexcept(FE_ALL_EXCEPT) == 0);
     assert(vive_samples(16777219, 2, &out) && out == 0x4c000001);
     assert(fetestexcept(FE_INEXACT));
+    uint32_t positive;
+    assert(vive_convert_samples(-16777219, UINT32_MAX, &out, &positive));
+    assert(out == 0xcb800001 && positive == 0x4f7fffff);
     /* Static arithmetic rounds each step at its declared precision. */
     uint64_t narrow, wide, tiny, invalid;
     assert(feclearexcept(FE_ALL_EXCEPT) == 0 && feraiseexcept(FE_DIVBYZERO) == 0);

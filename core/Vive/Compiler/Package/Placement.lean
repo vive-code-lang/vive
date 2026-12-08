@@ -148,6 +148,21 @@ def externalWorker (separate : Std.HashSet String) (origin : String) (callee : C
   !separate.isEmpty && (separate.contains callee.decl.name ||
     (callee.decl.origin != origin && separate.contains callee.decl.origin))
 
+/-- A scalar adapter to one primitive ambient operation can share its caller's
+    unit. Restrict it to one input so commutation cannot change which NaN
+    payload a binary primitive propagates. -/
+private def Workers.unaryAdapter (w : Workers) (separate : Std.HashSet String) (q : CheckedProc) : Bool := Id.run do
+  if q.decl.cold || q.decl.args.countP (·.live) != 1 || !q.decl.slots.all (·.ty.isScalar) then return false
+  let some n := CallPlacement.forwardTarget? q | return false
+  let some callee := w.byName[n]? | return false
+  return !callee.decl.cold && callee.decl.nativeLeaf.any primitiveAmbient &&
+    callee.decl.args.countP (·.live) == 1 && !externalWorker separate q.decl.origin callee
+
+/-- The scalar bodies that may accompany a header or loop caller. -/
+def Workers.scalarImport (w : Workers) (separate : Std.HashSet String) (n : String) : Bool :=
+  let q := w.byName[n]!
+  Optimizer.ImportBody.scalarWorker q || w.unaryAdapter separate q
+
 structure HeaderEntries where
   scalar : String → Bool
   direct : Std.HashMap String Bool
@@ -158,7 +173,7 @@ structure HeaderEntries where
 def Workers.headerEntries (w : Workers) (deps : CheckedProc → List String) (es : List Export)
     (separate : Std.HashSet String) : HeaderEntries :=
   let names := es.filterMap fun e => if e.headerInline then w.index.concrete[e.name]? else none
-  let read := fun n => Optimizer.ImportBody.scalarWorker w.byName[n]!
+  let read := w.scalarImport separate
   if names.isEmpty then ⟨read,{}⟩ else
     let scalar := (WorkerFacts.build w.graph read).read
     let direct := names.map fun n =>

@@ -7,6 +7,7 @@ sources = ["client.vive"]
 std = { modules = ["ambient_f32", "native/flushed_f32"] }
 
 [native]
+separate = ["client.vive#unsigned_sample"]
 headers = { "std@1/native/flushed_f32.vive" = "ieee_inputs.h" }
 trust = ["std@1/native/flushed_f32.vive", "std@1/ambient_f32.vive", "rounding@1/client.vive"]
 
@@ -15,6 +16,8 @@ ambient_sum = "vive_sum"
 family_sum = "vive_family_sum"
 double_sum = "vive_double_sum"
 constants = "vive_constants"
+unsigned_sample = "vive_unsigned_sample"
+convert_samples = "vive_convert_samples"
 sum_samples = "vive_samples"
 flushed_products = "vive_flushed_products"
 scalar_products = "vive_scalar_products"
