@@ -178,7 +178,7 @@ def exercise(work):
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
     check_std_import(work)
-    split_channels(work)
+    channel_layouts(work)
     check_replacements(work)
     retype_export(work)
     resize_owner(work)
@@ -224,7 +224,7 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     assert run() == {"status": "ok", "result": 128}
 
 
-def split_channels(work):
+def channel_layouts(work):
     src = work / "channels"
     src.mkdir()
     (src / "vive.toml").write_text("""
@@ -232,25 +232,36 @@ def split_channels(work):
 name = "channels"
 version = "1"
 [dependencies]
-std = { modules = ["native/byte_translate", "native/transpose"] }
+std = { modules = ["native/byte_translate", "native/transpose", "native/bfloat16_rows"] }
 [native]
-trust = ["asm:std@1/native/byte_translate.vive", "asm:std@1/native/transpose.vive"]
+trust = ["asm:std@1/native/byte_translate.vive", "asm:std@1/native/transpose.vive",
+         "asm:std@1/native/bfloat16_rows.vive"]
 signatures = "channel_api"
 [exports]
 separate = "vive_separate"
+join_planes = "vive_join"
 """)
     (src / "lib.vive").write_text("""fn separate src table:bytes edit tmp dst:mutbytes pixels channels:word
   byte_lookup_rows(src, table, 1, pixels, channels, channels, edit tmp)?
   transpose_matrix(edit dst, tmp, pixels, channels, pixels, channels, 1)?
+fn join_planes low high:bytes edit dst:mutbytes
+  f32_to_bf16_flush_pairs(edit dst, low high 32 160)?
 """)
     path = work / "channels.so"
     vive.build(src, path, cc=CC, cache=work / "cache")
-    separate = Bindings(C.CDLL(str(path)), "channel_api").bind("vive_separate")
+    api = Bindings(C.CDLL(str(path)), "channel_api")
     indices = bytes(range(256))
     table = indices[::-1]
     tmp, out = (C.create_string_buffer(256) for _ in range(2))
-    assert separate(indices, 256, table, 256, tmp, 256, out, 256, 64, 4)
+    assert api.bind("vive_separate")(indices, 256, table, 256, tmp, 256, out, 256, 64, 4)
     assert out.raw == b"".join(table[i::4] for i in range(4))
+
+    # Each padded plane holds two rows. Low halves round ties to even.
+    low = b"".join(((i << 16) | 0x8000).to_bytes(4, "little") for i in range(0x3f00, 0x3f48))
+    high = bytes.fromhex("010080ff") * 72  # Negative signaling NaN
+    assert api.bind("vive_join")(low, len(low), high, len(high), out, len(out))
+    assert out.raw == b"".join((0x7fc03f00 + i + (i & 1)).to_bytes(4, "little")
+                               for i in (*range(32), *range(40, 72)))
 
 
 def check_replacements(work):
