@@ -12,12 +12,16 @@ private def bytes (data : List Nat) := ByteArray.mk (data.map Nat.toUInt8).toArr
 private def view (region len : Nat) : Option Reference.Value := some (.byteView ⟨region, 0, len⟩)
 private def word (n : Nat) : Option Reference.Value := some (.word n.toUInt64)
 
+private def atLane (plan : Loops.Lanes.Plan p) (frame : Machine.Frame) (mem : Memory)
+    (ordinal : Nat) : Loops.Lanes.Inputs :=
+  {slots := frame.slots, mem, cursors := plan.cursors, ordinal}
+
 /-- Materialize the selected map's checkpoint. The three cursors advance
     together, and last-lane scalar writebacks read the pre-commit snapshot. -/
 private def commitGroup (plan : Loops.Lanes.Plan p) (frame : Machine.Frame) (m : Memory) :
     Option (Machine.Frame × Memory) := do
   let width := plan.groupWidth
-  let input := fun k => (⟨frame.slots,m,plan.cursors,k⟩ : Loops.Lanes.Inputs)
+  let input := atLane plan frame m
   let prepared ← (List.range width).mapM fun k => plan.body.prepareWrites? (input k)
   let last := input (width-1)
   let terms ← plan.body.prepare? last
@@ -43,7 +47,7 @@ private def checkSum (program : Checked) (p : CheckedProc) (plan : Loops.Lanes.P
     regions := #[left,right,dst], attempts := 11, owners := 3
     released := #[1], held := 2, hostReleased := #[("previous",7)] }
   let entry := Machine.frame p slots
-  let prepared := (List.range count).mapM fun k => plan.body.prepareWrites? ⟨entry.slots,m,plan.cursors,k⟩
+  let prepared := (List.range count).mapM fun k => plan.body.prepareWrites? (atLane plan entry m k)
   let first := min (min bad length) count
   require (prepared.isSome == (first == count)) "lane preparation accepted or rejected the wrong sum"
   let (out, result) ← IO.ofExcept (Machine.exec program {} (32*count+8) entry [] m)
@@ -192,7 +196,7 @@ check_marker: eq a reject"
   for marker in [99,200] do
     let slots : Slots := #[view 0 1, view 1 1, view 2 1, word 0, word 0, word 0, word 1, word marker]
     let mem : Memory := {regions := #[bytes [marker], bytes [0], bytes [173]]}
-    let prepared := plan.body.prepare? ⟨(Machine.frame p slots).slots,mem,plan.cursors,0⟩
+    let prepared := plan.body.prepare? (atLane plan (Machine.frame p slots) mem 0)
     require (prepared.isSome == (marker ≥ 128)) "lane acceptance ignored which arm tested the marker"
 
 private def checkNested (source : String) : IO Unit := do
