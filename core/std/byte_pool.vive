@@ -89,9 +89,10 @@ fn byte_table_new<P>() -> result:ByteTable<P>
 
 fn byte_table_len<P> table => pool.rows.len
 
-fn byte_table_at<P> table id -> key:u8[]@table, value:&P@table
-  row(start size) := &pool.rows[id]
-  return pool.data[start,size], &row.value
+static for root in [table pool]
+  fn byte_{root}_at<P> root id -> key:u8[]@root, value:&P@root
+    row(start size) := &pool.rows[id]
+    return pool.data[start,size], &row.value
 
 fn byte_table_finish<P> take table:ByteTable<P> -> pool:BytePool<P>
   unpack table index pool

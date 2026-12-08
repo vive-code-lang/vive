@@ -199,9 +199,10 @@ of type `A`. `byte_table_edit` lends that payload to the procedure. Both exits
 preserve its edits. The table owns its index and keys privately.
 
 `byte_table_finish` consumes the table, releases its index and returns the
-ordered `BytePool<P>`. Read its ordinals from zero to `byte_pool_len(pool)`
-(exclusive) with `byte_pool_key` and `byte_pool_value`. `byte_pool_replace`
-updates a payload at its original ordinal and disposes of the displaced value.
+ordered `BytePool<P>`. Use `key value := byte_pool_at(&rows, id)?` to
+borrow both from one row. An index at or beyond `byte_pool_len(&rows)`
+refuses. Use `byte_pool_key` or `byte_pool_value` for one field at a time.
+`byte_pool_replace` updates the value in place and disposes of the old one.
 
 If separate owners hold the index and pool during construction, start with
 `byte_pool_index<P>(capacity)` and `byte_pool_new<P>()`. Intern into the same

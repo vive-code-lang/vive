@@ -24,8 +24,7 @@ private collect() -> fields:Fields
 fn ordered_fields =>
   using rows := byte_table_finish(collect()?)?
   guard byte_pool_len(&rows)? == 2
-  name := byte_pool_key(&rows, 0)?
-  value := byte_pool_value(&rows, 0)?
+  name value := byte_pool_at(&rows, 0)?
   guard name == "tag", value[..] == "green"
   second := byte_pool_key(&rows, 1)?
   guard second == "size"
