@@ -4,6 +4,63 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 471 / contract 484 — Share record names, conditional rules and matrix traversals
+
+Write `condition => result` to return when a condition holds. For
+example, `byte == 110 => 10` in the
+[JSON decoder](../../core/std/json.vive) returns a newline for the
+escape `n`. Under a destination followed by `=`, the first matching
+rule instead assigns its result and continues. A final `_ =>` row can
+supply a default. Only the selected row evaluates the destination and
+value. Without a match, an existing value is unchanged and a vacant
+destination stays vacant (VC-002, VC-003, VC-004).
+
+A logical record can declare integer defaults for a field or group of
+fields. In `struct Span first:word stride:word=1 count:word`,
+`Span(start, count: n)` uses a unit stride. Each default must fit
+the field. With `Span(..)`, a visible name takes precedence over
+the default. Package headers carry defaults so an edit can rebuild
+callers (VC-001, VC-005, VC-012).
+
+Declare `namespace types Lane` once to write `Packet` throughout
+the file and publish the type as `LanePacket`. When a header opens
+a record, explicit names take precedence. An indexed edit of one field
+can access disjoint siblings by path or opened name (VC-005). A call
+with a window argument can refuse before entry or return a declared
+partial result. Its unnamed, forgettable results are vacant on both
+refusal paths.
+
+The [packed cell selector](../../core/std/byte_layouts.vive)
+`LECellWhere` accepts a static predicate over the layout, width and
+mask. The compiler emits branches only for supported widths. The
+selector evaluates the runtime width once.
+
+[Segments](../../core/std/segments.vive) supplies `Offsets`,
+`OffsetsFrom` and `Grid` for strided and row-major visits.
+[Column folds](../../core/std/README.md#fold-columns-of-a-byte-matrix)
+copy the first row and apply the update in row order. The optimizer
+can keep independent floating-point columns in registers when a
+final pass normalizes their NaNs. It can also scan runs of equal
+bytes, fill uniform cells and specialize strided word reductions for
+adjacent cells. Each keeps the observable prefix on refusal
+(VC-002, VC-003, VC-014).
+
+Package builds can omit an unreachable worker. A packed library
+retains its workers for future callers. In a [source edit comparison](../../surface/EDITING.md),
+`--allow-local-renaming` compares private locals by position and type
+in logical bodies without authored labels. Public names, captures
+and entry and exit contracts keep their identity.
+
+The numeric runtime keeps a narrow signed magnitude representable
+even for the most negative input. See the [proof and lowering
+guide](../../core/design/loop-optimizer.md) for the applicable
+integer widths and floating-point conditions (VC-013).
+
+Existing record layouts and native signatures are unchanged. Rename
+a foreign C provider if its symbol is `vv_byte_mismatch`,
+`vv_byte_word_mismatch`, `vv_fill_uniform` or `vv_fill_ends`.
+The compiler now uses these names in the native runtime.
+
 ## Draft 470 / contract 483 — Share procedure inputs and edit a stored result in place
 
 An input-only signature can appear more than once in a header.
@@ -10078,3 +10135,7 @@ Interface review at `72496301c8949d3b6e611abbeb79e6bb6c22b46e`: Review VC-014 an
 Interface review at `e7c17c2f6ea9d48dc6ca1e69b43893dd7f7abe04`: Reviewed shared signatures and local loans, argument order, update statements, return and failure bindings, integer coordinates, byte labels, prefix writes, strided reductions and bitmap operations against the Core frames, refusal paths and native exports.
 
 Interface review at `3edd9e848b9e3faded5a65b74f8b7ce3b1e3b8d1`: Reviewed repeated tuple forwarding and explicit assignments on both exits, and how the loop report names file and worker boundaries.
+
+Interface review at `2a863b4cedb2b8ffa57cf996244c458221f858f7`: Reviewed local type names, record defaults, ordered rules, sibling edits, both call exits and their proofs. Reviewed indexed lookups, worker placement, byte runs and fills, signed conversions and independent column and word reductions. Existing native signatures and storage layouts are unchanged. Four exact C provider names are newly reserved.
+
+Interface review at `664b7c1325d9f482792e572848a4be467ab083dc`: Reviewed local type names, record defaults, ordered rules, sibling edits, both call exits and their proofs. Reviewed indexed lookups, worker placement, byte runs and fills, signed conversions and independent column and word reductions. Existing native signatures and storage layouts are unchanged. Four exact C provider names are newly reserved.

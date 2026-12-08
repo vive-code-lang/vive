@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3edd9e848b9e3faded5a65b74f8b7ce3b1e3b8d1",
+  "reviewed_commit": "664b7c1325d9f482792e572848a4be467ab083dc",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19280,7 +19280,208 @@
     },
     {
       "path": "core/tests/integration/typed_lanes/channels.vive"
+    },
+    {
+      "path": "core/Vive/Core/Check/SlotNames.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ByteScan.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Lanes/Transfer.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/AssignmentRules.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/ResultRules.lean"
+    },
+    {
+      "path": "core/bench/slot-search/check.py"
+    },
+    {
+      "path": "core/std/byte_search.vive"
+    },
+    {
+      "path": "core/std/residue_window.vive"
+    },
+    {
+      "path": "core/tests/integration/ambient_f32/wide.c"
+    },
+    {
+      "path": "core/tests/integration/ambient_f32/wide.vive"
+    },
+    {
+      "path": "core/tests/integration/loop_affine/Plans.lean"
+    },
+    {
+      "path": "core/tests/integration/loop_affine/check.py"
+    },
+    {
+      "path": "core/tests/integration/loop_affine/kernels.vive"
+    },
+    {
+      "path": "core/tests/integration/loop_plans/Reference.lean"
+    },
+    {
+      "path": "core/tests/integration/loop_report.py"
+    },
+    {
+      "path": "core/tests/integration/ordered_loops.py"
+    },
+    {
+      "path": "core/tests/integration/ordered_loops/transfers.vive"
+    },
+    {
+      "path": "core/tests/integration/packages/ambient/client.c"
+    },
+    {
+      "path": "core/tests/integration/packages/ambient/client.vive"
+    },
+    {
+      "path": "core/tests/integration/packages/ambient/vive.toml"
+    },
+    {
+      "path": "core/tests/integration/packages/record-client.vive"
+    },
+    {
+      "path": "core/tests/integration/packed_predicates.py"
+    },
+    {
+      "path": "core/tests/integration/packed_predicates.vive"
+    },
+    {
+      "path": "core/tests/integration/scan_views.py"
+    },
+    {
+      "path": "core/tests/integration/source_forms/ordered_assignment.vive"
+    },
+    {
+      "path": "core/tests/unit/WordSSA.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CodeColumns/Scope/Source.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Codes/Lookup/Producer/Capture.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Actual.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Projection.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/File/Names/Initial.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/File/Names/Original.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Headers/Plan.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Linked/Program.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Logical/Dispatch.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Arguments/Stages.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Invocation.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Line.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/StorageOp/Prepared/Call.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/CoreSyntax/SystemOp/Scope.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Diagnostics/SourceRows/Calls.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Framed/Origin.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Optimization/Naming/Availability/Declarations.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Optimization/Naming/Availability/Footprint.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Optimization/Naming/Availability/Inputs.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Optimization/Naming/Dynamic/Ordinary.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Packages/Placement.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Lines/Projection/Bindings.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Lines/Projection/Prefix.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Lines/Projection/SourceRows.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Frames/Entries.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Frames/Nominals.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Headers/Exits.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/AssignmentRules.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Calls/Preservation.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Origin.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Provenance.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Region.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/ResultRules.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Retained/Capture.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Retained/Physical.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Retained/Replay.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Stack.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Static/Members.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Parser/Layout/Transform.lean"
+    },
+    {
+      "path": "proofs/lean/checks/Grammar.lean"
     }
   ],
-  "review_reason": "Reviewed repeated tuple forwarding and explicit assignments on both exits, and how the loop report names file and worker boundaries."
+  "review_reason": "Reviewed local type names, record defaults, ordered rules, sibling edits, both call exits and their proofs. Reviewed indexed lookups, worker placement, byte runs and fills, signed conversions and independent column and word reductions. Existing native signatures and storage layouts are unchanged. Four exact C provider names are newly reserved."
 }

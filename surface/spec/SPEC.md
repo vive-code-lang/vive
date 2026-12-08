@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.470 / contract 483.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3edd9e848b9e3faded5a65b74f8b7ce3b1e3b8d1`.
+> **Paired edition 0.1-draft.471 / contract 484.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `664b7c1325d9f482792e572848a4be467ab083dc`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2460,6 +2460,12 @@ logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", 
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
+assignment-destination = destination-names | frame-place, { ",", frame-place } ;
+assignment-rule = ( "_" | logical-condition ), "=>", logical-results ;
+ordered-assignment = assignment-destination, "=", NEWLINE, INDENT,
+                     assignment-rule, NEWLINE, { assignment-rule, NEWLINE }, DEDENT ;
+braced-assignment = assignment-destination, "=", "{", assignment-rule, ";", { assignment-rule, ";" }, "}" ;
+(* Only the last row may supply the unconditional '_' fallback. *)
 conditional-rule = logical-condition, "=>", logical-results ;
 (* The final value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A call resolved to one
@@ -2609,7 +2615,7 @@ logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { 
                  | "static", "let", family-parameter, "=", logical-value
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
@@ -2676,12 +2682,14 @@ record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-N
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 selected-field = CORE-NAME, "(", ( "*" | GROUP-TAIL, { GROUP-TAIL } ), ")", ":", place-type ;
 field-prefix = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ] ;
-record-field = field-prefix, ( place-field | selected-field ) ;
+field-initializer = "=", signed-integer ;
+record-field = field-prefix, ( place-field | selected-field ), [ field-initializer ] ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
 packed-field = CORE-NAME, ":", CORE-NAME, [ "[", INT, "]" ] ;
 (* The named static table or code family supplies field names in declaration order. *)
-struct-field = record-field | field-prefix, "..", CORE-NAME, ":", place-type ;
+struct-field = record-field | field-prefix, "..", CORE-NAME, ":", place-type, [ field-initializer ]
+             | default-fields, field-initializer ;
 struct-fields = struct-field, { struct-field }, [ default-fields ] | default-fields ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
@@ -2732,7 +2740,7 @@ braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, ";" ;
 lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;
-logical-statement = conditional-rule, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
+logical-statement = braced-assignment | conditional-rule, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"
                   | ( "break" | "continue" ), ";"
