@@ -223,11 +223,16 @@ def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) :
   let hasCode := fun name => (prepared.scope.codes.group? name).isSome || (imports.codes.group? name).isSome
   prepared.localNames.check imports.knowsType hasCall hasCode
 
+/-- Child projections use the imported layout and the current file's
+    names for the nested record. -/
+def Bodies.Context.initialShapes (ctx : Bodies.Context) (imports : FrameInterface) (prepared : FrameSource) :=
+  imports.shapes.withChildNames (ctx.calls.childNames prepared.scope.calls)
+
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
   prepared.checkNames imports
   let ctx := bodyContext file imports prepared retain
-  ctx.read source (imports.shapes.withChildNames (ctx.calls.childNames prepared.scope.calls))
+  ctx.read source (ctx.initialShapes imports prepared)
 
 /-- Recover Surface blocks while they still carry tokens or authored text. -/
 def embeddedBodies (source file : String) (scope : FrameInterface) : Except String (Module × Embedded) := do

@@ -206,7 +206,7 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
   let inputText := prepared.expansion.map (·.source) |>.getD source
   let ctx := Source.bodyContext (some path) imports prepared false
   let parsers ← readers ctx inputs prepared inputText plans
-  let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := imports.shapes}}
+  let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := ctx.initialShapes imports prepared}}
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
     let reads := if prepared.headers.contains row.number then

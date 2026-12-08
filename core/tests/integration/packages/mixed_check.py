@@ -864,7 +864,8 @@ fn choose(flag:word) -> out:word
 static table BoundsFields
   first, last
 struct Bounds ..BoundsFields:word
-private type Row = Bounds
+struct Window bounds(*):Bounds
+private type Row = Window
 signature: row:&Row
 signature Filter mask:word
 fragment CheckMask(v)
@@ -882,7 +883,8 @@ static for name scalar in [tiny u8, big word]
 '''
     first.write_text(source)
     (root / 'second.vive').write_text('imports first\nplaces item:word\nfn wide() -> n:word\n  expand Reply()\n')
-    (root / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\nsources=["first.vive","second.vive"]\n')
+    (root / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\nsources=["first.vive","second.vive"]\n'
+                                   '[dependencies]\nstd = { modules = ["slot_pool"] }\n')
 
     def span(before, after):
         start = source.index(before)
