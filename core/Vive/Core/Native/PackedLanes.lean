@@ -137,12 +137,13 @@ private def floatingWord (plan : Plan p) (arg : Arg → String) (w : WordRep) (v
   let x := inWidth plan arg w v
   if needsMix plan v then s!"({x} ^ {literal w "packed_env"})" else x
 
-private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value Value) : Option String :=
+private def scalar (plan : Plan p) (exactWords : Bool) (arg : Arg → String) (op : ScalarOp Value Value) : Option String :=
   let word := floatingWord plan arg
   let f := fun p v => s!"(({floatType p})({word (bitWidth p) v}))"
   match op with
   | .ofWord .binary64 a => do
-    let some repr := SignedLanes.binary64Input? (plan.wordCap a) | do
+    let cap := plan.wordCap a
+    let some repr := SignedLanes.binary64Input? (if exactWords then min cap binary64WordLimit else cap) | do
       guard plan.body.ambient
       let result := bits .binary64 (convert (word .word a) (floatType .binary64))
       -- Synthesized unsigned conversions may produce -0 when rounding down.
@@ -247,11 +248,11 @@ private def byteOrder (s : Span) (name size : String) : Array String :=
   let cell := name ++ "[i]"
   #[s!"      for (unsigned i = 0; i < {size}; ++i) {cell} = {orderedWord s.layout cell};"]
 
-private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
+private def expression (plan : Plan p) (exactWords : Bool) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
   | .imageRead .. | .read _ | .gather .. | .zeros .. | .trunc .. | .fromInt32 .. => none
   | .extent v => some (literal r (place v ++ ".len"))
-  | .scalar op => scalar plan arg op
+  | .scalar op => scalar plan exactWords arg op
   | .select t yes no => Id.run do
     if let some taken := plan.decideTest? t then
       return some (inWidth plan arg r (if taken then yes else no))
@@ -431,7 +432,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       body := body ++ byteOrder src raw size
       body := body.push s!"      const {ctype width} {n} = {convert raw (ctype width)};"
       continue
-    let rhs ← expression plan place arg width node <|> do
+    let rhs ← expression plan (early?.any (·.exactWords)) place arg width node <|> do
       -- A fitted zero bound includes the final lane used for writeback.
       guard (node matches .binary ..)
       guard (StoredWord.argBound fitted.get (.reg i) == 0)

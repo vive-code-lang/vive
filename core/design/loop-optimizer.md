@@ -1303,7 +1303,8 @@ that result can be negative.
   mode. A word below $2^k$ can round up to $2^k$, so the planner first
   uses the full proved width. If a later result needs a smaller bound,
   it retries with an exact $2^{53}$ input limit that the group tests
-  before conversion.
+  before conversion. The admitted group can then convert these nonnegative
+  words using a signed integer instruction.
 - With magnitude bounds $2^a$ and $2^b$, the product fits within
   $2^{a+b}$. Addition and subtraction need at most one extra bit over
   the larger operand. Division by a nonzero integer keeps the bound

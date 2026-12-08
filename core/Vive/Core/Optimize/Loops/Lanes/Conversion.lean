@@ -7,6 +7,7 @@ namespace Vive.Core.Loops.Lanes
 structure ConversionPreflight where
   first : Nat
   tests : Array Test
+  exactWords : Bool
 
 /-- Endpoints ±2^power are representable under every rounding mode. -/
 private structure Magnitude where
@@ -83,7 +84,7 @@ private def Plan.floatPreflight? (plan : Plan p) (full : Bool) (used : Array Boo
       guard (bound.power < min kind.power 63 && (kind.signed || bound.nonnegative))
     | .scalar _ | .fromInt32 .. | .trunc .. => none
     | other => guard (!(other.operands.any floating))
-  return ⟨first, tests⟩
+  return ⟨first, tests, !full⟩
 
 /-- Ambient conversions can round the full unsigned word. Retain the
     narrower input preflight when the wider bound would require a cast check. -/
