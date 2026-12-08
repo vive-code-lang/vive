@@ -23,15 +23,17 @@ inductive Batch where
   | fixed (length : Nat)
   | floating
   | checked (proof : QuotientPreflight)
+  | guarded
 
 def Batch.extent : Batch → String
   | .fitted n => n
   | .fixed n => toString n
   | .floating => "VV_IEEE_GROUP"
   | .checked _ => "lane_batch"
+  | .guarded => "lane_count"
 
 def Batch.capacity : Batch → String
-  | .checked _ => Batch.floating.extent
+  | .checked _ | .guarded => Batch.floating.extent
   | batch => batch.extent
 
 structure Grouping where
@@ -134,11 +136,12 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let mut lines := #[]
   let ⟨batch, tests, effects, _⟩ := schedule
   let prechecked := batch matches .checked _
+  let guarded := batch matches .guarded
   let count := batch.extent
   let fitted := schedule.direct
-  let writeDirect := fitted || prechecked
+  let writeDirect := fitted || prechecked || guarded
   let validating := !tests.isEmpty
-  let casts := effects.mayRefuse && !prechecked
+  let casts := effects.mayRefuse && !prechecked && !guarded
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let ⟨initial,source,captured⟩ := PackedLanes.inputs plan place arg "lane_env" (share && !casts)
@@ -158,7 +161,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     fromInt32 := fun p signed x =>
       scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
     truncWord := fun p k x =>
-      let arg := if prechecked then x else s!"{PackedLanes.validTrunc p k x} ? {x} : 0"
+      let arg := if casts then s!"{PackedLanes.validTrunc p k x} ? {x} : 0" else x
       s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({arg})",
     scalar := fun op => scalarExpression id id op,
     extent, term := SignedLanes.word narrow }
@@ -193,6 +196,11 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let cap := plan.operandCap e.storedWords
   let bounds := plan.wordBounds.get
   let choiceBounds := Thunk.mk fun _ => plan.operandBounds e.slots e.storedWords
+  -- The current lap has changed neither memory nor floating status.
+  -- Only advance past the preceding, fully published laps.
+  let check := fun valid => if guarded then
+    s!"        if (!{valid}) " ++ "{ lane_count = lane; break; }"
+    else s!"        lane_ok &= {valid};"
   let bindings? (used : Array Bool) (ws : Array (Nat × Value)) : Option (Array String) := Id.run do
     let mut terms := #[]
     let (live, folded) := SignedLanes.projections exprs plan cap used ws
@@ -203,9 +211,9 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
         if plan.checkConversion node then
           let value := exprs.value plan x
           let offset := if signed then signed32Offset value else value
-          terms := terms.push s!"        lane_ok &= ({offset} <= UINT32_MAX);"
+          terms := terms.push (check s!"({offset} <= UINT32_MAX)")
       if let .trunc p k x := node then
-        unless prechecked do terms := terms.push s!"        lane_ok &= {PackedLanes.validTrunc p k (exprs.value plan x)};"
+        unless prechecked do terms := terms.push (check (PackedLanes.validTrunc p k (exprs.value plan x)))
       if let .imageRead name count dst x := node then
         let some image := e.toModule.rowImage? name | return none
         if image.count != count then return none
@@ -330,6 +338,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines.push "      }"
   if let some view := effects.observeView then
     lines := lines.push s!"      VV_IEEE_OBSERVE_BYTES({source view});"
+  if guarded && !publish.isEmpty then
+    return some (lines ++ #["      if (lane_count) {"] ++ publish ++ #["      }"])
   return some (lines ++ publish)
 
 def boundPlace (e : Emitter) (plan : Plan e.proc) (i : Nat) : String :=
@@ -380,7 +390,8 @@ private def wholeRow? (e : Emitter) (plan : Plan e.proc) (schedule : Grouping)
 
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
-private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) (share : Bool) : String := Id.run do
+private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
+    (groups : Thunk Grouping) (share : Bool) : String := Id.run do
   let place := boundPlace e plan
   let arg := e.arg
   let idx := arg (.reg plan.counter)
@@ -407,7 +418,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     -- Stage a complete group for one contiguous commit. A shorter
     -- fixed range can write its cells without a partial record copy.
     let batch := if width == plan.groupWidth then Batch.fixed width else .fitted size
-    let some body := group? e plan writes {grouping plan with batch} (place := place) (share := share)
+    let some body := group? e plan writes {groups.get with batch} (place := place) (share := share)
       | return "{}"
     let advance := plan.cursors.map fun i => s!"      {place i} += {size};"
     return "if (" ++ gate ++ ") " ++ block (body ++ advance)
@@ -441,7 +452,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       lines := lines.push s!"    vv_copy_ordered({address dst none}, {address src none}, (size_t)(skip * {width}), {width}, false);"
     for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
     return block (lines.push "  }")
-  let schedule := grouping plan
+  let schedule := groups.get
   let fitted := schedule.direct
   let effects := schedule.effects
   let mask := plan.maskReduction?
@@ -464,12 +475,13 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     writes.filter fun w => e.proc.occupiedAt plan.header w.1
   -- A fitted map checks separation over the full prefix. Its integer
   -- operands stay valid from preflight through this group's writes.
-  let preflight? := if effects.mayRefuse && plan.fittedMap && !plan.hasGather &&
+  let mut schedule := schedule
+  if effects.mayRefuse && plan.fittedMap && !plan.hasGather &&
       plan.reductions.isEmpty && move.isNone && paired.isNone && schedule.period.isNone then
-    plan.quotientPreflight? (plan.termsFor schedule.tests) writes else none
-  let schedule := match preflight? with
-    | some proof => { schedule with batch := .checked proof }
-    | none => schedule
+    if effects.check == .beforeEffects && effects.observe.isEmpty && schedule.tests.isEmpty then
+      schedule := { schedule with batch := .guarded }
+    else if let some proof := plan.quotientPreflight? (plan.termsFor schedule.tests) writes then
+      schedule := { schedule with batch := .checked proof }
   let count := schedule.batch.extent
   let body? := group? e plan writes schedule mask place (paired := paired.isSome || packed)
     (move := move) (wholeRows := plan.independentPlanes e.admittedByteLoans)
@@ -485,7 +497,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     if check then lines := lines.push "  if (lane_count && !vv_ieee_admitted()) lane_count = 0;"
     let replay := fun lanes => if effects.mayRefuse then #["        break;"] else
       (group? e plan writes (schedule.replay lanes) (place := place)).getD #["        break;"]
-    if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans (e.admittedFP || check) replay share then
+    if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans
+        (e.admittedFP || check) replay effects.check share then
       -- Some casts require an explicit vector operation. On other
       -- targets fall through to the original checked loop.
       if body?.isNone then
@@ -518,16 +531,22 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       if let some whole := wholeRow? e plan schedule ordinary then return block whole
     return ordinary.get
   else
-    let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
+    -- In a fitted lap every read precedes the stores. A single ordered
+    -- window therefore preserves even a write into the next lap's input.
+    let orderedStore := (schedule.batch matches .guarded) && plan.body.stores.size == 1
+    let separate := if orderedStore then [] else
+      plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
     let checked := schedule.batch matches .checked _
     let full := s!"lane_count >= {schedule.batch.capacity}"
     let active := if checked then "lane_count" else full
     let guard := String.intercalate " && " ([full] ++ controls ++ separate)
-    lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while ({active})" ++ " {"]
+    lines := lines.push ("  if (" ++ guard ++ ") {")
+    unless schedule.batch matches .guarded do lines := lines.push (s!"    while ({active})" ++ " {")
     if checked then lines := lines.push (bounded schedule.batch.capacity)
   lines := lines ++ body ++ cursors count
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
-  else unless fitted do lines := lines ++ #[s!"      lane_count -= {count};", "    }"]
+  else unless fitted || (schedule.batch matches .guarded) do
+    lines := lines ++ #[s!"      lane_count -= {count};", "    }"]
   lines := lines.push "  }"
   if fallback then lines := lines.push "#endif"
   -- A total map needs no further checks inside its clipped range. For
@@ -544,8 +563,13 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     unit. Other targets still consume the checked, ordered lane schedule. -/
 def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : String := Id.run do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let orderedBody := ordered e plan writes share
+  let groups := Thunk.mk fun _ => grouping plan
+  let orderedBody := ordered e plan writes groups share
   let minimum := max minimum (plan.compactionWidth?.getD 0)
+  -- Both floating paths require a full group before they can take a
+  -- checked conversion. Skip clipping and separation on shorter rows.
+  let minimum := if plan.hasFloat && plan.fittedMap && groups.get.effects.mayRefuse then
+    max minimum (PackedLanes.mapLanes plan) else minimum
   let covered := match plan.mapExtent with
     | .batch n _ => n
     | _ => 1

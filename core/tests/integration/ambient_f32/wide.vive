@@ -191,6 +191,19 @@ fn row_signed_cast(a:bytes, b:bytes, edit out:mutbytes, count:word)
     offset = i <<% 3
     out.u64le[offset] = ambient_f64_trunc_i64(a.f64le[offset])?
 
+fn row_signed_shifted(edit bank:mutbytes, dst count:word)
+  for i in 0..count
+    offset = i <<% 3
+    bank.u64le[dst +% offset] = ambient_f64_trunc_i64(bank.f64le[offset])?
+
+fn row_mixed_cast(a:bytes, b:bytes, edit out:mutbytes, count:word)
+  for i in 0..count
+    offset = i <<% 3
+    x := a.f64le[offset]
+    left = ambient_f64_trunc_i64(x)?
+    right = ambient_f64_trunc_u64(x)?
+    out.u64le[offset] = left +% right
+
 fn row_integer(a:bytes, b:bytes, edit out:mutbytes, count:word)
   let units delta value:f64
   for i in 0..count

@@ -164,7 +164,8 @@ typedef bool integer_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8
 
 extern bool vive_row_discarded(const uint8_t *, size_t, uint64_t);
 extern bool vive_row_quotient_shifted(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
-extern integer_row vive_row_signed_quotient, vive_row_signed_cast;
+extern bool vive_row_signed_shifted(uint8_t *, size_t, uint64_t, uint64_t);
+extern integer_row vive_row_signed_quotient, vive_row_signed_cast, vive_row_mixed_cast;
 extern integer_row vive_row_filtered, vive_row_choice, vive_row_quotient, vive_row_integer, vive_row_i32, vive_row_u32;
 
 enum { LANES = 33 };
@@ -311,6 +312,20 @@ void check_cost(void) {
     compare_row(vive_row_signed_cast,a,b,LANES,LANES,17);
     encode(a[17], raw64(-0x1p63) + 1);
     compare_row(vive_row_signed_cast,a,b,LANES,LANES,17);
+
+    /* Each zero replaces the next input before its conversion can refuse. */
+    encode(a[0],0);
+    memset(expected,0,sizeof(expected));
+    assert(vive_row_signed_shifted(*a,sizeof(a),8,LANES-1));
+    assert(!memcmp(a,expected,sizeof(a)));
+
+    /* A second conversion refuses. Only earlier conversions may set inexact. */
+    for (unsigned i=0; i<LANES; ++i) encode(a[i], raw64(1.0));
+    encode(a[17], raw64(-2.0));
+    encode(a[18], raw64(0.25));
+    compare_row(vive_row_mixed_cast,a,b,LANES,LANES,17);
+    encode(a[17], raw64(-2.5));
+    compare_row(vive_row_mixed_cast,a,b,LANES,LANES,17);
 
     for (int sign=0; sign<=1; ++sign) {
         integer_row *op = sign ? vive_row_i32 : vive_row_u32;

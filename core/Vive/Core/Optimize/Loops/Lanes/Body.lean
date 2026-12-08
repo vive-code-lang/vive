@@ -1032,10 +1032,20 @@ private inductive Demand where
   | stored (view : Nat)
   deriving Inhabited
 
+/-- Position of the last potentially refusing conversion with respect
+    to the first observable floating operation in one lap. -/
+inductive ConversionCheck where
+  | none
+  | beforeEffects
+  | afterEffects
+  deriving BEq
+
 structure FloatingEffects where
-  mayRefuse : Bool := false
+  check : ConversionCheck := .none
   observe : Array Nat := #[]
   observeView : Option Nat := none
+
+def FloatingEffects.mayRefuse (effects : FloatingEffects) := effects.check != .none
 
 def FloatingEffects.staged (effects : FloatingEffects) : Bool :=
   effects.mayRefuse || !effects.observe.isEmpty
@@ -1080,7 +1090,8 @@ def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
     let i := body.terms.size - 1 - n
     let node := body.terms[i]!
     if node.changesFPStatus then
-      if plan.checkConversion node then effects := {effects with mayRefuse := true}
+      if effects.mayRefuse then effects := {effects with check := .afterEffects}
+      else if plan.checkConversion node then effects := {effects with check := .beforeEffects}
       match used[i]! with
       | .dead => effects := {effects with observe := effects.observe.push i}
       | .stored view => effects := {effects with observeView := some view}

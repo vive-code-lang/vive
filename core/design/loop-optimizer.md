@@ -1147,6 +1147,15 @@ these fast paths go back to the original checked operation. For
 example, truncating $-0.75$ to an unsigned integer still gives zero.
 [Admission proofs](../Vive/IEEE/TruncationBounds.lean)
 
+When the last conversion check comes before the first floating effect,
+the ordinary loop can test, convert and publish one cell at a time.
+If the test fails, it resumes the checked loop at that cell. The packed
+loop tests all the encodings before converting them. Neither needs to
+roll back earlier arithmetic. If the ordinary loop reads before writing
+one output stream, it preserves even a write into the next cell's input.
+Only the packed loop then needs to check for overlap. Short inputs skip
+group setup.
+
 For a chain of binary64 divisions ending in a word conversion, the
 [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can often decide
 whether to replay from the original integers alone.

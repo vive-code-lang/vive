@@ -208,7 +208,7 @@ private def extent (lanes : Nat) :=
 
 /-- When even half the record exceeds a natural batch, work in squares.
     Otherwise leave the compiler a full group to vectorize. -/
-private def mapLanes (plan : Plan p) : Nat := Id.run do
+def mapLanes (plan : Plan p) : Nat := Id.run do
   let batch := Thunk.mk fun _ => plan.naturalBatch
   for read in plan.body.reads do
     if !read.contiguous then
@@ -319,7 +319,8 @@ private inductive LastCheck where
 /-- The fitted prefix covers every memory access. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
 def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (replay : Unit → Array String) (share := false) (lanes := PackedTranspose.recordLanes) :
+    (replay : Unit → Array String) (share := false) (lanes := PackedTranspose.recordLanes)
+    (checkedFirst := false) :
     Option (String × Array String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let size := extent lanes
@@ -458,9 +459,10 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       body := body.extract 0 i
     let save := if saveErrno then " const int saved_errno = errno;" else ""
     let restore := if saveErrno then " errno = saved_errno;" else ""
-    if early?.isNone then lines := lines.push ("      const vv_ieee_status status = vv_ieee_status_read();" ++ save)
+    let speculative := early?.isNone && !(checkedFirst && (lastCheck matches .cast ..))
+    if speculative then lines := lines.push ("      const vv_ieee_status status = vv_ieee_status_read();" ++ save)
     lines := lines ++ #["      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {"]
-    if early?.isNone then lines := lines.push ("        vv_ieee_status_restore(status);" ++ restore)
+    if speculative then lines := lines.push ("        vv_ieee_status_restore(status);" ++ restore)
     lines := lines ++ replay () ++ #["      } else {"] ++ success
   else lines := lines ++ body
   for (dst,result) in fields, outType in outputs do
@@ -485,10 +487,11 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   return (target,lines)
 
 def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans admittedFP : Bool) (replay : Nat → Array String) (share := false) : Option (String × String) := do
+    (admittedByteLoans admittedFP : Bool) (replay : Nat → Array String) (check : ConversionCheck)
+    (share := false) : Option (String × String) := do
   let lanes := mapLanes plan
   let size := extent lanes
-  let (target,body) ← group? plan writes place arg (fun () => replay lanes) share lanes
+  let (target,body) ← group? plan writes place arg (fun () => replay lanes) share lanes (check == .beforeEffects)
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
   -- A deterministic entry admits its controls before any source effect
   -- and restores them across foreign calls, including protected links.
