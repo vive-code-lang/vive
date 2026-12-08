@@ -29,8 +29,7 @@ fragment OutwardDirection negative away=away
 # rounding mask. Smaller magnitudes use the signed zero or one below.
 fragment RoundIntegralBits precision fraction flush canonical bits:word direction:word value local .. sign normal inf nan one bias neg mag away
   expand BinaryFloatParts precision fraction word bits ..
-  field = sign | (sign - 1)
-  shift = min((mag -% one) & field, fraction << fraction) >> fraction
+  shift = min((mag -% one) >> fraction, fraction)
   mask = (normal - 1) >> shift
   expand OutwardDirection neg away
   threshold = if flush then normal else 1
@@ -42,7 +41,7 @@ fragment RoundIntegralBits precision fraction flush canonical bits:word directio
     ties_up = !even || (mag & (mask + 1))
     adjustment = (mask + ties_up) >> 1
     small = one * (mag >= one - normal + even)
-  rounded = (bits +% adjustment) & (field ^ mask)
+  rounded = (bits +% adjustment) & ((sign | (sign - 1)) ^ mask)
   value = if mag < one then (bits & sign) | small else rounded
   if canonical && mag > inf then value = nan
 
