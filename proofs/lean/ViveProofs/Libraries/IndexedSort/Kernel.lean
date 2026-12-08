@@ -20,6 +20,8 @@ structure Helpers (p : Checked) where
   heap : Target p
   sift : Target p
   cmp : Target p
+  reference : Target p
+  shape : ObjectShape
   swapAt : Target p
   credit : Target p
   scale : Target p
@@ -33,11 +35,13 @@ def helpers? (p : Checked) (q : CheckedProc) : Option (Helpers p) := do
   let pivot ← target p partition.proc 6
   let heap ← target p quick.proc 27
   let sift ← target p heap.proc 7
-  let cmp ← target p insertion.proc 10
-  let swapAt ← target p insertion.proc 19
-  let credit ← target p insertion.proc 16
+  let cmp ← target p direction.proc 4
+  let reference ← target p cmp.proc 7
+  let .step (.object (.read _ _ _ shape)) .. ← cmp.proc.code[2]? | none
+  let swapAt ← target p q 17
+  let credit ← target p insertion.proc 10
   let scale ← target p credit.proc 1
-  return ⟨leaf,insertion,direction,quick,partition,pivot,heap,sift,cmp,swapAt,credit,scale⟩
+  return ⟨leaf,insertion,direction,quick,partition,pivot,heap,sift,cmp,reference,shape,swapAt,credit,scale⟩
 
 def sortCode (h : Helpers p) : List Instr :=
   [.step (.set 13 (.lit 0)) 1 1,
@@ -131,8 +135,69 @@ def insertionBody (cmpPrefix swapPrefix : List Nat) (cmp credit exchange : Strin
    .ret true,
    .ret false]
 
-def insertionCode (h : Helpers p) :=
-  insertionBody [0] [0] h.cmp.name h.credit.name h.swapAt.name
+def cmpCode (sh : ObjectShape) (callee : String) : List Instr :=
+  [.step (.set 8 (.reg 1)) 1 1,
+   .step (.set 9 (.reg 2)) 2 2,
+   .step (.object (.read 4 0 (.reg 1) sh)) 3 9,
+   .step (.object (.read 5 0 (.reg 2) sh)) 4 9,
+   .step (.borrow 6 4 { indirect := false, fieldsRev := [] }) 5 5,
+   .step (.borrow 7 5 { indirect := false, fieldsRev := [] }) 6 6,
+   .step (.set 3 (.lit 1)) 7 7,
+   .step (.call callee [] [6, 7, 3] []) 10 10,
+   .ret true,
+   .ret false,
+   .step (.endLoans [6, 7]) 11 11,
+   .jump 8]
+
+def swapCode (sh : ObjectShape) : List Instr :=
+  [.step (.set 5 (.reg 1)) 1 1,
+   .step (.set 6 (.reg 2)) 2 2,
+   .step (.object (.read 3 0 (.reg 1) sh)) 3 7,
+   .step (.object (.read 4 0 (.reg 2) sh)) 4 7,
+   .step (.object (.write 0 (.reg 1) 4 sh)) 5 7,
+   .step (.object (.write 0 (.reg 2) 3 sh)) 6 7,
+   .ret true,
+   .ret false]
+
+def insertionCode (h : Helpers p) : List Instr :=
+  [.step (.set 5 (.lit 0)) 1 1,
+   .step (.bin .add 6 (.reg 1) (.lit 1)) 2 2,
+   .step (.cmp .lt (.reg 6) (.reg 2)) 3 33,
+   .step (.object (.read 7 0 (.reg 6) h.shape)) 4 35,
+   .step (.bin .sub 8 (.reg 6) (.reg 1)) 5 5,
+   .step (.set 9 (.lit (if h.shape.plain then 1 else 0))) 6 6,
+   .step (.cmp .eq (.reg 9) (.lit 0)) 9 7,
+   .step (.bin .add 10 (.reg 8) (.lit 1)) 8 8,
+   .jump 12,
+   .step (.clear 11) 10 10,
+   .step (.call h.credit.name [] [8, 11] []) 11 11,
+   .step (.set 10 (.reg 11)) 12 12,
+   .step (.set 12 (.reg 6)) 13 13,
+   .step (.cmp .lt (.reg 1) (.reg 12)) 14 31,
+   .step (.bin .sub 13 (.reg 12) (.lit 1)) 15 15,
+   .step (.object (.read 14 0 (.reg 13) h.shape)) 16 35,
+   .step (.borrow 15 7 { indirect := false, fieldsRev := [] }) 17 17,
+   .step (.borrow 16 14 { indirect := false, fieldsRev := [] }) 18 18,
+   .step (.set 17 (.lit 1)) 19 19,
+   .step (.call h.reference.name [] [15, 16, 17] []) 36 36,
+   .step (.cmp .eq (.reg 17) (.lit 0)) 22 21,
+   .jump 31,
+   .step (.cmp .eq (.reg 3) (.lit 0)) 26 23,
+   .step (.cmp .le (.reg 10) (.reg 5)) 24 26,
+   .step (.set 4 (.lit 0)) 25 25,
+   .ret true,
+   .step (.bin .add 5 (.reg 5) (.reg 3)) 27 27,
+   .step (.object (.write 0 (.reg 12) 14 h.shape)) 28 35,
+   .step (.object (.write 0 (.reg 13) 7 h.shape)) 29 35,
+   .step (.set 12 (.reg 13)) 30 30,
+   .jump 13,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 32 32,
+   .jump 2,
+   .step (.set 4 (.lit 1)) 34 34,
+   .ret true,
+   .ret false,
+   .step (.endLoans [15, 16]) 37 37,
+   .jump 20]
 
 def creditBody (scale : String) : List Instr :=
   [.step (.set 6 (.reg 0)) 1 1,
@@ -328,7 +393,7 @@ structure Kernel (p : Checked) (q : CheckedProc) where
   sort : Body q (sortCode h) 14
   leaf : Body h.leaf.proc (leafCode h) 3
   scale : Body h.scale.proc scaleCode 0
-  insertion : Body h.insertion.proc (insertionCode h) 10
+  insertion : Body h.insertion.proc (insertionCode h) 13
   credit : Body h.credit.proc (creditCode h) 5
   direction : Body h.direction.proc (directionCode h) 4
   quick : Body h.quick.proc (quickCode h) 13
@@ -342,7 +407,7 @@ def kernel? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel
   let sort ← body? q (sortCode h) 14
   let leaf ← body? h.leaf.proc (leafCode h) 3
   let scale ← body? h.scale.proc scaleCode 0
-  let insertion ← body? h.insertion.proc (insertionCode h) 10
+  let insertion ← body? h.insertion.proc (insertionCode h) 13
   let credit ← body? h.credit.proc (creditCode h) 5
   let direction ← body? h.direction.proc (directionCode h) 4
   let quick ← body? h.quick.proc (quickCode h) 13

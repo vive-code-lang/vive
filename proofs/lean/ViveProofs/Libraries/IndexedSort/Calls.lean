@@ -57,18 +57,94 @@ theorem Three.lower (cmp : Three o x y r) (lt : r = 0) : o.le x y := cmp.left (b
 abbrev View.compared (v : View α) (m : Memory) (i j : Nat) (r : UInt64) :=
   Three v.order (v.read m i) (v.read m j) r
 
-/-- Each helper is an actual call on the selected graph. Comparisons read
-    only. A successful exchange interchanges precisely its two objects.
-    Both helpers can report an ordinary refusal before changing memory. -/
+def View.window (v : View α) (h : Helpers p) : ViveProofs.Objects.Window := ⟨h.shape, v.handle⟩
+
+def View.get (v : View α) (h : Helpers p) (m : Memory) (i : Nat) := (v.window h).get m (v.pos i)
+
+def View.writePair (v : View α) (h : Helpers p) (m : Memory) (i j : Nat) (x y : Value) :=
+  let w := v.window h
+  w.set (w.set m (v.pos i) y) (v.pos j) x
+
+/-- The element-level obligations for the decoded view. The sort can
+    compare two retained keys and complete their exchange in storage. -/
 structure Access (p : Checked) (pol : RunPolicy) (h : Helpers p) (v : View α) : Prop where
-  cmp : ∀ m i j, v.ready m → i < v.n → j < v.n →
+  cmpBody : Body h.cmp.proc (cmpCode h.shape h.reference.name) 6
+  swapBody : Body h.swapAt.proc (swapCode h.shape) 4
+  sized : (v.window h).n < UInt64.size
+  index : ∀ {i}, i < v.n → v.pos i < (v.window h).n
+  refuse : ∀ {m i}, v.ready m → i < v.n → v.get h m i = none → v.mayRefuse
+  compareKeys : ∀ {m i j x y}, v.get h m i = some x → v.get h m j = some y →
+    ∃ fuel r, Returns p pol fuel (Machine.frame h.reference.proc (pair x y 1)) m true (pair x y r) m ∧
+      v.compared m i j r
+  writePair : ∀ {m i j x y}, v.ready m → i < v.n → j < v.n →
+    v.get h m i = some x → v.get h m j = some y →
+    let t := v.writePair h m i j x y
+    v.ready t ∧ v.read t = swap (v.read m) i j ∧ v.get h t j = some x
+
+private def bank (v : View α) (i j : Nat) : Bank :=
+  ((Bank.empty.set 0 v.slot).set 1 (reg (v.pos i))).set 2 (reg (v.pos j))
+
+theorem Access.cmp (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i < v.n) (right : j < v.n) :
     ∃ fuel r, Returns p pol fuel (Machine.frame h.cmp.proc (v.cmpArgs i j none)) m r.isSome (v.cmpArgs i j r) m ∧
       match r with
       | none => v.mayRefuse
-      | some a => v.compared m i j a
-  swapAt : ∀ m i j, v.ready m → i < v.n → j < v.n →
+      | some raw => v.compared m i j raw := by
+  suffices proof : Produces p pol (Machine.frame h.cmp.proc (v.cmpArgs i j none)) m (fun ok out t =>
+      ∃ r, ok = r.isSome ∧ out = v.cmpArgs i j r ∧ t = m ∧
+        match r with
+        | none => v.mayRefuse
+        | some raw => v.compared m i j raw) by
+    obtain ⟨fuel,_,_,_,ran,r,rfl,rfl,rfl,post⟩ := proof
+    exact ⟨fuel,r,ran,post⟩
+  let w := v.window h
+  refine Produces.start a.cmpBody (s := bank v i j) (n := 10) ?_ rfl
+  refine At.write (a.cmpBody.site 0) 8 (v.pos i).toUInt64 rfl ?_
+  refine At.write (a.cmpBody.site 1) 9 (v.pos j).toUInt64 rfl ?_
+  refine At.load w (a.cmpBody.site 2) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
+  rotate_left
+  · intro bad
+    exact At.finish (a.cmpBody.site 9) (v.cmpArgs i j none) rfl ⟨none,rfl,rfl,rfl,a.refuse valid left bad⟩
+  intro x hx
+  refine At.load w (a.cmpBody.site 3) rfl rfl (fun _ => rfl) (a.index right) a.sized ?_ ?_
+  rotate_left
+  · intro bad
+    exact At.finish (a.cmpBody.site 9) (v.cmpArgs i j none) rfl ⟨none,rfl,rfl,rfl,a.refuse valid right bad⟩
+  intro y hy
+  refine At.borrow (a.cmpBody.site 4) x rfl ?_
+  refine At.borrow (a.cmpBody.site 5) y rfl ?_
+  refine At.write (a.cmpBody.site 6) 3 1 rfl ?_
+  obtain ⟨fuel,r,ran,ordered⟩ := a.compareKeys (i := i) (j := j) hx hy
+  refine At.call h.reference (a.cmpBody.site 7) (·.put 3 r) ran rfl (by exact Nat.le_refl 3)
+    (restore_set (by simp) rfl) ?_
+  refine At.endLoans (a.cmpBody.site 10) rfl (At.jump (a.cmpBody.site 11) ?_)
+  refine At.finish (a.cmpBody.site 8) (v.cmpArgs i j (some r)) rfl ⟨some r,rfl,rfl,rfl,?_⟩
+  exact ordered
+
+theorem Access.swapAt (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i < v.n) (right : j < v.n) :
     ∃ fuel ok t, Returns p pol fuel (Machine.frame h.swapAt.proc (v.swapArgs i j)) m ok (v.swapArgs i j) t ∧
-      if ok then v.ready t ∧ v.read t = swap (v.read m) i j else t = m ∧ v.mayRefuse
+      if ok then v.ready t ∧ v.read t = swap (v.read m) i j else t = m ∧ v.mayRefuse := by
+  suffices proof : Produces p pol (Machine.frame h.swapAt.proc (v.swapArgs i j)) m (fun ok out t =>
+      out = v.swapArgs i j ∧ if ok then v.ready t ∧ v.read t = swap (v.read m) i j else t = m ∧ v.mayRefuse) by
+    obtain ⟨fuel,ok,_,after,ran,rfl,post⟩ := proof
+    exact ⟨fuel,ok,after,ran,post⟩
+  let w := v.window h
+  refine Produces.start a.swapBody (s := bank v i j) (n := 7) ?_ rfl
+  refine At.write (a.swapBody.site 0) 5 (v.pos i).toUInt64 rfl ?_
+  refine At.write (a.swapBody.site 1) 6 (v.pos j).toUInt64 rfl ?_
+  refine At.load w (a.swapBody.site 2) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
+  rotate_left
+  · intro bad
+    exact At.finish (a.swapBody.site 7) (v.swapArgs i j) rfl ⟨rfl,rfl,a.refuse valid left bad⟩
+  intro x hx
+  refine At.load w (a.swapBody.site 3) rfl rfl (fun _ => rfl) (a.index right) a.sized ?_ ?_
+  rotate_left
+  · intro bad
+    exact At.finish (a.swapBody.site 7) (v.swapArgs i j) rfl ⟨rfl,rfl,a.refuse valid right bad⟩
+  intro y hy
+  refine At.store w (a.swapBody.site 4) (value := y) rfl rfl rfl (a.index left) a.sized ?_
+  refine At.store w (a.swapBody.site 5) (value := x) rfl rfl rfl (a.index right) a.sized ?_
+  obtain ⟨ready,same,_⟩ := a.writePair valid left right hx hy
+  exact At.finish (a.swapBody.site 6) (v.swapArgs i j) rfl ⟨rfl,ready,same⟩
 
 variable {v : View α} {s : Bank}
 
@@ -155,23 +231,37 @@ theorem Band.swapArgs (i j) : (h.focus initial).swapArgs i j = v.swapArgs (i+lo)
   rw [View.swapArgs,View.swapArgs,h.pos,h.pos]
   rfl
 
+theorem Band.get (g : Helpers p) (m) (i : Nat) :
+    (h.focus initial).get g m i = v.get g m (i+lo) := by
+  rw [View.get,View.get,h.pos]
+  rfl
+
+theorem Band.writePair (g : Helpers p) (m) (i j : Nat) (x y : Value) :
+    (h.focus initial).writePair g m i j x y = v.writePair g m (i+lo) (j+lo) x y := by
+  unfold View.writePair
+  rw [h.pos,h.pos]
+  rfl
+
 theorem Band.access (a : Access p pol g v) : Access p pol g (h.focus initial) := by
-  constructor
-  · intro m i j ready left right
-    obtain ⟨fuel,r,run_,result⟩ := a.cmp _ _ _ ready.1 (h.abs left) (h.abs right)
-    refine ⟨fuel,r,?_,?_⟩
-    · simpa only [h.cmp] using run_
-    · cases r <;> exact result
-  · intro m i j ready left right
-    obtain ⟨fuel,ok,t,run_,result⟩ := a.swapAt _ _ _ ready.1 (h.abs left) (h.abs right)
-    refine ⟨fuel,ok,t,?_,?_⟩
-    · simpa only [h.swapArgs] using run_
-    · cases ok with
-      | false => exact result
-      | true =>
-        have front := ready.2.swap (i := i+lo) (j := j+lo) (by omega) (by omega)
-        rw [←result.2] at front
-        exact ⟨⟨result.1,front⟩,(congrArg (shift · lo) result.2).trans (shift_swap _ _ _ _)⟩
+  refine ⟨a.cmpBody,a.swapBody,a.sized,?_,?_,?_,?_⟩
+  · intro i index
+    rw [h.pos]
+    exact a.index (h.abs index)
+  · intro m i ready inside bad
+    rw [h.get] at bad
+    exact a.refuse ready.1 (h.abs inside) bad
+  · intro m i j x y hx hy
+    rw [h.get] at hx hy
+    exact a.compareKeys hx hy
+  · intro m i j x y ready left right hx hy
+    rw [h.get] at hx hy
+    obtain ⟨valid,same,kept⟩ := a.writePair ready.1 (h.abs left) (h.abs right) hx hy
+    have front := ready.2.swap (i := i+lo) (j := j+lo) (by omega) (by omega)
+    rw [←same] at front
+    rw [h.writePair]
+    refine ⟨⟨valid,front⟩,(congrArg (shift · lo) same).trans (shift_swap _ _ _ _),?_⟩
+    rw [h.get]
+    exact kept
 
 theorem Band.restore (valid : (h.focus initial).ready t)
     (changed : Moves (h.focus initial).n ((h.focus initial).read initial) ((h.focus initial).read t)) :

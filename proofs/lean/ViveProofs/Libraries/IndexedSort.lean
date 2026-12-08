@@ -46,8 +46,12 @@ caller taking a mutable byte window and an element count.
 
 `Kernel.run` composes proofs of the selected control workers. Small
 ranges use insertion. A direction scan on a larger range can finish
-or reverse it. The repair pass charges at most `8 + (n-1)/16`
-exchanges. If it exhausts its credit, the initial partition depth is
+or reverse it. The repair pass retains the incoming key between
+exchanges. When every scalar field accepts all bit patterns, it allows
+one exchange per inspected resident, up to `n` in total. A layout
+with restricted fields allows `8 + (n-1)/16` exchanges, preserving
+the position at which it switches to partitioning on malformed input.
+If the pass exhausts its credit, the initial partition depth is
 `2 * Nat.log2 n`, at most 126. `Pivot.run` selects a median of three
 original indices. `Partition.run` proves the ordering properties of all
 three groups, including the equal interval. `Quick.run` orders either

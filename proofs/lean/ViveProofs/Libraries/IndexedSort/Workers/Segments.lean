@@ -27,13 +27,13 @@ theorem Band.input_eq {part : Band v lo hi} : Repair.args (part.focus m) probe s
   rw [part.start,part.stop]
   rfl
 
-abbrev Inserted (v : View α) := Repaired v.order
+abbrev Inserted (h : Helpers p) (v : View α) := Repaired h.shape.plain v.order
 
 include a part in
 theorem Kernel.insertRange (ready : v.ready m) (safe : v.pos (lo+1) < UInt64.size) (probe : Bool) :
     ∃ fuel st t, Returns p pol fuel (Machine.frame g.h.insertion.proc (inputs v lo hi probe none)) m
       st.ok (inputs v lo hi probe st.signal) t ∧ v.ready t ∧ (st = .refused → v.mayRefuse) ∧
-        Inserted v lo hi probe (v.read m) st (v.read t) := by
+        Inserted g.h v lo hi probe (v.read m) st (v.read t) := by
   have size : (part.focus m).pos 1 < UInt64.size := by rw [part.pos,Nat.add_comm 1 lo]; exact safe
   obtain ⟨fuel,_,_,t,run_,st,used,rfl,rfl,valid,allow,pass⟩ :=
     Repair.run (testing := probe) g (part.access a) size (part.first ready)

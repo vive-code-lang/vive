@@ -44,8 +44,32 @@ fn swap_at<T>(child, val a b)
 
 arithmetic wrapping
 
-private fn insertion<T:ord> edit child val base end probing -> complete
-  expand IndexedInsertion child view_compare_at view_swap_at
+# Keep the incoming key through its entire insertion. Complete each exchange
+# before reading the next predecessor, including on a partially valid view.
+private fn insertion<T:ord> edit child, base end probing:word -> complete
+  moved = 0
+  i = base + 1
+  while i < end
+    key := child[i]
+    # A plain layout can repair one misplaced resident in a linear pass.
+    progress = i - base
+    budget = if all_bits_valid<T>() then progress + 1 else order_repair_credit(progress)?
+    j = i
+    while base < j
+      before = j - 1
+      prior := child[before]
+      a = &key
+      b = &prior
+      let order
+      ref.cmp order a b
+      if order break
+      if probing && moved >= budget return 0
+      moved += probing
+      view.write child j prior ?
+      view.write child before key ?
+      j = before
+    i++
+  return 1
 
 # Select the middle of three keys. Ties follow the given position order.
 fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot

@@ -27,7 +27,7 @@ private def inserting (v : Region w) (data : Storage) (testing : Bool) (i j used
 
 def result (v : Region w) (testing : Bool) (i j spent : Nat) (start : Storage) (m : Memory) : Post := fun ok out after =>
   ∃ status total last, after = m ∧ ok = status.ok ∧ out = args v last testing status.signal ∧ v.ready last ∧ (ok = false → w.mayRefuse) ∧
-    Pass w.order v.n testing i j spent (v.read start) status (v.read last) total
+    Pass false w.order v.n testing i j spent (v.read start) status (v.read last) total
 
 private abbrev PC (g : Engine p) (pol : RunPolicy) := At p pol g.insertion.proc 18
 
@@ -90,7 +90,7 @@ private theorem shift (ready : v.ready data) (pos : k+1 ≤ i) (budget : used < 
   · intro halt
     refine At.write (g.insertion_.site 26) 7 0 rfl ?_
     exact At.finish (g.insertion_.site 27) (args v data true (word 0)) rfl
-      ⟨.stopped,used,data,rfl,rfl,rfl,ready,by simp,.stopped rfl range earlier (by omega)⟩
+      ⟨.stopped,used,data,rfl,rfl,rfl,ready,by simp,.stopped rfl range earlier (by change credit i ≤ used; omega)⟩
 
 include a range in
 private theorem inner (next : Next g pol v testing i m) {j used : Nat} {data : Storage} (pos : j ≤ i)
@@ -163,7 +163,7 @@ theorem pass {lo hi : Nat} (order : lo ≤ hi) (limit : hi ≤ w.n) (safe : lo+1
     (valid : w.Valid xs) (probe : Bool) :
     ∃ fuel st ys, Returns p pol fuel (Machine.frame g.insertion.proc (fields w xs lo hi probe none)) m
       st.ok (fields w ys lo hi probe st.signal) m ∧ w.Valid ys ∧ (st = .refused → w.mayRefuse) ∧
-        Repaired w.order lo hi probe (w.read xs) st (w.read ys) := by
+        Repaired false w.order lo hi probe (w.read xs) st (w.read ys) := by
   let v : Region w := ⟨xs,lo,hi-lo,by omega⟩
   have start : v.pos 0 = lo := Nat.zero_add _
   have stop : v.pos v.n = hi := Nat.sub_add_cancel order

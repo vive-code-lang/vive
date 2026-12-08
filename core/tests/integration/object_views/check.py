@@ -250,6 +250,11 @@ def main():
             sort(encoded(rows), (len(rows),), len(rows), encoded(sorted(rows)))
         bad = (0, 0, 8000000001)
         sort(encoded(records[:2] + [bad]), (3,), None, encoded(records[1::-1] + [bad]))
+        # The leading key spends the restricted layout's repair allowance.
+        # The following partition sees the malformed endpoint before writing.
+        rows = [records[0]] + [(1, i, i) for i in range(16)] + [bad]
+        after = rows[1:9] + rows[:1] + rows[9:]
+        sort(encoded(rows), (len(rows),), None, encoded(after))
         middle = byte_probe(dll, 'middle_key', word, word, word, word)
         data = encoded([(2, 1, 0), (2, 1, 1), (2, 3, 2)])
         middle(data, (0, 1, 2), 1, data)

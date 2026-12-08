@@ -15,6 +15,18 @@ ties `rows` to the actual input, including through a type alias.
 
 For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
+To sort a mutable view in place, import `std/view_sort.vive` and call
+`view_sort_unstable(edit rows)?`. Equal values may change places. The
+sorter keeps the incoming key across comparisons and completes each
+exchange before reading another record. If a field is invalid, the call
+refuses and completed exchanges remain visible.
+
+On already ordered input, the sorter can stop after a scan. For nearly
+ordered input, it attempts a linear number of repairs before partitioning.
+When [every field accepts all bit patterns](../objects/README.md#measure-storage-without-creating-it),
+the allowance grows by one per record inspected. Restricted layouts keep
+their smaller allowance because the point of refusal is observable.
+
 Use [`byte_view<T>` or `byte_view_mut<T>`](../../../std/byte_views.vive)
 to borrow an entire region of complete native objects. For example,
 [`snapshot`](access.vive) calls `set_sample(byte_view_mut(data)?, i)?`.
