@@ -248,8 +248,9 @@ private def scalarWork? (formals : Array Slot) (code : List (Instr × Nat)) : Op
 
 /-- Price the dynamic operations if every supplied context reduces to
     straight-line scalar work. Otherwise charge the smaller reachable
-    call-free bodies. -/
-def leafPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : Nat) : Option Nat := do
+    bodies whose remaining calls fit the supplied predicate. -/
+def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : Nat)
+    (cheap : String → Bool) : Option Nat := do
   guard (!q.decl.cold && q.decl.nativeLeaf.isNone)
   guard (contexts.length ≤ budget)
   let original := (← q.reachable.toOption).length
@@ -273,7 +274,9 @@ def leafPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : 
       else scalar := none
     price := if size < original then price + size else budget + 1
     unless scalar.isSome do
-      guard (price ≤ budget && !code.any fun (op,_) => op matches .step (.call ..) ..)
+      guard (price ≤ budget)
+      for (op,_) in code do
+        if let .step (.call n ..) .. := op then guard (cheap n)
   return scalar.getD price
 
 /-- Price a local calling context by constant-propagating its actual SSA

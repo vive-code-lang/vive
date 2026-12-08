@@ -3566,10 +3566,13 @@ can also share its caller's unit. An explicit `native.separate` boundary
 still applies to the wrapper and to its callee.
 
 A wrapper imported into the loop can pass a constant to a larger worker.
-The planner groups call sites that supply the same constants. If every
-group reduces to a smaller, call-free body, it counts each distinct
-body once against the remaining budget. A varying selector can prevent
-this optimization.
+The planner groups call sites that supply the same constants. Each
+smaller specialized body counts once against the remaining budget.
+If the worker calls helpers in a loop, calls may survive specialization
+when each remaining helper costs at most one instruction. The plan
+tracks those costs so editing a helper can change the import decision.
+The helpers also count against the budget and keep their explicit
+separation boundaries. A varying selector can prevent specialization.
 
 A call can also supply a constant length. For example, two
 wrappers might pass different fixed slices to one public reduction.

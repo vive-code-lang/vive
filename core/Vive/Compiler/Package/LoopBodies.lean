@@ -249,7 +249,15 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let q := graph[n]!
       let some inputs := uses.supplied? q | continue
       modify fun r => {r with bodies := r.bodies.insert n}
-      let some estimate := ContextCalls.leafPrice? q inputs state.budget | continue
+      -- A constant can remove a branch from a traversal even if a
+      -- primitive remains in its loop. Each call counts as a step in
+      -- the residual, and include? still charges every copied body.
+      let targets := deps q
+      let loop := !targets.isEmpty && !(loopCalls q).isEmpty
+      if loop then
+        for t in targets do modify fun r => {r with prices := r.prices.insert t}
+      let cheap := fun t => loop && (price t).any (· ≤ 1)
+      let some estimate := ContextCalls.residualPrice? q inputs state.budget cheap | continue
       let charge := fun target => if target == n then some estimate else price target
       if let some next ← state.include? graph deps charge boundaries n then state := next
     -- The native compiler can specialize a small leaf when each call

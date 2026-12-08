@@ -830,6 +830,34 @@ fn total n -> result
         assert not imported["vive_other"]
 
 
+def traversal_calls(work):
+    (work / "vive.toml").write_text('[package]\nname="rows"\nversion="1"\nsources="lib op"\n'
+                                   '[exports]\nscan="vive_scan"\nwalk="vive_walk"\n[native]\nmembers="source"\n')
+    (work / "lib.vive").write_text("""imports op
+defaults word wrapping
+fn walk n mode -> total
+  total = 0
+  for i in ..n
+    total += transform(i)
+    if mode then total ^= i
+fn scan n =>
+  if n < 100 return walk(n 0)?
+  sum = 0
+  for i in ..n
+    sum += i * i
+  return sum
+""")
+    for stage, costly in enumerate((False, True, False)):
+        op = "x ^ (x >> 2) ^ 7" if costly else "x ^ 7"
+        (work / "op.vive").write_text(f"defaults word wrapping\nfn transform x => {op}\n")
+        plan = build(work, f"steps{stage}")
+        imported = any(s.endswith("_walk") for s in plan["imported_bodies"]["vive_scan"])
+        assert imported != costly
+        expected = sum((x ^ 7) ^ ((x >> 2) if costly else 0) for x in range(9))
+        assert value(ctypes.CDLL(plan["output"]), "scan", 9) == (True, expected)
+
+
+
 def literal_division(work):
     (work / "vive.toml").write_text('[package]\nname="masks"\nversion="1"\n[exports]\nboth="vive_both"\n')
     program = """places: word
@@ -1207,6 +1235,8 @@ if __name__ == "__main__":
         shared_resident(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-branch-") as tmp:
         supplied_branch(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-traversal-") as tmp:
+        traversal_calls(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-literal-") as tmp:
         literal_division(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-outcomes-") as tmp:
