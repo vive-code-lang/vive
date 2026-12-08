@@ -163,6 +163,7 @@ extern bool vive_row_cost(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 typedef bool integer_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
 extern bool vive_row_discarded(const uint8_t *, size_t, uint64_t);
+extern bool vive_row_quotient_shifted(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
 extern integer_row vive_row_filtered, vive_row_choice, vive_row_quotient, vive_row_integer, vive_row_i32, vive_row_u32;
 
 enum { LANES = 33 };
@@ -273,6 +274,21 @@ void check_cost(void) {
     encode(b[18], 0);
     int flags = compare_row(vive_row_quotient,a,b,33,33,17);
     assert((flags & (FE_DIVBYZERO | FE_INVALID)) == FE_DIVBYZERO);
+
+    /* The first quotient replaces the divisor of lane 8 with zero. */
+    for (unsigned i=0; i<LANES; ++i) {
+        encode(a[i], i == 9 ? 0 : 1);
+        encode(b[i], 2);
+    }
+    lane expected[LANES];
+    memcpy(expected,b,sizeof(b));
+    memset(expected[8],0,8*sizeof(lane));
+    fenv_t saved;
+    feholdexcept(&saved);
+    assert(!vive_row_quotient_shifted(*a,sizeof(a),*b,sizeof(b),8*sizeof(lane),LANES-8));
+    assert(!memcmp(b,expected,sizeof(b)));
+    assert(fetestexcept(FE_DIVBYZERO | FE_INVALID) == FE_DIVBYZERO);
+    fesetenv(&saved);
 
     for (int sign=0; sign<=1; ++sign) {
         integer_row *op = sign ? vive_row_i32 : vive_row_u32;

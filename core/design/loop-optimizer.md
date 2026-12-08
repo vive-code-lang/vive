@@ -1155,13 +1155,22 @@ Before converting any lane, the emitter tests each divisor for zero.
 When an input can exceed $2^{53}$, it also tests that input against
 the limit. If any test fails, the scalar loop executes the group in
 order, preserving the writes and flags through the first refusal. A
-large word may still succeed there. When the tests pass, the packed
+large word may still succeed there. When the tests pass, the
 arithmetic runs under the caller’s rounding mode and sets its flags.
 Deciding before the first floating operation eliminates the group’s
-flag snapshot. The test places a refusing division by zero before
-a lane that would signal invalid and checks the output prefix and
-flags in all four rounding modes.
-[Emitter](../Vive/Core/Native/PackedLanes.lean),
+flag snapshot.
+
+The ordinary C emitter uses the same integer tests for a fitted map.
+It checks separation over the full prefix so that its stores preserve
+the operands it tested. Once a full group fits, it can continue through
+a shorter final group. Each iteration observes the truncated values in
+a fixed buffer of `VV_IEEE_GROUP` lanes, including values used only
+for their floating effects. The tests check flags and the output prefix
+in all four rounding modes. One row writes a zero quotient over a
+later divisor in the same bank. Its first refusing division must raise
+divide-by-zero and stop before the following 0/0.
+[Packed emitter](../Vive/Core/Native/PackedLanes.lean),
+[C emitter](../Vive/Core/Native/LoopLanes.lean),
 [boundary test](../tests/integration/ambient_f32/wide.c)
 
 When a group already extracts the exponents of two or more checked

@@ -164,13 +164,20 @@ fn row_cost(a:bytes, edit out:mutbytes, count:word)
     price = ambient_f64_div(price, divisor)?
     out.u64le[offset] = price.bits
 
+fn quotient(lhs rhs:word) -> value
+  x y := ambient_f64_from_u64(each [lhs rhs])?
+  q := ambient_f64_div(x y)?
+  return ambient_f64_trunc_u64(q)?
+
 fn row_quotient(a:bytes, b:bytes, edit out:mutbytes, count:word)
   for i in 0..count
     offset = i <<% 3
-    lhs rhs := a.u64le[offset] b.u64le[offset]
-    x y := ambient_f64_from_u64(each [lhs rhs])?
-    q := ambient_f64_div(x y)?
-    out.u64le[offset] = ambient_f64_trunc_u64(q)?
+    out.u64le[offset] = quotient(a.u64le[offset] b.u64le[offset])?
+
+fn row_quotient_shifted(a:bytes, edit bank:mutbytes, origin count:word)
+  for i in 0..count
+    offset = i <<% 3
+    bank.u64le[origin +% offset] = quotient(a.u64le[offset] bank.u64le[offset])?
 
 fn row_integer(a:bytes, b:bytes, edit out:mutbytes, count:word)
   let units delta value:f64

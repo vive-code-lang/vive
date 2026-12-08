@@ -16,17 +16,23 @@ private def combine (op : Combine) (a b : String) :=
   op.apply (fun bin => C.binary bin a b)
     s!"(({a}) < ({b}) ? ({a}) : ({b}))" s!"(({a}) < ({b}) ? ({b}) : ({a}))"
 
-/-- Only a directly published range can have a dynamic length. A staged
-    group's loop, buffers and commit all use the same fixed extent. -/
+/-- Fixed groups stage their writes. A prechecked group can write a
+    shorter range directly and still has fixed capacity for FP observations. -/
 inductive Batch where
   | fitted (length : String)
   | fixed (length : Nat)
   | floating
+  | checked (proof : QuotientPreflight)
 
 def Batch.extent : Batch → String
   | .fitted n => n
   | .fixed n => toString n
   | .floating => "VV_IEEE_GROUP"
+  | .checked _ => "lane_batch"
+
+def Batch.capacity : Batch → String
+  | .checked _ => Batch.floating.extent
+  | batch => batch.extent
 
 structure Grouping where
   batch : Batch
@@ -122,10 +128,12 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let arg := e.arg
   let mut lines := #[]
   let ⟨batch, tests, effects, _⟩ := schedule
+  let prechecked := batch matches .checked _
   let count := batch.extent
   let fitted := schedule.direct
+  let writeDirect := fitted || prechecked
   let validating := !tests.isEmpty
-  let casts := effects.mayRefuse
+  let casts := effects.mayRefuse && !prechecked
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let ⟨initial,source,captured⟩ := PackedLanes.inputs plan place arg "lane_env" (share && !casts)
@@ -145,7 +153,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     fromInt32 := fun p signed x =>
       scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
     truncWord := fun p x =>
-      s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({x} < {PackedLanes.truncLimit p} ? {x} : 0)",
+      let arg := if prechecked then x else s!"{x} < {PackedLanes.truncLimit p} ? {x} : 0"
+      s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({arg})",
     scalar := fun op => scalarExpression id id op,
     extent, term := SignedLanes.word narrow }
   let floating := { exprs with
@@ -159,7 +168,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   for field in outputs do
     fields := fields.push (field, width)
     width := width + field.1.layout.bytes
-  if !fitted && !fields.isEmpty then
+  if !writeDirect && !fields.isEmpty then
     -- Keep vector-sized transfers aligned on alternate stacks as well.
     lines := lines.push s!"      alignas({count} * {width} >= 64 ? 64 : 1) uint8_t lane_bytes[{count}][{width}];"
   if casts then lines := lines.push "      const vv_ieee_status status = vv_ieee_status_read();"
@@ -191,7 +200,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
           let offset := if signed then signed32Offset value else value
           terms := terms.push s!"        lane_ok &= ({offset} <= UINT32_MAX);"
       if let .truncWord p x := node then
-        terms := terms.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
+        unless prechecked do terms := terms.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
       if let .imageRead name count dst x := node then
         let some image := e.toModule.rowImage? name | return none
         if image.count != count then return none
@@ -242,6 +251,14 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     return some (lines ++ packedWord word ptr (place span.cursor) count arg ++ publish)
   let used := if saved.isEmpty then plan.termsFor tests else
     plan.body.liveTerms (outputs.toList.map Prod.snd ++ regular.toList.map Prod.snd)
+  if let .checked proof := batch then
+    unless proof.tests.isEmpty do
+      let args := proof.tests.toList.flatMap fun t => [t.left, t.right]
+      let some checks := bindings? (plan.body.liveTerms args) #[] | return none
+      lines := lines.push "      uint32_t replay = 0;"
+      lines := lines ++ iteration plan count schedule move wholeRows ++ checks
+      for t in proof.tests do lines := lines.push s!"        replay |= (uint32_t){exprs.test plan bounds t};"
+      lines := lines ++ #["      }", "      if (replay) break;"]
   let some terms := bindings? used regular | return none
   lines := lines ++ iteration plan count schedule move wholeRows ++ terms
   -- Table addresses can obscure the independence of private result rows.
@@ -259,10 +276,10 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       let address := fun (s : Span) => s!"{source s.view} + {exprs.index s (some "lane")}"
       lines := lines.push s!"        (memcpy)({address span}, {address t.source}, {span.layout.bytes});"
     else if span.layout == .u8 then
-      let dst := if fitted then s!"{source span.view}[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
+      let dst := if writeDirect then s!"{source span.view}[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
       lines := lines.push s!"        {dst} = (uint8_t){out};"
     else
-      let dst := if fitted then s!"{source span.view} + {exprs.index span (some "lane")}"
+      let dst := if writeDirect then s!"{source span.view} + {exprs.index span (some "lane")}"
         else s!"lane_bytes[lane] + {offset}"
       if fields.size > 1 then lines := lines.push "        {"
       if fitted && paired && span.layout != span.paired.layout then
@@ -285,16 +302,17 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   unless fitted || effects.observe.isEmpty do
     -- Observe every result without putting a compiler barrier in the lane loop.
     let bits := effects.observe.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) minBits
-    let field := s!"uint{bits}_t bits[{rows}][{count}]"
+    let init := if prechecked then " = {0}" else ""
+    let field := s!"uint{bits}_t bits[{rows}][{batch.capacity}]"
     let mut declarations := #[]
     for i in [:effects.observe.size / rows] do
       let name := observed i
-      declarations := declarations.push ("      struct { " ++ field ++ "; } " ++ name ++ ";")
+      declarations := declarations.push ("      struct { " ++ field ++ "; } " ++ name ++ init ++ ";")
       lines := lines.push s!"      VV_IEEE_OBSERVE_GROUP({name});"
     lines := declarations.reverse ++ lines
   if casts then lines := lines.push "      if (!lane_ok) { vv_ieee_status_restore(status); break; }"
   else if validating then lines := lines.push "      if (!lane_ok) break;"
-  if !fitted && !fields.isEmpty then
+  if !writeDirect && !fields.isEmpty then
     let first := fields[0]!.1.1
     -- When arithmetic needs a separate observer, leave the stores at
     -- their element width so both live vectors can stay in registers.
@@ -401,7 +419,6 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (r.partialBits plan true)).min? else none
   let schedule := if limit.isSome then {schedule with batch := .fitted "lane_batch"} else schedule
-  let count := schedule.batch.extent
   -- A wide final value need not widen the arithmetic of every store.
   let wide? : Option Nat := do
     guard (fitted && plan.reductions.isEmpty && schedule.period.isNone && !plan.hasFloat)
@@ -416,6 +433,15 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     plan.spans.all (fun s => [1,2,4,8].contains s.layout.bytes))
   let writes := if peel then #[] else if wide?.isNone then writes else
     writes.filter fun w => e.proc.occupiedAt plan.header w.1
+  -- A fitted map checks separation over the full prefix. Its integer
+  -- operands stay valid from preflight through this group's writes.
+  let preflight? := if effects.mayRefuse && plan.fittedMap && !plan.hasGather &&
+      plan.reductions.isEmpty && move.isNone && paired.isNone && schedule.period.isNone then
+    plan.quotientPreflight? (plan.termsFor schedule.tests) writes else none
+  let schedule := match preflight? with
+    | some proof => { schedule with batch := .checked proof }
+    | none => schedule
+  let count := schedule.batch.extent
   let body? := group? e plan writes schedule mask place (paired := paired.isSome || packed)
     (move := move) (wholeRows := plan.independentPlanes e.admittedByteLoans)
     (captureOver? := if peel then none else wide?) (share := share)
@@ -453,16 +479,19 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     let start := #[s!"  if ({guards})" ++ " {"]
     let start := if peel then start.push "    --lane_count;" else start
     start ++ body ++ cursors "lane_count" ++ #["  }"]
+  let bounded := fun (cap : String) =>
+    s!"      const uint64_t lane_batch = lane_count < {cap} ? lane_count : {cap};"
   if let some cap := limit then
-    lines := lines ++ #["  while (lane_count) {",
-      s!"      const uint64_t lane_batch = lane_count < UINT64_C({cap}) ? lane_count : UINT64_C({cap});"]
+    lines := lines ++ #["  while (lane_count) {", bounded s!"UINT64_C({cap})"]
   else if fitted then return block (lines ++ direct body)
   else
-    -- Stage the group's stores alongside its floating results. This
-    -- avoids an inner alias check between loads and direct stores.
     let separate := plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
-    let guard := String.intercalate " && " ([s!"lane_count >= {count}"] ++ controls ++ separate)
-    lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {count})" ++ " {"]
+    let checked := schedule.batch matches .checked _
+    let full := s!"lane_count >= {schedule.batch.capacity}"
+    let active := if checked then "lane_count" else full
+    let guard := String.intercalate " && " ([full] ++ controls ++ separate)
+    lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while ({active})" ++ " {"]
+    if checked then lines := lines.push (bounded schedule.batch.capacity)
   lines := lines ++ body ++ cursors count
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
   else unless fitted do lines := lines ++ #[s!"      lane_count -= {count};", "    }"]
