@@ -335,22 +335,26 @@ private theorem captured (valid : Schema g) (h : Declared.Capture b s t) : Synta
     | group pair a b => exact (enclosed valid pair (trail valid a)).seq (trail valid b)
   exact items.grant (valid.forms _ _ (by simp [named]))
 
+theorem textual (valid : Schema g) (src : Input s)
+    (read : Declared.Textual bare s text t) : Syntax g actual s t := by
+  unfold Declared.Textual at read
+  split at read
+  · rename_i left
+    obtain ⟨u,inner,right,rfl,_⟩ := read
+    have pair := enclosed valid (s:=s) (u:=u)
+      (by simp [left,right,Vive.Surface.Frame.DeclarationFamily.partner?]) (trail valid inner.run)
+    have item : Syntax g (ref "fragment-input") s (advance u) :=
+      (pair.seq (Syntax.none (a:=inputPart))).grant (valid.forms _ _ (by simp [named,adjacentItems]))
+    exact item.grant (valid.forms _ _ (by simp [named]))
+  · exact syntactic valid src read
+
 private theorem argument (valid : Schema g) (src : Input s)
     (h : Declared.Selected f bare s x t) : Syntax g actual s t := by
   have read := h.1
   unfold Declared.Spelling at read
   split at read
   · exact (captured valid read.1).grant (valid.forms _ _ (by simp [named]))
-  · unfold Declared.Textual at read
-    split at read
-    · rename_i left
-      obtain ⟨u,inner,right,rfl,_⟩ := read
-      have pair := enclosed valid (s:=s) (u:=u)
-        (by simp [left,right,Vive.Surface.Frame.DeclarationFamily.partner?]) (trail valid inner.run)
-      have item : Syntax g (ref "fragment-input") s (advance u) :=
-        (pair.seq (Syntax.none (a:=inputPart))).grant (valid.forms _ _ (by simp [named,adjacentItems]))
-      exact item.grant (valid.forms _ _ (by simp [named]))
-    · exact syntactic valid src read
+  · exact textual valid src read
 
 private theorem extra (valid : Schema g) (src : Input s)
     (xs : Declared.Chosen true flag params s vs t) (yes : flag = true) :

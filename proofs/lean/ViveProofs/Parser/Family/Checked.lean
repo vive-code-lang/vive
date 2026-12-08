@@ -65,27 +65,31 @@ private theorem definition_end (kind) : Ends (Frame.DeclarationFamily.definition
   rintro ⟨nm,args⟩
   resolve locals
 
-private theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by
-  intro base term s earlier
-  unfold Total.Preserves Frame.DeclarationFamily.valueSpan
-  simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
-  split
-  · simp only [EStateM.bind,peek_eq]
-    exact Total.After.syntaxError (α:=Unit) (token s) "expected a fragment input" s earlier
-  · exact (run s bare).span
-
 private theorem operands_end (params origin policy) : Ends (Frame.DeclarationFamily.operands params origin policy) := by
   intro base term
   have one (b f) : Total.After base (Frame.DeclarationFamily.operand f b) := by
     have mark := valueSpan_end (b || f.key == "..") term
-    have grouped := valueSpan_end false term
-    have syntactic := argument_end (b || f.key == "..") term
-    unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling Frame.DeclarationFamily.textual
+    have syntactic := textual_end (b || f.key == "..") term
+    unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
     resolve syntactic
   have values (p sep fs) : Total.After base (Frame.DeclarationFamily.actuals p sep fs) := by
     induction fs generalizing sep with
     | nil => exact Total.After.pure _
     | cons _ _ ih => rw [Frame.DeclarationFamily.actuals]; resolve ih
+  have direct (p fs) : Total.After base (Frame.DeclarationFamily.positional p policy fs) := by
+    unfold Frame.DeclarationFamily.positional
+    simp only [pure_bind,bind_pure]
+    split
+    · apply Total.After.bind _ _ Total.After.get
+      intro s
+      split
+      · exact values _ _ _
+      · apply Total.After.bind _ _ (values p false _)
+        intro xs
+        apply Total.After.bind _ _ Total.After.get
+        intro t
+        split <;> resolve Total.After.syntaxError
+    · exact values _ _ _
   have spread (p fs omitted i) : Total.After base (Frame.DeclarationFamily.readRange origin p fs omitted i) := by
     unfold Frame.DeclarationFamily.readRange
     apply Total.After.bind _ _ (values p false _)

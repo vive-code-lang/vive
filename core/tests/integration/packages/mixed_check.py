@@ -221,7 +221,7 @@ family Pair(name, step)
   fn {name}_pair(?second, x, ?first) -> first second
     first = x
     second = x + step
-family Series(prefix, offsets, delta)
+family Series(prefix, offsets=[(first, 7)], delta=4)
   places: word
   static for pos delta in offsets
     fn {prefix}_{pos} x => x + delta
@@ -236,7 +236,7 @@ static for side delta in [next 1, skip 2]
   static for pos step in Offsets
     instantiate Pair({side}_{pos}, step)
   instantiate Series(side, Offsets, delta)
-instantiate Series(fixed, [(first, 7)], 4)
+instantiate Series(fixed)
 """)
     user = project/'user.vive'
     user.write_text("""import math as m

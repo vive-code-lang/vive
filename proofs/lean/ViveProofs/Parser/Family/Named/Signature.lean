@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Named
+import ViveProofs.Parser.Family.Named.Arguments
 import ViveProofs.Parser.Family.Whole
 
 /-! Named templates have two contexts. A family defines declarations
@@ -32,39 +32,51 @@ theorem more_iff : Reads Frame.DeclarationFamily.moreParameters s flag t ↔ Mor
   · rintro ⟨_,⟨rfl,e⟩,eq⟩; exact ⟨eq,e⟩
   · rintro ⟨eq,e⟩; exact ⟨_,⟨rfl,e⟩,eq⟩
 
-def Input (marked : Bool) (s : Cursor) (v : Frame.TemplateInput) (t : Cursor) :=
-  if marked then ∃ h : validName (token s).text,
-    v = .capture (if (token s).text == "expr" then none else some ⟨(token s).text,h⟩) ∧ advance s = t
+def Input (statements : Bool) (s : Cursor) (v : Frame.TemplateInput) (t : Cursor) :=
+  if (token s).text = (if statements then ":" else "=") then
+    if statements then
+      let x := token (advance s)
+      ∃ h : validName x.text,
+        v = .capture (if x.text == "expr" then none else some ⟨x.text,h⟩) ∧ advance (advance s) = t
+    else ∃ text, Textual true (advance s) text t ∧ v = .fallback text
   else v = .text ∧ s = t
 
-private theorem input_iff : Reads (Frame.DeclarationFamily.input marked) s v t ↔ Input marked s v t := by
-  cases marked
-  · simp [Frame.DeclarationFamily.input,Input,eq_comm]
-  by_cases h : validName (token s).text <;>
-    simp [Frame.DeclarationFamily.input,Frame.TemplateInput.annotated?,Input,h,and_assoc,exists_and_left,eq_comm (a:=v)]
+private theorem input_iff :
+    Reads (if kind then do Frame.DeclarationFamily.input (← Frame.DeclarationFamily.annotation kind)
+      else Frame.DeclarationFamily.familyInput) s v t ↔ Input kind s v t := by
+  cases kind
+  · by_cases mark : (token s).text = "=" <;>
+      simp [Frame.DeclarationFamily.familyInput,Input,mark,textual_iff,and_assoc,exists_and_left,eq_comm (a:=v)]
+  · by_cases mark : (token s).text = ":" <;> by_cases id : validName (token (advance s)).text <;>
+      simp [Frame.DeclarationFamily.annotation,Frame.DeclarationFamily.input,Frame.TemplateInput.annotated?,
+        Input,mark,id,and_assoc,exists_and_left,eq_comm (a:=v)]
 
 def Formal (kind : Bool) (s : Cursor) (f : Frame.TemplateFormal) (t : Cursor) :=
-  ∃ u v b, Binder false s f.key u ∧ Probe kind ":" u b v ∧ Input b v f.input t
-
-private theorem annotation_iff : Reads (Frame.DeclarationFamily.annotation kind) s b t ↔ Probe kind ":" s b t :=
-  probe_iff
+  ∃ u, Binder false s f.key u ∧ Input kind u f.input t
 
 theorem formal_iff : Reads (Frame.DeclarationFamily.formal kind) s f t ↔ Formal kind s f t := by
+  rw [show Frame.DeclarationFamily.formal kind = Frame.Family.parameter false >>= fun key =>
+    (if kind then do Frame.DeclarationFamily.input (← Frame.DeclarationFamily.annotation kind)
+      else Frame.DeclarationFamily.familyInput) >>= fun v => pure ⟨key,v⟩ from by
+      cases kind <;> simp [Frame.DeclarationFamily.formal, bind_assoc]]
   cases f
-  unfold Frame.DeclarationFamily.formal Formal
-  rw [reads_bind]
-  simp only [binder_iff,reads_bind,annotation_iff,input_iff,reads_pure,Frame.TemplateFormal.mk.injEq]
+  simp only [Formal,reads_bind,binder_iff,input_iff,reads_pure,
+    Frame.TemplateFormal.mk.injEq]
   constructor
-  · rintro ⟨_,u,h,b,v,p,_,w,q,⟨rfl,rfl⟩,rfl⟩; exact ⟨u,v,b,h,p,q⟩
-  · rintro ⟨u,v,b,h,p,q⟩; exact ⟨_,u,h,b,v,p,_,t,q,⟨rfl,rfl⟩,rfl⟩
+  · rintro ⟨_,u,h,_,w,q,⟨rfl,rfl⟩,rfl⟩; exact ⟨u,h,q⟩
+  · rintro ⟨u,h,q⟩; exact ⟨_,u,h,_,t,q,⟨rfl,rfl⟩,rfl⟩
 
 theorem Formal.span (h : Formal k s f t) : Span s t ∧ s.pos < t.pos := by
-  obtain ⟨_,v,b,key,mark,tag⟩ := h
-  have stop : Span v t := by
-    cases b
-    · rw [←tag.2]; exact .refl
-    · obtain ⟨_,_,rfl⟩ := tag; exact .advance
-  have rest := mark.span.trans stop
+  obtain ⟨u,key,tag⟩ := h
+  have rest : Span u t := by
+    unfold Input at tag
+    by_cases mark : (token u).text = (if k then ":" else "=")
+    · rw [if_pos mark] at tag
+      split at tag
+      · obtain ⟨_,_,rfl⟩ := tag; exact Span.advance.trans .advance
+      · obtain ⟨_,text,_⟩ := tag; exact Span.advance.trans text.progress.1
+    · rw [if_neg mark] at tag
+      rw [←tag.2]; exact .refl
   exact ⟨key.span.1.trans rest, Nat.lt_of_lt_of_le key.span.2 rest.forward⟩
 
 def Continue (paren : Bool) := if paren then Probe true "," else More
@@ -79,23 +91,49 @@ theorem Continue.span (h : Continue paren s b t) : Span s t := by
   · rw [←h.2]; exact .refl
   · exact Probe.span h
 
+/-- Once a parameter has a default, every later parameter has one. -/
+def Trailing (fs : List Frame.TemplateFormal) :=
+  fs.Pairwise (fun a b => (∃ src, a.input = .fallback src) → ∃ src, b.input = .fallback src)
+
+private theorem optional_iff (f : Frame.TemplateFormal) :
+    Frame.DeclarationFamily.optional f ↔ ∃ src, f.input = .fallback src := by
+  unfold Frame.DeclarationFamily.optional
+  cases f.input <;> simp
+
+theorem trailing_iff (fs : List Frame.TemplateFormal) :
+    Frame.DeclarationFamily.trailing fs ↔ Trailing fs := by
+  unfold Frame.DeclarationFamily.trailing Trailing
+  simp only [←optional_iff]
+  induction fs with
+  | nil => simp
+  | cons f fs ih =>
+    by_cases h : Frame.DeclarationFamily.optional f
+    · simp [h,List.all_eq_true,List.pairwise_cons]
+      exact fun yes => List.pairwise_of_forall_mem_list (fun _ _ b hb _ => yes b hb)
+    · simpa [h,List.pairwise_cons] using ih
+
 def Members (kind paren : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
-  (ns.toList.map (fun x => Frame.Family.unbraced x.key)).Nodup ∧ ∃ u,
+  (ns.toList.map (fun x => Frame.Family.unbraced x.key)).Nodup ∧ Trailing ns.toList ∧ ∃ u,
     Series (Formal kind) (Continue paren) s ns.toList u ∧ Required paren ")" u t
 
 private theorem unique (ns : Array Frame.TemplateFormal) :
     Reads (do
       unless Vive.allDistinct (ns.toList.map (fun x => Frame.Family.unbraced x.key)) do syntaxError (← peek) "duplicate family parameter"
-      return ns) s xs t ↔ (ns.toList.map (fun x => Frame.Family.unbraced x.key)).Nodup ∧ ns = xs ∧ s = t := by
-  by_cases ok : Vive.allDistinct (ns.toList.map (fun x => Frame.Family.unbraced x.key)) <;> simp [←CoreSyntax.allDistinct_iff,ok]
+      unless Frame.DeclarationFamily.trailing ns.toList do
+        syntaxError (← peek) "required family parameters must precede defaults"
+      return ns) s xs t ↔ (ns.toList.map (fun x => Frame.Family.unbraced x.key)).Nodup ∧
+        Trailing ns.toList ∧ ns = xs ∧ s = t := by
+  by_cases ok : Vive.allDistinct (ns.toList.map (fun x => Frame.Family.unbraced x.key)) <;>
+    by_cases tail : Frame.DeclarationFamily.trailing ns.toList <;>
+    simp [←CoreSyntax.allDistinct_iff,←trailing_iff,ok,tail]
 
 theorem members_iff : Reads (Frame.DeclarationFamily.listFormals k p) s ns t ↔ Members k p s ns t := by
   unfold Frame.DeclarationFamily.listFormals Members
   rw [reads_bind]
   simp only [series_as formal_iff continue_iff,require_then,unique]
   constructor
-  · rintro ⟨xs,u,items,_,close,nd,rfl,rfl⟩; exact ⟨nd,u,items,close⟩
-  · rintro ⟨nd,u,items,close⟩; exact ⟨ns,u,items,t,close,nd,rfl,rfl⟩
+  · rintro ⟨xs,u,items,_,close,nd,tail,rfl,rfl⟩; exact ⟨nd,tail,u,items,close⟩
+  · rintro ⟨nd,tail,u,items,close⟩; exact ⟨ns,u,items,t,close,nd,tail,rfl,rfl⟩
 
 def FormalList (k : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
   if (token s).text = "(" then
@@ -132,8 +170,12 @@ theorem FormalList.distinct (h : FormalList k s ns t) : (ns.map (·.key)).toList
   unfold FormalList at h
   split at h <;> split at h <;> first | exact Members.distinct h | simp [h.1]
 
+theorem FormalList.trailing (h : FormalList k s ns t) : Trailing ns.toList := by
+  unfold FormalList at h
+  split at h <;> split at h <;> first | exact h.2.1 | simp [h.1,Trailing]
+
 theorem Members.span (h : Members k p s ns t) : Span s t := by
-  obtain ⟨_,u,names,last⟩ := h
+  obtain ⟨_,_,u,names,last⟩ := h
   exact (names.span Formal.span Continue.span).1.trans last.span
 
 theorem FormalList.span (h : FormalList k s ns t) : Span s t := by

@@ -19,6 +19,7 @@ def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.S
 inductive TemplateInput where
   | text
   | capture (type? : Option {s : String // validName s})
+  | fallback (text : String)
   deriving Inhabited
 
 def TemplateInput.annotated? (name : String) : Option TemplateInput :=
@@ -106,48 +107,6 @@ def input (marked : Bool) : Parse TemplateInput := do
   let t ← take
   let some item := TemplateInput.annotated? t.text | syntaxError t "expected expr or a type name"
   return item
-
-/-- Only statement fragments can receive a runtime value. -/
-def formal (statements : Bool) : Parse TemplateFormal := do
-  let key ← Family.parameter false
-  let kind ← input (← annotation statements)
-  return ⟨key,kind⟩
-
-def moreFormals (paren : Bool) : Parse Bool :=
-  if paren then accept "," else moreParameters
-
-def listFormals (statements paren : Bool) : Parse (Array TemplateFormal) := do
-  let fields ← Family.series (formal statements) (moreFormals paren)
-  if paren then expect ")"
-  unless Vive.allDistinct (fields.toList.map (fun x => Family.unbraced x.key)) do
-    syntaxError (← peek) "duplicate family parameter"
-  return fields
-
-def formals (statements : Bool) : Parse (Array TemplateFormal) := do
-  if ← accept "(" then
-    if ← accept ")" then return #[]
-    listFormals statements true
-  else
-    unless ← moreParameters do return #[]
-    listFormals statements false
-
-def header (statements : Bool) : Parse (Token × Array TemplateFormal) := do
-  expect (if statements then "fragment" else "family")
-  return (← identifier,← formals statements)
-
-def moreLocals : Parse Bool := do
-  if (← peek).text == "<eof>" then return false
-  discard (accept ",")
-  return true
-
-def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
-  let (name,args) ← header statements
-  if !statements then return (name,args,none)
-  unless ← accept "local" do return (name,args,none)
-  let keys ← Family.series (Family.parameter false) moreLocals
-  unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList.map Family.unbraced) do
-    syntaxError name "duplicate fragment name"
-  return (name,args,some keys)
 
 structure Capture where
   formal : String
@@ -307,6 +266,59 @@ def textual (bare := false) : Parse String := do
   expect ")"
   return tokenText s (← get).pos
 
+def familyInput : Parse TemplateInput := do
+  if ← accept "=" then return .fallback (← textual true)
+  return .text
+
+/-- Fragments can capture runtime values. Declarations can default text. -/
+def formal (statements : Bool) : Parse TemplateFormal := do
+  let key ← Family.parameter false
+  let kind ← if statements then do input (← annotation statements) else familyInput
+  return ⟨key,kind⟩
+
+def moreFormals (paren : Bool) : Parse Bool :=
+  if paren then accept "," else moreParameters
+
+def optional (f : TemplateFormal) := f.input matches .fallback _
+
+def trailing (fields : List TemplateFormal) :=
+  (fields.dropWhile fun f => !optional f).all optional
+
+def listFormals (statements paren : Bool) : Parse (Array TemplateFormal) := do
+  let fields ← Family.series (formal statements) (moreFormals paren)
+  if paren then expect ")"
+  unless Vive.allDistinct (fields.toList.map (fun x => Family.unbraced x.key)) do
+    syntaxError (← peek) "duplicate family parameter"
+  unless trailing fields.toList do
+    syntaxError (← peek) "required family parameters must precede defaults"
+  return fields
+
+def formals (statements : Bool) : Parse (Array TemplateFormal) := do
+  if ← accept "(" then
+    if ← accept ")" then return #[]
+    listFormals statements true
+  else
+    unless ← moreParameters do return #[]
+    listFormals statements false
+
+def header (statements : Bool) : Parse (Token × Array TemplateFormal) := do
+  expect (if statements then "fragment" else "family")
+  return (← identifier,← formals statements)
+
+def moreLocals : Parse Bool := do
+  if (← peek).text == "<eof>" then return false
+  discard (accept ",")
+  return true
+
+def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
+  let (name,args) ← header statements
+  if !statements then return (name,args,none)
+  unless ← accept "local" do return (name,args,none)
+  let keys ← Family.series (Family.parameter false) moreLocals
+  unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList.map Family.unbraced) do
+    syntaxError name "duplicate fragment name"
+  return (name,args,some keys)
+
 def spelling (capture bare : Bool) : Parse String :=
   if capture then do
     valueSpan bare
@@ -395,9 +407,35 @@ def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) (policy :=
     alignArguments (args.take (args.length - tail)) fields id
   else ArgumentRange.direct
 
+/-- Fill the omitted suffix in declaration order. Earlier operands are already
+    bound. The resulting text is checked wherever the family uses it. -/
+def fillDefaults (s : Cursor) (env : Substitution.Bindings) : List TemplateFormal → Option (List Operand)
+  | [] => some []
+  | f::fs => do
+    let .fallback src := f.input | none
+    let value := Substitution.text src env
+    -- Imported declarations also supply defaults. Keep the expansion on one row.
+    guard (!value.contains '\n')
+    let rest ← fillDefaults s (env.insert f.key value) fs
+    return ⟨f.key,value,s,s,f.input,none⟩ :: rest
+
+def explicitCount (paren policy : Bool) (s : Cursor) :=
+  let tail := if policy && !paren then Logical.policyWidth s.tokens else 0
+  (suffix paren s s.tokens.size).length - tail
+
+def positional (paren policy : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
+  unless fields.any optional do return ← actuals paren false fields
+  let n := explicitCount paren policy (← get)
+  if n ≥ fields.length then return ← actuals paren false fields
+  let args ← actuals paren false (fields.take n)
+  let env := Std.HashMap.ofList (args.map fun x => (x.key,x.text))
+  let some rest := fillDefaults (← get) env (fields.drop n)
+    | syntaxError (← peek) "expected a family argument or a single-line default"
+  return args ++ rest
+
 def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) (policy := false) : Parse (List Operand) := do
   match layout paren (← get) fields policy with
-  | .direct => actuals paren false fields
+  | .direct => positional paren policy fields
   | .invalid => syntaxError (← peek) "expected one forwarded argument range within the declared parameters"
   | .gap before _ omitted _ => readRange origin paren fields omitted before.length
 

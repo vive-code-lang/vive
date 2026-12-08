@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Grammar.Names
-import ViveProofs.Parser.Family.Grammar.Cell
 
 /-! Every successfully parsed named family or fragment header and
     call derives its maintained EBNF production, using the exact
@@ -14,22 +13,22 @@ open Declared (Signature UseSpec Document)
 
 namespace Form
 
-private theorem headSyntax (valid : Schema g) (plain : PlainNames s) (h : Signature kind s pair t) :
+private theorem headSyntax (valid : Schema g) (src : Input s) (h : Signature kind s pair t) :
     Syntax g (ref "template-head") (advance s) t := by
   obtain ⟨⟨_,id⟩,_,ns⟩ := h
-  have word_ := Syntax.ident (g:=g) (plain.advance _ id)
+  have word_ := Syntax.ident (g:=g) (src.plain.advance _ id)
   unfold Declared.FormalList at ns
   split at ns
   next left =>
     have prefix_ : Syntax g head (advance s) t :=
-      word_.seq ((Syntax.literal left).seq (optional_names valid plain.advance.advance.advance ns))
+      word_.seq ((Syntax.literal left).seq (optional_names valid src.advance.advance.advance ns))
     exact prefix_.grant (valid.forms _ _ (by simp [named]))
   next =>
-    exact (word_.seq (plain_names valid plain.advance.advance ns)).grant (valid.forms _ _ (by simp [named]))
+    exact (word_.seq (plain_names valid src.advance.advance ns)).grant (valid.forms _ _ (by simp [named]))
 
-theorem signature (valid : Schema g) (plain : PlainNames s) (h : Signature kind s pair t) :
+theorem signature (valid : Schema g) (src : Input s) (h : Signature kind s pair t) :
     Syntax g (ref (definitionName kind)) s t := by
-  have hd := headSyntax valid plain h
+  have hd := headSyntax valid src h
   have tag := Syntax.literal (g:=g) h.1.1
   have shape : Syntax g (definition kind) s t := by
     cases kind
@@ -45,7 +44,7 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
     rw [no] at flag
     cases flag
     rw [←suffix.2]
-    exact signature valid src.plain first
+    exact signature valid src first
   · have mark : Syntax g (.optional (.literal "asm")) s start := by
       cases assembly
       · cases flag; exact Syntax.absent
@@ -60,7 +59,7 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
         exact ((Syntax.literal (beq_iff_eq.mp (Bool.and_eq_true_iff.mp present).2)).seq (name_.seq tail)).present
       · rw [←suffix.2]; exact Syntax.absent
     have shape : Syntax g (definition true) s t :=
-      mark.seq ((Syntax.literal first.1.1).seq ((headSyntax valid from_.plain first).seq added))
+      mark.seq ((Syntax.literal first.1.1).seq ((headSyntax valid from_ first).seq added))
     exact shape.grant (valid.forms _ _ (by simp [named]))
 
 private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied origin params s xs t policy) :
@@ -122,7 +121,7 @@ theorem header_syntax (valid : Schema g) (h : readLine (header kind) path text n
     ∃ ts, Scanned path text n ts ∧ Whole (Signature kind) path ts pair ∧
       Derives g vocabulary (ref (definitionName kind)) ts.toList.dropLast := by
   obtain ⟨ts,scan,t,sig,end_⟩ := Declared.header_iff.mp h
-  exact ⟨ts,scan,⟨t,sig,end_⟩,whole (signature valid (input scan).plain sig) end_⟩
+  exact ⟨ts,scan,⟨t,sig,end_⟩,whole (signature valid (input scan) sig) end_⟩
 
 theorem definition_syntax (valid : Schema g) (h : Declared.Document (Declared.Definition kind assembly) path text n out)
     (allowed : assembly → kind) :

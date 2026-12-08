@@ -43,7 +43,7 @@ membership and keeps the order separate from the row storage.
 ## Reuse stable row IDs
 
 Import [slot pools](slot_pool.vive) and instantiate `SlotPool Entry Id Prefix`
-for a buffer of rows with a `next:Id` field and an empty `Entry(..0)` value.
+for a buffer of rows with a `next:Id` field.
 Use an unsigned ID and a distinct prefix for each pool in a module. Row zero
 anchors the free chain. ID `k` names `rows[k]` and remains stable when the
 buffer grows. A zero link ends the chain.
@@ -70,8 +70,16 @@ to the head. Recycling writes the free link and preserves the rest of the
 payload for its next user. A recycled ID can refer to a different
 item later. Retire outstanding uses of the ID before recycling it.
 
-For a move-only payload, keep the links in the pool and the item at the
-same ID in a `slots<T>` store. Prepare the ID, move the item into
+The default initializer is `Entry(..0)`. For a row with a private owner,
+write `instantiate SlotPool Row u8 slot (new_row()?)`. Return a fresh
+row with a zero link. The pool evaluates the expression once for the
+anchor and once per appended row. Reusing an ID skips it. If construction
+fails, rows already appended stay available, including the anchor.
+The [owned pool example](tests/collections/orders.vive) reuses the
+same payload even when the constructor would refuse a new row.
+
+If a free row should contain no payload, keep the links in the pool
+and the item at the same ID in a `slots<T>` store. Prepare the ID, move the item into
 the store with [`state_store`](../design/packages.md#keep-private-state-between-c-or-c-calls),
 then claim the ID. This order leaves the ID on the free chain if the
 store cannot grow. Remove the payload before recycling its ID.

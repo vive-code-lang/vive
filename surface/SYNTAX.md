@@ -1700,17 +1700,23 @@ instantiate Steps([(left, 2), (right, 5)])
 
 Pass a visible table name to use the same rows at several instances.
 
-A declaration loop can choose which families to instantiate. Here only
-`step_small` and `step_large` are generated.
+Give a common choice a trailing default. Here `step_one` adds 1.
+The loop supplies its own amounts and skips the zero row.
 
 ```vive
-family Step(name, amount)
+family Step(name, amount=1)
   fn step_{name}(n:word) -> result:word = n + amount
 
+instantiate Step(one)
 static for name amount in [small 1, same 0, large 2]
   static if amount
     instantiate Step(name, amount)
 ```
+
+Defaults can use earlier parameters. The [slot pool](../core/std/linked-list.md#reuse-stable-row-ids)
+uses `Fresh=(Entry(..0))` so most callers can omit the initializer.
+If a field needs a constructor, pass an expression such as `(new_row()?)`.
+Each use of `Fresh` in the generated code evaluates that expression.
 
 You can also use `static else` and `static let` in the loop or at the
 declaration margin inside a family. Bindings and arithmetic mode changes

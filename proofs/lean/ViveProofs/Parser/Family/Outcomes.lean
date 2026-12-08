@@ -83,7 +83,8 @@ theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.
   unfold Frame.Family.parameters
   resolve Total.After.expect
 
-theorem formals_end (kind) : Ends (Frame.DeclarationFamily.formals kind) := by
+private theorem formalList_end (kind) (argument : Ends (Frame.DeclarationFamily.textual true)) :
+    Ends (Frame.DeclarationFamily.formals kind) := by
   intro base term
   have mark : Ends Frame.DeclarationFamily.moreParameters := by
     intro base _; unfold Frame.DeclarationFamily.moreParameters; resolve Total.After.expect
@@ -96,7 +97,8 @@ theorem formals_end (kind) : Ends (Frame.DeclarationFamily.formals kind) := by
       refine Total.After.bind take _ Total.After.take ?_
       intro t
       split <;> resolve key
-    unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.annotation
+    have text := argument h
+    unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.annotation Frame.DeclarationFamily.familyInput
     resolve key, arg
   have look := mark term
   have fields (paren) : After base (Frame.DeclarationFamily.listFormals kind paren) := by
@@ -173,6 +175,25 @@ theorem argument_end (bare := false) : Ends (Frame.DeclarationFamily.argument ba
   | some part =>
     rcases part with ⟨j,w⟩
     exact ⟨rfl,Nat.le_of_lt (composed found).progress⟩
+
+theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by
+  intro base term s earlier
+  unfold Total.Preserves Frame.DeclarationFamily.valueSpan
+  simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
+  split
+  · simp only [EStateM.bind,peek_eq]
+    exact Total.After.syntaxError (α:=Unit) (token s) "expected a fragment input" s earlier
+  · exact (Declared.run s bare).span
+
+theorem textual_end (bare) : Ends (Frame.DeclarationFamily.textual bare) := by
+  intro base term
+  have grouped := valueSpan_end false term
+  have scalar := argument_end bare term
+  unfold Frame.DeclarationFamily.textual
+  resolve scalar
+
+theorem formals_end (kind) : Ends (Frame.DeclarationFamily.formals kind) :=
+  formalList_end kind (textual_end true)
 
 theorem separated_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) (comma : Bool) : Ends (Frame.Family.cells parser n out comma) := by
   intro base term

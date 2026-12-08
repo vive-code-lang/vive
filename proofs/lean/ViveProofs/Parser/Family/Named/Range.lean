@@ -89,23 +89,81 @@ theorem expanded_iff : Reads (readRange origin p fs omitted i) s xs t ↔ Expand
   · rintro ⟨args,got,put⟩
     exact ⟨args,t,got,by simp [replaced_iff.mpr put]⟩
 
+/-- Each omitted argument uses exactly the bindings to its left and
+    occupies no tokens. A required argument cannot be supplied here. -/
+def Defaults (s : Cursor) (env : Frame.Substitution.Bindings) : List TemplateFormal → List Operand → Prop
+  | [], xs => xs = []
+  | f::fs, xs => ∃ src, f.input = .fallback src ∧
+      let value := Frame.Substitution.text src env
+      '\n' ∉ value.toList ∧ ∃ ys, Defaults s (env.insert f.key value) fs ys ∧ xs = ⟨f.key,value,s,s,f.input,none⟩ :: ys
+
+theorem defaults_iff : Frame.DeclarationFamily.fillDefaults s env fs = some xs ↔ Defaults s env fs xs := by
+  induction fs generalizing env xs with
+  | nil => simp [Frame.DeclarationFamily.fillDefaults,Defaults,eq_comm]
+  | cons f fs ih =>
+    cases h : f.input <;> simp [Frame.DeclarationFamily.fillDefaults,Defaults,h,
+      Option.bind_eq_bind,Option.bind_eq_some,ih,eq_comm (a:=xs),guard,Bool.eq_false_iff,Text.contains_iff]
+
+theorem Defaults.keys (h : Defaults s env fs xs) : xs.map (·.key) = fs.map (·.key) := by
+  induction fs generalizing env xs with
+  | nil => cases h; rfl
+  | cons f fs ih =>
+    obtain ⟨_,_,_,_,rest,rfl⟩ := h
+    exact congrArg (f.key :: ·) (ih rest)
+
+def Positional (p policy : Bool) (fs : List TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) :=
+  let n := Frame.DeclarationFamily.explicitCount p policy s
+  if fs.any Frame.DeclarationFamily.optional ∧ n < fs.length then
+    ∃ ys zs, Chosen p false (fs.take n) s ys t ∧
+      Defaults t (Std.HashMap.ofList (ys.map fun x => (x.key,x.text))) (fs.drop n) zs ∧ xs = ys ++ zs
+  else Chosen p false fs s xs t
+
+theorem positional_iff : Reads (Frame.DeclarationFamily.positional p policy fs) s xs t ↔
+    Positional p policy fs s xs t := by
+  unfold Frame.DeclarationFamily.positional Positional
+  by_cases has : fs.any Frame.DeclarationFamily.optional
+  · by_cases full : Frame.DeclarationFamily.explicitCount p policy s ≥ fs.length
+    · simp [has,full,Nat.not_lt.mpr full,and_assoc,exists_and_left,chosen_iff]
+    · simp [has,full,Nat.lt_of_not_ge full,true_and,↓reduceIte,reads_bind,reads_get,
+        and_assoc,exists_and_left,exists_eq_left',chosen_iff]
+      constructor
+      · rintro ⟨ys,u,have_,done⟩
+        split at done
+        · rename_i zs got
+          obtain ⟨rfl,rfl⟩ := (reads_pure _).mp done
+          exact ⟨ys,have_,zs,defaults_iff.mp got,rfl⟩
+        · simp at done
+      · rintro ⟨ys,have_,zs,got,rfl⟩
+        exact ⟨ys,t,have_,by simp [defaults_iff.mpr got]⟩
+  · simp [has,chosen_iff]
+
+theorem Positional.keys (h : Positional p policy fs s xs t) : xs.map (·.key) = fs.map (·.key) := by
+  dsimp only [Positional] at h
+  split at h
+  · obtain ⟨_,_,given,rest,rfl⟩ := h
+    rw [List.map_append,given.keys,rest.keys,←List.map_append,List.take_append_drop]
+  · exact h.keys
+
 def Arranged (origin : Option RowOrigin) (p : Bool) (fs : List TemplateFormal) (s : Cursor)
     (xs : List Operand) (t : Cursor) (policy := false) :=
   match layout p s fs policy with
-  | .direct => Chosen p false fs s xs t
+  | .direct => Positional p policy fs s xs t
   | .invalid => False
   | .gap left _ omitted _ => Expanded origin p fs omitted left.length s xs t
 
 theorem arranged_iff : Reads (arguments origin p fs policy) s xs t ↔ Arranged origin p fs s xs t policy := by
   unfold arguments Arranged
   simp only [reads_bind,reads_get,and_assoc,exists_eq_left']
-  cases e : layout p s fs policy <;> simp [e,chosen_iff,expanded_iff]
+  cases e : layout p s fs policy <;> simp [e,positional_iff,expanded_iff]
 
 theorem Arranged.raw (h : Arranged origin p fs s xs t policy) :
     ∃ params args, Chosen p false params s args t := by
   unfold Arranged at h
   split at h
-  · exact ⟨_,_,h⟩
+  · dsimp only [Positional] at h
+    split at h
+    · obtain ⟨_,_,raw,_⟩ := h; exact ⟨_,_,raw⟩
+    · exact ⟨_,_,h⟩
   · contradiction
   · obtain ⟨_,raw,_⟩ := h; exact ⟨_,_,raw⟩
 
@@ -137,7 +195,7 @@ theorem layout_bounds (h : layout p s fs policy = .gap left marker mid right) :
 theorem Arranged.length (h : Arranged origin p fs s xs t policy) : xs.length = fs.length := by
   unfold Arranged at h
   split at h
-  · exact h.length
+  · simpa using congrArg List.length h.keys
   · contradiction
   · rename_i left marker mid right eq
     have bound := (layout_bounds eq).1

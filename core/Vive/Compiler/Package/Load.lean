@@ -13,12 +13,15 @@ private instance : ToJson (Source.AssemblyText.Literals body) := ⟨fun _ => .nu
 private instance : FromJson (Source.AssemblyText.Literals body) := ⟨fun _ => .ok ⟨_,rfl⟩⟩
 
 private instance : ToJson Surface.Frame.TemplateFormal where
-  toJson f := .str <| match f.input with
-    | .text => f.key
-    | .capture ty => f.key ++ ":" ++ ty.elim "expr" Subtype.val
+  toJson f := match f.input with
+    | .text => .str f.key
+    | .capture ty => .str (f.key ++ ":" ++ ty.elim "expr" Subtype.val)
+    | .fallback src => Json.mkObj [("key", .str f.key), ("default", .str src)]
 
 private instance : FromJson Surface.Frame.TemplateFormal where
   fromJson? json := do
+    if json matches .obj .. then
+      return ⟨← json.getObjValAs? String "key", .fallback (← json.getObjValAs? String "default")⟩
     match (← json.getStr?).splitOn ":" with
     | [key] => return ⟨key,.text⟩
     | [key,ty] =>

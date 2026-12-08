@@ -53,8 +53,30 @@ private check_pool()
   guard rows.slot_take()? == first
   guard rows[first].payload == 19
 
+mobile record Ticket next:u8 entries:buffer<word>
+
+private new_ticket val seed:word -> :Ticket
+  guard seed
+  using on fail values:buffer<word> = ..0
+  values.vector_push(move seed)?
+  return .(0, move values)
+
+instantiate SlotPool Ticket u8 admit (new_ticket(17)?)
+instantiate SlotPool Ticket u8 refuse (new_ticket(0)?)
+
+private owned_pool()
+  using rows:buffer<Ticket> = ..0
+  first := rows.admit_take()?
+  if try refuse_take rows extra fail
+  guard rows.len == 2, !rows[0].next
+  rows[first].entries[0] = 9
+  rows.admit_recycle(first)?
+  again := rows.refuse_take()?
+  guard first == again, rows[0].entries[0] == 17, rows[again].entries[0] == 9
+
 fn main()
   check_pool()?
+  owned_pool()?
   let rows:Cell[256] = ..0
   queue := SlotOrder(..0)
   let holds:SlotOrderOf<u8> = ..0

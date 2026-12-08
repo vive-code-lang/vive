@@ -26,7 +26,7 @@ abbrev formal := ref "template-parameter"
 abbrev fragmentToken := Rule.token "FRAGMENT-TOKEN"
 abbrev inputPart := ref "fragment-part"
 def brackets (l r : String) := literal l ⋅ many inputPart ⋅ literal r
-def annotation := literal ":" ⋅ ident
+def annotation := Rule.alt (literal ":" ⋅ ident) (literal "=" ⋅ ref "template-argument")
 def head := ident ⋅ paren (optional (ref "template-names"))
 abbrev item := ref "static-family-row"
 abbrev actual := ref "template-argument"

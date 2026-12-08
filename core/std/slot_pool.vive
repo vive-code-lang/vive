@@ -7,12 +7,12 @@ fn slot_extent<T> rows:&buffer<T>, count:word -> :word = max(1 rows.len) + count
 
 # Slot zero heads the free chain. Start at zero and pass only IDs from
 # this chain as prior. Preparation keeps the rows available for retry.
-family SlotPool Entry Id Prefix
+family SlotPool Entry Id Prefix Fresh=(Entry(..0))
   private {Prefix}_prepare(edit rows:buffer<Entry>, prior:word) -> :Id
-    if !rows.len then rows.vector_push(Entry(..0))?
+    if !rows.len then rows.vector_push(Fresh)?
     if !rows[prior].next
       id = Id(rows.len)
-      rows.vector_push(Entry(..0))?
+      rows.vector_push(Fresh)?
       rows[prior].next = id
     rows[prior].next
 

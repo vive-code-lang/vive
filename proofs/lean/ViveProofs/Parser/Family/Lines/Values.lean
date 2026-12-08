@@ -172,11 +172,23 @@ private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.ma
     obtain ⟨_,⟨ts,scan,t,v,_⟩,rfl⟩ := first
     exact List.forall_mem_cons.mpr ⟨textual v (stream scan),ih⟩
 
+private theorem defaults (h : Declared.Defaults s env fs xs) : Written (xs.map (·.text)) := by
+  induction fs generalizing env xs with
+  | nil => cases h; simp [Written]
+  | cons _ _ ih =>
+    obtain ⟨_,_,line,_,rest,rfl⟩ := h
+    exact List.forall_mem_cons.mpr ⟨line,ih rest⟩
+
 private theorem arranged (values : Declared.Arranged origin p fs s xs t policy) (h : Stream s) :
     Written (xs.map (·.text)) := by
   unfold Declared.Arranged at values
   split at values
-  · exact spelling values h
+  · dsimp only [Declared.Positional] at values
+    split at values
+    · obtain ⟨_,_,given,rest,rfl⟩ := values
+      rw [List.map_append]
+      exact (spelling given h).append (defaults rest)
+    · exact spelling values h
   · contradiction
   · obtain ⟨_,raw,_,_,_,_,_,body,rfl⟩ := values
     have all := spelling raw h
