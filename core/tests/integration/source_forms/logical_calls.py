@@ -2293,15 +2293,19 @@ fn caller extra -> first second original
     assert observe(fn, 8) == (61, 5, 8)
     check_framed(work)
 
-    # The same private snapshot can be passed by its literal index.
+    # Pass a private snapshot by its literal index. The nested functions
+    # share the snapshot, even when the caller uses one of their names.
     path.write_text("""places: word
 fragment Read src dst
   dst = src
-fragment Exchange x y local {saved}
+fragment Exchange x y local {saved} spare restore
   static expand i src in [0 x, 1 y]
     {saved}{i} := src
-  expand Read {saved}0 y
-  x = {saved}1
+  let spare = fn() -> :word = {saved}1
+  let restore = fn()
+    expand Read {saved}0 y
+    x = spare()?
+  restore()?
 fn caller value -> result
   first = value
   spare = 7

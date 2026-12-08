@@ -148,7 +148,7 @@ def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
     let some ty := s.types[actual]? | continue
     names := names.insert actual name
     captures := captures.push ⟨name,actual,if ty.isEmpty then "word" else ty,.read⟩
-  let visible := Std.HashSet.ofList (captures.toList.map (·.name))
+  let mut visible := Std.HashSet.ofList (captures.toList.map (·.name))
   let root := storage.headD ""
   let members := (s.types[root]?).elim [] (fun ty => siblings s.shapes root ty (storage.drop 1))
   let projected := s.projected.toList ++ members.map fun name => (name,name)
@@ -164,6 +164,7 @@ def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
   for (f,call) in s.calls do
     let actuals := call.actuals.map fun (name,mode) => (names.get! name,mode)
     calls := calls.insert f {call with actuals}
+    if privateName f then visible := visible.insert f
   let fields := fields.map fun (key,path) => (key,path.capture names.get!)
   let mut outer := Std.HashSet.ofList (captures.toList.map (·.name))
   let mut projections := {}
@@ -219,7 +220,10 @@ def signature (sig : Source.Signature) (captures : List Capture) (env : Option E
             requiredReadOnly := sig.requiredReadOnly ++ readonly, logical}
 
 private def localName (cursor : Cursor) (name : String) : Cursor :=
-  if let some values := cursor.values? then
+  -- The expression reader accepts a fragment's internal spelling only
+  -- after binding. A lexical function has a name but needs no slot.
+  if privateName name then {cursor with placeNames := cursor.placeNames.insert name}
+  else if let some values := cursor.values? then
     if values.reflects name then
       {cursor with values? := some {values with reflects := fun n => n != name && values.reflects n}}
     else cursor

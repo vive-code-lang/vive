@@ -1858,6 +1858,8 @@ All parameters and locals must be distinct after removing braces.
 An implicit private assignment names one place across branches.
 `let`, `:=` and `using` introduce lexical bindings. A `static for`,
 `static expand` or `static let` can bind a private compile-time name.
+A lexical function defined under a private name remains callable from
+another function nested in the same scope.
 A nested expansion can receive a private name, including in an indexed
 place. The caller's arguments and block keep their own bindings.
 Private locals require an `fn` or embedded `surface frame` body, with
