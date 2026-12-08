@@ -3583,6 +3583,8 @@ helper can then rebuild the caller’s object too.
 
 For example, borrowing a field at a fixed offset from an unchanged input
 reference adds no work to the estimate. A computed index still counts.
+The estimate treats assigning a literal error code to a fresh scalar
+and dropping that scalar as bookkeeping when it is returned only on refusal.
 A scalar wrapper that forwards one input to a primitive ambient operation
 can also share its caller's unit. An explicit `native.separate` boundary
 still applies to the wrapper and to its callee.

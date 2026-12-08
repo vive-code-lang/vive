@@ -290,6 +290,36 @@ fn other x -> y = wrap(x)? +% scale(x)?
             assert len(plan["objects"]) == 1
 
 
+def refusal_results(work):
+    (work / "vive.toml").write_text('[package]\nname="digits"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    (work / "lib.vive").write_text("""defaults word wrapping
+fn decimal n -> value ! error
+  out = 0
+  static for shift in [8 4 0]
+    digit = (n >> shift) & 15
+    error = shift
+    guard digit < 10
+    out = 10 * out + digit
+  drop error
+  out
+fn other n => decimal(n)?
+fn first n =>
+  sum = 0
+  for i in ..n
+    if try decimal i x error then sum += x
+    else sum += error
+  sum
+""")
+    plan = build(work, "digits")
+    assert plan["imported_bodies"]["vive_first"]
+    lib = ctypes.CDLL(plan["output"])
+    assert value(lib, "other", 0x123) == (True, 123)
+    # 0x00 through 0x99 contribute 0 through 99. Only 0xa0 has a
+    # bad tens digit, at shift 4. Bad units digits contribute zero.
+    assert value(lib, "first", 0xa1) == (True, 4950 + 4)
+
+
 def length_expressions(work):
     (work / "vive.toml").write_text('[package]\nname="shapes"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nzero="vive_zero"\n')
@@ -1207,6 +1237,8 @@ if __name__ == "__main__":
         transparent_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-scalar-") as tmp:
         scalar_expressions(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-refusals-") as tmp:
+        refusal_results(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-lengths-") as tmp:
         length_expressions(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-windows-") as tmp:

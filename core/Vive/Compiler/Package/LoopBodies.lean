@@ -43,6 +43,9 @@ private def residualPrice (p : CheckedProc) : Nat := Id.run do
   let seedsResult (pc d i : Nat) :=
     (args[d]?.any fun arg => !arg.live && arg.ty.isScalar) &&
     p.graph.heads[pc]! == 0 && (p.graph.valueAt? pc i matches some (.input _))
+  let errors := Thunk.mk fun _ => p.decl.yes.foldl Std.HashSet.erase (p.decl.exitNames false)
+  let refusalOnly (d : Nat) :=
+    args[d]?.any fun arg => !arg.live && arg.ty.isScalar && errors.get.contains arg.name
   let mut folded : Std.HashSet Nat := {}
   let mut price := p.code.size
   for h : pc in [:p.code.size] do
@@ -68,6 +71,9 @@ private def residualPrice (p : CheckedProc) : Nat := Id.run do
     if constant then folded := folded.insert pc
     let alias := match op with
       | .set d (.reg i) => d >= args.size || seedsResult pc d i
+      -- Price a literal published only on refusal like a temporary.
+      -- The actual writes and drops stay in the checked body.
+      | .set d (.lit _) | .drop d => refusalOnly d
       | .scalar d (.copy i) => seedsResult pc d i
       | .len d i => d >= args.size && args[i]?.any (·.ty.isByteView)
       -- A checked field of an incoming reference has a static offset.
