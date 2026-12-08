@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.FlowIssues.Message
 
-/-! Place checks precede the first input with a live mutable window. -/
+/-! Report the first conflict with a named lender, a place or a mutable window. -/
 namespace ViveProofs.Diagnostics.FlowIssues
 open Vive.Core
 
@@ -12,6 +12,19 @@ def guarded (op : Op) := !(op matches .returnOctets .. | .object (.restore ..))
 def window (c : Config) (pc : Nat) (s : Live) (root : Nat) :=
   let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains root)
   Cause.window root c.slots[root]!.name note
+
+def anchors (c : Config) (s : Live) (op : Op) : CheckedStep Unit :=
+  if c.returnedWindows.isEmpty then .ok () else
+    match WindowOrigins.retained? (fun i => (c.scope.slot i).name)
+        (fun i => (c.scope.slot i).origins) s (Typing.endingSlots op) c.returnedWindows c.lenders.val with
+    | some i => .error (.anchor i (c.scope.slot i).name)
+    | _ => .ok ()
+
+private theorem anchors_eq (c : Config) (pc : Nat) (s : Live) (op : Op) :
+    checkAnchors c pc s op = publish c.scope.decl pc (anchors c s op) := by
+  unfold checkAnchors anchors
+  generalize WindowOrigins.retained? _ _ _ _ _ _ = child
+  cases c.returnedWindows.isEmpty <;> cases child <;> rfl
 
 def places (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result Unit :=
   match c.places with
@@ -24,6 +37,7 @@ def barrier (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) (x
   | some i => .error (window c pc s i)
 
 def access (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : CheckedStep Unit := do
+  anchors c s op
   (places c pc s loans op).mapError Cause.place
   if guarded op then barrier c pc s loans op (inspectionInputs op) else .ok ()
 
@@ -79,14 +93,15 @@ private theorem unit (r : Result Unit) : (r >>= fun _ => pure ()) = r := by case
 
 private theorem runtime (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
     Check.Flow.access c pc s loans op =
-      (c.scope.decl.atInstruction pc (places c pc s loans op) >>= fun _ =>
+      (checkAnchors c pc s op >>= fun _ =>
+       c.scope.decl.atInstruction pc (places c pc s loans op) >>= fun _ =>
         if !loans.mutableRoots.isEmpty && guarded op then forIn (inspectionInputs op) () (checkOne c pc s loans op) else .ok ()) := by
   unfold Check.Flow.access places checkOne
   cases c.places <;> simp only [pure_bind,bind_pure,unit] <;> rfl
 
 theorem access_eq (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
     Check.Flow.access c pc s loans op = publish c.scope.decl pc (access c pc s loans op) := by
-  rw [runtime,access,publish_bind,←guard_]
+  simp only [runtime,access,publish_bind,anchors_eq,←guard_]
   cases places c pc s loans op <;> rfl
 
 end ViveProofs.Diagnostics.FlowIssues

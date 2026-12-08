@@ -11,6 +11,7 @@ open Check.Flow
     window witness names the lender of the first conflicting input. -/
 inductive Cause where
   | join (reason : String)
+  | anchor (child : Nat) (name : String)
   | place (reason : String)
   | window (root : Nat) (name note : String)
   | transfer (reason : String)
@@ -20,6 +21,7 @@ inductive Cause where
 
 def Cause.text (d : Proc) : Cause → String
   | .join e | .place e | .transfer e | .result _ e => e
+  | .anchor _ name => s!"cannot end a named lender of live window '{name}'"
   | .window _ name note => s!"'{name}' has a live mutable window{note}"
   | .preflight e => "window preflight and call refusal: " ++ e
   | .propagated e => s!"{e} when '?' returns err from procedure '{d.name}'"
