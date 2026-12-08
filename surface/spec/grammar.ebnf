@@ -93,11 +93,14 @@ numeric-table = [ "private" ], "table", code-name,
                 ( ( "f32" | "f64" ), NEWLINE | NEWLINE, "columns", code-column, { code-column }, NEWLINE ),
                 numeric-row, { numeric-row }, "end", NEWLINE ;
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
-numeric-cell = [ "-" ], ( INT | FLOAT ) ;
+(* A ratio occupies one floating data cell. Both operands are whole
+   decimal numerals adjoining "/" and the denominator is positive. *)
+ratio-cell = [ "-" ], INT, "/", INT ;
+numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell ;
 code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
-code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
+code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | ratio-cell | BYTE-STRING ;
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;

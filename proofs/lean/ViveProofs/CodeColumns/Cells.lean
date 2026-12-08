@@ -3,6 +3,7 @@ import Vive.Surface.Frame.CodeColumns
 import ViveProofs.Codes.Header
 import ViveProofs.Grammar.ByteCells
 import ViveProofs.Text.Hex
+import ViveProofs.Text.Natural
 
 namespace ViveProofs.CodeColumns
 open Vive.Surface.Frame
@@ -119,21 +120,94 @@ theorem decimal_iff : decimalBits? p raw = some bits ↔ Decimal raw ∧ bits = 
   · change none = some bits ↔ _
     simp
 
+/-- The two decimal numerals meet the slash with no intervening space.
+    The optional minus belongs to the ratio, including a zero numerator. -/
+def Ratio (raw : String) (n d : Nat) : Prop :=
+  ∃ a slash b eof, Vive.Surface.lexFrame "" (magnitude raw) 1 = .ok #[a,slash,b,eof] ∧
+    a.isBase10 ∧ b.isBase10 ∧ slash.text = "/" ∧ a.text ++ "/" ++ b.text = magnitude raw ∧
+    Text.Natural (a.text.replace "_" "") n ∧ Text.Natural (b.text.replace "_" "") d ∧ 0 < d
+
+theorem ratio_iff : ratio? raw = some (n,d) ↔ Ratio raw n d := by
+  unfold ratio? Ratio magnitude
+  dsimp only
+  generalize Vive.Surface.lexFrame "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = toks
+  rcases toks with err | ⟨_ | ⟨a, _ | ⟨slash, _ | ⟨b, _ | ⟨eof, _ | ⟨last,rest⟩⟩⟩⟩⟩⟩
+  all_goals try {change none = some (n,d) ↔ _; simp}
+  change (do
+    guard (a.isBase10 && b.isBase10 && slash.text == "/" && a.text ++ "/" ++ b.text == magnitude raw)
+    let x ← (a.text.replace "_" "").toNat?
+    let y ← (b.text.replace "_" "").toNat?
+    guard (0 < y)
+    return (x,y)) = some (n,d) ↔ _
+  simp [guard,Option.bind_eq_some,Option.some.injEq,Text.toNat_iff,magnitude]
+  constructor
+  · rintro ⟨⟨ha,hb,hs,hm⟩,x,hx,y,hy,hd,rfl,rfl⟩
+    exact ⟨a,slash,b,⟨rfl,rfl,rfl⟩,ha,hb,hs,hm,hx,hy,Nat.pos_of_ne_zero hd⟩
+  · rintro ⟨_,_,_,⟨rfl,rfl,rfl⟩,ha,hb,hs,hm,hx,hy,hd⟩
+    exact ⟨⟨ha,hb,hs,hm⟩,n,hx,d,hy,Nat.ne_of_gt hd,rfl,rfl⟩
+
+theorem Ratio.not_decimal (r : Ratio raw n d) : ¬ Decimal raw := by
+  obtain ⟨a,slash,b,e,eq,_⟩ := r
+  rintro ⟨t,e',eq',_⟩
+  rw [eq] at eq'
+  have := congrArg Array.size (Except.ok.inj eq')
+  simp at this
+
+theorem Ratio.positive (r : Ratio raw n d) : 0 < d := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,hd⟩ := r
+  exact hd
+
+def Literal (raw : String) : Prop := Decimal raw ∨ ∃ n d, Ratio raw n d
+
+def encoded (p : IEEE.Precision) (raw : String) : IEEE.Raw p :=
+  match ratio? raw with
+  | none => rounded p raw
+  | some (n,d) => IEEE.pack p (raw.startsWith "-") n d 0
+
+theorem Decimal.encoding (ok : Decimal raw) (p : IEEE.Precision) : encoded p raw = rounded p raw := by
+  unfold encoded
+  cases found : ratio? raw with
+  | none => rfl
+  | some pair => exact ((ratio_iff.mp found).not_decimal ok).elim
+
+theorem Ratio.encoding (ok : Ratio raw n d) (p : IEEE.Precision) :
+    encoded p raw = IEEE.pack p (raw.startsWith "-") n d 0 := by
+  simp [encoded,ratio_iff.mpr ok]
+
+theorem encoded_iff : floatingBits? p raw = some bits ↔ Literal raw ∧ bits = encoded p raw := by
+  unfold floatingBits?
+  cases e : decimalBits? p raw with
+  | some dec =>
+    obtain ⟨ok,rfl⟩ := decimal_iff.mp e
+    simp [Literal,ok,ok.encoding p,eq_comm]
+  | none =>
+    have notDec : ¬Decimal raw := fun ok => by
+      have found := (decimal_iff (p:=p)).mpr ⟨ok,rfl⟩
+      rw [e] at found
+      contradiction
+    cases r : ratio? raw with
+    | none => simp [r,Literal,notDec,← ratio_iff]
+    | some pair =>
+      rcases pair with ⟨n,d⟩
+      have ok := ratio_iff.mp r
+      have lit : Literal raw := .inr ⟨n,d,ok⟩
+      simp [r,lit,ok.encoding p,eq_comm]
+
 theorem floating_iff (codes : Codes) (col : String) :
     cell codes site ⟨col,.floating p⟩ raw = .ok text ↔
-      Decimal raw ∧ text = toString (rounded p raw).toNat := by
+      Literal raw ∧ text = toString (encoded p raw).toNat := by
   unfold cell
   dsimp only
-  cases read : decimalBits? p raw with
+  cases read : floatingBits? p raw with
   | none =>
     constructor
     · intro bad; contradiction
     · rintro ⟨valid,_⟩
-      have := (decimal_iff (p := p)).mpr ⟨valid,rfl⟩
+      have := (encoded_iff (p := p)).mpr ⟨valid,rfl⟩
       rw [read] at this
       contradiction
   | some v =>
-    obtain ⟨valid,rfl⟩ := decimal_iff.mp read
+    obtain ⟨valid,rfl⟩ := encoded_iff.mp read
     simp [valid,eq_comm,pure,Except.pure]
 
 end ViveProofs.CodeColumns

@@ -97,6 +97,33 @@ theorem column_iff : decimalBits? p raw = some bits ↔ CodeColumns.Decimal raw 
   rw [CodeColumns.decimal_iff]
   exact ⟨fun ⟨ok,eq⟩ => ⟨ok, eq.symm ▸ accepted ok _⟩, fun ⟨ok,h⟩ => ⟨ok,h.unique (accepted ok _)⟩⟩
 
+/-- A typed cell represents either a decimal coefficient or a ratio
+    of two whole decimal numerals, rounded once at the declared width. -/
+inductive Cell (p : Precision) (raw : String) : Raw p → Prop
+  | decimal (ok : CodeColumns.Decimal raw) (value : Meaning p raw.toList bits) : Cell p raw bits
+  | ratio (ok : CodeColumns.Ratio raw n d) (value : Rounded p (minus raw.toList) n d 0 bits) : Cell p raw bits
+
+theorem literal_iff : Cell p raw bits ↔ CodeColumns.Literal raw ∧ bits = CodeColumns.encoded p raw := by
+  constructor
+  · intro h
+    cases h with
+    | decimal dec meaning =>
+      rw [dec.encoding]
+      exact ⟨.inl dec,meaning.unique (accepted dec p)⟩
+    | ratio form meaning =>
+      rw [form.encoding,leading]
+      exact ⟨.inr ⟨_,_,form⟩,((pack_iff form.positive).mpr meaning).symm⟩
+  · rintro ⟨h,rfl⟩
+    rcases h with dec | ⟨n,d,ratio⟩
+    · rw [dec.encoding]; exact .decimal dec (accepted dec p)
+    · rw [ratio.encoding,leading]; exact .ratio ratio (pack_spec _ _ _ _ _ ratio.positive)
+
+theorem Cell.unique (h : Cell p raw a) (k : Cell p raw b) : a = b :=
+  (literal_iff.mp h).2.trans (literal_iff.mp k).2.symm
+
+theorem present (ok : CodeColumns.Literal raw) (p : Precision) : Cell p raw (CodeColumns.encoded p raw) :=
+  literal_iff.mpr ⟨ok,rfl⟩
+
 open Vive.Surface.Frame Vive.Source
 open CodeColumns (carrier Schema typeName line)
 
@@ -104,24 +131,24 @@ theorem floating_table {c : Column} {j : Nat} (h : Schema d layout) (read : colu
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .floating p) :
     ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned (carrier p))] ∧
       table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
-        ∃ bits, Meaning p src.words.tail[j]!.toList bits ∧ table.body[k]? = some (line src [toString bits.toNat]) := by
+        ∃ bits, Cell p src.words.tail[j]! bits ∧ table.body[k]? = some (line src [toString bits.toNat]) := by
   obtain ⟨table,mem,head,size,entries⟩ := CodeColumns.floating_table h read ok col typed
   refine ⟨table,mem,head,size,fun k src idx => ?_⟩
   obtain ⟨dec,entry⟩ := entries k src idx
-  exact ⟨_, accepted dec _, entry⟩
+  exact ⟨_, present dec _, entry⟩
 
 theorem header_cell {header : String} (c : Codes.CHeader.Certificate files path symbol header) {i j : Nat}
     (schema : c.expected.layout = some cols) (member : c.expected.group.members[i]? = some m)
     (field : cols[j]? = some col) (typed : col.encoding = .floating p) :
     ∃ line raw ts token bits,
       c.source.doc.body[i+1]? = some line ∧ line.words[j+1]? = some raw ∧ c.displays i ts ∧ ts[j+2]? = some token ∧
-      Meaning p raw.toList bits ∧ Codes.CHeader.Exact p token bits ∧
-      ∀ candidate, Meaning p raw.toList candidate ↔ Codes.CHeader.Exact p token candidate := by
+      Cell p raw bits ∧ Codes.CHeader.Exact p token bits ∧
+      ∀ candidate, Cell p raw candidate ↔ Codes.CHeader.Exact p token candidate := by
   obtain ⟨line,raw,ts,token,arg,at_,source,issued,index,attr,spelling⟩ := c.cell schema member field
   rw [Codes.CHeader.Attribute, typed] at attr
   obtain ⟨valid,rfl⟩ := attr
-  change Codes.CHeader.Exact p token (CodeColumns.rounded p raw) at spelling
-  have rounded := accepted valid p
+  change Codes.CHeader.Exact p token (CodeColumns.encoded p raw) at spelling
+  have rounded := present valid p
   exact ⟨line, raw, ts, token, _, at_, source, issued, index, rounded, spelling,
     fun _ => ⟨fun h => rounded.unique h ▸ spelling, fun h => spelling.unique h ▸ rounded⟩⟩
 

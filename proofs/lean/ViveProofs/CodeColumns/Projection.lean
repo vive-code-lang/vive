@@ -85,7 +85,7 @@ theorem floating_table {c : Column} {j : Nat} (h : Schema d layout) (read : colu
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .floating p) :
     ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned (carrier p))] ∧
       table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
-        Decimal src.words.tail[j]! ∧ table.body[k]? = some (line src [toString (rounded p src.words.tail[j]!).toNat]) := by
+        Literal src.words.tail[j]! ∧ table.body[k]? = some (line src [toString (encoded p src.words.tail[j]!).toNat]) := by
   have width : c.width = some (carrier p) := by cases p <;> simp [Column.width,typed,carrier]
   obtain ⟨table,mem,head,size,entries⟩ := stored_table h read ok col width
   refine ⟨table,mem,head,size,fun k src idx => ?_⟩

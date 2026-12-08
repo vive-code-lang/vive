@@ -542,7 +542,7 @@ table Calibration
   1.000000059604644775390625000000000001 65535
 end
 table adjustment f64
-  -0.0 0.25
+  -0.0 1/4
 end
 codes Sample c VIVE_CODES_SAMPLE
   columns gain:f32 delay:f64 note:bytes
@@ -550,6 +550,9 @@ codes Sample c VIVE_CODES_SAMPLE
   Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126 "x"
   Far 1e999 -0.0 "x"
   Whole 18014399583223809 -16 "x"
+  TieDown 16_777_217/16_777_216 9007199254740993/9007199254740992 "x"
+  TieUp -16777219/16777216 -9007199254740995/9007199254740992 "x"
+  Third -0/7 1/3 "x"
 end
 codes BaseGroups = Light=17
 static codes Groups =
@@ -739,9 +742,12 @@ int main(int argc, char **argv) {
     if (argc != 3 || strcmp(labels[2], argv[1])) return 1;
     if (!vive_color((const uint8_t *)argv[1], strlen(argv[1]), &n) || n != 2) return 1;
     if (vive_color((const uint8_t *)argv[2], strlen(argv[2]), &n)) return 1;
-    const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000, 0x5a800001};
-    const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000, 0xc030000000000000};
-    for (unsigned i = 0; i < 4; ++i) {
+    const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000, 0x5a800001,
+                              0x3f800000, 0xbf800002, 0x80000000};
+    const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000, 0xc030000000000000,
+                               0x3ff0000000000000, 0xbff0000000000002, 0x3fd5555555555555};
+    const unsigned size = sizeof gains / sizeof gains[0];
+    for (unsigned i = 0; i < size; ++i) {
         uint32_t gain;
         uint64_t delay, a, b;
         memcpy(&gain, &values[i].gain, sizeof gain);
@@ -750,7 +756,7 @@ int main(int argc, char **argv) {
         if (!vive_sample(i, &a, &b) || a != gain || b != delay) return 1;
     }
     uint64_t a = 1, b = 2;
-    if (vive_sample(4, &a, &b) || a != 1 || b != 2) return 1;
+    if (vive_sample(size, &a, &b) || a != 1 || b != 2) return 1;
     if (!vive_replay(&n) || n != 3334) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (Low != 0 || Floor != 1) return 1;
@@ -837,7 +843,7 @@ int main(int argc, char **argv) {
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('label = one', 'label = ' + key))
         command('check', tags, cache, error=error + " lookup key")
-    for invalid in ('1e-', '0x80000000'):
+    for invalid in ('1e-', '0x80000000', '1/0', '-2/-3', '1.5/3'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
     for cells, label in (('missing: Small Other', 'missing'), ('fallback: Other', 'fallback'),

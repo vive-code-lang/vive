@@ -1692,7 +1692,19 @@ default. Each missing type must have a matching name. A new
 `columns:` replaces the selection, and an empty one clears it.
 Imports and archives expose the resolved schema.
 
-A floating column uses `f32` or `f64`. Write each value as a decimal such as `16`, `-0.0` or `1e3`. The compiler rounds the exact decimal once to nearest with ties to even at the declared precision. A Surface index expression returns a float of that precision. A raw Core table read observes the binary32 or binary64 encoding in a `u32` or `u64` carrier. The C99 or C++17 macro exposes a numeric constant with the same value, including signed zero and signed infinity. [Column cells](../../proofs/lean/ViveProofs/CodeColumns/Cells.lean) · [Floating tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
+A floating column uses `f32` or `f64`. Each cell in a code family or
+numeric table accepts a decimal such as `16`, `-0.0` or `1e3`, or
+an integer ratio such as `1/3` or `-22/7`. Write the numerator and
+denominator in decimal with no spaces around the slash. Both allow
+digit separators. Only the numerator can take a minus sign, and the
+denominator must be positive.
+
+The compiler rounds the exact value once to the column's precision,
+to nearest with ties to even. For example, `-0/7` gives negative zero.
+A Surface index expression returns the float. A Core table read sees
+its bits in a `u32` or `u64` word. C99 and C++17 macros expose the
+same numeric constant, including signed zero and signed infinity.
+[Column cells](../../proofs/lean/ViveProofs/CodeColumns/Cells.lean) · [Floating tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
 The [column elaboration theorem](../../proofs/lean/ViveProofs/CodeColumns/Document.lean) characterizes successful reading of a schema and every cell. The [projection lemmas](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean) identify each numeric table entry and byte payload in the emitted declarations. Re-reading the [normalized attribute header](../../proofs/lean/ViveProofs/CodeColumns/Archive.lean) restores the original name index. The [header reader](../../proofs/lean/ViveProofs/Codes/CHeader.lean) checks the actual emitted X-macro against the original declaration. It proves callback order, tag and argument spelling. For a numeric float, the parsed hexadecimal coefficient and signed exponent denote the exact source value and recover its bits. For a byte label, printable characters and three-digit octal escapes recover the exact input bytes. A certificate for both the lookup and header equates a search hit with the corresponding macro row. The host supplies preprocessing, math-header constants and C evaluation.
 
@@ -2259,11 +2271,14 @@ numeric-table = [ "private" ], "table", code-name,
                 ( ( "f32" | "f64" ), NEWLINE | NEWLINE, "columns", code-column, { code-column }, NEWLINE ),
                 numeric-row, { numeric-row }, "end", NEWLINE ;
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
-numeric-cell = [ "-" ], ( INT | FLOAT ) ;
+(* A ratio occupies one floating data cell. Both operands are whole
+   decimal numerals adjoining "/" and the denominator is positive. *)
+ratio-cell = [ "-" ], INT, "/", INT ;
+numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell ;
 code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
-code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
+code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | ratio-cell | BYTE-STRING ;
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;

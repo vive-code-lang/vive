@@ -7,14 +7,14 @@ namespace ViveProofs.Codes.CHeader
 open Vive.Source (Line)
 open Vive.Surface.Frame (Codes)
 open Vive.Surface.Frame.CodeColumns (Column Encoding cell)
-open ViveProofs.CodeColumns (Value Decimal rounded cell_iff)
+open ViveProofs.CodeColumns (Value Literal encoded cell_iff)
 
 /-- Meaning of a source attribute under its file's visible code families. -/
 def Attribute (codes : Codes) (c : Column) (raw : String) (arg : Argument) :=
   match c.encoding with
   | .unsigned w => ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ Argument.number n = arg
   | .bytes => ∃ bs, Grammar.ByteCells.Literal raw bs ∧ Argument.bytes bs = arg
-  | .floating p => Decimal raw ∧ Argument.floating p (rounded p raw) = arg
+  | .floating p => Literal raw ∧ Argument.floating p (encoded p raw) = arg
 
 private def payload (enc : Encoding) (txt : String) : Option Argument :=
   match enc with
@@ -51,7 +51,7 @@ theorem attribute_iff : attribute? codes site c raw = some arg ↔ Attribute cod
     · rintro ⟨n,lit,fit,rfl⟩
       exact ⟨_,⟨n,lit,fit,rfl⟩,val n⟩
   | floating p =>
-    have val : payload (.floating p) (toString (rounded p raw).toNat) = some (.floating p (rounded p raw)) := by
+    have val : payload (.floating p) (toString (encoded p raw).toNat) = some (.floating p (encoded p raw)) := by
       simp [payload,natural]
     constructor
     · rintro ⟨_,⟨lit,rfl⟩,pick⟩

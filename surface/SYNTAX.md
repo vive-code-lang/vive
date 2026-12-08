@@ -1490,6 +1490,17 @@ codes Timer columns cost mode
   Tick 1 Slow
 ```
 
+Floating data cells can keep the fraction from a rate or calibration.
+Write the two decimal integers together as in `1/3`. The compiler
+rounds the exact ratio once to the declared precision. You can use a
+negative numerator and digit separators. The denominator must be positive.
+
+```vive
+codes FrameTime columns seconds:f64
+  film 1/24
+  video 1/60
+```
+
 Use a named row to read one of its columns. For example,
 `IOAction::Scan.cost` reads 12. Within `codes: IOAction`, write
 `::Scan.cost`. Opening the members with `codes: IOAction::*` also

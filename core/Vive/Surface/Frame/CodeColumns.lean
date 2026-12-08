@@ -252,6 +252,21 @@ def decimalBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) := do
   let bits := IEEE.ofDecimal p magnitude
   return if negative then IEEE.negate p bits else bits
 
+/-- Read a tight ratio of whole base-ten numbers in a floating data cell.
+    The optional leading sign belongs to the whole value. -/
+def ratio? (raw : String) : Option (Nat × Nat) := do
+  let magnitude := if raw.startsWith "-" then raw.drop 1 else raw
+  let .ok #[a,slash,b,_] := lexFrame "" magnitude 1 | none
+  guard (a.isBase10 && b.isBase10 && slash.text == "/" && a.text ++ "/" ++ b.text == magnitude)
+  let n ← (a.text.replace "_" "").toNat?
+  let d ← (b.text.replace "_" "").toNat?
+  guard (0 < d)
+  return (n,d)
+
+def floatingBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) :=
+  if let some bits := decimalBits? p raw then some bits
+  else (ratio? raw).map fun (n,d) => IEEE.pack p (raw.startsWith "-") n d 0
+
 /-- Resolve a tagged cell in the importing file's scope. The empty mask
     retains its family until this point so even an empty column checks visibility. -/
 def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
@@ -268,7 +283,8 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
   if let .floating p := col.encoding then
-    let some bits := decimalBits? p raw | throw (atRow s!"expected a decimal {p.spelling} literal, got '{raw}'")
+    let some bits := floatingBits? p raw |
+      throw (atRow s!"expected a decimal {p.spelling} literal or an integer ratio with a positive denominator, got '{raw}'")
     return toString bits.toNat
   let .unsigned width := col.encoding | do
     let data ← (readBytes raw).mapError atRow
