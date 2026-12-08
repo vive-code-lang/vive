@@ -171,10 +171,10 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
   -- An uncalled method can expose a store layout without using its disposer.
   let layout ← if stores.isEmpty && workers.isEmpty && !l.layout.types.any Foreign.isStore then pure l.layout else do
     let params := graph.procs.flatMap fun p => p.decl.slots.map (·.ty)
-    -- A transfer's C++ declaration still names the visible buffer element.
+    -- Only entry parameters and method transfers name visible buffer elements.
     let declared := graph.records.flatMap fun r => r.vtable.flatMap fun (_, slots) =>
       slots.filterMap Foreign.transferStore?
-    let elements := (stores ++ declared).eraseDups.filterMap fun
+    let elements := (storeTypes q.decl ++ declared).eraseDups.filterMap fun
       | .buf elem => if ObjectShape.plainElement graph.records elem then some elem else none
       | _ => none
     let types ← Native.headerTypes graph (params ++ elements)

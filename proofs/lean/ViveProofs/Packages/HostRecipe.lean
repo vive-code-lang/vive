@@ -9,6 +9,13 @@ import Vive.Analysis.Postorder.Closure
 namespace ViveProofs.Packages.HostRecipe
 open Vive.Core Vive.Compiler.Package Vive.Analysis.Reachable
 
+/-- Empty initialization succeeds without spending a request, under any memory policy. -/
+theorem empty_store (op : Op) (h : Native.Instructions.emptyStore? op = some i) :
+    Reference.runOp cfg slots m op = .ok ⟨true,slots.set! i
+      (some (if op matches .init .. then .buffer 0 #[] else .indexed 0 #[])), m⟩ := by
+  unfold Native.Instructions.emptyStore? at h
+  split at h <;> cases h <;> rfl
+
 def procedure (l : Placement) (n : String) := l.workers.byName[n]!
 def body (l : Placement) (n : String) := Body.pack (procedure l n)
 def root (l : Placement) (entry : Export) := l.workers.exportRoot entry

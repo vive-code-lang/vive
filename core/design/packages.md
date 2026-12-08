@@ -2949,8 +2949,10 @@ In the header, a `slots<T>` or `buffer<T>` parameter can be edited or shared
 through `ref`. It must be live on both ordinary exits.
 You can pass it to other procedures. An inline entry can also create a fresh
 local store with literal capacity zero. For example, [`Image(..0)`](../tests/integration/packages/queue/image.vive)
-creates an empty buffer in place. Only the descriptor is initialized. To
-grow the store, pass it to a compiled helper.
+creates an empty buffer in place. A local descriptor requires no element
+declaration in the header. The [reference rule](../../proofs/lean/ViveProofs/Packages/HostRecipe.lean)
+shows that empty initialization uses no allocation request. To grow
+the store, pass it to a compiled helper.
 Both forms support length, capacity,
 occupancy and shared reads. To modify a resident, close any conflicting
 loan and call a compiled worker. That worker must be callable
