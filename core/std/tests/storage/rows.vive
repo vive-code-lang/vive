@@ -1,4 +1,5 @@
 pub import ../../strided_range.vive
+import ../../strided_layout.vive
 import ../../byte_plane.vive
 import ../../../bench/bit-reader/cursor.vive
 
@@ -6,6 +7,12 @@ places: word
 
 static for T in [word i64]
   fn last_{T} count stride:T -> :T = wrapping_last_offset(count stride)?
+
+fn layout_sample(width, shape strides:i64[]) -> first span relation
+  let axes:LayoutAxis[17] = ..0
+  n before extent = byte_layout_axes(edit axes[..shape.len], width shape strides)?
+  verdict = layout_relation(axes[..n], width)?
+  return before extent verdict
 
 # Copy the physical row's final byte through a logical writable projection.
 fn paint src:bytes edit dst:mutbytes, origin pitch width readable rows y

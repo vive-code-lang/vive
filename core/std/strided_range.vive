@@ -72,8 +72,12 @@ fragment PackedCells output unit
           dst.output[stride *% i] = bits
         return
 
-# Enclose every element, including any gaps between them.
-fn byte_layout_envelope(width, shape strides:i64[]) -> first span
+# An axis after reflecting any negative step.
+struct LayoutAxis step count
+
+# Visit normalized axes in the declared order and compute the checked
+# enclosing span. An indented caller block can retain each axis.
+fragment MeasureLayout width shape strides origin extent axis
   guard shape.len == strides.len
   # A zero axis makes even an overflowing prefix empty. Validate every
   # dimension with word(n), which refuses negative values.
@@ -82,18 +86,24 @@ fn byte_layout_envelope(width, shape strides:i64[]) -> first span
     for n in shape
       empty |= word(n) == 0
     guard empty
-    return 0, 0
+    return ..0
   guard width
   origin, extent = 0, width
   for i, stride in strides
-    count = word(shape[i])
-    guard count
+    cells := shape[i]
+    if cells <= 1
+      guard cells == 1
+      continue
+    count = word(cells)
     let bits:word
     int.bits bits stride
-    shift, extent = byte_rows_envelope(extent, count, bits)?
-    # Each shift is at most the checked increase in extent.
+    expand AxisReach extent count bits shift extent
     origin +%= shift
-  return origin, extent
+    axis := LayoutAxis(magnitude count)
+
+fn byte_layout_envelope(width, shape strides:i64[]) -> first span
+  expand MeasureLayout ..
+  return origin extent
 
 # Check all active rows against one allocation.
 fn byte_rows_within offset capacity width count stride -> valid

@@ -252,6 +252,37 @@ Unequal ranks, negative dimensions and spans above the word range refuse.
 Zero width or a zero dimension gives `0, 0` for a valid shape. Rank zero
 describes one scalar and gives `0, width`.
 
+### Check whether cells overlap
+
+Import `std/strided_layout.vive` and pass an array of
+`LayoutAxis` to `byte_layout_axes(edit out, width, shape, strides)?`.
+It returns `size, first, span` and writes the active axes into `out`.
+Each retained axis has a nonnegative step magnitude and a count above
+one. The output prefix is sorted by step, then count. The prefix is
+empty when the layout is empty or every count is one. Allow one slot
+per active axis and read only the returned prefix. A refusal or an
+empty shape can leave partial writes in scratch.
+
+Pass the **sorted, normalized** prefix to `layout_relation(out[..size],
+width)?`. It asks whether any two distinct cells share a byte at their
+mathematical offsets. Its results are
+`LayoutRelation::disjoint`, `overlap` and `undecided`. The answer is
+exact through two active axes when the inner span fits in a word.
+For additional axes, the inner span and its lattice can rule out overlap.
+An unresolved residue or an unrepresentable inner span gives `undecided`.
+A zero width is disjoint. Use the envelope and the allocation capacity
+to check backing storage separately.
+
+For example, two rows of three two-byte cells can have strides of 2 and
+4. The rows interleave and all six cells are disjoint. Changing the row
+stride to 4 makes two cells start at the same address.
+
+Custom traversals can enclose their loop in `OrderLayoutAxes` and use
+`AppendLayoutAxis` for each normalized axis. Short tables use insertion.
+Larger tables call `view_sort_unstable` once if an axis arrives out of order.
+[Source](strided_layout.vive) · [Caller](tests/storage/rows.vive) ·
+[Independent check](tests/storage/layouts.c)
+
 ## Search and decode bytes
 
 | Operation | Result and boundary behavior |

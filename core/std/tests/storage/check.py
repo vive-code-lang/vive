@@ -41,7 +41,8 @@ def check_envelopes(work):
                     'last_word', 'vive_last_word', 'last_i64', 'vive_last_i64',
                     'affine_slot_count', 'vive_affine_slot_count',
                     'byte_rows_within', 'vive_byte_rows_within',
-                    'byte_layout_envelope', 'vive_byte_layout_envelope'], check=True)
+                    'byte_layout_envelope', 'vive_byte_layout_envelope',
+                    'layout_sample', 'vive_layout_sample'], check=True)
     test = work / 'layouts'
     subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-std=c11', '-I', CORE / 'runtime',
                     '-I', work, HERE / 'layouts.c', *work.glob('*.c'), '-o', test], check=True)
