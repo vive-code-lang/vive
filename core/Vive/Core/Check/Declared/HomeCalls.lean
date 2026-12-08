@@ -70,16 +70,8 @@ theorem Temps.valid (ok : Temps base now m) : Appends rs origin (frame base) (fr
   exact .plain _ _ (List.forall_mem_map.mpr no)
 
 theorem updated (xs : Array Slot) (n) (v) :
-    frame (xs.set! n {xs[n]! with origins := v}) = frame xs := by
-  apply List.ext_getElem?
-  intro i
-  simp only [frame,List.getElem?_map,Array.getElem?_toList,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
-  by_cases eq : n = i
-  · subst i
-    by_cases bound : n < xs.size
-    · rw [if_pos rfl,if_pos bound,getElem!_pos xs n bound,getElem?_pos xs n bound]; rfl
-    · simp [bound,getElem?_neg xs n bound]
-  · simp [eq]
+    frame (xs.modify n fun s => {s with origins := v}) = frame xs :=
+  SlotNames.projected_modify xs n _ cell (fun _ => rfl)
 
 private theorem initialArg {b tmp : Builder} {d : Proc} (prior : Appends rs d.layoutSite ys (frame b.slots) plan b.plan)
     (used : b.literal d site token = .ok (tmp,t))
@@ -121,7 +113,8 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
         first
         | exact prior
         | exact prior.push _ rfl
-        | split <;> first | exact prior.push _ rfl | exact (prior.push _ rfl).push _ rfl
+        | apply Temps.push _ _ rfl
+          split <;> first | exact prior | exact prior.push _ rfl
         | exact prior.upgrade _
         | exact (prior.push _ rfl).record _ (prior.indices _ _ prior.size)
       | obtain ⟨_,_,ok⟩ := bind_ok ok
@@ -131,6 +124,7 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
   have same : frame finalB.slots = frame secondB.slots ∧ finalB.plan = secondB.plan := by
     apply forIn_inv third (fun st => frame st.slots = frame secondB.slots ∧ st.plan = secondB.plan) ⟨rfl,rfl⟩
     intro token _ builder _ prior ok
+    dsimp only at ok
     split at ok
     · obtain ⟨i,_,ok⟩ := bind_ok ok
       cases Except.ok.inj ok

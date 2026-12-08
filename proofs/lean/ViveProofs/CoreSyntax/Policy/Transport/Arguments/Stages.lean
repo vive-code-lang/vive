@@ -22,7 +22,7 @@ inductive Input (records : List Record) (d : Proc) (ln : Line) (callee : Proc) :
 
 inductive Index (frame : Proc) : Option String × Nat → Operand → Prop
   | discard : Index frame (none,pos) .discard
-  | slot (hit : callActual frame name pos = .ok (i,w)) : Index frame (some name,pos) (.place name i w)
+  | slot (hit : (OperandScope.ofProc frame).callActual name pos = .ok (i,w)) : Index frame (some name,pos) (.place name i w)
 
 def Wired (rs : List Record) (d : Proc) (ln : Line) (methods : MethodTable) (callee : Proc)
     (xs : List String) (ts inferred : List Ty) :=
@@ -57,7 +57,7 @@ theorem width (h : Each rel xs ys) : ys.length = xs.length := by induction h <;>
 theorem indices {frame : Proc} {xs : List (Option String × Nat)}
     (ok : xs.mapM (fun (actual,pos) => do
       let some n := actual | return Operand.discard
-      let (i,w) ← callActual frame n pos
+      let (i,w) ← (OperandScope.ofProc frame).callActual n pos
       return Operand.place n i w) = .ok operands) : Each (Index frame) xs operands := by
   refine ((Types.each_iff _).mp ok).imp ?_
   rintro ⟨opt,pos⟩ _ o run

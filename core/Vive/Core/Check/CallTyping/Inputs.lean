@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.HomeBodies
 import Vive.Core.Check.CallTyping.Positions
+import Vive.Core.Check.OperandTypes
 
 /-! Checked slot indices and word coordinates retained by argument
     elaboration before it assigns temporary storage. -/
@@ -24,22 +25,28 @@ theorem Word.extend (h : Word xs a) (pref : xs <+: ys) : Word ys a := by
 theorem Bounds.extend (h : Bounds xs a) (pref : xs <+: ys) : Bounds ys a :=
   ⟨Nat.lt_of_lt_of_le h.1 pref.length_le, fun w e => ⟨(h.2 w e).1.extend pref,(h.2 w e).2.extend pref⟩⟩
 
-private theorem word (got : wordArg d name = .ok a) : Word (Homes.cells d) a := by
-  simp only [wordArg,pure_bind] at got
+private theorem word (got : (OperandScope.ofProc d).word name = .ok a) : Word (Homes.cells d) a := by
+  simp only [OperandScope.word,pure_bind] at got
   obtain ⟨_,_,got⟩ := bind_ok got
   split at got
   · cases got; exact True.intro
   obtain ⟨_,hit,got⟩ := bind_ok got
   cases got
-  obtain ⟨s,at_,t⟩ := typedSlot_found hit
+  obtain ⟨i,found,rest⟩ := bind_ok hit
+  obtain ⟨_,valid,ret⟩ := bind_ok rest
+  cases Except.ok.inj ret
+  obtain ⟨s,at_,_⟩ := OperandScope.located d found
+  have t : s.ty = .word := by
+    simp [OperandScope.slot, OperandScope.ofProc, getElem!_def, at_, expectTy] at valid
+    split at valid <;> first | assumption | contradiction
   exact ⟨Homes.cell s,by simp [Homes.cells,at_],t⟩
 
-private theorem index (got : slotIndex d name = .ok i) : i < (Homes.cells d).length := by
-  obtain ⟨m,rfl⟩ := (slotIndex_iff ..).mp got
-  simpa [Homes.cells] using List.idxOf_lt_length m
+private theorem index (got : (OperandScope.ofProc d).index name = .ok i) : i < (Homes.cells d).length := by
+  obtain ⟨_,at_,_⟩ := OperandScope.located d got
+  simpa [Homes.cells] using (List.getElem?_eq_some_iff.mp at_).1
 
-theorem actual (run : callActual d name pos = .ok a) : Bounds (Homes.cells d) a ∧ Positioned pos a := by
-  simp only [callActual,pure_bind] at run
+theorem actual (run : (OperandScope.ofProc d).callActual name pos = .ok a) : Bounds (Homes.cells d) a ∧ Positioned pos a := by
+  simp only [OperandScope.callActual,pure_bind] at run
   split at run
   · obtain ⟨_,hit,run⟩ := bind_ok run
     cases run
@@ -65,7 +72,7 @@ inductive Inputs (slots : Homes.Frame) : Nat → List Operand → Prop where
 
 def spell (d : Proc) (pair : Option String × Nat) : Result Operand := do
   let some name := pair.1 | return .discard
-  let (i,w) ← callActual d name pair.2
+  let (i,w) ← (OperandScope.ofProc d).callActual name pair.2
   return .place name i w
 
 private theorem spelled (ok : spell d (name,k) = .ok op) : Pending (Homes.cells d) k op := by

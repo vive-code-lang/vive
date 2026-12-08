@@ -10,24 +10,11 @@ namespace ViveProofs.CoreSyntax.StorageOp.Prepared
 open Vive.Core Check.Elaboration
 open Result (bind_ok forIn_inv)
 
-private def slotNames (xs : Array Slot) := xs.toList.map (·.name)
-
-private theorem updated (xs : Array Slot) (n) (v) :
-    slotNames (xs.set! n {xs[n]! with origins := v}) = slotNames xs := by
-  apply List.ext_getElem?
-  intro i
-  simp only [slotNames,List.getElem?_map,Array.getElem?_toList,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
-  by_cases eq : n = i
-  · subst i
-    by_cases bound : n < xs.size
-    · rw [if_pos rfl,if_pos bound,getElem!_pos xs n bound,getElem?_pos xs n bound]; rfl
-    · simp [bound,getElem?_neg xs n bound]
-  · simp [eq]
-
-private theorem upgraded {ty : Ty} (h : Inventory (xs : Array Slot).toList) (i : Nat) :
-    Inventory (xs.modify i fun s => {s with ty}).toList := by
+private theorem modified (h : Allocated b) (i : Nat) (f : Slot → Slot) (kept : ∀ s, (f s).name = s.name) :
+    Allocated (b.modify i f kept) := by
+  change Inventory (b.slots.modify i f).toList
   rw [Array.toList_modify]
-  exact h.update (fun s => {s with ty}) (fun _ => rfl) i
+  exact h.update f kept i
 
 private theorem loan (elements : Bool) (j : Nat) : Spelling (if elements then s!"element loan {j}" else s!"octet loan {j}") := by
   split
@@ -66,13 +53,15 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
       | cases Except.ok.inj ok
         first
         | exact prior
-        | exact upgraded prior _
-        | apply Inventory.push (Inventory.push prior (loan true _)); right; reserved_word "slice"
+        | exact modified prior _ _ _
+        | simp only [Allocated]
+          split
+          · apply Inventory.push (Inventory.push prior (loan true _)); right; reserved_word "slice"
+          · apply Inventory.push prior; right; reserved_word "slice"
         | apply Inventory.push prior
           first
           | exact loan _ _
           | right; reserved_word "unused"
-          | right; reserved_word "slice"
       | obtain ⟨_,_,ok⟩ := bind_ok ok
       | split at ok
       | contradiction
@@ -80,10 +69,11 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
   have final : Allocated finalB := by
     apply forIn_inv third Allocated inner
     intro token _ builder _ prior ok
+    dsimp only at ok
     split at ok
     · obtain ⟨i,_,ok⟩ := bind_ok ok
       cases Except.ok.inj ok
-      exact Inventory.same prior (updated builder.slots i _)
+      exact modified prior _ _ _
     · cases Except.ok.inj ok; exact prior
   obtain ⟨op,_,done⟩ := bind_ok rest
   dsimp only at done

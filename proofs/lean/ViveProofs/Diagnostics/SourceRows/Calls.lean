@@ -78,6 +78,7 @@ theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds 
       | split at ok
       | contradiction)
   obtain ⟨op,selected,done⟩ := Result.bind_ok rest
+  rw [resolveCall_direct] at selected
   have invoked := resolvedCall selected
   obtain ⟨pre,rows,lit,table⟩ := final
   have saved : All holds drops := carried.2

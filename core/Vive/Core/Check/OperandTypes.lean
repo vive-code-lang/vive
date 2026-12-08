@@ -11,29 +11,6 @@ namespace Vive.Core.Check.OperandScope
 
 open Result
 
-private theorem inserted (l : List (String × Nat)) (m : Std.HashMap String Nat) :
-    m.insertMany l = l.foldl (fun table pair => table.insert pair.1 pair.2) m := by
-  induction l generalizing m with
-  | nil => simp
-  | cons x xs ih => cases x; rw [Std.HashMap.insertMany_cons,ih]; rfl
-
-private theorem keyed (l : List (String × Nat)) :
-    Std.HashMap.ofList l = l.foldl (fun table pair => table.insert pair.1 pair.2) {} := by
-  cases l with
-  | nil => simp
-  | cons x xs => cases x; rw [Std.HashMap.ofList_cons,inserted]; rfl
-
-private theorem first (l : List (String × Nat)) (key : String) : (Std.HashMap.ofList l.reverse)[key]? = l.lookup key := by
-  rw [keyed,List.foldl_reverse]
-  induction l with
-  | nil => simp
-  | cons x xs ih =>
-    obtain ⟨k,i⟩ := x
-    simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.lookup,ih]
-    by_cases eq : k = key
-    · simp [eq]
-    simp [beq_eq_false_iff_ne.mpr eq,beq_eq_false_iff_ne.mpr (Ne.symm eq)]
-
 private theorem searched (ns : List String) (n : String) (k : Nat) :
     (ns.zipIdx k).lookup n = if n ∈ ns then some (k+ns.idxOf n) else none := by
   induction ns generalizing k with
@@ -45,8 +22,9 @@ private theorem searched (ns : List String) (n : String) (k : Nat) :
 
 theorem index_lookup (d : Proc) (name : String) :
     (ofProc d).index name = ((d.slots.map (·.name)).zipIdx.lookup name).elim (.error s!"unknown slot '{name}'") pure := by
-  change ((Std.HashMap.ofList ((d.slots.map (·.name)).zipIdx.reverse))[name]?).elim _ _ = _
-  rw [first]
+  change (SlotNames.add (d.slots.map (·.name)).zipIdx {})[name]?.elim _ _ = _
+  rw [SlotNames.first]
+  simp
 
 theorem index_iff (d : Proc) (name : String) (i : Nat) :
     (ofProc d).index name = .ok i ↔ slotIndex d name = .ok i := by

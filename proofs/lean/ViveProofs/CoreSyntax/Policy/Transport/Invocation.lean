@@ -64,7 +64,7 @@ private theorem cleaned (ok : cleaning base drop rows dest jump loc = .ok out) :
   cases Except.ok.inj ok
   exact append_.trans (.line more _)
 
-theorem invocation_as (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ = .ok out) :
+theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) original c.op := by
   unfold prepareCall at ok
   obtain ⟨spec,src,edge⟩ := inv
@@ -86,11 +86,14 @@ theorem invocation_as (same : metadata ln = metadata original) (orig_ : original
       · obtain ⟨⟨filled,t⟩,used,read⟩ := Result.bind_ok read
         obtain ⟨⟨places,n⟩,hit,read⟩ := Result.bind_ok read
         cases Except.ok.inj read
+        simp only [Std.HashSet.contains_ofList] at hit
         exact ⟨_,some (Arguments.restored t n),rfl,literal used,rfl,.place prior used hit⟩)
   have width : names.size = inputs.length := by simpa [arity] using Arguments.width staged
   obtain ⟨operands,read,rest⟩ := Result.bind_ok rest
+  simp only [Frames.scope_eq] at read
   have os : operands.length = inputs.length := by simpa [width] using count read
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
+  rw [callTypes_direct] at types
   obtain ⟨⟨actuals,middle,loans,drops,targets⟩,places,rest⟩ := Result.bind_ok rest
   have second := progress (i:=0) (fun i v => stream v.2.1 = stream b ∧ v.1.size = i) ⟨first,rfl⟩ places (by
     rintro i ⟨⟨operand,formal⟩,pos⟩ ⟨as_,work,stored,ds,ns⟩ ⟨keep,len⟩
@@ -114,6 +117,7 @@ theorem invocation_as (same : metadata ln = metadata original) (orig_ : original
       | split at read
       | contradiction)
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
+  rw [resolveCall_direct] at chosen
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
   refine ⟨⟨key,ts,callee,inputs,inferred,actuals.toList,target,tys,word,lookup,bound,⟨_,_,_,staged,Arguments.indices read,types⟩,length,selected,_,chosen⟩,?_⟩
   change Issued (stream b) (stream out) original (operation target tys actuals.toList)
@@ -123,7 +127,7 @@ theorem invocation_as (same : metadata ln = metadata original) (orig_ : original
 
 /-- A caller can supply its invocation separately from the source
     row used for diagnostics. The prepared row represents that input. -/
-theorem invocation (ok : prepareCall p scope methods d visible b ln pc inv matches_ = .ok out) :
+theorem invocation {frames : Frames visible} (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) {ln with content := .invoke inv} c.op :=
   invocation_as (original:={ln with content := .invoke inv}) rfl rfl ok
 

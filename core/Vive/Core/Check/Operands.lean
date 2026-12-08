@@ -1,5 +1,6 @@
 import Vive.Core.Typing.Type
 import Vive.Core.Check.CallAccess
+import Vive.Core.Check.SlotNames
 import Vive.Core.WordLiteral
 import Vive.Core.Requirements.Predicate
 import Vive.Core.ScopedRecords
@@ -99,6 +100,20 @@ theorem Check.indexedSlot (d : Proc) (i : Nat) : d.slots.toArray[i]! = Check.slo
   rw [slotAt_spec]
   simp [getElem!_def]
 
+/-- All ordinal reads agree with the caller's declared slots. -/
+abbrev Check.Ordinals (d : Proc) := {get : Nat → Slot // get = slotAt d}
+
+namespace Check.Ordinals
+
+abbrev direct (d : Proc) : Ordinals d := ⟨slotAt d,rfl⟩
+
+def ofArray (d : Proc) (slots : Array Slot) (h : slots = d.slots.toArray) : Ordinals d :=
+  ⟨fun i => slots[i]!, by subst slots; exact funext (indexedSlot d)⟩
+
+theorem eq_direct (r : Ordinals d) : r = direct d := Subtype.ext r.property
+
+end Check.Ordinals
+
 private partial def scopedTy : Ty → String
   | .var n => "parameter " ++ n
   | .named n [] => "record " ++ n
@@ -194,7 +209,14 @@ namespace Check.OperandScope
 
 def ofProc (d : Proc) : OperandScope :=
   let slots := d.slots.toArray
-  ⟨d,slots,d.args.length,Std.HashMap.ofList ((slots.toList.map (·.name)).zipIdx.reverse)⟩
+  ⟨d,slots,d.args.length,SlotNames.build slots⟩
+
+def fromNames (d : Proc) (slots : Array Slot) (names : SlotNames slots) : OperandScope :=
+  ⟨d,slots,d.args.length,names.val⟩
+
+theorem fromNames_eq {slots : Array Slot} {d : Proc} (names : SlotNames slots) (h : slots = d.slots.toArray) :
+    fromNames d slots names = ofProc d := by
+  simp only [ofProc,fromNames,names.property,h]
 
 def index (scope : OperandScope) (name : String) : Result Nat :=
   scope.names[name]?.elim (.error s!"unknown slot '{name}'") pure
@@ -225,8 +247,8 @@ def ref (scope : OperandScope) (name : String) (ty : Ty) := scope.loan name (.re
 end Check.OperandScope
 
 /-- Check a single slot against the permission of a call formal. -/
-def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=
-  let slot := slotAt d i
+def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) (read : Ordinals d := .direct d) : Result Unit :=
+  let slot := read.val i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
 
 def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
@@ -239,7 +261,7 @@ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal 
     (ok : checkCallArg d indices i formal = .ok ()) :
     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
     formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, slotAt_spec] at ok
+  simp only [checkCallArg, checkCallType, Ordinals.direct, slotAt_spec] at ok
   split at ok
   · cases ok
   · split at ok

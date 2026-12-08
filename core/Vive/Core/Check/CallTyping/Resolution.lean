@@ -60,7 +60,7 @@ private theorem choose (ok : callTarget p ms requested types = .ok (f,ts)) :
 
 private theorem one (ok : checkFrameArg d original f bs i w arg = .ok ()) :
     Frame d f bs ((i,w),arg) ∧ (w.isSome → arg.ty.isByteView) := by
-  simp only [checkFrameArg,pure_bind] at ok
+  simp only [checkFrameArg,Ordinals.direct,pure_bind] at ok
   split at ok <;> try contradiction
   rename_i win
   refine ⟨?_,fun h => by simpa [h] using win⟩

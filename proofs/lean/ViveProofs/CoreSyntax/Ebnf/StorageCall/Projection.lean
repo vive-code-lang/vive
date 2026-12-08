@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.Ebnf.StorageCall.Source
     two lexical indices. Resolution preserves both indices. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Grammar.Rule (ref)
-open Vive.Core.Check (callActual)
+open Vive.Core.Check (OperandScope)
 
 private theorem next (schema : Schema g) :
     Accepts g (.seq (ref "storage-index") r) ws ↔ ∃ s rest, ws = s :: rest ∧ Index s ∧ Accepts g r rest := by
@@ -49,7 +49,7 @@ theorem Resolved.form (h : Resolved d w pos i v) (names : NamedSlots d) : Form w
   ⟨names.named h.1,(bound_iff.mp h.2.2.2.1).index names,(bound_iff.mp h.2.2.2.2).index names⟩
 
 theorem checked_iff (schema : Schema g) (names : NamedSlots d) :
-    callActual d word pos = .ok (i,some v) ↔ ∃ w, word = pack w.parts ∧
+    (OperandScope.ofProc d).callActual word pos = .ok (i,some v) ↔ ∃ w, word = pack w.parts ∧
       Accepts g (ref "storage-window") w.parts ∧ Resolved d w pos i v := by
   rw [actual_iff]
   constructor
@@ -58,7 +58,7 @@ theorem checked_iff (schema : Schema g) (names : NamedSlots d) :
   · rintro ⟨w,rfl,_,ok⟩
     exact ⟨w,(ok.form names).spelled,ok⟩
 
-theorem accepted (schema : Schema g) (names : NamedSlots d) (ok : callActual d word pos = .ok (i,some v)) :
+theorem accepted (schema : Schema g) (names : NamedSlots d) (ok : (OperandScope.ofProc d).callActual word pos = .ok (i,some v)) :
     Accepts g (ref "storage-window") (argument word) := by
   obtain ⟨w,syntax_,r⟩ := actual_iff.mp ok
   rw [argument,parse_iff.mpr syntax_]

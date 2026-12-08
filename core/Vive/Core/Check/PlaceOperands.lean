@@ -41,12 +41,16 @@ theorem fieldAfter {slots : Array Slot} (named : slots[root]!.ty = .named n args
 
 structure Builder where
   slots : Array Slot
+  positions : SlotNames slots := .ofSlots slots
   plan : Plan := {}
   before : Array Line := #[]
   viewInputs : Bool := false
 
+@[inline] def Builder.push (b : Builder) (s : Slot) : Builder :=
+  {b with slots := b.slots.push s, positions := b.positions.push s}
+
 def Builder.index (b : Builder) (name : String) : Result Nat :=
-  (b.slots.findIdx? (·.name == name)).elim (.error s!"unknown slot '{name}'") .ok
+  b.positions.val[name]?.elim (.error s!"unknown slot '{name}'") .ok
 
 /-- Bind the child slots of an opened product, reusing prior exposures. -/
 def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat) :
@@ -66,6 +70,7 @@ def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat)
     let indices := List.range' b.slots.size fields.length
     return ({b with
       slots := b.slots ++ children.toArray
+      positions := b.positions.append children.toArray
       plan := b.plan.append ⟨root,indices⟩ (fieldAfter named)},indices)
   | _ => throw s!"'{parent.name}' has no fields"
 
@@ -115,13 +120,13 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   if wantsRef || readsSequence site token formal t then
     let slot : Slot := {name := temp, ty := .ref t, location := some site.location}
     let op := {site with content := ["borrow.place",temp,name] ++ fields}
-    return ({b with slots := b.slots.push slot, before := b.before.push op}, temp)
+    return ({b.push slot with before := b.before.push op}, temp)
   if (t matches .array ..) && formal.any (fun f => f.ty.isExclusiveView) then
     throw s!"cannot edit the inline array '{token}' through a shared place"
   unless (t.useParams records .duplicate).isSome do throw s!"'{token}' cannot be copied from a shared place"
   let slot : Slot := {name := temp, ty := t, location := some site.location}
   let op := {site with content := ["read.place",temp,name] ++ fields}
-  return ({b with slots := b.slots.push slot, before := b.before.push op},temp)
+  return ({b.push slot with before := b.before.push op},temp)
 
 def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
@@ -131,7 +136,7 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
         let temp := s!"borrow {token} at {b.slots.size}"
         let loan : Slot := {name := temp, ty := .ref slot.ty, location := some site.location}
         let line : Line := {location := site.location, content := ["ref.local",temp,token]}
-        return ({b with slots := b.slots.push loan, before := b.before.push line},temp)
+        return ({b.push loan with before := b.before.push line},temp)
   fieldActual records d site b token formal byValue
 
 def relevant (d : Proc) (line : Line) : Bool := match line.words with
@@ -172,7 +177,7 @@ def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) (elements 
   let op := if elements then "lend elements" else "lend octets"
   let slot : Slot := {name, ty, location := some line.location}
   let loan : Line := {location := line.location, content := [op,name,src]}
-  {b with viewInputs := true, slots := b.slots.push slot, before := b.before.push loan}
+  {b.push slot with viewInputs := true, before := b.before.push loan}
 
 /-- Before opening a byte window on resident octets, borrow the
     elements with the same access mode as the destination. -/

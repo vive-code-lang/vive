@@ -23,8 +23,7 @@ theorem At.frame (h : At d b) : Homes.cells (b.frame d) = Homes.frame b.slots :=
   split
   · rename_i width
     exact equal h.2 (by simpa [Homes.cells,Homes.frame,h.1] using (eq_of_beq width).symm)
-  have initial : d.args.map Homes.cell <+: Homes.cells d := by simp [Homes.cells,Proc.slots,List.map_append]
-  exact Homes.suffix d.args b.slots (initial.trans h.2)
+  simp [Homes.cells,Proc.slots,Homes.frame]
 
 def Grows (b c : Builder) := c.originalArity = b.originalArity ∧ Homes.frame b.slots <+: Homes.frame c.slots
 

@@ -40,15 +40,15 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
       unless args.length == formals.length do throw s!"'{callee.name}' needs {formals.length} operands before its cases"
       let mut bindings := callee.params.zip (line.resolvedCall.getD [])
       if bindings.isEmpty && !callee.params.isEmpty then
-        let frame := ValueInputs.bodyScope out
+        let frame := OperandScope.ofProc (ValueInputs.bodyScope out)
         for (f,token) in formals.zip args do
           let ty ← if let some (root,path) := FieldProjection.path? token then do
-            let base ← slotIndex frame root
-            let (_,t) ← FieldProjection.resolve records d.layoutSite (slotAt frame base).ty path
+            let base ← frame.index root
+            let (_,t) ← FieldProjection.resolve records d.layoutSite (frame.slot base).ty path
             pure (if f.ty matches .ref _ then .ref t else t)
           else if token.front.isDigit then pure Ty.word else do
-            let (j,_) ← callActual frame token 0
-            pure (slotAt frame j).ty
+            let (j,_) ← frame.callActual token 0
+            pure (frame.slot j).ty
           bindings ← inferCallBinding callee.name bindings f.ty ty
         let .named nominal ts := result.ty | throw "expected a nominal result"
         let some r := records.find? (·.name == nominal) | throw s!"unknown variant '{nominal}'"
@@ -57,8 +57,8 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
           let tag :: names := pattern | throw "expected a named case"
           let some index := r.cases.findIdx? (·.1 == tag) | throw s!"unknown case '{tag}'"
           for ((field,_),target) in (r.caseFields ts index).zip names do
-            if let some slot := frame.slots.find? (·.name == target) then
-              bindings ← inferCallBinding callee.name bindings field.ty slot.ty
+            if let .ok j := frame.index target then
+              bindings ← inferCallBinding callee.name bindings field.ty (frame.slot j).ty
         discard <| inferredCallTypes callee.name callee.params bindings
       let actuals := callee.args.map fun s => if s.name == result.name then held else args[formals.findIdx (·.name == s.name)]!
       let actualOf := fun n => (formals.zip args).findSome? fun (s,a) => if s.name == n then some a else none

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.OperandTypes
 import ViveProofs.CoreSyntax.Decode.Words
 import ViveProofs.CoreSyntax.Physical.Word
 import ViveProofs.CoreSyntax.Argument
@@ -10,35 +11,21 @@ namespace ViveProofs.CoreSyntax.SystemOp
 open Vive.Core
 open Check (OperandScope resolveOp)
 
-private theorem suffix (xs : List (String × Nat)) (m : Std.HashMap String Nat) :
-    m.insertMany (xs ++ [(k,v)]) = (m.insertMany xs).insert k v := by
-  induction xs generalizing m with
-  | nil => simp [Std.HashMap.insertMany_cons]
-  | cons p xs ih => cases p; rw [List.cons_append,Std.HashMap.insertMany_cons,Std.HashMap.insertMany_cons,ih]
-
-private theorem last (xs : List (String × Nat)) :
-    Std.HashMap.ofList (xs ++ [(k,v)]) = (Std.HashMap.ofList xs).insert k v := by
-  cases xs with
-  | nil => simp
-  | cons p xs => cases p; rw [List.cons_append,Std.HashMap.ofList_cons,Std.HashMap.ofList_cons,suffix]
-
-theorem lookup (xs : List String) (i : Nat) (w : String) :
-    (Std.HashMap.ofList (xs.zipIdx i).reverse)[w]? = (xs.findIdx? (· == w)).map (i + ·) := by
+private theorem lookup (xs : List String) (i : Nat) (w : String) :
+    (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by
   induction xs generalizing i with
   | nil => simp
   | cons x xs ih =>
-    rw [List.zipIdx_cons,List.reverse_cons,last,Std.HashMap.getElem?_insert,ih,List.findIdx?_cons]
+    rw [List.zipIdx_cons,List.lookup,ih,List.findIdx?_cons]
     by_cases h : x = w
     · simp [h]
-    · cases xs.findIdx? (· == w) <;> simp [h] <;> omega
+    · cases xs.findIdx? (· == w) <;> simp [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr (Ne.symm h)] <;> omega
 
 def names (d : Proc) := d.slots.map (·.name)
 
 theorem index (d : Proc) (w : String) :
     (OperandScope.ofProc d).index w = Vive.Frontend.nameIndex "slot" w (names d) := by
-  unfold OperandScope.index OperandScope.ofProc
-  dsimp only
-  simp only [List.toList_toArray,lookup]
+  rw [OperandScope.index_lookup,lookup]
   unfold names Vive.Frontend.nameIndex
   cases (d.slots.map (·.name)).findIdx? (· == w) <;> simp [pure,Except.pure]
   rfl

@@ -45,6 +45,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
       exact prior.trans ((preserved_literal val).trans (preserved_actual used))
   obtain ⟨ops,spelling,rest⟩ := bind_ok rest
   have current := ok.move outer
+  simp only [Frames.scope_eq] at spelling
   have mapped : (bound.toList.zipIdx).mapM (spell (firstB.frame visible)) = .ok ops := spelling
   have pending := inputs mapped
   rw [current.1.frame] at pending
@@ -60,7 +61,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
       try simp only at h
       split at h <;> try contradiction
       cases h
-      exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp,rfl,plain (by simp)⟩
+      exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp [Builder.push,PlaceOperands.Builder.push],rfl,plain (by simp [Builder.push,PlaceOperands.Builder.push])⟩
     | place n i w =>
       have available := valid.1
       have located := valid.2
@@ -69,13 +70,18 @@ theorem materialize (ok : Ready p scope ms d visible b)
       try simp only at h
       split at h
       · cases h
-        exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp,rfl,plain (by simp)⟩
+        exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp [Builder.push,PlaceOperands.Builder.push],rfl,plain (by simp [Builder.push,PlaceOperands.Builder.push])⟩
       split at h
       · split at h
         · contradiction
-        split at h <;> cases h
-        · exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).push _ rfl⟩,by simp [PlaceOperands.Builder.lend]; omega,rfl,plain (by simp)⟩
-        · exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp,rfl,plain (by simp)⟩
+        cases h
+        refine ⟨_,_,rfl,⟨g,t,?_⟩,?_,rfl,plain ?_⟩
+        · apply Suffix.push _ _ rfl
+          split <;> first | exact u | exact u.push _ rfl
+        · dsimp only
+          rw [Array.size_push]
+          split <;> simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] <;> omega
+        · simp
       split at h
       · split at h
         · contradiction
@@ -84,11 +90,11 @@ theorem materialize (ok : Ready p scope ms d visible b)
           cases h
           have lt := Nat.lt_succ_of_le (Nat.le_of_eq (eq_of_beq fresh))
           exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).record _ (u.temps.indices _ _ u.temps.size) (by simpa using lt)⟩,
-            by simp [PlaceOperands.Builder.lend],rfl,carry (by simpa [PlaceOperands.Builder.lend] using lt) available located⟩
+            by simp [Builder.modify,PlaceOperands.Builder.lend,PlaceOperands.Builder.push],rfl,carry (by simpa [Builder.modify,PlaceOperands.Builder.lend,PlaceOperands.Builder.push] using lt) available located⟩
         · rename_i diff
           have lt := reused u diff
           split at h <;> cases h
-          · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp [PlaceOperands.Builder.lend],rfl,carry (by simpa [PlaceOperands.Builder.lend] using lt) available located⟩
+          · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp [Builder.modify,PlaceOperands.Builder.lend,PlaceOperands.Builder.push],rfl,carry (by simpa [Builder.modify,PlaceOperands.Builder.lend,PlaceOperands.Builder.push] using lt) available located⟩
           · exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry lt available located⟩
       · cases h
         exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry index available located⟩)
@@ -101,6 +107,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
     apply forIn_inv third (fun x => x.originalArity = second.originalArity ∧
       Homes.frame x.slots = Homes.frame second.slots ∧ x.calls = second.calls) ⟨rfl,rfl,rfl⟩
     intro n _ work _ prev h
+    dsimp only at h
     split at h
     · obtain ⟨i,_,h⟩ := bind_ok h
       cases h
@@ -108,6 +115,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
     · cases h; exact prev
   have grown : Preserves firstB last := st.preserves.trans (unchanged annotated.1 annotated.2.1 annotated.2.2)
   obtain ⟨op,checked,final_⟩ := bind_ok rest
+  rw [resolveCall_direct] at checked
   let raw := finalFrame visible firstB last
   have cells : Homes.cells raw = Homes.frame last.slots := final_cells current.1 grown.1
   have limits : ∀ a ∈ xs.toList, Bounds (Homes.cells raw) a := by

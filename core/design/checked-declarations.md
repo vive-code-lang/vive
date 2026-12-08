@@ -79,6 +79,15 @@ This keeps a wide signature from searching both name lists per slot.
 The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
+When a call expands a field group, each argument still names one slot.
+The [binder](../Vive/Core/Check/Elaboration.lean) shares a
+[name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
+It adds entries as it creates literals, loans and discarded outputs.
+Type inference and permission checks then read the current slot array
+by position. The [lookup proofs](../Vive/Core/Check/Arguments.lean)
+show that these reads give the same types and call decisions as a
+direct lookup in the declaration.
+
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.
 See the [paired cleanup example](../../surface/tests/resources/cleanup-policy.vive)
