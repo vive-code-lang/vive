@@ -130,6 +130,11 @@ fn combine src lut:bytes edit dst:mutbytes
         ordinary = {f["pc"]: f["ordinary"] for f in profile["baseAccessFacts"]}
         assert {s["pc"] for s in sites} == {s["pc"] for s in region["facts"]["spans"] if not ordinary[s["pc"]]}
 
+    # The entering counter can vary. Its absolute endpoint covers every mark.
+    marks = selected(binary, TRANSFERS, "mark_records")
+    assert any("extent(data) covers 0 + 4 * stop" in guard
+               for o in marks if o["recipe"] == "bulk fill" for guard in o["guards"])
+
     for path, proc in [(TRANSFERS, "scatter"), (source, "mark_rows")]:
         status, data = report(binary, path, proc, proc, "c")
         assert status == 0 and any(o["kind"] == "counted" and o["disposition"] == "selected"

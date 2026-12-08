@@ -65,11 +65,11 @@ structure Preflight where
 
 def Preflight.size (f : Preflight) := f.windows.size + f.separate.size
 
-private def window? (counter : Nat) (s : Span) (base : Linear) : Option Window := do
+private def window? (counter : Nat) (s : Span) (base : Option Linear) : Option Window := do
   guard (s.scale ≥ 0 && s.offset ≥ 0 && s.step ≥ 0)
   -- When the span follows a unit-step counter, its absolute index is
   -- bounded by the limit. Use the field offset at index zero.
-  let base := if s.base == .reg counter && s.scale == s.step then (⟨none,0,0⟩ : Linear) else base
+  let base ← if s.base == .reg counter && s.scale == s.step then some (⟨none,0,0⟩ : Linear) else base
   let start := s.scale.toNat * base.offset.toNat + s.offset.toNat
   let w := Window.stream s.view start (s.scale.toNat * base.scale.toNat) s.step.toNat s.width
   guard (w.rate < UInt64.size && w.fixed < UInt64.size)
@@ -82,7 +82,7 @@ private def preflight (defs : Definitions p) (r : Region) (trip : Trip) (spans :
   let mut result : Preflight := {}
   let mut positions : Std.HashMap Nat Nat := {}
   for s in spans, i in [:spans.size] do
-    if let some w := (bases[i]?).join.bind (window? trip.counter s) then
+    if let some w := window? trip.counter s (bases[i]?).join then
       if let some k := positions[w.view]? then
         result := {result with windows := result.windows.modify k (·.union w)}
       else
@@ -113,7 +113,7 @@ private def Window.includes (w part : Window) :=
 private def Preflight.covers (fit : Preflight) (t : Trip) (s : Span) (base : Option Linear) :=
   fit.separate.contains s ||
     (!t.postTest && t.step == 1 && t.phase == 0 && t.relation == .less &&
-      (base.bind (window? t.counter s)).any (fun part => fit.windows.any (·.includes part)))
+      (window? t.counter s base).any (fun part => fit.windows.any (·.includes part)))
 
 /-- Check proposed stream guards against the final loop, without relying on
     branch decisions supplied to the scheduler. Bulk lowering also consumes

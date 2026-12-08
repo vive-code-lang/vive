@@ -67,10 +67,14 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
     let scalar : Work := {branches := guardSavings v, arithmetic := v.motion.items.size +
       (if v.trip.step.natAbs == 1 then 0 else 1)}
     let lanes := if bulk then 8 else 1
-    let remainder := v.bulk.any fun b => b.complete && (b.transfer matches .copy _)
+    let tail := match v.bulk with
+      | some b => if !b.complete then TailWork.original else match b.transfer with
+        | .copy _ => .fixed (shortCopy lanes)
+        | .fill _ => if b.destination.width == 1 then .original else .fixed {shortCopy lanes with loads := 0}
+      | none => .original
     let c : Cost := {scalar := if bulk then regionWork.get else scalar
                      grouped := if bulk then {loads := 1, stores := 1} else {arithmetic := v.fields.cost}
-                     tailWork := if remainder then .fixed (shortCopy lanes) else .original
+                     tailWork := tail
                      lanes, trips}
     if c.quote.score > best.quote.score then best := c
     setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}

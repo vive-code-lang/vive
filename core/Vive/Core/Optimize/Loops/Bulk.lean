@@ -22,6 +22,7 @@ def Destination.width : Destination → Nat
 inductive Remainder where
   | lastLap
   | done
+  | lastOffset (slots : List Nat)
   | copied (layout : ByteLayout) (slots : List Nat)
   deriving BEq, Inhabited
 
@@ -38,11 +39,11 @@ structure Bulk where
 def Bulk.complete (b : Bulk) : Bool := !(b.remainder matches .lastLap)
 
 private inductive Origin where
-  | entry (arg : Arg) | loaded (pc : Nat) | computed | vacant
+  | entry (arg : Arg) | loaded (pc : Nat) | computed (pc : Nat) | vacant
   deriving BEq, Inhabited
 
 private inductive Store where
-  | view (pc : Nat) (layout : ByteLayout) (value : Origin)
+  | view (pc : Nat) (layout : ByteLayout) (offset value : Origin)
   | append (buffer : Nat) (value : Origin)
 
 private structure Lap where
@@ -78,7 +79,7 @@ private def Lap.cast (s : Lap) (d : Nat) (a : Arg) (src : IntRep) (dst : IntDoma
 
 private def Lap.step (s : Lap) (slots : Array Slot) (pc : Nat) : Op → Option Lap
   | .set d a => some ((s.uses [a]).write d (s.value a))
-  | .bin _ d a b => some ((s.uses [a,b]).write d .computed)
+  | .bin _ d a b => some ((s.uses [a,b]).write d (.computed pc))
   | .byteLoad d _ i layout | .octetLoad d _ i layout => do
     guard (s.read.isNone && s.store.isNone)
     return {(s.uses [i]).write d (.loaded pc) with read := some (pc,layout)}
@@ -95,12 +96,20 @@ private def Lap.step (s : Lap) (slots : Array Slot) (pc : Nat) : Op → Option L
     return (s.uses [.reg d]).write d .vacant
   | .byteStore _ i a layout => do
     guard s.store.isNone
-    return {s.uses [i,a] with store := some (.view pc layout (s.value a))}
+    return {s.uses [i,a] with store := some (.view pc layout (s.value i) (s.value a))}
   | .put buf elem => do
     guard (s.store.isNone && slots[buf]!.ty == .buf .octet)
     let value := s.value (.reg elem)
     return {(s.uses [.reg elem]).write elem .vacant with store := some (.append buf value)}
   | _ => none
+
+/-- A literal made from repetitions of one byte has the same encoding in either order. -/
+private def fillByte? (layout : ByteLayout) (source : Arg) : Option Arg := do
+  if layout == .u8 then return source
+  let .lit n := source | none
+  let byte := n % 256
+  guard (n == layout.maxValue / 255 * byte)
+  return .lit byte
 
 def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Array Span) :
     Option Bulk := do
@@ -119,24 +128,24 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
   guard (pc == r.header)
   let occupied := p.occupiedAt r.header
   guard (lap.live.toList.all occupied)
-  let (destination,layout,step,value) ← match ← lap.store with
-    | .view store layout value => do
+  let (destination,layout,step,address,value) ← match ← lap.store with
+    | .view store layout address value => do
       let span ← spans.find? (·.pc == store)
       guard (span.step.natAbs == layout.bytes)
-      pure (Destination.view span,layout,span.step,value)
+      pure (Destination.view span,layout,span.step,address,value)
     | .append buf value => do
       guard (occupied buf)
-      pure (Destination.append buf,ByteLayout.u8,(1 : Int),value)
+      pure (Destination.append buf,ByteLayout.u8,(1 : Int),Origin.vacant,value)
   let transfer : Transfer ← match lap.read,value with
     | some (read,input),.loaded use => do
       let source ← spans.find? (·.pc == read)
       guard (read == use && input == layout && source.step == step)
       pure (.copy source)
     | none,.entry a => do
-      guard (layout == .u8 && lap.value a == .entry a)
+      guard (lap.value a == .entry a)
       if let .reg home := a then
         guard (occupied home && (p.graph.valueAt? r.header home).isSome)
-      pure (.fill a)
+      pure (.fill (← fillByte? layout a))
     | _,_ => none
   let mut advances := []
   for home in lap.live.toList.mergeSort do
@@ -148,8 +157,11 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
   -- Only private scalar homes can be reconstructed after the last store.
   -- A write through an argument belongs in the final ordered iteration.
   let firstLocal := p.decl.args.length
+  let offset := fun i => i ≥ firstLocal && slots[i]!.ty == .word && lap.values[i]! == address
   let remainder :=
     if rest.isEmpty then Remainder.done
+    else if (transfer matches .fill _) && layout != .u8 && rest.all offset then
+      .lastOffset rest
     else if (transfer matches .copy _) && rest.all (fun i => i ≥ firstLocal && lap.values[i]! == value) then
       .copied layout rest
     else .lastLap

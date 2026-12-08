@@ -16,7 +16,7 @@ MASK = (1 << 64) - 1
 
 def load(work, bin_dir):
     products = []
-    for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "pretested", "posttested",
+    for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "mark_records", "pretested", "posttested",
                  "strided_f32", "observe_spans", "append_window", "append_runs", "append_slice", "decimal_window", "scatter"):
         c = work / (name + ".c")
         with c.open("w") as stream:
@@ -98,6 +98,31 @@ def check_decimal(image):
         result = U64(79)
         ok = read(src, len(src), start, count, ct.byref(result))
         assert (ok, result.value) == (expected is not None, 79 if expected is None else expected)
+    return len(cases)
+
+
+def check_marks(image):
+    mark = image.vive_test_mark_records
+    mark.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, ct.POINTER(U64)]
+    mark.restype = ct.c_bool
+    wrapped = 1 << 62
+    cases = [(0, 0, 0), (3, 0, 1), (16, 1, 4), (27, 0, 7), (64, 2, 16),
+             (144, 1, 36), (143, 1, 36), (12, wrapped, wrapped + 4)]
+    for size, start, stop in cases:
+        expected = bytearray(range(size))
+        buf = ct.create_string_buffer(b"\xae" + bytes(expected) + b"\xfa")
+        last = 0
+        ok = True
+        for i in range(start, stop):
+            last = i * 4 & MASK
+            if last + 4 > size:
+                ok = False
+                break
+            expected[last:last + 4] = b"\xa5" * 4
+        result = U64(MASK)
+        assert mark(ct.byref(buf, 1), size, start, stop, ct.byref(result)) == ok
+        assert bytes(buf) == b"\xae" + expected + b"\xfa\0"
+        assert result.value == (last if ok else MASK)
     return len(cases)
 
 
@@ -288,6 +313,7 @@ if __name__ == "__main__":
         cases += check_copy(image, "copy_words", 4, width=4)
         cases += check_copy(image, "copy_range", 1, domain=range(1, 41))
         cases += check_decimal(image) + check_scatter(image)
+        cases += check_marks(image)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)
         cases += check_append(image, Path(tmp), args.lake) + check_append_fills(image) + check_append_slice(image)

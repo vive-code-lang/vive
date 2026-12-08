@@ -1,5 +1,6 @@
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Loops.Affine
+import Vive.Core.Optimize.CountedAccess
 
 open Vive.Core
 
@@ -37,6 +38,13 @@ def main (args : List String) : IO Unit := do
     let plans := Loops.Affine.select g p info facts effects
     let choices := plans.map (·.kindName)
     unless choices.contains kind do throw (IO.userError s!"{name}: expected {kind}, got {choices}")
+  let tags ← IO.ofExcept (g.procedure "tag_digest")
+  let ranged := (Loops.discover tags).regions.any fun region => Id.run do
+    let some spine := Loops.Spine.read? tags region | return false
+    let some loop := CountedAccess.Loop.ofSpine? spine (StoredWord.analyze tags) region
+      (Thunk.mk fun _ => spine.unitTrip?) | return false
+    return loop.needs.any (fun n => n matches .product _ 4 _ (.lit 4))
+  unless ranged do throw (IO.userError "missing runtime bound on the tag table")
   let p ← IO.ofExcept (g.procedure "shifted_pair")
   let info := Loops.discover p
   let facts := info.regions.map (Loops.Definitions.build p {} info effects).facts

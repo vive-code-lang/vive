@@ -257,23 +257,31 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
     | _ => false
   unless scaled do
     guard (!(body.any fun pc => p.code[pc]! matches .step (.cmp ..) ..))
+  let product? := fun (site : Site p body) => show
+      Option (Coverage p ranges spine site.pc site.ordinal site.index site.layout) from
+    match site.index with
+    | .reg slot =>
+      match found : (states.get[site.ordinal]?).join with
+      | some k => (stable? k).map fun held => .scaled slot rfl k found held.down
+      | none => none
+    | .lit _ => none
   let mut cursors : Cursors p head body := {}
   let mut fields := []
   for site in sites do
     let held ← stable? (.reg site.view)
     if scaled then
-      match h : site.index with
-      | .reg slot =>
-        match found : (states.get[site.ordinal]?).join with
-        | some k =>
-          if let some heldScale := stable? k then
-            fields := ⟨site,held.down,.scaled slot h k found heldScale.down⟩ :: fields
-            continue
-        | none => pure ()
-      | .lit _ => pure ()
+      if let some proof := product? site then
+        fields := ⟨site,held.down,proof⟩ :: fields
+        continue
     if let .reg slot := site.index then
       unless cursors.contains slot do cursors := cursors.insert slot (Loops.Cursor.read? p slot head body)
-    fields := ⟨site,held.down,← coverage? ranges spine site cursors⟩ :: fields
+    let proof ← coverage? ranges spine site cursors
+    -- A known maximum can dwarf the actual last lane of a runtime
+    -- interval. Use the product guard when its scale is available.
+    let proof := match proof, spine.limit with
+      | .fixed (_+1) _, .reg _ => (product? site).getD proof
+      | _,_ => proof
+    fields := ⟨site,held.down,proof⟩ :: fields
   guard (worthwhile fields)
   return fields.reverse
 

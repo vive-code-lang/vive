@@ -125,12 +125,18 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
   let dst := match b.destination with
     | .view span => address span "uint8_t"
     | .append _ => "dst"
-  let mut finish : List Statement := []
-  if let .copied layout homes := b.remainder then
-    let reverse := match b.destination with | .view s => decide (s.step < 0) | .append _ => false
-    let last := if reverse then dst else s!"{dst} + (bytes - {layout.bytes})"
-    finish := Statement.text s!"const uint64_t tail = {readValue layout last};" ::
+  let recover := fun (homes : List Nat) (value : String) =>
+    Statement.text s!"const uint64_t tail = {value};" ::
       homes.map (fun home => Statement.text s!"{e.place home} = tail;")
+  let mut finish := match b.remainder,b.destination with
+    | .lastOffset homes,.view span =>
+      let op := if span.step < 0 then "-" else "+"
+      recover homes s!"{firstIndex e span} {op} (bytes - {span.width})"
+    | .copied layout homes,destination =>
+      let reverse := match destination with | .view s => decide (s.step < 0) | .append _ => false
+      let last := if reverse then dst else s!"{dst} + (bytes - {layout.bytes})"
+      recover homes (readValue layout last)
+    | _,_ => []
   for (i,step) in b.advances do
     finish := finish ++ [Statement.text (e.place i ++ (if step < 0 then " -= " else " += ") ++
       count ++ " * " ++ word step.natAbs ++ ";")]
@@ -147,8 +153,11 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
         let body := commit "vv_copy_disjoint(dst, src, bytes);"
         let body := if b.disjoint then body else guarded "!vv_byte_ranges_overlap(dst, bytes, src, bytes)" body
         Statement.text s!"const uint8_t *src = {src};" :: body
-    | .fill a => guarded (e.arg a ++ " <= UINT8_MAX")
-        (commit s!"memset({dst}, (int){e.arg a}, bytes);")
+    | .fill a =>
+      if b.destination.width == 1 then
+        guarded (e.arg a ++ " <= UINT8_MAX") (commit s!"memset({dst}, (int){e.arg a}, bytes);")
+      else
+        commit s!"vv_fill_uniform({dst}, (uint8_t){e.arg a}, bytes);"
   let copy := Statement.text s!"const size_t bytes = (size_t)({count} * {b.destination.width});" :: action
   let fitted := match b.destination with
     | .append buf =>

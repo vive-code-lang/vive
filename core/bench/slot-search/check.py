@@ -13,9 +13,10 @@ def provider_boundary(native, tmp, flags):
     source=('private foreign trusted nounwind proc leaf c vv_slots_find in value:word out?:word ok value out err value\n'
             'proc entry in value:word out?:word ok value out err value\n  call leaf value out -> done refused\ndone:\n  return ok\nrefused:\n  return err\nend\n')
     argv=[native,'export',leaf,'entry','vive_read_word','--trust-foreign-module',leaf]
-    leaf.write_text(source)
-    refusal=subprocess.run(argv,capture_output=True,text=True)
-    assert refusal.returncode==1 and not refusal.stdout and "'vv_slots_find' conflicts" in refusal.stderr, refusal
+    for symbol in ("vv_slots_find", "vv_byte_mismatch", "vv_byte_word_mismatch", "vv_fill_uniform", "vv_fill_ends"):
+        leaf.write_text(source.replace('vv_slots_find', symbol))
+        refusal = subprocess.run(argv, capture_output=True, text=True)
+        assert refusal.returncode == 1 and not refusal.stdout and f"'{symbol}' conflicts" in refusal.stderr, refusal
     leaf.write_text(source.replace('c vv_slots_find ', 'c vv_slots_find_external '))
     unit=tmp/'foreign.c'
     unit.write_bytes(subprocess.check_output(argv))

@@ -76,6 +76,19 @@ loop: lt start stop else done
 done: return ok
 end
 
+# The offset remains observable after all complete records are marked.
+proc mark_records in data:mutbytes start:word stop:word last?:word ok = last err =
+  locals offset:word
+  set offset 0
+loop: lt start stop else done
+  mul offset start 4
+  bytes.write data offset u32be 0xa5a5a5a5 ?
+  add start start 1
+  jump loop
+done: set last offset
+  return ok
+end
+
 proc pretested in src:bytes start:word stop:word result?:word ok = result err =
   locals a:word b:word next:word acc:word
   set acc 17

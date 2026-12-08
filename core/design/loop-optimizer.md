@@ -871,6 +871,14 @@ return 64 for the empty mask. Subtracting one from the width in that
 case can wrap. The SSA optimizer and the translation validator share
 the [bit-count rule](../Vive/Core/SSA/WordFacts/Transfer.lean).
 
+A loop reading the tags of complete records can start at any record.
+In [`tag_digest`](../tests/integration/loop_affine/kernels.vive),
+the last possible tag ends at `4 * (source_bytes / 32)` bytes. The
+counted loop tests that endpoint before using its unchecked reads. The
+type-derived maximum is useful for proving the multiplication fits,
+and the actual limit lets short, complete tables take the same path.
+The original loop handles an empty interval or an incomplete table.
+
 For a [series of byte windows](../tests/integration/typed_lanes/maps.vive),
 `mark_rows` uses the loop index to open each row. When the layout stays
 fixed, one test covers the first and last window, even with a negative
@@ -878,6 +886,16 @@ pitch. Rows may overlap. The loop still opens, edits and closes them in
 order. If a guard fails, the original loop runs, so a write before a
 refused access still takes effect. Empty windows also use the original
 loop. [Entry guards and proofs](../Vive/Core/CountedAccessBounds.lean)
+
+A sequence of complete, contiguous cells whose literal has the same
+byte in every position is a byte fill in either byte order. For
+example, four-byte writes of `0xa5a5a5a5` repeat the byte `0xa5`.
+On short spans the first and last fixed-size stores cover every byte
+and agree wherever they overlap. A local that keeps the final byte
+offset recovers it from the fitted first offset and the number of cells.
+The final scalar lap computes other observed values. If the span exceeds the destination,
+the original writes stop at the first incomplete cell and keep the
+earlier cells. [Ordered transfer examples](../tests/integration/ordered_loops/transfers.vive)
 
 When copying bytes into a view or appending them to a buffer, a checked
 cast can preserve the original load. For example, `u8(b)` covers every

@@ -28,6 +28,7 @@ def check_native(out):
         "fill_columns": [PTR, SIZE, WORD, WORD],
         "pointwise_pair": [PTR, SIZE, WORD],
         "row_pair": [PTR, SIZE, WORD],
+        "tag_digest": [PTR, SIZE, WORD, WORD, ct.POINTER(WORD)],
         "borrowed_words": [PTR, SIZE, WORD, WORD],
     }
     files = []
@@ -45,6 +46,12 @@ def check_native(out):
         function = getattr(lib, f"vive_{name}")
         function.argtypes, function.restype = parameters, ct.c_bool
         functions[name] = function
+    digest = functions["tag_digest"]
+    tags = (BYTE * 12)(1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0)
+    code = WORD(91)
+    assert not digest(tags, 11, 1, 96, ct.byref(code)) and code.value == 91
+    assert digest(tags, 12, 1, 96, ct.byref(code)) and code.value == (17 * 37 + 2) * 37 + 3
+    assert digest(tags, 0, 3, 97, ct.byref(code)) and code.value == 17
     source = (BYTE * 320)(*((i * 23 + 1) % 256 for i in range(320)))
     for rows, cols in [(0, 9), (9, 0), (1, 1), (7, 8), (8, 8), (9, 11), (16, 16), (17, 17)]:
         for ns, nd in [(320, 320), (12, 320), (320, 18), (1, 1)]:

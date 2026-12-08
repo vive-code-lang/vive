@@ -846,6 +846,24 @@ static inline void vv_copy_disjoint_elements(void *target, const void *source,
     else if (count == 1) (memcpy)(dst, src, element);
 }
 
+/* Fill a complete run of identical bytes. The fixed endpoints overlap
+   on short spans and write the same value to each shared byte. */
+static inline void vv_fill_ends(uint8_t *dst, int byte, size_t n, size_t width) {
+    (memset)(dst, byte, width);
+    (memset)(dst + n - width, byte, width);
+}
+
+static inline void vv_fill_uniform(uint8_t *dst, int byte, size_t n) {
+    enum { VV_FIXED_END_BYTES = VV_SMALL_COPY_BYTES / 2 };
+    if (n > VV_SMALL_COPY_BYTES) (memset)(dst, byte, n);
+    else if (n >= VV_FIXED_END_BYTES) vv_fill_ends(dst, byte, n, VV_FIXED_END_BYTES);
+    else if (n >= 16) vv_fill_ends(dst, byte, n, 16);
+    else if (n >= 8) vv_fill_ends(dst, byte, n, 8);
+    else if (n >= 4) vv_fill_ends(dst, byte, n, 4);
+    else if (n >= 2) vv_fill_ends(dst, byte, n, 2);
+    else if (n) *dst = byte;
+}
+
 /* Keep the unit stride visible to the dispatcher and both memcpy endpoints. */
 #if defined(__GNUC__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
 __attribute__((flatten))
