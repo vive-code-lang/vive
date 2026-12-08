@@ -198,11 +198,11 @@ def constructorCall? (defaults : List (String × Int)) : Option Source.LogicalCa
 
 /-- Explicit ranges keep their own selection policy. With no range, supply
     a missing field only from its declaration. -/
-def constructorOperands (site : Site) (target : Option Source.LogicalCall)
+def constructorOperands (site : Site) (defaults : List (String × Int))
     (fields : List (String × String)) (args : List α)
     (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :
     Except String (List α) := do
-  let some defaults := target.bind (·.defaults?) | return args
+  if defaults.isEmpty && !args.any (fun a => (namedArgument? (expr a)).isSome) then return args
   if args.any fun a => (operandRange? (expr a)).isSome then return args
   let (front, rest) := args.span fun a => (namedArgument? (expr a)).isNone
   if front.length ≥ fields.length then return args

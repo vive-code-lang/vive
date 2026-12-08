@@ -50,7 +50,7 @@ def construct (site : Site) (key : String) (args : List Input)
     | .named tag =>
       let (fields,defaults) ← liftM ((← read).source.environment.shapes.constructorFields ty tag)
       let target := Surface.Frame.constructorCall? defaults
-      let args ← liftM (Input.constructorOperands site target fields args)
+      let args ← liftM (Input.constructorOperands site defaults fields args)
       let args ← liftM (Input.grouped (inputGroups (← read)) target args fields (·.1) (fun _ _ => "") (visibleInput (← get)))
       let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
         let field ← liftM <| Input.inferred (← get).scope.fieldNames (sourceFields (← read) (← get)) args gap.term.site target (visibleInput (← get))

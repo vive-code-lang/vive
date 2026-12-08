@@ -1072,7 +1072,8 @@ caller-supplied value. For example, with
 `struct Span first:word stride:word=1 count:word`, write
 `Span(start, count: n)` to supply the required fields and use a unit
 stride. A positional prefix can precede named fields in declaration
-order. Every field left out must have a default. `T()` and contextual
+order, even when every field is required. Every field left out must
+have a default. `T()` and contextual
 `.()` work when every field has a default.
 
 With `T(..)`, a visible place takes precedence over the declared default.

@@ -1382,7 +1382,7 @@ private def construct? (evalField : Expr → String → Bool → Compile String)
     | .named tag =>
       let (fields,defaults) ← liftM <| ctx.shapes.constructorFields ty tag
       let target := constructorCall? defaults
-      let args ← match constructorOperands t.toSite target fields args.toList id (fun _ e => e) id with
+      let args ← match constructorOperands t.toSite defaults fields args.toList id (fun _ e => e) id with
         | .ok xs => pure xs
         | .error msg => problem t msg
       let args ← if args.any rangeArgument then expandArguments t args fields (·.1) (target := target)

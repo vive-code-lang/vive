@@ -1389,7 +1389,7 @@ struct Sample
 places: word
 fn caller(value) -> a b c
   pair := Bounds(value, 7)?
-  row := Sample(9, pair.start, pair.stop, 65536)
+  row := Sample(9, pair.start, pair.stop, count: 65536)
   return word(row.first) + word(row.count), sizeof<Bounds>(), sizeof<Sample>()
 """, [WORD])
     assert observe(fn, 511) == (66047, 4, 12)
@@ -1421,6 +1421,7 @@ fn caller count -> a b c
 
     bad = work / "bad.vive"
     for field, body, reason in [
+        ("word", "row := Pair(x: x)", "missing required record field 'fee'"),
         ("word=3", "row := Pair(1)", "missing required record field 'x'"),
         ("word=3", "row := Pair(fee: 1)", "missing required record field 'x'"),
         ("word=3", "fee := x\n  take_fee := move fee\n  row := Pair(..)", "not definitely live"),

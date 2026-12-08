@@ -193,7 +193,8 @@ fn end_at first n =>
 
 `end_at(10 3)` returns 13. To choose stride two, construct
 `Span<word>(first, 2, n)`. After a positional prefix, supply named
-fields in declaration order. Every omitted field needs a declared
+fields in declaration order. This also works when every field is
+required, as in `Bounds(start, stop: limit)`. Every omitted field needs a declared
 default. The literal must fit the field's integer domain at the
 declaration. In `Span<T>`, `stride` has the known `word` domain, and
 `first` stays required because `T` is unconstrained.
