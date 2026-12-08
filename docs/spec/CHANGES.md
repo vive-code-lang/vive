@@ -4,6 +4,26 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 474 / contract 487 — Typed byte windows and simpler package builds
+
+- Use [`BEF32`, `LEF32`, `BEF64` and `LEF64`](../../core/std/primitives.md#index-whole-cells) to address complete floating-point encodings. When changing a byte offset to a cell index, remove the multiplication by the cell width. An exported view still measures its length in bytes. Integer [classification and canonicalization](../../core/std/primitives.md#compare-floating-point-encodings) also cover binary16 and bfloat16 (VC-001, VC-005, VC-013).
+- A repeated call may reuse an unnamed, unanchored result if its type permits `forget`. Surface evaluates the inputs first. Core checks that no loan on the old result remains live (VC-002, VC-003, VC-004, VC-015).
+- A trusted [instruction block](../../core/tools/native.md#native-instructions-and-module-selection) can use `operand scratch` to change private copies of input operands. The host compiler assigns their registers. The caller retains its original words and view descriptors (VC-005, VC-013).
+- In a [package manifest](../../core/design/packages.md#declare-dependencies-and-exports), `sources = "scan format"` selects `scan.vive` and `format.vive`. Use a path array for a filename without a suffix or with spaces. Features and `templates` accept the same notation. You can group [private workers](../../core/design/packages.md#compile-a-host-export-with-its-callees) from one file, as in `local = ["scan.vive#read skip"]`. Native grants retain their full origins (VC-012, VC-013).
+- To match the equal-key order of a heap that moves an equal child up and prefers the right sibling, use [`view_heap_move_equal(edit rows[first, count])?`](../agent-guide.md#sort-by-a-key). This is an unstable sort. The caller checks the slice before the first write. The ordinary view sort retains its tie rule (VC-004, VC-005, VC-014).
+
+Package checking reuses allocated procedure bodies when only call names change.
+It can request the helpers of a computed table before finishing admission.
+Those helpers remain outside the runtime graph unless also called at runtime
+(VC-012, VC-017).
+
+The [loop optimizer](../../core/design/loop-optimizer.md#reading-a-lane-schedule)
+can prove that several fixed rows fit, use a view length as a stream origin,
+and simplify zero tests and comparisons whose answers survive narrowing.
+A checked floating-point conversion still preserves the writes and effects
+that precede refusal. Existing callers, native signatures and scalar results
+are unchanged (VC-003, VC-013, VC-014, VC-016).
+
 ## Draft 473 / contract 486 — Family defaults and shared collection algorithms
 
 A [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time)
@@ -10250,3 +10270,5 @@ Interface review at `664b7c1325d9f482792e572848a4be467ab083dc`: Reviewed local t
 Interface review at `14cb857877414dd04e65d04fb072f2fca6a11d2c`: Reviewed guarded writes, nonzero selection, type-directed buffer loans, multiline expressions, family imports, and exact ratios. Reviewed sparse and dense growth, typed exits, call observations, counted transfers, packed field and signed conversion laws, and indexed package planning. The two profiles keep their native signatures and storage layouts.
 
 Interface review at `eaa4357e97fb9c51473092cc9cf444bb55693531`: Review family defaults, native member names, provider tables, shared row and heap operations, and arithmetic and storage proofs for the selected rendering policy.
+
+Interface review at `cd68e65bf47f2a505222514618c422e83b014cc8`: Reviewed draft 474 source resolution and table dependencies, assembly operands, result reuse, typed numeric views, ordering, and the checked lane rules.
