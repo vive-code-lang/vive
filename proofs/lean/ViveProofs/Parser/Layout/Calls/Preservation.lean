@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Calls.Transform
+import ViveProofs.Parser.Layout.Static.Sites
 
 /-! Every source token, including its constructor metadata and site,
     survives call normalization in order. The additional punctuation
@@ -16,7 +17,7 @@ def Generated (ts : Array Token) (t : Token) :=
 
 inductive Insertion (ts : Array Token) : List Token → List Token → Prop
   | same : Insertion ts xs xs
-  | mark (added : Generated ts token) : Insertion ts [] [token]
+  | mark (added : Generated ts t) : Insertion ts [] [t]
   | join (a : Insertion ts xs ys) (b : Insertion ts us vs) : Insertion ts (xs++us) (ys++vs)
 
 theorem Insertion.sublist (h : Insertion ts input output) : input.Sublist output := by
@@ -129,5 +130,14 @@ private theorem ends (x : Expansion ts i result) (live : copied = 0 ∨ copied <
 
 theorem terminal (ts : Array Token) : (placeCalls ts).back? = ts.back? :=
   ends (transformed ts) (.inl rfl)
+
+theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCalls ts).toList := by
+  intro t mem
+  rcases (preservation ts).member mem with existing | ⟨i,live,w,_,rfl⟩
+  · exact ⟨t,existing,.refl⟩
+  · have hit : ts[i]! ∈ ts.toList := by
+      rw [Array.mem_toList_iff,getElem!_pos ts i live]
+      exact Array.getElem_mem live
+    exact ⟨_,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
 end ViveProofs.Parser.Layout.Calls

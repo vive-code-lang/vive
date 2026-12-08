@@ -175,13 +175,17 @@ handler. A named result binding can receive the partial value there.
 A bare `..` can forward inputs to this call. A typed constructor such as
 `Row(a,b)` and a numeric expression such as `min(a,b)` supply values
 here too. Invocation policies, explicit outcome edges, and calls that
-supply complete frame destinations select ordinary statements. An
-early exit uses its explicit `return` or `fail`. Evaluation, refusal
-and cleanup follow the ordinary exit rules. [Located tail result](../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
+supply complete frame destinations select ordinary statements.
+A conditional success can use a return rule. Other explicit exits use
+`return` or `fail`. Evaluation, refusal and cleanup follow the ordinary
+exit rules. [Located tail result](../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
 
-An anonymous result can end in one ordered conditional value. Write
-each predicate and its result on one line at the body's outermost
-indentation. End the group with its fallback value.
+A rule `condition => result` is a successful conditional return. Write
+the predicate and its result on one line wherever a procedure accepts
+a statement. End the rule with a semicolon in a braced body. It returns
+the result when the predicate is true and continues with the next
+statement when false. For an anonymous result, a final outer sequence
+of rules can end in a fallback expression.
 
 ```vive
 places: word
@@ -193,9 +197,12 @@ fn extent origin size limit =>
 
 The first true predicate supplies the result. For instance,
 `origin >= limit => 0` evaluates as `if origin >= limit return 0`.
-A predicate that refuses follows its ordinary refusal edge. The next
-line after the last rule is a value, including a call such as `lookup(key)?`.
-[Effectful conditions and outcomes](../../core/tests/integration/source_forms/ordered_value.vive)
+A call in the predicate or the selected result can be fallible, as in
+`valid(key)? => lookup(key)?`. Each refusal follows its usual handler.
+A tuple result can omit defaulted outputs. References, captures and
+cleanup follow the same rules as a written return. In a `match`, the
+outer rows select patterns and each arm can contain return rules.
+[Located return rules](../../proofs/lean/ViveProofs/Parser/Layout/ResultRules.lean) · [Effectful conditions and outcomes](../../core/tests/integration/source_forms/ordered_value.vive)
 
 A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
@@ -2397,11 +2404,8 @@ logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", 
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )
-                    | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body )
-                    | [ procedure-inputs ], ( "=>" | "->", ":", frame-word, [ logical-refusal ] ), ordered-body ) ;
-ordered-body = NEWLINE, INDENT, [ code-default ], logical-statements,
-               conditional-rule, { conditional-rule }, logical-value, NEWLINE, DEDENT ;
-conditional-rule = logical-condition, "=>", logical-value, NEWLINE ;
+                    | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
+conditional-rule = logical-condition, "=>", logical-results ;
 (* The final value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A call resolved to one
    value may supply the result. A complete frame call, explicit
@@ -2531,7 +2535,7 @@ logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", fra
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
-logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
+logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
@@ -2673,7 +2677,7 @@ braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, ";" ;
 lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;
-logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
+logical-statement = conditional-rule, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"
                   | ( "break" | "continue" ), ";"

@@ -442,9 +442,23 @@ fn cell_bytes(x:word) -> :word
   8
 ```
 
-Vive tests the conditions in order and evaluates only the selected
-result. A call ending in `?` can supply a condition, a selected result
-or the fallback. See the [example with effects](../core/tests/integration/source_forms/ordered_value.vive).
+A rule `condition => result` returns the result when the condition is true.
+It can appear before another statement or inside a block. A false condition
+continues to the next statement. The result can be a tuple and can omit
+defaulted outputs.
+
+```vive
+fn find_offset(data:bytes, key:word) -> at:word, found:word=0
+  key > u8.max => data.len
+  for i, byte in data
+    byte == key => i, 1
+  return data.len
+```
+
+Both the condition and the chosen result may call a fallible expression
+with `?`. A refusal takes the same path as in an explicit conditional return.
+Inside a `match`, each outer row selects a pattern. A statement within an
+arm can use a return rule. See the [example with effects](../core/tests/integration/source_forms/ordered_value.vive).
 
 ### Bind and return several results
 

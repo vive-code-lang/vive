@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
-import ViveProofs.Parser.Layout.Terminal
+import ViveProofs.Parser.Layout.ResultRules
 import ViveProofs.Parser.Layout.ColumnTest
 import ViveProofs.Parser.Layout.StaticWord
 import ViveProofs.Parser.Layout.Transform
@@ -282,32 +282,24 @@ private theorem written (codes path raw) :
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.CodeSelection)
     (raw : Array Token) (result : ScopedBody) (inputs : Header) :=
-  ∃ bound placed expanded grouped resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
+  ∃ bound placed expanded rules grouped resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
-    Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths expanded) = .ok grouped ∧
+    ResultRules.Expansion expanded false rules ∧
+    Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths rules) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path bound.1 grouped = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes tokens ∧
     (⟨tokens,⟨Frame.Logical.CodeScope.symbols bound.1 tokens,
        Frame.Logical.CodeScope.queries codes.codes bound.1 resolved (observed codes path placed)⟩⟩ : ScopedBody) = result
 
 theorem prepare_iff : prepareBody path raw codes names inputs = .ok result ↔ Prepared path codes names raw result inputs := by
-  simp only [prepareBody,written,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
+  simp only [prepareBody,written,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff,ResultRules.expansion]
   simp [pure,Except.pure,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨a,b,r,c,hc,g,hg,d,hd,e,he,f,hf,end_⟩
-    exact ⟨a,b,r,c,hc,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
-  · rintro ⟨a,b,r,c,hc,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
-    exact ⟨a,b,r,c,hc,g,hg,d,hd,e,he,f,hf,end_⟩
-
-private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCalls ts).toList := by
-  intro t mem
-  rcases (Calls.preservation ts).member mem with existing | ⟨i,live,w,_,rfl⟩
-  · exact ⟨t,existing,.refl⟩
-  · have hit : ts[i]! ∈ ts.toList := by
-      rw [Array.mem_toList_iff,getElem!_pos ts i live]
-      exact Array.getElem_mem live
-    exact ⟨_,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  · rintro ⟨a,b,r,c,hc,u,hu,g,hg,d,hd,e,he,f,hf,end_⟩
+    exact ⟨a,b,r,c,hc,u,hu,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
+  · rintro ⟨a,b,r,c,hc,u,hu,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
+    exact ⟨a,b,r,c,hc,u,hu,g,hg,d,hd,e,he,f,hf,end_⟩
 
 namespace Arguments
 open Frame.Logical.Arguments Static
@@ -384,15 +376,16 @@ private theorem selection_sites (ts : Array Token) :
 theorem Prepared.sites (h : Prepared path codes names raw result inputs) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
       WrittenBody path expanded codes result.tokens := by
-  obtain ⟨body,placed,ts,_,words,_,scope,calls,sel,group,resolve,braced,rfl⟩ := h
+  obtain ⟨body,placed,_,ts,_,words,_,scope,calls,sel,rules,group,resolve,braced,rfl⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
+  obtain ⟨ordered,lastRule⟩ := rules.sites
   obtain ⟨selected,suffix⟩ := selection_sites ts
   obtain ⟨members,ending⟩ := InputGroup.sites group
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
   obtain ⟨sites,last⟩ := Arguments.marked words
-  exact ⟨_,((((origins.trans (locations body.2)).trans sel.all).trans (selected.trans members)).trans matched).trans sites,
-    ((last.trans before).trans (ending.trans suffix)).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
+  exact ⟨_,((((origins.trans (Calls.locations body.2)).trans (sel.all.trans ordered)).trans (selected.trans members)).trans matched).trans sites,
+    ((last.trans before).trans (ending.trans (suffix.trans lastRule))).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes h.codeNames (inlineBody h).toArray result h := by

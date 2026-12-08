@@ -1141,10 +1141,44 @@ def check_ordered_value(work):
         ("  => 7\n  5", "2:3", "expected a predicate"),
         ("  x =>\n  5", "2:5", "expected a selected value"),
         ("  x => 7", "2:5", "expected a final fallback value"),
+        ("  for i in ..x\n    i == 3 =>\n  0", "3:12", "expected a selected value"),
     ]:
         invalid.write_text("fn bad(x:word) -> :word\n" + body + "\n")
         bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", invalid], capture_output=True)
         assert bad.returncode == 1 and f":{location}: S_SYNTAX: {message}".encode() in bad.stderr
+
+
+def check_early_rules(work):
+    fn = export(work, """places: word
+fn caller n target -> position stop, kind=0
+  let cap = fn(value:word) -> limit:word
+    value > 8 => 8
+    return value
+  end = cap(n)?
+  for i in ..end
+    match i
+      2 =>
+        target == 77 => i end 9
+      _ =>
+        i == target => i end
+  return end end 1
+""", [WORD, WORD])
+    check_framed(work)
+    assert observe(fn, 12, 77) == (2, 8, 9)
+    assert observe(fn, 6, 4) == (4, 6, 0)
+    assert observe(fn, 3, 2) == (3, 3, 1)
+
+
+def check_braced_rules(work):
+    fn = export(work, """frame module rules;
+fn caller(x:word, y:word) -> a:word, b:word, flag:word=0 {
+  if x { y => x, y, 1; }
+  return y, x;
+}
+""", [WORD, WORD])
+    check_framed(work)
+    assert observe(fn, 3, 5) == (3, 5, 1)
+    assert observe(fn, 0, 5) == (5, 0, 0)
 
 
 def check_result_lifetimes(work):
@@ -4059,7 +4093,7 @@ def main():
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
-        check_edit_defaults, check_qualified_inputs, check_anonymous_results, check_terminal_results, check_ordered_value, check_alias_order, check_generic_order,
+        check_edit_defaults, check_qualified_inputs, check_anonymous_results, check_terminal_results, check_ordered_value, check_early_rules, check_braced_rules, check_alias_order, check_generic_order,
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,

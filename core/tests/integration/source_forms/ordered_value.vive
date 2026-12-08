@@ -9,5 +9,5 @@ private fn choose(edit steps:word, x:word, y:word) =>
   tick(edit steps, 11)?
 fn caller(x:word, y:word) -> code:word count:word status:word
   steps = 0
-  if try choose(steps, x, y, picked) return picked, steps, 1
+  try choose steps x y picked => picked, steps, 1
   return 0, steps, 0

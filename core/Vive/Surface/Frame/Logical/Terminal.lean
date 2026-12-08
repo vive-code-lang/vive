@@ -75,31 +75,22 @@ def Arm.missing? (a : Arm stop) : Option String :=
   else if a.arrow+1 == stop then some "expected a selected value after '=>'"
   else none
 
-def preceding? (ts : Array Token) (stop : Nat) : Option (Arm stop) := do
-  guard (stop > 0)
-  let start := rowStart ts (stop-1)
-  guard (ts[start]!.column == ts[0]!.column)
+/-- A condition and a required result, at an ordinary statement boundary. -/
+def selection? (ts : Array Token) (start stop : Nat) : Option (Arm stop) := do
   let arrow ← delimiter? ts start stop
   if bounds : start ≤ arrow ∧ arrow < stop then
     guard (start == arrow || value ts start arrow true)
     return ⟨start,arrow,bounds⟩
   else none
 
-/-- Emit contiguous rules in source order. The final row supplies the
-    value when all predicates are false. -/
-def rules (path : String) (ts : Array Token) (stop : Nat) : Except String (Array Token) := do
-  match preceding? ts stop with
-  | none => return ts.extract 0 stop
-  | some arm =>
-    if let some msg := arm.missing? then return ← failAt path ts[arm.arrow]!.toSite "S_SYNTAX" msg
-    let prior ← rules path ts arm.start
-    let condition := prior.push (ts[arm.start]!.toSite.token "if") ++ ts.extract arm.start arm.arrow
-    return condition.push (ts[arm.arrow]!.toSite.token "return") ++ ts.extract (arm.arrow+1) stop
-termination_by stop
-decreasing_by have := arm.inside; omega
+def preceding? (ts : Array Token) (stop : Nat) : Option (Arm stop) := do
+  guard (stop > 0)
+  let start := rowStart ts (stop-1)
+  guard (ts[start]!.column == ts[0]!.column)
+  selection? ts start stop
 
 def finalValue (ts : Array Token) (start stop : Nat) :=
-  value ts start stop (preceding? ts start).isSome
+  value ts start stop (call := (preceding? ts start).isSome)
 
 /-- Exclude nested exits and never move the source end marker. -/
 def start? (ts : Array Token) : Option Nat := do
@@ -116,7 +107,7 @@ def mark (path : String) (ts : Array Token) : Except String (Array Token) := do
     return ← failAt path ts[arm.arrow]!.toSite "S_SYNTAX"
       (arm.missing?.getD "expected a final fallback value after the last rule")
   let some i := start? ts | return ts
-  return (← rules path ts i) ++ result (ts.extract i ts.size)
+  return ts.extract 0 i ++ result (ts.extract i ts.size)
 
 end Terminal
 end Vive.Surface.Frame.Logical

@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
-import Vive.Surface.Frame.Logical.Terminal
+import Vive.Surface.Frame.Logical.ResultRules
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Codes
 
@@ -224,7 +224,8 @@ def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (
     Except String ScopedBody := do
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
-  let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths expanded.tokens))
+  let rules ← ResultRules.expand path expanded.tokens
+  let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths rules))
   let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
   let keys := CodeScope.queries tables.codes groups qualified expanded.queries
   return ⟨result,⟨CodeScope.symbols groups result,keys⟩⟩
