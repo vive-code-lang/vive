@@ -23,6 +23,22 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) where
   policy : Policy := {}
   affineAssessments : Thunk (Array Affine.Assessment)
   pairedReads : Std.HashSet Nat := {}
+  entryProducts : Std.HashSet (Nat × CountedAccess.Need) := {}
+
+def Plans.remainingNeeds (plans : Plans p stored) (loop : CountedAccess.Loop p stored) :=
+  loop.needs.filter fun need => !plans.entryProducts.contains (loop.head,need)
+
+private def entryProducts (context : EntrySpan.Context p) (info : Info p) (offers : Array (Offer p stored)) :
+    Std.HashSet (Nat × CountedAccess.Need) := Id.run do
+  let mut known := {}
+  for offer in offers do
+    let .lap (.fitted loop) := offer.implementation | continue
+    let some region := info.atHeader? loop.head | continue
+    for need in loop.needs do
+      let .product view width limit stride := need | continue
+      if EntrySpan.coversProduct context region view width limit stride then
+        known := known.insert (loop.head,need)
+  return known
 
 private def knownLaps (f : Facts p) : Option Nat := do
   let trip ← f.trip
@@ -281,6 +297,7 @@ structure Analysis (p : CheckedProc) where
   facts : Array (Facts p)
   ordinary : Array (Thunk (Facts p))
   entryBounds : Std.HashSet Nat
+  entryContext : EntrySpan.Context p
   words : Std.HashMap Nat (List (Nat × UInt64))
 
 /-- Original-path proofs precede versioning and costing. Only the unguarded
@@ -288,7 +305,8 @@ structure Analysis (p : CheckedProc) where
 def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : GapPlan.Plan p)
     (inputWords : Region → List (Nat × UInt64)) (proved : Nat → Bool)
     (decisions : Std.HashMap Nat Bool := {}) (stored : StoredWord.Plan p := none) : Analysis p := Id.run do
-  if info.regions.isEmpty then return ⟨info,{},#[],#[],{},{}⟩
+  let entry := EntrySpan.prepare p effects gaps
+  if info.regions.isEmpty then return ⟨info,{},#[],#[],{},entry,{}⟩
 
 
   let defs := Definitions.build p decisions info effects stored
@@ -304,15 +322,15 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
     let source := Thunk.mk fun _ => if f.guards.isEmpty then f else defs.facts r
     ordinary := ordinary.push source
     if f.accesses.any (!proved ·.pc) then unchecked := unchecked.push (r, source.get)
-  let entryBounds := EntrySpan.covered p effects gaps unchecked proved
-  return ⟨info,defs,facts,ordinary,entryBounds,words⟩
+  let entryBounds := EntrySpan.covered entry unchecked proved
+  return ⟨info,defs,facts,ordinary,entryBounds,entry,words⟩
 
 def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     (analysis : Analysis p) (recipes : Recipes p stored)
     (effects : EffectPlan) (storage : Thunk Storage.Prepared)
     (descriptors : Thunk CallFrame.Plan) (proved : Nat → Bool)
     (localWords : Region → List (Nat × UInt64) := fun _ => []) : Plans p stored := Id.run do
-  let ⟨info,defs,facts,ordinary,entryBounds,words⟩ := analysis
+  let ⟨info,defs,facts,ordinary,entryBounds,entry,words⟩ := analysis
   let work := Thunk.mk fun _ => Work.regions p info.directOwners (info.regions.map fun r => (r.header,r.parent))
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
   let inputWords := fun (r : Region) => words.getD r.header []
@@ -382,6 +400,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
     then Storage.select storage p effects else {}
   return {
+    entryProducts := entryProducts entry info recipes.offers
     info, facts, entryBounds, wordTests, storage := storagePlan, offers, peeled := recipes.peeled
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
     affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }

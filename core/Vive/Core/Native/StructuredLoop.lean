@@ -64,13 +64,15 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
     (scalar : Statement) : Statement := Id.run do
   let count := "(" ++ e.arg loop.limit ++ " - " ++ e.place loop.index ++ ")"
   let active := e.place loop.index ++ " < " ++ e.arg loop.limit
-  let checks := loop.needs.flatMap fun need =>
+  let checks := (e.loops.remainingNeeds loop).flatMap fun need =>
     match need with
     | .series view start width pitch rows =>
       [e.arg width ++ " != 0", e.windowsFit (e.place view) start width pitch rows]
     | .extent view bytes => [e.place view ++ ".len >= UINT64_C(" ++ toString bytes ++ ")"]
     | .product view width limit stride =>
-      [s!"(unsigned __int128)({e.arg limit} - 1) * {e.arg stride} + {width} <= {e.place view}.len"]
+      if width > 0 && width < UInt64.size && stride == .lit width.toUInt64 then
+        [s!"{e.arg limit} <= {e.place view}.len / UINT64_C({width})"]
+      else [s!"(unsigned __int128)({e.arg limit} - 1) * {e.arg stride} + {width} <= {e.place view}.len"]
     | .cursor view index stride =>
       let len := e.place view ++ ".len"
       let base := e.place index

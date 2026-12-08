@@ -43,15 +43,16 @@ theorem divided_window {first room count stride extent : Nat}
 
 private inductive Goal where
   | order (lo hi : SSA.Value)
-  | window (view : Nat) (base count : SSA.Value) (scale : Nat)
+  | window (view : Nat) (base count scale : SSA.Value)
   deriving BEq, Hashable, Inhabited
 
 private def Goal.map (f : SSA.Value → SSA.Value) : Goal → Goal
   | .order a b => .order (f a) (f b)
-  | .window v a b scale => .window v (f a) (f b) scale
+  | .window v a b scale => .window v (f a) (f b) (f scale)
 
 private def Goal.mentions (g : Goal) (v : SSA.Value) := match g with
-  | .order a b | .window _ a b _ => a == v || b == v
+  | .order a b => a == v || b == v
+  | .window _ a b scale => a == v || b == v || scale == v
 
 private def Goal.closed : Goal → Bool
   | .order (.literal a) (.literal b) => a ≤ b
@@ -59,12 +60,15 @@ private def Goal.closed : Goal → Bool
   | .window _ (.literal 0) (.literal 0) _ => true
   | _ => false
 
-structure Context (p : CheckedProc) where
+structure Edges where
   predecessors : Array (List SSA.Edge)
   effects : EffectCursor
+
+structure Context (p : CheckedProc) where
+  edges : Thunk Edges
   gaps : GapPlan.Plan p
 
-def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {}) : Context p := Id.run do
+private def index (p : CheckedProc) (effects : EffectPlan) : Edges := Id.run do
   let mut preds := Array.replicate p.code.size []
   let live := (p.graph.flow.get.toOption.map (·.live)).getD #[]
   preds := preds.modify 0 (.entry :: ·)
@@ -72,7 +76,10 @@ def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {
     unless live[pc]?.getD false do continue
     for (dst,kind) in SSA.successors p.code[pc] do
       preds := preds.modify dst (.from pc kind :: ·)
-  return ⟨preds,effects.atProc p,gaps⟩
+  return ⟨preds,effects.atProc p⟩
+
+def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {}) : Context p :=
+  ⟨Thunk.mk fun _ => index p effects,gaps⟩
 
 private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
     Option Vive.Analysis.Difference.Value := do
@@ -83,8 +90,8 @@ private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
 
 private def demand? (p : CheckedProc) (pc : Nat) : Goal → Option GapPlan.Demand
   | .order a b => do return ⟨pc, ← differenceValue p pc b, ← differenceValue p pc a, 0⟩
-  | .window v a (.literal n) scale => do
-    return ⟨pc,.extent v, ← differenceValue p pc a, n.toNat*scale⟩
+  | .window v a (.literal n) (.literal scale) => do
+    return ⟨pc,.extent v, ← differenceValue p pc a, n.toNat*scale.toNat⟩
   | _ => none
 
 private structure Memo where
@@ -111,7 +118,7 @@ mutual
     -- A cyclic premise supplies no proof. Independent incoming edges must
     -- each supply a finite derivation of the same requested fact.
     set ({answers := m.answers.insert (pc,g) false, remaining := m.remaining-1} : Memo)
-    let incoming := c.predecessors[pc]!
+    let incoming := c.edges.get.predecessors[pc]!
     let known ← if incoming.isEmpty then pure false else incoming.allM fun e => onEdge c pc e g
     modify fun m => {m with answers := m.answers.insert (pc,g) known}
     return known
@@ -125,7 +132,7 @@ mutual
     if g.closed then return true
     let .from pc kind := edge | return false
     if let .window view .. := g then
-      unless (c.effects.onEdge p.code[pc]! kind).stableExtent view do return false
+      unless (c.edges.get.effects.onEdge p.code[pc]! kind).stableExtent view do return false
     if let .step op .. := p.graph.sites[pc]!.instruction then
       if let .cmp cmp left right := op then
         if let some a := left.value? then
@@ -135,19 +142,21 @@ mutual
               (if rel.flip.impliesLE then strengthened g b a else [])
             if ← stronger.anyM fun sub => before c pc sub then return true
       if kind == .success then
+        if let .order (.literal 1) step := g then
+          if let .divmod _ _ _ divisor := op then
+            if divisor.value? == some step then return true
         if let .window view base count scale := g then
           match op with
           | .len d v =>
-            if count == .result pc d.home true && v.home == view && scale == 1 && base == .literal 0 then
+            if count == .result pc d.home true && v.home == view && scale == .literal 1 && base == .literal 0 then
               return true
           | .bin .sub d high low =>
-            if count == .result pc d.home true && scale == 1 && low.value? == some base then
+            if count == .result pc d.home true && scale == .literal 1 && low.value? == some base then
               if let some hi := high.value? then
-                return (← before c pc (.order base hi)) && (← before c pc (.window view (.literal 0) hi 1))
+                return (← before c pc (.order base hi)) && (← before c pc (.window view (.literal 0) hi (.literal 1)))
           | .divmod quotient _ raw divisor =>
-            if count == .result pc quotient.home true && scale > 0 && scale < UInt64.size &&
-                divisor.value? == some (.literal scale.toUInt64) then
-              if let some amount := raw.value? then return ← before c pc (.window view base amount 1)
+            if count == .result pc quotient.home true && divisor.value? == some scale then
+              if let some amount := raw.value? then return ← before c pc (.window view base amount (.literal 1))
           | _ => pure ()
     if kind != .preflight && p.graph.sites[pc]!.results.any (fun v =>
         match v with | .result _ _ ok => ok == (kind == .success) && g.mentions v | _ => false) then
@@ -167,52 +176,62 @@ private def obligation (p : CheckedProc) (r : Region) (t : Trip) (s : Span) : Op
   -- recurrence jumps over the stop or wraps on a subsequent lap.
   if t.relation == .less && s.base == .reg t.counter && s.scale > 0 &&
       s.offset.toNat + s.width ≤ s.scale.toNat then
-    return .window s.view (.literal 0) (← entryValue? p r t.limit) s.scale.toNat
+    guard (s.scale.toNat < UInt64.size)
+    return .window s.view (.literal 0) (← entryValue? p r t.limit) (.literal s.scale.toNat.toUInt64)
   guard (s.scale == 1 && s.step > 0 && s.offset.toNat + s.width ≤ s.step.toNat)
   let base ← entryValue? p r s.base
   let count ← if t.step == -1 && t.limit == .lit 0 &&
       (t.relation == .different || t.relation == .greater) then entryValue? p r (.reg t.counter)
     else if t.step == 1 && t.relation == .less then entryValue? p r t.limit else none
-  return .window s.view base count s.step.toNat
+  guard (s.step.toNat < UInt64.size)
+  return .window s.view base count (.literal s.step.toNat.toUInt64)
 
-private def survey (context : Thunk (Context p)) (r : Region) (f : Facts p) (already : Nat → Bool) :
+private def initial (p : CheckedProc) : Memo := {remaining := 8 * min 512 (p.code.size+1)}
+
+/-- A complete-cell window covers an active access at the product of
+    its index and stride when the stride also holds the entire field. -/
+def coversProduct (context : Context p) (r : Region) (view width : Nat) (limit stride : Arg) : Bool := Id.run do
+  if r.entries.isEmpty || width ≥ UInt64.size then return false
+  let some count := entryValue? p r limit | return false
+  let some step := entryValue? p r stride | return false
+  let query : StateM Memo Bool := r.entries.allM fun edge => do
+    return (← onEdge context r.header edge.edge (.window view (.literal 0) count step)) &&
+      (← onEdge context r.header edge.edge (.order (.literal width.toUInt64) step))
+  return (query.run (initial p)).1
+
+private def survey (c : Context p) (r : Region) (f : Facts p) (already : Nat → Bool) :
     Array GapPlan.Demand × (GapPlan.Plan p → Array Nat) := Id.run do
   let some trip := f.trip | return (#[], fun _ => #[])
   if trip.postTest || !f.guards.isEmpty || r.entries.isEmpty then return (#[], fun _ => #[])
-  let action := fun (context : Thunk (Context p)) => show StateM Memo (Array Nat) from do
+  let action := fun (c : Context p) => show StateM Memo (Array Nat) from do
     let mut out := #[]
     for s in f.accesses do
       if already s.pc then continue
       let some g := obligation p r trip s | continue
       unless f.effects.get.stableExtent s.view do continue
-      let c := context.get
       let known ← r.entries.allM fun e => onEdge c r.header e.edge g
       if known then out := out.push s.pc
     return out
-  let start : Memo := {remaining := 8 * min 512 (p.code.size+1)}
+  let start := initial p
   -- Discover predecessor queries using only the facts already in hand.
-  let preliminary := Thunk.mk fun _ =>
-    let c := context.get
-    if c.gaps.additional.isNone then c else {c with gaps := {c.gaps with additional := none}}
+  let preliminary := if c.gaps.additional.isNone then c else {c with gaps := {c.gaps with additional := none}}
   let (out,memo) := (action preliminary).run start
   if memo.answers.isEmpty then return (#[], fun _ => out)
-  let c := context.get
   if c.gaps.additional.isNone then return (#[], fun _ => out)
   let uses := memo.answers.toArray.filterMap fun ((pc,g),_) => demand? p pc g
   let exhausted := memo.remaining == 0
   return (uses, fun gaps =>
     -- Exhaustion can leave a query outside the memo. Replay also covers new paths.
     if !exhausted && !uses.any gaps.proves then out
-    else (action (Thunk.pure {c with gaps})).run' start)
+    else (action {c with gaps}).run' start)
 
 /-- Share predecessor queries across the procedure while each walk keeps
     its own entry obligations, cycle detection and remaining work. -/
-def covered (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p)
+def covered (context : Context p)
     (regions : Array (Region × Facts p)) (already : Nat → Bool) : Std.HashSet Nat := Id.run do
   if regions.isEmpty then return {}
-  let context := Thunk.mk fun _ => prepare p effects gaps
   let walks := regions.map fun (r,f) => survey context r f already
-  let mut answers := gaps.atSites (walks.flatMap Prod.fst)
+  let mut answers := context.gaps.atSites (walks.flatMap Prod.fst)
   let mut found : Std.HashSet Nat := {}
   for (r,f) in regions, (_,finish) in walks do
     -- An enclosing region can discharge an access that would otherwise

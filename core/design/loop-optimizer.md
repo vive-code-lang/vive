@@ -201,6 +201,19 @@ can share one [difference solver](../Vive/Core/Difference/Plan.lean) replay.
 It retains answers at the requested instructions and releases the solver's
 intermediate states. Each loop still needs a proof at every incoming edge.
 
+A counted loop reading a field of `width` bytes at `i * stride` needs
+the last active field to fit. When `count ≤ source.len / stride` and
+`width ≤ stride`, every `i < count` satisfies
+`i * stride + width ≤ source.len`. Successful division establishes
+a positive stride for byte accesses. A wider read can use a preceding
+comparison to establish its minimum stride. The planner follows the
+count and stride through incoming SSA arguments and checks that the
+source extent survives each edge, including calls and refusals. It
+shares the lazy predecessor index with other entry queries and records
+which product guards are proved. For a remaining guard with equal
+literal stride and field width, the emitted test is
+`count ≤ source.len / width`.
+
 | Access | What establishes its bound |
 | --- | --- |
 | Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows retained inputs through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |

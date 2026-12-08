@@ -56,7 +56,7 @@ private def proved (p : CheckedProc) (others : List CheckedProc := []) : Array N
   let info := discover p
   let region := info.regions[0]!
   let f := (Definitions.build p {} info effects).facts region
-  let claimed := EntrySpan.covered p effects {} #[(region, f)] fun _ => false
+  let claimed := EntrySpan.covered (EntrySpan.prepare p effects) #[(region, f)] fun _ => false
   let base := Optimizer.Elision.start p graph (InputPlan.analyze graph) false
   let sites := Optimizer.Elision.selectSites p base.frames {} (Optimizer.Elision.hintsOf #[f]) (f.accesses.map (·.pc))
   -- Ask the verifier about every proposal, including candidates the
@@ -117,6 +117,29 @@ private def separateEntries : Std.HashSet Nat :=
   let effects := EffectPlan.build graph (InputPlan.analyze graph)
   let info := discover p
   let defs := Definitions.build p {} info effects
-  EntrySpan.covered p effects (GapPlan.planAccesses p) (info.regions.map fun r => (r,defs.facts r)) (fun _ => false)
+  EntrySpan.covered (EntrySpan.prepare p effects (GapPlan.planAccesses p)) (info.regions.map fun r => (r,defs.facts r)) (fun _ => false)
 
 #guard separateEntries.contains 3 && !separateEntries.contains 9
+
+-- A successful division proves a byte fits in each complete cell.
+-- A wider field also needs enough stride. Changing that stride on
+-- one incoming path invalidates the relationship with the count.
+private def productWindow (width : Nat) (checked changed : Bool) := Id.run do
+  let p := CheckedProc.ofCode (frame false) #[
+    step 0 (.len 5 0), .step (.divmod 8 9 (.reg 5) (.reg 1)) 2 12,
+    if checked then .step (.cmp .le (.lit 4) (.reg 1)) 3 12 else .jump 3,
+    .step (.cmp .eq (.reg 2) (.lit 0)) 4 5,
+    if changed then step 4 (.set 1 (.reg 3)) else .jump 5,
+    step 5 (.set 6 (.lit 0)), .step (.cmp .lt (.reg 6) (.reg 8)) 7 11,
+    step 7 (.bin .mul 7 (.reg 6) (.reg 1)),
+    .step (.byteStore 0 (.reg 7) (.lit 1) .u32le) 9 12,
+    step 9 (.bin .add 6 (.reg 6) (.lit 1)), .jump 6,.ret true,.ret false]
+  let graph : Checked := {records := [], procs := [p]}
+  let effects := EffectPlan.build graph (InputPlan.analyze graph)
+  let some region := (discover p).atHeader? 6 | return false
+  return EntrySpan.coversProduct (EntrySpan.prepare p effects) region 0 width (.reg 8) (.reg 1)
+
+#guard productWindow 1 false false
+#guard productWindow 4 true false
+#guard !productWindow 4 false false
+#guard !productWindow 1 true true
