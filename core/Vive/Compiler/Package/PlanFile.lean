@@ -74,8 +74,9 @@ def State.intern (s : State) (x : Term) : State × Nat :=
   match s.find? x with
   | some i => (s, i)
   | none =>
-    let i := s.terms.size
-    (⟨s.terms.push x, s.index.insert x.key i⟩, i)
+    let ⟨terms,index⟩ := s
+    let i := terms.size
+    (⟨terms.push x, index.insert x.key i⟩, i)
 
 def State.collect (s : State) (results : Array Nat) : List Term → State × Array Nat
   | [] => (s, results)
