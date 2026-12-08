@@ -1001,7 +1001,18 @@ The declaration `defaults ..Name args mode` instantiates the named family
 with its ordinary arguments and selects `mode` for the following declarations.
 For example, `defaults ..Counters word wrapping` applies `instantiate Counters word`
 followed by `arithmetic wrapping`. Procedures in the family use the modes
-at their definition sites. The final mode may include `ambient`. [Source examples](../../core/tests/integration/source_forms/logical_calls.py)
+at their definition sites. The final mode may include `ambient`.
+
+When the first declaration in a family is `defaults T mode`, its caller can
+omit the mode. For example, a family `Counters T` beginning with `defaults T
+wrapping` gives `defaults ..Counters word` the same effect as `defaults
+..Counters word wrapping`. The family supplies this default from its leading
+declaration after substituting the arguments. An explicit suffix selects the
+caller's mode. In a bare argument list, a complete trailing mode takes
+precedence over optional operands. To pass an optional argument named
+`wrapping`, write `defaults ..Name(wrapping)`. An attached member such as
+`Method::wrapping` is one operand. Plain `instantiate` restores the mode
+in effect before the instance. [Source examples](../../core/tests/integration/source_forms/logical_calls.py)
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
@@ -2398,7 +2409,7 @@ family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"
                   | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", IDENT, template-arguments
-                | "defaults", "..", IDENT, template-arguments, arithmetic-mode ;
+                | "defaults", "..", IDENT, template-arguments, [ arithmetic-mode ] ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 (* An unmarked template parameter accepts parenthesized text with one or
    more nonempty fragment-input groups separated by commas.

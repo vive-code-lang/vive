@@ -57,7 +57,7 @@ theorem Document.provider {files : Vive.Source.Files}
     (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
     ∃ src mode, (u.family.file,src) ∈ files.texts ∧ Origin u.family.file src u.name u.family ∧
       Output.Named u (e.first+1) mode e.rows ∧
-      ∀ j, (live : j < u.family.body.size) → ∃ r, e.rows[(Output.marks (e.first+1) mode u.family.arithmetic).length+j]? = some r ∧
+      ∀ j, (live : j < u.family.body.size) → ∃ r, e.rows[(Output.marks (e.first+1) mode u.initialMode).length+j]? = some r ∧
         NamedRow u "" j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
   obtain ⟨_,chosen,m,rows⟩ := h.named loaded at_ pick
   obtain ⟨src,mem,origin,all⟩ := rows.provider chosen stored

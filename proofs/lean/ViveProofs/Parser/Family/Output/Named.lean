@@ -30,8 +30,8 @@ def enclosed (line : Nat) (prior from_ final after_ : ArithmeticMode) (body : Li
   (marks line prior from_ ++ body) ++ marks line final after_
 
 def Named (u : Use) (line : Nat) (prior : ArithmeticMode) (rows : List ExpandedRow) :=
-  ∃ body final, Instance u "" body ∧ current u.family.arithmetic body final ∧
-    rows = enclosed line prior u.family.arithmetic final (u.after?.getD prior) body
+  ∃ body final, Instance u "" body ∧ current u.initialMode body final ∧
+    rows = enclosed line prior u.initialMode final (u.after?.getD prior) body
 
 private theorem instance_iff {u : Use} :
     copy (fun i => u.family.expandRow i u.bindings "" u.keys) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=

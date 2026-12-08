@@ -3255,6 +3255,36 @@ fn caller n tag -> inner outer inherited
     check_framed(work)
 
 
+def check_declared_family_defaults(work):
+    (work / "lexical.vive").write_text("""codes Method = wrapping=13
+family Profile tag=0 T=word
+  defaults T wrapping
+  fn fallback => tag
+  arithmetic checked
+defaults ..Profile Method::wrapping
+family Following
+  fn captured n => n - 1
+""")
+    fn = export(work, """imports lexical
+places: word
+family Profile T
+  defaults T checked
+instantiate Following
+private fn direct n => n - 1
+defaults ..Profile word wrapping
+fn caller n -> ordinary inherited override
+  ordinary = fallback()?
+  if try direct n hit
+    ordinary = hit
+  inherited = captured(n)?
+  override = n - 1
+""", [WORD])
+    maximum = (1 << 64) - 1
+    assert observe(fn, 0) == (13, maximum, maximum)
+    assert observe(fn, 3) == (2, 2, 2)
+    check_framed(work)
+
+
 def check_ambient_mode(work):
     for prefix in ("arithmetic checked ambient\nfn caller", "defaults f64 wrapping ambient\nfn caller",
                    "fn caller [wrapping ambient]"):
@@ -4561,7 +4591,7 @@ def main():
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
-        check_word_conditions, check_type_policy, check_fragment_locals, check_fragment_defaults, check_family_defaults, check_ambient_mode, check_prefix_count,
+        check_word_conditions, check_type_policy, check_fragment_locals, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,
         check_buffer_inputs, check_whole_windows, check_projected_ranges, check_named_range_inputs,

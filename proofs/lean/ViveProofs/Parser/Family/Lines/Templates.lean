@@ -39,7 +39,7 @@ theorem named (call : Declared.Document (Declared.Application origin fs false) p
     (emit : Output.Named u k mode rows) : OutputRows rows := by
   obtain ⟨body_,final,copy,_,rfl⟩ := emit
   have out := instance_ copy (defs _ _ call.resolves.1) (arguments call) (by decide : Single "")
-  exact ((marks k mode u.family.arithmetic).append out).append (marks k final (u.after?.getD mode))
+  exact ((marks k mode u.initialMode).append out).append (marks k final (u.after?.getD mode))
 
 private theorem item (copy : Output.Item path b vs out) (template_ : Written b.body.rows.toList)
     (data : Written vs.toList) : OutputRows out := by

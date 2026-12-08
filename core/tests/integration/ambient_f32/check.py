@@ -50,10 +50,12 @@ def main():
                             "-lm", "-o", binary], check=True)
             subprocess.run([binary], check=True)
         policy = HERE / "policy.vive"
-        source = work / "policy.c"
-        with source.open("wb") as output:
-            subprocess.run([CORE / ".lake/build/bin/nativeC", "export", policy, "policy", "vive_policy",
-                            "--trust-foreign-module", policy], stdout=output, check=True)
+        targets = ("policy", "strict_sum")
+        policy_sources = [work / f"{target}.c" for target in targets]
+        for target, source in zip(targets, policy_sources):
+            with source.open("wb") as output:
+                subprocess.run([CORE / ".lake/build/bin/nativeC", "export", policy, target, "vive_" + target,
+                                "--trust-foreign-module", policy], stdout=output, check=True)
         cc = [os.environ.get("CC", "clang"), "-std=c11", "-O3"]
         driver = work / "driver.o"
         strict = work / "strict.o"
@@ -62,7 +64,7 @@ def main():
                         "-o", strict], check=True)
         for flags in ([], ["-fno-signed-zeros", "-fno-math-errno"]):
             subprocess.run([*cc, *flags, "-DREFERENCE", "-I", CORE / "runtime",
-                            source, HERE / "policy.c", driver, strict, "-lm", "-o", binary], check=True)
+                            *policy_sources, HERE / "policy.c", driver, strict, "-lm", "-o", binary], check=True)
             subprocess.run([binary], check=True)
         with (work / "checked.h").open("wb") as output:
             subprocess.run([CORE / ".lake/build/bin/nativeC", "export-local", policy, "policy", "vive_policy",

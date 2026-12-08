@@ -22,6 +22,7 @@ theorem Publishes.unique (h : Publishes path lines stmt state a) (k : Publishes 
   have at_ := h.index.trans k.index.symm
   have context := h.context.trans k.context.symm
   have mode := h.mode.trans k.mode.symm
+  have modeUse := h.modeUse.trans k.modeUse.symm
   have staged : a.assembly = b.assembly := by rw [h.toDefinition.marker,k.toDefinition.marker,at_]
   cases a; cases b
   simp_all

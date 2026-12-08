@@ -51,8 +51,16 @@ uint64_t strict_reference(unsigned which, uint64_t a, uint64_t b) {
 extern uint64_t native_reference(unsigned, uint64_t, uint64_t);
 extern uint64_t strict_reference(unsigned, uint64_t, uint64_t);
 extern bool vive_policy(uint64_t, uint64_t, uint64_t, uint64_t *);
+extern bool vive_strict_sum(uint64_t, uint64_t, uint64_t *);
 
 int main(void) {
+    uint64_t sum;
+    assert(fesetround(FE_UPWARD) == 0);
+    assert(vive_policy(9, bits(1.0), bits(0x1p-53), &sum) && sum == bits(0x1.0000000000001p0));
+    assert(!vive_strict_sum(bits(1.0), bits(0x1p-53), &sum));
+    assert(fesetround(FE_TONEAREST) == 0);
+    assert(vive_strict_sum(bits(1.0), bits(0x1p-53), &sum) && sum == bits(1.0));
+
     const uint64_t samples[] = {0, UINT64_C(1)<<63, 1, bits(1.0), bits(-1.0),
         bits(0x1p-53), bits(0x1p1022), UINT64_C(0xfff8000000000045), UINT32_MAX,
         UINT64_C(0xffffffff80000000), (UINT64_C(1)<<53)+1, UINT64_C(0x3f000000)};

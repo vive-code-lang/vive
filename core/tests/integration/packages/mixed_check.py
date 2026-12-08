@@ -947,8 +947,13 @@ def literal_row_templates(tmp):
     api, app, cache = (tmp / name for name in ('rules', 'score', 'scores-cache'))
     api.mkdir()
     app.mkdir()
+    policy = tmp / 'policy'
+    policy.mkdir()
+    (policy / "vive.toml").write_text('[package]\nname="policy"\nversion="1"\ntemplates=["lib.vive"]\n')
+    (policy / "lib.vive").write_text("family RowPolicy\n  defaults word wrapping\n")
     table = api / 'rules.vive'
-    (api / 'vive.toml').write_text('[package]\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n')
+    (api / 'vive.toml').write_text('[package]\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n'
+                                  '[dependencies]\npolicy={path="../policy"}\n')
     table.write_text('''static table Factors =
   left 2
   static for key coefficient in [left 3, right 5]
@@ -964,9 +969,10 @@ static table Extra
 static table Groups =
   static for name in [Main, Extra]
     name
+defaults ..RowPolicy
 family Scorer name collection
   fn name val left:word -> result:word
-    right := left +% 1
+    right := left + 1
     result = Ordinal::name
     static for value factor in collection
       result +%= value *% factor
@@ -1015,6 +1021,8 @@ fn position -> :word
     command('pack', api, cache, '-o', tmp / 'rules.vpkg')
     manifest.write_text(manifest.read_text().replace('path="../rules"', 'artifact="../rules.vpkg"'))
     assert score() == 49 and position() == 13
+    maximum = (1 << 64) - 1
+    assert command('run', app, cache, '--entry', 'score', '--inputs', str(maximum))['result'] == maximum
 
 
 def record_templates(tmp):

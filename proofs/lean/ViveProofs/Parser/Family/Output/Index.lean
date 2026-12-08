@@ -9,7 +9,7 @@ namespace ViveProofs.Parser.Family
 namespace Output
 
 theorem Named.member (h : Named u line mode rows) (live : j < u.family.body.size) :
-    ∃ r, rows[(marks line mode u.family.arithmetic).length+j]? = some r ∧ NamedRow u "" j r := by
+    ∃ r, rows[(marks line mode u.initialMode).length+j]? = some r ∧ NamedRow u "" j r := by
   obtain ⟨body,m,copy,_,rfl⟩ := h
   obtain ⟨r,read,row⟩ := Each.at copy live
   refine ⟨r,?_,by simpa using row⟩

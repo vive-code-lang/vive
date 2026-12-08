@@ -46,13 +46,13 @@ def provider (codes : Codes) (path : String) (n : Nat) : Rules where
 
 def Expanded (codes : Codes) (u : Use) (n : Nat) (prior : ArithmeticMode) (rows : List ExpandedRow) :=
   ∃ body final,
-    Trace (provider codes u.family.file n) (.rows (definition u.family) u.bindings 0 none) u.family.arithmetic body ∧
-    Output.current u.family.arithmetic body final ∧ rows = Output.enclosed n prior u.family.arithmetic final (u.after?.getD prior) body
+    Trace (provider codes u.family.file n) (.rows (definition u.family) u.bindings 0 none) u.initialMode body ∧
+    Output.current u.initialMode body final ∧ rows = Output.enclosed n prior u.initialMode final (u.after?.getD prior) body
 
 theorem expanded_iff : namedSelection codes u n s = .ok t ↔
     ∃ rows, Expanded codes u n s.arithmetic rows ∧ Output.Flow s rows t := by
   apply Output.enclosed_iff (run := perform (provider codes u.family.file n)
-    (.rows (definition u.family) u.bindings 0 none) (s.selectMode n u.family.arithmetic))
+    (.rows (definition u.family) u.bindings 0 none) (s.selectMode n u.initialMode))
   intro mid
   rw [perform_iff,Output.switch_mode]
 

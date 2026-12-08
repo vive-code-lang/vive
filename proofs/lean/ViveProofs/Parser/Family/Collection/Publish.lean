@@ -26,7 +26,7 @@ theorem Publishes.run (h : Publishes path lines statements s e) :
   have unique := fresh_iff.mpr h.fresh
   simp only [publish,←h.index,←h.context,←h.toDefinition.marker,source,if_neg unique,region,clean,if_neg (h.context ▸ h.once),bind,Except.bind,pure,Except.pure]
   unfold Entry.insert Entry.family
-  rw [h.mode]
+  rw [h.mode,h.modeUse]
 
 theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .ok next_ ↔
     ∃ e, Publishes path lines stmt s e ∧ e.insert path s = next_ := by
@@ -42,10 +42,10 @@ theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .o
     obtain ⟨_,nested,done⟩ := Vive.Core.Result.bind_ok done
     by_cases multiple : (stmt && (part.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1) = true
     · simp [multiple,failAt,bind,Except.bind] at done
-    let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic,keys,Vive.Surface.Frame.FamilyDirective.assembly lines[s.pos]!.toSubstring⟩
+    let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic,keys,Vive.Surface.Frame.FamilyDirective.assembly lines[s.pos]!.toSubstring,s.modeUse?⟩
     have ok : Definition path lines entry :=
       ⟨live,Directive.assembly_row _,Declared.definition_read.mp head,Body.read_iff.mp parsed,validate_iff.mp nested⟩
-    refine ⟨entry,⟨ok,rfl,rfl,rfl,fresh_iff.mp seen,multiple⟩,?_⟩
+    refine ⟨entry,⟨ok,rfl,rfl,rfl,rfl,fresh_iff.mp seen,multiple⟩,?_⟩
     simp only [if_neg multiple,pure_bind,pure,Except.pure] at done
     exact Except.ok.inj done
   · rintro ⟨e,ok,rfl⟩; exact ok.run

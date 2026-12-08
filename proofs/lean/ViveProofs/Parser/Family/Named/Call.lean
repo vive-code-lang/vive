@@ -55,21 +55,51 @@ theorem callHead_iff : Reads (Frame.DeclarationFamily.callHead kind) s p t ↔
   · have no : ((token s).text == "defaults") = false := by simp [d]
     cases kind <;> simp [d,no,and_assoc] <;> simp [and_comm]
 
-def Tail (policy : Bool) (s : Cursor) (mode : Option Vive.Source.ArithmeticMode) (t : Cursor) :=
-  if policy then ∃ m, Headers.ArithmeticPolicy s m t ∧ mode = some m else mode = none ∧ s = t
+def Tail (policy : Bool) (s : Cursor) (mode : Option Vive.Source.ArithmeticMode) (t : Cursor)
+    (declared : Option Vive.Source.ArithmeticMode) :=
+  if policy then
+    if (token s).text = "<eof>" then ∃ m, declared = some m ∧ some m = mode ∧ s = t
+    else ∃ m, Headers.ArithmeticPolicy s m t ∧ some m = mode
+  else mode = none ∧ s = t
 
-theorem callMode_iff : Reads (Frame.DeclarationFamily.callMode policy) s m t ↔ Tail policy s m t := by
-  cases policy <;> simp [Frame.DeclarationFamily.callMode,Tail,Headers.arithmetic_policy_iff,and_assoc,eq_comm]
+theorem declared_mode_iff (f : Frame.DeclarationFamily) (args : List Operand) :
+    f.declaredMode? args = some mode ↔ ∃ row,
+      f.body.find? Frame.FamilyBody.content = some row ∧
+      Frame.FamilyDirective.starts row.trim.toSubstring "defaults" ∧
+      Frame.Logical.defaultsPolicy
+        (Frame.Substitution.text row.trim (Frame.Substitution.environment f.names (args.map (·.text)).toArray)) = .ok mode := by
+  unfold Frame.DeclarationFamily.declaredMode?
+  cases h : f.body.find? Frame.FamilyBody.content with
+  | none => simp
+  | some row =>
+    by_cases head_ : Frame.FamilyDirective.starts row.trim.toSubstring "defaults"
+    · cases loaded : Frame.Logical.defaultsPolicy
+          (Frame.Substitution.text row.trim (Frame.Substitution.environment f.names (args.map (·.text)).toArray)) <;>
+        simp [head_,loaded,Except.toOption]
+    · simp [head_]
 
-def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) (policy : Bool) :=
-  ∃ xs end_, Supplied origin out.family.parameters s xs end_ policy ∧ Tail policy end_ out.after? t ∧
-    out = bound out.name out.family xs origin out.after?
+theorem initial_from_provider (u : Use) (pending : u.family.modeUse?.isSome)
+    (found : u.scope.published.definitionMode? u.family = some mode) : u.initialMode = mode := by
+  cases h : u.family.modeUse? <;> simp_all [Use.initialMode,Frame.DeclarationFamily.initialMode]
+
+theorem callMode_iff : Reads (Frame.DeclarationFamily.callMode policy family args) s m t ↔
+    Tail policy s m t (family.declaredMode? args) := by
+  cases policy
+  · simp [Frame.DeclarationFamily.callMode,Tail,eq_comm]
+  · by_cases stop : (token s).text = "<eof>"
+    · cases h : family.declaredMode? args <;> simp [Frame.DeclarationFamily.callMode,Tail,stop,h,and_assoc,exists_and_left]
+    · simp [Frame.DeclarationFamily.callMode,Tail,stop,Headers.arithmetic_policy_iff,and_assoc,exists_and_left]
+
+def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) (policy : Bool)
+    (fs : TemplateScope) :=
+  ∃ xs end_, Supplied origin out.family.parameters s xs end_ policy ∧
+    Tail policy end_ out.after? t (out.family.declaredMode? xs) ∧ out = bound out.name out.family xs origin out.after? fs
 
 def Application (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
     (s : Cursor) (out : Use) (t : Cursor) :=
   Prefix (keyword statements s) (lead statements s) ∧ (name (lead statements s)).text = out.name ∧
     fs.lookup? out.name = some out.family ∧ out.family.statements = statements ∧
-    Arguments origin (afterName (lead statements s)) out t (requested statements s)
+    Arguments origin (afterName (lead statements s)) out t (requested statements s) fs
 
 abbrev UseSpec := Application none
 

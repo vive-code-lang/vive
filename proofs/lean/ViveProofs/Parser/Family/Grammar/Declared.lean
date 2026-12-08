@@ -102,9 +102,14 @@ theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application 
   · have head_ : kind = false ∧ (token s).text = "defaults" := by simpa [Declared.requested] using p
     obtain ⟨rfl,start_⟩ := head_
     simp only [Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
-    obtain ⟨_,mode,_⟩ := tail
+    have mode : Syntax g (.optional (ref "arithmetic-mode")) end_ t := by
+      split at tail
+      · obtain ⟨_,_,_,rfl⟩ := tail
+        exact Syntax.absent
+      · obtain ⟨_,m,_⟩ := tail
+        exact (arithmeticSyntax valid m).present
     have shape : Syntax g familyPolicy s t :=
-      (Syntax.literal start_).seq ((Syntax.literal tag).seq (name_.seq (cells.seq (arithmeticSyntax valid mode))))
+      (Syntax.literal start_).seq ((Syntax.literal tag).seq (name_.seq (cells.seq mode)))
     exact shape.grant (valid.forms _ _ (by simp [named]))
   · simp only [Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
     obtain ⟨_,rfl⟩ := tail

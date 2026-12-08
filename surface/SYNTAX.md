@@ -2258,7 +2258,11 @@ fn previous n => n - 1
 A family can define the place types and signatures shared by several files.
 Use `defaults ..Counters word wrapping` to instantiate `Counters` with the
 argument `word` and select wrapping arithmetic for subsequent declarations.
-Procedures inside `Counters` use the arithmetic mode where they were defined.
+If `family Counters T` begins with `defaults T wrapping`, write
+`defaults ..Counters word` for the same effect. An explicit mode overrides
+the family's choice for the caller. Use `instantiate Counters word` to
+keep the caller's current arithmetic mode. Procedures inside `Counters`
+use the mode where they were defined.
 [Example with checked and wrapping subtraction](../core/tests/integration/source_forms/logical_calls.py)
 
 ### Use the caller’s floating-point environment

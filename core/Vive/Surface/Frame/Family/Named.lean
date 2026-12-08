@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Family.Block
 import Vive.Surface.Frame.TypePolicy
 import Vive.Surface.Frame.Substitution
 import Vive.Surface.Frame.Range
@@ -47,6 +48,7 @@ structure DeclarationFamily where
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
   locals? : Option (Array FragmentLocal) := none
   assembly : Bool := false
+  modeUse? : Option (Nat × String) := none
 
 def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
@@ -55,6 +57,7 @@ abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 structure PublishedTemplates where
   candidates : Thunk (Std.HashMap String (List DeclarationFamily)) := Thunk.pure {}
   visible : String → Bool := fun _ => false
+  definitionMode? : DeclarationFamily → Option Source.ArithmeticMode := fun _ => none
 
 instance : Inhabited PublishedTemplates := ⟨{}⟩
 
@@ -126,6 +129,7 @@ structure Use where
   books : BookSource := Thunk.pure (.ok {})
   after? : Option Source.ArithmeticMode := none
   omitted : List (String × String) := []
+  scope : TemplateScope := {}
 
 /-- Read a literal table as one template argument. The static loop
     consuming it checks the shape of the rows against its binders. -/
@@ -458,7 +462,7 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
   else {}
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
-    (after? : Option Source.ArithmeticMode := none) : Use :=
+    (after? : Option Source.ArithmeticMode := none) (scope : TemplateScope := {}) : Use :=
   let keys := forwarded origin args
   let values := (args.filterMap Operand.capture?).toArray
   -- A capture gets its name when this invocation enters the caller's scope.
@@ -467,7 +471,7 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
       if x.begin_.pos == x.last.pos then some (x.key,src) else none
     else none
   ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
-    keys, values, Thunk.pure (.ok {}),after?,omitted⟩
+    keys, values, Thunk.pure (.ok {}),after?,omitted,scope⟩
 
 def callHead (statements : Bool) : Parse Bool := do
   if !statements && (← peek).text == "defaults" then
@@ -477,9 +481,22 @@ def callHead (statements : Bool) : Parse Bool := do
   expect (if statements then "expand" else "instantiate")
   return false
 
-def callMode (policy : Bool) : Parse (Option Source.ArithmeticMode) := do
-  if policy then return some (← Logical.arithmeticPolicy)
-  return none
+/-- A declaration header can offer an arithmetic default on its first content row. -/
+def declaredMode? (family : DeclarationFamily) (args : List Operand) : Option Source.ArithmeticMode := do
+  let first ← family.body.find? FamilyBody.content
+  let row := first.trim
+  if !FamilyDirective.starts row.toSubstring "defaults" then none else
+  let bindings := Substitution.environment family.names (args.map (·.text)).toArray
+  (Logical.defaultsPolicy (Substitution.text row bindings)).toOption
+
+def callMode (policy : Bool) (family : DeclarationFamily) (args : List Operand) :
+    Parse (Option Source.ArithmeticMode) := do
+  if !policy then return none
+  let next ← peek
+  if next.text == "<eof>" then
+    let some mode := declaredMode? family args | syntaxError next "expected a mode or a family with leading defaults"
+    return some mode
+  return some (← Logical.arithmeticPolicy)
 
 def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
   let policy ← callHead statements
@@ -487,10 +504,22 @@ def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrig
   let some family := families.lookup? name.text | syntaxError name (families.unknown name.text)
   if family.statements != statements then syntaxError name "template used in the wrong context"
   let args ← operands family.parameters origin policy
-  return bound name.text family args origin (← callMode policy)
+  return bound name.text family args origin (← callMode policy family args) families
 
 def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
   readLine (call families statements) path line number
+
+/-- Read the header in its definition's scope, after all family names are known. -/
+def definitionMode? (family : DeclarationFamily) (scope : TemplateScope) : Option Source.ArithmeticMode := do
+  let (number,row) ← family.modeUse?
+  let use ← (application family.file row number scope).toOption
+  use.after?
+
+def initialMode (family : DeclarationFamily) (scope : TemplateScope) : Source.ArithmeticMode :=
+  if family.modeUse?.isNone then family.arithmetic else
+    (scope.published.definitionMode? family <|> family.definitionMode? scope).getD family.arithmetic
+
+def Use.initialMode (u : Use) := u.family.initialMode u.scope
 
 def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements := true) :=
   let origin := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none

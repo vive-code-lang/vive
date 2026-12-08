@@ -27,9 +27,14 @@ def policySuffix : Parse Source.ArithmeticMode := do
   Surface.expect "<eof>"
   return mode
 
-/-- The final arithmetic mode occupies one or two tokens before the end marker. -/
+/-- Reserve a trailing mode when counting optional family operands. -/
 def policyWidth (tokens : Array Token) :=
-  if tokens[tokens.size-2]?.any (·.text == "ambient") then 2 else 1
+  let width := if tokens[tokens.size-2]?.any (·.text == "ambient") then 2 else 1
+  let start := tokens.size-1-width
+  if tokens[start]?.any (fun t =>
+      tokens[start-1]?.any (fun prev => t.column > prev.endColumn) &&
+      (Source.ArithmeticMode.read? t.text (width == 2)).isSome)
+    then width else 0
 
 def typePolicy : Parse (String × Source.ArithmeticMode) := do
   Surface.expect "defaults"

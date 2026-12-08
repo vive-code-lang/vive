@@ -43,7 +43,7 @@ def definition (kind : Bool) :=
   else literal "family" ⋅ ref "template-head"
 def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "template-arguments"
 def arithmeticMode := Rule.alt (literal "checked") (literal "wrapping") ⋅ optional (literal "ambient")
-def familyPolicy := literal "defaults" ⋅ literal ".." ⋅ ident ⋅ ref "template-arguments" ⋅ ref "arithmetic-mode"
+def familyPolicy := literal "defaults" ⋅ literal ".." ⋅ ident ⋅ ref "template-arguments" ⋅ .optional (ref "arithmetic-mode")
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 

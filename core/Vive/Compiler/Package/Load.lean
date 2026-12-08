@@ -176,7 +176,8 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
     if !wanted.isEmpty && wanted.contains path then
-      let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies (origin path) src)
+      let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies path src)
+      let definitions := Surface.Frame.Collection.captureModes (origin path) definitions (files.frameImports.getD path {}).templates
       published := definitions.toList ++ published
       wanted := wanted.erase path
     let m ← IO.ofExcept result

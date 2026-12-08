@@ -39,6 +39,17 @@ fn policy which a b -> out
           result = result + y
         else
           result = result / y
+  else if which == 9
+    result = ambient_sum(x y)?
   else
     invoke narrow_words a b result ?
   return result.bits
+
+family Floating
+  defaults f64 checked ambient
+  arithmetic checked
+
+defaults ..Floating
+private fn ambient_sum x y -> :f64 = x + y
+defaults ..Floating checked
+fn strict_sum x y -> :f64 = x + y

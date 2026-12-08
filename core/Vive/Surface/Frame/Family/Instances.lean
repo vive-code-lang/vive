@@ -110,7 +110,7 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
     put := fun _ body env i s => do
       let row ← body.expandRow f.file i env
       return s.add {row with origin := {row.origin with file := some f.file}}}
-  let result ← selectionRows writer body (relativeRows body) u.bindings 0 (out.selectMode line f.arithmetic) none
+  let result ← selectionRows writer body (relativeRows body) u.bindings 0 (out.selectMode line u.initialMode) none
   return result.selectMode line (u.after?.getD out.arithmetic)
 
 def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)

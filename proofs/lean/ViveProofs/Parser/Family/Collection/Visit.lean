@@ -33,7 +33,9 @@ inductive Visit (path : String) (lines : Array String) (mask : Nat → Prop) (s 
       Visit path lines mask s [e] (e.insert path s)
   | other (visible : ¬mask (s.pos+1)) (ordinary : ¬Selects lines s.pos) (tag : ¬Directive.Defines lines[s.pos]!)
       (mode : Mode.Change (Mode.Selects lines[s.pos]!) s.arithmetic m) :
-      Visit path lines mask s [] {s with pos:=s.pos+1,arithmetic:=m}
+      Visit path lines mask s [] {s with pos:=s.pos+1,arithmetic:=m,modeUse? :=
+        if Vive.Surface.Frame.FamilyDirective.pair lines[s.pos]!.toSubstring "defaults" ".." then some (s.pos+1,lines[s.pos]!)
+        else if (arithmeticMode? lines[s.pos]!.toSubstring).isSome then none else s.modeUse?}
 
 theorem Visit.run {hidden : Std.HashSet Nat} (h : Visit path lines mask s es t) (live : s.pos < lines.size) (ok : Mask hidden mask) :
     visit path lines hidden s = .ok t := by

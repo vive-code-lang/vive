@@ -116,9 +116,9 @@ private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs
     apply Total.After.bind _ _ (Total.After.accept _)
     intro a
     cases Vive.Source.ArithmeticMode.read? t.text a <;> resolve Total.After.syntaxError
-  have suffix (policy) : Total.After base (Frame.DeclarationFamily.callMode policy) := by
+  have suffix (policy family args) : Total.After base (Frame.DeclarationFamily.callMode policy family args) := by
     unfold Frame.DeclarationFamily.callMode
-    resolve mode
+    cases family.declaredMode? args <;> resolve mode
   unfold Frame.DeclarationFamily.call
   apply Total.After.bind _ _ front
   intro _

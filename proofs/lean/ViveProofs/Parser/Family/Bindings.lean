@@ -45,8 +45,9 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
 
 namespace Declared
 
-theorem Arguments.bindings (h : Arguments source s out t policy) (known : out.family.names.toList.Nodup) :
-    ∃ xs end_, Supplied source out.family.parameters s xs end_ policy ∧ Tail policy end_ out.after? t ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
+theorem Arguments.bindings (h : Arguments source s out t policy fs) (known : out.family.names.toList.Nodup) :
+    ∃ xs end_, Supplied source out.family.parameters s xs end_ policy ∧
+      Tail policy end_ out.after? t (out.family.declaredMode? xs) ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
   obtain ⟨xs,end_,chosen,tail,eq⟩ := h
   refine ⟨xs,end_,chosen,tail,?_⟩
   have lookup := congrArg Frame.DeclarationFamily.Use.bindings eq
@@ -58,7 +59,7 @@ theorem Document.bindings (h : Document (Application source fs kind) path row li
     (known : out.family.names.toList.Nodup) :
     ∃ ts xs end_ t, Scanned path row lineNum ts ∧
       Supplied source out.family.parameters (afterName (lead kind {path,tokens:=ts})) xs end_ (requested kind {path,tokens:=ts}) ∧
-      Tail (requested kind {path,tokens:=ts}) end_ out.after? t ∧ t.pos+1 = ts.size ∧
+      Tail (requested kind {path,tokens:=ts}) end_ out.after? t (out.family.declaredMode? xs) ∧ t.pos+1 = ts.size ∧
       Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
   obtain ⟨ts,scan,t,form,last⟩ := h
   obtain ⟨xs,end_,chosen,tail,bound⟩ := form.2.2.2.2.bindings known

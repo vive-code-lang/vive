@@ -19,7 +19,7 @@ private theorem available (h : Installed before after_) : after_.availableFamili
 
 private theorem imports (h : Installed before after_) :
     after_.importedFamilies table path = before.importedFamilies table path := by
-  simp only [Files.importedFamilies,Files.directFamilies,Files.publishedTemplates,h.2.1,h.publicImports]
+  simp only [Files.importedFamilies,Files.templateProviders,Files.directFamilies,h.2.1,h.publicImports]
 
 def fileCodes (files : Files) (path : String) :=
   (files.bindFileNames.toOption.getD files).declarationCodes {} path

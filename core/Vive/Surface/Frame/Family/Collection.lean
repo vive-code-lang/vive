@@ -87,6 +87,7 @@ structure State where
   pos : Nat := 0
   arithmetic : Source.ArithmeticMode := .checked
   families : DeclarationFamilies := {}
+  modeUse? : Option (Nat × String) := none
 
 def misplaced (line : String) :=
   let row := line.toSubstring
@@ -120,7 +121,7 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
   let locals := FragmentLocals.resolve args body.rows locals
-  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm⟩
+  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,s.modeUse?⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
@@ -132,12 +133,22 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s :
     return {s with pos := block.body.stop}
   if FamilyDirective.defines row then
     publish path lines (FamilyDirective.statement row) s
-  else return {s with pos := s.pos+1, arithmetic := (arithmeticMode? row).getD s.arithmetic}
+  else
+    let mode := arithmeticMode? row
+    let modeUse? :=
+      if FamilyDirective.pair row "defaults" ".." then some (s.pos+1,lines[s.pos]!)
+      else if mode.isSome then none else s.modeUse?
+    return {s with pos := s.pos+1, arithmetic := mode.getD s.arithmetic, modeUse?}
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State := {}) :
     Except String DeclarationFamilies := do
   if s.pos < lines.size then run path lines hidden (← visit path lines hidden s) else return s.families
 partial_fixpoint
+
+/-- Resolve the policy in the defining file before publishing its package-relative name. -/
+def captureModes (origin : String) (local_ : DeclarationFamilies) (imports : TemplateScope) : DeclarationFamilies :=
+  let known := imports.extend local_
+  local_.map fun _ f => {f with file := origin, arithmetic := f.initialMode known, modeUse? := none}
 
 /-- Local definitions shadow the importing environment. -/
 def scope (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (imports : TemplateScope) :

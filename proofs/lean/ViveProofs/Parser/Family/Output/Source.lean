@@ -33,7 +33,7 @@ theorem SelectedRow.located (h : SelectedRow file b vs j out) (region : Block fi
 theorem Named.provider (h : Named u line prior rows) (loaded : Scope.Resolved files caller text u.name u.family)
     (stored : (caller,text) ∈ files.texts) :
     ∃ src, (u.family.file,src) ∈ files.texts ∧ Origin u.family.file src u.name u.family ∧
-      ∀ j, (live : j < u.family.body.size) → ∃ r, rows[(marks line prior u.family.arithmetic).length+j]? = some r ∧
+      ∀ j, (live : j < u.family.body.size) → ∃ r, rows[(marks line prior u.initialMode).length+j]? = some r ∧
         NamedRow u "" j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
   obtain ⟨src,member,origin⟩ := loaded.authored stored
   refine ⟨src,member,origin,?_⟩
