@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # A borrowed query supplies a digest and compares with a candidate key.
 # For an ordinary map it reproduces the stored key's placement digest.
-interface ByteQuery
+interface ByteQuery edit policy:&Self, edit query:bytes
   type Key
-  fn digest(edit policy:&Self, edit query:bytes) -> hash:word
-  fn matches(edit policy:&Self, edit query:bytes, edit held:&Key) -> same:word
+  digest -> hash:word
+  matches edit held:&Key -> same:word
 
 # Allocate enough buckets for the requested number of live entries.
 fragment AllocateBuckets Buckets

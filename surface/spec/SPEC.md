@@ -4815,6 +4815,14 @@ The annotation authorizes the source-level interaction. [S-TASK-001](#s-task-001
 
 An interface declares methods and associated types. The first input is `Self` or `ref<Self>`. The receiver's module owns the implementation, or the interface's module does for a primitive receiver. Each implementation supplies every member exactly once. The receiver fixes the associated types in declaration order, including output types absent from the inputs. After substitution, target and method must agree on types, by-value copying, both exit masks and loan origins. A method promising read access cannot select a target that needs edit access. Specialization checks the selected static requirements.
 
+An indented or braced logical interface can place a shared input group after
+its name, as in `interface Reader self:&Self` or `dynamic Sink(..Context)`.
+Each method starts with those inputs in the declared order and modes, followed
+by its own inputs. The shared group uses the same syntax as the inputs of a
+named signature. Its names are in scope for result annotations, including
+loans such as `@self`. The complete method must have distinct input names.
+An implementation receives the complete input list.
+
 For example, `pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }` declares a method. `impl Accumulate for Total { type Item = word; push = add; }` binds its target. The caller writes `Accumulate.push(edit total,n)?;`. In an indented module, indent the members under their declaration. [Interface and dispatch examples](../../core/std/accumulate.md)
 
 A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.

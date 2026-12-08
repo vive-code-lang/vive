@@ -110,12 +110,12 @@ theorem NamedDynamic.emitted (h : NamedDynamic file vis s ds t) : ds.size = 1 �
   split <;> simp
 
 def Dynamic (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
-  if (token s 1).text = "{" then
+  if (token s 1).text ≠ "=" then
     ∃ ms, Protocol scope file vis s ms t ∧ ms ++ Interface.dynamicDeclarations file vis (token s) (token s).text #[] = ds
   else NamedDynamic file vis s ds t
 
 theorem dynamic_iff : Reads (Interface.dynamic scope file vis) s ds t ↔ Dynamic scope file vis s ds t := by
-  by_cases inline_ : (token s 1).text = "{" <;>
+  by_cases inline_ : (token s 1).text = "=" <;>
     simp [Dynamic,Interface.dynamic,inline_,namedDynamic_iff,protocol_iff,reads_ite,and_assoc,exists_and_left]
 
 theorem Dynamic.span (h : Dynamic scope file vis s ds t) : Span s t := by

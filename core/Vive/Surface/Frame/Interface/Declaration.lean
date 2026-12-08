@@ -12,12 +12,12 @@ open Parser (takePrefix commaList manyWhile)
 def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
 
-def memberHeader (scope : HeaderScope) (file : Option String) : Parse Source.Declaration := do
+def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array Token) : Parse Source.Declaration := do
   let first := (← Surface.peek).toSite.token "fn"
   discard <| Surface.accept "fn"
   let tail ← takePrefix (fun t _ => ![";","}","<eof>"].contains t.text)
   let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
-  let h ← liftM <| Logical.parseTokens (← get).path file tokens scope.signatures scope.defaults
+  let h ← liftM <| Logical.parseTokens (← get).path file tokens scope.signatures scope.defaults (shared:=shared)
   let name := h.declaration.procedure.get!.name
   unless Identifier.valid name && h.expression.isEmpty && !Logical.hasBodyMarker tail do
     Surface.syntaxError first "expected an interface method signature"
@@ -40,9 +40,9 @@ def delimiter (commas : Bool) : Parse Unit := do
 
 abbrev Member := Sum String Source.Declaration
 
-def member (scope : HeaderScope) (file : Option String) : Parse Member := do
+def member (scope : HeaderScope) (file : Option String) (shared : Array Token) : Parse Member := do
   if ← Surface.accept "type" then return .inl (← Surface.identifier).text
-  return .inr (← memberHeader scope file)
+  return .inr (← memberHeader scope file shared)
 
 def associated (rows : List Member) := "Self" :: rows.filterMap (fun | .inl x => some x | .inr _ => none)
 def methods (rows : List Member) := rows.filterMap (fun | .inr x => some x | .inl _ => none)
@@ -54,9 +54,20 @@ def method (vis : List String) (name : String) (types members : List String) (d 
   let words := vis ++ ["method",procName] ++ d.header.words.drop 2
   {header := {d.header with content := .text words}, procedure := some {p with name := procName,frame}}
 
+/-- Bind a common prefix once as an ordinary input-only signature. -/
+def common (scope : HeaderScope) (name : Token) : Parse (Array Token) := do
+  if (← Surface.peek).text == "{" then return #[]
+  let args ← takePrefix (fun t _ => !["{",";","}","<eof>"].contains t.text)
+  let tokens := #[name.toSite.token "signature",name] ++ args.push ((← Surface.peek).toSite.token "<eof>")
+  let (_,sig) ← liftM <| Logical.signatureTokens (← get).path tokens scope.defaults scope.signatures
+  unless Logical.InputGroup.eligible sig do
+    Surface.syntaxError name "expected a nonempty signature with inputs only"
+  return (Logical.InputGroup.contents sig).toArray
+
 def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.identifier
-  let rows := (← braced (member scope file)).toList
+  let shared ← common scope name
+  let rows := (← braced (member scope file shared)).toList
   let types := associated rows
   let declarations := methods rows
   let members := declarations.map (·.procedure.get!.name)
@@ -110,7 +121,7 @@ def namedDynamic (file : Option String) (vis : List String) : Parse (Array Sourc
   return dynamicDeclarations file vis name contract (← alternatives file)
 
 def dynamic (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
-  unless (← Surface.peekAt 1).text == "{" do return ← namedDynamic file vis
+  if (← Surface.peekAt 1).text == "=" then return ← namedDynamic file vis
   let name ← Surface.peek
   let methods ← protocol scope file vis
   return methods ++ dynamicDeclarations file vis name name.text #[]

@@ -1046,6 +1046,9 @@ def resident_queue(work):
     src = shutil.copytree(HERE/"queue", work/"queue-source")
     source = src/"lib.vive"
     original = source.read_text()
+    source.write_text(original.replace("put ..Update", "put self:&Self, ..Update", 1))
+    failed = invoke(src, work/"queue-cache", "emit", "-o", work/"headers", success=False)
+    assert "duplicate parameter or output" in failed, failed
     # A signature edit joins and leaves the group while the other workers stay cached.
     for shared in (False, True, False):
         source.write_text(original.replace("slots<Other>", "slots<Queue>") if shared else original)

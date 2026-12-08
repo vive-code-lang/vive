@@ -59,7 +59,7 @@ theorem Interfaces.Group.close (h : Interfaces.Group commas r s xs t) : Closing 
   exact .brace right
 
 theorem Interfaces.Protocol.close (h : Interfaces.Protocol scope file vis s ds t) : Closing t := by
-  obtain ⟨_,_,_,_,g,_⟩ := h
+  obtain ⟨_,_,_,_,_,_,_,g,_⟩ := h
   exact g.close
 
 theorem Interfaces.Form.close (h : Interfaces.Form scope file priv s ds t) : Closing t := by

@@ -999,10 +999,16 @@ The following declares the interface `Reader` and binds
 `dynamic Reader = Reader`.
 
 ```vive
-dynamic Reader
-  begin(self:&Self, start:word) -> input:u8[]@self
-  finish(self:&Self)
+dynamic Reader self:&Self
+  begin start:word -> input:u8[]@self
+  finish
 ```
+
+Both methods take `self:&Self` first. `begin` then takes `start` and
+lends `input` from the receiver. You can also use a named signature
+such as `..Session` for the shared inputs. Write each implementation
+with the complete parameter list.
+[Borrowed hash queries](../core/std/hash_buckets.vive)
 
 Method rows in both `interface` and inline `dynamic` bodies can begin
 with `fn` or the method name. Use `fn` before a method named

@@ -81,6 +81,20 @@ def expand (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Ar
   let tail ← scan path table defaults 0 true (ts.extract (i+1) ts.size).toList
   return ts.extract 0 (i+1) ++ tail.toArray
 
+/-- Attach the protocol's expanded input group to a normalized method. Each
+    argument retains its original source token, including the group prefix. -/
+def prepend (shared ts : Array Token) : Array Token := Id.run do
+  if shared.isEmpty then return ts
+  let i := argumentStart ts
+  let some token := ts[i]? | return ts
+  let start := ts.extract 0 i
+  if token.text == "<eof>" then
+    return start.push (token.toSite.token "(") ++ shared ++ #[token.toSite.token ")", token]
+  if token.text != "(" then return ts
+  let mut middle := start.push token ++ shared
+  if ts[i+1]?.any (·.text != ")") then middle := middle.push (token.toSite.token ",")
+  return middle ++ ts.extract (i+1) ts.size
+
 end InputGroup
 
 /-- Expand earlier groups once, when the signature enters the lexical table. -/
@@ -134,9 +148,10 @@ def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : He
   return asForeign provider h
 
 def parseTokens (path : String) (file : Option String) (input : Array Token)
-    (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
+    (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "")
+    (shared : Array Token := #[]) : Except String Header := do
   let prepared ← prepareHeader path input
-  let tokens ← substitute path prepared.tokens signatures defaults qualifier
+  let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
   completeHeader path tokens prepared h
 

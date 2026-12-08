@@ -133,10 +133,10 @@ fn copy_row(edit dst:Request, src:ref<Request>)
 fn forward_rows(rows:ref<CopyRows>, ..Rows, index:word)
   invoke Copier.copy_row rows dst[index,1] src[index,1] ?
 
-interface Updates
-  fn choose(self:ref<Self>) -> index:word
-  fn put(self:ref<Self>, ..Update)
-  fn copy_row(self:ref<Self>, ..Rows)
+interface Updates(self:&Self)
+  choose -> index:word
+  put ..Update
+  copy_row ..Rows
 dynamic Editor = Updates
 
 fn update_with(port:ref<Editor>, edit first:Request, ..Rows)
