@@ -4,7 +4,7 @@ defaults word wrapping
 
 # Align a subnormal's leading one and adjust the bias by the same number
 # of bits. With a nonnegative offset, partial normalization is exact.
-fragment AlignCompactMagnitude precision headroom
+fragment AlignCompactMagnitude precision headroom value=value local need shift
   need = clz(min(mag, 1 << fraction)) + fraction - 63
   shift = min(need, headroom)
   value = ((offset - shift) << precision) + (mag << (precision + shift - fraction))

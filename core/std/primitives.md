@@ -571,6 +571,11 @@ largest finite magnitude. Both directions preserve the sign of zero and quiet
 NaNs with the source sign. `instantiate FP8Conversions(read, write)` declares
 the same operations under local names.
 
+For a custom widening loop, `expand AlignCompactMagnitude precision headroom result`
+reads `mag`, `fraction` and the bias difference `offset`. It normalizes
+the magnitude by at most `headroom` bits and writes it at the destination
+fraction width `precision`. Omit `result` to write `value`.
+
 `CompactFloatDecoder(fraction, top, offset, infinity, nan, mask, negative)`
 describes a field with up to seven fraction bits. `top` is the sign bit,
 `offset` is the nonnegative destination bias minus the source bias, `infinity`

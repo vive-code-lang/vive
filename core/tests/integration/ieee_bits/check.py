@@ -266,9 +266,10 @@ def compact_float(lib):
     read = lib.vive_fp8_bits_to_f32_bits
     write = lib.vive_f32_bits_to_fp8_bits
     signed = lib.vive_compact_signed_byte
+    limited = lib.vive_compact_limited
     asymmetric = lib.vive_compact_asymmetric
     out = C.c_uint64()
-    for fn, n in [(read, 4), (write, 5), (signed, 1), (asymmetric, 1)]:
+    for fn, n in [(read, 4), (write, 5), (signed, 1), (limited, 1), (asymmetric, 1)]:
         fn.argtypes = [C.c_uint64] * n + [C.POINTER(C.c_uint64)]
         fn.restype = C.c_bool
 
@@ -295,6 +296,7 @@ def compact_float(lib):
             check(read, code, width, bias, extend, bits)
             check(write, bits, width, bias, extend, 0, output)
 
+    check(limited, 1, (2 << 6) + (1 << 5))
     check(write, 0x3f880000, 4, 7, 1, 1, 0x38)
     check(write, 0xbf980000, 4, 7, 1, 1, 0xba)
     check(write, 0x43e80000, 4, 7, 1, 0, 0x7e)
@@ -596,6 +598,11 @@ instantiate FloatNumberKey rank64 u64 f64.inf.bits
             if module == 'compact_float_bits':
                 custom = out/'compact.vive'
                 custom.write_text(source.read_text() + """
+fn compact_limited mag -> value
+  fraction offset = 2 3
+  shift need = 6 1
+  expand AlignCompactMagnitude shift need
+
 fn compact_signed_byte code -> bits
   layout := CompactFloatDecoder(8, 256, 134, 256, 256, 255, 128)
   return decode_compact_bf16(code, layout)
