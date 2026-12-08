@@ -879,9 +879,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
                 artifacts[r["symbol"]] = (store.get("object", key), r["calls"], r["runtime"])
         images_to_pack = [images.unit(p) for p in packages]
         # A downstream compiler can evaluate a table across separately compiled helpers.
-        tables = (m["signature"]["name"] for image in images_to_pack for m in image["members"]
-                  if m["signature"].get("tabulate"))
-        bodies = index.reachable(tables).union(args.body)
+        bodies = index.reachable(index.tables).union(args.body)
         payload = distribution.assemble(root, images_to_pack, artifacts, bodies, not args.no_summaries, target, lock(packages), data, source_members)
         return stats, payload
     for i, (name, (payload, _, _)) in enumerate(sorted(native_deps.items())):

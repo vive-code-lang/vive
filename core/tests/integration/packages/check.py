@@ -381,18 +381,19 @@ tiles = {artifact = "../tiles.vpkg"}
 [exports]
 extract = "vive_extract"
 """)
-    (client / "lib.vive").write_text("""fn extract(index:i32) -> x:i16
+    for field, expected in (("x", -3), ("y", 3)):
+        (client / "lib.vive").write_text(f"""fn extract(index:i32) -> x:i16
   tabulate 4
   tile := region(index)?
-  return tile.point.x
+  return tile.point.{field}
 """)
-    dll = work / "tile_client.so"
-    invoke(client, work/"cache", "build", "--kind", "shared", "-o", dll)
-    extract = ctypes.CDLL(str(dll)).vive_extract
-    extract.argtypes, extract.restype = [ctypes.c_int32, ctypes.POINTER(ctypes.c_int16)], ctypes.c_bool
-    x = ctypes.c_int16()
-    assert extract(1, ctypes.byref(x)) and x.value == -3
-    assert not extract(5, ctypes.byref(x)) and x.value == -3
+        dll = work / f"tile_{field}.so"
+        invoke(client, work/"cache", "build", "--kind", "shared", "-o", dll)
+        extract = ctypes.CDLL(str(dll)).vive_extract
+        extract.argtypes, extract.restype = [ctypes.c_int32, ctypes.POINTER(ctypes.c_int16)], ctypes.c_bool
+        x = ctypes.c_int16()
+        assert extract(1, ctypes.byref(x)) and x.value == expected
+        assert not extract(5, ctypes.byref(x)) and x.value == expected
     # One more ordinal moves the refusal from ordinary execution into the initializer.
     geometry.write_text(geometry.read_text().replace("Top Bottom", "Top Bottom Corner"))
     error = invoke(project, work/"cache", "build", "--kind", "shared", "-o", lib, success=False)

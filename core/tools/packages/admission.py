@@ -251,13 +251,13 @@ def installed_wheel(store, binary, wheel):
     return wheel
 
 
-def source_request(p, deps, images, indices, *, full):
+def source_request(p, deps, images, indices, *, full, tables=frozenset()):
     modules = {k: v for d in deps for k, v in indices[d.key].items() if k.startswith("module/")}
     return dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates,
                 contract=p.contract, logicalModules=p.modules, providers=sorted(p.providers.items()),
                 dataSymbols=p.data_symbols, logicalImports=list(modules.values()),
                 templateImports=[t for d in deps for t in images.header(d).get("templates", ())],
-                imports=[images.admission_path(d, full=full) for d in deps])
+                imports=[images.admission_path(d, full, tables) for d in deps])
 
 
 def admit(packages, compiler, compiler_id, store, work, stats, *, located=False, wheel=None):
@@ -358,8 +358,16 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                 previous = frames.restore(work / f"{idx}.previous")
                 dest = work / f"{idx}.admitted"
 
+                # Table evaluation can cross an otherwise opaque call. Open
+                # the previous roots and their current callees on the first
+                # attempt. New roots still go through dependency discovery.
+                tables = frozenset()
+                if any(k.startswith("full/") for k in uses):
+                    graph = images.call_index([*deps, p])
+                    tables = frozenset(graph.reachable(graph.tables))
+
                 def check(full):
-                    req = source_request(p, deps, images, indices, full=full)
+                    req = source_request(p, deps, images, indices, full=full, tables=tables)
                     req.update(previous)
                     compiler("admit", write(work / f"{idx}.request", req), dest)
                     return json.loads(dest.read_bytes())
@@ -383,7 +391,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                             deps = complete
                         continue
                     edges = dependencies.import_edges(result)
-                    uses, observed = dependencies.observations(result, lookup, edges, full)
+                    uses, observed = dependencies.observations(result, lookup, edges, full, tables)
                     for dep in deps:
                         key = "static/" + dep.identity
                         if version := lookup(key):

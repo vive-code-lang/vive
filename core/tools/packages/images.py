@@ -26,7 +26,7 @@ def admission_bodies(image):
 class CallIndex:
     def __init__(self, headers):
         self.calls, self.methods = {}, {}
-        self.private, self.templates = set(), set()
+        self.private, self.templates, self.tables = set(), set(), set()
         for header in headers:
             for m in header["members"]:
                 decl = m["signature"]
@@ -36,6 +36,8 @@ class CallIndex:
                     self.private.add(n)
                 if decl["params"]:
                     self.templates.add(n)
+                if decl.get("tabulate"):
+                    self.tables.add(n)
             for n, row in header["methods"]:
                 self.methods.setdefault(n, []).extend(method_targets(row))
             for n, edit in header["residents"]:
@@ -126,8 +128,7 @@ class Images:
         self.store.save("header", pkg.key, encode(header))
         with self.lock:
             self.units[pkg.key] = header
-            self.paths.pop((pkg.key,True), None)
-            self.paths.pop((pkg.key,False), None)
+            self.paths.pop(pkg.key, None)
 
     def header(self, pkg):
         if pkg.key not in self.units:
@@ -148,13 +149,12 @@ class Images:
                    for m, key in self.members(pkg)]
         return dict(self.header(pkg), members=members)
 
-    def write_unit(self, path, pkg, *, names=None, admission=False, shared_files=None):
+    def write_unit(self, path, pkg, *, names=None, required=None, shared_files=None):
         """Stream cached bodies in their original JSON encoding to Core."""
         header = dict(self.header(pkg))
-        required = set(admission_bodies(header)) if admission else None
         rows = list(self.members(pkg, names, required))
         del header["members"]
-        if admission or names is not None:
+        if required is not None or names is not None:
             for key in ("logical", "clientSignatures", "entryRanges", "entryNames", "dataReads"):
                 header.pop(key, None)
         if shared_files is not None:
@@ -172,15 +172,17 @@ class Images:
             out.write("]," + encode(header)[1:])
         return True
 
-    def admission_path(self, pkg, full=False):
-        key = (pkg.key, full)
+    def admission_path(self, pkg, full=False, tables=frozenset()):
         with self.lock:
-            if key not in self.paths:
+            paths = self.paths.setdefault(pkg.key, {})
+            extra = None if full else tables
+            if extra not in paths:
                 path = self.work / f"dependency-{self.sequence}.json"
                 self.sequence += 1
-                self.write_unit(path, pkg, admission=not full)
-                self.paths[key] = str(path)
-            return self.paths[key]
+                required = None if full else extra.union(admission_bodies(self.header(pkg)))
+                self.write_unit(path, pkg, required=required)
+                paths[extra] = str(path)
+            return paths[extra]
 
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)

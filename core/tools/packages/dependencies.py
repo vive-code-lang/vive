@@ -231,7 +231,7 @@ def member_key(receiver, name):
     return "member/" + encode([receiver, name])
 
 
-def observations(product, lookup, edges, full):
+def observations(product, lookup, edges, full, tables=frozenset()):
     names = set(product["reads"])
     used = set(edges)
     # A generic caller can already bind a receiver even if it has no
@@ -257,7 +257,8 @@ def observations(product, lookup, edges, full):
         names.update(reads["calls"])
         used.update("type/" + n for n in reads["records"])
     for name in names:
-        used.update(("proc/" + name, "impl/" + name, ("full/" if full else "body/") + name))
+        use_body = full or name in tables
+        used.update(("proc/" + name, "impl/" + name, ("full/" if use_body else "body/") + name))
 
     # A signature can mention a nominal declared in another logical module.
     visited = set()
