@@ -23,7 +23,7 @@ retains its backing range and points to its first unread object. -/
 def Measurements (r : Request) (p : Token) :=
   ∃ bound : r.value.pending.size < 2^64, ∀ s : Frame, s resident = some (.cursor p) →
     f.count.executes (VectorInto.Query.length.call r) s ⟨true,delivered s p (.word r.value.pending.size.toUInt64),4,[]⟩ ∧
-    f.view.executes (VectorInto.slice ⟨r,bound⟩) s ⟨true,borrowed s p,6,[]⟩
+    f.view.executes (VectorInto.slice ⟨r,bound⟩) s ⟨true,borrowed s p,5,[]⟩
 
 theorem bounded {r : Request} {p : Token} (fit : layout.Fits r.cap) (small : layout.bits ≤ 64)
     (m : p.Models r.cap r.value) : r.value.pending.size < 2^64 := by

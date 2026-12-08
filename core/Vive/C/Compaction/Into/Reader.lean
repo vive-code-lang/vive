@@ -112,8 +112,8 @@ def blocks (t : Types) (m : Method) : List (String × Instruction) :=
   | .count => [("L0",read),("L1",.test (.measure dst tmp) "L2" "L2"),("L2",publish "L3"),("L3",.ret true)]
   | .view .. =>
     [("L0",.test (.borrow addr resident) "L1" "L1"),("L1",.test (.measure tmp (.deref addr)) "L2" "L2"),
-     ("L2",.test (.slice dst (.deref addr) zero (.load (.outer tmp)) t.element) "L5" "L7"),
-     ("L3",.ret true),("L4",.ret false),("L5",.jump "L6"),("L6",.jump "L3"),("L7",.jump "L8"),("L8",.jump "L4")]
+     ("L2",.test (.slice dst (.deref addr) zero (.load (.outer tmp)) t.element) "L5" "L6"),
+     ("L3",.ret true),("L4",.ret false),("L5",.jump "L3"),("L6",.jump "L4")]
   | .recover fn => [("L0",read),("L1",.invoke fn operands "L2" "L2"),("L2",.ret true)]
   | .release =>
     [("L0",.test (.copy addr resident) "L1" "L1"),("L1",.test (.measure count addr) "L2" "L2"),

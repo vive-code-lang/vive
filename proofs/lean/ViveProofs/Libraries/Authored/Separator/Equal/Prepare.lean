@@ -71,13 +71,13 @@ include g
 theorem declined (h : ¬b.active) : runAt p q b 0 (ctx.start b) false (ctx.input b) := by
   have t := available (ctx:=ctx) (b:=b)
   rw [decide_eq_true (Nat.eq_zero_of_not_pos h)] at t
-  refine ⟨8,ctx.start b,?_,rfl⟩
+  refine ⟨7,ctx.start b,?_,rfl⟩
   change run _ _ _ _ _ _ _=_
   rw [step (g.body.site 0) unbox,if_pos rfl,step (g.body.site 1) unpack,if_pos rfl,step (g.body.site 2) t,if_pos rfl,
-    step (g.body.site 36) finish_,if_pos rfl,jump (g.body.site 37),step (g.body.site 33) box,if_pos rfl,
+    step (g.body.site 36) finish_,if_pos rfl,step (g.body.site 33) box,if_pos rfl,
     step (g.body.site 34) orig,if_pos rfl]
   exact ret (g.body.site 35)
-theorem setup (h : b.active) : link p q b 0 (ctx.start b) (if b.last then 38 else 8) (begin_ ctx b) := by
+theorem setup (h : b.active) : link p q b 0 (ctx.start b) (if b.last then 37 else 8) (begin_ ctx b) := by
   have t := available (ctx:=ctx) (b:=b)
   rw [decide_eq_false (Nat.ne_of_gt h)] at t
   refine ⟨8,fun _=>?_⟩
@@ -85,13 +85,14 @@ theorem setup (h : b.active) : link p q b 0 (ctx.start b) (if b.last then 38 els
     step (g.body.site 3) reverse,if_pos rfl,step (g.body.site 4) start,if_pos rfl,step (g.body.site 5) cap,if_pos rfl,
     step (g.body.site 6) fresh,if_pos rfl,step (g.body.site 7) last_]
   simp only [decide_eq_true_eq]
-theorem whole : link p q b 38 (begin_ ctx b) 26 (begin_ ctx b) :=
-  ⟨2,fun _=>(step (g.body.site 38) tail).trans (jump (g.body.site 39))⟩
+theorem whole : link p q b 37 (begin_ ctx b) 26 (begin_ ctx b) :=
+  ⟨1,fun _=>step (g.body.site 37) tail⟩
 theorem choose : link p q b 8 (begin_ ctx b) (if d then 19 else 9) (begin_ ctx b) := by
   have t := back (ctx:=ctx) (b:=b)
   cases rev : b.back ctx.other
   · rw [rev] at t
-    exact ⟨3,fun _=>(step (g.body.site 8) t).trans ((step (g.body.site 40) tail).trans (jump (g.body.site 41)))⟩
+    change link _ _ _ _ _ 9 _
+    exact ⟨2,fun _=>(step (g.body.site 8) t).trans (step (g.body.site 38) tail)⟩
   · rw [rev] at t
     change link _ _ _ _ _ 19 _
     exact ⟨1,fun _=>step (g.body.site 8) t⟩

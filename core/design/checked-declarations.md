@@ -602,7 +602,7 @@ capacity and byte extent representable in the target's `size_t`.
 | `iter` | 3 | The cursor owns the input allocation with the read position at zero. |
 | `next`, `next_back` | 4 | Success transfers the first or last unread item. Exhaustion preserves the iterator and the result pointer's old contents. |
 | `len` | 4 | The count is the number of unread elements. |
-| `slice` | 6 | The shared view starts at the first unread element. An empty view has a null data pointer. |
+| `slice` | 5 | The shared view starts at the first unread element. An empty view has a null data pointer. |
 | `remaining` | 3 plus the finish cost above | The same backing and capacity hold the kept prefix followed by the unread suffix. |
 | `release_empty` | 6 on success, 5 on refusal | For a consuming iterator with no kept prefix, exhaustion frees its original backing exactly once. A premature call returns the live iterator. |
 
@@ -695,7 +695,7 @@ invocations. Try `./dev coverage core/bench/order-statistics/workload.vive words
 | `vector_rotate` | At most \(31+6w\) | Exchange adjacent intervals while preserving order in each. Both empty-side cases succeed immediately. |
 | `vector_drain` | Rotation plus 8 on success | Place the surviving prefix and suffix before the selected sequence, and open the cursor at their boundary. Invalid bounds retain the vector. |
 | `vector_drain_next`, `vector_drain_next_back` | 8 | Transfer the chosen endpoint. Exhaustion preserves the cursor and the result pointee. |
-| `vector_drain_len`, `vector_drain_slice` | 7, 11 | Return the unread count or a contiguous borrow. The empty view has a null pointer. |
+| `vector_drain_len`, `vector_drain_slice` | 5, 9 | Return the unread count or a contiguous borrow. The empty view has a null pointer. |
 | `vector_drain_finish_empty` | 14 on success, 9 on refusal | Return the surviving vector when empty. Otherwise retain the drain. |
 | `vector_drain_close` | \(25+11n\) | Drop the \(n\) unread elements from the front and recover the surviving vector. |
 

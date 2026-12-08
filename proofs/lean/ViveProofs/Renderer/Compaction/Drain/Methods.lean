@@ -49,7 +49,7 @@ theorem take (kind : im.input.kind = .pop back) (r : Request) (model : c.Models 
     · intro y e; cases e; exact ⟨access,cell⟩
 
 theorem length (kind : im.input.kind = .count) (r : Request) (model : c.Models r.cap r.value) (arg : s resident = some (.cursor c)) :
-    (VectorDrain.length r).runs g im.input.proc 7 ∧ Reads im.worker im.lookup s 7 (.word r.value.pending.size.toUInt64) := by
+    (VectorDrain.length r).runs g im.input.proc 5 ∧ Reads im.worker im.lookup s 5 (.word r.value.pending.size.toUInt64) := by
   rw [← model.unread]
   exact ⟨(im.body kind).down.executes r,C.Compaction.Drain.Measures.length (im.implements kind).down arg⟩
 
@@ -60,7 +60,7 @@ def Projection (layout : C.Compaction.Layout) (r : Request) (c : Token) :=
 
 theorem slice (kind : im.input.kind = .view) (r : Sized) (model : c.Models r.val.cap r.val.value)
     (fit : layout.Fits r.val.cap) (arg : s resident = some (.cursor c)) :
-    (VectorDrain.slice r).runs g im.input.proc 11 ∧ Reads im.worker im.lookup s 11 (.view (full c)) ∧
+    (VectorDrain.slice r).runs g im.input.proc 9 ∧ Reads im.worker im.lookup s 9 (.view (full c)) ∧
       Projection layout r.val c := by
   have size : c.count < 2^64 := by unfold C.Compaction.Cursor.count; rw [model.unread]; exact r.property
   exact ⟨(im.body kind).executes r,(im.implements kind).slice arg size model.order.2.1,C.Compaction.Into.view_window model fit⟩

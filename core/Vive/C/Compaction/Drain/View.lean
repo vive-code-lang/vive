@@ -14,29 +14,27 @@ def Reads (w : Worker) (lookup : Lookup) (s : State α) (cost : Nat) (value : Lo
 abbrev Measures (w : Worker) (t : Types) := Form w (count t)
 
 theorem Measures.length (f : Measures w t) (live : s resident = some (.cursor c)) :
-    Reads w lookup s 7 (.word c.count.toUInt64) := by
+    Reads w lookup s 5 (.word c.count.toUInt64) := by
   let mid := s.write s3 (.reference resident)
   let post := mid.write dst (.word c.count.toUInt64)
   have arg : mid.loadCursor (.deref s3) = some c := by
     simp [mid,State.loadCursor,State.cursor,show resident ≠ s3 by decide,live]
   refine ⟨post,?_,State.here _,by simp [post,mid,Ne.symm isDst,show resident ≠ s3 by decide]⟩
-  have ret : w.Completes lookup "L4" post ⟨true,post,1,[]⟩ := .ret f.fetch
-  have a := ret.jump (pc := "L6") f.fetch
-  have b := a.jump (pc := "L5") f.fetch
-  have d := b.jump (pc := "L3") f.fetch
-  have read := d.measure (pc := "L2") f.fetch arg
+  have ret : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret f.fetch
+  have end_ := ret.jump (pc := "L4") f.fetch
+  have read := end_.measure (pc := "L2") f.fetch arg
   have take := read.borrow (pc := "L1") f.fetch
   rw [f.entry]
   exact take.jump f.fetch
 
 private theorem done_ (f : Views lookup w t) (post : State α) :
-    w.Completes lookup "L4" post ⟨true,post,3,[]⟩ := by
+    w.Completes lookup "L4" post ⟨true,post,2,[]⟩ := by
   have ret : w.Completes lookup "L2" post ⟨true,post,1,[]⟩ := .ret f.form.fetch
-  exact (ret.jump (pc := "L5") f.form.fetch).jump f.form.fetch
+  exact ret.jump f.form.fetch
 
 theorem Views.slice (f : Views lookup w t) (live : s resident = some (.cursor c))
     (bound : c.count < 2^64) (inside : c.read ≤ c.storage.len) :
-    Reads w lookup s 11 (.view (full c)) := by
+    Reads w lookup s 9 (.view (full c)) := by
   let mid := s.write s2 (.reference (project Rearrange.a0 1))
   let args := send mid lent
   have here : mid resident = s resident := State.away s (by decide)
@@ -47,7 +45,7 @@ theorem Views.slice (f : Views lookup w t) (live : s resident = some (.cursor c)
   have out : post dst = value dst := resumedOut _ _ isDst
   refine ⟨post,?_,out.trans (Into.borrowed_places args c).1,?_⟩
   · have bind := f.args (s := mid) (State.here _)
-    have site : w.fetch "L1" = some (.apply_ f.see.worker.name viewArgs "L4" "L6") := f.form.fetch
+    have site : w.fetch "L1" = some (.apply_ f.see.worker.name viewArgs "L4" "L5") := f.form.fetch
     have call := Worker.Completes.apply_ site f.see.found bind run_ (done_ f post)
     rw [f.form.entry]
     exact call.borrow f.form.fetch

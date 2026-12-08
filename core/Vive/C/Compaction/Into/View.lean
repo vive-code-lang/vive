@@ -29,7 +29,7 @@ private theorem deref (ready : s resident = some (.cursor c)) :
   simp [State.loadCursor,referenced,State.cursor,show resident ≠ addr by decide,ready]
 
 private theorem open_view (ready : s resident = some (.cursor c)) (bound : c.count < 2^64) (inside : c.read ≤ c.storage.len) :
-    (Operation.slice dst (.deref addr) zero (.load (.outer tmp)) ty).step (measured s c) "L5" "L7" =
+    (Operation.slice dst (.deref addr) zero (.load (.outer tmp)) ty).step (measured s c) "L5" "L6" =
       some (.go "L5" (borrowed s c) []) := by
   have arg : (measured s c).loadCursor (.deref addr) = some c := by
     simp [State.loadCursor,State.cursor,measured,referenced,show addr ≠ tmp by decide,
@@ -41,10 +41,10 @@ private theorem open_view (ready : s resident = some (.cursor c)) (bound : c.cou
   simp [Operation.step,arg,len,show position (measured s c) zero = some 0 by rfl,all,borrowed]
 
 theorem Form.view (f : Form w t (.view p q)) (ready : s resident = some (.cursor c)) (bound : c.count < 2^64) (inside : c.read ≤ c.storage.len) :
-    w.Completes lookup w.entry s ⟨true,borrowed s c,6,[]⟩ := by
+    w.Completes lookup w.entry s ⟨true,borrowed s c,5,[]⟩ := by
   let post := borrowed s c
   have done : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret f.fetch
-  have jump := (done.jump (pc := "L6") f.fetch).jump (pc := "L5") f.fetch
+  have jump := done.jump (pc := "L5") f.fetch
   have slice := jump.test (pc := "L2") f.fetch (open_view ready bound inside)
   have count := slice.measure (pc := "L1") f.fetch (deref ready)
   rw [f.entry]

@@ -31,16 +31,16 @@ private theorem publish (b : Bool) (answer : b=true ↔ P) :
   exact At.finish (z.cmp.body.site 19) (args a x (word (bit b))) rfl ⟨b,rfl,rfl,rfl,answer⟩
 include z in
 theorem hit {P : Prop} (yes : P) (s : Bank) :
-    At p pol q 16 26 m (state a x cur prev s) (Slices.decision (args a x) m P) := by
+    At p pol q 16 24 m (state a x cur prev s) (Slices.decision (args a x) m P) := by
   let b := z.cmp.body
-  refine At.clear (b.site 26) 4 rfl (At.jump (b.site 27) ?_)
+  refine At.clear (b.site 24) 4 rfl ?_
   refine At.write (b.site 15) 2 1 rfl (At.jump (b.site 16) ?_)
   exact publish z true (by simp [yes])
 include z in
 theorem miss (no : ¬P) (s : Bank) :
     At p pol q 16 22 m (state a x cur prev s) (Slices.decision (args a x) m P) := by
   let b := z.cmp.body
-  refine At.clear (b.site 22) 4 rfl (At.jump (b.site 23) ?_)
+  refine At.clear (b.site 22) 4 rfl ?_
   refine At.write (b.site 17) 2 0 rfl ?_
   exact publish z false (by simp [no])
 private def entry (a : Arena) (x : Value) := (Bank.empty.set 0 (some a.pack)).set 1 (some x)

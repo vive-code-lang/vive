@@ -17,14 +17,14 @@ def code (next compare : String) : List Instr :=
   [.step (.unpack 0 fields) 1 1,.step (.borrow 4 1 ⟨false,[]⟩) 2 2,
    .step (.set 12 (.reg 8)) 3 3,.step (.set 13 (.lit 1)) 4 4,.step (.set 14 (.lit 0)) 5 5,
    .step (.cmp .eq (.reg 12) (.lit 0)) 22 6,.step (.bin .sub 15 (.reg 12) (.lit 1)) 7 7,
-   .step (.borrowCell 5 6 (.reg 15)) 8 24,.step (.set 3 (.lit 1)) 9 9,
+   .step (.borrowCell 5 6 (.reg 15)) 8 23,.step (.set 3 (.lit 1)) 9 9,
    .step (.call compare [] [5,4,3] []) 10 10,.step (.drop 5) 11 11,
-   .step (.cmp .eq (.reg 3) (.lit 1)) 26 12,.step (.call next [] [7,12,13,14] []) 13 28,
+   .step (.cmp .eq (.reg 3) (.lit 1)) 24 12,.step (.call next [] [7,12,13,14] []) 13 25,
    .step (.set 12 (.reg 14)) 14 14,.jump 5,.step (.set 2 (.lit 1)) 16 16,.jump 18,
    .step (.set 2 (.lit 0)) 18 18,.step (.pack 0 fields) 19 19,.ret true,
    .step (.pack 0 fields) 21 21,.ret false,
-   .step (.endLoans [4]) 23 23,.jump 17,.step (.endLoans [4]) 25 25,.jump 20,
-   .step (.endLoans [4]) 27 27,.jump 15,.step (.endLoans [4]) 29 29,.jump 20]
+   .step (.endLoans [4]) 17 17,.step (.endLoans [4]) 20 20,
+   .step (.endLoans [4]) 15 15,.step (.endLoans [4]) 20 20]
 structure Kernel (rs : List Record) (ty : Ty) (p : Checked) (q : CheckedProc) where
   link : IndexedSort.Target p
   reads : Neighbor.Certificate p link.proc

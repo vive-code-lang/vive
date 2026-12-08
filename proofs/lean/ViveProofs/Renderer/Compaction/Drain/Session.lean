@@ -22,12 +22,12 @@ variable (f : Family g l ty) {layout : C.Compaction.Layout}
 The early close is available for disposable element types. -/
 structure Choices (layout : C.Compaction.Layout) (r : Request) (c : Token) : Prop where
   fit : r.value.pending.size < 2^64
-  slice : (VectorDrain.slice ⟨r,fit⟩).runs g f.view.image.input.proc 11
-  count : (VectorDrain.length r).runs g f.count.image.input.proc 7
+  slice : (VectorDrain.slice ⟨r,fit⟩).runs g f.view.image.input.proc 9
+  count : (VectorDrain.length r).runs g f.count.image.input.proc 5
   interval : Projection layout r c
   actions : ∀ s, s resident = some (.cursor c) →
-    Reads f.view.image.worker f.view.image.lookup s 11 (.view (full c)) ∧
-    Reads f.count.image.worker f.count.image.lookup s 7 (.word r.value.pending.size.toUInt64) ∧
+    Reads f.view.image.worker f.view.image.lookup s 9 (.view (full c)) ∧
+    Reads f.count.image.worker f.count.image.lookup s 5 (.word r.value.pending.size.toUInt64) ∧
     Settlement f.recover.image ⟨r,fit⟩ c s ∧ ∀ d : Disposable g l ty, Disposal d.image d.method r c s
 
 theorem choices (r : Request) (c : Token) (fit : layout.Fits r.cap) (small : layout.bits ≤ 64) (m : c.Models r.cap r.value) :

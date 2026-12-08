@@ -23,20 +23,20 @@ def code (key finish : String) : List Instr := [
   .step (.cmp .eq (.reg 11) (.lit 0)) 36 3,.step (.bin .xor 14 (.reg 12) (.reg 3)) 4 4,
   .step (.select .eq 15 (.reg 14) (.lit 0) (.reg 9) (.reg 10)) 5 5,
   .step (.select .eq 16 (.reg 11) (.lit 1) (.reg 13) (.lit 0)) 6 6,
-  .step (.set 17 (.lit 0)) 7 7,.step (.cmp .eq (.reg 16) (.lit 1)) 38 8,
-  .step (.cmp .eq (.reg 14) (.lit 0)) 40 19,.step (.openSlice 7 0 (.lit 0) (.reg 10)) 10 33,
+  .step (.set 17 (.lit 0)) 7 7,.step (.cmp .eq (.reg 16) (.lit 1)) 37 8,
+  .step (.cmp .eq (.reg 14) (.lit 0)) 38 19,.step (.openSlice 7 0 (.lit 0) (.reg 10)) 10 33,
   .step (.borrowCell 6 7 (.reg 15)) 11 17,.step (.set 17 (.lit 1)) 12 12,.step (cmp key) 13 13,
   .step (.drop 6) 14 14,.step (.cmp .eq (.reg 17) (.lit 0)) 15 17,
   .step (.bin .add 15 (.reg 15) (.lit 1)) 16 16,.jump 10,.step (.drop 7) 18 18,.jump 26,
-  .step (.cmp .lt (.reg 9) (.reg 15)) 20 42,.step (.bin .sub 15 (.reg 15) (.lit 1)) 21 21,
-  .step (.borrowCell 6 0 (.reg 15)) 22 44,.step (.set 17 (.lit 1)) 23 23,.step (cmp key) 24 24,
-  .step (.drop 6) 25 25,.step (.cmp .eq (.reg 17) (.lit 0)) 19 46,
+  .step (.cmp .lt (.reg 9) (.reg 15)) 20 39,.step (.bin .sub 15 (.reg 15) (.lit 1)) 21 21,
+  .step (.borrowCell 6 0 (.reg 15)) 22 40,.step (.set 17 (.lit 1)) 23 23,.step (cmp key) 24 24,
+  .step (.drop 6) 25 25,.step (.cmp .eq (.reg 17) (.lit 0)) 19 41,
   .step (.pack 8 clone) 27 27,.step (.pack 5 fields) 28 28,
   .step (.call finish [] [0,5,1,4] []) 29 30,.ret true,.step (.unpack 5 fields) 31 31,
   .step (.pack 1 [8]) 32 32,.ret false,.step (.pack 8 clone) 34 34,.step (.pack 1 [8]) 35 35,.ret false,
-  .step (.endLoans [7]) 37 37,.jump 33,.step (.endLoans [7]) 39 39,.jump 26,
-  .step (.endLoans [7]) 41 41,.jump 9,.step (.endLoans [7]) 43 43,.jump 26,
-  .step (.endLoans [7]) 45 45,.jump 33,.step (.endLoans [7]) 47 47,.jump 26]
+  .step (.endLoans [7]) 33 33,.step (.endLoans [7]) 26 26,
+  .step (.endLoans [7]) 9 9,.step (.endLoans [7]) 26 26,
+  .step (.endLoans [7]) 33 33,.step (.endLoans [7]) 26 26]
 abbrev Plan := StructuralKeys.Plan
 structure Reader (rs : List Record) (ty : Ty) (p : Checked) (q : CheckedProc) where
   equal : Library.Worker p (fun t=>StructuralKeys.Witness rs p t .equalRef ty)

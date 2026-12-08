@@ -11,11 +11,11 @@ open VectorInto (Request Sized iterator)
 
 def lenCode : List Instr :=
   [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,.step (.borrow 3 2 ⟨true,[0]⟩) 2 2,
-   .step (.len 1 3) 3 3,.jump 5,.ret true,.step (.endLoans [2,3]) 6 6,.jump 4]
+   .step (.len 1 3) 4 4,.ret true,.step (.endLoans [2,3]) 3 3]
 
 abbrev Measures (q : CheckedProc) := Body q lenCode 2
 
-theorem Measures.executes (h : Measures q) (r : Request) : (length r).runs p q 7 := by
+theorem Measures.executes (h : Measures q) (r : Request) : (length r).runs p q 5 := by
   let a := borrowed r
   let b := some (Value.reference (iterator r.cap r.value))
   let c := some (Value.reference (.compact r.cap r.value))
@@ -33,15 +33,15 @@ theorem Measures.executes (h : Measures q) (r : Request) : (length r).runs p q 7
   rw [frame,entry_vacant_locals h.vacant]
   refine ⟨z,?_,rfl⟩
   exact (step (h.site 0) first).trans ((step (h.site 1) second).trans ((step (h.site 2) count).trans
-    ((jump (h.site 3)).trans ((step (h.site 5) end_).trans ((jump (h.site 6)).trans (ret (h.site 4)))))))
+    ((step (h.site 4) end_).trans (ret (h.site 3)))))
 
 def measure? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation length p q) := do
   let h ← body? q lenCode 2
-  return ⟨⟨7,0⟩,Measures.executes h.down⟩
+  return ⟨⟨5,0⟩,Measures.executes h.down⟩
 
 def viewCode (name : String) : List Instr :=
-  [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,.step (.call name [] [2,1] []) 4 6,
-   .ret true,.ret false,.step (.endLoans [2]) 5 5,.jump 2,.step (.endLoans [2]) 7 7,.jump 3]
+  [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,.step (.call name [] [2,1] []) 4 5,
+   .ret true,.ret false,.step (.endLoans [2]) 2 2,.step (.endLoans [2]) 3 3]
 
 structure View (p : Checked) (q : CheckedProc) where
   inner : Worker p (fun u => PLift (VectorInto.View u))
@@ -52,7 +52,7 @@ def View.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Vie
   let body ← body? q (viewCode inner.name) 1
   return ⟨inner,body.down⟩
 
-theorem View.executes (h : View p q) (x : Sized) : (slice x).runs p q 11 := by
+theorem View.executes (h : View p q) (x : Sized) : (slice x).runs p q 9 := by
   let r := x.val
   let a := borrowed r
   let b := some (Value.reference (iterator r.cap r.value))
@@ -63,18 +63,18 @@ theorem View.executes (h : View p q) (x : Sized) : (slice x).runs p q 11 := by
   let z := #[a,data,none]
   have first : runOp r.policy s r.mem (.borrow 2 0 ⟨true,[0]⟩) = .ok ⟨true,t,r.mem⟩ := rfl
   have end_ : runOp r.policy v r.mem (.endLoans [2]) = .ok ⟨true,z,r.mem⟩ := rfl
-  have tail : Returns p r.policy 3 ⟨q,4,v⟩ r.mem true #[a,data] r.mem :=
-    ⟨z,(step (h.body.site 4) end_).trans ((jump (h.body.site 5)).trans (ret (h.body.site 2))),rfl⟩
-  have read : Returns p r.policy 6 (frame h.inner.proc #[b,none]) r.mem true #[b,data] r.mem :=
+  have tail : Returns p r.policy 2 ⟨q,4,v⟩ r.mem true #[a,data] r.mem :=
+    ⟨z,(step (h.body.site 4) end_).trans (ret (h.body.site 2)),rfl⟩
+  have read : Returns p r.policy 5 (frame h.inner.proc #[b,none]) r.mem true #[b,data] r.mem :=
     VectorInto.View.executes h.inner.cert.down x
-  have call : Returns p r.policy 10 ⟨q,1,t⟩ r.mem true #[a,data] r.mem :=
-    forward (yes := 4) (no := 6) h.inner (h.body.site 1) read tail
+  have call : Returns p r.policy 8 ⟨q,1,t⟩ r.mem true #[a,data] r.mem :=
+    forward (yes := 4) (no := 5) h.inner (h.body.site 1) read tail
   dsimp only [slice,Adapter.Call.runs]
   rw [frame,entry_vacant_locals h.body.vacant]
   exact call.before (step (h.body.site 0) first)
 
 def view? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation slice p q) := do
   let h ← View.read? p q
-  return ⟨⟨11,0⟩,h.executes⟩
+  return ⟨⟨9,0⟩,h.executes⟩
 
 end Vive.Core.Reference.Library.VectorDrain

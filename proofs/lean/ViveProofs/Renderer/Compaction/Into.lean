@@ -96,8 +96,8 @@ theorem length (method : im.input.kind = .query .length) (r : VectorInto.Request
 theorem slice (method : im.input.kind = .view) (x : VectorInto.Sized)
     (model : c.Models x.val.cap x.val.value) (fit : layout.Fits x.val.cap) (arg : s resident = some (.cursor c)) :
     let items := x.val.value.unread
-    (VectorInto.slice x).runs g im.input.proc 6 ∧
-    im.worker.Completes im.lookup im.worker.entry s ⟨true,borrowed s c,6,[]⟩ ∧
+    (VectorInto.slice x).runs g im.input.proc 5 ∧
+    im.worker.Completes im.lookup im.worker.entry s ⟨true,borrowed s c,5,[]⟩ ∧
     (full c).len = items.length ∧ ((full c).first = none ↔ items = []) ∧
     ∀ i v, items[i]? = some v → (full c).first = some ⟨c.storage,c.read⟩ ∧
       c.storage.data (c.read+i) = some v ∧ layout.Access x.val.cap (c.read+i) := by

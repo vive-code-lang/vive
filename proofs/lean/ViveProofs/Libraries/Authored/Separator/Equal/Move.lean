@@ -53,7 +53,7 @@ theorem exhausted (no : s.hit=false) (end_ : s.pos=s.bounds.bound s.back) :
     have ok_ := check (ctx:=ctx) _ s.valid.2
     rw [decide_eq_false (by omega : ¬s.bounds.low<s.pos)] at ok_
     have eq : ctx.emit s=pre ctx s.bounds true s.pos := by unfold Context.emit;rw [d,no];rfl
-    have link : L s.bounds 19 (pre ctx s.bounds true s.pos) 42 (ctx.emit s) := by
+    have link : L s.bounds 19 (pre ctx s.bounds true s.pos) 39 (ctx.emit s) := by
       rw [eq];exact ⟨1,fun _=>step (g.body.site 19) ok_⟩
     exact link.trans (fromBack g false)
 omit g in
@@ -64,7 +64,7 @@ private theorem release (yes : Bool) : runOp t.bounds.source.policy (ctx.ready t
 omit g in
 private theorem test (yes : Bool) : runOp t.bounds.source.policy (ctx.located t yes) t.bounds.source.mem (.cmp .eq (.reg 17) (.lit 0))=
     .ok ⟨!yes,ctx.located t yes,t.bounds.source.mem⟩ := by cases yes <;> rfl
-private def position (back yes : Bool) := if back then (if yes then 46 else 19) else (if yes then 17 else 15)
+private def position (back yes : Bool) := if back then (if yes then 41 else 19) else (if yes then 17 else 15)
 private theorem done (yes : Bool) :
     L t.bounds (answerPC t.back) (ctx.ready t yes) (position t.back yes) (ctx.located t yes) := by
   have a := release (t:=t) (ctx:=ctx) yes

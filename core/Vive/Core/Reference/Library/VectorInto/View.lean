@@ -8,8 +8,8 @@ open Machine
 
 def viewCode : List Instr :=
   [.step (.borrow 3 0 ⟨true,[0]⟩) 1 1,.step (.len 2 3) 2 2,
-   .step (.openSlice 1 3 (.lit 0) (.reg 2)) 5 7,.ret true,.ret false,
-   .step (.endLoans [3]) 6 6,.jump 3,.step (.endLoans [3]) 8 8,.jump 4]
+   .step (.openSlice 1 3 (.lit 0) (.reg 2)) 5 6,.ret true,.ret false,
+   .step (.endLoans [3]) 3 3,.step (.endLoans [3]) 4 4]
 
 abbrev View (q : CheckedProc) := Body q viewCode 2
 
@@ -23,7 +23,7 @@ private theorem project (c : Cursor) (bound : c.pending.size < 2^64)
   simp [runOp,got,len,z,Span.project,UInt64.toNat_ofNat_of_lt' fit,Array.toSubarray,Subarray.size,
     bind,Except.bind,pure,Except.pure]
 
-theorem View.executes (h : View q) (x : Sized) : (slice x).runs p q 6 := by
+theorem View.executes (h : View q) (x : Sized) : (slice x).runs p q 5 := by
   let r := x.val
   let b := some (Value.reference (iterator r.cap r.value))
   let v := some (Value.reference (.compact r.cap r.value))
@@ -43,10 +43,10 @@ theorem View.executes (h : View q) (x : Sized) : (slice x).runs p q 6 := by
   rw [frame,entry_vacant_locals h.vacant]
   refine ⟨out,?_,rfl⟩
   exact (step (h.site 0) borrow).trans ((step (h.site 1) count).trans ((step (h.site 2) view).trans
-    ((step (h.site 5) end_).trans ((jump (h.site 6)).trans (ret (h.site 3))))))
+    ((step (h.site 5) end_).trans (ret (h.site 3)))))
 
 def view? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation slice p q) := do
   let cert ← body? q viewCode 2
-  return ⟨⟨6,0⟩,View.executes cert.down⟩
+  return ⟨⟨5,0⟩,View.executes cert.down⟩
 
 end Vive.Core.Reference.Library.VectorInto

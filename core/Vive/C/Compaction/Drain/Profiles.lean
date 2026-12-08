@@ -54,15 +54,14 @@ def count (t : Types) : Profile where
   locals := [local_ t.innerRef "s2",local_ t.cursorRef "s3"]
   blocks :=
     [("L0",.jump "L1"),("L1",.test (.borrow s3 resident) "L2" "L2"),
-     ("L2",.test (.measure dst (.deref s3)) "L3" "L3"),("L3",.jump "L5"),
-     ("L4",.ret true),("L5",.jump "L6"),("L6",.jump "L4")]
+     ("L2",.test (.measure dst (.deref s3)) "L4" "L4"),("L3",.ret true),("L4",.jump "L3")]
 
 def view (t : Types) (child : String) : Profile where
   params := [shared t.outerRef,pointer "vv_slice" "a1"]
   locals := [local_ t.innerRef "s2"]
   blocks :=
-    [("L0",.test (.borrow s2 (project a0 1)) "L1" "L1"),("L1",.apply_ child viewArgs "L4" "L6"),
-     ("L2",.ret true),("L3",.ret false),("L4",.jump "L5"),("L5",.jump "L2"),("L6",.jump "L7"),("L7",.jump "L3")]
+    [("L0",.test (.borrow s2 (project a0 1)) "L1" "L1"),("L1",.apply_ child viewArgs "L4" "L5"),
+     ("L2",.ret true),("L3",.ret false),("L4",.jump "L2"),("L5",.jump "L3")]
 
 def finish (t : Types) (child end_ : String) : Profile where
   params := recoveryParams t
