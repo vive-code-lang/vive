@@ -245,8 +245,9 @@ def observations(product, lookup, edges, full, tables=frozenset()):
         # An explicitly bound namespace offers a procedure under its local
         # spelling. The candidate's declared input determines applicability.
         provider = "provider/" + name.partition("<")[0]
-        probes.add(provider)
-        used.update(lookup(provider))
+        if provider not in probes:
+            probes.add(provider)
+            used.update(lookup(provider))
         probes.add(member_key(receiver, name))
         if isinstance(receiver, dict) and "named" in receiver and receiver["named"]["args"]:
             probes.add(member_key(receiver["named"]["name"], name))
