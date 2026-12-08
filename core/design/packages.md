@@ -71,7 +71,11 @@ wire = { path = "../wire", version = "1" }
 guarded_read = "vive_guarded_read"
 ```
 
-- **Sources.** File imports resolve relative to their defining file. Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
+- **Sources.** List entry files in `sources`. The loader follows file imports
+  recursively, relative to each importing file. If an earlier entry already
+  imports a file, you can omit its later listing. Keep it as an entry if
+  you want to include it even after other files stop importing it.
+  Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
   A [private record or helper](../../surface/SYNTAX.md#share-private-operations-with-a-sibling)
   can grant one sibling access to its layout or calls. Both files must
   belong to the same package. In a source label such as `parser@1/src/row.vive`, the
