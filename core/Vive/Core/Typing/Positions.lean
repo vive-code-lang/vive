@@ -104,9 +104,22 @@ theorem RootsMatch.bound (roots : RootsMatch g (g.slot i)) (layout : g.slots = g
   obtain ⟨name,member,rfl⟩ := List.mem_map.mp parent
   rw [RootsMatch,unscoped] at roots
   have some_ : (g.slot i).origins.isSome := by simpa [Env.roots,origins] using show (g.roots i).isSome from by rw [source]; rfl
-  obtain ⟨p,read,_⟩ := (roots some_).2.2.2.2 _ member
-  have all_ : g.caller.slots.find? (·.name == name) = some p := by simp [Proc.slots,List.find?_append,read]
-  simpa [layout] using (List.getElem?_eq_some_iff.mp (byName all_)).1
+  have present : name ∈ g.caller.slots.map (·.name) := by
+    have arg {p} (read : g.caller.args.find? (·.name == name) = some p) :
+        name ∈ g.caller.slots.map (·.name) := by
+      have eq := List.find?_some read
+      exact List.mem_map.mpr ⟨p,List.mem_append_left _ (List.mem_of_find?_eq_some read),eq_of_beq eq⟩
+    rcases (roots some_).2.2.2 with result | local_
+    · obtain ⟨p,read,_⟩ := result.2 _ member
+      exact arg read
+    obtain ⟨_,all⟩ := Bool.and_eq_true_iff.mp local_
+    rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp all _ member) with read | named
+    · cases h : g.caller.args.find? (·.name == name) with
+      | none => simp [h] at read
+      | some p => exact arg h
+    obtain ⟨p,inside,ok⟩ := List.any_eq_true.mp named
+    exact List.mem_map.mpr ⟨p,List.mem_append_right _ inside,eq_of_beq (Bool.and_eq_true_iff.mp ok).1⟩
+  simpa [layout] using List.idxOf_lt_length present
 
 private theorem occupied_image (v : Option Roots) : occupied (v.elim .live .loan) := by cases v <;> rfl
 

@@ -101,7 +101,11 @@ theorem Context.instruction (c : Context g h code) (active : ProcFlow.Visited co
   case step operands_ read valid =>
     rw [c.operands active fetch] at operands_
     rw [←focused_reads,c.focus active fetch,focused_reads] at read
-    exact .step operands_ read (by simpa only [Retirable,c.windows] using valid)
+    have names : ValueInputs.workingNames g.caller = ValueInputs.workingNames h.caller :=
+      by have same := congrArg ValueInputs.workingNames c.caller; exact same
+    apply Local.step operands_ read
+    unfold Retirable retire Env.slot at valid ⊢
+    rwa [c.windows,c.slots,names] at valid
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : Inspectable p a plan) : Inspectable q b plan := by

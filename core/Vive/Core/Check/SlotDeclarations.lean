@@ -90,10 +90,24 @@ def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit := do
           s!"borrowed result '{a.name}' needs an explicit origin @input"
         else s!"borrowed parameter '{a.name}' must remain live on both exits")
 
+@[noinline] private def referenceNames (locals : List Slot) :=
+  Thunk.mk fun _ => Std.HashSet.ofList ((locals.filter fun a => a.ty matches .ref _).map (·.name))
+
+private theorem indexed_window (s : Slot) (args locals : List Slot) :
+    s.sharedWindow args (fun n => (referenceNames locals).get.contains n) = s.localWindow args locals := by
+  unfold Slot.localWindow
+  congr 1
+  funext n
+  apply Bool.eq_iff_iff.mpr
+  simp [referenceNames,Thunk.get,Std.HashSet.contains_ofList,List.any_eq_true,and_assoc,and_comm,and_left_comm]
+  rfl
+
 def Check.checkInitialLocals (p : Program) (d : Proc) (slots : List Slot) : Result Unit := do
+  let names := referenceNames d.locals
   for s in slots do
-    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone && !s.localWindow d.args then
-      throw "a local borrow source requires a scoped record or bytes with shared input roots"
+    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone &&
+        !s.sharedWindow d.args (fun n => names.get.contains n) then
+      throw "a local borrow source requires a scoped record or bytes with shared lenders"
     if s.byteSource.isSome then
       unless s.ty == .bytes && s.live do throw "a byte initializer requires a live immutable view"
       unless s.byteSource.all (·.admitted d.args) do
@@ -112,7 +126,7 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
 /-- A local with storage at entry is initialized from an immutable
     byte source. A scoped record or a shared byte window can declare an anchor. -/
 structure Check.InitialLocal (rs : List Record) (d : Proc) (s : Slot) : Prop where
-  origin : s.ty.scopedRoots? rs = none → s.origins = none ∨ s.localWindow d.args
+  origin : s.ty.scopedRoots? rs = none → s.origins = none ∨ s.localWindow d.args d.locals
   live : s.live = s.byteSource.isSome
   admitted : s.byteSource.all (·.admitted d.args)
   bytes : s.byteSource.isSome → s.ty = .bytes
@@ -123,13 +137,13 @@ theorem Check.initial_checked (done : Check.checkInitialLocals p d slots = .ok (
   obtain ⟨_,loop,_⟩ := Result.bind_ok done
   refine Result.each loop ?_
   intro s prev ack step
-  dsimp only at step
+  simp only [indexed_window] at step
   split at step
   · contradiction
   rename_i source
-  have origin : s.ty.scopedRoots? p.records = none → s.origins = none ∨ s.localWindow d.args := by
+  have origin : s.ty.scopedRoots? p.records = none → s.origins = none ∨ s.localWindow d.args d.locals := by
     intro plain
-    by_cases ok : s.localWindow d.args
+    by_cases ok : s.localWindow d.args d.locals
     · exact .inr ok
     exact .inl (by simpa [plain,ok] using source)
   simp only [pure_bind] at step

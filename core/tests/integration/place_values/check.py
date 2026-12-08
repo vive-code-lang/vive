@@ -146,6 +146,14 @@ fn conflict(edit src:mutbytes, row:word) -> :word
         rejected(root, 'overwrite', copy_only.replace('buffer.extend_within rows 0 1',
                  'buffer.copy_within rows 0 1 2'), 'requires explicit transfer or disposal')
         base = SOURCE.read_text()
+        rejected(root, 'ended_lender', '''
+record Table row:buffer<u8>
+fn invalid(edit table:Table) -> :bytes@table
+  held := &table
+  let view:bytes@held = held.row[..]
+  drop(held)
+  return view[..]
+''', 'cannot end a named lender')
         rejected(root, 'wrong_local', base.replace('first:bytes = if', 'first:bytes@fallback = if'),
                  "must derive from 'fallback'")
         rejected(root, 'wrong_lender', base.replace('@src|other', '@src'), "must derive from 'src'")

@@ -1,12 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Loans
+import Vive.Core.IR.Operation
 import Vive.Analysis.Reachable
 
 /-! Retirement traverses the current parent edges of expiring local
     windows. At a join, valid paths through those descriptors can
     have opposite orders. Each endpoint of a finite path supplies
     an origin of the surviving descriptor. -/
-namespace Vive.Core.WindowOrigins
+namespace Vive.Core
+
+def Typing.endingSlots : Op → List Nat
+  | .endLoans ids => ids
+  | .drop i => [i]
+  | _ => []
+
+namespace WindowOrigins
 
 abbrev Frame := Array SlotState
 
@@ -47,4 +55,22 @@ instance : Decidable (Productive f ends xs) := by unfold Productive; infer_insta
 def update (f : Frame) (ends : List Nat) (i : Nat) : Option SlotState :=
   if active f ends i then some (state (sources f ends i)) else none
 
-end Vive.Core.WindowOrigins
+def lenders (origin : Nat → Option (LoanOrigin String)) (windows : List Nat) :=
+  Std.HashSet.ofList (windows.flatMap fun i => ((origin i).map (·.roots)).getD [])
+
+/-- Compute the ending names only once, when an active reader survives. -/
+@[noinline] def endingNames (ends : List Nat) (name : Nat → String) :=
+  Thunk.mk fun _ => Std.HashSet.ofList (ends.map name)
+
+/-- A named lender must outlive the windows that declare it. Rebasing can
+    retire intermediate projections but cannot erase that dependency. -/
+def retained? (name : Nat → String) (origin : Nat → Option (LoanOrigin String))
+    (f : Frame) (ends windows : List Nat) (known := lenders origin windows) : Option Nat := Id.run do
+  if windows.isEmpty || !ends.any (fun j => known.contains (name j)) then return none
+  let ended := Std.HashSet.ofList ends
+  let names := endingNames ends name
+  return windows.find? fun i => f[i]!.isRead && !ended.contains i &&
+    (origin i).any fun roots => roots.roots.any names.get.contains
+
+end WindowOrigins
+end Vive.Core

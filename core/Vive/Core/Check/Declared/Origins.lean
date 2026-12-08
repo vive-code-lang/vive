@@ -159,7 +159,7 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
   intro product
   unfold RootsMatch
   rw [empty]
-  exact fun _ => ⟨loan.1,vacant,by simp [product],.inl returns,fun n h => (all n h).2⟩
+  exact fun _ => ⟨loan.1,vacant,by simp [product],.inl ⟨returns,fun n h => (all n h).2⟩⟩
 
 theorem local_roots_match (ready : checkPositions p d xs = .ok ()) (member : s ∈ xs)
     (init : InitialLocal p.records d s) : RootsMatch (declarationEnv p d) s := by
@@ -175,17 +175,7 @@ theorem local_roots_match (ready : checkPositions p d xs = .ok ()) (member : s �
     intro _
     have allowed := shared
     simp only [Slot.localWindow, Bool.and_eq_true] at allowed
-    obtain ⟨⟨⟨bytes,vacant⟩,_⟩,inputs⟩ := allowed
-    refine ⟨by rw [eq_of_beq bytes]; rfl,vacant,by simp [pos],.inr shared,?_⟩
-    intro n here
-    have read := List.all_eq_true.mp inputs n here
-    cases get : d.args.find? (·.name == n) with
-    | none => simp [get] at read
-    | some a =>
-      simp only [get,Option.any_some,Bool.and_eq_true] at read
-      refine ⟨a,get,.inl ?_⟩
-      rw [eq_of_beq bytes] at read ⊢
-      exact read.2
+    exact ⟨by rw [eq_of_beq allowed.1.1.1]; rfl, allowed.1.1.2, by simp [pos], .inr shared⟩
   · exact pos.2.1
 
 theorem roots_match (ran : checkSlotDeclarations p d = .ok ()) (member : s ∈ d.slots) :

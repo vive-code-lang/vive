@@ -48,13 +48,6 @@ theorem Stationary.ready (h : Stationary d op) : Ready (env p d plan) f op := by
   change returnedWindows (env p d plan) = [] at noWindows
   simp [Ready,noWindows]
 
-theorem Issued.retirable {r : ReadMap} {row : Check.Flow.Payload}
-    (sent : Issued q c t) (observed : Check.Flow.Retirement.Observed c pc op y n row) :
-    Retirable (env p q.decl plan) row.live (r.operation op) := by
-  right
-  rw [endingSlots_map,←sent.outgoing]
-  exact Check.Flow.Retirement.productive sent.recorded.trace.configured observed
-
 theorem Issued.retired {r : ReadMap} {row : Check.Flow.Payload}
     (sent : Issued q c t) (observed : Check.Flow.Retirement.Observed c pc op y n row) :
     (Check.Flow.promote c (.step op y n) row).live = retire (env p q.decl plan) row.live (r.operation op) := by
@@ -69,6 +62,19 @@ theorem Issued.retired {r : ReadMap} {row : Check.Flow.Payload}
   rw [eq,sent.outgoing (p:=p) (plan:=plan),Check.Flow.Retirement.agree g _ _ productive]
   simp only [retire,endingSlots_map]
   rfl
+
+theorem Issued.retirable {r : ReadMap} {row : Check.Flow.Payload}
+    (sent : Issued q c t) (observed : Check.Flow.Retirement.Observed c pc op y n row) :
+    Retirable (env p q.decl plan) row.live (r.operation op) := by
+  right
+  rw [endingSlots_map,←sent.outgoing]
+  refine ⟨Check.Flow.Retirement.productive sent.recorded.trace.configured observed,?_⟩
+  have name (i) : (ValueInputs.workingNames q.decl)[i]! = (c.scope.slot i).name := by
+    rw [ValueInputs.workingNames_eq,←sent.names,scope_slot sent.recorded.trace.configured]
+    cases hit : c.scope.decl.slots[i]? <;> simp [Check.names,getElem!_def,hit] <;> rfl
+  rw [show (env p q.decl plan).caller = q.decl from rfl, funext name,
+    funext (sent.origins (p := p) (plan := plan)), ←sent.retired observed]
+  exact Check.Flow.Retirement.anchors observed
 
 theorem Stationary.retired (h : Stationary d op) : retire (env p d plan) f op = f := by
   rcases h with no | none_

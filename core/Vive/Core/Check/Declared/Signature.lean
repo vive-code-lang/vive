@@ -23,7 +23,7 @@ structure Header (d : Proc) : Prop where
 def Claims (g : Env) :=
   (∀ s ∈ g.caller.slots, SlotType g.records g.caller.params s.ty ∧ RootsMatch g s) ∧
   (∀ s ∈ g.caller.args, ∀ n ∈ s.roots, n ∈ g.caller.args.map (·.name)) ∧
-  (∀ s ∈ g.caller.locals, s.ty.scopedRoots? g.records = none → s.origins = none ∨ s.localWindow g.caller.args) ∧
+  (∀ s ∈ g.caller.locals, s.ty.scopedRoots? g.records = none → s.origins = none ∨ s.localWindow g.caller.args g.caller.locals) ∧
   (g.caller.slots.map (·.name)).Nodup
 
 def Homes (g : Env) : Prop :=
@@ -111,6 +111,11 @@ private theorem shared_anchor {n : String} {t : Ty} (xs ys : List Slot)
   cases h : xs.find? (·.name == n) <;> simp [h] at hit ⊢
   exact hit
 
+private theorem retain_window {s : Slot} {d : Proc} (xs : List Slot) (h : s.localWindow d.args d.locals) :
+    s.localWindow d.args (d.locals ++ xs) := by
+  simp only [Slot.localWindow, Bool.and_eq_true, List.all_eq_true, List.any_append, Bool.or_eq_true] at h ⊢
+  exact ⟨h.1, fun n here => (h.2 n here).imp_right Or.inl⟩
+
 private theorem retained_roots (xs : List Slot) (h : RootsMatch (declarationEnv p d) s) :
     RootsMatch (declarationEnv p {d with locals := d.locals ++ xs}) s := by
   unfold RootsMatch at h ⊢
@@ -121,7 +126,9 @@ private theorem retained_roots (xs : List Slot) (h : RootsMatch (declarationEnv 
     rw [←List.append_assoc]
     exact shared_anchor d.slots xs ok
   cases eq : s.ty.scopedRoots? p.records <;> rw [eq] at h
-  · exact h
+  · intro declared
+    obtain ⟨kind,empty,plain,role⟩ := h declared
+    exact ⟨kind,empty,plain,role.imp_right (retain_window xs)⟩
   rename_i roots
   cases roots with
   | single t =>
@@ -160,7 +167,7 @@ theorem claims_append (checked : checkDeclarations p ds mode = .ok out.records)
   change s.ty.scopedRoots? out.records = none at plain
   rw [←lookup.roots] at plain
   rcases List.mem_append.mp in_ with before|after
-  · exact (initial_locals old s before).origin plain
+  · exact ((initial_locals old s before).origin plain).imp_right (retain_window xs)
   exact (added s after).2.2.origin plain
 
 theorem signature_append (checked : checkDeclarations p ds mode = .ok out.records)
@@ -189,18 +196,18 @@ theorem signature_append (checked : checkDeclarations p ds mode = .ok out.record
   simp only [if_neg first]
   change (d.args ++ (d.locals ++ xs))[i]? = some s at found
   rw [List.getElem?_append_right (by omega)] at found
-  have initial : InitialLocal p.records d s := by
+  have initial : InitialLocal p.records e s := by
     rcases List.mem_append.mp (List.mem_of_getElem? found) with before|after
-    · exact initial_locals old s before
-    · obtain ⟨_,_,src⟩ := added s after
-      exact ⟨src.origin,src.live,src.admitted,src.bytes⟩
+    · let src := initial_locals old s before
+      exact ⟨fun h => (src.origin h).imp_right (retain_window xs),src.live,src.admitted,src.bytes⟩
+    · exact (added s after).2.2
   refine ⟨initial.live.symm,?_⟩
   cases source : s.byteSource with
   | none => simp
   | some b =>
     have bytes := initial.bytes (by rw [source]; rfl)
     have admitted := initial.admitted
-    simp [source] at admitted
+    simp [source,e] at admitted
     simp [admitted,bytes,Ty.isByteView]
 
 /-- The original local declaration satisfies the signature in the checked

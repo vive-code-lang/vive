@@ -34,7 +34,7 @@ theorem read_output (sig : Signature (g.withProc d)) (kind : readType s.ty) (nam
   have found : (g.withProc d).slots[i]? = some s := by simp [Env.withProc,inside,slot]
   have roots := (sig.declared (Array.getElem?_eq_some_iff.mp found).1).2
   simp only [Env.slot,found,Option.getD_some,RootsMatch,read_scope kind] at roots
-  have output := (roots named).2.2.2.1.resolve_right (by
+  obtain ⟨output,_⟩ := (roots named).2.2.2.resolve_right (by
     intro shared
     simp only [Slot.localWindow,Bool.and_eq_true,beq_iff_eq] at shared
     rw [shared.1.1.1] at kind
@@ -51,7 +51,10 @@ theorem named_lender (sig : Signature (g.withProc d)) (kind : readType s.ty) (na
   have unique := (List.pairwise_append.mp names).1
   have hit := named_index unique inside
   simp only [RootsMatch,read_scope kind] at valid
-  obtain ⟨slot,found,loans⟩ := (valid named).2.2.2.2 _ root
+  have formal : ¬s.localWindow d.args d.locals := by
+    have present : d.args.any (·.name == s.name) := List.any_eq_true.mpr ⟨s,member,by simp⟩
+    simp [Slot.localWindow,present]
+  obtain ⟨slot,found,loans⟩ := ((valid named).2.2.2.resolve_right formal).2 _ root
   have eq : src = slot := by
     have name := List.find?_some found
     have match_ := named_index unique (List.mem_of_find?_eq_some found)

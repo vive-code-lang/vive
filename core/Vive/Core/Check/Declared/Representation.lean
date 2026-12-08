@@ -46,9 +46,9 @@ private theorem lender (d : Proc) (n : String) (s : Slot) :
   rw [show (frame d).args = d.args.map descriptor from rfl,named]
   cases d.args.find? (·.name == n) <;> simp [Found,descriptor,Proc.regionLender,Slot.methodMode]
 
-private theorem local_window (xs : List Slot) (s : Slot) :
-    (descriptor s).localWindow (xs.map descriptor) = s.localWindow xs := by
-  unfold Slot.localWindow
+private theorem local_window (xs ys : List Slot) (s : Slot) :
+    (descriptor s).localWindow (xs.map descriptor) (ys.map descriptor) = s.localWindow xs ys := by
+  unfold Slot.localWindow Slot.sharedWindow
   have same (n : String) : ((xs.map descriptor).find? (·.name == n)).any
         (fun a => a.live && !a.ty.isExclusiveView && (descriptor s).ty.acceptsByteOrigin a.ty) =
       (xs.find? (·.name == n)).any
@@ -67,9 +67,10 @@ private theorem matches_ (p : Checked) (d : Proc) (s : Slot) (plan) :
   cases s.ty.scopedRoots? p.records with
   | none =>
     change (s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
-      ((s.name ∈ d.yes ∨ s.name ∈ d.no) ∨ (descriptor s).localWindow (d.args.map descriptor)) ∧
-       ∀ n ∈ s.roots, Found ((frame d).args.find? (·.name == n)) fun parent =>
-        lends s.ty parent.ty ∨ d.regionLender p.records s parent) = _
+      (((s.name ∈ d.yes ∨ s.name ∈ d.no) ∧
+        ∀ n ∈ s.roots, Found ((frame d).args.find? (·.name == n)) fun parent =>
+          lends s.ty parent.ty ∨ d.regionLender p.records s parent) ∨
+       (descriptor s).localWindow (d.args.map descriptor) (d.locals.map descriptor))) = _
     simp only [lender,local_window]
     rfl
   | some roots =>

@@ -79,6 +79,7 @@ theorem disjoint (pass : access c pc s loans op = .ok ()) (ok : c.loanStates →
     Disjoint c s op := by
   intro ps here
   unfold access at pass
+  obtain ⟨_,_,pass⟩ := Result.bind_ok pass
   simp only [here] at pass ok
   obtain ⟨_,hit,_⟩ := Result.bind_ok pass
   exact isolated (located hit) ok

@@ -110,6 +110,8 @@ structure Config where
   order : Thunk (Option (ControlFlow.Layout (code.map Instr.successors))) :=
     Thunk.mk fun _ => ControlFlow.reversePostorder? (code.map Instr.successors)
   returnPlan : {plan : ReturnPlan // plan = Check.returnPlan scope.decl} := ⟨_,rfl⟩
+  lenders : {names : Std.HashSet String //
+    names = WindowOrigins.lenders (fun i => (scope.slot i).origins) returnedWindows} := ⟨_,rfl⟩
 
 theorem Config.returnPlan_eq (c : Config) : c.returnPlan = ⟨_,rfl⟩ :=
   Subtype.ext c.returnPlan.property
@@ -192,8 +194,15 @@ def inspectionInputs (op : Op) := op.foldOperands [] (fun xs role i => match rol
   | .read | .update | .address | .actual => i :: xs
   | _ => xs) (fun xs w => match w with | .reg i => i :: xs | .lit _ => xs)
 
+@[inline] def checkAnchors (c : Config) (pc : Nat) (s : Live) (op : Op) : Result Unit := do
+  if c.returnedWindows.isEmpty then return
+  if let some i := WindowOrigins.retained? (fun i => (c.scope.slot i).name)
+      (fun i => (c.scope.slot i).origins) s (Typing.endingSlots op) c.returnedWindows c.lenders.val then
+    c.scope.decl.atInstruction pc (throw s!"cannot end a named lender of live window '{(c.scope.slot i).name}'")
+
 @[inline] def access (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result Unit := do
   let d := c.scope.decl
+  checkAnchors c pc s op
   if let some ps := c.places then d.atInstruction pc (checkPlaceAccess c.scope pc ps s loans op)
   -- Reference reconciles typed storage immediately before ending the
   -- whole loan group. Children in that group still retain the view.

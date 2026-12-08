@@ -37,21 +37,8 @@ def reader : SlotState → Bool
   | .borrowed .. | .child .. | .alternatives .. | .unresolved => true
   | _ => false
 
-def endingSlots : Op → List Nat
-  | .endLoans ids => ids
-  | .drop i => [i]
-  | _ => []
-
 def returnedWindows (g : Env) :=
   (List.range g.slots.size).filter fun i => (g.ty i).isWindow && (g.slot i).origins.isSome
-
-/-- Every retiring parent chain used by a named window must lead
-    to at least one surviving descriptor. Empty source sets occur
-    during inference over arbitrary candidate frames. -/
-def Retirable (g : Env) (f : Frame) (op : Op) : Prop :=
-  (endingSlots op).isEmpty ∨ WindowOrigins.Productive f (endingSlots op) (returnedWindows g)
-
-instance : Decidable (Retirable g f op) := by unfold Retirable; infer_instance
 
 def promote (f : Frame) (ending : List Nat) (i : Nat) : SlotState :=
   (WindowOrigins.update f ending i).getD (f[i]?.getD .vacant)
@@ -60,6 +47,16 @@ def retire (g : Env) (f : Frame) (op : Op) : Frame :=
   let ending := endingSlots op
   if ending.isEmpty then f else
     (returnedWindows g).foldl (fun next i => next.setIfInBounds i (promote f ending i)) f
+
+/-- A surviving window retains its named lenders and has a surviving
+    parent after any intermediate descriptors have expired. -/
+def Retirable (g : Env) (f : Frame) (op : Op) : Prop :=
+  (endingSlots op).isEmpty ∨
+    (WindowOrigins.Productive f (endingSlots op) (returnedWindows g) ∧
+     WindowOrigins.retained? (fun i => (ValueInputs.workingNames g.caller)[i]!)
+       (fun i => (g.slot i).origins) (retire g f op) (endingSlots op) (returnedWindows g) = none)
+
+instance : Decidable (Retirable g f op) := by unfold Retirable; infer_instance
 
 def unprojected (s : SlotState) := s matches .borrowed _ none | .alternatives .. | .unresolved
 

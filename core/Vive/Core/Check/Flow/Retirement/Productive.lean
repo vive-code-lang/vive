@@ -19,6 +19,22 @@ theorem observed (h : Confirmed c pc row) (read : c.code[pc]? = some (.step op y
   cases sent
   exact ⟨_,by assumption⟩
 
+theorem anchors (ok : Observed c pc op y n row) :
+    WindowOrigins.retained? (fun i => (c.scope.slot i).name) (fun i => (c.scope.slot i).origins)
+      (Flow.promote c (.step op y n) row).live (Typing.endingSlots op) c.returnedWindows = none := by
+  obtain ⟨_,ran⟩ := ok
+  obtain ⟨_,pass,_⟩ := Result.bind_ok ran
+  obtain ⟨_,guard,_⟩ := Result.bind_ok pass
+  unfold checkAnchors at guard
+  rw [c.lenders.property] at guard
+  by_cases empty : c.returnedWindows.isEmpty
+  · simp [WindowOrigins.retained?,empty,Id.run]
+  simp only [empty,Bool.false_eq_true,↓reduceIte,pure_bind] at guard
+  split at guard
+  · have := located guard
+    contradiction
+  exact Option.eq_none_iff_forall_not_mem.mpr (by assumption)
+
 private theorem nonscalar (h : t.isWindow) : !Ty.isScalar t := by
   cases t <;> first | rfl | contradiction
 

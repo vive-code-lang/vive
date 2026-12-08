@@ -40,7 +40,34 @@ theorem Retirable.productive (r : Retirable g f op) : WindowOrigins.Productive f
   rcases r with nil | valid
   · intro i _ active
     simp [WindowOrigins.active,List.isEmpty_iff.mp nil] at active
-  exact valid
+  exact valid.1
+
+open WindowOrigins in
+private theorem retained_lender (ok : retained? name origin f ends windows = none)
+    (w : i ∈ windows) (kept : i ∉ ends) (read : f[i]!.isRead)
+    (src : origin i = some declared) (anchor : name j ∈ declared.roots) :
+    j ∉ ends := by
+  intro gone
+  have named : (lenders origin windows).contains (name j) := by
+    simp only [lenders,Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_flatMap]
+    exact ⟨i,w,by simpa [src] using anchor⟩
+  have a : ends.any (fun j => (lenders origin windows).contains (name j)) :=
+    List.any_eq_true.mpr ⟨j,gone,named⟩
+  have b : windows.isEmpty = false := List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem w)
+  simp only [retained?,a,b,Bool.not_true,Bool.or_self,Bool.false_eq_true,if_false,Id.run] at ok
+  have miss := List.find?_eq_none.mp ok i w
+  simp [read,kept,src,endingNames,Thunk.get,Std.HashSet.contains_ofList] at miss
+  exact miss _ anchor _ gone rfl
+
+/-- A named lender cannot expire while its window remains a reader. -/
+theorem Retirable.lender (r : Retirable g f op) (w : i ∈ returnedWindows g)
+    (kept : i ∉ endingSlots op) (read : (retire g f op)[i]!.isRead)
+    (src : (g.slot i).origins = some declared)
+    (anchor : (ValueInputs.workingNames g.caller)[j]! ∈ declared.roots) :
+    j ∉ endingSlots op := by
+  rcases r with nil | valid
+  · simp [List.isEmpty_iff.mp nil]
+  exact retained_lender valid.2 w kept read src anchor
 
 /-- At a checked release, a rebased window names precisely the
     surviving endpoints reachable through expiring descriptors. -/

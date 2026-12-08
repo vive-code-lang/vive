@@ -60,11 +60,16 @@ def Ty.acceptsByteOrigin (target parent : Ty) : Bool :=
     (target == .bytes && parent.storedByteRoot)
 
 /-- A local may carry a shared byte window through a join if all named
-    roots are read-only inputs. Intermediate lenses are checked on issuance. -/
-def Slot.localWindow (s : Slot) (args : List Slot) : Bool :=
+    roots are read-only inputs or local references. Actual parents are checked on issuance. -/
+abbrev Slot.sharedWindow (s : Slot) (args : List Slot) (localRef : String → Bool) : Bool :=
   s.ty == .bytes && !s.live && !args.any (·.name == s.name) &&
-    s.roots.all fun n => (args.find? (·.name == n)).any fun a =>
-      a.live && !a.ty.isExclusiveView && s.ty.acceptsByteOrigin a.ty
+    s.roots.all fun n =>
+      (args.find? (·.name == n)).any (fun a =>
+        a.live && !a.ty.isExclusiveView && s.ty.acceptsByteOrigin a.ty) ||
+      localRef n
+
+def Slot.localWindow (s : Slot) (args locals : List Slot) : Bool :=
+  s.sharedWindow args fun n => locals.any fun a => a.name == n && (a.ty matches .ref _)
 
 def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isWindow
 

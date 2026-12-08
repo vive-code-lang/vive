@@ -30,6 +30,7 @@ private theorem checked_inputs (ok : access c pc s loans op = .ok ())
     (ordinary : restoresOctets op = false) (enabled : loans.mutableRoots.isEmpty = false) :
     ∀ i ∈ inspectionInputs op, loans.exclusiveRoot? c.places op i = none := by
   unfold access at ok
+  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases place : c.places <;> simp only [place] at ok
   all_goals
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok

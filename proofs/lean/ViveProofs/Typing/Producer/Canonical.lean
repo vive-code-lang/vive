@@ -41,11 +41,14 @@ theorem PathReads.complete (no : Plain.Unbound g) (h : PathReads g f op) : Reads
 
 private theorem unbound_retirable (no : Plain.Unbound g) : Retirable g f op := by
   right
-  intro i mem
-  obtain ⟨_,yes⟩ := List.mem_filter.mp mem
-  have named := no i
-  unfold Env.roots origins at named
-  cases absent : (g.slot i).origins <;> simp [absent] at named yes
+  have empty : returnedWindows g = [] := by
+    apply List.eq_nil_iff_forall_not_mem.mpr
+    intro i mem
+    obtain ⟨_,yes⟩ := List.mem_filter.mp mem
+    have named := no i
+    unfold Env.roots origins at named
+    cases absent : (g.slot i).origins <;> simp [absent] at named yes
+  simp [empty,WindowOrigins.Productive,WindowOrigins.retained?,Id.run]
 
 theorem PathLocal.complete (no : Plain.Unbound g) (h : PathLocal g s ins) : Local g s ins := by
   cases h with
