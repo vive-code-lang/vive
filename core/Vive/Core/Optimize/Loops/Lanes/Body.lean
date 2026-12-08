@@ -423,7 +423,9 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       else if inside other && !inside next then
         lap ← lap.test c x y false
         pc := other
-      else if let some test := Condition.ofTest? t then
+      -- Split schedules require integer arms. Once an ambient operation
+      -- is in this lap, a pure branch can still join below as a selection.
+      else if let some test := (Condition.ofTest? t).filter (fun _ => arm.isNone || !lap.body.ambient) then
         if let some take := arm then
           guard (decision.all (test.agrees ·))
           decision := some test

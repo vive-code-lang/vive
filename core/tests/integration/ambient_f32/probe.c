@@ -26,6 +26,7 @@ void check_cost(void);
 void check_half(void);
 void binary_rows(void);
 bool vive_row_shift(uint8_t *, size_t, uint64_t, uint64_t);
+bool vive_row_reciprocal(uint8_t *, size_t, uint64_t);
 bool vive_row_magnitude(uint8_t *, size_t, uint64_t);
 bool vive_row_called_magnitude(uint8_t *, size_t, uint64_t);
 bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
@@ -123,6 +124,17 @@ int main(void) {
     for (size_t m = 0; m < 4; ++m) {
         assert(fesetround(modes[m]) == 0);
         binary_rows();
+        for (unsigned negate = 0; negate < 2; ++negate) {
+            uint32_t out[8] = {0, 0x80000000, 0x7f800000, 0xff800000,
+                               0x3f800000, 0xbf800000, 0x40000000, 0xc0000000};
+            const uint32_t reciprocal[8] = {0x7f800000, 0xff800000, 0, 0x80000000,
+                                            0x3f800000, 0xbf800000, 0x3f000000, 0xbf000000};
+            feclearexcept(FE_ALL_EXCEPT);
+            assert(vive_row_reciprocal((uint8_t *)out, sizeof(out), negate));
+            assert(fetestexcept(FE_ALL_EXCEPT) == FE_DIVBYZERO);
+            for (unsigned i = 0; i < 8; ++i)
+                assert(out[i] == (reciprocal[i] ^ (negate << 31)));
+        }
         folded_rows();
         check_cost();
 #if defined(__x86_64__)

@@ -1229,6 +1229,13 @@ divide-by-zero and stop before the following 0/0.
 [C emitter](../Vive/Core/Native/LoopLanes.lean),
 [boundary test](../tests/integration/ambient_f32/wide.c)
 
+After an operation that uses the caller's floating-point controls, a
+loop can still select between two pure results. For example, an
+[optional sign change](../tests/integration/ambient_f32/rows.vive) after
+division leaves the division and its flags in the same position. The
+planner joins the two results within each lane, even when the same
+condition applies to the whole loop.
+
 When a group already extracts the exponents of two or more checked
 binary32 results, it can reuse them. The largest exponent in each
 lane is 255 exactly when one of those results is infinite or NaN.
