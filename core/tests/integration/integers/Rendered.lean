@@ -126,7 +126,7 @@ private def productCase : IO Unit := do
     let some linked := Header.Product.inspect wide header | throw (IO.userError "failed to inspect word product")
     let some (hi,lo) := linked.fn.apply maxWord.toNat.toUInt64 maxWord.toNat.toUInt64
       | throw (IO.userError "undefined product")
-    unless (out 1).bind Cell.contents == some hi.val && hi.val == maxWord-1 && lo.val == 1 do
+    unless (out 2).bind Cell.contents == some hi.val && hi.val == maxWord-1 && lo.val == 1 do
       throw (IO.userError "incorrect high or low product field")
     if (Header.Product.inspect wide (header.replace shift altered)).isSome then
       throw (IO.userError "validated a misaligned product field")
