@@ -343,10 +343,15 @@ high = low + 2
 
 If `i` started at zero, the writes set `cells[0].low` to 7 and `cells[0].high`
 to 9. Use `place pending = cells[i]` to name the row itself, or
-`place cells[i].low` to name one field. Each index is an integer literal or
-a named word. The declaration captures its value once. Each use checks the
-current collection at that position, so the name follows a replacement moved
-into `cells`. [Worked loops and closures](../core/tests/integration/source_forms/logical_calls.py).
+`place cells[i].low` to name one field. A local declaration evaluates each
+index expression once, from left to right. Each use checks the current
+collection at that position, so the name follows a replacement moved
+into `cells`. A procedure header accepts a literal or a named word.
+
+With [byte layouts](../core/std/byte_layouts.vive) imported, use
+`place next = data.LE16[i + 1]` to name the next 16-bit cell.
+`place next = data.u16le[i + 1]` starts one **byte** past offset `i`.
+See [worked examples](../core/tests/integration/source_forms/logical_calls.py).
 
 To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible

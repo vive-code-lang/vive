@@ -183,7 +183,7 @@ structure PlaceBinding where
   target : Token
   path : String
   names : PlaceNames
-  items : List (Token × List String) := []
+  items : List (Expr × List String) := []
 
 structure PlaceTypes where
   inputOpenings : Std.HashMap String PlaceBinding := {}

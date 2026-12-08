@@ -84,12 +84,12 @@ private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.
   let ctx ← read
   let s ← get
   let cursor := Phrase.cursor (← syntaxContext) []
-  let (indices,seen) ← b.capture seen s.scope.names.place fun t => do
-    if let some n := t.text.toNat? then return Surface.PlaceIndex.literal n
-    let value ← coordinateInput (cursor.placeExpr t)
+  let (indices,seen) ← b.capture seen s.scope.names.place fun position => do
+    if let .literal _ n := position then return Surface.PlaceIndex.literal n
+    let value ← coordinateInput (Surface.Frame.placeCoordinate cursor position)
     if ctx.source.body.logical.any (·.readOnly.contains value) then return Surface.PlaceIndex.saved value
     let saved ← temporary
-    effect t.toSite "set" [saved,value]
+    effect position.site "set" [saved,value]
     return Surface.PlaceIndex.saved saved
   bindPlaceNames b indices
   return seen
@@ -226,7 +226,13 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
-  | .aliases items => discard <| items.foldlM declareAlias {}
+  | .aliases spans =>
+    let mut seen : Surface.Frame.PlaceIndices := {}
+    let parts := words.toArray
+    for (start,n) in spans do
+      let item := (parts.extract start (start+n)).toList
+      let b ← liftM (Phrase.read (← syntaxContext) item (Surface.Frame.Logical.placeBinding Surface.Frame.valueExpression))
+      seen ← declareAlias seen b
   | .fieldLocals target =>
     let some ty ← nameType target.text | throw "expected a record place"
     for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do

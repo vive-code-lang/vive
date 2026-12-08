@@ -2666,12 +2666,12 @@ def expressionTo (dest : String) (e : Expr) : Compile Unit := do
       return
   discard <| word e (some dest)
 
-def savePlaceIndex (t : Token) : Compile PlaceIndex := do
-  if let some n := t.text.toNat? then return .literal n
-  let value ← coordinateInput ((← get).cursor.placeExpr t)
+def savePlaceIndex (position : Expr) : Compile PlaceIndex := do
+  if let .literal _ n := position then return .literal n
+  let value ← coordinateInput (placeCoordinate (← get).cursor position)
   if (← get).logical.any (·.readOnly.contains value) then return .saved value
   let saved ← freshWord
-  emit t.toSite ["set",saved,value]
+  emit position.site ["set",saved,value]
   return .saved saved
 
 def operand : Compile String := do word (← syntaxP valueExpression)
@@ -3161,7 +3161,7 @@ private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit 
 /-- Collection traversal has a stable counter even if the body edits
     its named ordinal. Use that counter as the captured place index. -/
 def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : PlaceBinding :=
-  {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(item,[])]}
+  {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(.name item,[])]}
 
 def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Compile Unit := do
   let s ← get

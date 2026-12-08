@@ -4,7 +4,7 @@ import ViveProofs.Parser.Headers.Fields
 /-! A selected place keeps its root, the initial named path and each
     indexed step, including the fields following that index. -/
 namespace ViveProofs.Parser.Headers
-open Vive.Surface (Cursor Token)
+open Vive.Surface (Cursor Token Expr)
 open Vive.Surface.Frame (PlaceBinding PlaceNames parseName symbolText privateName)
 open Vive.Surface.Frame.Logical (selection directFields placeIndex indexedFields placeNames)
 open Declarations (Series manyWhile_iff)
@@ -31,10 +31,10 @@ private theorem direct_iff : Reads directFields s fs t ↔ DirectFields s fs t :
 theorem DirectFields.span (h : DirectFields s fs t) : Span s t :=
   Series.span h (fun one => Span.advance.trans one.span)
 
-def PlaceIndex (s : Cursor) (i : Token) (t : Cursor) :=
+def PlaceIndex (s : Cursor) (i : Expr) (t : Cursor) :=
   if (token s).text.front.isDigit then
-    ∃ n, Grammar.Lexical.Integer (token s).text n ∧ advance s = t ∧ {token s with text := toString n} = i
-  else PlaceToken s i t
+    ∃ n, Grammar.Lexical.Integer (token s).text n ∧ advance s = t ∧ Expr.literal (token s) n = i
+  else ∃ key, PlaceToken s key t ∧ Expr.name key = i
 
 private theorem index_iff : Reads placeIndex s i t ↔ PlaceIndex s i t := by
   have number {x u n v} : Reads (Vive.Surface.number x) u n v ↔ Grammar.Lexical.Integer x.text n ∧ u = v :=
@@ -46,9 +46,9 @@ theorem PlaceIndex.span (h : PlaceIndex s i t) : Span s t := by
   unfold PlaceIndex at h
   split at h
   · obtain ⟨_,_,rfl,_⟩ := h; exact .advance
-  · exact h.span
+  · obtain ⟨_,key,_⟩ := h; exact key.span
 
-def IndexedFields (s : Cursor) (step : Token × Array Token) (t : Cursor) :=
+def IndexedFields (s : Cursor) (step : Expr × Array Token) (t : Cursor) :=
   ∃ u, PlaceIndex (advance s) step.1 u ∧ (token u).text = "]" ∧ DirectFields (advance u) step.2 t
 
 private theorem indexed_iff : Reads indexedFields s v t ↔ IndexedFields s v t := by
@@ -91,7 +91,7 @@ theorem SelectedNames.span (h : SelectedNames all rename last s v t) : Span s t 
   · rw [←h.2]; exact .refl
 
 def Selection (target : Token) (all : Bool) (rename : Option Token) (s : Cursor) (binding : PlaceBinding) (t : Cursor) :=
-  ∃ fields u, ∃ items : Array (Token × Array Token), ∃ v names,
+  ∃ fields u, ∃ items : Array (Expr × Array Token), ∃ v names,
     DirectFields s fields u ∧
     Series (fun w => (token w).text = "[") IndexedFields u items.toList v ∧
     SelectedNames all rename ((items.back?.map Prod.snd).getD fields).back? v names t ∧

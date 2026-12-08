@@ -656,9 +656,12 @@ field. The initializer sees the enclosing scope. Each selected name refers
 to the field of the resulting place, including when the place holds a loan.
 
 Items separated by commas are introduced in order. A path starts at a typed
-root and follows fields and subscripts. Each subscript is an integer literal
-or a named word. The declaration resolves the owner and captures the current
-value of each index. After `place pending = storage[0].mail[slot].preparing`,
+root and follows fields and subscripts. A local binding evaluates each
+subscript expression once, from left to right, and captures the selected
+position. With `type LE16 = bytes<u16le>`, `place x = row.LE16[i + 1]`
+selects cell `i + 1`. `place y = row.u16le[2 * i + 1]` selects the
+word at byte offset `2 * i + 1`. A procedure header takes an integer
+literal or a named word for each subscript. After `place pending = storage[0].mail[slot].preparing`,
 assigning to `slot` or shadowing `storage` keeps `pending` attached to the
 original owner's selected position. A duplicate name in the current scope is
 an error.
@@ -2772,7 +2775,8 @@ logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | place-selection ;
 place-selection = "..", alias-path | alias-path, place-selector | alias-path, ".", alias-part ;
-alias-path = alias-part, { ".", alias-part | "[", ( INT | alias-part ), "]" } ;
+(* In a procedure header the index is an INT or alias-part. *)
+alias-path = alias-part, { ".", alias-part | "[", logical-value, "]" } ;
 alias-part = CORE-NAME | family-name ;
 indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | opened-place ),
                [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;

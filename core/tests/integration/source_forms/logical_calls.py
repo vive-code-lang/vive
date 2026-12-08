@@ -1926,6 +1926,35 @@ fn caller(i:i8) -> accepted value visits
         check_framed(dst)
 
 
+def check_computed_places(work):
+    fn = export(work, """defaults word wrapping
+type LE16 = bytes<u16le>
+struct Cursor index
+
+private fn next(edit i) -> prior
+  prior = i
+  i++
+
+fn caller(edit row:mutbytes, start) -> pos before after
+  cursor := Cursor(start)
+  place i = cursor.index, first = row[i], aligned = row.LE16[next(edit i)? + 1], second = row[i]
+  place odd = row.u16le[2 * i - 1], unused = row.u64le[i + 100]
+  snapshot = i
+  i++
+  first = 21
+  second = 42
+  aligned = 0x1234
+  prior = odd
+  odd = 0xabcd
+  return snapshot prior aligned
+""", [BYTE, c.c_size_t, WORD])
+    for i in range(1, 4):
+        row = (c.c_uint8 * (2 * i + 4))()
+        assert observe(fn, row, len(row), i) == (i + 1, 0x3400, 0x12ab)
+        assert bytes(row) == bytes(i) + bytes([21, 42]) + bytes(i - 1) + b"\xcd\xab\x12"
+    check_framed(work)
+
+
 def check_indexed_places(work):
     fn = export(work, """struct Cell low high extra:word
 private fn advance(edit low high:word, amount:word)
@@ -4683,7 +4712,8 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
-        check_indexed_methods, check_tested_method, check_signed_coordinates, check_indexed_places, check_indexed_header,
+        check_indexed_methods, check_tested_method, check_signed_coordinates,
+        check_indexed_places, check_computed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,

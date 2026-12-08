@@ -75,7 +75,7 @@ inductive Statement where
   | guard (conditions : List Expr) (suffix : Suffix)
   | transfer (leave : Bool)
   | usingPlace (item : Local) (failureOnly fresh : Bool)
-  | aliases (items : List Frame.PlaceBinding)
+  | aliases (spans : List (Nat × Nat))
 
 structure SyntaxContext where
   values? : Option ValueNames := none
@@ -310,7 +310,13 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .tuple keys fresh (← results (keys.map Frame.tupleRole))
   if logical && first == "place" && (next == ".." || Frame.placeName next) then
     discard take
-    return .aliases (← commaList Frame.Logical.placeBinding)
+    -- Each sibling sees the places introduced so far. Locate its
+    -- syntax here and resolve its coordinates in that lexical scope.
+    let span := do
+      let start := (← get).pos
+      discard <| Frame.Logical.placeBinding Surface.expression
+      return (start,(← get).pos - start)
+    return .aliases (← commaList span)
   if logical && next == "=" && (← get).fieldNames[first]?.any (·.projected) then
     let dst ← Frame.valueExpression 12
     expect "="

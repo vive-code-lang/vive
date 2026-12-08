@@ -70,7 +70,7 @@ private def nameFields : Compile Unit := do
   expect "place"
   let mut seen : PlaceIndices := {}
   repeat
-    seen ← declareAlias seen (← syntaxP Logical.placeBinding)
+    seen ← declareAlias seen (← syntaxP (Logical.placeBinding valueExpression))
     if !(← accept ",") then break
   expect ";"
 

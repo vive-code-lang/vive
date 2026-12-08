@@ -604,16 +604,21 @@ def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option 
 
 /-- A projected place keeps its specialized field type through nested
     records and a shared reference to the enclosing object. -/
-def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List String) :
-    Except String String := do
+@[specialize] def RecordShapes.projectWith (shapes : RecordShapes)
+    (layout? : String → String → Option String) (ty : String) (path : List String) : Except String String := do
   let mut parent := ty
   let mut throughRef := true
   for field in path do
-    let (_,shape,bindings) ← shapes.applied parent throughRef
-    let some child := shape.visible.lookup? field | throw s!"unknown field '{field}'"
-    parent ← if bindings.isEmpty then pure child else specializeType bindings child
+    if let some child := layout? parent field then parent := child
+    else
+      let (_,shape,bindings) ← shapes.applied parent throughRef
+      let some child := shape.visible.lookup? field | throw s!"unknown field '{field}'"
+      parent ← if bindings.isEmpty then pure child else specializeType bindings child
     throughRef := false
   return parent
+
+def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List String) : Except String String :=
+  shapes.projectWith (fun _ _ => none) ty path
 
 def descriptorField (name : String) : Bool :=
   name == "len" || name == "capacity" || name == "tag"

@@ -622,33 +622,51 @@ def Callables.residentType? (calls : Callables) (ty : String) : Option String :=
 
 abbrev PlaceIndices := Std.TreeMap String PlaceIndex
 
-/-- Sibling bindings in one declaration select the same resident if
-    their coordinates resolve to the same lexical word. -/
+/-- Header selection precedes lexical resolution. Resolve a named
+    coordinate with the same aliases available to a local expression. -/
+def placeCoordinate (c : Cursor) : Expr → Expr
+  | .name t => c.placeExpr t
+  | e => e
+
+/-- Sibling bindings share a snapshot of each named coordinate until
+    another expression can edit the word. -/
 def PlaceBinding.capture [Monad m] (b : PlaceBinding) (seen : PlaceIndices)
-    (physical : String → String) (save : Token → m PlaceIndex) : m (List PlaceIndex × PlaceIndices) := do
+    (physical : String → String) (save : Expr → m PlaceIndex) : m (List PlaceIndex × PlaceIndices) := do
   let mut seen := seen
   let mut indices := #[]
-  for (t,_) in b.items do
-    let key := physical t.text
-    if let some idx := seen[key]? then indices := indices.push idx
+  for (position,_) in b.items do
+    if mayEdit position then seen := {}
+    let key? := position.bareName?.map (physical ·.text)
+    if let some idx := key?.bind (fun k => seen[k]?) then indices := indices.push idx
     else
-      let idx ← save t
-      seen := seen.insert key idx
+      let idx ← save position
+      if let some k := key? then seen := seen.insert k idx
       indices := indices.push idx
   return (indices.toList,seen)
 
-private def fieldsAt (shapes : RecordShapes) (ty : String) (written : List String) :
+private def placeLayout? (calls : Callables) (ty key : String) : Option String := do
+  guard (calls.byteProperty key)
+  let source ← calls.storageType? ty
+  let role ← calls.byteSelection? source key
+  return (← role.view? false).spelling
+
+private def fieldsAt (calls : Callables) (shapes : RecordShapes) (ty : String) (written : List String) :
     Except String (String × List String) := do
   let mut ty := ty
   let mut fields := #[]
   for name in written do
     let step := (shapes.selected? ty name).toList ++ [name]
-    ty ← shapes.project ty step
+    ty ← shapes.projectWith (placeLayout? calls) ty step
     fields := fields ++ step.toArray
   return (ty,fields.toList)
 
 private def PlaceBinding.spelling (b : PlaceBinding) : String :=
-  b.items.foldl (fun path (i,fields) => ".".intercalate ((path ++ "[" ++ i.text ++ "]") :: fields)) b.path
+  b.items.foldl (fun path (i,fields) =>
+    let position := match i with
+      | .name t => t.text
+      | .literal _ n => toString n
+      | _ => "..."
+    ".".intercalate ((path ++ "[" ++ position ++ "]") :: fields)) b.path
 
 /-- Resolve the root and its type without reading an element. Aliases of
     a selected item inherit its fixed selectors, including in a closure. -/
@@ -656,12 +674,12 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     (types : Std.HashMap String String) (aliases : NamedPlaces) (base : String)
     (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Except String (List (Token × NamedPlace)) := do
   let mut path ← if let some prior := aliases[b.target.text]?.filter (!·.items.isEmpty) then do
-      let (ty,fs) ← fieldsAt shapes prior.ty (b.path.splitOn ".").tail!
+      let (ty,fs) ← fieldsAt calls shapes prior.ty (b.path.splitOn ".").tail!
       pure (prior.append fs ty)
     else do
       let root :: fields := base.splitOn "." | throw "expected a typed place"
       let some ty := types[root]? | throw s!"unknown place '{b.target.text}'"
-      let .ok ty := shapes.project ty fields | throw s!"unknown field '{b.path}'"
+      let .ok ty := shapes.projectWith (placeLayout? calls) ty fields | throw s!"unknown field '{b.path}'"
       pure (⟨ty,root,fields,[]⟩ : NamedPlace)
   if let some fmt := cells then
     let ty := (Core.Ty.packedBytes false fmt).spelling
@@ -673,7 +691,7 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
         let some ty := (calls.storageType? path.ty).filter Core.Ty.isByteView
           | throw s!"expected indexed storage, found '{path.ty}'"
         pure (ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType)
-    let (ty,fs) ← fieldsAt shapes elem fields
+    let (ty,fs) ← fieldsAt calls shapes elem fields
     path := {path with ty,items := path.items ++ [(idx,fs)]}
   match b.names with
   | .alias name => return [(name,path)]
@@ -684,7 +702,7 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
       if bound.contains field then none else some (b.target.toSite.token field,path.append [field] ty)
   | .fields fields =>
     fields.mapM fun field => do
-      let .ok (ty,fs) := fieldsAt shapes path.ty [field] | throw s!"unknown field '{b.spelling}.{field}'"
+      let .ok (ty,fs) := fieldsAt calls shapes path.ty [field] | throw s!"unknown field '{b.spelling}.{field}'"
       return (b.target.toSite.token field,path.append fs ty)
 
 /-- The resident has no named actual. Use the store's element type to

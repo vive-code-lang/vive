@@ -63,16 +63,16 @@ def openingFields : Parse (List String) := do
 def directFields : Parse (Array Token) :=
   manyWhile (·.text == ".") (Surface.take *> parseName)
 
-def placeIndex : Parse Token := do
+def placeIndex : Parse Expr := do
   let t ← Surface.peek
   if t.text.front.isDigit then
     discard Surface.take
-    return {t with text := toString (← Surface.number t)}
-  parseName
+    return .literal t (← Surface.number t)
+  return .name (← parseName)
 
-def indexedFields : Parse (Token × Array Token) := do
+def indexedFields (index : Parse Expr := placeIndex) : Parse (Expr × Array Token) := do
   discard Surface.take
-  let i ← placeIndex
+  let i ← index
   Surface.expect "]"
   return (i, ← directFields)
 
@@ -88,19 +88,20 @@ def placeNames (target : Token) (all : Bool) (rename last : Option Token) : Pars
 
 /-- Both a signature and a local binding describe a path. Resolving
     any subscript, including whether the slot is occupied, waits until use. -/
-def selection (target : Token) (all : Bool) (rename : Option Token) : Parse PlaceBinding := do
+def selection (target : Token) (all : Bool) (rename : Option Token)
+    (index : Parse Expr := placeIndex) : Parse PlaceBinding := do
   let fields ← directFields
-  let items ← manyWhile (·.text == "[") indexedFields
+  let items ← manyWhile (·.text == "[") (indexedFields index)
   let last := (items.back?.map Prod.snd).getD fields
   let names ← placeNames target all rename last.back?
   let path := ".".intercalate (target.text :: fields.toList.map Token.text)
   return ⟨target, path, names, items.toList.map fun (i,fs) => (i,fs.toList.map Token.text)⟩
 
-def placeBinding : Parse PlaceBinding := do
+def placeBinding (index : Parse Expr) : Parse PlaceBinding := do
   let all ← Surface.accept ".."
   let first ← parseName
-  if !all && (← Surface.accept "=") then return ← selection (← parseName) false first
-  selection first all none
+  if !all && (← Surface.accept "=") then return ← selection (← parseName) false first index
+  selection first all none index
 
 def openingTarget : Parse (String × List String) := do
   if ← Surface.accept ".." then return (← symbol, [])
