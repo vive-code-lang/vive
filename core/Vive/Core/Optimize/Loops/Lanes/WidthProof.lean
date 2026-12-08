@@ -25,6 +25,17 @@ private theorem Within.sub (a : Within x cap) (b : Within y lim) : Within (x-y) 
   exact ⟨i-j,Nat.le_trans (Int.natAbs_sub_le ..) (Nat.add_le_add hi hj),
     by rw [UInt64.toBitVec_sub,ex,ey,Int.sub_eq_add_neg,BitVec.ofInt_add,BitVec.ofInt_neg,BitVec.add_neg_eq_sub]⟩
 
+private theorem Within.subUnsigned (a : x.toNat ≤ cap) (b : y.toNat ≤ lim) :
+    Within (x-y) (max cap lim) := by
+  refine ⟨(x.toNat : Int) - y.toNat,by omega,?_⟩
+  rw [UInt64.toBitVec_sub,Int.sub_eq_add_neg,BitVec.ofInt_add,BitVec.ofInt_neg,BitVec.add_neg_eq_sub]
+  simp [← UInt64.toNat_toBitVec]
+
+private theorem Within.intersect (a : Within x cap) (b : Within x lim) : Within x (min cap lim) := by
+  by_cases h : cap ≤ lim
+  · rwa [Nat.min_eq_left h]
+  · rwa [Nat.min_eq_right (by omega)]
+
 private theorem Within.mul (a : Within x cap) (b : Within y lim) : Within (x*y) (cap*lim) := by
   obtain ⟨i,hi,ex⟩ := a
   obtain ⟨j,hj,ey⟩ := b
@@ -219,6 +230,28 @@ private theorem Fits.signed32 (h : Fits x cap) (fit : cap < 2^32) :
 private def Valid (range : WordRange) (word : UInt64) : Prop :=
   word.toNat ≤ range.upper ∧ Fits word range.diameter
 
+private theorem Valid.windows (h : Valid r x) (bound : r.diameter / 2 < UInt32.size) :
+    x.toNat ≤ r.diameter / 2 ∨ 2^64 ≤ x.toNat + r.negativeRadius := by
+  change r.diameter / 2 < 2^32 at bound
+  obtain ⟨upper,z,small,eq⟩ := h
+  have e := congrArg BitVec.toNat eq
+  simp only [UInt64.toNat_toBitVec,BitVec.toNat_ofInt] at e
+  cases z <;> simp [WordRange.zigzag] at small
+  · left; simp at e; omega
+  · right; simp at e; unfold WordRange.negativeRadius WordRange.radius; split <;> omega
+
+private theorem compareWindows (cmp : IR.Cmp) (x y : UInt64) (p n q m : Nat)
+    (hx : x.toNat ≤ p ∨ 2^64 ≤ x.toNat+n) (hy : y.toNat ≤ q ∨ 2^64 ≤ y.toNat+m)
+    (ha : p + m < UInt32.size) (hb : q + n < UInt32.size) :
+    cmp.eval (x.toUInt32.toUInt64) (y.toUInt32.toUInt64) = cmp.eval x y := by
+  change p + m < 2^32 at ha
+  change q + n < 2^32 at hb
+  have lx := x.toNat_lt
+  have ly := y.toNat_lt
+  apply Bool.eq_iff_iff.mpr
+  cases cmp <;> simp only [IR.Cmp.eval, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, decide_eq_true_eq, beq_iff_eq,
+    ← UInt64.toNat_inj, UInt32.toNat_toUInt64, UInt64.toNat_toUInt32] <;> omega
+
 private theorem unsigned_valid (h : w.toNat ≤ upper) : Valid (.unsigned upper) w :=
   ⟨h,(Within.unsigned h).fits⟩
 
@@ -298,7 +331,9 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
         have right := (old.value b hb).2
         cases op <;> try exact unsigned_valid bound
         case add => exact capped_valid bound (left.radius.add right.radius).fits
-        case sub => exact capped_valid bound (left.radius.sub right.radius).fits
+        case sub =>
+          exact capped_valid bound ((left.radius.sub right.radius).intersect
+            (Within.subUnsigned (old.value a ha).1 (old.value b hb).1)).fits
         case mul => exact capped_valid bound (left.radius.mul right.radius).fits
         case shl =>
           cases b with
@@ -383,6 +418,20 @@ theorem Plan.invariantCap_sound (plan : Plan p) (stored : StoredWord.Plan p)
     cases hit : stored.upper? plan.header (.reg i) with
     | none => have := UInt64.toNat_lt x; simp [StoredWord.wordMax]; omega
     | some cap => exact stored.upper_bound reach hit (by simp only [readArg,live]; rfl)
+
+/-- The original comparison and its low-word projection agree, even when
+    the following lane terms have yet to run. -/
+theorem Plan.compare32_sound (plan : Plan p) (initial : Body)
+    (before : initial.terms.toList <+: plan.body.terms.toList)
+    (t : Test) (got : initial.values? input = some values)
+    (a : t.left.eval? input values = some x) (b : t.right.eval? input values = some y)
+    (narrow : plan.ranges.get.compare32 t) :
+    t.cmp.eval (x.toUInt32.toUInt64) (y.toUInt32.toUInt64) = t.cmp.eval x y := by
+  have u := plan.body.ranges_valid got a before
+  have v := plan.body.ranges_valid got b before
+  simp only [WordRanges.compare32,plan.ranges_eq,Bool.and_eq_true,decide_eq_true_eq] at narrow
+  obtain ⟨l,r⟩ := narrow
+  exact compareWindows t.cmp x y _ _ _ _ (u.windows (by omega)) (v.windows (by omega)) l r
 
 /-- The low 32 bits recover every full word for which the selected lane body
     uses signed narrowing, including negative wrapping differences. -/

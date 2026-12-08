@@ -48,10 +48,7 @@ private def compare (plan : Plan p) (arg : Arg → String) (test : Test) (r : Wo
     let offsets := convert "vv_ieee_lane_offsets" "vv_ieee_lane_u32"
     let pred := s!"({offsets} < (vv_ieee_lane_u32){bound})"
     return convert (if cut.inside then pred else "!" ++ pred) (ctype r)
-  -- Unsigned ordering is preserved on sign-extended Int32 words. An arbitrary
-  -- UInt32 and a signed Int32 instead compare as reconstructed Core words.
-  let narrow := (representation plan test.left == .unsigned32 && representation plan test.right == .unsigned32) ||
-    (plan.signed32 test.left && plan.signed32 test.right)
+  let narrow := plan.ranges.get.compare32 test
   let width := if narrow then WordRep.unsigned32 else .word
   let pred := "(" ++ C.compare test.cmp (inWidth plan arg width test.left) (inWidth plan arg width test.right) ++ ")"
   return convert (if test.takeTrue then pred else "!" ++ pred) (ctype r)
@@ -243,7 +240,7 @@ private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → S
     if let some taken := plan.decideTest? t then
       return some (inWidth plan arg r (if taken then yes else no))
     -- A narrowed result may depend on comparing wider Core words.
-    if r == .word || (plan.wordCap t.left ≤ 0xffffffff && plan.wordCap t.right ≤ 0xffffffff) then
+    if r == .word || plan.ranges.get.compare32 t then
       if let some value := t.cExtremum? yes no (ctype r) (inWidth plan arg r) then return some value
     return some s!"({compare plan arg t r} ? {inWidth plan arg r yes} : {inWidth plan arg r no})"
   | .magnitude x =>

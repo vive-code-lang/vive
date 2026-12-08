@@ -58,6 +58,7 @@ def Syntax.test (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) (t : T
       else s!"({wide} <= {cap} && {cmpLane})"
   else if max leftBits rightBits < 64 then
     s.compare t.cmp (s.narrow (max leftBits rightBits) x) (s.narrow (max leftBits rightBits) y)
+  else if plan.ranges.get.compare32 t then s.compare t.cmp (s.narrow 32 x) (s.narrow 32 y)
   else s.compare t.cmp x y
   (if t.takeTrue then "(" else "!(") ++ pred ++ ")"
 

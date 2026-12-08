@@ -1260,7 +1260,12 @@ apply independently of the group size.
 A packed store of up to 32 bits can use just the low word through
 several additions, multiplications, subtractions or bitwise operations.
 The planner follows the uses backward. A selection passes the required
-width to its two arms and keeps the original words for its comparison.
+width to its two arms. A comparison can also use the low 32 bits when
+each operand’s nonnegative values stay below the other’s projected
+negative values. For example, a wrapping difference capped by a small
+unsigned limit can often use 32-bit subtraction and minimum throughout.
+The [comparison proof](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+uses the same ranges as the signed conversion proof.
 An arithmetic right shift of an 8-, 16- or 32-bit signed value takes
 the low bits of its input and reduces the distance modulo the declared
 width. Its two operands therefore need only their low 32 bits, even

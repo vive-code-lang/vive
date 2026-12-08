@@ -495,6 +495,12 @@ def map_frames():
     rounded = [0, 0x5a000000, 0x5a000001, 0xda000000, 0xda000001, 0xdf000000, 0x5f000000] * 5
     after = struct.pack("<35I", *rounded)
     yield Frame("signed_count", (struct.pack("<35q", *values),), bytes(len(after)), (35,), True, after)
+
+    raw = [0, 8, 0x100, 0x125, 0xff10, 0x80000000, 0xffffffff] * 5
+    capped = [min(128, ((v & 0x800000ff) - ((v >> 8) & 255)) % (1 << 64)) for v in raw]
+    after = struct.pack("<35f", *capped)
+    yield Frame("clipped_delta", (struct.pack("<35I", *raw),), bytes(len(after)), (35,), True, after)
+
     # Rounding sqrt(6) before the reciprocal would change the final bit.
     for length in (33, 19):
         src = struct.pack("<f", 6) * length

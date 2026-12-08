@@ -44,7 +44,11 @@ def Term.range (facts : Array WordRange) (upper : Nat) : Term → WordRange
   | .trunc _ .i32 _ => .capped upper 0xffffffff
   | .magnitude x => .unsigned (min upper (x.range facts).radius)
   | .select _ a b => .capped upper (max (a.range facts).diameter (b.range facts).diameter)
-  | .binary .add a b | .binary .sub a b => .symmetric upper ((a.range facts).radius + (b.range facts).radius)
+  | .binary .add a b => .symmetric upper ((a.range facts).radius + (b.range facts).radius)
+  | .binary .sub a b =>
+    let x := a.range facts
+    let y := b.range facts
+    .symmetric upper (min (x.radius + y.radius) (max x.upper y.upper))
   | .binary .mul a b => .symmetric upper ((a.range facts).radius * (b.range facts).radius)
   | .binary .shl a (.literal k) => .symmetric upper ((a.range facts).radius * 2^(k.toNat%64))
   | .binary (.ashr width) a count =>
@@ -77,13 +81,25 @@ def WordRanges.push (s : WordRanges) (term : Term) : WordRanges :=
 def Body.wordRanges (body : Body) : WordRanges :=
   body.terms.foldl WordRanges.push {}
 
+/-- The unsigned bound can exclude every negative representative. -/
+def WordRange.negativeRadius (r : WordRange) := if r.upper < 2^63 then 0 else r.radius
+
+/-- Nonnegative values are at most diameter/2. After projection, the first
+    possible negative value is 2^32 minus its maximum magnitude. Each
+    nonnegative interval must stay below the other projected negatives. -/
+def WordRanges.compare32 (ranges : WordRanges) (test : Test) : Bool :=
+  let x := test.left.range ranges.facts
+  let y := test.right.range ranges.facts
+  x.diameter / 2 + y.negativeRadius < UInt32.size && y.diameter / 2 + x.negativeRadius < UInt32.size
+
 private def demand (full : Array Bool) : Value → Array Bool
   | .term i => full.set! i true
   | _ => full
 
 /-- An observation of a low word can pass through modular operations
-    (LowWord.modular_congr) and either arm of a selection. The selection's
-    predicate, each checked exit and all addresses use the original words.
+    (LowWord.modular_congr) and either arm of a selection. A comparison can use
+    low words when they preserve its order (Plan.compare32_sound).
+    Checked exits and addresses use the original words.
     A narrow arithmetic shift needs only the low word of each operand
     even for its full result (LowWord.shift_congr). A result known to fit
     in UInt32 is already exact. -/
@@ -104,7 +120,7 @@ def Body.fullWords (body : Body) (ranges : WordRanges) (reductions : Array Reduc
       if let .binary op .. := node then
         if LowWord.modular op then continue
       if let .select t .. := node then
-        full := demand (demand full t.left) t.right
+        unless ranges.compare32 t do full := demand (demand full t.left) t.right
         continue
     full := node.operands.foldl demand (full.set! i true)
   return full

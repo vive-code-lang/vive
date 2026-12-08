@@ -747,6 +747,16 @@ fn signed_count(src:bytes, edit dst:mutbytes, count:word)
     value := f32(i64.from_bits(raw))
     dst.u32le[4 *% i] = value.bits
 
+# A small cap orders below any wrapped difference. The equality test
+# touches the negative endpoint whose projection collides with 2^31.
+fn clipped_delta(src:bytes, edit dst:mutbytes, count:word)
+  for i in 0..count
+    raw = src.u32le[4 *% i]
+    delta = (raw & 0x800000ff) -% raw.bits[8,8]
+    value := f32(min(delta 128))
+    negative = 0 -% (raw & 0x80000000)
+    dst.u32le[4 *% i] = value.bits | ((negative == 0x80000000) << 31)
+
 fn wide_root(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
     raw = src.u32le[4 *% i]
