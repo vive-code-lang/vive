@@ -167,6 +167,7 @@ extern bool vive_row_quotient_shifted(const uint8_t *, size_t, uint8_t *, size_t
 extern bool vive_row_signed_shifted(uint8_t *, size_t, uint64_t, uint64_t);
 extern integer_row vive_row_wide_cast;
 extern integer_row vive_row_trial, vive_row_signed_quotient, vive_row_signed_cast, vive_row_mixed_cast;
+extern integer_row vive_row_word_cast;
 extern integer_row vive_row_filtered, vive_row_choice, vive_row_quotient, vive_row_integer, vive_row_i32, vive_row_u32;
 
 enum { LANES = 33 };
@@ -269,6 +270,10 @@ void check_cost(void) {
         encode(a[i], i);
         encode(b[i], 3);
     }
+    encode(a[29], UINT64_MAX);
+    encode(a[30], (UINT64_C(1) << 63) + 1024);
+    encode(a[31], (UINT64_C(1) << 63) + 1025);
+    compare_row(vive_row_word_cast,a,b,LANES,LANES,LANES);
     encode(a[4], UINT64_C(1) << 53);
     encode(a[8], (UINT64_C(1) << 53) + 1);
     encode(b[6], UINT64_C(1) << 60);

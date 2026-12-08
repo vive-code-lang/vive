@@ -1278,8 +1278,11 @@ can often decide whether a group needs replay from the original integers.
 It bounds each binary64 result by a power of two and tracks whether
 that result can be negative.
 
-- Integers of magnitude at most $2^{53}$ convert exactly. For a wider
-  word the group can test that limit before conversion.
+- An ambient conversion rounds an unsigned word under the caller's rounding
+  mode. A word below $2^k$ can round up to $2^k$, so the planner first
+  uses the full proved width. If a later result needs a smaller bound,
+  it retries with an exact $2^{53}$ input limit that the group tests
+  before conversion.
 - With magnitude bounds $2^a$ and $2^b$, the product fits within
   $2^{a+b}$. Addition and subtraction need at most one extra bit over
   the larger operand. Division by a nonzero integer keeps the bound

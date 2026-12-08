@@ -138,7 +138,13 @@ masked. The [ambient test](../../tests/integration/ambient_f32/probe.c)
 checks which bytes were written at a trap and repeats row arithmetic under
 all four rounding modes.
 
-For a row of signed 32-bit integers, use `sext x raw 32` before `ambient_f32_from_i32(x)?`. The [range analysis](../../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean) proves that the operand fits, so the generated loop needs no per-element admission test. Both float precisions support signed and unsigned 32-bit conversions. The packed conversion from a full unsigned word to binary64 uses the exact range through 2⁵³.
+For a row of signed 32-bit integers, use `sext x raw 32` before `ambient_f32_from_i32(x)?`. The [range analysis](../../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean) proves that the operand fits, so the generated loop needs no per-element admission test. Both float precisions support signed and unsigned 32-bit conversions.
+
+`ambient_f64_from_u64(x)?` accepts the full unsigned range in a packed loop.
+Conversion is exact through 2⁵³. Larger words can round in the caller's
+mode and set the inexact flag. For example, rounding `word.max` upward
+produces 2⁶⁴, which a checked conversion back to a word refuses.
+See the [rounding and refusal cases](../../tests/integration/ambient_f32/wide.c).
 
 An inlined helper can branch on a different condition in each lane. For eligible ambient arithmetic, the compiler selects the inputs **before** it performs the operation. In a lane that skips a division, for example, the packed operation computes `0 / 1`. It cannot raise an exception from the unused divisor. An inactive conversion receives zero. The original inputs stay live, and nested conditions must all hold for a lane to use its real operands. Without explicit vector support the original branches run.
 

@@ -144,7 +144,9 @@ private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value V
   | .ofWord .binary64 a => do
     let some repr := SignedLanes.binary64Input? (plan.wordCap a) | do
       guard plan.body.ambient
-      return bits .binary64 (convert (word .word a) (floatType .binary64))
+      let result := bits .binary64 (convert (word .word a) (floatType .binary64))
+      -- Synthesized unsigned conversions may produce -0 when rounding down.
+      return s!"({result} & UINT64_C(0x7fffffffffffffff))"
     let v := word repr a
     let value := match repr with
       | .signed32 => s!"((vv_ieee_lane_i32){v})"
@@ -289,9 +291,6 @@ private def nonfinite (width : WordRep) (n : String) :=
 /-- Packed hardware math can differ from scalar libm at NaNs and domain or
     range boundaries. Inspect raw bits, preserving signalling-NaN behavior. -/
 private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : ScalarOp Value Value → List String
-  | .ofWord .binary64 a =>
-    if (SignedLanes.binary64Input? (plan.wordCap a)).isSome then [] else
-      [s!"      replay |= __builtin_convertvector(({inWidth plan arg .word a} > UINT64_C({binary64WordLimit})), vv_ieee_lane_u32);"]
   | .fma p a b c =>
     let word := fun (v : Nat) => s!"UINT{p.width}_C({v})"
     let mask := word (2^(p.width-1)-1)

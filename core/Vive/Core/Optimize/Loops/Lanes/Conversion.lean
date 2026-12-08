@@ -40,10 +40,9 @@ private def available (first : Nat) : Value → Bool
     available before the first floating effect can be tested dynamically.
     A later integer can still be used with a proved bound, for example
     a masked remainder formed from an earlier truncation. -/
-def Plan.conversionPreflight? (plan : Plan p) (used : Array Bool)
+private def Plan.floatPreflight? (plan : Plan p) (full : Bool) (used : Array Bool)
     (writes : Array (Nat × Value)) : Option ConversionPreflight := do
   let terms := plan.body.terms
-  guard (terms.any (· matches .trunc .binary64 ..))
   let floating : Value → Bool := fun v =>
     if let .term j := v then terms[j]! matches .scalar _ | .fromInt32 .. else false
   guard (!(writes.any (floating ∘ Prod.snd) || plan.body.fields.any (floating ∘ Prod.snd)))
@@ -58,10 +57,10 @@ def Plan.conversionPreflight? (plan : Plan p) (used : Array Bool)
     | .scalar (.ofWord .binary64 a) =>
       guard (!floating a)
       let cap := plan.wordCap a
-      if cap > binary64WordLimit then
+      if !full && cap > binary64WordLimit then
         guard (available first a)
         tests := tests.push ⟨.lt, .literal binary64WordLimit.toUInt64, a, true⟩
-      ranges := ranges.set! i (some ⟨bitsFor (min cap binary64WordLimit), true⟩)
+      ranges := ranges.set! i (some ⟨bitsFor (if full then cap else min cap binary64WordLimit), true⟩)
     | .fromInt32 .binary64 signed a =>
       guard (!floating a && plan.fitsInt32 signed a)
       let cap := if signed then (a.range plan.ranges.get.facts).radius else plan.wordCap a
@@ -85,5 +84,14 @@ def Plan.conversionPreflight? (plan : Plan p) (used : Array Bool)
     | .scalar _ | .fromInt32 .. | .trunc .. => none
     | other => guard (!(other.operands.any floating))
   return ⟨first, tests⟩
+
+/-- Ambient conversions can round the full unsigned word. Retain the
+    narrower input preflight when the wider bound would require a cast check. -/
+def Plan.conversionPreflight? (plan : Plan p) (used : Array Bool)
+    (writes : Array (Nat × Value)) : Option ConversionPreflight := do
+  guard (plan.body.terms.any (· matches .trunc .binary64 ..))
+  if plan.body.ambient then
+    plan.floatPreflight? true used writes <|> plan.floatPreflight? false used writes
+  else plan.floatPreflight? false used writes
 
 end Vive.Core.Loops.Lanes
