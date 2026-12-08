@@ -2,7 +2,7 @@
 
 # Borrow the whole region. A partial final object refuses on either path.
 static for (entry, Bytes, Items) in [(byte_view, bytes, view), (byte_view_mut, mutbytes, mutview)]
-  fn entry<T>(data:Bytes) -> rows:Items<T>@data
+  fn entry<T>(data:Bytes) -> rows:Items<T>
     size = data.len
     width = rows.stride
     divmod count extra size width ?
@@ -14,7 +14,7 @@ private fn lend_ranges(edit prefix suffix:mutbytes) -> left:mutbytes@prefix, rig
   using on fail left = edit prefix[..]
   right = edit suffix[..]
 
-fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes@data
+fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes
   # The prefix check refuses offset > data.len before either range is lent.
   rest := data.len -% offset
   return lend_ranges(edit data[0,offset], edit data[offset,rest])?
@@ -39,7 +39,7 @@ fragment ByteRowsMut prefix data first:word width:word pitch:word count local {t
     static else
       {prefix}{i} := edit {tail}{i}[..width]
 
-fn byte_views_mut<A,B>(edit data:mutbytes, first_count offset second_count:word) -> left:mutview<A>@data, right:mutview<B>@data
+fn byte_views_mut<A,B>(edit data:mutbytes, first_count offset second_count:word) -> left:mutview<A>, right:mutview<B>
   prefix, suffix := byte_split_mut(edit data, offset)?
   view.open left prefix 0 first_count ?
   using on fail left
@@ -47,6 +47,6 @@ fn byte_views_mut<A,B>(edit data:mutbytes, first_count offset second_count:word)
 
 # Expose the native bytes of complete, unrestricted elements without padding.
 static for (entry, Items, Bytes) in [(view_bytes, view, bytes), (view_bytes_mut, mutview, mutbytes)]
-  fn entry<T>(rows:Items<T>) -> data:Bytes@rows
+  fn entry<T>(rows:Items<T>) -> data:Bytes
     count = rows.len
     view.open data rows 0 count ?

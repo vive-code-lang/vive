@@ -4234,7 +4234,17 @@ A scoped child may borrow exclusive access while its parent stays live and suspe
 
 #### Returning a loan or storing it in an anchored value
 
-A logical procedure returning a reference or slice names its possible input origins. All possible origins must stay live until the result's last use. An anchored position names the exact view it depends on. Even two empty descriptors with identical extents and contents have distinct identities if they come from different views.
+An ordinary logical `fn` MAY omit the origin of a fresh reference, slice or window result if exactly one retained input is compatible. Resolve aliases before selecting that input, using the declaration before generic specialization. Body operations do not influence selection. A `take` input is ineligible.
+
+| Result | Compatible inputs |
+| --- | --- |
+| Reference or slice | Any reference or slice, regardless of element type |
+| Byte window, including a packed layout | Any byte or typed window, with exclusive access if the result is writable |
+| Typed window | The exact same typed window, or a byte window with exclusive access if the result is writable |
+
+A window MUST name its origin when a retained `edit` input has an unanchored nominal type, because that input may own the allocation. Multiple compatible inputs require an explicit origin or set of alternatives. For example, `fn part(data:bytes, n:word) -> out:bytes` declares `out:bytes@data`. The checked frame and signature query show the resolved origin. The rule applies independently to fresh results on either exit. Physical procedures, foreign providers and method declarations have separate contracts.
+
+All possible origins must stay live until the result's last use. An anchored position names the exact view it depends on. Even two empty descriptors with identical extents and contents have distinct identities if they come from different views.
 
 - `ref<T>@a|b` means the reference may come from either input. When two branches join with a live shared reference or typed slice, Core retains the possible parents from both paths. Every possible parent must be covered by a declared origin before the procedure can return the loan. Keep both inputs live while using the result. [Core loan joins](../../core/spec/SPEC.md#vc-005)
 - `Pair@a&b` means the position depends on both exact views in that order. A reference yielded by the position may outlive it while its possible origins remain live.

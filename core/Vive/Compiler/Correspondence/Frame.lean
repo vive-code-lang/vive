@@ -102,11 +102,13 @@ def Source.ports (s : Source) : Result (List Port) := do
   let retains := fun (f : Vive.Source.Formal) (e : Vive.Source.Exit) =>
     f.byValue || (e.inheritEntry && f.live) || e.fields.any fun field =>
       (field.splitOn ":").head? == some f.name && !(field.endsWith ":vacant")
-  formals.mapM fun f => do
-    let t := (f.type <|> sig.resultType f.name).getD "word"
-    let a ← s.slot f.name t f.live
-    return ⟨f.name,a.ty,f.live,retains f sig.ok,retains f sig.err,f.byValue,a.origins,
-      a.exactRoot?.bind (fun n => names.idxOf? n),f.brand⟩
+  let decl := {s with inst := []}
+  let args ← formals.mapM fun f => decl.slot f.name ((f.type <|> sig.resultType f.name).getD "word") f.live
+  let args := Frontend.Header.resultOrigins sig args
+  let sub := s.params.zip s.inst
+  return formals.zipWith (fun f a =>
+    ⟨f.name,a.ty.subst sub,f.live,retains f sig.ok,retains f sig.err,f.byValue,a.origins,
+      a.exactRoot?.bind (fun n => names.idxOf? n),f.brand⟩) args
 
 structure Contract (s : Source) (q : CheckedProc) where
   authored : List Port

@@ -50,6 +50,15 @@ def Ty.acceptsByteWindow (target parent : Ty) : Bool :=
 def Ty.acceptsByteOrigin (target parent : Ty) : Bool :=
   parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)
 
+def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isWindow
+
+/-- Which borrowed inputs can back this result. The projecting operation
+    separately checks the actual element type, bounds and permission. -/
+def Ty.acceptsLoanOrigin (target parent : Ty) : Bool :=
+  if target.isTypedView then
+    parent == target || (if target.isExclusiveView then parent.byteCarrier == .mutbytes else parent.isByteView)
+  else if target.isByteView then target.acceptsByteOrigin parent else parent matches .ref _ | .slice _
+
 theorem Ty.acceptsCallArg_iff (formal actual : Ty) :
     formal.acceptsCallArg actual = true ↔ actual = formal ∨ actual.sharedView? = some formal := by
   unfold Ty.acceptsCallArg Ty.reborrowsAs

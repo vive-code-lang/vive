@@ -75,20 +75,20 @@ def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit := do
   for a in d.args do
     if (a.ty.scopedRoots? p.records).isSome then continue
     if let some origins := a.origins then
-      unless !a.live && ((a.ty matches .ref _ | .slice _) || a.ty.isWindow) && (d.yes.contains a.name || d.no.contains a.name) do
+      unless !a.live && a.ty.isLoanResult && (d.yes.contains a.name || d.no.contains a.name) do
         throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
       for origin in origins.roots do
         let some parent := d.args.find? (·.name == origin) | throw s!"unknown borrow source '{origin}'"
-        let sourceOK := if a.ty.isTypedView then
-            parent.ty == a.ty || (if a.ty.isExclusiveView then parent.ty.byteCarrier == .mutbytes else parent.ty.isByteView)
-          else if a.ty.isByteView then a.ty.acceptsByteOrigin parent.ty else (parent.ty matches .ref _ | .slice _)
+        let sourceOK := a.ty.acceptsLoanOrigin parent.ty
         let region := d.regionLender p.records a parent &&
           (!d.isMethod && d.nativeLeaf.all (· matches .linked _ | .region ..))
         unless parent.live && (sourceOK || region) && d.yes.contains origin && d.no.contains origin do
           throw (if a.ty.isWindow then s!"borrow source '{origin}' must be a compatible incoming view or edited allocation owner on both exits"
               else s!"borrow source '{origin}' must be an incoming reference or slice on both exits")
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
-      throw s!"borrowed parameter '{a.name}' must remain live on both exits"
+      throw (if !a.live && a.ty.isLoanResult then
+          s!"borrowed result '{a.name}' needs an explicit origin @input"
+        else s!"borrowed parameter '{a.name}' must remain live on both exits")
 
 def Check.checkInitialLocals (p : Program) (d : Proc) (slots : List Slot) : Result Unit := do
   for s in slots do

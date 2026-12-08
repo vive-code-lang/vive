@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Linked.Ordinary
+import ViveProofs.CoreSyntax.Resolved.ResultOrigins
 
 /-! Inspect a typed procedure at the source declaration from
     which it was read. The header retains lexical identity and
@@ -9,6 +10,13 @@ open Vive.Source (Declaration Procedure)
 open Vive.Core (Proc)
 open Vive.Frontend (Vocabulary Inputs locatedLine)
 open Vive.Frontend.Body (start)
+
+/-- A physical frame reaches the body exactly as declared. -/
+theorem entry_physical (physical : Header.Physical words src) :
+    entry v f d src head = Vive.Frontend.decorate (v.scoped f.path (Vive.Frontend.Inputs.ordinary f.path d src)) head := by
+  obtain ⟨_,_,_,_,_,frame⟩ := physical
+  have plain : src.frame.logical = none := by generalize src.frame = sig at frame ⊢; cases frame; rfl
+  simp only [entry, Resolved.physical_origins plain]
 
 def Lexical (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=
   p.origin = f.path ∧ p.location = (locatedLine f.path d.header).location ∧
@@ -32,7 +40,7 @@ def Signature (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) 
   let resolve := v.types.resolve
   let loc := (locatedLine f.path d.header).location
   Types.Declaration src.name ⟨p.name,p.params,p.keyParams,p.orderParams,p.floatFamily⟩ ∧
-  Resolved.Arguments resolve p.params loc src.frame src.frame.formals p.args ∧
+  Resolved.Formals resolve p.params loc src.frame p.args ∧
   (p.args.map (·.name)).Nodup ∧
   Resolved.Outputs resolve p.params p.args src.frame.entry src.frame.ok p.yes ∧
   Resolved.Outputs resolve p.params p.args src.frame.entry src.frame.err p.no ∧
@@ -42,13 +50,14 @@ theorem Typed.signature (typed : Typed v f d src p) : Signature v f d src p := b
   obtain ⟨n,h,frame,_,eq⟩ := typed.header
   change Signature v f d src (Body.header p)
   rw [eq]
-  change Signature v f d src h
-  unfold Signature
+  change Signature v f d src {h with args := Vive.Frontend.Header.resultOrigins src.frame h.args}
+  dsimp only [Signature]
   have params : h.params = n.params := congrArg Proc.params frame.result
-  refine ⟨frame.parameters,?_,frame.unique,?_,?_,frame.grants⟩
-  · rw [params]; exact frame.inputs
-  · rw [params]; exact frame.success
-  · rw [params]; exact frame.refusal
+  refine ⟨frame.parameters,?_,?_,?_,?_,frame.grants⟩
+  · rw [params]; exact ⟨_,frame.inputs,rfl⟩
+  · rw [Resolved.origin_names]; exact frame.unique
+  · rw [params]; exact frame.success.resolved
+  · rw [params]; exact frame.refusal.resolved
 
 theorem Typed.labels (typed : Typed v f d src p) :
     let rows := d.body.map (locatedLine f.path)

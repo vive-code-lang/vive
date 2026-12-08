@@ -66,7 +66,8 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
     let cCall? ← raw.abi.mapM fun spec => problemAt loc (Provider.cCall spec)
     let firstOwnerEdit? := Foreign.firstOwnerEdit? records leaf p.args
     return {p with nativeLeaf := some leaf, firstOwnerEdit?, foreignMode := raw.foreignMode, callback, callbackPrefix, providerEffect := effect, cCall?}
-  Body.read resolve records fields loc p raw.body
+  let args := Header.resultOrigins signature p.args
+  Body.read resolve records fields loc {p with args} raw.body
 
 /-- Byte layouts describe source spelling. Checked operations and host signatures remain in the program. -/
 structure SourceDeclarations where

@@ -1062,17 +1062,33 @@ fn caller src:bytes peer:bytes -> x y z
     assert info["success"][0]["type"] == "Position@a.data"
     assert info["calls"][0]["text"] == "choice = compare(..a, ..b)"
 
-    borrowed = """signature Inputs src:view<word>
-fn caller ..row:Inputs -> :view<word>
-  row.src
+    borrowed = """type View = bytes
+signature Input data:View
+private fn partial ..row:Input -> left right:View
+  left = row.data[0,1]
+  using on fail left
+  right = row.data[1,2]
+fn caller src:bytes -> x y z:word
+  a, b := partial(src)?
+  return a[0], b[0], b[1]
 """
+    loans = work / "loans"
+    loans.mkdir()
+    fn = export(loans, borrowed, [BYTE, c.c_size_t])
+    check_framed(loans)
+    assert observe(fn, (c.c_uint8 * 3)(4, 5, 6), 3) == (4, 5, 6)
+    loan, = json.loads(subprocess.check_output([CORE / ".lake/build/bin/surfaceCompiler",
+            "signature", loans / "caller.vive", "--entry", "partial"]))["signatures"]
+    assert [r["type"] for r in loan["success"]] == ["View@row.data"] * 2
+
     bad = work / "bad.vive"
     for text, why in [
         (source.replace("pair(..left, ..right)", "pair(..left, ..left)"), b"duplicate slot in call"),
         (source.replace("  x = pair", "  left = 0\n  x = pair"), b"select or forward"),
         (source.replace("caller ..left:Region", "caller left ..left:Region"), b"duplicate input name"),
         (source.replace("caller ..left:Region", "caller ..left:Region left"), b"duplicate input name"),
-        (borrowed, b"must remain live on both exits"),
+        (borrowed.replace("data:View", "data other:View").replace("partial(src)", "partial(src, src)"),
+         b"needs an explicit origin"),
         (anchored.replace("src here peer there", "src there peer here"), b"different view"),
         (anchored.replace("selected:Position@a.data", "selected:Position@b.data"), b"different view"),
     ]:

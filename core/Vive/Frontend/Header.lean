@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Capabilities
 import Vive.Core.Aliases
+import Vive.Core.Check.CallAccess
 
 /-! Resolve the physical inputs and both exit contracts of a procedure. -/
 namespace Vive.Frontend.Header
@@ -95,6 +96,46 @@ def checkDefaults (signature : Source.Signature) (find : Lookup) : Result Unit :
   let some values := signature.logical.bind (·.defaults?) | return ()
   if let some (name,n) := values.find? (!defaultFits find ·) then
     throw s!"default {n} for '{name}' requires an integer input in range"
+
+/-- All refs and slices have the same possible parents. A typed window
+    additionally distinguishes its exact type from a raw byte carrier. -/
+private def loanSource? (sources : List Slot) : Option (Ty → Option String) := do
+  let first :: rest := sources | none
+  if rest.isEmpty then return fun t => if t.acceptsLoanOrigin first.ty then some first.name else none
+  let unique := fun (xs : List Slot) => match xs with | [x] => some x.name | _ => none
+  let matchesFor := fun (ty : Ty) => sources.filter (ty.acceptsLoanOrigin ·.ty)
+  let refs := matchesFor (.ref .word)
+  let shared := matchesFor .bytes
+  let writable := matchesFor .mutbytes
+  let raw := shared.filter (·.ty.isByteView)
+  let mutable := writable.filter (·.ty.isByteView)
+  let mut typed : Std.HashMap Ty (List Slot) := {}
+  for x in shared do
+    if x.ty.isTypedView then typed := typed.alter x.ty fun prev => some (x :: prev.getD [])
+  return fun ty =>
+    if ty.isTypedView then
+      match (if ty.isExclusiveView then mutable else raw), typed.getD ty [] with
+      | [], xs | xs, [] => unique xs
+      | _, _ => none
+    else if ty.isWindow then unique (if ty.isExclusiveView then writable else shared)
+    else unique refs
+
+/-- Resolve all elided loans from the declaration before specialization. A
+    retained edited product might also lend a window, so keep its origin
+    explicit until the full record and provider contracts are available. -/
+def resultOrigins (sig : Source.Signature) (args : List Slot) : List Slot := Id.run do
+  let some logical := sig.logical | return args
+  let needs := fun (x : Slot) => !x.live && x.origins.isNone && x.ty.isLoanResult
+  if sig.member.isSome || !args.any needs then return args
+  let taken := Std.HashSet.ofList logical.consumed
+  let edits := Std.HashSet.ofList logical.edits
+  let retained := args.filter (fun x => x.live && !taken.contains x.name)
+  let owners := retained.any fun x => x.origins.isNone && edits.contains x.name && (x.ty matches .named ..)
+  let some source := loanSource? (retained.filter (·.ty.isLoanResult)) | return args
+  let origin := fun f =>
+    if needs f && !(owners && f.ty.isWindow) then (source f.ty).map (LoanOrigin.exact · ())
+    else f.origins
+  return args.map fun f => {f with origins := origin f}
 
 def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name : String)
     (isPrivate : Bool) (signature : Source.Signature) : Result Proc := do

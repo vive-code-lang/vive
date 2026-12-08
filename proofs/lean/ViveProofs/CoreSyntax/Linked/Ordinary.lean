@@ -42,7 +42,8 @@ def Contract (v : Vocabulary) (file : Inputs) (d : Declaration) (src : Procedure
     file.path src.name d.isPrivate src.frame n p
 
 def entry (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (header : Proc) :=
-  decorate (v.scoped f.path (ordinary f.path d src)) header
+  let p := decorate (v.scoped f.path (ordinary f.path d src)) header
+  {p with args := Vive.Frontend.Header.resultOrigins src.frame p.args}
 
 def BodyRead (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (head result : Proc) :=
   Vive.Frontend.Body.read v.types.resolve v.records v.fields (locatedLine f.path d.header).location

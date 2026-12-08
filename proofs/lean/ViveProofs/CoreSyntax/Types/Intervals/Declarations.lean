@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Types.Intervals.Scope
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Linked.Program
+import ViveProofs.CoreSyntax.Resolved.ResultOrigins
 
 /-! Every formal of the linked source declaration has representable intervals throughout its resolved type, including nested alias applications. -/
 namespace ViveProofs.CoreSyntax.Types.Intervals
@@ -43,6 +44,15 @@ private theorem tabulated (read : WordTable.procedure name file loc private_ wid
   cases read
   simp [Formals,WordTable.worker,Ranged.word]
 
+private theorem resolved_origins (sig : Vive.Source.Signature) (args : List Slot)
+    (h : ∀ s ∈ args, Ranged s.ty) :
+    ∀ s ∈ Vive.Frontend.Header.resultOrigins sig args, Ranged s.ty := by
+  obtain ⟨_,eq,_⟩ := CoreSyntax.Resolved.origin_map sig args
+  rw [eq]
+  intro s mem
+  obtain ⟨before,member,rfl⟩ := List.mem_map.mp mem
+  exact h before member
+
 theorem procedure (h : Templates s) (read : Vive.Frontend.procedure s.resolve rs fs file imports raw = .ok d) : Formals d := by
   simp only [Vive.Frontend.procedure,pure_bind,bind_pure] at read
   split at read
@@ -59,7 +69,7 @@ theorem procedure (h : Templates s) (read : Vive.Frontend.procedure s.resolve rs
     cases read; exact args
   have same := congrArg Proc.args (CoreSyntax.Body.finished read).header
   change d.args = _ at same
-  unfold Formals; rw [same]; exact args
+  unfold Formals; rw [same]; exact resolved_origins _ _ args
 
 theorem fromFiles (read : Vive.Frontend.fromFiles files = .ok source) (hit : d ∈ source.program.procs) : Formals d := by
   obtain ⟨_,_,read⟩ := bind_ok read

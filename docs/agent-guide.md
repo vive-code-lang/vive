@@ -451,7 +451,7 @@ fn example() -> :word
 `halves.vive`
 
 ```vive
-fn split(src:bytes, cut:word) -> front:bytes@src back:bytes@src
+fn split(src:bytes, cut:word) -> front back:bytes
   front = src[..cut]
   on fail drop(front)
   back = src[cut..]
@@ -461,7 +461,11 @@ fn lengths(src:bytes, cut:word) -> left right:word
   return a.len, b.len
 ```
 
-Both loans come from src. If the second window refuses, the handler vacates front. For scalars and **one** loan compute scalar locals first, then `return kind, stop, src[start,size]`. Neither `return part` nor `move part` forwards a local descriptor `part := src[start,size]`. Construct the result in its slot or reborrow from the declared input.
+Both results borrow from `src`, the only compatible input. Run `vive signature halves.vive --entry split` to see `bytes@src` for each one. If the second window refuses, `on fail` releases `front`.
+
+Vive infers the lender from the signature of an ordinary `fn`. A reference or slice can borrow a field of an input with a different element type. If several inputs qualify, write `@src` to name one, or `@left|right` to allow either. An edited record without an anchor may own the storage, so name each window's lender in that case. Scoped positions always name their anchors. See the [loan rules](../surface/spec/SPEC.md#vc-005).
+
+To return scalars and one window, compute the scalars first. Then write `return kind, stop, src[start,size]`. You can also construct the window directly in its result slot. Returning or moving a local copy of the descriptor doesn't forward the loan.
 
 ### Know the unit of every index
 

@@ -30,7 +30,8 @@ theorem allowed (w : AuthoredWorker modules v m d p) : ∀ f ∈ w.original.fram
     intro t ann
     have old := Layouts.Index.formal_iff.mpr mem
     have now := w.prepared.individuals.typed _ old (by simp [ann])
-    obtain ⟨_,_,argument⟩ := w.typed.signature.2.1.target now
+    obtain ⟨_,read,_⟩ := w.typed.signature.2.1
+    obtain ⟨_,_,argument⟩ := read.target now
     simpa [Resolved.spelling,ann] using TypeWord.argument _ argument
 
 def Visible (w : String) := ∀ n, Schemas.fieldName w ≠ Vive.Frontend.Layouts.hiddenName n

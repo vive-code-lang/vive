@@ -22,7 +22,12 @@ private theorem boundNames (h : Resolved.Arguments resolve ps loc sig xs ys) : y
   | nil => rfl
   | cons slot _ ih => simp only [List.map_cons,actualName slot,ih]
 
-theorem lexical (w : AuthoredWorker ms v m d p) : offered p = formals p := boundNames w.typed.signature.2.1
+theorem lexical (w : AuthoredWorker ms v m d p) : offered p = formals p := by
+  obtain ⟨raw,read,eq⟩ := w.typed.signature.2.1
+  obtain ⟨_,map_,_⟩ := Resolved.origin_map w.source.frame raw
+  unfold offered formals
+  rw [eq,map_,List.map_map,List.map_map]
+  exact boundNames read
 
 variable {w : AuthoredWorker ms v m d p} {out : Published raw g p} {site : PolicySite w i row op dst args_}
 

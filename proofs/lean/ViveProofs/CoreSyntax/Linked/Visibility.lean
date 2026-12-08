@@ -42,7 +42,12 @@ private theorem word (h : Resolved.Argument resolve ps loc sig f a) (t : f.type 
 
 theorem Typed.visibility (t : Typed v f d src p) (safe : Safe ms path src.frame) : ForeignFields ms path v p := by
   intro arg mem id_ text tag foreign lex
-  obtain ⟨x,member,rel⟩ := prior t.signature.2.1 mem
+  obtain ⟨raw,read,eq⟩ := t.signature.2.1
+  obtain ⟨_,map_,_⟩ := Resolved.origin_map src.frame raw
+  rw [eq,map_] at mem
+  obtain ⟨a,old,rfl⟩ := List.mem_map.mp mem
+  dsimp only at tag lex ⊢
+  obtain ⟨x,member,rel⟩ := prior read old
   obtain ⟨same,_,brand,_⟩ := rel.roles
   rw [brand] at tag
   rw [same] at lex ⊢

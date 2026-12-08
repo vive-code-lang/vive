@@ -137,7 +137,7 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
     simpa [borrowed,and_assoc] using keep
   rename_i origin
   obtain ⟨allowed,ran⟩ := passed ran
-  simp only [Bool.and_eq_true,Bool.or_eq_true,List.contains_iff_mem] at allowed
+  simp only [Bool.and_eq_true,Bool.or_eq_true,List.contains_iff_mem,Ty.isLoanResult] at allowed
   obtain ⟨⟨vacant,type_⟩,returns⟩ := allowed
   have loan : s.ty.isLoan ∧ s.ty.isBorrowed := by
     cases t : s.ty <;> rw [t] at type_ <;> first | exact ⟨rfl,rfl⟩ | rcases type_ with h|h <;> contradiction

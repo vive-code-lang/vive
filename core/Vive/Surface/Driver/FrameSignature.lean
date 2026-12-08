@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Fresh
+import Vive.Frontend.Header
 import Vive.Source.Targets
 import Vive.Source.Module
 import Vive.Surface.Driver.SignatureJson
@@ -63,10 +64,26 @@ private def templates (target : String) (c : Callable) (paths : Paths) : List (S
   if outputs.isEmpty then return [("statement",expr),explicit]
   return [("binding",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
 
+/-- Inspect the declared types even when displaying a closed instance. -/
+private def shownOrigins (scope : Callables) (target : String) (c : Callable) : Callable := Id.run do
+  if c.frame.logical.isNone || c.frame.member.isSome then return c
+  let d := if target.contains '<' then (scope.find? (Source.Targets.name target)).getD c else c
+  let .ok aliases := scope.aliasScope.elim (pure {}) (·.get) | return c
+  let .ok args := d.frame.formals.mapM (Frontend.Header.argument aliases.resolve d.typeParams "" d.frame {}) | return c
+  let roots := Std.HashMap.ofList ((Frontend.Header.resultOrigins d.frame args).filterMap fun f => f.exactRoot?.map (f.name,·))
+  if roots.isEmpty then return c
+  let entry := c.frame.entry.map fun
+    | .slot f => match roots[f.name]? with
+      | some n => Source.Field.slot {f with type := f.type.map fun t => if t.contains '@' then t else t ++ "@" ++ n}
+      | none => .slot f
+    | other => other
+  return {c with frame := {c.frame with entry}}
+
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : SignatureInfo :=
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
+  let c := if words.head? == some "proc" then shownOrigins scope target c else c
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   { name := target
     kind := if words.head? == some "foreign" then "foreign" else if c.logical then "logical" else "physical"
