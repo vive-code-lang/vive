@@ -120,17 +120,45 @@ private theorem aligned {pick : State → β → Option α}
     subst out; subst zs
     exact ⟨rfl,order⟩
 
-/-- Each named expression occupies its field in declaration order. The
-    other fields are supplied from the original cursor, projection or
-    literal. Expansion itself leaves the compiler state unchanged. -/
-theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β → String) (mode : β → Expr → String)
-    (seg : (positional args).span (!rangeArgument ·) = (pre,gap::post))
-    (ok : Reads (expandArguments site args fields key mode byValue) s out t) :
+def scope (s : State) : Vive.Source.InputGroups := (s.logical.map (·.inputGroups)).getD {}
+
+/-- Resolve qualified input groups before filling any remaining run. -/
+def grouped (s : State) (target : Vive.Source.InputGroups) (args : List Expr) (fields : List β)
+    (key : β → String) (mode : β → Expr → String) : Except String (List Expr) :=
+  groupArguments (scope s) target args fields id (fun _ e => e)
+    (fun e m => if m.isEmpty then e else .unary (e.site.token m) e) key mode
+    (fun label => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none)
+
+private theorem resolve {go : List Expr → Compile (List Expr)}
+    (ok : Reads (if (scope s).widths.isEmpty then pure given >>= go else
+      match grouped s target given fields key mode with
+      | .error reason => problem site reason >>= go
+      | .ok xs => pure xs >>= go) s out t) :
+    ∃ args, grouped s target given fields key mode = .ok args ∧ Reads (go args) s out t := by
+  split at ok
+  · next empty => exact ⟨given,by simp [grouped,groupArguments,empty]; rfl,ok⟩
+  · split at ok
+    · simp [refused] at ok
+    · exact ⟨_,by assumption,ok⟩
+
+/-- After input groups expand, each override of the remaining range keeps its
+    expression and declaration order. Filling the range leaves the state unchanged. -/
+theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List β)
+    (key : β → String) (mode : β → Expr → String)
+    (ok : Reads (expandArguments site given fields key mode byValue target) s out t) :
+    ∃ args, grouped s target given fields key mode = .ok args ∧
+    ∀ {pre gap post}, (positional args).span (!rangeArgument ·) = (pre,gap::post) →
     t = s ∧ out.length = fields.length ∧ ∃ sources ys,
       operandSources? (operandRange? gap) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
       Aligned key (fun f => supplied s sources gap (key f) (mode f) (byValue f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
+  unfold expandArguments at ok
+  obtain ⟨_,_,get_,ok⟩ := (reads_bind ..).mp ok
+  obtain ⟨rfl,rfl⟩ := reads_get.mp get_
+  obtain ⟨args,exp,ok⟩ := resolve ok
+  refine ⟨args,exp,?_⟩
+  intro pre gap post seg
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
   obtain ⟨_,_,get_,fill⟩ := (reads_bind ..).mp fill
   obtain ⟨rfl,rfl⟩ := reads_get.mp get_
@@ -152,6 +180,21 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]
   omega
+
+/-- With no qualified input groups, the positional span is that of the written call. -/
+theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β → String) (mode : β → Expr → String)
+    {s : State} (empty : (scope s).widths.isEmpty)
+    (seg : (positional args).span (!rangeArgument ·) = (pre,gap::post))
+    (ok : Reads (expandArguments site args fields key mode byValue target) s out t) :
+    t = s ∧ out.length = fields.length ∧ ∃ sources ys,
+      operandSources? (operandRange? gap) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
+      Aligned key (fun f => supplied s sources gap (key f) (mode f) (byValue f))
+        ((fields.drop pre.length).take (fields.length - pre.length - post.length))
+        (args.filterMap namedArgument?) ys := by
+  obtain ⟨_,resolved,order⟩ := ordered_after_groups site args fields key mode ok
+  simp [grouped,groupArguments,empty] at resolved
+  cases resolved
+  exact order seg
 
 def framePlace (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
   if f.name == Vive.Surface.Frame.anonymousResult || (f.live && !s.cursor.hasPlace f.name) then none else some (.place f.name)
