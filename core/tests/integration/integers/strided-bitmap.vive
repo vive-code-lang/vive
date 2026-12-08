@@ -1,0 +1,10 @@
+import ../../../std/bitmap.vive
+places: word
+
+fn list_strided_masks edit out:mutview<word>, first count stride limit:word
+  used = 0
+  expand BitmapStridedWords first count stride i mask
+    out[2 * used] = i
+    out[2 * used + 1] = mask
+    used += 1
+    if used == limit then break

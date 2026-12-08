@@ -1,5 +1,6 @@
 """Compare mathematical integers with Reference and the emitted C status ABI."""
 import ctypes as c
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -49,6 +50,31 @@ def residue_windows(root):
     exercise(root, 'residue_count', words, c.c_uint64, cases, source)
     probes = [(*args, None if hits is None else int(hits > 0)) for *args, hits in cases]
     exercise(root, 'residue_any', words, c.c_uint64, probes, source)
+
+
+def strided_masks(root):
+    word = c.c_uint64
+    visit = compile_probe(root, 'list_strided_masks', HERE / 'strided-bitmap.vive')
+    visit.argtypes, visit.restype = [c.POINTER(word), c.c_size_t, word, word, word, word], c.c_bool
+    maximum = 2**64 - 1
+    starts = (0, 7, 63, 64, maximum - 64, maximum - 2, maximum)
+    strides = (0, 1, 2, 3, 31, 63, 64, 65, 1 << 63, maximum)
+    for first, count, stride, limit in product(starts, (0, 1, 2, 7, 130), strides, (1, 3, 130)):
+        masks = {}
+        overflow = False
+        for i in range(count):
+            bit = first + i * stride
+            if bit > maximum:
+                overflow = True
+                break
+            index, shift = divmod(bit, 64)
+            masks[index] = masks.get(index, 0) | (1 << shift)
+        pairs = list(masks.items())[:limit]
+        expected = [value for pair in pairs for value in pair]
+        words = (word * (len(expected) + 2))()
+        ok = visit(words, len(words), first, count, stride, limit)
+        assert ok == (not overflow or len(pairs) == limit), (first, count, stride, limit)
+        assert list(words) == [*expected, 0, 0], (first, count, stride, limit)
 
 
 def bitmap_words(root):
@@ -210,6 +236,7 @@ def main():
         byte_lanes(root)
         residue_windows(root)
         bitmap_words(root)
+        strided_masks(root)
         byte_sets(root)
         limb_remainders(root)
         exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])

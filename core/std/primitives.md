@@ -391,6 +391,14 @@ boundary words independently. `left` contains `first`, and `right` contains
 upwards and `tail` selects through `stop - 1`. When both edges of a forward
 interval share a word, its mask is `head & tail`.
 
+For evenly spaced bits, use `expand BitmapStridedWords first count stride i mask`.
+The body runs once per touched word. With `first = 62`, `count = 3`
+and `stride = 2`, it sees bit 62 in word zero, then bits 0 and 2 in
+word one. A zero count skips the body. A zero stride with a positive
+count selects the first bit once. If advancing would overflow, the
+operation refuses after visiting the earlier masks. A `break` stops
+before that advance. See the [complete visitor](../tests/integration/integers/strided-bitmap.vive).
+
 Use `expand BitmapAssign cells first stop value` to set or clear an interval
 of bits in 64-bit words. A nonzero value sets the bits. Writes proceed in
 ascending word order. If a word is absent, the operation refuses after

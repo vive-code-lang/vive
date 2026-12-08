@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+pub imports block_steps
 places: word
 
 fragment BitmapEdges first:word stop:word left right head tail
@@ -14,6 +15,32 @@ fragment BitmapWords first:word stop:word index mask local left right head tail
       mask = if index == right then head & tail else head
       head = word.max
       ..body
+
+# Emit one mask per word containing first + i * stride for 0 <= i < count.
+# A zero stride visits first once when count is positive. Advancing past
+# word.max refuses after the body has seen all earlier masks. An early exit
+# ends the unsigned progression at the current word.
+fragment BitmapStridedWords first:word count:word stride:word index mask local ..
+  at remaining gap = first count stride
+  if !gap
+    remaining = min(1 remaining)
+    gap = 1
+  pattern = 1
+  shift = gap
+  while shift < 64
+    pattern |= pattern <<% shift
+    shift *= 2
+  advance = 0
+  while remaining
+    guard advance <= word.max - at
+    at += advance
+    expand ClipBlock take at gap 64 remaining
+    last = (take - 1) * gap
+    index = at / 64
+    mask = ((word.max >> (63 - last)) & pattern) <<% (at & 63)
+    advance = take * gap
+    remaining -= take
+    ..body
 
 # Fill [first, stop) in increasing word order. Only the ends need a read.
 fragment BitmapAssign cells first:word stop:word value:word local left right head tail fill k
