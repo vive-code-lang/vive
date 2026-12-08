@@ -44,7 +44,7 @@ private theorem args (types : TypeNames) (fs : List Field) :
   | cons f fs ih => cases f <;> simp_all [identities,TypeNames.mapField]
 
 theorem renamed (types : TypeNames) (authored : Fields s) : SameMarkers s (types.signature s) :=
-  .lists (lexical authored) (lexical (Linked.bindings authored types)) (args types _).symm
+  .lists (lexical authored) (lexical (Linked.bindings authored types.resolve)) (args types _).symm
     ⟨rfl,((procedureSlot types).map _).symm⟩ ⟨rfl,((procedureSlot types).map _).symm⟩
 
 theorem retyped (types : TypeNames) (p : Procedure) (authored : Fields p.frame) :

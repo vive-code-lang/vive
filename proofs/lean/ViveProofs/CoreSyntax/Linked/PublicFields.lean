@@ -16,8 +16,8 @@ theorem lexical_fields (parsed : Header.Declared ws p) : Fields p.frame := by
   · exact valid_header frame
   · cases provider <;> rename_i frame <;> exact valid_header frame
 
-theorem bindings {xs : List Field} (valid : ∀ f ∈ xs, WellFormed f) (env : TypeNames) :
-    ∀ f ∈ xs.map env.field, WellFormed f := by
+theorem bindings {xs : List Field} (valid : ∀ f ∈ xs, WellFormed f) (ty : String → String) :
+    ∀ f ∈ xs.map (TypeNames.mapField ty), WellFormed f := by
   intro item mem
   obtain ⟨f,source,rfl⟩ := List.mem_map.mp mem
   have ok := valid _ source
@@ -33,7 +33,7 @@ private theorem substituted (env : TypeNames) (sig : d.procedure = some p) (vali
     cases Option.some.inj (sig.symm.trans has)
     exact valid
   · cases Option.some.inj has
-    exact bindings valid (env.shadow p.name)
+    exact bindings valid (env.shadow p.name).resolve
 
 private theorem body (env : TypeNames) (valid : Canonical d) : Canonical (env.coreBody d) := by
   intro q has
