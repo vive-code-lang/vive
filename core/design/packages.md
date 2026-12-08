@@ -838,9 +838,24 @@ Without `order by name`, the first row is `Red`. A group such as
 `(alias_{member} member)` creates two rows with the same cells. Sorting
 places each name independently. Duplicates are errors in either order.
 You can also write `expand Member slot_{i}` inside a loop that binds
-`i`. The [table example](../tests/integration/source_forms/logical_calls.py)
-imports the fragment from another file. All its rows participate in
-sorting and lookup. Later projections and importers see the same rows.
+`i`. All rows supplied by a fragment participate in sorting and lookup.
+Later projections and importers see the same rows. [Imported table example](../tests/integration/source_forms/logical_calls.py)
+
+A fragment invoked in a static catalog can take an indented block. The
+catalog substitutes the enclosing loop's names in the block before
+splicing it into the fragment. For example, `TextRows` in
+`std/catalog_rows` accepts a list of names and byte strings.
+
+```text
+static codes Problem columns message:bytes
+  expand TextRows "Could not allocate " " object!"
+    array "array",
+    stream "stream"
+end
+```
+
+The value of `Problem::array.message` is `"Could not allocate array object!"`.
+Use an empty string for an empty prefix or suffix.
 
 Adding a name can shift the indexes of all names that sort after it.
 Use the original group and wire value when an external identifier must

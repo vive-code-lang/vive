@@ -1591,6 +1591,10 @@ family. To keep the original numbers, bind
 Use `static else` at the same indentation to emit a different row.
 The choice introduces no runtime branch or storage.
 
+To reuse a row pattern, invoke a fragment with `expand` and indent
+its inputs underneath. The fragment receives the rows at its `..body`
+splice after the enclosing selector binds its names. [Generate rows with a shared prefix and suffix](../core/design/packages.md#derive-a-lookup-from-several-code-families)
+
 ### Use local names for related types
 
 When several types in a file share a prefix, list the suffixes once.

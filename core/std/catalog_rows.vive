@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Each row gives a name and a byte string. Add the common text to
+# each string while building a static table or code catalog.
+fragment TextRows prefix suffix
+  static for (key, text) in [
+    ..body
+  ]
+    key (prefix text suffix)

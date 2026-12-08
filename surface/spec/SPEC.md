@@ -1668,7 +1668,9 @@ Use `flags:u16<Event.mask>=0` to select one bit by member name. A `Start` cell s
 
 Give a column a default with `event:u8<Event> = Start` or `cost:u16=40`. A complete positional row supplies every column in declaration order, including defaults. In a shorter row, omit a defaulted cell to use its declared value. An explicit `name: value` overrides the default at the column’s declared position. A required column takes its positional cell. For `columns event:u8<Event> = Start cost:u16 label:bytes = ""`, the row `Begin 40 label: "ready"` supplies the default event and the row `End event: Stop 12` supplies the default label. The complete row `End Stop 12 ""` supplies all three cells explicitly. A row may name a defaulted column once. The compiler restores the full row before checking types, resolving names or selecting a lookup key. In braced declarations, leave a space between `>` and `=`.
 
-An indented `static codes` declaration takes the same header options and an optional column schema. It expands literal rows, statement fragments and nested `static for` loops in order. Each fragment sees the enclosing loop bindings. Its own loops and grouped names expand before sorting and lookup. A loop can bind members or tuples from the same families as a top-level declaration loop, or from an explicit list on its header line. Without columns, each expanded row uses ordinary code numbering. For example, `member=value` inside `static for member value in Color` copies each name and its assigned integer, including gaps. Use braces to combine a binding with part of a name, as in `Hue{kind}::{member}`. Tuple bindings use the same attribute representations as procedure loops. Families used to evaluate a tuple must already be visible in the file. Numeric references in emitted cells follow ordinary import rules.
+An indented `static codes` declaration takes the same header options and an optional column schema. It expands literal rows, statement fragments and nested `static for` loops in order. An indented block after `expand` supplies the fragment’s `..body`. On each visit, the enclosing selector binds its names in both the arguments and the supplied rows. The fragment splices those rows at the marker, including inside a bracketed literal list. Its own selectors then expand in order. Grouped names, sorting and lookup use the resulting members. The same sequence applies to `static table Name =`. [Text rows](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
+
+A loop can bind members or tuples from the same families as a top-level declaration loop, or from an explicit list on its header line. Without columns, each expanded row uses ordinary code numbering. For example, `member=value` inside `static for member value in Color` copies each name and its assigned integer, including gaps. Use braces to combine a binding with part of a name, as in `Hue{kind}::{member}`. Tuple bindings use the same attribute representations as procedure loops. Families used to evaluate a tuple must already be visible in the file. Numeric references in emitted cells follow ordinary import rules.
 
 Use `static let`, `static if` and `static else` among projected rows
 with the same constant expressions as a procedure. A binding is in
@@ -2277,6 +2279,7 @@ column-line = code-column, { code-column }, NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
 projected-name = ( code-name | family-name ), [ "=", ( INT | code-name | family-name ) ] ;
 projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
+              | catalog-call
               | "static", "let", family-parameter, "=", logical-value, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, projected-rows, DEDENT ]
@@ -2340,12 +2343,14 @@ literal-table = "static", "table", IDENT,
                 | "=", NEWLINE, INDENT, generated-rows, DEDENT ) ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;
 generated-rows = generated-row, { generated-row } ;
-generated-row = literal-table-line | fragment-call, NEWLINE
+generated-row = literal-table-line | catalog-call
               | "static", "let", family-parameter, "=", logical-value, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, generated-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, generated-rows, DEDENT ]
               | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
                 NEWLINE, INDENT, generated-rows, DEDENT ;
+(* A caller block supplies rows at the fragment's splice. *)
+catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-local, { [ "," ], fragment-local } ] ;
 fragment-local = family-parameter ;
@@ -2376,7 +2381,8 @@ template-argument = ".." | family-constant | fragment-input | "[", [ static-fami
 family-rows = "..", INT | "..", IDENT | "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
 family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
-                 | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
+                 | "[", NEWLINE, family-lines, ",", NEWLINE, "]"
+                 | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = family-constant, { family-constant } | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.

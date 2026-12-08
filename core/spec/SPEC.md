@@ -336,7 +336,7 @@ The shared reader can substitute a comma-separated input list such as
 or fragment. The receiving declaration or call checks each input at its
 declared type. [Template rules](../../surface/spec/SPEC.md#expand-declarations-at-compile-time)
 
-An imported [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time) carries the logical word arithmetic mode at its definition. A declaration loop in its body uses the visible collections at instantiation and records each generated member at its defining location. A directive within the family changes the mode for subsequent declarations in that instance. The importing module then resumes its own mode. A statement fragment inherits the mode of its expanding procedure. These choices determine the checked or wrapping operations in the generated Core body.
+An imported [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time) carries the logical word arithmetic mode at its definition. A declaration loop in its body uses the visible collections at instantiation and records each generated member at its defining location. A directive within the family changes the mode for subsequent declarations in that instance. The importing module then resumes its own mode. A statement fragment inherits the mode of its expanding procedure. These choices determine the checked or wrapping operations in the generated Core body. In a generated catalog, the enclosing selector binds names in a fragment’s supplied rows before they enter its `..body` splice. Core receives the resulting ordinary members and cells.
 
 A [package template](../design/packages.md#publish-source-templates)
 can accept a literal list of rows. A logical procedure can also name

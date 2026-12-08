@@ -106,8 +106,12 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
   match ← action codes path lines row env previous with
   | none =>
-    let bound := Substitution.instantiate row.origin row.text margin env "  "
-    emit grouped codes path lines env margin tail (out ++ members grouped bound)
+    let bindRow := fun (r : ExpandedRow) => Substitution.instantiate r.origin r.text margin env "  "
+    let bound := bindRow row
+    if FamilyFragment.invokes bound then
+      let (body,rest) := tail.span (fun r => margin < indent r)
+      emit grouped codes path lines env margin rest (out.push bound ++ (body.map bindRow).toArray)
+    else emit grouped codes path lines env margin tail (out ++ members grouped bound)
   | some (_, .binding name value) =>
     emit grouped codes path lines (env.insert name value) margin tail out
   | some (stop, .rows f test) =>
@@ -127,18 +131,29 @@ def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=
     the fragment's own loops over its physical rows, reporting a malformed
     body at its authored site. Generated members identify their invocation. -/
 def contribution (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
-    (row : ExpandedRow) : Except String (Array ExpandedRow) := do
-  unless FamilyFragment.invokes row do return #[row]
-  let prepared : FamilyPass.Prepared := ⟨families,{},false,#[row],Thunk.pure (.ok codes)⟩
+    (row : ExpandedRow) (body : List ExpandedRow) : Except String (Array ExpandedRow) := do
+  let prepared : FamilyPass.Prepared := ⟨families,{},false,(row :: body).toArray,Thunk.pure (.ok codes)⟩
   let some source ← FamilyFragment.finish path prepared | return #[row]
   let lines := (source.source.splitOn "\n").toArray
   let members_ ← (emit grouped codes path lines {} 2 (bodyRows lines 1) #[]).mapError (source.locateError (some path))
   return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
 
+/-- Bind each supplied block to its own invocation after the outer table
+    selectors have run. The ordinary fragment expander owns splicing. -/
+def contribute (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
+    (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
+  let row :: rest := rows | return out
+  if FamilyFragment.invokes row then
+    let (body,next) := rest.span (fun r => indent row < indent r)
+    let fresh ← contribution grouped path families codes row body
+    contribute grouped path families codes next (out ++ fresh)
+  else contribute grouped path families codes rest (out.push row)
+partial_fixpoint
+
 def materialize (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
     (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
   unless rows.any FamilyFragment.invokes do return rows
-  rows.foldlM (fun out row => return out ++ (← contribution grouped path families codes row)) #[]
+  contribute grouped path families codes rows.toList #[]
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
 
