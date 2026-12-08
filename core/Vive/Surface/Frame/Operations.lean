@@ -349,6 +349,14 @@ def VacantOutputs.scan (saved : Option VacantOutputs) (sig : Source.Signature)
     for n in words do names := names.erase (n.splitOn ".").head!
   return ⟨locals.size,body.size,names⟩
 
+/-- Each result binding creates at most one slot after input evaluation.
+    If all the slots are new, none aliases an input. On a backedge these
+    scalars can be cleared when no handler observes their previous values. -/
+def freshScalarTuple (outputs : List Source.Formal) (places : List String) (newSlots : Nat)
+    (scalar : Source.Formal → Bool) : Bool :=
+  places.length >= 2 && newSlots == places.length && Vive.allDistinct places &&
+    outputs.all fun f => !f.live && scalar f
+
 /-- Only new places and untouched vacant scalars or owners can take
     the physical call. A nested field or capture has its own owner. -/
 def directTuple (known : Bool) (ty : Std.HashMap String String) (names : List String)

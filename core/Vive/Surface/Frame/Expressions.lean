@@ -2312,6 +2312,7 @@ mutual
     let callee ← inferResultStorage residents t callee names dests expected
     let formals := callee.frame.formals
     let success := callee.successResults
+    let start := (← get).locals.size
     let mut destinations := #[]
     let mut bound : Std.HashMap String String := {}
     let calls := (← get).calls
@@ -2324,18 +2325,23 @@ mutual
         let n ← d.locate (storage f).ty
         bound := bound.insert f.name n
         destinations := destinations.push n
-    let vacant := Callables.freshResults destinations.toList declared (← get).newlyDeclared
+    let env ← get
+    let targets := destinations.toList
+    let freshTuple := !env.singleVisit && env.recoveryLabel.isNone && env.retryLabel.isNone &&
+      freshScalarTuple success targets (env.locals.size - start) (fun f => env.isScalar (storage f).ty)
+    let reuse := if env.singleVisit then Callables.freshResults targets declared env.newlyDeclared
+      else fun _ => freshTuple
     for f in formals do
       if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
       else
         let place := storage f
-        -- Formal results start vacant. Locals may be declared before or
-        -- after the inputs. A backedge can revisit either destination.
         let st ← get
         let dst := bound[f.name]?.filter fun n => place.direct ||
-          (st.singleVisit && vacant n && st.types[n]?.any (calls.inlineResult place.ty))
+          (reuse n && st.types[n]?.any (calls.inlineResult place.ty))
         let tmp ← match dst with
-          | some n => pure n
+          | some n => do
+            if freshTuple then beginResult t.toSite n place.ty
+            pure n
           | none => resultSlot t.toSite place.ty
         names := names.insert f.name tmp
         fresh := fresh.push (f,tmp)

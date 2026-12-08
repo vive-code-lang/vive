@@ -71,18 +71,27 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
   let storage := fun (f : Source.Formal) =>
     calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word")
       (fun n => (inputs.lookup n).getD n)
+  let start := (← get).program.locals.size
   let destinations ← outs.mapM fun places => do
     unless places.length = callee.successResults.length do throw "result binding arity"
     (callee.successResults.zip places).mapM fun (f, d) => do
       return (f.name, ← d.allocate (storage f).ty)
   let vacants := callee.frame.formals.filter (!·.live)
-  let vacant := Surface.Frame.Callables.freshResults ((destinations.getD []).map Prod.snd) declared (← get).newlyDeclared
+  let st ← get
+  let ctx ← read
+  let results := (destinations.getD []).map Prod.snd
+  let freshTuple := !physical && !st.singleVisit && st.scope.rescue.target.isNone && st.scope.retry.isNone &&
+    Surface.Frame.freshScalarTuple callee.successResults results (st.program.locals.size - start) (fun f => ctx.isScalar (storage f).ty)
+  let reuse := if st.singleVisit then Surface.Frame.Callables.freshResults results declared st.newlyDeclared
+    else fun _ => freshTuple
   let fresh ← vacants.mapM fun f => do
     let place := storage f
     let env ← get
     let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
-      (env.singleVisit && vacant n && env.types[n]?.any (calls.inlineResult place.ty))
-    let slot ← dst.elim (resultSlot site place.ty) pure
+      (reuse n && env.types[n]?.any (calls.inlineResult place.ty))
+    let slot ← dst.elim (resultSlot site place.ty) fun n => do
+      if freshTuple then beginResult site n place.ty
+      pure n
     return (f.name, slot)
   return ⟨callee, inputs, fresh, destinations⟩
 

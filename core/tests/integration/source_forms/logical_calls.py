@@ -169,15 +169,22 @@ private fn choose k -> low high
 private fn advance(edit row:Pair)
   place ..row
   split(high, ..)?
+private fn accumulate n =>
+  sum = 0
+  for i in ..n
+    split(i, ..)?
+    high++
+    sum += low + high
+  sum
 fn caller seed -> first second third
   let low high
   k = seed +% 1
   choose(..)?
   row := Pair(low high)
   advance(edit row)?
-  return low row.low row.high
+  return accumulate(low)?, row.low, row.high
 """, [WORD])
-    assert observe(fn, 2) == (3, 4, 5)
+    assert observe(fn, 2) == (12, 4, 5)
     assert observe(fn, 3) == (0, 1, 2)
     check_framed(work)
 
