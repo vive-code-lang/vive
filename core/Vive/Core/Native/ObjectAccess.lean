@@ -102,6 +102,7 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     return r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){(" ++ ptr ++ " *)" ++ data ++ ", " ++ count ++ "}; " ++ go yes
   | .restore .. => return go yes
   | .fill dst src n =>
+    if e.writtenPrefixes.get.contains pc then return go yes
     if let some init := zero? e pc dst yes then return init
     return s!"for (size_t i = 0; i < {n}; ++i) {r dst}.data[i] = {r src}; " ++ go yes
   | .view dst src off count opening =>

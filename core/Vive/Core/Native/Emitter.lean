@@ -3,6 +3,7 @@ import Vive.Core.Optimize.BooleanMasks
 import Vive.Core.Optimize.RecordFields.Exchange
 import Vive.Core.Optimize.RecordFields.Transfers
 import Vive.Core.Optimize.ZeroConstruction
+import Vive.Core.Optimize.Initialization.Prefix
 import Vive.Core.Optimize.ResultTables
 import Vive.Core.Native.Module
 import Vive.Core.Optimize.Workers
@@ -73,6 +74,7 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
   masks : Thunk BooleanMasks.Table := Thunk.mk fun _ => BooleanMasks.choices proc maskProducers.get.2
   zeroConstructions : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => ZeroConstruction.sites proc
   callViews : Thunk (Std.HashSet Nat) := Native.callViews proc
+  writtenPrefixes : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => Initialization.Prefix.sites proc graph.records
   arrayTransfers : Thunk RecordFields.ArraySites := Thunk.mk fun _ => RecordFields.arrayTransfers proc.graph
   slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length

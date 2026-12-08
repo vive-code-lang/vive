@@ -803,6 +803,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let length := match ← e.typeAt i with | .array n _ => toString n | _ => r i ++ ".len"
     let unchanged := if t matches .named .. then e.unchangedFields.get.getD pc {} else {}
     let condition := a idx ++ " < " ++ length
+    if e.writtenPrefixes.get.contains pc then
+      return guarded condition (e.layout.transfer t cell (r elem))
     if unchanged.isEmpty then
       if let some value := snapshotWrite? e t cell (r elem) true then return guarded condition value
     return guarded condition (← e.layout.exchange e.graph t cell (r elem) unchanged)

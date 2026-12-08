@@ -35,9 +35,9 @@ inductive Evidence (α : Type) where
 
 /-- Check each distinct predecessor obligation once. Loops preserve a fact
 when every entry establishes it and every traversed backedge preserves it. -/
-def Paths.prove [BEq α] [Hashable α] (p : Paths) (pc : Nat) (requirement : α)
+def Paths.proveAll [BEq α] [Hashable α] (p : Paths) (requirements : List (Nat × α))
     (entry : α → Bool) (transfer : Nat → α → Incoming → Evidence α) : Bool := Id.run do
-  let mut work := [(pc,requirement)]
+  let mut work := requirements
   let mut seen : Std.HashSet (Nat × α) := {}
   let mut remaining := 8*p.incoming.size+1
   while !work.isEmpty do
@@ -55,5 +55,9 @@ def Paths.prove [BEq α] [Hashable α] (p : Paths) (pc : Nat) (requirement : α)
       | .unknown => return false
       | .prior src before => work := (src,before) :: work
   return true
+
+def Paths.prove [BEq α] [Hashable α] (p : Paths) (pc : Nat) (requirement : α)
+    (entry : α → Bool) (transfer : Nat → α → Incoming → Evidence α) : Bool :=
+  p.proveAll [(pc,requirement)] entry transfer
 
 end Vive.Core.Loops.Storage

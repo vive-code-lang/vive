@@ -24,6 +24,45 @@ Ordinary compilation drops the trace after validation.
 
 For a retained check, inspect the guaranteed gap on each incoming edge. A null gap means the solver has no certified lower bound for that pair. With `--json`, the report includes the required inequality, the producer of the proof and the solver's certificate, edge and visit counts. Requesting extra projections can increase memory use. See the [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 
+## Build a batch before reading its prefix
+
+The native worker can skip a repeated initializer on a private fixed array.
+In this Surface example the producer can stop early, and the consumer reads
+exactly the elements the producer wrote.
+
+```vive
+defaults word wrapping
+struct Item value tag
+
+fn probe(n stop:word) =>
+  let batch:Item[128] = ..0
+  count = 0
+  while count < n
+    if count == stop break
+    item := Item(count + n, count ^ stop)
+    batch[count] = item
+    count++
+  sum = 0
+  for item in batch over ..count
+    sum += item.value + item.tag
+  sum
+```
+
+For `probe(5, 2)` the loop writes two items and returns 16. For `probe(5, 0)`
+it returns zero without touching the array. The optimizer follows each
+`index < count` guard backwards. Setting `count` to zero establishes an
+empty prefix. An increment extends it when every path to that increment
+comes through the successful store at the previous count. The store must
+immediately discard the displaced value. In the resulting C, the assignment
+writes the new item directly and the original bounds checks still select
+the success or refusal edge.
+
+This requires forgettable storage with an unpadded layout and private homes
+for the array, cursor and exchanged item. A hole, a read past the written
+prefix, an escaping array or a retained old item preserves the fill. All
+readers of the array share one backward traversal. The planner selects the
+fill and the corresponding stores together. [Planner](../Vive/Core/Optimize/Initialization/Prefix.lean), [control-flow examples](../tests/unit/LoopInitializedPrefix.lean)
+
 ## Select a stage or worker
 
 Use `--at` with a program counter (PC), source location or instruction fragment. Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
