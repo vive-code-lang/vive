@@ -53,11 +53,11 @@ def valueRow (ts : Array Token) (start stop : Nat) :=
   start < stop && Rows.stop ts start >= stop && value ts start stop (call := true)
 
 /-- Arrows in arguments belong to the call itself. -/
-def delimiter? (ts : Array Token) (start stop : Nat) : Option Nat := Id.run do
+def delimiter? (ts : Array Token) (start stop : Nat) (marker := "=>") : Option Nat := Id.run do
   let mut depth := 0
   for i in [start:stop] do
     let text := ts[i]!.text
-    if depth == 0 && text == "=>" then return some i
+    if depth == 0 && text == marker then return some i
     if text == "(" || text == "[" then depth := depth + 1
     else if text == ")" || text == "]" then depth := depth - 1
   return none

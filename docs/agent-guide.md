@@ -308,7 +308,7 @@ fn odds(start, stop) =>
 
 - Indent under `if test`. Align `else` with `if`. Inline use `if test then x += 1`. Before `break`, `continue`, `fail` or `return` omit `then`.
 - `if test then x else y` selects a value. Standalone `test => a, b` returns on true. An anonymous result can end in a fallback expression. Final `f(x)?` drops partial results on refusal.
-- Under `dst[i] =`, the first true row checks the index, assigns and **continues**. Without a match or final `_ =>`, even the index is skipped. Initialize fresh places on every path to a read.
+- `dst[i] |= active => mask` updates and **continues**. When `active` is false, it skips both the index and the value. For several alternatives, indent them under `dst[i] =` or `dst[i] |=`. The first match wins. Use a final `_ =>` if a fresh place needs a value on every path.
 - `match` on integers or byte strings groups alternatives with `|`. Fall through by default or use `_ => fail`. Indent assignments and calls without results **below** `Tag =>`. Quoted arms match whole strings including embedded zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `repeat n` needs no index. `repeat` with a child block and matching `until done` runs at least once. Backwards, start at n and decrement under `while i > 0` before indexing.

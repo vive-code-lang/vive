@@ -206,15 +206,16 @@ cleanup follow the same rules as a written return. In a `match`, the
 outer rows select patterns and each arm can contain return rules.
 [Located return rules](../../proofs/lean/ViveProofs/Parser/Layout/ResultRules.lean) · [Effectful conditions and outcomes](../../core/tests/integration/source_forms/ordered_value.vive)
 
-An ordinary assignment can introduce an ordered group with `destination =`
-at the end of the line. Each indented row has the form `condition => values`.
-The first true condition performs its ordinary assignment, including
-the destination's index checks, conversions and any refusal. A refusal
-takes the surrounding handler. When every condition is false, execution
-reaches the following statement with the destination in its prior state.
-A final `_ => values` supplies the assignment on that path. A fresh
-place must be initialized on every path that reaches a read. Braced
-bodies use `destination = { condition => values; _ => values; }`.
+An assignment or update accepts one rule on its header line or a group of
+indented rules. For example, `flags |= active => mask` tests `active` and,
+if true, performs `flags |= mask`. The first true condition selects the
+ordinary store, including the destination's index checks, conversions and
+any refusal. A refusal takes the surrounding handler. If every condition
+is false, execution continues with the destination in its prior state.
+A final `_ => values` supplies the assignment on that path. A fresh place
+must be initialized on every path that reaches a read. Braced bodies use
+`destination = condition => values;` or
+`destination = { condition => values; _ => values; }`.
 [Ordered assignments](../SYNTAX.md#assign-the-first-matching-value) · [Located stores](../../proofs/lean/ViveProofs/Parser/Layout/AssignmentRules.lean)
 
 A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
@@ -2486,9 +2487,11 @@ logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", 
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 assignment-destination = destination-names | frame-place, { ",", frame-place } ;
 assignment-rule = ( "_" | logical-condition ), "=>", logical-results ;
-ordered-assignment = assignment-destination, "=", NEWLINE, INDENT,
-                     assignment-rule, NEWLINE, { assignment-rule, NEWLINE }, DEDENT ;
-braced-assignment = assignment-destination, "=", "{", assignment-rule, ";", { assignment-rule, ";" }, "}" ;
+assignment-head = assignment-destination, "=" | frame-place, ( numeric-op | "." ), "=" ;
+ordered-assignment = assignment-head, ( assignment-rule, NEWLINE
+                   | NEWLINE, INDENT, assignment-rule, NEWLINE, { assignment-rule, NEWLINE }, DEDENT ) ;
+braced-assignment = assignment-head, ( assignment-rule, ";"
+                  | "{", assignment-rule, ";", { assignment-rule, ";" }, "}" ) ;
 (* Only the last row may supply the unconditional '_' fallback. *)
 conditional-rule = logical-condition, "=>", logical-results ;
 (* The final value belongs to an anonymous single-result declaration,

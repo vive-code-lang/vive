@@ -69,9 +69,12 @@ theorem assignment_forward (ts : Array Token) (i last : Nat) : last ≤ assignme
   · exact Rows.indented_forward _ _ _
   · exact Nat.le_refl _
 
+def ordinaryRow (ts : Array Token) (i stop last : Nat) :=
+  stop == last && (AssignmentRules.foldedHead? ts i last).isNone
+
 def renderRegion (path : String) (ts : Array Token) (codes : Codes) (enabled : Bool)
     (i stop : Nat) (row : Nat × Bool) : Except String Emission := do
-  if stop == row.1 then return ← render path ts codes i stop row.2
+  if ordinaryRow ts i stop row.1 then return ← render path ts codes i stop row.2
   let raw := ts.extract i stop
   let group ← if enabled then codes.resolve path raw else pure raw
   AssignmentRules.indented path group

@@ -31,7 +31,7 @@ theorem advances (ts : Array Token) (braced : Bool) (i : Nat) (h : i+1 < ts.size
 
 /-- An assignment ending at the line boundary introduces ordered value rows. -/
 def assignmentHead (ts : Array Token) (start last : Nat) :=
-  start+1 < last && ts[last-1]!.text == "=" && !Layout.Line.updates.contains ts[last-2]!.text
+  start+1 < last && ts[last-1]!.text == "="
 
 /-- Remember the indentation of active match arms. Their own child
     rows can return a value, just like a loop or a procedure body. -/

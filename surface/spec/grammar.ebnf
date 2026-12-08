@@ -302,9 +302,11 @@ logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", 
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 assignment-destination = destination-names | frame-place, { ",", frame-place } ;
 assignment-rule = ( "_" | logical-condition ), "=>", logical-results ;
-ordered-assignment = assignment-destination, "=", NEWLINE, INDENT,
-                     assignment-rule, NEWLINE, { assignment-rule, NEWLINE }, DEDENT ;
-braced-assignment = assignment-destination, "=", "{", assignment-rule, ";", { assignment-rule, ";" }, "}" ;
+assignment-head = assignment-destination, "=" | frame-place, ( numeric-op | "." ), "=" ;
+ordered-assignment = assignment-head, ( assignment-rule, NEWLINE
+                   | NEWLINE, INDENT, assignment-rule, NEWLINE, { assignment-rule, NEWLINE }, DEDENT ) ;
+braced-assignment = assignment-head, ( assignment-rule, ";"
+                  | "{", assignment-rule, ";", { assignment-rule, ";" }, "}" ) ;
 (* Only the last row may supply the unconditional '_' fallback. *)
 conditional-rule = logical-condition, "=>", logical-results ;
 (* The final value belongs to an anonymous single-result declaration,

@@ -11,6 +11,9 @@ private fn classify(edit value seen, input)
   value =
     tested(edit seen, 1, input & 1)? => publish(edit seen, input & 2)?
     tested(edit seen, 2, input & 4)? => seen + 10
+  value |=
+    input & 8 => publish(edit seen, input & 16)?
+    input & 16 => 64
 fn caller input -> value seen complete
   value seen complete = 17 0 0
   if try classify(value seen input)

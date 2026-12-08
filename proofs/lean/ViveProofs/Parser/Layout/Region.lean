@@ -1,16 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Rendering
 
-/-! The physical header either forms a complete ordinary line, or
-    heads a strictly deeper group of ordered assignments. -/
+/-! The logical header forms an ordinary line or introduces ordered
+    assignments, beginning on the header itself or on the following row. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout
 
 inductive Region (path : String) (ts : Array Token) (codes : Frame.Codes) (enabled : Bool)
     (i j : Nat) (e : Emission) : Prop where
-  | ordinary (line : Printed path ts codes enabled i j e) (single : assignmentEnd ts i j = j)
-  | assigned (line : Line ts i k) (stop : assignmentEnd ts i k = j) (more : j ≠ k)
+  | ordinary (line : Printed path ts codes enabled i j e) (single : assignmentEnd ts i j = j ∧ ordinaryRow ts i j j)
+  | assigned (line : Line ts i k) (stop : assignmentEnd ts i k = j) (more : ¬ordinaryRow ts i j k)
       (input : Resolved codes path enabled (ts.extract i j) group)
       (ready : Frame.Logical.AssignmentRules.indented path group = .ok e)
 
@@ -19,7 +19,7 @@ theorem Region.progress (s : Region path ts codes enabled i j e) (live : i+1 < t
   | ordinary line _ => exact line.extent.progress live
   | assigned line stop _ _ _ => rw [←stop]; exact Nat.lt_of_lt_of_le (line.progress live) (assignment_forward _ _ _)
 
-private theorem chosen (diff : j ≠ k) : renderRegion path ts codes enabled i j (k,hit) = .ok e ↔
+private theorem chosen (diff : ¬ordinaryRow ts i j k) : renderRegion path ts codes enabled i j (k,hit) = .ok e ↔
     ∃ group, Resolved codes path enabled (ts.extract i j) group ∧
       Frame.Logical.AssignmentRules.indented path group = .ok e := by
   cases enabled <;> simp [renderRegion,diff,←resolved_iff,bind_result,pure_bind]
@@ -34,21 +34,23 @@ theorem region_iff (live : i+1 < ts.size) :
   | mk k hit =>
     obtain ⟨extent,_⟩ := (scan_iff (by omega)).mp eq
     simp only [eq] at old
-    by_cases same : j = k
-    · simp only [renderRegion,beq_iff_eq,same,↓reduceIte,bind_pure]
+    by_cases same : ordinaryRow ts i j k
+    · have eq : j = k := eq_of_beq (Bool.and_eq_true_iff.mp same).1
       subst k
+      simp only [renderRegion,same,↓reduceIte,bind_pure]
       constructor
       · rintro ⟨s,h⟩
-        exact .ordinary (old.mp ⟨rfl,h⟩) s
+        exact .ordinary (old.mp ⟨rfl,h⟩) ⟨s,same⟩
       · rintro (⟨line,s⟩|⟨l,_,more,_,_⟩)
-        · exact ⟨s,(old.mpr line).2⟩
-        · exact (more (extent.unique l)).elim
+        · exact ⟨s.1,(old.mpr line).2⟩
+        · exact (more (by rwa [←extent.unique l])).elim
     · rw [chosen same]
       constructor
       · rintro ⟨s,g,h,r⟩
         exact .assigned extent s same h r
-      · rintro (⟨line,_⟩|⟨l,s,_,h,r⟩)
-        · exact (same (extent.unique line.extent).symm).elim
+      · rintro (⟨line,s⟩|⟨l,s,_,h,r⟩)
+        · rw [extent.unique line.extent] at same
+          exact (same s.2).elim
         · have := extent.unique l
           rw [this]
           exact ⟨s,_,h,r⟩

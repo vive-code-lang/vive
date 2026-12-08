@@ -498,9 +498,10 @@ arm can use a return rule. See the [example with effects](../core/tests/integrat
 
 ### Assign the first matching value
 
-Put the common destination before `=` and indent each condition with
-the value it assigns. A true condition makes the assignment and ends
-the group. Execution resumes at the following statement.
+An assignment or update can take a guarded value on the same line.
+`flags |= active => mask` checks `active` before updating `flags`.
+For several alternatives, indent the rules under the same destination.
+The first true condition selects a value and ends the group.
 
 ```vive
 places: word

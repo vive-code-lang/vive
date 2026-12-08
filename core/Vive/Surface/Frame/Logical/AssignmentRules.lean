@@ -21,7 +21,9 @@ def operands (ts : Array Token) (arm : Arm last) :=
 
 def body (path : String) (ts : Array Token) (braced : Bool) (dst : Array Token) (arm : Arm last) :
     Except String (Array Token) := do
-  if braced then return dst ++ ts.extract (arm.arrow+1) (last+1)
+  if braced then
+    let store := Layout.Line.update (dst ++ ts.extract (arm.arrow+1) last)
+    return store ++ ts.extract last (last+1)
   let e ← Layout.emit path (dst ++ operands ts arm) false
   return e.write #[]
 
@@ -88,8 +90,18 @@ def rows (path : String) (ts : Array Token) (braced : Bool) (dst : Array Token)
 termination_by ts.size-i
 decreasing_by omega
 
+/-- A single rule can start just after the assignment operator on its
+    header line. Arrows inside arguments belong to those arguments. -/
+def foldedHead? (ts : Array Token) (i last : Nat) : Option Nat := do
+  let arrow ← Terminal.delimiter? ts i last
+  Terminal.delimiter? ts i arrow "="
+
+def headerEnd (line : Array Token) : Nat :=
+  let last := endRow line false 0
+  if let some eq := foldedHead? line 0 last then eq+1 else last
+
 def indented (path : String) (line : Array Token) : Except String Layout.Emission := do
-  let header := endRow line false 0
+  let header := headerEnd line
   let start := nextRow line false header
   let (_,written) ← rows path line false (line.extract 0 header) start start false #[]
   return ⟨written,.complete⟩
@@ -106,6 +118,12 @@ def walk (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
       let (finish,words) ← rows path ts true (ts.extract i last) next next false #[]
       let rest := max next finish
       return ← walk path ts rest rest (out ++ ts.extract copied i ++ words)
+    if let some eq := foldedHead? ts i last then
+      let start := eq+1
+      if let some arm ← arm? path ts true start start last false then
+        let store ← body path ts true (ts.extract i start) arm
+        let words := branch ts true arm store
+        return ← walk path ts next next (out ++ ts.extract copied i ++ words)
     walk path ts next copied out
   else return if copied == 0 then ts else out ++ ts.extract copied ts.size
 termination_by ts.size-i

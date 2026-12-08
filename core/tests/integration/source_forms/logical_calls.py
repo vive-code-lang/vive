@@ -1157,6 +1157,9 @@ def check_ordered_assignment(work):
     assert observe(update, 1) == (17, 5, 0)
     assert observe(update, 4) == (13, 3, 1)
     assert observe(update, 7) == (99, 5, 1)
+    assert observe(update, 8) == (17, 7, 0)
+    assert observe(update, 16) == (81, 3, 1)
+    assert observe(update, 24) == (115, 7, 1)
 
 
 def check_indexed_assignment(work):
@@ -1165,6 +1168,8 @@ private fn store(edit cells:word[1], i, flag)
   cells[i] =
     static for n in [1 2]
       flag == n => 22 + n
+  cells[i] |= (flag ==
+               3) => 2
 fn caller i flag -> cell accepted extra
   let cells:word[1] = ..0
   cells[0] = 5
@@ -1179,6 +1184,8 @@ fn caller i flag -> cell accepted extra
     assert observe(index, 0, 1) == (23, 1, 9)
 
     assert observe(index, 0, 2) == (24, 1, 9)
+    assert observe(index, 0, 3) == (7, 1, 9)
+    assert observe(index, 1, 3) == (5, 0, 9)
 
 
 def check_braced_assignment(work):
@@ -1189,11 +1196,15 @@ fn caller(x:word) -> a:word, b:word, c:word {
     _ => 9, 7;
   }
   c = a;
+  c = x == 2 => b;
+  c ^= { x == 2 => 1; x == 3 => 3; }
 }
 """, [WORD])
     check_framed(work)
     assert observe(pair, 0) == (9, 7, 9)
     assert observe(pair, 1) == (1, 2, 1)
+    assert observe(pair, 2) == (9, 7, 6)
+    assert observe(pair, 3) == (9, 7, 10)
 
     invalid = work / "bad.vive"
     for body, message in [
