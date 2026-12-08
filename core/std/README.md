@@ -480,6 +480,19 @@ You can pass a checked function of your own and use a different type
 for the state, as in [this record example](../tests/integration/packages/record-client.vive).
 The compiler knows the operation at each call site.
 
+You can supply a block size as the last argument to `ViewFold`.
+Use this when adjacent values form natural groups of a fixed size.
+
+```vive
+instantiate ViewFold peak word word max 8
+```
+
+`peak(values, seed)?` visits full blocks of eight, then the remaining
+items. It passes the result of each block to the next without changing
+the order of operations. The compiler sees the same item count on
+every full block. Omitting the size or setting it to zero leaves one
+loop over the whole view.
+
 ### Reduce several rows together
 
 Use `FoldRows` from the same module when several reductions visit

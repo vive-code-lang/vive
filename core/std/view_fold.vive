@@ -2,11 +2,26 @@
 imports byte_layouts
 
 # Fold in view order, returning the seed for an empty view.
-family ViewFold name Item State combine
-  private fn name values:view<Item>, val seed:State -> :State
-    for value in values
-      seed .= combine(value)?
-    return seed
+fragment FoldItems values seed combine local value
+  for value in values
+    seed .= combine(value)?
+
+family ViewFold name Item State combine width=0
+  static if width
+    private fn {name}_chunk values:view<Item>, val seed:State -> :State
+      expand FoldItems values seed combine
+      return seed
+    private fn name values:view<Item>, val seed:State -> :State
+      values.len == width => {name}_chunk(values[..width], seed)?
+      let pos:word = 0
+      while values.len - pos >= width
+        seed = {name}_chunk(values[pos,width], seed)?
+        pos += width
+      {name}_chunk(values[pos..], seed)?
+  static else
+    private fn name values:view<Item>, val seed:State -> :State
+      expand FoldItems values seed combine
+      return seed
 
 # Seed each named accumulator at offset zero, then visit the rows in order.
 fragment FoldRows rows first stop step acc row at seed local {index}

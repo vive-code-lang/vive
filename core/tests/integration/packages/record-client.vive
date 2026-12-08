@@ -104,7 +104,7 @@ private fn append_digit(prefix, row:Cell) -> value
   guard row.stamp < 10
   return prefix * 10 + word(row.stamp)
 
-instantiate ViewFold digits Cell word append_digit
+instantiate ViewFold digits Cell word append_digit 2
 
 fn read_digits(count) -> value
   let rows:array<Cell,3> = ..0
