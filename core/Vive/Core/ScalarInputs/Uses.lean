@@ -96,19 +96,6 @@ private def worker (q : CheckedProc) : Worker :=
   { follow := fun i e todo => q.code.foldl (forward i e) todo
     valid := fun xs i => eligible q i && q.code.all (permits xs i) }
 
-private def allowedSlots (slots : Array Slot) (q : CheckedProc) :=
-  if q.decl.nativeLeaf.isSome || q.decl.isMethod then eligible q
-  else fun i => slots[i]?.any fun a => a.live && a.ty.isScalar
-
-private theorem slots_eq (q : CheckedProc) : allowedSlots q.decl.args.toArray q = eligible q := by
-  unfold allowedSlots
-  split
-  · rfl
-  · rename_i h
-    simp only [Bool.or_eq_true,not_or] at h
-    funext i
-    simp [eligible,h.1,h.2]
-
 /-- Number each call once. Non-call instructions retain their original
     preservation test, including operations without a known write set. -/
 private def indexedWorker (q : CheckedProc) : Worker :=
@@ -120,7 +107,7 @@ private def indexedWorker (q : CheckedProc) : Worker :=
     valid := fun xs i => allowedSlots slots q i && ((uses.getD i []).all (allowed xs) && rest.all (permits xs i)) }
 
 private theorem worker_eq (q : CheckedProc) : indexedWorker q = worker q := by
-  simp only [indexedWorker,worker,index_eq,slots_eq,next_all,allows_all,Array.foldl_toList,Array.all_toList]
+  simp only [indexedWorker,worker,index_eq,allowedSlots_eq,next_all,allows_all,Array.foldl_toList,Array.all_toList]
 
 /-- Materialize only the procedures visited by the forwarding search. -/
 abbrev Index := Std.HashMap String (Thunk Worker)

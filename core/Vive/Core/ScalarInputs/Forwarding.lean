@@ -32,6 +32,20 @@ def eligible (callee : CheckedProc) (i : Nat) : Bool :=
       (s.ty.isScalar && callee.decl.interfaceMember.isSome && callee.decl.requiredReadOnly.contains i))
   else (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
 
+/-- Index ordinary formals once when checking a group of positions. -/
+def allowedSlots (slots : Array Slot) (q : CheckedProc) :=
+  if q.decl.nativeLeaf.isSome || q.decl.isMethod then eligible q
+  else fun i => slots[i]?.any fun a => a.live && a.ty.isScalar
+
+theorem allowedSlots_eq (q : CheckedProc) : allowedSlots q.decl.args.toArray q = eligible q := by
+  unfold allowedSlots
+  split
+  · rfl
+  · rename_i h
+    simp only [Bool.or_eq_true,not_or] at h
+    funext i
+    simp [eligible,h.1,h.2]
+
 def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
   eligible callee i && callee.code.all (keeps i)
 

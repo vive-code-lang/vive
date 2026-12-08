@@ -6,7 +6,9 @@ namespace Vive.Core.ScalarInputs
 abbrev WordSlots := Array (Option (List Formal))
 
 def initial (proc : CheckedProc) : WordSlots :=
-  (proc.decl.args.zipIdx.map fun (arg,i) => if arg.ty == .word && eligible proc i then some [] else none).toArray
+  let args := proc.decl.args.toArray
+  let allowed := allowedSlots args proc
+  args.mapIdx fun i arg => if arg.ty == .word && allowed i then some [] else none
 
 @[inline] def pass (name : String) (window : Nat → Bool) (slots : WordSlots) (pos : Nat × Nat) :=
   let (a,j) := pos
@@ -66,25 +68,25 @@ private theorem calls_eq (slots : List Nat) (actuals : List (Nat × Nat)) (allow
     · simpa [present] using h a present (a,j) hp
     · simp [present]
 
-private def primitiveGroup (slots : List Nat) (op : Op) : Bool :=
+private def primitiveGroup (slots : List Nat) (members : Std.HashSet Nat) (op : Op) : Bool :=
   match written true op with
-  | some changed => changed.all fun i => !slots.contains i
+  | some changed => changed.all fun i => !members.contains i
   | none => slots.all fun i => SlotUse.disjoint i op
 
 private theorem primitiveGroup_eq (slots : List Nat) (op : Op) :
-    primitiveGroup slots op = slots.all (fun i => primitiveKeeps i op) := by
+    primitiveGroup slots (.ofList slots) op = slots.all (fun i => primitiveKeeps i op) := by
   cases found : written true op with
   | none => simp only [primitiveGroup,primitiveKeeps,found]
-  | some changed => simpa only [primitiveGroup,primitiveKeeps,found] using disjoint_eq changed slots
+  | some changed => simpa only [primitiveGroup,primitiveKeeps,found,Std.HashSet.contains_ofList] using disjoint_eq changed slots
 
-private def permitsGroup (formals : Std.HashSet Formal) (slots : List Nat) : Instr → Bool
+private def permitsGroup (formals : Std.HashSet Formal) (slots : List Nat) (members : Std.HashSet Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
-    !slots.contains a || (formals.contains (name,j) && !windows.any (·.position == j))
-  | .step op .. => primitiveGroup slots op
+    !members.contains a || (formals.contains (name,j) && !windows.any (·.position == j))
+  | .step op .. => primitiveGroup slots members op
   | _ => true
 
 private theorem permitsGroup_eq (formals : List Formal) (slots : List Nat) (instr : Instr) :
-    permitsGroup (.ofList formals) slots instr = slots.all (fun i => permits formals i instr) := by
+    permitsGroup (.ofList formals) slots (.ofList slots) instr = slots.all (fun i => permits formals i instr) := by
   cases instr with
   | step op yes no =>
     cases op <;> simp only [permitsGroup,permits]
@@ -98,7 +100,9 @@ private theorem permitsGroup_eq (formals : List Formal) (slots : List Nat) (inst
 private def validatesGroup (workers : Std.HashMap String CheckedProc) (formals : Std.HashSet Formal)
     (group : String × List Nat) : Bool :=
   group.2.isEmpty || (workers[group.1]?).any fun proc =>
-    group.2.all (eligible proc) && proc.code.all (permitsGroup formals group.2)
+    let allowed := allowedSlots proc.decl.args.toArray proc
+    let members := Std.HashSet.ofList group.2
+    group.2.all allowed && proc.code.all (permitsGroup formals group.2 members)
 
 private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : String) (positions : List Nat) :
     validatesGroup p.proceduresByName (.ofList formals) (name,positions) =
@@ -111,7 +115,7 @@ private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : 
     | none => simp only [validates,found,Option.any_none,List.all_cons,Bool.false_and]
     | some proc =>
       apply Bool.eq_iff_iff.mpr
-      simp only [validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq]
+      simp only [validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq,allowedSlots_eq]
       exact ⟨fun ⟨allowed,kept⟩ i hi => ⟨allowed i hi,fun pc hpc => kept pc hpc i hi⟩,
         fun each => ⟨fun i hi => (each i hi).1,fun pc hpc i hi => (each i hi).2 pc hpc⟩⟩
 
