@@ -58,7 +58,7 @@ When the final size is known, `rows.vector_grow_to(stop, seed)?`
 preserves the live prefix and fills any new cells with `seed`. If
 `stop` exceeds capacity, the call reserves exactly `stop` cells.
 A shorter request preserves the current length.
-`rows.vector_resize(stop, seed)?` sets the length to `stop`, keeping
+`rows.vector_resize_to(stop, seed)?` sets the length to `stop`, keeping
 the prefix, discarding any excess, and filling new elements with `seed`.
 For incremental growth,
 `vector_push` reserves geometrically.

@@ -684,9 +684,9 @@ fn small_rows() -> result:word
   # Shrink within retained capacity, then fill the new tail on expansion.
   using source:Vector<Interval> = ..0
   seed := Interval(5 9)
-  if !try vector_resize source 2 seed return 1
-  source.vector_resize(1 seed)?
-  source.vector_resize(2, Interval(14 16))?
+  if !try vector_resize_to source 2 seed return 1
+  source.vector_resize_to(1 seed)?
+  source.vector_resize_to(2, Interval(14 16))?
   using single:SmallBuffer<Interval> = ..0
   single.small_assign(source[..1])?
   check_prefix(&single, 1)?

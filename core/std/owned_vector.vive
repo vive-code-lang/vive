@@ -108,7 +108,7 @@ fn grow_to<T>(vec, stop, value:T)
   extend_to(edit vec, stop, value)?
 
 # Keep exactly stop initialized elements, retaining spare capacity.
-fn resize<T>(vec, stop, value:T)
+fn resize_to<T>(vec, stop, value:T)
   if stop < vec.len then truncate(edit vec, stop)?
   else grow_to(edit vec, stop, value)?
 
