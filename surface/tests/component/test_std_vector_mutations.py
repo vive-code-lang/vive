@@ -30,8 +30,7 @@ class StandardVectorMutations(unittest.TestCase):
             self.assertTrue(row['public'])
             self.assertEqual(row['type_params'], [])
             parameters = [{'type': 'Vector<word>', 'name': 'vec', 'mode': 'edit'},
-                          {'type': 'word', 'name': 'index',
-                           'mode': 'read' if name == 'insert' else 'edit'}]
+                          {'type': 'word', 'name': 'index', 'mode': 'read'}]
             if name == 'insert':
                 parameters.append({'type': 'word', 'name': 'item', 'mode': 'take'})
                 self.assertEqual(row['success'], [])
@@ -63,7 +62,7 @@ class StandardVectorMutations(unittest.TestCase):
                     parameters = [['vec', 'std.vector.Vector'], ['index', 'std.vector.Count']]
                     if name == 'insert': parameters.append(['item', 'std.vector.Value'])
                     self.assertEqual(fn['parameters'], parameters)
-                    # Core edit-index/take-item never grant Source scalar mutation.
+                    # The caller lends its vector and keeps its scalar inputs.
                     self.assertEqual(fn['access'], {'vec': 'edit'})
                     result = ['std.vector.Done', 'std.vector.Refused'] if name == 'insert' else [
                         'std.vector.Value', 'std.vector.Empty']

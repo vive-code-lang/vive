@@ -123,6 +123,9 @@ class MutableByteWindows(unittest.TestCase):
                 self.assertIn(':mutbytes', self.emit(checked, 'run', style)[0])
 
     def test_new_refusals_do_not_grant_stored_or_readonly_descriptors(self):
+        # Chaining is valid expression syntax. The second window lacks
+        # the incoming root required by the callee.
+        current = {'R02-returned-window': 'S_TYPE', 'R06-chained-window-value': 'S_VIEW'}
         for row in self.cases['source_refusals']:
             if row['id'] == 'R04-multiple-edit-roots':
                 with self.checked(row['source']): pass
@@ -131,7 +134,7 @@ class MutableByteWindows(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(row['source']):
                         pass
-                self.assertEqual(caught.exception.code, 'S_TYPE' if row['id']=='R02-returned-window' else row['proposed_code'])
+                self.assertEqual(caught.exception.code, current.get(row['id'], row['proposed_code']))
 
     def test_context_keeps_mutable_roles_and_closed_helper_dependencies(self):
         with self.checked() as checked:
