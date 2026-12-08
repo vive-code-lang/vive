@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import Vive.Compiler.Package.Recipes
+import ViveProofs.Packages.Slice
 import ViveProofs.Cost.Materialization.Templates
 import ViveProofs.Examples
 import ViveProofs.Expressions
@@ -124,11 +124,13 @@ run_cmd
   let req : LinkRequest := {
     packages := []
     exports := [{name := "root", symbol := "entry"},{name := "leaf", symbol := "helper", host := false}] }
-  discard <| IO.ofExcept (req.compile [p])
-  let worker := {req with selection := some ⟨["leaf"],[symbol],[symbol],[]⟩}
+  let full ← IO.ofExcept (req.compile [p])
+  let slice := Packages.Slice.selection req.exports full [symbol]
+  let worker := {req with selection := some {slice with roots := ["leaf"]}}
   let built ← IO.ofExcept (worker.compile [p])
   unless built.units.map (·.symbol) == [symbol] do throwError "slicing the helper also emitted the host"
-  let skipped := {req with exports := req.exports.take 1, selection := some ⟨[],[],["entry"],[]⟩}
+  let missing := {slice with roots := [], boundaries := [], selected := ["entry"]}
+  let skipped := {req with exports := req.exports.take 1, selection := some missing}
   if (skipped.compile [p]).isOk then throwError "a host was emitted with an absent source worker"
 
 -- The same caller is compiled along two paths in a dependency diamond.
