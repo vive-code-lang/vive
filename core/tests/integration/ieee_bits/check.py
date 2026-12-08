@@ -330,8 +330,7 @@ def row_library(work, module, variant, foreign=False):
     dest = work/variant
     subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source, dest,
                     '--public-prefix', 'vive_', *grants], check=True)
-    if foreign:
-        (dest/'round_flags.c').write_text("""
+    (dest/'round_flags.c').write_text("""
 #include <fenv.h>
 static fenv_t saved;
 void seed_round(void) {
@@ -341,11 +340,12 @@ void seed_round(void) {
 }
 int retained_flags(void) {
     int flags = fetestexcept(FE_ALL_EXCEPT);
+    int rounded = fegetround() == FE_DOWNWARD;
     fesetenv(&saved);
 #if defined(__aarch64__)
-    return flags == FE_DIVBYZERO;
+    return rounded && flags == FE_DIVBYZERO;
 #else
-    return (flags & FE_DIVBYZERO) != 0;
+    return rounded && (flags & FE_DIVBYZERO) != 0;
 #endif
 }
 """)
@@ -397,6 +397,14 @@ def binary16_rows(work, cases):
         src = b''.join(x.to_bytes(2, 'little') for x, _ in pairs)
         split = b''.join(y.to_bytes(4, 'little') for _, y in pairs[::2] + pairs[1::2])
         row(lib.vive_f16_pairs_to_canonical_f32_rows, src, split)
+
+        for columns in (8, 17):
+            blocks = [pairs[i:i+2*columns] for i in (0, 0x7bf8, 0xfbf8)]
+            packed = b''.join(x.to_bytes(2, 'little') for block in blocks for x, _ in block)
+            split = b''.join(y.to_bytes(4, 'little') for block in blocks for _, y in block[::2] + block[1::2])
+            lib.seed_round()
+            row(lib.vive_f16_pairs_to_canonical_f32_blocks, packed, split, columns)
+            assert lib.retained_flags()
 
         # Reverse both strides. A 17-column row exercises the last single
         # lane with exactly one input cell available at the boundary.

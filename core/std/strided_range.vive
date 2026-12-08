@@ -126,3 +126,15 @@ fn byte_row_offset origin capacity stride y x width -> offset
     high += carry
   guard high == 0, low <= (capacity - width)
   offset = low
+
+# Split each row of paired halfwords into two rows of words.
+fragment SplitWordPairs Splits line at out local row
+  line = columns * 4
+  guard line && src.len % line == 0, dst.len == src.len * 2
+  static for leaf group in Splits
+    if src.len && line % group == 0
+      if try leaf(..) return
+  for row in ..(src.len / line)
+    at = row *% line
+    out = at *% 2
+    ..body

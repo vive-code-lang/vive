@@ -122,4 +122,35 @@ family HalfKernel(mode)
 static for _ mode in Float16Map
   instantiate HalfKernel mode
 instantiate HalfKernel 14
-instantiate Float16Rows [half]
+# Default NaN mode gives FCVTL the canonical encoding. Preserve the
+# caller's floating controls and sticky flags across signaling inputs.
+private asm fn neon_pairs edit dst, src line
+  target aarch64 __ARM_NEON __AARCH64EL__
+  clobber x[9..16] v[0..2]
+  | mov x9, %[src]
+  | mov x10, %[dst]
+  | add x11, x10, %[line]
+  | add x12, x9, %[src_len]
+  | mrs x15, fpcr
+  | mrs x14, fpsr
+  | mov x13, #0x2000000
+  | msr fpcr, x13
+  | isb
+  | 2: mov x13, %[line]
+  | 1: ld2 {v0.4h, v1.4h}, [x9], #16
+  | fcvtl v0.4s, v0.4h
+  | fcvtl v1.4s, v1.4h
+  | str q0, [x10], #16
+  | str q1, [x11], #16
+  | subs x13, x13, #16
+  | b.ne 1b
+  | add x10, x10, %[line]
+  | add x11, x11, %[line]
+  | cmp x9, x12
+  | b.ne 2b
+  | msr fpsr, x14
+  | msr fpcr, x15
+  | isb
+end
+
+instantiate Float16Rows [half] [neon_pairs 16]

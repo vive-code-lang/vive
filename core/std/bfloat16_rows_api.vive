@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports bfloat16_bits byte_layouts
+imports bfloat16_bits byte_layouts strided_range
 
 # A word provider consumes a positive multiple of its group size in
 # bytes. Both entry points take a prepared fill or shift in 'control'.
@@ -59,14 +59,7 @@ family BfloatLayouts Boxes Selectors Joins Splits
 
   # Each row of pairs expands to adjacent rows of low and high values.
   fn bf16_pairs_to_f32_flush_rows edit dst:mutbytes src:bytes columns:word
-    line = columns * 4
-    guard line && src.len % line == 0, dst.len == src.len * 2
-    static for leaf group in Splits
-      if src.len && line % group == 0
-        if try leaf(..) return
-    for row in ..(src.len / line)
-      at = row *% line
-      out = at *% 2
+    expand SplitWordPairs Splits line at out
       next = out +% line
       invoke bf16_to_f32_flush_words dst[out,line] src[at,line] 0 ?
       invoke bf16_to_f32_flush_words dst[next,line] src[at,line] 1 ?

@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import bfloat16_rows_api.vive
+imports strided_range bfloat16_rows_api
 
 instantiate BfloatLayouts([], [], [], [])
