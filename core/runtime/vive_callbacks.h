@@ -228,7 +228,7 @@ template<class Interface, auto... Methods, class Host, class Store, class... Pre
 }
 
 #if defined(__cpp_exceptions)
-// All interfaces of one synchronous call can share its first exception.
+// Bound interfaces share the first exception of each synchronous invocation.
 template<class Host> class host_calls {
   mutable std::exception_ptr error_;
 
@@ -237,6 +237,22 @@ public:
   explicit host_calls(Host& receiver) noexcept : host(receiver) {}
   host_calls(Host&&) = delete;
   host_calls(const host_calls&) = delete;
+
+  class exception_scope {
+    friend class host_calls;
+    std::exception_ptr& active_;
+    std::exception_ptr outer_{};
+    explicit exception_scope(std::exception_ptr& active) noexcept : active_(active) {
+      std::swap(active_, outer_);
+    }
+
+  public:
+    exception_scope(const exception_scope&) = delete;
+    ~exception_scope() { std::swap(active_, outer_); }
+  };
+
+  [[nodiscard]] exception_scope scope() const & noexcept { return exception_scope(error_); }
+  exception_scope scope() const && = delete;
 
   static Host& receiver(const void* state) noexcept { return static_cast<const host_calls*>(state)->host; }
 

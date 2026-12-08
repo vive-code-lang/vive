@@ -326,20 +326,28 @@ If the entry returns false, `invoke` rethrows the first exception it
 captured, even if cleanup also threw. Without an exception it returns
 false. Use `invoke<Request, Port, &Host::method>` to specify the binding.
 
-For several interfaces on one host or a port in a different argument
-position, name the scope yourself.
+To bind several interfaces or reuse a port across synchronous calls,
+keep one `host_calls` object and start a scope for each invocation.
 
 ```cpp
 v::host_calls calls{submit};
 auto printer = calls.bind<vv_obj_Printer>();
-// Use printer in synchronous calls while calls and submit remain live.
+auto print = [&](uint64_t page) {
+    auto invocation = calls.scope();
+    if (vive_print_page(&printer, page)) return true;
+    calls.rethrow();
+    return false;
+};
 ```
 
-Call `calls.rethrow()` after the Vive call returns. It consumes the
-saved exception and has no effect when none was captured. A new
-scope starts with no error. Use separate scopes for concurrent or
-independent operations. Each port borrows the scope and the original
-host. Even if a method throws, an owner it already took remains its
+`calls.rethrow()` consumes the first exception captured in the current
+scope and does nothing if there is none. Each scope starts empty. On
+exit, even during unwinding, it discards any unreported exception and
+restores the enclosing scope’s exception. Keep the guard alive through
+the call and any rethrow. Ports and guards borrow `calls`, which borrows
+`submit`. Use a separate `host_calls` for concurrent calls.
+
+Even if a method throws, an owner it already took remains its
 responsibility and edits made before refusal remain visible.
 
 A custom table can point at `host_calls<Host>::call<&Host::method>`

@@ -595,7 +595,7 @@ static void check_print() {
     vive::types::Print saved;
     auto submit = [&](uint64_t page, vv_val_Print job) {
         assert(v::get_if<v::vive_print_number>(job) == page);
-        if (page == 2) throw page;
+        if (page >= 2) throw page;
         if (page == 1) saved = std::move(job);
         return page == 0;
     };
@@ -604,9 +604,21 @@ static void check_print() {
     assert(vive_print_page(&port, 0) && released[0] == 1);
     assert(!(vive_print_page)(&port, 1) && !released[1]);
     calls.rethrow();
-    assert(!vive_print_page(&port, 2) && released[2] == 1);
-    try { calls.rethrow(); assert(false); }
-    catch (uint64_t page) { assert(page == 2); }
+    {
+        auto outer = calls.scope();
+        assert(!vive_print_page(&port, 2) && released[2] == 1);
+        try {
+            auto inner = calls.scope();
+            assert(!vive_print_page(&port, 3));
+            assert(!vive_print_page(&port, 2));
+            calls.rethrow();
+            assert(false);
+        } catch (uint64_t page) { assert(page == 3); }
+        try { calls.rethrow(); assert(false); }
+        catch (uint64_t page) { assert(page == 2); }
+        calls.rethrow();
+        assert(!vive_print_page(&port, 2)); // Handle the refusal without rethrowing.
+    }
     calls.rethrow();
 
     uint64_t number = 0;
