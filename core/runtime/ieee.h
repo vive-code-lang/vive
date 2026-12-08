@@ -165,11 +165,14 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
     vv_operand; \
 })
 #define VV_IEEE_EVAL(value) VV_IEEE_EVAL_AS(VV_IEEE_REGISTER, value)
+/* Integer-to-float casts can consume a general or floating register. */
+#define VV_IEEE_INTEGER_OPERAND(value) VV_IEEE_EVAL_AS("r" VV_IEEE_REGISTER, value)
 /* Comparisons and conversions to integers produce ordinary word results. */
 #define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL_AS("r", value)
 #define VV_IEEE_TRAPPING_WORD(value) VV_IEEE_EVAL_WORD(value)
 #else
 #define VV_IEEE_EVAL(value) VV_IEEE_CONSTANT(value)
+#define VV_IEEE_INTEGER_OPERAND(value) VV_IEEE_EVAL(value)
 #define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL(value)
 #define VV_IEEE_TRAPPING_WORD(value) VV_IEEE_TRAPPING(value)
 #endif

@@ -189,7 +189,8 @@ def ambientBody (admitted : Bool) (op : AmbientOp) (symbol prototype : String) (
     return String.intercalate "\n" ([prototype ++ " {", "#if VV_IEEE_HAS_BINARY16"] ++ checks ++
       [s!"  *a1 = {checkedResult (admitted || op.driverInline) expr word};", "  return true;", "#else", "  (void)a0; (void)a1; return false;", "#endif", "}"])
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
-    return emit [] (fpBits p (fpCast p (input 0)))
+    let arg := nativeWordOperand kinds[0]! (raw 0)
+    return emit [] (fpBits p (fpCast p s!"VV_IEEE_INTEGER_OPERAND({arg})"))
   | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))
   | .binary p fn => return emit [] (scalarExpression operand id (.binary p fn 0 1))
   | .compare p fn => return emit [] s!"({fpLoad p x} {fn.symbol} {fpLoad p (operand 1)})"

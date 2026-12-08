@@ -22,7 +22,7 @@ def arithmetic (s : String) := (Floating.Parser.operator s).bind floatingOp?
 private def conversion (p : Precision) (vs : List Variable) : Read Instruction := do
   guard ((← paren (named Floating.Parser.castType)) = p)
   (do return .convert (← load vs 0) p) <|>
-  (do
+  (keyword "VV_IEEE_INTEGER_OPERAND" *> paren do
     let kind ← integerInput
     operand vs 0
     return .fromInt p kind)

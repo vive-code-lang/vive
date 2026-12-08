@@ -84,11 +84,13 @@ run_cmd do
     unless image.primitives.isEmpty && decide image.Forward do throwError "{name} needs ordinary floating arithmetic or a loop"
     if name == "evaluate64" then
       let u := t.issued.unit
-      for (a,b) in [("  int64_t ", "  uint64_t "), ("(int64_t)(", "(int32_t)(")] do
+      for (a,b) in [("  int64_t ", "  uint64_t "), ("(int64_t)(", "(int32_t)("),
+          ("VV_IEEE_INTEGER_OPERAND(a0)", "a0"),
+          ("(int32_t)(uint32_t)a0", "(uint32_t)a0"), ("(int64_t)a0", "(int32_t)(uint32_t)a0")] do
         let changed := {u with definitions := u.definitions.map (·.replace a b)}
         if (Vive.Core.Native.FloatingC.Hosted.inspect t.translation.selected.graph name
             (t.lowering.toModule.symbol name) changed).isOk then
-          throwError "accepted a changed integer carrier or bit transfer"
+          throwError "accepted the integer operand change {a} to {b}"
     IO.println s!"Certified {name} across {image.members.length} workers with at most {image.budget} transitions."
 
 private def serviceProgram := String.intercalate "\n" [

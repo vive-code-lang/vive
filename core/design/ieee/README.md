@@ -130,8 +130,11 @@ When an ambient operation can trap, the scalar path keeps each earlier
 store visible to the signal handler. A failed operation does not publish
 its result. Clang uses signal fences around the scalar expression or
 strict call. GCC constrains the result to a register and orders memory
-accesses at that point. A comparison or integer conversion can keep its
-result in an integer register. The grouped path runs with traps masked. The [ambient test](../../tests/integration/ambient_f32/probe.c)
+accesses at that point. For an integer-to-float cast, GCC can take the
+input from either register class. The checked width and signedness
+determine the conversion. Comparisons and casts to integers can keep
+their results in integer registers. The grouped path runs with traps
+masked. The [ambient test](../../tests/integration/ambient_f32/probe.c)
 checks which bytes were written at a trap and repeats row arithmetic under
 all four rounding modes.
 
