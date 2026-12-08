@@ -62,6 +62,9 @@ def byteAccess (e : Expr) : Read (Expr × Nat) := do
     return (.field e (e.site.token (if fmt.isPacket then "u8" else fmt.spelling)), fmt.layout.bytes)
   return (e, 1)
 
+def heldByteValue? (e : Expr) : Read (Option Core.Ty) :=
+  return ← (← read).calls.heldByteValue? declaredType? e
+
 def borrowType (e : Expr) : Read String := do
   if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
   let (root, fields) ← address e
@@ -177,7 +180,8 @@ def typeFor : Expr → Read String
     if let some path ← selected? e then return path.ty
     return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
-  | .call t ⟨args⟩ => do
+  | e@(.call t ⟨args⟩) => do
+    if let some ty ← heldByteValue? e then return ty.spelling
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"

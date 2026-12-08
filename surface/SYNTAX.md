@@ -2796,6 +2796,10 @@ For `rows:bytes[]`, bind `part := rows[i][..count]` or pass
 the bounds. The bytes stay in their original storage and the view
 is read-only. Use `rows[i][..count].len` or `rows[i][..count][j]`
 to inspect the checked window.
+To choose between two shared sources, write
+`scan((if use then data[start..] else rows[i])[..count])?`.
+Only the selected arm runs. For an explicit `invoke`, bind the view
+to a local first.
 For adjacent loans, use `row[..cut]` or `row[0..cut]` with `edit row[cut..]`.
 For a split inside a larger interval, first bind that interval as an
 editable window and then split it at a relative index.

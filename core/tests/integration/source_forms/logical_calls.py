@@ -4279,6 +4279,28 @@ fn caller(rows:bytes[], row size) -> used steps value
     assert observe(fn, rows, 2, 0, 0) == (0, 5, 0)
     check_framed(work)
 
+    selected = work / "selected"
+    selected.mkdir()
+    fn = export(selected, """places: word
+private fn tick(edit visits, tag) -> zero
+  visits = visits * 10 + tag
+  return 0
+private fn width(part:bytes, extra) -> n = part.len + extra
+fn caller(rows:bytes[], src:bytes, use at size) -> used steps value
+  visits := 0
+  on fail return 0, visits, 0
+  n := width((if use then src[at..] else rows[at])[..size], tick(edit visits, 1)?)?
+  part := (if use then src[at..] else rows[at])[..n]
+  x := part[tick(edit visits, 2)?]
+  return part.len, visits, x
+""", [c.POINTER(Bytes), c.c_size_t, BYTE, c.c_size_t, WORD, WORD, WORD])
+    assert observe(fn, rows, 2, data, 3, 1, 2, 1) == (1, 12, 91)
+    assert observe(fn, rows, 2, None, 0, 0, 0, 3) == (3, 12, 42)
+    assert observe(fn, rows, 2, data, 3, 0, 2, 1) == (0, 0, 0)
+    assert observe(fn, rows, 2, data, 3, 1, 2, 2) == (0, 1, 0)
+    assert observe(fn, rows, 2, data, 3, 0, 1, 0) == (0, 12, 0)
+    check_framed(selected)
+
 
 def check_nested_window(work):
     source = """places: word

@@ -296,8 +296,7 @@ where
 private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (first count : Input) : Term :=
   let parent : Read SequencePlace := do
-    if base matches .index .. then
-      if (← declaredType? base) == some .bytes then return ⟨← root.eval none,[]⟩
+    if (← heldByteValue? base).isSome then return ⟨← root.eval none,[]⟩
     if let some src ← sequencePlace base root.coordinates then return src
     let (place,keys) ← address base
     return ⟨".".intercalate (place::keys),[]⟩
@@ -407,8 +406,13 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
   else if t.text == "if word" then
     let receive := fun (checked : Bool) (dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
+      let dst ← if dst.isSome then pure dst else (← heldByteValue? e).mapM (temporary ·.spelling)
       conditional t.toSite test yes.toInput no.toInput dst checked
-    {scalar e (receive false) with checked? := some (fun dst => receive true (some dst))}
+    let acquire := do
+      let some ty ← heldByteValue? e | return none
+      return some (← receive false (some (← temporary ty.spelling)))
+    let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) (typeFor e)
+    {scalar e (receive false) with checked? := some (fun dst => receive true (some dst)), path? := some path}
   else
     let invoke := fun (dst : Option Destination) => do
       let some callee ← callee? t (args.head?.map (·.term)) | return none

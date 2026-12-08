@@ -270,6 +270,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
 private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later : Bool)
     (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
+  let selected := arg.window?.bind (fun w => Surface.Frame.Callables.selectedWindow? w.parent)
   let bound ← arg.prepare?
   let latest ← if bound.isSome then do pure (← get).program.calls.back? else pure none
   let arg := bound.getD arg
@@ -288,7 +289,11 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     let saved := if mayWrite w.parent then {saved with slots := {}} else saved
     if let some (p,elem) ← w.array? then
       return ← issued (← w.lend e.site p elem edit none f.type) {indices := []} saved
-    let w ← if (w.parent matches .window ..) || (← byteProjection? w.parent).isSome then
+    let w ← if let some (.window _ site lo count) := selected then
+      let whole := {w with start := lo,readStart := pure "0",count}
+      let keep := {w with acquire := fun _ => whole.open site false none}
+      keep.prepared none
+    else if (w.parent matches .window ..) || (← byteProjection? w.parent).isSome then
       w.prepared (if edit then some arg.term.site else none)
     else pure w
     let (root,grant,next) ← w.evaluate later saved

@@ -4444,6 +4444,12 @@ before the bounds or later arguments run. The shared window uses the
 ordinary fit and refusal rules for `row[..n]`. Reading its length or
 indexing a byte checks the window first.
 
+A conditional can provide the shared receiver of a window. In
+`(if use then data[start..] else rows[i])[..n]`, only the selected
+arm runs. It must succeed before `n` is evaluated. Both arms supply
+a compatible shared byte view and keep the backing storage borrowed.
+An expression call checks the final window after its other arguments.
+
 In a frame, `data[first..stop]` excludes `stop`. Omitting `stop`
 uses the immediate receiver's `.len`. The receiver, start and limit
 are evaluated once, in that order. A reversed interval refuses even

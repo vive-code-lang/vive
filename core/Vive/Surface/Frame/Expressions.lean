@@ -686,6 +686,9 @@ private def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
   let some path ← indexedPath? e | return none
   return calls.storageType? path.ty
 
+private def heldByteValue? (e : Expr) : Compile (Option Core.Ty) :=
+  return ← (← get).calls.heldByteValue? declaredByteType? e
+
 private def packedMember? (base : Expr) (tag : Token) (source : Option String := none) :
     Compile (Option (Expr × Core.PackedField)) := do
   let calls := (← get).calls
@@ -1138,6 +1141,7 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
       let operand := bindingHint (projecting || commonArithmetic op.text)
       return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)
   | .call t args =>
+    if let some ty ← heldByteValue? e then return ty.spelling
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
@@ -1573,12 +1577,6 @@ private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compi
   let (place,_) ← residentPlace e path index
   return some (String.intercalate "." (place.root :: place.fields))
 
-/-- An indexed byte descriptor is a value lent by its table. Resolve it
-    before the window bounds, using the same read as a separate binding. -/
-private def byteElement (e : Expr) : Compile Bool := do
-  unless e matches .index .. do return false
-  return (← declaredByteType? e) == some .bytes
-
 private def wholeOctets (src : Expr) (site : Site) (ty : Core.Ty) : Expr :=
   let count := match ty.referent with
     | .array count _ => if (placePath src).isNone then .name (site.token "..") else .literalAt site count
@@ -1780,7 +1778,7 @@ mutual
     (producer? e).elim (pure e) (selectProducer e)
 
   private partial def cutSource (parent : Expr) (edit : Bool) (target : Option String := none) : Compile Expr := do
-    if ← byteElement parent then return .name (parent.site.token (← value parent))
+    if (← heldByteValue? parent).isSome then return .name (parent.site.token (← value parent))
     unless clipped parent do return parent
     let edit := edit || (target.bind (← get).calls.storageType?).any Core.Ty.isExclusiveView
     let bind_ := fun (p : Expr) => do
@@ -2061,7 +2059,8 @@ mutual
         return ← floatConstant t expr dest
       if t.text == "if word" then
         let #[test,yes,no] := args | problem t "expected two conditional values"
-        let result ← resultPlace dest
+        let result ← if let some slot := dest then pure slot
+          else freshSlot ((← heldByteValue? e).elim "word" (·.spelling))
         if let (.literal _ first, .literal _ second) := (yes, no) then
           if (← placeType result).any (← get).shapes.isWord then
             let truth := fun _ => do
@@ -2282,6 +2281,9 @@ mutual
       let mut changes : Option InputEdits := none
       for f in inputs do
         let mut a := args[i]!
+        if let .window root site first count := a then
+          if let some selected := Callables.selectedWindow? root then
+            a := .window selected site first count
         if let some producer := producer? a then
           a ← selectProducer a producer
           -- The temporary denotes the result. Calling the producer may have
@@ -2309,7 +2311,7 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let projected := (root matches .window ..) || (← byteElement root) || (← byteProjection? root).isSome
+          let projected := (root matches .window ..) || (← heldByteValue? root).isSome || (← byteProjection? root).isSome
           let name ← if projected then
             value (if mode == "edit" then .unary (a.site.token "edit") root else root)
           else if let some path ← sharedSequence? root (f.type.getD "") coordinateInput then pure path else do
@@ -2604,7 +2606,7 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
     edits := edits - arg.edits
     let mut arg := arg
     if let .resident (.window root _ first count) := arg then
-      if ← byteElement root then
+      if (← heldByteValue? root).isSome then
         arg := .window (← value root) first count
         if mayEdit root then saved := {}
     let actual ← match arg with

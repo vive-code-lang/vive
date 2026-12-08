@@ -436,6 +436,12 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
     Expr → m (Option (Expr × Core.Ty))
   | e@(.window parent ..) => do
     return (← s.byteReceiver? declared parent).map fun (_,ty) => (e,ty)
+  | e@(.call {text := "if word", ..} ⟨[_,yes,no]⟩) => do
+    let some (_,a) ← s.byteReceiver? declared yes | return none
+    let some (_,b) ← s.byteReceiver? declared no | return none
+    if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
+      return some (e,Core.Ty.bytesOf false a.packedFormat?)
+    return none
   | e@(.field parent key) => do
     if s.byteName key.text then
       if let some (root,ty) ← s.byteReceiver? declared parent then
@@ -443,6 +449,13 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
         return (role.bind (ByteSelection.view? false)).map (root,·)
     return ((← declared e).filter byteStorage).map (e,·)
   | e => do return ((← declared e).filter byteStorage).map (e,·)
+
+/-- An indexed or selected byte descriptor needs a slot of its own.
+    Only the selected arm will be evaluated into that shared slot. -/
+def heldByteValue? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (e : Expr) : m (Option Core.Ty) := do
+  unless e matches .index .. | .call {text := "if word", ..} _ do return none
+  return ((← s.byteReceiver? declared e).map Prod.snd).filter fun ty => ty.byteCarrier == .bytes
 
 /-- Resolve a packed traversal to the underlying byte storage and its
     selected cell type. This only describes a place, without reading it. -/
@@ -536,6 +549,11 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
 
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
+
+/-- The selected descriptor has one common opening after either arm.
+    An argument keeps this loan while later operands run. -/
+def selectedWindow? (e : Expr) : Option Expr :=
+  if e matches .call {text := "if word", ..} _ then some (fullWindow e) else none
 
 /-- Surface signatures store T[] as slice<T>. Only an alias can hide a
     shared slice behind another constructor. -/

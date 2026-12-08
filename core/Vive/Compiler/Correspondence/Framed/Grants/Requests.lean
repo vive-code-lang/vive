@@ -15,7 +15,7 @@ def term (expr : Surface.Expr) := match expr with
   | _ => expr
 
 def parent (expr : Surface.Expr) := match term expr with
-  | .window root .. => root
+  | .window root .. => (Surface.Frame.Callables.selectedWindow? root).getD root
   | other => other
 
 def range? (expr : Surface.Expr) : Option (Surface.Expr × Surface.Expr) := match term expr with
