@@ -92,6 +92,10 @@ The fragment evaluates `size` once. For sizes other than 1, 2, 4
 and 8 it skips the body, so this procedure refuses. An out-of-bounds
 store also refuses.
 
+The filtered form takes a static predicate over the layout. For example,
+`expand LECellWhere size cell width mask (width <= 4)` selects 1-, 2-, and
+4-byte cells. Like `LECell`, it evaluates `size` once before binding `width`.
+
 ## Parse a packet
 
 Select [`byte_words`](byte_words.vive) for padded reads and the

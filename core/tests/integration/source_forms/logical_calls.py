@@ -3922,6 +3922,29 @@ fn caller [wrapping] (row:Block, start stop) -> n steps sum
     check_framed(work)
 
 
+def check_filtered_layout(work):
+    (work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
+    fn = export(work, """import byte_layouts.vive
+defaults word wrapping
+
+private choose(edit count:word, width:word) =>
+  count++
+  width
+
+fn caller width -> calls, filtered, plain
+  count a b = ..0
+  expand LECellWhere(choose(edit count, width)?, cell, width, _, (width <= 4))
+    a = width
+  expand LECell(choose(edit count, width)?, cell, width, _)
+    b = width
+  return count a b
+""", [WORD])
+    check_framed(work)
+    assert observe(fn, 4) == (2, 4, 4)
+    assert observe(fn, 8) == (2, 0, 8)
+    assert observe(fn, 3) == (2, 0, 0)
+
+
 def check_named_scalar_layout(work):
     (work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
     source = """import byte_layouts.vive
@@ -4272,7 +4295,7 @@ def main():
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_signed_rounding, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
+        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))
